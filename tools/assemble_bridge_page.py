@@ -15,7 +15,7 @@ scene = open('tools/build_bridge_page_scene.js').read().replace('//@@DETAIL_TREE
 cam = open('tools/build_bridge_page_cam.js').read()
 _hx = open('tools/hex.js').read().replace('export const ', 'const ').replace('export function ', 'function ')
 hexjs = 'const HX = (() => {\n' + _hx + '\nreturn { HEX_W, ROW_DZ, BOARD, hexCenter, hexKey, pointToHex, neighbors, hexDistance, onBoard, boardHexes, hexesWithin, hexRing, line };\n})();\n'
-units = open('tools/build_bridge_page_units.js').read()
+units = open('tools/game_rules.js').read() + '\n' + open('tools/build_bridge_page_units.js').read()
 
 # ---- render section edits ----
 render = render.replace("new THREE.PerspectiveCamera(50, 1, 0.05, 420)", "new THREE.PerspectiveCamera(35, 1, 0.2, 1400)")

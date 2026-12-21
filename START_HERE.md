@@ -69,6 +69,13 @@ Read this first every chat. It is the current state and overrides older docs (in
 
 - LOCKED 2026-10-25: Game name is **Autumn Forge**. It covers the whole series; each battle is a subtitle (first: Hof Gap). Named after the real NATO exercise series, public history, not a clone of any game. Public pages say "not affiliated with NATO" and never mention the builder's profession. Page copy drafted in store/itch_page_autumn_forge.md. Still to check by hand: type "Autumn Forge" into itch.io search before publishing.
 
+## STAGE 1 (21 Dec 2026, Claude): one playable mission, plan in the "Hof Gap '85 plan" doc
+- Direction re-locked by John 21 Dec: straightforward turn-based strategy. 6 unit classes (tank, scout, anti-tank, infantry, artillery, HQ), four commands only (Move, Attack, Dig in, Rest; a unit may move then attack, missiles cannot fire after moving), win on points (Capture / Hold / Destroy goals). No fallback lines or deadlines.
+- Rules: tools/game_rules.js (unit table, sight + dead ground by real height, combat odds shown = odds rolled, enemy AI with honest fog, objectives, points and grade). Ported ideas from CWG3; pure logic, no drawing.
+- Page: mission-bridge.html (assembled as before; game_rules.js is inlined before tools/build_bridge_page_units.js). Mission 1 "Hold the Saale crossing": 12 US units vs 12 Soviet + 7 arriving turn 5; Bridge 150, Village 100, Hill road 75.
+- Balance test: node tools/sim.mjs 100 (computer vs computer, about 15 s; uses tools/terr_cache.json dumped from the page). Last run: US side wins some grade in 64 of 100.
+- Test hooks: ?auto=1 (computer plays both sides), ?speed=10, ?pr=0.6. Full automated playthrough ran turn 1-12 with no errors.
+
 ## NOT YET (undecided)
 - Tech stack (proposal: Three.js, a free 3D library for web pages; hosted free on GitHub Pages).
 - Vehicle models: decide when we reach them. Default plan is simple stylized vehicles built in code, CC0 packs for scenery.
