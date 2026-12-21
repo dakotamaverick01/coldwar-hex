@@ -5747,15 +5747,21 @@ function inLine(u, h, e) {
   return d <= 1 || R.los(h, e);
 }
 let lofCache = null;
+/* John, 21 Dec: orange must mean "move here and you can still shoot this turn". Missile carriers can't fire after moving,
+   and nobody fires from a river crossing, so those hexes show yellow ("a shot from here next turn") instead. */
+const fireAfterMove = (u, h) => !u.ty.still && u.ammo > 0 && !u.fired && R.morState(u) !== 'broken' && R.T(h.r, h.c).kind !== 'river';
 function lineOfFire(u) {
-  const key = [u.id, u.r, u.c, G.turn, [...seenUS].map((e) => e.id + ':' + e.r + ',' + e.c).join()].join('|');
-  if (lofCache && lofCache.key === key) return lofCache.set;
-  const set = new Set(), known = [...seenUS].filter((e) => e.alive);
-  if (!u.ty.indirect && (u.ty.at || u.ty.sa)) for (const [k] of S.reach.best) { const [r, c] = k.split(',').map(Number); if (known.some((e) => inLine(u, { r, c }, e))) set.add(k); }
-  lofCache = { key, set }; return set;
+  const key = [u.id, u.r, u.c, u.ammo, G.turn, [...seenUS].map((e) => e.id + ':' + e.r + ',' + e.c).join()].join('|');
+  if (lofCache && lofCache.key === key) return lofCache.map;
+  const map = new Map(), known = [...seenUS].filter((e) => e.alive);
+  if (!u.ty.indirect && (u.ty.at || u.ty.sa)) for (const [k] of S.reach.best) {
+    const [r, c] = k.split(',').map(Number), h = { r, c };
+    if (known.some((e) => inLine(u, h, e))) map.set(k, fireAfterMove(u, h) && known.some((e) => R.odds(u, e, h)) ? 'now' : 'later');
+  }
+  lofCache = { key, map }; return map;
 }
 function shotsFrom(u, h) {                    // known enemies in line of fire from hex h, with the odds you'd get after the move
-  return [...seenUS].filter((e) => e.alive && inLine(u, h, e)).map((e) => ({ e, o: u.ty.still ? null : R.odds(u, e, h) }));
+  return [...seenUS].filter((e) => e.alive && inLine(u, h, e)).map((e) => ({ e, o: fireAfterMove(u, h) ? R.odds(u, e, h) : null }));
 }
 function refreshHighlights() {
   const list = [];
@@ -5766,7 +5772,7 @@ function refreshHighlights() {
   if (u && S.phase === 'player') {
     if (S.mode === 'move' && S.reach) {
       const lof = lineOfFire(u);
-      for (const [k] of S.reach.best) { const [r, c] = k.split(',').map(Number); list.push({ r, c, col: lof.has(k) ? [1, 0.36, 0.06, 0.62] : [0.97, 0.97, 0.93, 0.5] }); }
+      for (const [k] of S.reach.best) { const [r, c] = k.split(',').map(Number); const f = lof.get(k); list.push({ r, c, col: f === 'now' ? [1, 0.36, 0.06, 0.62] : f === 'later' ? [1, 0.86, 0.3, 0.55] : [0.97, 0.97, 0.93, 0.5] }); }
       const t = S.target;
       if (t) for (const e of shotsFrom(u, t).map((x) => x.e)) list.push({ r: e.r, c: e.c, col: [1, 0.2, 0.15, 0.95], ring: true });
       if (t) for (const p of t.path.slice(1)) list.push({ r: p.r, c: p.c, col: p === t.path[t.path.length - 1] ? [0.25, 0.9, 0.35, 0.9] : [0.9, 0.9, 0.9, 0.6] });
@@ -5901,11 +5907,11 @@ function hud() {
     const sh = shotsFrom(u, S.target);
     const best = sh.filter((x) => x.o).sort((a, b) => b.o.p - a.o.p);
     l3 = 'Tap the green hex again to drive there.' + (sh.length
-      ? `<br><span style="font-size:12px">From there: ${u.ty.still ? `in sight of ${sh.length} known enem${sh.length > 1 ? 'ies' : 'y'} (missiles fire next turn)` : best.length ? `a shot at ${best.slice(0, 3).map((x) => `${x.e.ty.short} ${Math.round(x.o.p * 100)}%`).join(', ')}` : `in sight of ${sh.length}, out of reach this turn`} (red rings).</span>`
+      ? `<br><span style="font-size:12px">From there: ${u.ty.still ? `in sight of ${sh.length} known enem${sh.length > 1 ? 'ies' : 'y'} (missiles fire next turn)` : best.length ? `a shot at ${best.slice(0, 3).map((x) => `${x.e.ty.short} ${Math.round(x.o.p * 100)}%`).join(', ')}` : `in sight of ${sh.length}, but no shot this turn${R.T(S.target.r, S.target.c).kind === 'river' ? ' (crossing the river)' : ''}`} (red rings).</span>`
       : '<br><span style="font-size:12px">From there: no known enemy in line of fire.</span>');
   }
   else if (u.done) l3 = 'This unit has finished its turn.';
-  else if (S.mode === 'move' && !u.moved) l3 = 'Tap a white hex to move' + (R.canAttack(u) ? ', or a red hex to attack' : '') + '. <b style="color:#c0661a">Orange</b> hexes give you a line of fire on a known enemy.';
+  else if (S.mode === 'move' && !u.moved) l3 = 'Tap a white hex to move' + (R.canAttack(u) ? ', or a red hex to attack' : '') + '. <b style="color:#c0661a">Orange</b>: move there and you can still fire this turn.' + (u.ty.still ? ' <b style="color:#a08000">Yellow</b>: in sight, but missiles can only fire next turn.' : '');
   else if (R.canAttack(u)) l3 = [...seenUS].some((e) => R.odds(u, e)) ? 'Tap a red hex to attack.' : 'No enemy in sight and range.';
   cL3.innerHTML = l3;
 }
@@ -6083,6 +6089,18 @@ addEventListener('pointerup', (e) => {
   const ok = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) < 10 && performance.now() - tapStart.t < 450;
   tapStart = null; if (ok) onTap(e.clientX, e.clientY);
 });
+async function playerMove(u, h, path) {
+  S.busy = true; S.target = null; setHighlights([]); hud();
+  const v = V(u), before = new Set([...seenUS].map((e) => e.id));
+  const snap = { u, x: v.x, z: v.z, yaw: v.yaw, snap: { r: u.r, c: u.c, moved: u.moved, dug: u.dug, done: u.done } };
+  await animateMove(u, path); R.moveUnit(u, h.r, h.c); placeVis(v); refreshBadge(v); refreshFog();   // moving leaves the foxholes behind (John, 21 Dec)
+  const revealed = [...seenUS].some((e) => !before.has(e.id));
+  S.undo = revealed ? null : snap;
+  if (revealed) banner('Contact!', 'New enemy spotted, so this move cannot be undone');
+  S.busy = false; S.reach = null;
+  select(u.done ? null : u); if (S.sel) S.mode = 'attack';
+  afterAction();
+}
 async function onTap(sx, sy) {
   if (S.busy || S.phase !== 'player') return;
   const hit = unitAtScreen(sx, sy, true);
@@ -6110,18 +6128,7 @@ async function onTap(sx, sy) {
   const h = HX.pointToHex(p.x, p.z), k = HXK(h.r, h.c);
   if (u && u.side === 'US' && S.mode === 'move' && S.reach && S.reach.best.has(k)) {
     const t = S.target;
-    if (t && t.r === h.r && t.c === h.c) {
-      S.busy = true; S.target = null; setHighlights([]); hud();
-      const v = V(u), before = new Set([...seenUS].map((e) => e.id));
-      const snap = { u, x: v.x, z: v.z, yaw: v.yaw, snap: { r: u.r, c: u.c, moved: u.moved, dug: u.dug, done: u.done } };
-      await animateMove(u, t.path); R.moveUnit(u, h.r, h.c); refreshFog();
-      const revealed = [...seenUS].some((e) => !before.has(e.id));
-      S.undo = revealed ? null : snap;
-      if (revealed) banner('Contact!', 'New enemy spotted, so this move cannot be undone');
-      S.busy = false; S.reach = null;
-      select(u.done ? null : u); if (S.sel) S.mode = 'attack';
-      afterAction(); return;
-    }
+    if (t && t.r === h.r && t.c === h.c) { await playerMove(u, h, t.path); return; }
     S.target = { r: h.r, c: h.c, path: R.pathTo(S.reach, h.r, h.c) }; S.aim = null;
     refreshHighlights(); hud(); return;
   }
@@ -6182,7 +6189,7 @@ async function runSide(side) {               // the computer plays one side, one
         const endSeen = side === 'US' || R.alive('US').some((m) => R.sees(m, { r: a.r, c: a.c, ty: u.ty, dug: false, firedTurn: 0 }));
         if (showMe || endSeen) { v.forceShow = true; v.group.visible = true; glideTo(v.x, v.z); await animateMove(u, a.path); v.forceShow = false; }
         else { const e = HX.hexCenter(a.r, a.c); v.x = e.x; v.z = e.z; }
-        R.moveUnit(u, a.r, a.c); placeVis(v); refreshFog();
+        R.moveUnit(u, a.r, a.c); placeVis(v); refreshBadge(v); refreshFog();
       } else if (a.kind === 'fire') {
         if (!a.t.alive || a.t.offboard) continue;
         await doFire(u, a.t);
@@ -6266,7 +6273,7 @@ function startGame(mId, diff, showBrief) {
 
 window.__lt.setGrid(false);
 window.__lt.camera = camera; window.__lt.hl = hlMesh;
-window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud };
+window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud, playerMove };
 hud();
 if (params.has('m') || AUTO) startGame(+(params.get('m') || 1), params.get('d') || 'normal', params.has('brief'));
 else menu();
