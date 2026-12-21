@@ -32,6 +32,7 @@ export const NEON_MISSIONS = [
       ['M3', 'White 3'],
       ['ITV', 'Blue 1'],
       ['INF', 'Rifles 1'],
+      ['INF', 'Rifles 2'],   // Claude: infantry takes ground (21 Dec)
       ['M106', 'Mortar 1'],
     ],
     su: [
@@ -39,7 +40,7 @@ export const NEON_MISSIONS = [
       ['BMP', 1], ['BMP', 1], ['BMP', 1], ['BMPK', 1], ['S2S1', 1],
       ['T64', 4], ['T64', 4], ['T64', 4], ['BMP', 4], ['BMP', 4], ['ATGM', 4],
       ['T72', 7], ['URAL', 7],
-      ['T72', 1], ['T72', 1], ['T64', 4], ['T64', 4], ['BMP', 4], ['ATGM', 4], ['BMP', 1], ['BMP', 1], ['T64', 7], ['T64', 7],   // Claude: balance (was 100% US wins)
+      ['T72', 1], ['T72', 1], ['T64', 4], ['T64', 4], ['BMP', 4], ['ATGM', 4], ['BMP', 1], ['BMP', 1], ['T64', 7], ['T64', 7], ['BMP', 4], ['BMP', 7], ['BMP', 7],   // Claude: balance (was 100% US wins)
     ],
     easyDrop: 3,
     hardAdd: [['T64', 6], ['BMP', 6], ['ATGM', 6]],
@@ -71,6 +72,7 @@ export const NEON_MISSIONS = [
       ['ITV', 'Blue 2'],
       ['INF', 'Rifles 1'],
       ['INF', 'Rifles 2'],
+      ['INF', 'Rifles 3'],   // Claude: infantry takes ground (21 Dec)
       ['M106', 'Mortar 1'],
     ],
     su: [
@@ -99,6 +101,7 @@ export const NEON_MISSIONS = [
       ['M60', 'Red 3'],
       ['ITV', 'Blue 1'],
       ['M3', 'White 1'],
+      ['INF', 'Rifles 1'],   // Claude: infantry takes ground (21 Dec)
       ['M106', 'Mortar 1'],   // Claude: troop trimmed for balance (was 100% US wins)
     ],
     su: [
