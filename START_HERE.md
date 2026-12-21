@@ -93,6 +93,13 @@ Read this first every chat. It is the current state and overrides older docs (in
 - Neon's design jobs are on branch neon/design (brief: handoff/NEON_DESIGN_BRIEF.md); not wired in yet, waiting for John's OK on stills.
 - Neon's work wired in 21 Dec: neon/vehicles.js (all 15 vehicles), neon/nato.js (NATO symbols on map badges), neon/hud.css (1985 field-map HUD), neon/missions.js (missions 4-6, balanced by Claude: 73/66/57% over 150-200 games). assemble_bridge_page.py wraps each neon file so its names stay private. From neon/scenery.js only the stone bridge, the inner-German border strip (just past the north edge, trees cleared, gap at the road crossing) and a Hof direction sign are used: the game's own houses and church (world_buildings.js) are already more detailed than Neon's, so Neon's roof fix is not needed.
 
+## PHONE-TEST FIXES (21 Dec 2026, Claude, from John's first full phone test)
+- Battle cam: the camera goes over the shooter's shoulder (shooter's own badge hidden), then cuts to the target while the round flies (only for shots over 30 units; artillery cuts before the shell lands). Was: camera parked between the two units.
+- "Next unit ▸ (n)" button bottom left: jumps to the next of your units that can still act.
+- Move hexes are white; orange = from there you would have a line of fire on a known enemy; the picked hex is green. Objective hexes keep blue/red rings, so they no longer blend with move hexes.
+- Move preview: after picking a hex, enemies you could shoot from there get red rings and the card says "From there: a shot at T-72 47%".
+- Known polish item: other units' badges can still loom large in the close battle cam.
+
 ## NOT YET (undecided)
 - Tech stack (proposal: Three.js, a free 3D library for web pages; hosted free on GitHub Pages).
 - Vehicle models: decide when we reach them. Default plan is simple stylized vehicles built in code, CC0 packs for scenery.

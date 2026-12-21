@@ -283,16 +283,16 @@ function shot(a, b, kind, side) {             // -> promise that resolves when t
     if (kind === 'missile') {
       const m = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.6, 6).rotateX(Math.PI / 2), missileMat);
       m.position.copy(a); m.lookAt(b); scene.add(m);
-      fxList.push({ obj: m, a: a.clone(), b: b.clone(), t: 0, life: Math.max(0.6, len / 70) / spd(), done, trail: 'missile', arc: 0.6 });
+      fxList.push({ obj: m, a: a.clone(), b: b.clone(), t: 0, life: Math.max(cinema ? 1.1 : 0.6, len / 70) / spd(), done, trail: 'missile', arc: 0.6 });
     } else if (kind === 'shell') {
       const top = b.clone(); top.y += 60; top.x += (a.x - b.x) * 0.15; top.z += (a.z - b.z) * 0.15;
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 2.2), tracerMat);
       m.position.copy(top); m.lookAt(b); scene.add(m);
-      fxList.push({ obj: m, a: top, b: b.clone(), t: 0, life: 0.45 / spd(), done });
+      fxList.push({ obj: m, a: top, b: b.clone(), t: 0, life: (cinema ? 1.0 : 0.45) / spd(), done });
     } else {
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, Math.min(7, len * 0.3)), side === 'SU' ? tracerMatSU : tracerMat);
       m.position.copy(a); m.lookAt(b); scene.add(m);
-      fxList.push({ obj: m, a: a.clone(), b: b.clone(), t: 0, life: Math.max(0.16, len / 280) / spd(), done, trail: 'glow' });
+      fxList.push({ obj: m, a: a.clone(), b: b.clone(), t: 0, life: (cinema ? Math.max(0.6, len / 110) : Math.max(0.16, len / 280)) / spd(), done, trail: 'glow' });
     }
   });
 }
@@ -406,6 +406,23 @@ function setHighlights(list) {      // list of {r, c, col:[r,g,b,a], ring?, flat
 /* ---- player state ---- */
 const S = { sel: null, mode: 'move', fire: 'he', reach: null, target: null, aim: null, smokeAim: null, busy: false, phase: 'menu', undo: null, look: null };
 const OBJCOL = { US: [0.35, 0.65, 1.0, 0.9], SU: [1.0, 0.35, 0.3, 0.9] };
+/* move preview (John, 21 Dec): which reachable hexes give a line of fire on an enemy you know about, and what you'd see from the picked hex */
+function inLine(u, h, e) {
+  const d = R.dist(h, e);
+  if (d > u.ty.range || d < (u.ty.min || 1)) return false;
+  return d <= 1 || R.los(h, e);
+}
+let lofCache = null;
+function lineOfFire(u) {
+  const key = [u.id, u.r, u.c, G.turn, [...seenUS].map((e) => e.id + ':' + e.r + ',' + e.c).join()].join('|');
+  if (lofCache && lofCache.key === key) return lofCache.set;
+  const set = new Set(), known = [...seenUS].filter((e) => e.alive);
+  if (!u.ty.indirect && (u.ty.at || u.ty.sa)) for (const [k] of S.reach.best) { const [r, c] = k.split(',').map(Number); if (known.some((e) => inLine(u, { r, c }, e))) set.add(k); }
+  lofCache = { key, set }; return set;
+}
+function shotsFrom(u, h) {                    // known enemies in line of fire from hex h, with the odds you'd get after the move
+  return [...seenUS].filter((e) => e.alive && inLine(u, h, e)).map((e) => ({ e, o: u.ty.still ? null : R.odds(u, e, h) }));
+}
 function refreshHighlights() {
   const list = [];
   if (S.look) { setHighlights(S.look); return; }
@@ -414,9 +431,11 @@ function refreshHighlights() {
   const u = S.sel;
   if (u && S.phase === 'player') {
     if (S.mode === 'move' && S.reach) {
-      for (const [k] of S.reach.best) { const [r, c] = k.split(',').map(Number); list.push({ r, c, col: [0.2, 0.55, 0.95, 0.42] }); }
+      const lof = lineOfFire(u);
+      for (const [k] of S.reach.best) { const [r, c] = k.split(',').map(Number); list.push({ r, c, col: lof.has(k) ? [1, 0.36, 0.06, 0.62] : [0.97, 0.97, 0.93, 0.5] }); }
       const t = S.target;
-      if (t) for (const p of t.path.slice(1)) list.push({ r: p.r, c: p.c, col: p === t.path[t.path.length - 1] ? [0.95, 0.7, 0.1, 0.85] : [0.9, 0.9, 0.9, 0.6] });
+      if (t) for (const e of shotsFrom(u, t).map((x) => x.e)) list.push({ r: e.r, c: e.c, col: [1, 0.2, 0.15, 0.95], ring: true });
+      if (t) for (const p of t.path.slice(1)) list.push({ r: p.r, c: p.c, col: p === t.path[t.path.length - 1] ? [0.25, 0.9, 0.35, 0.9] : [0.9, 0.9, 0.9, 0.6] });
     }
     if (S.mode === 'attack' && S.fire === 'smoke' && R.canSmoke(u)) { if (S.smokeAim) for (const h of HX.hexesWithin(S.smokeAim.r, S.smokeAim.c, 1)) list.push({ r: h.r, c: h.c, col: [0.95, 0.95, 0.95, 0.55] }); }
     else if (R.canAttack(u)) for (const e of seenUS) { const o = R.odds(u, e); if (o) list.push({ r: e.r, c: e.c, col: S.aim && S.aim.t === e ? [1, 0.25, 0.15, 0.9] : [1, 0.3, 0.2, 0.55] }); }
@@ -472,10 +491,14 @@ hudCss.textContent = `
 .objTag { z-index:1; position:fixed; left:0; top:0; pointer-events:none; font:800 11px/1 -apple-system,system-ui,sans-serif; letter-spacing:.05em; text-transform:uppercase; padding:5px 8px; border-radius:8px; color:#0e1a26; white-space:nowrap; box-shadow:0 1px 4px rgba(0,0,0,.5); }
 `;
 document.head.appendChild(hudCss);
-const neonCss = document.createElement('style'); neonCss.textContent = NEON_HUD_CSS; document.head.appendChild(neonCss);   // Neon's 1985 field-map look (neon/hud.css)
+const neonCss = document.createElement('style'); neonCss.textContent = NEON_HUD_CSS + `
+#gNext { position:fixed; left:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); min-height:48px; padding:0 16px; border-radius:3px; border:2px solid var(--af-olive-dk); background:var(--af-paper-hi); color:var(--af-ink); font:800 14px/1 -apple-system,system-ui,sans-serif; display:none; }
+#gCine { left:12px !important; right:auto !important; bottom:auto !important; top:calc(env(safe-area-inset-top,0px) + 66px) !important; min-height:34px !important; font-size:12px !important; padding:0 12px !important; }
+#gFast { left:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); }
+#stats { top:calc(env(safe-area-inset-top,0px) + 106px) !important; }`; document.head.appendChild(neonCss);   // Neon's 1985 field-map look (neon/hud.css)
 const mk = (tag, id, html) => { const e = document.createElement(tag); e.id = id; if (html) e.innerHTML = html; document.body.appendChild(e); return e; };
 const gTurn = mk('div', 'gTurn'), gObj = mk('div', 'gObj'), gCard = mk('div', 'gCard'), gEnd = mk('button', 'gEnd', 'End turn'), gBanner = mk('div', 'gBanner'),
-  gFast = mk('button', 'gFast', 'Fast ▸▸'), gUndo = mk('button', 'gUndo', '↶ Undo move'), gCine = mk('button', 'gCine', 'Battle cam');
+  gFast = mk('button', 'gFast', 'Fast ▸▸'), gUndo = mk('button', 'gUndo', '↶ Undo move'), gNext = mk('button', 'gNext', 'Next unit ▸'), gCine = mk('button', 'gCine', 'Battle cam');
 tags.length = 0;
 gCard.innerHTML = `<div class="hd"></div><div class="l2"></div><div class="l3"></div>
 <div class="cmds"><button data-c="move">Move</button><button data-c="attack">Attack</button><button data-c="dig">Dig in</button><button data-c="rest">Rest</button></div>
@@ -488,6 +511,14 @@ gFast.addEventListener('click', () => { fast = !fast; gFast.classList.toggle('on
 gCine.classList.toggle('on', cinema);
 gCine.addEventListener('click', () => { cinema = !cinema; gCine.classList.toggle('on', cinema); try { localStorage.setItem('af-cine', cinema ? '1' : '0'); } catch (e) {} });
 gUndo.addEventListener('click', () => doUndo());
+/* Next unit (John, 21 Dec): jump to the next of your units that can still act */
+gNext.addEventListener('click', () => {
+  if (S.phase !== 'player' || S.busy) return;
+  const ready = R.alive('US').filter((u) => !u.done);
+  if (!ready.length) { banner('All units have acted', 'Tap End turn'); return; }
+  const i = S.sel ? ready.indexOf(S.sel) : -1, u = ready[(i + 1) % ready.length];
+  const v = V(u); flyTo({ tx: v.x, tz: v.z + 8, dist: Math.min(cam.dist, 90) }, 0.6); select(u);
+});
 const spd = () => SPEED * (fast ? 3 : 1);
 function clock() { const m = 6 * 60 + (G.turn - 1) * 3, hh = String(Math.floor(m / 60)).padStart(2, '0'), mm = String(m % 60).padStart(2, '0'); return `${hh}:${mm}`; }
 function hud() {
@@ -502,6 +533,8 @@ function hud() {
   } else gObj.innerHTML = G.objectives.map((o) => `<div><i style="background:${o.owner === 'US' ? '#5fa6ff' : '#ff5a4d'}"></i>${o.name} · ${o.pts}</div>`).join('');
   gEnd.disabled = S.phase !== 'player' || S.busy;
   gUndo.style.display = S.undo && S.phase === 'player' && !S.busy ? 'block' : 'none';
+  const nReady = G ? R.alive('US').filter((x) => !x.done).length : 0;
+  gNext.style.display = S.phase === 'player' ? 'block' : 'none'; gNext.textContent = nReady ? `Next unit ▸ (${nReady})` : 'All done';
   const u = S.sel;
   if (!u || S.phase !== 'player') { gCard.style.display = 'none'; return; }
   gCard.style.display = 'block';
@@ -530,9 +563,15 @@ function hud() {
   if (!mine) l3 = `Enemy unit. Weak to: ${cls.weak.toLowerCase()}.`;
   else if (S.mode === 'attack' && S.fire === 'smoke' && R.canSmoke(u)) l3 = S.smokeAim ? 'Tap the same hex again to drop smoke (hides 7 hexes until the end of next turn).' : 'Tap any hex in range to place a smoke screen.';
   else if (S.aim) { const o = S.aim.o; l3 = `Hit chance ${Math.round(o.p * 100)}% · ${o.dmg ? o.dmg + ' damage if it hits' : 'only suppresses (too much armour)'} · tap target again to fire<br><span style="color:var(--ink-dim);font-size:11px">${o.why.join(' · ')}</span>`; }
-  else if (S.target) l3 = 'Tap the gold hex again to drive there.';
+  else if (S.target) {
+    const sh = shotsFrom(u, S.target);
+    const best = sh.filter((x) => x.o).sort((a, b) => b.o.p - a.o.p);
+    l3 = 'Tap the green hex again to drive there.' + (sh.length
+      ? `<br><span style="font-size:12px">From there: ${u.ty.still ? `in sight of ${sh.length} known enem${sh.length > 1 ? 'ies' : 'y'} (missiles fire next turn)` : best.length ? `a shot at ${best.slice(0, 3).map((x) => `${x.e.ty.short} ${Math.round(x.o.p * 100)}%`).join(', ')}` : `in sight of ${sh.length}, out of reach this turn`} (red rings).</span>`
+      : '<br><span style="font-size:12px">From there: no known enemy in line of fire.</span>');
+  }
   else if (u.done) l3 = 'This unit has finished its turn.';
-  else if (S.mode === 'move' && !u.moved) l3 = 'Tap a blue hex to move' + (R.canAttack(u) ? ', or a red hex to attack.' : '.') + ' Hold a unit to see what it can see.';
+  else if (S.mode === 'move' && !u.moved) l3 = 'Tap a white hex to move' + (R.canAttack(u) ? ', or a red hex to attack' : '') + '. <b style="color:#c0661a">Orange</b> hexes give you a line of fire on a known enemy.';
   else if (R.canAttack(u)) l3 = [...seenUS].some((e) => R.odds(u, e)) ? 'Tap a red hex to attack.' : 'No enemy in sight and range.';
   cL3.innerHTML = l3;
 }
@@ -585,24 +624,28 @@ function aimTurret(v, x, z) {                // turn the turret (or the whole ve
   if (v.turret) { const rel = face - v.yaw; v.tYawGoal = Math.atan2(Math.sin(rel), Math.cos(rel)); }
   else { v.yaw = face; placeVis(v); }
 }
-function swoop(a, b) {                       // battle camera: drop low and side-on to the line of fire
+/* battle camera (John, 21 Dec: "it just stops between the two units"): first look over the shooter's shoulder toward
+   the target, then cut to the target as the round flies, so you see both the shot and the hit */
+function battleYaw(a, b) { const y = Math.atan2(a.z - b.z, a.x - b.x); return cam.yaw + Math.atan2(Math.sin(y - cam.yaw), Math.cos(y - cam.yaw)); }
+function camOnShooter(a, b) {
   if (!cinema) return null;
   const save = { yaw: cam.yaw, pitchOff: cam.pitchOff, dist: cam.dist, tx: cam.tx, tz: cam.tz };
-  const ang = Math.atan2(b.z - a.z, b.x - a.x), d = Math.hypot(b.x - a.x, b.z - a.z);
-  let yaw = ang + Math.PI / 2; const alt = ang - Math.PI / 2;
-  const dif = (x) => Math.abs(Math.atan2(Math.sin(x - cam.yaw), Math.cos(x - cam.yaw)));
-  if (dif(alt) < dif(yaw)) yaw = alt;
-  yaw = cam.yaw + Math.atan2(Math.sin(yaw - cam.yaw), Math.cos(yaw - cam.yaw));
-  flyTo({ tx: (a.x * 0.6 + b.x * 0.4), tz: (a.z * 0.6 + b.z * 0.4), dist: Math.max(40, Math.min(95, d * 1.15)), yaw, pitchOff: 0.12 }, 0.9 / Math.min(2, spd()));
+  const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / d, uz = (b.z - a.z) / d, ahead = Math.min(9, d * 0.3);
+  flyTo({ tx: a.x + ux * ahead, tz: a.z + uz * ahead, dist: 24, yaw: battleYaw(a, b), pitchOff: 0.1 }, 0.8 / Math.min(2, spd()));
   return save;
+}
+function camOnTarget(a, b, dur) {
+  const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / d, uz = (b.z - a.z) / d;
+  flyTo({ tx: b.x - ux * 3, tz: b.z - uz * 3, dist: 24, yaw: battleYaw(a, b), pitchOff: 0.14 }, dur);
 }
 async function doFire(att, tgt) {
   S.busy = true; hud();
   const a = V(att), b = V(tgt);
   a.forceShow = true; b.forceShow = true; refreshFog();
   const visible = (att.side === 'US' || seenUS.has(att)) || tgt.side === 'US' || seenUS.has(tgt);
-  const save = visible ? swoop(a, b) : null;
-  if (save) await wait(950);
+  const save = visible ? camOnShooter(a, b) : null;
+  if (save) a.sp.visible = false;                // the shooter's own badge would fill the over-the-shoulder view
+  if (save) await wait(900);
   aimTurret(a, b.x, b.z);
   await wait(380);
   const res = R.attack(att, tgt);
@@ -616,8 +659,9 @@ async function doFire(att, tgt) {
     if (!att.ty.missile && !att.ty.indirect) a.shake = 0.25;
   }
   if (res.ambush && a.group.visible) floatText(a.x, height(a.x, a.z) + 4, a.z, 'Ambush!', 'amb');
-  if (att.ty.indirect) { await wait(450); await shot(pa, pb, 'shell', att.side); }
-  else await shot(pa, pb, att.ty.missile ? 'missile' : 'gun', att.side);
+  const far = Math.hypot(b.x - a.x, b.z - a.z) > 30;           // close shots already fit in one view
+  if (att.ty.indirect) { await wait(450); if (save) camOnTarget(a, b, 0.5 / Math.min(2, spd())); await shot(pa, pb, 'shell', att.side); }
+  else { const fl = shot(pa, pb, att.ty.missile ? 'missile' : 'gun', att.side); if (save && far) { await wait(140); camOnTarget(a, b, (att.ty.missile ? 0.9 : 0.5) / Math.min(2, spd())); } await fl; }
   blast(pb, res.killed || (res.hit && res.dmg >= 2), att.ty.indirect ? 'shell' : 'gun');
   if (res.hit && b.group.visible) b.shake = 0.4;
   const txt = res.killed ? 'Destroyed' : res.hit ? (res.dmg ? `-${res.dmg}` : 'Shaken') : 'Miss';
@@ -628,6 +672,7 @@ async function doFire(att, tgt) {
   a.forceShow = false; b.forceShow = false;
   refreshFog();
   await wait(save ? 900 : 350);
+  a.sp.visible = true;
   if (save) { flyTo(save, 0.9 / Math.min(2, spd())); await wait(500); }
   S.busy = false;
   return res;
@@ -886,7 +931,7 @@ function startGame(mId, diff, showBrief) {
 
 window.__lt.setGrid(false);
 window.__lt.camera = camera; window.__lt.hl = hlMesh;
-window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel };
+window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud };
 hud();
 if (params.has('m') || AUTO) startGame(+(params.get('m') || 1), params.get('d') || 'normal', params.has('brief'));
 else menu();
