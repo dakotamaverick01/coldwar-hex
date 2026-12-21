@@ -776,16 +776,16 @@ export function buildModelGeoHi(THREE, Kit, type, side, PAL) {
         const ch = digits[idx];
         const segs = DIGIT_SEGS[ch];
         if (!segs) continue;
-        const cx = xCenter + (idx - 1) * gap * (sgn > 0 ? -1 : 1);
+        const cx = xCenter + (idx - 1) * gap * (sgn > 0 ? 1 : -1);
         const hw = charW / 2, hh = charH / 2;
         for (const s of segs) {
           if (s === 0) Tt.box(charW, t, 0.012, p.mark, cx, yCenter + hh, z);
           else if (s === 1) Tt.box(charW, t, 0.012, p.mark, cx, yCenter, z);
           else if (s === 2) Tt.box(charW, t, 0.012, p.mark, cx, yCenter - hh, z);
-          else if (s === 3) Tt.box(t, hh, 0.012, p.mark, cx + (sgn > 0 ? hw : -hw), yCenter + hh / 2, z);
-          else if (s === 4) Tt.box(t, hh, 0.012, p.mark, cx + (sgn > 0 ? -hw : hw), yCenter + hh / 2, z);
-          else if (s === 5) Tt.box(t, hh, 0.012, p.mark, cx + (sgn > 0 ? hw : -hw), yCenter - hh / 2, z);
-          else if (s === 6) Tt.box(t, hh, 0.012, p.mark, cx + (sgn > 0 ? -hw : hw), yCenter - hh / 2, z);
+          else if (s === 3) Tt.box(t, hh, 0.012, p.mark, cx + (sgn > 0 ? -hw : hw), yCenter + hh / 2, z);
+          else if (s === 4) Tt.box(t, hh, 0.012, p.mark, cx + (sgn > 0 ? hw : -hw), yCenter + hh / 2, z);
+          else if (s === 5) Tt.box(t, hh, 0.012, p.mark, cx + (sgn > 0 ? -hw : hw), yCenter - hh / 2, z);
+          else if (s === 6) Tt.box(t, hh, 0.012, p.mark, cx + (sgn > 0 ? hw : -hw), yCenter - hh / 2, z);
         }
       }
     }

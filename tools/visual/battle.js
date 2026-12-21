@@ -48,6 +48,7 @@ function trackMark(v) {          // two strips behind a moving vehicle
 }
 function trackUndo(v) { if (v.trkFrom === undefined) return; for (let n = v.trkFrom; n < TRK.n; n++) { const q = n % TRK.quads; for (let k = q * 4; k < q * 4 + 4; k++) TRK.D.setXYZW(k, 0, 0, 0, 0); TRK.touch(q); } TRK.n = v.trkFrom; v.trkLast = null; }
 function onImpact(p, res, tgt, cine) {
+  U.uGnd.value.set(p.x, height(p.x, p.z), p.z);
   const dry = riverDist(p.x, p.z) > 1.6;
   if (res.killed) { if (dry) crater(p.x, p.z, 3.4, 2); FXS.shake = 0.55; FXS.flash = 1; if (cine) { FXS.slowUntil = performance.now() + 1250 / Math.min(2, spd()); FXS.dofGoal = 0.85; } }
   else if (!res.hit) { if (dry) crater(p.x, p.z, 1.5 + Math.random() * 0.5, 1); FXS.shake = 0.18; }
@@ -65,16 +66,25 @@ function battleTick(dt, rawDt) {
   for (let i = FXS.tosses.length - 1; i >= 0; i--) { const o = FXS.tosses[i], t = o.t; o.vy -= 11 * dt; t.position.x += o.vx * dt; t.position.z += o.vz * dt; t.position.y += o.vy * dt; t.rotation.x += o.rx * dt; t.rotation.z += o.rz * dt; t.rotation.y += o.yaw * dt;
     if (t.position.y < 0.28 && o.vy < 0) { t.position.y = 0.28; t.rotation.x = Math.PI + 0.25; t.rotation.z = 0.2; FXS.tosses.splice(i, 1); const p = t.getWorldPosition(new THREE.Vector3()); NFX.dust(p, { x: 1, y: 0, z: 0 }); FXS.shake = Math.max(FXS.shake, 0.15); } }
 }
-function battleCamera() { if (FXS.shake > 0.01) { const k = FXS.shake * Math.min(0.5, cam.dist * 0.012), t = performance.now() * 0.001; camera.position.x += Math.sin(t * 71) * k; camera.position.y += Math.sin(t * 83 + 1) * k * 0.7; camera.position.z += Math.sin(t * 67 + 2) * k; } }
+const _cut = new THREE.Vector3();
+function battleCut(rawDt) {        // where the battle camera's subject sits on screen, for thinning the trees in front of it
+  const f = FXS.focus; FXS.cut = (FXS.cut || 0) + ((FXS.cine && f ? 1 : 0) - (FXS.cut || 0)) * Math.min(1, rawDt * 7); const u = U.uCut.value; if (!f || FXS.cut < 0.02) { u.w = 0; return; }
+  camera.updateMatrixWorld(); _cut.set(f.x, height(f.x, f.z) + 0.9, f.z).applyMatrix4(camera.matrixWorldInverse); const d = -_cut.z; if (d < 1) { u.w = 0; return; }
+  _cut.applyMatrix4(camera.projectionMatrix); const s = renderer.getDrawingBufferSize(new THREE.Vector2());
+  u.set((_cut.x * 0.5 + 0.5) * s.x, (_cut.y * 0.5 + 0.5) * s.y, d - 1.4, 3.1 * camera.projectionMatrix.elements[5] * s.y * 0.5 / d * FXS.cut);
+}
+function battleCamera() { if (FXS.shake > 0.01) { const k = FXS.shake * Math.min(0.5, cam.dist * 0.012), t = performance.now() * 0.001; camera.position.x += Math.sin(t * 71) * k; camera.position.y += Math.sin(t * 83 + 1) * k * 0.7; camera.position.z += Math.sin(t * 67 + 2) * k; } battleCut(0.016); }
 
 /* pick the side with the clearest view: fewest trees, houses and hills between the camera and the subject */
 function clearYaw(tx, tz, dist, base, offs) {
+  const others = [...vis.values()].filter((v) => v.group.visible && Math.hypot(v.x - tx, v.z - tz) > 1.5 && Math.hypot(v.x - tx, v.z - tz) < dist + 6);
   const D = dist * cur.distMul, ph = Math.max(0.1, autoPitch(dist)), ty = height(tx, tz) + 0.9; let best = base, bs = 1e9;
   for (const off of offs) {
     const y = base + off, ux = Math.cos(y), uz = Math.sin(y); let s = Math.abs(off) * 0.8;
     const seen = new Set();
     for (let d = 1.6; d < D; d += 0.7) {
       const x = tx + ux * d, z = tz + uz * d, ly = ty + Math.tan(ph) * d; if (height(x, z) + 0.2 > ly) s += 3;
+      for (const v of others) if (!seen.has(v) && Math.hypot(v.x - x, v.z - z) < 2.6 + d * 0.06 && ly < height(v.x, v.z) + 3) { seen.add(v); s += 5; }
       if (nearLot(x, z, 0.1) && ly < height(x, z) + 2.2) s += 2;
       const cx = Math.floor(x / LOD_CELL), cz = Math.floor(z / LOD_CELL);
       for (const r of lodBuckets.get(cx + ',' + cz) || []) if (!seen.has(r) && Math.hypot(r.x - x, r.z - z) < 0.9 && height(r.x, r.z) + 1.9 > ly) { seen.add(r); s += d < 5 ? 1.6 : 1; }

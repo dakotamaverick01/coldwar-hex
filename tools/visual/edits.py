@@ -9,7 +9,7 @@ rep("exposure: 0.96, sat: 1.12, contrast: 1.12, vig: 0.16, bloom: 0.06, bloomThr
 rep("lift: [0.008, 0.008, 0.012], gain: [1.03, 1.0, 0.96]", "lift: [0.006, 0.010, 0.020], gain: [1.03, 1.0, 0.95]")
 
 for v in ('y0', 'y1'): rep("exp(-b*clamp(%s, -6.0, 40.0))" % v, "exp(-b*clamp(%s, -1.2, 40.0))" % v)   # low ground was drowning in grey fog
-rep("pow(dist/470.0, 4.0)", "pow(dist/680.0, 4.0)"); rep("max(dist - 90.0, 0.0)", "max(dist - 150.0, 0.0)")
+rep("pow(dist/470.0, 4.0)", "pow(dist/680.0, 4.0) + 5.0 * smoothstep(330.0, 600.0, max(abs(wp.x), abs(wp.z)))"); rep("max(dist - 90.0, 0.0)", "max(dist - 150.0, 0.0)")
 # ---------- 2. sky with real cloud shapes ----------
 rep("c = mix(fogColAt(rd), c, smoothstep(-0.02, 0.22, rd.y));", """
         c = mix(fogColAt(rd), c, smoothstep(-0.02, 0.10, rd.y));
@@ -133,12 +133,12 @@ rep("  downMat.uniforms.tSrc.value = rtScene.texture; fsPass(downMat, rtA);", ""
 rep("</style>\n</head>", "  #stats { display:none !important; }\n  .objTag { background:rgba(18,24,20,.62) !important; color:#f3ead0 !important; font-size:10px !important; padding:5px 8px 5px 7px !important; border-radius:3px !important; border-left:3px solid var(--oc,#6fb1ff); box-shadow:none !important; }\n</style>\n</head>")
 rep("t.el.textContent = `${t.o.name} · ${k === 'US' ? 'yours' : 'Soviet'}`;", "t.el.textContent = t.o.name; t.el.style.setProperty('--oc', k === 'US' ? '#6fb1ff' : '#ff6a55');")
 rep("x.fillStyle = 'rgba(15,20,24,0.88)'; x.beginPath(); x.roundRect(146, 22, 106, 68, 12); x.fill();", "x.shadowColor = '#000'; x.shadowBlur = 5; x.fillStyle = '#fff';")
-rep("x.textAlign = 'center'; x.textBaseline = 'middle';\n    x.fillText(u.ty.short, 199, 46);", "x.textAlign = 'left'; x.textBaseline = 'middle';\n    x.fillText(u.ty.short, 134, 50); x.shadowBlur = 0;")
+rep("x.textAlign = 'center'; x.textBaseline = 'middle';\n    x.fillText(u.ty.short, 199, 46);", "x.textAlign = 'left'; x.textBaseline = 'middle';\n    x.lineWidth = 7; x.lineJoin = 'round'; x.strokeStyle = 'rgba(12,18,22,.85)'; x.strokeText(u.ty.short, 134, 50); x.fillText(u.ty.short, 134, 50); x.shadowBlur = 0;")
 rep("x.fillText(st.trim(), 199, 74);", "x.textAlign = 'left'; x.fillText(st.trim(), 134, 78);")
 rep("const bw = Math.max(1.5, Math.min(5, cam.dist * 0.034));", "const bw = Math.max(0.9, Math.min(4.2, cam.dist * 0.029));")
 # ---------- 9. camouflage painted per pixel with crisp edges, dust on the lower hull ----------
-rep("  const eps = 0.04;\n  const tmp = new THREE.Color();", "  const eps = 0.04;\n  const tmp = new THREE.Color(), aC = new Float32Array(pos.count); aC.fill(isTurret ? 0.25 : 0); geo.setAttribute('aCamo', new THREE.BufferAttribute(aC, 1));")
-rep("        r = Math.min(1, tmp.r * lift);\n        g = Math.min(1, tmp.g * lift);\n        b = Math.min(1, tmp.b * lift);", "        r = g = b = Math.min(1, 0.93 * lift); aC[i] = (scheme === 'carc' ? 1 : 2) + (isTurret ? 0.25 : 0);")
+rep("  const eps = 0.04;\n  const tmp = new THREE.Color();", "  const eps = 0.04;\n  const tmp = new THREE.Color(), aC = new Float32Array(pos.count); aC.fill(isTurret ? 0.25 : 0); geo.setAttribute('aCamo', new THREE.BufferAttribute(aC, 1));", 2)
+rep("        r = Math.min(1, tmp.r * lift);\n        g = Math.min(1, tmp.g * lift);\n        b = Math.min(1, tmp.b * lift);", "        r = g = b = Math.min(1, 0.93 * lift); aC[i] = (scheme === 'carc' ? 1 : 2) + (isTurret ? 0.25 : 0);", 2)
 rep("${opt.tuft ? 'uniform float uTuftFar;' : ''}`)", "${opt.tuft ? 'uniform float uTuftFar;' : ''}\n        ${opt.unit ? 'attribute float aCamo; varying float vCamo; varying vec3 vOP;' : ''}`)")
 rep("${opt.ground ? 'vKind = aKind;' : ''}", "${opt.ground ? 'vKind = aKind;' : ''}\n        ${opt.unit ? 'vCamo = aCamo; vOP = position;' : ''}")
 rep("${opt.wind ? 'varying float vTH;' : ''}\n        ${opt.wet ? 'varying", "${opt.unit ? 'varying float vCamo; varying vec3 vOP;' : ''}\n        ${opt.wind ? 'varying float vTH;' : ''}\n        ${opt.wet ? 'varying")
@@ -162,13 +162,13 @@ rep("  updateCamera(dt);\n  gameTick(dt);", "  updateCamera(rawDt); battleCamera
 rep("(window.__battle ? 0.85 : 0)", "FXS.dof")
 rep("dist: 24, yaw: battleYaw(a, b), pitchOff: 0.1 }", "dist: 17, yaw: clearYaw(a.x, a.z, 17, battleYaw(a, b), [0, 0.22, -0.22, 0.45, -0.45]), pitchOff: 0.0 }")
 rep("flyTo({ tx: b.x - ux * 3, tz: b.z - uz * 3, dist: 24, yaw: battleYaw(a, b), pitchOff: 0.14 }", "flyTo({ tx: b.x, tz: b.z, dist: 15, yaw: clearYaw(b.x, b.z, 15, battleYaw(a, b), [0.5, -0.5, 0.15, 0.9, -0.9, 1.4, -1.4, 2.1, -2.1]), pitchOff: 0.02 }")
-rep("  if (!cinema) return null;\n", "  if (!cinema) return null;\n  camGoal = null; FXS.cine = true;      // stop the map camera from pulling the view back to the last unit that moved\n")
+rep("  if (!cinema) return null;\n", "  if (!cinema) return null;\n  camGoal = null; FXS.cine = true; FXS.focus = a;      // stop the map camera from pulling the view back to the last unit that moved\n")
 rep("  if (save) { flyTo(save,", "  FXS.cine = false; if (save) { camGoal = null; flyTo(save,")
 rep("    v.sp.material.opacity = idle ? 0.5 : 1;", "    v.sp.material.opacity = FXS.cine ? 0 : idle ? 0.5 : 1;")
 rep("Math.abs(p.y) > 1.05 || S.look)", "Math.abs(p.y) > 1.05 || S.look || FXS.cine)")
 rep("  tickObjTags();\n  const bw", "  tickObjTags(); hlMesh.visible = !FXS.cine;\n  const bw")
 rep("const FADE_S = 0.7;", "const FADE_S = 0.3;")
-rep("  NFX.impact(pb, res.killed ? 'kill' : res.hit ? 'hit' : 'miss');", "  NFX.impact(pb, res.killed ? 'kill' : res.hit ? 'hit' : 'miss'); onImpact(pb, res, b, !!save);")
+rep("  NFX.impact(pb, res.killed ? 'kill' : res.hit ? 'hit' : 'miss');", "  const pk = pb.clone(); if (save && res.killed) { const o = Math.hypot(camera.position.x - pb.x, camera.position.z - pb.z) || 1; pk.x += (camera.position.x - pb.x) / o * 2; pk.z += (camera.position.z - pb.z) / o * 2; }   // the fireball wraps the near side instead of slicing through the hull\n  NFX.impact(pk, res.killed ? 'kill' : res.hit ? 'hit' : 'miss'); onImpact(pb, res, b, !!save);")
 rep("  await wait(save ? 900 : 350);", "  await wait(save ? (res.killed ? 2600 : 900) : 350); FXS.dofGoal = 0;")
 rep("  v.wreck = true;\n", "  v.wreck = true; tossTurret(v);\n")
 rep("      else placeVis(v);\n", "      else placeVis(v);\n      if (v.group.visible) trackMark(v);\n")
@@ -182,7 +182,7 @@ rep("  uGQ:       { value: 1 },", "  uGQ:       { value: 1 },\n  uCover:    { va
 rep("float d = smoothstep(0.42, 0.62, f)", "float d = smoothstep(0.42 - uCover, 0.62 - uCover * 0.6, f)")
 rep("uniform vec3 uZenith; uniform vec3 uHorizon; varying vec3 vDir;", "uniform vec3 uZenith; uniform vec3 uHorizon; uniform float uCover, uRainy; varying vec3 vDir;")
 rep("vec3 cc = mix(vec3(0.46, 0.53, 0.66), vec3(1.22, 1.10, 0.94), lit)", "vec3 cc = mix(mix(uHorizon * 0.62 + vec3(0.02, 0.03, 0.08), uSunCol * 0.32 + uHorizon * 0.42, lit), mix(uZenith * 0.95, uHorizon * 1.12, lit * 0.8), uRainy)")
-rep("      c = mix(c, wc, inW * det2);", "      c = mix(c, wc, inW * det2);\n      if (!door) totalEmissiveRadiance += vec3(1.5, 0.78, 0.28) * uDusk * inner * inW * (1.0 - clamp(mull, 0.0, 1.0)) * step(0.45, lt_hash(vec2(i + floor(sb), floor(len * 7.0))));")
+rep("      c = mix(c, wc, inW * det2);", "      c = mix(c, wc, inW * det2);\n      if (!door) totalEmissiveRadiance += vec3(3.2, 1.6, 0.5) * uDusk * inner * inW * (1.0 - clamp(mull, 0.0, 1.0)) * step(0.45, lt_hash(vec2(i + floor(sb), floor(len * 7.0))));")
 rep("    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\\nvarying vec2 vBUv;", "    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\\nuniform float uDusk; varying vec2 vBUv;")
 rep("  gG = vec2(0.0)", "  gG = vec2(0.0)") if False else None
 rep("  // fine grain, only up close where it can be seen without shimmer", "  base *= 1.0 - 0.30 * uRainy;\n  // fine grain, only up close where it can be seen without shimmer")
@@ -200,3 +200,37 @@ rep("  const dt = Math.min(0.1, (now - lastT) / 1000);", "  let dt = Math.min(0.
 # ---------- 13. earthworks: a thrown-up bank of soil, high in front, open at the back ----------
 rep("const bermGeo = (() => { const g = new THREE.TorusGeometry(1.75, 0.42, 5, 18); g.rotateX(Math.PI / 2); g.scale(1.25, 0.55, 0.95); return g; })();", open('tools/visual/berm.js').read())
 rep("const bermMat = patch(new THREE.MeshStandardMaterial({ color: 0x5b4a33, roughness: 1 }));", "const bermMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));")
+
+# ---------- 14. close-up vehicle models (neon/vehicles_hi.js) when the camera is near ----------
+rep("  const c = MODEL_CACHE.get(key);\n  const hull = new THREE.Mesh(c.hull, UMV);", """  const c = MODEL_CACHE.get(key);
+  if (c.hi === undefined) { c.hi = NEON_VEH_HI.buildModelGeoHi(THREE, Kit, type, side, PAL); for (const g of c.hi ? [c.hi.hull, c.hi.turret] : []) if (g && !g.attributes.aCamo) g.setAttribute('aCamo', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); }
+  const hull = new THREE.Mesh(c.hull, UMV); hull.userData.lod = c;""")
+rep("    v.sp.scale.set(bw * 1.9,", """    const lod = v.hull.userData.lod;
+    if (lod && lod.hi) { const d = camera.position.distanceTo(v.group.position), near = d < (v.near ? 40 : 36); if (near !== !!v.near) { v.near = near; const s = near ? lod.hi : lod; v.hull.geometry = s.hull; if (v.turret) v.turret.geometry = s.turret; } }
+    v.sp.scale.set(bw * 1.9,""")
+
+# ---------- 15. burnt-out wrecks: soot, rust and ash instead of flat black ----------
+rep("const UMW = patch(new THREE.MeshStandardMaterial({ color: 0x1d1b18, roughness: 1 }));", """const UMW = (() => { const m = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), { wreck: true }), prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, rr) => { prev(sh, rr); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    { vec3 gn = normalize(cross(dFdx(vWPos), dFdy(vWPos))); float n1 = lt_noise(vWPos.xz * 2.3 + vWPos.y * 2.9), n2 = lt_noise(vWPos.xz * 7.0 - vWPos.y * 6.0), lum = dot(diffuseColor.rgb, vec3(0.33));
+      vec3 burnt = mix(vec3(0.030, 0.027, 0.025), vec3(0.120, 0.062, 0.034), smoothstep(0.45, 0.75, n1 * 0.7 + n2 * 0.3));
+      burnt = mix(burnt, vec3(0.21, 0.20, 0.185), smoothstep(0.55, 0.95, gn.y) * smoothstep(0.35, 0.8, n2 * 0.6 + n1 * 0.4) * 0.8);
+      diffuseColor.rgb = burnt * (1.1 + 6.0 * min(lum, 0.10)); }`); };
+  return m; })();""")
+
+# ---------- 16. trees between the battle camera and its subject thin out ----------
+rep("  uTuftFar:  { value: 26 },", "  uTuftFar:  { value: 26 },\n  uGnd:      { value: new THREE.Vector3(0, -99, 0) },   // where the last round landed\n  uCut:      { value: new THREE.Vector4(0, 0, 0, 0) },   // subject on screen (pixels), its depth, radius in pixels")
+rep("varying float vFade;\\nfloat lt_ign(", "varying float vFade; uniform vec4 uCut;\\nfloat lt_ign(")
+rep("'if (lt_ign(gl_FragCoord.xy) > vFade) discard;'));", """'if (lt_ign(gl_FragCoord.xy) > vFade) discard;') + `
+      #ifndef DEPTH_PACKING
+        if (uCut.w > 1.0 && 1.0 / gl_FragCoord.w < uCut.z) { vec2 cd = (gl_FragCoord.xy - uCut.xy) / uCut.w; cd.y *= cd.y < 0.0 ? 0.36 : 1.2; if (lt_ign(gl_FragCoord.xy + 17.0) > smoothstep(0.75, 1.5, length(cd))) discard; }
+      #endif`);""")
+rep("    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\\nattribute float aFade;", "    sh.uniforms.uCut = U.uCut;\n    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\\nattribute float aFade;")
+rep("function camOnTarget(a, b, dur) {\n", "function camOnTarget(a, b, dur) {\n  FXS.focus = b;\n")
+
+# ---------- 17. battle camera always cuts to the target; fireballs melt into the ground instead of being sliced by it ----------
+rep("const far = Math.hypot(b.x - a.x, b.z - a.z) > 30; ", "const far = Math.hypot(b.x - a.x, b.z - a.z) > 6; ")
+rep("      varying float vAlpha;\n      void main() {\n        float sz = aParams.x;", "      varying float vAlpha; varying vec4 vWS;\n      void main() {\n        float sz = aParams.x;")
+rep("        gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);\n        // Atlas", "        vWS = vec4(worldPos, sz); gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);\n        // Atlas")
+rep("      varying float vAlpha;\n      void main() {\n        vec4 tex = texture2D(uMap, vUv);\n        float a = tex.a * vAlpha;", "      varying float vAlpha; varying vec4 vWS; uniform vec3 uGnd;\n      void main() {\n        vec4 tex = texture2D(uMap, vUv);\n        float a = tex.a * vAlpha;\n        if (vWS.w > 1.6 && distance(vWS.xz, uGnd.xz) < 14.0) a *= smoothstep(-0.1, 1.3, vWS.y - uGnd.y);")
+rep("      uMap: { value: atlas },", "      uMap: { value: atlas }, uGnd: U.uGnd,")
