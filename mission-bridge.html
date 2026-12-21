@@ -10730,7 +10730,10 @@ gNext.addEventListener('click', () => {
   const i = S.sel ? ready.indexOf(S.sel) : -1, u = ready[(i + 1) % ready.length];
   const v = V(u); flyTo({ tx: v.x, tz: v.z + 8, dist: Math.min(cam.dist, 90) }, 0.6); select(u);
 });
-const spd = () => SPEED * (fast ? 3 : 1);
+/* pace of the Soviet turn: with 40 platoons on the map only the big moments get the battle camera (the first three fights, then
+   up to three more that could really hurt); drives and small fights play quicker on the map */
+let cineLeft = 0, extraLeft = 0, quick = false;
+const spd = () => SPEED * (fast ? 3 : 1) * (S.phase === 'enemy' && (quick || !FXS.cine) ? 1.7 : 1);
 function clock() { const m = (MISSION_LOOK[G.mission ? G.mission.id : S.mId] || MISSION_LOOK[1]).t + (G.turn - 1) * 3, hh = String(Math.floor(m / 60)).padStart(2, '0'), mm = String(m % 60).padStart(2, '0'); return `${hh}:${mm}`; }
 function hud() {
   const playing = S.phase === 'player' || S.phase === 'enemy' || S.phase === 'over';
@@ -10991,7 +10994,9 @@ async function doFire(att, tgt, react) {
   const a = V(att), b = V(tgt), sm = Math.min(2, spd());
   a.forceShow = true; b.forceShow = true; refreshFog();
   const visible = (att.side === 'US' || seenUS.has(att)) || tgt.side === 'US' || seenUS.has(tgt);
-  const save = visible ? camOnShooter(a, b) : null;
+  let show = visible;
+  if (S.phase === 'enemy' && cinema) { const o = R.odds(att, tgt, null, react); if (cineLeft > 0) cineLeft--; else if (extraLeft > 0 && o && o.ev >= 1.1) extraLeft--; else show = false; quick = !show; if (quick && visible) glideTo(b.x, b.z); }
+  const save = show ? camOnShooter(a, b) : null;
   if (save) { a.sp.visible = false; await wait(900); }                // the shooter's own badge would fill the over-the-shoulder view
   aimTurret(a, b.x, b.z);
   await wait(380);
@@ -11008,7 +11013,7 @@ async function doFire(att, tgt, react) {
   refreshFog();
   a.sp.visible = !a.wreck; b.sp.visible = !b.wreck;
   FXS.cine = false; if (save) { camGoal = null; flyTo(save, 0.9 / sm); await wait(500); }
-  S.busy = false;
+  S.busy = false; quick = false;
   return res;
 }
 /* drive a path hex by hex: enemies who did not fire in their own turn shoot when they get a good view (overwatch).
@@ -11183,7 +11188,7 @@ function afterAction() { refreshHighlights(); hud(); if (G.over) finish(); }
 /* ---- turns ---- */
 gEnd.addEventListener('click', () => { if (S.phase === 'player' && !S.busy) endPlayerTurn(); });
 async function endPlayerTurn() {
-  S.phase = 'enemy'; S.undo = null; select(null); hud(); gFast.style.display = 'block'; gCine.style.display = 'none';
+  S.phase = 'enemy'; cineLeft = 3; extraLeft = 3; S.undo = null; select(null); hud(); gFast.style.display = 'block'; gCine.style.display = 'none';
   R.endSide();                                         // US -> SU
   refreshSmokeVis();
   if (G.over) return finish();
@@ -11251,7 +11256,7 @@ async function runSide(side) {               // the computer plays one side, one
       R.remember(side);
     }
     hud(); refreshHighlights();
-    if (showMe || seenUS.has(u)) await wait(220);
+    if (showMe || seenUS.has(u)) await wait(120);
   }
 }
 let camGoal = null;

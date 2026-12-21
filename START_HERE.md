@@ -174,5 +174,13 @@ Measured (software browser): about 720,000 triangles and 82 draw calls per frame
 - Each unit is a platoon: `n` in TYPES = vehicles, `hp` = vehicles still running, each fires (`attack` in tools/game_rules.js). Return fire (`canReturn`), overwatch (`watchers`, `advance` headless, `drive` on the page), facing and side/rear armor (`aspect`, `faceEnemies`).
 - On the page: `v.mem` = running vehicles with their own places (`slotAt`, `pathAt`); `loseVehicle` leaves a burning wreck; `volley` + `doFire` play the exchange. Old wrecks are merged by `tickWrecks`.
 - Sound: tools/sound.js (`SND`), files in assets/snd/. Soldiers from neon/infantry_hi.js, close-up vehicles from vehicles_hi.js and vehicles_hi2.js.
-- Balance is on purpose NOT redone yet (John: settle all mechanics first). The computer wins the Hold missions about 95-100% as US.
-- neon/air.js and nato_air.js are for the air stage and not wired in yet.
+- Balance was redone in the pick-your-force stage (below).
+- neon/air.js is wired in since the pick-your-force stage (below).
+
+## Pick-your-force stage (21 Dec, on the branch until John OKs go-live)
+- 11 new units, attack helicopters, rockets, one-pass air strikes (`STRIKES`), prices and rosters in tools/game_rules.js; budgets come from `budgetOf`. New models: tools/new_vehicles.js, neon/air.js.
+- tools/force_screen.js: points screen, scouts' report, placement on the map, how-to card. The assembler inserts it at `//@@FORCE_SCREEN@@`. Saved force: localStorage `af-force2-<mission>`.
+- Ammo: Rest refills 3 near a truck, 2 without; units in HQ range get 1 per turn when no truck is left; new trucks arrive 3 turns after the last one is lost.
+- Soviet turn: battle camera for the first 3 fights and up to 3 more big ones, the rest play faster on the map (`cineLeft`, `extraLeft`, `quick`).
+- Balance, computer as US, 12 games each on normal: 67, 83, 67, 75, 92, 75%. Tank-heavy lists are still the strongest. `node tools/sim.mjs 12 all normal M1:6,INF:3,A10:1` tests a list.
+- Test links: `?m=1&d=normal` straight in, `&pick=1` force screen, `&place=1` placement, `&auto=1` computer plays.
