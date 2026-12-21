@@ -177,7 +177,7 @@ Measured (software browser): about 720,000 triangles and 82 draw calls per frame
 - Balance was redone in the pick-your-force stage (below).
 - neon/air.js is wired in since the pick-your-force stage (below).
 
-## Pick-your-force stage (21 Dec, on the branch until John OKs go-live)
+## Pick-your-force stage (live 21 Dec, backup/before-force)
 - 11 new units, attack helicopters, rockets, one-pass air strikes (`STRIKES`), prices and rosters in tools/game_rules.js; budgets come from `budgetOf`. New models: tools/new_vehicles.js, neon/air.js.
 - tools/force_screen.js: points screen, scouts' report, placement on the map, how-to card. The assembler inserts it at `//@@FORCE_SCREEN@@`. Saved force: localStorage `af-force2-<mission>`.
 - Ammo: Rest refills 3 near a truck, 2 without; units in HQ range get 1 per turn when no truck is left; new trucks arrive 3 turns after the last one is lost.
