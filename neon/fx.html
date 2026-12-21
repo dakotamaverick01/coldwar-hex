@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Autumn Forge — Battle Effects (Neon Visual 1)</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: #bfd0d8;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    touch-action: none; -webkit-user-select: none; user-select: none;
+  }
+  #hud {
+    position: fixed; left: 10px; right: 10px; top: calc(env(safe-area-inset-top, 0px) + 10px);
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+    pointer-events: none; z-index: 10;
+  }
+  .pill {
+    background: rgba(22, 26, 22, 0.86); color: #eef2e6;
+    border: 1px solid rgba(255,255,255,0.16); border-radius: 10px;
+    padding: 8px 11px; font-size: 12px; line-height: 1.35; backdrop-filter: blur(6px);
+  }
+  .pill b { font-size: 13px; display: block; color: #e8c982; }
+  .ok { color: #8fe39c; font-weight: 700; }
+  .warn { color: #ffd166; font-weight: 700; }
+  .bad { color: #ff8e80; font-weight: 700; }
+  #controls {
+    position: fixed; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; z-index: 10;
+  }
+  @media (max-width: 560px) {
+    #controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  #controls button {
+    min-height: 44px; padding: 6px 8px; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(24, 30, 24, 0.88); color: #eef2e6;
+    font: 700 13px/1.15 inherit; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #controls button:active { transform: scale(0.97); }
+  #controls button.on { background: #d4b068; color: #191d16; border-color: #f0d590; }
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
+</head>
+<body>
+<div id="hud">
+  <div class="pill">
+    <b>Autumn Forge 1985 — Battle FX</b>
+    1-finger orbit &middot; Pinch zoom &middot; 120 u range
+  </div>
+  <div class="pill" id="stats">Loading…</div>
+</div>
+<div id="controls">
+  <button id="bTankHit">Tank shot hit</button>
+  <button id="bTankMiss">Tank shot miss</button>
+  <button id="bMissileKill">Missile kill</button>
+  <button id="bMortar">Mortar</button>
+  <button id="bHowitzer">Howitzer</button>
+  <button id="bSmoke">Smoke screen</button>
+  <button id="bBurn">Burning wreck</button>
+  <button id="bDrive">Drive (dust)</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { createFx } from './fx.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xc2d4dc);
+scene.fog = new THREE.Fog(0xc2d4dc, 120, 320);
+
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 450);
+
+scene.add(new THREE.HemisphereLight(0xf6f8ef, 0x5c6f4e, 0.9));
+const sun = new THREE.DirectionalLight(0xfff2d6, 1.35);
+sun.position.set(55, 85, 45);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -90; sun.shadow.camera.right = 90;
+sun.shadow.camera.top = 60; sun.shadow.camera.bottom = -60;
+scene.add(sun);
+
+// Small hilly ground heightfield
+function height(x, z) {
+  return (
+    Math.sin(x * 0.032) * 2.2 +
+    Math.cos(z * 0.045) * 1.8 +
+    Math.sin((x + z) * 0.02) * 1.4
+  );
+}
+
+const gGeo = new THREE.PlaneGeometry(240, 160, 48, 32);
+gGeo.rotateX(-Math.PI / 2);
+const pos = gGeo.attributes.position;
+const col = new Float32Array(pos.count * 3);
+const cLow = new THREE.Color(0x6f8452);
+const cHigh = new THREE.Color(0x8e9d68);
+const cTmp = new THREE.Color();
+for (let i = 0; i < pos.count; i++) {
+  const x = pos.getX(i), z = pos.getZ(i);
+  const y = height(x, z);
+  pos.setY(i, y);
+  const t = Math.max(0, Math.min(1, (y + 5) / 10));
+  cTmp.lerpColors(cLow, cHigh, t);
+  col[i * 3] = cTmp.r; col[i * 3 + 1] = cTmp.g; col[i * 3 + 2] = cTmp.b;
+}
+gGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+gGeo.computeVertexNormals();
+const ground = new THREE.Mesh(gGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96 }));
+ground.receiveShadow = true;
+scene.add(ground);
+
+// Two box "tanks" 120 units apart (x = -60 and x = +60)
+function makeBoxTank(colorHex, facing) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.82 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x262820, roughness: 0.9 });
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.72, 1.75), mat);
+  hull.position.y = 0.56; hull.castShadow = true; hull.receiveShadow = true;
+  const trkL = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.34, 0.36), dark);
+  trkL.position.set(0, 0.22, -0.76);
+  const trkR = trkL.clone(); trkR.position.z = 0.76;
+  const turret = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.44, 1.25), mat);
+  turret.position.set(0.1, 1.12, 0); turret.castShadow = true;
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 2.5, 8), dark);
+  barrel.rotation.z = Math.PI / 2;
+  barrel.position.set(2.0, 1.15, 0);
+  g.add(hull, trkL, trkR, turret, barrel);
+  g.rotation.y = facing;
+  return g;
+}
+
+const usTank = makeBoxTank(0x55603e, 0);        // faces +x
+const suTank = makeBoxTank(0x5b6a37, Math.PI);  // faces -x
+const US_HOME = new THREE.Vector3(-60, height(-60, 0), 0);
+const SU_HOME = new THREE.Vector3(60, height(60, 0), 0);
+usTank.position.copy(US_HOME);
+suTank.position.copy(SU_HOME);
+scene.add(usTank, suTank);
+
+// Create FX module
+const fx = createFx({ THREE, scene, camera, height });
+
+const muzzlePos = (tank, sign) => new THREE.Vector3(
+  tank.position.x + sign * 3.3,
+  tank.position.y + 1.18,
+  tank.position.z
+);
+const targetPos = (tank) => new THREE.Vector3(
+  tank.position.x,
+  tank.position.y + 0.95,
+  tank.position.z
+);
+
+// Button handlers
+document.getElementById('bTankHit').addEventListener('click', () => {
+  const from = muzzlePos(usTank, 1);
+  const to = targetPos(suTank);
+  fx.muzzle(from, { x: 1, y: 0, z: 0 }, 'tank');
+  fx.tracer(from, to, 'tank', 'US', 0.42).then(() => fx.impact(to, 'hit'));
+});
+
+document.getElementById('bTankMiss').addEventListener('click', () => {
+  const from = muzzlePos(usTank, 1);
+  const miss = new THREE.Vector3(
+    suTank.position.x + (Math.random() - 0.5) * 14,
+    0,
+    suTank.position.z + (Math.random() > 0.5 ? 1 : -1) * (5 + Math.random() * 6)
+  );
+  miss.y = height(miss.x, miss.z);
+  fx.muzzle(from, { x: 1, y: 0, z: 0 }, 'tank');
+  fx.tracer(from, miss, 'tank', 'US', 0.44).then(() => fx.impact(miss, 'miss'));
+});
+
+document.getElementById('bMissileKill').addEventListener('click', () => {
+  const from = muzzlePos(usTank, 1);
+  const to = targetPos(suTank);
+  fx.muzzle(from, { x: 1, y: 0.08, z: 0 }, 'missile');
+  fx.tracer(from, to, 'missile', 'US', 2.2).then(() => fx.impact(to, 'kill'));
+});
+
+document.getElementById('bMortar').addEventListener('click', () => {
+  const from = new THREE.Vector3(usTank.position.x, usTank.position.y + 1.5, usTank.position.z);
+  const to = new THREE.Vector3(suTank.position.x + (Math.random() - 0.5) * 10, 0, suTank.position.z + (Math.random() - 0.5) * 10);
+  to.y = height(to.x, to.z);
+  fx.muzzle(from, { x: 0.25, y: 0.96, z: 0 }, 'mortar');
+  fx.tracer(from, to, 'shell', 'US', 1.05).then(() => fx.impact(to, 'miss'));
+});
+
+document.getElementById('bHowitzer').addEventListener('click', () => {
+  const from = muzzlePos(suTank, -1);
+  const to = new THREE.Vector3(usTank.position.x + (Math.random() - 0.5) * 8, 0, usTank.position.z + (Math.random() - 0.5) * 8);
+  to.y = height(to.x, to.z);
+  fx.muzzle(from, { x: -1, y: 0.22, z: 0 }, 'howitzer');
+  fx.tracer(from, to, 'shell', 'SU', 1.15).then(() => fx.impact(to, 'hit'));
+});
+
+document.getElementById('bSmoke').addEventListener('click', () => {
+  const mid = new THREE.Vector3(12, height(12, 0), 0);
+  fx.smokeScreen(mid, 10);
+});
+
+let burnHandle = null;
+const bBurn = document.getElementById('bBurn');
+bBurn.addEventListener('click', () => {
+  if (burnHandle) {
+    burnHandle.stop();
+    burnHandle = null;
+    bBurn.classList.remove('on');
+  } else {
+    burnHandle = fx.burn(targetPos(suTank));
+    bBurn.classList.add('on');
+  }
+});
+
+let driving = false, driveT = 0, dustAcc = 0;
+const bDrive = document.getElementById('bDrive');
+bDrive.addEventListener('click', () => {
+  driving = !driving;
+  bDrive.classList.toggle('on', driving);
+  if (!driving) {
+    usTank.position.copy(US_HOME);
+    usTank.rotation.y = 0;
+  }
+});
+
+// Touch & mouse orbit camera (battle-cam friendly default framing both tanks)
+const orbit = { yaw: -0.45, pitch: 0.34, dist: 122, tx: 0, ty: 2, tz: 0 };
+function updateCamera() {
+  const cp = Math.cos(orbit.pitch), sp = Math.sin(orbit.pitch);
+  const cx = orbit.tx + Math.sin(orbit.yaw) * cp * orbit.dist;
+  const cz = orbit.tz + Math.cos(orbit.yaw) * cp * orbit.dist;
+  const cy = Math.max(height(cx, cz) + 2.5, orbit.ty + sp * orbit.dist);
+  camera.position.set(cx, cy, cz);
+  camera.lookAt(orbit.tx, orbit.ty, orbit.tz);
+}
+updateCamera();
+
+const pts = new Map();
+let lastPinch = 0, lastMid = null;
+const el = renderer.domElement;
+el.addEventListener('pointerdown', (e) => {
+  el.setPointerCapture(e.pointerId);
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  lastPinch = 0; lastMid = null;
+});
+el.addEventListener('pointermove', (e) => {
+  if (!pts.has(e.pointerId)) return;
+  const prev = pts.get(e.pointerId);
+  const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size === 1) {
+    orbit.yaw -= dx * 0.0065;
+    orbit.pitch = Math.max(0.08, Math.min(1.42, orbit.pitch + dy * 0.0055));
+  } else if (pts.size === 2) {
+    const [a, b] = [...pts.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    if (lastPinch > 0) orbit.dist = Math.max(16, Math.min(220, orbit.dist * (lastPinch / d)));
+    if (lastMid) {
+      const pan = orbit.dist * 0.0018;
+      const sx = mid.x - lastMid.x, sy = mid.y - lastMid.y;
+      orbit.tx -= (Math.cos(orbit.yaw) * sx - Math.sin(orbit.yaw) * sy) * pan;
+      orbit.tz -= (-Math.sin(orbit.yaw) * sx - Math.cos(orbit.yaw) * sy) * pan;
+    }
+    lastPinch = d; lastMid = mid;
+  }
+  updateCamera();
+});
+const up = (e) => { pts.delete(e.pointerId); lastPinch = 0; lastMid = null; };
+el.addEventListener('pointerup', up);
+el.addEventListener('pointercancel', up);
+el.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  orbit.dist = Math.max(16, Math.min(220, orbit.dist * (1 + Math.sign(e.deltaY) * 0.09)));
+  updateCamera();
+}, { passive: false });
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+const statsEl = document.getElementById('stats');
+let lastTime = performance.now(), fpsFrames = 0, fpsAcc = 0, fpsVal = 60;
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+  lastTime = now;
+
+  if (driving) {
+    driveT += dt * 0.45;
+    const nx = -60 + Math.sin(driveT) * 24;
+    const nz = Math.sin(driveT * 2) * 14;
+    const vx = Math.cos(driveT) * 24 * 0.45;
+    const vz = Math.cos(driveT * 2) * 28 * 0.45;
+    usTank.position.set(nx, height(nx, nz), nz);
+    usTank.rotation.y = Math.atan2(-vz, vx);
+    dustAcc += dt;
+    if (dustAcc >= 0.09) {
+      dustAcc = 0;
+      fx.dust(usTank.position, { x: vx, y: 0, z: vz }, false);
+    }
+  }
+
+  fx.update(dt);
+  renderer.render(scene, camera);
+
+  fpsFrames++; fpsAcc += dt;
+  if (fpsAcc >= 0.35) {
+    fpsVal = Math.round(fpsFrames / fpsAcc);
+    fpsFrames = 0; fpsAcc = 0;
+  }
+  const s = fx.stats();
+  const fpsCls = fpsVal >= 30 ? 'ok' : 'bad';
+  const dcCls = s.drawCalls <= 4 ? 'ok' : 'bad';
+  statsEl.innerHTML =
+    `<b>FX Telemetry</b>` +
+    `FPS: <span class="${fpsCls}">${fpsVal}</span> &middot; ` +
+    `Particles: ${s.live}/${s.max}<br>` +
+    `FX calls: <span class="${dcCls}">${s.drawCalls}/4</span> &middot; ` +
+    `Total calls: ${renderer.info.render.calls}`;
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
