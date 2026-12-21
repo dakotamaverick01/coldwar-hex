@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Autumn Forge — Farm & Battlefield Props (Neon Close-Up 2)</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #c5d4c2; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; touch-action: none; }
+  #hud {
+    position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 10px);
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; pointer-events: none; z-index: 10;
+  }
+  .pill {
+    background: rgba(24, 30, 22, 0.88); color: #eef2e6; border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 10px; padding: 8px 12px; font-size: 12px; line-height: 1.4; backdrop-filter: blur(6px);
+    max-width: 72%;
+  }
+  .pill b { font-size: 14px; display: block; color: #e8c982; }
+  .ok { color: #8fe39c; font-weight: 700; }
+  .bad { color: #ff8e80; font-weight: 700; }
+  #counts { margin-top: 4px; font-variant-numeric: tabular-nums; }
+  #bar {
+    position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+    display: flex; flex-wrap: wrap; gap: 8px; z-index: 10;
+  }
+  #bar button {
+    min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(24, 30, 22, 0.88); color: #eef2e6; font: 700 13px/1 inherit; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #bar button.on { background: #d4b068; color: #191d16; }
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
+</head>
+<body>
+<div id="hud">
+  <div class="pill">
+    <b>Autumn Forge 1985 — Farm &amp; Battlefield Props (10, InstancedMesh)</b>
+    Sized against M1 Abrams (3.2 units) &middot; Drag / 1-finger to orbit &middot; Pinch / wheel to zoom
+    <div id="counts">Loading…</div>
+  </div>
+  <div class="pill" id="summary">Loading…</div>
+</div>
+<div id="bar">
+  <button id="btnSeed">Seed: 1 (Next)</button>
+  <button id="btnInst" class="on">Instanced (3x)</button>
+  <button id="btnRef" class="on">M1 Scale Ref: ON</button>
+  <button id="btnReset">Reset view</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { buildPropGeo } from './props.js';
+import { buildModelGeoHi } from './vehicles_hi.js';
+
+const PROPS = [
+  { name: 'bale_round',  label: 'Round Bale',   max: 120, x: -6.4, z: -2.0 },
+  { name: 'bale_stack',  label: 'Bale Stack',   max: 300, x: -3.2, z: -2.0 },
+  { name: 'fence',       label: 'Fence (2u)',   max: 80,  x:  0.0, z: -2.0 },
+  { name: 'pole',        label: 'Telegraph',    max: 100, x:  3.2, z: -2.0 },
+  { name: 'trough',      label: 'Trough',       max: 80,  x:  6.4, z: -2.0 },
+  { name: 'cart',        label: 'Hay Wagon',    max: 400, x: -6.4, z:  2.4 },
+  { name: 'raised_hide', label: 'Hochsitz',     max: 250, x: -3.2, z:  2.4 },
+  { name: 'shrine',      label: 'Wayside Cross',max: 120, x:  0.0, z:  2.4 },
+  { name: 'crater',      label: 'Crater (1.6u)',max: 160, x:  3.2, z:  2.4 },
+  { name: 'sandbags',    label: 'Sandbags',     max: 300, x:  6.4, z:  2.4 },
+];
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xc5d4c2);
+scene.fog = new THREE.Fog(0xc5d4c2, 32, 90);
+
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 160);
+
+scene.add(new THREE.HemisphereLight(0xf6f8ef, 0x5c6d4e, 0.85));
+const sun = new THREE.DirectionalLight(0xfff4dc, 1.40);
+sun.position.set(12, 20, 14);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -14; sun.shadow.camera.right = 14;
+sun.shadow.camera.top = 12; sun.shadow.camera.bottom = -12;
+scene.add(sun);
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(60, 48),
+  new THREE.MeshStandardMaterial({ color: 0x99b37d, roughness: 0.96 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const propMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.90, metalness: 0.04 });
+const triCount = (g) => (g ? Math.round((g.index ? g.index.count : g.attributes.position.count) / 3) : 0);
+
+function makeLabel(title, sub, ok) {
+  const cv = document.createElement('canvas');
+  cv.width = 256; cv.height = 88;
+  const c = cv.getContext('2d');
+  c.fillStyle = 'rgba(24, 30, 22, 0.88)';
+  c.beginPath(); c.roundRect(6, 6, 244, 76, 10); c.fill();
+  c.strokeStyle = ok ? '#d9bc7a' : '#ff8e80'; c.lineWidth = 3; c.stroke();
+  c.fillStyle = '#f5f2e6'; c.font = '700 24px -apple-system, sans-serif';
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText(title, 128, 30);
+  c.fillStyle = ok ? '#9fe6a9' : '#ff8e80'; c.font = '600 19px -apple-system, sans-serif';
+  c.fillText(sub, 128, 60);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.1, 0.72),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true })
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  return mesh;
+}
+
+// Optional M1 Abrams scale reference (3.2 units long)
+const UMV = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.08 });
+const PAL = {
+  US: { hull: 0x5a613f, dark: 0x3d422b, track: 0x24261d, steel: 0x30322a, light: 0x6d7250, wheel: 0x2c2e24, canvas: 0x6f6c4f, rubber: 0x1e201b, glass: 0x4b636e, wood: 0x6b4f32 },
+};
+class Kit {
+  constructor() { this.geos = []; }
+  add(geo, col, x, y, z, rx = 0, ry = 0, rz = 0) {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1));
+    g.applyMatrix4(m);
+    const c = new THREE.Color(col), n = g.attributes.position.count, arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    if (g.attributes.uv) g.deleteAttribute('uv');
+    this.geos.push(g); return this;
+  }
+  box(l, h, w, col, x, y, z, rx, ry, rz) { return this.add(new THREE.BoxGeometry(l, h, w), col, x, y, z, rx, ry, rz); }
+  cyl(r1, r2, len, col, x, y, z, rx, ry, rz, seg = 10) { return this.add(new THREE.CylinderGeometry(r1, r2, len, seg), col, x, y, z, rx, ry, rz); }
+  mesh() {
+    let n = 0; for (const g of this.geos) n += g.attributes.position.count;
+    const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3); let o = 0;
+    for (const g of this.geos) { P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); C.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.setAttribute('color', new THREE.BufferAttribute(C, 3));
+    return { geometry: geo };
+  }
+}
+
+const m1RefGroup = new THREE.Group();
+const m1Res = buildModelGeoHi(THREE, Kit, 'm1', 'US', PAL);
+const m1Hull = new THREE.Mesh(m1Res.hull, UMV);
+m1Hull.castShadow = true; m1Hull.receiveShadow = true;
+const m1Tur = new THREE.Mesh(m1Res.turret, UMV);
+m1Tur.castShadow = true; m1Tur.receiveShadow = true;
+m1Tur.position.set(m1Res.tX, m1Res.tY, 0);
+m1RefGroup.add(m1Hull, m1Tur);
+m1RefGroup.position.set(-10.2, 0, 0.2);
+m1RefGroup.rotation.y = 0.25;
+const m1Lbl = makeLabel('M1 Scale Ref', '3.2 units long', true);
+m1Lbl.position.set(0, 0.02, 1.8);
+m1RefGroup.add(m1Lbl);
+scene.add(m1RefGroup);
+
+const propsGroup = new THREE.Group();
+scene.add(propsGroup);
+
+let currentSeed = 1;
+let instancedCluster = true;
+let overCount = 0;
+let totalPropTris = 0;
+
+const dummy = new THREE.Object3D();
+
+function rebuildProps() {
+  while (propsGroup.children.length) {
+    const ch = propsGroup.children.pop();
+    if (ch.geometry) ch.geometry.dispose();
+  }
+  overCount = 0;
+  totalPropTris = 0;
+  const rows = [];
+
+  for (const item of PROPS) {
+    const geo = buildPropGeo(THREE, item.name, currentSeed);
+    const tris = triCount(geo);
+    const ok = tris <= item.max;
+    if (!ok) overCount++;
+    totalPropTris += tris;
+    rows.push(`${item.name}: <span class="${ok ? 'ok' : 'bad'}">${tris}/${item.max}</span>`);
+
+    // Always render via THREE.InstancedMesh to verify instancing contract
+    const count = instancedCluster ? 3 : 1;
+    const im = new THREE.InstancedMesh(geo, propMat, count);
+    im.castShadow = true;
+    im.receiveShadow = true;
+
+    const offsets = count === 3
+      ? [
+          { dx: 0, dz: 0, ry: 0, s: 1.0 },
+          { dx: -0.75, dz: -0.85, ry: 0.45, s: 0.94 },
+          { dx:  0.75, dz: -0.85, ry: -0.55, s: 1.05 },
+        ]
+      : [{ dx: 0, dz: 0, ry: 0, s: 1.0 }];
+
+    for (let i = 0; i < count; i++) {
+      const o = offsets[i];
+      // Space fence / crater slightly wider so clustered instances don't overlap awkwardly
+      const spread = item.name === 'fence' ? 1.35 : item.name === 'crater' ? 1.55 : item.name === 'cart' ? 1.45 : 1.0;
+      dummy.position.set(item.x + o.dx * spread, 0, item.z + o.dz * spread);
+      dummy.rotation.set(0, item.name === 'fence' ? 0 : o.ry, 0);
+      dummy.scale.setScalar(o.s);
+      dummy.updateMatrix();
+      im.setMatrixAt(i, dummy.matrix);
+    }
+    im.instanceMatrix.needsUpdate = true;
+    propsGroup.add(im);
+
+    const lbl = makeLabel(item.label, `${tris} / ${item.max} tris`, ok);
+    lbl.position.set(item.x, 0.02, item.z + 1.25);
+    propsGroup.add(lbl);
+  }
+
+  document.getElementById('counts').innerHTML = rows.join(' &middot; ');
+}
+rebuildProps();
+
+// Touch + mouse orbit camera
+const orbit = { yaw: 0.22, pitch: 0.46, dist: 16.5, tx: -0.5, tz: 0.4 };
+function resetView() { orbit.yaw = 0.22; orbit.pitch = 0.46; orbit.dist = 16.5; orbit.tx = -0.5; orbit.tz = 0.4; }
+function updateCamera() {
+  const cp = Math.cos(orbit.pitch), sp = Math.sin(orbit.pitch);
+  camera.position.set(
+    orbit.tx + Math.sin(orbit.yaw) * cp * orbit.dist,
+    Math.max(0.6, sp * orbit.dist),
+    orbit.tz + Math.cos(orbit.yaw) * cp * orbit.dist
+  );
+  camera.lookAt(orbit.tx, 0.45, orbit.tz);
+}
+updateCamera();
+
+const pts = new Map();
+let lastPinch = 0, lastMid = null;
+const el = renderer.domElement;
+el.addEventListener('pointerdown', (e) => {
+  el.setPointerCapture(e.pointerId);
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  lastPinch = 0; lastMid = null;
+});
+el.addEventListener('pointermove', (e) => {
+  if (!pts.has(e.pointerId)) return;
+  const prev = pts.get(e.pointerId);
+  const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size === 1) {
+    orbit.yaw -= dx * 0.007;
+    orbit.pitch = Math.max(0.10, Math.min(1.42, orbit.pitch + dy * 0.006));
+  } else if (pts.size === 2) {
+    const [a, b] = [...pts.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    if (lastPinch > 0) orbit.dist = Math.max(3.5, Math.min(36, orbit.dist * (lastPinch / d)));
+    if (lastMid) {
+      const pan = orbit.dist * 0.0018;
+      const sx = mid.x - lastMid.x, sy = mid.y - lastMid.y;
+      orbit.tx -= (Math.cos(orbit.yaw) * sx - Math.sin(orbit.yaw) * sy) * pan;
+      orbit.tz -= (-Math.sin(orbit.yaw) * sx - Math.cos(orbit.yaw) * sy) * pan;
+    }
+    lastPinch = d; lastMid = mid;
+  }
+  updateCamera();
+});
+const up = (e) => { pts.delete(e.pointerId); lastPinch = 0; lastMid = null; };
+el.addEventListener('pointerup', up);
+el.addEventListener('pointercancel', up);
+el.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  orbit.dist = Math.max(3.5, Math.min(36, orbit.dist * (1 + Math.sign(e.deltaY) * 0.09)));
+  updateCamera();
+}, { passive: false });
+
+const btnSeed = document.getElementById('btnSeed');
+btnSeed.addEventListener('click', () => {
+  currentSeed = (currentSeed % 9) + 1;
+  btnSeed.textContent = `Seed: ${currentSeed} (Next)`;
+  rebuildProps();
+});
+
+const btnInst = document.getElementById('btnInst');
+btnInst.addEventListener('click', () => {
+  instancedCluster = !instancedCluster;
+  btnInst.classList.toggle('on', instancedCluster);
+  btnInst.textContent = instancedCluster ? 'Instanced (3x)' : 'Single (1x)';
+  rebuildProps();
+});
+
+const btnRef = document.getElementById('btnRef');
+btnRef.addEventListener('click', () => {
+  m1RefGroup.visible = !m1RefGroup.visible;
+  btnRef.classList.toggle('on', m1RefGroup.visible);
+  btnRef.textContent = m1RefGroup.visible ? 'M1 Scale Ref: ON' : 'M1 Scale Ref: OFF';
+});
+
+document.getElementById('btnReset').addEventListener('click', () => { resetView(); updateCamera(); });
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+const summaryEl = document.getElementById('summary');
+let lastNow = performance.now(), fpsFrames = 0, fpsAcc = 0, fpsVal = 60;
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+  lastNow = now;
+  renderer.render(scene, camera);
+
+  fpsFrames++; fpsAcc += dt;
+  if (fpsAcc >= 0.35) {
+    fpsVal = Math.round(fpsFrames / fpsAcc);
+    fpsFrames = 0; fpsAcc = 0;
+    const status = overCount === 0
+      ? `<span class="ok">ALL 10 PASS</span>`
+      : `<span class="bad">${overCount} OVER</span>`;
+    summaryEl.innerHTML =
+      `<b>Prop Budgets</b>${status} &middot; Sum: ${totalPropTris} tris<br>` +
+      `Seed: ${currentSeed} &middot; FPS: ${fpsVal} &middot; Calls: ${renderer.info.render.calls}`;
+  }
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
