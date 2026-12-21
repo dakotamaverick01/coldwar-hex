@@ -91,7 +91,7 @@ Read this first every chat. It is the current state and overrides older docs (in
 - UI: morale strip on badges (green/amber/red, flag when broken), card tags (morale, In/Out of supply, In/Out of command), gold ring = truck reach, purple ring = HQ range, "+2 ammo", "Rallied", "Falling back" texts.
 - Soviet AI shoots trucks and HQs first (x1.5), keeps its trucks hidden near units that need ammo.
 - Neon's design jobs are on branch neon/design (brief: handoff/NEON_DESIGN_BRIEF.md); not wired in yet, waiting for John's OK on stills.
-- Neon's work wired in 21 Dec: neon/vehicles.js (all 15 vehicles), neon/nato.js (NATO symbols on map badges), neon/hud.css (1985 field-map HUD), neon/missions.js (missions 4-6, balanced by Claude: 73/66/57% over 150-200 games). assemble_bridge_page.py wraps each neon file so its names stay private. neon/scenery.js waits for Neon's roof fix (handoff/NEON_FIX_BRIEF.md).
+- Neon's work wired in 21 Dec: neon/vehicles.js (all 15 vehicles), neon/nato.js (NATO symbols on map badges), neon/hud.css (1985 field-map HUD), neon/missions.js (missions 4-6, balanced by Claude: 73/66/57% over 150-200 games). assemble_bridge_page.py wraps each neon file so its names stay private. From neon/scenery.js only the stone bridge, the inner-German border strip (just past the north edge, trees cleared, gap at the road crossing) and a Hof direction sign are used: the game's own houses and church (world_buildings.js) are already more detailed than Neon's, so Neon's roof fix is not needed.
 
 ## NOT YET (undecided)
 - Tech stack (proposal: Three.js, a free 3D library for web pages; hosted free on GitHub Pages).

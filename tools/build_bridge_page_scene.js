@@ -150,7 +150,9 @@ const treeSpots = { spruce: [], broad: [] }, alleySpots = [];
     if (rand() > f * 0.95 || nearLot(jx, jz, 0.25)) continue;
     const h = height(jx, jz);
     const lowness = 1 - smooth(1.5, 7.0, h - waterY(jx));
-    ((rand() < 0.06 + 0.2 * lowness) ? treeSpots.broad : treeSpots.spruce).push([jx, h, jz]);
+    const broad = rand() < 0.06 + 0.2 * lowness;
+    if (Math.abs(jz + 186) < 4) continue;                // the border strip is kept clear of trees (Schutzstreifen)
+    (broad ? treeSpots.broad : treeSpots.spruce).push([jx, h, jz]);
   }
   // orchards behind the farms, as around every Franconian village
   for (const l of lots) {
@@ -223,23 +225,19 @@ const BR_HALF = 4.6;                                   // half length (units) al
 const groundN = height(BX, BZ - BR_HALF), groundS = height(BX, BZ + BR_HALF);
 const bridgeTop = Math.max(waterY(BX) + 1.0, groundN + 0.12, groundS + 0.12);
 {
-  const stone = patch(new THREE.MeshLambertMaterial({ color: 0x8d8a80 }));
-  const g = new THREE.Group();
-  const L = BR_HALF * 2, Wd = 0.95;
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(Wd, 0.24, L), stone); deck.position.y = bridgeTop - 0.12;
-  const pl = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.2, L), stone); pl.position.set(-Wd / 2 + 0.05, bridgeTop + 0.1, 0);
-  const pr = pl.clone(); pr.position.x = Wd / 2 - 0.05;
-  g.add(deck, pl, pr);
-  const wy = waterY(BX);
-  // two piers in the water, and an abutment at each end that reaches the ground
-  for (const dz of [-1.7, 1.7]) { const hgt = bridgeTop - wy + 0.6; const pier = new THREE.Mesh(new THREE.BoxGeometry(Wd * 0.9, hgt, 0.55), stone); pier.position.set(0, bridgeTop - hgt / 2 - 0.2, dz); g.add(pier); }
-  for (const [dz, gy] of [[-BR_HALF + 0.3, groundN], [BR_HALF - 0.3, groundS]]) {
-    const hgt = Math.max(0.3, bridgeTop - gy + 0.4); const ab = new THREE.Mesh(new THREE.BoxGeometry(Wd, hgt, 0.7), stone); ab.position.set(0, bridgeTop - hgt / 2 - 0.12, dz); g.add(ab);
-  }
-  const road = new THREE.Mesh(new THREE.BoxGeometry(Wd - 0.26, 0.02, L), patch(new THREE.MeshLambertMaterial({ color: 0x8c7a5a }))); road.position.y = bridgeTop + 0.01; g.add(road);
-  g.position.set(BX, 0, BZ);
-  g.traverse((o) => { o.castShadow = o.receiveShadow = true; });
+  // Neon's three-arch sandstone bridge (neon/scenery.js), sunk so its piers stand in the river bed
+  const ctx = { THREE, height, waterY, riverZ, patch };
+  const base = waterY(BX) - 0.6;
+  const g = NEON_SCENE.buildStoneBridge(ctx, { length: BR_HALF * 2, width: 0.95, deckY: bridgeTop - base });
+  g.position.set(BX, base, BZ);
   scene.add(g);
+  // the inner-German border just past the north edge of the board: fence, control strip, BT-11 towers, posts and signs,
+  // with a gap where the road crosses (the crossing point)
+  const zB = -186, xRoad = BX + 27;
+  for (const [x0, x1] of [[-200, xRoad - 3.5], [xRoad + 3.5, 200]]) scene.add(NEON_SCENE.buildBorderStrip(ctx, { from: [x0, zB], to: [x1, zB] }));
+  // a white direction sign on the road south toward Hof
+  const sp = roadA.reduce((b, q) => (Math.abs(q[1] - (BZ + 35)) < Math.abs(b[1] - (BZ + 35)) ? q : b), roadA[0]);   // the road south toward Hof
+  if (sp) { const sg = NEON_SCENE.buildRoadSign(ctx, { text: 'Hof', kind: 'dir' }); sg.position.set(sp[0] + 0.7, height(sp[0] + 0.7, sp[1]), sp[1]); sg.rotation.y = Math.PI / 2; scene.add(sg); }
 }
 // fruit trees lining stretches of road, as on Franconian country roads
 for (const line of [roadA, roadB]) {
