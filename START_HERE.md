@@ -85,6 +85,13 @@ Read this first every chat. It is the current state and overrides older docs (in
 - Checks: automated playthrough of all 3 missions (?m=N&auto=1&speed=10&pr=0.6) with no errors; tap test of menu, move, undo, hold-to-see, smoke. Draw cost in mission 1: 170 draw calls, about 1.0M triangles (mostly trees).
 - Meshy vehicles NOT made: no Meshy sign-in in the cloud workspace.
 
+## STAGE 2 (21 Dec 2026, Claude): supply, morale, HQ, map-app controls
+- Controls (John picked "Map-app"): one finger slides the map (ground stays under the finger, flick glides), pinch zooms, two-finger twist turns, two fingers dragged up/down tilt. Two-finger gestures are judged once per frame (twoFingerStep in build_bridge_page_cam.js) because each finger's move arrives separately.
+- Still 4 commands. New, all automatic: supply trucks (M35 / Ural-375, 12 loads, units within 2 hexes get +2 ammo at turn start; Rest refills 3 only in reach), morale 0-10 replaces suppression (Steady 6+, Shaken 3-5 = 0.7 accuracy + half move, Broken 0-2 = falls back at turn start, cannot attack), HQ command range 4 (accuracy x1.1, +1 morale a turn; losing the HQ shakes everyone by 2).
+- UI: morale strip on badges (green/amber/red, flag when broken), card tags (morale, In/Out of supply, In/Out of command), gold ring = truck reach, purple ring = HQ range, "+2 ammo", "Rallied", "Falling back" texts.
+- Soviet AI shoots trucks and HQs first (x1.5), keeps its trucks hidden near units that need ammo.
+- Neon's design jobs are on branch neon/design (brief: handoff/NEON_DESIGN_BRIEF.md); not wired in yet, waiting for John's OK on stills.
+
 ## NOT YET (undecided)
 - Tech stack (proposal: Three.js, a free 3D library for web pages; hosted free on GitHub Pages).
 - Vehicle models: decide when we reach them. Default plan is simple stylized vehicles built in code, CC0 packs for scenery.

@@ -18,7 +18,8 @@ function makeRules(HX, TERR, opts = {}) {
     at:    { name: 'Anti-tank', good: 'Kills tanks from far away', weak: 'Cannot fire after moving' },
     inf:   { name: 'Infantry', good: 'Holds woods and villages', weak: 'Artillery, open ground' },
     arty:  { name: 'Artillery', good: 'Hits anything your side can see; can fire smoke', weak: 'Anything that reaches it' },
-    hq:    { name: 'HQ', good: 'Units within 4 hexes shoot better', weak: 'Being caught alone' },
+    hq:    { name: 'HQ', good: 'Units within 4 hexes shoot better and steady faster', weak: 'Being caught alone' },
+    supply: { name: 'Supply', good: 'Refills ammo for units within 2 hexes', weak: 'Anything that shoots: it is unarmed' },
   };
   const TYPES = {
     // US
@@ -28,6 +29,7 @@ function makeRules(HX, TERR, opts = {}) {
     ITV:   { side: 'US', cls: 'at',    label: 'M901 ITV (TOW)',   short: 'ITV',  body: 'itv',     fast: false, arm: 1, at: 5, sa: 1, range: 18, min: 2, acc: 0.78, fall: 0.0, sight: 12, ammo: 4, value: 10, still: true, missile: true },
     INF:   { side: 'US', cls: 'inf',   label: 'Rifle squad + M113', short: 'INF', body: 'm113',   fast: false, arm: 0, at: 3, sa: 3, range: 4,  acc: 0.70, fall: 0.40, sight: 10, ammo: 6, value: 10, inf: true },
     M106:  { side: 'US', cls: 'arty',  label: 'M106 mortar carrier', short: 'MOR', body: 'm106',  fast: false, arm: 1, at: 2, sa: 3, range: 30, min: 3, acc: 0.42, fall: 0.0, sight: 8,  ammo: 4, value: 10, indirect: true, smoke: 2 },
+    M35:   { side: 'US', cls: 'supply', label: 'M35 supply truck', short: 'SUP', body: 'm35', fast: true, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 8, ammo: 0, loads: 12, value: 8, truck: true },
     M577:  { side: 'US', cls: 'hq',    label: 'M577 command post', short: 'HQ',  body: 'm577',    fast: false, arm: 1, at: 0, sa: 1, range: 3,  acc: 0.40, fall: 0.5, sight: 12, ammo: 4, value: 15, hq: true },
     // Soviet
     T72:   { side: 'SU', cls: 'tank',  label: 'T-72 tank',        short: 'T-72', body: 't72',     fast: true,  arm: 2, at: 5, sa: 3, range: 12, acc: 0.74, fall: 0.45, sight: 10, ammo: 6, value: 12 },
@@ -36,9 +38,10 @@ function makeRules(HX, TERR, opts = {}) {
     ATGM:  { side: 'SU', cls: 'at',    label: '9P148 missile carrier', short: 'ATGM', body: 'brdmat', fast: true, arm: 0, at: 5, sa: 1, range: 16, min: 2, acc: 0.66, fall: 0.0, sight: 10, ammo: 4, value: 10, still: true, swim: true, missile: true },
     BMP:   { side: 'SU', cls: 'inf',   label: 'Motor rifle squad + BMP-1', short: 'BMP', body: 'bmp', fast: true, arm: 1, at: 3, sa: 3, range: 6, acc: 0.62, fall: 0.5, sight: 10, ammo: 6, value: 10, inf: true, swim: true },
     S2S1:  { side: 'SU', cls: 'arty',  label: '2S1 self-propelled gun', short: '2S1', body: 'gun', fast: false, arm: 1, at: 2, sa: 3, range: 40, min: 4, acc: 0.40, fall: 0.0, sight: 8, ammo: 4, value: 10, indirect: true, smoke: 2 },
+    URAL:  { side: 'SU', cls: 'supply', label: 'Ural-375 supply truck', short: 'SUP', body: 'ural', fast: true, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 8, ammo: 0, loads: 12, value: 8, truck: true },
     BMPK:  { side: 'SU', cls: 'hq',    label: 'BMP-1K command',   short: 'HQ',   body: 'bmp',     fast: true,  arm: 1, at: 1, sa: 2, range: 4,  acc: 0.45, fall: 0.5, sight: 10, ammo: 4, value: 15, hq: true, swim: true },
   };
-  const HP = 3, MOVE = 2;
+  const HP = 3, MOVE = 2, MOR_MAX = 10, CMD_RANGE = 4, SUP_RANGE = 2;
   const DIFF = { easy: { su: 0.82, name: 'Easy' }, normal: { su: 1, name: 'Normal' }, hard: { su: 1.12, name: 'Hard' } };
 
   /* ---- terrain helpers ---- */
@@ -77,12 +80,25 @@ function makeRules(HX, TERR, opts = {}) {
     objectives: [], smoke: new Map(), diff: 'normal', mission: null, role: { US: 'defend', SU: 'attack' }, exit: null, escaped: 0 };
   function addUnit(type, side, r, c, extra = {}) {
     const ty = TYPES[type];
-    const u = Object.assign({ id: G.nextId++, type, ty, side, r, c, hp: HP, ammo: ty.ammo, smokeLeft: ty.smoke || 0, supp: 0, dug: false, moved: false, fired: false, done: false, firedTurn: 0, alive: true }, extra);
+    const u = Object.assign({ id: G.nextId++, type, ty, side, r, c, hp: HP, ammo: ty.ammo, loads: ty.loads || 0, smokeLeft: ty.smoke || 0, supp: 0, mor: MOR_MAX, dug: false, moved: false, fired: false, done: false, firedTurn: 0, alive: true }, extra);
     G.units.push(u); return u;
   }
   const alive = (side) => G.units.filter((u) => u.alive && (!side || u.side === side) && !u.offboard);
   const unitAt = (r, c) => G.units.find((u) => u.alive && !u.offboard && u.r === r && u.c === c);
   const enemyOf = (s) => (s === 'US' ? 'SU' : 'US');
+
+  /* ---- morale (Stage 2, replaces suppression): 10 = fresh. Steady 6+, Shaken 3-5 (shoots worse, moves half), Broken 0-2
+     (falls back on its own at the start of its turn and cannot attack). Nothing to command: it all happens by itself. ---- */
+  function morState(u) { return u.mor >= 6 ? 'steady' : u.mor >= 3 ? 'shaken' : 'broken'; }
+  function shake(u, n) { if (u.alive) u.mor = Math.max(0, Math.min(MOR_MAX, u.mor - n)); }
+  /* ---- HQ command range and supply reach ---- */
+  function inCommand(u) { return alive(u.side).some((h) => h.ty.hq && h !== u && dist(h, u) <= CMD_RANGE); }
+  function supplyFor(u) {                    // the nearest truck of u's side, with loads left, within reach (or null)
+    if (u.ty.truck) return null;
+    let best = null;
+    for (const t of alive(u.side)) if (t.ty.truck && t.loads > 0 && dist(t, u) <= SUP_RANGE && (!best || dist(t, u) < dist(best, u))) best = t;
+    return best;
+  }
 
   /* ---- spotting: can this unit see that one? ---- */
   function spotRange(viewer, tgt) {
@@ -122,7 +138,7 @@ function makeRules(HX, TERR, opts = {}) {
     return 1 / rate;
   }
   function reach(u) {
-    const budget = u.supp >= 1 ? MOVE / 2 : MOVE;
+    const budget = morState(u) === 'shaken' ? MOVE / 2 : MOVE;
     const best = new Map(), prev = new Map(), start = K(u.r, u.c);
     best.set(start, 0);
     const open = [[0, u.r, u.c]];
@@ -156,9 +172,9 @@ function makeRules(HX, TERR, opts = {}) {
   }
 
   /* ---- combat: the odds you see are the odds that are rolled ---- */
-  function hqBoost(u) { return alive(u.side).some((h) => h.ty.hq && h !== u && dist(h, u) <= 4) ? 1.1 : 1; }
+  function hqBoost(u) { return inCommand(u) ? 1.1 : 1; }
   function canAttack(u) {
-    if (!u.alive || u.done || u.fired || u.ammo <= 0) return false;
+    if (!u.alive || u.done || u.fired || u.ammo <= 0 || u.ty.truck || morState(u) === 'broken') return false;
     if (u.ty.still && u.moved) return false;
     if (T(u.r, u.c).kind === 'river') return false;
     return u.ty.at > 0 || u.ty.sa > 0;
@@ -182,7 +198,7 @@ function makeRules(HX, TERR, opts = {}) {
     if (tgt.dug) { p *= 0.7; why.push('target dug in'); }
     const moved = fromHex ? true : att.moved;
     if (moved) { p *= 0.75; why.push('fired after moving'); }
-    if (att.supp >= 1) { p *= 0.7; why.push('shooter suppressed'); }
+    if (morState(att) === 'shaken') { p *= 0.7; why.push('shooter shaken'); }
     const amb = ambushOk(att, fromHex);
     if (amb) { p *= 1.3; why.push('ambush: they cannot see you'); }
     const hb = hqBoost(att); if (hb > 1) { p *= hb; why.push('HQ nearby'); }
@@ -198,11 +214,16 @@ function makeRules(HX, TERR, opts = {}) {
     att.fired = true; att.done = true; att.ammo--; att.firedTurn = G.turn; att.dug = false;
     const hit = rnd() < o.p;
     let dmg = 0;
-    if (hit) { dmg = o.dmg; if (dmg > 0 && rnd() < 0.2) dmg = Math.min(3, dmg + 1); tgt.supp += 1; }
-    else tgt.supp += 0.5;
+    if (hit) { dmg = o.dmg; if (dmg > 0 && rnd() < 0.2) dmg = Math.min(3, dmg + 1); }
+    shake(tgt, !hit ? 1 : dmg > 0 ? 3 : 2);              // near miss 1, hit that bounced 2, damaging hit 3
+    if (tgt.dug && !hit) tgt.mor = Math.min(MOR_MAX, tgt.mor + 0.5);   // dug-in units shrug off near misses
     tgt.hp -= dmg;
     const killed = tgt.hp <= 0;
-    if (killed) { tgt.alive = false; tgt.hp = 0; }
+    if (killed) {
+      tgt.alive = false; tgt.hp = 0;
+      for (const f of alive(tgt.side)) if (dist(f, tgt) <= 2) shake(f, 2);       // watching a neighbour brew up
+      if (tgt.ty.hq) { for (const f of alive(tgt.side)) shake(f, 2); G.log.push({ turn: G.turn, kind: 'hqLost', side: tgt.side }); }
+    }
     const res = { att, tgt, hit, dmg, killed, p: o.p, ambush: o.ambush };
     G.log.push({ turn: G.turn, kind: 'fire', a: att.id, t: tgt.id, hit, dmg, killed });
     checkOver();
@@ -227,8 +248,15 @@ function makeRules(HX, TERR, opts = {}) {
   function canDig(u) { return u.alive && !u.done && !u.moved && !u.fired && !u.dug && T(u.r, u.c).kind !== 'river'; }
   function digIn(u) { if (!canDig(u)) return false; u.dug = true; u.done = true; return true; }
   function nearEnemy(u, n) { return alive(enemyOf(u.side)).some((e) => dist(e, u) <= n && G.mem[u.side].has(e.id)); }
-  function canRest(u) { return u.alive && !u.done && !u.moved && !u.fired && !nearEnemy(u, 2) && T(u.r, u.c).kind !== 'river' && (u.supp > 0 || u.ammo < u.ty.ammo); }
-  function rest(u) { if (!canRest(u)) return false; u.supp = 0; u.ammo = Math.min(u.ty.ammo, u.ammo + 3); u.done = true; return true; }
+  // Rest: steadies the unit (+4 morale); inside a truck's reach it also refills 3 ammo
+  function canRest(u) { return u.alive && !u.done && !u.moved && !u.fired && !nearEnemy(u, 2) && T(u.r, u.c).kind !== 'river' && (u.mor < MOR_MAX || (u.ammo < u.ty.ammo && !!supplyFor(u))); }
+  function rest(u) {
+    if (!canRest(u)) return false;
+    u.mor = Math.min(MOR_MAX, u.mor + 4);
+    const tr = u.ammo < u.ty.ammo ? supplyFor(u) : null;
+    if (tr) { u.ammo = Math.min(u.ty.ammo, u.ammo + 3); tr.loads--; }
+    u.done = true; return true;
+  }
 
   /* ---- objectives and points ---- */
   function updateObjectives() {
@@ -271,9 +299,16 @@ function makeRules(HX, TERR, opts = {}) {
   /* ---- turns ---- */
   function startSide(side) {
     G.side = side;
+    G.resupply = []; G.rallied = [];
+    const kn = known(side);
     for (const u of alive(side)) {
       u.moved = false; u.fired = false; u.done = false;
-      u.supp = Math.max(0, u.supp - 1); if (u.supp < 0.5) u.supp = 0;
+      const was = morState(u);
+      let up = 1 + (inCommand(u) ? 1 : 0) + (u.dug ? 1 : 0) + (kn.some((k) => dist(k, u) <= 3) ? 0 : 1);
+      u.mor = Math.min(MOR_MAX, u.mor + up);
+      if (was === 'broken' && morState(u) !== 'broken') G.rallied.push(u);
+      const tr = u.ammo < u.ty.ammo ? supplyFor(u) : null;       // automatic resupply from a nearby truck
+      if (tr) { u.ammo = Math.min(u.ty.ammo, u.ammo + 2); tr.loads--; G.resupply.push(u); }
     }
     remember(side);
   }
@@ -293,6 +328,20 @@ function makeRules(HX, TERR, opts = {}) {
     checkOver();
     return ev;
   }
+  /* broken units fall back by themselves: away from known enemies, toward their own side of the map */
+  function fallBackPlan(u) {
+    if (!u.alive || u.offboard || morState(u) !== 'broken' || u.done) return null;
+    const kn = known(u.side), home = u.side === 'US' ? 1 : -1, rc = reach(u);
+    let best = null;
+    for (const [k] of rc.best) {
+      const [r, c] = k.split(',').map(Number); if (T(r, c).kind === 'river' || (G.exit && G.exit.has(k))) continue;
+      const near = kn.length ? Math.min(...kn.map((e) => dist(e, { r, c }))) : 10;
+      const v = Math.min(near, 8) * 2 + (r - u.r) * home * 0.8 + (covered(T(r, c)) ? 1.5 : 0) - threatAt(u, { r, c }, kn) * 2;
+      if (!best || v > best.v) best = { v, r, c };
+    }
+    if (!best || (best.r === u.r && best.c === u.c)) return null;
+    return { u, r: best.r, c: best.c, path: pathTo(rc, best.r, best.c) };
+  }
   function freeNear(r, c) {
     for (let n = 0; n < 6; n++) for (const h of HX.hexesWithin(r, c, n)) { const t = T(h.r, h.c); if (t && t.kind !== 'river' && !unitAt(h.r, h.c)) return h; }
     return null;
@@ -307,7 +356,8 @@ function makeRules(HX, TERR, opts = {}) {
   function expDamage(att, tgt, fromHex) {
     const o = odds(att, tgt, fromHex); if (!o) return 0;
     const ev = o.p * o.dmg;
-    return ev + (o.dmg >= tgt.hp ? o.p * tgt.ty.value * 0.15 * AIW.kill : 0) + o.p * 0.3;
+    const prize = tgt.ty.truck || tgt.ty.hq ? 1.5 : 1;          // trucks and command posts are worth going after
+    return (ev + (o.dmg >= tgt.hp ? o.p * tgt.ty.value * 0.15 * AIW.kill : 0) + o.p * 0.3) * prize;
   }
   function threatAt(u, h, kn) {               // how much the known enemies could hurt u standing at h
     let s = 0; const t = T(h.r, h.c);
@@ -340,8 +390,20 @@ function makeRules(HX, TERR, opts = {}) {
     if (G.turn >= 3 || known(u.side).length >= 2) return 0;
     return 7;                                    // hold about 7 hexes short of the goal
   }
+  function truckValue(u, h, kn) {             // supply trucks: stay out of sight, a little behind, close to whoever needs ammo
+    let v = 0; const t = T(h.r, h.c), mine = alive(u.side).filter((m) => m !== u && !m.ty.truck);
+    for (const m of mine) { const d = dist(m, h); if (d <= SUP_RANGE) v += 2 + (m.ty.ammo - m.ammo) * 1.5; else v -= Math.min(d - SUP_RANGE, 6) * 0.25; }
+    v -= threatAt(u, h, kn) * 12 + kn.filter((k) => dist(k, h) <= 5).length * 6;
+    if (covered(t)) v += 3; if (t.kind === 'river') v -= 20;
+    if (u.side === 'US' && G.mission && G.mission.usBank && h.r < 0) v -= 25;
+    if (G.exit && G.role[u.side] === 'run') v -= Math.min(...G.exitList.map((g) => dist(g, h))) * 3;
+    return v;
+  }
   function posValue(u, h, kn, goal) {
+    if (u.ty.truck) return truckValue(u, h, kn);
     const t = T(h.r, h.c), role = G.role[u.side]; let v = 0;
+    if (u.ammo <= 2 && u.ty.ammo) for (const tr of alive(u.side)) if (tr.ty.truck && tr.loads > 0 && dist(tr, h) <= SUP_RANGE) { v += 6; break; }
+    if (alive(u.side).some((x) => x.ty.hq && x !== u && dist(x, h) <= CMD_RANGE)) v += 1;
     const dg = Math.min(...goal.hexes.map((g) => dist(g, h)));
     if (role === 'attack' || role === 'run') {
       const hold = staging(u);
@@ -375,6 +437,7 @@ function makeRules(HX, TERR, opts = {}) {
     return best;
   }
   function planUnit(u) {                       // -> list of actions [{kind:'move', path}, {kind:'fire', t}] or [{kind:'dig'}]...
+    if (u.done || morState(u) === 'broken') return [];     // broken units only fall back (fallBacks), nothing else
     const kn = known(u.side), goal = goalFor(u);
     if (u.ty.indirect) {
       const s = bestShot(u), sm = smokePlan(u);
@@ -399,17 +462,20 @@ function makeRules(HX, TERR, opts = {}) {
       opts.push({ v, acts });
     }
     const quiet = !nearEnemy(u, 2), role = G.role[u.side];
-    if (canRest(u) && (u.supp >= 1 || u.ammo <= 2)) opts.push({ v: stay + 8 + u.supp * 4, acts: [{ kind: 'rest' }] });
+    if (canRest(u) && (u.mor <= 6 || (u.ammo <= 2 && supplyFor(u)))) opts.push({ v: stay + 8 + (MOR_MAX - u.mor) * 1.5, acts: [{ kind: 'rest' }] });
     if (canDig(u)) opts.push({ v: stay + (role === 'attack' || role === 'run' ? AIW.dig * 0.3 : AIW.dig) * (quiet ? 1 : 0.6), acts: [{ kind: 'dig' }] });
     opts.push({ v: stay, acts: [] });
     opts.sort((a, b) => b.v - a.v);
     return opts[0].acts;
   }
-  const AI_ORDER = { scout: 0, arty: 1, tank: 2, inf: 3, at: 4, hq: 5 };
+  const AI_ORDER = { scout: 0, arty: 1, tank: 2, inf: 3, at: 4, hq: 5, supply: 6 };
   function aiUnits(side) { return alive(side).sort((a, b) => AI_ORDER[a.ty.cls] - AI_ORDER[b.ty.cls]); }
 
   /* run one AI side-turn headless (for the node test); the page runs the same plan step by step with animation */
+  function fallBacks(side) { return aiUnits(side).map(fallBackPlan).filter(Boolean); }
+  function applyFallBack(fb) { moveUnit(fb.u, fb.r, fb.c); fb.u.done = true; fb.u.dug = false; }
   function aiTurnHeadless(side) {
+    for (const fb of fallBacks(side)) applyFallBack(fb);
     for (const u of aiUnits(side)) {
       if (!u.alive || u.offboard || G.over) continue;
       remember(side);
@@ -425,7 +491,7 @@ function makeRules(HX, TERR, opts = {}) {
     }
   }
 
-  return { G, CLASSES, TYPES, HP, MOVE, DIFF, T, K, los, dist, sees, spotted, remember, reach, pathTo, odds, attack, moveUnit, canAttack, canDig, digIn, canRest, rest,
+  return { G, CLASSES, TYPES, HP, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, pathTo, odds, attack, moveUnit, canAttack, canDig, digIn, canRest, rest,
     canSmoke, smokeTargetsOk, fireSmoke, addUnit, alive, unitAt, updateObjectives, score, startSide, endSide, planUnit, aiUnits, aiTurnHeadless, enemyOf, covered,
     groundLos, setRandom: (f) => { rnd = f; } };
 }
@@ -439,25 +505,25 @@ const MISSIONS = [
     brief: 'Soviet recon has been seen north of the river. Hold the bridge, the village and the hill road (outlined and labelled on the map) for 12 turns.',
     roles: { US: 'defend', SU: 'attack' }, usBank: true, owner: 'US',
     objectives: ['bridge', 'village', 'hill'],
-    us: [['M577', 'Black 6'], ['M1', 'Red 1'], ['M60', 'Red 2'], ['M60', 'Red 3'], ['M60', 'Red 4'], ['M3', 'White 1'], ['M3', 'White 2'], ['M3', 'White 3'], ['ITV', 'Blue 1'], ['ITV', 'Blue 2'], ['INF', 'Rifles 1'], ['M106', 'Mortar 1']],
-    su: [['BRDM', 1], ['BRDM', 1], ['T72', 1], ['T72', 1], ['T72', 1], ['T72', 1], ['BMP', 1], ['BMP', 1], ['BMP', 1], ['BMPK', 1], ['S2S1', 1],
-      ['T64', 5], ['T64', 5], ['T64', 5], ['BMP', 5], ['BMP', 5], ['ATGM', 5], ['ATGM', 5]],
+    us: [['M577', 'Black 6'], ['M1', 'Red 1'], ['M60', 'Red 2'], ['M60', 'Red 3'], ['M60', 'Red 4'], ['M3', 'White 1'], ['M3', 'White 2'], ['M3', 'White 3'], ['ITV', 'Blue 1'], ['ITV', 'Blue 2'], ['INF', 'Rifles 1'], ['M106', 'Mortar 1'], ['M35', 'Trains 1']],
+    su: [['BRDM', 1], ['BRDM', 1], ['T72', 1], ['T72', 1], ['T72', 1], ['T72', 1], ['BMP', 1], ['BMP', 1], ['BMP', 1], ['BMPK', 1], ['S2S1', 1], ['URAL', 1],
+      ['T64', 5], ['T64', 5], ['T64', 5], ['BMP', 5], ['BMP', 5], ['ATGM', 5], ['ATGM', 5], ['URAL', 5], ['T72', 5], ['BMP', 5]],
     easyDrop: 3, hardAdd: [['T64', 7], ['T64', 7], ['BMP', 7]] },
   { id: 2, type: 'capture', title: 'Retake the village', short: 'Capture',
     brief: 'A Soviet forward detachment crossed in the night and holds the bridge and the village. Drive them out and hold both at the end. Their main body arrives on turn 6.',
     roles: { US: 'attack', SU: 'defend' }, owner: 'SU',
     objectives: ['bridge', 'village'],
-    us: [['M577', 'Black 6'], ['M1', 'Red 1'], ['M1', 'Red 2'], ['M60', 'Red 3'], ['M60', 'Red 4'], ['M3', 'White 1'], ['M3', 'White 2'], ['ITV', 'Blue 1'], ['ITV', 'Blue 2'], ['INF', 'Rifles 1'], ['INF', 'Rifles 2'], ['M106', 'Mortar 1']],
-    su: [['T72', 0], ['T72', 0], ['T72', 0], ['T72', 0], ['BMP', 0], ['BMP', 0], ['BMP', 0], ['ATGM', 0], ['ATGM', 0], ['BRDM', 0], ['S2S1', 0],
-      ['T64', 6], ['T64', 6], ['T64', 6], ['BMP', 6], ['BMP', 6]],
+    us: [['M577', 'Black 6'], ['M1', 'Red 1'], ['M1', 'Red 2'], ['M60', 'Red 3'], ['M60', 'Red 4'], ['M3', 'White 1'], ['M3', 'White 2'], ['ITV', 'Blue 1'], ['ITV', 'Blue 2'], ['INF', 'Rifles 1'], ['INF', 'Rifles 2'], ['M106', 'Mortar 1'], ['M35', 'Trains 1']],
+    su: [['T72', 0], ['T72', 0], ['T72', 0], ['BMP', 0], ['BMP', 0], ['BMP', 0], ['ATGM', 0], ['ATGM', 0], ['BRDM', 0], ['S2S1', 0], ['URAL', 0],
+      ['T64', 6], ['T64', 6], ['T64', 6], ['BMP', 6], ['BMP', 6], ['URAL', 6]],
     easyDrop: 3, hardAdd: [['T64', 4], ['T64', 4], ['BMP', 4]] },
   { id: 3, type: 'destroy', title: 'Ambush on the Hof road', short: 'Destroy',
     brief: 'A Soviet column is coming down the road from the border, over the bridge and south. You start hidden and dug in. Knock out as many as you can before they drive off the south edge.',
     roles: { US: 'ambush', SU: 'run' }, usBank: false, owner: 'US',
     objectives: [],
-    us: [['M577', 'Black 6'], ['M1', 'Red 1'], ['M60', 'Red 2'], ['M60', 'Red 3'], ['ITV', 'Blue 1'], ['ITV', 'Blue 2'], ['M3', 'White 1'], ['M106', 'Mortar 1']],
+    us: [['M577', 'Black 6'], ['M1', 'Red 1'], ['M60', 'Red 2'], ['M60', 'Red 3'], ['ITV', 'Blue 1'], ['ITV', 'Blue 2'], ['M3', 'White 1'], ['M106', 'Mortar 1'], ['M35', 'Trains 1']],
     su: [['BRDM', 1], ['T72', 1], ['T72', 1], ['BMP', 1], ['BMP', 1], ['BMPK', 1], ['T72', 1], ['BMP', 1],
-      ['T64', 3], ['T64', 3], ['BMP', 3], ['BMP', 3], ['ATGM', 3], ['BMP', 4]],
+      ['T64', 3], ['T64', 3], ['BMP', 3], ['BMP', 3], ['ATGM', 3], ['URAL', 3], ['BMP', 4], ['URAL', 4]],
     easyDrop: 3, hardAdd: [['T64', 5], ['T64', 5], ['BMP', 5]] },
 ];
 function setupMission(R, M, HX, diff = 'normal', rand = Math.random) {

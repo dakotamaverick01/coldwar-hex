@@ -169,6 +169,14 @@ function buildModelGeo(type, side) {
     H.box(0.3, 0.24, 0.16, p.dark, -1.15, 0.75, 0);                                                                   // water-jet hood
     if (type === 'brdm') { tX = 0.1; tY = 0.96; Tt.cyl(0.22, 0.28, 0.32, p.hull, 0, 0, 0, 0, 0, 0, 8); Tt.barrel(0.04, 0.75, p.steel, 0.2, 0.05, 0); }
     else { tX = -0.1; tY = 0.98; for (let k = -2; k <= 2; k++) { Tt.box(0.8, 0.04, 0.06, p.steel, 0, 0.0, k * 0.17); Tt.cyl(0.06, 0.06, 0.6, p.dark, 0.05, 0.08, k * 0.17, 0, 0, Math.PI / 2, 6); } }
+  } else if (type === 'm35' || type === 'ural') {     // 6x6 supply trucks (stand-ins until the new vehicle set is approved)
+    const us = type === 'm35', canvas = us ? 0x6b6a4c : 0x55603a;
+    for (const x of [1.05, -0.35, -0.95]) { H.wheel(0.27, p.wheel, x, 0.27, 0.62, 0.22); H.wheel(0.27, p.wheel, x, 0.27, -0.62, 0.22); }
+    H.box(2.9, 0.16, 0.9, p.dark, -0.05, 0.5, 0);                                                                     // chassis
+    H.box(0.75, 0.42, 1.1, p.hull, 1.12, 0.76, 0); H.box(0.62, 0.36, 1.12, p.hull, us ? 0.55 : 0.6, 1.08, 0);       // bonnet + cab
+    H.box(0.05, 0.22, 0.9, 0x2a3036, us ? 0.88 : 0.93, 1.12, 0);                                                     // windscreen
+    H.box(1.75, 0.12, 1.3, p.hull, -0.62, 0.66, 0); H.box(1.75, 0.62, 1.28, canvas, -0.62, 1.03, 0);                // bed + canvas tilt
+    for (const x of [-1.3, -0.62, 0.06]) H.box(0.05, 0.66, 1.3, p.dark, x, 1.05, 0);                                  // tilt hoops
   } else if (type === 'gun') {
     tracks(2.9, 0.26, 0.6); roadWheels(7, 0.15, -1.2, 1.2, 0.2, 0.7);
     H.box(2.7, 0.42, 1.18, p.hull, 0, 0.56, 0); H.box(0.5, 0.3, 1.18, p.hull, 1.42, 0.52, 0, 0, 0, -0.6);
@@ -190,11 +198,14 @@ function drawBadge(cv, u) {
   x.fillStyle = 'rgba(15,20,24,0.9)'; x.beginPath(); x.roundRect(4, 4, 184, 104, 16); x.fill();
   x.fillStyle = fill; x.beginPath(); x.roundRect(10, 10, 172, 62, 12); x.fill();
   x.fillStyle = '#10161a'; x.font = '800 38px -apple-system, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText(u.ty.short, 96, 43);
+  x.fillText(u.ty.short, 96, 37);
   for (let i = 0; i < R.HP; i++) { x.fillStyle = i < u.hp ? (us ? '#bfe0ff' : '#ffc0b0') : '#3a3f44'; x.fillRect(18 + i * 30, 80, 24, 18); }
   x.font = '800 22px -apple-system, system-ui, sans-serif'; x.textAlign = 'right';
-  const st = (u.dug ? 'DUG ' : '') + (u.supp >= 1 ? '!' : '');
-  x.fillStyle = u.supp >= 1 ? '#ffd166' : '#d8e6c8'; x.fillText(st, 180, 90);
+  const ms = u.alive ? R.morState(u) : 'steady', mcol = { steady: '#58c26a', shaken: '#f0b13a', broken: '#e2483d' }[ms];
+  if (u.alive) { x.fillStyle = mcol; x.beginPath(); x.roundRect(10, 58, 172, 14, 6); x.fill(); }           // morale strip under the name
+  const low = u.alive && !u.ty.truck && u.ty.ammo && u.ammo <= 1;
+  const st = (u.dug ? 'DUG' : '') + (ms === 'broken' ? ' ⚑' : '') + (low ? ' A' + u.ammo : '') + (u.ty.truck ? ' ' + u.loads : '');
+  x.fillStyle = ms === 'broken' ? '#ff9b90' : low ? '#ffd166' : '#d8e6c8'; x.fillText(st.trim(), 180, 90);
 }
 const vis = new Map();                       // unit id -> what is drawn
 const V = (u) => vis.get(u.id);
@@ -223,7 +234,7 @@ function placeVis(v) {
   v.group.rotation.order = 'YXZ'; v.group.rotation.set(0, -v.yaw, Math.atan2(hf - hb, 2 * f), 'YXZ');
 }
 function refreshBadge(v) {
-  const u = v.u, k = [u.hp, u.dug, u.supp >= 1, u.alive].join();
+  const u = v.u, k = [u.hp, u.dug, u.alive && R.morState(u), u.ammo <= 1, u.loads, u.alive].join();
   if (k !== v.key) { v.key = k; drawBadge(v.cv, u); v.tex.needsUpdate = true; placeVis(v); }
 }
 
@@ -406,6 +417,7 @@ function refreshHighlights() {
     }
     if (S.mode === 'attack' && S.fire === 'smoke' && R.canSmoke(u)) { if (S.smokeAim) for (const h of HX.hexesWithin(S.smokeAim.r, S.smokeAim.c, 1)) list.push({ r: h.r, c: h.c, col: [0.95, 0.95, 0.95, 0.55] }); }
     else if (R.canAttack(u)) for (const e of seenUS) { const o = R.odds(u, e); if (o) list.push({ r: e.r, c: e.c, col: S.aim && S.aim.t === e ? [1, 0.25, 0.15, 0.9] : [1, 0.3, 0.2, 0.55] }); }
+    if (u.ty.truck || u.ty.hq) for (const h of HX.hexRing(u.r, u.c, u.ty.truck ? R.SUP_RANGE : R.CMD_RANGE)) if (terrAt(h.r, h.c)) list.push({ r: h.r, c: h.c, col: u.ty.truck ? [1, 0.8, 0.25, 0.75] : [0.55, 0.4, 1, 0.6], flat: true });   // edge of supply / command reach
     list.push({ r: u.r, c: u.c, col: [0.9, 0.55, 0.05, 0.7] });
   }
   setHighlights(list);
@@ -426,9 +438,12 @@ hudCss.textContent = `
 #gUndo, #gCine, #gFast { position:fixed; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); min-height:48px; padding:0 16px; border-radius:24px; border:1px solid var(--panel-edge); background:var(--panel); color:var(--ink); font:700 14px/1 inherit; font-family:inherit; -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
 #gCine { left:12px; } #gUndo { left:50%; transform:translateX(-50%); display:none; } #gFast { left:12px; display:none; }
 #gFast.on, #gCine.on { background:var(--accent); color:var(--accent-ink); }
-#gCard { position:fixed; left:12px; right:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 70px); background:rgba(16,20,22,.8); border:1px solid var(--panel-edge); border-radius:16px; padding:10px 12px 12px; -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); display:none; }
+#gCard { z-index:5; position:fixed; left:12px; right:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 70px); background:rgba(16,20,22,.8); border:1px solid var(--panel-edge); border-radius:16px; padding:10px 12px 12px; -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); display:none; }
 #gCard .hd { font-size:15px; font-weight:700; } #gCard .hd span { font-weight:500; color:var(--ink-dim); font-size:12px; }
 #gCard .l2 { font-size:12px; color:var(--ink-dim); margin-top:3px; min-height:15px; }
+#gCard .tgs { display:flex; flex-wrap:wrap; gap:4px; margin-top:5px; }
+#gCard .tg { font-weight:600; font-size:11px; padding:2px 7px; border-radius:7px; color:#fff; }
+#gCard .tg.g { background:#2e6b3a; } #gCard .tg.y { background:#8a6a1c; } #gCard .tg.r { background:#8a2e2e; } #gCard .tg.b { background:#2d4e7a; } #gCard .tg.n { background:#454b52; }
 #gCard .l3 { font-size:13px; margin-top:6px; color:#ffe2a8; min-height:17px; }
 #gCard .cmds { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:8px; }
 #gCard button { min-height:46px; border-radius:12px; border:1px solid var(--panel-edge); background:rgba(255,255,255,.07); color:var(--ink); font:700 14px/1 inherit; font-family:inherit; }
@@ -451,7 +466,7 @@ hudCss.textContent = `
 #gModal .seg button { min-height:42px; border-radius:12px; border:1px solid var(--panel-edge); background:rgba(255,255,255,.06); color:var(--ink); font:700 14px/1 inherit; font-family:inherit; }
 #gModal .seg button.on { background:var(--accent); color:var(--accent-ink); }
 .views { display:none !important; }
-.objTag { position:fixed; left:0; top:0; pointer-events:none; font:800 11px/1 -apple-system,system-ui,sans-serif; letter-spacing:.05em; text-transform:uppercase; padding:5px 8px; border-radius:8px; color:#0e1a26; white-space:nowrap; box-shadow:0 1px 4px rgba(0,0,0,.5); }
+.objTag { z-index:1; position:fixed; left:0; top:0; pointer-events:none; font:800 11px/1 -apple-system,system-ui,sans-serif; letter-spacing:.05em; text-transform:uppercase; padding:5px 8px; border-radius:8px; color:#0e1a26; white-space:nowrap; box-shadow:0 1px 4px rgba(0,0,0,.5); }
 `;
 document.head.appendChild(hudCss);
 const mk = (tag, id, html) => { const e = document.createElement(tag); e.id = id; if (html) e.innerHTML = html; document.body.appendChild(e); return e; };
@@ -488,8 +503,11 @@ function hud() {
   gCard.style.display = 'block';
   const cls = R.CLASSES[u.ty.cls];
   cHd.innerHTML = `${u.call || u.ty.short} · ${u.ty.label} <span>${cls.name}</span>`;
-  const status = [`Health ${u.hp}/${R.HP}`, `Ammo ${u.ammo}`, u.ty.smoke ? `Smoke ${u.smokeLeft}` : null, u.dug ? 'Dug in' : null, u.supp >= 1 ? 'Suppressed' : null, u.done ? 'Done this turn' : u.moved ? 'Moved' : null].filter(Boolean).join(' · ');
-  cL2.textContent = `${status} · ${cls.good}`;
+  const status = [`Health ${u.hp}/${R.HP}`, u.ty.truck ? `Loads ${u.loads}` : `Ammo ${u.ammo}/${u.ty.ammo}`, u.ty.smoke ? `Smoke ${u.smokeLeft}` : null, u.dug ? 'Dug in' : null, u.done ? 'Done this turn' : u.moved ? 'Moved' : null].filter(Boolean).join(' · ');
+  const ms = R.morState(u), MW = { steady: 'Steady', shaken: 'Shaken: shoots worse, moves half', broken: 'Broken: falls back, cannot attack' };
+  const sup = u.ty.truck ? `<b class="tg y">Refills units within ${R.SUP_RANGE} hexes</b>` : u.ty.ammo ? (R.supplyFor(u) ? '<b class="tg g">In supply</b>' : '<b class="tg n">Out of supply</b>') : '';
+  const cmd = u.ty.hq ? `<b class="tg b">Commands units within ${R.CMD_RANGE} hexes</b>` : R.inCommand(u) ? '<b class="tg b">In command</b>' : '<b class="tg n">Out of command</b>';
+  cL2.innerHTML = `${status} · ${cls.good}<div class="tgs"><b class="tg ${ms === 'steady' ? 'g' : ms === 'shaken' ? 'y' : 'r'}">${MW[ms]}</b>${sup}${cmd}</div>`;
   const mine = u.side === 'US';
   for (const b of Object.values(cBtn)) b.style.visibility = mine ? 'visible' : 'hidden';
   cBtn.move.disabled = !mine || u.done || u.moved;
@@ -596,10 +614,11 @@ async function doFire(att, tgt) {
   else await shot(pa, pb, att.ty.missile ? 'missile' : 'gun', att.side);
   blast(pb, res.killed || (res.hit && res.dmg >= 2), att.ty.indirect ? 'shell' : 'gun');
   if (res.hit && b.group.visible) b.shake = 0.4;
-  const txt = res.killed ? 'Destroyed' : res.hit ? (res.dmg ? `-${res.dmg}` : 'Suppressed') : 'Miss';
+  const txt = res.killed ? 'Destroyed' : res.hit ? (res.dmg ? `-${res.dmg}` : 'Shaken') : 'Miss';
   if (b.group.visible || tgt.side === 'US') floatText(b.x, height(b.x, b.z) + 4, b.z, txt, res.killed ? 'kill' : res.hit ? 'hit' : 'miss');
   refreshBadge(a); refreshBadge(b);
   if (res.killed) { everSeen.add(tgt.id); await wait(120); blast(pb, true, 'gun'); makeWreck(b); }
+  if (res.killed && tgt.ty.hq) banner(tgt.side === 'US' ? 'Command post lost' : 'Soviet command post destroyed', tgt.side === 'US' ? 'Every unit of yours is shaken' : 'Their whole force is shaken', 1800);
   a.forceShow = false; b.forceShow = false;
   refreshFog();
   await wait(save ? 900 : 350);
@@ -741,10 +760,29 @@ async function endPlayerTurn() {
   gFast.style.display = 'none';
   const arrivals = ev.filter((e) => e.kind === 'arrive').length;
   banner(`Turn ${G.turn}`, (arrivals ? 'Radio: more Soviet armour reported coming. ' : '') + 'Your move');
+  await sideStart('US');
+  if (G.over) return finish();
   S.phase = 'player'; hud(); refreshHighlights();
   if (AUTO) { await wait(700); await runSide('US'); endPlayerTurn(); }
 }
+/* start of a side's turn: show automatic resupply and rallies, then broken units fall back on their own */
+async function sideStart(side) {
+  const shown = (u) => u.side === 'US' || seenUS.has(u);
+  for (const u of G.resupply || []) if (shown(u)) { const v = V(u); floatText(v.x, height(v.x, v.z) + 4, v.z, '+2 ammo', 'miss'); refreshBadge(v); }
+  for (const u of G.rallied || []) if (shown(u)) { const v = V(u); floatText(v.x, height(v.x, v.z) + 5.5, v.z, 'Rallied', 'amb'); refreshBadge(v); }
+  for (const fb of R.fallBacks(side)) {
+    const u = fb.u, v = V(u);
+    if (shown(u)) {
+      if (side === 'US') banner(`${u.call || u.ty.short} falls back`, 'Its crew is broken. Rest it or keep it near the HQ to rally', 1600);
+      v.forceShow = true; glideTo(v.x, v.z); floatText(v.x, height(v.x, v.z) + 4, v.z, 'Falling back', 'hit');
+      await animateMove(u, fb.path); v.forceShow = false;
+    } else { const e = HX.hexCenter(fb.r, fb.c); v.x = e.x; v.z = e.z; }
+    R.applyFallBack(fb); placeVis(v); refreshBadge(v); refreshFog();
+  }
+  for (const v of vis.values()) refreshBadge(v);
+}
 async function runSide(side) {               // the computer plays one side, one unit at a time, with animation
+  if (side === 'SU') await sideStart('SU');
   for (const u of R.aiUnits(side)) {
     if (!u.alive || u.offboard || G.over) continue;
     R.remember(side);
@@ -871,7 +909,7 @@ function gameTick(dt) {
     // turret slews toward its goal; shake on firing or being hit; suppressed units smoke a little and jitter
     if (v.turret && !v.wreck) { const d = Math.atan2(Math.sin(v.tYawGoal - v.tYaw), Math.cos(v.tYawGoal - v.tYaw)); v.tYaw += d * Math.min(1, dt * 6 * Math.min(2, spd())); v.turret.rotation.y = -v.tYaw; }
     if (v.shake > 0) { v.shake = Math.max(0, v.shake - dt); v.body.position.x = (Math.random() - 0.5) * v.shake * 0.5; v.body.position.z = (Math.random() - 0.5) * v.shake * 0.5; }
-    else if (v.u.alive && v.u.supp >= 1 && v.group.visible) {
+    else if (v.u.alive && R.morState(v.u) !== 'steady' && v.group.visible) {
       v.body.position.x = Math.sin(U.uTime.value * 23 + v.u.id) * 0.03;
       if (Math.random() < dt * 1.2) puff(v.x, height(v.x, v.z) + 1.2, v.z, { color: 0x8f8a80, size: 1.2, life: 2, grow: 1.6, rise: 0.8, op: 0.45 });
     }

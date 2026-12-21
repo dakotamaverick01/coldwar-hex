@@ -8,6 +8,8 @@ const DMIN = 4, DMAX = 240;
 function autoPitch(dist) { const t = smooth(0, 1, (dist - DMIN) / (DMAX - DMIN)); return mix(0.1, cur.pitchMax, Math.pow(t, 0.7)); }
 let groundY = height(cam.tx, cam.tz), camPitchUsed = 0.5;
 function updateCamera(dt) {
+  twoFingerStep();
+  if (fling.on && !camAnim) { cam.tx += fling.vx * dt; cam.tz += fling.vz * dt; const k = Math.exp(-dt * 5); fling.vx *= k; fling.vz *= k; if (Math.hypot(fling.vx, fling.vz) < 0.5) fling.on = false; }
   if (camAnim) {
     camAnim.t = Math.min(1, camAnim.t + dt / camAnim.dur);
     const e = camAnim.t < 0.5 ? 4 * camAnim.t ** 3 : 1 - Math.pow(-2 * camAnim.t + 2, 3) / 2;
@@ -89,28 +91,60 @@ canvas.addEventListener('pointerdown', (e) => {
   if (pointers.size === 1) showHexAt(pickGround(e.clientX, e.clientY));
   hideHint();
 });
+/* map-app gestures (John 21 Dec): one finger slides the map (the ground stays under the finger), pinch zooms,
+   two-finger twist turns, two fingers dragged up/down together tilt. A flick keeps sliding a little. */
+const _pl = new THREE.Vector3();
+function groundAtY(clientX, clientY, y) {          // where the finger's ray meets a flat plane at height y
+  ndc.set((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1);
+  camera.updateMatrixWorld(); ray.setFromCamera(ndc, camera);
+  const o = ray.ray.origin, d = ray.ray.direction;
+  if (d.y > -0.02) return null;                      // looking at the sky: no grab
+  const t = (y - o.y) / d.y; return _pl.set(o.x + d.x * t, y, o.z + d.z * t).clone();
+}
+let grab = null, fling = { vx: 0, vz: 0, t: 0 };
+canvas.addEventListener('pointerdown', () => {
+  fling.vx = fling.vz = 0;
+  if (pointers.size === 1) { const [p] = [...pointers.values()]; const g = pickGround(p.x, p.y); grab = g ? { y: g.y } : null; }
+  else grab = null;
+});
 canvas.addEventListener('pointermove', (e) => {
   const p = pointers.get(e.pointerId); if (!p) return;
-  const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  const ox = p.x, oy = p.y;
   p.x = e.clientX; p.y = e.clientY;
   if (pointers.size === 1) {
-    cam.yaw += dx * 0.0065;
-    cam.pitchOff = Math.max(-0.35, Math.min(0.45, cam.pitchOff + dy * 0.004));
-    showHexAt(pickGround(e.clientX, e.clientY));
-  } else if (pointers.size === 2) {
-    const [a, b] = [...pointers.values()];
-    const dist = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-    if (lastPinch) {
-      cam.dist *= lastPinch.dist / Math.max(dist, 1);
-      const pdx = mx - lastPinch.mx, pdy = my - lastPinch.my, s = cam.dist * cur.distMul * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * 0.0047;
-      const fx = -Math.cos(cam.yaw), fz = -Math.sin(cam.yaw);
-      cam.tx += (fz * pdx + fx * pdy) * s; cam.tz += (-fx * pdx + fz * pdy) * s;
+    if (grab) {
+      const a = groundAtY(ox, oy, grab.y), b = groundAtY(p.x, p.y, grab.y);
+      if (a && b) {
+        let mx = a.x - b.x, mz = a.z - b.z; const cap = cam.dist * 0.25, m = Math.hypot(mx, mz);
+        if (m > cap) { mx *= cap / m; mz *= cap / m; }
+        cam.tx += mx; cam.tz += mz;
+        const now = performance.now(), dt = Math.max(8, now - (fling.t || now - 16)) / 1000;
+        fling.vx = fling.vx * 0.5 + (mx / dt) * 0.5; fling.vz = fling.vz * 0.5 + (mz / dt) * 0.5; fling.t = now;
+      }
     }
-    lastPinch = { dist, mx, my };
-    touchHeld = false;
-  }
+    showHexAt(pickGround(e.clientX, e.clientY));
+  } else if (pointers.size === 2) touchHeld = false;   // two fingers are handled once per frame in twoFingerStep()
 });
-const endPointer = (e) => { pointers.delete(e.pointerId); lastPinch = null; if (pointers.size === 0) touchHeld = false; };
+// iOS sends each finger's move separately, so judge the two-finger gesture once per frame from both fingers together
+function twoFingerStep() {
+  if (pointers.size !== 2) { lastPinch = null; return; }
+  const [a, b] = [...pointers.values()];
+  const dist = Math.hypot(a.x - b.x, a.y - b.y), ang = Math.atan2(b.y - a.y, b.x - a.x);
+  if (lastPinch) {
+    const dyA = a.y - lastPinch.ay, dyB = b.y - lastPinch.by;
+    let twist = ang - lastPinch.ang; twist = Math.atan2(Math.sin(twist), Math.cos(twist));
+    const zoom = lastPinch.dist / Math.max(dist, 1);
+    const together = dyA * dyB > 0 && Math.min(Math.abs(dyA), Math.abs(dyB)) > 0.6 * Math.max(Math.abs(dyA), Math.abs(dyB));
+    if (together && Math.abs(dist - lastPinch.dist) < 0.5 * Math.abs(dyA + dyB) / 2) {
+      cam.pitchOff = Math.max(-0.35, Math.min(0.45, cam.pitchOff + (dyA + dyB) / 2 * 0.004));   // drag up = tilt toward the horizon (as in Apple Maps)
+    } else {
+      cam.dist *= zoom;
+      cam.yaw -= twist;
+    }
+  }
+  lastPinch = { dist, ang, ay: a.y, by: b.y };
+}
+const endPointer = (e) => { pointers.delete(e.pointerId); lastPinch = null; if (pointers.size === 0) { touchHeld = false; if (grab && performance.now() - fling.t < 120) fling.on = true; grab = null; } else grab = null; };
 canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', endPointer);
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); camAnim = null; cam.dist *= Math.exp(e.deltaY * 0.0012); }, { passive: false });
@@ -145,7 +179,7 @@ const stats = document.getElementById('stats');
 const frameMs = [], sceneInfo = { calls: 0, tris: 0 };
 let lastT = performance.now(), lastAdjust = lastT, lastDrop = -1e9, frames = 0;
 const tags = [[document.getElementById('tag0'), bridgeLabelPos], [document.getElementById('tag1'), villageLabelPos], [document.getElementById('tag2'), farmLabelPos]];
-window.__lt = { U, lodRefs, lots, forestAmount, roadDistAt, riverDist, slopeAt, waterY, nearLot, flyTo, VIEWS, cam, height, riverZ, VIL, BX, BZ, BOARD, showHexAt: (x, z) => { U.uTouch.value.set(x, height(x, z), z); touchHeld = true; touchFade = 1; },
+window.__lt = { U, pickGround, lodRefs, lots, forestAmount, roadDistAt, riverDist, slopeAt, waterY, nearLot, flyTo, VIEWS, cam, height, riverZ, VIL, BX, BZ, BOARD, showHexAt: (x, z) => { U.uTouch.value.set(x, height(x, z), z); touchHeld = true; touchFade = 1; },
   hideHex: () => { touchHeld = false; touchFade = 0; }, setGrid: (on) => { gridOn = on; gridBtn.classList.toggle('on', on); },
   stats: () => ({ avgMs: frameMs.reduce((a, b) => a + b, 0) / Math.max(1, frameMs.length), pr, frames,
     trees: treeSpots.spruce.length + treeSpots.broad.length, calls: sceneInfo.calls, tris: sceneInfo.tris, terrainTris: window.__terrainTris, detailTrees: lodActive.size, detailTris: lodTris, props: window.__propCounts, houses: houses.length, halfFloat: canHalf }),
