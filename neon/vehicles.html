@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Autumn Forge — 15 Vehicle Models (Neon Job 1)</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #c9d8c5; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; touch-action: none; }
+  #hud {
+    position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 10px);
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; pointer-events: none; z-index: 10;
+  }
+  .pill {
+    background: rgba(24, 30, 24, 0.86); color: #eef2e6; border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 10px; padding: 8px 12px; font-size: 12px; line-height: 1.35; backdrop-filter: blur(6px);
+  }
+  .pill b { font-size: 14px; display: block; color: #e8c982; }
+  #ok { color: #8fe39c; font-weight: 700; }
+  #bad { color: #ff8e80; font-weight: 700; }
+  #bar {
+    position: fixed; left: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+    display: flex; gap: 8px; z-index: 10;
+  }
+  #bar button {
+    min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(24, 30, 24, 0.86); color: #eef2e6; font: 700 13px/1 inherit; cursor: pointer;
+  }
+  #bar button.on { background: #d4b068; color: #191d16; }
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
+</head>
+<body>
+<div id="hud">
+  <div class="pill">
+    <b>Autumn Forge 1985 — Vehicle Roster (15)</b>
+    Drag / 1-finger to orbit &middot; Pinch / wheel to zoom
+  </div>
+  <div class="pill" id="summary">Loading…</div>
+</div>
+<div id="bar">
+  <button id="btnSpin" class="on">Turrets: ON</button>
+  <button id="btnReset">Reset view</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { buildModelGeo } from './vehicles.js';
+
+const UMV = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.06 });
+const PAL = {
+  US: { hull: 0x5a613f, dark: 0x3d422b, track: 0x24261d, steel: 0x30322a, light: 0x6d7250, wheel: 0x2c2e24, canvas: 0x6f6c4f, rubber: 0x1e201b, glass: 0x4b636e, wood: 0x6b4f32 },
+  SU: { hull: 0x5e6a39, dark: 0x46502a, track: 0x24261d, steel: 0x30322a, light: 0x707c48, wheel: 0x2c2e24, canvas: 0x656c47, rubber: 0x1c1e19, glass: 0x455c66, wood: 0x735334 },
+};
+
+/* Exact Kit contract from tools/build_bridge_page_units.js */
+class Kit {
+  constructor() { this.geos = []; }
+  add(geo, col, x, y, z, rx = 0, ry = 0, rz = 0) {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1));
+    g.applyMatrix4(m);
+    const c = new THREE.Color(col), n = g.attributes.position.count, arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    if (g.attributes.uv) g.deleteAttribute('uv');
+    this.geos.push(g); return this;
+  }
+  box(l, h, w, col, x, y, z, rx, ry, rz) { return this.add(new THREE.BoxGeometry(l, h, w), col, x, y, z, rx, ry, rz); }
+  cyl(r1, r2, len, col, x, y, z, rx, ry, rz, seg = 10) { return this.add(new THREE.CylinderGeometry(r1, r2, len, seg), col, x, y, z, rx, ry, rz); }
+  barrel(r, len, col, x, y, z) { return this.cyl(r, r, len, col, x + len / 2, y, z, 0, 0, Math.PI / 2, 8); }
+  wheel(r, col, x, y, z, w = 0.16) { return this.cyl(r, r, w, col, x, y, z, Math.PI / 2, 0, 0, 10); }
+  dome(r, sy, sz, col, x, y, z) { const g = new THREE.SphereGeometry(r, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(1, sy, sz); return this.add(g, col, x, y, z); }
+  mesh() {
+    let n = 0; for (const g of this.geos) n += g.attributes.position.count;
+    const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3); let o = 0;
+    for (const g of this.geos) { P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); C.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.setAttribute('color', new THREE.BufferAttribute(C, 3));
+    const m = new THREE.Mesh(geo, UMV); m.castShadow = true; m.receiveShadow = true; return m;
+  }
+}
+
+const ROSTER = [
+  // Row 0: US (8)
+  { side: 'US', type: 'm1',      name: 'M1 Abrams' },
+  { side: 'US', type: 'm60',     name: 'M60A3' },
+  { side: 'US', type: 'bradley', name: 'M3 Bradley' },
+  { side: 'US', type: 'itv',     name: 'M901 ITV' },
+  { side: 'US', type: 'm113',    name: 'M113A2' },
+  { side: 'US', type: 'm106',    name: 'M106A2' },
+  { side: 'US', type: 'm577',    name: 'M577A2 HQ' },
+  { side: 'US', type: 'm35',     name: 'M35A2 6x6' },
+  // Row 1: Soviet (7)
+  { side: 'SU', type: 't72',     name: 'T-72A' },
+  { side: 'SU', type: 't64',     name: 'T-64B' },
+  { side: 'SU', type: 'brdm',    name: 'BRDM-2' },
+  { side: 'SU', type: 'brdmat',  name: '9P148 Konkurs' },
+  { side: 'SU', type: 'bmp',     name: 'BMP-1' },
+  { side: 'SU', type: 'gun',     name: '2S1 Gvozdika' },
+  { side: 'SU', type: 'ural',    name: 'Ural-375 6x6' },
+];
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xc9d8c5);
+scene.fog = new THREE.Fog(0xc9d8c5, 55, 130);
+
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.2, 200);
+
+scene.add(new THREE.HemisphereLight(0xf6f8ef, 0x5c6f4e, 0.85));
+const sun = new THREE.DirectionalLight(0xfff4dc, 1.35);
+sun.position.set(18, 28, 16);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -28; sun.shadow.camera.right = 28;
+sun.shadow.camera.top = 18; sun.shadow.camera.bottom = -18;
+scene.add(sun);
+
+// Light grass ground plane
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(110, 70),
+  new THREE.MeshStandardMaterial({ color: 0x9ab580, roughness: 0.95 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+function makeLabelPlate(title, sub, side, overBudget) {
+  const cv = document.createElement('canvas');
+  cv.width = 256; cv.height = 96;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = side === 'US' ? 'rgba(26, 46, 68, 0.88)' : 'rgba(68, 28, 26, 0.88)';
+  ctx.beginPath(); ctx.roundRect(6, 6, 244, 84, 12); ctx.fill();
+  ctx.strokeStyle = side === 'US' ? '#7db8f5' : '#f28b7d';
+  ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#f5f7f0';
+  ctx.font = '700 28px -apple-system, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(title, 128, 34);
+  ctx.fillStyle = overBudget ? '#ff8b7b' : '#b7e8b0';
+  ctx.font = '600 22px -apple-system, sans-serif';
+  ctx.fillText(sub, 128, 68);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.28), mat);
+  mesh.rotation.x = -Math.PI / 2;
+  return mesh;
+}
+
+const triCount = (g) => (g ? (g.index ? g.index.count : g.attributes.position.count) / 3 : 0);
+const turrets = [];
+let maxTris = 0, overCount = 0;
+
+const usList = ROSTER.filter((v) => v.side === 'US');
+const suList = ROSTER.filter((v) => v.side === 'SU');
+const rows = [
+  { list: usList, z: -3.6 },
+  { list: suList, z: 3.6 },
+];
+
+for (const row of rows) {
+  const spacing = 5.0;
+  const xStart = -((row.list.length - 1) * spacing) / 2;
+  row.list.forEach((item, idx) => {
+    const x = xStart + idx * spacing;
+    const z = row.z;
+    const res = buildModelGeo(THREE, Kit, item.type, item.side, PAL);
+    const tris = Math.round(triCount(res.hull) + triCount(res.turret));
+    maxTris = Math.max(maxTris, tris);
+    if (tris > 1500) overCount++;
+
+    const grp = new THREE.Group();
+    grp.position.set(x, 0, z);
+    const hullMesh = new THREE.Mesh(res.hull, UMV);
+    hullMesh.castShadow = true; hullMesh.receiveShadow = true;
+    grp.add(hullMesh);
+
+    if (res.turret) {
+      const turMesh = new THREE.Mesh(res.turret, UMV);
+      turMesh.castShadow = true; turMesh.receiveShadow = true;
+      turMesh.position.set(res.tX, res.tY, 0);
+      grp.add(turMesh);
+      turrets.push({ mesh: turMesh, phase: idx * 0.65 + (item.side === 'SU' ? 2.1 : 0) });
+    }
+    scene.add(grp);
+
+    const plate = makeLabelPlate(item.name, `${tris} tris`, item.side, tris > 1500);
+    plate.position.set(x, 0.02, z + 2.0);
+    scene.add(plate);
+  });
+}
+
+document.getElementById('summary').innerHTML =
+  `<b>Budget Check</b>Max: ${maxTris} / 1500 tris &middot; ` +
+  (overCount === 0 ? `<span id="ok">ALL 15 PASS</span>` : `<span id="bad">${overCount} OVER</span>`);
+
+// Simple touch & mouse orbit camera
+const orbit = { yaw: 0.14, pitch: 0.56, dist: 35, tx: 0, tz: 0.4 };
+function resetView() { orbit.yaw = 0.14; orbit.pitch = 0.56; orbit.dist = 35; orbit.tx = 0; orbit.tz = 0.4; }
+function updateCamera() {
+  const cp = Math.cos(orbit.pitch), sp = Math.sin(orbit.pitch);
+  camera.position.set(
+    orbit.tx + Math.sin(orbit.yaw) * cp * orbit.dist,
+    Math.max(1.2, sp * orbit.dist),
+    orbit.tz + Math.cos(orbit.yaw) * cp * orbit.dist
+  );
+  camera.lookAt(orbit.tx, 0.6, orbit.tz);
+}
+updateCamera();
+
+const pts = new Map();
+let lastPinch = 0, lastMid = null;
+const el = renderer.domElement;
+el.addEventListener('pointerdown', (e) => {
+  el.setPointerCapture(e.pointerId);
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  lastPinch = 0; lastMid = null;
+});
+el.addEventListener('pointermove', (e) => {
+  if (!pts.has(e.pointerId)) return;
+  const prev = pts.get(e.pointerId);
+  const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size === 1) {
+    orbit.yaw -= dx * 0.007;
+    orbit.pitch = Math.max(0.14, Math.min(1.42, orbit.pitch + dy * 0.006));
+  } else if (pts.size === 2) {
+    const [a, b] = [...pts.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    if (lastPinch > 0) orbit.dist = Math.max(8, Math.min(62, orbit.dist * (lastPinch / d)));
+    if (lastMid) {
+      const pan = orbit.dist * 0.0018;
+      const sx = mid.x - lastMid.x, sy = mid.y - lastMid.y;
+      orbit.tx -= (Math.cos(orbit.yaw) * sx - Math.sin(orbit.yaw) * sy) * pan;
+      orbit.tz -= (-Math.sin(orbit.yaw) * sx - Math.cos(orbit.yaw) * sy) * pan;
+    }
+    lastPinch = d; lastMid = mid;
+  }
+  updateCamera();
+});
+const up = (e) => { pts.delete(e.pointerId); lastPinch = 0; lastMid = null; };
+el.addEventListener('pointerup', up);
+el.addEventListener('pointercancel', up);
+el.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  orbit.dist = Math.max(8, Math.min(62, orbit.dist * (1 + Math.sign(e.deltaY) * 0.09)));
+  updateCamera();
+}, { passive: false });
+
+let spin = true;
+const btnSpin = document.getElementById('btnSpin');
+btnSpin.addEventListener('click', () => {
+  spin = !spin;
+  btnSpin.classList.toggle('on', spin);
+  btnSpin.textContent = spin ? 'Turrets: ON' : 'Turrets: OFF';
+});
+document.getElementById('btnReset').addEventListener('click', () => { resetView(); updateCamera(); });
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+let t = 0;
+function animate() {
+  requestAnimationFrame(animate);
+  if (spin) {
+    t += 0.012;
+    for (const item of turrets) item.mesh.rotation.y = Math.sin(t + item.phase) * 0.85;
+  }
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
