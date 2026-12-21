@@ -2103,7 +2103,7 @@ function makeRules(HX, TERR, opts = {}) {
 /* ---- Mission 1 "Hold the Saale crossing": forces and objectives (data, not code paths) ---- */
 const MISSION_1 = {
   title: 'Hold the Saale crossing',
-  brief: 'Soviet recon has been seen north of the river. Hold the bridge, the village and the hill road for 12 turns. Points for every place you hold at the end, every enemy knocked out and every unit you keep.',
+  brief: 'Soviet recon has been seen north of the river. Hold the bridge, the village and the hill road (outlined and labelled on the map) for 12 turns. Points for every place you hold at the end, every enemy knocked out and every unit you keep.',
   us: [
     ['M577', 'Black 6'], ['M1', 'Red 1'], ['M60', 'Red 2'], ['M60', 'Red 3'], ['M60', 'Red 4'],
     ['M3', 'White 1'], ['M3', 'White 2'], ['M3', 'White 3'], ['ITV', 'Blue 1'], ['ITV', 'Blue 2'], ['INF', 'Rifles 1'], ['M106', 'Mortar 1'],
@@ -2451,11 +2451,27 @@ hudCss.textContent = `
 #gModal table { width:100%; font-size:14px; margin:8px 0; border-collapse:collapse; } #gModal td { padding:3px 0; } #gModal td:last-child { text-align:right; font-weight:700; }
 #gModal button { width:100%; min-height:50px; margin-top:10px; border-radius:14px; border:0; background:var(--accent); color:var(--accent-ink); font:800 16px/1 inherit; font-family:inherit; }
 .views { display:none !important; }
+.objTag { position:fixed; left:0; top:0; pointer-events:none; font:800 11px/1 -apple-system,system-ui,sans-serif; letter-spacing:.05em; text-transform:uppercase; padding:5px 8px; border-radius:8px; color:#0e1a26; white-space:nowrap; box-shadow:0 1px 4px rgba(0,0,0,.5); }
 `;
 document.head.appendChild(hudCss);
 const mk = (tag, id, html) => { const e = document.createElement(tag); e.id = id; if (html) e.innerHTML = html; document.body.appendChild(e); return e; };
 const gTurn = mk('div', 'gTurn'), gObj = mk('div', 'gObj'), gCard = mk('div', 'gCard'), gEnd = mk('button', 'gEnd', 'End turn'), gBanner = mk('div', 'gBanner'), gFast = mk('button', 'gFast', 'Fast ▸▸');
 tags.length = 0;
+const objTags = G.objectives.map((o) => {
+  const el = document.createElement('div'); el.className = 'objTag'; document.body.appendChild(el);
+  let x = 0, z = 0; for (const h of o.hexes) { const c = HX.hexCenter(h.r, h.c); x += c.x; z += c.z; }
+  x /= o.hexes.length; z /= o.hexes.length;
+  return { o, el, p: new THREE.Vector3(x, height(x, z) + 1, z), key: '' };
+});
+function tickObjTags() {
+  for (const t of objTags) {
+    const k = t.o.owner; if (k !== t.key) { t.key = k; t.el.textContent = `${t.o.name} · ${k === 'US' ? 'yours' : 'Soviet'}`; t.el.style.background = k === 'US' ? '#9fcbff' : '#ff9a8c'; }
+    const p = t.p.clone().project(camera);
+    if (p.z > 1 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05) { t.el.style.display = 'none'; continue; }
+    t.el.style.display = 'block';
+    t.el.style.transform = `translate(${(p.x * 0.5 + 0.5) * innerWidth}px, ${(-p.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, 40%)`;
+  }
+}
 gCard.innerHTML = `<div class="hd"></div><div class="l2"></div><div class="l3"></div><div class="cmds"><button data-c="move">Move</button><button data-c="attack">Attack</button><button data-c="dig">Dig in</button><button data-c="rest">Rest</button></div>`;
 const cHd = gCard.querySelector('.hd'), cL2 = gCard.querySelector('.l2'), cL3 = gCard.querySelector('.l3'), cBtn = {};
 gCard.querySelectorAll('.cmds button').forEach((b) => { cBtn[b.dataset.c] = b; b.addEventListener('click', (e) => { e.stopPropagation(); command(b.dataset.c); }); });
@@ -2703,6 +2719,7 @@ function gameTick(dt) {
     if (Math.hypot(camGoal.x - cam.tx, camGoal.z - cam.tz) < 0.5) camGoal = null;
   }
   tickFx(dt);
+  tickObjTags();
   // badges stay about the same size on screen whether zoomed out or in
   const bw = Math.max(1.5, Math.min(5, cam.dist * 0.034));
   for (const v of vis.values()) {

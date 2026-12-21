@@ -360,7 +360,7 @@ function makeRules(HX, TERR, opts = {}) {
 /* ---- Mission 1 "Hold the Saale crossing": forces and objectives (data, not code paths) ---- */
 const MISSION_1 = {
   title: 'Hold the Saale crossing',
-  brief: 'Soviet recon has been seen north of the river. Hold the bridge, the village and the hill road for 12 turns. Points for every place you hold at the end, every enemy knocked out and every unit you keep.',
+  brief: 'Soviet recon has been seen north of the river. Hold the bridge, the village and the hill road (outlined and labelled on the map) for 12 turns. Points for every place you hold at the end, every enemy knocked out and every unit you keep.',
   us: [
     ['M577', 'Black 6'], ['M1', 'Red 1'], ['M60', 'Red 2'], ['M60', 'Red 3'], ['M60', 'Red 4'],
     ['M3', 'White 1'], ['M3', 'White 2'], ['M3', 'White 3'], ['ITV', 'Blue 1'], ['ITV', 'Blue 2'], ['INF', 'Rifles 1'], ['M106', 'Mortar 1'],
