@@ -33,6 +33,7 @@ function crater(x, z, R, kind) {
   CRT.touch(q);
 }
 function trackMark(v) {          // two strips behind a moving vehicle
+  if (v.air || v.u.ty.foot) return;
   const L = v.trkLast, x = v.x, z = v.z;
   if (!L) { v.trkLast = { x, z, yaw: v.yaw, l: 0 }; v.trkFrom = TRK.n; return; }
   const d = Math.hypot(x - L.x, z - L.z); if (d < 0.8) return;
@@ -54,7 +55,7 @@ function onImpact(p, res, tgt, cine) {
   else if (!res.hit) { if (dry) crater(p.x, p.z, 1.5 + Math.random() * 0.5, 1); FXS.shake = 0.18; }
   else FXS.shake = 0.28;
 }
-const BLOWS = { T72: 1, T64: 1 };      // autoloader tanks carry their rounds under the crew: a hit often throws the turret clear
+const BLOWS = { T72: 1, T64: 1, T80: 1 };      // autoloader tanks carry their rounds under the crew: a hit often throws the turret clear
 function tossTurret(v, m) {
   if (!BLOWS[v.u.type] || !m.turret || Math.random() > 0.65) return;
   const a = Math.random() * Math.PI * 2, t = m.turret;

@@ -23,14 +23,20 @@ const ROLE = {
   M60:  'armour',
   T72:  'armour',
   T64:  'armour',
+  T80:  'armour',
+  T55:  'armour',
   M3:   'cav_arm',
   BRDM: 'cav',
   ITV:  'at',
+  DRAG: 'at',
   ATGM: 'at',
   INF:  'mech',
   BMP:  'mech',
+  BMP2: 'mech',
+  BTR:  'mech',
   M106: 'mortar',
   S2S1: 'sp_arty',
+  BM21: 'rocket',
   M577: 'hq',
   BMPK: 'hq',
   M35:  'supply',
@@ -86,7 +92,10 @@ export function natoSymbol(type, side = 'US', opts = {}) {
   // Inner MIL-STD-2525 / APP-6 tactical icon (sized to stay inside both rect and diamond)
   let icon = '';
   const sw = isUS ? 2.4 : 2.2;
-  if (role === 'armour') {
+  if (opts.icon) icon = opts.icon;           // aircraft and anti-aircraft guns (neon/nato_air.js)
+  else if (role === 'rocket') {              // rocket artillery: a dot under a double chevron
+    icon = `<circle cx="34" cy="29.5" r="3" fill="${ink}"/><polyline points="27,22 34,16.5 41,22" fill="none" stroke="${ink}" stroke-width="${sw}"/><polyline points="27,26.5 34,21 41,26.5" fill="none" stroke="${ink}" stroke-width="${sw}"/>`;
+  } else if (role === 'armour') {
     icon = isUS
       ? `<rect x="21" y="17" width="26" height="13" rx="6.5" fill="none" stroke="${ink}" stroke-width="${sw}"/>`
       : `<rect x="24" y="18.5" width="20" height="10" rx="5" fill="none" stroke="${ink}" stroke-width="${sw}"/>`;

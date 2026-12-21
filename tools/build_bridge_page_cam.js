@@ -2,7 +2,7 @@
 /* ============================================================
    14. CAMERA: drag to turn, pinch to zoom, swoop low when close
    ============================================================ */
-const cam = { yaw: 1.75, pitchOff: 0, dist: 120, tx: 0, tz: 4 };
+const cam = { yaw: 1.75, pitchOff: 0, dist: 120, tx: 0, tz: 4, lift: 0 };      // lift: look this far above the ground (aircraft)
 let camAnim = null;
 const DMIN = 4, DMAX = 240;
 function autoPitch(dist) { const t = smooth(0, 1, (dist - DMIN) / (DMAX - DMIN)); return mix(0.1, cur.pitchMax, Math.pow(t, 0.7)); }
@@ -13,14 +13,14 @@ function updateCamera(dt) {
   if (camAnim) {
     camAnim.t = Math.min(1, camAnim.t + dt / camAnim.dur);
     const e = camAnim.t < 0.5 ? 4 * camAnim.t ** 3 : 1 - Math.pow(-2 * camAnim.t + 2, 3) / 2;
-    for (const k of ['yaw', 'pitchOff', 'dist', 'tx', 'tz']) cam[k] = mix(camAnim.from[k], camAnim.to[k], e);
+    for (const k of ['yaw', 'pitchOff', 'dist', 'tx', 'tz', 'lift']) cam[k] = mix(camAnim.from[k], camAnim.to[k], e);
     if (camAnim.t >= 1) camAnim = null;
   }
   cam.tx = Math.max(-BOARD.hx, Math.min(BOARD.hx, cam.tx)); cam.tz = Math.max(-BOARD.hz, Math.min(BOARD.hz, cam.tz));
   cam.dist = Math.max(DMIN, Math.min(DMAX, cam.dist));
   let pitch = Math.max(0.04, Math.min(1.35, autoPitch(cam.dist) + cam.pitchOff));
   groundY += (height(cam.tx, cam.tz) - groundY) * Math.min(1, dt * 4);
-  const ty = groundY + 0.3;
+  const ty = groundY + 0.3 + cam.lift;
   const dist = cam.dist * cur.distMul;
   let px, py, pz;
   for (let it = 0; it < 40; it++) {
@@ -50,7 +50,7 @@ function updateCamera(dt) {
   sun.target.position.set(sx, groundY, sz);
   sun.position.copy(sunDir).multiplyScalar(160).add(sun.target.position);
 }
-function flyTo(to, dur = 1.6) { camAnim = { t: 0, dur, from: { ...cam }, to: { ...cam, ...to } }; }
+function flyTo(to, dur = 1.6) { camAnim = { t: 0, dur, from: { ...cam }, to: { ...cam, lift: 0, ...to } }; }
 const VIEWS = {
   over: { dist: 120, pitchOff: 0, tx: 0, tz: 4, yaw: 1.75 },
   low:  { dist: 15, pitchOff: -0.08, tx: BX, tz: BZ - 1.5, yaw: 1.05 },

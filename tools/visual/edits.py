@@ -160,8 +160,8 @@ rep("window.__lt.setGrid(false);\nwindow.__lt.camera", open('tools/visual/battle
 rep("  U.uTime.value += dt;\n  applyLook();", "  const rawDt = dt; dt *= FXS.ts;\n  U.uTime.value += dt;\n  applyLook(); post.uniforms.uExposure.value *= 1 + 0.55 * FXS.flash;")
 rep("  updateCamera(dt);\n  gameTick(dt);", "  updateCamera(rawDt); battleCamera(); battleTick(dt, rawDt);\n  gameTick(dt);")
 rep("(window.__battle ? 0.85 : 0)", "FXS.dof")
-rep("dist: 24, yaw: battleYaw(a, b), pitchOff: 0.1 }", "dist: 17, yaw: clearYaw(a.x, a.z, 17, battleYaw(a, b), [0, 0.22, -0.22, 0.45, -0.45]), pitchOff: 0.0 }")
-rep("flyTo({ tx: b.x - ux * 3, tz: b.z - uz * 3, dist: 24, yaw: battleYaw(a, b), pitchOff: 0.14 }", "const cy = clearYaw(b.x, b.z, 15, battleYaw(a, b), [0.5, -0.5, 0.15, 0.9, -0.9, 1.4, -1.4, 2.1, -2.1]);      // aim a little past the subject, so it sits low in the frame with its smoke above it\n  flyTo({ tx: b.x - Math.cos(cy) * 3.2, tz: b.z - Math.sin(cy) * 3.2, dist: 16, yaw: cy, pitchOff: 0.05 }")
+rep("dist: 24, yaw: battleYaw(a, b), pitchOff: 0.1 }", "dist: a.air ? 22 : 17, yaw: clearYaw(a.x, a.z, 17, battleYaw(a, b), [0, 0.22, -0.22, 0.45, -0.45]), pitchOff: 0.0 }")
+rep("flyTo({ tx: b.x - ux * 3, tz: b.z - uz * 3, dist: 24, yaw: battleYaw(a, b), pitchOff: 0.14 }", "const cy = clearYaw(b.x, b.z, 15, battleYaw(a, b), [0.5, -0.5, 0.15, 0.9, -0.9, 1.4, -1.4, 2.1, -2.1]);      // aim a little past the subject, so it sits low in the frame with its smoke above it\n  flyTo({ lift: b.air ? 3.2 : 0, tx: b.x - Math.cos(cy) * 3.2, tz: b.z - Math.sin(cy) * 3.2, dist: b.air ? 25 : 16, yaw: cy, pitchOff: 0.05 }")
 rep("  if (!cinema) return null;\n", "  if (!cinema) return null;\n  camGoal = null; FXS.cine = true; FXS.focus = a;      // stop the map camera from pulling the view back to the last unit that moved\n")
 rep("    v.sp.material.opacity = idle ? 0.5 : 1;", "    v.sp.material.opacity = FXS.cine ? 0 : idle ? 0.5 : 1;")
 rep("Math.abs(p.y) > 1.05 || S.look)", "Math.abs(p.y) > 1.05 || S.look || FXS.cine)")
@@ -233,7 +233,7 @@ rep("      uMap: { value: atlas },", "      uMap: { value: atlas }, uGnd: U.uGnd
 
 # ---------- 18. highlights are see-through in the middle with a firm edge; badges near the camera stay a normal size ----------
 rep("h.col[3] * (0.55 + 0.45 * edge)", "h.col[3] * (0.34 + 0.86 * Math.pow(edge, 4))")
-rep("    v.sp.scale.set(bw * 1.9, bw * 1.9 * 0.4375, 1); v.sp.position.y = 2.0 + bw * 0.55;", "    const bs = Math.min(bw, Math.max(0.5, camera.position.distanceTo(v.group.position) * 0.036));\n    v.sp.scale.set(bs * 1.9, bs * 1.9 * 0.4375, 1); v.sp.position.y = 2.0 + bs * 0.55;")
+rep("    v.sp.scale.set(bw * 1.9, bw * 1.9 * 0.4375, 1); v.sp.position.y = (v.air ? v.fly - v.group.position.y + 1.6 : 2.0) + bw * 0.55;", "    const bs = Math.min(bw, Math.max(0.5, camera.position.distanceTo(v.group.position) * 0.036));\n    v.sp.scale.set(bs * 1.9, bs * 1.9 * 0.4375, 1); v.sp.position.y = (v.air ? v.fly - v.group.position.y + 1.6 : 2.0) + bs * 0.55;")
 rep("  v.berm.visible = dug && v.group.visible;", "  v.berm.visible = dug && v.group.visible && !(t && (t.kind === 'bridge' || t.kind === 'village'));      // on a bridge or between houses there is no earth to pile up; the badge still says DUG")
 
 # ---------- 19. river: real ripples, mirrored banks, muddy edges ----------
