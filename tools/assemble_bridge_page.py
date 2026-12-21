@@ -20,6 +20,8 @@ def _neon(path, names):     # Neon's files are ES modules: wrap each so its help
     src = open(path).read().replace('export function ', 'function ').replace('export const ', 'const ')
     return '(() => {\n' + src + '\nreturn { ' + ', '.join(names) + ' };\n})()'
 neon = ('const NEON_VEH = ' + _neon('neon/vehicles.js', ['buildModelGeo']) + ';\n'
+        + 'const NEON_FX = ' + _neon('neon/fx.js', ['createFx']) + ';\n'
+        + 'const NEON_INF = ' + _neon('neon/infantry.js', ['buildSquadGeo']) + ';\n'
         + 'const NEON_NATO = ' + _neon('neon/nato.js', ['natoSymbol']) + ';\n'
         + 'const NEON_MISSIONS = ' + _neon('neon/missions.js', ['NEON_MISSIONS']) + '.NEON_MISSIONS;\n'
         + 'const NEON_HUD_CSS = ' + _json.dumps(open('neon/hud.css').read()) + ';\n')
