@@ -1,0 +1,68 @@
+/* ============================================================
+   BATTLE MOMENTS: slow motion on a kill, camera shake and flash, blown-off Soviet turrets,
+   and scars that stay on the land for the whole mission (track marks, craters, scorch).
+   ============================================================ */
+const FXS = { ts: 1, slowUntil: 0, shake: 0, flash: 0, dof: 0, dofGoal: 0, tosses: [] };
+const scarMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, uniforms: U,
+  vertexShader: `attribute vec4 aD; varying vec4 vD; varying vec2 vUv; varying vec3 vWPos; void main(){ vD = aD; vUv = uv; vWPos = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `${GLSL_FOG}
+    varying vec4 vD; varying vec2 vUv; varying vec3 vWPos;      // vD: kind (0 track, 1 crater, 2 scorch), strength, seed
+    void main(){ vec3 c; float a;
+      if (vD.x < 0.5) { float e = smoothstep(0.0, 0.22, vUv.x) * smoothstep(1.0, 0.78, vUv.x), l = 0.72 + 0.28 * step(0.5, fract(vUv.y * 5.0));
+        a = e * l * vD.y * (0.7 + 0.3 * lt_noise(vWPos.xz * 3.0)); c = vec3(0.050, 0.036, 0.022); }
+      else { vec2 p = vUv * 2.0 - 1.0; float r = length(p), an = atan(p.y, p.x), n = lt_noise(vec2(an * 2.6 + vD.z * 9.0, r * 3.0)) * 0.6 + lt_noise(vec2(an * 7.0, r * 5.0 + vD.z * 5.0)) * 0.4;
+        float edge = 1.0 - smoothstep(0.35 + 0.45 * n, 0.62 + 0.45 * n, r);
+        float bowl = 1.0 - smoothstep(0.10, 0.34, r), rim = smoothstep(0.24, 0.36, r) * (1.0 - smoothstep(0.36, 0.55, r));
+        c = vD.x < 1.5 ? mix(vec3(0.17, 0.12, 0.07), vec3(0.035, 0.026, 0.018), bowl) + rim * vec3(0.10, 0.07, 0.04) * (0.5 + n) : vec3(0.014, 0.012, 0.010);
+        a = edge * vD.y * (vD.x < 1.5 ? 0.92 : 0.86 - 0.35 * r); }
+      gl_FragColor = vec4(applyFog(c * (uSunCol * 0.5 + 0.35) * cloudShade(vWPos), vWPos), clamp(a, 0.0, 1.0)); }` });
+function scarPool(quads, verts, faces) {
+  const g = new THREE.BufferGeometry(), mk = (n, s) => { const a = new THREE.BufferAttribute(new Float32Array(quads * verts * s), s); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a; };
+  const P = mk('position', 3), T = mk('uv', 2), D = mk('aD', 4), idx = [];
+  for (let q = 0; q < quads; q++) for (const f of faces) idx.push(q * verts + f);
+  g.setIndex(idx); const m = new THREE.Mesh(g, scarMat); m.frustumCulled = false; m.renderOrder = 1; scene.add(m);
+  return { P, T, D, n: 0, quads, verts, mesh: m, touch(q) { P.addUpdateRange(q * verts * 3, verts * 3); T.addUpdateRange(q * verts * 2, verts * 2); D.addUpdateRange(q * verts * 4, verts * 4); P.needsUpdate = T.needsUpdate = D.needsUpdate = true; } };
+}
+const TRK = scarPool(7000, 4, [0, 2, 1, 1, 2, 3]);
+const CG = 8, CRT = scarPool(60, CG * CG, (() => { const f = []; for (let j = 0; j < CG - 1; j++) for (let i = 0; i < CG - 1; i++) { const a = j * CG + i; f.push(a, a + CG, a + 1, a + 1, a + CG, a + CG + 1); } return f; })());
+function clearScars() { for (const p of [TRK, CRT]) { p.D.array.fill(0); p.P.array.fill(0); p.n = 0; p.D.needsUpdate = p.P.needsUpdate = true; } FXS.tosses.length = 0; FXS.ts = 1; FXS.slowUntil = 0; FXS.dofGoal = 0; }
+function crater(x, z, R, kind) {
+  const q = CRT.n++ % CRT.quads, s = Math.random();
+  for (let j = 0; j < CG; j++) for (let i = 0; i < CG; i++) { const u = i / (CG - 1), v = j / (CG - 1), k = q * CRT.verts + j * CG + i, px = x + (u - 0.5) * 2 * R, pz = z + (v - 0.5) * 2 * R;
+    CRT.P.setXYZ(k, px, height(px, pz) + 0.07, pz); CRT.T.setXY(k, u, v); CRT.D.setXYZW(k, kind, 1, s, 0); }
+  CRT.touch(q);
+}
+function trackMark(v) {          // two strips behind a moving vehicle
+  const L = v.trkLast, x = v.x, z = v.z;
+  if (!L) { v.trkLast = { x, z, yaw: v.yaw, l: 0 }; v.trkFrom = TRK.n; return; }
+  const d = Math.hypot(x - L.x, z - L.z); if (d < 0.8) return;
+  if (d > 6) { v.trkLast = { x, z, yaw: v.yaw, l: 0 }; return; }
+  if (riverDist(x, z) > 1.5) {
+    const onRoad = roadDistAt(x, z) < 0.5, half = 0.62, w = 0.17, str = onRoad ? 0.22 : v.u.ty.truck ? 0.34 : 0.62;
+    for (const s of [-1, 1]) { const q = TRK.n++ % TRK.quads; let k = q * 4;
+      for (const [px, pz, yaw, l] of [[L.x, L.z, L.yaw, L.l], [x, z, v.yaw, L.l + d]]) for (const e of [-1, 1]) { const o = s * half + e * w, ax = px - Math.sin(yaw) * o, az = pz + Math.cos(yaw) * o;
+        TRK.P.setXYZ(k, ax, height(ax, az) + 0.07, az); TRK.T.setXY(k, e * 0.5 + 0.5, l); TRK.D.setXYZW(k, 0, str, 0, 0); k++; }
+      TRK.touch(q); }
+  }
+  v.trkLast = { x, z, yaw: v.yaw, l: L.l + d };
+}
+function trackUndo(v) { if (v.trkFrom === undefined) return; for (let n = v.trkFrom; n < TRK.n; n++) { const q = n % TRK.quads; for (let k = q * 4; k < q * 4 + 4; k++) TRK.D.setXYZW(k, 0, 0, 0, 0); TRK.touch(q); } TRK.n = v.trkFrom; v.trkLast = null; }
+function onImpact(p, res, tgt, cine) {
+  const dry = riverDist(p.x, p.z) > 1.6;
+  if (res.killed) { if (dry) crater(p.x, p.z, 3.4, 2); FXS.shake = 0.55; FXS.flash = 1; if (cine) { FXS.slowUntil = performance.now() + 1250 / Math.min(2, spd()); FXS.dofGoal = 0.85; } }
+  else if (!res.hit) { if (dry) crater(p.x, p.z, 1.5 + Math.random() * 0.5, 1); FXS.shake = 0.18; }
+  else FXS.shake = 0.28;
+}
+const BLOWS = { T72: 1, T64: 1 };      // autoloader tanks carry their rounds under the crew: a hit often throws the turret clear
+function tossTurret(v) {
+  if (!BLOWS[v.u.type] || !v.turret || Math.random() > 0.65) return;
+  const a = Math.random() * Math.PI * 2, t = v.turret;
+  FXS.tosses.push({ t, vx: Math.cos(a) * 1.7, vz: Math.sin(a) * 1.7, vy: 9.5, rx: (Math.random() - 0.5) * 7, rz: 3 + Math.random() * 3, yaw: 2 });
+}
+function battleTick(dt, rawDt) {
+  const now = performance.now(), goal = now < FXS.slowUntil ? 0.2 : 1; FXS.ts += (goal - FXS.ts) * Math.min(1, rawDt * (goal < 1 ? 30 : 5));
+  FXS.dof += (FXS.dofGoal - FXS.dof) * Math.min(1, rawDt * 5); FXS.flash *= Math.exp(-rawDt * 9); FXS.shake *= Math.exp(-rawDt * 5);
+  for (let i = FXS.tosses.length - 1; i >= 0; i--) { const o = FXS.tosses[i], t = o.t; o.vy -= 11 * dt; t.position.x += o.vx * dt; t.position.z += o.vz * dt; t.position.y += o.vy * dt; t.rotation.x += o.rx * dt; t.rotation.z += o.rz * dt; t.rotation.y += o.yaw * dt;
+    if (t.position.y < 0.28 && o.vy < 0) { t.position.y = 0.28; t.rotation.x = Math.PI + 0.25; t.rotation.z = 0.2; FXS.tosses.splice(i, 1); const p = t.getWorldPosition(new THREE.Vector3()); NFX.dust(p, { x: 1, y: 0, z: 0 }); FXS.shake = Math.max(FXS.shake, 0.15); } }
+}
+function battleCamera() { if (FXS.shake > 0.01) { const k = FXS.shake * Math.min(0.5, cam.dist * 0.012), t = performance.now() * 0.001; camera.position.x += Math.sin(t * 71) * k; camera.position.y += Math.sin(t * 83 + 1) * k * 0.7; camera.position.z += Math.sin(t * 67 + 2) * k; } }

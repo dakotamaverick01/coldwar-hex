@@ -97,3 +97,11 @@ open('mission-bridge.html','w').write(t)
 t=open('mission-bridge.html').read()
 t=t.replace("(rowsW - 0.5) * 0.35 * vKind.y * fadeR","(rowsW - 0.5) * 0.2 * vKind.y * fadeR")
 open('mission-bridge.html','w').write(t)
+
+# ---- the visual stage goes on top (tools/visual_stage.py + tools/visual/) ----
+import sys, os
+sys.path.insert(0, os.path.join(os.getcwd(), 'tools'))
+import visual_stage
+t=visual_stage.apply(open('mission-bridge.html').read())
+open('mission-bridge.html','w').write(t)
+print('visual stage applied', len(t))

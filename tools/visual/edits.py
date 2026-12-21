@@ -1,11 +1,4 @@
-"""Visual polish mock-up: patches the built mission-bridge.html into polish-mock.html (run from repo root).
-Throwaway: once John approves the look, the pieces move into the real source files."""
-import re, sys
-S = open('mission-bridge.html').read()
-def rep(a, b, n=1):
-    global S
-    if S.count(a) < 1: sys.exit('NOT FOUND: ' + a[:90])
-    S = S.replace(a, b, n)
+
 
 # ---------- 1. light: lower warm sun, blue sky fill, clean far haze ----------
 rep("sunEl: 35, sunAz: -15, sunCol: [1.0, 0.93, 0.82], sunI: 4.3,", "sunEl: 27, sunAz: -22, sunCol: [1.0, 0.84, 0.62], sunI: 5.6,")
@@ -15,9 +8,6 @@ rep("zenith: [0.24, 0.42, 0.72], horizon: [0.74, 0.80, 0.86]", "zenith: [0.10, 0
 rep("exposure: 0.96, sat: 1.12, contrast: 1.12, vig: 0.16, bloom: 0.06, bloomThr: 0.85,", "exposure: 0.90, sat: 1.12, contrast: 1.12, vig: 0.22, bloom: 0.16, bloomThr: 0.9,")
 rep("lift: [0.008, 0.008, 0.012], gain: [1.03, 1.0, 0.96]", "lift: [0.006, 0.010, 0.020], gain: [1.03, 1.0, 0.95]")
 
-rep("const cur = JSON.parse(", '''LOOKS.M = { ...LOOKS.D, sunEl: 11, sunAz: -62, sunCol: [1.0, 0.62, 0.34], sunI: 6.0, hemiSky: [0.42, 0.52, 0.78], hemiGnd: [0.40, 0.30, 0.22], hemiI: 1.45,
-  fogCol: [0.74, 0.66, 0.66], fogDens: 0.0016, hA: 0.0045, hB: 1.1, hH: 0.6, patchy: 0.8, zenith: [0.16, 0.26, 0.52], horizon: [0.98, 0.70, 0.52], exposure: 0.95, bloom: 0.30 };
-const cur = JSON.parse(''')
 for v in ('y0', 'y1'): rep("exp(-b*clamp(%s, -6.0, 40.0))" % v, "exp(-b*clamp(%s, -1.2, 40.0))" % v)   # low ground was drowning in grey fog
 rep("pow(dist/470.0, 4.0)", "pow(dist/680.0, 4.0)"); rep("max(dist - 90.0, 0.0)", "max(dist - 150.0, 0.0)")
 # ---------- 2. sky with real cloud shapes ----------
@@ -37,7 +27,7 @@ rep("  uCloud:    { value: 0.22 },", "  uCloud:    { value: 0.30 },\n  uGTex:   
 rep("const GLSL_FOG = ", """const GTEX = await (async () => {      // 4 layers: grass, ploughed soil, forest litter, road gravel; rgb = detail around 0.5, a = height
   const N = 512, names = ['leafy_grass', 'brown_mud_dry', 'forest_leaves_02', 'rocky_trail'], data = new Uint8Array(N * N * 4 * 4);
   await Promise.all(names.map(async (n, l) => {
-    const img = await createImageBitmap(await (await fetch('./mockup/tex/' + n + '.jpg')).blob());
+    const img = await createImageBitmap(await (await fetch('./assets/tex/' + n + '.jpg')).blob());
     const cv = new OffscreenCanvas(N, N), g = cv.getContext('2d'); g.drawImage(img, 0, 0, N, N);
     const d = g.getImageData(0, 0, N, N).data, m = [0, 0, 0];
     for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) m[k] += d[i + k];
@@ -100,11 +90,11 @@ rep("[lin(0x284422), lin(0x30502a), lin(0x213a1c), lin(0x3a5530)], [1.3, 2.2], '
 rep("${opt.wet ? 'varying float vWet;' : ''}\n        ${opt.ground ?", "${opt.wind ? 'varying float vTH;' : ''}\n        ${opt.wet ? 'varying float vWet;' : ''}\n        ${opt.ground ?")
 rep("${opt.wet ? 'attribute float aWet; varying float vWet;' : ''}", "${opt.wind ? 'varying float vTH;' : ''}\n        ${opt.wet ? 'attribute float aWet; varying float vWet;' : ''}")
 rep("${opt.wind ? `{\n          #ifdef USE_INSTANCING", "${opt.wind ? `vTH = position.y; {\n          #ifdef USE_INSTANCING")
-rep("    if (opt.wind) sh.fragmentShader = sh.fragmentShader.replace(", """    if (opt.wind) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+rep("    if (opt.wind) sh.fragmentShader = sh.fragmentShader.replace(", """    if (opt.wind && !opt.imp) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         diffuseColor.rgb *= mix(0.42, 1.22, smoothstep(0.1, 1.05, vTH)) * (0.72 + 0.56 * lt_noise(vWPos.xz * 7.0 + vWPos.y * 11.0));`).replace(""")
 
 # ---------- 6. standing crops and grass near the camera ----------
-GRASS = open('mockup/grass.js').read()
+GRASS = open('tools/visual/grass.js').read()
 rep("const smoke = (() => {", GRASS + "\nconst smoke = (() => {")
 rep("  updateTreeLOD(now);\n  sky.position", "  updateTreeLOD(now); tickGrass();\n  sky.position")
 
@@ -161,10 +151,42 @@ rep("diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.86)) * 1.25;", '''if (vCamo
         diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.95)) * 1.05;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.155, 0.095), step(fract(vCamo + 0.01), 0.1) * (1.0 - smoothstep(0.08, 0.55, vOP.y)) * (0.12 + 0.5 * lt_noise(vOP.xz * 6.0 + vOP.y * 9.0)));''')
 rep("window.__lt.game = {", "window.__lt.stage = { setPR: (v) => { pr = v; resize(); }, setLook: (n) => Object.assign(cur, JSON.parse(JSON.stringify(LOOKS[n]))), NFX, camOnShooter, camOnTarget, placeVis, aimTurret, makeWreck }; window.__lt.game = {")
-open('polish-mock.html', 'w').write(S)
 
-# ---------- the phone speed test page ----------
-rep("if (!FIXED_PR && now - lastAdjust", "if (false && now - lastAdjust")
-rep("if (params.has('m') || AUTO) startGame(+(params.get('m') || 1)", "if (true) startGame(1")
-rep("</body>", open('mockup/speed.html').read() + "</body>")
-open('speed-test.html', 'w').write(S)
+# ---------- 10. middle-distance trees ----------
+rep("const ZERO_M = new THREE.Matrix4()", open('tools/visual/impostors.js').read() + "\nconst ZERO_M = new THREE.Matrix4()")
+
+# ---------- 11. battle moments ----------
+rep("window.__lt.setGrid(false);\nwindow.__lt.camera", open('tools/visual/battle.js').read() + open('tools/visual/weather.js').read() + "\nwindow.__lt.missionLook = missionLook; window.__lt.fxs = FXS;\nwindow.__lt.setGrid(false);\nwindow.__lt.camera")
+rep("  U.uTime.value += dt;\n  applyLook();", "  const rawDt = dt; dt *= FXS.ts;\n  U.uTime.value += dt;\n  applyLook(); post.uniforms.uExposure.value *= 1 + 0.55 * FXS.flash;")
+rep("  updateCamera(dt);\n  gameTick(dt);", "  updateCamera(rawDt); battleCamera(); battleTick(dt, rawDt);\n  gameTick(dt);")
+rep("(window.__battle ? 0.85 : 0)", "FXS.dof")
+rep("dist: 24, yaw: battleYaw(a, b), pitchOff: 0.1 }", "dist: 17, yaw: battleYaw(a, b), pitchOff: 0.0 }")
+rep("dist: 24, yaw: battleYaw(a, b), pitchOff: 0.14 }", "dist: 17, yaw: battleYaw(a, b) + 0.5, pitchOff: 0.02 }")
+rep("  NFX.impact(pb, res.killed ? 'kill' : res.hit ? 'hit' : 'miss');", "  NFX.impact(pb, res.killed ? 'kill' : res.hit ? 'hit' : 'miss'); onImpact(pb, res, b, !!save);")
+rep("  await wait(save ? 900 : 350);", "  await wait(save ? (res.killed ? 2600 : 900) : 350); FXS.dofGoal = 0;")
+rep("  v.wreck = true;\n", "  v.wreck = true; tossTurret(v);\n")
+rep("      else placeVis(v);\n", "      else placeVis(v);\n      if (v.group.visible) trackMark(v);\n")
+rep("placeVis(v); P.done(); }", "placeVis(v); trackMark(v); v.trkLast = null; P.done(); }")
+rep("const v = V(u); v.x = s.x; v.z = s.z; v.yaw = s.yaw;", "const v = V(u); trackUndo(v); v.x = s.x; v.z = s.z; v.yaw = s.yaw;")
+
+# ---------- 12. time of day and weather ----------
+rep("  for (const u of G.units) makeVis(u);", "  missionLook(M.id); clearScars();\n  for (const u of G.units) makeVis(u);")
+rep("const m = 6 * 60 + (G.turn - 1) * 3", "const m = (MISSION_LOOK[G.mission ? G.mission.id : S.mId] || MISSION_LOOK[1]).t + (G.turn - 1) * 3")
+rep("  uGQ:       { value: 1 },", "  uGQ:       { value: 1 },\n  uCover:    { value: 0 },\n  uDusk:     { value: 0 },\n  uRainy:    { value: 0 },")
+rep("float d = smoothstep(0.42, 0.62, f)", "float d = smoothstep(0.42 - uCover, 0.62 - uCover * 0.6, f)")
+rep("uniform vec3 uZenith; uniform vec3 uHorizon; varying vec3 vDir;", "uniform vec3 uZenith; uniform vec3 uHorizon; uniform float uCover, uRainy; varying vec3 vDir;")
+rep("vec3 cc = mix(vec3(0.46, 0.53, 0.66), vec3(1.22, 1.10, 0.94), lit)", "vec3 cc = mix(mix(uHorizon * 0.62 + vec3(0.02, 0.03, 0.08), uSunCol * 0.32 + uHorizon * 0.42, lit), mix(uZenith * 0.95, uHorizon * 1.12, lit * 0.8), uRainy)")
+rep("      c = mix(c, wc, inW * det2);", "      c = mix(c, wc, inW * det2);\n      if (!door) totalEmissiveRadiance += vec3(1.5, 0.78, 0.28) * uDusk * inner * inW * (1.0 - clamp(mull, 0.0, 1.0)) * step(0.45, lt_hash(vec2(i + floor(sb), floor(len * 7.0))));")
+rep("    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\\nvarying vec2 vBUv;", "    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\\nuniform float uDusk; varying vec2 vBUv;")
+rep("  gG = vec2(0.0)", "  gG = vec2(0.0)") if False else None
+rep("  // fine grain, only up close where it can be seen without shimmer", "  base *= 1.0 - 0.30 * uRainy;\n  // fine grain, only up close where it can be seen without shimmer")
+rep("uniform float uGQ;", "uniform float uGQ, uRainy;")
+rep("uFocus: { value: 0 }", "uRain: { value: 0 }, uFocus: { value: 0 }")
+rep("uniform float uFocus, uDof;", "uniform float uFocus, uDof, uRain;")
+rep("      vec2 d = vUv - 0.5; d.x *= uRes.x / uRes.y;", """      if (uRain > 0.01) { float s = 0.0; for (int i = 0; i < 3; i++) { float k = 1.0 + float(i) * 0.7;
+          vec2 q = vec2((vUv.x + vUv.y * 0.10) * 46.0 * k * uRes.x / uRes.y * 2.0, vUv.y * 3.2 * k + uTime * (5.5 + float(i))); q.y += h21(vec2(floor(q.x), float(i))) * 9.0;
+          float h = h21(floor(q)); s += step(0.86, h) * smoothstep(0.5, 0.1, abs(fract(q.x) - 0.5)) * smoothstep(0.0, 0.5, fract(q.y)) * smoothstep(1.0, 0.6, fract(q.y)) / k; }
+        c = mix(c, vec3(0.78, 0.83, 0.88), s * 0.20 * uRain); }
+      vec2 d = vUv - 0.5; d.x *= uRes.x / uRes.y;""")
+
+rep("  const dt = Math.min(0.1, (now - lastT) / 1000);", "  let dt = Math.min(0.1, (now - lastT) / 1000);")
