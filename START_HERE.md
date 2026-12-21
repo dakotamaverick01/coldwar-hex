@@ -169,3 +169,10 @@ Measured (software browser): about 720,000 triangles and 82 draw calls per frame
 ## Housekeeping
 - Living docs max three: START_HERE.md, ASSET_CREDITS.md (create at first asset), one plan.
 - claude/working-agreement.md is a draft from CWG3; archive once its useful rules are folded in.
+
+## Firefight stage (21 Dec)
+- Each unit is a platoon: `n` in TYPES = vehicles, `hp` = vehicles still running, each fires (`attack` in tools/game_rules.js). Return fire (`canReturn`), overwatch (`watchers`, `advance` headless, `drive` on the page), facing and side/rear armor (`aspect`, `faceEnemies`).
+- On the page: `v.mem` = running vehicles with their own places (`slotAt`, `pathAt`); `loseVehicle` leaves a burning wreck; `volley` + `doFire` play the exchange. Old wrecks are merged by `tickWrecks`.
+- Sound: tools/sound.js (`SND`), files in assets/snd/. Soldiers from neon/infantry_hi.js, close-up vehicles from vehicles_hi.js and vehicles_hi2.js.
+- Balance is on purpose NOT redone yet (John: settle all mechanics first). The computer wins the Hold missions about 95-100% as US.
+- neon/air.js and nato_air.js are for the air stage and not wired in yet.

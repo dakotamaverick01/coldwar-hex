@@ -135,7 +135,7 @@
 }
 #gEnd:disabled { opacity: 0.45; }
 
-#gUndo, #gCine, #gFast {
+#gUndo, #gCine, #gSnd, #gFast {
   position: fixed;
   bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
   min-height: 48px;
@@ -151,7 +151,7 @@
 #gCine { left: 12px; }
 #gUndo { left: 50%; transform: translateX(-50%); display: none; }
 #gFast { left: 12px; display: none; }
-#gFast.on, #gCine.on {
+#gFast.on, #gCine.on, #gSnd.on {
   background: var(--af-olive);
   color: var(--af-paper-hi);
   border-color: var(--af-olive-dk);

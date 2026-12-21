@@ -38,7 +38,7 @@ function trackMark(v) {          // two strips behind a moving vehicle
   const d = Math.hypot(x - L.x, z - L.z); if (d < 0.8) return;
   if (d > 6) { v.trkLast = { x, z, yaw: v.yaw, l: 0 }; return; }
   if (riverDist(x, z) > 1.5) {
-    const onRoad = roadDistAt(x, z) < 0.5, half = 0.62, w = 0.20, str = onRoad ? 0.25 : v.u.ty.truck ? 0.45 : 0.85;
+    const onRoad = roadDistAt(x, z) < 0.5, half = 0.44, w = 0.13, str = onRoad ? 0.25 : v.u.ty.truck ? 0.45 : 0.85;
     for (const s of [-1, 1]) { const q = TRK.n++ % TRK.quads; let k = q * 4;
       for (const [px, pz, yaw, l] of [[L.x, L.z, L.yaw, L.l], [x, z, v.yaw, L.l + d]]) for (const e of [-1, 1]) { const o = s * half + e * w, ax = px - Math.sin(yaw) * o, az = pz + Math.cos(yaw) * o;
         TRK.P.setXYZ(k, ax, height(ax, az) + 0.07, az); TRK.T.setXY(k, e * 0.5 + 0.5, l); TRK.D.setXYZW(k, 0, str, 0, 0); k++; }
@@ -50,14 +50,14 @@ function trackUndo(v) { if (v.trkFrom === undefined) return; for (let n = v.trkF
 function onImpact(p, res, tgt, cine) {
   U.uGnd.value.set(p.x, height(p.x, p.z), p.z);
   const dry = riverDist(p.x, p.z) > 1.6;
-  if (res.killed) { if (dry) crater(p.x, p.z, 3.4, 2); FXS.shake = cine ? 0.55 : 0.2; FXS.flash = cine ? 1 : 0.12; if (cine) { FXS.slowUntil = performance.now() + 1250 / Math.min(2, spd()); FXS.dofGoal = 0.85; } }
+  if (res.killed) { if (dry) crater(p.x, p.z, 2.4, 2); FXS.shake = cine ? 0.55 : 0.2; FXS.flash = cine ? 1 : 0.12; if (cine) { FXS.slowUntil = performance.now() + 1250 / Math.min(2, spd()); FXS.dofGoal = 0.85; } }
   else if (!res.hit) { if (dry) crater(p.x, p.z, 1.5 + Math.random() * 0.5, 1); FXS.shake = 0.18; }
   else FXS.shake = 0.28;
 }
 const BLOWS = { T72: 1, T64: 1 };      // autoloader tanks carry their rounds under the crew: a hit often throws the turret clear
-function tossTurret(v) {
-  if (!BLOWS[v.u.type] || !v.turret || Math.random() > 0.65) return;
-  const a = Math.random() * Math.PI * 2, t = v.turret;
+function tossTurret(v, m) {
+  if (!BLOWS[v.u.type] || !m.turret || Math.random() > 0.65) return;
+  const a = Math.random() * Math.PI * 2, t = m.turret;
   FXS.tosses.push({ t, vx: Math.cos(a) * 1.7, vz: Math.sin(a) * 1.7, vy: 9.5, rx: (Math.random() - 0.5) * 7, rz: 3 + Math.random() * 3, yaw: 2 });
 }
 function battleTick(dt, rawDt) {

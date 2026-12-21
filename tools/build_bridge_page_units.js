@@ -116,7 +116,7 @@ function buildModelGeo(type, side) {
     H.box(2.7, 0.3, 1.1, p.hull, -0.05, 0.5, 0); H.box(0.7, 0.18, 1.1, p.hull, 1.45, 0.5, 0, 0, 0, -0.5);
     H.box(0.08, 0.1, 1.0, p.dark, 1.62, 0.66, 0, 0, 0, -0.6);                                                          // splash guard
     if (type === 't72') { H.box(2.4, 0.22, 0.05, p.dark, 0.1, 0.42, 0.8); H.box(2.4, 0.22, 0.05, p.dark, 0.1, 0.42, -0.8); }   // rubber skirts
-    else for (let i = 0; i < 4; i++) { H.box(0.45, 0.24, 0.05, p.dark, 0.9 - i * 0.55, 0.45, 0.8, 0.25, 0, 0); H.box(0.45, 0.24, 0.05, p.dark, 0.9 - i * 0.55, 0.45, -0.8, -0.25, 0, 0); }  // gill armour
+    else for (let i = 0; i < 4; i++) { H.box(0.45, 0.24, 0.05, p.dark, 0.9 - i * 0.55, 0.45, 0.8, 0.25, 0, 0); H.box(0.45, 0.24, 0.05, p.dark, 0.9 - i * 0.55, 0.45, -0.8, -0.25, 0, 0); }  // gill armor
     H.cyl(0.17, 0.17, 0.62, p.dark, -1.5, 0.68, 0.3, Math.PI / 2, 0, 0); H.cyl(0.17, 0.17, 0.62, p.dark, -1.5, 0.68, -0.3, Math.PI / 2, 0, 0);   // fuel drums
     tX = 0.1; tY = 0.66;
     Tt.dome(0.66, 0.55, 0.95, p.hull, 0, 0, 0);                                                                         // low round turret
@@ -194,7 +194,7 @@ const bermMat = patch(new THREE.MeshStandardMaterial({ color: 0x5b4a33, roughnes
 /* ---- badges: short name, side colour, health pips and status marks ---- */
 function drawBadge(cv, u) {                  // NATO map symbol (Neon, neon/nato.js) + short name; the SVG loads async
   const ms = u.alive ? R.morState(u) : 'steady';
-  const svg = NEON_NATO.natoSymbol(u.type, u.side, { health: u.hp, morale: ms, ammo: u.ty.truck ? Math.ceil(u.loads / 2) : u.ammo, ammoMax: u.ty.truck ? 6 : Math.max(1, u.ty.ammo), width: 146, height: 112 });
+  const svg = NEON_NATO.natoSymbol(u.type, u.side, { health: u.hp, healthMax: u.ty.n, morale: ms, ammo: u.ty.truck ? Math.ceil(u.loads / 2) : u.ammo, ammoMax: u.ty.truck ? 6 : Math.max(1, u.ty.ammo), width: 146, height: 112 });
   const img = new Image(), token = (cv._tok = (cv._tok || 0) + 1);
   img.onload = () => {
     if (token !== cv._tok) return;
@@ -211,38 +211,121 @@ function drawBadge(cv, u) {                  // NATO map symbol (Neon, neon/nato
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 const SQUAD_CACHE = new Map();
+/* a squad of Neon's soldiers (neon/infantry_hi.js) in a loose line in front of the carriers */
+function squadGeo(side, pose) {
+  const P = pose === 'dug' ? [['rifle', 'prone'], ['mg', 'prone'], ['rifle', 'prone'], ['at', 'kneel'], ['leader', 'kneel'], ['rifle', 'prone'], ['mg', 'prone'], ['rifle', 'prone']]
+    : [['rifle', 'kneel'], ['mg', 'prone'], ['rifle', 'stand'], ['at', 'kneel'], ['leader', 'stand'], ['rifle', 'run'], ['mg', 'kneel'], ['rifle', 'kneel']];
+  const gs = P.map(([role, ps], i) => { const g = NEON_INF_HI.buildSoldierGeo(THREE, side, role, ps, i * 7 + 3), n = g.index ? g.toNonIndexed() : g; n.rotateY((hash2(i, 5) - 0.5) * 0.7); n.translate(3.3 + (hash2(i, 9) - 0.5) * 1.5 - (role === 'leader' ? 0.9 : 0), 0, (i - 3.5) * 0.92 + (hash2(i, 3) - 0.5) * 0.4); return n; });
+  const out = new THREE.BufferGeometry();
+  for (const k of ['position', 'normal', 'color']) { const F = new Float32Array(gs.reduce((s, g) => s + g.attributes[k].array.length, 0)); let o = 0; for (const g of gs) { F.set(g.attributes[k].array, o); o += g.attributes[k].array.length; } out.setAttribute(k, new THREE.BufferAttribute(F, 3)); }
+  out.setAttribute('aCamo', new THREE.BufferAttribute(new Float32Array(out.attributes.position.count), 1)); return out;
+}
 const vis = new Map();                       // unit id -> what is drawn
 const V = (u) => vis.get(u.id);
+/* PLATOONS: every unit is 1-4 vehicles. v.mem = the running ones, each with its own place, so losses burn where they stopped.
+   Standing: a loose wedge. Driving: one behind the other along the path, so they stay on roads and bridges. */
+const MEM_S = 0.62, MEM_GAP = 2.9;
+const FORM = { 1: [[0, 0]], 2: [[1.0, -2.1], [-1.0, 2.1]], 3: [[2.0, 0], [-1.3, -2.9], [-1.3, 2.9]], 4: [[2.3, -1.4], [0.9, 1.6], [-1.3, -3.5], [-2.4, 3.6]] };
 function makeVis(u) {
   const su = u.side === 'SU';
-  const group = new THREE.Group(), body = new THREE.Group(), m = buildModel(u.ty.body, u.side);
-  body.add(m.hull); if (m.turret) body.add(m.turret); group.add(body);
-  const berm = new THREE.Mesh(bermGeo, bermMat); berm.receiveShadow = true; berm.position.y = 0.12; berm.visible = false; group.add(berm);
+  const group = new THREE.Group(), body = new THREE.Group(), mem = [];
+  group.add(body);
+  for (let i = 0; i < u.hp; i++) {
+    const m = buildModel(u.ty.body, u.side), g = new THREE.Group(), k = 1.3 * (u.ty.n === 1 ? 0.8 : MEM_S); g.rotation.order = 'YXZ'; g.scale.setScalar(k);
+    g.add(m.hull); if (m.turret) g.add(m.turret); body.add(g);
+    mem.push({ g, hull: m.hull, turret: m.turret, ox: 0, oz: 0, yaw: 0, kick: 0, jx: (Math.random() - 0.5) * 0.7, jz: (Math.random() - 0.5) * 0.7 });
+  }
+  const berm = new THREE.Mesh(new THREE.BufferGeometry(), bermMat); berm.receiveShadow = true; berm.visible = false; berm.matrixAutoUpdate = false; scene.add(berm);
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 112;
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-  sp.renderOrder = 20; group.add(sp); group.scale.setScalar(1.3);
+  sp.renderOrder = 20; group.add(sp);
   scene.add(group);
   const c = HX.hexCenter(u.r, u.c);
-  const v = { u, group, body, hull: m.hull, turret: m.turret, berm, sp, cv, tex, key: '', x: c.x, z: c.z, yaw: su ? Math.PI / 2 : -Math.PI / 2, tYaw: 0, tYawGoal: 0, path: null, wreck: false, shake: 0 };
+  const v = { u, group, body, mem, hasTurret: !!(mem[0] && mem[0].turret), berm, sp, cv, tex, key: '', x: c.x, z: c.z, yaw: u.face, fYaw: u.face, tYaw: 0, tYawGoal: 0, path: null, wreck: false, shake: 0 };
   vis.set(u.id, v); return v;
 }
+/* where vehicle i of n stands when the platoon has stopped, as an offset from the middle of the hex */
+function slotAt(v, i, n) {
+  const t = terrAt(v.u.r, v.u.c);
+  if (t && (t.kind === 'bridge' || t.kind === 'river')) return [0, ((n - 1) / 2 - i) * 2.3 * (Math.sin(v.fYaw) < 0 ? -1 : 1)];      // on the bridge: nose to tail
+  const m = v.mem[i], f = FORM[n][i], c = Math.cos(v.fYaw), s = Math.sin(v.fYaw);
+  let x = f[0] * c - f[1] * s + m.jx, z = f[0] * s + f[1] * c + m.jz;
+  for (let k = 0; k < 4 && (nearLot(v.x + x, v.z + z, 0.35) || riverDist(v.x + x, v.z + z) < 2.6); k++) { x *= 0.7; z *= 0.7; }              // not inside a house, not in the river
+  return [x, z];
+}
+function pathAt(P, d) {                       // point and direction d units along the drive (negative = still behind the start)
+  const pts = P.pts; let k = 0;
+  if (d <= 0) { const a = pts[0], b = pts[1] || a, L = Math.hypot(b.x - a.x, b.z - a.z) || 1; return [a.x + (b.x - a.x) / L * d, a.z + (b.z - a.z) / L * d, Math.atan2(b.z - a.z, b.x - a.x)]; }
+  for (; k < pts.length - 1; k++) { const a = pts[k], b = pts[k + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || 1e-6; if (d <= L) return [a.x + (b.x - a.x) * d / L, a.z + (b.z - a.z) * d / L, Math.atan2(b.z - a.z, b.x - a.x)]; d -= L; }
+  const a = pts[Math.max(0, pts.length - 2)], b = pts[pts.length - 1]; return [b.x, b.z, Math.atan2(b.z - a.z, b.x - a.x)];
+}
+const turnTo = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 function placeVis(v) {
-  const y = height(v.x, v.z), f = 1.3;
-  const hf = height(v.x + Math.cos(v.yaw) * f, v.z + Math.sin(v.yaw) * f), hb = height(v.x - Math.cos(v.yaw) * f, v.z - Math.sin(v.yaw) * f);
-  const t = terrAt(v.u.r, v.u.c), swim = t && t.kind === 'river' && !v.path;
-  const dug = v.u.dug && !v.path && v.u.alive;
-  v.group.position.set(v.x, swim ? waterY(v.x) - 0.35 : y, v.z);
-  v.body.position.y = dug ? -0.32 : 0;
-  v.berm.visible = dug;
-  if (v.u.ty.inf) {                                  // Neon's infantry squad (neon/infantry.js): out in front when the unit stands, mounted while it drives
-    const pose = dug ? 'dug' : 'fire', key = v.u.side + pose;
-    if (!SQUAD_CACHE.has(key)) SQUAD_CACHE.set(key, NEON_INF.buildSquadGeo(THREE, v.u.side, pose));
-    if (!v.squad) { v.squad = new THREE.Mesh(SQUAD_CACHE.get(key), UMV); v.squad.castShadow = true; v.squad.scale.setScalar(1.3); v.group.add(v.squad); }
-    v.squad.geometry = SQUAD_CACHE.get(key);
-    v.squad.visible = v.u.alive && !v.path && !swim;
+  const y = height(v.x, v.z), t = terrAt(v.u.r, v.u.c), swim = t && t.kind === 'river' && !v.path, dug = v.u.dug && !v.path && v.u.alive, P = v.path, n = v.mem.length;
+  const gy = swim ? waterY(v.x) - 0.25 : y;
+  v.group.position.set(v.x, gy, v.z);
+  for (let i = 0; i < n; i++) {
+    const m = v.mem[i]; let ox, oz, yaw = v.yaw;
+    if (P) {
+      const [px, pz, py] = pathAt(P, P.gone - i * MEM_GAP), a = smooth(0, 7, P.gone), b = smooth(0, 8, P.total - P.gone), e = P.last ? 1 - b : 0;     // peel off into column, close up into formation at the end
+      const s1 = [px - v.x, pz - v.z], s0 = P.from[i] || s1, se = P.last ? slotAt(v, i, n) : s1;
+      ox = s0[0] + P.pts[0].x - v.x; oz = s0[1] + P.pts[0].z - v.z;
+      ox += (s1[0] - ox) * a; oz += (s1[1] - oz) * a; ox += (se[0] - ox) * e; oz += (se[1] - oz) * e;
+      yaw = turnTo(m.yaw, turnTo(py, v.fYaw, e * 0.4), 0.25);
+    } else { [ox, oz] = v.halt ? [m.ox, m.oz] : slotAt(v, i, n); }
+    m.ox = ox; m.oz = oz; m.yaw = yaw;
+    const wx = v.x + ox, wz = v.z + oz, c = Math.cos(yaw) * 0.9, s = Math.sin(yaw) * 0.9;
+    const h = swim ? gy : height(wx, wz), pit = swim ? 0 : Math.atan2(height(wx + c, wz + s) - height(wx - c, wz - s), 1.8), rol = swim ? 0 : Math.atan2(height(wx + s, wz - c) - height(wx - s, wz + c), 1.8);
+    m.g.position.set(ox - Math.cos(yaw) * m.kick * 0.35, h - gy - (dug ? 0.16 : 0), oz - Math.sin(yaw) * m.kick * 0.35);
+    m.g.rotation.set(rol, -yaw, pit + m.kick * 0.07, 'YXZ');
   }
-  v.group.rotation.order = 'YXZ'; v.group.rotation.set(0, -v.yaw, Math.atan2(hf - hb, 2 * f), 'YXZ');
+  v.berm.visible = dug && v.group.visible;
+  if (dug) digBerms(v);
+  if (v.u.ty.inf) {                                  // Neon's infantry (neon/infantry.js): out in front when the unit stands, mounted while it drives
+    const pose = dug ? 'dug' : 'fire', key = v.u.side + pose;
+    if (!SQUAD_CACHE.has(key)) SQUAD_CACHE.set(key, squadGeo(v.u.side, pose));
+    if (!v.squad) { v.squad = new THREE.Mesh(SQUAD_CACHE.get(key), UMV); v.squad.castShadow = true; v.squad.scale.setScalar(0.95); v.body.add(v.squad); }
+    v.squad.geometry = SQUAD_CACHE.get(key); v.squad.rotation.y = -v.yaw;
+    v.squad.visible = v.u.alive && !v.path && !swim && !(t && t.kind === 'bridge');
+  }
+}
+/* one bank of earth per dug-in vehicle, joined into a single shape */
+function digBerms(v) {
+  const key = v.mem.map((m) => m.ox.toFixed(1) + m.oz.toFixed(1) + m.yaw.toFixed(1)).join() + v.x + v.z; if (v.bermKey === key) return; v.bermKey = key;
+  const S0 = 0.86, src = bermGeo.attributes, N = src.position.count, P = new Float32Array(v.mem.length * N * 3), C = new Float32Array(v.mem.length * N * 3), idx = [], ix = bermGeo.index.array;
+  v.mem.forEach((m, q) => { const c = Math.cos(m.yaw), s = Math.sin(m.yaw);
+    for (let i = 0; i < N; i++) { const x = src.position.getX(i) * S0, z = src.position.getZ(i) * S0, wx = v.x + m.ox + x * c - z * s, wz = v.z + m.oz + x * s + z * c, o = (q * N + i) * 3;
+      P[o] = wx; P[o + 1] = height(wx, wz) + 0.03 + src.position.getY(i) * S0; P[o + 2] = wz; C[o] = src.color.getX(i); C[o + 1] = src.color.getY(i); C[o + 2] = src.color.getZ(i); }
+    for (const k of ix) idx.push(q * N + k); });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(idx); g.computeVertexNormals();
+  v.berm.geometry.dispose(); v.berm.geometry = g;
+}
+/* one vehicle is knocked out: it leaves the platoon and burns where it stands */
+function loseVehicle(v, m, quiet) {
+  const i = v.mem.indexOf(m); if (i < 0) return; v.mem.splice(i, 1);
+  v.halt = true;                                  // the others hold their places until the platoon next drives
+  scene.attach(m.g); m.g.visible = true;
+  m.hull.geometry = m.hull.userData.lod ? m.hull.userData.lod.hull : m.hull.geometry; if (m.turret && m.hull.userData.lod) m.turret.geometry = m.hull.userData.lod.turret;
+  m.hull.material = UMW; if (m.turret) { m.turret.material = UMW; m.turret.rotation.z = 0.12; m.turret.rotation.y += 0.5; m.turret.position.y -= 0.05; }
+  m.g.rotation.z += 0.05; m.g.rotation.x += 0.04;
+  if (!quiet) tossTurret(v, m);
+  const p = m.g.position, live = emitters.filter((e) => e.kind === 'wreck'); if (live.length > 9) live[0].until = 0;      // at most ten fires at once
+  emitters.push({ kind: 'wreck', v, fire: NFX.burn({ x: p.x, y: p.y + 0.6, z: p.z }), until: U.uTime.value + 75 });
+  wrecks.push({ m, t: U.uTime.value + 9 });
+  if (v.berm.visible) { v.bermKey = ''; }
+}
+/* old wrecks are joined eight at a time, so a long battle costs the phone no more than a short one */
+const wrecks = []; let grave = null;
+function tickWrecks() {
+  const w = wrecks[0]; if (!w || U.uTime.value < w.t) return; wrecks.shift();
+  w.m.g.updateWorldMatrix(true, true); const parts = [];
+  for (const o of [w.m.hull, w.m.turret]) if (o) { const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); g.applyMatrix4(o.matrixWorld); parts.push(g); }
+  if (!grave || grave.n >= 8) { grave = { n: 0, mesh: new THREE.Mesh(new THREE.BufferGeometry(), UMW) }; grave.mesh.castShadow = grave.mesh.receiveShadow = true; scene.add(grave.mesh); }
+  if (grave.n) parts.unshift(grave.mesh.geometry);
+  const out = new THREE.BufferGeometry();
+  for (const k of ['position', 'normal', 'color']) { const A = parts.map((g) => g.attributes[k].array), L = A.reduce((s, a) => s + a.length, 0), F = new Float32Array(L); let o = 0; for (const a of A) { F.set(a, o); o += a.length; } out.setAttribute(k, new THREE.BufferAttribute(F, 3)); }
+  for (const g of parts) g.dispose(); grave.mesh.geometry = out; out.computeBoundingSphere(); grave.n++; scene.remove(w.m.g);
 }
 function refreshBadge(v) {
   const u = v.u, k = [u.hp, u.dug, u.alive && R.morState(u), u.ammo <= 1, u.loads, u.alive].join();
@@ -257,10 +340,10 @@ function refreshFog() {
   seenUS = R.spotted('US');
   for (const v of vis.values()) {
     const u = v.u;
-    if (u.offboard) { v.group.visible = false; continue; }
+    if (u.offboard) { v.group.visible = v.berm.visible = false; continue; }
     const show = u.side === 'US' || seenUS.has(u) || (!u.alive && everSeen.has(u.id)) || v.forceShow;
     if (show && u.alive) everSeen.add(u.id);
-    v.group.visible = show;
+    v.group.visible = show; v.berm.visible = show && u.dug && u.alive && !v.path;
     if (!u.alive && !v.wreck && show) makeWreck(v);
   }
 }
@@ -292,12 +375,9 @@ function shot(a, b, kind, side) {             // -> promise that resolves when t
   return NFX.tracer(a, b, kind, side, life / spd());
 }
 const fxKind = (ty) => ty.indirect ? (ty.body === 'gun' ? 'howitzer' : 'mortar') : ty.missile ? 'missile' : ty.cls === 'tank' ? 'tank' : 'autocannon';
-function makeWreck(v) {
-  v.wreck = true;
-  v.hull.material = UMW; if (v.turret) { v.turret.material = UMW; v.turret.rotation.z = 0.12; v.turret.rotation.y += 0.5; v.turret.position.y -= 0.05; }
-  v.body.rotation.z = 0.05; v.body.rotation.x = 0.04; v.berm.visible = false;
-  v.sp.visible = false;
-  const p = v.group.position; emitters.push({ kind: 'wreck', v, fire: NFX.burn({ x: p.x, y: p.y + 1, z: p.z }), until: U.uTime.value + 120 });
+function makeWreck(v, quiet) {               // the whole platoon is gone
+  v.wreck = true; v.berm.visible = false; v.sp.visible = false; if (v.squad) v.squad.visible = false;
+  while (v.mem.length) loseVehicle(v, v.mem[0], quiet);
 }
 const smokeVis = new Map();                  // hex key -> emitter
 function refreshSmokeVis() {
@@ -350,7 +430,7 @@ function tickFx(dt) {
   for (let i = floats.length - 1; i >= 0; i--) {
     const f = floats[i]; f.t += dt * Math.min(2, spd());
     const p = f.p.clone(); p.y += f.t * 2.2; p.project(camera);
-    f.el.style.transform = `translate(${(p.x * 0.5 + 0.5) * innerWidth}px, ${(-p.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, -100%)`;
+    f.el.style.transform = `translate(${Math.max(80, Math.min(innerWidth - 80, (p.x * 0.5 + 0.5) * innerWidth))}px, ${Math.max(130, (-p.y * 0.5 + 0.5) * innerHeight)}px) translate(-50%, -100%)`;      // never cut off at the edge
     f.el.style.opacity = String(Math.min(1, 2.2 - f.t));
     if (f.t > 2.2 || p.z > 1) { f.el.remove(); floats.splice(i, 1); }
   }
@@ -448,9 +528,9 @@ hudCss.textContent = `
 #stats { top:calc(env(safe-area-inset-top,0px) + 58px) !important; left:12px; right:auto !important; text-align:left !important; opacity:.6; }
 #gEnd { position:fixed; right:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); min-height:48px; padding:0 18px; border-radius:24px; border:0; background:var(--accent); color:var(--accent-ink); font:700 15px/1 inherit; font-family:inherit; }
 #gEnd:disabled { opacity:.45; }
-#gUndo, #gCine, #gFast { position:fixed; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); min-height:48px; padding:0 16px; border-radius:24px; border:1px solid var(--panel-edge); background:var(--panel); color:var(--ink); font:700 14px/1 inherit; font-family:inherit; -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
+#gUndo, #gCine, #gSnd, #gFast { position:fixed; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); min-height:48px; padding:0 16px; border-radius:24px; border:1px solid var(--panel-edge); background:var(--panel); color:var(--ink); font:700 14px/1 inherit; font-family:inherit; -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
 #gCine { left:12px; } #gUndo { left:50%; transform:translateX(-50%); display:none; } #gFast { left:12px; display:none; }
-#gFast.on, #gCine.on { background:var(--accent); color:var(--accent-ink); }
+#gFast.on, #gCine.on, #gSnd.on { background:var(--accent); color:var(--accent-ink); }
 #gCard { z-index:5; position:fixed; left:12px; right:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 70px); background:rgba(16,20,22,.8); border:1px solid var(--panel-edge); border-radius:16px; padding:10px 12px 12px; -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); display:none; }
 #gCard .hd { font-size:15px; font-weight:700; } #gCard .hd span { font-weight:500; color:var(--ink-dim); font-size:12px; }
 #gCard .l2 { font-size:12px; color:var(--ink-dim); margin-top:3px; min-height:15px; }
@@ -485,11 +565,12 @@ document.head.appendChild(hudCss);
 const neonCss = document.createElement('style'); neonCss.textContent = NEON_HUD_CSS + `
 #gNext { position:fixed; left:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); min-height:48px; padding:0 16px; border-radius:3px; border:2px solid var(--af-olive-dk); background:var(--af-paper-hi); color:var(--af-ink); font:800 14px/1 -apple-system,system-ui,sans-serif; display:none; }
 #gCine { left:12px !important; right:auto !important; bottom:auto !important; top:calc(env(safe-area-inset-top,0px) + 66px) !important; min-height:34px !important; font-size:12px !important; padding:0 12px !important; }
+#gSnd { left:112px !important; right:auto !important; bottom:auto !important; top:calc(env(safe-area-inset-top,0px) + 66px) !important; min-height:34px !important; font-size:12px !important; padding:0 12px !important; }
 #gFast { left:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); }
 #stats { top:calc(env(safe-area-inset-top,0px) + 106px) !important; }`; document.head.appendChild(neonCss);   // Neon's 1985 field-map look (neon/hud.css)
 const mk = (tag, id, html) => { const e = document.createElement(tag); e.id = id; if (html) e.innerHTML = html; document.body.appendChild(e); return e; };
 const gTurn = mk('div', 'gTurn'), gObj = mk('div', 'gObj'), gCard = mk('div', 'gCard'), gEnd = mk('button', 'gEnd', 'End turn'), gBanner = mk('div', 'gBanner'),
-  gFast = mk('button', 'gFast', 'Fast ▸▸'), gUndo = mk('button', 'gUndo', '↶ Undo move'), gNext = mk('button', 'gNext', 'Next unit ▸'), gCine = mk('button', 'gCine', 'Battle cam');
+  gFast = mk('button', 'gFast', 'Fast ▸▸'), gUndo = mk('button', 'gUndo', '↶ Undo move'), gNext = mk('button', 'gNext', 'Next unit ▸'), gCine = mk('button', 'gCine', 'Battle cam'), gSnd = mk('button', 'gSnd', 'Sound');
 tags.length = 0;
 gCard.innerHTML = `<div class="hd"></div><div class="l2"></div><div class="l3"></div>
 <div class="cmds"><button data-c="move">Move</button><button data-c="attack">Attack</button><button data-c="dig">Dig in</button><button data-c="rest">Rest</button></div>
@@ -499,7 +580,8 @@ gCard.querySelectorAll('.cmds button').forEach((b) => { cBtn[b.dataset.c] = b; b
 gCard.querySelectorAll('.ammo button').forEach((b) => { fBtn[b.dataset.f] = b; b.addEventListener('click', (e) => { e.stopPropagation(); S.fire = b.dataset.f; S.aim = null; S.smokeAim = null; refreshHighlights(); hud(); }); });
 let fast = false;
 gFast.addEventListener('click', () => { fast = !fast; gFast.classList.toggle('on', fast); });
-gCine.classList.toggle('on', cinema);
+gCine.classList.toggle('on', cinema); gSnd.classList.toggle('on', SND.on);
+gSnd.addEventListener('click', () => gSnd.classList.toggle('on', SND.toggle()));
 gCine.addEventListener('click', () => { cinema = !cinema; gCine.classList.toggle('on', cinema); try { localStorage.setItem('af-cine', cinema ? '1' : '0'); } catch (e) {} });
 gUndo.addEventListener('click', () => doUndo());
 /* Next unit (John, 21 Dec): jump to the next of your units that can still act */
@@ -515,7 +597,7 @@ function clock() { const m = 6 * 60 + (G.turn - 1) * 3, hh = String(Math.floor(m
 function hud() {
   const playing = S.phase === 'player' || S.phase === 'enemy' || S.phase === 'over';
   for (const el of [gTurn, gObj, gEnd]) el.style.display = playing ? '' : 'none';
-  gCine.style.display = S.phase === 'player' && !S.sel && !S.undo ? 'block' : 'none';
+  gCine.style.display = gSnd.style.display = S.phase === 'player' && !S.sel && !S.undo ? 'block' : 'none';
   if (!G) { gCard.style.display = 'none'; gUndo.style.display = 'none'; return; }
   gTurn.innerHTML = `Turn ${Math.min(G.turn, G.maxTurn)} of ${G.maxTurn}<small>${clock()} · ${S.phase === 'enemy' ? 'Soviet move' : 'Your move'} · ${R.DIFF[G.diff].name}</small>`;
   if (G.mission.type === 'destroy') {
@@ -531,7 +613,7 @@ function hud() {
   gCard.style.display = 'block';
   const cls = R.CLASSES[u.ty.cls];
   cHd.innerHTML = `${u.call || u.ty.short} · ${u.ty.label} <span>${cls.name}</span>`;
-  const status = [`Health ${u.hp}/${R.HP}`, u.ty.truck ? `Loads ${u.loads}` : `Ammo ${u.ammo}/${u.ty.ammo}`, u.ty.smoke ? `Smoke ${u.smokeLeft}` : null, u.dug ? 'Dug in' : null, u.done ? 'Done this turn' : u.moved ? 'Moved' : null].filter(Boolean).join(' · ');
+  const status = [u.ty.n > 1 ? `${u.hp} of ${u.ty.n} vehicles` : null, u.ty.truck ? `Loads ${u.loads}` : `Ammo ${u.ammo}/${u.ty.ammo}`, u.ty.smoke ? `Smoke ${u.smokeLeft}` : null, u.dug ? 'Dug in' : null, u.side === 'US' && R.onWatch(u) ? (u.done ? 'On overwatch' : null) : u.fired ? 'Fired: no overwatch' : null, u.done ? 'Done this turn' : u.moved ? 'Moved' : null].filter(Boolean).join(' · ');
   const ms = R.morState(u), MW = { steady: 'Steady', shaken: 'Shaken: shoots worse, moves half', broken: 'Broken: falls back, cannot attack' };
   const tg = (cls, t) => `<span class="af-tag ${cls}">${t}</span>`;
   const sup = u.ty.truck ? tg('supply', `Refills units within ${R.SUP_RANGE} hexes`) : u.ty.ammo ? (R.supplyFor(u) ? tg('supply', 'In supply') : tg('nosup', 'Out of supply')) : '';
@@ -554,12 +636,16 @@ function hud() {
   let l3 = '';
   if (!mine) l3 = `Enemy unit. Weak to: ${cls.weak.toLowerCase()}.`;
   else if (S.mode === 'attack' && S.fire === 'smoke' && R.canSmoke(u)) l3 = S.smokeAim ? 'Tap the same hex again to drop smoke (hides 7 hexes until the end of next turn).' : 'Tap any hex in range to place a smoke screen.';
-  else if (S.aim) { const o = S.aim.o; l3 = `Hit chance ${Math.round(o.p * 100)}% · ${o.dmg ? o.dmg + ' damage if it hits' : 'only suppresses (too much armour)'} · tap target again to fire<br><span style="color:var(--ink-dim);font-size:11px">${o.why.join(' · ')}</span>`; }
+  else if (S.aim) {
+    const o = S.aim.o, t = S.aim.t, bk = R.wouldReturn(u, t), many = (lo, hi) => lo === hi ? `${lo}` : `${lo} to ${hi}`;
+    const gain = o.hi === 0 ? (o.ev < 0.25 ? 'armor too thick to expect much' : 'may knock one out') : `expect ${many(o.lo, o.hi)} of ${t.hp} knocked out`;
+    l3 = `<b>${o.n > 1 ? `${o.n} shots, ${Math.round(o.p * 100)}% each to hit` : `${Math.round(o.p * 100)}% to hit`}</b>${o.side !== 'front' ? ` · <b style="color:#c0661a">${o.side} armor</b>` : ''} · ${gain} · ${bk ? `they shoot back (${bk.hi ? `could cost you ${many(bk.lo, bk.hi)}` : 'low risk'})` : 'they can\'t shoot back'} · tap again to fire<br><span style="color:var(--ink-dim);font-size:11px">${o.why.join(' · ')}</span>`;
+  }
   else if (S.target) {
     const sh = shotsFrom(u, S.target);
-    const best = sh.filter((x) => x.o).sort((a, b) => b.o.p - a.o.p);
+    const best = sh.filter((x) => x.o).sort((a, b) => b.o.ev - a.o.ev);
     l3 = 'Tap the green hex again to drive there.' + (sh.length
-      ? `<br><span style="font-size:12px">From there: ${u.ty.still ? `in sight of ${sh.length} known enem${sh.length > 1 ? 'ies' : 'y'} (missiles fire next turn)` : best.length ? `a shot at ${best.slice(0, 3).map((x) => `${x.e.ty.short} ${Math.round(x.o.p * 100)}%`).join(', ')}` : `in sight of ${sh.length}, but no shot this turn${R.T(S.target.r, S.target.c).kind === 'river' ? ' (crossing the river)' : ''}`} (red rings).</span>`
+      ? `<br><span style="font-size:12px">From there: ${u.ty.still ? `in sight of ${sh.length} known enem${sh.length > 1 ? 'ies' : 'y'} (missiles fire next turn)` : best.length ? `a shot at ${best.slice(0, 3).map((x) => `${x.e.ty.short} ${Math.round(x.o.p * 100)}%${x.o.side !== 'front' ? ` (${x.o.side})` : ''}`).join(', ')}` : `in sight of ${sh.length}, but no shot this turn${R.T(S.target.r, S.target.c).kind === 'river' ? ' (crossing the river)' : ''}`} (red rings).</span>`
       : '<br><span style="font-size:12px">From there: no known enemy in line of fire.</span>');
   }
   else if (u.done) l3 = 'This unit has finished its turn.';
@@ -613,61 +699,108 @@ function dust(v) { for (let i = 0; i < 6; i++) puff(v.x + (Math.random() - 0.5) 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms / spd()));
 function aimTurret(v, x, z) {                // turn the turret (or the whole vehicle when it has none) toward a point
   const face = Math.atan2(z - v.z, x - v.x);
-  if (v.turret) { const rel = face - v.yaw; v.tYawGoal = Math.atan2(Math.sin(rel), Math.cos(rel)); }
+  if (v.hasTurret) { const rel = face - v.yaw; v.tYawGoal = Math.atan2(Math.sin(rel), Math.cos(rel)); }
   else { v.yaw = face; placeVis(v); }
 }
 /* battle camera (John, 21 Dec: "it just stops between the two units"): first look over the shooter's shoulder toward
    the target, then cut to the target as the round flies, so you see both the shot and the hit */
 function battleYaw(a, b) { const y = Math.atan2(a.z - b.z, a.x - b.x); return cam.yaw + Math.atan2(Math.sin(y - cam.yaw), Math.cos(y - cam.yaw)); }
-function camOnShooter(a, b) {
+function camOnShooter(a, b, secs = 0.8) {
   if (!cinema) return null;
   const save = { yaw: cam.yaw, pitchOff: cam.pitchOff, dist: cam.dist, tx: cam.tx, tz: cam.tz };
   const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / d, uz = (b.z - a.z) / d, ahead = Math.min(9, d * 0.3);
-  flyTo({ tx: a.x + ux * ahead, tz: a.z + uz * ahead, dist: 24, yaw: battleYaw(a, b), pitchOff: 0.1 }, 0.8 / Math.min(2, spd()));
+  flyTo({ tx: a.x + ux * ahead, tz: a.z + uz * ahead, dist: 24, yaw: battleYaw(a, b), pitchOff: 0.1 }, secs / Math.min(2, spd()));
   return save;
 }
 function camOnTarget(a, b, dur) {
   const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / d, uz = (b.z - a.z) / d;
   flyTo({ tx: b.x - ux * 3, tz: b.z - uz * 3, dist: 24, yaw: battleYaw(a, b), pitchOff: 0.14 }, dur);
 }
-async function doFire(att, tgt) {
+/* one side's volley: every running vehicle fires, each round lands where it lands, and each vehicle knocked out burns on its own */
+async function volley(att, tgt, react, cine) {
+  const a = V(att), b = V(tgt), kind = fxKind(att.ty), sm = Math.min(2, spd()), base = att.ty.indirect ? 260 : att.ty.missile ? 420 : 210;
+  const targets = b.mem.slice(), guns = a.mem.slice(), res = R.attack(att, tgt, react); if (!res) return null;
+  const face = Math.atan2(b.z - a.z, b.x - a.x), lastKill = res.shots.map((s) => s.kill).lastIndexOf(true); let alive = targets.slice(), cutDone = false;
+  if (res.ambush && a.group.visible) floatText(a.x, height(a.x, a.z) + 4, a.z, 'Ambush!', 'amb');
+  else if (react && a.group.visible) floatText(a.x, height(a.x, a.z) + 4, a.z, react === 'return' ? 'Shooting back' : 'Overwatch!', 'amb');
+  if (react === 'over' && att.side === 'US') SND.radio('contact');
+  const aims = res.shots.map((sh, i) => { const pool = alive.length ? alive : targets, m = sh.kill ? pool[Math.floor(Math.random() * pool.length)] : targets[(i + (sh.hit ? 0 : 1)) % targets.length]; if (sh.kill) alive = alive.filter((q) => q !== m); return m; });
+  const star = aims[lastKill >= 0 ? lastKill : Math.max(0, res.shots.findIndex((q) => q.hit))] || { ox: 0, oz: 0 }, look = { x: b.x + star.ox * 0.85, z: b.z + star.oz * 0.85 };
+  const shots = res.shots.map(async (sh, i) => {
+    await wait(i * base + Math.random() * 110);
+    const g = guns[i % guns.length], gx = a.x + g.ox, gz = a.z + g.oz, gy = height(gx, gz);
+    const m = aims[i];
+    const tx = b.x + m.ox, tz = b.z + m.oz, pa = new THREE.Vector3(gx + Math.cos(face) * 2.0, gy + 0.85, gz + Math.sin(face) * 2.0), pb = new THREE.Vector3(tx, Math.max(height(tx, tz), waterY(tx)) + 0.7, tz);
+    if (!sh.hit) { pb.x += (Math.random() - 0.5) * 6; pb.z += (Math.random() - 0.5) * 6; pb.y = height(pb.x, pb.z) + 0.2; }
+    NFX.setScale(0.6);
+    if (a.group.visible) {
+      if (att.ty.indirect) NFX.muzzle({ x: gx, y: gy + 1.4, z: gz }, { x: Math.cos(face) * 0.3, y: 1, z: Math.sin(face) * 0.3 }, kind);
+      else NFX.muzzle(pa, { x: Math.cos(face), y: 0, z: Math.sin(face) }, kind);
+      if (!att.ty.missile && !att.ty.indirect) { g.kick = 1; }
+    }
+    SND.gun(kind, gx, gz, att.ty.cls === 'tank' ? 1 : 0.7);
+    const fl = shot(pa, pb, kind, att.side);
+    if (cine && !cutDone && i === Math.min(1, res.shots.length - 1)) { cutDone = true; (async () => { await wait(att.ty.indirect ? 450 : 140); camOnTarget(a, look, (att.ty.missile ? 0.9 : 0.5) / sm); })(); }
+    await fl;
+    const pk = pb.clone(); if (cine && sh.kill) { const o = Math.hypot(camera.position.x - pb.x, camera.position.z - pb.z) || 1; pk.x += (camera.position.x - pb.x) / o * 1.4; pk.z += (camera.position.z - pb.z) / o * 1.4; }   // the fireball wraps the near side instead of slicing through the hull
+    NFX.setScale(sh.kill ? 0.58 : 0.6); NFX.impact(pk, sh.kill ? 'kill' : sh.hit ? 'hit' : 'miss'); onImpact(pb, { killed: sh.kill, hit: sh.hit }, b, cine && i === lastKill);
+    SND.boom(sh.kill ? 'kill' : sh.hit ? 'hit' : 'miss', pb.x, pb.z);
+    if (sh.hit && !sh.kill) b.shake = 0.35;
+    if (sh.kill) { everSeen.add(tgt.id); loseVehicle(b, m); refreshBadge(b); }
+  });
+  await Promise.all(shots); NFX.setScale(1);
+  if (res.killed) makeWreck(b);
+  const n0 = targets.length, word = res.killed ? (tgt.ty.n > 1 ? 'Platoon destroyed' : 'Destroyed') : res.dmg ? `${res.dmg} of ${n0} knocked out` : res.hit ? 'Hit, armor held' : n0 && res.shots.length > 1 ? 'All missed' : 'Missed';
+  if (b.group.visible || tgt.side === 'US') floatText(look.x, height(look.x, look.z) + 3.4, look.z, word + (res.dmg && res.side !== 'front' ? ` (${res.side} hit)` : ''), res.killed ? 'kill' : res.hit ? 'hit' : 'miss');
+  refreshBadge(a); refreshBadge(b);
+  if (res.dmg && tgt.side === 'US') SND.radio(res.killed ? 'lostAll' : 'lost'); else if (res.killed && att.side === 'US') SND.radio('kill');
+  if (res.killed && tgt.ty.hq) banner(tgt.side === 'US' ? 'Command post lost' : 'Soviet command post destroyed', tgt.side === 'US' ? 'Every unit of yours is shaken' : 'Their whole force is shaken', 1800);
+  return res;
+}
+/* a firefight: the attacker's volley, then whoever survives and can see the attacker shoots back */
+async function doFire(att, tgt, react) {
   S.busy = true; hud();
-  const a = V(att), b = V(tgt);
+  const a = V(att), b = V(tgt), sm = Math.min(2, spd());
   a.forceShow = true; b.forceShow = true; refreshFog();
   const visible = (att.side === 'US' || seenUS.has(att)) || tgt.side === 'US' || seenUS.has(tgt);
   const save = visible ? camOnShooter(a, b) : null;
-  if (save) a.sp.visible = false;                // the shooter's own badge would fill the over-the-shoulder view
-  if (save) await wait(900);
+  if (save) { a.sp.visible = false; await wait(900); }                // the shooter's own badge would fill the over-the-shoulder view
   aimTurret(a, b.x, b.z);
   await wait(380);
-  const res = R.attack(att, tgt);
-  const face = Math.atan2(b.z - a.z, b.x - a.x);
-  const pa = new THREE.Vector3(a.x + Math.cos(face) * 3.2, height(a.x, a.z) + 1.35, a.z + Math.sin(face) * 3.2);
-  const pb = new THREE.Vector3(b.x, Math.max(height(b.x, b.z), waterY(b.x)) + 1.0, b.z);
-  if (!res.hit) { pb.x += (Math.random() - 0.5) * 7; pb.z += (Math.random() - 0.5) * 7; pb.y = height(pb.x, pb.z) + 0.3; }
-  if (a.group.visible) {
-    if (att.ty.indirect) { const mp = a.group.position.clone(); mp.y += 2; NFX.muzzle(mp, { x: Math.cos(face) * 0.3, y: 1, z: Math.sin(face) * 0.3 }, fxKind(att.ty)); }
-    else NFX.muzzle(pa, { x: Math.cos(face), y: 0, z: Math.sin(face) }, fxKind(att.ty));
-    if (!att.ty.missile && !att.ty.indirect) a.shake = 0.25;
-  }
-  if (res.ambush && a.group.visible) floatText(a.x, height(a.x, a.z) + 4, a.z, 'Ambush!', 'amb');
-  const far = Math.hypot(b.x - a.x, b.z - a.z) > 30;           // close shots already fit in one view
-  if (att.ty.indirect) { await wait(450); if (save) camOnTarget(a, b, 0.5 / Math.min(2, spd())); await shot(pa, pb, fxKind(att.ty), att.side); }
-  else { const fl = shot(pa, pb, fxKind(att.ty), att.side); if (save && far) { await wait(140); camOnTarget(a, b, (att.ty.missile ? 0.9 : 0.5) / Math.min(2, spd())); } await fl; }
-  NFX.impact(pb, res.killed ? 'kill' : res.hit ? 'hit' : 'miss');
-  if (res.hit && b.group.visible) b.shake = 0.4;
-  const txt = res.killed ? 'Destroyed' : res.hit ? (res.dmg ? `-${res.dmg}` : 'Shaken') : 'Miss';
-  if (b.group.visible || tgt.side === 'US') floatText(b.x, height(b.x, b.z) + 4, b.z, txt, res.killed ? 'kill' : res.hit ? 'hit' : 'miss');
-  refreshBadge(a); refreshBadge(b);
-  if (res.killed) { everSeen.add(tgt.id); await wait(120); makeWreck(b); }
-  if (res.killed && tgt.ty.hq) banner(tgt.side === 'US' ? 'Command post lost' : 'Soviet command post destroyed', tgt.side === 'US' ? 'Every unit of yours is shaken' : 'Their whole force is shaken', 1800);
+  const res = await volley(att, tgt, react, !!save);
+  if (res && !react && R.canReturn(tgt, att)) {
+    await wait(save ? (res.dmg ? 1500 : 700) : 300);
+    if (save) { FXS.dofGoal = 0; b.sp.visible = false; camOnShooter(b, a, 0.55); }
+    aimTurret(b, a.x, a.z); await wait(save ? 650 : 320);
+    const back = await volley(tgt, att, 'return', !!save);
+    await wait(save ? (back && back.dmg ? 1700 : 700) : 250);
+  } else await wait(save ? (res && res.dmg ? 2000 : 800) : 300);
+  FXS.dofGoal = 0;
   a.forceShow = false; b.forceShow = false;
   refreshFog();
-  await wait(save ? 900 : 350);
-  a.sp.visible = true;
-  if (save) { flyTo(save, 0.9 / Math.min(2, spd())); await wait(500); }
+  a.sp.visible = !a.wreck; b.sp.visible = !b.wreck;
+  FXS.cine = false; if (save) { camGoal = null; flyTo(save, 0.9 / sm); await wait(500); }
   S.busy = false;
   return res;
+}
+/* drive a path hex by hex: enemies who did not fire in their own turn shoot when they get a good view (overwatch).
+   -> the index where the drive really ended */
+async function drive(u, path, show) {
+  const v = V(u); let from = 0, n = 0, end = path.length - 1;
+  const leg = async (i, last) => { if (show) { v.forceShow = true; v.group.visible = true; if (S.phase === 'enemy' || AUTO) glideTo(v.x, v.z); await animateMove(u, path.slice(from, i + 1), last); v.forceShow = false; } else { const e = HX.hexCenter(path[i].r, path[i].c); v.x = e.x; v.z = e.z; v.fYaw = v.yaw = u.face; v.halt = false; } from = i; };
+  for (let i = 1; i <= end; i++) {
+    const occ = R.unitAt(path[i].r, path[i].c); if (occ && occ !== u) continue;
+    R.stepTo(u, path, i);
+    const ws = n < 3 ? R.watchers(u) : []; if (!ws.length) continue;
+    show = true; await leg(i, false); v.halt = true; placeVis(v); refreshFog();
+    for (const w of ws) { if (!u.alive || n >= 3 || G.over) break; n++; await doFire(w, u, 'over'); }
+    S.busy = true;
+    if (!u.alive || R.morState(u) === 'broken') { end = i; break; }
+  }
+  if (!u.alive) return end;
+  if (from < end) await leg(end, true);
+  const h = path[end]; R.moveUnit(u, h.r, h.c); if (end < path.length - 1) { u.done = true; if (u.side === 'US') banner(`${u.call} halted`, 'Hit by overwatch fire: the crews have lost their nerve', 2000); }
+  v.overwatched = n; return end;
 }
 async function doSmoke(u, h) {
   S.busy = true; hud();
@@ -676,7 +809,8 @@ async function doSmoke(u, h) {
   const mp = v.group.position.clone(); mp.y += 2;
   if (v.group.visible) NFX.muzzle(mp, { x: 0, y: 1, z: 0 }, 'mortar');
   const pb = new THREE.Vector3(c.x, height(c.x, c.z) + 0.5, c.z);
-  await wait(400); await shot(mp, pb, 'mortar', u.side);
+  if (u.side === 'US') SND.radio('smoke');
+  await wait(400); SND.gun(fxKind(u.ty), v.x, v.z); await shot(mp, pb, 'mortar', u.side);
   NFX.smokeScreen(pb, 7);
   glow(pb, 3, 0xfff2d0, 0.25);
   refreshSmokeVis(); refreshFog(); refreshBadge(v);
@@ -684,15 +818,22 @@ async function doSmoke(u, h) {
   await wait(500);
   S.busy = false;
 }
-function animateMove(u, path) {
-  return new Promise((done) => { const v = V(u); v.tYawGoal = 0; v.path = { pts: path.map((p) => HX.hexCenter(p.r, p.c)), i: 0, seg: 0, done }; });
+function animateMove(u, path, last = true) {
+  return new Promise((done) => {
+    const v = V(u), pts = path.map((p) => HX.hexCenter(p.r, p.c)); v.tYawGoal = 0; v.halt = false;
+    let total = 0; for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+    if (pts.length < 2 || total < 0.01) { done(); return; }
+    v.fYaw = Math.atan2(pts[pts.length - 1].z - pts[pts.length - 2].z, pts[pts.length - 1].x - pts[pts.length - 2].x);
+    v.path = { pts, i: 0, seg: 0, gone: 0, total, last, from: v.mem.map((m) => [m.ox, m.oz]), done };
+    SND.drive(v);
+  });
 }
 /* undo: take back your last move, as long as it showed you no new enemy and the unit has not fired */
 function doUndo() {
   const s = S.undo; if (!s || S.busy || S.phase !== 'player') return;
   const u = s.u; if (u.fired) { S.undo = null; hud(); return; }
   Object.assign(u, s.snap);
-  const v = V(u); v.x = s.x; v.z = s.z; v.yaw = s.yaw; placeVis(v); refreshBadge(v);
+  const v = V(u); v.x = s.x; v.z = s.z; v.yaw = s.yaw; v.fYaw = s.fYaw; v.halt = false; placeVis(v); refreshBadge(v);
   S.undo = null; refreshFog(); select(u);
 }
 
@@ -744,14 +885,17 @@ addEventListener('pointerup', (e) => {
 async function playerMove(u, h, path) {
   S.busy = true; S.target = null; setHighlights([]); hud();
   const v = V(u), before = new Set([...seenUS].map((e) => e.id));
-  const snap = { u, x: v.x, z: v.z, yaw: v.yaw, snap: { r: u.r, c: u.c, moved: u.moved, dug: u.dug, done: u.done } };
-  await animateMove(u, path); R.moveUnit(u, h.r, h.c); placeVis(v); refreshBadge(v); refreshFog();   // moving leaves the foxholes behind (John, 21 Dec)
+  const snap = { u, x: v.x, z: v.z, yaw: v.yaw, snap: { r: u.r, c: u.c, moved: u.moved, dug: u.dug, done: u.done, face: u.face } , fYaw: v.fYaw };
+  if (Math.random() < 0.5) SND.radio('move');
+  const end = await drive(u, path, true); if (u.alive) placeVis(v); refreshBadge(v); refreshFog();   // moving leaves the foxholes behind (John, 21 Dec)
   const revealed = [...seenUS].some((e) => !before.has(e.id));
-  S.undo = revealed ? null : snap;
-  if (revealed) banner('Contact!', 'New enemy spotted, so this move cannot be undone');
-  else if (!u.ty.inf) { const o = G.objectives.find((o) => o.owner !== 'US' && o.hexes.some((x) => x.r === h.r && x.c === h.c)); if (o) banner(`${o.name}: bring infantry`, 'Vehicles can block a place but only a rifle squad can take it', 2200); }
+  const hitBy = v.overwatched || !u.alive; v.overwatched = 0;
+  S.undo = revealed || hitBy ? null : snap;
+  if (hitBy) { /* the firefight itself told the story */ }
+  else if (revealed) banner('Contact!', 'New enemy spotted, so this move cannot be undone');
+  else if (!u.ty.inf) { const o = G.objectives.find((o) => o.owner !== 'US' && o.hexes.some((x) => x.r === h.r && x.c === h.c)); if (o) banner(`${o.name}: bring infantry`, 'Vehicles can block a place but only a rifle platoon can take it', 2200); }
   S.busy = false; S.reach = null;
-  select(u.done ? null : u); if (S.sel) S.mode = 'attack';
+  select(u.done || !u.alive ? null : u); if (S.sel) S.mode = 'attack';
   afterAction();
 }
 async function onTap(sx, sy) {
@@ -805,7 +949,8 @@ async function endPlayerTurn() {
   if (G.over) return finish();
   gFast.style.display = 'none';
   const arrivals = ev.filter((e) => e.kind === 'arrive').length;
-  banner(`Turn ${G.turn}`, (arrivals ? 'Radio: more Soviet armour reported coming. ' : '') + 'Your move');
+  if (arrivals) SND.radio('wave'); else if (G.turn % 3 === 0) SND.radio('turn');
+  banner(`Turn ${G.turn}`, (arrivals ? 'Radio: more Soviet armor reported coming. ' : '') + 'Your move');
   await sideStart('US');
   if (G.over) return finish();
   S.phase = 'player'; hud(); refreshHighlights();
@@ -819,10 +964,11 @@ async function sideStart(side) {
   for (const fb of R.fallBacks(side)) {
     const u = fb.u, v = V(u);
     if (shown(u)) {
-      if (side === 'US') banner(`${u.call || u.ty.short} falls back`, 'Its crew is broken. Rest it or keep it near the HQ to rally', 1600);
+      if (side === 'US') SND.radio('fallback');
+      if (side === 'US') banner(`${u.call || u.ty.short} falls back`, 'Its crews are broken. Rest it or keep it near the HQ to rally', 1600);
       v.forceShow = true; glideTo(v.x, v.z); floatText(v.x, height(v.x, v.z) + 4, v.z, 'Falling back', 'hit');
       await animateMove(u, fb.path); v.forceShow = false;
-    } else { const e = HX.hexCenter(fb.r, fb.c); v.x = e.x; v.z = e.z; }
+    } else { const e = HX.hexCenter(fb.r, fb.c); v.x = e.x; v.z = e.z; v.halt = false; }
     R.applyFallBack(fb); placeVis(v); refreshBadge(v); refreshFog();
   }
   for (const v of vis.values()) refreshBadge(v);
@@ -840,9 +986,9 @@ async function runSide(side) {               // the computer plays one side, one
       showMe = side === 'US' || seenUS.has(u);
       if (a.kind === 'move') {
         const endSeen = side === 'US' || R.alive('US').some((m) => R.sees(m, { r: a.r, c: a.c, ty: u.ty, dug: false, firedTurn: 0 }));
-        if (showMe || endSeen) { v.forceShow = true; v.group.visible = true; glideTo(v.x, v.z); await animateMove(u, a.path); v.forceShow = false; }
-        else { const e = HX.hexCenter(a.r, a.c); v.x = e.x; v.z = e.z; }
-        R.moveUnit(u, a.r, a.c); placeVis(v); refreshBadge(v); refreshFog();
+        const end = await drive(u, a.path, showMe || endSeen); v.overwatched = 0; S.busy = false;
+        if (u.alive) placeVis(v); refreshBadge(v); refreshFog();
+        if (!u.alive || end < a.path.length - 1) break;
       } else if (a.kind === 'fire') {
         if (!a.t.alive || a.t.offboard) continue;
         await doFire(u, a.t);
@@ -919,7 +1065,8 @@ function startGame(mId, diff, showBrief) {
   if (!showBrief || AUTO) { go(); return; }
   const m = modal(`<h2>${M.title}</h2><p>Hof Gap, autumn 1985. ${M.brief}</p>${M.history ? `<p style="font-size:12px;opacity:.8"><b>History.</b> ${M.history.replace(/https?:\/\/\S+/g, '').replace(/Source:\s*$/, '').replace(/\s*Verified place names:[^.]*\./, '').trim()}</p>` : ''}
     <p><b>Tap a unit</b>, then pick a command: <b>Move</b> (white hexes), <b>Attack</b> (red hexes, hit chance shown first), <b>Dig in</b> or <b>Rest</b>. A unit can move and then attack; missiles cannot fire after moving. Mortars can also fire <b>smoke</b>.</p>
-    <p><b>Infantry takes ground.</b> Only a rifle squad (INF) can capture a place; tanks and other vehicles can only stop the enemy from taking it. A squad that did not drive this turn is on foot: harder to hit, and its Dragon missiles hit tanks hard within 2 hexes.</p>
+    <p><b>Infantry takes ground.</b> Only a rifle platoon (INF) can capture a place; tanks and other vehicles can only stop the enemy from taking it. A platoon that did not drive this turn is on foot: harder to hit, and its Dragon missiles hit tanks hard within 2 hexes.</p>
+    <p><b>Each unit is a platoon.</b> Every vehicle in it fires, so losses cost you guns. The target <b>shoots back</b> if it survives and can see you. Units that don't fire stay on <b>overwatch</b> and shoot at enemies who drive into view. Hits on the <b>side or rear</b> do far more damage.</p>
     <p>You only see enemies your units can see. <b>Press and hold</b> one of your units to see what it can see. A hidden unit that has not moved gets an <b>ambush</b> bonus.</p>
     <button class="go">Start</button>`);
   m.querySelector('.go').addEventListener('click', () => { m.remove(); go(); });
@@ -927,7 +1074,7 @@ function startGame(mId, diff, showBrief) {
 
 window.__lt.setGrid(false);
 window.__lt.camera = camera; window.__lt.hl = hlMesh;
-window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud, playerMove };
+window.__lt.snd = SND; window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud, playerMove };
 hud();
 if (params.has('m') || AUTO) startGame(+(params.get('m') || 1), params.get('d') || 'normal', params.has('brief'));
 else menu();
@@ -944,17 +1091,23 @@ function gameTick(dt) {
         const a = P.pts[P.i], b = P.pts[P.i + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || 1e-6, left = L - P.seg;
         const want = Math.atan2(b.z - a.z, b.x - a.x);
         let dy = want - v.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); v.yaw += dy * Math.min(1, dt * 9 * spd());
-        if (step >= left) { step -= left; P.i++; P.seg = 0; } else { P.seg += step; step = 0; }
+        if (step >= left) { step -= left; P.gone += left; P.i++; P.seg = 0; } else { P.seg += step; P.gone += step; step = 0; }
       }
       if (P.i >= P.pts.length - 1) { const e = P.pts[P.pts.length - 1]; v.x = e.x; v.z = e.z; }
       else { const a = P.pts[P.i], b = P.pts[P.i + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, k = P.seg / L; v.x = a.x + (b.x - a.x) * k; v.z = a.z + (b.z - a.z) * k; }
-      if (Math.random() < dt * 12 * Math.min(2, spd()) && v.group.visible) NFX.dust({ x: v.x - Math.cos(v.yaw) * 2.2, y: height(v.x, v.z) + 0.3, z: v.z - Math.sin(v.yaw) * 2.2 }, { x: Math.cos(v.yaw), y: 0, z: Math.sin(v.yaw) }, roadDistAt(v.x, v.z) < 0.5);
-      if (P.i >= P.pts.length - 1) { v.path = null; placeVis(v); P.done(); }
+      if (Math.random() < dt * 12 * Math.min(2, spd()) && v.group.visible) NFX.dust((() => { const m = v.mem[Math.floor(Math.random() * v.mem.length)] || { ox: 0, oz: 0, yaw: v.yaw }, x = v.x + m.ox - Math.cos(m.yaw) * 1.3, z = v.z + m.oz - Math.sin(m.yaw) * 1.3; return { x, y: height(x, z) + 0.3, z }; })(), { x: Math.cos(v.yaw), y: 0, z: Math.sin(v.yaw) }, roadDistAt(v.x, v.z) < 0.5);
+      if (P.i >= P.pts.length - 1) { v.path = null; if (!P.last) v.halt = true; placeVis(v); P.done(); }
       else placeVis(v);
       if (camGoal && v.forceShow) camGoal = { x: v.x, z: v.z };
     }
     // turret slews toward its goal; shake on firing or being hit; suppressed units smoke a little and jitter
-    if (v.turret && !v.wreck) { const d = Math.atan2(Math.sin(v.tYawGoal - v.tYaw), Math.cos(v.tYawGoal - v.tYaw)); v.tYaw += d * Math.min(1, dt * 6 * Math.min(2, spd())); v.turret.rotation.y = -v.tYaw; }
+    if (!P && !S.busy && !v.wreck) {        // a standing platoon turns in place to face the threat
+      const d = Math.atan2(Math.sin(v.u.face - v.yaw), Math.cos(v.u.face - v.yaw));
+      if (Math.abs(d) > 0.02) { v.yaw += d * Math.min(1, dt * 2.5 * Math.min(2, spd())); if (S.phase !== 'player') v.tYawGoal = 0; if (v.group.visible) placeVis(v); }
+    }
+    let kick = false; for (const m of v.mem) if (m.kick > 0) { m.kick = Math.max(0, m.kick - dt * 3.2); kick = true; }
+    if (kick && !P) placeVis(v);
+    if (v.hasTurret && !v.wreck) { const d = Math.atan2(Math.sin(v.tYawGoal - v.tYaw), Math.cos(v.tYawGoal - v.tYaw)); v.tYaw += d * Math.min(1, dt * 6 * Math.min(2, spd())); for (const m of v.mem) if (m.turret) m.turret.rotation.y = -v.tYaw; }
     if (v.shake > 0) { v.shake = Math.max(0, v.shake - dt); v.body.position.x = (Math.random() - 0.5) * v.shake * 0.5; v.body.position.z = (Math.random() - 0.5) * v.shake * 0.5; }
     else if (v.u.alive && R.morState(v.u) !== 'steady' && v.group.visible) {
       v.body.position.x = Math.sin(U.uTime.value * 23 + v.u.id) * 0.03;
@@ -966,7 +1119,7 @@ function gameTick(dt) {
     cam.tx += (camGoal.x - cam.tx) * k; cam.tz += (camGoal.z - cam.tz) * k;
     if (Math.hypot(camGoal.x - cam.tx, camGoal.z - cam.tz) < 0.5) camGoal = null;
   }
-  tickFx(dt);
+  tickFx(dt); tickWrecks(); SND.tick(dt);
   tickObjTags();
   const bw = Math.max(1.5, Math.min(5, cam.dist * 0.034));
   for (const v of vis.values()) {

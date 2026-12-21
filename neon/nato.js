@@ -46,7 +46,7 @@ const MORALE_COLOR = {
 export function natoSymbol(type, side = 'US', opts = {}) {
   const isUS = side === 'US' || side === 'friendly' || side === 'NATO';
   const role = ROLE[type] || 'armour';
-  const health = Math.max(0, Math.min(3, opts.health ?? 3));
+  const health = Math.max(0, Math.min(opts.healthMax ?? 3, opts.health ?? 3));
   const morale = opts.morale || 'steady';
   const ammoMax = Math.max(1, Math.min(6, opts.ammoMax ?? 6));
   const ammo = Math.max(0, Math.min(ammoMax, opts.ammo ?? ammoMax));
@@ -144,8 +144,9 @@ export function natoSymbol(type, side = 'US', opts = {}) {
   // Row 2 (y=46.5): ammo pips (0..ammoMax)
   const hpFill = isUS ? '#b8e1ff' : '#ffb8ae';
   let hpPips = '';
-  for (let i = 0; i < 3; i++) {
-    hpPips += `<rect x="${15 + i * 9}" y="41" width="7.2" height="3.8" rx="0.8" fill="${i < health ? hpFill : '#353a34'}" stroke="${ink}" stroke-width="0.9"/>`;
+  const hm = opts.healthMax ?? 3, hw = 27 / hm;      // one pip per vehicle in the platoon
+  for (let i = 0; i < hm; i++) {
+    hpPips += `<rect x="${(15 + i * hw).toFixed(1)}" y="41" width="${(hw - 1.8).toFixed(1)}" height="3.8" rx="0.8" fill="${i < health ? hpFill : '#353a34'}" stroke="${ink}" stroke-width="0.9"/>`;
   }
   const mCol = MORALE_COLOR[morale] || MORALE_COLOR.steady;
   const moraleBar = `<rect x="43" y="41" width="11" height="3.8" rx="0.8" fill="${mCol}" stroke="${ink}" stroke-width="0.9"/>`;

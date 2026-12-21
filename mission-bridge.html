@@ -4772,6 +4772,1276 @@ function buildModelGeoHi(THREE, Kit, type, side, PAL) {
 
 return { buildModelGeoHi };
 })();
+const NEON_VEH_HI2 = (() => {
+/* ============================================================
+   Neon Air Job 3: Close-Up Versions of the Other 10 Vehicles
+   (Autumn Forge, Hof Gap 1985)
+
+   Contract:
+     function buildModelGeoHi2(THREE, Kit, type, side, PAL)
+       -> { hull: BufferGeometry, turret: BufferGeometry|null, tX: number, tY: number } | null
+
+   Supported types (10):
+     US: 'itv', 'm113', 'm106', 'm577', 'm35'
+     SU: 't64', 'brdm', 'brdmat', 'gun', 'ural'
+   Returns null for any other type.
+
+   Coordinate system & LOD parity:
+     +x = forward, +y = up, +z = right, -z = left, ground = y = 0.
+     Exact same outer size and turret pivot (tX, tY) as neon/vehicles.js.
+     Budget: <= 5,000 triangles per vehicle (hull + turret), vertex colors only.
+   ============================================================ */
+
+const EXTRA_PAL = {
+  US: {
+    canvas: 0x6f6c4f,
+    rubber: 0x1b1d18,
+    glass: 0x4b636e,
+    wood: 0x6b4f32,
+    uniform: 0x4b5336,
+    helmet: 0x6f6a4b,
+    skin: 0xc99c7a,
+    camoNet: 0x4c5834,
+    mark: 0xebe8dc,
+    lens: 0xd9d4b8,
+    optic: 0x2a4552,
+    cable: 0x3b3d38,
+  },
+  SU: {
+    canvas: 0x656c47,
+    rubber: 0x191b16,
+    glass: 0x455c66,
+    wood: 0x735334,
+    uniform: 0x2c2e28,
+    helmet: 0x181917,
+    skin: 0xc99c7a,
+    camoNet: 0x4a5531,
+    mark: 0xf0eee6,
+    lens: 0xd4cfb4,
+    optic: 0x233842,
+    cable: 0x383a34,
+  },
+};
+
+// UNSURE: exact per-battalion 1985 mix between MERDC Winter Verdant and NATO 3-color CARC;
+// matches vehicles.js assignments so LOD swaps keep identical camouflage.
+const US_SCHEME = {
+  itv: 'carc',
+  m577: 'carc',
+  m113: 'merdc',
+  m106: 'merdc',
+  m35: 'merdc',
+};
+
+const CARC_COLS = [0x3d4e31, 0x5d452f, 0x20221e];
+const MERDC_COLS = [0x3b4d30, 0x5c4f38, 0x8a7c58, 0x21231f];
+
+const SU_BORT = {
+  t64: '318',
+  brdm: '105',
+  gun: '512',
+};
+
+const DIGIT_SEGS = {
+  '0': [0, 2, 3, 4, 5, 6],
+  '1': [4, 6],
+  '2': [0, 1, 2, 4, 5],
+  '3': [0, 1, 2, 4, 6],
+  '4': [1, 3, 4, 6],
+  '5': [0, 1, 2, 3, 6],
+  '6': [0, 1, 2, 3, 5, 6],
+  '7': [0, 4, 6],
+  '8': [0, 1, 2, 3, 4, 5, 6],
+  '9': [0, 1, 2, 3, 4, 6],
+};
+
+function camoField(x, y, z, seed) {
+  const a = Math.sin(x * 2.15 + z * 1.45 + y * 1.1 + seed) * 0.55;
+  const b = Math.cos(x * 1.35 - z * 2.35 + y * 1.8 - seed * 0.7) * 0.45;
+  const c = Math.sin((x - z) * 3.1 + y * 0.7 + seed * 1.3) * 0.22;
+  return a + b + c;
+}
+
+function applyCamoAndAO(THREE, geo, { side, type, isTurret, hullColor, lightColor }) {
+  if (!geo) return;
+  const pos = geo.attributes.position;
+  const norm = geo.attributes.normal;
+  const col = geo.attributes.color;
+  if (!pos || !col) return;
+
+  const baseC = new THREE.Color(hullColor);
+  const lightC = new THREE.Color(lightColor);
+  const scheme = side === 'US' ? (US_SCHEME[type] || 'carc') : '4bo';
+  const palette = (scheme === 'carc' ? CARC_COLS : MERDC_COLS).map((hex) => new THREE.Color(hex));
+  const seed = type.split('').reduce((s, ch) => s + ch.charCodeAt(0) * 0.37, 0);
+
+  const eps = 0.04;
+  const tmp = new THREE.Color(), aC = new Float32Array(pos.count); aC.fill(isTurret ? 0.25 : 0); geo.setAttribute('aCamo', new THREE.BufferAttribute(aC, 1));
+
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const nx = norm ? norm.getX(i) : 0;
+    const ny = norm ? norm.getY(i) : 1;
+    const nz = norm ? norm.getZ(i) : 0;
+
+    let r = col.getX(i), g = col.getY(i), b = col.getZ(i);
+
+    const isHull = Math.abs(r - baseC.r) < eps && Math.abs(g - baseC.g) < eps && Math.abs(b - baseC.b) < eps;
+    const isLight = Math.abs(r - lightC.r) < eps && Math.abs(g - lightC.g) < eps && Math.abs(b - lightC.b) < eps;
+
+    if (isHull || isLight) {
+      if (side === 'US') {
+        const f = camoField(x, y + (isTurret ? 0.8 : 0), z, seed);
+        if (scheme === 'carc') {
+          if (f > 0.30) tmp.copy(palette[1]);
+          else if (f < -0.44) tmp.copy(palette[2]);
+          else tmp.copy(palette[0]);
+        } else {
+          if (f > 0.38) tmp.copy(palette[1]);
+          else if (f > 0.14 && Math.sin(x * 4.2 + z * 2.6 + seed) > 0.45) tmp.copy(palette[2]);
+          else if (f < -0.52) tmp.copy(palette[3]);
+          else tmp.copy(palette[0]);
+        }
+        const lift = isLight ? 1.07 : 1.0;
+        r = g = b = Math.min(1, 0.93 * lift); aC[i] = (scheme === 'carc' ? 1 : 2) + (isTurret ? 0.25 : 0);
+      } else {
+        const v = 0.96 + 0.06 * Math.sin(x * 2.4 + z * 1.9 + seed);
+        r = Math.min(1, r * v);
+        g = Math.min(1, g * v);
+        b = Math.min(1, b * v);
+      }
+    }
+
+    let ao = 1.0;
+    if (ny < 0) ao *= 0.62 + 0.38 * (1 + ny);
+    else if (ny > 0.65) ao *= 1.05;
+    else ao *= 0.94 + 0.04 * Math.abs(nx);
+
+    if (!isTurret) {
+      if (y < 0.48) ao *= 0.66 + 0.34 * Math.max(0, y / 0.48);
+      const az = Math.abs(z);
+      if (az > 0.40 && az < 0.78 && y > 0.20 && y < 0.52 && Math.abs(nz) < 0.7) ao *= 0.80;
+    } else if (y < 0.06) {
+      ao *= 0.82;
+    }
+
+    ao = Math.max(0.42, Math.min(1.08, ao));
+    col.setXYZ(i, Math.min(1, r * ao), Math.min(1, g * ao), Math.min(1, b * ao));
+  }
+  col.needsUpdate = true;
+}
+
+/* ==================== COMPACT BEVEL / PROFILE HELPERS ==================== */
+
+function pushTri(pos, a, b, c, out) {
+  const abx = b[0] - a[0], aby = b[1] - a[1], abz = b[2] - a[2];
+  const acx = c[0] - a[0], acy = c[1] - a[1], acz = c[2] - a[2];
+  const nx = aby * acz - abz * acy;
+  const ny = abz * acx - abx * acz;
+  const nz = abx * acy - aby * acx;
+  if (nx * out[0] + ny * out[1] + nz * out[2] >= 0) {
+    pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+  } else {
+    pos.push(a[0], a[1], a[2], c[0], c[1], c[2], b[0], b[1], b[2]);
+  }
+}
+
+function pushQuad(pos, a, b, c, d, out) {
+  pushTri(pos, a, b, c, out);
+  pushTri(pos, a, c, d, out);
+}
+
+function lerp3(a, b, t) {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+}
+
+function pushSubQuad(pos, a, b, c, d, nu, nv, out) {
+  for (let iu = 0; iu < nu; iu++) {
+    const u0 = iu / nu, u1 = (iu + 1) / nu;
+    const ab0 = lerp3(a, b, u0), ab1 = lerp3(a, b, u1);
+    const dc0 = lerp3(d, c, u0), dc1 = lerp3(d, c, u1);
+    for (let iv = 0; iv < nv; iv++) {
+      const v0 = iv / nv, v1 = (iv + 1) / nv;
+      pushQuad(pos, lerp3(ab0, dc0, v0), lerp3(ab1, dc1, v0), lerp3(ab1, dc1, v1), lerp3(ab0, dc0, v1), out);
+    }
+  }
+}
+
+// Beveled box with hard armor edges (subdivided main faces for crisp vertex camo)
+function makeBeveledBox(THREE, l, h, w, bevel = 0.022, sx = 2, sy = 1, sz = 2) {
+  const b = Math.min(bevel, l * 0.22, h * 0.22, w * 0.22);
+  const hx = l / 2, hy = h / 2, hz = w / 2;
+  const ix = hx - b, iy = hy - b, iz = hz - b;
+  const pos = [];
+
+  pushSubQuad(pos, [-ix, hy, -iz], [ix, hy, -iz], [ix, hy, iz], [-ix, hy, iz], sx, sz, [0, 1, 0]);
+  pushSubQuad(pos, [-ix, -hy, iz], [ix, -hy, iz], [ix, -hy, -iz], [-ix, -hy, -iz], sx, sz, [0, -1, 0]);
+  pushSubQuad(pos, [-ix, -iy, hz], [ix, -iy, hz], [ix, iy, hz], [-ix, iy, hz], sx, sy, [0, 0, 1]);
+  pushSubQuad(pos, [ix, -iy, -hz], [-ix, -iy, -hz], [-ix, iy, -hz], [ix, iy, -hz], sx, sy, [0, 0, -1]);
+  pushSubQuad(pos, [hx, -iy, iz], [hx, -iy, -iz], [hx, iy, -iz], [hx, iy, iz], sz, sy, [1, 0, 0]);
+  pushSubQuad(pos, [-hx, -iy, -iz], [-hx, -iy, iz], [-hx, iy, iz], [-hx, iy, -iz], sz, sy, [-1, 0, 0]);
+
+  for (const syS of [-1, 1]) {
+    for (const szS of [-1, 1]) {
+      pushQuad(pos, [-ix, syS * hy, szS * iz], [ix, syS * hy, szS * iz], [ix, syS * iy, szS * hz], [-ix, syS * iy, szS * hz], [0, syS, szS]);
+    }
+  }
+  for (const sxS of [-1, 1]) {
+    for (const syS of [-1, 1]) {
+      pushQuad(pos, [sxS * ix, syS * hy, -iz], [sxS * ix, syS * hy, iz], [sxS * hx, syS * iy, iz], [sxS * hx, syS * iy, -iz], [sxS, syS, 0]);
+    }
+  }
+  for (const sxS of [-1, 1]) {
+    for (const szS of [-1, 1]) {
+      pushQuad(pos, [sxS * hx, -iy, szS * iz], [sxS * hx, iy, szS * iz], [sxS * ix, iy, szS * hz], [sxS * ix, -iy, szS * hz], [sxS, 0, szS]);
+    }
+  }
+  for (const sxS of [-1, 1]) {
+    for (const syS of [-1, 1]) {
+      for (const szS of [-1, 1]) {
+        pushTri(pos, [sxS * hx, syS * iy, szS * iz], [sxS * ix, syS * hy, szS * iz], [sxS * ix, syS * iy, szS * hz], [sxS, syS, szS]);
+      }
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function makeWedge(THREE, l, h, w, topLen, topShiftX = 0) {
+  const hl = l / 2, hh = h / 2, hw = w / 2;
+  const x0b = -hl, x1b = hl;
+  const x0t = topShiftX - topLen / 2, x1t = topShiftX + topLen / 2;
+  const v = [
+    [x0b, -hh, -hw], [x1b, -hh, -hw], [x1b, -hh, hw], [x0b, -hh, hw],
+    [x0t,  hh, -hw], [x1t,  hh, -hw], [x1t,  hh, hw], [x0t,  hh, hw],
+  ];
+  const quads = [[0, 1, 2, 3], [7, 6, 5, 4], [1, 5, 6, 2], [0, 3, 7, 4], [3, 2, 6, 7], [0, 4, 5, 1]];
+  const pos = [];
+  for (const [a, b, c, d] of quads) pos.push(...v[a], ...v[b], ...v[c], ...v[a], ...v[c], ...v[d]);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Smooth-normal lofted mesh from closed horizontal rings (for cast Soviet turrets)
+function makeSmoothLoft(THREE, rings) {
+  const nR = rings.length, segs = rings[0].length;
+  const verts = [], idx = [];
+  for (let r = 0; r < nR; r++) for (let s = 0; s < segs; s++) verts.push(...rings[r][s]);
+  for (let r = 0; r < nR - 1; r++) {
+    for (let s = 0; s < segs; s++) {
+      const sn = (s + 1) % segs;
+      const a = r * segs + s, b = r * segs + sn, c = (r + 1) * segs + sn, d = (r + 1) * segs + s;
+      idx.push(a, c, b, a, d, c);
+    }
+  }
+  const topC = verts.length / 3;
+  let tx = 0, ty = 0, tz = 0;
+  for (let s = 0; s < segs; s++) { tx += rings[nR - 1][s][0]; ty += rings[nR - 1][s][1]; tz += rings[nR - 1][s][2]; }
+  verts.push(tx / segs, ty / segs, tz / segs);
+  for (let s = 0; s < segs; s++) {
+    const sn = (s + 1) % segs;
+    idx.push(topC, (nR - 1) * segs + s, (nR - 1) * segs + sn);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(verts), 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+const SUPPORTED = new Set(['t64', 'itv', 'm113', 'm106', 'm577', 'brdm', 'brdmat', 'gun', 'm35', 'ural']);
+
+/* ==================== MAIN EXPORT ==================== */
+
+function buildModelGeoHi2(THREE, Kit, type, side, PAL) {
+  if (!SUPPORTED.has(type)) return null;
+
+  const base = PAL[side] || PAL.US;
+  const ext = EXTRA_PAL[side] || EXTRA_PAL.US;
+  const p = {
+    hull: base.hull,
+    dark: base.dark,
+    track: base.track,
+    steel: base.steel,
+    light: base.light,
+    wheel: base.wheel,
+    canvas: base.canvas ?? ext.canvas,
+    rubber: base.rubber ?? ext.rubber,
+    glass: base.glass ?? ext.glass,
+    wood: base.wood ?? ext.wood,
+    uniform: ext.uniform,
+    helmet: ext.helmet,
+    skin: ext.skin,
+    camoNet: ext.camoNet,
+    mark: ext.mark,
+    lens: ext.lens,
+    optic: ext.optic,
+    cable: ext.cable,
+  };
+
+  const H = new Kit();
+  const Tt = new Kit();
+  let tX = 0, tY = 1;
+
+  const bevBox = (K, l, h, w, col, x, y, z, b = 0.020, sx = 2, sy = 1, sz = 2, rx = 0, ry = 0, rz = 0) =>
+    K.add(makeBeveledBox(THREE, l, h, w, b, sx, sy, sz), col, x, y, z, rx, ry, rz);
+
+  const addWedge = (K, l, h, w, topLen, topShift, col, x, y, z, rx = 0, ry = 0, rz = 0) =>
+    K.add(makeWedge(THREE, l, h, w, topLen, topShift), col, x, y, z, rx, ry, rz);
+
+  // Detailed road wheels: rubber tire + dished painted rim + central hub cap
+  const roadWheelsHi = (n, r, x0, x1, y, z, w = 0.15, hubCol = p.hull) => {
+    for (let i = 0; i < n; i++) {
+      const x = n === 1 ? x0 : x0 + (x1 - x0) * i / (n - 1);
+      for (const sgn of [1, -1]) {
+        const zs = z * sgn;
+        H.cyl(r, r, w, p.rubber, x, y, zs, Math.PI / 2, 0, 0, 12);
+        H.cyl(r * 0.68, r * 0.68, w + 0.018, hubCol, x, y, zs, Math.PI / 2, 0, 0, 10);
+        H.cyl(r * 0.28, r * 0.32, w + 0.042, p.dark, x, y, zs, Math.PI / 2, 0, 0, 7);
+      }
+    }
+  };
+
+  const returnRollersHi = (n, r, x0, x1, y, z, w = 0.12) => {
+    for (let i = 0; i < n; i++) {
+      const x = x0 + (x1 - x0) * i / (n - 1);
+      for (const sgn of [1, -1]) {
+        H.cyl(r, r, w, p.rubber, x, y, z * sgn, Math.PI / 2, 0, 0, 8);
+        H.cyl(r * 0.55, r * 0.55, w + 0.016, p.dark, x, y, z * sgn, Math.PI / 2, 0, 0, 6);
+      }
+    }
+  };
+
+  // Detailed tracks with sprockets, sagged upper run, grouser ribs & mudflaps
+  const tracksHi = (len, y, z, h = 0.24, w = 0.30, sagSegs = 5) => {
+    const halfL = len / 2;
+    const botY = y - h * 0.42;
+    const topY = y + h * 0.44;
+    for (const sgn of [1, -1]) {
+      const zs = z * sgn;
+      H.box(len - 0.14, 0.056, w, p.track, 0, botY, zs);
+      H.box(len - 0.22, h * 0.62, w * 0.52, p.track, 0, y, zs - sgn * 0.06);
+      const span = (len - 0.32) / sagSegs;
+      for (let i = 0; i < sagSegs; i++) {
+        const cx = -halfL + 0.16 + (i + 0.5) * span;
+        H.box(span * 0.54, 0.042, w, p.track, cx - span * 0.24, topY - 0.014, zs, 0, 0, -0.08);
+        H.box(span * 0.54, 0.042, w, p.track, cx + span * 0.24, topY - 0.014, zs, 0, 0, 0.08);
+      }
+      // Front idler + rear toothed sprocket
+      const sr = h * 0.58;
+      H.cyl(sr, sr, w * 0.92, p.track, halfL - 0.06, y + 0.06, zs, Math.PI / 2, 0, 0, 10);
+      H.cyl(sr * 0.72, sr * 0.72, w + 0.025, p.steel, halfL - 0.06, y + 0.06, zs, Math.PI / 2, 0, 0, 8);
+      H.cyl(sr * 0.34, sr * 0.34, w + 0.055, p.dark, halfL - 0.06, y + 0.06, zs, Math.PI / 2, 0, 0, 6);
+
+      H.cyl(sr, sr, w * 0.92, p.track, -halfL + 0.06, y + 0.06, zs, Math.PI / 2, 0, 0, 10);
+      H.cyl(sr * 0.78, sr * 0.78, w + 0.030, p.steel, -halfL + 0.06, y + 0.06, zs, Math.PI / 2, 0, 0, 8);
+      H.cyl(sr * 0.36, sr * 0.36, w + 0.060, p.dark, -halfL + 0.06, y + 0.06, zs, Math.PI / 2, 0, 0, 6);
+
+      // Fender + front mudflap
+      H.box(len + 0.08, 0.042, w + 0.08, p.dark, 0, topY + 0.06, zs);
+      H.box(0.05, 0.16, w + 0.06, p.rubber, halfL + 0.05, y + 0.02, zs, 0, 0, -0.25);
+    }
+  };
+
+  // Detailed truck/scout wheel: rubber tire + shoulder ring + steel rim + lug hub
+  const truckWheelHi = (x, y, z, r, w) => {
+    for (const sgn of [1, -1]) {
+      const zs = z * sgn;
+      H.cyl(r, r, w, p.rubber, x, y, zs, Math.PI / 2, 0, 0, 14);
+      H.cyl(r * 0.86, r * 0.86, w + 0.014, p.rubber, x, y, zs, Math.PI / 2, 0, 0, 12);
+      H.cyl(r * 0.56, r * 0.56, w + 0.024, p.hull, x, y, zs, Math.PI / 2, 0, 0, 10);
+      H.cyl(r * 0.24, r * 0.28, w + 0.048, p.dark, x, y, zs, Math.PI / 2, 0, 0, 7);
+    }
+  };
+
+  const addHeadlight = (K, x, y, z) => {
+    K.cyl(0.046, 0.052, 0.07, p.dark, x, y, z, 0, 0, Math.PI / 2, 8);
+    K.cyl(0.038, 0.038, 0.02, p.lens, x + 0.036, y, z, 0, 0, Math.PI / 2, 8);
+    // Brush guard hoop
+    K.box(0.07, 0.014, 0.12, p.steel, x + 0.01, y + 0.058, z);
+  };
+
+  const addBedroll = (K, x, y, z, len = 0.44, r = 0.075, rotY = 0) => {
+    K.cyl(r, r, len, p.canvas, x, y, z, Math.PI / 2, 0, rotY, 8);
+    // Straps
+    K.cyl(r + 0.006, r + 0.006, 0.03, p.dark, x, y, z, Math.PI / 2, 0, rotY, 8);
+  };
+
+  const addJerryCan = (K, x, y, z, rotY = 0) => {
+    K.box(0.14, 0.22, 0.08, p.dark, x, y, z, 0, rotY, 0);
+    K.box(0.10, 0.03, 0.05, p.steel, x, y + 0.12, z, 0, rotY, 0);
+  };
+
+  const addTrackBlocks = (K, x, y, z, count = 2, rx = 0, ry = 0, rz = 0) => {
+    for (let i = 0; i < count; i++) {
+      K.box(0.11, 0.042, 0.14, p.track, x, y, z + (i - (count - 1) / 2) * 0.17, rx, ry, rz);
+    }
+  };
+
+  const addCommander = (x, y, z, hatchDir = -1) => {
+    Tt.cyl(0.16, 0.16, 0.032, p.dark, x + hatchDir * 0.18, y + 0.14, z, 0, 0, hatchDir * 1.15, 8);
+    Tt.box(0.15, 0.17, 0.28, p.uniform, x, y + 0.08, z);
+    Tt.cyl(0.055, 0.052, 0.10, p.skin, x + 0.02, y + 0.21, z, 0, 0, 0, 7);
+    const helm = new THREE.SphereGeometry(0.075, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.6);
+    Tt.add(helm, p.helmet, x + 0.01, y + 0.24, z);
+    if (side === 'US') {
+      Tt.box(0.025, 0.032, 0.11, p.rubber, x + 0.075, y + 0.245, z);
+    } else {
+      Tt.box(0.13, 0.026, 0.14, p.steel, x + 0.01, y + 0.29, z);
+    }
+  };
+
+  // Readable 3-digit Soviet tactical number on both sides (never mirrored)
+  const addBortNumber = (K, digits, xCenter, yCenter, zHalf, charH = 0.15, charW = 0.085) => {
+    const t = 0.020;
+    const gap = charW * 1.38;
+    for (const sgn of [1, -1]) {
+      const z = sgn * (zHalf + 0.012);
+      for (let idx = 0; idx < digits.length; idx++) {
+        const segs = DIGIT_SEGS[digits[idx]];
+        if (!segs) continue;
+        const cx = xCenter + (idx - 1) * gap * (sgn > 0 ? 1 : -1);
+        const hw = charW / 2, hh = charH / 2;
+        for (const s of segs) {
+          if (s === 0) K.box(charW, t, 0.012, p.mark, cx, yCenter + hh, z);
+          else if (s === 1) K.box(charW, t, 0.012, p.mark, cx, yCenter, z);
+          else if (s === 2) K.box(charW, t, 0.012, p.mark, cx, yCenter - hh, z);
+          else if (s === 3) K.box(t, hh, 0.012, p.mark, cx + (sgn > 0 ? -hw : hw), yCenter + hh / 2, z);
+          else if (s === 4) K.box(t, hh, 0.012, p.mark, cx + (sgn > 0 ? hw : -hw), yCenter + hh / 2, z);
+          else if (s === 5) K.box(t, hh, 0.012, p.mark, cx + (sgn > 0 ? -hw : hw), yCenter - hh / 2, z);
+          else if (s === 6) K.box(t, hh, 0.012, p.mark, cx + (sgn > 0 ? hw : -hw), yCenter - hh / 2, z);
+        }
+      }
+    }
+  };
+
+  const addAirRecMark = (K, style, x, y, z, size = 0.55) => {
+    if (style === 'band') {
+      K.box(0.11, 0.018, size, p.mark, x, y, z);
+    } else {
+      K.box(size * 0.7, 0.018, 0.09, p.mark, x, y, z);
+      K.box(0.09, 0.018, size * 0.7, p.mark, x, y, z);
+    }
+  };
+
+  const gunTube = (r, len, col, x, y, z, seg = 10) =>
+    Tt.cyl(r, r, len, col, x + len / 2, y, z, 0, 0, Math.PI / 2, seg);
+
+  // Shared high-detail M113A2 hull (for itv, m113, m106, m577)
+  const m113HullHi = () => {
+    tracksHi(2.55, 0.25, 0.54, 0.24, 0.30, 5);
+    roadWheelsHi(5, 0.16, -0.95, 0.95, 0.20, 0.62, 0.14);
+    bevBox(H, 2.15, 0.66, 1.18, p.hull, -0.18, 0.68, 0, 0.022, 4, 2, 2);
+    addWedge(H, 0.72, 0.64, 1.18, 0.12, -0.30, p.hull, 1.24, 0.67, 0);
+    // Side hull rub-rails & tow shackles
+    H.box(2.12, 0.045, 0.04, p.dark, -0.18, 0.44, 0.60);
+    H.box(2.12, 0.045, 0.04, p.dark, -0.18, 0.44, -0.60);
+    // Front trim vane with struts + brush-guarded headlights + spare track blocks
+    H.box(0.05, 0.18, 1.12, p.dark, 1.54, 0.62, 0, 0, 0, -0.55);
+    addHeadlight(H, 1.34, 0.88, 0.44);
+    addHeadlight(H, 1.34, 0.88, -0.44);
+    addTrackBlocks(H, 1.38, 0.72, 0, 2, 0, 0, -0.55);
+    // Driver hatch & periscope ring
+    H.cyl(0.16, 0.18, 0.06, p.dark, 0.56, 1.03, -0.30, 0, 0, 0, 9);
+    // Engine deck louvers & exhaust muffler
+    H.box(0.55, 0.04, 0.42, p.dark, 0.52, 1.02, 0.30);
+    for (let i = 0; i < 4; i++) H.box(0.04, 0.05, 0.38, p.steel, 0.34 + i * 0.12, 1.03, 0.30);
+    H.cyl(0.042, 0.042, 0.66, p.steel, 0.25, 1.04, 0.54, 0, 0, Math.PI / 2, 8);
+    // Rear ramp with recessed door, hinges & side stowage
+    H.box(0.06, 0.54, 0.82, p.dark, -1.27, 0.66, 0);
+    H.box(0.08, 0.34, 0.32, p.hull, -1.29, 0.64, -0.16);
+    addBedroll(H, -0.42, 0.96, -0.64, 0.52, 0.075, Math.PI / 2);
+    addJerryCan(H, -1.16, 0.82, 0.52);
+    addJerryCan(H, -1.16, 0.82, -0.52);
+  };
+
+  // Shared high-detail BRDM-2 hull (for brdm, brdmat)
+  const brdmHullHi = () => {
+    addWedge(H, 2.35, 0.44, 1.12, 1.95, -0.12, p.hull, -0.05, 0.62, 0);
+    addWedge(H, 1.85, 0.20, 1.02, 2.20, 0.05, p.dark, -0.02, 0.32, 0);
+    // Sloped nose & armored windshield visors
+    bevBox(H, 0.50, 0.24, 1.08, p.hull, 1.12, 0.56, 0, 0.016, 2, 1, 2, 0, 0, -0.52);
+    H.box(0.24, 0.16, 0.42, p.dark, 0.72, 0.84, 0.26, 0, 0, -0.45);
+    H.box(0.24, 0.16, 0.42, p.dark, 0.72, 0.84, -0.26, 0, 0, -0.45);
+    H.box(0.04, 0.08, 0.32, p.optic, 0.84, 0.84, 0.26, 0, 0, -0.45);
+    H.box(0.04, 0.08, 0.32, p.optic, 0.84, 0.84, -0.26, 0, 0, -0.45);
+    // Headlights + trim vane + rear engine louvers + waterjet shroud
+    addHeadlight(H, 1.18, 0.70, 0.42);
+    addHeadlight(H, 1.18, 0.70, -0.42);
+    H.box(0.55, 0.05, 0.82, p.dark, -0.78, 0.86, 0);
+    for (let i = 0; i < 4; i++) H.box(0.04, 0.06, 0.76, p.steel, -0.96 + i * 0.12, 0.87, 0);
+    H.box(0.18, 0.22, 0.34, p.dark, -1.24, 0.60, 0);
+    // Stowage
+    addBedroll(H, -0.92, 0.92, 0, 0.66, 0.07);
+    addJerryCan(H, -0.62, 0.88, -0.46);
+    // 4 main wheels + 2 pairs of retractable mid-hull belly wheels (BRDM-2 signature)
+    for (const x of [0.76, -0.76]) truckWheelHi(x, 0.30, 0.58, 0.30, 0.22);
+    for (const x of [0.16, -0.22]) {
+      H.cyl(0.16, 0.16, 0.11, p.rubber, x, 0.22, 0.52, Math.PI / 2, 0, 0, 8);
+      H.cyl(0.16, 0.16, 0.11, p.rubber, x, 0.22, -0.52, Math.PI / 2, 0, 0, 8);
+    }
+  };
+
+  /* ==================== 10 CLOSE-UP VEHICLES ==================== */
+
+  if (type === 't64') {
+    tracksHi(2.96, 0.25, 0.58, 0.24, 0.34, 5);
+    roadWheelsHi(6, 0.145, -1.14, 1.14, 0.20, 0.67, 0.14);
+    returnRollersHi(4, 0.06, -0.96, 0.96, 0.44, 0.68);
+    // T-64B signature 4-panel "gill" side armor skirts
+    for (let i = 0; i < 4; i++) {
+      H.box(0.46, 0.24, 0.048, p.dark, 0.86 - i * 0.54, 0.45, 0.82, 0.34, 0, 0);
+      H.box(0.46, 0.24, 0.048, p.dark, 0.86 - i * 0.54, 0.45, -0.82, -0.34, 0, 0);
+    }
+    bevBox(H, 2.58, 0.30, 1.12, p.hull, -0.08, 0.48, 0, 0.020, 3, 1, 2);
+    addWedge(H, 0.82, 0.28, 1.12, 0.16, -0.33, p.hull, 1.38, 0.47, 0);
+    // V-splash board + headlights + spare tracks + rear engine grille
+    H.box(0.08, 0.10, 1.02, p.dark, 1.56, 0.62, 0, 0, 0, -0.58);
+    addHeadlight(H, 1.34, 0.64, 0.46);
+    addTrackBlocks(H, 1.24, 0.63, 0, 3, 0, 0, -0.35);
+    H.box(0.76, 0.06, 0.96, p.dark, -0.96, 0.65, 0);
+    for (let i = 0; i < 4; i++) H.box(0.05, 0.07, 0.88, p.steel, -1.20 + i * 0.16, 0.66, 0);
+    // Rear fuel drums + unditching log + brackets
+    H.cyl(0.16, 0.16, 0.56, p.dark, -1.48, 0.64, 0.32, Math.PI / 2, 0, 0, 10);
+    H.cyl(0.16, 0.16, 0.56, p.dark, -1.48, 0.64, -0.32, Math.PI / 2, 0, 0, 10);
+    H.cyl(0.105, 0.105, 1.38, p.wood, -1.56, 0.42, 0, Math.PI / 2, 0, 0, 10);
+    H.box(0.04, 0.22, 0.06, p.steel, -1.56, 0.42, 0.42);
+    H.box(0.04, 0.22, 0.06, p.steel, -1.56, 0.42, -0.42);
+
+    // Smooth cast T-64B turret dome (exact pivot tX=0.08, tY=0.63)
+    tX = 0.08; tY = 0.63;
+    const rings = [];
+    const ringSpecs = [
+      [0.00, 0.72, 0.65],
+      [0.10, 0.70, 0.63],
+      [0.22, 0.60, 0.54],
+      [0.32, 0.42, 0.38],
+      [0.37, 0.18, 0.16],
+    ];
+    for (const [ry, rx, rz] of ringSpecs) {
+      const ring = [];
+      for (let s = 0; s < 16; s++) {
+        const a = (s / 16) * Math.PI * 2;
+        ring.push([Math.cos(a) * rx, ry, Math.sin(a) * rz]);
+      }
+      rings.push(ring);
+    }
+    Tt.add(makeSmoothLoft(THREE, rings), p.hull, 0, 0, 0);
+    // Gun mantlet, 125mm 2A46 barrel with thermal sleeve & bore evacuator
+    Tt.box(0.24, 0.18, 0.28, p.dark, 0.62, 0.13, 0);
+    gunTube(0.068, 2.38, p.steel, 0.54, 0.12, 0, 10);
+    Tt.cyl(0.098, 0.098, 0.36, p.steel, 1.62, 0.12, 0, 0, 0, Math.PI / 2, 10);
+    // Luna IR searchlight on LEFT (-z) (T-64 signature vs T-72 right)
+    Tt.box(0.22, 0.19, 0.18, p.dark, 0.50, 0.28, -0.32);
+    Tt.cyl(0.075, 0.075, 0.04, p.optic, 0.62, 0.28, -0.32, 0, 0, Math.PI / 2, 8);
+    // Smoke dischargers (Tucha 81mm clusters)
+    for (const sgn of [1, -1]) {
+      for (let k = 0; k < 3; k++) {
+        Tt.cyl(0.024, 0.024, 0.16, p.steel, 0.34 + k * 0.06, 0.20, sgn * (0.58 - k * 0.04), 0, sgn * 0.35, Math.PI / 2 - 0.35, 6);
+      }
+    }
+    // Commander cupola + Soviet commander + NSVT 12.7mm remote AA MG
+    Tt.cyl(0.15, 0.17, 0.11, p.dark, -0.06, 0.34, 0.22, 0, 0, 0, 10);
+    addCommander(-0.06, 0.35, 0.22, -1);
+    gunTube(0.026, 0.48, p.steel, 0.04, 0.46, 0.32, 6);
+    // Snorkel + side stowage box + bedroll + readable bort '318' + roof air-rec band
+    Tt.cyl(0.05, 0.05, 0.92, p.dark, -0.58, 0.22, 0, Math.PI / 2, 0, 0, 8);
+    Tt.box(0.36, 0.16, 0.18, p.dark, -0.26, 0.16, -0.60);
+    addBedroll(Tt, -0.52, 0.28, -0.20, 0.42, 0.07);
+    addBortNumber(Tt, SU_BORT.t64, 0.06, 0.14, 0.64, 0.15, 0.085);
+    addAirRecMark(Tt, 'band', 0.12, 0.38, 0, 0.64);
+
+  } else if (type === 'itv') {
+    m113HullHi();
+    tX = 0.10; tY = 1.06;
+    // M901 Improved TOW Vehicle elevating hammerhead turret
+    Tt.cyl(0.32, 0.36, 0.16, p.dark, 0, 0.04, 0, 0, 0, 0, 12);
+    // Twin elevating arms + hydraulic actuator
+    Tt.box(0.16, 0.56, 0.08, p.dark, -0.04, 0.36, 0.10, 0, 0, 0.18);
+    Tt.box(0.16, 0.56, 0.08, p.dark, -0.04, 0.36, -0.10, 0, 0, 0.18);
+    Tt.cyl(0.036, 0.036, 0.46, p.steel, 0.08, 0.34, 0, 0, 0, 0.32, 8);
+    // Armored hammerhead launcher housing (beveled)
+    bevBox(Tt, 0.68, 0.30, 0.94, p.hull, 0.08, 0.70, 0, 0.020, 2, 1, 2);
+    // Twin TOW launch tubes + flared muzzles + central day/TAS thermal sight pod
+    for (const sgn of [1, -1]) {
+      Tt.cyl(0.095, 0.095, 0.98, p.steel, 0.18, 0.74, sgn * 0.34, 0, 0, Math.PI / 2, 10);
+      Tt.cyl(0.110, 0.100, 0.08, p.dark, 0.66, 0.74, sgn * 0.34, 0, 0, Math.PI / 2, 10);
+      Tt.cyl(0.072, 0.072, 0.04, p.rubber, 0.69, 0.74, sgn * 0.34, 0, 0, Math.PI / 2, 8);
+    }
+    Tt.box(0.36, 0.18, 0.22, p.dark, 0.26, 0.72, 0);
+    Tt.cyl(0.062, 0.062, 0.04, p.optic, 0.45, 0.74, 0, 0, 0, Math.PI / 2, 8);
+
+  } else if (type === 'm113') {
+    m113HullHi();
+    // Rear troop roof hatch with twin grab handles + whip antenna
+    bevBox(H, 0.68, 0.06, 0.78, p.light, -0.58, 1.04, 0, 0.012, 2, 1, 2);
+    H.cyl(0.014, 0.010, 0.95, p.steel, -1.08, 1.48, 0.46, 0, 0, 0, 6);
+    // Commander's cupola + 3-sided ACAV shield + M2HB .50 cal MG
+    tX = 0.18; tY = 1.06;
+    Tt.cyl(0.22, 0.25, 0.14, p.dark, 0, 0.04, 0, 0, 0, 0, 12);
+    Tt.box(0.055, 0.25, 0.34, p.hull, 0.18, 0.18, 0);
+    Tt.box(0.24, 0.23, 0.045, p.hull, 0.06, 0.17, 0.19, 0, -0.25, 0);
+    Tt.box(0.24, 0.23, 0.045, p.hull, 0.06, 0.17, -0.19, 0, 0.25, 0);
+    // M2HB receiver, perforated barrel shroud, barrel & ammo box
+    Tt.box(0.24, 0.08, 0.07, p.dark, 0.12, 0.22, 0);
+    Tt.box(0.09, 0.11, 0.07, p.dark, 0.12, 0.20, -0.09);
+    gunTube(0.032, 0.68, p.steel, 0.16, 0.22, 0, 8);
+
+  } else if (type === 'm106') {
+    m113HullHi();
+    // Recessed open mortar well + angled folding roof doors + external heavy baseplate on left side
+    H.box(0.92, 0.06, 0.92, p.track, -0.52, 1.02, 0);
+    H.box(0.92, 0.26, 0.055, p.light, -0.52, 1.14, 0.50, 0.25, 0, 0);
+    H.box(0.92, 0.26, 0.055, p.light, -0.52, 1.14, -0.50, -0.25, 0, 0);
+    H.cyl(0.24, 0.24, 0.055, p.steel, -0.82, 0.72, -0.62, Math.PI / 2, 0, 0, 12);
+    H.cyl(0.11, 0.11, 0.08, p.dark, -0.82, 0.72, -0.63, Math.PI / 2, 0, 0, 8);
+    // 107mm M30 heavy mortar on turntable (exact pivot tX=-0.52, tY=1.00)
+    tX = -0.52; tY = 1.00;
+    Tt.cyl(0.20, 0.22, 0.08, p.dark, 0, 0.04, 0, 0, 0, 0, 10);
+    Tt.cyl(0.085, 0.096, 1.12, p.steel, 0.22, 0.48, 0, 0, 0, -0.52, 12);
+    Tt.cyl(0.110, 0.110, 0.06, p.dark, 0.49, 0.94, 0, 0, 0, -0.52, 10); // muzzle collar
+    // Bipod & elevation gear
+    Tt.cyl(0.025, 0.025, 0.56, p.dark, 0.28, 0.26, 0.12, 0.22, 0, 0.28, 6);
+    Tt.cyl(0.025, 0.025, 0.56, p.dark, 0.28, 0.26, -0.12, -0.22, 0, 0.28, 6);
+    Tt.box(0.08, 0.12, 0.24, p.steel, 0.28, 0.48, 0);
+
+  } else if (type === 'm577') {
+    m113HullHi();
+    // Raised beveled command-post penthouse superstructure
+    bevBox(H, 1.56, 0.56, 1.18, p.hull, -0.48, 1.28, 0, 0.022, 3, 2, 2);
+    // Roof hatches & ventilation dome
+    H.cyl(0.18, 0.20, 0.06, p.dark, -0.22, 1.58, 0.22, 0, 0, 0, 10);
+    H.box(0.46, 0.05, 0.52, p.light, -0.78, 1.58, 0);
+    // Auxiliary power generator box on right glacis + louvered face
+    bevBox(H, 0.36, 0.30, 0.46, p.dark, 1.06, 0.92, 0.26, 0.015, 1, 1, 1);
+    H.box(0.04, 0.22, 0.36, p.steel, 1.25, 0.92, 0.26);
+    // Rolled rear command tent canopy on rear bulkhead
+    H.cyl(0.20, 0.20, 1.06, p.canvas, -1.36, 1.22, 0, Math.PI / 2, 0, 0, 10);
+    H.box(0.22, 0.30, 0.96, p.canvas, -1.34, 1.12, 0);
+    // Twin tall radio whip antennas on spring bases
+    for (const [az, hLen] of [[0.44, 1.15], [-0.44, 1.05]]) {
+      H.cyl(0.042, 0.052, 0.16, p.dark, -1.06, 1.62, az, 0, 0, 0, 8);
+      H.cyl(0.018, 0.011, hLen, p.steel, -1.06, 1.68 + hLen * 0.5, az, 0, 0, 0, 6);
+    }
+
+  } else if (type === 'brdm') {
+    brdmHullHi();
+    addAirRecMark(H, 'cross', -0.45, 0.87, 0, 0.50);
+    tX = 0.08; tY = 0.84;
+    // Conical BPU-1 turret with top hatch, periscope, 14.5mm KPVT + coax PKT + bort '105'
+    Tt.cyl(0.20, 0.33, 0.32, p.hull, 0, 0.16, 0, 0, 0, 0, 14);
+    Tt.cyl(0.18, 0.18, 0.04, p.dark, -0.02, 0.33, 0, 0, 0, 0, 10);
+    Tt.box(0.14, 0.10, 0.14, p.dark, 0.06, 0.34, 0);
+    Tt.box(0.12, 0.12, 0.18, p.dark, 0.24, 0.20, 0); // mantlet
+    gunTube(0.036, 0.84, p.steel, 0.22, 0.20, 0, 8);   // 14.5mm KPVT
+    gunTube(0.016, 0.52, p.steel, 0.22, 0.19, 0.065, 6); // 7.62mm PKT coax
+    addBortNumber(Tt, SU_BORT.brdm, 0, 0.14, 0.29, 0.12, 0.065);
+
+  } else if (type === 'brdmat') {
+    brdmHullHi();
+    addAirRecMark(H, 'band', 0.32, 0.86, 0, 0.72);
+    tX = -0.08; tY = 0.86;
+    // 9P148 Konkurs 5-tube ATGM launcher pedestal
+    Tt.cyl(0.24, 0.28, 0.12, p.dark, 0, 0.06, 0, 0, 0, 0, 12);
+    Tt.box(0.16, 0.36, 0.18, p.steel, 0, 0.24, 0);
+    Tt.box(0.24, 0.08, 0.98, p.steel, 0.04, 0.42, 0);
+    // 5 Konkurs launch tubes with front/rear endcaps + guidance sight box
+    for (let k = -2; k <= 2; k++) {
+      const tz = k * 0.185;
+      Tt.cyl(0.060, 0.060, 0.72, p.dark, 0.08, 0.50, tz, 0, 0, Math.PI / 2 - 0.12, 8);
+      Tt.cyl(0.068, 0.068, 0.06, p.hull, 0.42, 0.54, tz, 0, 0, Math.PI / 2 - 0.12, 8);
+    }
+    Tt.box(0.22, 0.14, 0.14, p.dark, 0.16, 0.34, 0.34);
+    Tt.cyl(0.042, 0.042, 0.04, p.optic, 0.28, 0.34, 0.34, 0, 0, Math.PI / 2, 8);
+
+  } else if (type === 'gun') {
+    // 2S1 Gvozdika 122mm SP Howitzer
+    tracksHi(3.00, 0.24, 0.58, 0.22, 0.32, 5);
+    roadWheelsHi(7, 0.15, -1.20, 1.20, 0.19, 0.66, 0.14);
+    bevBox(H, 2.58, 0.42, 1.18, p.hull, -0.14, 0.52, 0, 0.020, 3, 1, 2);
+    addWedge(H, 0.84, 0.38, 1.18, 0.16, -0.34, p.hull, 1.38, 0.49, 0);
+    // Front engine deck louvers, headlights, spare tracks & bedroll
+    H.box(0.68, 0.06, 0.92, p.dark, 0.68, 0.75, 0);
+    for (let i = 0; i < 4; i++) H.box(0.04, 0.07, 0.84, p.steel, 0.44 + i * 0.15, 0.76, 0);
+    addHeadlight(H, 1.54, 0.58, 0.44);
+    addHeadlight(H, 1.54, 0.58, -0.44);
+    addTrackBlocks(H, 1.34, 0.58, 0, 2, 0, 0, -0.45);
+    addBedroll(H, 0.42, 0.78, -0.48, 0.46, 0.07, Math.PI / 2);
+
+    // Rear-mounted faceted 2S1 turret (exact pivot tX=-0.46, tY=0.94)
+    tX = -0.46; tY = 0.94;
+    bevBox(Tt, 1.18, 0.44, 1.06, p.hull, -0.06, 0, 0, 0.024, 2, 1, 2);
+    addWedge(Tt, 0.48, 0.42, 1.04, 0.18, -0.15, p.hull, 0.70, -0.01, 0);
+    // Commander & loader hatches + roof sight
+    Tt.cyl(0.16, 0.18, 0.10, p.dark, -0.22, 0.26, -0.28, 0, 0, 0, 10);
+    Tt.cyl(0.15, 0.16, 0.07, p.dark, -0.22, 0.25, 0.26, 0, 0, 0, 10);
+    Tt.box(0.18, 0.10, 0.16, p.dark, 0.22, 0.26, -0.24);
+    // 122mm 2A31 howitzer barrel, recoil cradle, bore evacuator & double-baffle muzzle brake
+    Tt.box(0.32, 0.20, 0.26, p.dark, 0.78, 0.02, 0);
+    gunTube(0.075, 2.02, p.steel, 0.78, 0.02, 0, 10);
+    Tt.cyl(0.105, 0.105, 0.36, p.steel, 1.88, 0.02, 0, 0, 0, Math.PI / 2, 10);
+    Tt.box(0.24, 0.16, 0.22, p.dark, 2.82, 0.02, 0);
+    Tt.box(0.05, 0.18, 0.24, p.steel, 2.74, 0.02, 0);
+    Tt.box(0.05, 0.18, 0.24, p.steel, 2.90, 0.02, 0);
+    addBortNumber(Tt, SU_BORT.gun, -0.08, 0.04, 0.54, 0.16, 0.085);
+    addAirRecMark(Tt, 'band', 0.18, 0.23, 0, 0.82);
+
+  } else if (type === 'm35') {
+    // M35A2 2.5-ton 6x6 US Cargo Truck
+    H.box(2.68, 0.16, 0.52, p.dark, -0.02, 0.40, 0);
+    H.box(0.14, 0.16, 1.14, p.steel, 1.36, 0.42, 0);
+    H.cyl(0.08, 0.08, 0.36, p.steel, 1.36, 0.46, 0, Math.PI / 2, 0, 0, 8); // front winch drum
+    for (const x of [0.96, -0.58, -1.16]) {
+      truckWheelHi(x, 0.28, 0.52, 0.28, 0.22);
+      H.cyl(0.055, 0.055, 0.96, p.dark, x, 0.28, 0, Math.PI / 2, 0, 0, 6); // axle shaft
+    }
+    // Beveled hood, radiator grille bars, fenders & brush-guarded headlights
+    bevBox(H, 0.82, 0.42, 0.68, p.hull, 0.90, 0.72, 0, 0.020, 2, 1, 2);
+    H.box(0.06, 0.34, 0.58, p.dark, 1.32, 0.72, 0);
+    for (let i = -2; i <= 2; i++) H.box(0.07, 0.28, 0.024, p.steel, 1.34, 0.72, i * 0.10);
+    H.box(0.62, 0.08, 0.26, p.light, 0.96, 0.62, 0.46);
+    H.box(0.62, 0.08, 0.26, p.light, 0.96, 0.62, -0.46);
+    addHeadlight(H, 1.24, 0.68, 0.44);
+    addHeadlight(H, 1.24, 0.68, -0.44);
+    // Cab, windshield + frame, side mirrors, vertical exhaust stack
+    bevBox(H, 0.60, 0.40, 1.06, p.hull, 0.24, 0.72, 0, 0.018, 2, 1, 2);
+    bevBox(H, 0.56, 0.36, 1.04, p.hull, 0.22, 1.10, 0, 0.018, 2, 1, 2);
+    H.box(0.05, 0.24, 0.92, p.glass, 0.51, 1.08, 0, 0, 0, -0.10);
+    H.box(0.06, 0.25, 0.03, p.dark, 0.52, 1.08, 0, 0, 0, -0.10); // center mullion
+    H.cyl(0.032, 0.032, 0.85, p.steel, -0.06, 1.08, 0.56, 0, 0, 0, 8);
+    // Cargo bed + ribbed arched canvas cover + tailgate + fuel tank / jerry can
+    bevBox(H, 1.56, 0.34, 1.16, p.hull, -0.88, 0.72, 0, 0.016, 3, 1, 2);
+    H.box(1.52, 0.58, 1.12, p.canvas, -0.88, 1.18, 0);
+    H.cyl(0.56, 0.56, 1.52, p.canvas, -0.88, 1.46, 0, 0, 0, Math.PI / 2, 12);
+    for (let i = 0; i < 4; i++) {
+      H.cyl(0.575, 0.575, 0.04, p.dark, -1.48 + i * 0.40, 1.46, 0, 0, 0, Math.PI / 2, 12);
+    }
+    H.box(0.06, 0.52, 0.86, p.dark, -1.65, 1.18, 0);
+    addJerryCan(H, -0.06, 0.62, -0.58);
+
+  } else if (type === 'ural') {
+    // Ural-375D / 4320 6x6 Soviet Cargo Truck
+    H.box(2.86, 0.18, 0.54, p.dark, -0.02, 0.42, 0);
+    H.box(0.14, 0.18, 1.18, p.steel, 1.46, 0.44, 0);
+    for (const x of [1.02, -0.62, -1.24]) {
+      truckWheelHi(x, 0.30, 0.54, 0.30, 0.24);
+      H.cyl(0.06, 0.06, 1.00, p.dark, x, 0.30, 0, Math.PI / 2, 0, 0, 6);
+    }
+    // Tapered Soviet Ural hood + vertical grille bars + rounded fenders + headlights
+    addWedge(H, 0.92, 0.44, 0.70, 0.80, -0.06, p.hull, 0.96, 0.76, 0);
+    H.box(0.06, 0.36, 0.62, p.dark, 1.42, 0.74, 0);
+    for (let i = -2; i <= 2; i++) H.box(0.07, 0.30, 0.026, p.steel, 1.44, 0.74, i * 0.11);
+    H.box(0.66, 0.09, 0.28, p.light, 1.02, 0.66, 0.48);
+    H.box(0.66, 0.09, 0.28, p.light, 1.02, 0.66, -0.48);
+    addHeadlight(H, 1.34, 0.72, 0.46);
+    addHeadlight(H, 1.34, 0.72, -0.46);
+    // Beveled cab + split windshield + spare wheel behind cab
+    bevBox(H, 0.62, 0.42, 1.12, p.hull, 0.24, 0.76, 0, 0.020, 2, 1, 2);
+    bevBox(H, 0.58, 0.38, 1.08, p.hull, 0.22, 1.14, 0, 0.020, 2, 1, 2);
+    H.box(0.05, 0.24, 0.42, p.glass, 0.52, 1.12, 0.25, 0, 0, -0.14);
+    H.box(0.05, 0.24, 0.42, p.glass, 0.52, 1.12, -0.25, 0, 0, -0.14);
+    H.cyl(0.27, 0.27, 0.18, p.rubber, -0.16, 0.82, 0.32, 0, 0, Math.PI / 2, 10);
+    H.cyl(0.14, 0.14, 0.20, p.hull, -0.16, 0.82, 0.32, 0, 0, Math.PI / 2, 8);
+    // Wooden/steel cargo bed + high arched ribbed canvas cover + tailgate + jerry can
+    bevBox(H, 1.56, 0.36, 1.20, p.hull, -1.04, 0.76, 0, 0.016, 3, 1, 2);
+    H.box(1.52, 0.62, 1.16, p.canvas, -1.04, 1.24, 0);
+    H.cyl(0.58, 0.58, 1.52, p.canvas, -1.04, 1.54, 0, 0, 0, Math.PI / 2, 12);
+    for (let i = 0; i < 4; i++) {
+      H.cyl(0.595, 0.595, 0.04, p.dark, -1.64 + i * 0.40, 1.54, 0, 0, 0, Math.PI / 2, 12);
+    }
+    H.box(0.06, 0.54, 0.88, p.dark, -1.81, 1.24, 0);
+    addJerryCan(H, -0.12, 0.66, -0.58);
+  }
+
+  const hull = H.mesh().geometry;
+  const turret = Tt.geos.length ? Tt.mesh().geometry : null;
+
+  applyCamoAndAO(THREE, hull, { side, type, isTurret: false, hullColor: p.hull, lightColor: p.light });
+  if (turret) {
+    applyCamoAndAO(THREE, turret, { side, type, isTurret: true, hullColor: p.hull, lightColor: p.light });
+  }
+
+  return { hull, turret, tX, tY };
+}
+
+return { buildModelGeoHi2 };
+})();
+const NEON_INF_HI = (() => {
+/* ============================================================
+   Neon Air Job 2: Close-Up Soldiers (Autumn Forge, Hof Gap 1985)
+
+   Contract:
+     function buildSoldierGeo(THREE, side, role, pose, seed)
+       -> BufferGeometry (feet at y = 0, facing +x, position/normal/color)
+
+   side: 'US' | 'SU'
+   role: 'rifle' | 'mg' | 'at' | 'leader'
+   pose: 'stand' | 'kneel' | 'prone' | 'run'
+   seed: number (varies pose slightly and camo phase)
+
+   Scale: matches neon/infantry.js (~0.60 units standing height, 1 u ~ 3 m).
+   Budget: <= 450 triangles per soldier, single vertex-colored BufferGeometry.
+   ============================================================ */
+
+const PAL = {
+  US: {
+    base: 0x4b5a36,     // M81 Woodland base tag (replaced by 4-color vertex camo)
+    web: 0x3b422a,      // ALICE webbing / suspenders / pouches
+    pack: 0x454d32,     // ALICE medium rucksack
+    helmet: 0x435032,   // Helmet cover base (camo-eligible)
+    band: 0x262920,     // Helmet cat-eye band
+    skin: 0xc99c7a,
+    boot: 0x1b1a18,     // Black leather combat boots
+    gun: 0x232523,      // Parkerized steel / black furniture
+    gunDark: 0x171817,
+    tube: 0x525a38,     // M47 Dragon launch tube
+    accent: 0xd4cfb8,   // Dragon rear endcap / tracker accent
+    radio: 0x3d462e,    // AN/PRC-77 radio
+  },
+  SU: {
+    base: 0x7c704a,     // Soviet khaki-olive M69/Afghanka field uniform
+    web: 0x5b4a33,      // Leather/canvas belt & Y-harness
+    pack: 0x6b6040,     // Veshmeshok / RD-54 field pack
+    helmet: 0x485734,   // SSh-68 painted olive-green steel helmet
+    band: 0x3a4629,
+    skin: 0xc99c7a,
+    boot: 0x1c1b19,     // Black kirza jackboots
+    gun: 0x252624,      // Blued steel
+    gunDark: 0x181918,
+    wood: 0x7a4b28,     // AK-74/RPK laminated wood furniture
+    bakelite: 0x994a24, // Orange-brown bakelite magazine
+    tube: 0x495234,     // RPG-7 warhead / tube olive
+    accent: 0x3a462c,
+    radio: 0x4d5438,    // R-107M / R-126 squad radio
+  },
+};
+
+// M81 US Woodland 4-color vertex palette: Forest Green, Field Brown, Khaki Tan, Black
+const WOODLAND_COLS = [0x3d4f2f, 0x5d442d, 0x7d724f, 0x1e201b];
+
+function seededRand(seed) {
+  let s = (Math.floor(seed * 1000) ^ 0x6d2b79f5) >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function makeBuilder(THREE) {
+  const parts = [];
+  const mat = new THREE.Matrix4();
+  const quat = new THREE.Quaternion();
+  const euler = new THREE.Euler();
+  const pos = new THREE.Vector3();
+  const scl = new THREE.Vector3(1, 1, 1);
+  const col = new THREE.Color();
+  const upVec = new THREE.Vector3(0, 1, 0);
+  const dirVec = new THREE.Vector3();
+
+  function pushGeo(geo, hex, m) {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    g.applyMatrix4(m);
+    col.setHex(hex);
+    const n = g.attributes.position.count;
+    const arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      arr[i * 3] = col.r;
+      arr[i * 3 + 1] = col.g;
+      arr[i * 3 + 2] = col.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    if (g.attributes.uv) g.deleteAttribute('uv');
+    parts.push(g);
+  }
+
+  function addBox(l, h, w, hex, x, y, z, rx = 0, ry = 0, rz = 0) {
+    euler.set(rx, ry, rz);
+    quat.setFromEuler(euler);
+    pos.set(x, y, z);
+    mat.compose(pos, quat, scl);
+    pushGeo(new THREE.BoxGeometry(l, h, w), hex, mat);
+  }
+
+  function addCyl(r1, r2, len, hex, x, y, z, rx = 0, ry = 0, rz = 0, seg = 5, open = false) {
+    euler.set(rx, ry, rz);
+    quat.setFromEuler(euler);
+    pos.set(x, y, z);
+    mat.compose(pos, quat, scl);
+    pushGeo(new THREE.CylinderGeometry(r1, r2, len, seg, 1, open), hex, mat);
+  }
+
+  // Rounded limb segment connecting 3D points a -> b (tapered cylinder, very low tri count)
+  function addLimb(a, b, rA, rB, hex, seg = 5, open = false) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+    const len = Math.hypot(dx, dy, dz);
+    if (len < 1e-4) return;
+    dirVec.set(dx / len, dy / len, dz / len);
+    quat.setFromUnitVectors(upVec, dirVec);
+    pos.set((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5, (a[2] + b[2]) * 0.5);
+    mat.compose(pos, quat, scl);
+    pushGeo(new THREE.CylinderGeometry(rB, rA, len, seg, 1, open), hex, mat);
+  }
+
+  function addSphere(r, sx, sy, sz, hex, x, y, z, ws = 6, hs = 4) {
+    const g = new THREE.SphereGeometry(r, ws, hs);
+    g.scale(sx, sy, sz);
+    euler.set(0, 0, 0);
+    quat.setFromEuler(euler);
+    pos.set(x, y, z);
+    mat.compose(pos, quat, scl);
+    pushGeo(g, hex, mat);
+  }
+
+  function addHelmet(side, x, y, z, pitch, yaw, p) {
+    // UNSURE: In autumn 1985 USAREUR units were mid-transition between the steel M1 helmet
+    // and the new PASGT ("Fritz") Kevlar helmet; we model a flared PASGT/M1-compatible silhouette.
+    const dome = new THREE.SphereGeometry(0.068, 7, 4, 0, Math.PI * 2, 0, Math.PI * 0.58);
+    if (side === 'US') {
+      dome.scale(1.10, 0.94, 1.06); // PASGT slightly deeper ear/neck cover
+    } else {
+      dome.scale(1.08, 0.90, 1.02); // Soviet SSh-68 sloped crown
+    }
+    euler.set(0, yaw, pitch + (side === 'SU' ? -0.10 : 0.04));
+    quat.setFromEuler(euler);
+    pos.set(x, y, z);
+    mat.compose(pos, quat, scl);
+    pushGeo(dome, p.helmet, mat);
+
+    // Flared lower helmet rim / skirt
+    const rim = new THREE.CylinderGeometry(0.066, 0.075, 0.024, 7, 1, true);
+    rim.scale(1.10, 1.0, 1.05);
+    pos.set(x - Math.sin(pitch) * 0.01, y - 0.012, z);
+    mat.compose(pos, quat, scl);
+    pushGeo(rim, side === 'US' ? p.band : p.helmet, mat);
+  }
+
+  function build(side, baseHex, helmetHex, seed) {
+    let total = 0;
+    for (const g of parts) total += g.attributes.position.count;
+    const P = new Float32Array(total * 3);
+    const N = new Float32Array(total * 3);
+    const C = new Float32Array(total * 3);
+    let off = 0;
+    for (const g of parts) {
+      P.set(g.attributes.position.array, off * 3);
+      N.set(g.attributes.normal.array, off * 3);
+      C.set(g.attributes.color.array, off * 3);
+      off += g.attributes.position.count;
+    }
+
+    const baseC = new THREE.Color(baseHex);
+    const helmC = new THREE.Color(helmetHex);
+    const wlCols = WOODLAND_COLS.map((h) => new THREE.Color(h));
+    const tmp = new THREE.Color();
+    const eps = 0.04;
+    const ph = seed * 1.73;
+
+    for (let i = 0; i < total; i++) {
+      const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
+      const ny = N[i * 3 + 1];
+      let r = C[i * 3], g = C[i * 3 + 1], b = C[i * 3 + 2];
+
+      const isUniform = Math.abs(r - baseC.r) < eps && Math.abs(g - baseC.g) < eps && Math.abs(b - baseC.b) < eps;
+      const isHelm = side === 'US' && Math.abs(r - helmC.r) < eps && Math.abs(g - helmC.g) < eps && Math.abs(b - helmC.b) < eps;
+
+      if (isUniform || isHelm) {
+        if (side === 'US') {
+          // 4-color M81 Woodland camouflage by vertex position
+          const f = Math.sin(x * 16.5 + y * 13.0 + z * 14.0 + ph) * 0.55
+                  + Math.cos(x * 11.0 - z * 18.0 + y * 9.5 - ph * 0.6) * 0.45;
+          if (f > 0.36) tmp.copy(wlCols[1]);       // brown
+          else if (f > 0.14) tmp.copy(wlCols[2]);  // tan
+          else if (f < -0.42) tmp.copy(wlCols[3]); // black
+          else tmp.copy(wlCols[0]);                // forest green
+          r = tmp.r; g = tmp.g; b = tmp.b;
+        } else {
+          // Soviet khaki: subtle fabric shading variation
+          const v = 0.93 + 0.09 * Math.sin(x * 12 + y * 14 + z * 11 + ph);
+          r = Math.min(1, r * v); g = Math.min(1, g * v); b = Math.min(1, b * v);
+        }
+      }
+
+      // Baked AO: ground contact + underside darkening + top sky lift
+      let ao = 1.0;
+      if (ny < 0) ao *= 0.66 + 0.34 * (1 + ny);
+      else if (ny > 0.6) ao *= 1.05;
+      if (y < 0.14) ao *= 0.72 + 0.28 * Math.max(0, y / 0.14);
+
+      C[i * 3] = Math.min(1, r * ao);
+      C[i * 3 + 1] = Math.min(1, g * ao);
+      C[i * 3 + 2] = Math.min(1, b * ao);
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(C, 3));
+    return geo;
+  }
+
+  return { addBox, addCyl, addLimb, addSphere, addHelmet, build };
+}
+
+function addWeapon(B, side, role, wx, wy, wz, pitch, yaw, p) {
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const pt = (d, up = 0, right = 0) => [
+    wx + d * cp * cy - up * sp * cy + right * sy,
+    wy + d * sp + up * cp,
+    wz - d * cp * sy + up * sp * sy + right * cy,
+  ];
+  const seg = (d0, d1, up0, up1, r0, r1, hex, sides = 5, right = 0, open = true) => {
+    B.addLimb(pt(d0, up0, right), pt(d1, up1, right), r0, r1, hex, sides, open);
+  };
+
+  if (side === 'US') {
+    if (role === 'mg') {
+      // M60 GPMG: receiver, long barrel, gas tube, side ammo pouch, folded/deployed bipod
+      const [rx, ry, rz] = pt(0.06, 0, 0);
+      B.addBox(0.20, 0.042, 0.036, p.gun, rx, ry, rz, 0, yaw, pitch);
+      seg(-0.10, -0.02, -0.006, 0.0, 0.020, 0.022, p.gunDark, 5); // buttstock
+      seg(0.15, 0.37, 0.008, 0.008, 0.011, 0.009, p.gun, 5);      // long barrel
+      seg(0.15, 0.30, -0.010, -0.010, 0.009, 0.009, p.gunDark, 4); // gas cylinder
+      const [ax, ay, az] = pt(0.08, -0.022, -0.036);
+      B.addBox(0.06, 0.06, 0.045, p.web, ax, ay, az, 0, yaw, pitch); // ammo pouch
+      seg(0.31, 0.33, -0.005, -0.075, 0.006, 0.005, p.gunDark, 4, 0.028); // bipod R
+      seg(0.31, 0.33, -0.005, -0.075, 0.006, 0.005, p.gunDark, 4, -0.028); // bipod L
+    } else if (role === 'at') {
+      // M47 Dragon ATGM: chunky olive tube on shoulder, flared tan rear endcap, day tracker
+      seg(-0.19, 0.24, 0.042, 0.042, 0.036, 0.036, p.tube, 6);
+      seg(-0.22, -0.16, 0.042, 0.042, 0.046, 0.038, p.accent, 6); // flared rear endcap
+      seg(0.22, 0.26, 0.042, 0.042, 0.042, 0.042, p.accent, 6);   // front ring
+      const [tx, ty, tz] = pt(0.04, 0.082, -0.028);
+      B.addBox(0.09, 0.042, 0.042, p.gunDark, tx, ty, tz, 0, yaw, pitch); // day tracker
+    } else {
+      // M16A1 ('rifle' & 'leader'): buttstock, receiver + carry handle, triangular handguard, barrel, mag
+      const [rx, ry, rz] = pt(0.06, 0.0, 0);
+      B.addBox(0.14, 0.032, 0.024, p.gun, rx, ry, rz, 0, yaw, pitch); // receiver
+      const [hx, hy, hz] = pt(0.04, 0.024, 0);
+      B.addBox(0.09, 0.020, 0.018, p.gun, hx, hy, hz, 0, yaw, pitch); // iconic carry handle
+      seg(-0.09, 0.0, -0.004, 0.0, 0.018, 0.015, p.gunDark, 5);       // straight stock
+      seg(0.12, 0.23, 0.002, 0.002, 0.016, 0.011, p.gunDark, 5);      // triangular handguard
+      seg(0.22, 0.34, 0.004, 0.004, 0.007, 0.006, p.gun, 4);          // slender barrel + front sight
+      const [mx, my, mz] = pt(0.08, -0.038, 0);
+      B.addBox(0.026, 0.062, 0.016, p.gunDark, mx, my, mz, 0, yaw, pitch + 0.14); // 30rd magazine
+    }
+  } else {
+    if (role === 'mg') {
+      // RPK-74: wooden stock, long barrel, bipod, long curved bakelite magazine
+      const [rx, ry, rz] = pt(0.06, 0, 0);
+      B.addBox(0.15, 0.032, 0.026, p.gun, rx, ry, rz, 0, yaw, pitch);
+      seg(-0.09, 0.0, -0.008, 0.0, 0.019, 0.015, p.wood, 5);          // wood stock
+      seg(0.12, 0.22, 0.0, 0.0, 0.015, 0.013, p.wood, 5);             // wood handguard
+      seg(0.21, 0.38, 0.004, 0.004, 0.009, 0.008, p.gun, 5);          // long heavy barrel
+      const [mx, my, mz] = pt(0.10, -0.052, 0);
+      B.addBox(0.028, 0.095, 0.018, p.bakelite, mx, my, mz, 0, yaw, pitch + 0.22); // 45rd bakelite mag
+      seg(0.34, 0.35, -0.004, -0.072, 0.005, 0.004, p.gunDark, 4, 0.024);
+      seg(0.34, 0.35, -0.004, -0.072, 0.005, 0.004, p.gunDark, 4, -0.024);
+    } else if (role === 'at') {
+      // RPG-7: long dark tube, flared rear venturi, bulbous PG-7 warhead protruding in front
+      seg(-0.18, 0.22, 0.042, 0.042, 0.018, 0.018, p.gun, 6);
+      seg(-0.24, -0.17, 0.042, 0.042, 0.030, 0.018, p.gunDark, 6);    // flared exhaust cone
+      seg(0.22, 0.30, 0.042, 0.042, 0.016, 0.036, p.tube, 6);         // PG-7 rear cone
+      seg(0.30, 0.37, 0.042, 0.042, 0.036, 0.008, p.tube, 6);         // PG-7 warhead nose
+      const [sx, sy, sz] = pt(0.05, 0.076, -0.022);
+      B.addBox(0.05, 0.034, 0.020, p.gunDark, sx, sy, sz, 0, yaw, pitch); // PGO-7 sight
+    } else {
+      // AK-74 ('rifle' & 'leader'): angled wood stock, wood handguard, curved bakelite mag, gas tube
+      const [rx, ry, rz] = pt(0.06, 0, 0);
+      B.addBox(0.14, 0.030, 0.024, p.gun, rx, ry, rz, 0, yaw, pitch);
+      seg(-0.08, 0.0, -0.010, 0.0, 0.018, 0.014, p.wood, 5);          // wood buttstock
+      seg(0.12, 0.21, 0.0, 0.0, 0.014, 0.012, p.wood, 5);             // wood foregrip
+      seg(0.20, 0.32, 0.004, 0.004, 0.008, 0.007, p.gun, 4);          // barrel + muzzle brake
+      const [mx, my, mz] = pt(0.09, -0.042, 0);
+      B.addBox(0.026, 0.072, 0.016, p.bakelite, mx, my, mz, 0, yaw, pitch + 0.26); // curved bakelite mag
+    }
+  }
+}
+
+/* ==================== MAIN EXPORT ==================== */
+
+function buildSoldierGeo(THREE, side = 'US', role = 'rifle', pose = 'stand', seed = 0) {
+  const isSU = side === 'SU';
+  const sideKey = isSU ? 'SU' : 'US';
+  const p = PAL[sideKey];
+  const rand = seededRand(seed + (isSU ? 17 : 3));
+
+  // Subtle deterministic pose variation from seed
+  const headYaw = (rand() - 0.5) * 0.26;
+  const torsoTwist = (rand() - 0.5) * 0.14;
+  const aimJitter = (rand() - 0.5) * 0.08;
+  const strideSign = rand() > 0.5 ? 1 : -1;
+
+  const B = makeBuilder(THREE);
+
+  // Articulated joint layout per pose (feet/boots sit at y = 0, facing +x)
+  let hip, chest, neck, headPos, headPitch;
+  let lHip, lKnee, lAnkle, rHip, rKnee, rAnkle;
+  let lSh, lElb, lHand, rSh, rElb, rHand;
+  let wPos, wPitch, wYaw;
+
+  if (pose === 'prone') {
+    // Prone firing stance (~0.24 units tall, belly & boots at y ~ 0.03)
+    hip     = [-0.14, 0.065, 0];
+    chest   = [ 0.04, 0.095, 0];
+    neck    = [ 0.12, 0.130, 0];
+    headPos = [ 0.15, 0.175, 0];
+    headPitch = 0.18;
+
+    lHip   = [-0.15, 0.055, -0.048]; lKnee  = [-0.28, 0.045, -0.070]; lAnkle = [-0.41, 0.032, -0.082];
+    rHip   = [-0.15, 0.055,  0.048]; rKnee  = [-0.28, 0.045,  0.072]; rAnkle = [-0.41, 0.032,  0.085];
+
+    lSh    = [ 0.06, 0.110, -0.075]; lElb   = [ 0.16, 0.050, -0.085]; lHand  = [ 0.24, 0.115, -0.012];
+    rSh    = [ 0.06, 0.110,  0.075]; rElb   = [ 0.12, 0.050,  0.090]; rHand  = [ 0.15, 0.115,  0.025];
+
+    wPos   = [ 0.15, 0.125,  0.015];
+    wPitch = 0.05 + aimJitter;
+    wYaw   = headYaw * 0.4;
+
+  } else if (pose === 'kneel') {
+    // Kneeling firing stance (~0.46 units tall)
+    hip     = [-0.03, 0.185, 0];
+    chest   = [ 0.02, 0.325, 0];
+    neck    = [ 0.04, 0.365, 0];
+    headPos = [ 0.05, 0.415, 0];
+    headPitch = -0.06;
+
+    // Left leg planted forward, right knee down on ground
+    lHip   = [-0.02, 0.180, -0.050]; lKnee  = [ 0.09, 0.165, -0.065]; lAnkle = [ 0.08, 0.028, -0.065];
+    rHip   = [-0.04, 0.175,  0.050]; rKnee  = [-0.01, 0.034,  0.065]; rAnkle = [-0.15, 0.032,  0.065];
+
+    lSh    = [ 0.02, 0.325, -0.078]; lElb   = [ 0.11, 0.245, -0.068]; lHand  = [ 0.20, 0.315, -0.005];
+    rSh    = [ 0.01, 0.325,  0.078]; rElb   = [ 0.05, 0.255,  0.105]; rHand  = [ 0.11, 0.315,  0.030];
+
+    wPos   = [ 0.11, 0.325,  0.020];
+    wPitch = 0.04 + aimJitter;
+    wYaw   = torsoTwist;
+
+  } else if (pose === 'run') {
+    // Crouched combat run (~0.55 units tall, alternating bent knees & elbows)
+    const s = strideSign;
+    hip     = [ 0.00, 0.270, 0];
+    chest   = [ 0.06, 0.415, 0];
+    neck    = [ 0.08, 0.455, 0];
+    headPos = [ 0.10, 0.505, 0];
+    headPitch = -0.14;
+
+    lHip   = [ 0.00, 0.265, -0.048];
+    lKnee  = [ 0.07 * s, 0.155, -0.052];
+    lAnkle = [ 0.09 * s - (s < 0 ? 0.04 : 0), 0.028 + (s < 0 ? 0.025 : 0), -0.052];
+
+    rHip   = [ 0.00, 0.265,  0.048];
+    rKnee  = [-0.07 * s, 0.155,  0.052];
+    rAnkle = [-0.09 * s - (s > 0 ? 0.04 : 0), 0.028 + (s > 0 ? 0.025 : 0),  0.052];
+
+    lSh    = [ 0.06, 0.410, -0.078]; lElb   = [ 0.11, 0.335, -0.095]; lHand  = [ 0.19, 0.345, -0.018];
+    rSh    = [ 0.05, 0.410,  0.078]; rElb   = [ 0.04, 0.335,  0.102]; rHand  = [ 0.13, 0.330,  0.042];
+
+    wPos   = [ 0.13, 0.340,  0.022];
+    wPitch = role === 'at' ? 0.16 : -0.14 + aimJitter;
+    wYaw   = -0.26 + torsoTwist;
+
+  } else {
+    // 'stand': alert ready/firing stance (~0.60 units tall)
+    hip     = [ 0.00, 0.295, 0];
+    chest   = [ 0.02, 0.455, 0];
+    neck    = [ 0.03, 0.495, 0];
+    headPos = [ 0.04, 0.545, 0];
+    headPitch = -0.03;
+
+    lHip   = [ 0.01, 0.290, -0.048]; lKnee  = [ 0.05, 0.160, -0.054]; lAnkle = [ 0.04, 0.028, -0.056];
+    rHip   = [-0.01, 0.290,  0.048]; rKnee  = [-0.03, 0.160,  0.056]; rAnkle = [-0.05, 0.028,  0.060];
+
+    lSh    = [ 0.02, 0.450, -0.080]; lElb   = [ 0.10, 0.375, -0.075]; lHand  = [ 0.20, 0.430, -0.005];
+    rSh    = [ 0.01, 0.450,  0.080]; rElb   = [ 0.05, 0.380,  0.108]; rHand  = [ 0.11, 0.430,  0.032];
+
+    wPos   = [ 0.11, 0.440,  0.022];
+    wPitch = 0.03 + aimJitter;
+    wYaw   = torsoTwist;
+  }
+
+  // AT role raises hands slightly to shoulder-mounted tube
+  if (role === 'at' && pose !== 'prone') {
+    wPos[1] += 0.022;
+    wPos[2] += 0.030;
+    lHand[1] += 0.030;
+    rHand[1] += 0.030;
+  }
+
+  // 1. Torso & pelvis (rounded tapered cylinder, open/capped)
+  B.addLimb(hip, chest, 0.068, 0.080, p.base, 6, false);
+  // Shoulder cap bar to give broad jacket silhouette
+  B.addLimb(lSh, rSh, 0.040, 0.040, p.base, 5, false);
+
+  // 2. Webbing belt, ammo pouches & field pack (or leader radio + whip antenna)
+  const torsoAngleZ = -Math.atan2(chest[0] - hip[0], Math.max(0.01, chest[1] - hip[1]));
+  const beltY = hip[1] + (chest[1] - hip[1]) * 0.22;
+  const beltX = hip[0] + (chest[0] - hip[0]) * 0.22;
+  B.addCyl(0.074, 0.074, 0.026, p.web, beltX, beltY, 0, 0, 0, torsoAngleZ, 6, true);
+  // Front ammo pouches on webbing
+  B.addBox(0.032, 0.048, 0.034, p.web, beltX + 0.068, beltY + 0.01,  0.042, 0, 0, torsoAngleZ);
+  B.addBox(0.032, 0.048, 0.034, p.web, beltX + 0.068, beltY + 0.01, -0.042, 0, 0, torsoAngleZ);
+
+  // Back pack or squad radio (leader)
+  const backX = hip[0] + (chest[0] - hip[0]) * 0.60 - Math.cos(torsoAngleZ) * 0.082;
+  const backY = hip[1] + (chest[1] - hip[1]) * 0.60 - Math.sin(torsoAngleZ) * 0.082;
+  if (role === 'leader') {
+    B.addBox(0.065, 0.135, 0.110, p.radio, backX, backY, 0, 0, 0, torsoAngleZ);
+    // Tall whip antenna (clear squad-leader silhouette!)
+    B.addLimb(
+      [backX - 0.01, backY + 0.06, -0.038],
+      [backX - 0.04, backY + 0.34, -0.045],
+      0.004, 0.002, p.gunDark, 4, true
+    );
+  } else {
+    B.addBox(0.068, 0.125, 0.118, p.pack, backX, backY, 0, 0, 0, torsoAngleZ);
+  }
+
+  // 3. Articulated legs (thigh + calf) + combat boots
+  B.addLimb(lHip, lKnee, 0.040, 0.033, p.base, 5, true);
+  B.addLimb(lKnee, lAnkle, 0.032, 0.026, p.base, 5, true);
+  B.addLimb(rHip, rKnee, 0.040, 0.033, p.base, 5, true);
+  B.addLimb(rKnee, rAnkle, 0.032, 0.026, p.base, 5, true);
+
+  // Boots sitting flat on y = 0 (or toe-down in prone)
+  if (pose === 'prone') {
+    B.addBox(0.055, 0.065, 0.042, p.boot, lAnkle[0] - 0.02, 0.033, lAnkle[2]);
+    B.addBox(0.055, 0.065, 0.042, p.boot, rAnkle[0] - 0.02, 0.033, rAnkle[2]);
+  } else {
+    B.addBox(0.088, 0.044, 0.046, p.boot, lAnkle[0] + 0.018, Math.max(0.022, lAnkle[1] - 0.006), lAnkle[2]);
+    B.addBox(0.088, 0.044, 0.046, p.boot, rAnkle[0] + 0.018, Math.max(0.022, rAnkle[1] - 0.006), rAnkle[2]);
+  }
+
+  // 4. Articulated arms (upper arm + forearm) + hands gripping weapon
+  B.addLimb(lSh, lElb, 0.031, 0.025, p.base, 5, true);
+  B.addLimb(lElb, lHand, 0.024, 0.020, p.base, 5, true);
+  B.addLimb(rSh, rElb, 0.031, 0.025, p.base, 5, true);
+  B.addLimb(rElb, rHand, 0.024, 0.020, p.base, 5, true);
+
+  // Hands on the weapon
+  B.addBox(0.032, 0.028, 0.028, p.skin, lHand[0], lHand[1], lHand[2]);
+  B.addBox(0.032, 0.028, 0.028, p.skin, rHand[0], rHand[1], rHand[2]);
+
+  // 5. Neck, rounded face under helmet, and real helmet shape
+  B.addLimb(chest, headPos, 0.028, 0.026, p.skin, 5, true);
+  B.addSphere(0.050, 1.04, 1.12, 0.94, p.skin, headPos[0], headPos[1], headPos[2], 6, 3);
+  B.addHelmet(sideKey, headPos[0] - 0.004, headPos[1] + 0.018, headPos[2], headPitch, headYaw, p);
+
+  // 6. Role-specific weapon
+  addWeapon(B, sideKey, role, wPos[0], wPos[1], wPos[2], wPitch, wYaw, p);
+
+  return B.build(sideKey, p.base, p.helmet, seed);
+}
+
+return { buildSoldierGeo };
+})();
 const NEON_PROPS = (() => {
 /* ============================================================
    Neon Close-Up Job 2: Farm & Battlefield Props
@@ -5475,8 +6745,8 @@ function createParticleLayer(THREE, capacity, atlas, additive) {
     slot.vx = o.vx || 0; slot.vy = o.vy || 0; slot.vz = o.vz || 0;
     slot.age = 0;
     slot.life = Math.max(0.03, o.life || 1);
-    slot.s0 = o.s0 ?? 1;
-    slot.s1 = o.s1 ?? slot.s0 * 2;
+    slot.s0 = (o.s0 ?? 1) * FX_SCALE.v;
+    slot.s1 = (o.s1 ?? (o.s0 ?? 1) * 2) * FX_SCALE.v;
     const c0 = o.c0 ?? 0xffffff;
     const c1 = o.c1 ?? c0;
     slot.r0 = ((c0 >> 16) & 255) / 255;
@@ -5568,6 +6838,7 @@ function createProjectileLayer(THREE) {
   return mesh;
 }
 
+const FX_SCALE = { v: 1 };      // Claude: 0.6 for one vehicle of a platoon, 1 for big moments
 function createFx({ THREE, scene, camera, height }) {
   const getH = typeof height === 'function' ? height : () => 0;
   const atlas = buildAtlasTexture(THREE);
@@ -6224,6 +7495,7 @@ function createFx({ THREE, scene, camera, height }) {
     smokeScreen,
     update,
     stats,
+    setScale(k) { FX_SCALE.v = k; },
   };
 }
 
@@ -6556,7 +7828,7 @@ const MORALE_COLOR = {
 function natoSymbol(type, side = 'US', opts = {}) {
   const isUS = side === 'US' || side === 'friendly' || side === 'NATO';
   const role = ROLE[type] || 'armour';
-  const health = Math.max(0, Math.min(3, opts.health ?? 3));
+  const health = Math.max(0, Math.min(opts.healthMax ?? 3, opts.health ?? 3));
   const morale = opts.morale || 'steady';
   const ammoMax = Math.max(1, Math.min(6, opts.ammoMax ?? 6));
   const ammo = Math.max(0, Math.min(ammoMax, opts.ammo ?? ammoMax));
@@ -6654,8 +7926,9 @@ function natoSymbol(type, side = 'US', opts = {}) {
   // Row 2 (y=46.5): ammo pips (0..ammoMax)
   const hpFill = isUS ? '#b8e1ff' : '#ffb8ae';
   let hpPips = '';
-  for (let i = 0; i < 3; i++) {
-    hpPips += `<rect x="${15 + i * 9}" y="41" width="7.2" height="3.8" rx="0.8" fill="${i < health ? hpFill : '#353a34'}" stroke="${ink}" stroke-width="0.9"/>`;
+  const hm = opts.healthMax ?? 3, hw = 27 / hm;      // one pip per vehicle in the platoon
+  for (let i = 0; i < hm; i++) {
+    hpPips += `<rect x="${(15 + i * hw).toFixed(1)}" y="41" width="${(hw - 1.8).toFixed(1)}" height="3.8" rx="0.8" fill="${i < health ? hpFill : '#353a34'}" stroke="${ink}" stroke-width="0.9"/>`;
   }
   const mCol = MORALE_COLOR[morale] || MORALE_COLOR.steady;
   const moraleBar = `<rect x="43" y="41" width="11" height="3.8" rx="0.8" fill="${mCol}" stroke="${ink}" stroke-width="0.9"/>`;
@@ -6802,7 +8075,7 @@ const NEON_MISSIONS = [
 
 return { NEON_MISSIONS };
 })().NEON_MISSIONS;
-const NEON_HUD_CSS = "/* ============================================================\n   Neon Job 2: 1985 Military Field-Map HUD Stylesheet\n   Drop-in replacement for hudCss in tools/build_bridge_page_units.js.\n   Theme: Cold War 1985 Bavarian field-map paper, olive drab & khaki,\n          high-contrast sunlight readability, 44pt+ iPhone tap targets.\n   ============================================================ */\n\n:root {\n  --af-paper: #efe8d4;\n  --af-paper-hi: #f7f2e4;\n  --af-khaki: #d7cca8;\n  --af-olive: #3a462c;\n  --af-olive-dk: #242c1b;\n  --af-olive-lt: #556442;\n  --af-ink: #181d14;\n  --af-ink-dim: #464e3c;\n  --af-accent: #b84a1f;       /* 1985 grease-pencil / battle-map red-ochre */\n  --af-accent-ink: #faf6ea;\n  --af-brass: #b88c2e;\n  --af-us: #1f5f99;\n  --af-su: #a83228;\n  --af-ok: #2c6e38;\n  --af-warn: #9c6b12;\n  --af-bad: #a62820;\n  --af-edge: #3a422f;\n  --af-shadow: 0 3px 10px rgba(18, 22, 14, 0.38);\n\n  /* Compatibility aliases for existing game variables */\n  --panel: rgba(239, 232, 212, 0.96);\n  --panel-edge: #3a422f;\n  --ink: #181d14;\n  --ink-dim: #464e3c;\n  --accent: #3a462c;\n  --accent-ink: #f7f2e4;\n}\n\n/* Stencil-inspired military heading treatment (system fonts, zero external downloads) */\n.af-stencil,\n#gTurn,\n#gBanner,\n#gModal h2,\n#gModal .mis span,\n.objTag {\n  font-family: \"Arial Black\", \"Impact\", \"SF Pro Display\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  letter-spacing: 0.06em;\n  text-transform: uppercase;\n}\n\n#title, #note, .tag, #hint, .views { display: none !important; }\n\n/* ---- Top-left turn counter ---- */\n#gTurn {\n  position: fixed;\n  left: 12px;\n  top: calc(env(safe-area-inset-top, 0px) + 10px);\n  background: var(--af-paper);\n  color: var(--af-ink);\n  border: 2px solid var(--af-olive-dk);\n  border-left: 6px solid var(--af-olive);\n  border-radius: 4px;\n  padding: 6px 11px;\n  font-weight: 800;\n  font-size: 13px;\n  line-height: 1.2;\n  box-shadow: var(--af-shadow);\n  pointer-events: none;\n}\n#gTurn small {\n  display: block;\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif;\n  text-transform: none;\n  letter-spacing: 0.01em;\n  font-weight: 600;\n  font-size: 11px;\n  color: var(--af-ink-dim);\n  margin-top: 2px;\n}\n\n/* ---- Top-right objectives stack ---- */\n#gObj {\n  position: fixed;\n  right: 12px;\n  top: calc(env(safe-area-inset-top, 0px) + 10px);\n  display: flex;\n  flex-direction: column;\n  gap: 5px;\n  pointer-events: none;\n  align-items: flex-end;\n}\n#gObj div {\n  background: var(--af-paper);\n  color: var(--af-ink);\n  border: 1.5px solid var(--af-edge);\n  border-radius: 4px;\n  padding: 4px 9px;\n  font-size: 12px;\n  font-weight: 700;\n  box-shadow: 0 2px 6px rgba(18, 22, 14, 0.28);\n}\n#gObj i {\n  display: inline-block;\n  width: 9px;\n  height: 9px;\n  border-radius: 2px;\n  margin-right: 6px;\n  border: 1px solid var(--af-ink);\n  vertical-align: -1px;\n}\n\n#stats {\n  top: calc(env(safe-area-inset-top, 0px) + 60px) !important;\n  left: 12px;\n  right: auto !important;\n  text-align: left !important;\n  opacity: 0.72;\n}\n\n/* ---- Bottom control buttons (48px tap targets, safe-area aware) ---- */\n#gEnd {\n  position: fixed;\n  right: 12px;\n  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);\n  min-height: 48px;\n  min-width: 112px;\n  padding: 0 18px;\n  border-radius: 6px;\n  border: 2px solid var(--af-olive-dk);\n  background: var(--af-accent);\n  color: var(--af-accent-ink);\n  font: 800 14px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  letter-spacing: 0.05em;\n  text-transform: uppercase;\n  box-shadow: var(--af-shadow);\n  cursor: pointer;\n}\n#gEnd:disabled { opacity: 0.45; }\n\n#gUndo, #gCine, #gFast {\n  position: fixed;\n  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);\n  min-height: 48px;\n  padding: 0 14px;\n  border-radius: 6px;\n  border: 2px solid var(--af-edge);\n  background: var(--af-paper);\n  color: var(--af-ink);\n  font: 700 13px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  box-shadow: var(--af-shadow);\n  cursor: pointer;\n}\n#gCine { left: 12px; }\n#gUndo { left: 50%; transform: translateX(-50%); display: none; }\n#gFast { left: 12px; display: none; }\n#gFast.on, #gCine.on {\n  background: var(--af-olive);\n  color: var(--af-paper-hi);\n  border-color: var(--af-olive-dk);\n}\n\n/* ---- Selected unit card ---- */\n#gCard {\n  position: fixed;\n  left: 12px;\n  right: 12px;\n  bottom: calc(env(safe-area-inset-bottom, 0px) + 70px);\n  background: var(--af-paper);\n  color: var(--af-ink);\n  border: 2px solid var(--af-olive-dk);\n  border-top: 5px solid var(--af-olive);\n  border-radius: 6px;\n  padding: 10px 12px 12px;\n  box-shadow: var(--af-shadow);\n  display: none;\n}\n#gCard .hd {\n  font-size: 15px;\n  font-weight: 800;\n  color: var(--af-ink);\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n}\n#gCard .hd span {\n  font-weight: 600;\n  color: var(--af-ink-dim);\n  font-size: 12px;\n}\n#gCard .l2 {\n  font-size: 12px;\n  color: var(--af-ink-dim);\n  margin-top: 5px;\n  min-height: 18px;\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 5px;\n}\n#gCard .l3 {\n  font-size: 13px;\n  font-weight: 700;\n  margin-top: 6px;\n  color: var(--af-olive-dk);\n  background: var(--af-khaki);\n  border-left: 3px solid var(--af-brass);\n  padding: 4px 8px;\n  border-radius: 2px;\n  min-height: 20px;\n}\n\n/* Stage 2 status badges & ammo pips inside .l2 */\n.af-tag {\n  display: inline-flex;\n  align-items: center;\n  gap: 4px;\n  padding: 2px 7px;\n  border-radius: 3px;\n  font-size: 11px;\n  font-weight: 800;\n  letter-spacing: 0.03em;\n  text-transform: uppercase;\n  border: 1px solid rgba(24, 29, 20, 0.35);\n}\n.af-tag.steady  { background: #cfe6cf; color: #194d22; }\n.af-tag.shaken  { background: #f3dfad; color: #6e4804; }\n.af-tag.broken  { background: #f3c4be; color: #7a1812; }\n.af-tag.supply  { background: #d6e4c8; color: #24401a; }\n.af-tag.nosup   { background: #f0cbc0; color: #7d2214; }\n.af-tag.cmd     { background: #cfe0f2; color: #163f66; }\n\n.af-pips {\n  display: inline-flex;\n  align-items: center;\n  gap: 3px;\n  padding: 2px 6px;\n  background: var(--af-olive-dk);\n  border-radius: 3px;\n  color: var(--af-paper-hi);\n  font-size: 10px;\n  font-weight: 700;\n}\n.af-pips i {\n  display: inline-block;\n  width: 6px;\n  height: 10px;\n  border-radius: 1px;\n  background: #4e5645;\n}\n.af-pips i.on { background: #e8be4a; }\n\n/* Command buttons (46px >= 44pt) */\n#gCard .cmds {\n  display: grid;\n  grid-template-columns: repeat(4, 1fr);\n  gap: 6px;\n  margin-top: 8px;\n}\n#gCard button {\n  min-height: 46px;\n  border-radius: 5px;\n  border: 1.5px solid var(--af-edge);\n  background: var(--af-paper-hi);\n  color: var(--af-ink);\n  font: 700 13px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  cursor: pointer;\n}\n#gCard button.on {\n  background: var(--af-olive);\n  color: var(--af-paper-hi);\n  border-color: var(--af-olive-dk);\n}\n#gCard button:disabled { opacity: 0.38; }\n\n#gCard .ammo {\n  display: none;\n  grid-template-columns: 1fr 1fr;\n  gap: 6px;\n  margin-top: 6px;\n}\n#gCard .ammo button {\n  min-height: 44px;\n  font-size: 13px;\n}\n\n/* ---- Center battle banner ---- */\n#gBanner {\n  position: fixed;\n  left: 50%;\n  top: 34%;\n  transform: translate(-50%, -50%);\n  background: var(--af-olive-dk);\n  color: var(--af-paper-hi);\n  border: 2px solid var(--af-brass);\n  border-radius: 4px;\n  padding: 12px 22px;\n  font-weight: 900;\n  font-size: 19px;\n  pointer-events: none;\n  opacity: 0;\n  transition: opacity 0.35s;\n  text-align: center;\n  max-width: 84vw;\n  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);\n}\n#gBanner small {\n  display: block;\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif;\n  text-transform: none;\n  letter-spacing: 0.01em;\n  font-weight: 600;\n  font-size: 12px;\n  color: #ddd4b8;\n  margin-top: 4px;\n}\n\n/* ---- Modal (Mission menu, Briefing, End screen) ---- */\n#gModal {\n  position: fixed;\n  inset: 0;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  background: rgba(20, 24, 16, 0.62);\n  padding: calc(env(safe-area-inset-top, 0px) + 14px) 14px calc(env(safe-area-inset-bottom, 0px) + 14px);\n  z-index: 50;\n}\n#gModal .box {\n  width: 100%;\n  max-width: 390px;\n  max-height: 92vh;\n  overflow: auto;\n  background: var(--af-paper);\n  color: var(--af-ink);\n  border: 2.5px solid var(--af-olive-dk);\n  border-top: 8px solid var(--af-olive);\n  border-radius: 6px;\n  padding: 16px 16px 14px;\n  box-shadow: 0 10px 30px rgba(10, 14, 8, 0.55);\n}\n#gModal h2 {\n  margin: 0 0 6px;\n  font-size: 19px;\n  color: var(--af-olive-dk);\n  border-bottom: 2px solid var(--af-khaki);\n  padding-bottom: 6px;\n}\n#gModal p {\n  margin: 8px 0;\n  font-size: 14px;\n  line-height: 1.45;\n  color: var(--af-ink);\n}\n#gModal table {\n  width: 100%;\n  font-size: 14px;\n  margin: 10px 0;\n  border-collapse: collapse;\n}\n#gModal td {\n  padding: 5px 2px;\n  border-bottom: 1px dashed var(--af-khaki);\n}\n#gModal td:last-child {\n  text-align: right;\n  font-weight: 800;\n}\n\n#gModal .go {\n  width: 100%;\n  min-height: 48px;\n  margin-top: 10px;\n  border-radius: 5px;\n  border: 2px solid var(--af-olive-dk);\n  background: var(--af-olive);\n  color: var(--af-paper-hi);\n  font: 800 15px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  letter-spacing: 0.05em;\n  text-transform: uppercase;\n  cursor: pointer;\n}\n#gModal .alt {\n  background: var(--af-khaki);\n  color: var(--af-ink);\n  border-color: var(--af-edge);\n}\n\n#gModal .mis {\n  display: block;\n  width: 100%;\n  min-height: 54px;\n  text-align: left;\n  margin: 8px 0 0;\n  padding: 10px 12px;\n  border-radius: 5px;\n  border: 1.5px solid var(--af-edge);\n  background: var(--af-paper-hi);\n  color: var(--af-ink);\n  font-family: inherit;\n  cursor: pointer;\n}\n#gModal .mis b { font-size: 15px; }\n#gModal .mis span {\n  float: right;\n  font-size: 11px;\n  font-weight: 800;\n  padding: 2px 6px;\n  border-radius: 3px;\n  background: var(--af-khaki);\n  color: var(--af-olive-dk);\n}\n#gModal .mis small {\n  display: block;\n  color: var(--af-ink-dim);\n  font-size: 12px;\n  margin-top: 4px;\n  line-height: 1.35;\n}\n#gModal .mis.on {\n  border: 2px solid var(--af-accent);\n  background: #f9f0dc;\n}\n#gModal .mis.on span {\n  background: var(--af-accent);\n  color: var(--af-accent-ink);\n}\n\n#gModal .seg {\n  display: grid;\n  grid-template-columns: repeat(3, 1fr);\n  gap: 6px;\n  margin-top: 10px;\n}\n#gModal .seg button {\n  min-height: 44px;\n  border-radius: 5px;\n  border: 1.5px solid var(--af-edge);\n  background: var(--af-paper-hi);\n  color: var(--af-ink);\n  font: 700 13px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  cursor: pointer;\n}\n#gModal .seg button.on {\n  background: var(--af-olive);\n  color: var(--af-paper-hi);\n  border-color: var(--af-olive-dk);\n}\n\n/* ---- Map objective tags ---- */\n.objTag {\n  position: fixed;\n  left: 0;\n  top: 0;\n  pointer-events: none;\n  font-weight: 800;\n  font-size: 11px;\n  line-height: 1;\n  padding: 5px 8px;\n  border-radius: 3px;\n  border: 1.5px solid var(--af-ink);\n  color: var(--af-paper-hi);\n  background: var(--af-us);\n  white-space: nowrap;\n  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.42);\n}\n";
+const NEON_HUD_CSS = "/* ============================================================\n   Neon Job 2: 1985 Military Field-Map HUD Stylesheet\n   Drop-in replacement for hudCss in tools/build_bridge_page_units.js.\n   Theme: Cold War 1985 Bavarian field-map paper, olive drab & khaki,\n          high-contrast sunlight readability, 44pt+ iPhone tap targets.\n   ============================================================ */\n\n:root {\n  --af-paper: #efe8d4;\n  --af-paper-hi: #f7f2e4;\n  --af-khaki: #d7cca8;\n  --af-olive: #3a462c;\n  --af-olive-dk: #242c1b;\n  --af-olive-lt: #556442;\n  --af-ink: #181d14;\n  --af-ink-dim: #464e3c;\n  --af-accent: #b84a1f;       /* 1985 grease-pencil / battle-map red-ochre */\n  --af-accent-ink: #faf6ea;\n  --af-brass: #b88c2e;\n  --af-us: #1f5f99;\n  --af-su: #a83228;\n  --af-ok: #2c6e38;\n  --af-warn: #9c6b12;\n  --af-bad: #a62820;\n  --af-edge: #3a422f;\n  --af-shadow: 0 3px 10px rgba(18, 22, 14, 0.38);\n\n  /* Compatibility aliases for existing game variables */\n  --panel: rgba(239, 232, 212, 0.96);\n  --panel-edge: #3a422f;\n  --ink: #181d14;\n  --ink-dim: #464e3c;\n  --accent: #3a462c;\n  --accent-ink: #f7f2e4;\n}\n\n/* Stencil-inspired military heading treatment (system fonts, zero external downloads) */\n.af-stencil,\n#gTurn,\n#gBanner,\n#gModal h2,\n#gModal .mis span,\n.objTag {\n  font-family: \"Arial Black\", \"Impact\", \"SF Pro Display\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  letter-spacing: 0.06em;\n  text-transform: uppercase;\n}\n\n#title, #note, .tag, #hint, .views { display: none !important; }\n\n/* ---- Top-left turn counter ---- */\n#gTurn {\n  position: fixed;\n  left: 12px;\n  top: calc(env(safe-area-inset-top, 0px) + 10px);\n  background: var(--af-paper);\n  color: var(--af-ink);\n  border: 2px solid var(--af-olive-dk);\n  border-left: 6px solid var(--af-olive);\n  border-radius: 4px;\n  padding: 6px 11px;\n  font-weight: 800;\n  font-size: 13px;\n  line-height: 1.2;\n  box-shadow: var(--af-shadow);\n  pointer-events: none;\n}\n#gTurn small {\n  display: block;\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif;\n  text-transform: none;\n  letter-spacing: 0.01em;\n  font-weight: 600;\n  font-size: 11px;\n  color: var(--af-ink-dim);\n  margin-top: 2px;\n}\n\n/* ---- Top-right objectives stack ---- */\n#gObj {\n  position: fixed;\n  right: 12px;\n  top: calc(env(safe-area-inset-top, 0px) + 10px);\n  display: flex;\n  flex-direction: column;\n  gap: 5px;\n  pointer-events: none;\n  align-items: flex-end;\n}\n#gObj div {\n  background: var(--af-paper);\n  color: var(--af-ink);\n  border: 1.5px solid var(--af-edge);\n  border-radius: 4px;\n  padding: 4px 9px;\n  font-size: 12px;\n  font-weight: 700;\n  box-shadow: 0 2px 6px rgba(18, 22, 14, 0.28);\n}\n#gObj i {\n  display: inline-block;\n  width: 9px;\n  height: 9px;\n  border-radius: 2px;\n  margin-right: 6px;\n  border: 1px solid var(--af-ink);\n  vertical-align: -1px;\n}\n\n#stats {\n  top: calc(env(safe-area-inset-top, 0px) + 60px) !important;\n  left: 12px;\n  right: auto !important;\n  text-align: left !important;\n  opacity: 0.72;\n}\n\n/* ---- Bottom control buttons (48px tap targets, safe-area aware) ---- */\n#gEnd {\n  position: fixed;\n  right: 12px;\n  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);\n  min-height: 48px;\n  min-width: 112px;\n  padding: 0 18px;\n  border-radius: 6px;\n  border: 2px solid var(--af-olive-dk);\n  background: var(--af-accent);\n  color: var(--af-accent-ink);\n  font: 800 14px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  letter-spacing: 0.05em;\n  text-transform: uppercase;\n  box-shadow: var(--af-shadow);\n  cursor: pointer;\n}\n#gEnd:disabled { opacity: 0.45; }\n\n#gUndo, #gCine, #gSnd, #gFast {\n  position: fixed;\n  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);\n  min-height: 48px;\n  padding: 0 14px;\n  border-radius: 6px;\n  border: 2px solid var(--af-edge);\n  background: var(--af-paper);\n  color: var(--af-ink);\n  font: 700 13px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  box-shadow: var(--af-shadow);\n  cursor: pointer;\n}\n#gCine { left: 12px; }\n#gUndo { left: 50%; transform: translateX(-50%); display: none; }\n#gFast { left: 12px; display: none; }\n#gFast.on, #gCine.on, #gSnd.on {\n  background: var(--af-olive);\n  color: var(--af-paper-hi);\n  border-color: var(--af-olive-dk);\n}\n\n/* ---- Selected unit card ---- */\n#gCard {\n  position: fixed;\n  left: 12px;\n  right: 12px;\n  bottom: calc(env(safe-area-inset-bottom, 0px) + 70px);\n  background: var(--af-paper);\n  color: var(--af-ink);\n  border: 2px solid var(--af-olive-dk);\n  border-top: 5px solid var(--af-olive);\n  border-radius: 6px;\n  padding: 10px 12px 12px;\n  box-shadow: var(--af-shadow);\n  display: none;\n}\n#gCard .hd {\n  font-size: 15px;\n  font-weight: 800;\n  color: var(--af-ink);\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n}\n#gCard .hd span {\n  font-weight: 600;\n  color: var(--af-ink-dim);\n  font-size: 12px;\n}\n#gCard .l2 {\n  font-size: 12px;\n  color: var(--af-ink-dim);\n  margin-top: 5px;\n  min-height: 18px;\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 5px;\n}\n#gCard .l3 {\n  font-size: 13px;\n  font-weight: 700;\n  margin-top: 6px;\n  color: var(--af-olive-dk);\n  background: var(--af-khaki);\n  border-left: 3px solid var(--af-brass);\n  padding: 4px 8px;\n  border-radius: 2px;\n  min-height: 20px;\n}\n\n/* Stage 2 status badges & ammo pips inside .l2 */\n.af-tag {\n  display: inline-flex;\n  align-items: center;\n  gap: 4px;\n  padding: 2px 7px;\n  border-radius: 3px;\n  font-size: 11px;\n  font-weight: 800;\n  letter-spacing: 0.03em;\n  text-transform: uppercase;\n  border: 1px solid rgba(24, 29, 20, 0.35);\n}\n.af-tag.steady  { background: #cfe6cf; color: #194d22; }\n.af-tag.shaken  { background: #f3dfad; color: #6e4804; }\n.af-tag.broken  { background: #f3c4be; color: #7a1812; }\n.af-tag.supply  { background: #d6e4c8; color: #24401a; }\n.af-tag.nosup   { background: #f0cbc0; color: #7d2214; }\n.af-tag.cmd     { background: #cfe0f2; color: #163f66; }\n\n.af-pips {\n  display: inline-flex;\n  align-items: center;\n  gap: 3px;\n  padding: 2px 6px;\n  background: var(--af-olive-dk);\n  border-radius: 3px;\n  color: var(--af-paper-hi);\n  font-size: 10px;\n  font-weight: 700;\n}\n.af-pips i {\n  display: inline-block;\n  width: 6px;\n  height: 10px;\n  border-radius: 1px;\n  background: #4e5645;\n}\n.af-pips i.on { background: #e8be4a; }\n\n/* Command buttons (46px >= 44pt) */\n#gCard .cmds {\n  display: grid;\n  grid-template-columns: repeat(4, 1fr);\n  gap: 6px;\n  margin-top: 8px;\n}\n#gCard button {\n  min-height: 46px;\n  border-radius: 5px;\n  border: 1.5px solid var(--af-edge);\n  background: var(--af-paper-hi);\n  color: var(--af-ink);\n  font: 700 13px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  cursor: pointer;\n}\n#gCard button.on {\n  background: var(--af-olive);\n  color: var(--af-paper-hi);\n  border-color: var(--af-olive-dk);\n}\n#gCard button:disabled { opacity: 0.38; }\n\n#gCard .ammo {\n  display: none;\n  grid-template-columns: 1fr 1fr;\n  gap: 6px;\n  margin-top: 6px;\n}\n#gCard .ammo button {\n  min-height: 44px;\n  font-size: 13px;\n}\n\n/* ---- Center battle banner ---- */\n#gBanner {\n  position: fixed;\n  left: 50%;\n  top: 34%;\n  transform: translate(-50%, -50%);\n  background: var(--af-olive-dk);\n  color: var(--af-paper-hi);\n  border: 2px solid var(--af-brass);\n  border-radius: 4px;\n  padding: 12px 22px;\n  font-weight: 900;\n  font-size: 19px;\n  pointer-events: none;\n  opacity: 0;\n  transition: opacity 0.35s;\n  text-align: center;\n  max-width: 84vw;\n  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);\n}\n#gBanner small {\n  display: block;\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif;\n  text-transform: none;\n  letter-spacing: 0.01em;\n  font-weight: 600;\n  font-size: 12px;\n  color: #ddd4b8;\n  margin-top: 4px;\n}\n\n/* ---- Modal (Mission menu, Briefing, End screen) ---- */\n#gModal {\n  position: fixed;\n  inset: 0;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  background: rgba(20, 24, 16, 0.62);\n  padding: calc(env(safe-area-inset-top, 0px) + 14px) 14px calc(env(safe-area-inset-bottom, 0px) + 14px);\n  z-index: 50;\n}\n#gModal .box {\n  width: 100%;\n  max-width: 390px;\n  max-height: 92vh;\n  overflow: auto;\n  background: var(--af-paper);\n  color: var(--af-ink);\n  border: 2.5px solid var(--af-olive-dk);\n  border-top: 8px solid var(--af-olive);\n  border-radius: 6px;\n  padding: 16px 16px 14px;\n  box-shadow: 0 10px 30px rgba(10, 14, 8, 0.55);\n}\n#gModal h2 {\n  margin: 0 0 6px;\n  font-size: 19px;\n  color: var(--af-olive-dk);\n  border-bottom: 2px solid var(--af-khaki);\n  padding-bottom: 6px;\n}\n#gModal p {\n  margin: 8px 0;\n  font-size: 14px;\n  line-height: 1.45;\n  color: var(--af-ink);\n}\n#gModal table {\n  width: 100%;\n  font-size: 14px;\n  margin: 10px 0;\n  border-collapse: collapse;\n}\n#gModal td {\n  padding: 5px 2px;\n  border-bottom: 1px dashed var(--af-khaki);\n}\n#gModal td:last-child {\n  text-align: right;\n  font-weight: 800;\n}\n\n#gModal .go {\n  width: 100%;\n  min-height: 48px;\n  margin-top: 10px;\n  border-radius: 5px;\n  border: 2px solid var(--af-olive-dk);\n  background: var(--af-olive);\n  color: var(--af-paper-hi);\n  font: 800 15px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  letter-spacing: 0.05em;\n  text-transform: uppercase;\n  cursor: pointer;\n}\n#gModal .alt {\n  background: var(--af-khaki);\n  color: var(--af-ink);\n  border-color: var(--af-edge);\n}\n\n#gModal .mis {\n  display: block;\n  width: 100%;\n  min-height: 54px;\n  text-align: left;\n  margin: 8px 0 0;\n  padding: 10px 12px;\n  border-radius: 5px;\n  border: 1.5px solid var(--af-edge);\n  background: var(--af-paper-hi);\n  color: var(--af-ink);\n  font-family: inherit;\n  cursor: pointer;\n}\n#gModal .mis b { font-size: 15px; }\n#gModal .mis span {\n  float: right;\n  font-size: 11px;\n  font-weight: 800;\n  padding: 2px 6px;\n  border-radius: 3px;\n  background: var(--af-khaki);\n  color: var(--af-olive-dk);\n}\n#gModal .mis small {\n  display: block;\n  color: var(--af-ink-dim);\n  font-size: 12px;\n  margin-top: 4px;\n  line-height: 1.35;\n}\n#gModal .mis.on {\n  border: 2px solid var(--af-accent);\n  background: #f9f0dc;\n}\n#gModal .mis.on span {\n  background: var(--af-accent);\n  color: var(--af-accent-ink);\n}\n\n#gModal .seg {\n  display: grid;\n  grid-template-columns: repeat(3, 1fr);\n  gap: 6px;\n  margin-top: 10px;\n}\n#gModal .seg button {\n  min-height: 44px;\n  border-radius: 5px;\n  border: 1.5px solid var(--af-edge);\n  background: var(--af-paper-hi);\n  color: var(--af-ink);\n  font: 700 13px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  cursor: pointer;\n}\n#gModal .seg button.on {\n  background: var(--af-olive);\n  color: var(--af-paper-hi);\n  border-color: var(--af-olive-dk);\n}\n\n/* ---- Map objective tags ---- */\n.objTag {\n  position: fixed;\n  left: 0;\n  top: 0;\n  pointer-events: none;\n  font-weight: 800;\n  font-size: 11px;\n  line-height: 1;\n  padding: 5px 8px;\n  border-radius: 3px;\n  border: 1.5px solid var(--af-ink);\n  color: var(--af-paper-hi);\n  background: var(--af-us);\n  white-space: nowrap;\n  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.42);\n}\n";
 /* ============================================================
    GAME RULES: unit classes, sight + dead ground, smoke, combat odds, ambush bonus, commands, enemy AI,
    missions (Hold / Capture / Destroy), difficulty, objectives, points.
@@ -6816,7 +8089,7 @@ function makeRules(HX, TERR, opts = {}) {
   const T = (r, c) => TERR.get(K(r, c));
   let rnd = opts.random || Math.random;
 
-  /* ---- unit types. at = power vs armour, sa = power vs soft targets, arm = armour (0 soft .. 3 heavy) ---- */
+  /* ---- unit types. at = power vs armor, sa = power vs soft targets, arm = armor (0 soft .. 3 heavy) ---- */
   const CLASSES = {
     tank:  { name: 'Tank', good: 'Kills tanks and vehicles at range', weak: 'Anti-tank missiles from cover' },
     scout: { name: 'Scout', good: 'Sees far, moves fast', weak: 'Tanks' },
@@ -6828,25 +8101,30 @@ function makeRules(HX, TERR, opts = {}) {
   };
   const TYPES = {
     // US
-    M1:    { side: 'US', cls: 'tank',  label: 'M1 Abrams',        short: 'M1',   body: 'm1',      fast: true,  arm: 3, at: 5, sa: 3, range: 14, acc: 0.88, fall: 0.35, sight: 12, ammo: 6, value: 15 },
-    M60:   { side: 'US', cls: 'tank',  label: 'M60A3 tank',       short: 'M60',  body: 'm60',     fast: false, arm: 2, at: 4, sa: 3, range: 13, acc: 0.82, fall: 0.40, sight: 12, ammo: 6, value: 12 },
-    M3:    { side: 'US', cls: 'scout', label: 'M3 Bradley (scout)', short: 'M3', body: 'bradley', fast: true,  arm: 1, at: 3, sa: 3, range: 9,  acc: 0.75, fall: 0.45, sight: 16, ammo: 6, value: 10 },
-    ITV:   { side: 'US', cls: 'at',    label: 'M901 ITV (TOW)',   short: 'ITV',  body: 'itv',     fast: false, arm: 1, at: 5, sa: 1, range: 18, min: 2, acc: 0.78, fall: 0.0, sight: 12, ammo: 4, value: 10, still: true, missile: true },
-    INF:   { side: 'US', cls: 'inf',   label: 'Rifle squad + M113', short: 'INF', body: 'm113',   fast: false, arm: 0, at: 3, sa: 3, range: 4,  acc: 0.70, fall: 0.40, sight: 10, ammo: 6, value: 10, inf: true },
-    M106:  { side: 'US', cls: 'arty',  label: 'M106 mortar carrier', short: 'MOR', body: 'm106',  fast: false, arm: 1, at: 2, sa: 3, range: 30, min: 3, acc: 0.42, fall: 0.0, sight: 8,  ammo: 4, value: 10, indirect: true, smoke: 2 },
-    M35:   { side: 'US', cls: 'supply', label: 'M35 supply truck', short: 'SUP', body: 'm35', fast: true, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 8, ammo: 0, loads: 12, value: 8, truck: true },
-    M577:  { side: 'US', cls: 'hq',    label: 'M577 command post', short: 'HQ',  body: 'm577',    fast: false, arm: 1, at: 0, sa: 1, range: 3,  acc: 0.40, fall: 0.5, sight: 12, ammo: 4, value: 15, hq: true },
+    M1:    { side: 'US', cls: 'tank',  label: 'M1 Abrams platoon',        n: 4, short: 'M1',   body: 'm1',      fast: true,  arm: 3, at: 5, sa: 3, range: 14, acc: 0.88, fall: 0.35, sight: 12, ammo: 6, value: 15 },
+    M60:   { side: 'US', cls: 'tank',  label: 'M60A3 tank platoon',       n: 4, short: 'M60',  body: 'm60',     fast: false, arm: 2, at: 4, sa: 3, range: 13, acc: 0.82, fall: 0.40, sight: 12, ammo: 6, value: 12 },
+    M3:    { side: 'US', cls: 'scout', label: 'M3 Bradley scouts', n: 4, short: 'M3', body: 'bradley', fast: true,  arm: 1, at: 3, sa: 3, range: 9,  acc: 0.75, fall: 0.45, sight: 16, ammo: 6, value: 10 },
+    ITV:   { side: 'US', cls: 'at',    label: 'M901 ITV section (TOW)',   n: 2, short: 'ITV',  body: 'itv',     fast: false, arm: 1, at: 5, sa: 1, range: 18, min: 2, acc: 0.78, fall: 0.0, sight: 12, ammo: 4, value: 10, still: true, missile: true },
+    INF:   { side: 'US', cls: 'inf',   label: 'Rifle platoon, M113s', n: 4, short: 'INF', body: 'm113',   fast: false, arm: 0, at: 3, sa: 3, range: 4,  acc: 0.70, fall: 0.40, sight: 10, ammo: 6, value: 10, inf: true },
+    M106:  { side: 'US', cls: 'arty',  label: 'M106 mortar section', n: 2, short: 'MOR', body: 'm106',  fast: false, arm: 1, at: 2, sa: 3, range: 30, min: 3, acc: 0.42, fall: 0.0, sight: 8,  ammo: 4, value: 10, indirect: true, smoke: 2 },
+    M35:   { side: 'US', cls: 'supply', label: 'M35 supply trucks', n: 2, short: 'SUP', body: 'm35', fast: true, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 8, ammo: 0, loads: 12, value: 8, truck: true },
+    M577:  { side: 'US', cls: 'hq',    label: 'M577 command post', n: 1, short: 'HQ',  body: 'm577',    fast: false, arm: 1, at: 0, sa: 1, range: 3,  acc: 0.40, fall: 0.5, sight: 12, ammo: 4, value: 15, hq: true },
     // Soviet
-    T72:   { side: 'SU', cls: 'tank',  label: 'T-72 tank',        short: 'T-72', body: 't72',     fast: true,  arm: 2, at: 5, sa: 3, range: 12, acc: 0.74, fall: 0.45, sight: 10, ammo: 6, value: 12 },
-    T64:   { side: 'SU', cls: 'tank',  label: 'T-64 tank',        short: 'T-64', body: 't64',     fast: true,  arm: 2, at: 5, sa: 3, range: 12, acc: 0.74, fall: 0.45, sight: 10, ammo: 6, value: 12 },
-    BRDM:  { side: 'SU', cls: 'scout', label: 'BRDM-2 (scout)',   short: 'BRDM', body: 'brdm',    fast: true,  arm: 0, at: 1, sa: 2, range: 6,  acc: 0.65, fall: 0.5, sight: 14, ammo: 6, value: 8, swim: true },
-    ATGM:  { side: 'SU', cls: 'at',    label: '9P148 missile carrier', short: 'ATGM', body: 'brdmat', fast: true, arm: 0, at: 5, sa: 1, range: 16, min: 2, acc: 0.66, fall: 0.0, sight: 10, ammo: 4, value: 10, still: true, swim: true, missile: true },
-    BMP:   { side: 'SU', cls: 'inf',   label: 'Motor rifle squad + BMP-1', short: 'BMP', body: 'bmp', fast: true, arm: 1, at: 3, sa: 3, range: 6, acc: 0.62, fall: 0.5, sight: 10, ammo: 6, value: 10, inf: true, swim: true },
-    S2S1:  { side: 'SU', cls: 'arty',  label: '2S1 self-propelled gun', short: '2S1', body: 'gun', fast: false, arm: 1, at: 2, sa: 3, range: 40, min: 4, acc: 0.40, fall: 0.0, sight: 8, ammo: 4, value: 10, indirect: true, smoke: 2 },
-    URAL:  { side: 'SU', cls: 'supply', label: 'Ural-375 supply truck', short: 'SUP', body: 'ural', fast: true, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 8, ammo: 0, loads: 12, value: 8, truck: true },
-    BMPK:  { side: 'SU', cls: 'hq',    label: 'BMP-1K command',   short: 'HQ',   body: 'bmp',     fast: true,  arm: 1, at: 1, sa: 2, range: 4,  acc: 0.45, fall: 0.5, sight: 10, ammo: 4, value: 15, hq: true, swim: true },
+    T72:   { side: 'SU', cls: 'tank',  label: 'T-72 tank platoon',        n: 3, short: 'T-72', body: 't72',     fast: true,  arm: 2, at: 5, sa: 3, range: 12, acc: 0.74, fall: 0.45, sight: 10, ammo: 6, value: 12 },
+    T64:   { side: 'SU', cls: 'tank',  label: 'T-64 tank platoon',        n: 3, short: 'T-64', body: 't64',     fast: true,  arm: 2, at: 5, sa: 3, range: 12, acc: 0.74, fall: 0.45, sight: 10, ammo: 6, value: 12 },
+    BRDM:  { side: 'SU', cls: 'scout', label: 'BRDM-2 scouts',   n: 3, short: 'BRDM', body: 'brdm',    fast: true,  arm: 0, at: 1, sa: 2, range: 6,  acc: 0.65, fall: 0.5, sight: 14, ammo: 6, value: 8, swim: true },
+    ATGM:  { side: 'SU', cls: 'at',    label: '9P148 missile platoon', n: 3, short: 'ATGM', body: 'brdmat', fast: true, arm: 0, at: 5, sa: 1, range: 16, min: 2, acc: 0.66, fall: 0.0, sight: 10, ammo: 4, value: 10, still: true, swim: true, missile: true },
+    BMP:   { side: 'SU', cls: 'inf',   label: 'Motor rifle platoon, BMP-1s', n: 3, short: 'BMP', body: 'bmp', fast: true, arm: 1, at: 3, sa: 3, range: 6, acc: 0.62, fall: 0.5, sight: 10, ammo: 6, value: 10, inf: true, swim: true },
+    S2S1:  { side: 'SU', cls: 'arty',  label: '2S1 howitzer platoon', n: 3, short: '2S1', body: 'gun', fast: false, arm: 1, at: 2, sa: 3, range: 40, min: 4, acc: 0.40, fall: 0.0, sight: 8, ammo: 4, value: 10, indirect: true, smoke: 2 },
+    URAL:  { side: 'SU', cls: 'supply', label: 'Ural-375 supply trucks', n: 2, short: 'SUP', body: 'ural', fast: true, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 8, ammo: 0, loads: 12, value: 8, truck: true },
+    BMPK:  { side: 'SU', cls: 'hq',    label: 'BMP-1K command',   n: 1, short: 'HQ',   body: 'bmp',     fast: true,  arm: 1, at: 1, sa: 2, range: 4,  acc: 0.45, fall: 0.5, sight: 10, ammo: 4, value: 15, hq: true, swim: true },
   };
-  const HP = 3, MOVE = 2, MOR_MAX = 10, CMD_RANGE = 4, SUP_RANGE = 2;
+  /* PLATOONS (John, 21 Dec): each unit is 2-4 vehicles (n) in one hex. hp = vehicles still running, and every one of them fires.
+     KP = chance that a hit knocks the vehicle out, by how far the round out-muscles the armor (index: at/sa minus armor). */
+  const KP = [0.07, 0.24, 0.42, 0.56, 0.68, 0.78], KP_MISSILE = 1.35;
+  const FRONT = Math.PI / 3, REAR = Math.PI * 2 / 3;      // within 60 degrees of the nose = front armor, beyond 120 = rear
+  const REACTS = 2;                                        // how often a unit can shoot back or fire on overwatch in one enemy turn (missiles: once)
+  const MOVE = 2, MOR_MAX = 10, CMD_RANGE = 4, SUP_RANGE = 2;
   const DIFF = { easy: { su: 0.82, name: 'Easy' }, normal: { su: 1, name: 'Normal' }, hard: { su: 1.12, name: 'Hard' } };
 
   /* ---- terrain helpers ---- */
@@ -6885,7 +8163,7 @@ function makeRules(HX, TERR, opts = {}) {
     objectives: [], smoke: new Map(), diff: 'normal', mission: null, role: { US: 'defend', SU: 'attack' }, exit: null, escaped: 0 };
   function addUnit(type, side, r, c, extra = {}) {
     const ty = TYPES[type];
-    const u = Object.assign({ id: G.nextId++, type, ty, side, r, c, hp: HP, ammo: ty.ammo, loads: ty.loads || 0, smokeLeft: ty.smoke || 0, supp: 0, mor: MOR_MAX, dug: false, moved: false, fired: false, done: false, firedTurn: 0, alive: true }, extra);
+    const u = Object.assign({ id: G.nextId++, type, ty, side, r, c, hp: ty.n, face: side === 'SU' ? Math.PI / 2 : -Math.PI / 2, react: 0, rested: false, ammo: ty.ammo, loads: ty.loads || 0, smokeLeft: ty.smoke || 0, supp: 0, mor: MOR_MAX, dug: false, moved: false, fired: false, done: false, firedTurn: 0, alive: true }, extra);
     G.units.push(u); return u;
   }
   const alive = (side) => G.units.filter((u) => u.alive && (!side || u.side === side) && !u.offboard);
@@ -6976,6 +8254,21 @@ function makeRules(HX, TERR, opts = {}) {
     return out;
   }
 
+  /* ---- facing: a unit points where it last drove; at the end of its turn it turns toward the nearest enemy it knows about ---- */
+  function angleTo(a, b) { const p = HX.hexCenter(a.r, a.c), q = HX.hexCenter(b.r, b.c); return Math.atan2(q.z - p.z, q.x - p.x); }
+  function aspect(tgt, from) {                 // which armor does a shot from there hit?
+    if (dist(tgt, from) === 0) return 'front';
+    const d = angleTo(tgt, from) - tgt.face, a = Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
+    return a <= FRONT + 0.02 ? 'front' : a <= REAR + 0.02 ? 'side' : 'rear';
+  }
+  function faceEnemies(side) {
+    const kn = known(side);
+    for (const u of alive(side)) {
+      let b = null; for (const k of kn) if (!k.u.ty.truck && (!b || dist(k, u) < dist(b, u))) b = k;
+      if (b && dist(b, u) > 0 && dist(b, u) <= 20) u.face = angleTo(u, b);
+    }
+  }
+
   /* ---- combat: the odds you see are the odds that are rolled ---- */
   function hqBoost(u) { return inCommand(u) ? 1.1 : 1; }
   function canAttack(u) {
@@ -6989,7 +8282,7 @@ function makeRules(HX, TERR, opts = {}) {
     return !spotted(enemyOf(att.side)).has(att);
   }
   const dismounted = (u) => !!u.ty.inf && !u.moved && T(u.r, u.c).kind !== 'river';   // a squad that did not drive this turn is out on foot
-  function odds(att, tgt, fromHex) {           // -> { p, dmg, why[] } or null when the shot is impossible
+  function odds(att, tgt, fromHex, reacting) {   // -> { p: hit chance per gun, k: chance a hit knocks one out, n: guns, ev: expected losses, lo, hi, side, why[] } or null
     const a = fromHex || att, d = dist(a, tgt);
     if (d > att.ty.range || d < (att.ty.min || 1)) return null;
     if (!spotted(att.side).has(tgt)) return null;
@@ -7003,10 +8296,11 @@ function makeRules(HX, TERR, opts = {}) {
     if (t.kind === 'river') { p *= 1.2; why.push('target swimming'); }
     if (tgt.dug) { p *= 0.7; why.push('target dug in'); }
     if (dismounted(tgt) && t.kind !== 'woods' && t.kind !== 'village' && !tgt.dug) { p *= 0.85; why.push('target on foot'); }
-    const moved = fromHex ? true : att.moved;
+    const moved = reacting ? false : fromHex ? true : att.moved;
     if (moved) { p *= 0.75; why.push('fired after moving'); }
     if (morState(att) === 'shaken') { p *= 0.7; why.push('shooter shaken'); }
-    const amb = ambushOk(att, fromHex);
+    const amb = reacting === 'return' ? false : reacting ? !spotted(enemyOf(att.side)).has(att) : ambushOk(att, fromHex);
+    if (reacting) { p *= reacting === 'over' ? 0.65 : 0.8; why.push(reacting === 'return' ? 'shooting back' : 'overwatch'); }
     if (amb) { p *= 1.3; why.push('ambush: they cannot see you'); }
     const hb = hqBoost(att); if (hb > 1) { p *= hb; why.push('HQ nearby'); }
     if (att.side === 'SU') p *= DIFF[G.diff].su;
@@ -7014,29 +8308,81 @@ function makeRules(HX, TERR, opts = {}) {
     let power = tgt.ty.arm >= 1 ? att.ty.at : att.ty.sa;
     const closeAT = !fromHex && dismounted(att) && tgt.ty.arm >= 1 && d <= 2;     // Dragon / RPG-7 teams up close
     if (closeAT) { power += 1; p = Math.min(0.95, p * 1.15); why.push(att.side === 'US' ? 'Dragon team up close' : 'RPG team up close'); }
-    const net = power - tgt.ty.arm;
-    const dmg = net >= 3 ? 3 : net === 2 ? 2 : net === 1 ? 1 : 0;
-    return { p, dmg, why, d, ambush: amb };
+    const side = att.ty.indirect || tgt.ty.arm < 1 ? 'front' : aspect(tgt, a);
+    if (side === 'side') { power += 1; why.push('side armor'); } else if (side === 'rear') { power += 2; why.push('rear armor'); }
+    const net = Math.max(0, Math.min(5, power - tgt.ty.arm));
+    const k = Math.min(0.9, KP[net] * (att.ty.missile ? KP_MISSILE : 1)), n = att.hp;
+    const mean = n * p * k, sd = Math.sqrt(n * p * k * (1 - p * k));
+    const ev = Math.min(tgt.hp, mean), lo = Math.max(0, Math.min(tgt.hp, Math.round(mean - sd * 0.8))), hi = Math.max(lo, Math.min(tgt.hp, Math.round(mean + sd * 0.8)));
+    return { p, k, n, ev, lo, hi, side, why, d, ambush: amb };
   }
-  function attack(att, tgt) {                  // rolls the dice -> result
-    const o = odds(att, tgt); if (!o) return null;
-    att.fired = true; att.done = true; att.ammo--; att.firedTurn = G.turn; att.dug = false;
-    const hit = rnd() < o.p;
-    let dmg = 0;
-    if (hit) { dmg = o.dmg; if (dmg > 0 && rnd() < 0.2) dmg = Math.min(3, dmg + 1); }
-    shake(tgt, !hit ? 1 : dmg > 0 ? 3 : 2);              // near miss 1, hit that bounced 2, damaging hit 3
+  /* every running vehicle in the platoon fires once. react: undefined = ordered attack, 'return' = shooting back, 'over' = overwatch */
+  function attack(att, tgt, react) {
+    const o = odds(att, tgt, null, react); if (!o) return null;
+    if (react) { att.react++; if (react === 'over') att.ammo--; }
+    else { att.fired = true; att.done = true; att.ammo--; att.dug = false; }
+    att.firedTurn = G.turn;
+    const shots = []; let kills = 0, hits = 0;
+    for (let i = 0; i < o.n; i++) {
+      const hit = rnd() < o.p, kill = hit && kills < tgt.hp && rnd() < o.k;
+      if (hit) hits++; if (kill) kills++;
+      shots.push({ hit, kill });
+    }
+    const hit = hits > 0, before = tgt.hp;
+    shake(tgt, !hit ? 1 : kills ? Math.min(5, 1 + kills * 1.5 + (kills >= before / 2 ? 1 : 0)) : 2);     // rounds close by 1, hits that bounced 2, losses more
     if (tgt.dug && !hit) tgt.mor = Math.min(MOR_MAX, tgt.mor + 0.5);   // dug-in units shrug off near misses
-    tgt.hp -= dmg;
+    tgt.hp -= kills;
     const killed = tgt.hp <= 0;
     if (killed) {
       tgt.alive = false; tgt.hp = 0;
       for (const f of alive(tgt.side)) if (dist(f, tgt) <= 2) shake(f, 2);       // watching a neighbour brew up
       if (tgt.ty.hq) { for (const f of alive(tgt.side)) shake(f, 2); G.log.push({ turn: G.turn, kind: 'hqLost', side: tgt.side }); }
     }
-    const res = { att, tgt, hit, dmg, killed, p: o.p, ambush: o.ambush };
-    G.log.push({ turn: G.turn, kind: 'fire', a: att.id, t: tgt.id, hit, dmg, killed });
+    const res = { att, tgt, hit, hits, shots, dmg: kills, killed, p: o.p, side: o.side, ambush: o.ambush, react };
+    G.log.push({ turn: G.turn, kind: 'fire', a: att.id, t: tgt.id, hit, dmg: kills, killed, react: react || null });
     checkOver();
     return res;
+  }
+  /* ---- return fire and overwatch: happen by themselves, nothing to command ---- */
+  function canReact(u) {
+    return u.alive && !u.offboard && !u.ty.truck && !u.ty.indirect && u.ammo > 0 && (u.ty.at > 0 || u.ty.sa > 1) && u.react < (u.ty.missile ? 1 : REACTS)
+      && morState(u) !== 'broken' && T(u.r, u.c).kind !== 'river' && !G.over;
+  }
+  function canReturn(tgt, att) {               // a surviving target that can see its attacker shoots back
+    if (!canReact(tgt) || att.ty.indirect || !att.alive || !sees(tgt, att)) return false;
+    const o = odds(tgt, att, null, 'return'); return !!o && o.ev >= 0.08;
+  }
+  function wouldReturn(att, tgt) {             // for the attack card: what the reply would look like if the target survives untouched
+    const ft = att.firedTurn; att.firedTurn = G.turn;
+    const o = canReact(tgt) && !att.ty.indirect && sees(tgt, att) ? odds(tgt, att, null, 'return') : null;
+    att.firedTurn = ft; return o && o.ev >= 0.08 ? o : null;
+  }
+  const onWatch = (u) => !u.fired && !u.rested && u.alive && !u.ty.truck && !u.ty.indirect && u.ammo > 0 && (u.ty.at > 0 || u.ty.sa > 1) && morState(u) !== 'broken';
+  function stepTo(u, path, i) { const h = path[i]; u.face = angleTo(path[i - 1], h); u.r = h.r; u.c = h.c; u.dug = false; }
+  function watchers(mover) {                   // enemies of the mover that fire as it drives into view: they did not shoot or rest in their own turn
+    const out = [];
+    for (const u of alive(enemyOf(mover.side))) {
+      if (u.fired || u.rested || !canReact(u) || dist(u, mover) > u.ty.range || !sees(u, mover)) continue;
+      const o = odds(u, mover, null, 'over');
+      if (o && o.p >= 0.3 && o.ev >= 0.3) out.push({ u, ev: o.ev });     // holds fire on poor shots
+    }
+    return out.sort((a, b) => b.ev - a.ev).slice(0, 2).map((x) => x.u);
+  }
+  /* drive a path hex by hex; at the first hex where someone has a good shot, they take it. -> the hexes where fire came in (for the page) */
+  function advance(u, path, onFire) {
+    let end = path.length - 1, shotAt = 0;
+    for (let i = 1; i <= end; i++) {
+      const h = path[i], occ = unitAt(h.r, h.c);
+      if (occ && occ !== u) continue;                                   // only passing through a friend's hex
+      u.face = angleTo(path[i - 1], h); u.r = h.r; u.c = h.c; u.dug = false;
+      if (shotAt >= 3) continue;
+      const ws = watchers(u); if (!ws.length) continue;
+      const step = { i, shots: [] };
+      for (const w of ws) { if (!u.alive || shotAt >= 3) break; const res = attack(w, u, 'over'); if (res) { step.shots.push(res); shotAt++; } }
+      if (onFire && step.shots.length) onFire(step);
+      if (!u.alive || morState(u) === 'broken') { end = i; break; }     // knocked out, or the crews lose their nerve and stop here
+    }
+    return end;
   }
   /* smoke: artillery and mortars carry 2 smoke missions; a screen covers 7 hexes until the end of the next turn */
   function canSmoke(u) { return !!(u.alive && u.ty.smoke && u.smokeLeft > 0 && !u.done && !u.fired && T(u.r, u.c).kind !== 'river'); }
@@ -7050,6 +8396,7 @@ function makeRules(HX, TERR, opts = {}) {
     return hexes;
   }
   function moveUnit(u, r, c) {
+    if (u.r !== r || u.c !== c) u.face = angleTo(u, { r, c });
     u.r = r; u.c = c; u.moved = true; u.dug = false;
     if (!canAttack(u)) u.done = true;
     if (G.exit && u.side === 'SU' && G.exit.has(K(r, c))) { u.offboard = true; u.escaped = true; u.done = true; G.escaped++; checkOver(); }
@@ -7064,7 +8411,7 @@ function makeRules(HX, TERR, opts = {}) {
     u.mor = Math.min(MOR_MAX, u.mor + 4);
     const tr = u.ammo < u.ty.ammo ? supplyFor(u) : null;
     if (tr) { u.ammo = Math.min(u.ty.ammo, u.ammo + 3); tr.loads--; }
-    u.done = true; return true;
+    u.done = true; u.rested = true; return true;
   }
 
   /* ---- objectives and points ---- */
@@ -7110,10 +8457,11 @@ function makeRules(HX, TERR, opts = {}) {
   /* ---- turns ---- */
   function startSide(side) {
     G.side = side;
+    for (const u of G.units) if (u.side !== side) u.react = 0;      // the other side can shoot back and fire on overwatch again
     G.resupply = []; G.rallied = [];
     const kn = known(side);
     for (const u of alive(side)) {
-      u.moved = false; u.fired = false; u.done = false;
+      u.moved = false; u.fired = false; u.done = false; u.rested = false;
       const was = morState(u);
       let up = 1 + (inCommand(u) ? 1 : 0) + (u.dug ? 1 : 0) + (kn.some((k) => dist(k, u) <= 3) ? 0 : 1);
       u.mor = Math.min(MOR_MAX, u.mor + up);
@@ -7125,6 +8473,7 @@ function makeRules(HX, TERR, opts = {}) {
   }
   function endSide() {                      // returns what happened at the change of side
     remember(G.side); remember(enemyOf(G.side));
+    faceEnemies(G.side);
     updateObjectives();
     const ev = [];
     if (G.side === 'SU') {
@@ -7166,9 +8515,9 @@ function makeRules(HX, TERR, opts = {}) {
   function known(side) { return [...G.mem[side].values()].filter((m) => m.u.alive && !m.u.offboard).map((m) => ({ r: m.r, c: m.c, u: m.u })); }
   function expDamage(att, tgt, fromHex) {
     const o = odds(att, tgt, fromHex); if (!o) return 0;
-    const ev = o.p * o.dmg;
+    const ev = o.ev * 3 / tgt.ty.n;                             // on the old 3-point scale, so the weights below still fit
     const prize = tgt.ty.truck || tgt.ty.hq ? 1.5 : 1;          // trucks and command posts are worth going after
-    return (ev + (o.dmg >= tgt.hp ? o.p * tgt.ty.value * 0.15 * AIW.kill : 0) + o.p * 0.3) * prize;
+    return (ev + (o.ev >= tgt.hp * 0.6 ? Math.min(1, o.ev / tgt.hp) * o.p * tgt.ty.value * 0.15 * AIW.kill : 0) + o.p * 0.3) * prize;
   }
   function threatAt(u, h, kn) {               // how much the known enemies could hurt u standing at h
     let s = 0; const t = T(h.r, h.c);
@@ -7292,8 +8641,10 @@ function makeRules(HX, TERR, opts = {}) {
       remember(side);
       for (const a of planUnit(u)) {
         if (!u.alive || u.offboard) break;
-        if (a.kind === 'move') moveUnit(u, a.r, a.c);
-        else if (a.kind === 'fire') { if (a.t.alive && !a.t.offboard) attack(u, a.t); }
+        if (a.kind === 'move') {
+          const end = advance(u, a.path); if (!u.alive) break;
+          const h = a.path[end]; moveUnit(u, h.r, h.c); if (end < a.path.length - 1) u.done = true;
+        } else if (a.kind === 'fire') { if (a.t.alive && !a.t.offboard) { attack(u, a.t); if (canReturn(a.t, u)) attack(a.t, u, 'return'); } }
         else if (a.kind === 'smoke') fireSmoke(u, a);
         else if (a.kind === 'dig') digIn(u);
         else if (a.kind === 'rest') rest(u);
@@ -7302,7 +8653,7 @@ function makeRules(HX, TERR, opts = {}) {
     }
   }
 
-  return { G, CLASSES, TYPES, HP, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, pathTo, odds, attack, moveUnit, canAttack, canDig, digIn, canRest, rest,
+  return { G, CLASSES, TYPES, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
     canSmoke, smokeTargetsOk, fireSmoke, addUnit, alive, unitAt, updateObjectives, score, startSide, endSide, planUnit, aiUnits, aiTurnHeadless, enemyOf, covered,
     groundLos, setRandom: (f) => { rnd = f; } };
 }
@@ -7424,11 +8775,71 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random) {
       R.addUnit(type, 'SU', t.r, t.c, { call: R.TYPES[type].short });
     }
   }
+  // platoon names: 1st Tanks, 2nd Tanks, 1st Scouts ...
+  const cnt = {}, NAME = { tank: 'Tanks', scout: 'Scouts', at: 'TOWs', inf: 'Rifles', arty: 'Mortars', supply: 'Trucks', hq: 'HQ' }, TH = ['', '1st ', '2nd ', '3rd ', '4th ', '5th ', '6th '];
+  const tot = {}; for (const u of G.units) if (u.side === 'US') tot[u.ty.cls] = (tot[u.ty.cls] || 0) + 1;
+  for (const u of G.units) if (u.side === 'US') { const c = u.ty.cls; cnt[c] = (cnt[c] || 0) + 1; u.call = (tot[c] > 1 ? TH[cnt[c]] || cnt[c] + 'th ' : '') + NAME[c]; }
   R.startSide('US');
 }
 function R_TERR_VALUES(R) { const out = []; for (let r = -25; r <= 25; r++) for (let c = -20; c <= 20; c++) { const t = R.T(r, c); if (t) out.push(t); } return out; }
 if (typeof NEON_MISSIONS !== 'undefined') MISSIONS.push(...NEON_MISSIONS);   // missions 4-6, designed by Neon (neon/missions.js)
 const MISSION_1 = MISSIONS[0];
+
+/* ============================================================
+   SOUND: real gun recordings (CC0, see ASSET_CREDITS.md) and radio calls, played with Web Audio.
+   Far shots are quieter, duller, arrive a little late and come from the right side of the screen.
+   Starts on the first tap (iPhone rule). The Sound button turns everything off.
+   ============================================================ */
+const SND = (() => {
+  const SET = { tank: ['tank1', 'tank2', 'tank3'], autocannon: ['auto1', 'mg1'], missile: ['missile1'], mortar: ['mortar1'], howitzer: ['how1'], kill: ['kill1', 'kill2'], miss: ['miss1', 'miss2'], hit: ['hit1', 'hit2', 'hit3'] };
+  const VOL = { tank: 0.95, autocannon: 0.6, missile: 0.7, mortar: 0.75, howitzer: 0.9, kill: 1.0, miss: 0.55, hit: 0.5 };
+  const RADIO = { contact: 3, kill: 3, lost: 2, lostAll: 1, move: 3, fallback: 1, wave: 1, smoke: 1, turn: 1 };
+  const LOOPS = ['drive', 'engine', 'rain', 'birds'];
+  let ctx = null, out = null, on = true, voiceUntil = 0; const buf = {}, loops = {}, lastRadio = {}, played = { fx: 0, radio: 0 };
+  try { on = localStorage.getItem('af-snd') !== '0'; } catch (e) {}
+  async function load(n) { try { const r = await fetch('./assets/snd/' + n + '.mp3'); buf[n] = await ctx.decodeAudioData(await r.arrayBuffer()); } catch (e) {} }
+  function start() {
+    if (ctx) { if (ctx.state !== 'running') ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}      // play even with the ring switch on silent; the Sound button is the off switch
+    ctx = new AC(); const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.release.value = 0.22;
+    out = ctx.createGain(); out.gain.value = on ? 0.9 : 0; out.connect(comp); comp.connect(ctx.destination);
+    for (const n of [...new Set(Object.values(SET).flat())]) load(n);
+    for (const [k, c] of Object.entries(RADIO)) for (let i = 1; i <= c; i++) load('r_' + k + i);
+    for (const n of LOOPS) load(n).then(() => { const b = buf[n]; if (!b) return; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = true; s.loopStart = 0.05; s.loopEnd = b.duration - 0.06; g.gain.value = 0; s.connect(g); g.connect(out); s.start(); loops[n] = g; });
+  }
+  addEventListener('pointerup', start); addEventListener('touchend', start); addEventListener('click', start);
+  document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume(); });
+  const p = new THREE.Vector3();
+  function play(name, x, z, vol, rate) {
+    if (!ctx || !on || !buf[name] || ctx.state !== 'running') return;
+    const y = height(x, z), d = camera.position.distanceTo(p.set(x, y, z)); p.project(camera);
+    const s = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter(); s.buffer = buf[name]; s.playbackRate.value = rate;
+    f.type = 'lowpass'; f.frequency.value = Math.max(700, 16000 * Math.exp(-d / 95));
+    g.gain.value = vol / (1 + Math.pow(d / 70, 1.5)); s.connect(f); f.connect(g);
+    if (ctx.createStereoPanner) { const pn = ctx.createStereoPanner(); pn.pan.value = Math.max(-0.8, Math.min(0.8, p.x * 0.7)); g.connect(pn); pn.connect(out); } else g.connect(out);
+    s.start(ctx.currentTime + Math.min(0.3, d / 700)); played.fx++;
+  }
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  return {
+    gun(kind, x, z, v = 1) { const k = SET[kind] ? kind : 'autocannon'; play(pick(SET[k]), x, z, VOL[k] * v * (0.85 + Math.random() * 0.15), 0.92 + Math.random() * 0.16); },
+    boom(kind, x, z) { play(pick(SET[kind]), x, z, VOL[kind], (kind === 'kill' ? 0.82 : 0.92) + Math.random() * 0.14); if (kind === 'hit') play(pick(SET.miss), x, z, 0.25, 1.15); },
+    radio(k) {                                 // one voice at a time, and the same call not too often
+      if (!ctx || !on || ctx.state !== 'running') return; const t = ctx.currentTime, b = buf['r_' + k + (1 + Math.floor(Math.random() * RADIO[k]))];
+      if (!b || t < voiceUntil || t < (lastRadio[k] || -99) + (k === 'move' ? 14 : 8)) return;
+      const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; g.gain.value = 0.55; s.connect(g); g.connect(out); s.start(t + 0.15); voiceUntil = t + b.duration + 1.2; lastRadio[k] = t; played.radio++;
+    },
+    drive() {},
+    tick() {                                   // engines while anything you can see drives, weather all the time
+      if (!ctx) return; let near = 0;
+      for (const v of vis.values()) if (v.path && v.group.visible) near = Math.max(near, 1 / (1 + Math.pow(camera.position.distanceTo(v.group.position) / 60, 1.6)));
+      const w = { drive: near * 0.75, engine: near * 0.6, rain: U.uRainy.value * 0.5, birds: (1 - U.uRainy.value) * 0.28 }, t = ctx.currentTime;
+      for (const n of LOOPS) if (loops[n] && Math.abs((loops[n].want ?? -1) - w[n]) > 0.01) { loops[n].want = w[n]; loops[n].gain.setTargetAtTime(w[n], t, w[n] > 0.01 ? 0.18 : 0.35); }
+    },
+    toggle() { on = !on; try { localStorage.setItem('af-snd', on ? '1' : '0'); } catch (e) {} start(); if (out) out.gain.value = on ? 0.9 : 0; return on; },
+    get on() { return on; }, stats: () => ({ state: ctx && ctx.state, loaded: Object.keys(buf).length, ...played }),
+  };
+})();
 
 /* ============================================================
    16. GAME LAYER: mission menu, three missions, units, fog of war, the four commands (+ smoke for mortars),
@@ -7516,7 +8927,7 @@ function buildModel(type, side) {           // -> { hull, turret|null }
   const key = type + side;
   if (!MODEL_CACHE.has(key)) MODEL_CACHE.set(key, NEON_VEH.buildModelGeo(THREE, Kit, type, side, PAL));   // Neon's vehicle set (neon/vehicles.js); the old buildModelGeo stays as a fallback
   const c = MODEL_CACHE.get(key);
-  if (c.hi === undefined) { c.hi = NEON_VEH_HI.buildModelGeoHi(THREE, Kit, type, side, PAL); for (const g of c.hi ? [c.hi.hull, c.hi.turret] : []) if (g && !g.attributes.aCamo) g.setAttribute('aCamo', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); }
+  if (c.hi === undefined) { c.hi = NEON_VEH_HI.buildModelGeoHi(THREE, Kit, type, side, PAL) || NEON_VEH_HI2.buildModelGeoHi2(THREE, Kit, type, side, PAL); for (const g of c.hi ? [c.hi.hull, c.hi.turret] : []) if (g && !g.attributes.aCamo) g.setAttribute('aCamo', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); }
   const hull = new THREE.Mesh(c.hull, UMV); hull.userData.lod = c; hull.castShadow = hull.receiveShadow = true;
   let turret = null;
   if (c.turret) { turret = new THREE.Mesh(c.turret, UMV); turret.castShadow = turret.receiveShadow = true; turret.position.set(c.tX, c.tY, 0); }
@@ -7555,7 +8966,7 @@ function buildModelGeo(type, side) {
     H.box(2.7, 0.3, 1.1, p.hull, -0.05, 0.5, 0); H.box(0.7, 0.18, 1.1, p.hull, 1.45, 0.5, 0, 0, 0, -0.5);
     H.box(0.08, 0.1, 1.0, p.dark, 1.62, 0.66, 0, 0, 0, -0.6);                                                          // splash guard
     if (type === 't72') { H.box(2.4, 0.22, 0.05, p.dark, 0.1, 0.42, 0.8); H.box(2.4, 0.22, 0.05, p.dark, 0.1, 0.42, -0.8); }   // rubber skirts
-    else for (let i = 0; i < 4; i++) { H.box(0.45, 0.24, 0.05, p.dark, 0.9 - i * 0.55, 0.45, 0.8, 0.25, 0, 0); H.box(0.45, 0.24, 0.05, p.dark, 0.9 - i * 0.55, 0.45, -0.8, -0.25, 0, 0); }  // gill armour
+    else for (let i = 0; i < 4; i++) { H.box(0.45, 0.24, 0.05, p.dark, 0.9 - i * 0.55, 0.45, 0.8, 0.25, 0, 0); H.box(0.45, 0.24, 0.05, p.dark, 0.9 - i * 0.55, 0.45, -0.8, -0.25, 0, 0); }  // gill armor
     H.cyl(0.17, 0.17, 0.62, p.dark, -1.5, 0.68, 0.3, Math.PI / 2, 0, 0); H.cyl(0.17, 0.17, 0.62, p.dark, -1.5, 0.68, -0.3, Math.PI / 2, 0, 0);   // fuel drums
     tX = 0.1; tY = 0.66;
     Tt.dome(0.66, 0.55, 0.95, p.hull, 0, 0, 0);                                                                         // low round turret
@@ -7643,7 +9054,7 @@ const bermMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, rough
 /* ---- badges: short name, side colour, health pips and status marks ---- */
 function drawBadge(cv, u) {                  // NATO map symbol (Neon, neon/nato.js) + short name; the SVG loads async
   const ms = u.alive ? R.morState(u) : 'steady';
-  const svg = NEON_NATO.natoSymbol(u.type, u.side, { health: u.hp, morale: ms, ammo: u.ty.truck ? Math.ceil(u.loads / 2) : u.ammo, ammoMax: u.ty.truck ? 6 : Math.max(1, u.ty.ammo), width: 146, height: 112 });
+  const svg = NEON_NATO.natoSymbol(u.type, u.side, { health: u.hp, healthMax: u.ty.n, morale: ms, ammo: u.ty.truck ? Math.ceil(u.loads / 2) : u.ammo, ammoMax: u.ty.truck ? 6 : Math.max(1, u.ty.ammo), width: 146, height: 112 });
   const img = new Image(), token = (cv._tok = (cv._tok || 0) + 1);
   img.onload = () => {
     if (token !== cv._tok) return;
@@ -7660,38 +9071,121 @@ function drawBadge(cv, u) {                  // NATO map symbol (Neon, neon/nato
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 const SQUAD_CACHE = new Map();
+/* a squad of Neon's soldiers (neon/infantry_hi.js) in a loose line in front of the carriers */
+function squadGeo(side, pose) {
+  const P = pose === 'dug' ? [['rifle', 'prone'], ['mg', 'prone'], ['rifle', 'prone'], ['at', 'kneel'], ['leader', 'kneel'], ['rifle', 'prone'], ['mg', 'prone'], ['rifle', 'prone']]
+    : [['rifle', 'kneel'], ['mg', 'prone'], ['rifle', 'stand'], ['at', 'kneel'], ['leader', 'stand'], ['rifle', 'run'], ['mg', 'kneel'], ['rifle', 'kneel']];
+  const gs = P.map(([role, ps], i) => { const g = NEON_INF_HI.buildSoldierGeo(THREE, side, role, ps, i * 7 + 3), n = g.index ? g.toNonIndexed() : g; n.rotateY((hash2(i, 5) - 0.5) * 0.7); n.translate(3.3 + (hash2(i, 9) - 0.5) * 1.5 - (role === 'leader' ? 0.9 : 0), 0, (i - 3.5) * 0.92 + (hash2(i, 3) - 0.5) * 0.4); return n; });
+  const out = new THREE.BufferGeometry();
+  for (const k of ['position', 'normal', 'color']) { const F = new Float32Array(gs.reduce((s, g) => s + g.attributes[k].array.length, 0)); let o = 0; for (const g of gs) { F.set(g.attributes[k].array, o); o += g.attributes[k].array.length; } out.setAttribute(k, new THREE.BufferAttribute(F, 3)); }
+  out.setAttribute('aCamo', new THREE.BufferAttribute(new Float32Array(out.attributes.position.count), 1)); return out;
+}
 const vis = new Map();                       // unit id -> what is drawn
 const V = (u) => vis.get(u.id);
+/* PLATOONS: every unit is 1-4 vehicles. v.mem = the running ones, each with its own place, so losses burn where they stopped.
+   Standing: a loose wedge. Driving: one behind the other along the path, so they stay on roads and bridges. */
+const MEM_S = 0.62, MEM_GAP = 2.9;
+const FORM = { 1: [[0, 0]], 2: [[1.0, -2.1], [-1.0, 2.1]], 3: [[2.0, 0], [-1.3, -2.9], [-1.3, 2.9]], 4: [[2.3, -1.4], [0.9, 1.6], [-1.3, -3.5], [-2.4, 3.6]] };
 function makeVis(u) {
   const su = u.side === 'SU';
-  const group = new THREE.Group(), body = new THREE.Group(), m = buildModel(u.ty.body, u.side);
-  body.add(m.hull); if (m.turret) body.add(m.turret); group.add(body);
-  const berm = new THREE.Mesh(bermGeo, bermMat); berm.receiveShadow = true; berm.position.y = 0.12; berm.visible = false; group.add(berm);
+  const group = new THREE.Group(), body = new THREE.Group(), mem = [];
+  group.add(body);
+  for (let i = 0; i < u.hp; i++) {
+    const m = buildModel(u.ty.body, u.side), g = new THREE.Group(), k = 1.3 * (u.ty.n === 1 ? 0.8 : MEM_S); g.rotation.order = 'YXZ'; g.scale.setScalar(k);
+    g.add(m.hull); if (m.turret) g.add(m.turret); body.add(g);
+    mem.push({ g, hull: m.hull, turret: m.turret, ox: 0, oz: 0, yaw: 0, kick: 0, jx: (Math.random() - 0.5) * 0.7, jz: (Math.random() - 0.5) * 0.7 });
+  }
+  const berm = new THREE.Mesh(new THREE.BufferGeometry(), bermMat); berm.receiveShadow = true; berm.visible = false; berm.matrixAutoUpdate = false; scene.add(berm);
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 112;
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-  sp.renderOrder = 20; group.add(sp); group.scale.setScalar(1.3);
+  sp.renderOrder = 20; group.add(sp);
   scene.add(group);
   const c = HX.hexCenter(u.r, u.c);
-  const v = { u, group, body, hull: m.hull, turret: m.turret, berm, sp, cv, tex, key: '', x: c.x, z: c.z, yaw: su ? Math.PI / 2 : -Math.PI / 2, tYaw: 0, tYawGoal: 0, path: null, wreck: false, shake: 0 };
+  const v = { u, group, body, mem, hasTurret: !!(mem[0] && mem[0].turret), berm, sp, cv, tex, key: '', x: c.x, z: c.z, yaw: u.face, fYaw: u.face, tYaw: 0, tYawGoal: 0, path: null, wreck: false, shake: 0 };
   vis.set(u.id, v); return v;
 }
+/* where vehicle i of n stands when the platoon has stopped, as an offset from the middle of the hex */
+function slotAt(v, i, n) {
+  const t = terrAt(v.u.r, v.u.c);
+  if (t && (t.kind === 'bridge' || t.kind === 'river')) return [0, ((n - 1) / 2 - i) * 2.3 * (Math.sin(v.fYaw) < 0 ? -1 : 1)];      // on the bridge: nose to tail
+  const m = v.mem[i], f = FORM[n][i], c = Math.cos(v.fYaw), s = Math.sin(v.fYaw);
+  let x = f[0] * c - f[1] * s + m.jx, z = f[0] * s + f[1] * c + m.jz;
+  for (let k = 0; k < 4 && (nearLot(v.x + x, v.z + z, 0.35) || riverDist(v.x + x, v.z + z) < 2.6); k++) { x *= 0.7; z *= 0.7; }              // not inside a house, not in the river
+  return [x, z];
+}
+function pathAt(P, d) {                       // point and direction d units along the drive (negative = still behind the start)
+  const pts = P.pts; let k = 0;
+  if (d <= 0) { const a = pts[0], b = pts[1] || a, L = Math.hypot(b.x - a.x, b.z - a.z) || 1; return [a.x + (b.x - a.x) / L * d, a.z + (b.z - a.z) / L * d, Math.atan2(b.z - a.z, b.x - a.x)]; }
+  for (; k < pts.length - 1; k++) { const a = pts[k], b = pts[k + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || 1e-6; if (d <= L) return [a.x + (b.x - a.x) * d / L, a.z + (b.z - a.z) * d / L, Math.atan2(b.z - a.z, b.x - a.x)]; d -= L; }
+  const a = pts[Math.max(0, pts.length - 2)], b = pts[pts.length - 1]; return [b.x, b.z, Math.atan2(b.z - a.z, b.x - a.x)];
+}
+const turnTo = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 function placeVis(v) {
-  const y = height(v.x, v.z), f = 1.3;
-  const hf = height(v.x + Math.cos(v.yaw) * f, v.z + Math.sin(v.yaw) * f), hb = height(v.x - Math.cos(v.yaw) * f, v.z - Math.sin(v.yaw) * f);
-  const t = terrAt(v.u.r, v.u.c), swim = t && t.kind === 'river' && !v.path;
-  const dug = v.u.dug && !v.path && v.u.alive;
-  v.group.position.set(v.x, swim ? waterY(v.x) - 0.35 : y, v.z);
-  v.body.position.y = dug ? -0.32 : 0;
-  v.berm.visible = dug && !(t && (t.kind === 'bridge' || t.kind === 'village'));      // on a bridge or between houses there is no earth to pile up; the badge still says DUG
-  if (v.u.ty.inf) {                                  // Neon's infantry squad (neon/infantry.js): out in front when the unit stands, mounted while it drives
-    const pose = dug ? 'dug' : 'fire', key = v.u.side + pose;
-    if (!SQUAD_CACHE.has(key)) SQUAD_CACHE.set(key, NEON_INF.buildSquadGeo(THREE, v.u.side, pose));
-    if (!v.squad) { v.squad = new THREE.Mesh(SQUAD_CACHE.get(key), UMV); v.squad.castShadow = true; v.squad.scale.setScalar(1.3); v.group.add(v.squad); }
-    v.squad.geometry = SQUAD_CACHE.get(key);
-    v.squad.visible = v.u.alive && !v.path && !swim;
+  const y = height(v.x, v.z), t = terrAt(v.u.r, v.u.c), swim = t && t.kind === 'river' && !v.path, dug = v.u.dug && !v.path && v.u.alive, P = v.path, n = v.mem.length;
+  const gy = swim ? waterY(v.x) - 0.25 : y;
+  v.group.position.set(v.x, gy, v.z);
+  for (let i = 0; i < n; i++) {
+    const m = v.mem[i]; let ox, oz, yaw = v.yaw;
+    if (P) {
+      const [px, pz, py] = pathAt(P, P.gone - i * MEM_GAP), a = smooth(0, 7, P.gone), b = smooth(0, 8, P.total - P.gone), e = P.last ? 1 - b : 0;     // peel off into column, close up into formation at the end
+      const s1 = [px - v.x, pz - v.z], s0 = P.from[i] || s1, se = P.last ? slotAt(v, i, n) : s1;
+      ox = s0[0] + P.pts[0].x - v.x; oz = s0[1] + P.pts[0].z - v.z;
+      ox += (s1[0] - ox) * a; oz += (s1[1] - oz) * a; ox += (se[0] - ox) * e; oz += (se[1] - oz) * e;
+      yaw = turnTo(m.yaw, turnTo(py, v.fYaw, e * 0.4), 0.25);
+    } else { [ox, oz] = v.halt ? [m.ox, m.oz] : slotAt(v, i, n); }
+    m.ox = ox; m.oz = oz; m.yaw = yaw;
+    const wx = v.x + ox, wz = v.z + oz, c = Math.cos(yaw) * 0.9, s = Math.sin(yaw) * 0.9;
+    const h = swim ? gy : height(wx, wz), pit = swim ? 0 : Math.atan2(height(wx + c, wz + s) - height(wx - c, wz - s), 1.8), rol = swim ? 0 : Math.atan2(height(wx + s, wz - c) - height(wx - s, wz + c), 1.8);
+    m.g.position.set(ox - Math.cos(yaw) * m.kick * 0.35, h - gy - (dug ? 0.16 : 0), oz - Math.sin(yaw) * m.kick * 0.35);
+    m.g.rotation.set(rol, -yaw, pit + m.kick * 0.07, 'YXZ');
   }
-  v.group.rotation.order = 'YXZ'; v.group.rotation.set(0, -v.yaw, Math.atan2(hf - hb, 2 * f), 'YXZ');
+  v.berm.visible = dug && v.group.visible && !(t && (t.kind === 'bridge' || t.kind === 'village'));      // on a bridge or between houses there is no earth to pile up; the badge still says DUG
+  if (dug) digBerms(v);
+  if (v.u.ty.inf) {                                  // Neon's infantry (neon/infantry.js): out in front when the unit stands, mounted while it drives
+    const pose = dug ? 'dug' : 'fire', key = v.u.side + pose;
+    if (!SQUAD_CACHE.has(key)) SQUAD_CACHE.set(key, squadGeo(v.u.side, pose));
+    if (!v.squad) { v.squad = new THREE.Mesh(SQUAD_CACHE.get(key), UMV); v.squad.castShadow = true; v.squad.scale.setScalar(0.95); v.body.add(v.squad); }
+    v.squad.geometry = SQUAD_CACHE.get(key); v.squad.rotation.y = -v.yaw;
+    v.squad.visible = v.u.alive && !v.path && !swim && !(t && t.kind === 'bridge');
+  }
+}
+/* one bank of earth per dug-in vehicle, joined into a single shape */
+function digBerms(v) {
+  const key = v.mem.map((m) => m.ox.toFixed(1) + m.oz.toFixed(1) + m.yaw.toFixed(1)).join() + v.x + v.z; if (v.bermKey === key) return; v.bermKey = key;
+  const S0 = 0.86, src = bermGeo.attributes, N = src.position.count, P = new Float32Array(v.mem.length * N * 3), C = new Float32Array(v.mem.length * N * 3), idx = [], ix = bermGeo.index.array;
+  v.mem.forEach((m, q) => { const c = Math.cos(m.yaw), s = Math.sin(m.yaw);
+    for (let i = 0; i < N; i++) { const x = src.position.getX(i) * S0, z = src.position.getZ(i) * S0, wx = v.x + m.ox + x * c - z * s, wz = v.z + m.oz + x * s + z * c, o = (q * N + i) * 3;
+      P[o] = wx; P[o + 1] = height(wx, wz) + 0.03 + src.position.getY(i) * S0; P[o + 2] = wz; C[o] = src.color.getX(i); C[o + 1] = src.color.getY(i); C[o + 2] = src.color.getZ(i); }
+    for (const k of ix) idx.push(q * N + k); });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(idx); g.computeVertexNormals();
+  v.berm.geometry.dispose(); v.berm.geometry = g;
+}
+/* one vehicle is knocked out: it leaves the platoon and burns where it stands */
+function loseVehicle(v, m, quiet) {
+  const i = v.mem.indexOf(m); if (i < 0) return; v.mem.splice(i, 1);
+  v.halt = true;                                  // the others hold their places until the platoon next drives
+  scene.attach(m.g); m.g.visible = true;
+  m.hull.geometry = m.hull.userData.lod ? m.hull.userData.lod.hull : m.hull.geometry; if (m.turret && m.hull.userData.lod) m.turret.geometry = m.hull.userData.lod.turret;
+  m.hull.material = UMW; if (m.turret) { m.turret.material = UMW; m.turret.rotation.z = 0.12; m.turret.rotation.y += 0.5; m.turret.position.y -= 0.05; }
+  m.g.rotation.z += 0.05; m.g.rotation.x += 0.04;
+  if (!quiet) tossTurret(v, m);
+  const p = m.g.position, live = emitters.filter((e) => e.kind === 'wreck'); if (live.length > 9) live[0].until = 0;      // at most ten fires at once
+  emitters.push({ kind: 'wreck', v, fire: NFX.burn({ x: p.x, y: p.y + 0.6, z: p.z }), until: U.uTime.value + 75 });
+  wrecks.push({ m, t: U.uTime.value + 9 });
+  if (v.berm.visible) { v.bermKey = ''; }
+}
+/* old wrecks are joined eight at a time, so a long battle costs the phone no more than a short one */
+const wrecks = []; let grave = null;
+function tickWrecks() {
+  const w = wrecks[0]; if (!w || U.uTime.value < w.t) return; wrecks.shift();
+  w.m.g.updateWorldMatrix(true, true); const parts = [];
+  for (const o of [w.m.hull, w.m.turret]) if (o) { const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); g.applyMatrix4(o.matrixWorld); parts.push(g); }
+  if (!grave || grave.n >= 8) { grave = { n: 0, mesh: new THREE.Mesh(new THREE.BufferGeometry(), UMW) }; grave.mesh.castShadow = grave.mesh.receiveShadow = true; scene.add(grave.mesh); }
+  if (grave.n) parts.unshift(grave.mesh.geometry);
+  const out = new THREE.BufferGeometry();
+  for (const k of ['position', 'normal', 'color']) { const A = parts.map((g) => g.attributes[k].array), L = A.reduce((s, a) => s + a.length, 0), F = new Float32Array(L); let o = 0; for (const a of A) { F.set(a, o); o += a.length; } out.setAttribute(k, new THREE.BufferAttribute(F, 3)); }
+  for (const g of parts) g.dispose(); grave.mesh.geometry = out; out.computeBoundingSphere(); grave.n++; scene.remove(w.m.g);
 }
 function refreshBadge(v) {
   const u = v.u, k = [u.hp, u.dug, u.alive && R.morState(u), u.ammo <= 1, u.loads, u.alive].join();
@@ -7706,10 +9200,10 @@ function refreshFog() {
   seenUS = R.spotted('US');
   for (const v of vis.values()) {
     const u = v.u;
-    if (u.offboard) { v.group.visible = false; continue; }
+    if (u.offboard) { v.group.visible = v.berm.visible = false; continue; }
     const show = u.side === 'US' || seenUS.has(u) || (!u.alive && everSeen.has(u.id)) || v.forceShow;
     if (show && u.alive) everSeen.add(u.id);
-    v.group.visible = show;
+    v.group.visible = show; v.berm.visible = show && u.dug && u.alive && !v.path;
     if (!u.alive && !v.wreck && show) makeWreck(v);
   }
 }
@@ -7741,12 +9235,9 @@ function shot(a, b, kind, side) {             // -> promise that resolves when t
   return NFX.tracer(a, b, kind, side, life / spd());
 }
 const fxKind = (ty) => ty.indirect ? (ty.body === 'gun' ? 'howitzer' : 'mortar') : ty.missile ? 'missile' : ty.cls === 'tank' ? 'tank' : 'autocannon';
-function makeWreck(v) {
-  v.wreck = true; tossTurret(v);
-  v.hull.material = UMW; if (v.turret) { v.turret.material = UMW; v.turret.rotation.z = 0.12; v.turret.rotation.y += 0.5; v.turret.position.y -= 0.05; }
-  v.body.rotation.z = 0.05; v.body.rotation.x = 0.04; v.berm.visible = false;
-  v.sp.visible = false;
-  const p = v.group.position; emitters.push({ kind: 'wreck', v, fire: NFX.burn({ x: p.x, y: p.y + 1, z: p.z }), until: U.uTime.value + 120 });
+function makeWreck(v, quiet) {               // the whole platoon is gone
+  v.wreck = true; v.berm.visible = false; v.sp.visible = false; if (v.squad) v.squad.visible = false;
+  while (v.mem.length) loseVehicle(v, v.mem[0], quiet);
 }
 const smokeVis = new Map();                  // hex key -> emitter
 function refreshSmokeVis() {
@@ -7799,7 +9290,7 @@ function tickFx(dt) {
   for (let i = floats.length - 1; i >= 0; i--) {
     const f = floats[i]; f.t += dt * Math.min(2, spd());
     const p = f.p.clone(); p.y += f.t * 2.2; p.project(camera);
-    f.el.style.transform = `translate(${(p.x * 0.5 + 0.5) * innerWidth}px, ${(-p.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, -100%)`;
+    f.el.style.transform = `translate(${Math.max(80, Math.min(innerWidth - 80, (p.x * 0.5 + 0.5) * innerWidth))}px, ${Math.max(130, (-p.y * 0.5 + 0.5) * innerHeight)}px) translate(-50%, -100%)`;      // never cut off at the edge
     f.el.style.opacity = String(Math.min(1, 2.2 - f.t));
     if (f.t > 2.2 || p.z > 1) { f.el.remove(); floats.splice(i, 1); }
   }
@@ -7897,9 +9388,9 @@ hudCss.textContent = `
 #stats { top:calc(env(safe-area-inset-top,0px) + 58px) !important; left:12px; right:auto !important; text-align:left !important; opacity:.6; }
 #gEnd { position:fixed; right:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); min-height:48px; padding:0 18px; border-radius:24px; border:0; background:var(--accent); color:var(--accent-ink); font:700 15px/1 inherit; font-family:inherit; }
 #gEnd:disabled { opacity:.45; }
-#gUndo, #gCine, #gFast { position:fixed; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); min-height:48px; padding:0 16px; border-radius:24px; border:1px solid var(--panel-edge); background:var(--panel); color:var(--ink); font:700 14px/1 inherit; font-family:inherit; -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
+#gUndo, #gCine, #gSnd, #gFast { position:fixed; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); min-height:48px; padding:0 16px; border-radius:24px; border:1px solid var(--panel-edge); background:var(--panel); color:var(--ink); font:700 14px/1 inherit; font-family:inherit; -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
 #gCine { left:12px; } #gUndo { left:50%; transform:translateX(-50%); display:none; } #gFast { left:12px; display:none; }
-#gFast.on, #gCine.on { background:var(--accent); color:var(--accent-ink); }
+#gFast.on, #gCine.on, #gSnd.on { background:var(--accent); color:var(--accent-ink); }
 #gCard { z-index:5; position:fixed; left:12px; right:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 70px); background:rgba(16,20,22,.8); border:1px solid var(--panel-edge); border-radius:16px; padding:10px 12px 12px; -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); display:none; }
 #gCard .hd { font-size:15px; font-weight:700; } #gCard .hd span { font-weight:500; color:var(--ink-dim); font-size:12px; }
 #gCard .l2 { font-size:12px; color:var(--ink-dim); margin-top:3px; min-height:15px; }
@@ -7934,11 +9425,12 @@ document.head.appendChild(hudCss);
 const neonCss = document.createElement('style'); neonCss.textContent = NEON_HUD_CSS + `
 #gNext { position:fixed; left:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); min-height:48px; padding:0 16px; border-radius:3px; border:2px solid var(--af-olive-dk); background:var(--af-paper-hi); color:var(--af-ink); font:800 14px/1 -apple-system,system-ui,sans-serif; display:none; }
 #gCine { left:12px !important; right:auto !important; bottom:auto !important; top:calc(env(safe-area-inset-top,0px) + 66px) !important; min-height:34px !important; font-size:12px !important; padding:0 12px !important; }
+#gSnd { left:112px !important; right:auto !important; bottom:auto !important; top:calc(env(safe-area-inset-top,0px) + 66px) !important; min-height:34px !important; font-size:12px !important; padding:0 12px !important; }
 #gFast { left:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); }
 #stats { top:calc(env(safe-area-inset-top,0px) + 106px) !important; }`; document.head.appendChild(neonCss);   // Neon's 1985 field-map look (neon/hud.css)
 const mk = (tag, id, html) => { const e = document.createElement(tag); e.id = id; if (html) e.innerHTML = html; document.body.appendChild(e); return e; };
 const gTurn = mk('div', 'gTurn'), gObj = mk('div', 'gObj'), gCard = mk('div', 'gCard'), gEnd = mk('button', 'gEnd', 'End turn'), gBanner = mk('div', 'gBanner'),
-  gFast = mk('button', 'gFast', 'Fast ▸▸'), gUndo = mk('button', 'gUndo', '↶ Undo move'), gNext = mk('button', 'gNext', 'Next unit ▸'), gCine = mk('button', 'gCine', 'Battle cam');
+  gFast = mk('button', 'gFast', 'Fast ▸▸'), gUndo = mk('button', 'gUndo', '↶ Undo move'), gNext = mk('button', 'gNext', 'Next unit ▸'), gCine = mk('button', 'gCine', 'Battle cam'), gSnd = mk('button', 'gSnd', 'Sound');
 tags.length = 0;
 gCard.innerHTML = `<div class="hd"></div><div class="l2"></div><div class="l3"></div>
 <div class="cmds"><button data-c="move">Move</button><button data-c="attack">Attack</button><button data-c="dig">Dig in</button><button data-c="rest">Rest</button></div>
@@ -7948,7 +9440,8 @@ gCard.querySelectorAll('.cmds button').forEach((b) => { cBtn[b.dataset.c] = b; b
 gCard.querySelectorAll('.ammo button').forEach((b) => { fBtn[b.dataset.f] = b; b.addEventListener('click', (e) => { e.stopPropagation(); S.fire = b.dataset.f; S.aim = null; S.smokeAim = null; refreshHighlights(); hud(); }); });
 let fast = false;
 gFast.addEventListener('click', () => { fast = !fast; gFast.classList.toggle('on', fast); });
-gCine.classList.toggle('on', cinema);
+gCine.classList.toggle('on', cinema); gSnd.classList.toggle('on', SND.on);
+gSnd.addEventListener('click', () => gSnd.classList.toggle('on', SND.toggle()));
 gCine.addEventListener('click', () => { cinema = !cinema; gCine.classList.toggle('on', cinema); try { localStorage.setItem('af-cine', cinema ? '1' : '0'); } catch (e) {} });
 gUndo.addEventListener('click', () => doUndo());
 /* Next unit (John, 21 Dec): jump to the next of your units that can still act */
@@ -7964,7 +9457,7 @@ function clock() { const m = (MISSION_LOOK[G.mission ? G.mission.id : S.mId] || 
 function hud() {
   const playing = S.phase === 'player' || S.phase === 'enemy' || S.phase === 'over';
   for (const el of [gTurn, gObj, gEnd]) el.style.display = playing ? '' : 'none';
-  gCine.style.display = S.phase === 'player' && !S.sel && !S.undo ? 'block' : 'none';
+  gCine.style.display = gSnd.style.display = S.phase === 'player' && !S.sel && !S.undo ? 'block' : 'none';
   if (!G) { gCard.style.display = 'none'; gUndo.style.display = 'none'; return; }
   gTurn.innerHTML = `Turn ${Math.min(G.turn, G.maxTurn)} of ${G.maxTurn}<small>${clock()} · ${S.phase === 'enemy' ? 'Soviet move' : 'Your move'} · ${R.DIFF[G.diff].name}</small>`;
   if (G.mission.type === 'destroy') {
@@ -7980,7 +9473,7 @@ function hud() {
   gCard.style.display = 'block';
   const cls = R.CLASSES[u.ty.cls];
   cHd.innerHTML = `${u.call || u.ty.short} · ${u.ty.label} <span>${cls.name}</span>`;
-  const status = [`Health ${u.hp}/${R.HP}`, u.ty.truck ? `Loads ${u.loads}` : `Ammo ${u.ammo}/${u.ty.ammo}`, u.ty.smoke ? `Smoke ${u.smokeLeft}` : null, u.dug ? 'Dug in' : null, u.done ? 'Done this turn' : u.moved ? 'Moved' : null].filter(Boolean).join(' · ');
+  const status = [u.ty.n > 1 ? `${u.hp} of ${u.ty.n} vehicles` : null, u.ty.truck ? `Loads ${u.loads}` : `Ammo ${u.ammo}/${u.ty.ammo}`, u.ty.smoke ? `Smoke ${u.smokeLeft}` : null, u.dug ? 'Dug in' : null, u.side === 'US' && R.onWatch(u) ? (u.done ? 'On overwatch' : null) : u.fired ? 'Fired: no overwatch' : null, u.done ? 'Done this turn' : u.moved ? 'Moved' : null].filter(Boolean).join(' · ');
   const ms = R.morState(u), MW = { steady: 'Steady', shaken: 'Shaken: shoots worse, moves half', broken: 'Broken: falls back, cannot attack' };
   const tg = (cls, t) => `<span class="af-tag ${cls}">${t}</span>`;
   const sup = u.ty.truck ? tg('supply', `Refills units within ${R.SUP_RANGE} hexes`) : u.ty.ammo ? (R.supplyFor(u) ? tg('supply', 'In supply') : tg('nosup', 'Out of supply')) : '';
@@ -8003,12 +9496,16 @@ function hud() {
   let l3 = '';
   if (!mine) l3 = `Enemy unit. Weak to: ${cls.weak.toLowerCase()}.`;
   else if (S.mode === 'attack' && S.fire === 'smoke' && R.canSmoke(u)) l3 = S.smokeAim ? 'Tap the same hex again to drop smoke (hides 7 hexes until the end of next turn).' : 'Tap any hex in range to place a smoke screen.';
-  else if (S.aim) { const o = S.aim.o; l3 = `Hit chance ${Math.round(o.p * 100)}% · ${o.dmg ? o.dmg + ' damage if it hits' : 'only suppresses (too much armour)'} · tap target again to fire<br><span style="color:var(--ink-dim);font-size:11px">${o.why.join(' · ')}</span>`; }
+  else if (S.aim) {
+    const o = S.aim.o, t = S.aim.t, bk = R.wouldReturn(u, t), many = (lo, hi) => lo === hi ? `${lo}` : `${lo} to ${hi}`;
+    const gain = o.hi === 0 ? (o.ev < 0.25 ? 'armor too thick to expect much' : 'may knock one out') : `expect ${many(o.lo, o.hi)} of ${t.hp} knocked out`;
+    l3 = `<b>${o.n > 1 ? `${o.n} shots, ${Math.round(o.p * 100)}% each to hit` : `${Math.round(o.p * 100)}% to hit`}</b>${o.side !== 'front' ? ` · <b style="color:#c0661a">${o.side} armor</b>` : ''} · ${gain} · ${bk ? `they shoot back (${bk.hi ? `could cost you ${many(bk.lo, bk.hi)}` : 'low risk'})` : 'they can\'t shoot back'} · tap again to fire<br><span style="color:var(--ink-dim);font-size:11px">${o.why.join(' · ')}</span>`;
+  }
   else if (S.target) {
     const sh = shotsFrom(u, S.target);
-    const best = sh.filter((x) => x.o).sort((a, b) => b.o.p - a.o.p);
+    const best = sh.filter((x) => x.o).sort((a, b) => b.o.ev - a.o.ev);
     l3 = 'Tap the green hex again to drive there.' + (sh.length
-      ? `<br><span style="font-size:12px">From there: ${u.ty.still ? `in sight of ${sh.length} known enem${sh.length > 1 ? 'ies' : 'y'} (missiles fire next turn)` : best.length ? `a shot at ${best.slice(0, 3).map((x) => `${x.e.ty.short} ${Math.round(x.o.p * 100)}%`).join(', ')}` : `in sight of ${sh.length}, but no shot this turn${R.T(S.target.r, S.target.c).kind === 'river' ? ' (crossing the river)' : ''}`} (red rings).</span>`
+      ? `<br><span style="font-size:12px">From there: ${u.ty.still ? `in sight of ${sh.length} known enem${sh.length > 1 ? 'ies' : 'y'} (missiles fire next turn)` : best.length ? `a shot at ${best.slice(0, 3).map((x) => `${x.e.ty.short} ${Math.round(x.o.p * 100)}%${x.o.side !== 'front' ? ` (${x.o.side})` : ''}`).join(', ')}` : `in sight of ${sh.length}, but no shot this turn${R.T(S.target.r, S.target.c).kind === 'river' ? ' (crossing the river)' : ''}`} (red rings).</span>`
       : '<br><span style="font-size:12px">From there: no known enemy in line of fire.</span>');
   }
   else if (u.done) l3 = 'This unit has finished its turn.';
@@ -8062,64 +9559,111 @@ function dust(v) { for (let i = 0; i < 6; i++) puff(v.x + (Math.random() - 0.5) 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms / spd()));
 function aimTurret(v, x, z) {                // turn the turret (or the whole vehicle when it has none) toward a point
   const face = Math.atan2(z - v.z, x - v.x);
-  if (v.turret) { const rel = face - v.yaw; v.tYawGoal = Math.atan2(Math.sin(rel), Math.cos(rel)); }
+  if (v.hasTurret) { const rel = face - v.yaw; v.tYawGoal = Math.atan2(Math.sin(rel), Math.cos(rel)); }
   else { v.yaw = face; placeVis(v); }
 }
 /* battle camera (John, 21 Dec: "it just stops between the two units"): first look over the shooter's shoulder toward
    the target, then cut to the target as the round flies, so you see both the shot and the hit */
 function battleYaw(a, b) { const y = Math.atan2(a.z - b.z, a.x - b.x); return cam.yaw + Math.atan2(Math.sin(y - cam.yaw), Math.cos(y - cam.yaw)); }
-function camOnShooter(a, b) {
+function camOnShooter(a, b, secs = 0.8) {
   if (!cinema) return null;
   camGoal = null; FXS.cine = true; FXS.focus = a;      // stop the map camera from pulling the view back to the last unit that moved
   const save = { yaw: cam.yaw, pitchOff: cam.pitchOff, dist: cam.dist, tx: cam.tx, tz: cam.tz };
   const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / d, uz = (b.z - a.z) / d, ahead = Math.min(9, d * 0.3);
-  flyTo({ tx: a.x + ux * ahead, tz: a.z + uz * ahead, dist: 17, yaw: clearYaw(a.x, a.z, 17, battleYaw(a, b), [0, 0.22, -0.22, 0.45, -0.45]), pitchOff: 0.0 }, 0.8 / Math.min(2, spd()));
+  flyTo({ tx: a.x + ux * ahead, tz: a.z + uz * ahead, dist: 17, yaw: clearYaw(a.x, a.z, 17, battleYaw(a, b), [0, 0.22, -0.22, 0.45, -0.45]), pitchOff: 0.0 }, secs / Math.min(2, spd()));
   return save;
 }
 function camOnTarget(a, b, dur) {
   FXS.focus = b;
   const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / d, uz = (b.z - a.z) / d;
-  flyTo({ tx: b.x, tz: b.z, dist: 15, yaw: clearYaw(b.x, b.z, 15, battleYaw(a, b), [0.5, -0.5, 0.15, 0.9, -0.9, 1.4, -1.4, 2.1, -2.1]), pitchOff: 0.02 }, dur);
+  const cy = clearYaw(b.x, b.z, 15, battleYaw(a, b), [0.5, -0.5, 0.15, 0.9, -0.9, 1.4, -1.4, 2.1, -2.1]);      // aim a little past the subject, so it sits low in the frame with its smoke above it
+  flyTo({ tx: b.x - Math.cos(cy) * 3.2, tz: b.z - Math.sin(cy) * 3.2, dist: 16, yaw: cy, pitchOff: 0.05 }, dur);
 }
-async function doFire(att, tgt) {
+/* one side's volley: every running vehicle fires, each round lands where it lands, and each vehicle knocked out burns on its own */
+async function volley(att, tgt, react, cine) {
+  const a = V(att), b = V(tgt), kind = fxKind(att.ty), sm = Math.min(2, spd()), base = att.ty.indirect ? 260 : att.ty.missile ? 420 : 210;
+  const targets = b.mem.slice(), guns = a.mem.slice(), res = R.attack(att, tgt, react); if (!res) return null;
+  const face = Math.atan2(b.z - a.z, b.x - a.x), lastKill = res.shots.map((s) => s.kill).lastIndexOf(true); let alive = targets.slice(), cutDone = false;
+  if (res.ambush && a.group.visible) floatText(a.x, height(a.x, a.z) + 4, a.z, 'Ambush!', 'amb');
+  else if (react && a.group.visible) floatText(a.x, height(a.x, a.z) + 4, a.z, react === 'return' ? 'Shooting back' : 'Overwatch!', 'amb');
+  if (react === 'over' && att.side === 'US') SND.radio('contact');
+  const aims = res.shots.map((sh, i) => { const pool = alive.length ? alive : targets, m = sh.kill ? pool[Math.floor(Math.random() * pool.length)] : targets[(i + (sh.hit ? 0 : 1)) % targets.length]; if (sh.kill) alive = alive.filter((q) => q !== m); return m; });
+  const star = aims[lastKill >= 0 ? lastKill : Math.max(0, res.shots.findIndex((q) => q.hit))] || { ox: 0, oz: 0 }, look = { x: b.x + star.ox * 0.85, z: b.z + star.oz * 0.85 };
+  const shots = res.shots.map(async (sh, i) => {
+    await wait(i * base + Math.random() * 110);
+    const g = guns[i % guns.length], gx = a.x + g.ox, gz = a.z + g.oz, gy = height(gx, gz);
+    const m = aims[i];
+    const tx = b.x + m.ox, tz = b.z + m.oz, pa = new THREE.Vector3(gx + Math.cos(face) * 2.0, gy + 0.85, gz + Math.sin(face) * 2.0), pb = new THREE.Vector3(tx, Math.max(height(tx, tz), waterY(tx)) + 0.7, tz);
+    if (!sh.hit) { pb.x += (Math.random() - 0.5) * 6; pb.z += (Math.random() - 0.5) * 6; pb.y = height(pb.x, pb.z) + 0.2; }
+    NFX.setScale(0.6);
+    if (a.group.visible) {
+      if (att.ty.indirect) NFX.muzzle({ x: gx, y: gy + 1.4, z: gz }, { x: Math.cos(face) * 0.3, y: 1, z: Math.sin(face) * 0.3 }, kind);
+      else NFX.muzzle(pa, { x: Math.cos(face), y: 0, z: Math.sin(face) }, kind);
+      if (!att.ty.missile && !att.ty.indirect) { g.kick = 1; }
+    }
+    SND.gun(kind, gx, gz, att.ty.cls === 'tank' ? 1 : 0.7);
+    const fl = shot(pa, pb, kind, att.side);
+    if (cine && !cutDone && i === Math.min(1, res.shots.length - 1)) { cutDone = true; (async () => { await wait(att.ty.indirect ? 450 : 140); camOnTarget(a, look, (att.ty.missile ? 0.9 : 0.5) / sm); })(); }
+    await fl;
+    const pk = pb.clone(); if (cine && sh.kill) { const o = Math.hypot(camera.position.x - pb.x, camera.position.z - pb.z) || 1; pk.x += (camera.position.x - pb.x) / o * 1.4; pk.z += (camera.position.z - pb.z) / o * 1.4; }   // the fireball wraps the near side instead of slicing through the hull
+    NFX.setScale(sh.kill ? 0.58 : 0.6); NFX.impact(pk, sh.kill ? 'kill' : sh.hit ? 'hit' : 'miss'); onImpact(pb, { killed: sh.kill, hit: sh.hit }, b, cine && i === lastKill);
+    SND.boom(sh.kill ? 'kill' : sh.hit ? 'hit' : 'miss', pb.x, pb.z);
+    if (sh.hit && !sh.kill) b.shake = 0.35;
+    if (sh.kill) { everSeen.add(tgt.id); loseVehicle(b, m); refreshBadge(b); }
+  });
+  await Promise.all(shots); NFX.setScale(1);
+  if (res.killed) makeWreck(b);
+  const n0 = targets.length, word = res.killed ? (tgt.ty.n > 1 ? 'Platoon destroyed' : 'Destroyed') : res.dmg ? `${res.dmg} of ${n0} knocked out` : res.hit ? 'Hit, armor held' : n0 && res.shots.length > 1 ? 'All missed' : 'Missed';
+  if (b.group.visible || tgt.side === 'US') floatText(look.x, height(look.x, look.z) + 3.4, look.z, word + (res.dmg && res.side !== 'front' ? ` (${res.side} hit)` : ''), res.killed ? 'kill' : res.hit ? 'hit' : 'miss');
+  refreshBadge(a); refreshBadge(b);
+  if (res.dmg && tgt.side === 'US') SND.radio(res.killed ? 'lostAll' : 'lost'); else if (res.killed && att.side === 'US') SND.radio('kill');
+  if (res.killed && tgt.ty.hq) banner(tgt.side === 'US' ? 'Command post lost' : 'Soviet command post destroyed', tgt.side === 'US' ? 'Every unit of yours is shaken' : 'Their whole force is shaken', 1800);
+  return res;
+}
+/* a firefight: the attacker's volley, then whoever survives and can see the attacker shoots back */
+async function doFire(att, tgt, react) {
   S.busy = true; hud();
-  const a = V(att), b = V(tgt);
+  const a = V(att), b = V(tgt), sm = Math.min(2, spd());
   a.forceShow = true; b.forceShow = true; refreshFog();
   const visible = (att.side === 'US' || seenUS.has(att)) || tgt.side === 'US' || seenUS.has(tgt);
   const save = visible ? camOnShooter(a, b) : null;
-  if (save) a.sp.visible = false;                // the shooter's own badge would fill the over-the-shoulder view
-  if (save) await wait(900);
+  if (save) { a.sp.visible = false; await wait(900); }                // the shooter's own badge would fill the over-the-shoulder view
   aimTurret(a, b.x, b.z);
   await wait(380);
-  const res = R.attack(att, tgt);
-  const face = Math.atan2(b.z - a.z, b.x - a.x);
-  const pa = new THREE.Vector3(a.x + Math.cos(face) * 3.2, height(a.x, a.z) + 1.35, a.z + Math.sin(face) * 3.2);
-  const pb = new THREE.Vector3(b.x, Math.max(height(b.x, b.z), waterY(b.x)) + 1.0, b.z);
-  if (!res.hit) { pb.x += (Math.random() - 0.5) * 7; pb.z += (Math.random() - 0.5) * 7; pb.y = height(pb.x, pb.z) + 0.3; }
-  if (a.group.visible) {
-    if (att.ty.indirect) { const mp = a.group.position.clone(); mp.y += 2; NFX.muzzle(mp, { x: Math.cos(face) * 0.3, y: 1, z: Math.sin(face) * 0.3 }, fxKind(att.ty)); }
-    else NFX.muzzle(pa, { x: Math.cos(face), y: 0, z: Math.sin(face) }, fxKind(att.ty));
-    if (!att.ty.missile && !att.ty.indirect) a.shake = 0.25;
-  }
-  if (res.ambush && a.group.visible) floatText(a.x, height(a.x, a.z) + 4, a.z, 'Ambush!', 'amb');
-  const far = Math.hypot(b.x - a.x, b.z - a.z) > 6;           // close shots already fit in one view
-  if (att.ty.indirect) { await wait(450); if (save) camOnTarget(a, b, 0.5 / Math.min(2, spd())); await shot(pa, pb, fxKind(att.ty), att.side); }
-  else { const fl = shot(pa, pb, fxKind(att.ty), att.side); if (save && far) { await wait(140); camOnTarget(a, b, (att.ty.missile ? 0.9 : 0.5) / Math.min(2, spd())); } await fl; }
-  const pk = pb.clone(); if (save && res.killed) { const o = Math.hypot(camera.position.x - pb.x, camera.position.z - pb.z) || 1; pk.x += (camera.position.x - pb.x) / o * 2; pk.z += (camera.position.z - pb.z) / o * 2; }   // the fireball wraps the near side instead of slicing through the hull
-  NFX.impact(pk, res.killed ? 'kill' : res.hit ? 'hit' : 'miss'); onImpact(pb, res, b, !!save);
-  if (res.hit && b.group.visible) b.shake = 0.4;
-  const txt = res.killed ? 'Destroyed' : res.hit ? (res.dmg ? `-${res.dmg}` : 'Shaken') : 'Miss';
-  if (b.group.visible || tgt.side === 'US') floatText(b.x, height(b.x, b.z) + 4, b.z, txt, res.killed ? 'kill' : res.hit ? 'hit' : 'miss');
-  refreshBadge(a); refreshBadge(b);
-  if (res.killed) { everSeen.add(tgt.id); await wait(120); makeWreck(b); }
-  if (res.killed && tgt.ty.hq) banner(tgt.side === 'US' ? 'Command post lost' : 'Soviet command post destroyed', tgt.side === 'US' ? 'Every unit of yours is shaken' : 'Their whole force is shaken', 1800);
+  const res = await volley(att, tgt, react, !!save);
+  if (res && !react && R.canReturn(tgt, att)) {
+    await wait(save ? (res.dmg ? 1500 : 700) : 300);
+    if (save) { FXS.dofGoal = 0; b.sp.visible = false; camOnShooter(b, a, 0.55); }
+    aimTurret(b, a.x, a.z); await wait(save ? 650 : 320);
+    const back = await volley(tgt, att, 'return', !!save);
+    await wait(save ? (back && back.dmg ? 1700 : 700) : 250);
+  } else await wait(save ? (res && res.dmg ? 2000 : 800) : 300);
+  FXS.dofGoal = 0;
   a.forceShow = false; b.forceShow = false;
   refreshFog();
-  await wait(save ? (res.killed ? 2600 : 900) : 350); FXS.dofGoal = 0;
-  a.sp.visible = true;
-  FXS.cine = false; if (save) { camGoal = null; flyTo(save, 0.9 / Math.min(2, spd())); await wait(500); }
+  a.sp.visible = !a.wreck; b.sp.visible = !b.wreck;
+  FXS.cine = false; if (save) { camGoal = null; flyTo(save, 0.9 / sm); await wait(500); }
   S.busy = false;
   return res;
+}
+/* drive a path hex by hex: enemies who did not fire in their own turn shoot when they get a good view (overwatch).
+   -> the index where the drive really ended */
+async function drive(u, path, show) {
+  const v = V(u); let from = 0, n = 0, end = path.length - 1;
+  const leg = async (i, last) => { if (show) { v.forceShow = true; v.group.visible = true; if (S.phase === 'enemy' || AUTO) glideTo(v.x, v.z); await animateMove(u, path.slice(from, i + 1), last); v.forceShow = false; } else { const e = HX.hexCenter(path[i].r, path[i].c); v.x = e.x; v.z = e.z; v.fYaw = v.yaw = u.face; v.halt = false; } from = i; };
+  for (let i = 1; i <= end; i++) {
+    const occ = R.unitAt(path[i].r, path[i].c); if (occ && occ !== u) continue;
+    R.stepTo(u, path, i);
+    const ws = n < 3 ? R.watchers(u) : []; if (!ws.length) continue;
+    show = true; await leg(i, false); v.halt = true; placeVis(v); refreshFog();
+    for (const w of ws) { if (!u.alive || n >= 3 || G.over) break; n++; await doFire(w, u, 'over'); }
+    S.busy = true;
+    if (!u.alive || R.morState(u) === 'broken') { end = i; break; }
+  }
+  if (!u.alive) return end;
+  if (from < end) await leg(end, true);
+  const h = path[end]; R.moveUnit(u, h.r, h.c); if (end < path.length - 1) { u.done = true; if (u.side === 'US') banner(`${u.call} halted`, 'Hit by overwatch fire: the crews have lost their nerve', 2000); }
+  v.overwatched = n; return end;
 }
 async function doSmoke(u, h) {
   S.busy = true; hud();
@@ -8128,7 +9672,8 @@ async function doSmoke(u, h) {
   const mp = v.group.position.clone(); mp.y += 2;
   if (v.group.visible) NFX.muzzle(mp, { x: 0, y: 1, z: 0 }, 'mortar');
   const pb = new THREE.Vector3(c.x, height(c.x, c.z) + 0.5, c.z);
-  await wait(400); await shot(mp, pb, 'mortar', u.side);
+  if (u.side === 'US') SND.radio('smoke');
+  await wait(400); SND.gun(fxKind(u.ty), v.x, v.z); await shot(mp, pb, 'mortar', u.side);
   NFX.smokeScreen(pb, 7);
   glow(pb, 3, 0xfff2d0, 0.25);
   refreshSmokeVis(); refreshFog(); refreshBadge(v);
@@ -8136,15 +9681,22 @@ async function doSmoke(u, h) {
   await wait(500);
   S.busy = false;
 }
-function animateMove(u, path) {
-  return new Promise((done) => { const v = V(u); v.tYawGoal = 0; v.path = { pts: path.map((p) => HX.hexCenter(p.r, p.c)), i: 0, seg: 0, done }; });
+function animateMove(u, path, last = true) {
+  return new Promise((done) => {
+    const v = V(u), pts = path.map((p) => HX.hexCenter(p.r, p.c)); v.tYawGoal = 0; v.halt = false;
+    let total = 0; for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+    if (pts.length < 2 || total < 0.01) { done(); return; }
+    v.fYaw = Math.atan2(pts[pts.length - 1].z - pts[pts.length - 2].z, pts[pts.length - 1].x - pts[pts.length - 2].x);
+    v.path = { pts, i: 0, seg: 0, gone: 0, total, last, from: v.mem.map((m) => [m.ox, m.oz]), done };
+    SND.drive(v);
+  });
 }
 /* undo: take back your last move, as long as it showed you no new enemy and the unit has not fired */
 function doUndo() {
   const s = S.undo; if (!s || S.busy || S.phase !== 'player') return;
   const u = s.u; if (u.fired) { S.undo = null; hud(); return; }
   Object.assign(u, s.snap);
-  const v = V(u); trackUndo(v); v.x = s.x; v.z = s.z; v.yaw = s.yaw; placeVis(v); refreshBadge(v);
+  const v = V(u); trackUndo(v); v.x = s.x; v.z = s.z; v.yaw = s.yaw; v.fYaw = s.fYaw; v.halt = false; placeVis(v); refreshBadge(v);
   S.undo = null; refreshFog(); select(u);
 }
 
@@ -8196,14 +9748,17 @@ addEventListener('pointerup', (e) => {
 async function playerMove(u, h, path) {
   S.busy = true; S.target = null; setHighlights([]); hud();
   const v = V(u), before = new Set([...seenUS].map((e) => e.id));
-  const snap = { u, x: v.x, z: v.z, yaw: v.yaw, snap: { r: u.r, c: u.c, moved: u.moved, dug: u.dug, done: u.done } };
-  await animateMove(u, path); R.moveUnit(u, h.r, h.c); placeVis(v); refreshBadge(v); refreshFog();   // moving leaves the foxholes behind (John, 21 Dec)
+  const snap = { u, x: v.x, z: v.z, yaw: v.yaw, snap: { r: u.r, c: u.c, moved: u.moved, dug: u.dug, done: u.done, face: u.face } , fYaw: v.fYaw };
+  if (Math.random() < 0.5) SND.radio('move');
+  const end = await drive(u, path, true); if (u.alive) placeVis(v); refreshBadge(v); refreshFog();   // moving leaves the foxholes behind (John, 21 Dec)
   const revealed = [...seenUS].some((e) => !before.has(e.id));
-  S.undo = revealed ? null : snap;
-  if (revealed) banner('Contact!', 'New enemy spotted, so this move cannot be undone');
-  else if (!u.ty.inf) { const o = G.objectives.find((o) => o.owner !== 'US' && o.hexes.some((x) => x.r === h.r && x.c === h.c)); if (o) banner(`${o.name}: bring infantry`, 'Vehicles can block a place but only a rifle squad can take it', 2200); }
+  const hitBy = v.overwatched || !u.alive; v.overwatched = 0;
+  S.undo = revealed || hitBy ? null : snap;
+  if (hitBy) { /* the firefight itself told the story */ }
+  else if (revealed) banner('Contact!', 'New enemy spotted, so this move cannot be undone');
+  else if (!u.ty.inf) { const o = G.objectives.find((o) => o.owner !== 'US' && o.hexes.some((x) => x.r === h.r && x.c === h.c)); if (o) banner(`${o.name}: bring infantry`, 'Vehicles can block a place but only a rifle platoon can take it', 2200); }
   S.busy = false; S.reach = null;
-  select(u.done ? null : u); if (S.sel) S.mode = 'attack';
+  select(u.done || !u.alive ? null : u); if (S.sel) S.mode = 'attack';
   afterAction();
 }
 async function onTap(sx, sy) {
@@ -8257,7 +9812,8 @@ async function endPlayerTurn() {
   if (G.over) return finish();
   gFast.style.display = 'none';
   const arrivals = ev.filter((e) => e.kind === 'arrive').length;
-  banner(`Turn ${G.turn}`, (arrivals ? 'Radio: more Soviet armour reported coming. ' : '') + 'Your move');
+  if (arrivals) SND.radio('wave'); else if (G.turn % 3 === 0) SND.radio('turn');
+  banner(`Turn ${G.turn}`, (arrivals ? 'Radio: more Soviet armor reported coming. ' : '') + 'Your move');
   await sideStart('US');
   if (G.over) return finish();
   S.phase = 'player'; hud(); refreshHighlights();
@@ -8271,10 +9827,11 @@ async function sideStart(side) {
   for (const fb of R.fallBacks(side)) {
     const u = fb.u, v = V(u);
     if (shown(u)) {
-      if (side === 'US') banner(`${u.call || u.ty.short} falls back`, 'Its crew is broken. Rest it or keep it near the HQ to rally', 1600);
+      if (side === 'US') SND.radio('fallback');
+      if (side === 'US') banner(`${u.call || u.ty.short} falls back`, 'Its crews are broken. Rest it or keep it near the HQ to rally', 1600);
       v.forceShow = true; glideTo(v.x, v.z); floatText(v.x, height(v.x, v.z) + 4, v.z, 'Falling back', 'hit');
       await animateMove(u, fb.path); v.forceShow = false;
-    } else { const e = HX.hexCenter(fb.r, fb.c); v.x = e.x; v.z = e.z; }
+    } else { const e = HX.hexCenter(fb.r, fb.c); v.x = e.x; v.z = e.z; v.halt = false; }
     R.applyFallBack(fb); placeVis(v); refreshBadge(v); refreshFog();
   }
   for (const v of vis.values()) refreshBadge(v);
@@ -8292,9 +9849,9 @@ async function runSide(side) {               // the computer plays one side, one
       showMe = side === 'US' || seenUS.has(u);
       if (a.kind === 'move') {
         const endSeen = side === 'US' || R.alive('US').some((m) => R.sees(m, { r: a.r, c: a.c, ty: u.ty, dug: false, firedTurn: 0 }));
-        if (showMe || endSeen) { v.forceShow = true; v.group.visible = true; glideTo(v.x, v.z); await animateMove(u, a.path); v.forceShow = false; }
-        else { const e = HX.hexCenter(a.r, a.c); v.x = e.x; v.z = e.z; }
-        R.moveUnit(u, a.r, a.c); placeVis(v); refreshBadge(v); refreshFog();
+        const end = await drive(u, a.path, showMe || endSeen); v.overwatched = 0; S.busy = false;
+        if (u.alive) placeVis(v); refreshBadge(v); refreshFog();
+        if (!u.alive || end < a.path.length - 1) break;
       } else if (a.kind === 'fire') {
         if (!a.t.alive || a.t.offboard) continue;
         await doFire(u, a.t);
@@ -8372,7 +9929,8 @@ function startGame(mId, diff, showBrief) {
   if (!showBrief || AUTO) { go(); return; }
   const m = modal(`<h2>${M.title}</h2><p>Hof Gap, autumn 1985. ${M.brief}</p>${M.history ? `<p style="font-size:12px;opacity:.8"><b>History.</b> ${M.history.replace(/https?:\/\/\S+/g, '').replace(/Source:\s*$/, '').replace(/\s*Verified place names:[^.]*\./, '').trim()}</p>` : ''}
     <p><b>Tap a unit</b>, then pick a command: <b>Move</b> (white hexes), <b>Attack</b> (red hexes, hit chance shown first), <b>Dig in</b> or <b>Rest</b>. A unit can move and then attack; missiles cannot fire after moving. Mortars can also fire <b>smoke</b>.</p>
-    <p><b>Infantry takes ground.</b> Only a rifle squad (INF) can capture a place; tanks and other vehicles can only stop the enemy from taking it. A squad that did not drive this turn is on foot: harder to hit, and its Dragon missiles hit tanks hard within 2 hexes.</p>
+    <p><b>Infantry takes ground.</b> Only a rifle platoon (INF) can capture a place; tanks and other vehicles can only stop the enemy from taking it. A platoon that did not drive this turn is on foot: harder to hit, and its Dragon missiles hit tanks hard within 2 hexes.</p>
+    <p><b>Each unit is a platoon.</b> Every vehicle in it fires, so losses cost you guns. The target <b>shoots back</b> if it survives and can see you. Units that don't fire stay on <b>overwatch</b> and shoot at enemies who drive into view. Hits on the <b>side or rear</b> do far more damage.</p>
     <p>You only see enemies your units can see. <b>Press and hold</b> one of your units to see what it can see. A hidden unit that has not moved gets an <b>ambush</b> bonus.</p>
     <button class="go">Start</button>`);
   m.querySelector('.go').addEventListener('click', () => { m.remove(); go(); });
@@ -8418,7 +9976,7 @@ function trackMark(v) {          // two strips behind a moving vehicle
   const d = Math.hypot(x - L.x, z - L.z); if (d < 0.8) return;
   if (d > 6) { v.trkLast = { x, z, yaw: v.yaw, l: 0 }; return; }
   if (riverDist(x, z) > 1.5) {
-    const onRoad = roadDistAt(x, z) < 0.5, half = 0.62, w = 0.20, str = onRoad ? 0.25 : v.u.ty.truck ? 0.45 : 0.85;
+    const onRoad = roadDistAt(x, z) < 0.5, half = 0.44, w = 0.13, str = onRoad ? 0.25 : v.u.ty.truck ? 0.45 : 0.85;
     for (const s of [-1, 1]) { const q = TRK.n++ % TRK.quads; let k = q * 4;
       for (const [px, pz, yaw, l] of [[L.x, L.z, L.yaw, L.l], [x, z, v.yaw, L.l + d]]) for (const e of [-1, 1]) { const o = s * half + e * w, ax = px - Math.sin(yaw) * o, az = pz + Math.cos(yaw) * o;
         TRK.P.setXYZ(k, ax, height(ax, az) + 0.07, az); TRK.T.setXY(k, e * 0.5 + 0.5, l); TRK.D.setXYZW(k, 0, str, 0, 0); k++; }
@@ -8430,14 +9988,14 @@ function trackUndo(v) { if (v.trkFrom === undefined) return; for (let n = v.trkF
 function onImpact(p, res, tgt, cine) {
   U.uGnd.value.set(p.x, height(p.x, p.z), p.z);
   const dry = riverDist(p.x, p.z) > 1.6;
-  if (res.killed) { if (dry) crater(p.x, p.z, 3.4, 2); FXS.shake = cine ? 0.55 : 0.2; FXS.flash = cine ? 1 : 0.12; if (cine) { FXS.slowUntil = performance.now() + 1250 / Math.min(2, spd()); FXS.dofGoal = 0.85; } }
+  if (res.killed) { if (dry) crater(p.x, p.z, 2.4, 2); FXS.shake = cine ? 0.55 : 0.2; FXS.flash = cine ? 1 : 0.12; if (cine) { FXS.slowUntil = performance.now() + 1250 / Math.min(2, spd()); FXS.dofGoal = 0.85; } }
   else if (!res.hit) { if (dry) crater(p.x, p.z, 1.5 + Math.random() * 0.5, 1); FXS.shake = 0.18; }
   else FXS.shake = 0.28;
 }
 const BLOWS = { T72: 1, T64: 1 };      // autoloader tanks carry their rounds under the crew: a hit often throws the turret clear
-function tossTurret(v) {
-  if (!BLOWS[v.u.type] || !v.turret || Math.random() > 0.65) return;
-  const a = Math.random() * Math.PI * 2, t = v.turret;
+function tossTurret(v, m) {
+  if (!BLOWS[v.u.type] || !m.turret || Math.random() > 0.65) return;
+  const a = Math.random() * Math.PI * 2, t = m.turret;
   FXS.tosses.push({ t, vx: Math.cos(a) * 1.7, vz: Math.sin(a) * 1.7, vy: 9.5, rx: (Math.random() - 0.5) * 7, rz: 3 + Math.random() * 3, yaw: 2 });
 }
 function battleTick(dt, rawDt) {
@@ -8531,7 +10089,7 @@ window.__lt.props = propsVis;
 window.__lt.missionLook = missionLook; window.__lt.fxs = FXS;
 window.__lt.setGrid(false);
 window.__lt.camera = camera; window.__lt.hl = hlMesh;
-window.__lt.stage = { setPR: (v) => { pr = v; resize(); }, setLook: (n) => Object.assign(cur, JSON.parse(JSON.stringify(LOOKS[n]))), NFX, camOnShooter, camOnTarget, placeVis, aimTurret, makeWreck }; window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud, playerMove };
+window.__lt.snd = SND; window.__lt.stage = { setPR: (v) => { pr = v; resize(); }, setLook: (n) => Object.assign(cur, JSON.parse(JSON.stringify(LOOKS[n]))), NFX, camOnShooter, camOnTarget, placeVis, aimTurret, makeWreck }; window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud, playerMove };
 hud();
 if (params.has('m') || AUTO) startGame(+(params.get('m') || 1), params.get('d') || 'normal', params.has('brief'));
 else menu();
@@ -8548,18 +10106,24 @@ function gameTick(dt) {
         const a = P.pts[P.i], b = P.pts[P.i + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || 1e-6, left = L - P.seg;
         const want = Math.atan2(b.z - a.z, b.x - a.x);
         let dy = want - v.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); v.yaw += dy * Math.min(1, dt * 9 * spd());
-        if (step >= left) { step -= left; P.i++; P.seg = 0; } else { P.seg += step; step = 0; }
+        if (step >= left) { step -= left; P.gone += left; P.i++; P.seg = 0; } else { P.seg += step; P.gone += step; step = 0; }
       }
       if (P.i >= P.pts.length - 1) { const e = P.pts[P.pts.length - 1]; v.x = e.x; v.z = e.z; }
       else { const a = P.pts[P.i], b = P.pts[P.i + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, k = P.seg / L; v.x = a.x + (b.x - a.x) * k; v.z = a.z + (b.z - a.z) * k; }
-      if (Math.random() < dt * 12 * Math.min(2, spd()) && v.group.visible) NFX.dust({ x: v.x - Math.cos(v.yaw) * 2.2, y: height(v.x, v.z) + 0.3, z: v.z - Math.sin(v.yaw) * 2.2 }, { x: Math.cos(v.yaw), y: 0, z: Math.sin(v.yaw) }, roadDistAt(v.x, v.z) < 0.5);
-      if (P.i >= P.pts.length - 1) { v.path = null; placeVis(v); trackMark(v); v.trkLast = null; P.done(); }
+      if (Math.random() < dt * 12 * Math.min(2, spd()) && v.group.visible) NFX.dust((() => { const m = v.mem[Math.floor(Math.random() * v.mem.length)] || { ox: 0, oz: 0, yaw: v.yaw }, x = v.x + m.ox - Math.cos(m.yaw) * 1.3, z = v.z + m.oz - Math.sin(m.yaw) * 1.3; return { x, y: height(x, z) + 0.3, z }; })(), { x: Math.cos(v.yaw), y: 0, z: Math.sin(v.yaw) }, roadDistAt(v.x, v.z) < 0.5);
+      if (P.i >= P.pts.length - 1) { v.path = null; if (!P.last) v.halt = true; placeVis(v); trackMark(v); v.trkLast = null; P.done(); }
       else placeVis(v);
       if (v.path && v.group.visible) trackMark(v);
       if (camGoal && v.forceShow) camGoal = { x: v.x, z: v.z };
     }
     // turret slews toward its goal; shake on firing or being hit; suppressed units smoke a little and jitter
-    if (v.turret && !v.wreck) { const d = Math.atan2(Math.sin(v.tYawGoal - v.tYaw), Math.cos(v.tYawGoal - v.tYaw)); v.tYaw += d * Math.min(1, dt * 6 * Math.min(2, spd())); v.turret.rotation.y = -v.tYaw; }
+    if (!P && !S.busy && !v.wreck) {        // a standing platoon turns in place to face the threat
+      const d = Math.atan2(Math.sin(v.u.face - v.yaw), Math.cos(v.u.face - v.yaw));
+      if (Math.abs(d) > 0.02) { v.yaw += d * Math.min(1, dt * 2.5 * Math.min(2, spd())); if (S.phase !== 'player') v.tYawGoal = 0; if (v.group.visible) placeVis(v); }
+    }
+    let kick = false; for (const m of v.mem) if (m.kick > 0) { m.kick = Math.max(0, m.kick - dt * 3.2); kick = true; }
+    if (kick && !P) placeVis(v);
+    if (v.hasTurret && !v.wreck) { const d = Math.atan2(Math.sin(v.tYawGoal - v.tYaw), Math.cos(v.tYawGoal - v.tYaw)); v.tYaw += d * Math.min(1, dt * 6 * Math.min(2, spd())); for (const m of v.mem) if (m.turret) m.turret.rotation.y = -v.tYaw; }
     if (v.shake > 0) { v.shake = Math.max(0, v.shake - dt); v.body.position.x = (Math.random() - 0.5) * v.shake * 0.5; v.body.position.z = (Math.random() - 0.5) * v.shake * 0.5; }
     else if (v.u.alive && R.morState(v.u) !== 'steady' && v.group.visible) {
       v.body.position.x = Math.sin(U.uTime.value * 23 + v.u.id) * 0.03;
@@ -8571,12 +10135,12 @@ function gameTick(dt) {
     cam.tx += (camGoal.x - cam.tx) * k; cam.tz += (camGoal.z - cam.tz) * k;
     if (Math.hypot(camGoal.x - cam.tx, camGoal.z - cam.tz) < 0.5) camGoal = null;
   }
-  tickFx(dt);
+  tickFx(dt); tickWrecks(); SND.tick(dt);
   tickObjTags(); hlMesh.visible = !FXS.cine;
   const bw = Math.max(0.9, Math.min(4.2, cam.dist * 0.029));
   for (const v of vis.values()) {
-    const lod = v.hull.userData.lod;
-    if (lod && lod.hi) { const d = camera.position.distanceTo(v.group.position), near = d < (v.near ? 40 : 36); if (near !== !!v.near) { v.near = near; const s = near ? lod.hi : lod; v.hull.geometry = s.hull; if (v.turret) v.turret.geometry = s.turret; } }
+    const lod = v.mem[0] && v.mem[0].hull.userData.lod;
+    if (lod && lod.hi) { const d = camera.position.distanceTo(v.group.position), near = d < (v.near ? 32 : 29); if (near !== !!v.near) { v.near = near; const s = near ? lod.hi : lod; for (const m of v.mem) { m.hull.geometry = s.hull; if (m.turret) m.turret.geometry = s.turret; } } }
     const bs = Math.min(bw, Math.max(0.5, camera.position.distanceTo(v.group.position) * 0.036));
     v.sp.scale.set(bs * 1.9, bs * 1.9 * 0.4375, 1); v.sp.position.y = 2.0 + bs * 0.55;
     const idle = v.u.side === 'US' && S.phase === 'player' && v.u.done;

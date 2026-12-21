@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Autumn Forge — Close-Up Soldiers (Neon Air 2)</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: #c9d8c5;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    touch-action: none; -webkit-user-select: none; user-select: none;
+  }
+  #hud {
+    position: fixed; left: 10px; right: 10px; top: calc(env(safe-area-inset-top, 0px) + 10px);
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+    pointer-events: none; z-index: 10;
+  }
+  .pill {
+    background: rgba(24, 30, 24, 0.88); color: #eef2e6;
+    border: 1px solid rgba(255,255,255,0.16); border-radius: 10px;
+    padding: 8px 11px; font-size: 12px; line-height: 1.4; backdrop-filter: blur(6px);
+  }
+  .pill b { font-size: 13px; display: block; color: #e8c982; }
+  .ok { color: #8fe39c; font-weight: 700; }
+  .bad { color: #ff8e80; font-weight: 700; }
+  #counts { margin-top: 3px; font-variant-numeric: tabular-nums; }
+  #bar {
+    position: fixed; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+    display: flex; flex-wrap: wrap; gap: 8px; z-index: 10;
+  }
+  #bar button {
+    min-height: 44px; padding: 0 13px; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(24, 30, 24, 0.88); color: #eef2e6;
+    font: 700 13px/1 inherit; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #bar button.on { background: #d4b068; color: #191d16; }
+  #bar button.poseOn { background: #6ec485; color: #112016; }
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
+</head>
+<body>
+<div id="hud">
+  <div class="pill">
+    <b>Autumn Forge 1985 — Close-Up Soldiers (8 US + M113 &middot; 8 SU + BMP-1)</b>
+    1-finger orbit &middot; Pinch / wheel zoom &middot; Roles: Rifle, MG, AT, Leader
+    <div id="counts">Loading…</div>
+  </div>
+  <div class="pill" id="summary">Loading…</div>
+</div>
+<div id="bar">
+  <button data-pose="mixed" class="poseOn">Pose: Mixed</button>
+  <button data-pose="stand">Stand</button>
+  <button data-pose="kneel">Kneel</button>
+  <button data-pose="prone">Prone</button>
+  <button data-pose="run">Run</button>
+  <button data-view="all" class="on">Both</button>
+  <button data-view="us">US Close-Up</button>
+  <button data-view="su">Soviet Close-Up</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { buildSoldierGeo } from './infantry_hi.js';
+import { buildModelGeo } from './vehicles.js';
+
+const MAX_BUDGET = 450;
+const UMV = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.05 });
+const VEH_PAL = {
+  US: { hull: 0x5a613f, dark: 0x3d422b, track: 0x24261d, steel: 0x30322a, light: 0x6d7250, wheel: 0x2c2e24 },
+  SU: { hull: 0x5e6a39, dark: 0x46502a, track: 0x24261d, steel: 0x30322a, light: 0x707c48, wheel: 0x2c2e24 },
+};
+
+class Kit {
+  constructor() { this.geos = []; }
+  add(geo, col, x, y, z, rx = 0, ry = 0, rz = 0) {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    const m = new THREE.Matrix4().compose(
+      new THREE.Vector3(x, y, z),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)),
+      new THREE.Vector3(1, 1, 1)
+    );
+    g.applyMatrix4(m);
+    const c = new THREE.Color(col), n = g.attributes.position.count, arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    if (g.attributes.uv) g.deleteAttribute('uv');
+    this.geos.push(g); return this;
+  }
+  box(l, h, w, col, x, y, z, rx, ry, rz) { return this.add(new THREE.BoxGeometry(l, h, w), col, x, y, z, rx, ry, rz); }
+  cyl(r1, r2, len, col, x, y, z, rx, ry, rz, seg = 10) { return this.add(new THREE.CylinderGeometry(r1, r2, len, seg), col, x, y, z, rx, ry, rz); }
+  mesh() {
+    let n = 0; for (const g of this.geos) n += g.attributes.position.count;
+    const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3); let o = 0;
+    for (const g of this.geos) {
+      P.set(g.attributes.position.array, o * 3);
+      N.set(g.attributes.normal.array, o * 3);
+      C.set(g.attributes.color.array, o * 3);
+      o += g.attributes.position.count;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(C, 3));
+    const m = new THREE.Mesh(geo, UMV); m.castShadow = true; m.receiveShadow = true; return m;
+  }
+}
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xc9d8c5);
+scene.fog = new THREE.Fog(0xc9d8c5, 30, 85);
+
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.08, 140);
+
+scene.add(new THREE.HemisphereLight(0xf6f8ef, 0x5c6f4e, 0.88));
+const sun = new THREE.DirectionalLight(0xfff4dc, 1.42);
+sun.position.set(12, 20, 12);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -12; sun.shadow.camera.right = 12;
+sun.shadow.camera.top = 10; sun.shadow.camera.bottom = -10;
+scene.add(sun);
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(60, 50),
+  new THREE.MeshStandardMaterial({ color: 0x9ab580, roughness: 0.96 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+function addVehicle(type, side, x, z) {
+  const res = buildModelGeo(THREE, Kit, type, side, VEH_PAL);
+  const grp = new THREE.Group();
+  grp.position.set(x, 0, z);
+  const hull = new THREE.Mesh(res.hull, UMV);
+  hull.castShadow = true; hull.receiveShadow = true;
+  grp.add(hull);
+  if (res.turret) {
+    const tur = new THREE.Mesh(res.turret, UMV);
+    tur.castShadow = true; tur.receiveShadow = true;
+    tur.position.set(res.tX, res.tY, 0);
+    grp.add(tur);
+  }
+  scene.add(grp);
+}
+
+// Reference carriers beside each 8-man group
+addVehicle('m113', 'US', -1.2, -2.6);
+addVehicle('bmp',  'SU', -1.2,  2.6);
+
+function makeLabelPlate(title, sub, side, over) {
+  const cv = document.createElement('canvas');
+  cv.width = 340; cv.height = 96;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = side === 'US' ? 'rgba(26, 46, 68, 0.88)' : 'rgba(68, 28, 26, 0.88)';
+  ctx.beginPath(); ctx.roundRect(6, 6, 328, 84, 12); ctx.fill();
+  ctx.strokeStyle = side === 'US' ? '#7db8f5' : '#f28b7d';
+  ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#f5f7f0';
+  ctx.font = '700 26px -apple-system, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(title, 170, 32);
+  ctx.fillStyle = over ? '#ff8b7b' : '#b7e8b0';
+  ctx.font = '600 20px -apple-system, sans-serif';
+  ctx.fillText(sub, 170, 66);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.02), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+  mesh.rotation.x = -Math.PI / 2;
+  return mesh;
+}
+
+// 8-man group layout beside & ahead of carrier
+const SQUAD_SLOTS = [
+  { role: 'leader', dx: 0.70, dz: -0.25, mixed: 'stand', yaw:  0.05 },
+  { role: 'rifle',  dx: 1.35, dz: -1.15, mixed: 'kneel', yaw:  0.14 },
+  { role: 'mg',     dx: 1.55, dz: -0.55, mixed: 'prone', yaw:  0.04 },
+  { role: 'rifle',  dx: 1.10, dz:  0.30, mixed: 'run',   yaw: -0.06 },
+  { role: 'at',     dx: 1.40, dz:  0.90, mixed: 'kneel', yaw: -0.10 },
+  { role: 'rifle',  dx: 1.95, dz: -0.85, mixed: 'stand', yaw:  0.08 },
+  { role: 'rifle',  dx: 2.05, dz:  0.05, mixed: 'prone', yaw:  0.00 },
+  { role: 'rifle',  dx: 1.90, dz:  0.75, mixed: 'run',   yaw: -0.12 },
+];
+
+const soldierGroup = new THREE.Group();
+scene.add(soldierGroup);
+let plateUS = null, plateSU = null;
+
+function rebuildSquads(poseMode) {
+  while (soldierGroup.children.length) {
+    const c = soldierGroup.children.pop();
+    if (c.geometry) c.geometry.dispose();
+  }
+  if (plateUS) { scene.remove(plateUS); plateUS = null; }
+  if (plateSU) { scene.remove(plateSU); plateSU = null; }
+
+  let maxTris = 0, overCount = 0;
+  const roleStats = {};
+
+  for (const [side, baseZ] of [['US', -2.6], ['SU', 2.6]]) {
+    let sideMax = 0;
+    SQUAD_SLOTS.forEach((slot, i) => {
+      const pName = poseMode === 'mixed' ? slot.mixed : poseMode;
+      const geo = buildSoldierGeo(THREE, side, slot.role, pName, i * 1.37 + (side === 'SU' ? 11 : 1));
+      const tris = Math.round(geo.attributes.position.count / 3);
+      maxTris = Math.max(maxTris, tris);
+      sideMax = Math.max(sideMax, tris);
+      if (tris > MAX_BUDGET) overCount++;
+      roleStats[`${side} ${slot.role}`] = tris;
+
+      const mesh = new THREE.Mesh(geo, UMV);
+      mesh.position.set(slot.dx, 0, baseZ + slot.dz);
+      mesh.rotation.y = slot.yaw;
+      mesh.castShadow = true; mesh.receiveShadow = true;
+      soldierGroup.add(mesh);
+    });
+
+    const plate = makeLabelPlate(
+      side === 'US' ? 'US Squad (8) + M113' : 'Soviet Squad (8) + BMP-1',
+      `Max ${sideMax} tris / soldier`,
+      side,
+      sideMax > MAX_BUDGET
+    );
+    plate.position.set(0.6, 0.02, baseZ + 1.65);
+    scene.add(plate);
+    if (side === 'US') plateUS = plate; else plateSU = plate;
+  }
+
+  document.getElementById('counts').innerHTML = Object.entries(roleStats)
+    .map(([k, v]) => `${k}: <span class="${v <= MAX_BUDGET ? 'ok' : 'bad'}">${v}</span>`)
+    .join(' &middot; ');
+
+  document.getElementById('summary').innerHTML =
+    `<b>Budget: &le; ${MAX_BUDGET} tris / soldier</b>` +
+    `Max: <span class="${maxTris <= MAX_BUDGET ? 'ok' : 'bad'}">${maxTris}</span> &middot; ` +
+    `Status: <span class="${overCount === 0 ? 'ok' : 'bad'}">${overCount === 0 ? 'ALL OK' : overCount + ' OVER'}</span>`;
+}
+
+rebuildSquads('mixed');
+
+// Orbit camera with touch support
+const orbit = { yaw: 0.45, pitch: 0.42, dist: 10.5, tx: 0.6, ty: 0.35, tz: 0.0 };
+function updateCamera() {
+  const cp = Math.cos(orbit.pitch), sp = Math.sin(orbit.pitch);
+  camera.position.set(
+    orbit.tx + Math.sin(orbit.yaw) * cp * orbit.dist,
+    Math.max(0.25, orbit.ty + sp * orbit.dist),
+    orbit.tz + Math.cos(orbit.yaw) * cp * orbit.dist
+  );
+  camera.lookAt(orbit.tx, orbit.ty, orbit.tz);
+}
+updateCamera();
+
+document.querySelectorAll('#bar button[data-pose]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#bar button[data-pose]').forEach((b) => b.classList.remove('poseOn'));
+    btn.classList.add('poseOn');
+    rebuildSquads(btn.dataset.pose);
+  });
+});
+
+document.querySelectorAll('#bar button[data-view]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#bar button[data-view]').forEach((b) => b.classList.remove('on'));
+    btn.classList.add('on');
+    const v = btn.dataset.view;
+    if (v === 'all') { orbit.yaw = 0.45; orbit.pitch = 0.42; orbit.dist = 10.5; orbit.tx = 0.6; orbit.ty = 0.35; orbit.tz = 0.0; }
+    else if (v === 'us') { orbit.yaw = 0.72; orbit.pitch = 0.28; orbit.dist = 3.2; orbit.tx = 1.45; orbit.ty = 0.32; orbit.tz = -2.6; }
+    else if (v === 'su') { orbit.yaw = 0.72; orbit.pitch = 0.28; orbit.dist = 3.2; orbit.tx = 1.45; orbit.ty = 0.32; orbit.tz = 2.6; }
+    updateCamera();
+  });
+});
+
+const pts = new Map();
+let lastPinch = 0, lastMid = null;
+const el = renderer.domElement;
+el.addEventListener('pointerdown', (e) => {
+  el.setPointerCapture(e.pointerId);
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  lastPinch = 0; lastMid = null;
+});
+el.addEventListener('pointermove', (e) => {
+  if (!pts.has(e.pointerId)) return;
+  const prev = pts.get(e.pointerId);
+  const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size === 1) {
+    orbit.yaw -= dx * 0.007;
+    orbit.pitch = Math.max(0.06, Math.min(1.42, orbit.pitch + dy * 0.006));
+  } else if (pts.size === 2) {
+    const [a, b] = [...pts.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    if (lastPinch > 0) orbit.dist = Math.max(1.2, Math.min(28, orbit.dist * (lastPinch / d)));
+    if (lastMid) {
+      const pan = orbit.dist * 0.0018;
+      const sx = mid.x - lastMid.x, sy = mid.y - lastMid.y;
+      orbit.tx -= (Math.cos(orbit.yaw) * sx - Math.sin(orbit.yaw) * sy) * pan;
+      orbit.tz -= (-Math.sin(orbit.yaw) * sx - Math.cos(orbit.yaw) * sy) * pan;
+    }
+    lastPinch = d; lastMid = mid;
+  }
+  updateCamera();
+});
+const up = (e) => { pts.delete(e.pointerId); lastPinch = 0; lastMid = null; };
+el.addEventListener('pointerup', up);
+el.addEventListener('pointercancel', up);
+el.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  orbit.dist = Math.max(1.2, Math.min(28, orbit.dist * (1 + Math.sign(e.deltaY) * 0.09)));
+  updateCamera();
+}, { passive: false });
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+(function animate() {
+  requestAnimationFrame(animate);
+  renderer.render(scene, camera);
+})();
+</script>
+</body>
+</html>
