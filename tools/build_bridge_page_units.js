@@ -537,7 +537,8 @@ function hud() {
   const sup = u.ty.truck ? tg('supply', `Refills units within ${R.SUP_RANGE} hexes`) : u.ty.ammo ? (R.supplyFor(u) ? tg('supply', 'In supply') : tg('nosup', 'Out of supply')) : '';
   const cmd = u.ty.hq ? tg('cmd', `Commands units within ${R.CMD_RANGE} hexes`) : R.inCommand(u) ? tg('cmd', 'In command') : tg('nosup', 'Out of command');
   const pips = u.ty.ammo ? `<span class="af-pips">AMMO ${Array.from({ length: u.ty.ammo }, (_, i) => `<i class="${i < u.ammo ? 'on' : ''}"></i>`).join('')}</span>` : '';
-  cL2.innerHTML = `${tg(ms, MW[ms])}${sup}${cmd}${pips}<span style="flex-basis:100%">${status} · ${cls.good}</span>`;
+  const foot = u.ty.inf && u.alive ? (R.dismounted(u) ? tg('cmd', 'On foot: takes ground, close anti-tank') : tg('nosup', 'Mounted: back on foot next turn')) : '';
+  cL2.innerHTML = `${tg(ms, MW[ms])}${foot}${sup}${cmd}${pips}<span style="flex-basis:100%">${status} · ${cls.good}</span>`;
   const mine = u.side === 'US';
   for (const b of Object.values(cBtn)) b.style.visibility = mine ? 'visible' : 'hidden';
   cBtn.move.disabled = !mine || u.done || u.moved;
@@ -748,6 +749,7 @@ async function playerMove(u, h, path) {
   const revealed = [...seenUS].some((e) => !before.has(e.id));
   S.undo = revealed ? null : snap;
   if (revealed) banner('Contact!', 'New enemy spotted, so this move cannot be undone');
+  else if (!u.ty.inf) { const o = G.objectives.find((o) => o.owner !== 'US' && o.hexes.some((x) => x.r === h.r && x.c === h.c)); if (o) banner(`${o.name}: bring infantry`, 'Vehicles can block a place but only a rifle squad can take it', 2200); }
   S.busy = false; S.reach = null;
   select(u.done ? null : u); if (S.sel) S.mode = 'attack';
   afterAction();
@@ -916,7 +918,8 @@ function startGame(mId, diff, showBrief) {
   };
   if (!showBrief || AUTO) { go(); return; }
   const m = modal(`<h2>${M.title}</h2><p>Hof Gap, autumn 1985. ${M.brief}</p>${M.history ? `<p style="font-size:12px;opacity:.8"><b>History.</b> ${M.history.replace(/https?:\/\/\S+/g, '').replace(/Source:\s*$/, '').replace(/\s*Verified place names:[^.]*\./, '').trim()}</p>` : ''}
-    <p><b>Tap a unit</b>, then pick a command: <b>Move</b> (blue hexes), <b>Attack</b> (red hexes, hit chance shown first), <b>Dig in</b> or <b>Rest</b>. A unit can move and then attack; missiles cannot fire after moving. Mortars can also fire <b>smoke</b>.</p>
+    <p><b>Tap a unit</b>, then pick a command: <b>Move</b> (white hexes), <b>Attack</b> (red hexes, hit chance shown first), <b>Dig in</b> or <b>Rest</b>. A unit can move and then attack; missiles cannot fire after moving. Mortars can also fire <b>smoke</b>.</p>
+    <p><b>Infantry takes ground.</b> Only a rifle squad (INF) can capture a place; tanks and other vehicles can only stop the enemy from taking it. A squad that did not drive this turn is on foot: harder to hit, and its Dragon missiles hit tanks hard within 2 hexes.</p>
     <p>You only see enemies your units can see. <b>Press and hold</b> one of your units to see what it can see. A hidden unit that has not moved gets an <b>ambush</b> bonus.</p>
     <button class="go">Start</button>`);
   m.querySelector('.go').addEventListener('click', () => { m.remove(); go(); });

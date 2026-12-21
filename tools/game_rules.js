@@ -16,7 +16,7 @@ function makeRules(HX, TERR, opts = {}) {
     tank:  { name: 'Tank', good: 'Kills tanks and vehicles at range', weak: 'Anti-tank missiles from cover' },
     scout: { name: 'Scout', good: 'Sees far, moves fast', weak: 'Tanks' },
     at:    { name: 'Anti-tank', good: 'Kills tanks from far away', weak: 'Cannot fire after moving' },
-    inf:   { name: 'Infantry', good: 'Holds woods and villages', weak: 'Artillery, open ground' },
+    inf:   { name: 'Infantry', good: 'The only unit that can capture ground', weak: 'Artillery, open ground' },
     arty:  { name: 'Artillery', good: 'Hits anything your side can see; can fire smoke', weak: 'Anything that reaches it' },
     hq:    { name: 'HQ', good: 'Units within 4 hexes shoot better and steady faster', weak: 'Being caught alone' },
     supply: { name: 'Supply', good: 'Refills ammo for units within 2 hexes', weak: 'Anything that shoots: it is unarmed' },
@@ -183,6 +183,7 @@ function makeRules(HX, TERR, opts = {}) {
     if (fromHex || att.moved) return false;
     return !spotted(enemyOf(att.side)).has(att);
   }
+  const dismounted = (u) => !!u.ty.inf && !u.moved && T(u.r, u.c).kind !== 'river';   // a squad that did not drive this turn is out on foot
   function odds(att, tgt, fromHex) {           // -> { p, dmg, why[] } or null when the shot is impossible
     const a = fromHex || att, d = dist(a, tgt);
     if (d > att.ty.range || d < (att.ty.min || 1)) return null;
@@ -196,6 +197,7 @@ function makeRules(HX, TERR, opts = {}) {
     if (t.kind === 'village') { p *= tgt.ty.inf ? 0.5 : 0.65; why.push('target in village'); }
     if (t.kind === 'river') { p *= 1.2; why.push('target swimming'); }
     if (tgt.dug) { p *= 0.7; why.push('target dug in'); }
+    if (dismounted(tgt) && t.kind !== 'woods' && t.kind !== 'village' && !tgt.dug) { p *= 0.85; why.push('target on foot'); }
     const moved = fromHex ? true : att.moved;
     if (moved) { p *= 0.75; why.push('fired after moving'); }
     if (morState(att) === 'shaken') { p *= 0.7; why.push('shooter shaken'); }
@@ -204,7 +206,9 @@ function makeRules(HX, TERR, opts = {}) {
     const hb = hqBoost(att); if (hb > 1) { p *= hb; why.push('HQ nearby'); }
     if (att.side === 'SU') p *= DIFF[G.diff].su;
     p = Math.max(0.03, Math.min(0.95, p));
-    const power = tgt.ty.arm >= 1 ? att.ty.at : att.ty.sa;
+    let power = tgt.ty.arm >= 1 ? att.ty.at : att.ty.sa;
+    const closeAT = !fromHex && dismounted(att) && tgt.ty.arm >= 1 && d <= 2;     // Dragon / RPG-7 teams up close
+    if (closeAT) { power += 1; p = Math.min(0.95, p * 1.15); why.push(att.side === 'US' ? 'Dragon team up close' : 'RPG team up close'); }
     const net = power - tgt.ty.arm;
     const dmg = net >= 3 ? 3 : net === 2 ? 2 : net === 1 ? 1 : 0;
     return { p, dmg, why, d, ambush: amb };
@@ -263,7 +267,9 @@ function makeRules(HX, TERR, opts = {}) {
     for (const o of G.objectives) {
       const here = o.hexes.map((h) => unitAt(h.r, h.c)).filter(Boolean);
       const us = here.some((u) => u.side === 'US'), su = here.some((u) => u.side === 'SU');
-      if (us && !su) o.owner = 'US'; else if (su && !us) o.owner = 'SU';
+      // Infantry takes ground (John, 21 Dec): only foot soldiers can take a place; vehicles can only block the enemy from taking it
+      const usInf = here.some((u) => u.side === 'US' && u.ty.inf), suInf = here.some((u) => u.side === 'SU' && u.ty.inf);
+      if (usInf && !su) o.owner = 'US'; else if (suInf && !us) o.owner = 'SU';
     }
   }
   const GRADES = ['Defeat', 'Marginal victory', 'Tactical victory', 'Decisive victory'];
@@ -409,7 +415,7 @@ function makeRules(HX, TERR, opts = {}) {
       const hold = staging(u);
       v -= Math.max(dg, hold) * AIW.progress * (role === 'run' ? 1.6 : 1) * (u.ty.cls === 'arty' ? 0.15 : u.ty.cls === 'at' ? 0.6 : 1);
     } else v -= Math.max(0, dg - (u.ty.cls === 'scout' ? 6 : u.ty.cls === 'arty' ? 8 : u.ty.inf ? 0 : 3)) * AIW.progress * 0.8;
-    if (role !== 'run' && goal.hexes.some((g) => g.r === h.r && g.c === h.c)) v += AIW.hold * (u.ty.inf ? 1.5 : 1);
+    if (role !== 'run' && goal.hexes.some((g) => g.r === h.r && g.c === h.c)) v += AIW.hold * (u.ty.inf ? (role === 'attack' ? 2.5 : 1.5) : role === 'attack' ? 0.3 : 1);   // attacking vehicles leave the objective hexes free for the infantry
     if (covered(t)) v += AIW.cover * (u.ty.inf ? 1.6 : 0.8) * (role === 'run' ? 0.2 : 1);
     if (t.kind === 'river') v -= 8;
     if (u.side === 'US' && G.mission && G.mission.usBank && h.r < 0) v -= 25;    // defenders stay on their own bank
@@ -491,7 +497,7 @@ function makeRules(HX, TERR, opts = {}) {
     }
   }
 
-  return { G, CLASSES, TYPES, HP, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, pathTo, odds, attack, moveUnit, canAttack, canDig, digIn, canRest, rest,
+  return { G, CLASSES, TYPES, HP, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, pathTo, odds, attack, moveUnit, canAttack, canDig, digIn, canRest, rest,
     canSmoke, smokeTargetsOk, fireSmoke, addUnit, alive, unitAt, updateObjectives, score, startSide, endSide, planUnit, aiUnits, aiTurnHeadless, enemyOf, covered,
     groundLos, setRandom: (f) => { rnd = f; } };
 }
@@ -505,23 +511,23 @@ const MISSIONS = [
     brief: 'Soviet recon has been seen north of the river. Hold the bridge, the village and the hill road (outlined and labelled on the map) for 12 turns.',
     roles: { US: 'defend', SU: 'attack' }, usBank: true, owner: 'US',
     objectives: ['bridge', 'village', 'hill'],
-    us: [['M577', 'Black 6'], ['M1', 'Red 1'], ['M60', 'Red 2'], ['M60', 'Red 3'], ['M60', 'Red 4'], ['M3', 'White 1'], ['M3', 'White 2'], ['M3', 'White 3'], ['ITV', 'Blue 1'], ['ITV', 'Blue 2'], ['INF', 'Rifles 1'], ['M106', 'Mortar 1'], ['M35', 'Trains 1']],
+    us: [['M577', 'Black 6'], ['M1', 'Red 1'], ['M60', 'Red 2'], ['M60', 'Red 3'], ['M60', 'Red 4'], ['M3', 'White 1'], ['M3', 'White 2'], ['M3', 'White 3'], ['ITV', 'Blue 1'], ['ITV', 'Blue 2'], ['INF', 'Rifles 1'], ['INF', 'Rifles 2'], ['M106', 'Mortar 1'], ['M35', 'Trains 1']],
     su: [['BRDM', 1], ['BRDM', 1], ['T72', 1], ['T72', 1], ['T72', 1], ['T72', 1], ['BMP', 1], ['BMP', 1], ['BMP', 1], ['BMPK', 1], ['S2S1', 1], ['URAL', 1],
-      ['T64', 5], ['T64', 5], ['T64', 5], ['BMP', 5], ['BMP', 5], ['ATGM', 5], ['ATGM', 5], ['URAL', 5], ['T72', 5], ['BMP', 5]],
+      ['T64', 5], ['T64', 5], ['T64', 5], ['BMP', 5], ['BMP', 5], ['ATGM', 5], ['ATGM', 5], ['URAL', 5], ['T72', 5], ['BMP', 5], ['BMP', 5], ['BMP', 7]],
     easyDrop: 3, hardAdd: [['T64', 7], ['T64', 7], ['BMP', 7]] },
   { id: 2, type: 'capture', title: 'Retake the village', short: 'Capture',
     brief: 'A Soviet forward detachment crossed in the night and holds the bridge and the village. Drive them out and hold both at the end. Their main body arrives on turn 6.',
     roles: { US: 'attack', SU: 'defend' }, owner: 'SU',
     objectives: ['bridge', 'village'],
-    us: [['M577', 'Black 6'], ['M1', 'Red 1'], ['M1', 'Red 2'], ['M60', 'Red 3'], ['M60', 'Red 4'], ['M3', 'White 1'], ['M3', 'White 2'], ['ITV', 'Blue 1'], ['ITV', 'Blue 2'], ['INF', 'Rifles 1'], ['INF', 'Rifles 2'], ['M106', 'Mortar 1'], ['M35', 'Trains 1']],
+    us: [['M577', 'Black 6'], ['M1', 'Red 1'], ['M1', 'Red 2'], ['M60', 'Red 3'], ['M60', 'Red 4'], ['M3', 'White 1'], ['M3', 'White 2'], ['ITV', 'Blue 1'], ['ITV', 'Blue 2'], ['INF', 'Rifles 1'], ['INF', 'Rifles 2'], ['INF', 'Rifles 3'], ['M106', 'Mortar 1'], ['M35', 'Trains 1']],
     su: [['T72', 0], ['T72', 0], ['T72', 0], ['BMP', 0], ['BMP', 0], ['BMP', 0], ['ATGM', 0], ['ATGM', 0], ['BRDM', 0], ['S2S1', 0], ['URAL', 0],
-      ['T64', 6], ['T64', 6], ['T64', 6], ['BMP', 6], ['BMP', 6], ['URAL', 6]],
+      ['T64', 6], ['T64', 6], ['T64', 6], ['BMP', 6], ['BMP', 6], ['BMP', 6], ['URAL', 6]],
     easyDrop: 3, hardAdd: [['T64', 4], ['T64', 4], ['BMP', 4]] },
   { id: 3, type: 'destroy', title: 'Ambush on the Hof road', short: 'Destroy',
     brief: 'A Soviet column is coming down the road from the border, over the bridge and south. You start hidden and dug in. Knock out as many as you can before they drive off the south edge.',
     roles: { US: 'ambush', SU: 'run' }, usBank: false, owner: 'US',
     objectives: [],
-    us: [['M577', 'Black 6'], ['M1', 'Red 1'], ['M60', 'Red 2'], ['M60', 'Red 3'], ['ITV', 'Blue 1'], ['ITV', 'Blue 2'], ['M3', 'White 1'], ['M106', 'Mortar 1'], ['M35', 'Trains 1']],
+    us: [['M577', 'Black 6'], ['M1', 'Red 1'], ['M60', 'Red 2'], ['ITV', 'Blue 1'], ['ITV', 'Blue 2'], ['M3', 'White 1'], ['INF', 'Rifles 1'], ['M106', 'Mortar 1'], ['M35', 'Trains 1']],
     su: [['BRDM', 1], ['T72', 1], ['T72', 1], ['BMP', 1], ['BMP', 1], ['BMPK', 1], ['T72', 1], ['BMP', 1],
       ['T64', 3], ['T64', 3], ['BMP', 3], ['BMP', 3], ['ATGM', 3], ['URAL', 3], ['BMP', 4], ['URAL', 4]],
     easyDrop: 3, hardAdd: [['T64', 5], ['T64', 5], ['BMP', 5]] },
