@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Autumn Forge — Map Dressing & Scenery (Neon Job 3)</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #c5d4c2; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; touch-action: none; }
+  #hud {
+    position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 10px);
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; pointer-events: none; z-index: 10;
+  }
+  .pill {
+    background: rgba(24, 30, 22, 0.88); color: #eef2e6; border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 10px; padding: 8px 12px; font-size: 12px; line-height: 1.4; backdrop-filter: blur(6px);
+  }
+  .pill b { font-size: 14px; display: block; color: #e8c982; }
+  .ok { color: #8fe39c; font-weight: 700; }
+  .bad { color: #ff8e80; font-weight: 700; }
+  #bar {
+    position: fixed; left: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+    display: flex; gap: 8px; z-index: 10;
+  }
+  #bar button {
+    min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(24, 30, 22, 0.88); color: #eef2e6; font: 700 13px/1 inherit; cursor: pointer;
+  }
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
+</head>
+<body>
+<div id="hud">
+  <div class="pill">
+    <b>Autumn Forge 1985 — Map Dressing (6 Builders)</b>
+    1 unit = 12.5 m &middot; Drag / 1-finger to orbit &middot; Pinch / wheel to zoom
+  </div>
+  <div class="pill" id="summary">Loading…</div>
+</div>
+<div id="bar">
+  <button id="btnReset">Reset view</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import {
+  buildStoneBridge,
+  buildChurch,
+  buildFarmhouse,
+  buildBarn,
+  buildBorderStrip,
+  buildRoadSign,
+} from './scenery.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xc5d4c2);
+scene.fog = new THREE.Fog(0xc5d4c2, 32, 90);
+
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 160);
+
+scene.add(new THREE.HemisphereLight(0xf6f8ef, 0x5c6d4e, 0.85));
+const sun = new THREE.DirectionalLight(0xfff4dc, 1.35);
+sun.position.set(12, 20, 14);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -16; sun.shadow.camera.right = 16;
+sun.shadow.camera.top = 14; sun.shadow.camera.bottom = -14;
+scene.add(sun);
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(60, 48),
+  new THREE.MeshStandardMaterial({ color: 0x99b37d, roughness: 0.96 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const ctx = {
+  THREE,
+  height: () => 0,
+  waterY: () => 0,
+  riverZ: () => 0,
+  patch: (m) => m,
+};
+
+function groupStats(grp) {
+  let tris = 0, meshes = 0;
+  grp.traverse((o) => {
+    if (o.isMesh && o.geometry) {
+      meshes++;
+      const g = o.geometry;
+      tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
+    }
+  });
+  return { tris: Math.round(tris), meshes };
+}
+
+function makeLabel(title, sub) {
+  const cv = document.createElement('canvas');
+  cv.width = 256; cv.height = 88;
+  const c = cv.getContext('2d');
+  c.fillStyle = 'rgba(24, 30, 22, 0.88)';
+  c.beginPath(); c.roundRect(6, 6, 244, 76, 10); c.fill();
+  c.strokeStyle = '#d9bc7a'; c.lineWidth = 3; c.stroke();
+  c.fillStyle = '#f5f2e6'; c.font = '700 24px -apple-system, sans-serif';
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText(title, 128, 30);
+  c.fillStyle = '#9fe6a9'; c.font = '600 19px -apple-system, sans-serif';
+  c.fillText(sub, 128, 60);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.3, 0.78),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true })
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  return mesh;
+}
+
+function place(grp, x, z, title, labelZ = 1.6) {
+  grp.position.set(x, 0, z);
+  scene.add(grp);
+  const st = groupStats(grp);
+  const lbl = makeLabel(title, `${st.tris} tris · ${st.meshes} mesh${st.meshes === 1 ? '' : 'es'}`);
+  lbl.position.set(x, 0.02, z + labelZ);
+  scene.add(lbl);
+  return st;
+}
+
+// Row 1: Bridge, Church, 3 Farmhouses, 2 Barns, 2 Road Signs
+const stBridge = place(buildStoneBridge(ctx, { length: 4.8, width: 1.25, deckY: 0.9 }), -6.8, -1.5, 'Stone Bridge', 3.0);
+const stChurch = place(buildChurch(ctx), -2.4, -1.5, 'Village Church', 1.6);
+const stHouse1 = place(buildFarmhouse(ctx, 1), 0.6, -2.0, 'Farmhouse #1', 1.1);
+place(buildFarmhouse(ctx, 2), 2.1, -2.0, 'Farmhouse #2', 1.1);
+place(buildFarmhouse(ctx, 5), 3.6, -2.0, 'Farmhouse #5', 1.1);
+const stBarn1 = place(buildBarn(ctx, 2), 6.0, -2.0, 'Barn + Yard', 1.5);
+place(buildBarn(ctx, 3), 8.0, -2.0, 'Barn (open)', 1.2);
+
+const stSignT = place(buildRoadSign(ctx, { text: 'Töpen', kind: 'town' }), 1.2, 0.6, 'Town Sign', 0.8);
+place(buildRoadSign(ctx, { text: 'Hof 6 km', kind: 'dir' }), 3.8, 0.6, 'Direction Sign', 0.8);
+
+// Row 2: Inner-German Border Strip (12-unit preview section)
+const borderPreview = buildBorderStrip(ctx, { from: [-6.5, 4.2], to: [6.5, 4.2] });
+scene.add(borderPreview);
+const stBorderSample = groupStats(borderPreview);
+const bLbl = makeLabel('Border Strip (160m)', `${stBorderSample.tris} tris · ${stBorderSample.meshes} meshes`);
+bLbl.position.set(0, 0.02, 5.8);
+scene.add(bLbl);
+
+// Measure full 3 km (240-unit) border strip off-scene for exact placed map budget
+const border3km = buildBorderStrip(ctx, { from: [-120, 0], to: [120, 0] });
+const stBorder3km = groupStats(border3km);
+
+// Full map placed budget: 1 bridge, 1 church, 25 houses, 10 barns, 3 km border, 10 signs
+const totalTris = stBridge.tris + stChurch.tris + 25 * stHouse1.tris + 10 * stBarn1.tris + stBorder3km.tris + 10 * stSignT.tris;
+// Instanced draw calls: bridge(1) + church(2) + houses(1) + barns(1) + border3km(3) + signs(2) = 10
+const estDrawCalls = stBridge.meshes + stChurch.meshes + stHouse1.meshes + stBarn1.meshes + stBorder3km.meshes + stSignT.meshes;
+const pass = totalTris <= 150000 && estDrawCalls <= 20;
+
+document.getElementById('summary').innerHTML =
+  `<b>Full Map Budget (placed)</b>` +
+  `Tris: ${totalTris.toLocaleString()} / 150,000 &middot; Draw calls (instanced): ${estDrawCalls} / 20<br>` +
+  `<span class="${pass ? 'ok' : 'bad'}">${pass ? 'WITHIN BUDGET' : 'OVER BUDGET'}</span>`;
+
+// Touch + mouse orbit camera
+const orbit = { yaw: 0.22, pitch: 0.52, dist: 16.5, tx: 0.5, tz: 0.8 };
+function resetView() { orbit.yaw = 0.22; orbit.pitch = 0.52; orbit.dist = 16.5; orbit.tx = 0.5; orbit.tz = 0.8; }
+function updateCamera() {
+  const cp = Math.cos(orbit.pitch), sp = Math.sin(orbit.pitch);
+  camera.position.set(
+    orbit.tx + Math.sin(orbit.yaw) * cp * orbit.dist,
+    Math.max(0.8, sp * orbit.dist),
+    orbit.tz + Math.cos(orbit.yaw) * cp * orbit.dist
+  );
+  camera.lookAt(orbit.tx, 0.4, orbit.tz);
+}
+updateCamera();
+
+const pts = new Map();
+let lastPinch = 0, lastMid = null;
+const el = renderer.domElement;
+el.addEventListener('pointerdown', (e) => {
+  el.setPointerCapture(e.pointerId);
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  lastPinch = 0; lastMid = null;
+});
+el.addEventListener('pointermove', (e) => {
+  if (!pts.has(e.pointerId)) return;
+  const prev = pts.get(e.pointerId);
+  const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size === 1) {
+    orbit.yaw -= dx * 0.007;
+    orbit.pitch = Math.max(0.12, Math.min(1.42, orbit.pitch + dy * 0.006));
+  } else if (pts.size === 2) {
+    const [a, b] = [...pts.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    if (lastPinch > 0) orbit.dist = Math.max(4, Math.min(38, orbit.dist * (lastPinch / d)));
+    if (lastMid) {
+      const pan = orbit.dist * 0.0018;
+      const sx = mid.x - lastMid.x, sy = mid.y - lastMid.y;
+      orbit.tx -= (Math.cos(orbit.yaw) * sx - Math.sin(orbit.yaw) * sy) * pan;
+      orbit.tz -= (-Math.sin(orbit.yaw) * sx - Math.cos(orbit.yaw) * sy) * pan;
+    }
+    lastPinch = d; lastMid = mid;
+  }
+  updateCamera();
+});
+const up = (e) => { pts.delete(e.pointerId); lastPinch = 0; lastMid = null; };
+el.addEventListener('pointerup', up);
+el.addEventListener('pointercancel', up);
+el.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  orbit.dist = Math.max(4, Math.min(38, orbit.dist * (1 + Math.sign(e.deltaY) * 0.09)));
+  updateCamera();
+}, { passive: false });
+
+document.getElementById('btnReset').addEventListener('click', () => { resetView(); updateCamera(); });
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+function animate() {
+  requestAnimationFrame(animate);
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
