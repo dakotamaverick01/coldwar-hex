@@ -343,11 +343,7 @@ function createParticleLayer(THREE, capacity, atlas, additive) {
 
 function createProjectileLayer(THREE) {
   // Elongated diamond bolt oriented along +Z (for Matrix4.lookAt)
-<<<<<<< HEAD
-  const geo = new THREE.CylinderGeometry(0.06, 0.14, 1.0, 5);
-=======
   const geo = new THREE.CylinderGeometry(0.03, 0.07, 1.0, 5);   // Claude: halved, read too fat in the close battle cam
->>>>>>> origin/main
   geo.rotateX(Math.PI / 2);
   const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
   const mesh = new THREE.InstancedMesh(geo, mat, MAX_PROJ);
