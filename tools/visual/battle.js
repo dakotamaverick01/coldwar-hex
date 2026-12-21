@@ -2,7 +2,7 @@
    BATTLE MOMENTS: slow motion on a kill, camera shake and flash, blown-off Soviet turrets,
    and scars that stay on the land for the whole mission (track marks, craters, scorch).
    ============================================================ */
-const FXS = { ts: 1, slowUntil: 0, shake: 0, flash: 0, dof: 0, dofGoal: 0, tosses: [] };
+const FXS = { cine: false, ts: 1, slowUntil: 0, shake: 0, flash: 0, dof: 0, dofGoal: 0, tosses: [] };
 const scarMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, uniforms: U,
   vertexShader: `attribute vec4 aD; varying vec4 vD; varying vec2 vUv; varying vec3 vWPos; void main(){ vD = aD; vUv = uv; vWPos = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `${GLSL_FOG}
@@ -66,3 +66,20 @@ function battleTick(dt, rawDt) {
     if (t.position.y < 0.28 && o.vy < 0) { t.position.y = 0.28; t.rotation.x = Math.PI + 0.25; t.rotation.z = 0.2; FXS.tosses.splice(i, 1); const p = t.getWorldPosition(new THREE.Vector3()); NFX.dust(p, { x: 1, y: 0, z: 0 }); FXS.shake = Math.max(FXS.shake, 0.15); } }
 }
 function battleCamera() { if (FXS.shake > 0.01) { const k = FXS.shake * Math.min(0.5, cam.dist * 0.012), t = performance.now() * 0.001; camera.position.x += Math.sin(t * 71) * k; camera.position.y += Math.sin(t * 83 + 1) * k * 0.7; camera.position.z += Math.sin(t * 67 + 2) * k; } }
+
+/* pick the side with the clearest view: fewest trees, houses and hills between the camera and the subject */
+function clearYaw(tx, tz, dist, base, offs) {
+  const D = dist * cur.distMul, ph = Math.max(0.1, autoPitch(dist)), ty = height(tx, tz) + 0.9; let best = base, bs = 1e9;
+  for (const off of offs) {
+    const y = base + off, ux = Math.cos(y), uz = Math.sin(y); let s = Math.abs(off) * 0.8;
+    const seen = new Set();
+    for (let d = 1.6; d < D; d += 0.7) {
+      const x = tx + ux * d, z = tz + uz * d, ly = ty + Math.tan(ph) * d; if (height(x, z) + 0.2 > ly) s += 3;
+      if (nearLot(x, z, 0.1) && ly < height(x, z) + 2.2) s += 2;
+      const cx = Math.floor(x / LOD_CELL), cz = Math.floor(z / LOD_CELL);
+      for (const r of lodBuckets.get(cx + ',' + cz) || []) if (!seen.has(r) && Math.hypot(r.x - x, r.z - z) < 0.9 && height(r.x, r.z) + 1.9 > ly) { seen.add(r); s += d < 5 ? 1.6 : 1; }
+    }
+    if (s < bs) { bs = s; best = y; }
+  }
+  return best;
+}

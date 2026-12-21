@@ -1,0 +1,32 @@
+// Automated playthrough with a virtual clock, so slow test machines still see true timing.
+// node playthrough.js <out dir> <mission> <seconds between frames> <max virtual seconds>
+const { chromium } = require('playwright'); const fs = require('fs');
+(async () => {
+  const [out, m = '1', every = '5', max = '400'] = process.argv.slice(2); fs.mkdirSync(out, { recursive: true });
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const p = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  let errs = 0; p.on('pageerror', (e) => { errs++; console.log('ERR', e.message); }); p.on('console', (x) => { if (x.type() === 'error') { errs++; console.log('C', x.text().slice(0, 300)); } });
+  await p.addInitScript(() => {
+    const rNow = performance.now.bind(performance), rTO = window.setTimeout.bind(window), rRAF = window.requestAnimationFrame.bind(window), rCT = window.clearTimeout.bind(window);
+    let on = false, T = 0, id = 1e6, timers = [], rafs = []; window.__skip = false;
+    performance.now = () => (on ? T : rNow());
+    window.setTimeout = (f, ms = 0, ...a) => { if (!on) return rTO(f, ms, ...a); timers.push({ id: ++id, t: T + ms, f: () => f(...a) }); return id; };
+    window.clearTimeout = (i) => { timers = timers.filter((x) => x.id !== i); rCT(i); };
+    window.requestAnimationFrame = (f) => { if (!on) return rRAF(f); rafs.push(f); return ++id; };
+    window.__virtual = () => { T = rNow(); on = true; };
+    window.__tick = async (n, ms) => { for (let i = 0; i < n; i++) { T += ms; const due = timers.filter((x) => x.t <= T).sort((x, y) => x.t - y.t); timers = timers.filter((x) => x.t > T); for (const d of due) { d.f(); await 0; } const q = rafs; rafs = []; for (const f of q) f(T); await new Promise((r) => rTO(r, 0)); } return T; };
+  });
+  await p.route('**/mission-bridge.html*', async (r) => { const x = await r.fetch(), t = await x.text(), k = '  renderer.setRenderTarget(rtScene);\n  renderer.render(scene, camera);'; if (!t.includes(k)) throw Error('hook'); r.fulfill({ response: x, body: t.replace(k, '  if (window.__skip) return;\n' + k) }); });
+  await p.goto(`http://localhost:8123/mission-bridge.html?m=${m}&auto=1&pr=1`, { timeout: 60000 });
+  await p.waitForFunction(() => window.__lt && window.__lt.game && window.__lt.game.G && window.__lt.stats().frames > 1, null, { timeout: 60000 });
+  await p.evaluate(() => { window.__virtual(); window.__skip = true; }); await p.waitForTimeout(400);
+  let t = 0, last = 0, slow = 0, n = 0, dense = [], kills = 0; const cap = async (tag) => { await p.evaluate(async () => { window.__skip = false; await window.__tick(1, 1); window.__skip = true; }); await p.screenshot({ path: `${out}/${String(n++).padStart(3, '0')}_${tag}_${t.toFixed(1)}.jpg`, type: 'jpeg', quality: 85 }); };
+  while (t < +max) {
+    const s = await p.evaluate(async () => { await window.__tick(6, 33); const L = window.__lt; return { slow: L.fxs.slowUntil, dist: L.cam.dist, over: L.game.S.phase === 'over', turn: L.game.G.turn }; }); t += 0.2;
+    if (s.slow !== slow) { slow = s.slow; if (kills++ < 3) dense = [0, 0.4, 0.8, 1.4, 2.0, 2.6].map((d) => t + d); }
+    if (dense.length && t >= dense[0] - 0.01) { dense.shift(); await cap('kill' + kills); }
+    else if (t - last >= +every) { last = t; await cap('t' + s.turn); }
+    if (s.over) { await cap('end'); break; }
+  }
+  console.log('mission', m, 'virtual seconds', Math.round(t), 'frames', n, 'kills', kills, 'errors', errs); await b.close();
+})();

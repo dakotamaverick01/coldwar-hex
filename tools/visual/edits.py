@@ -160,8 +160,14 @@ rep("window.__lt.setGrid(false);\nwindow.__lt.camera", open('tools/visual/battle
 rep("  U.uTime.value += dt;\n  applyLook();", "  const rawDt = dt; dt *= FXS.ts;\n  U.uTime.value += dt;\n  applyLook(); post.uniforms.uExposure.value *= 1 + 0.55 * FXS.flash;")
 rep("  updateCamera(dt);\n  gameTick(dt);", "  updateCamera(rawDt); battleCamera(); battleTick(dt, rawDt);\n  gameTick(dt);")
 rep("(window.__battle ? 0.85 : 0)", "FXS.dof")
-rep("dist: 24, yaw: battleYaw(a, b), pitchOff: 0.1 }", "dist: 17, yaw: battleYaw(a, b), pitchOff: 0.0 }")
-rep("dist: 24, yaw: battleYaw(a, b), pitchOff: 0.14 }", "dist: 17, yaw: battleYaw(a, b) + 0.5, pitchOff: 0.02 }")
+rep("dist: 24, yaw: battleYaw(a, b), pitchOff: 0.1 }", "dist: 17, yaw: clearYaw(a.x, a.z, 17, battleYaw(a, b), [0, 0.22, -0.22, 0.45, -0.45]), pitchOff: 0.0 }")
+rep("flyTo({ tx: b.x - ux * 3, tz: b.z - uz * 3, dist: 24, yaw: battleYaw(a, b), pitchOff: 0.14 }", "flyTo({ tx: b.x, tz: b.z, dist: 15, yaw: clearYaw(b.x, b.z, 15, battleYaw(a, b), [0.5, -0.5, 0.15, 0.9, -0.9, 1.4, -1.4, 2.1, -2.1]), pitchOff: 0.02 }")
+rep("  if (!cinema) return null;\n", "  if (!cinema) return null;\n  camGoal = null; FXS.cine = true;      // stop the map camera from pulling the view back to the last unit that moved\n")
+rep("  if (save) { flyTo(save,", "  FXS.cine = false; if (save) { camGoal = null; flyTo(save,")
+rep("    v.sp.material.opacity = idle ? 0.5 : 1;", "    v.sp.material.opacity = FXS.cine ? 0 : idle ? 0.5 : 1;")
+rep("Math.abs(p.y) > 1.05 || S.look)", "Math.abs(p.y) > 1.05 || S.look || FXS.cine)")
+rep("  tickObjTags();\n  const bw", "  tickObjTags(); hlMesh.visible = !FXS.cine;\n  const bw")
+rep("const FADE_S = 0.7;", "const FADE_S = 0.3;")
 rep("  NFX.impact(pb, res.killed ? 'kill' : res.hit ? 'hit' : 'miss');", "  NFX.impact(pb, res.killed ? 'kill' : res.hit ? 'hit' : 'miss'); onImpact(pb, res, b, !!save);")
 rep("  await wait(save ? 900 : 350);", "  await wait(save ? (res.killed ? 2600 : 900) : 350); FXS.dofGoal = 0;")
 rep("  v.wreck = true;\n", "  v.wreck = true; tossTurret(v);\n")
@@ -184,9 +190,13 @@ rep("uniform float uGQ;", "uniform float uGQ, uRainy;")
 rep("uFocus: { value: 0 }", "uRain: { value: 0 }, uFocus: { value: 0 }")
 rep("uniform float uFocus, uDof;", "uniform float uFocus, uDof, uRain;")
 rep("      vec2 d = vUv - 0.5; d.x *= uRes.x / uRes.y;", """      if (uRain > 0.01) { float s = 0.0; for (int i = 0; i < 3; i++) { float k = 1.0 + float(i) * 0.7;
-          vec2 q = vec2((vUv.x + vUv.y * 0.10) * 46.0 * k * uRes.x / uRes.y * 2.0, vUv.y * 3.2 * k + uTime * (5.5 + float(i))); q.y += h21(vec2(floor(q.x), float(i))) * 9.0;
-          float h = h21(floor(q)); s += step(0.86, h) * smoothstep(0.5, 0.1, abs(fract(q.x) - 0.5)) * smoothstep(0.0, 0.5, fract(q.y)) * smoothstep(1.0, 0.6, fract(q.y)) / k; }
-        c = mix(c, vec3(0.78, 0.83, 0.88), s * 0.20 * uRain); }
+          vec2 q = vec2((vUv.x + vUv.y * 0.10) * 95.0 * k * uRes.x / uRes.y * 2.0, vUv.y * 8.0 * k + uTime * (13.0 + float(i))); q.y += h21(vec2(floor(q.x), float(i))) * 9.0;
+          float h = h21(floor(q)); s += step(0.90, h) * smoothstep(0.32, 0.05, abs(fract(q.x) - 0.5)) * smoothstep(0.0, 0.5, fract(q.y)) * smoothstep(1.0, 0.6, fract(q.y)) / k; }
+        c = mix(c, vec3(0.78, 0.83, 0.88), s * 0.26 * uRain); }
       vec2 d = vUv - 0.5; d.x *= uRes.x / uRes.y;""")
 
 rep("  const dt = Math.min(0.1, (now - lastT) / 1000);", "  let dt = Math.min(0.1, (now - lastT) / 1000);")
+
+# ---------- 13. earthworks: a thrown-up bank of soil, high in front, open at the back ----------
+rep("const bermGeo = (() => { const g = new THREE.TorusGeometry(1.75, 0.42, 5, 18); g.rotateX(Math.PI / 2); g.scale(1.25, 0.55, 0.95); return g; })();", open('tools/visual/berm.js').read())
+rep("const bermMat = patch(new THREE.MeshStandardMaterial({ color: 0x5b4a33, roughness: 1 }));", "const bermMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));")

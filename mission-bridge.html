@@ -2027,7 +2027,7 @@ const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
 const lodFrustum = new THREE.Frustum(), lodPM = new THREE.Matrix4(), lodSphere = new THREE.Sphere(new THREE.Vector3(), 2.2);
 let lodScale = 1;   // drops automatically if the phone struggles (see the frame loop)
 let lodWant = new Set(), lodActive = new Set(), lodLast = { t: -1, x: 1e9, z: 1e9, d: 0 }, lodTris = 0, lodPrevT = 0;
-const FADE_S = 0.7;     // seconds for a tree to cross-fade between its simple and detailed shape
+const FADE_S = 0.3;     // seconds for a tree to cross-fade between its simple and detailed shape
 function selectTrees(now) {
   const camX = camera.position.x, camZ = camera.position.z;
   const on = cam.dist < 44;
@@ -2330,9 +2330,9 @@ const post = new THREE.ShaderMaterial({
         c *= 1.0 + (vn(gl_FragCoord.xy / 3.0) - 0.5) * 0.06 * uPaint;   // paper texture
       }
       if (uRain > 0.01) { float s = 0.0; for (int i = 0; i < 3; i++) { float k = 1.0 + float(i) * 0.7;
-          vec2 q = vec2((vUv.x + vUv.y * 0.10) * 46.0 * k * uRes.x / uRes.y * 2.0, vUv.y * 3.2 * k + uTime * (5.5 + float(i))); q.y += h21(vec2(floor(q.x), float(i))) * 9.0;
-          float h = h21(floor(q)); s += step(0.86, h) * smoothstep(0.5, 0.1, abs(fract(q.x) - 0.5)) * smoothstep(0.0, 0.5, fract(q.y)) * smoothstep(1.0, 0.6, fract(q.y)) / k; }
-        c = mix(c, vec3(0.78, 0.83, 0.88), s * 0.20 * uRain); }
+          vec2 q = vec2((vUv.x + vUv.y * 0.10) * 95.0 * k * uRes.x / uRes.y * 2.0, vUv.y * 8.0 * k + uTime * (13.0 + float(i))); q.y += h21(vec2(floor(q.x), float(i))) * 9.0;
+          float h = h21(floor(q)); s += step(0.90, h) * smoothstep(0.32, 0.05, abs(fract(q.x) - 0.5)) * smoothstep(0.0, 0.5, fract(q.y)) * smoothstep(1.0, 0.6, fract(q.y)) / k; }
+        c = mix(c, vec3(0.78, 0.83, 0.88), s * 0.26 * uRain); }
       vec2 d = vUv - 0.5; d.x *= uRes.x / uRes.y;
       c *= 1.0 - uVig * smoothstep(0.25, 1.1, length(d) * 1.4);
       c += (h21(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) * uGrain;
@@ -5800,8 +5800,18 @@ function buildModelGeo(type, side) {
   return { hull, turret, tX, tY };
 }
 // dug-in earth berm, shared geometry
-const bermGeo = (() => { const g = new THREE.TorusGeometry(1.75, 0.42, 5, 18); g.rotateX(Math.PI / 2); g.scale(1.25, 0.55, 0.95); return g; })();
-const bermMat = patch(new THREE.MeshStandardMaterial({ color: 0x5b4a33, roughness: 1 }));
+const bermGeo = (() => {
+  const A = 44, B = 9, pos = [], col = [], idx = [], fresh = new THREE.Color(0x7a5c3c), dark = new THREE.Color(0x4a3625), turf = new THREE.Color(0x55652e), c = new THREE.Color();
+  for (let i = 0; i <= A; i++) { const a = -Math.PI + i / A * 2 * Math.PI, open = 1 - smooth(2.45, 2.95, Math.abs(a)), front = 0.62 + 0.38 * Math.cos(a), lump = vnoise(a * 2.6 + 20, 3) - 0.5;
+    for (let j = 0; j <= B; j++) { const t = j / B, n = vnoise(a * 5 + 40, t * 4) - 0.5, r = 1.42 + t * (1.0 + 0.45 * lump) + n * 0.10;
+      const h = (t < 0.34 ? smooth(0, 0.34, t) : 1 - smooth(0.34, 1, t)) * (0.62 * front + 0.16) * (1 + lump * 0.7) * open + n * 0.12 * open * Math.sin(Math.PI * t);
+      pos.push(Math.cos(a) * r * 1.28, h - 0.13, Math.sin(a) * r * 0.98);
+      c.copy(fresh).lerp(dark, Math.min(1, Math.max(0, 0.45 - t + n * 0.9))).lerp(turf, smooth(0.72, 1, t + n * 0.35) * 0.75); col.push(c.r, c.g, c.b); } }
+  for (let i = 0; i < A; i++) for (let j = 0; j < B; j++) { const k = i * (B + 1) + j; idx.push(k, k + 1, k + B + 1, k + 1, k + B + 2, k + B + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+  if (g.attributes.normal.getY(Math.floor(A / 2) * (B + 1) + 3) < 0) { for (let i = 0; i < idx.length; i += 3) { const q = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = q; } g.setIndex(idx); g.computeVertexNormals(); }
+  return g; })();
+const bermMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
 
 /* ---- badges: short name, side colour, health pips and status marks ---- */
 function drawBadge(cv, u) {                  // NATO map symbol (Neon, neon/nato.js) + short name; the SVG loads async
@@ -6198,7 +6208,7 @@ function tickObjTags() {
   for (const t of objTags) {
     const k = t.o.owner; if (k !== t.key) { t.key = k; t.el.textContent = t.o.name; t.el.style.setProperty('--oc', k === 'US' ? '#6fb1ff' : '#ff6a55'); t.el.style.background = k === 'US' ? '#9fcbff' : '#ff9a8c'; }
     const p = t.p.clone().project(camera);
-    if (p.z > 1 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05 || S.look) { t.el.style.display = 'none'; continue; }
+    if (p.z > 1 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05 || S.look || FXS.cine) { t.el.style.display = 'none'; continue; }
     t.el.style.display = 'block';
     t.el.style.transform = `translate(${(p.x * 0.5 + 0.5) * innerWidth}px, ${(-p.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, 40%)`;
   }
@@ -6233,14 +6243,15 @@ function aimTurret(v, x, z) {                // turn the turret (or the whole ve
 function battleYaw(a, b) { const y = Math.atan2(a.z - b.z, a.x - b.x); return cam.yaw + Math.atan2(Math.sin(y - cam.yaw), Math.cos(y - cam.yaw)); }
 function camOnShooter(a, b) {
   if (!cinema) return null;
+  camGoal = null; FXS.cine = true;      // stop the map camera from pulling the view back to the last unit that moved
   const save = { yaw: cam.yaw, pitchOff: cam.pitchOff, dist: cam.dist, tx: cam.tx, tz: cam.tz };
   const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / d, uz = (b.z - a.z) / d, ahead = Math.min(9, d * 0.3);
-  flyTo({ tx: a.x + ux * ahead, tz: a.z + uz * ahead, dist: 17, yaw: battleYaw(a, b), pitchOff: 0.0 }, 0.8 / Math.min(2, spd()));
+  flyTo({ tx: a.x + ux * ahead, tz: a.z + uz * ahead, dist: 17, yaw: clearYaw(a.x, a.z, 17, battleYaw(a, b), [0, 0.22, -0.22, 0.45, -0.45]), pitchOff: 0.0 }, 0.8 / Math.min(2, spd()));
   return save;
 }
 function camOnTarget(a, b, dur) {
   const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / d, uz = (b.z - a.z) / d;
-  flyTo({ tx: b.x - ux * 3, tz: b.z - uz * 3, dist: 17, yaw: battleYaw(a, b) + 0.5, pitchOff: 0.02 }, dur);
+  flyTo({ tx: b.x, tz: b.z, dist: 15, yaw: clearYaw(b.x, b.z, 15, battleYaw(a, b), [0.5, -0.5, 0.15, 0.9, -0.9, 1.4, -1.4, 2.1, -2.1]), pitchOff: 0.02 }, dur);
 }
 async function doFire(att, tgt) {
   S.busy = true; hud();
@@ -6277,7 +6288,7 @@ async function doFire(att, tgt) {
   refreshFog();
   await wait(save ? (res.killed ? 2600 : 900) : 350); FXS.dofGoal = 0;
   a.sp.visible = true;
-  if (save) { flyTo(save, 0.9 / Math.min(2, spd())); await wait(500); }
+  FXS.cine = false; if (save) { camGoal = null; flyTo(save, 0.9 / Math.min(2, spd())); await wait(500); }
   S.busy = false;
   return res;
 }
@@ -6542,7 +6553,7 @@ function startGame(mId, diff, showBrief) {
    BATTLE MOMENTS: slow motion on a kill, camera shake and flash, blown-off Soviet turrets,
    and scars that stay on the land for the whole mission (track marks, craters, scorch).
    ============================================================ */
-const FXS = { ts: 1, slowUntil: 0, shake: 0, flash: 0, dof: 0, dofGoal: 0, tosses: [] };
+const FXS = { cine: false, ts: 1, slowUntil: 0, shake: 0, flash: 0, dof: 0, dofGoal: 0, tosses: [] };
 const scarMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, uniforms: U,
   vertexShader: `attribute vec4 aD; varying vec4 vD; varying vec2 vUv; varying vec3 vWPos; void main(){ vD = aD; vUv = uv; vWPos = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `${GLSL_FOG}
@@ -6606,16 +6617,33 @@ function battleTick(dt, rawDt) {
     if (t.position.y < 0.28 && o.vy < 0) { t.position.y = 0.28; t.rotation.x = Math.PI + 0.25; t.rotation.z = 0.2; FXS.tosses.splice(i, 1); const p = t.getWorldPosition(new THREE.Vector3()); NFX.dust(p, { x: 1, y: 0, z: 0 }); FXS.shake = Math.max(FXS.shake, 0.15); } }
 }
 function battleCamera() { if (FXS.shake > 0.01) { const k = FXS.shake * Math.min(0.5, cam.dist * 0.012), t = performance.now() * 0.001; camera.position.x += Math.sin(t * 71) * k; camera.position.y += Math.sin(t * 83 + 1) * k * 0.7; camera.position.z += Math.sin(t * 67 + 2) * k; } }
+
+/* pick the side with the clearest view: fewest trees, houses and hills between the camera and the subject */
+function clearYaw(tx, tz, dist, base, offs) {
+  const D = dist * cur.distMul, ph = Math.max(0.1, autoPitch(dist)), ty = height(tx, tz) + 0.9; let best = base, bs = 1e9;
+  for (const off of offs) {
+    const y = base + off, ux = Math.cos(y), uz = Math.sin(y); let s = Math.abs(off) * 0.8;
+    const seen = new Set();
+    for (let d = 1.6; d < D; d += 0.7) {
+      const x = tx + ux * d, z = tz + uz * d, ly = ty + Math.tan(ph) * d; if (height(x, z) + 0.2 > ly) s += 3;
+      if (nearLot(x, z, 0.1) && ly < height(x, z) + 2.2) s += 2;
+      const cx = Math.floor(x / LOD_CELL), cz = Math.floor(z / LOD_CELL);
+      for (const r of lodBuckets.get(cx + ',' + cz) || []) if (!seen.has(r) && Math.hypot(r.x - x, r.z - z) < 0.9 && height(r.x, r.z) + 1.9 > ly) { seen.add(r); s += d < 5 ? 1.6 : 1; }
+    }
+    if (s < bs) { bs = s; best = y; }
+  }
+  return best;
+}
 /* One look per mission: time of day, sun, haze, cloud, rain. The sun comes from its true compass side for the hour
    (-z on this map is east-north-east, so morning light falls toward you and evening light comes over your shoulder). */
 const LOOK_BASE = LOOKS.D;
 const MISSION_LOOK = {
   1: { t: 8 * 60 + 30 },
   2: { t: 6 * 60 + 40, sunEl: 9, sunAz: -50, sunCol: [1.0, 0.60, 0.33], sunI: 6.4, hemiSky: [0.44, 0.52, 0.78], hemiGnd: [0.40, 0.30, 0.24], hemiI: 1.7, fogCol: [0.80, 0.68, 0.64], fogDens: 0.0012, hA: 0.010, hB: 0.8, hH: 0.8, patchy: 0.8, zenith: [0.17, 0.27, 0.54], horizon: [1.0, 0.71, 0.52], exposure: 1.0, bloom: 0.26, cover: 0.03 },
-  3: { t: 16 * 60 + 30, sunEl: 14, sunAz: 62, sunCol: [1.0, 0.70, 0.40], sunI: 6.4, hemiSky: [0.44, 0.55, 0.82], hemiI: 1.6, fogCol: [0.80, 0.70, 0.60], zenith: [0.13, 0.27, 0.56], horizon: [0.96, 0.78, 0.60], exposure: 0.92, bloom: 0.22, cover: 0 },
+  3: { t: 16 * 60 + 30, sunEl: 17, sunAz: 58, sunCol: [1.0, 0.70, 0.40], sunI: 6.8, hemiSky: [0.44, 0.55, 0.82], hemiI: 1.8, fogCol: [0.80, 0.70, 0.60], zenith: [0.13, 0.27, 0.56], horizon: [0.96, 0.78, 0.60], exposure: 1.22, bloom: 0.22, cover: 0 },
   4: { t: 11 * 60, sunEl: 32, sunAz: 8, sunCol: [1.0, 0.95, 0.88], sunI: 3.9, hemiSky: [0.60, 0.68, 0.82], hemiGnd: [0.38, 0.36, 0.28], hemiI: 2.1, fogCol: [0.62, 0.69, 0.77], zenith: [0.24, 0.36, 0.56], horizon: [0.66, 0.73, 0.82], cloud: 0.5, cover: 0.09, wind: 1.9 },
   5: { t: 7 * 60 + 10, sunEl: 30, sunAz: -42, sunCol: [0.86, 0.92, 1.0], sunI: 1.5, hemiSky: [0.62, 0.70, 0.80], hemiGnd: [0.32, 0.32, 0.30], hemiI: 2.7, fogCol: [0.50, 0.56, 0.61], fogDens: 0.0022, hA: 0.004, hB: 0.9, zenith: [0.33, 0.38, 0.45], horizon: [0.52, 0.58, 0.63], exposure: 0.98, sat: 0.92, contrast: 1.10, cloud: 0, cover: 0.40, rain: 1, wind: 1.7, gain: [0.98, 1.0, 1.03] },
-  6: { t: 17 * 60 + 15, sunEl: 6.5, sunAz: 84, sunCol: [1.0, 0.46, 0.20], sunI: 5.0, hemiSky: [0.36, 0.42, 0.76], hemiGnd: [0.30, 0.24, 0.26], hemiI: 1.75, fogCol: [0.58, 0.46, 0.54], fogDens: 0.0010, zenith: [0.08, 0.11, 0.32], horizon: [0.98, 0.52, 0.34], exposure: 1.0, bloom: 0.36, cover: 0.02, dusk: 1 },
+  6: { t: 17 * 60 + 15, sunEl: 10, sunAz: 78, sunCol: [1.0, 0.46, 0.20], sunI: 5.0, hemiSky: [0.36, 0.42, 0.76], hemiGnd: [0.30, 0.24, 0.26], hemiI: 2.3, fogCol: [0.58, 0.46, 0.54], fogDens: 0.0010, zenith: [0.08, 0.11, 0.32], horizon: [0.98, 0.52, 0.34], exposure: 1.36, bloom: 0.36, cover: 0.02, dusk: 1 },
 };
 function missionLook(id) {
   const k = { ...LOOK_BASE, cloud: 0.30, cover: 0, rain: 0, dusk: 0, ...(MISSION_LOOK[id] || {}) };
@@ -6667,12 +6695,12 @@ function gameTick(dt) {
     if (Math.hypot(camGoal.x - cam.tx, camGoal.z - cam.tz) < 0.5) camGoal = null;
   }
   tickFx(dt);
-  tickObjTags();
+  tickObjTags(); hlMesh.visible = !FXS.cine;
   const bw = Math.max(0.9, Math.min(4.2, cam.dist * 0.029));
   for (const v of vis.values()) {
     v.sp.scale.set(bw * 1.9, bw * 1.9 * 0.4375, 1); v.sp.position.y = 2.0 + bw * 0.55;
     const idle = v.u.side === 'US' && S.phase === 'player' && v.u.done;
-    v.sp.material.opacity = idle ? 0.5 : 1;
+    v.sp.material.opacity = FXS.cine ? 0 : idle ? 0.5 : 1;
   }
 }
 
