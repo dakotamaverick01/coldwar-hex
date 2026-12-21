@@ -98,6 +98,8 @@ Read this first every chat. It is the current state and overrides older docs (in
 - "Next unit ▸ (n)" button bottom left: jumps to the next of your units that can still act.
 - Move hexes are white; orange = from there you would have a line of fire on a known enemy; the picked hex is green. Objective hexes keep blue/red rings, so they no longer blend with move hexes.
 - Move preview: after picking a hex, enemies you could shoot from there get red rings and the card says "From there: a shot at T-72 47%".
+- Neon visual pass wired in 21 Dec (John: "wire in all 3"): neon/fx.js (all battle effects: muzzle flashes, tracers, impacts, burning wrecks, dust, smoke-screen billow; tracer width halved by Claude), neon/vehicles.js v2 (camo, commanders, stowage, baked shading, max 2,428 tris), neon/infantry.js (squads beside INF / BMP units: firing line when standing, foxholes when dug in, hidden while driving; scaled 1.3x for readability). Cost: same draw calls, about +2% triangles.
+- John's 3rd test (21 Dec): moving a dug-in unit left its earthworks on show (rule cleared it, the picture wasn't redrawn; fixed in playerMove). Orange move hexes now mean "move there and you can still fire this turn" (not for missile carriers, river hexes, no ammo or broken units); yellow = in sight but a missile shot only next turn.
 - Known polish item: other units' badges can still loom large in the close battle cam.
 
 ## NOT YET (undecided)

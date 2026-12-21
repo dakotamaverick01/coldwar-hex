@@ -210,6 +210,7 @@ function drawBadge(cv, u) {                  // NATO map symbol (Neon, neon/nato
   };
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
+const SQUAD_CACHE = new Map();
 const vis = new Map();                       // unit id -> what is drawn
 const V = (u) => vis.get(u.id);
 function makeVis(u) {
@@ -234,6 +235,13 @@ function placeVis(v) {
   v.group.position.set(v.x, swim ? waterY(v.x) - 0.35 : y, v.z);
   v.body.position.y = dug ? -0.32 : 0;
   v.berm.visible = dug;
+  if (v.u.ty.inf) {                                  // Neon's infantry squad (neon/infantry.js): out in front when the unit stands, mounted while it drives
+    const pose = dug ? 'dug' : 'fire', key = v.u.side + pose;
+    if (!SQUAD_CACHE.has(key)) SQUAD_CACHE.set(key, NEON_INF.buildSquadGeo(THREE, v.u.side, pose));
+    if (!v.squad) { v.squad = new THREE.Mesh(SQUAD_CACHE.get(key), UMV); v.squad.castShadow = true; v.squad.scale.setScalar(1.3); v.group.add(v.squad); }
+    v.squad.geometry = SQUAD_CACHE.get(key);
+    v.squad.visible = v.u.alive && !v.path && !swim;
+  }
   v.group.rotation.order = 'YXZ'; v.group.rotation.set(0, -v.yaw, Math.atan2(hf - hb, 2 * f), 'YXZ');
 }
 function refreshBadge(v) {
@@ -273,41 +281,23 @@ function puff(x, y, z, o) {
   const s = new THREE.Sprite(m); s.position.set(x, y, z); s.scale.setScalar(o.size || 2); s.renderOrder = o.add ? 9 : 8; scene.add(s);
   fxList.push({ s, t: 0, life: (o.life || 2), grow: o.grow ?? 1.5, rise: o.rise ?? 1.2, op: o.op ?? 0.8, size: o.size || 2, drift: o.drift || 0, flick: o.flick || 0 });
 }
+const NFX = NEON_FX.createFx({ THREE, scene, camera, height });   // Neon's battle effects (neon/fx.js): flashes, tracers, impacts, wreck fires, dust
 const glow = (p, size, col = 0xffb860, life = 0.22) => puff(p.x, p.y, p.z, { color: col, add: true, size, life, grow: 0.4, rise: 0, op: 1, must: true });
 const tracerMat = new THREE.MeshBasicMaterial({ color: 0xffd27a, toneMapped: false });
 const tracerMatSU = new THREE.MeshBasicMaterial({ color: 0xff9a66, toneMapped: false });
 const missileMat = new THREE.MeshBasicMaterial({ color: 0x3a3a30 });
-function shot(a, b, kind, side) {             // -> promise that resolves when the round arrives
-  return new Promise((done) => {
-    const len = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
-    if (kind === 'missile') {
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.6, 6).rotateX(Math.PI / 2), missileMat);
-      m.position.copy(a); m.lookAt(b); scene.add(m);
-      fxList.push({ obj: m, a: a.clone(), b: b.clone(), t: 0, life: Math.max(cinema ? 1.1 : 0.6, len / 70) / spd(), done, trail: 'missile', arc: 0.6 });
-    } else if (kind === 'shell') {
-      const top = b.clone(); top.y += 60; top.x += (a.x - b.x) * 0.15; top.z += (a.z - b.z) * 0.15;
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 2.2), tracerMat);
-      m.position.copy(top); m.lookAt(b); scene.add(m);
-      fxList.push({ obj: m, a: top, b: b.clone(), t: 0, life: (cinema ? 1.0 : 0.45) / spd(), done });
-    } else {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, Math.min(7, len * 0.3)), side === 'SU' ? tracerMatSU : tracerMat);
-      m.position.copy(a); m.lookAt(b); scene.add(m);
-      fxList.push({ obj: m, a: a.clone(), b: b.clone(), t: 0, life: (cinema ? Math.max(0.6, len / 110) : Math.max(0.16, len / 280)) / spd(), done, trail: 'glow' });
-    }
-  });
+function shot(a, b, kind, side) {             // -> promise that resolves when the round arrives. kind: tank | autocannon | missile | mortar | howitzer
+  const len = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+  const life = kind === 'missile' ? Math.max(cinema ? 1.1 : 0.6, len / 70) : (kind === 'mortar' || kind === 'howitzer') ? (cinema ? 1.0 : 0.45) : (cinema ? Math.max(0.6, len / 110) : Math.max(0.16, len / 280));
+  return NFX.tracer(a, b, kind, side, life / spd());
 }
-function blast(p, big, kind) {
-  glow(p, big ? 5.5 : 2.6, 0xffa850, 0.3);
-  glow(p, big ? 9 : 4, 0xff7a30, 0.12);
-  for (let i = 0; i < (big ? 5 : 2); i++) puff(p.x + (Math.random() - 0.5) * 1.5, p.y + Math.random(), p.z + (Math.random() - 0.5) * 1.5, { color: big ? 0x4f4b45 : 0x8b7a62, size: big ? 2.6 : 2, life: 3.2, grow: 2.4, rise: big ? 1.4 : 0.8, op: 0.75, drift: 0.5 });
-  if (kind === 'shell') for (let i = 0; i < 6; i++) puff(p.x + (Math.random() - 0.5) * 2, p.y + i * 0.8, p.z + (Math.random() - 0.5) * 2, { color: 0x7a6650, size: 1.8 + i * 0.3, life: 2.4, grow: 1.6, rise: 3 + i * 0.6, op: 0.8 });
-}
+const fxKind = (ty) => ty.indirect ? (ty.body === 'gun' ? 'howitzer' : 'mortar') : ty.missile ? 'missile' : ty.cls === 'tank' ? 'tank' : 'autocannon';
 function makeWreck(v) {
   v.wreck = true;
   v.hull.material = UMW; if (v.turret) { v.turret.material = UMW; v.turret.rotation.z = 0.12; v.turret.rotation.y += 0.5; v.turret.position.y -= 0.05; }
   v.body.rotation.z = 0.05; v.body.rotation.x = 0.04; v.berm.visible = false;
   v.sp.visible = false;
-  emitters.push({ kind: 'wreck', v, acc: 0, until: U.uTime.value + 120 });
+  const p = v.group.position; emitters.push({ kind: 'wreck', v, fire: NFX.burn({ x: p.x, y: p.y + 1, z: p.z }), until: U.uTime.value + 120 });
 }
 const smokeVis = new Map();                  // hex key -> emitter
 function refreshSmokeVis() {
@@ -349,19 +339,14 @@ function tickFx(dt) {
   for (let i = emitters.length - 1; i >= 0; i--) {
     const e = emitters[i];
     if (e.kind === 'wreck') {
-      if (tm > e.until || !e.v.group.visible) continue;
-      e.acc += dt;
-      while (e.acc > 0.4) {
-        e.acc -= 0.4; const p = e.v.group.position;
-        puff(p.x + (Math.random() - 0.5), p.y + 1.6, p.z + (Math.random() - 0.5), { color: 0x2b2926, size: 1.6, grow: 2.6, rise: 2.4, life: 4, op: 0.55, drift: 0.6 });
-        if (tm < e.until - 60) puff(p.x + (Math.random() - 0.5) * 0.8, p.y + 1.1, p.z + (Math.random() - 0.5) * 0.8, { color: 0xff8a3a, add: true, size: 1.6, life: 0.5, grow: 0.3, rise: 1.2, op: 0.9, flick: 1 });
-      }
+      if (tm > e.until) { e.fire.stop(); emitters.splice(i, 1); }
     } else if (e.kind === 'smoke') {
       if (e.dead) { emitters.splice(i, 1); continue; }
       e.acc += dt;
       while (e.acc > 0.7) { e.acc -= 0.7; puff(e.x + (Math.random() - 0.5) * 8, height(e.x, e.z) + 1.2 + Math.random() * 2, e.z + (Math.random() - 0.5) * 8, { color: 0xe6e6df, size: 5, life: 7, grow: 1.3, rise: 0.3, op: 0.8, drift: 0.7 }); }
     }
   }
+  NFX.update(dt);
   for (let i = floats.length - 1; i >= 0; i--) {
     const f = floats[i]; f.t += dt * Math.min(2, spd());
     const p = f.p.clone(); p.y += f.t * 2.2; p.project(camera);
@@ -413,15 +398,21 @@ function inLine(u, h, e) {
   return d <= 1 || R.los(h, e);
 }
 let lofCache = null;
+/* John, 21 Dec: orange must mean "move here and you can still shoot this turn". Missile carriers can't fire after moving,
+   and nobody fires from a river crossing, so those hexes show yellow ("a shot from here next turn") instead. */
+const fireAfterMove = (u, h) => !u.ty.still && u.ammo > 0 && !u.fired && R.morState(u) !== 'broken' && R.T(h.r, h.c).kind !== 'river';
 function lineOfFire(u) {
-  const key = [u.id, u.r, u.c, G.turn, [...seenUS].map((e) => e.id + ':' + e.r + ',' + e.c).join()].join('|');
-  if (lofCache && lofCache.key === key) return lofCache.set;
-  const set = new Set(), known = [...seenUS].filter((e) => e.alive);
-  if (!u.ty.indirect && (u.ty.at || u.ty.sa)) for (const [k] of S.reach.best) { const [r, c] = k.split(',').map(Number); if (known.some((e) => inLine(u, { r, c }, e))) set.add(k); }
-  lofCache = { key, set }; return set;
+  const key = [u.id, u.r, u.c, u.ammo, G.turn, [...seenUS].map((e) => e.id + ':' + e.r + ',' + e.c).join()].join('|');
+  if (lofCache && lofCache.key === key) return lofCache.map;
+  const map = new Map(), known = [...seenUS].filter((e) => e.alive);
+  if (!u.ty.indirect && (u.ty.at || u.ty.sa)) for (const [k] of S.reach.best) {
+    const [r, c] = k.split(',').map(Number), h = { r, c };
+    if (known.some((e) => inLine(u, h, e))) map.set(k, fireAfterMove(u, h) && known.some((e) => R.odds(u, e, h)) ? 'now' : 'later');
+  }
+  lofCache = { key, map }; return map;
 }
 function shotsFrom(u, h) {                    // known enemies in line of fire from hex h, with the odds you'd get after the move
-  return [...seenUS].filter((e) => e.alive && inLine(u, h, e)).map((e) => ({ e, o: u.ty.still ? null : R.odds(u, e, h) }));
+  return [...seenUS].filter((e) => e.alive && inLine(u, h, e)).map((e) => ({ e, o: fireAfterMove(u, h) ? R.odds(u, e, h) : null }));
 }
 function refreshHighlights() {
   const list = [];
@@ -432,7 +423,7 @@ function refreshHighlights() {
   if (u && S.phase === 'player') {
     if (S.mode === 'move' && S.reach) {
       const lof = lineOfFire(u);
-      for (const [k] of S.reach.best) { const [r, c] = k.split(',').map(Number); list.push({ r, c, col: lof.has(k) ? [1, 0.36, 0.06, 0.62] : [0.97, 0.97, 0.93, 0.5] }); }
+      for (const [k] of S.reach.best) { const [r, c] = k.split(',').map(Number); const f = lof.get(k); list.push({ r, c, col: f === 'now' ? [1, 0.36, 0.06, 0.62] : f === 'later' ? [1, 0.86, 0.3, 0.55] : [0.97, 0.97, 0.93, 0.5] }); }
       const t = S.target;
       if (t) for (const e of shotsFrom(u, t).map((x) => x.e)) list.push({ r: e.r, c: e.c, col: [1, 0.2, 0.15, 0.95], ring: true });
       if (t) for (const p of t.path.slice(1)) list.push({ r: p.r, c: p.c, col: p === t.path[t.path.length - 1] ? [0.25, 0.9, 0.35, 0.9] : [0.9, 0.9, 0.9, 0.6] });
@@ -567,11 +558,11 @@ function hud() {
     const sh = shotsFrom(u, S.target);
     const best = sh.filter((x) => x.o).sort((a, b) => b.o.p - a.o.p);
     l3 = 'Tap the green hex again to drive there.' + (sh.length
-      ? `<br><span style="font-size:12px">From there: ${u.ty.still ? `in sight of ${sh.length} known enem${sh.length > 1 ? 'ies' : 'y'} (missiles fire next turn)` : best.length ? `a shot at ${best.slice(0, 3).map((x) => `${x.e.ty.short} ${Math.round(x.o.p * 100)}%`).join(', ')}` : `in sight of ${sh.length}, out of reach this turn`} (red rings).</span>`
+      ? `<br><span style="font-size:12px">From there: ${u.ty.still ? `in sight of ${sh.length} known enem${sh.length > 1 ? 'ies' : 'y'} (missiles fire next turn)` : best.length ? `a shot at ${best.slice(0, 3).map((x) => `${x.e.ty.short} ${Math.round(x.o.p * 100)}%`).join(', ')}` : `in sight of ${sh.length}, but no shot this turn${R.T(S.target.r, S.target.c).kind === 'river' ? ' (crossing the river)' : ''}`} (red rings).</span>`
       : '<br><span style="font-size:12px">From there: no known enemy in line of fire.</span>');
   }
   else if (u.done) l3 = 'This unit has finished its turn.';
-  else if (S.mode === 'move' && !u.moved) l3 = 'Tap a white hex to move' + (R.canAttack(u) ? ', or a red hex to attack' : '') + '. <b style="color:#c0661a">Orange</b> hexes give you a line of fire on a known enemy.';
+  else if (S.mode === 'move' && !u.moved) l3 = 'Tap a white hex to move' + (R.canAttack(u) ? ', or a red hex to attack' : '') + '. <b style="color:#c0661a">Orange</b>: move there and you can still fire this turn.' + (u.ty.still ? ' <b style="color:#a08000">Yellow</b>: in sight, but missiles can only fire next turn.' : '');
   else if (R.canAttack(u)) l3 = [...seenUS].some((e) => R.odds(u, e)) ? 'Tap a red hex to attack.' : 'No enemy in sight and range.';
   cL3.innerHTML = l3;
 }
@@ -654,20 +645,20 @@ async function doFire(att, tgt) {
   const pb = new THREE.Vector3(b.x, Math.max(height(b.x, b.z), waterY(b.x)) + 1.0, b.z);
   if (!res.hit) { pb.x += (Math.random() - 0.5) * 7; pb.z += (Math.random() - 0.5) * 7; pb.y = height(pb.x, pb.z) + 0.3; }
   if (a.group.visible) {
-    if (att.ty.indirect) { const mp = a.group.position.clone(); mp.y += 2; glow(mp, 3, 0xffc070, 0.2); puff(mp.x, mp.y, mp.z, { color: 0xcfcac0, size: 2, life: 2.5, grow: 2, rise: 1.5, op: 0.6 }); }
-    else { glow(pa, att.ty.missile ? 2.5 : 4.2, 0xffc070, 0.22); for (let i = 0; i < 3; i++) puff(pa.x + Math.cos(face) * i, pa.y, pa.z + Math.sin(face) * i, { color: 0xc9c3b6, size: 1.6, life: 2.6, grow: 2.2, rise: 0.5, op: 0.6, drift: 0.4 }); }
+    if (att.ty.indirect) { const mp = a.group.position.clone(); mp.y += 2; NFX.muzzle(mp, { x: Math.cos(face) * 0.3, y: 1, z: Math.sin(face) * 0.3 }, fxKind(att.ty)); }
+    else NFX.muzzle(pa, { x: Math.cos(face), y: 0, z: Math.sin(face) }, fxKind(att.ty));
     if (!att.ty.missile && !att.ty.indirect) a.shake = 0.25;
   }
   if (res.ambush && a.group.visible) floatText(a.x, height(a.x, a.z) + 4, a.z, 'Ambush!', 'amb');
   const far = Math.hypot(b.x - a.x, b.z - a.z) > 30;           // close shots already fit in one view
-  if (att.ty.indirect) { await wait(450); if (save) camOnTarget(a, b, 0.5 / Math.min(2, spd())); await shot(pa, pb, 'shell', att.side); }
-  else { const fl = shot(pa, pb, att.ty.missile ? 'missile' : 'gun', att.side); if (save && far) { await wait(140); camOnTarget(a, b, (att.ty.missile ? 0.9 : 0.5) / Math.min(2, spd())); } await fl; }
-  blast(pb, res.killed || (res.hit && res.dmg >= 2), att.ty.indirect ? 'shell' : 'gun');
+  if (att.ty.indirect) { await wait(450); if (save) camOnTarget(a, b, 0.5 / Math.min(2, spd())); await shot(pa, pb, fxKind(att.ty), att.side); }
+  else { const fl = shot(pa, pb, fxKind(att.ty), att.side); if (save && far) { await wait(140); camOnTarget(a, b, (att.ty.missile ? 0.9 : 0.5) / Math.min(2, spd())); } await fl; }
+  NFX.impact(pb, res.killed ? 'kill' : res.hit ? 'hit' : 'miss');
   if (res.hit && b.group.visible) b.shake = 0.4;
   const txt = res.killed ? 'Destroyed' : res.hit ? (res.dmg ? `-${res.dmg}` : 'Shaken') : 'Miss';
   if (b.group.visible || tgt.side === 'US') floatText(b.x, height(b.x, b.z) + 4, b.z, txt, res.killed ? 'kill' : res.hit ? 'hit' : 'miss');
   refreshBadge(a); refreshBadge(b);
-  if (res.killed) { everSeen.add(tgt.id); await wait(120); blast(pb, true, 'gun'); makeWreck(b); }
+  if (res.killed) { everSeen.add(tgt.id); await wait(120); makeWreck(b); }
   if (res.killed && tgt.ty.hq) banner(tgt.side === 'US' ? 'Command post lost' : 'Soviet command post destroyed', tgt.side === 'US' ? 'Every unit of yours is shaken' : 'Their whole force is shaken', 1800);
   a.forceShow = false; b.forceShow = false;
   refreshFog();
@@ -682,9 +673,10 @@ async function doSmoke(u, h) {
   const v = V(u), c = HX.hexCenter(h.r, h.c); aimTurret(v, c.x, c.z);
   const hexes = R.fireSmoke(u, h); if (!hexes) { S.busy = false; return; }
   const mp = v.group.position.clone(); mp.y += 2;
-  if (v.group.visible) glow(mp, 3, 0xffc070, 0.2);
+  if (v.group.visible) NFX.muzzle(mp, { x: 0, y: 1, z: 0 }, 'mortar');
   const pb = new THREE.Vector3(c.x, height(c.x, c.z) + 0.5, c.z);
-  await wait(400); await shot(mp, pb, 'shell', u.side);
+  await wait(400); await shot(mp, pb, 'mortar', u.side);
+  NFX.smokeScreen(pb, 7);
   glow(pb, 3, 0xfff2d0, 0.25);
   refreshSmokeVis(); refreshFog(); refreshBadge(v);
   if (u.side === 'US') floatText(c.x, height(c.x, c.z) + 5, c.z, 'Smoke', 'miss');
@@ -748,6 +740,18 @@ addEventListener('pointerup', (e) => {
   const ok = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) < 10 && performance.now() - tapStart.t < 450;
   tapStart = null; if (ok) onTap(e.clientX, e.clientY);
 });
+async function playerMove(u, h, path) {
+  S.busy = true; S.target = null; setHighlights([]); hud();
+  const v = V(u), before = new Set([...seenUS].map((e) => e.id));
+  const snap = { u, x: v.x, z: v.z, yaw: v.yaw, snap: { r: u.r, c: u.c, moved: u.moved, dug: u.dug, done: u.done } };
+  await animateMove(u, path); R.moveUnit(u, h.r, h.c); placeVis(v); refreshBadge(v); refreshFog();   // moving leaves the foxholes behind (John, 21 Dec)
+  const revealed = [...seenUS].some((e) => !before.has(e.id));
+  S.undo = revealed ? null : snap;
+  if (revealed) banner('Contact!', 'New enemy spotted, so this move cannot be undone');
+  S.busy = false; S.reach = null;
+  select(u.done ? null : u); if (S.sel) S.mode = 'attack';
+  afterAction();
+}
 async function onTap(sx, sy) {
   if (S.busy || S.phase !== 'player') return;
   const hit = unitAtScreen(sx, sy, true);
@@ -775,18 +779,7 @@ async function onTap(sx, sy) {
   const h = HX.pointToHex(p.x, p.z), k = HXK(h.r, h.c);
   if (u && u.side === 'US' && S.mode === 'move' && S.reach && S.reach.best.has(k)) {
     const t = S.target;
-    if (t && t.r === h.r && t.c === h.c) {
-      S.busy = true; S.target = null; setHighlights([]); hud();
-      const v = V(u), before = new Set([...seenUS].map((e) => e.id));
-      const snap = { u, x: v.x, z: v.z, yaw: v.yaw, snap: { r: u.r, c: u.c, moved: u.moved, dug: u.dug, done: u.done } };
-      await animateMove(u, t.path); R.moveUnit(u, h.r, h.c); refreshFog();
-      const revealed = [...seenUS].some((e) => !before.has(e.id));
-      S.undo = revealed ? null : snap;
-      if (revealed) banner('Contact!', 'New enemy spotted, so this move cannot be undone');
-      S.busy = false; S.reach = null;
-      select(u.done ? null : u); if (S.sel) S.mode = 'attack';
-      afterAction(); return;
-    }
+    if (t && t.r === h.r && t.c === h.c) { await playerMove(u, h, t.path); return; }
     S.target = { r: h.r, c: h.c, path: R.pathTo(S.reach, h.r, h.c) }; S.aim = null;
     refreshHighlights(); hud(); return;
   }
@@ -847,7 +840,7 @@ async function runSide(side) {               // the computer plays one side, one
         const endSeen = side === 'US' || R.alive('US').some((m) => R.sees(m, { r: a.r, c: a.c, ty: u.ty, dug: false, firedTurn: 0 }));
         if (showMe || endSeen) { v.forceShow = true; v.group.visible = true; glideTo(v.x, v.z); await animateMove(u, a.path); v.forceShow = false; }
         else { const e = HX.hexCenter(a.r, a.c); v.x = e.x; v.z = e.z; }
-        R.moveUnit(u, a.r, a.c); placeVis(v); refreshFog();
+        R.moveUnit(u, a.r, a.c); placeVis(v); refreshBadge(v); refreshFog();
       } else if (a.kind === 'fire') {
         if (!a.t.alive || a.t.offboard) continue;
         await doFire(u, a.t);
@@ -931,7 +924,7 @@ function startGame(mId, diff, showBrief) {
 
 window.__lt.setGrid(false);
 window.__lt.camera = camera; window.__lt.hl = hlMesh;
-window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud };
+window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud, playerMove };
 hud();
 if (params.has('m') || AUTO) startGame(+(params.get('m') || 1), params.get('d') || 'normal', params.has('brief'));
 else menu();
@@ -952,7 +945,7 @@ function gameTick(dt) {
       }
       if (P.i >= P.pts.length - 1) { const e = P.pts[P.pts.length - 1]; v.x = e.x; v.z = e.z; }
       else { const a = P.pts[P.i], b = P.pts[P.i + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, k = P.seg / L; v.x = a.x + (b.x - a.x) * k; v.z = a.z + (b.z - a.z) * k; }
-      if (Math.random() < dt * 12 * Math.min(2, spd()) && v.group.visible) puff(v.x - Math.cos(v.yaw) * 2.2, height(v.x, v.z) + 0.3, v.z - Math.sin(v.yaw) * 2.2, { color: 0xa89a80, size: 1.5, life: 1.8, grow: 2.2, rise: 0.5, op: 0.5 });
+      if (Math.random() < dt * 12 * Math.min(2, spd()) && v.group.visible) NFX.dust({ x: v.x - Math.cos(v.yaw) * 2.2, y: height(v.x, v.z) + 0.3, z: v.z - Math.sin(v.yaw) * 2.2 }, { x: Math.cos(v.yaw), y: 0, z: Math.sin(v.yaw) }, roadDistAt(v.x, v.z) < 0.5);
       if (P.i >= P.pts.length - 1) { v.path = null; placeVis(v); P.done(); }
       else placeVis(v);
       if (camGoal && v.forceShow) camGoal = { x: v.x, z: v.z };
