@@ -15,7 +15,15 @@ scene = open('tools/build_bridge_page_scene.js').read().replace('//@@DETAIL_TREE
 cam = open('tools/build_bridge_page_cam.js').read()
 _hx = open('tools/hex.js').read().replace('export const ', 'const ').replace('export function ', 'function ')
 hexjs = 'const HX = (() => {\n' + _hx + '\nreturn { HEX_W, ROW_DZ, BOARD, hexCenter, hexKey, pointToHex, neighbors, hexDistance, onBoard, boardHexes, hexesWithin, hexRing, line };\n})();\n'
-units = open('tools/game_rules.js').read() + '\n' + open('tools/build_bridge_page_units.js').read()
+import json as _json
+def _neon(path, names):     # Neon's files are ES modules: wrap each so its helpers can't clash with ours
+    src = open(path).read().replace('export function ', 'function ').replace('export const ', 'const ')
+    return '(() => {\n' + src + '\nreturn { ' + ', '.join(names) + ' };\n})()'
+neon = ('const NEON_VEH = ' + _neon('neon/vehicles.js', ['buildModelGeo']) + ';\n'
+        + 'const NEON_NATO = ' + _neon('neon/nato.js', ['natoSymbol']) + ';\n'
+        + 'const NEON_MISSIONS = ' + _neon('neon/missions.js', ['NEON_MISSIONS']) + '.NEON_MISSIONS;\n'
+        + 'const NEON_HUD_CSS = ' + _json.dumps(open('neon/hud.css').read()) + ';\n')
+units = neon + open('tools/game_rules.js').read() + '\n' + open('tools/build_bridge_page_units.js').read()
 
 # ---- render section edits ----
 render = render.replace("new THREE.PerspectiveCamera(50, 1, 0.05, 420)", "new THREE.PerspectiveCamera(35, 1, 0.2, 1400)")

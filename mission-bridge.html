@@ -1775,6 +1775,757 @@ function line(a, b) {
 
 return { HEX_W, ROW_DZ, BOARD, hexCenter, hexKey, pointToHex, neighbors, hexDistance, onBoard, boardHexes, hexesWithin, hexRing, line };
 })();
+const NEON_VEH = (() => {
+/* ============================================================
+   Neon Job 1: All 15 vehicle models for Autumn Forge (Hof Gap 1985)
+   Drop-in replacement for buildModelGeo in tools/build_bridge_page_units.js.
+
+   Contract:
+     function buildModelGeo(THREE, Kit, type, side, PAL)
+       -> { hull: BufferGeometry, turret: BufferGeometry|null, tX: number, tY: number }
+
+   Coordinate system:
+     +x = forward, +y = up, +z = right, -z = left, ground = y = 0.
+     Scale: M1 Abrams ~3.2 long x 1.6 wide; all other vehicles in true proportion.
+     Budget: <= 1,500 triangles per vehicle (hull + turret combined).
+
+   Extra optional PAL[side] keys (safe defaults applied if omitted):
+     - canvas : truck canopies, tent bundles, mantlet covers
+     - rubber : rubber side skirts, tires, mudguards
+     - glass  : cab windshields and optics
+     - wood   : Soviet unditching log
+   ============================================================ */
+
+const EXTRA_PAL = {
+  US: { canvas: 0x6f6c4f, rubber: 0x1e201b, glass: 0x4b636e, wood: 0x6b4f32 },
+  SU: { canvas: 0x656c47, rubber: 0x1c1e19, glass: 0x455c66, wood: 0x735334 },
+};
+
+function makeWedge(THREE, l, h, w, topLen, topShiftX = 0) {
+  // Trapezoidal prism centered at origin (x: [-l/2, l/2], y: [-h/2, h/2], z: [-w/2, w/2])
+  // Top face spans [topShiftX - topLen/2, topShiftX + topLen/2]
+  const hl = l / 2, hh = h / 2, hw = w / 2;
+  const x0b = -hl, x1b = hl;
+  const x0t = topShiftX - topLen / 2, x1t = topShiftX + topLen / 2;
+  const v = [
+    [x0b, -hh, -hw], [x1b, -hh, -hw], [x1b, -hh, hw], [x0b, -hh, hw], // 0..3 bottom
+    [x0t,  hh, -hw], [x1t,  hh, -hw], [x1t,  hh, hw], [x0t,  hh, hw], // 4..7 top
+  ];
+  const quads = [
+    [0, 1, 2, 3], // bottom
+    [7, 6, 5, 4], // top
+    [1, 5, 6, 2], // front (+x)
+    [0, 3, 7, 4], // back (-x)
+    [3, 2, 6, 7], // right (+z)
+    [0, 4, 5, 1], // left (-z)
+  ];
+  const pos = [];
+  for (const [a, b, c, d] of quads) {
+    pos.push(...v[a], ...v[b], ...v[c], ...v[a], ...v[c], ...v[d]);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function buildModelGeo(THREE, Kit, type, side, PAL) {
+  const base = PAL[side] || PAL.US;
+  const ext = EXTRA_PAL[side] || EXTRA_PAL.US;
+  const p = {
+    hull: base.hull,
+    dark: base.dark,
+    track: base.track,
+    steel: base.steel,
+    light: base.light,
+    wheel: base.wheel,
+    canvas: base.canvas ?? ext.canvas,
+    rubber: base.rubber ?? ext.rubber,
+    glass: base.glass ?? ext.glass,
+    wood: base.wood ?? ext.wood,
+  };
+
+  const H = new Kit();
+  const Tt = new Kit();
+  let tX = 0, tY = 1;
+
+  // Helpers (8-segment wheels/cylinders keep every model well under the 1,500-tri cap)
+  const addWedge = (K, l, h, w, topLen, topShift, col, x, y, z, rx = 0, ry = 0, rz = 0) =>
+    K.add(makeWedge(THREE, l, h, w, topLen, topShift), col, x, y, z, rx, ry, rz);
+
+  const roadWheels = (n, r, x0, x1, y, z, w = 0.16, col = p.wheel) => {
+    for (let i = 0; i < n; i++) {
+      const x = n === 1 ? x0 : x0 + (x1 - x0) * i / (n - 1);
+      H.cyl(r, r, w, col, x, y, z, Math.PI / 2, 0, 0, 8);
+      H.cyl(r, r, w, col, x, y, -z, Math.PI / 2, 0, 0, 8);
+    }
+  };
+
+  const returnRollers = (n, r, x0, x1, y, z, w = 0.12) => {
+    for (let i = 0; i < n; i++) {
+      const x = x0 + (x1 - x0) * i / (n - 1);
+      H.cyl(r, r, w, p.wheel, x, y, z, Math.PI / 2, 0, 0, 6);
+      H.cyl(r, r, w, p.wheel, x, y, -z, Math.PI / 2, 0, 0, 6);
+    }
+  };
+
+  const tracks = (len, y, z, h = 0.28, w = 0.36) => {
+    H.box(len, h, w, p.track, 0, y, z);
+    H.box(len, h, w, p.track, 0, y, -z);
+    // Drive sprocket & idler ends
+    H.cyl(h * 0.56, h * 0.56, w * 0.94, p.track, len / 2 - 0.04, y + 0.04, z, Math.PI / 2, 0, 0, 8);
+    H.cyl(h * 0.56, h * 0.56, w * 0.94, p.track, len / 2 - 0.04, y + 0.04, -z, Math.PI / 2, 0, 0, 8);
+    H.cyl(h * 0.56, h * 0.56, w * 0.94, p.track, -len / 2 + 0.04, y + 0.04, z, Math.PI / 2, 0, 0, 8);
+    H.cyl(h * 0.56, h * 0.56, w * 0.94, p.track, -len / 2 + 0.04, y + 0.04, -z, Math.PI / 2, 0, 0, 8);
+  };
+
+  const gunTube = (r, len, col, x, y, z) =>
+    Tt.cyl(r, r, len, col, x + len / 2, y, z, 0, 0, Math.PI / 2, 8);
+
+  const m113Hull = () => {
+    // Shared M113A2 chassis: ~2.65 long x 1.38 wide, 5 road wheels, sloped glacis, rear ramp
+    tracks(2.55, 0.25, 0.54, 0.24, 0.30);
+    roadWheels(5, 0.16, -0.95, 0.95, 0.20, 0.62, 0.14);
+    H.box(2.15, 0.66, 1.18, p.hull, -0.18, 0.68, 0);
+    // Sloped front glacis
+    addWedge(H, 0.72, 0.64, 1.18, 0.12, -0.30, p.hull, 1.24, 0.67, 0);
+    // Trim vane + headlights
+    H.box(0.06, 0.18, 1.12, p.dark, 1.54, 0.62, 0, 0, 0, -0.55);
+    H.box(0.10, 0.08, 0.12, p.light, 1.34, 0.88, 0.44);
+    H.box(0.10, 0.08, 0.12, p.light, 1.34, 0.88, -0.44);
+    // Rear ramp + engine grille
+    H.box(0.06, 0.54, 0.82, p.dark, -1.27, 0.66, 0);
+    H.box(0.55, 0.04, 0.42, p.dark, 0.52, 1.02, 0.30);
+    // Exhaust pipe
+    H.cyl(0.04, 0.04, 0.65, p.steel, 0.25, 1.04, 0.54, 0, 0, Math.PI / 2, 6);
+  };
+
+  const brdmHull = () => {
+    // Shared BRDM-2 4x4 amphibious boat hull (~2.5 long x 1.22 wide)
+    addWedge(H, 2.35, 0.44, 1.12, 1.95, -0.12, p.hull, -0.05, 0.62, 0);
+    // Lower boat belly
+    addWedge(H, 1.85, 0.20, 1.02, 2.20, 0.05, p.dark, -0.02, 0.32, 0);
+    // Sloped prow & armored cab shutters
+    H.box(0.50, 0.24, 1.08, p.hull, 1.12, 0.56, 0, 0, 0, -0.52);
+    H.box(0.24, 0.16, 0.42, p.dark, 0.72, 0.84, 0.26, 0, 0, -0.45);
+    H.box(0.24, 0.16, 0.42, p.dark, 0.72, 0.84, -0.26, 0, 0, -0.45);
+    // Rear engine louvres & water-jet cover
+    H.box(0.55, 0.05, 0.82, p.dark, -0.78, 0.86, 0);
+    H.box(0.18, 0.22, 0.34, p.dark, -1.24, 0.60, 0);
+    // 4 large off-road tires
+    for (const x of [0.76, -0.76]) {
+      H.cyl(0.30, 0.30, 0.22, p.rubber, x, 0.30, 0.58, Math.PI / 2, 0, 0, 10);
+      H.cyl(0.30, 0.30, 0.22, p.rubber, x, 0.30, -0.58, Math.PI / 2, 0, 0, 10);
+      H.cyl(0.14, 0.14, 0.24, p.hull, x, 0.30, 0.58, Math.PI / 2, 0, 0, 6);
+      H.cyl(0.14, 0.14, 0.24, p.hull, x, 0.30, -0.58, Math.PI / 2, 0, 0, 6);
+    }
+  };
+
+  /* ==================== US VEHICLES ==================== */
+  if (type === 'm1') {
+    // M1 Abrams (1985): 3.22 long x 1.62 wide, 7 road wheels, side skirts, angular turret, 105mm M68A1, bustle rack
+    tracks(3.15, 0.26, 0.62, 0.26, 0.36);
+    roadWheels(7, 0.16, -1.26, 1.26, 0.21, 0.70, 0.15);
+    H.box(2.85, 0.34, 1.20, p.hull, -0.08, 0.52, 0);
+    addWedge(H, 0.90, 0.30, 1.20, 0.22, -0.34, p.hull, 1.48, 0.50, 0); // sharp sloped glacis
+    // Heavy ballistic side skirts
+    H.box(3.08, 0.32, 0.08, p.hull, 0.02, 0.44, 0.80);
+    H.box(3.08, 0.32, 0.08, p.hull, 0.02, 0.44, -0.80);
+    H.box(0.55, 0.34, 0.09, p.light, 1.28, 0.46, 0.80);
+    H.box(0.55, 0.34, 0.09, p.light, 1.28, 0.46, -0.80);
+    // Rear engine deck & exhaust grilles
+    H.box(0.82, 0.07, 1.06, p.dark, -1.08, 0.72, 0);
+    H.box(0.08, 0.22, 0.95, p.dark, -1.52, 0.52, 0);
+
+    tX = 0.06; tY = 0.86;
+    // Flat angular wedge turret
+    Tt.box(1.56, 0.34, 1.22, p.hull, -0.08, 0, 0);
+    addWedge(Tt, 0.78, 0.34, 1.22, 0.34, -0.22, p.hull, 0.94, 0, 0); // sloped front cheeks
+    Tt.box(0.32, 0.26, 0.36, p.dark, 1.12, -0.02, 0); // gun mantlet
+    // Bustle rack (open frame silhouette)
+    Tt.box(0.56, 0.20, 1.14, p.dark, -1.12, 0.02, 0);
+    Tt.box(0.48, 0.06, 1.04, p.light, -1.12, 0.14, 0);
+    // 105mm M68A1 gun + bore evacuator
+    gunTube(0.068, 2.15, p.steel, 1.15, 0.0, 0);
+    Tt.cyl(0.098, 0.098, 0.42, p.steel, 1.82, 0.0, 0, 0, 0, Math.PI / 2, 8);
+    // Commander's cupola + M2 .50 cal (right) & gunner's primary sight (right front) & loader's hatch (left)
+    Tt.cyl(0.16, 0.18, 0.15, p.dark, -0.18, 0.23, 0.34, 0, 0, 0, 8);
+    gunTube(0.024, 0.44, p.steel, -0.12, 0.34, 0.34);
+    Tt.box(0.24, 0.14, 0.22, p.dark, 0.38, 0.23, 0.34);
+    Tt.cyl(0.15, 0.15, 0.08, p.dark, -0.15, 0.20, -0.34, 0, 0, 0, 8);
+    // Smoke dischargers
+    Tt.box(0.16, 0.12, 0.10, p.steel, 0.65, 0.12, 0.64, 0, 0.25, 0);
+    Tt.box(0.16, 0.12, 0.10, p.steel, 0.65, 0.12, -0.64, 0, -0.25, 0);
+
+  } else if (type === 'm60') {
+    // M60A3: 3.05 long x 1.56 wide, 6 road wheels + 3 return rollers, cast rounded hull & tall turret, big cupola, searchlight
+    tracks(3.00, 0.28, 0.60, 0.26, 0.34);
+    roadWheels(6, 0.19, -1.18, 1.18, 0.24, 0.68, 0.15);
+    returnRollers(3, 0.07, -0.85, 0.85, 0.48, 0.68);
+    H.box(2.55, 0.40, 1.12, p.hull, -0.12, 0.56, 0);
+    H.cyl(0.56, 0.56, 0.40, p.hull, 1.15, 0.56, 0, 0, 0, 0, 10); // cast rounded nose
+    H.box(2.92, 0.06, 1.50, p.light, 0, 0.64, 0); // full fenders
+    H.box(0.95, 0.16, 0.22, p.dark, -0.35, 0.74, 0.64); // fender stowage boxes
+    H.box(0.95, 0.16, 0.22, p.dark, -0.35, 0.74, -0.64);
+    H.box(0.70, 0.09, 0.96, p.dark, -1.02, 0.78, 0); // raised engine deck
+
+    tX = 0.08; tY = 0.96;
+    // Tall rounded cast turret with narrow needle-nose front
+    Tt.cyl(0.60, 0.68, 0.44, p.hull, -0.05, 0, 0, 0, 0, 0, 10);
+    addWedge(Tt, 0.82, 0.36, 0.82, 0.44, -0.16, p.hull, 0.48, -0.02, 0);
+    // 105mm M68 gun + thermal shroud + bore evacuator
+    gunTube(0.070, 2.02, p.steel, 0.86, 0.02, 0);
+    Tt.cyl(0.098, 0.098, 0.38, p.steel, 1.58, 0.02, 0, 0, 0, Math.PI / 2, 8);
+    // Prominent AN/VSS-1 xenon searchlight above mantlet
+    Tt.box(0.28, 0.26, 0.32, p.dark, 0.72, 0.31, 0);
+    Tt.box(0.04, 0.20, 0.24, p.glass, 0.87, 0.31, 0);
+    // Iconic big M19 commander's cupola
+    Tt.cyl(0.25, 0.28, 0.26, p.hull, -0.14, 0.34, 0.20, 0, 0, 0, 10);
+    gunTube(0.026, 0.42, p.steel, 0.06, 0.38, 0.20);
+    // Rangefinder blisters + rear bustle rack
+    Tt.cyl(0.08, 0.08, 1.32, p.dark, 0.10, 0.08, 0, Math.PI / 2, 0, 0, 6);
+    Tt.box(0.42, 0.18, 0.88, p.dark, -0.78, 0.02, 0);
+
+  } else if (type === 'bradley') {
+    // M3 Bradley CFV: 2.85 long x 1.48 wide, tall boxy hull, 6 road wheels, 25mm Bushmaster, TOW box on turret's LEFT (-z)
+    tracks(2.80, 0.28, 0.56, 0.26, 0.32);
+    roadWheels(6, 0.17, -1.08, 1.08, 0.22, 0.65, 0.14);
+    H.box(2.42, 0.62, 1.18, p.hull, -0.18, 0.70, 0);
+    addWedge(H, 0.76, 0.56, 1.18, 0.16, -0.30, p.hull, 1.24, 0.66, 0); // steep glacis
+    H.box(2.74, 0.28, 0.07, p.light, 0, 0.48, 0.76);
+    H.box(2.74, 0.28, 0.07, p.light, 0, 0.48, -0.76);
+    H.box(0.08, 0.52, 0.92, p.dark, -1.41, 0.68, 0); // rear ramp
+    H.box(0.55, 0.05, 0.48, p.dark, 0.78, 1.02, 0.30); // engine grille
+
+    tX = 0.08; tY = 1.15;
+    // Boxy offset turret
+    Tt.box(0.96, 0.34, 0.86, p.hull, -0.02, 0, 0.06);
+    addWedge(Tt, 0.36, 0.30, 0.84, 0.14, -0.10, p.hull, 0.58, -0.02, 0.06);
+    // 25mm M242 Bushmaster chain gun
+    gunTube(0.044, 1.32, p.steel, 0.66, 0.02, 0.06);
+    // Prominent 2-tube TOW launcher box on turret's LEFT (-z)
+    Tt.box(0.68, 0.28, 0.30, p.dark, -0.02, 0.08, -0.56);
+    Tt.cyl(0.06, 0.06, 0.72, p.steel, 0.02, 0.14, -0.56, 0, 0, Math.PI / 2, 6);
+    // Sight housing & cupola
+    Tt.box(0.22, 0.16, 0.20, p.dark, 0.20, 0.24, 0.32);
+    Tt.cyl(0.14, 0.15, 0.10, p.dark, -0.20, 0.22, 0.26, 0, 0, 0, 8);
+
+  } else if (type === 'itv') {
+    // M901 ITV: M113 hull + tall folding "hammerhead" twin TOW launcher
+    m113Hull();
+    tX = 0.10; tY = 1.06;
+    Tt.cyl(0.32, 0.35, 0.16, p.dark, 0, 0.04, 0, 0, 0, 0, 10); // base cupola
+    Tt.box(0.18, 0.54, 0.20, p.dark, -0.04, 0.36, 0, 0, 0, 0.18); // elevating mast arm
+    // Iconic wide hammerhead pod
+    Tt.box(0.68, 0.30, 0.94, p.hull, 0.08, 0.70, 0);
+    Tt.cyl(0.095, 0.095, 0.96, p.steel, 0.18, 0.74, 0.34, 0, 0, Math.PI / 2, 8);
+    Tt.cyl(0.095, 0.095, 0.96, p.steel, 0.18, 0.74, -0.34, 0, 0, Math.PI / 2, 8);
+    Tt.box(0.34, 0.18, 0.22, p.dark, 0.26, 0.72, 0); // central day/night sight head
+
+  } else if (type === 'm113') {
+    // Plain M113A2 APC with .50 cal cupola
+    m113Hull();
+    H.box(0.68, 0.06, 0.78, p.light, -0.58, 1.04, 0); // closed rear troop hatch
+    tX = 0.18; tY = 1.06;
+    Tt.cyl(0.22, 0.24, 0.14, p.dark, 0, 0.04, 0, 0, 0, 0, 8);
+    Tt.box(0.06, 0.24, 0.34, p.hull, 0.18, 0.18, 0); // ACAV-style gun shield
+    gunTube(0.032, 0.68, p.steel, 0.16, 0.22, 0); // .50 cal M2HB
+
+  } else if (type === 'm106') {
+    // M106A2: M113 hull + big open rear roof hatch + 4.2-inch (107mm) M30 mortar
+    m113Hull();
+    // Open mortar pit + folded-back hatch doors
+    H.box(0.92, 0.06, 0.92, p.track, -0.52, 1.02, 0);
+    H.box(0.92, 0.26, 0.06, p.light, -0.52, 1.14, 0.50, 0.25, 0, 0);
+    H.box(0.92, 0.26, 0.06, p.light, -0.52, 1.14, -0.50, -0.25, 0, 0);
+    // Stowed baseplate on left rear side
+    H.cyl(0.22, 0.22, 0.06, p.steel, -0.82, 0.72, -0.62, Math.PI / 2, 0, 0, 8);
+    tX = -0.52; tY = 1.00;
+    Tt.cyl(0.14, 0.16, 0.12, p.dark, 0, 0.06, 0, 0, 0, 0, 8); // turntable
+    Tt.cyl(0.085, 0.095, 1.12, p.steel, 0.22, 0.48, 0, 0, 0, -0.52, 8); // 4.2" mortar barrel tilted up
+    Tt.box(0.06, 0.42, 0.28, p.dark, 0.26, 0.24, 0, 0, 0, 0.28); // bipod legs
+
+  } else if (type === 'm577') {
+    // M577A2 Command Post: M113 hull + tall raised rear box + front APU + folded tent + antennas (no turret)
+    m113Hull();
+    H.box(1.56, 0.56, 1.18, p.hull, -0.48, 1.28, 0); // tall raised command superstructure
+    H.box(0.36, 0.30, 0.46, p.dark, 1.06, 0.92, 0.26); // front glacis APU generator
+    H.box(0.36, 0.42, 1.02, p.canvas, -1.38, 1.18, 0); // folded rear tent extension bundle
+    // Twin tall radio whip antennas + mast bases
+    H.cyl(0.04, 0.05, 0.16, p.dark, -1.06, 1.62, 0.44, 0, 0, 0, 6);
+    H.cyl(0.018, 0.012, 1.15, p.steel, -1.06, 2.22, 0.44, 0, 0, 0, 6);
+    H.cyl(0.04, 0.05, 0.16, p.dark, -1.06, 1.62, -0.44, 0, 0, 0, 6);
+    H.cyl(0.018, 0.012, 1.05, p.steel, -1.06, 2.16, -0.44, 0, 0, 0, 6);
+
+  } else if (type === 'm35') {
+    // NEW: M35A2 2.5-ton 6x6 cargo truck with canvas top (no turret)
+    // Scale: ~2.85 long x 1.18 wide
+    // Chassis frame rails
+    H.box(2.68, 0.16, 0.52, p.dark, -0.02, 0.40, 0);
+    H.box(0.14, 0.16, 1.14, p.steel, 1.36, 0.42, 0); // heavy front bumper
+    // 6x6 tires: 1 front axle, 2 rear tandem axles
+    for (const x of [0.96, -0.58, -1.16]) {
+      H.cyl(0.28, 0.28, 0.22, p.rubber, x, 0.28, 0.52, Math.PI / 2, 0, 0, 10);
+      H.cyl(0.28, 0.28, 0.22, p.rubber, x, 0.28, -0.52, Math.PI / 2, 0, 0, 10);
+      H.cyl(0.12, 0.12, 0.24, p.hull, x, 0.28, 0.52, Math.PI / 2, 0, 0, 6);
+      H.cyl(0.12, 0.12, 0.24, p.hull, x, 0.28, -0.52, Math.PI / 2, 0, 0, 6);
+    }
+    // Long rectangular hood + radiator grille + fenders
+    H.box(0.82, 0.42, 0.68, p.hull, 0.90, 0.72, 0);
+    H.box(0.06, 0.34, 0.58, p.dark, 1.32, 0.72, 0);
+    H.box(0.62, 0.08, 0.26, p.light, 0.96, 0.62, 0.46);
+    H.box(0.62, 0.08, 0.26, p.light, 0.96, 0.62, -0.46);
+    // Cab + windshield
+    H.box(0.60, 0.40, 1.06, p.hull, 0.24, 0.72, 0);
+    H.box(0.56, 0.36, 1.04, p.hull, 0.22, 1.10, 0);
+    H.box(0.05, 0.24, 0.92, p.glass, 0.51, 1.08, 0, 0, 0, -0.10);
+    // Vertical exhaust stack behind cab
+    H.cyl(0.032, 0.032, 0.85, p.steel, -0.06, 1.08, 0.56, 0, 0, 0, 6);
+    // Cargo bed + arched canvas top
+    H.box(1.56, 0.34, 1.16, p.hull, -0.88, 0.72, 0);
+    H.box(1.52, 0.58, 1.12, p.canvas, -0.88, 1.18, 0);
+    H.cyl(0.56, 0.56, 1.52, p.canvas, -0.88, 1.46, 0, 0, 0, Math.PI / 2, 8);
+    // Dark canvas opening at rear
+    H.box(0.06, 0.52, 0.86, p.dark, -1.65, 1.18, 0);
+
+  /* ==================== SOVIET VEHICLES ==================== */
+  } else if (type === 't72' || type === 't64') {
+    // T-72A / T-64B: low compact hull (~2.95 long x 1.54 wide), low dome turret, 125mm gun
+    tracks(2.96, 0.25, 0.58, 0.24, 0.34);
+    if (type === 't72') {
+      roadWheels(6, 0.22, -1.14, 1.14, 0.26, 0.67, 0.15);
+      // Full-length rubber side skirts
+      H.box(2.58, 0.24, 0.06, p.rubber, 0.06, 0.42, 0.78);
+      H.box(2.58, 0.24, 0.06, p.rubber, 0.06, 0.42, -0.78);
+    } else {
+      // T-64B: 6 small stamped road wheels + 4 return rollers + 4 angled gill armor plates per side
+      roadWheels(6, 0.145, -1.14, 1.14, 0.20, 0.67, 0.14);
+      returnRollers(4, 0.06, -0.96, 0.96, 0.44, 0.68);
+      for (let i = 0; i < 4; i++) {
+        H.box(0.46, 0.24, 0.05, p.dark, 0.86 - i * 0.54, 0.45, 0.82, 0.34, 0, 0);
+        H.box(0.46, 0.24, 0.05, p.dark, 0.86 - i * 0.54, 0.45, -0.82, -0.34, 0, 0);
+      }
+    }
+    H.box(2.58, 0.30, 1.12, p.hull, -0.08, 0.48, 0);
+    addWedge(H, 0.82, 0.28, 1.12, 0.16, -0.33, p.hull, 1.38, 0.47, 0); // low sloped glacis
+    H.box(0.08, 0.10, 1.02, p.dark, 1.56, 0.62, 0, 0, 0, -0.58); // glacis splash guard
+    H.box(0.76, 0.06, 0.96, p.dark, -0.96, 0.65, 0); // engine deck
+    // Rear external fuel drums + unditching log
+    H.cyl(0.16, 0.16, 0.56, p.dark, -1.48, 0.64, 0.32, Math.PI / 2, 0, 0, 8);
+    H.cyl(0.16, 0.16, 0.56, p.dark, -1.48, 0.64, -0.32, Math.PI / 2, 0, 0, 8);
+    H.cyl(0.10, 0.10, 1.36, p.wood, -1.56, 0.42, 0, Math.PI / 2, 0, 0, 8);
+
+    tX = 0.08; tY = 0.63;
+    // Low cast dome turret (scaled hemisphere)
+    const domeGeo = new THREE.SphereGeometry(0.68, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+    domeGeo.scale(1.06, 0.54, 0.96);
+    Tt.add(domeGeo, p.hull, 0, 0, 0);
+    // Long 125mm 2A46 smoothbore gun + mid-barrel fume extractor
+    gunTube(0.068, 2.38, p.steel, 0.54, 0.12, 0);
+    Tt.cyl(0.098, 0.098, 0.34, p.steel, 1.62, 0.12, 0, 0, 0, Math.PI / 2, 8);
+    // Luna IR searchlight: right (+z) on T-72A, left (-z) on T-64B
+    Tt.box(0.22, 0.19, 0.18, p.dark, 0.50, 0.28, type === 't72' ? 0.32 : -0.32);
+    // Commander cupola + 12.7mm NSVT AA MG
+    Tt.cyl(0.14, 0.16, 0.12, p.dark, -0.04, 0.36, 0.22, 0, 0, 0, 8);
+    gunTube(0.026, 0.46, p.steel, 0.02, 0.45, 0.22);
+    // Rear snorkel tube + side stowage box
+    Tt.cyl(0.05, 0.05, 0.92, p.dark, -0.58, 0.22, 0, Math.PI / 2, 0, 0, 6);
+    Tt.box(0.36, 0.16, 0.18, p.dark, -0.26, 0.16, -0.60);
+
+  } else if (type === 'brdm') {
+    // BRDM-2: 4x4 boat hull + small conical BPU-1 turret with 14.5mm KPVT
+    brdmHull();
+    tX = 0.08; tY = 0.84;
+    Tt.cyl(0.20, 0.32, 0.32, p.hull, 0, 0.16, 0, 0, 0, 0, 10);
+    gunTube(0.036, 0.82, p.steel, 0.22, 0.20, 0);
+    Tt.box(0.14, 0.10, 0.14, p.dark, 0.06, 0.34, 0); // sight hood
+
+  } else if (type === 'brdmat') {
+    // 9P148 Konkurs: BRDM-2 boat hull + raised 5-tube AT-5 Konkurs launcher rack
+    brdmHull();
+    tX = -0.08; tY = 0.86;
+    Tt.cyl(0.24, 0.28, 0.12, p.dark, 0, 0.06, 0, 0, 0, 0, 8); // roof hatch ring
+    Tt.box(0.16, 0.36, 0.18, p.steel, 0, 0.24, 0); // elevating pedestal
+    Tt.box(0.22, 0.08, 0.96, p.steel, 0.04, 0.42, 0); // crossbeam
+    for (let k = -2; k <= 2; k++) {
+      Tt.cyl(0.062, 0.062, 0.72, p.dark, 0.08, 0.50, k * 0.18, 0, 0, Math.PI / 2 - 0.12, 6);
+    }
+
+  } else if (type === 'bmp') {
+    // BMP-1: low sleek amphibious wedge, 6 road wheels, ribbed nose, small 73mm turret + Malyutka rail
+    tracks(2.78, 0.24, 0.56, 0.22, 0.30);
+    roadWheels(6, 0.18, -1.08, 1.08, 0.21, 0.64, 0.14);
+    H.box(2.12, 0.40, 1.14, p.hull, -0.34, 0.52, 0);
+    // Long low wedge nose
+    addWedge(H, 1.18, 0.36, 1.14, 0.14, -0.52, p.hull, 1.18, 0.48, 0);
+    // Ribbed glacis armor bars
+    for (let i = 0; i < 4; i++) {
+      H.box(0.05, 0.03, 1.04, p.dark, 0.80 + i * 0.24, 0.62 - i * 0.075, 0, 0, 0, -0.32);
+    }
+    // 4 rear roof hatches + rear troop doors
+    for (let i = 0; i < 2; i++) {
+      H.box(0.32, 0.05, 0.36, p.dark, -0.62 - i * 0.44, 0.74, 0.26);
+      H.box(0.32, 0.05, 0.36, p.dark, -0.62 - i * 0.44, 0.74, -0.26);
+    }
+    H.box(0.06, 0.34, 0.94, p.dark, -1.41, 0.52, 0);
+
+    tX = 0.06; tY = 0.72;
+    // Flat conical turret + 73mm 2A28 Grom gun
+    Tt.cyl(0.28, 0.44, 0.24, p.hull, 0, 0.12, 0, 0, 0, 0, 10);
+    gunTube(0.055, 1.12, p.steel, 0.32, 0.14, 0);
+    // Malyutka (AT-3 Sagger) missile rail + warhead above gun
+    Tt.box(0.46, 0.05, 0.06, p.steel, 0.50, 0.28, 0);
+    Tt.cyl(0.048, 0.055, 0.38, p.dark, 0.58, 0.34, 0, 0, 0, Math.PI / 2, 6);
+
+  } else if (type === 'gun') {
+    // 2S1 Gvozdika: long amphibious hull (~3.05 long), 7 road wheels, big rear turret, 122mm howitzer + muzzle brake
+    tracks(3.00, 0.24, 0.58, 0.22, 0.32);
+    roadWheels(7, 0.15, -1.20, 1.20, 0.19, 0.66, 0.14);
+    H.box(2.58, 0.42, 1.18, p.hull, -0.14, 0.52, 0);
+    addWedge(H, 0.84, 0.38, 1.18, 0.16, -0.34, p.hull, 1.38, 0.49, 0); // long sloped prow
+    H.box(0.68, 0.06, 0.92, p.dark, 0.68, 0.75, 0); // forward engine deck
+
+    tX = -0.46; tY = 0.94;
+    // Big faceted rear turret
+    Tt.box(1.18, 0.44, 1.06, p.hull, -0.06, 0, 0);
+    addWedge(Tt, 0.48, 0.42, 1.04, 0.18, -0.15, p.hull, 0.70, -0.01, 0);
+    Tt.cyl(0.16, 0.18, 0.10, p.dark, -0.22, 0.26, -0.28, 0, 0, 0, 8); // commander cupola
+    // Long 122mm 2A31 howitzer + fume extractor + big multi-baffle muzzle brake
+    gunTube(0.075, 2.02, p.steel, 0.78, 0.02, 0);
+    Tt.cyl(0.105, 0.105, 0.36, p.steel, 1.88, 0.02, 0, 0, 0, Math.PI / 2, 8);
+    Tt.box(0.24, 0.16, 0.22, p.dark, 2.82, 0.02, 0);
+
+  } else if (type === 'ural') {
+    // NEW: Ural-375D 6x6 Soviet cargo truck with canvas top (no turret)
+    // Scale: ~3.02 long x 1.22 wide (slightly longer & burlier than M35)
+    H.box(2.86, 0.18, 0.54, p.dark, -0.02, 0.42, 0);
+    H.box(0.14, 0.18, 1.18, p.steel, 1.46, 0.44, 0); // heavy front bumper
+    // 6 large Russian off-road tires (1 front, 2 rear tandem)
+    for (const x of [1.02, -0.62, -1.24]) {
+      H.cyl(0.30, 0.30, 0.24, p.rubber, x, 0.30, 0.54, Math.PI / 2, 0, 0, 10);
+      H.cyl(0.30, 0.30, 0.24, p.rubber, x, 0.30, -0.54, Math.PI / 2, 0, 0, 10);
+      H.cyl(0.13, 0.13, 0.26, p.hull, x, 0.30, 0.54, Math.PI / 2, 0, 0, 6);
+      H.cyl(0.13, 0.13, 0.26, p.hull, x, 0.30, -0.54, Math.PI / 2, 0, 0, 6);
+    }
+    // Classic Ural long sloped hood + vertical grille + high angled front fenders
+    addWedge(H, 0.92, 0.44, 0.70, 0.80, -0.06, p.hull, 0.96, 0.76, 0);
+    H.box(0.06, 0.36, 0.62, p.dark, 1.42, 0.74, 0);
+    H.box(0.66, 0.09, 0.28, p.light, 1.02, 0.66, 0.48);
+    H.box(0.66, 0.09, 0.28, p.light, 1.02, 0.66, -0.48);
+    // Wide Ural cab + split windshield
+    H.box(0.62, 0.42, 1.12, p.hull, 0.24, 0.76, 0);
+    H.box(0.58, 0.38, 1.08, p.hull, 0.22, 1.14, 0);
+    H.box(0.05, 0.24, 0.42, p.glass, 0.52, 1.12, 0.25, 0, 0, -0.14);
+    H.box(0.05, 0.24, 0.42, p.glass, 0.52, 1.12, -0.25, 0, 0, -0.14);
+    // Spare tire mounted vertically behind cab (Ural signature)
+    H.cyl(0.27, 0.27, 0.18, p.rubber, -0.16, 0.82, 0.32, 0, 0, Math.PI / 2, 8);
+    // High cargo bed + arched canvas top
+    H.box(1.56, 0.36, 1.20, p.hull, -1.04, 0.76, 0);
+    H.box(1.52, 0.62, 1.16, p.canvas, -1.04, 1.24, 0);
+    H.cyl(0.58, 0.58, 1.52, p.canvas, -1.04, 1.54, 0, 0, 0, Math.PI / 2, 8);
+    H.box(0.06, 0.54, 0.88, p.dark, -1.81, 1.24, 0);
+  }
+
+  const hull = H.mesh().geometry;
+  const turret = Tt.geos.length ? Tt.mesh().geometry : null;
+  return { hull, turret, tX, tY };
+}
+
+return { buildModelGeo };
+})();
+const NEON_NATO = (() => {
+/* ============================================================
+   Neon Job 2: MIL-STD-2525 / APP-6 NATO map symbols
+   Export:
+     natoSymbol(type, side, opts) -> SVG string
+
+   Unit type codes:
+     US: M1, M60, M3, ITV, INF, M106, M577, M35
+     SU: T72, T64, BRDM, ATGM, BMP, S2S1, BMPK, URAL
+
+   opts = {
+     health: 0..3 (default 3),
+     morale: 'steady' | 'shaken' | 'broken' (default 'steady'),
+     ammo: 0..6 (default 6),
+     ammoMax: number (default 6),
+     selected: boolean (default false),
+     width: number (optional CSS/attr px, default 34),
+     height: number (optional CSS/attr px, default 26),
+   }
+   ============================================================ */
+
+const ROLE = {
+  M1:   'armour',
+  M60:  'armour',
+  T72:  'armour',
+  T64:  'armour',
+  M3:   'cav_arm',
+  BRDM: 'cav',
+  ITV:  'at',
+  ATGM: 'at',
+  INF:  'mech',
+  BMP:  'mech',
+  M106: 'mortar',
+  S2S1: 'sp_arty',
+  M577: 'hq',
+  BMPK: 'hq',
+  M35:  'supply',
+  URAL: 'supply',
+};
+
+const MORALE_COLOR = {
+  steady: '#2f9e44',
+  shaken: '#e09f1f',
+  broken: '#d93829',
+};
+
+function natoSymbol(type, side = 'US', opts = {}) {
+  const isUS = side === 'US' || side === 'friendly' || side === 'NATO';
+  const role = ROLE[type] || 'armour';
+  const health = Math.max(0, Math.min(3, opts.health ?? 3));
+  const morale = opts.morale || 'steady';
+  const ammoMax = Math.max(1, Math.min(6, opts.ammoMax ?? 6));
+  const ammo = Math.max(0, Math.min(ammoMax, opts.ammo ?? ammoMax));
+  const selected = Boolean(opts.selected);
+  const w = opts.width ?? 34;
+  const h = opts.height ?? 26;
+
+  // ViewBox 68 x 52 maps cleanly 2:1 to 34 x 26 px for crisp strokes
+  const fill = isUS ? '#7cc4fa' : '#f4867c';
+  const ink = '#121614';
+  const selGlow = selected
+    ? (isUS
+        ? '<rect x="10" y="9" width="48" height="29" rx="3" fill="none" stroke="#ffd84d" stroke-width="4.5"/>'
+        : '<polygon points="34,5 58,23.5 34,42 10,23.5" fill="none" stroke="#ffd84d" stroke-width="4.5"/>')
+    : '';
+
+  // Echelon: platoon (•••) centered above frame
+  const echelon =
+    `<circle cx="27" cy="4.2" r="2.1" fill="${ink}"/>` +
+    `<circle cx="34" cy="4.2" r="2.1" fill="${ink}"/>` +
+    `<circle cx="41" cy="4.2" r="2.1" fill="${ink}"/>`;
+
+  // Frame: blue rectangle (friendly) or red diamond (hostile)
+  // Friendly frame box: x=13..55 (w=42), y=11..36 (h=25), center (34, 23.5)
+  // Hostile diamond: top(34,8.5), right(55.5,23.5), bottom(34,38.5), left(12.5,23.5)
+  const frame = isUS
+    ? `<rect x="13" y="11" width="42" height="25" fill="${fill}" stroke="${ink}" stroke-width="2.4"/>`
+    : `<polygon points="34,8.5 55.5,23.5 34,38.5 12.5,23.5" fill="${fill}" stroke="${ink}" stroke-width="2.4" stroke-linejoin="miter"/>`;
+
+  // HQ staff on the left (extends below the left corner of the frame)
+  const hqStaff = role === 'hq'
+    ? (isUS
+        ? `<line x1="13" y1="36" x2="13" y2="49" stroke="${ink}" stroke-width="2.6" stroke-linecap="square"/>`
+        : `<line x1="12.5" y1="23.5" x2="12.5" y2="49" stroke="${ink}" stroke-width="2.6" stroke-linecap="square"/>`)
+    : '';
+
+  // Inner MIL-STD-2525 / APP-6 tactical icon (sized to stay inside both rect and diamond)
+  let icon = '';
+  const sw = isUS ? 2.4 : 2.2;
+  if (role === 'armour') {
+    icon = isUS
+      ? `<rect x="21" y="17" width="26" height="13" rx="6.5" fill="none" stroke="${ink}" stroke-width="${sw}"/>`
+      : `<rect x="24" y="18.5" width="20" height="10" rx="5" fill="none" stroke="${ink}" stroke-width="${sw}"/>`;
+  } else if (role === 'cav') {
+    icon = isUS
+      ? `<line x1="13" y1="36" x2="55" y2="11" stroke="${ink}" stroke-width="${sw}"/>`
+      : `<line x1="23.2" y1="31" x2="44.8" y2="16" stroke="${ink}" stroke-width="${sw}"/>`;
+  } else if (role === 'cav_arm') {
+    icon = isUS
+      ? `<line x1="13" y1="36" x2="55" y2="11" stroke="${ink}" stroke-width="${sw}"/>` +
+        `<rect x="21" y="17" width="26" height="13" rx="6.5" fill="none" stroke="${ink}" stroke-width="${sw}"/>`
+      : `<line x1="23.2" y1="31" x2="44.8" y2="16" stroke="${ink}" stroke-width="${sw}"/>` +
+        `<rect x="24" y="18.5" width="20" height="10" rx="5" fill="none" stroke="${ink}" stroke-width="${sw}"/>`;
+  } else if (role === 'at') {
+    // Anti-armour: upside-down V (chevron pointing up)
+    icon = isUS
+      ? `<polyline points="15,35.5 34,12.5 53,35.5" fill="none" stroke="${ink}" stroke-width="${sw}" stroke-linejoin="miter"/>`
+      : `<polyline points="23,30.5 34,13.5 45,30.5" fill="none" stroke="${ink}" stroke-width="${sw}" stroke-linejoin="miter"/>`;
+  } else if (role === 'mech') {
+    // Mechanised infantry: X + armour oval
+    icon = isUS
+      ? `<line x1="13" y1="11" x2="55" y2="36" stroke="${ink}" stroke-width="${sw}"/>` +
+        `<line x1="55" y1="11" x2="13" y2="36" stroke="${ink}" stroke-width="${sw}"/>` +
+        `<rect x="21" y="17" width="26" height="13" rx="6.5" fill="none" stroke="${ink}" stroke-width="${sw}"/>`
+      : `<line x1="23.2" y1="16" x2="44.8" y2="31" stroke="${ink}" stroke-width="${sw}"/>` +
+        `<line x1="44.8" y1="16" x2="23.2" y2="31" stroke="${ink}" stroke-width="${sw}"/>` +
+        `<rect x="24" y="18.5" width="20" height="10" rx="5" fill="none" stroke="${ink}" stroke-width="${sw}"/>`;
+  } else if (role === 'mortar') {
+    // Mortar: vertical arrow pointing up with filled base dot
+    icon =
+      `<line x1="34" y1="30" x2="34" y2="14.5" stroke="${ink}" stroke-width="${sw}"/>` +
+      `<polyline points="28.5,19.5 34,13.5 39.5,19.5" fill="none" stroke="${ink}" stroke-width="${sw}" stroke-linejoin="miter"/>` +
+      `<circle cx="34" cy="30.5" r="3.2" fill="${ink}"/>`;
+  } else if (role === 'sp_arty') {
+    // Self-propelled artillery: central dot + armour oval
+    icon = isUS
+      ? `<rect x="21" y="17" width="26" height="13" rx="6.5" fill="none" stroke="${ink}" stroke-width="${sw}"/>` +
+        `<circle cx="34" cy="23.5" r="3.6" fill="${ink}"/>`
+      : `<rect x="24" y="18.5" width="20" height="10" rx="5" fill="none" stroke="${ink}" stroke-width="${sw}"/>` +
+        `<circle cx="34" cy="23.5" r="3.4" fill="${ink}"/>`;
+  } else if (role === 'hq') {
+    // HQ: compact "HQ" + staff on left
+    icon = `<text x="34" y="27.5" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-weight="800" font-size="11.5" fill="${ink}">HQ</text>`;
+  } else if (role === 'supply') {
+    // Supply / transport: wheeled transport circle with spokes + horizontal supply bar
+    icon =
+      `<circle cx="34" cy="22.5" r="6.2" fill="none" stroke="${ink}" stroke-width="2.1"/>` +
+      `<line x1="28" y1="22.5" x2="40" y2="22.5" stroke="${ink}" stroke-width="1.6"/>` +
+      `<line x1="34" y1="16.5" x2="34" y2="28.5" stroke="${ink}" stroke-width="1.6"/>` +
+      `<line x1="22" y1="31.5" x2="46" y2="31.5" stroke="${ink}" stroke-width="2.1"/>`;
+  }
+
+  // Status strip under the frame (y=40.5..50.5):
+  // Row 1 (y=41): 3 health pips (left) + morale indicator bar (right)
+  // Row 2 (y=46.5): ammo pips (0..ammoMax)
+  const hpFill = isUS ? '#b8e1ff' : '#ffb8ae';
+  let hpPips = '';
+  for (let i = 0; i < 3; i++) {
+    hpPips += `<rect x="${15 + i * 9}" y="41" width="7.2" height="3.8" rx="0.8" fill="${i < health ? hpFill : '#353a34'}" stroke="${ink}" stroke-width="0.9"/>`;
+  }
+  const mCol = MORALE_COLOR[morale] || MORALE_COLOR.steady;
+  const moraleBar = `<rect x="43" y="41" width="11" height="3.8" rx="0.8" fill="${mCol}" stroke="${ink}" stroke-width="0.9"/>`;
+
+  let ammoPips = '';
+  const pipW = 39 / ammoMax;
+  for (let i = 0; i < ammoMax; i++) {
+    const x = 15 + i * pipW;
+    ammoPips += `<rect x="${x.toFixed(1)}" y="46.4" width="${Math.max(2.4, pipW - 1.5).toFixed(1)}" height="3.2" rx="0.6" fill="${i < ammo ? '#f2c94c' : '#2d312c'}" stroke="${ink}" stroke-width="0.7"/>`;
+  }
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 68 52" role="img" aria-label="${side} ${type}">` +
+    selGlow +
+    echelon +
+    hqStaff +
+    frame +
+    icon +
+    `<rect x="13.5" y="39.8" width="42" height="11.2" rx="1.8" fill="rgba(18,22,20,0.88)"/>` +
+    hpPips +
+    moraleBar +
+    ammoPips +
+    `</svg>`;
+}
+
+return { natoSymbol };
+})();
+const NEON_MISSIONS = (() => {
+/* ============================================================
+   Neon Job 4: Three new missions for Autumn Forge (Hof Gap 1985)
+   Format matches MISSIONS in tools/game_rules.js.
+   IDs 4, 5, 6 cover hold, capture, and destroy; includes M35 (US) and URAL (SU).
+   ============================================================ */
+
+const NEON_MISSIONS = [
+  {
+    id: 4,
+    type: 'hold',
+    title: 'Screen at the Saale bend',
+    short: 'Hold',
+    brief: 'Soviet recon and a tank battalion are probing south from the border toward Hof. Use your scouts, tanks and M35 supply truck to hold the bridge, the south road and the hill road for 12 turns.',
+    history: 'Inspired by US 2nd ACR covering-force doctrine (FM 17-95) along the Bavarian border near Hof and the Saale river, delaying Soviet 8th Guards Army spearheads so VII Corps could deploy. Verified place names: Hof, Saale. Source: https://en.wikipedia.org/wiki/2nd_Cavalry_Regiment_(United_States)',
+    roles: { US: 'defend', SU: 'attack' },
+    usBank: true,
+    owner: 'US',
+    objectives: [
+      'bridge',
+      { name: 'South road', hexes: [[7, -2], [8, -2], [9, -2]], pts: 100 },   // Claude: moved onto the real road hexes
+      'hill',
+    ],
+    us: [
+      ['M577', 'Black 6'],
+      ['M35', 'Supply 1'],
+      ['M1', 'Red 1'],
+      ['M1', 'Red 2'],
+      ['M60', 'Red 3'],
+      ['M60', 'Red 4'],
+      ['M3', 'White 1'],
+      ['M3', 'White 2'],
+      ['M3', 'White 3'],
+      ['ITV', 'Blue 1'],
+      ['INF', 'Rifles 1'],
+      ['M106', 'Mortar 1'],
+    ],
+    su: [
+      ['BRDM', 1], ['BRDM', 1], ['T72', 1], ['T72', 1], ['T72', 1],
+      ['BMP', 1], ['BMP', 1], ['BMP', 1], ['BMPK', 1], ['S2S1', 1],
+      ['T64', 4], ['T64', 4], ['T64', 4], ['BMP', 4], ['BMP', 4], ['ATGM', 4],
+      ['T72', 7], ['URAL', 7],
+      ['T72', 1], ['T72', 1], ['T64', 4], ['T64', 4], ['BMP', 4], ['ATGM', 4], ['BMP', 1], ['BMP', 1], ['T64', 7], ['T64', 7],   // Claude: balance (was 100% US wins)
+    ],
+    easyDrop: 3,
+    hardAdd: [['T64', 6], ['BMP', 6], ['ATGM', 6]],
+  },
+  {
+    id: 5,
+    type: 'capture',
+    title: 'Clear the Töpen bridgehead',
+    short: 'Capture',
+    brief: 'A Soviet forward detachment seized the village and bridge before dawn and is bringing up Ural trucks. Counterattack to retake the village, the bridge and the north bank, and hold them at the end. Their main body arrives on turn 6.',
+    history: 'Based on Soviet forward-detachment (peredovoy otryad) doctrine of the 8th Guards Army seizing river crossings ahead of main tank regiments near Töpen and Hof on the Saale. Verified place names: Töpen, Hof, Saale. Source: https://en.wikipedia.org/wiki/8th_Guards_Combined_Arms_Army',
+    roles: { US: 'attack', SU: 'defend' },
+    owner: 'SU',
+    objectives: [
+      'village',
+      'bridge',
+      { name: 'North bank', hexes: [[-3, 0], [-3, 1], [-4, 0]], pts: 100 },
+    ],
+    us: [
+      ['M577', 'Black 6'],
+      ['M35', 'Supply 1'],
+      ['M1', 'Red 1'],
+      ['M1', 'Red 2'],
+      ['M60', 'Red 3'],
+      ['M60', 'Red 4'],
+      ['M3', 'White 1'],
+      ['M3', 'White 2'],
+      ['ITV', 'Blue 1'],
+      ['ITV', 'Blue 2'],
+      ['INF', 'Rifles 1'],
+      ['INF', 'Rifles 2'],
+      ['M106', 'Mortar 1'],
+    ],
+    su: [
+      ['T72', 0], ['T72', 0], ['T72', 0], ['BMP', 0], ['BMP', 0], ['BMP', 0],
+      ['ATGM', 0], ['ATGM', 0], ['BRDM', 0], ['S2S1', 0], ['URAL', 0],
+      ['T64', 6], ['T64', 6], ['T64', 6], ['BMP', 6], ['BMP', 6],
+    ],
+    easyDrop: 3,
+    hardAdd: [['T64', 5], ['BMP', 5], ['ATGM', 5]],
+  },
+  {
+    id: 6,
+    type: 'destroy',
+    title: 'Cut the B2 supply column',
+    short: 'Destroy',
+    brief: 'A Soviet armour and Ural-375 supply convoy is pushing down the B2 highway from the border. Your dug-in cavalry troop starts hidden on the flanks. Wreck the convoy before it escapes south.',
+    history: 'Grounded in 2nd ACR stay-behind ambush tactics along the B2 highway corridor between the Inner German Border and Hof, targeting Soviet fuel and ammunition columns feeding lead regiments. Verified place names: Hof, B2 highway. Source: https://en.wikipedia.org/wiki/Hof,_Bavaria',
+    roles: { US: 'ambush', SU: 'run' },
+    usBank: false,
+    owner: 'US',
+    objectives: [],
+    us: [
+      ['M577', 'Black 6'],
+      ['M35', 'Supply 1'],
+      ['M1', 'Red 1'],
+      ['M60', 'Red 3'],
+      ['ITV', 'Blue 1'],
+      ['M3', 'White 1'],
+      ['M106', 'Mortar 1'],   // Claude: troop trimmed for balance (was 100% US wins)
+    ],
+    su: [
+      ['BRDM', 1], ['T72', 1], ['T72', 1], ['BMP', 1], ['BMP', 1],
+      ['URAL', 1], ['URAL', 1], ['BMPK', 1],
+      ['T64', 3], ['T64', 3], ['BMP', 3], ['BMP', 3], ['URAL', 3], ['URAL', 3], ['ATGM', 3],
+      ['T72', 5],
+    ],
+    easyDrop: 3,
+    hardAdd: [['T64', 4], ['BMP', 4], ['URAL', 5]],
+  },
+];
+
+return { NEON_MISSIONS };
+})().NEON_MISSIONS;
+const NEON_HUD_CSS = "/* ============================================================\n   Neon Job 2: 1985 Military Field-Map HUD Stylesheet\n   Drop-in replacement for hudCss in tools/build_bridge_page_units.js.\n   Theme: Cold War 1985 Bavarian field-map paper, olive drab & khaki,\n          high-contrast sunlight readability, 44pt+ iPhone tap targets.\n   ============================================================ */\n\n:root {\n  --af-paper: #efe8d4;\n  --af-paper-hi: #f7f2e4;\n  --af-khaki: #d7cca8;\n  --af-olive: #3a462c;\n  --af-olive-dk: #242c1b;\n  --af-olive-lt: #556442;\n  --af-ink: #181d14;\n  --af-ink-dim: #464e3c;\n  --af-accent: #b84a1f;       /* 1985 grease-pencil / battle-map red-ochre */\n  --af-accent-ink: #faf6ea;\n  --af-brass: #b88c2e;\n  --af-us: #1f5f99;\n  --af-su: #a83228;\n  --af-ok: #2c6e38;\n  --af-warn: #9c6b12;\n  --af-bad: #a62820;\n  --af-edge: #3a422f;\n  --af-shadow: 0 3px 10px rgba(18, 22, 14, 0.38);\n\n  /* Compatibility aliases for existing game variables */\n  --panel: rgba(239, 232, 212, 0.96);\n  --panel-edge: #3a422f;\n  --ink: #181d14;\n  --ink-dim: #464e3c;\n  --accent: #3a462c;\n  --accent-ink: #f7f2e4;\n}\n\n/* Stencil-inspired military heading treatment (system fonts, zero external downloads) */\n.af-stencil,\n#gTurn,\n#gBanner,\n#gModal h2,\n#gModal .mis span,\n.objTag {\n  font-family: \"Arial Black\", \"Impact\", \"SF Pro Display\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  letter-spacing: 0.06em;\n  text-transform: uppercase;\n}\n\n#title, #note, .tag, #hint, .views { display: none !important; }\n\n/* ---- Top-left turn counter ---- */\n#gTurn {\n  position: fixed;\n  left: 12px;\n  top: calc(env(safe-area-inset-top, 0px) + 10px);\n  background: var(--af-paper);\n  color: var(--af-ink);\n  border: 2px solid var(--af-olive-dk);\n  border-left: 6px solid var(--af-olive);\n  border-radius: 4px;\n  padding: 6px 11px;\n  font-weight: 800;\n  font-size: 13px;\n  line-height: 1.2;\n  box-shadow: var(--af-shadow);\n  pointer-events: none;\n}\n#gTurn small {\n  display: block;\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif;\n  text-transform: none;\n  letter-spacing: 0.01em;\n  font-weight: 600;\n  font-size: 11px;\n  color: var(--af-ink-dim);\n  margin-top: 2px;\n}\n\n/* ---- Top-right objectives stack ---- */\n#gObj {\n  position: fixed;\n  right: 12px;\n  top: calc(env(safe-area-inset-top, 0px) + 10px);\n  display: flex;\n  flex-direction: column;\n  gap: 5px;\n  pointer-events: none;\n  align-items: flex-end;\n}\n#gObj div {\n  background: var(--af-paper);\n  color: var(--af-ink);\n  border: 1.5px solid var(--af-edge);\n  border-radius: 4px;\n  padding: 4px 9px;\n  font-size: 12px;\n  font-weight: 700;\n  box-shadow: 0 2px 6px rgba(18, 22, 14, 0.28);\n}\n#gObj i {\n  display: inline-block;\n  width: 9px;\n  height: 9px;\n  border-radius: 2px;\n  margin-right: 6px;\n  border: 1px solid var(--af-ink);\n  vertical-align: -1px;\n}\n\n#stats {\n  top: calc(env(safe-area-inset-top, 0px) + 60px) !important;\n  left: 12px;\n  right: auto !important;\n  text-align: left !important;\n  opacity: 0.72;\n}\n\n/* ---- Bottom control buttons (48px tap targets, safe-area aware) ---- */\n#gEnd {\n  position: fixed;\n  right: 12px;\n  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);\n  min-height: 48px;\n  min-width: 112px;\n  padding: 0 18px;\n  border-radius: 6px;\n  border: 2px solid var(--af-olive-dk);\n  background: var(--af-accent);\n  color: var(--af-accent-ink);\n  font: 800 14px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  letter-spacing: 0.05em;\n  text-transform: uppercase;\n  box-shadow: var(--af-shadow);\n  cursor: pointer;\n}\n#gEnd:disabled { opacity: 0.45; }\n\n#gUndo, #gCine, #gFast {\n  position: fixed;\n  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);\n  min-height: 48px;\n  padding: 0 14px;\n  border-radius: 6px;\n  border: 2px solid var(--af-edge);\n  background: var(--af-paper);\n  color: var(--af-ink);\n  font: 700 13px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  box-shadow: var(--af-shadow);\n  cursor: pointer;\n}\n#gCine { left: 12px; }\n#gUndo { left: 50%; transform: translateX(-50%); display: none; }\n#gFast { left: 12px; display: none; }\n#gFast.on, #gCine.on {\n  background: var(--af-olive);\n  color: var(--af-paper-hi);\n  border-color: var(--af-olive-dk);\n}\n\n/* ---- Selected unit card ---- */\n#gCard {\n  position: fixed;\n  left: 12px;\n  right: 12px;\n  bottom: calc(env(safe-area-inset-bottom, 0px) + 70px);\n  background: var(--af-paper);\n  color: var(--af-ink);\n  border: 2px solid var(--af-olive-dk);\n  border-top: 5px solid var(--af-olive);\n  border-radius: 6px;\n  padding: 10px 12px 12px;\n  box-shadow: var(--af-shadow);\n  display: none;\n}\n#gCard .hd {\n  font-size: 15px;\n  font-weight: 800;\n  color: var(--af-ink);\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n}\n#gCard .hd span {\n  font-weight: 600;\n  color: var(--af-ink-dim);\n  font-size: 12px;\n}\n#gCard .l2 {\n  font-size: 12px;\n  color: var(--af-ink-dim);\n  margin-top: 5px;\n  min-height: 18px;\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 5px;\n}\n#gCard .l3 {\n  font-size: 13px;\n  font-weight: 700;\n  margin-top: 6px;\n  color: var(--af-olive-dk);\n  background: var(--af-khaki);\n  border-left: 3px solid var(--af-brass);\n  padding: 4px 8px;\n  border-radius: 2px;\n  min-height: 20px;\n}\n\n/* Stage 2 status badges & ammo pips inside .l2 */\n.af-tag {\n  display: inline-flex;\n  align-items: center;\n  gap: 4px;\n  padding: 2px 7px;\n  border-radius: 3px;\n  font-size: 11px;\n  font-weight: 800;\n  letter-spacing: 0.03em;\n  text-transform: uppercase;\n  border: 1px solid rgba(24, 29, 20, 0.35);\n}\n.af-tag.steady  { background: #cfe6cf; color: #194d22; }\n.af-tag.shaken  { background: #f3dfad; color: #6e4804; }\n.af-tag.broken  { background: #f3c4be; color: #7a1812; }\n.af-tag.supply  { background: #d6e4c8; color: #24401a; }\n.af-tag.nosup   { background: #f0cbc0; color: #7d2214; }\n.af-tag.cmd     { background: #cfe0f2; color: #163f66; }\n\n.af-pips {\n  display: inline-flex;\n  align-items: center;\n  gap: 3px;\n  padding: 2px 6px;\n  background: var(--af-olive-dk);\n  border-radius: 3px;\n  color: var(--af-paper-hi);\n  font-size: 10px;\n  font-weight: 700;\n}\n.af-pips i {\n  display: inline-block;\n  width: 6px;\n  height: 10px;\n  border-radius: 1px;\n  background: #4e5645;\n}\n.af-pips i.on { background: #e8be4a; }\n\n/* Command buttons (46px >= 44pt) */\n#gCard .cmds {\n  display: grid;\n  grid-template-columns: repeat(4, 1fr);\n  gap: 6px;\n  margin-top: 8px;\n}\n#gCard button {\n  min-height: 46px;\n  border-radius: 5px;\n  border: 1.5px solid var(--af-edge);\n  background: var(--af-paper-hi);\n  color: var(--af-ink);\n  font: 700 13px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  cursor: pointer;\n}\n#gCard button.on {\n  background: var(--af-olive);\n  color: var(--af-paper-hi);\n  border-color: var(--af-olive-dk);\n}\n#gCard button:disabled { opacity: 0.38; }\n\n#gCard .ammo {\n  display: none;\n  grid-template-columns: 1fr 1fr;\n  gap: 6px;\n  margin-top: 6px;\n}\n#gCard .ammo button {\n  min-height: 44px;\n  font-size: 13px;\n}\n\n/* ---- Center battle banner ---- */\n#gBanner {\n  position: fixed;\n  left: 50%;\n  top: 34%;\n  transform: translate(-50%, -50%);\n  background: var(--af-olive-dk);\n  color: var(--af-paper-hi);\n  border: 2px solid var(--af-brass);\n  border-radius: 4px;\n  padding: 12px 22px;\n  font-weight: 900;\n  font-size: 19px;\n  pointer-events: none;\n  opacity: 0;\n  transition: opacity 0.35s;\n  text-align: center;\n  max-width: 84vw;\n  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);\n}\n#gBanner small {\n  display: block;\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif;\n  text-transform: none;\n  letter-spacing: 0.01em;\n  font-weight: 600;\n  font-size: 12px;\n  color: #ddd4b8;\n  margin-top: 4px;\n}\n\n/* ---- Modal (Mission menu, Briefing, End screen) ---- */\n#gModal {\n  position: fixed;\n  inset: 0;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  background: rgba(20, 24, 16, 0.62);\n  padding: calc(env(safe-area-inset-top, 0px) + 14px) 14px calc(env(safe-area-inset-bottom, 0px) + 14px);\n  z-index: 50;\n}\n#gModal .box {\n  width: 100%;\n  max-width: 390px;\n  max-height: 92vh;\n  overflow: auto;\n  background: var(--af-paper);\n  color: var(--af-ink);\n  border: 2.5px solid var(--af-olive-dk);\n  border-top: 8px solid var(--af-olive);\n  border-radius: 6px;\n  padding: 16px 16px 14px;\n  box-shadow: 0 10px 30px rgba(10, 14, 8, 0.55);\n}\n#gModal h2 {\n  margin: 0 0 6px;\n  font-size: 19px;\n  color: var(--af-olive-dk);\n  border-bottom: 2px solid var(--af-khaki);\n  padding-bottom: 6px;\n}\n#gModal p {\n  margin: 8px 0;\n  font-size: 14px;\n  line-height: 1.45;\n  color: var(--af-ink);\n}\n#gModal table {\n  width: 100%;\n  font-size: 14px;\n  margin: 10px 0;\n  border-collapse: collapse;\n}\n#gModal td {\n  padding: 5px 2px;\n  border-bottom: 1px dashed var(--af-khaki);\n}\n#gModal td:last-child {\n  text-align: right;\n  font-weight: 800;\n}\n\n#gModal .go {\n  width: 100%;\n  min-height: 48px;\n  margin-top: 10px;\n  border-radius: 5px;\n  border: 2px solid var(--af-olive-dk);\n  background: var(--af-olive);\n  color: var(--af-paper-hi);\n  font: 800 15px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  letter-spacing: 0.05em;\n  text-transform: uppercase;\n  cursor: pointer;\n}\n#gModal .alt {\n  background: var(--af-khaki);\n  color: var(--af-ink);\n  border-color: var(--af-edge);\n}\n\n#gModal .mis {\n  display: block;\n  width: 100%;\n  min-height: 54px;\n  text-align: left;\n  margin: 8px 0 0;\n  padding: 10px 12px;\n  border-radius: 5px;\n  border: 1.5px solid var(--af-edge);\n  background: var(--af-paper-hi);\n  color: var(--af-ink);\n  font-family: inherit;\n  cursor: pointer;\n}\n#gModal .mis b { font-size: 15px; }\n#gModal .mis span {\n  float: right;\n  font-size: 11px;\n  font-weight: 800;\n  padding: 2px 6px;\n  border-radius: 3px;\n  background: var(--af-khaki);\n  color: var(--af-olive-dk);\n}\n#gModal .mis small {\n  display: block;\n  color: var(--af-ink-dim);\n  font-size: 12px;\n  margin-top: 4px;\n  line-height: 1.35;\n}\n#gModal .mis.on {\n  border: 2px solid var(--af-accent);\n  background: #f9f0dc;\n}\n#gModal .mis.on span {\n  background: var(--af-accent);\n  color: var(--af-accent-ink);\n}\n\n#gModal .seg {\n  display: grid;\n  grid-template-columns: repeat(3, 1fr);\n  gap: 6px;\n  margin-top: 10px;\n}\n#gModal .seg button {\n  min-height: 44px;\n  border-radius: 5px;\n  border: 1.5px solid var(--af-edge);\n  background: var(--af-paper-hi);\n  color: var(--af-ink);\n  font: 700 13px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  cursor: pointer;\n}\n#gModal .seg button.on {\n  background: var(--af-olive);\n  color: var(--af-paper-hi);\n  border-color: var(--af-olive-dk);\n}\n\n/* ---- Map objective tags ---- */\n.objTag {\n  position: fixed;\n  left: 0;\n  top: 0;\n  pointer-events: none;\n  font-weight: 800;\n  font-size: 11px;\n  line-height: 1;\n  padding: 5px 8px;\n  border-radius: 3px;\n  border: 1.5px solid var(--af-ink);\n  color: var(--af-paper-hi);\n  background: var(--af-us);\n  white-space: nowrap;\n  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.42);\n}\n";
 /* ============================================================
    GAME RULES: unit classes, sight + dead ground, smoke, combat odds, ambush bonus, commands, enemy AI,
    missions (Hold / Capture / Destroy), difficulty, objectives, points.
@@ -2316,7 +3067,9 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random) {
     village: { name: 'Village', hexes: village, pts: 100 },
     hill: { name: 'Hill road', hexes: ring(hill), pts: 75 },
   };
-  G.objectives = M.objectives.map((k) => ({ name: OBJ[k].name, hexes: OBJ[k].hexes.map((t) => ({ r: t.r, c: t.c })), pts: OBJ[k].pts, owner: M.owner }));
+  // an objective is a name from OBJ, or { name, hexes: [[r,c],...], pts } (missions 4-6); unknown or river hexes are dropped
+  const objOf = (k) => typeof k === 'string' ? OBJ[k] : { name: k.name, pts: k.pts, hexes: k.hexes.map(([r, c]) => T(r, c)).filter((t) => t && t.kind !== 'river') };
+  G.objectives = M.objectives.map(objOf).filter((o) => o.hexes.length).map((o) => ({ name: o.name, hexes: o.hexes.map((t) => ({ r: t.r, c: t.c })), pts: o.pts, owner: M.owner }));
   const used = new Set();
   const pick = (filter, score) => {
     const c = hexes.filter((t) => t.kind !== 'river' && !used.has(t.r + ',' + t.c) && filter(t));
@@ -2391,6 +3144,7 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random) {
   R.startSide('US');
 }
 function R_TERR_VALUES(R) { const out = []; for (let r = -25; r <= 25; r++) for (let c = -20; c <= 20; c++) { const t = R.T(r, c); if (t) out.push(t); } return out; }
+if (typeof NEON_MISSIONS !== 'undefined') MISSIONS.push(...NEON_MISSIONS);   // missions 4-6, designed by Neon (neon/missions.js)
 const MISSION_1 = MISSIONS[0];
 
 /* ============================================================
@@ -2471,7 +3225,7 @@ class Kit {
 const MODEL_CACHE = new Map();
 function buildModel(type, side) {           // -> { hull, turret|null }
   const key = type + side;
-  if (!MODEL_CACHE.has(key)) MODEL_CACHE.set(key, buildModelGeo(type, side));
+  if (!MODEL_CACHE.has(key)) MODEL_CACHE.set(key, NEON_VEH.buildModelGeo(THREE, Kit, type, side, PAL));   // Neon's vehicle set (neon/vehicles.js); the old buildModelGeo stays as a fallback
   const c = MODEL_CACHE.get(key);
   const hull = new THREE.Mesh(c.hull, UMV); hull.castShadow = hull.receiveShadow = true;
   let turret = null;
@@ -2587,20 +3341,23 @@ const bermGeo = (() => { const g = new THREE.TorusGeometry(1.75, 0.42, 5, 18); g
 const bermMat = patch(new THREE.MeshStandardMaterial({ color: 0x5b4a33, roughness: 1 }));
 
 /* ---- badges: short name, side colour, health pips and status marks ---- */
-function drawBadge(cv, u) {
-  const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height);
-  const us = u.side === 'US', fill = !u.alive ? '#777' : us ? '#8fc2ff' : '#ff8f7f';
-  x.fillStyle = 'rgba(15,20,24,0.9)'; x.beginPath(); x.roundRect(4, 4, 184, 104, 16); x.fill();
-  x.fillStyle = fill; x.beginPath(); x.roundRect(10, 10, 172, 62, 12); x.fill();
-  x.fillStyle = '#10161a'; x.font = '800 38px -apple-system, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText(u.ty.short, 96, 37);
-  for (let i = 0; i < R.HP; i++) { x.fillStyle = i < u.hp ? (us ? '#bfe0ff' : '#ffc0b0') : '#3a3f44'; x.fillRect(18 + i * 30, 80, 24, 18); }
-  x.font = '800 22px -apple-system, system-ui, sans-serif'; x.textAlign = 'right';
-  const ms = u.alive ? R.morState(u) : 'steady', mcol = { steady: '#58c26a', shaken: '#f0b13a', broken: '#e2483d' }[ms];
-  if (u.alive) { x.fillStyle = mcol; x.beginPath(); x.roundRect(10, 58, 172, 14, 6); x.fill(); }           // morale strip under the name
-  const low = u.alive && !u.ty.truck && u.ty.ammo && u.ammo <= 1;
-  const st = (u.dug ? 'DUG' : '') + (ms === 'broken' ? ' ⚑' : '') + (low ? ' A' + u.ammo : '') + (u.ty.truck ? ' ' + u.loads : '');
-  x.fillStyle = ms === 'broken' ? '#ff9b90' : low ? '#ffd166' : '#d8e6c8'; x.fillText(st.trim(), 180, 90);
+function drawBadge(cv, u) {                  // NATO map symbol (Neon, neon/nato.js) + short name; the SVG loads async
+  const ms = u.alive ? R.morState(u) : 'steady';
+  const svg = NEON_NATO.natoSymbol(u.type, u.side, { health: u.hp, morale: ms, ammo: u.ty.truck ? Math.ceil(u.loads / 2) : u.ammo, ammoMax: u.ty.truck ? 6 : Math.max(1, u.ty.ammo), width: 146, height: 112 });
+  const img = new Image(), token = (cv._tok = (cv._tok || 0) + 1);
+  img.onload = () => {
+    if (token !== cv._tok) return;
+    const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height);
+    x.globalAlpha = u.alive ? 1 : 0.45; x.drawImage(img, 0, 0, 146, 112);
+    x.fillStyle = 'rgba(15,20,24,0.88)'; x.beginPath(); x.roundRect(146, 22, 106, 68, 12); x.fill();
+    x.fillStyle = !u.alive ? '#999' : u.side === 'US' ? '#bfe0ff' : '#ffc0b0'; x.font = '800 30px -apple-system, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(u.ty.short, 199, 46);
+    const st = (u.dug ? 'DUG' : '') + (ms === 'broken' ? ' ⚑' : '');
+    if (st) { x.font = '800 20px -apple-system, system-ui, sans-serif'; x.fillStyle = ms === 'broken' ? '#ff9b90' : '#d8e6c8'; x.fillText(st.trim(), 199, 74); }
+    x.globalAlpha = 1;
+    const v = vis.get(u.id); if (v) v.tex.needsUpdate = true;
+  };
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 const vis = new Map();                       // unit id -> what is drawn
 const V = (u) => vis.get(u.id);
@@ -2609,7 +3366,7 @@ function makeVis(u) {
   const group = new THREE.Group(), body = new THREE.Group(), m = buildModel(u.ty.body, u.side);
   body.add(m.hull); if (m.turret) body.add(m.turret); group.add(body);
   const berm = new THREE.Mesh(bermGeo, bermMat); berm.receiveShadow = true; berm.position.y = 0.12; berm.visible = false; group.add(berm);
-  const cv = document.createElement('canvas'); cv.width = 192; cv.height = 112;
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 112;
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
   sp.renderOrder = 20; group.add(sp); group.scale.setScalar(1.3);
@@ -2864,6 +3621,7 @@ hudCss.textContent = `
 .objTag { z-index:1; position:fixed; left:0; top:0; pointer-events:none; font:800 11px/1 -apple-system,system-ui,sans-serif; letter-spacing:.05em; text-transform:uppercase; padding:5px 8px; border-radius:8px; color:#0e1a26; white-space:nowrap; box-shadow:0 1px 4px rgba(0,0,0,.5); }
 `;
 document.head.appendChild(hudCss);
+const neonCss = document.createElement('style'); neonCss.textContent = NEON_HUD_CSS; document.head.appendChild(neonCss);   // Neon's 1985 field-map look (neon/hud.css)
 const mk = (tag, id, html) => { const e = document.createElement(tag); e.id = id; if (html) e.innerHTML = html; document.body.appendChild(e); return e; };
 const gTurn = mk('div', 'gTurn'), gObj = mk('div', 'gObj'), gCard = mk('div', 'gCard'), gEnd = mk('button', 'gEnd', 'End turn'), gBanner = mk('div', 'gBanner'),
   gFast = mk('button', 'gFast', 'Fast ▸▸'), gUndo = mk('button', 'gUndo', '↶ Undo move'), gCine = mk('button', 'gCine', 'Battle cam');
@@ -2900,9 +3658,11 @@ function hud() {
   cHd.innerHTML = `${u.call || u.ty.short} · ${u.ty.label} <span>${cls.name}</span>`;
   const status = [`Health ${u.hp}/${R.HP}`, u.ty.truck ? `Loads ${u.loads}` : `Ammo ${u.ammo}/${u.ty.ammo}`, u.ty.smoke ? `Smoke ${u.smokeLeft}` : null, u.dug ? 'Dug in' : null, u.done ? 'Done this turn' : u.moved ? 'Moved' : null].filter(Boolean).join(' · ');
   const ms = R.morState(u), MW = { steady: 'Steady', shaken: 'Shaken: shoots worse, moves half', broken: 'Broken: falls back, cannot attack' };
-  const sup = u.ty.truck ? `<b class="tg y">Refills units within ${R.SUP_RANGE} hexes</b>` : u.ty.ammo ? (R.supplyFor(u) ? '<b class="tg g">In supply</b>' : '<b class="tg n">Out of supply</b>') : '';
-  const cmd = u.ty.hq ? `<b class="tg b">Commands units within ${R.CMD_RANGE} hexes</b>` : R.inCommand(u) ? '<b class="tg b">In command</b>' : '<b class="tg n">Out of command</b>';
-  cL2.innerHTML = `${status} · ${cls.good}<div class="tgs"><b class="tg ${ms === 'steady' ? 'g' : ms === 'shaken' ? 'y' : 'r'}">${MW[ms]}</b>${sup}${cmd}</div>`;
+  const tg = (cls, t) => `<span class="af-tag ${cls}">${t}</span>`;
+  const sup = u.ty.truck ? tg('supply', `Refills units within ${R.SUP_RANGE} hexes`) : u.ty.ammo ? (R.supplyFor(u) ? tg('supply', 'In supply') : tg('nosup', 'Out of supply')) : '';
+  const cmd = u.ty.hq ? tg('cmd', `Commands units within ${R.CMD_RANGE} hexes`) : R.inCommand(u) ? tg('cmd', 'In command') : tg('nosup', 'Out of command');
+  const pips = u.ty.ammo ? `<span class="af-pips">AMMO ${Array.from({ length: u.ty.ammo }, (_, i) => `<i class="${i < u.ammo ? 'on' : ''}"></i>`).join('')}</span>` : '';
+  cL2.innerHTML = `${tg(ms, MW[ms])}${sup}${cmd}${pips}<span style="flex-basis:100%">${status} · ${cls.good}</span>`;
   const mine = u.side === 'US';
   for (const b of Object.values(cBtn)) b.style.visibility = mine ? 'visible' : 'hidden';
   cBtn.move.disabled = !mine || u.done || u.moved;
@@ -3266,7 +4026,7 @@ function startGame(mId, diff, showBrief) {
     if (AUTO) { (async () => { await wait(600); await runSide('US'); endPlayerTurn(); })(); }
   };
   if (!showBrief || AUTO) { go(); return; }
-  const m = modal(`<h2>${M.title}</h2><p>Hof Gap, autumn 1985. ${M.brief}</p>
+  const m = modal(`<h2>${M.title}</h2><p>Hof Gap, autumn 1985. ${M.brief}</p>${M.history ? `<p style="font-size:12px;opacity:.8"><b>History.</b> ${M.history.replace(/https?:\/\/\S+/g, '').replace(/Source:\s*$/, '').replace(/\s*Verified place names:[^.]*\./, '').trim()}</p>` : ''}
     <p><b>Tap a unit</b>, then pick a command: <b>Move</b> (blue hexes), <b>Attack</b> (red hexes, hit chance shown first), <b>Dig in</b> or <b>Rest</b>. A unit can move and then attack; missiles cannot fire after moving. Mortars can also fire <b>smoke</b>.</p>
     <p>You only see enemies your units can see. <b>Press and hold</b> one of your units to see what it can see. A hidden unit that has not moved gets an <b>ambush</b> bonus.</p>
     <button class="go">Start</button>`);
@@ -3318,7 +4078,7 @@ function gameTick(dt) {
   tickObjTags();
   const bw = Math.max(1.5, Math.min(5, cam.dist * 0.034));
   for (const v of vis.values()) {
-    v.sp.scale.set(bw, bw * 0.58, 1); v.sp.position.y = 2.0 + bw * 0.5;
+    v.sp.scale.set(bw * 1.9, bw * 1.9 * 0.4375, 1); v.sp.position.y = 2.0 + bw * 0.55;
     const idle = v.u.side === 'US' && S.phase === 'player' && v.u.done;
     v.sp.material.opacity = idle ? 0.5 : 1;
   }

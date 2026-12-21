@@ -3,7 +3,8 @@
 // Needs tools/terr_cache.json (hex terrain dumped from the page).
 import * as HX from './hex.js';
 import fs from 'fs';
-const src = fs.readFileSync(new URL('./game_rules.js', import.meta.url), 'utf8');
+const neon = fs.readFileSync(new URL('../neon/missions.js', import.meta.url), 'utf8').replace('export const ', 'const ');
+const src = neon + '\n' + fs.readFileSync(new URL('./game_rules.js', import.meta.url), 'utf8');
 const { makeRules, MISSIONS, setupMission } = new Function(src + '\nreturn { makeRules, MISSIONS, setupMission };')();
 const terr = JSON.parse(fs.readFileSync(new URL('./terr_cache.json', import.meta.url)));
 const N = +process.argv[2] || 100, which = process.argv[3] || 'all', diff = process.argv[4] || 'normal';

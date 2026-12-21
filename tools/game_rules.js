@@ -539,7 +539,9 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random) {
     village: { name: 'Village', hexes: village, pts: 100 },
     hill: { name: 'Hill road', hexes: ring(hill), pts: 75 },
   };
-  G.objectives = M.objectives.map((k) => ({ name: OBJ[k].name, hexes: OBJ[k].hexes.map((t) => ({ r: t.r, c: t.c })), pts: OBJ[k].pts, owner: M.owner }));
+  // an objective is a name from OBJ, or { name, hexes: [[r,c],...], pts } (missions 4-6); unknown or river hexes are dropped
+  const objOf = (k) => typeof k === 'string' ? OBJ[k] : { name: k.name, pts: k.pts, hexes: k.hexes.map(([r, c]) => T(r, c)).filter((t) => t && t.kind !== 'river') };
+  G.objectives = M.objectives.map(objOf).filter((o) => o.hexes.length).map((o) => ({ name: o.name, hexes: o.hexes.map((t) => ({ r: t.r, c: t.c })), pts: o.pts, owner: M.owner }));
   const used = new Set();
   const pick = (filter, score) => {
     const c = hexes.filter((t) => t.kind !== 'river' && !used.has(t.r + ',' + t.c) && filter(t));
@@ -614,4 +616,5 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random) {
   R.startSide('US');
 }
 function R_TERR_VALUES(R) { const out = []; for (let r = -25; r <= 25; r++) for (let c = -20; c <= 20; c++) { const t = R.T(r, c); if (t) out.push(t); } return out; }
+if (typeof NEON_MISSIONS !== 'undefined') MISSIONS.push(...NEON_MISSIONS);   // missions 4-6, designed by Neon (neon/missions.js)
 const MISSION_1 = MISSIONS[0];

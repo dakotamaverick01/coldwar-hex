@@ -10,14 +10,14 @@ export const NEON_MISSIONS = [
     type: 'hold',
     title: 'Screen at the Saale bend',
     short: 'Hold',
-    brief: 'Soviet recon and a tank battalion are probing south from the border toward Hof. Use your scouts, tanks and M35 supply truck to hold the bridge, south crossroads and hill road for 12 turns.',
+    brief: 'Soviet recon and a tank battalion are probing south from the border toward Hof. Use your scouts, tanks and M35 supply truck to hold the bridge, the south road and the hill road for 12 turns.',
     history: 'Inspired by US 2nd ACR covering-force doctrine (FM 17-95) along the Bavarian border near Hof and the Saale river, delaying Soviet 8th Guards Army spearheads so VII Corps could deploy. Verified place names: Hof, Saale. Source: https://en.wikipedia.org/wiki/2nd_Cavalry_Regiment_(United_States)',
     roles: { US: 'defend', SU: 'attack' },
     usBank: true,
     owner: 'US',
     objectives: [
       'bridge',
-      { name: 'South crossroads', hexes: [[8, 0], [8, 1], [9, 0]], pts: 100 },
+      { name: 'South road', hexes: [[7, -2], [8, -2], [9, -2]], pts: 100 },   // Claude: moved onto the real road hexes
       'hill',
     ],
     us: [
@@ -39,6 +39,7 @@ export const NEON_MISSIONS = [
       ['BMP', 1], ['BMP', 1], ['BMP', 1], ['BMPK', 1], ['S2S1', 1],
       ['T64', 4], ['T64', 4], ['T64', 4], ['BMP', 4], ['BMP', 4], ['ATGM', 4],
       ['T72', 7], ['URAL', 7],
+      ['T72', 1], ['T72', 1], ['T64', 4], ['T64', 4], ['BMP', 4], ['ATGM', 4], ['BMP', 1], ['BMP', 1], ['T64', 7], ['T64', 7],   // Claude: balance (was 100% US wins)
     ],
     easyDrop: 3,
     hardAdd: [['T64', 6], ['BMP', 6], ['ATGM', 6]],
@@ -48,7 +49,7 @@ export const NEON_MISSIONS = [
     type: 'capture',
     title: 'Clear the Töpen bridgehead',
     short: 'Capture',
-    brief: 'A Soviet forward detachment seized the village and bridge before dawn and is bringing up Ural trucks. Counterattack across the Saale to retake the village, bridge and north bank before turn 6.',
+    brief: 'A Soviet forward detachment seized the village and bridge before dawn and is bringing up Ural trucks. Counterattack to retake the village, the bridge and the north bank, and hold them at the end. Their main body arrives on turn 6.',
     history: 'Based on Soviet forward-detachment (peredovoy otryad) doctrine of the 8th Guards Army seizing river crossings ahead of main tank regiments near Töpen and Hof on the Saale. Verified place names: Töpen, Hof, Saale. Source: https://en.wikipedia.org/wiki/8th_Guards_Combined_Arms_Army',
     roles: { US: 'attack', SU: 'defend' },
     owner: 'SU',
@@ -95,14 +96,10 @@ export const NEON_MISSIONS = [
       ['M577', 'Black 6'],
       ['M35', 'Supply 1'],
       ['M1', 'Red 1'],
-      ['M1', 'Red 2'],
       ['M60', 'Red 3'],
-      ['M60', 'Red 4'],
       ['ITV', 'Blue 1'],
-      ['ITV', 'Blue 2'],
       ['M3', 'White 1'],
-      ['M3', 'White 2'],
-      ['M106', 'Mortar 1'],
+      ['M106', 'Mortar 1'],   // Claude: troop trimmed for balance (was 100% US wins)
     ],
     su: [
       ['BRDM', 1], ['T72', 1], ['T72', 1], ['BMP', 1], ['BMP', 1],

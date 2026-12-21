@@ -76,7 +76,7 @@ class Kit {
 const MODEL_CACHE = new Map();
 function buildModel(type, side) {           // -> { hull, turret|null }
   const key = type + side;
-  if (!MODEL_CACHE.has(key)) MODEL_CACHE.set(key, buildModelGeo(type, side));
+  if (!MODEL_CACHE.has(key)) MODEL_CACHE.set(key, NEON_VEH.buildModelGeo(THREE, Kit, type, side, PAL));   // Neon's vehicle set (neon/vehicles.js); the old buildModelGeo stays as a fallback
   const c = MODEL_CACHE.get(key);
   const hull = new THREE.Mesh(c.hull, UMV); hull.castShadow = hull.receiveShadow = true;
   let turret = null;
@@ -192,20 +192,23 @@ const bermGeo = (() => { const g = new THREE.TorusGeometry(1.75, 0.42, 5, 18); g
 const bermMat = patch(new THREE.MeshStandardMaterial({ color: 0x5b4a33, roughness: 1 }));
 
 /* ---- badges: short name, side colour, health pips and status marks ---- */
-function drawBadge(cv, u) {
-  const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height);
-  const us = u.side === 'US', fill = !u.alive ? '#777' : us ? '#8fc2ff' : '#ff8f7f';
-  x.fillStyle = 'rgba(15,20,24,0.9)'; x.beginPath(); x.roundRect(4, 4, 184, 104, 16); x.fill();
-  x.fillStyle = fill; x.beginPath(); x.roundRect(10, 10, 172, 62, 12); x.fill();
-  x.fillStyle = '#10161a'; x.font = '800 38px -apple-system, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText(u.ty.short, 96, 37);
-  for (let i = 0; i < R.HP; i++) { x.fillStyle = i < u.hp ? (us ? '#bfe0ff' : '#ffc0b0') : '#3a3f44'; x.fillRect(18 + i * 30, 80, 24, 18); }
-  x.font = '800 22px -apple-system, system-ui, sans-serif'; x.textAlign = 'right';
-  const ms = u.alive ? R.morState(u) : 'steady', mcol = { steady: '#58c26a', shaken: '#f0b13a', broken: '#e2483d' }[ms];
-  if (u.alive) { x.fillStyle = mcol; x.beginPath(); x.roundRect(10, 58, 172, 14, 6); x.fill(); }           // morale strip under the name
-  const low = u.alive && !u.ty.truck && u.ty.ammo && u.ammo <= 1;
-  const st = (u.dug ? 'DUG' : '') + (ms === 'broken' ? ' ⚑' : '') + (low ? ' A' + u.ammo : '') + (u.ty.truck ? ' ' + u.loads : '');
-  x.fillStyle = ms === 'broken' ? '#ff9b90' : low ? '#ffd166' : '#d8e6c8'; x.fillText(st.trim(), 180, 90);
+function drawBadge(cv, u) {                  // NATO map symbol (Neon, neon/nato.js) + short name; the SVG loads async
+  const ms = u.alive ? R.morState(u) : 'steady';
+  const svg = NEON_NATO.natoSymbol(u.type, u.side, { health: u.hp, morale: ms, ammo: u.ty.truck ? Math.ceil(u.loads / 2) : u.ammo, ammoMax: u.ty.truck ? 6 : Math.max(1, u.ty.ammo), width: 146, height: 112 });
+  const img = new Image(), token = (cv._tok = (cv._tok || 0) + 1);
+  img.onload = () => {
+    if (token !== cv._tok) return;
+    const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height);
+    x.globalAlpha = u.alive ? 1 : 0.45; x.drawImage(img, 0, 0, 146, 112);
+    x.fillStyle = 'rgba(15,20,24,0.88)'; x.beginPath(); x.roundRect(146, 22, 106, 68, 12); x.fill();
+    x.fillStyle = !u.alive ? '#999' : u.side === 'US' ? '#bfe0ff' : '#ffc0b0'; x.font = '800 30px -apple-system, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(u.ty.short, 199, 46);
+    const st = (u.dug ? 'DUG' : '') + (ms === 'broken' ? ' ⚑' : '');
+    if (st) { x.font = '800 20px -apple-system, system-ui, sans-serif'; x.fillStyle = ms === 'broken' ? '#ff9b90' : '#d8e6c8'; x.fillText(st.trim(), 199, 74); }
+    x.globalAlpha = 1;
+    const v = vis.get(u.id); if (v) v.tex.needsUpdate = true;
+  };
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 const vis = new Map();                       // unit id -> what is drawn
 const V = (u) => vis.get(u.id);
@@ -214,7 +217,7 @@ function makeVis(u) {
   const group = new THREE.Group(), body = new THREE.Group(), m = buildModel(u.ty.body, u.side);
   body.add(m.hull); if (m.turret) body.add(m.turret); group.add(body);
   const berm = new THREE.Mesh(bermGeo, bermMat); berm.receiveShadow = true; berm.position.y = 0.12; berm.visible = false; group.add(berm);
-  const cv = document.createElement('canvas'); cv.width = 192; cv.height = 112;
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 112;
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
   sp.renderOrder = 20; group.add(sp); group.scale.setScalar(1.3);
@@ -469,6 +472,7 @@ hudCss.textContent = `
 .objTag { z-index:1; position:fixed; left:0; top:0; pointer-events:none; font:800 11px/1 -apple-system,system-ui,sans-serif; letter-spacing:.05em; text-transform:uppercase; padding:5px 8px; border-radius:8px; color:#0e1a26; white-space:nowrap; box-shadow:0 1px 4px rgba(0,0,0,.5); }
 `;
 document.head.appendChild(hudCss);
+const neonCss = document.createElement('style'); neonCss.textContent = NEON_HUD_CSS; document.head.appendChild(neonCss);   // Neon's 1985 field-map look (neon/hud.css)
 const mk = (tag, id, html) => { const e = document.createElement(tag); e.id = id; if (html) e.innerHTML = html; document.body.appendChild(e); return e; };
 const gTurn = mk('div', 'gTurn'), gObj = mk('div', 'gObj'), gCard = mk('div', 'gCard'), gEnd = mk('button', 'gEnd', 'End turn'), gBanner = mk('div', 'gBanner'),
   gFast = mk('button', 'gFast', 'Fast ▸▸'), gUndo = mk('button', 'gUndo', '↶ Undo move'), gCine = mk('button', 'gCine', 'Battle cam');
@@ -505,9 +509,11 @@ function hud() {
   cHd.innerHTML = `${u.call || u.ty.short} · ${u.ty.label} <span>${cls.name}</span>`;
   const status = [`Health ${u.hp}/${R.HP}`, u.ty.truck ? `Loads ${u.loads}` : `Ammo ${u.ammo}/${u.ty.ammo}`, u.ty.smoke ? `Smoke ${u.smokeLeft}` : null, u.dug ? 'Dug in' : null, u.done ? 'Done this turn' : u.moved ? 'Moved' : null].filter(Boolean).join(' · ');
   const ms = R.morState(u), MW = { steady: 'Steady', shaken: 'Shaken: shoots worse, moves half', broken: 'Broken: falls back, cannot attack' };
-  const sup = u.ty.truck ? `<b class="tg y">Refills units within ${R.SUP_RANGE} hexes</b>` : u.ty.ammo ? (R.supplyFor(u) ? '<b class="tg g">In supply</b>' : '<b class="tg n">Out of supply</b>') : '';
-  const cmd = u.ty.hq ? `<b class="tg b">Commands units within ${R.CMD_RANGE} hexes</b>` : R.inCommand(u) ? '<b class="tg b">In command</b>' : '<b class="tg n">Out of command</b>';
-  cL2.innerHTML = `${status} · ${cls.good}<div class="tgs"><b class="tg ${ms === 'steady' ? 'g' : ms === 'shaken' ? 'y' : 'r'}">${MW[ms]}</b>${sup}${cmd}</div>`;
+  const tg = (cls, t) => `<span class="af-tag ${cls}">${t}</span>`;
+  const sup = u.ty.truck ? tg('supply', `Refills units within ${R.SUP_RANGE} hexes`) : u.ty.ammo ? (R.supplyFor(u) ? tg('supply', 'In supply') : tg('nosup', 'Out of supply')) : '';
+  const cmd = u.ty.hq ? tg('cmd', `Commands units within ${R.CMD_RANGE} hexes`) : R.inCommand(u) ? tg('cmd', 'In command') : tg('nosup', 'Out of command');
+  const pips = u.ty.ammo ? `<span class="af-pips">AMMO ${Array.from({ length: u.ty.ammo }, (_, i) => `<i class="${i < u.ammo ? 'on' : ''}"></i>`).join('')}</span>` : '';
+  cL2.innerHTML = `${tg(ms, MW[ms])}${sup}${cmd}${pips}<span style="flex-basis:100%">${status} · ${cls.good}</span>`;
   const mine = u.side === 'US';
   for (const b of Object.values(cBtn)) b.style.visibility = mine ? 'visible' : 'hidden';
   cBtn.move.disabled = !mine || u.done || u.moved;
@@ -871,7 +877,7 @@ function startGame(mId, diff, showBrief) {
     if (AUTO) { (async () => { await wait(600); await runSide('US'); endPlayerTurn(); })(); }
   };
   if (!showBrief || AUTO) { go(); return; }
-  const m = modal(`<h2>${M.title}</h2><p>Hof Gap, autumn 1985. ${M.brief}</p>
+  const m = modal(`<h2>${M.title}</h2><p>Hof Gap, autumn 1985. ${M.brief}</p>${M.history ? `<p style="font-size:12px;opacity:.8"><b>History.</b> ${M.history.replace(/https?:\/\/\S+/g, '').replace(/Source:\s*$/, '').replace(/\s*Verified place names:[^.]*\./, '').trim()}</p>` : ''}
     <p><b>Tap a unit</b>, then pick a command: <b>Move</b> (blue hexes), <b>Attack</b> (red hexes, hit chance shown first), <b>Dig in</b> or <b>Rest</b>. A unit can move and then attack; missiles cannot fire after moving. Mortars can also fire <b>smoke</b>.</p>
     <p>You only see enemies your units can see. <b>Press and hold</b> one of your units to see what it can see. A hidden unit that has not moved gets an <b>ambush</b> bonus.</p>
     <button class="go">Start</button>`);
@@ -923,7 +929,7 @@ function gameTick(dt) {
   tickObjTags();
   const bw = Math.max(1.5, Math.min(5, cam.dist * 0.034));
   for (const v of vis.values()) {
-    v.sp.scale.set(bw, bw * 0.58, 1); v.sp.position.y = 2.0 + bw * 0.5;
+    v.sp.scale.set(bw * 1.9, bw * 1.9 * 0.4375, 1); v.sp.position.y = 2.0 + bw * 0.55;
     const idle = v.u.side === 'US' && S.phase === 'player' && v.u.done;
     v.sp.material.opacity = idle ? 0.5 : 1;
   }
