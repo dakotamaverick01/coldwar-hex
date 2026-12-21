@@ -21,6 +21,7 @@ def _neon(path, names):     # Neon's files are ES modules: wrap each so its help
     return '(() => {\n' + src + '\nreturn { ' + ', '.join(names) + ' };\n})()'
 neon = ('const NEON_VEH = ' + _neon('neon/vehicles.js', ['buildModelGeo']) + ';\n'
         + 'const NEON_VEH_HI = ' + _neon('neon/vehicles_hi.js', ['buildModelGeoHi']) + ';\n'
+        + 'const NEON_PROPS = ' + _neon('neon/props.js', ['buildPropGeo']) + ';\n'
         + 'const NEON_FX = ' + _neon('neon/fx.js', ['createFx']) + ';\n'
         + 'const NEON_INF = ' + _neon('neon/infantry.js', ['buildSquadGeo']) + ';\n'
         + 'const NEON_NATO = ' + _neon('neon/nato.js', ['natoSymbol']) + ';\n'

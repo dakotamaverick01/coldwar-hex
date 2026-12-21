@@ -156,7 +156,7 @@ rep("window.__lt.game = {", "window.__lt.stage = { setPR: (v) => { pr = v; resiz
 rep("const ZERO_M = new THREE.Matrix4()", open('tools/visual/impostors.js').read() + "\nconst ZERO_M = new THREE.Matrix4()")
 
 # ---------- 11. battle moments ----------
-rep("window.__lt.setGrid(false);\nwindow.__lt.camera", open('tools/visual/battle.js').read() + open('tools/visual/weather.js').read() + "\nwindow.__lt.missionLook = missionLook; window.__lt.fxs = FXS;\nwindow.__lt.setGrid(false);\nwindow.__lt.camera")
+rep("window.__lt.setGrid(false);\nwindow.__lt.camera", open('tools/visual/battle.js').read() + open('tools/visual/weather.js').read() + open('tools/visual/props.js').read() + "\nwindow.__lt.missionLook = missionLook; window.__lt.fxs = FXS;\nwindow.__lt.setGrid(false);\nwindow.__lt.camera")
 rep("  U.uTime.value += dt;\n  applyLook();", "  const rawDt = dt; dt *= FXS.ts;\n  U.uTime.value += dt;\n  applyLook(); post.uniforms.uExposure.value *= 1 + 0.55 * FXS.flash;")
 rep("  updateCamera(dt);\n  gameTick(dt);", "  updateCamera(rawDt); battleCamera(); battleTick(dt, rawDt);\n  gameTick(dt);")
 rep("(window.__battle ? 0.85 : 0)", "FXS.dof")
@@ -223,6 +223,7 @@ rep("  uTuftFar:  { value: 26 },", "  uTuftFar:  { value: 26 },\n  uGnd:      { 
 rep("varying float vFade;\\nfloat lt_ign(", "varying float vFade; uniform vec4 uCut;\\nfloat lt_ign(")
 rep("'if (lt_ign(gl_FragCoord.xy) > vFade) discard;'));", """'if (lt_ign(gl_FragCoord.xy) > vFade) discard;') + `
       #ifndef DEPTH_PACKING
+        if (lt_ign(gl_FragCoord.xy + 5.0) > smoothstep(1.5, 5.0, 1.0 / gl_FragCoord.w)) discard;      // never fill the screen with one branch
         if (uCut.w > 1.0 && 1.0 / gl_FragCoord.w < uCut.z) { vec2 cd = (gl_FragCoord.xy - uCut.xy) / uCut.w; cd.y *= cd.y < 0.0 ? 0.36 : 1.2; if (lt_ign(gl_FragCoord.xy + 17.0) > smoothstep(0.75, 1.5, length(cd))) discard; }
       #endif`);""")
 rep("    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\\nattribute float aFade;", "    sh.uniforms.uCut = U.uCut;\n    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\\nattribute float aFade;")
