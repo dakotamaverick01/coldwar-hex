@@ -4,10 +4,10 @@
    Starts on the first tap (iPhone rule). The Sound button turns everything off.
    ============================================================ */
 const SND = (() => {
-  const SET = { tank: ['tank1', 'tank2', 'tank3'], autocannon: ['auto1', 'mg1'], missile: ['missile1'], mortar: ['mortar1'], howitzer: ['how1'], kill: ['kill1', 'kill2'], miss: ['miss1', 'miss2'], hit: ['hit1', 'hit2', 'hit3'] };
-  const VOL = { tank: 0.95, autocannon: 0.6, missile: 0.7, mortar: 0.75, howitzer: 0.9, kill: 1.0, miss: 0.55, hit: 0.5 };
+  const SET = { tank: ['tank1', 'tank2', 'tank3'], autocannon: ['auto1', 'mg1'], missile: ['missile1'], mortar: ['mortar1'], howitzer: ['how1'], aa: ['aa1'], gau: ['gau1'], jet: ['jet1'], rocket: ['rocket1'], kill: ['kill1', 'kill2'], miss: ['miss1', 'miss2'], hit: ['hit1', 'hit2', 'hit3'] };
+  const VOL = { tank: 0.95, autocannon: 0.6, missile: 0.7, mortar: 0.75, howitzer: 0.9, aa: 0.75, gau: 1.3, jet: 1.5, rocket: 1.1, kill: 1.0, miss: 0.55, hit: 0.5 };
   const RADIO = { contact: 3, kill: 3, lost: 2, lostAll: 1, move: 3, fallback: 1, wave: 1, smoke: 1, turn: 1 };
-  const LOOPS = ['drive', 'engine', 'rain', 'birds'];
+  const LOOPS = ['drive', 'engine', 'rain', 'birds', 'rotor'];
   let ctx = null, out = null, on = true, voiceUntil = 0; const buf = {}, loops = {}, lastRadio = {}, played = { fx: 0, radio: 0 };
   try { on = localStorage.getItem('af-snd') !== '0'; } catch (e) {}
   async function load(n) { try { const r = await fetch('./assets/snd/' + n + '.mp3'); buf[n] = await ctx.decodeAudioData(await r.arrayBuffer()); } catch (e) {} }
@@ -44,9 +44,9 @@ const SND = (() => {
     },
     drive() {},
     tick() {                                   // engines while anything you can see drives, weather all the time
-      if (!ctx) return; let near = 0;
-      for (const v of vis.values()) if (v.path && v.group.visible) near = Math.max(near, 1 / (1 + Math.pow(camera.position.distanceTo(v.group.position) / 60, 1.6)));
-      const w = { drive: near * 0.75, engine: near * 0.6, rain: U.uRainy.value * 0.5, birds: (1 - U.uRainy.value) * 0.28 }, t = ctx.currentTime;
+      if (!ctx) return; let near = 0, rotor = 0;
+      for (const v of vis.values()) if (v.air && v.u.alive && v.group.visible) rotor = Math.max(rotor, (v.path ? 1 : 0.6) / (1 + Math.pow(camera.position.distanceTo(v.group.position) / 45, 2))); else if (v.path && v.group.visible && !v.u.ty.foot) near = Math.max(near, 1 / (1 + Math.pow(camera.position.distanceTo(v.group.position) / 60, 1.6)));
+      const w = { rotor: rotor * 0.8, drive: near * 0.75, engine: near * 0.6, rain: U.uRainy.value * 0.5, birds: (1 - U.uRainy.value) * 0.28 }, t = ctx.currentTime;
       for (const n of LOOPS) if (loops[n] && Math.abs((loops[n].want ?? -1) - w[n]) > 0.01) { loops[n].want = w[n]; loops[n].gain.setTargetAtTime(w[n], t, w[n] > 0.01 ? 0.18 : 0.35); }
     },
     toggle() { on = !on; try { localStorage.setItem('af-snd', on ? '1' : '0'); } catch (e) {} start(); if (out) out.gain.value = on ? 0.9 : 0; return on; },

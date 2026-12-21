@@ -4,7 +4,7 @@
    Only your own area is outlined; the Soviet setup stays hidden until the mission starts.
    ============================================================ */
 const SHOP = [['Tanks', ['M1', 'M60']], ['Scouts and missiles', ['M3', 'ITV']], ['Infantry', ['INF', 'DRAG']], ['Support', ['M106', 'M163', 'M35']], ['Air', ['AH1', 'A10']]];
-const NEW_UNITS = new Set(['DRAG', 'M163', 'AH1', 'A10']), CAP = 20, MAX_STRIKES = 2, shopR = makeRules(HX, TERR);
+const NEW_UNITS = new Set(['DRAG', 'M163', 'AH1', 'A10']), CAP = 22, MAX_STRIKES = 2, shopR = makeRules(HX, TERR);
 const forceCss = document.createElement('style');
 forceCss.textContent = `
 #gForce { position:fixed; inset:0; z-index:60; overflow-y:auto; -webkit-overflow-scrolling:touch; background:#d3c69f; color:#181d14; font:15px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; touch-action:pan-y; }

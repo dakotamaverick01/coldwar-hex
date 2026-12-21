@@ -30,9 +30,9 @@ function makeRules(HX, TERR, opts = {}) {
      Facts: the M1 and M60A3 of 1985 fire the same 105 mm gun, so at is equal. T-64B and T-80B fire the Kobra missile (4 km). */
   const TYPES = {
     // US
-    M1:    { side: 'US', cls: 'tank',  label: 'M1 Abrams platoon', n: 4, short: 'M1', body: 'm1', cost: 15, fast: true, arm: 4, at: 4.5, sa: 3, range: 14, acc: 0.88, fall: 0.35, stab: 0.92, sight: 12, ammo: 6, value: 15,
+    M1:    { side: 'US', cls: 'tank',  label: 'M1 Abrams platoon', n: 4, short: 'M1', body: 'm1', cost: 18, fast: true, arm: 4, at: 4.5, sa: 3, range: 14, acc: 0.88, fall: 0.35, stab: 0.92, sight: 12, ammo: 6, value: 15,
              tip: 'Thick armor, fast', good: 'Heavy front armor, and it shoots well right after moving.', weak: 'Same gun as the M60. Side and rear hits still kill it.' },
-    M60:   { side: 'US', cls: 'tank',  label: 'M60A3 tank platoon', n: 4, short: 'M60', body: 'm60', cost: 11, fast: false, arm: 2, at: 4.5, sa: 3, range: 13, acc: 0.84, fall: 0.38, sight: 14, ammo: 6, value: 11, thermal: true,
+    M60:   { side: 'US', cls: 'tank',  label: 'M60A3 tank platoon', n: 4, short: 'M60', body: 'm60', cost: 13, fast: false, arm: 2, at: 4.5, sa: 3, range: 13, acc: 0.84, fall: 0.38, sight: 14, ammo: 6, value: 11, thermal: true,
              tip: 'Heat sight sees through smoke', good: 'Its heat sight sees through smoke and spots hidden units sooner.', weak: 'Thinner armor, and slow.' },
     M3:    { side: 'US', cls: 'scout', label: 'M3 Bradley scouts', n: 4, short: 'M3', body: 'bradley', cost: 9, fast: true, arm: 1, at: 3, sa: 3, range: 9, acc: 0.75, fall: 0.45, sight: 16, ammo: 6, value: 9,
              tip: 'Sees farthest', good: 'Finds the enemy for everyone else.', weak: 'Any tank shell goes through it.' },
@@ -860,23 +860,23 @@ if (typeof NEON_MISSIONS !== 'undefined') MISSIONS.push(...NEON_MISSIONS);   // 
 const L = (o) => Object.entries(o).flatMap(([k, n]) => { const [t, w] = k.split('@'); return Array.from({ length: n }, () => (w === undefined ? [t] : [t, +w])); });
 const ROSTERS = {
   1: { intel: 'Many T-72s are coming, with East German T-55s behind them. We hear helicopters to the north.',
-    us: L({ M577: 1, M1: 3, M60: 3, M3: 2, ITV: 2, DRAG: 2, INF: 3, M106: 1, M163: 1, M35: 2 }), suStrikes: [],
-    su: L({ 'BRDM@1': 3, 'T72@1': 5, 'BMP@1': 4, 'BMPK@1': 1, 'S2S1@1': 1, 'URAL@1': 1, 'ZSU@1': 1, 'MI24@3': 1, 'T55@4': 5, 'BTR@4': 4, 'ATGM@5': 2, 'T72@5': 3, 'BMP@6': 2, 'URAL@5': 1, 'T55@7': 3 }), easyDrop: 7, hardAdd: L({ 'T64@6': 3, 'BMP2@6': 1 }) },
+    us: L({ M577: 1, M1: 3, M60: 4, M3: 2, ITV: 2, DRAG: 2, INF: 3, M106: 1, M163: 1, M35: 2 }), suStrikes: [],
+    su: L({ 'BRDM@1': 3, 'T72@1': 6, 'BMP@1': 5, 'BMPK@1': 1, 'S2S1@1': 2, 'URAL@1': 1, 'ZSU@1': 1, 'MI24@3': 2, 'T55@3': 6, 'BTR@3': 4, 'ATGM@4': 2, 'T72@5': 5, 'BMP@5': 4, 'URAL@5': 1, 'BM21@5': 1, 'T64@7': 4, 'BMP@7': 3 }), easyDrop: 7, hardAdd: L({ 'T64@6': 3, 'BMP2@6': 1 }) },
   2: { intel: 'Dug-in tanks and infantry with missiles. Few vehicles are moving. Expect rockets once they spot you.',
-    us: L({ M577: 1, M1: 3, M60: 3, M3: 2, ITV: 2, INF: 4, M106: 2, A10: 1, M35: 2 }), suStrikes: [],
-    su: L({ 'T72@0': 4, 'T55@0': 2, 'BMP@0': 3, 'BMP2@0': 1, 'ATGM@0': 2, 'BRDM@0': 1, 'BM21@0': 1, 'ZSU@0': 1, 'URAL@0': 1, 'T64@6': 4, 'BMP@6': 4, 'URAL@6': 1 }), easyDrop: 4, hardAdd: L({ 'T64@4': 2, 'BMP@4': 2 }) },
+    us: L({ M577: 1, M1: 3, M60: 4, M3: 2, ITV: 2, INF: 4, M106: 2, A10: 1, M35: 2 }), suStrikes: [],
+    su: L({ 'T72@0': 4, 'T55@0': 2, 'BMP@0': 3, 'BMP2@0': 1, 'ATGM@0': 2, 'BRDM@0': 1, 'BM21@0': 1, 'ZSU@0': 1, 'URAL@0': 1, 'T64@6': 4, 'BMP@6': 5, 'URAL@6': 1 }), easyDrop: 4, hardAdd: L({ 'T64@4': 2, 'BMP@4': 2 }) },
   3: { intel: 'A long column on the road: tanks, infantry carriers and trucks. Shilka guns ride with them.',
-    us: L({ M577: 1, M1: 2, M60: 2, ITV: 2, DRAG: 2, M3: 2, INF: 1, M106: 1, M35: 1 }), suStrikes: [],
-    su: L({ 'BRDM@1': 2, 'T72@1': 4, 'BMP@1': 3, 'ZSU@1': 1, 'BMPK@1': 1, 'BTR@1': 2, 'T64@3': 3, 'BMP@3': 2, 'ATGM@3': 1, 'URAL@3': 2, 'BTR@4': 2, 'T55@4': 2, 'URAL@4': 1 }), easyDrop: 5, hardAdd: L({ 'T64@5': 2, 'BMP@5': 1 }) },
+    us: L({ M577: 1, M1: 3, M60: 2, ITV: 2, DRAG: 3, M3: 2, INF: 1, M106: 1, M163: 1, M35: 1, A10: 1 }), suStrikes: [],
+    su: L({ 'BRDM@1': 2, 'T72@1': 6, 'BMP@1': 4, 'ZSU@1': 1, 'BMPK@1': 1, 'BTR@1': 2, 'T64@3': 4, 'BMP@3': 4, 'ATGM@3': 2, 'URAL@3': 2, 'BTR@4': 3, 'T55@4': 4, 'URAL@4': 1, 'MI24@4': 1 }), easyDrop: 5, hardAdd: L({ 'T64@5': 2, 'BMP@5': 1 }) },
   4: { intel: 'New T-80s, the best they have, with BMP-2s. Soviet jets have been seen over the border.',
     us: L({ M577: 1, M1: 3, M60: 2, M3: 2, ITV: 2, DRAG: 2, INF: 3, M106: 1, M163: 1, AH1: 1, M35: 1 }), suStrikes: ['SU25'],
-    su: L({ 'BRDM@1': 3, 'T72@1': 4, 'BMP@1': 4, 'BMPK@1': 1, 'S2S1@1': 1, 'ZSU@1': 1, 'T80@4': 3, 'BMP2@4': 4, 'ATGM@4': 2, 'URAL@4': 1, 'MI24@5': 1, 'T80@7': 2, 'T72@7': 3, 'BMP2@7': 2 }), easyDrop: 7, hardAdd: L({ 'T80@6': 2, 'BMP2@6': 2 }) },
+    su: L({ 'BRDM@1': 3, 'T72@1': 6, 'BMP@1': 5, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'T80@3': 4, 'BMP2@3': 4, 'ATGM@4': 2, 'URAL@4': 1, 'MI24@4': 2, 'BM21@4': 1, 'T80@6': 4, 'BMP2@6': 4, 'ZSU@6': 1, 'T72@7': 4 }), easyDrop: 7, hardAdd: L({ 'T80@6': 2, 'BMP2@6': 2 }) },
   5: { intel: 'T-64s that fire missiles through their guns are covering the bridge. Gunships are on call.',
-    us: L({ M577: 1, M1: 3, M60: 3, M3: 2, INF: 4, M106: 2, M163: 1, AH1: 1, M35: 2 }), suStrikes: [],
-    su: L({ 'T64@0': 3, 'T72@0': 2, 'BMP2@0': 2, 'BMP@0': 2, 'ATGM@0': 1, 'BRDM@0': 1, 'S2S1@0': 1, 'ZSU@0': 1, 'URAL@0': 1, 'MI24@3': 1, 'T64@6': 4, 'BMP@6': 4 }), easyDrop: 4, hardAdd: L({ 'T80@5': 2, 'BMP2@5': 2 }) },
+    us: L({ M577: 1, M1: 4, M60: 3, M3: 2, INF: 5, M106: 2, M163: 1, AH1: 1, A10: 1, M35: 2 }), suStrikes: [],
+    su: L({ 'T64@0': 4, 'T72@0': 3, 'BMP2@0': 2, 'BMP@0': 3, 'ATGM@0': 1, 'BRDM@0': 1, 'S2S1@0': 1, 'BM21@0': 1, 'ZSU@0': 1, 'URAL@0': 1, 'MI24@3': 1, 'T64@6': 5, 'BMP@6': 5 }), easyDrop: 4, hardAdd: L({ 'T80@5': 2, 'BMP2@5': 2 }) },
   6: { intel: 'A supply convoy with a light escort in front, and tanks closing up behind it.',
-    us: L({ M577: 1, M1: 2, M60: 2, DRAG: 2, ITV: 1, M3: 2, INF: 1, M106: 1, A10: 1, M35: 1 }), suStrikes: [],
-    su: L({ 'BRDM@1': 2, 'T55@1': 3, 'BTR@1': 3, 'URAL@1': 3, 'BMPK@1': 1, 'ZSU@1': 1, 'BM21@3': 1, 'T64@3': 3, 'BMP@3': 3, 'URAL@3': 3, 'MI24@4': 1, 'T80@5': 2 }), easyDrop: 5, hardAdd: L({ 'T80@4': 2, 'BMP2@4': 1, 'URAL@5': 1 }) },
+    us: L({ M577: 1, M1: 3, M60: 2, DRAG: 3, ITV: 2, M3: 2, INF: 1, M106: 1, A10: 1, M163: 1, M35: 1 }), suStrikes: [],
+    su: L({ 'BRDM@1': 2, 'T55@1': 4, 'BTR@1': 4, 'URAL@1': 3, 'BMPK@1': 1, 'ZSU@1': 1, 'BM21@3': 1, 'T64@3': 4, 'BMP@3': 4, 'URAL@3': 3, 'MI24@4': 1, 'T80@4': 5, 'BMP2@4': 2, 'T72@5': 2 }), easyDrop: 5, hardAdd: L({ 'T80@4': 2, 'BMP2@4': 1, 'URAL@5': 1 }) },
 };
 for (const M of MISSIONS) Object.assign(M, ROSTERS[M.id]);
 const MISSION_1 = MISSIONS[0];
