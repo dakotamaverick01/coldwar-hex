@@ -1,0 +1,464 @@
+/* ============================================================
+   Neon Job 2: 1985 Military Field-Map HUD Stylesheet
+   Drop-in replacement for hudCss in tools/build_bridge_page_units.js.
+   Theme: Cold War 1985 Bavarian field-map paper, olive drab & khaki,
+          high-contrast sunlight readability, 44pt+ iPhone tap targets.
+   ============================================================ */
+
+:root {
+  --af-paper: #efe8d4;
+  --af-paper-hi: #f7f2e4;
+  --af-khaki: #d7cca8;
+  --af-olive: #3a462c;
+  --af-olive-dk: #242c1b;
+  --af-olive-lt: #556442;
+  --af-ink: #181d14;
+  --af-ink-dim: #464e3c;
+  --af-accent: #b84a1f;       /* 1985 grease-pencil / battle-map red-ochre */
+  --af-accent-ink: #faf6ea;
+  --af-brass: #b88c2e;
+  --af-us: #1f5f99;
+  --af-su: #a83228;
+  --af-ok: #2c6e38;
+  --af-warn: #9c6b12;
+  --af-bad: #a62820;
+  --af-edge: #3a422f;
+  --af-shadow: 0 3px 10px rgba(18, 22, 14, 0.38);
+
+  /* Compatibility aliases for existing game variables */
+  --panel: rgba(239, 232, 212, 0.96);
+  --panel-edge: #3a422f;
+  --ink: #181d14;
+  --ink-dim: #464e3c;
+  --accent: #3a462c;
+  --accent-ink: #f7f2e4;
+}
+
+/* Stencil-inspired military heading treatment (system fonts, zero external downloads) */
+.af-stencil,
+#gTurn,
+#gBanner,
+#gModal h2,
+#gModal .mis span,
+.objTag {
+  font-family: "Arial Black", "Impact", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+#title, #note, .tag, #hint, .views { display: none !important; }
+
+/* ---- Top-left turn counter ---- */
+#gTurn {
+  position: fixed;
+  left: 12px;
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  background: var(--af-paper);
+  color: var(--af-ink);
+  border: 2px solid var(--af-olive-dk);
+  border-left: 6px solid var(--af-olive);
+  border-radius: 4px;
+  padding: 6px 11px;
+  font-weight: 800;
+  font-size: 13px;
+  line-height: 1.2;
+  box-shadow: var(--af-shadow);
+  pointer-events: none;
+}
+#gTurn small {
+  display: block;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  font-weight: 600;
+  font-size: 11px;
+  color: var(--af-ink-dim);
+  margin-top: 2px;
+}
+
+/* ---- Top-right objectives stack ---- */
+#gObj {
+  position: fixed;
+  right: 12px;
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  pointer-events: none;
+  align-items: flex-end;
+}
+#gObj div {
+  background: var(--af-paper);
+  color: var(--af-ink);
+  border: 1.5px solid var(--af-edge);
+  border-radius: 4px;
+  padding: 4px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(18, 22, 14, 0.28);
+}
+#gObj i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  margin-right: 6px;
+  border: 1px solid var(--af-ink);
+  vertical-align: -1px;
+}
+
+#stats {
+  top: calc(env(safe-area-inset-top, 0px) + 60px) !important;
+  left: 12px;
+  right: auto !important;
+  text-align: left !important;
+  opacity: 0.72;
+}
+
+/* ---- Bottom control buttons (48px tap targets, safe-area aware) ---- */
+#gEnd {
+  position: fixed;
+  right: 12px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  min-height: 48px;
+  min-width: 112px;
+  padding: 0 18px;
+  border-radius: 6px;
+  border: 2px solid var(--af-olive-dk);
+  background: var(--af-accent);
+  color: var(--af-accent-ink);
+  font: 800 14px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  box-shadow: var(--af-shadow);
+  cursor: pointer;
+}
+#gEnd:disabled { opacity: 0.45; }
+
+#gUndo, #gCine, #gFast {
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 6px;
+  border: 2px solid var(--af-edge);
+  background: var(--af-paper);
+  color: var(--af-ink);
+  font: 700 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  box-shadow: var(--af-shadow);
+  cursor: pointer;
+}
+#gCine { left: 12px; }
+#gUndo { left: 50%; transform: translateX(-50%); display: none; }
+#gFast { left: 12px; display: none; }
+#gFast.on, #gCine.on {
+  background: var(--af-olive);
+  color: var(--af-paper-hi);
+  border-color: var(--af-olive-dk);
+}
+
+/* ---- Selected unit card ---- */
+#gCard {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 70px);
+  background: var(--af-paper);
+  color: var(--af-ink);
+  border: 2px solid var(--af-olive-dk);
+  border-top: 5px solid var(--af-olive);
+  border-radius: 6px;
+  padding: 10px 12px 12px;
+  box-shadow: var(--af-shadow);
+  display: none;
+}
+#gCard .hd {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--af-ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#gCard .hd span {
+  font-weight: 600;
+  color: var(--af-ink-dim);
+  font-size: 12px;
+}
+#gCard .l2 {
+  font-size: 12px;
+  color: var(--af-ink-dim);
+  margin-top: 5px;
+  min-height: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+#gCard .l3 {
+  font-size: 13px;
+  font-weight: 700;
+  margin-top: 6px;
+  color: var(--af-olive-dk);
+  background: var(--af-khaki);
+  border-left: 3px solid var(--af-brass);
+  padding: 4px 8px;
+  border-radius: 2px;
+  min-height: 20px;
+}
+
+/* Stage 2 status badges & ammo pips inside .l2 */
+.af-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  border: 1px solid rgba(24, 29, 20, 0.35);
+}
+.af-tag.steady  { background: #cfe6cf; color: #194d22; }
+.af-tag.shaken  { background: #f3dfad; color: #6e4804; }
+.af-tag.broken  { background: #f3c4be; color: #7a1812; }
+.af-tag.supply  { background: #d6e4c8; color: #24401a; }
+.af-tag.nosup   { background: #f0cbc0; color: #7d2214; }
+.af-tag.cmd     { background: #cfe0f2; color: #163f66; }
+
+.af-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  background: var(--af-olive-dk);
+  border-radius: 3px;
+  color: var(--af-paper-hi);
+  font-size: 10px;
+  font-weight: 700;
+}
+.af-pips i {
+  display: inline-block;
+  width: 6px;
+  height: 10px;
+  border-radius: 1px;
+  background: #4e5645;
+}
+.af-pips i.on { background: #e8be4a; }
+
+/* Command buttons (46px >= 44pt) */
+#gCard .cmds {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+}
+#gCard button {
+  min-height: 46px;
+  border-radius: 5px;
+  border: 1.5px solid var(--af-edge);
+  background: var(--af-paper-hi);
+  color: var(--af-ink);
+  font: 700 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+#gCard button.on {
+  background: var(--af-olive);
+  color: var(--af-paper-hi);
+  border-color: var(--af-olive-dk);
+}
+#gCard button:disabled { opacity: 0.38; }
+
+#gCard .ammo {
+  display: none;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 6px;
+}
+#gCard .ammo button {
+  min-height: 44px;
+  font-size: 13px;
+}
+
+/* ---- Center battle banner ---- */
+#gBanner {
+  position: fixed;
+  left: 50%;
+  top: 34%;
+  transform: translate(-50%, -50%);
+  background: var(--af-olive-dk);
+  color: var(--af-paper-hi);
+  border: 2px solid var(--af-brass);
+  border-radius: 4px;
+  padding: 12px 22px;
+  font-weight: 900;
+  font-size: 19px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s;
+  text-align: center;
+  max-width: 84vw;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+#gBanner small {
+  display: block;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  font-weight: 600;
+  font-size: 12px;
+  color: #ddd4b8;
+  margin-top: 4px;
+}
+
+/* ---- Modal (Mission menu, Briefing, End screen) ---- */
+#gModal {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 24, 16, 0.62);
+  padding: calc(env(safe-area-inset-top, 0px) + 14px) 14px calc(env(safe-area-inset-bottom, 0px) + 14px);
+  z-index: 50;
+}
+#gModal .box {
+  width: 100%;
+  max-width: 390px;
+  max-height: 92vh;
+  overflow: auto;
+  background: var(--af-paper);
+  color: var(--af-ink);
+  border: 2.5px solid var(--af-olive-dk);
+  border-top: 8px solid var(--af-olive);
+  border-radius: 6px;
+  padding: 16px 16px 14px;
+  box-shadow: 0 10px 30px rgba(10, 14, 8, 0.55);
+}
+#gModal h2 {
+  margin: 0 0 6px;
+  font-size: 19px;
+  color: var(--af-olive-dk);
+  border-bottom: 2px solid var(--af-khaki);
+  padding-bottom: 6px;
+}
+#gModal p {
+  margin: 8px 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--af-ink);
+}
+#gModal table {
+  width: 100%;
+  font-size: 14px;
+  margin: 10px 0;
+  border-collapse: collapse;
+}
+#gModal td {
+  padding: 5px 2px;
+  border-bottom: 1px dashed var(--af-khaki);
+}
+#gModal td:last-child {
+  text-align: right;
+  font-weight: 800;
+}
+
+#gModal .go {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 10px;
+  border-radius: 5px;
+  border: 2px solid var(--af-olive-dk);
+  background: var(--af-olive);
+  color: var(--af-paper-hi);
+  font: 800 15px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+#gModal .alt {
+  background: var(--af-khaki);
+  color: var(--af-ink);
+  border-color: var(--af-edge);
+}
+
+#gModal .mis {
+  display: block;
+  width: 100%;
+  min-height: 54px;
+  text-align: left;
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-radius: 5px;
+  border: 1.5px solid var(--af-edge);
+  background: var(--af-paper-hi);
+  color: var(--af-ink);
+  font-family: inherit;
+  cursor: pointer;
+}
+#gModal .mis b { font-size: 15px; }
+#gModal .mis span {
+  float: right;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: var(--af-khaki);
+  color: var(--af-olive-dk);
+}
+#gModal .mis small {
+  display: block;
+  color: var(--af-ink-dim);
+  font-size: 12px;
+  margin-top: 4px;
+  line-height: 1.35;
+}
+#gModal .mis.on {
+  border: 2px solid var(--af-accent);
+  background: #f9f0dc;
+}
+#gModal .mis.on span {
+  background: var(--af-accent);
+  color: var(--af-accent-ink);
+}
+
+#gModal .seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+#gModal .seg button {
+  min-height: 44px;
+  border-radius: 5px;
+  border: 1.5px solid var(--af-edge);
+  background: var(--af-paper-hi);
+  color: var(--af-ink);
+  font: 700 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+#gModal .seg button.on {
+  background: var(--af-olive);
+  color: var(--af-paper-hi);
+  border-color: var(--af-olive-dk);
+}
+
+/* ---- Map objective tags ---- */
+.objTag {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  font-weight: 800;
+  font-size: 11px;
+  line-height: 1;
+  padding: 5px 8px;
+  border-radius: 3px;
+  border: 1.5px solid var(--af-ink);
+  color: var(--af-paper-hi);
+  background: var(--af-us);
+  white-space: nowrap;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.42);
+}

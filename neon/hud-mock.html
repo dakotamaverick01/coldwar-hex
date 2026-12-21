@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Autumn Forge — 1985 HUD & NATO Symbols Mock-Up (Neon Job 2)</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./hud.css">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 20px 14px 48px;
+    background: #22281e;
+    color: #efe8d4;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    max-width: 1240px;
+    margin: 0 auto 18px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 2px solid #48543a;
+    padding-bottom: 10px;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 18px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #e8c982;
+  }
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tabs button {
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 6px;
+    border: 1.5px solid #6b7858;
+    background: #303a28;
+    color: #efe8d4;
+    font: 700 13px/1 inherit;
+    cursor: pointer;
+  }
+  .tabs button.on { background: #b84a1f; border-color: #f4d8a0; color: #fff; }
+
+  .layout {
+    max-width: 1240px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 406px 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+
+  /* 390 x 844 iPhone frame */
+  .phone {
+    position: relative;
+    width: 390px;
+    height: 844px;
+    border-radius: 38px;
+    border: 8px solid #121510;
+    overflow: hidden;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.6);
+    /* Simulated 1985 Bavarian valley battlefield background */
+    background:
+      radial-gradient(circle at 60% 35%, rgba(162, 184, 128, 0.85), rgba(92, 118, 74, 0.92)),
+      linear-gradient(160deg, #738d58 0%, #5c7548 55%, #4a623c 100%);
+    transform: translateZ(0); /* contain position:fixed HUD inside the 390x844 iPhone viewport */
+  }
+  /* Simulate iPhone safe areas (top 47px notch, bottom 34px home indicator) */
+  .safe-top {
+    position: absolute; top: 0; left: 0; right: 0; height: 47px;
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: none; z-index: 90;
+  }
+  .notch { width: 126px; height: 28px; background: #0c0e0b; border-radius: 14px; }
+  .safe-bot {
+    position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+    width: 134px; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.45);
+    pointer-events: none; z-index: 90;
+  }
+
+  /* Offset fixed HUD elements for the simulated 47px top / 34px bottom safe areas */
+  .phone #gTurn, .phone #gObj { top: 54px; }
+  .phone #gEnd, .phone #gCine, .phone #gUndo, .phone #gFast { bottom: 38px; }
+  .phone #gCard { bottom: 96px; }
+  .phone #gModal { padding: 56px 14px 40px; }
+
+  /* Fake river & road on map preview */
+  .map-art { position: absolute; inset: 0; pointer-events: none; }
+  .map-sym {
+    position: absolute;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    pointer-events: none;
+  }
+  .map-sym span {
+    background: rgba(24, 29, 20, 0.84);
+    color: #efe8d4;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 4px;
+    border-radius: 2px;
+  }
+
+  /* Right column: NATO symbol matrix */
+  .sheet {
+    background: #2c3525;
+    border: 2px solid #48543a;
+    border-radius: 8px;
+    padding: 16px;
+  }
+  .sheet h2 {
+    margin: 0 0 10px;
+    font-size: 15px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #e8c982;
+  }
+  .sheet p { margin: 0 0 12px; font-size: 13px; color: #cfd6c2; }
+  .sym-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    gap: 10px;
+  }
+  .sym-card {
+    background: #efe8d4;
+    color: #181d14;
+    border: 1.5px solid #3a422f;
+    border-radius: 5px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .sym-card .row { display: flex; align-items: center; gap: 8px; }
+  .sym-card .code { font-weight: 800; font-size: 12px; }
+  .sym-card .meta { font-size: 10px; color: #464e3c; text-align: center; }
+
+  .state-row {
+    margin-top: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .state-row button {
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 5px;
+    border: 1.5px solid #6b7858;
+    background: #38442e;
+    color: #efe8d4;
+    font: 700 12px/1 inherit;
+    cursor: pointer;
+  }
+  .state-row button.on { background: #b88c2e; color: #181d14; border-color: #f7f2e4; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Autumn Forge 1985 — HUD &amp; MIL-STD-2525 Mock-Up (390 &times; 844 iPhone)</h1>
+  <div class="tabs" id="screenTabs">
+    <button data-screen="play" class="on">Play + Unit Card</button>
+    <button data-screen="banner">Turn Banner</button>
+    <button data-screen="menu">Mission Menu</button>
+    <button data-screen="brief">Briefing</button>
+    <button data-screen="end">End Screen</button>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- 390 x 844 iPhone viewport -->
+  <div class="phone" id="phone">
+    <div class="safe-top"><div class="notch"></div></div>
+    <svg class="map-art" viewBox="0 0 390 844" preserveAspectRatio="none">
+      <!-- Saale river & Hof highway -->
+      <path d="M-20,330 Q120,300 200,340 T410,315" fill="none" stroke="#4f7b8e" stroke-width="26"/>
+      <path d="M188,0 L195,336 L176,844" fill="none" stroke="#8f8672" stroke-width="11"/>
+      <rect x="184" y="320" width="22" height="34" fill="#c7b898" stroke="#3a3328" stroke-width="2"/>
+    </svg>
+
+    <!-- Sample NATO counters placed on map at 34 x 26 px -->
+    <div class="map-sym" style="left:162px; top:392px;" id="mSym1"></div>
+    <div class="map-sym" style="left:235px; top:425px;" id="mSym2"></div>
+    <div class="map-sym" style="left:140px; top:232px;" id="mSym3"></div>
+    <div class="map-sym" style="left:232px; top:250px;" id="mSym4"></div>
+    <div class="objTag" style="left:195px; top:300px; transform:translateX(-50%);">BRIDGE &middot; US</div>
+
+    <!-- Exact game HUD elements -->
+    <div id="gTurn">TURN 4 / 12<small>US Phase &middot; 2nd ACR</small></div>
+    <div id="gObj">
+      <div><i style="background:#3e8de0;"></i>Bridge 150</div>
+      <div><i style="background:#3e8de0;"></i>Village 100</div>
+      <div><i style="background:#d9483b;"></i>Hill road 75</div>
+    </div>
+
+    <div id="gCard" style="display:block;">
+      <div class="hd">
+        <div id="cardTitle">Red 1 &middot; M1 Abrams</div>
+        <span id="cardSub">HP 3/3 &middot; Woods</span>
+      </div>
+      <div class="l2" id="cardTags"></div>
+      <div class="l3" id="cardHint">Tap a red target hex to fire (105mm APFSDS &middot; 78% hit)</div>
+      <div class="cmds">
+        <button>Move</button>
+        <button class="on">Attack</button>
+        <button>Dig in</button>
+        <button>Rest</button>
+      </div>
+      <div class="ammo" style="display:grid;">
+        <button class="on">Shells (4)</button>
+        <button>Smoke (2)</button>
+      </div>
+    </div>
+
+    <button id="gCine" class="on">Battle cam</button>
+    <button id="gUndo" style="display:block;">&#8630; Undo</button>
+    <button id="gFast">Fast &#9656;&#9656;</button>
+    <button id="gEnd">End turn</button>
+
+    <div id="gBanner" style="opacity:0;">
+      SOVIET WAVE 2<small>8th Guards Army armour spotted north of the Saale</small>
+    </div>
+
+    <div id="gModal" style="display:none;"><div class="box" id="modalBox"></div></div>
+    <div class="safe-bot"></div>
+  </div>
+
+  <!-- Right side: interactive Stage 2 unit card state switcher + all 16 NATO symbols -->
+  <div class="sheet">
+    <h2>Stage 2 Unit Card States (preview inside phone)</h2>
+    <div class="state-row" id="cardStates">
+      <button data-st="steady" class="on">Steady + In Supply + In Command</button>
+      <button data-st="shaken">Shaken + Low Ammo</button>
+      <button data-st="broken">Broken + Out of Supply</button>
+    </div>
+
+    <h2 style="margin-top:20px;">MIL-STD-2525 / APP-6 Unit Symbols (34&times;26 px &amp; 2&times;)</h2>
+    <p>Friendly blue rectangles (US 2nd ACR) and hostile red diamonds (Soviet 8th Guards Army), with platoon echelon (&bull;&bull;&bull;), health pips, morale bar, and ammo pips.</p>
+    <div class="sym-grid" id="symGrid"></div>
+  </div>
+</div>
+
+<script type="module">
+import { natoSymbol } from './nato.js';
+
+// Map counters at native 34x26 px
+document.getElementById('mSym1').innerHTML = natoSymbol('M1', 'US', { health: 3, morale: 'steady', ammo: 5, ammoMax: 6, selected: true }) + '<span>Red 1</span>';
+document.getElementById('mSym2').innerHTML = natoSymbol('M106', 'US', { health: 3, morale: 'steady', ammo: 3, ammoMax: 4 }) + '<span>Mortar 1</span>';
+document.getElementById('mSym3').innerHTML = natoSymbol('T72', 'SU', { health: 2, morale: 'shaken', ammo: 4, ammoMax: 6 }) + '<span>T-72</span>';
+document.getElementById('mSym4').innerHTML = natoSymbol('BMP', 'SU', { health: 1, morale: 'broken', ammo: 2, ammoMax: 6 }) + '<span>BMP</span>';
+
+// All 16 unit codes
+const ALL = [
+  ['M1', 'US', 'Armour (M1)', 3, 'steady', 6, 6, true],
+  ['M60', 'US', 'Armour (M60A3)', 2, 'steady', 4, 6, false],
+  ['M3', 'US', 'Cav/Recon (M3)', 3, 'steady', 5, 6, false],
+  ['ITV', 'US', 'Anti-Armour (ITV)', 3, 'shaken', 2, 4, false],
+  ['INF', 'US', 'Mech Inf (M113)', 2, 'steady', 4, 6, false],
+  ['M106', 'US', 'Mortar (M106)', 3, 'steady', 3, 4, false],
+  ['M577', 'US', 'HQ (M577)', 3, 'steady', 4, 4, false],
+  ['M35', 'US', 'Supply (M35)', 3, 'steady', 6, 6, false],
+  ['T72', 'SU', 'Armour (T-72A)', 3, 'steady', 5, 6, false],
+  ['T64', 'SU', 'Armour (T-64B)', 2, 'shaken', 3, 6, false],
+  ['BRDM', 'SU', 'Recon (BRDM-2)', 2, 'steady', 4, 6, false],
+  ['ATGM', 'SU', 'Anti-Armour (9P148)', 3, 'steady', 3, 4, false],
+  ['BMP', 'SU', 'Mech Inf (BMP-1)', 1, 'broken', 1, 6, false],
+  ['S2S1', 'SU', 'SP Arty (2S1)', 3, 'steady', 3, 4, false],
+  ['BMPK', 'SU', 'HQ (BMP-1K)', 2, 'steady', 4, 4, false],
+  ['URAL', 'SU', 'Supply (Ural-375)', 3, 'shaken', 6, 6, false],
+];
+
+const grid = document.getElementById('symGrid');
+for (const [code, side, label, health, morale, ammo, ammoMax, selected] of ALL) {
+  const card = document.createElement('div');
+  card.className = 'sym-card';
+  const s1 = natoSymbol(code, side, { health, morale, ammo, ammoMax, selected, width: 34, height: 26 });
+  const s2 = natoSymbol(code, side, { health, morale, ammo, ammoMax, selected, width: 68, height: 52 });
+  card.innerHTML = `<div class="code">${code} &middot; ${side}</div><div class="row">${s1}${s2}</div><div class="meta">${label}<br>HP ${health}/3 &middot; ${morale}</div>`;
+  grid.appendChild(card);
+}
+
+// Stage 2 unit card states
+const CARD_STATES = {
+  steady: {
+    title: 'Red 1 &middot; M1 Abrams',
+    sub: 'HP 3/3 &middot; Woods',
+    tags: '<span class="af-tag steady">Steady</span><span class="af-tag supply">In supply</span><span class="af-tag cmd">In command</span><span class="af-pips">AMMO <i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>',
+    hint: 'Tap a red target hex to fire (105mm APFSDS &middot; 78% hit)',
+  },
+  shaken: {
+    title: 'Blue 1 &middot; M901 ITV',
+    sub: 'HP 2/3 &middot; Ridge',
+    tags: '<span class="af-tag shaken">Shaken</span><span class="af-tag supply">In supply</span><span class="af-tag cmd">In command</span><span class="af-pips">AMMO <i class="on"></i><i></i><i></i><i></i></span>',
+    hint: 'Shaken: &minus;15% accuracy. Rest to rally or resupply from M35.',
+  },
+  broken: {
+    title: 'Rifles 1 &middot; Mech Inf',
+    sub: 'HP 1/3 &middot; Village',
+    tags: '<span class="af-tag broken">Broken</span><span class="af-tag nosup">Out of supply</span><span class="af-pips">AMMO <i></i><i></i><i></i><i></i><i></i><i></i></span>',
+    hint: 'Broken &amp; out of supply: fall back toward HQ and M35 supply truck.',
+  },
+};
+
+function renderCard(key) {
+  const st = CARD_STATES[key];
+  document.getElementById('cardTitle').innerHTML = st.title;
+  document.getElementById('cardSub').innerHTML = st.sub;
+  document.getElementById('cardTags').innerHTML = st.tags;
+  document.getElementById('cardHint').innerHTML = st.hint;
+}
+renderCard('steady');
+
+document.getElementById('cardStates').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('#cardStates button').forEach((x) => x.classList.remove('on'));
+  b.classList.add('on');
+  renderCard(b.dataset.st);
+  setScreen('play');
+});
+
+// Modal templates
+const MODALS = {
+  menu: `
+    <h2>Autumn Forge 1985</h2>
+    <p>US 2nd Armored Cavalry Regiment &middot; Hof Gap, Bavaria</p>
+    <button class="mis on"><b>1. Hold the Saale crossing</b><span>Hold</span><small>Hold the bridge, village and hill road for 12 turns against 8th Guards Army.</small></button>
+    <button class="mis"><b>2. Retake the village</b><span>Capture</span><small>Drive a Soviet forward detachment back across the Saale before turn 6.</small></button>
+    <button class="mis"><b>3. Ambush on the Hof road</b><span>Destroy</span><small>Spring a covering-force ambush on an advancing Soviet column.</small></button>
+    <div class="seg"><button>Easy</button><button class="on">Normal</button><button>Hard</button></div>
+    <button class="go">Start Mission</button>
+  `,
+  brief: `
+    <h2>OPORD 85-1 &middot; Hold the Saale</h2>
+    <p><b>SITUATION:</b> Soviet 8th Guards Army recon elements crossed the inner-German border at 0530. Main tank column expected on the Hof highway within the hour.</p>
+    <p><b>MISSION:</b> 2nd ACR troop holds the Saale stone bridge, village, and southern hill road for 12 turns.</p>
+    <table>
+      <tr><td>Your force</td><td>12 units (M1, M60A3, M3, ITV)</td></tr>
+      <tr><td>Supply</td><td>M35 truck + M577 HQ (4 hexes)</td></tr>
+      <tr><td>Objectives</td><td>Bridge 150 &middot; Village 100 &middot; Hill 75</td></tr>
+    </table>
+    <button class="go">Deploy &amp; Begin</button>
+    <button class="go alt">Back to Missions</button>
+  `,
+  end: `
+    <h2>Victory &middot; Saale Held</h2>
+    <p>2nd ACR held the crossing until VII Corps main body arrived on the southern heights.</p>
+    <table>
+      <tr><td>Objectives held</td><td>325 pts</td></tr>
+      <tr><td>Soviet vehicles knocked out</td><td>14 / 18</td></tr>
+      <tr><td>US vehicles lost</td><td>3 / 12</td></tr>
+      <tr><td>Rating</td><td>Decisive Victory</td></tr>
+    </table>
+    <button class="go">Next Mission</button>
+    <button class="go alt">Replay</button>
+  `,
+};
+
+const gCard = document.getElementById('gCard');
+const gBanner = document.getElementById('gBanner');
+const gModal = document.getElementById('gModal');
+const modalBox = document.getElementById('modalBox');
+
+function setScreen(name) {
+  document.querySelectorAll('#screenTabs button').forEach((b) => b.classList.toggle('on', b.dataset.screen === name));
+  gCard.style.display = name === 'play' ? 'block' : 'none';
+  gBanner.style.opacity = name === 'banner' ? '1' : '0';
+  if (MODALS[name]) {
+    modalBox.innerHTML = MODALS[name];
+    gModal.style.display = 'flex';
+  } else {
+    gModal.style.display = 'none';
+  }
+}
+
+document.getElementById('screenTabs').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  setScreen(b.dataset.screen);
+});
+</script>
+</body>
+</html>
