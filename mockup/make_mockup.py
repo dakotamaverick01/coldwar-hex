@@ -33,7 +33,7 @@ rep("c = mix(fogColAt(rd), c, smoothstep(-0.02, 0.22, rd.y));", """
           c = mix(c, cc, d * smoothstep(0.0, 0.07, rd.y) * 0.95); }""")
 
 # ---------- 3. ground: photo textures (Poly Haven, CC0) + bump ----------
-rep("  uCloud:    { value: 0.22 },", "  uCloud:    { value: 0.30 },\n  uGTex:     { value: null },\n  uLand:     { value: null },")
+rep("  uCloud:    { value: 0.22 },", "  uCloud:    { value: 0.30 },\n  uGTex:     { value: null },\n  uLand:     { value: null },\n  uGQ:       { value: 1 },")
 rep("const GLSL_FOG = ", """const GTEX = await (async () => {      // 4 layers: grass, ploughed soil, forest litter, road gravel; rgb = detail around 0.5, a = height
   const N = 512, names = ['leafy_grass', 'brown_mud_dry', 'forest_leaves_02', 'rocky_trail'], data = new Uint8Array(N * N * 4 * 4);
   await Promise.all(names.map(async (n, l) => {
@@ -49,9 +49,9 @@ rep("const GLSL_FOG = ", """const GTEX = await (async () => {      // 4 layers: 
 })();
 U.uGTex.value = GTEX;
 const GLSL_FOG = """)
-rep("uniform float uSandy; uniform sampler2D uRoadTex;' : ''}", "uniform float uSandy; uniform sampler2D uRoadTex; uniform mediump sampler2DArray uGTex; vec2 gG = vec2(0.0);' : ''}")
+rep("uniform float uSandy; uniform sampler2D uRoadTex;' : ''}", "uniform float uSandy; uniform sampler2D uRoadTex; uniform mediump sampler2DArray uGTex; uniform float uGQ; vec2 gG = vec2(0.0);' : ''}")
 rep("  // fine grain, only up close where it can be seen without shimmer", """
-  { // real ground texture, two sizes mixed so the repeat never shows
+  if (uGQ > 0.5) { // real ground texture, two sizes mixed so the repeat never shows
     float soil = vKind.y * step(h1, 0.18) * (1.0 - max(margin, lane)), wood = smoothstep(0.12, 0.55, vKind.z), rd = max(roadM, sideM);
     float layer = rd > 0.5 ? 3.0 : wood > 0.5 ? 2.0 : soil > 0.5 ? 1.0 : 0.0;
     vec2 du = dFdx(xz), dv = dFdy(xz);
@@ -135,7 +135,7 @@ rep("      float ty = abs(vUv.y - uTiltCenter);", """      { vec2 e = 1.6 / uRes
         c = mix(c, b, clamp(smoothstep(1.5, 4.0, z / uFocus), 0.0, 1.0) * uDof); }
       float ty = abs(vUv.y - uTiltCenter);""")
 rep("  rtA.setSize(qw, qh);", "  rtAO.setSize(Math.ceil(W / 2), Math.ceil(H / 2)); aoMat.uniforms.uR.value.set(W / 2, H / 2);\n  rtA.setSize(qw, qh);")
-rep("  downMat.uniforms.tSrc.value = rtScene.texture; fsPass(downMat, rtA);", """  aoMat.uniforms.uP.value.copy(camera.projectionMatrix); aoMat.uniforms.uPI.value.copy(camera.projectionMatrixInverse); fsPass(aoMat, rtAO);
+rep("  downMat.uniforms.tSrc.value = rtScene.texture; fsPass(downMat, rtA);", """  aoMat.uniforms.uP.value.copy(camera.projectionMatrix); aoMat.uniforms.uPI.value.copy(camera.projectionMatrixInverse); if (window.__noAO) { renderer.setRenderTarget(rtAO); renderer.setClearColor(0xffffff, 1); renderer.clear(); } else fsPass(aoMat, rtAO);
   post.uniforms.uFocus.value = Math.max(6, cam.dist * cur.distMul); post.uniforms.uDof.value = (window.__battle ? 0.85 : 0);
   downMat.uniforms.tSrc.value = rtScene.texture; fsPass(downMat, rtA);""")
 
@@ -160,5 +160,11 @@ rep("diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.86)) * 1.25;", '''if (vCamo
           diffuseColor.rgb *= cm; }
         diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.95)) * 1.05;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.155, 0.095), step(fract(vCamo + 0.01), 0.1) * (1.0 - smoothstep(0.08, 0.55, vOP.y)) * (0.12 + 0.5 * lt_noise(vOP.xz * 6.0 + vOP.y * 9.0)));''')
-rep("window.__lt.game = {", "window.__lt.stage = { setLook: (n) => Object.assign(cur, JSON.parse(JSON.stringify(LOOKS[n]))), NFX, camOnShooter, camOnTarget, placeVis, aimTurret, makeWreck }; window.__lt.game = {")
+rep("window.__lt.game = {", "window.__lt.stage = { setPR: (v) => { pr = v; resize(); }, setLook: (n) => Object.assign(cur, JSON.parse(JSON.stringify(LOOKS[n]))), NFX, camOnShooter, camOnTarget, placeVis, aimTurret, makeWreck }; window.__lt.game = {")
 open('polish-mock.html', 'w').write(S)
+
+# ---------- the phone speed test page ----------
+rep("if (!FIXED_PR && now - lastAdjust", "if (false && now - lastAdjust")
+rep("if (params.has('m') || AUTO) startGame(+(params.get('m') || 1)", "if (true) startGame(1")
+rep("</body>", open('mockup/speed.html').read() + "</body>")
+open('speed-test.html', 'w').write(S)

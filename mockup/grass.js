@@ -55,7 +55,7 @@ const grass = (() => {
   const m = new THREE.Mesh(g, mat); m.frustumCulled = false; scene.add(m); return m;
 })();
 function tickGrass() {      // only drawn when the camera is low enough to see plants
-  grass.visible = cam.dist < 60; const cx = camera.position.x, cz = camera.position.z, k = 0.45;
+  grass.visible = cam.dist < 60 && !window.__noGrass; const cx = camera.position.x, cz = camera.position.z, k = 0.45;
   grass.material.uniforms.uW.value = 26 + Math.min(34, cam.dist * 0.8);
   grass.material.uniforms.uC.value.set(mix(cam.tx, cx, k), mix(cam.tz, cz, k));
 }

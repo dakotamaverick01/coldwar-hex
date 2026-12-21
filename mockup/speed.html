@@ -1,0 +1,36 @@
+<style>
+#sp { position:fixed; inset:0; z-index:99; display:flex; flex-direction:column; justify-content:flex-end; padding:16px 16px calc(env(safe-area-inset-bottom,0px) + 20px); pointer-events:none; font:16px/1.4 -apple-system,system-ui,sans-serif; }
+#sp .box { background:#171d17f2; color:#f3ead0; border-radius:14px; padding:18px; pointer-events:auto; }
+#sp h1 { font-size:21px; margin:0 0 6px; } #sp p { margin:0 0 12px; } #sp button { width:100%; min-height:54px; border:0; border-radius:12px; background:#b84a1e; color:#fff; font:700 17px/1 inherit; font-family:inherit; }
+#sp table { width:100%; border-collapse:collapse; font-size:14px; margin-bottom:12px; } #sp td { padding:3px 0; border-top:1px solid #ffffff22; } #sp td+td { text-align:right; font-variant-numeric:tabular-nums; }
+#top, #gTop, .objTag, #gNext, #gEnd, #gCine, #hint { visibility:hidden !important; }
+</style>
+<div id="sp"><div class="box" id="spb"><h1>Loading the new look</h1><p>This takes a few seconds.</p></div></div>
+<script>
+(async () => {
+  const box = document.getElementById('spb'), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  while (!(window.__lt && window.__lt.stage && window.__lt.pause && window.__lt.stats().frames > 5)) await wait(200);
+  const L = window.__lt, T = L.stage, m1 = [...L.game.vis.values()].find((v) => v.u.type === 'M1');
+  const V = { over: { dist: 150, tx: 0, tz: 40, yaw: 1.75, pitchOff: 0 }, village: { dist: 34, tx: L.VIL.x, tz: L.VIL.z, yaw: 1.4, pitchOff: 0 }, tank: { dist: 11, tx: m1.x, tz: m1.z, yaw: -0.35, pitchOff: 0.02 }, fight: { dist: 24, tx: m1.x, tz: m1.z - 7, yaw: 1.4, pitchOff: 0.1 } };
+  const STEPS = [['Whole map', 'over'], ['Village', 'village'], ['Tank close-up', 'tank'], ['Battle with fires', 'fight', { fight: 1 }], ['Village, no contact shadows', 'village', { noAO: 1 }], ['Village, no standing crops', 'village', { noGrass: 1 }], ['Village, plain ground', 'village', { gq: 0 }], ['Village, extra sharp', 'village', { pr: 3 }], ['Village again, warm', 'village']];
+  const Q = new URLSearchParams(location.search), HOLD = Q.has('fast') ? 300 : 4200, SETTLE = Q.has('fast') ? 100 : 1500;
+  const measure = (ms) => new Promise((done) => { const a = []; let t0 = 0, last = 0; const f = (t) => { if (!t0) t0 = t; else a.push(t - last); last = t; if (t - t0 < ms || a.length < 3) requestAnimationFrame(f); else done(a.sort((x, y) => x - y)); }; requestAnimationFrame(f); });
+  box.innerHTML = '<h1>Speed test, about 1 minute</h1><p>Low Power Mode off, phone upright. Tap Start, then just watch until the results appear.</p><button>Start</button>';
+  box.querySelector('button').onclick = async () => {
+    const out = [];
+    for (const [name, v, o = {}] of STEPS) {
+      box.innerHTML = '<b>' + (out.length + 1) + ' of ' + STEPS.length + '</b> · ' + name;
+      window.__noAO = o.noAO; window.__noGrass = o.noGrass; L.U.uGQ.value = o.gq === 0 ? 0 : 1; T.setPR(Math.min(o.pr || 2, devicePixelRatio || 1));
+      L.flyTo(V[v], 0.8);
+      let iv = 0; if (o.fight) { const p = (i) => ({ x: m1.x + (i - 1) * 7, y: L.height(m1.x + (i - 1) * 7, m1.z - 16) + 1, z: m1.z - 16 }); for (let i = 0; i < 3; i++) T.NFX.burn(p(i)); let n = 0; iv = setInterval(() => T.NFX.impact(p(n++ % 3), 'kill'), 900); }
+      await wait(SETTLE); const a = await measure(HOLD); clearInterval(iv);
+      const avg = a.reduce((x, y) => x + y, 0) / a.length; out.push([name, Math.round(1000 / avg), Math.round(1000 / a[Math.floor(a.length * 0.95)])]);
+    }
+    window.__noAO = window.__noGrass = 0; L.U.uGQ.value = 1; T.setPR(Math.min(2, devicePixelRatio || 1));
+    const main = [out[0], out[1], out[2], out[3], out[8]], worst = Math.min(...main.map((r) => r[2])), txt = 'Speed test: ' + out.map((r) => r[0] + ' ' + r[1] + '/' + r[2]).join(', ');
+    window.__result = txt;
+    box.innerHTML = '<h1>' + (worst >= 30 ? 'It holds 30 fps' : worst >= 27 ? 'Very close to 30 fps' : 'Too slow for 30 fps as it is') + '</h1><p>Frames per second: average / slowest moments</p><table>' + out.map((r) => '<tr><td>' + r[0] + '</td><td>' + r[1] + ' / ' + r[2] + '</td></tr>').join('') + '</table><button>Copy result</button>';
+    box.querySelector('button').onclick = async (e) => { try { await navigator.clipboard.writeText(txt); e.target.textContent = 'Copied. Paste it in the chat.'; } catch (err) { e.target.textContent = 'Could not copy. Send a screenshot.'; } };
+  };
+})();
+</script>
