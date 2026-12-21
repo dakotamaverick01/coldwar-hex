@@ -23,7 +23,7 @@ function scarPool(quads, verts, faces) {
   g.setIndex(idx); const m = new THREE.Mesh(g, scarMat); m.frustumCulled = false; m.renderOrder = 1; scene.add(m);
   return { P, T, D, n: 0, quads, verts, mesh: m, touch(q) { P.addUpdateRange(q * verts * 3, verts * 3); T.addUpdateRange(q * verts * 2, verts * 2); D.addUpdateRange(q * verts * 4, verts * 4); P.needsUpdate = T.needsUpdate = D.needsUpdate = true; } };
 }
-const TRK = scarPool(7000, 4, [0, 2, 1, 1, 2, 3]);
+const TRK = scarPool(7000, 4, [0, 1, 2, 1, 3, 2]);
 const CG = 8, CRT = scarPool(60, CG * CG, (() => { const f = []; for (let j = 0; j < CG - 1; j++) for (let i = 0; i < CG - 1; i++) { const a = j * CG + i; f.push(a, a + CG, a + 1, a + 1, a + CG, a + CG + 1); } return f; })());
 function clearScars() { for (const p of [TRK, CRT]) { p.D.array.fill(0); p.P.array.fill(0); p.n = 0; p.D.needsUpdate = p.P.needsUpdate = true; } FXS.tosses.length = 0; FXS.ts = 1; FXS.slowUntil = 0; FXS.dofGoal = 0; }
 function crater(x, z, R, kind) {
@@ -38,7 +38,7 @@ function trackMark(v) {          // two strips behind a moving vehicle
   const d = Math.hypot(x - L.x, z - L.z); if (d < 0.8) return;
   if (d > 6) { v.trkLast = { x, z, yaw: v.yaw, l: 0 }; return; }
   if (riverDist(x, z) > 1.5) {
-    const onRoad = roadDistAt(x, z) < 0.5, half = 0.62, w = 0.17, str = onRoad ? 0.22 : v.u.ty.truck ? 0.34 : 0.62;
+    const onRoad = roadDistAt(x, z) < 0.5, half = 0.62, w = 0.20, str = onRoad ? 0.25 : v.u.ty.truck ? 0.45 : 0.85;
     for (const s of [-1, 1]) { const q = TRK.n++ % TRK.quads; let k = q * 4;
       for (const [px, pz, yaw, l] of [[L.x, L.z, L.yaw, L.l], [x, z, v.yaw, L.l + d]]) for (const e of [-1, 1]) { const o = s * half + e * w, ax = px - Math.sin(yaw) * o, az = pz + Math.cos(yaw) * o;
         TRK.P.setXYZ(k, ax, height(ax, az) + 0.07, az); TRK.T.setXY(k, e * 0.5 + 0.5, l); TRK.D.setXYZW(k, 0, str, 0, 0); k++; }
@@ -50,7 +50,7 @@ function trackUndo(v) { if (v.trkFrom === undefined) return; for (let n = v.trkF
 function onImpact(p, res, tgt, cine) {
   U.uGnd.value.set(p.x, height(p.x, p.z), p.z);
   const dry = riverDist(p.x, p.z) > 1.6;
-  if (res.killed) { if (dry) crater(p.x, p.z, 3.4, 2); FXS.shake = 0.55; FXS.flash = 1; if (cine) { FXS.slowUntil = performance.now() + 1250 / Math.min(2, spd()); FXS.dofGoal = 0.85; } }
+  if (res.killed) { if (dry) crater(p.x, p.z, 3.4, 2); FXS.shake = cine ? 0.55 : 0.2; FXS.flash = cine ? 1 : 0.12; if (cine) { FXS.slowUntil = performance.now() + 1250 / Math.min(2, spd()); FXS.dofGoal = 0.85; } }
   else if (!res.hit) { if (dry) crater(p.x, p.z, 1.5 + Math.random() * 0.5, 1); FXS.shake = 0.18; }
   else FXS.shake = 0.28;
 }

@@ -1528,7 +1528,7 @@ const terrain = (() => {
     if (cxm !== x || czm !== z) h += 0;     // beyond the data the land just carries on flat at the edge height
     pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z;
     const slope = slopeAt(cxm, czm);
-    const d = riverDist(cxm, czm);
+    const d = riverDist(cxm, czm); if (d < 2.3 && cxm === x) pos[k * 3 + 1] = Math.min(h, waterY(x) - 0.12);      // keep the river bed under the water, so the shoreline is drawn by the water's soft edge and not by the coarse land mesh
     const F = waterY(cxm);
     const fa = forestAmount(x, z);
     c.copy(COL.meadow).lerp(COL.ridge, smooth(2, 9, h - F));
@@ -1582,7 +1582,7 @@ scene.add(terrain);
    6. RIVER: a ribbon that follows the traced river line
    ============================================================ */
 const river = (() => {
-  const X0 = WX0 + 1, X1 = WX1 - 1, HALF = 1.0, SEG = Math.round((X1 - X0) / 1.0);
+  const X0 = WX0 + 1, X1 = WX1 - 1, HALF = 1.18, SEG = Math.round((X1 - X0) / 1.0);
   const pos = new Float32Array((SEG + 1) * 2 * 3), uv = new Float32Array((SEG + 1) * 2 * 2);
   let len = 0, px = X0, pz = riverZ(X0);
   for (let s = 0; s <= SEG; s++) {
@@ -1610,28 +1610,30 @@ const river = (() => {
       uniform vec3 uZenith; uniform vec3 uHorizon;
       varying vec2 vUv; varying vec3 vWPos;
       void main(){
-        vec2 p = vec2(vUv.x*1.4 - uTime*0.55, vUv.y*3.0);
-        float n1 = lt_noise(p*vec2(1.0, 2.2));
-        float n2 = lt_noise(p*vec2(2.7, 5.0) + vec2(-uTime*0.3, 3.0));
-        vec3 nrm = normalize(vec3((n1-0.5)*0.35 + (n2-0.5)*0.2, 1.0, (n2-0.5)*0.25));
-        vec3 v = normalize(vWPos - cameraPosition);
-        vec3 r = reflect(v, nrm);
-        float fres = 0.04 + 0.7*pow(1.0 - max(dot(-v, nrm), 0.0), 5.0);
-        vec3 skyC = mix(fogColAt(r), mix(uHorizon, uZenith, pow(max(r.y,0.0), 0.55)), smoothstep(0.0, 0.3, r.y));
-        vec3 deep = vec3(0.014, 0.034, 0.030);
-        vec3 c = mix(deep, skyC, 0.09 + fres*0.6);
-        c += uSunCol * pow(max(dot(r, uSunDir), 0.0), 220.0) * 2.5;
-        float streak = smoothstep(0.62, 0.9, lt_noise(vec2(vUv.x*3.0 - uTime*1.1, vUv.y*9.0)));
-        c += vec3(0.05) * streak * (1.0 - abs(vUv.y*2.0-1.0));
-        float edge = abs(vUv.y - 0.5);
-        vec3 shallow = vec3(0.055, 0.065, 0.040) + uSunCol * 0.03;
-        c = mix(c, shallow, smoothstep(0.22, 0.46, edge) * 0.75);
-        float foam = smoothstep(0.7, 0.85, lt_noise(vec2(vUv.x*6.0 - uTime*0.8, vUv.y*14.0))) * smoothstep(0.36, 0.47, edge);
-        c += vec3(0.16, 0.17, 0.16) * foam * 0.6;
-        gl_FragColor = vec4(applyFog(c * cloudShade(vWPos), vWPos), 1.0);
+        // slow brown-green river: crossing ripples pushed along by the current, sky and dark banks mirrored in it, muddy shallows
+        vec2 q = vec2(vUv.x, (vUv.y - 0.5) * 2.0); float edge = abs(q.y), fw = length(fwidth(vWPos.xz));
+        float warp = lt_noise(vec2(q.x * 0.55 - uTime * 0.10, q.y * 1.1)) * 6.0, slow = lt_noise(vec2(q.x * 0.23 - uTime * 0.05, q.y * 0.7 + 7.0));
+        float t = uTime * (1.0 - 0.45 * edge * edge); vec2 g = vec2(0.0);
+        vec2 d1 = vec2(0.94, 0.34), d2 = vec2(0.80, -0.60), d3 = vec2(0.36, 0.93), d4 = vec2(0.98, -0.17);
+        g += d1 * cos(dot(q, d1) * 5.0 - t * 2.3 + warp) * 0.050 * (1.0 - smoothstep(0.25, 0.9, fw));
+        g += d2 * cos(dot(q, d2) * 8.7 - t * 3.1 - warp * 1.4) * 0.045 * (1.0 - smoothstep(0.15, 0.5, fw));
+        g += d3 * cos(dot(q, d3) * 13.0 - t * 2.6 + warp * 2.1) * 0.040 * (1.0 - smoothstep(0.10, 0.35, fw));
+        g += d4 * cos(dot(q, d4) * 21.0 - t * 5.2 - warp * 2.7) * 0.040 * (1.0 - smoothstep(0.06, 0.2, fw));
+        g *= 0.45 + 1.1 * slow;
+        vec3 nrm = normalize(vec3(-g.x, 1.0, -g.y)), v = normalize(vWPos - cameraPosition), r = reflect(v, nrm); r.y = abs(r.y);
+        float fres = 0.03 + 0.85 * pow(1.0 - max(dot(-v, nrm), 0.0), 4.0);
+        vec3 skyC = mix(fogColAt(r), mix(uHorizon, uZenith * 1.3, pow(r.y, 0.55)), smoothstep(0.0, 0.3, r.y));
+        float bank = smoothstep(0.35, 0.95, edge + (0.5 - abs(r.y - 0.25)) * 0.35 + g.y * 2.0) * (1.0 - smoothstep(0.35, 0.8, r.y));   // trees and banks reflected at low angles
+        skyC = mix(skyC, vec3(0.035, 0.045, 0.022), bank * 0.75);
+        float shore = smoothstep(0.40, 0.86, edge + (lt_noise(vec2(q.x * 1.3, q.y * 2.0)) - 0.5) * 0.36);
+        vec3 body = mix(vec3(0.020, 0.036, 0.024), vec3(0.085, 0.072, 0.040), shore) * (0.55 + 0.35 * uSunCol);
+        vec3 c = mix(body, skyC, clamp(0.10 + fres, 0.0, 0.92) * (1.0 - 0.45 * shore));
+        float sp = max(dot(r, uSunDir), 0.0); c += uSunCol * (pow(sp, 260.0) * 1.6 + pow(sp, 28.0) * 0.05);
+        gl_FragColor = vec4(applyFog(c * cloudShade(vWPos), vWPos), 1.0 - smoothstep(0.66, 0.90, edge + (lt_noise(vec2(q.x * 2.1, q.y * 2.0 + 3.0)) - 0.5) * 0.16));
       }`,
   });
-  const m = new THREE.Mesh(g, mat);
+  mat.transparent = true; mat.depthWrite = false;
+  const m = new THREE.Mesh(g, mat); m.renderOrder = 0.5;
   m.receiveShadow = false;
   return m;
 })();
@@ -7191,10 +7193,10 @@ function buildModelGeo(type, side) {
 }
 // dug-in earth berm, shared geometry
 const bermGeo = (() => {
-  const A = 44, B = 9, pos = [], col = [], idx = [], fresh = new THREE.Color(0x7a5c3c), dark = new THREE.Color(0x4a3625), turf = new THREE.Color(0x55652e), c = new THREE.Color();
+  const A = 44, B = 9, pos = [], col = [], idx = [], fresh = new THREE.Color(0x5f4831), dark = new THREE.Color(0x3b2c1f), turf = new THREE.Color(0x55652e), c = new THREE.Color();
   for (let i = 0; i <= A; i++) { const a = -Math.PI + i / A * 2 * Math.PI, open = 1 - smooth(2.45, 2.95, Math.abs(a)), front = 0.62 + 0.38 * Math.cos(a), lump = vnoise(a * 2.6 + 20, 3) - 0.5;
     for (let j = 0; j <= B; j++) { const t = j / B, n = vnoise(a * 5 + 40, t * 4) - 0.5, r = 1.42 + t * (1.0 + 0.45 * lump) + n * 0.10;
-      const h = (t < 0.34 ? smooth(0, 0.34, t) : 1 - smooth(0.34, 1, t)) * (0.62 * front + 0.16) * (1 + lump * 0.7) * open + n * 0.12 * open * Math.sin(Math.PI * t);
+      const h = (t < 0.34 ? smooth(0, 0.34, t) : 1 - smooth(0.34, 1, t)) * (0.50 * front + 0.15) * (1 - 0.55 * Math.exp(-a * a * 22)) * (1 + lump * 0.7) * open + n * 0.12 * open * Math.sin(Math.PI * t);
       pos.push(Math.cos(a) * r * 1.28, h - 0.13, Math.sin(a) * r * 0.98);
       c.copy(fresh).lerp(dark, Math.min(1, Math.max(0, 0.45 - t + n * 0.9))).lerp(turf, smooth(0.72, 1, t + n * 0.35) * 0.75); col.push(c.r, c.g, c.b); } }
   for (let i = 0; i < A; i++) for (let j = 0; j < B; j++) { const k = i * (B + 1) + j; idx.push(k, k + 1, k + B + 1, k + 1, k + B + 2, k + B + 1); }
@@ -7246,7 +7248,7 @@ function placeVis(v) {
   const dug = v.u.dug && !v.path && v.u.alive;
   v.group.position.set(v.x, swim ? waterY(v.x) - 0.35 : y, v.z);
   v.body.position.y = dug ? -0.32 : 0;
-  v.berm.visible = dug;
+  v.berm.visible = dug && !(t && (t.kind === 'bridge' || t.kind === 'village'));      // on a bridge or between houses there is no earth to pile up; the badge still says DUG
   if (v.u.ty.inf) {                                  // Neon's infantry squad (neon/infantry.js): out in front when the unit stands, mounted while it drives
     const pose = dug ? 'dug' : 'fire', key = v.u.side + pose;
     if (!SQUAD_CACHE.has(key)) SQUAD_CACHE.set(key, NEON_INF.buildSquadGeo(THREE, v.u.side, pose));
@@ -7383,7 +7385,7 @@ function setHighlights(list) {      // list of {r, c, col:[r,g,b,a], ring?, flat
         const x = o[0] * w1 + a[0] * u1 + b[0] * v1, z = o[1] * w1 + a[1] * u1 + b[1] * v1;
         pos.push(x, Math.max(height(x, z), waterY(x)) + 0.12, z);
         const edge = u1 + v1;
-        const al = h.ring ? h.col[3] * Math.pow(edge, 6) : h.flat ? h.col[3] : h.col[3] * (0.55 + 0.45 * edge);
+        const al = h.ring ? h.col[3] * Math.pow(edge, 6) : h.flat ? h.col[3] : h.col[3] * (0.34 + 0.86 * Math.pow(edge, 4));
         colr.push(h.col[0], h.col[1], h.col[2], al);
       }
       const id = (i, j) => b0 + (i * (SUB + 1) - (i * (i - 1)) / 2) + j;
@@ -7966,7 +7968,7 @@ function scarPool(quads, verts, faces) {
   g.setIndex(idx); const m = new THREE.Mesh(g, scarMat); m.frustumCulled = false; m.renderOrder = 1; scene.add(m);
   return { P, T, D, n: 0, quads, verts, mesh: m, touch(q) { P.addUpdateRange(q * verts * 3, verts * 3); T.addUpdateRange(q * verts * 2, verts * 2); D.addUpdateRange(q * verts * 4, verts * 4); P.needsUpdate = T.needsUpdate = D.needsUpdate = true; } };
 }
-const TRK = scarPool(7000, 4, [0, 2, 1, 1, 2, 3]);
+const TRK = scarPool(7000, 4, [0, 1, 2, 1, 3, 2]);
 const CG = 8, CRT = scarPool(60, CG * CG, (() => { const f = []; for (let j = 0; j < CG - 1; j++) for (let i = 0; i < CG - 1; i++) { const a = j * CG + i; f.push(a, a + CG, a + 1, a + 1, a + CG, a + CG + 1); } return f; })());
 function clearScars() { for (const p of [TRK, CRT]) { p.D.array.fill(0); p.P.array.fill(0); p.n = 0; p.D.needsUpdate = p.P.needsUpdate = true; } FXS.tosses.length = 0; FXS.ts = 1; FXS.slowUntil = 0; FXS.dofGoal = 0; }
 function crater(x, z, R, kind) {
@@ -7981,7 +7983,7 @@ function trackMark(v) {          // two strips behind a moving vehicle
   const d = Math.hypot(x - L.x, z - L.z); if (d < 0.8) return;
   if (d > 6) { v.trkLast = { x, z, yaw: v.yaw, l: 0 }; return; }
   if (riverDist(x, z) > 1.5) {
-    const onRoad = roadDistAt(x, z) < 0.5, half = 0.62, w = 0.17, str = onRoad ? 0.22 : v.u.ty.truck ? 0.34 : 0.62;
+    const onRoad = roadDistAt(x, z) < 0.5, half = 0.62, w = 0.20, str = onRoad ? 0.25 : v.u.ty.truck ? 0.45 : 0.85;
     for (const s of [-1, 1]) { const q = TRK.n++ % TRK.quads; let k = q * 4;
       for (const [px, pz, yaw, l] of [[L.x, L.z, L.yaw, L.l], [x, z, v.yaw, L.l + d]]) for (const e of [-1, 1]) { const o = s * half + e * w, ax = px - Math.sin(yaw) * o, az = pz + Math.cos(yaw) * o;
         TRK.P.setXYZ(k, ax, height(ax, az) + 0.07, az); TRK.T.setXY(k, e * 0.5 + 0.5, l); TRK.D.setXYZW(k, 0, str, 0, 0); k++; }
@@ -7993,7 +7995,7 @@ function trackUndo(v) { if (v.trkFrom === undefined) return; for (let n = v.trkF
 function onImpact(p, res, tgt, cine) {
   U.uGnd.value.set(p.x, height(p.x, p.z), p.z);
   const dry = riverDist(p.x, p.z) > 1.6;
-  if (res.killed) { if (dry) crater(p.x, p.z, 3.4, 2); FXS.shake = 0.55; FXS.flash = 1; if (cine) { FXS.slowUntil = performance.now() + 1250 / Math.min(2, spd()); FXS.dofGoal = 0.85; } }
+  if (res.killed) { if (dry) crater(p.x, p.z, 3.4, 2); FXS.shake = cine ? 0.55 : 0.2; FXS.flash = cine ? 1 : 0.12; if (cine) { FXS.slowUntil = performance.now() + 1250 / Math.min(2, spd()); FXS.dofGoal = 0.85; } }
   else if (!res.hit) { if (dry) crater(p.x, p.z, 1.5 + Math.random() * 0.5, 1); FXS.shake = 0.18; }
   else FXS.shake = 0.28;
 }
@@ -8080,7 +8082,7 @@ function gameTick(dt) {
       if (Math.random() < dt * 12 * Math.min(2, spd()) && v.group.visible) NFX.dust({ x: v.x - Math.cos(v.yaw) * 2.2, y: height(v.x, v.z) + 0.3, z: v.z - Math.sin(v.yaw) * 2.2 }, { x: Math.cos(v.yaw), y: 0, z: Math.sin(v.yaw) }, roadDistAt(v.x, v.z) < 0.5);
       if (P.i >= P.pts.length - 1) { v.path = null; placeVis(v); trackMark(v); v.trkLast = null; P.done(); }
       else placeVis(v);
-      if (v.group.visible) trackMark(v);
+      if (v.path && v.group.visible) trackMark(v);
       if (camGoal && v.forceShow) camGoal = { x: v.x, z: v.z };
     }
     // turret slews toward its goal; shake on firing or being hit; suppressed units smoke a little and jitter
@@ -8102,7 +8104,8 @@ function gameTick(dt) {
   for (const v of vis.values()) {
     const lod = v.hull.userData.lod;
     if (lod && lod.hi) { const d = camera.position.distanceTo(v.group.position), near = d < (v.near ? 40 : 36); if (near !== !!v.near) { v.near = near; const s = near ? lod.hi : lod; v.hull.geometry = s.hull; if (v.turret) v.turret.geometry = s.turret; } }
-    v.sp.scale.set(bw * 1.9, bw * 1.9 * 0.4375, 1); v.sp.position.y = 2.0 + bw * 0.55;
+    const bs = Math.min(bw, Math.max(0.5, camera.position.distanceTo(v.group.position) * 0.036));
+    v.sp.scale.set(bs * 1.9, bs * 1.9 * 0.4375, 1); v.sp.position.y = 2.0 + bs * 0.55;
     const idle = v.u.side === 'US' && S.phase === 'player' && v.u.done;
     v.sp.material.opacity = FXS.cine ? 0 : idle ? 0.5 : 1;
   }

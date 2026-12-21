@@ -171,7 +171,7 @@ rep("const FADE_S = 0.7;", "const FADE_S = 0.3;")
 rep("  NFX.impact(pb, res.killed ? 'kill' : res.hit ? 'hit' : 'miss');", "  const pk = pb.clone(); if (save && res.killed) { const o = Math.hypot(camera.position.x - pb.x, camera.position.z - pb.z) || 1; pk.x += (camera.position.x - pb.x) / o * 2; pk.z += (camera.position.z - pb.z) / o * 2; }   // the fireball wraps the near side instead of slicing through the hull\n  NFX.impact(pk, res.killed ? 'kill' : res.hit ? 'hit' : 'miss'); onImpact(pb, res, b, !!save);")
 rep("  await wait(save ? 900 : 350);", "  await wait(save ? (res.killed ? 2600 : 900) : 350); FXS.dofGoal = 0;")
 rep("  v.wreck = true;\n", "  v.wreck = true; tossTurret(v);\n")
-rep("      else placeVis(v);\n", "      else placeVis(v);\n      if (v.group.visible) trackMark(v);\n")
+rep("      else placeVis(v);\n", "      else placeVis(v);\n      if (v.path && v.group.visible) trackMark(v);\n")
 rep("placeVis(v); P.done(); }", "placeVis(v); trackMark(v); v.trkLast = null; P.done(); }")
 rep("const v = V(u); v.x = s.x; v.z = s.z; v.yaw = s.yaw;", "const v = V(u); trackUndo(v); v.x = s.x; v.z = s.z; v.yaw = s.yaw;")
 
@@ -234,3 +234,14 @@ rep("      varying float vAlpha;\n      void main() {\n        float sz = aParam
 rep("        gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);\n        // Atlas", "        vWS = vec4(worldPos, sz); gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);\n        // Atlas")
 rep("      varying float vAlpha;\n      void main() {\n        vec4 tex = texture2D(uMap, vUv);\n        float a = tex.a * vAlpha;", "      varying float vAlpha; varying vec4 vWS; uniform vec3 uGnd;\n      void main() {\n        vec4 tex = texture2D(uMap, vUv);\n        float a = tex.a * vAlpha;\n        if (vWS.w > 1.6 && distance(vWS.xz, uGnd.xz) < 14.0) a *= smoothstep(-0.1, 1.3, vWS.y - uGnd.y);")
 rep("      uMap: { value: atlas },", "      uMap: { value: atlas }, uGnd: U.uGnd,")
+
+# ---------- 18. highlights are see-through in the middle with a firm edge; badges near the camera stay a normal size ----------
+rep("h.col[3] * (0.55 + 0.45 * edge)", "h.col[3] * (0.34 + 0.86 * Math.pow(edge, 4))")
+rep("    v.sp.scale.set(bw * 1.9, bw * 1.9 * 0.4375, 1); v.sp.position.y = 2.0 + bw * 0.55;", "    const bs = Math.min(bw, Math.max(0.5, camera.position.distanceTo(v.group.position) * 0.036));\n    v.sp.scale.set(bs * 1.9, bs * 1.9 * 0.4375, 1); v.sp.position.y = 2.0 + bs * 0.55;")
+rep("  v.berm.visible = dug;", "  v.berm.visible = dug && !(t && (t.kind === 'bridge' || t.kind === 'village'));      // on a bridge or between houses there is no earth to pile up; the badge still says DUG")
+
+# ---------- 19. river: real ripples, mirrored banks, muddy edges ----------
+rep('      void main(){\n        vec2 p = vec2(vUv.x*1.4 - uTime*0.55, vUv.y*3.0);\n        float n1 = lt_noise(p*vec2(1.0, 2.2));\n        float n2 = lt_noise(p*vec2(2.7, 5.0) + vec2(-uTime*0.3, 3.0));\n        vec3 nrm = normalize(vec3((n1-0.5)*0.35 + (n2-0.5)*0.2, 1.0, (n2-0.5)*0.25));\n        vec3 v = normalize(vWPos - cameraPosition);\n        vec3 r = reflect(v, nrm);\n        float fres = 0.04 + 0.7*pow(1.0 - max(dot(-v, nrm), 0.0), 5.0);\n        vec3 skyC = mix(fogColAt(r), mix(uHorizon, uZenith, pow(max(r.y,0.0), 0.55)), smoothstep(0.0, 0.3, r.y));\n        vec3 deep = vec3(0.014, 0.034, 0.030);\n        vec3 c = mix(deep, skyC, 0.09 + fres*0.6);\n        c += uSunCol * pow(max(dot(r, uSunDir), 0.0), 220.0) * 2.5;\n        float streak = smoothstep(0.62, 0.9, lt_noise(vec2(vUv.x*3.0 - uTime*1.1, vUv.y*9.0)));\n        c += vec3(0.05) * streak * (1.0 - abs(vUv.y*2.0-1.0));\n        float edge = abs(vUv.y - 0.5);\n        vec3 shallow = vec3(0.055, 0.065, 0.040) + uSunCol * 0.03;\n        c = mix(c, shallow, smoothstep(0.22, 0.46, edge) * 0.75);\n        float foam = smoothstep(0.7, 0.85, lt_noise(vec2(vUv.x*6.0 - uTime*0.8, vUv.y*14.0))) * smoothstep(0.36, 0.47, edge);\n        c += vec3(0.16, 0.17, 0.16) * foam * 0.6;\n        gl_FragColor = vec4(applyFog(c * cloudShade(vWPos), vWPos), 1.0);\n      }`,\n', open('tools/visual/river.glsl').read())
+rep("X1 = WX1 - 1, HALF = 1.0, SEG", "X1 = WX1 - 1, HALF = 1.18, SEG")
+rep("  const m = new THREE.Mesh(g, mat);\n  m.receiveShadow = false;", "  mat.transparent = true; mat.depthWrite = false;\n  const m = new THREE.Mesh(g, mat); m.renderOrder = 0.5;\n  m.receiveShadow = false;")
+rep("    const d = riverDist(cxm, czm);\n", "    const d = riverDist(cxm, czm); if (d < 2.3 && cxm === x) pos[k * 3 + 1] = Math.min(h, waterY(x) - 0.12);      // keep the river bed under the water, so the shoreline is drawn by the water's soft edge and not by the coarse land mesh\n")
