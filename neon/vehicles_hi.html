@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Autumn Forge — Close-Up Vehicles (Neon Close-Up 1)</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #c9d8c5; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; touch-action: none; }
+  #hud {
+    position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 10px);
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; pointer-events: none; z-index: 10;
+  }
+  .pill {
+    background: rgba(24, 30, 24, 0.88); color: #eef2e6; border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 10px; padding: 8px 12px; font-size: 12px; line-height: 1.4; backdrop-filter: blur(6px);
+  }
+  .pill b { font-size: 14px; display: block; color: #e8c982; }
+  .ok { color: #8fe39c; font-weight: 700; }
+  .bad { color: #ff8e80; font-weight: 700; }
+  #counts { margin-top: 4px; font-variant-numeric: tabular-nums; }
+  #bar {
+    position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+    display: flex; flex-wrap: wrap; gap: 8px; z-index: 10;
+  }
+  #bar button {
+    min-height: 44px; padding: 0 13px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(24, 30, 24, 0.88); color: #eef2e6; font: 700 13px/1 inherit; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #bar button.on { background: #d4b068; color: #191d16; }
+  #bar button.hi { background: #6ec485; color: #112016; }
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
+</head>
+<body>
+<div id="hud">
+  <div class="pill">
+    <b>Autumn Forge 1985 — Close-Up Vehicles (5)</b>
+    Drag / 1-finger to orbit &middot; Pinch / wheel to zoom
+    <div id="counts">Loading…</div>
+  </div>
+  <div class="pill" id="summary">Loading…</div>
+</div>
+<div id="bar">
+  <button id="btnFlip" class="hi">Model: Close-up (HI)</button>
+  <button id="btnSpin" class="on">Turrets: ON</button>
+  <button data-focus="all" class="on">All 5</button>
+  <button data-focus="m1">M1</button>
+  <button data-focus="m60">M60A3</button>
+  <button data-focus="bradley">Bradley</button>
+  <button data-focus="t72">T-72</button>
+  <button data-focus="bmp">BMP-1</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { buildModelGeo } from './vehicles.js';
+import { buildModelGeoHi } from './vehicles_hi.js';
+
+const UMV = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.08 });
+const PAL = {
+  US: { hull: 0x5a613f, dark: 0x3d422b, track: 0x24261d, steel: 0x30322a, light: 0x6d7250, wheel: 0x2c2e24, canvas: 0x6f6c4f, rubber: 0x1e201b, glass: 0x4b636e, wood: 0x6b4f32 },
+  SU: { hull: 0x5e6a39, dark: 0x46502a, track: 0x24261d, steel: 0x30322a, light: 0x707c48, wheel: 0x2c2e24, canvas: 0x656c47, rubber: 0x1c1e19, glass: 0x455c66, wood: 0x735334 },
+};
+
+/* Exact Kit contract from vehicles.html / build_bridge_page_units.js */
+class Kit {
+  constructor() { this.geos = []; }
+  add(geo, col, x, y, z, rx = 0, ry = 0, rz = 0) {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1));
+    g.applyMatrix4(m);
+    const c = new THREE.Color(col), n = g.attributes.position.count, arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    if (g.attributes.uv) g.deleteAttribute('uv');
+    this.geos.push(g); return this;
+  }
+  box(l, h, w, col, x, y, z, rx, ry, rz) { return this.add(new THREE.BoxGeometry(l, h, w), col, x, y, z, rx, ry, rz); }
+  cyl(r1, r2, len, col, x, y, z, rx, ry, rz, seg = 10) { return this.add(new THREE.CylinderGeometry(r1, r2, len, seg), col, x, y, z, rx, ry, rz); }
+  barrel(r, len, col, x, y, z) { return this.cyl(r, r, len, col, x + len / 2, y, z, 0, 0, Math.PI / 2, 8); }
+  wheel(r, col, x, y, z, w = 0.16) { return this.cyl(r, r, w, col, x, y, z, Math.PI / 2, 0, 0, 10); }
+  dome(r, sy, sz, col, x, y, z) { const g = new THREE.SphereGeometry(r, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(1, sy, sz); return this.add(g, col, x, y, z); }
+  mesh() {
+    let n = 0; for (const g of this.geos) n += g.attributes.position.count;
+    const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3); let o = 0;
+    for (const g of this.geos) { P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); C.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.setAttribute('color', new THREE.BufferAttribute(C, 3));
+    const m = new THREE.Mesh(geo, UMV); m.castShadow = true; m.receiveShadow = true; return m;
+  }
+}
+
+const ROSTER = [
+  { side: 'US', type: 'm1',      name: 'M1 Abrams',  x: -7.5, z: -2.2 },
+  { side: 'US', type: 'm60',     name: 'M60A3',      x:  0.0, z: -2.2 },
+  { side: 'US', type: 'bradley', name: 'M3 Bradley', x:  7.5, z: -2.2 },
+  { side: 'SU', type: 't72',     name: 'T-72A',      x: -3.8, z:  2.8 },
+  { side: 'SU', type: 'bmp',     name: 'BMP-1',      x:  3.8, z:  2.8 },
+];
+
+const MAX_BUDGET = 9000;
+const triCount = (g) => (g ? Math.round((g.index ? g.index.count : g.attributes.position.count) / 3) : 0);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xc9d8c5);
+scene.fog = new THREE.Fog(0xc9d8c5, 40, 110);
+
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.15, 180);
+
+scene.add(new THREE.HemisphereLight(0xf6f8ef, 0x5c6f4e, 0.82));
+const sun = new THREE.DirectionalLight(0xfff2d6, 1.45);
+sun.position.set(14, 22, 16);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -16; sun.shadow.camera.right = 16;
+sun.shadow.camera.top = 12; sun.shadow.camera.bottom = -12;
+scene.add(sun);
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(80, 60),
+  new THREE.MeshStandardMaterial({ color: 0x9ab580, roughness: 0.95 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+function makeLabelPlate(title, sub, side, overBudget) {
+  const cv = document.createElement('canvas');
+  cv.width = 320; cv.height = 96;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = side === 'US' ? 'rgba(26, 46, 68, 0.88)' : 'rgba(68, 28, 26, 0.88)';
+  ctx.beginPath(); ctx.roundRect(6, 6, 308, 84, 12); ctx.fill();
+  ctx.strokeStyle = side === 'US' ? '#7db8f5' : '#f28b7d';
+  ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#f5f7f0';
+  ctx.font = '700 28px -apple-system, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(title, 160, 33);
+  ctx.fillStyle = overBudget ? '#ff8b7b' : '#b7e8b0';
+  ctx.font = '600 21px -apple-system, sans-serif';
+  ctx.fillText(sub, 160, 67);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.08), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+  mesh.rotation.x = -Math.PI / 2;
+  return mesh;
+}
+
+const entries = [];
+let maxHiTris = 0, overCount = 0;
+
+ROSTER.forEach((item, idx) => {
+  const loRes = buildModelGeo(THREE, Kit, item.type, item.side, PAL);
+  const hiRes = buildModelGeoHi(THREE, Kit, item.type, item.side, PAL);
+  const loTris = triCount(loRes.hull) + triCount(loRes.turret);
+  const hiTris = triCount(hiRes.hull) + triCount(hiRes.turret);
+  maxHiTris = Math.max(maxHiTris, hiTris);
+  if (hiTris > MAX_BUDGET) overCount++;
+
+  const root = new THREE.Group();
+  root.position.set(item.x, 0, item.z);
+
+  const hullMesh = new THREE.Mesh(hiRes.hull, UMV);
+  hullMesh.castShadow = true; hullMesh.receiveShadow = true;
+  root.add(hullMesh);
+
+  const turMesh = new THREE.Mesh(hiRes.turret, UMV);
+  turMesh.castShadow = true; turMesh.receiveShadow = true;
+  turMesh.position.set(hiRes.tX, hiRes.tY, 0);
+  root.add(turMesh);
+  scene.add(root);
+
+  const plate = makeLabelPlate(item.name, `HI ${hiTris} / LO ${loTris} tris`, item.side, hiTris > MAX_BUDGET);
+  plate.position.set(item.x, 0.02, item.z + 1.85);
+  scene.add(plate);
+
+  entries.push({ item, root, hullMesh, turMesh, loRes, hiRes, loTris, hiTris, phase: idx * 0.75 });
+});
+
+// Verify null return for unsupported type
+const otherCheck = buildModelGeoHi(THREE, Kit, 'm113', 'US', PAL);
+
+const countsEl = document.getElementById('counts');
+countsEl.innerHTML = entries
+  .map((e) => `${e.item.name}: <span class="${e.hiTris <= MAX_BUDGET ? 'ok' : 'bad'}">${e.hiTris}</span> (LO ${e.loTris})`)
+  .join(' &middot; ');
+
+let useHi = true;
+const btnFlip = document.getElementById('btnFlip');
+function applyModelSwap() {
+  for (const e of entries) {
+    const res = useHi ? e.hiRes : e.loRes;
+    e.hullMesh.geometry = res.hull;
+    e.turMesh.geometry = res.turret;
+    e.turMesh.position.set(res.tX, res.tY, 0);
+  }
+  btnFlip.textContent = useHi ? 'Model: Close-up (HI)' : 'Model: Distant (LO)';
+  btnFlip.classList.toggle('hi', useHi);
+  btnFlip.classList.toggle('on', !useHi);
+}
+btnFlip.addEventListener('click', () => {
+  useHi = !useHi;
+  applyModelSwap();
+});
+
+// Orbit camera (close-up defaults at ~11-22 units)
+const orbit = { yaw: 0.42, pitch: 0.42, dist: 19.5, tx: 0, ty: 0.65, tz: 0.3 };
+function focusTarget(key) {
+  document.querySelectorAll('#bar button[data-focus]').forEach((b) => b.classList.toggle('on', b.dataset.focus === key));
+  if (key === 'all') {
+    orbit.yaw = 0.42; orbit.pitch = 0.42; orbit.dist = 19.5; orbit.tx = 0; orbit.ty = 0.65; orbit.tz = 0.3;
+  } else {
+    const found = entries.find((e) => e.item.type === key);
+    if (found) {
+      orbit.tx = found.item.x; orbit.ty = 0.65; orbit.tz = found.item.z;
+      orbit.yaw = 0.62; orbit.pitch = 0.34; orbit.dist = 6.2;
+    }
+  }
+  updateCamera();
+}
+function updateCamera() {
+  const cp = Math.cos(orbit.pitch), sp = Math.sin(orbit.pitch);
+  camera.position.set(
+    orbit.tx + Math.sin(orbit.yaw) * cp * orbit.dist,
+    Math.max(0.6, orbit.ty + sp * orbit.dist),
+    orbit.tz + Math.cos(orbit.yaw) * cp * orbit.dist
+  );
+  camera.lookAt(orbit.tx, orbit.ty, orbit.tz);
+}
+updateCamera();
+
+document.querySelectorAll('#bar button[data-focus]').forEach((btn) => {
+  btn.addEventListener('click', () => focusTarget(btn.dataset.focus));
+});
+
+const pts = new Map();
+let lastPinch = 0, lastMid = null;
+const el = renderer.domElement;
+el.addEventListener('pointerdown', (e) => {
+  el.setPointerCapture(e.pointerId);
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  lastPinch = 0; lastMid = null;
+});
+el.addEventListener('pointermove', (e) => {
+  if (!pts.has(e.pointerId)) return;
+  const prev = pts.get(e.pointerId);
+  const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size === 1) {
+    orbit.yaw -= dx * 0.007;
+    orbit.pitch = Math.max(0.08, Math.min(1.42, orbit.pitch + dy * 0.006));
+  } else if (pts.size === 2) {
+    const [a, b] = [...pts.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    if (lastPinch > 0) orbit.dist = Math.max(3.2, Math.min(42, orbit.dist * (lastPinch / d)));
+    if (lastMid) {
+      const pan = orbit.dist * 0.0018;
+      const sx = mid.x - lastMid.x, sy = mid.y - lastMid.y;
+      orbit.tx -= (Math.cos(orbit.yaw) * sx - Math.sin(orbit.yaw) * sy) * pan;
+      orbit.tz -= (-Math.sin(orbit.yaw) * sx - Math.cos(orbit.yaw) * sy) * pan;
+    }
+    lastPinch = d; lastMid = mid;
+  }
+  updateCamera();
+});
+const up = (e) => { pts.delete(e.pointerId); lastPinch = 0; lastMid = null; };
+el.addEventListener('pointerup', up);
+el.addEventListener('pointercancel', up);
+el.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  orbit.dist = Math.max(3.2, Math.min(42, orbit.dist * (1 + Math.sign(e.deltaY) * 0.09)));
+  updateCamera();
+}, { passive: false });
+
+let spin = true;
+const btnSpin = document.getElementById('btnSpin');
+btnSpin.addEventListener('click', () => {
+  spin = !spin;
+  btnSpin.classList.toggle('on', spin);
+  btnSpin.textContent = spin ? 'Turrets: ON' : 'Turrets: OFF';
+});
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+const summaryEl = document.getElementById('summary');
+let t = 0, lastNow = performance.now(), fpsFrames = 0, fpsAcc = 0, fpsVal = 60;
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+  lastNow = now;
+  if (spin) {
+    t += 0.011;
+    for (const e of entries) e.turMesh.rotation.y = Math.sin(t + e.phase) * 0.72;
+  }
+  renderer.render(scene, camera);
+
+  fpsFrames++; fpsAcc += dt;
+  if (fpsAcc >= 0.35) {
+    fpsVal = Math.round(fpsFrames / fpsAcc);
+    fpsFrames = 0; fpsAcc = 0;
+    const status = overCount === 0 && otherCheck === null
+      ? `<span class="ok">ALL 5 PASS</span>`
+      : `<span class="bad">${overCount} OVER</span>`;
+    summaryEl.innerHTML =
+      `<b>Close-Up Budget (&le; ${MAX_BUDGET})</b>` +
+      `Max: ${maxHiTris} tris &middot; ${status}<br>` +
+      `Mode: ${useHi ? 'HI' : 'LO'} &middot; FPS: ${fpsVal} &middot; Calls: ${renderer.info.render.calls}`;
+  }
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
