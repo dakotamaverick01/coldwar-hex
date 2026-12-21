@@ -76,6 +76,15 @@ Read this first every chat. It is the current state and overrides older docs (in
 - Balance test: node tools/sim.mjs 100 (computer vs computer, about 15 s; uses tools/terr_cache.json dumped from the page). Last run: US side wins some grade in 64 of 100.
 - Test hooks: ?auto=1 (computer plays both sides), ?speed=10, ?pr=0.6. Full automated playthrough ran turn 1-12 with no errors.
 
+## OVERNIGHT BUILD (21-22 Dec 2026, Claude): 3 missions, effects, smarter AI
+- Menu: pick mission (1 Hold the Saale crossing, 2 Retake the village = Capture, 3 Ambush on the Hof road = Destroy, column exits south edge) and Easy / Normal / Hard. Briefing card, end screen with Play again / Choose mission. Missions are data in MISSIONS (tools/game_rules.js).
+- Rules added: automatic ambush bonus (x1.3 if the shooter has not moved and is unseen), mortar/artillery smoke (blocks sight, 7 hexes, lasts to end of next turn), undo last move (only if it showed no new enemy), difficulty = Soviet accuracy + units dropped/added.
+- Soviet AI: recon first, main body waits until turn 3 or contact, artillery and smoke before assaults, waves, roles per mission.
+- Visuals: code-made detailed vehicles for all 13 types (hull + turning turret), muzzle flash, glowing tracers, missiles with smoke trails, falling shells, dust and blast, burning wrecks, smoke screens, dug-in berm, suppressed shake, Battle cam toggle (low side-on view of each shot), press-and-hold a unit = what it can see.
+- Balance (node tools/sim.mjs 1000 all normal; computer vs computer, US any win): Hold 73%, Capture 68%, Destroy 66% (300 games).
+- Checks: automated playthrough of all 3 missions (?m=N&auto=1&speed=10&pr=0.6) with no errors; tap test of menu, move, undo, hold-to-see, smoke. Draw cost in mission 1: 170 draw calls, about 1.0M triangles (mostly trees).
+- Meshy vehicles NOT made: no Meshy sign-in in the cloud workspace.
+
 ## NOT YET (undecided)
 - Tech stack (proposal: Three.js, a free 3D library for web pages; hosted free on GitHub Pages).
 - Vehicle models: decide when we reach them. Default plan is simple stylized vehicles built in code, CC0 packs for scenery.
