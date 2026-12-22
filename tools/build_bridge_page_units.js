@@ -462,10 +462,15 @@ function tickFx(dt) {
     }
   }
   NFX.update(dt);
+  const taken = []; if (floats.length && +gBanner.style.opacity > 0) { const b = gBanner.getBoundingClientRect(); taken.push({ x: (b.left + b.right) / 2, w: b.width, top: b.top, y: b.bottom, ban: 1 }); }      // texts never cover each other or the banner
   for (let i = floats.length - 1; i >= 0; i--) {
     const f = floats[i]; f.t += dt * Math.min(2, spd());
     const p = f.p.clone(); p.y += f.t * 2.2; p.project(camera);
-    f.el.style.transform = `translate(${Math.max(80, Math.min(innerWidth - 80, (p.x * 0.5 + 0.5) * innerWidth))}px, ${Math.max(130, (-p.y * 0.5 + 0.5) * innerHeight)}px) translate(-50%, -100%)`;      // never cut off at the edge
+    f.w = f.w || f.el.offsetWidth + 8; f.h = f.h || f.el.offsetHeight + 5;
+    const x = Math.max(80, Math.min(innerWidth - 80, (p.x * 0.5 + 0.5) * innerWidth)), y0 = Math.max(130, (-p.y * 0.5 + 0.5) * innerHeight); let y = y0;
+    for (let n = 0; n < 6; n++) { const o = taken.find((q) => Math.abs(q.x - x) < (q.w + f.w) / 2 && y > q.top && y - f.h < q.y); if (!o) break; y = o.y + f.h; }      // the newest text keeps its place, older ones move down
+    f.dy = f.dy === undefined ? y - y0 : f.dy + (y - y0 - f.dy) * Math.min(1, dt * 12); taken.push({ x, w: f.w, top: y - f.h, y });
+    f.el.style.transform = `translate(${x}px, ${y0 + f.dy}px) translate(-50%, -100%)`;      // never cut off at the edge
     f.el.style.opacity = String(Math.min(1, 2.2 - f.t));
     if (f.t > 2.2 || p.z > 1) { f.el.remove(); floats.splice(i, 1); }
   }

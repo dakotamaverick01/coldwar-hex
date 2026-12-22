@@ -840,15 +840,16 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
 
   G.zone = M.type === 'hold' ? ownBank : M.type === 'capture' ? (t) => t.r >= (M.start ?? 13) && (!M.map || t.bank === 'US') : (t) => t.r >= -6 && t.r <= 14;
   if (M.type === 'hold') {
+    const D = M.base || 0, homes = G.objectives, hold = (t) => { const o = homes.map((o) => [Math.min(...o.hexes.map((h) => R.dist(h, t))), o]).sort((a, b) => a[0] - b[0])[0][1]; return 4 * o.hexes.filter((h) => used.has(h.r + ',' + h.c)).length; };      // infantry is shared out over the objectives
     for (const [type, call] of US) {
       const cls = R.TYPES[type].cls, own = ownBank;
-      const t = cls === 'tank' ? pick(own, (t) => t.y * 0.8 + near(t, 6, B.c) * 0.9 + (t.kind === 'woods' ? 1.5 : 0) + j())
-        : cls === 'scout' ? pick(own, (t) => near(t, 3, B.c) + (R.covered(t) ? 1 : 0) + j())
-        : cls === 'at' ? pick(own, (t) => t.y * 0.9 + near(t, 8, B.c) * 0.7 + (t.kind === 'woods' ? 2 : 0) + j())
-        : cls === 'inf' ? pick(own, (t) => (t.kind === 'village' ? 10 : 0) + near(t, 2, B.c))
-        : cls === 'arty' || cls === 'heli' ? pick(own, (t) => near(t, 14, B.c) + (t.kind === 'woods' ? 1 : 0))
-        : cls === 'aa' ? pick(own, (t) => near(t, 7, B.c) + t.y * 0.3)
-        : pick(own, (t) => near(t, 10, B.c) + (t.kind === 'woods' ? 2 : 0));
+      const t = cls === 'tank' ? pick(own, (t) => t.y * 0.8 + near(t, 6 + D, B.c) * 0.9 + (t.kind === 'woods' ? 1.5 : 0) + j())
+        : cls === 'scout' ? pick(own, (t) => near(t, 3 + D, B.c) + (R.covered(t) ? 1 : 0) + j())
+        : cls === 'at' ? pick(own, (t) => t.y * 0.9 + near(t, 8 + D, B.c) * 0.7 + (t.kind === 'woods' ? 2 : 0) + j())
+        : cls === 'inf' ? pick(own, (t) => (D ? (homes.some((o) => o.hexes.some((h) => h.r === t.r && h.c === t.c)) ? 10 : 0) - hold(t) : t.kind === 'village' ? 10 : 0) + near(t, 2 + D, B.c) * (D ? 0.3 : 1))
+        : cls === 'arty' || cls === 'heli' ? pick(own, (t) => near(t, 14 + D, B.c) + (t.kind === 'woods' ? 1 : 0))
+        : cls === 'aa' ? pick(own, (t) => near(t, 7 + D, B.c) + t.y * 0.3)
+        : pick(own, (t) => near(t, 10 + D, B.c) + (t.kind === 'woods' ? 2 : 0));
       R.addUnit(type, 'US', t.r, t.c, { call, dug: !R.TYPES[type].air && !R.TYPES[type].truck });      // defenders have had time to dig in
     }
     for (const [type, wave] of su) {
@@ -858,7 +859,7 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
   } else if (M.type === 'capture') {
     for (const [type, call] of US) {
       const cls = R.TYPES[type].cls, own = G.zone;
-      const t = pick(own, (t) => near(t, cls === 'arty' || cls === 'heli' ? 19 : cls === 'hq' || cls === 'aa' ? 17 : 14, B.c - 2) + (R.covered(t) ? 0.5 : 0) + j() * 6);
+      const t = pick(own, (t) => near(t, bottom - (cls === 'arty' || cls === 'heli' ? 1 : cls === 'hq' || cls === 'aa' ? 3 : 6), B.c - 2) + (R.covered(t) ? 0.5 : 0) + j() * 6);
       R.addUnit(type, 'US', t.r, t.c, { call });
     }
     let gi = 0;
@@ -935,6 +936,29 @@ MISSIONS.push(
     roles: { US: 'attack', SU: 'defend' }, owner: 'SU', focus: [1, 1], entry: 5, start: 11,
     objectives: [{ town: 'Mödlareuth', pts: 125 }, { town: 'Gebersreuth', pts: 100, max: 5 }, { town: 'Juchhöh', pts: 75 }], us: [], su: [] },
 );
+/* A small map and a big one (22 Dec): the Kornberg and Münchberg. turns = length of the battle, base = how far the defense sits from the middle row. */
+MISSIONS.push(
+  { id: 13, map: 'kornberg', type: 'hold', turns: 8, title: 'The listening post', short: 'Hold', where: 'Großer Kornberg',
+    brief: 'Hold the listening post and the ski lift for 8 turns. The hill is in fog.',
+    history: 'From 1976 to 1994 the West German army listened to Eastern radio traffic from a tower on this 827 m hill.',
+    roles: { US: 'defend', SU: 'attack' }, usBank: false, owner: 'US', focus: [-3, -2], entry: 2, north: -5, base: -5,
+    objectives: [{ name: 'Listening post', hexes: [[-3, -4], [-3, -5], [-2, -4]], pts: 150 }, { name: 'Ski lift', hexes: [[-3, 1], [-3, 0], [-4, 1]], pts: 75 }], us: [], su: [] },
+  { id: 14, map: 'kornberg', type: 'capture', turns: 9, title: 'Retake the tower', short: 'Capture', where: 'Großer Kornberg',
+    brief: 'Go up the hill and take the listening post and the ski lift within 9 turns.',
+    history: 'From 1976 to 1994 the West German army listened to Eastern radio traffic from a tower on this 827 m hill.',
+    roles: { US: 'attack', SU: 'defend' }, owner: 'SU', focus: [-3, -2], entry: 2, start: 8,
+    objectives: [{ name: 'Listening post', hexes: [[-3, -4], [-3, -5], [-2, -4]], pts: 150 }, { name: 'Ski lift', hexes: [[-3, 1], [-3, 0], [-4, 1]], pts: 75 }], us: [], su: [] },
+  { id: 15, map: 'muenchberg', type: 'hold', turns: 16, title: 'The road to Nuremberg', short: 'Hold', where: 'Münchberg',
+    brief: 'A Soviet regiment is coming down the autobahn. Hold the exit, Schlegel, Münchberg and Straas for 16 turns.',
+    history: 'Münchberg lies on the autobahn from Berlin to Nuremberg, 15 km south-west of Hof.',
+    roles: { US: 'defend', SU: 'attack' }, usBank: false, owner: 'US', focus: [0, 0], entry: -2, north: -10, base: -4,
+    objectives: [{ name: 'Autobahn exit', hexes: [[-7, -7], [-8, -7], [-7, -6]], pts: 100 }, { town: 'Schlegel', pts: 75, max: 7 }, { town: 'Münchberg', pts: 150, max: 9 }, { town: 'Straas', pts: 75, max: 6 }], us: [], su: [] },
+  { id: 16, map: 'muenchberg', type: 'capture', turns: 18, title: 'Counterattack at Münchberg', short: 'Capture', where: 'Münchberg',
+    brief: 'Attack from the south. Take Münchberg, Schlegel and the autobahn exit within 18 turns. Soviet reinforcements arrive on turns 6 and 10.',
+    history: 'Münchberg lies on the autobahn from Berlin to Nuremberg, 15 km south-west of Hof.',
+    roles: { US: 'attack', SU: 'defend' }, owner: 'SU', focus: [0, 0], entry: -2, start: 16,
+    objectives: [{ town: 'Münchberg', pts: 150, max: 9 }, { town: 'Schlegel', pts: 75, max: 7 }, { name: 'Autobahn exit', hexes: [[-7, -7], [-8, -7], [-7, -6]], pts: 100 }], us: [], su: [] },
+);
 /* Rosters for the pick-your-force stage: us = the suggested force, intel = the scouts' report, suStrikes = Soviet planes.
    Kept in one place for all six missions so the balance run only touches this table. */
 const L = (o) => Object.entries(o).flatMap(([k, n]) => { const [t, w] = k.split('@'); return Array.from({ length: n }, () => (w === undefined ? [t] : [t, +w])); });
@@ -947,7 +971,7 @@ const ROSTERS = {
     su: L({ 'T72@0': 4, 'T55@0': 2, 'BMP@0': 3, 'BMP2@0': 1, 'ATGM@0': 2, 'BRDM@0': 1, 'BM21@0': 1, 'ZSU@0': 1, 'URAL@0': 1, 'T64@6': 4, 'BMP@6': 5, 'URAL@6': 1 }), easyDrop: 4, hardAdd: L({ 'T64@4': 2, 'BMP@4': 2 }) },
   3: { intel: 'A long column on the road: tanks, infantry carriers and trucks. Shilka guns ride with them.',
     us: L({ M577: 1, M1: 3, M60: 2, ITV: 2, DRAG: 3, M3: 2, INF: 1, M106: 1, M163: 1, M35: 1, A10: 1 }), suStrikes: [],
-    su: L({ 'BRDM@1': 2, 'T72@1': 6, 'BMP@1': 4, 'ZSU@1': 1, 'BMPK@1': 1, 'BTR@1': 2, 'T64@3': 4, 'BMP@3': 4, 'ATGM@3': 2, 'URAL@3': 2, 'BTR@4': 3, 'T55@4': 4, 'URAL@4': 1, 'MI24@4': 1 }), easyDrop: 5, hardAdd: L({ 'T64@5': 2, 'BMP@5': 1 }) },
+    su: L({ 'BRDM@1': 2, 'T72@1': 6, 'BMP@1': 4, 'ZSU@1': 1, 'BMPK@1': 1, 'BTR@1': 2, 'T64@3': 4, 'BMP@3': 4, 'ATGM@3': 2, 'URAL@3': 2, 'BTR@4': 3, 'T55@4': 5, 'URAL@4': 1, 'MI24@4': 1 }), easyDrop: 5, hardAdd: L({ 'T64@5': 2, 'BMP@5': 1 }) },
   4: { intel: 'New T-80s, the best they have, with BMP-2s. Soviet jets have been seen over the border.',
     us: L({ M577: 1, M1: 3, M60: 2, M3: 2, ITV: 2, DRAG: 2, INF: 3, M106: 1, M163: 1, AH1: 1, M35: 1 }), suStrikes: ['SU25'],
     su: L({ 'BRDM@1': 3, 'T72@1': 6, 'BMP@1': 5, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'T80@3': 4, 'BMP2@3': 3, 'ATGM@4': 2, 'URAL@4': 1, 'MI24@4': 2, 'BM21@4': 1, 'T80@6': 4, 'BMP2@6': 3, 'ZSU@6': 1 }), easyDrop: 7, hardAdd: L({ 'T80@6': 2, 'BMP2@6': 2 }) },
@@ -959,7 +983,7 @@ const ROSTERS = {
     su: L({ 'BRDM@1': 2, 'T55@1': 4, 'BTR@1': 4, 'URAL@1': 3, 'BMPK@1': 1, 'ZSU@1': 1, 'BM21@3': 1, 'T64@3': 4, 'BMP@3': 4, 'URAL@3': 3, 'MI24@4': 1, 'T80@4': 5, 'BMP2@4': 2, 'T72@5': 2 }), easyDrop: 5, hardAdd: L({ 'T80@4': 2, 'BMP2@4': 1, 'URAL@5': 1 }) },
   7: { intel: 'Tanks are lined up on the autobahn, and T-80s are behind them. BMPs can swim the river anywhere. Tanks need the bridge or a ford.',
     us: L({ M577: 1, M1: 4, M60: 4, M3: 2, ITV: 2, DRAG: 2, INF: 5, M106: 1, M163: 1, A10: 1, M35: 2 }), suStrikes: [],
-    su: L({ 'BRDM@1': 3, 'T72@1': 7, 'BMP@1': 6, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'URAL@1': 1, 'BMP2@3': 4, 'T80@3': 3, 'MI24@3': 2, 'ATGM@4': 1, 'BTR@4': 3, 'BM21@5': 1, 'T72@5': 2, 'BMP@6': 3 }), easyDrop: 7, hardAdd: L({ 'T80@5': 2, 'BMP2@5': 2 }) },
+    su: L({ 'BRDM@1': 3, 'T72@1': 7, 'BMP@1': 6, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'URAL@1': 1, 'BMP2@3': 4, 'T80@3': 3, 'MI24@3': 2, 'ATGM@4': 1, 'BTR@4': 3, 'BM21@5': 1, 'T72@5': 3, 'BMP@6': 3, 'T80@7': 3 }), easyDrop: 7, hardAdd: L({ 'T80@5': 2, 'BMP2@5': 2 }) },
   8: { intel: 'A supply convoy with a light escort in front, and tanks closing up behind it.', us: L({ M577: 1, M1: 3, M60: 2, DRAG: 3, ITV: 2, M3: 2, INF: 1, M106: 1, A10: 1, M163: 1, M35: 1 }), suStrikes: [],
     su: L({ 'BRDM@1': 2, 'T55@1': 4, 'BTR@1': 4, 'URAL@1': 3, 'BMPK@1': 1, 'ZSU@1': 1, 'BM21@3': 1, 'T64@3': 4, 'BMP@3': 4, 'URAL@3': 3, 'MI24@4': 1, 'T80@4': 3, 'BMP2@4': 2, 'T72@5': 1 }), easyDrop: 4, hardAdd: L({ 'T80@4': 2, 'BMP2@4': 1, 'URAL@5': 1 }) },
   9: { intel: 'A long column of tanks and infantry carriers. Shilka guns ride with them.', us: L({ M577: 1, M1: 3, M60: 2, ITV: 2, DRAG: 3, M3: 2, INF: 1, M106: 1, M163: 1, M35: 1, A10: 1 }), suStrikes: [],
@@ -970,6 +994,16 @@ const ROSTERS = {
     su: L({ 'T72@0': 3, 'T55@0': 2, 'BMP@0': 5, 'BMP2@0': 1, 'ATGM@0': 2, 'BRDM@0': 1, 'BM21@0': 1, 'ZSU@0': 1, 'URAL@0': 1, 'T64@6': 3, 'BMP@6': 5, 'URAL@6': 1 }), easyDrop: 4, hardAdd: L({ 'T64@4': 2, 'BMP@4': 2 }) },
   12: { intel: 'T-64s and infantry are dug in behind the wall. Gunships are on call.', us: L({ M577: 1, M1: 4, M60: 3, M3: 2, INF: 5, M106: 2, M163: 1, AH1: 1, A10: 1, M35: 2 }), suStrikes: [],
     su: L({ 'T64@0': 3, 'T72@0': 2, 'BMP2@0': 2, 'BMP@0': 3, 'ATGM@0': 1, 'BRDM@0': 1, 'S2S1@0': 1, 'BM21@0': 1, 'ZSU@0': 1, 'URAL@0': 1, 'MI24@3': 1, 'T64@6': 2, 'BMP@6': 3 }), easyDrop: 4, hardAdd: L({ 'T80@5': 2, 'BMP2@5': 2 }) },
+  13: { intel: 'Infantry in BMPs and T-72s. The woods hide them until they are close.', us: L({ M577: 1, M60: 2, M3: 1, INF: 5, DRAG: 2, M106: 1, M35: 1 }), suStrikes: [],
+    su: L({ 'BRDM@1': 2, 'BMP@1': 6, 'T72@1': 4, 'BMPK@1': 1, 'S2S1@1': 2, 'ATGM@1': 1, 'BTR@2': 5, 'T72@3': 3, 'BMP2@3': 4, 'T64@5': 2, 'BMP@5': 2 }), easyDrop: 3, hardAdd: L({ 'BMP2@5': 2 }) },
+  14: { intel: 'Infantry around the tower and tanks on the ski slope.', us: L({ M577: 1, M1: 2, M60: 2, M3: 1, INF: 4, M2: 1, M106: 1, M35: 1 }), suStrikes: [],
+    su: L({ 'BMP@0': 4, 'BTR@0': 2, 'T72@0': 2, 'ATGM@0': 1, 'BRDM@0': 1, 'URAL@0': 1, 'BMP@4': 2, 'T72@4': 1 }), easyDrop: 2, hardAdd: L({ 'T64@4': 1, 'BMP2@4': 1 }) },
+  15: { intel: 'A full regiment. T-72s come first, T-80s follow around turn 5, and more come later. Expect jets and gunships.',
+    us: L({ M577: 1, M1: 6, M60: 5, M3: 3, ITV: 3, DRAG: 3, INF: 6, M2: 1, M106: 2, M163: 2, AH1: 1, A10: 1, M35: 3 }), suStrikes: ['SU25'],
+    su: L({ 'BRDM@1': 3, 'T72@1': 7, 'BMP@1': 7, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'URAL@1': 1, 'T80@5': 5, 'BMP2@5': 5, 'ATGM@5': 2, 'MI24@5': 2, 'BM21@5': 1, 'URAL@5': 1, 'T72@9': 6, 'BTR@9': 5, 'ZSU@9': 1, 'T64@12': 4, 'BMP@12': 5 }), easyDrop: 6, hardAdd: L({ 'T80@9': 3, 'BMP2@9': 2 }) },
+  16: { intel: 'Infantry in every town, tanks between them, and rocket launchers behind. T-64s are on their way.',
+    us: L({ M577: 1, M1: 6, M60: 5, M3: 3, ITV: 2, INF: 5, M2: 3, M106: 2, M163: 1, AH1: 2, A10: 2, M35: 3 }), suStrikes: ['SU25'],
+    su: L({ 'T72@0': 5, 'T55@0': 4, 'BMP@0': 7, 'BMP2@0': 2, 'ATGM@0': 3, 'BRDM@0': 2, 'S2S1@0': 1, 'BM21@0': 1, 'ZSU@0': 2, 'URAL@0': 1, 'T64@6': 5, 'BMP@6': 5, 'URAL@6': 1, 'T80@10': 3, 'BMP2@10': 3 }), easyDrop: 6, hardAdd: L({ 'T80@10': 3, 'BMP2@10': 2 }) },
 };
-for (const M of MISSIONS) Object.assign(M, ROSTERS[M.id]);
+for (const M of MISSIONS) Object.assign(M, ROSTERS[M.id], MISSION_EVENTS[M.id]);      // events and side objectives: tools/events.js
 const MISSION_1 = MISSIONS[0];

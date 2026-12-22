@@ -12,6 +12,8 @@ const MISSION_LOOK = {
 for (const [a, b] of [[8, 6], [9, 3], [10, 4], [11, 2], [12, 5]]) MISSION_LOOK[a] = { ...MISSION_LOOK[b] };      // the battles around Hof keep the hour and weather of the Saale battles they replace in the campaign
 MISSION_LOOK[8].hemiSky = [0.44, 0.45, 0.62]; MISSION_LOOK[8].hemiI = 2.6; MISSION_LOOK[12].sunI = 0.8; MISSION_LOOK[12].hemiI = 3.1; MISSION_LOOK[12].hA = 0.0016;      // less blue in the shade, so the runway and roads read as asphalt at dusk, not purple; under rain cloud there is hardly any sun shadow
 MISSION_LOOK[11].fogDens = 0.0007; MISSION_LOOK[11].hA = 0.006;      // thinner mist over the town, so the houses read from above
+for (const [a, b] of [[13, 2], [14, 3], [15, 4], [16, 1]]) MISSION_LOOK[a] = { ...(MISSION_LOOK[b] || {}) };
+MISSION_LOOK[13].fogDens = 0.0009; MISSION_LOOK[13].hA = 0.004;
 function missionLook(id) {
   const k = { ...LOOK_BASE, cloud: 0.30, cover: 0, rain: 0, dusk: 0, ...(MISSION_LOOK[id] || {}) };
   Object.assign(cur, JSON.parse(JSON.stringify(k)));

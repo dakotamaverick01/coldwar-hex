@@ -150,7 +150,7 @@ function createParticleLayer(THREE, capacity, extra, atlas, additive, look, came
     P[i] = x; P[i + 1] = y; P[i + 2] = z; P[i + 3] = gy; C[i] = r; C[i + 1] = g; C[i + 2] = b; C[i + 3] = heat; Q[i] = size; Q[i + 1] = rot; Q[i + 2] = alpha; Q[i + 3] = tile + Math.min(0.99, age); A[i] = ax; A[i + 1] = ay; A[i + 2] = az; A[i + 3] = len;
   }
   function step(dt) {
-    n = 0; liveCount = 0; const e = camera.matrixWorld.elements, dx = -e[8], dy = -e[9], dz = -e[10];
+    n = 0; const cam = camera.matrixWorld.elements, cx = cam[12], cy = cam[13], cz = cam[14]; liveCount = 0; const e = camera.matrixWorld.elements, dx = -e[8], dy = -e[9], dz = -e[10];
     for (const p of pool) {
       if (!p.alive) { p.depth = -1e9; continue; }
       p.age += dt; if (p.age >= p.life) { p.alive = false; p.depth = -1e9; continue; }
@@ -161,7 +161,8 @@ function createParticleLayer(THREE, capacity, extra, atlas, additive, look, came
     if (!additive) for (let i = 1; i < capacity; i++) { const p = order[i]; let j = i - 1; while (j >= 0 && order[j].depth < p.depth) { order[j + 1] = order[j]; j--; } order[j + 1] = p; }      // far to near, so near smoke covers far smoke
     for (const p of order) {
       if (!p.alive) continue; const k = p.age / p.life; let a = p.alpha; if (p.fadeIn > 0 && k < p.fadeIn) a *= k / p.fadeIn; a *= Math.min(1, (1 - k) * 1.6);
-      const sz = p.s0 + (p.s1 - p.s0) * Math.pow(k, 0.62); let ax = p.ax, ay = p.ay, az = p.az, len = p.len;
+      const sz = p.s0 + (p.s1 - p.s0) * Math.pow(k, 0.62); if (!additive) { const q = Math.min(1, Math.max(0, (sz / Math.max(0.1, Math.hypot(p.x - cx, p.y - cy, p.z - cz)) - 0.4) / 0.7)); a *= 1 - q * q * (3 - 2 * q); if (a < 0.004) continue; }      // a puff right in front of the camera thins out, so the camera never sits inside a white wall
+      let ax = p.ax, ay = p.ay, az = p.az, len = p.len;
       if (p.streak) { const v = Math.hypot(p.vx, p.vy, p.vz) || 1; ax = p.vx / v; ay = p.vy / v; az = p.vz / v; len = Math.max(sz * 1.2, v * p.streak); }
       put(p.x, p.y, p.z, p.gy, p.r0 + (p.r1 - p.r0) * k, p.g0 + (p.g1 - p.g0) * k, p.b0 + (p.b1 - p.b0) * k, additive || p.heat < 0 ? p.heat : p.heat * Math.max(0, 1 - k * p.cool), sz, p.rot, a, p.tile, k, ax, ay, az, len);
     }
