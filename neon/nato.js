@@ -23,14 +23,20 @@ const ROLE = {
   M60:  'armour',
   T72:  'armour',
   T64:  'armour',
+  T80:  'armour',
+  T55:  'armour',
   M3:   'cav_arm',
   BRDM: 'cav',
   ITV:  'at',
+  DRAG: 'at',
   ATGM: 'at',
   INF:  'mech',
   BMP:  'mech',
+  BMP2: 'mech',
+  BTR:  'mech',
   M106: 'mortar',
   S2S1: 'sp_arty',
+  BM21: 'rocket',
   M577: 'hq',
   BMPK: 'hq',
   M35:  'supply',
@@ -46,7 +52,7 @@ const MORALE_COLOR = {
 export function natoSymbol(type, side = 'US', opts = {}) {
   const isUS = side === 'US' || side === 'friendly' || side === 'NATO';
   const role = ROLE[type] || 'armour';
-  const health = Math.max(0, Math.min(3, opts.health ?? 3));
+  const health = Math.max(0, Math.min(opts.healthMax ?? 3, opts.health ?? 3));
   const morale = opts.morale || 'steady';
   const ammoMax = Math.max(1, Math.min(6, opts.ammoMax ?? 6));
   const ammo = Math.max(0, Math.min(ammoMax, opts.ammo ?? ammoMax));
@@ -86,7 +92,10 @@ export function natoSymbol(type, side = 'US', opts = {}) {
   // Inner MIL-STD-2525 / APP-6 tactical icon (sized to stay inside both rect and diamond)
   let icon = '';
   const sw = isUS ? 2.4 : 2.2;
-  if (role === 'armour') {
+  if (opts.icon) icon = opts.icon;           // aircraft and anti-aircraft guns (neon/nato_air.js)
+  else if (role === 'rocket') {              // rocket artillery: a dot under a double chevron
+    icon = `<circle cx="34" cy="29.5" r="3" fill="${ink}"/><polyline points="27,22 34,16.5 41,22" fill="none" stroke="${ink}" stroke-width="${sw}"/><polyline points="27,26.5 34,21 41,26.5" fill="none" stroke="${ink}" stroke-width="${sw}"/>`;
+  } else if (role === 'armour') {
     icon = isUS
       ? `<rect x="21" y="17" width="26" height="13" rx="6.5" fill="none" stroke="${ink}" stroke-width="${sw}"/>`
       : `<rect x="24" y="18.5" width="20" height="10" rx="5" fill="none" stroke="${ink}" stroke-width="${sw}"/>`;
@@ -144,8 +153,9 @@ export function natoSymbol(type, side = 'US', opts = {}) {
   // Row 2 (y=46.5): ammo pips (0..ammoMax)
   const hpFill = isUS ? '#b8e1ff' : '#ffb8ae';
   let hpPips = '';
-  for (let i = 0; i < 3; i++) {
-    hpPips += `<rect x="${15 + i * 9}" y="41" width="7.2" height="3.8" rx="0.8" fill="${i < health ? hpFill : '#353a34'}" stroke="${ink}" stroke-width="0.9"/>`;
+  const hm = opts.healthMax ?? 3, hw = 27 / hm;      // one pip per vehicle in the platoon
+  for (let i = 0; i < hm; i++) {
+    hpPips += `<rect x="${(15 + i * hw).toFixed(1)}" y="41" width="${(hw - 1.8).toFixed(1)}" height="3.8" rx="0.8" fill="${i < health ? hpFill : '#353a34'}" stroke="${ink}" stroke-width="0.9"/>`;
   }
   const mCol = MORALE_COLOR[morale] || MORALE_COLOR.steady;
   const moraleBar = `<rect x="43" y="41" width="11" height="3.8" rx="0.8" fill="${mCol}" stroke="${ink}" stroke-width="0.9"/>`;

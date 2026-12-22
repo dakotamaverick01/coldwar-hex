@@ -181,34 +181,40 @@ function pyramid(P, w, y0, y1, type, col, tim) {   // a four-sided spire
 
 /* ---- village plan (runs before trees and fields, so they keep clear of the farms) ---- */
 const lots = [];
-function planVillage() {
-  const near = (x, z, r) => lots.some((l) => Math.hypot(l.x - x, l.z - z) < r + l.r);
-  const tryLot = (x, z, yaw, r, kind) => {
-    if (riverDist(x, z) < r + 2.6 || Math.hypot(x - BX, z - BZ) < r + 4.5 || near(x, z, r + 0.15) || roadDistAt(x, z) < r * 0.75) return false;
-    if (slopeAt(x, z) > 0.28) return false;
-    lots.push({ x, z, yaw, r, kind, seed: hash2(Math.round(x * 7), Math.round(z * 7)) }); return true;
-  };
-  // the church first, beside the road nearest the village centre
-  const lineDir = (line, k) => { const a = line[Math.max(0, k - 1)], b = line[Math.min(line.length - 1, k + 1)]; return Math.atan2(b[0] - a[0], b[1] - a[1]); };
-  const slots = [];
-  for (const line of [roadA, roadB]) for (let k = 2; k < line.length - 2; k += 3) {
-    const [x, z] = line[k], dv = Math.hypot(x - VIL.x, z - VIL.z);
-    if (dv > VIL.r * 1.6) continue;
-    const ang = lineDir(line, k), nx = Math.cos(ang), nz = -Math.sin(ang);     // normal to the road
-    for (const sd of [-1, 1]) slots.push({ x: x + nx * sd * 1.62, z: z + nz * sd * 1.62, yaw: ang - sd * Math.PI / 2, dv });
-  }
-  slots.sort((p, q) => p.dv - q.dv);
-  for (const s of slots) if (tryLot(s.x, s.z, s.yaw, 1.25, 'church')) break;
-  for (const s of slots) tryLot(s.x, s.z, s.yaw, 1.02, 'farm');
-  // the lone farm on the enemy bank, facing its track
-  const k = Math.floor(trackC.length * 0.8), ang = lineDir(trackC, k);
-  for (const off of [1.6, 2.2, 2.8]) if (tryLot(trackC[k][0] + Math.cos(ang) * off, trackC[k][1] - Math.sin(ang) * off, ang - Math.PI / 2, 1.02, 'farm')) break;
-}
-planVillage();
-const nearLot = (x, z, pad = 0) => { for (const l of lots) if (Math.hypot(l.x - x, l.z - z) < l.r + pad) return true; return false; };
-const lotAmount = (x, z) => { let m = 0; for (const l of lots) m = Math.max(m, 1 - smooth(l.r * 0.85, l.r * 1.25, Math.hypot(l.x - x, l.z - z))); return m; };
+for (const [x, z, yaw, L, B, kind, r, seed] of MAPJ.lots) lots.push({ x, z, yaw, L, B, kind, r: r || Math.hypot(L, B) / 2 / MPU, seed: seed ?? hash2(Math.round(x * 7), Math.round(z * 7)) });     // farms and houses, from the map file
+const LOTG = new Map();      // which lots reach into each 4-unit square
+for (const l of lots) for (let i = Math.floor((l.x - l.r - 1.2) / 4); i <= Math.floor((l.x + l.r + 1.2) / 4); i++) for (let j = Math.floor((l.z - l.r - 1.2) / 4); j <= Math.floor((l.z + l.r + 1.2) / 4); j++) { const k = i * 1000 + j; (LOTG.get(k) || LOTG.set(k, []).get(k)).push(l); }
+const lotsAt = (x, z) => LOTG.get(Math.floor(x / 4) * 1000 + Math.floor(z / 4)) || [];
+const nearLot = (x, z, pad = 0) => { for (const l of lotsAt(x, z)) if (Math.hypot(l.x - x, l.z - z) < l.r + pad) return true; return false; };
+const lotAmount = (x, z) => { let m = 0; for (const l of lotsAt(x, z)) m = Math.max(m, 1 - smooth(l.r * 0.85, l.r * 1.25, Math.hypot(l.x - x, l.z - z))); return m; };
 //@@END_PLAN@@
 
+let BMAT = null;
+function flushBuildings() {
+  if (!BLD.pos.length) return;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(BLD.pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(BLD.nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(BLD.col, 3));
+  g.setAttribute('aBUv', new THREE.Float32BufferAttribute(BLD.uv, 2));
+  g.setAttribute('aBMat', new THREE.Float32BufferAttribute(BLD.mat, 4));
+  g.setAttribute('aTimber', new THREE.Float32BufferAttribute(BLD.tim, 3));
+  if (!BMAT) BMAT = (() => {
+  const mat = patch(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { building: true });
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, rr) => {
+    prev(sh, rr);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aBUv; attribute vec4 aBMat; attribute vec3 aTimber; varying vec2 vBUv; varying vec4 vBMat; varying vec3 vTimber;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBUv = aBUv; vBMat = aBMat; vTimber = aTimber;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vBUv; varying vec4 vBMat; varying vec3 vTimber;\nfloat bHas(float f, float b){ return mod(floor(f / b + 0.001), 2.0); }')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + GLSL_BUILDING);
+  };
+  return mat; })();
+  const m = new THREE.Mesh(g, BMAT);
+  m.castShadow = m.receiveShadow = true;
+  scene.add(m);
+  window.__buildingTris = (window.__buildingTris || 0) + BLD.pos.length / 9; for (const k in BLD) BLD[k] = [];
+}
 /* ---- building the farms and the church ---- */
 const houses = [];             // chimney tops, for the smoke
 {
@@ -216,11 +222,22 @@ const houses = [];             // chimney tops, for the smoke
   const TIMBERS = [lin(0x3e2618), lin(0x5a2418), lin(0x2e2620), lin(0x4a3020)];
   const ROOFS = [lin(0x8e4a34), lin(0x7c4632), lin(0x86553e), lin(0x5e463c), lin(0x965038)];
   const PLANK = [lin(0x6a5038), lin(0x5a4a3a), lin(0x7a6248)];
-  for (const lot of lots) {
+  const cellOf = (l) => Math.floor(l.x / 95) * 100 + Math.floor(l.z / 95), order = lots.slice().sort((p, q) => cellOf(p) - cellOf(q)); let cell = null;      // one mesh per part of the map, so parts out of view cost nothing
+  for (const lot of order) {
+    if (cell !== null && cellOf(lot) !== cell) flushBuildings(); cell = cellOf(lot);
     const r = (k) => hash2(Math.round(lot.seed * 9973) + k * 17, k * 31 + 7);
     const L = bFrame(lot.x, lot.z, 0, lot.yaw);         // lot frame in metres; +z faces the road
     const at = (lx, lz) => L(lx, 0, lz);
     const wall = WALLS[Math.floor(r(1) * WALLS.length)], timber = TIMBERS[Math.floor(r(2) * TIMBERS.length)], roof = ROOFS[Math.floor(r(3) * ROOFS.length)];
+    if (lot.L && lot.kind !== 'church') {              // a real building from the map: its own size and direction
+      const big = lot.kind === 'barn', shed = lot.kind === 'shed', half = r(5) < 0.3;
+      const h = gableBuilding({ x: lot.x, z: lot.z, yaw: lot.yaw, L: lot.L, B: lot.B, pitch: big ? 34 : shed ? 30 : 46 + r(10) * 8, over: shed ? 0.2 : 0.45, wall, timber, roof, chimney: !big && !shed,
+        storeys: big ? [{ h: 4.6, type: r(4) < 0.6 ? BT.PLANKS : BT.PLASTER, col: r(4) < 0.6 ? PLANK[Math.floor(r(6) * PLANK.length)] : wall, flagsLong: BF.GATE, flagsEnd: 0 }]
+          : shed ? [{ h: 2.3, type: BT.PLANKS, col: PLANK[Math.floor(r(6) * PLANK.length)], flagsLong: BF.DOOR }]
+          : [{ h: 2.9, type: BT.PLASTER, flagsLong: BF.WIN | BF.DOOR, flagsEnd: BF.WIN }, { h: 2.6, type: half ? BT.TIMBER : BT.PLASTER, flagsLong: BF.WIN | (r(7) < 0.5 ? BF.SHUT : 0), flagsEnd: BF.WIN }], gableType: big || shed ? BT.PLANKS : undefined });
+      if (h.chimTop && r(8) < 0.12) houses.push({ chimTop: h.chimTop });
+      continue;
+    }
     if (lot.kind === 'church') {
       const c = at(0, -1), yaw = lot.yaw + Math.PI / 2;
       const nave = gableBuilding({ x: c.x, z: c.z, yaw, L: 20, B: 10.5, storeys: [{ h: 7.5, type: BT.PLASTER, flagsLong: BF.WIN | BF.TALL, flagsEnd: BF.DOOR | BF.WIN | BF.TALL }], pitch: 52, wall: lin(0xeee8da), roof: lin(0x7a3626), timber });
@@ -258,24 +275,6 @@ const houses = [];             // chimney tops, for the smoke
     if (r(17) < 0.5) { const op = at(side * 11, -11); gableBuilding({ x: op.x, z: op.z, yaw: lot.yaw + 0.1, L: 1.3, B: 1.3, pitch: 40, over: 0.15, roof: lin(0x4a3e34), timber,
       storeys: [{ h: 2.0, type: BT.PLANKS, col: PLANK[0], flagsEnd: BF.DOOR }], gableType: BT.PLANKS }); }  // outhouse
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(BLD.pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(BLD.nor, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(BLD.col, 3));
-  g.setAttribute('aBUv', new THREE.Float32BufferAttribute(BLD.uv, 2));
-  g.setAttribute('aBMat', new THREE.Float32BufferAttribute(BLD.mat, 4));
-  g.setAttribute('aTimber', new THREE.Float32BufferAttribute(BLD.tim, 3));
-  const mat = patch(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { building: true });
-  const prev = mat.onBeforeCompile;
-  mat.onBeforeCompile = (sh, rr) => {
-    prev(sh, rr);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aBUv; attribute vec4 aBMat; attribute vec3 aTimber; varying vec2 vBUv; varying vec4 vBMat; varying vec3 vTimber;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBUv = aBUv; vBMat = aBMat; vTimber = aTimber;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vBUv; varying vec4 vBMat; varying vec3 vTimber;\nfloat bHas(float f, float b){ return mod(floor(f / b + 0.001), 2.0); }')
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + GLSL_BUILDING);
-  };
-  const m = new THREE.Mesh(g, mat);
-  m.castShadow = m.receiveShadow = true;
-  scene.add(m);
-  window.__buildingTris = BLD.pos.length / 9;
+  flushBuildings();
+  
 }

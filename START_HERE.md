@@ -169,3 +169,32 @@ Measured (software browser): about 720,000 triangles and 82 draw calls per frame
 ## Housekeeping
 - Living docs max three: START_HERE.md, ASSET_CREDITS.md (create at first asset), one plan.
 - claude/working-agreement.md is a draft from CWG3; archive once its useful rules are folded in.
+
+## Firefight stage (21 Dec)
+- Each unit is a platoon: `n` in TYPES = vehicles, `hp` = vehicles still running, each fires (`attack` in tools/game_rules.js). Return fire (`canReturn`), overwatch (`watchers`, `advance` headless, `drive` on the page), facing and side/rear armor (`aspect`, `faceEnemies`).
+- On the page: `v.mem` = running vehicles with their own places (`slotAt`, `pathAt`); `loseVehicle` leaves a burning wreck; `volley` + `doFire` play the exchange. Old wrecks are merged by `tickWrecks`.
+- Sound: tools/sound.js (`SND`), files in assets/snd/. Soldiers from neon/infantry_hi.js, close-up vehicles from vehicles_hi.js and vehicles_hi2.js.
+- Balance was redone in the pick-your-force stage (below).
+- neon/air.js is wired in since the pick-your-force stage (below).
+
+## Pick-your-force stage (live 21 Dec, backup/before-force)
+- 11 new units, attack helicopters, rockets, one-pass air strikes (`STRIKES`), prices and rosters in tools/game_rules.js; budgets come from `budgetOf`. New models: tools/new_vehicles.js, neon/air.js.
+- tools/force_screen.js: points screen, scouts' report, placement on the map, how-to card. The assembler inserts it at `//@@FORCE_SCREEN@@`. Saved force: localStorage `af-force2-<mission>`.
+- Ammo: Rest refills 3 near a truck, 2 without; units in HQ range get 1 per turn when no truck is left; new trucks arrive 3 turns after the last one is lost.
+- Soviet turn: battle camera for the first 3 fights and up to 3 more big ones, the rest play faster on the map (`cineLeft`, `extraLeft`, `quick`).
+- Balance, computer as US, 12 games each on normal: 67, 83, 67, 75, 92, 75%. Tank-heavy lists are still the strongest. `node tools/sim.mjs 12 all normal M1:6,INF:3,A10:1` tests a list.
+- Test links: `?m=1&d=normal` straight in, `&pick=1` force screen, `&place=1` placement, `&auto=1` computer plays.
+
+## Map maker stage (21-22 Dec)
+- Each battlefield is a set of files in data/maps/: <id>.json (rivers, streams, ponds, autobahn, rail, main and side roads, bridges, fords, marsh, towns, lots = buildings, border), <id>_h.bin (heights), <id>_f.bin (woods). Old valley = saale; new = rudolphstein.
+- New map: 1) tools/mapmaker/fetch_overture.py downloads the raw data, 2) add an entry to MAPS in tools/mapmaker/make_map.py (centre, towns, 1985 corrections, fords, marsh), run it, 3) python3 tools/assemble_bridge_page.py, look at it with ?map=<id>, 4) node tools/dump_terrain.cjs <id> (terrain for the balance test), 5) add a mission with map: '<id>' in MISSIONS (tools/game_rules.js) plus its forces in ROSTERS, and the line in data/maps/index.json (mission number: map).
+- One page load holds one map; picking a mission on another map in the menu reloads the page.
+- New ground rules (tools/game_rules.js stepCost, hit chances): ford = whole move, easier to hit; marsh = whole move for tracks, closed to wheels; stream costs extra off-road; autobahn faster than a road; hedgerow and railway bank = light cover and block some views. The Saale map has none of these, so missions 1-6 play as before.
+- The computer measures the real driving distance on new maps (goalDist), so it finds bridges and fords.
+- 1985 corrections at Rudolphstein: roads over the border river are cut, only the autobahn bridge stands. The two fords are our invention for the game, not surveyed. Buildings and woods are today's.
+
+## Richer look (22 Dec)
+- tools/visual/rich.py runs after tools/visual/edits.py (same rep(old, new) rules): thin objective outlines, stronger sun and cloud shadows, valley mist and its own morning light for mission 7, real soil on foxholes, 18,000 grass plants in a fixed 42-unit patch, brighter camouflage, broken-up river ripples, trees beyond the board, beech stands in the spruce, clearer sky, light sharpening of the picture.
+- Trim after John's phone test (21 Dec, "slowing a bit"): the grass patch size (uW) must stay constant. It used to grow with the zoom, which slid the plants across the ground. Zoom now only changes uShow (plants sink into the ground from distance 44 to 58). Also fewer beech stands, 5,000 instead of 9,000 candidate trees beyond the board (drawn in big groups), sharpening with two reads instead of four.
+- Triangles, first richer look to trimmed: close-up and mid views down 9 to 41%, whole-map view about the same.
+- Cost of the first richer look against the version before it: 2-65% more triangles depending on the view (worst: low views near the ground), about 5-20% more draw calls. The page still lowers tree detail and sharpness by itself when a phone falls under about 53 fps.

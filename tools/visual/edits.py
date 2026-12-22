@@ -137,8 +137,8 @@ rep("x.textAlign = 'center'; x.textBaseline = 'middle';\n    x.fillText(u.ty.sho
 rep("x.fillText(st.trim(), 199, 74);", "x.textAlign = 'left'; x.fillText(st.trim(), 134, 78);")
 rep("const bw = Math.max(1.5, Math.min(5, cam.dist * 0.034));", "const bw = Math.max(0.9, Math.min(4.2, cam.dist * 0.029));")
 # ---------- 9. camouflage painted per pixel with crisp edges, dust on the lower hull ----------
-rep("  const eps = 0.04;\n  const tmp = new THREE.Color();", "  const eps = 0.04;\n  const tmp = new THREE.Color(), aC = new Float32Array(pos.count); aC.fill(isTurret ? 0.25 : 0); geo.setAttribute('aCamo', new THREE.BufferAttribute(aC, 1));", 2)
-rep("        r = Math.min(1, tmp.r * lift);\n        g = Math.min(1, tmp.g * lift);\n        b = Math.min(1, tmp.b * lift);", "        r = g = b = Math.min(1, 0.93 * lift); aC[i] = (scheme === 'carc' ? 1 : 2) + (isTurret ? 0.25 : 0);", 2)
+rep("  const eps = 0.04;\n  const tmp = new THREE.Color();", "  const eps = 0.04;\n  const tmp = new THREE.Color(), aC = new Float32Array(pos.count); aC.fill(isTurret ? 0.25 : 0); geo.setAttribute('aCamo', new THREE.BufferAttribute(aC, 1));", 3)
+rep("        r = Math.min(1, tmp.r * lift);\n        g = Math.min(1, tmp.g * lift);\n        b = Math.min(1, tmp.b * lift);", "        r = g = b = Math.min(1, 0.93 * lift); aC[i] = (scheme === 'carc' ? 1 : 2) + (isTurret ? 0.25 : 0);", 3)
 rep("${opt.tuft ? 'uniform float uTuftFar;' : ''}`)", "${opt.tuft ? 'uniform float uTuftFar;' : ''}\n        ${opt.unit ? 'attribute float aCamo; varying float vCamo; varying vec3 vOP;' : ''}`)")
 rep("${opt.ground ? 'vKind = aKind;' : ''}", "${opt.ground ? 'vKind = aKind;' : ''}\n        ${opt.unit ? 'vCamo = aCamo; vOP = position;' : ''}")
 rep("${opt.wind ? 'varying float vTH;' : ''}\n        ${opt.wet ? 'varying", "${opt.unit ? 'varying float vCamo; varying vec3 vOP;' : ''}\n        ${opt.wind ? 'varying float vTH;' : ''}\n        ${opt.wet ? 'varying")
@@ -160,19 +160,15 @@ rep("window.__lt.setGrid(false);\nwindow.__lt.camera", open('tools/visual/battle
 rep("  U.uTime.value += dt;\n  applyLook();", "  const rawDt = dt; dt *= FXS.ts;\n  U.uTime.value += dt;\n  applyLook(); post.uniforms.uExposure.value *= 1 + 0.55 * FXS.flash;")
 rep("  updateCamera(dt);\n  gameTick(dt);", "  updateCamera(rawDt); battleCamera(); battleTick(dt, rawDt);\n  gameTick(dt);")
 rep("(window.__battle ? 0.85 : 0)", "FXS.dof")
-rep("dist: 24, yaw: battleYaw(a, b), pitchOff: 0.1 }", "dist: 17, yaw: clearYaw(a.x, a.z, 17, battleYaw(a, b), [0, 0.22, -0.22, 0.45, -0.45]), pitchOff: 0.0 }")
-rep("flyTo({ tx: b.x - ux * 3, tz: b.z - uz * 3, dist: 24, yaw: battleYaw(a, b), pitchOff: 0.14 }", "flyTo({ tx: b.x, tz: b.z, dist: 15, yaw: clearYaw(b.x, b.z, 15, battleYaw(a, b), [0.5, -0.5, 0.15, 0.9, -0.9, 1.4, -1.4, 2.1, -2.1]), pitchOff: 0.02 }")
+rep("dist: 24, yaw: battleYaw(a, b), pitchOff: 0.1 }", "dist: a.air ? 22 : 17, yaw: clearYaw(a.x, a.z, 17, battleYaw(a, b), [0, 0.22, -0.22, 0.45, -0.45]), pitchOff: clearYaw.up }")
+rep("flyTo({ tx: b.x - ux * 3, tz: b.z - uz * 3, dist: 24, yaw: battleYaw(a, b), pitchOff: 0.14 }", "const cy = clearYaw(b.x, b.z, 15, battleYaw(a, b), [0.5, -0.5, 0.15, 0.9, -0.9, 1.4, -1.4, 2.1, -2.1]);      // aim a little past the subject, so it sits low in the frame with its smoke above it\n  flyTo({ lift: b.air ? 3.2 : 0, tx: b.x - Math.cos(cy) * 3.2, tz: b.z - Math.sin(cy) * 3.2, dist: b.air ? 25 : 16, yaw: cy, pitchOff: 0.05 + clearYaw.up }")
 rep("  if (!cinema) return null;\n", "  if (!cinema) return null;\n  camGoal = null; FXS.cine = true; FXS.focus = a;      // stop the map camera from pulling the view back to the last unit that moved\n")
-rep("  if (save) { flyTo(save,", "  FXS.cine = false; if (save) { camGoal = null; flyTo(save,")
 rep("    v.sp.material.opacity = idle ? 0.5 : 1;", "    v.sp.material.opacity = FXS.cine ? 0 : idle ? 0.5 : 1;")
 rep("Math.abs(p.y) > 1.05 || S.look)", "Math.abs(p.y) > 1.05 || S.look || FXS.cine)")
 rep("  tickObjTags();\n  const bw", "  tickObjTags(); hlMesh.visible = !FXS.cine;\n  const bw")
 rep("const FADE_S = 0.7;", "const FADE_S = 0.3;")
-rep("  NFX.impact(pb, res.killed ? 'kill' : res.hit ? 'hit' : 'miss');", "  const pk = pb.clone(); if (save && res.killed) { const o = Math.hypot(camera.position.x - pb.x, camera.position.z - pb.z) || 1; pk.x += (camera.position.x - pb.x) / o * 2; pk.z += (camera.position.z - pb.z) / o * 2; }   // the fireball wraps the near side instead of slicing through the hull\n  NFX.impact(pk, res.killed ? 'kill' : res.hit ? 'hit' : 'miss'); onImpact(pb, res, b, !!save);")
-rep("  await wait(save ? 900 : 350);", "  await wait(save ? (res.killed ? 2600 : 900) : 350); FXS.dofGoal = 0;")
-rep("  v.wreck = true;\n", "  v.wreck = true; tossTurret(v);\n")
 rep("      else placeVis(v);\n", "      else placeVis(v);\n      if (v.path && v.group.visible) trackMark(v);\n")
-rep("placeVis(v); P.done(); }", "placeVis(v); trackMark(v); v.trkLast = null; P.done(); }")
+rep("if (!P.last) v.halt = true; placeVis(v); P.done(); }", "if (!P.last) v.halt = true; placeVis(v); trackMark(v); v.trkLast = null; P.done(); }")
 rep("const v = V(u); v.x = s.x; v.z = s.z; v.yaw = s.yaw;", "const v = V(u); trackUndo(v); v.x = s.x; v.z = s.z; v.yaw = s.yaw;")
 
 # ---------- 12. time of day and weather ----------
@@ -203,10 +199,10 @@ rep("const bermMat = patch(new THREE.MeshStandardMaterial({ color: 0x5b4a33, rou
 
 # ---------- 14. close-up vehicle models (neon/vehicles_hi.js) when the camera is near ----------
 rep("  const c = MODEL_CACHE.get(key);\n  const hull = new THREE.Mesh(c.hull, UMV);", """  const c = MODEL_CACHE.get(key);
-  if (c.hi === undefined) { c.hi = NEON_VEH_HI.buildModelGeoHi(THREE, Kit, type, side, PAL); for (const g of c.hi ? [c.hi.hull, c.hi.turret] : []) if (g && !g.attributes.aCamo) g.setAttribute('aCamo', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); }
+  if (c.hi === undefined) { c.hi = NEON_VEH_HI.buildModelGeoHi(THREE, Kit, type, side, PAL) || NEON_VEH_HI2.buildModelGeoHi2(THREE, Kit, type, side, PAL); for (const g of c.hi ? [c.hi.hull, c.hi.turret] : []) if (g && !g.attributes.aCamo) g.setAttribute('aCamo', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); }
   const hull = new THREE.Mesh(c.hull, UMV); hull.userData.lod = c;""")
-rep("    v.sp.scale.set(bw * 1.9,", """    const lod = v.hull.userData.lod;
-    if (lod && lod.hi) { const d = camera.position.distanceTo(v.group.position), near = d < (v.near ? 40 : 36); if (near !== !!v.near) { v.near = near; const s = near ? lod.hi : lod; v.hull.geometry = s.hull; if (v.turret) v.turret.geometry = s.turret; } }
+rep("    v.sp.scale.set(bw * 1.9,", """    const lod = v.mem[0] && v.mem[0].hull.userData.lod;
+    if (lod && lod.hi) { const d = camera.position.distanceTo(v.group.position), near = d < (v.near ? 32 : 29); if (near !== !!v.near) { v.near = near; const s = near ? lod.hi : lod; for (const m of v.mem) { m.hull.geometry = s.hull; if (m.turret) m.turret.geometry = s.turret; } } }
     v.sp.scale.set(bw * 1.9,""")
 
 # ---------- 15. burnt-out wrecks: soot, rust and ash instead of flat black ----------
@@ -230,7 +226,6 @@ rep("    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#includ
 rep("function camOnTarget(a, b, dur) {\n", "function camOnTarget(a, b, dur) {\n  FXS.focus = b;\n")
 
 # ---------- 17. battle camera always cuts to the target; fireballs melt into the ground instead of being sliced by it ----------
-rep("const far = Math.hypot(b.x - a.x, b.z - a.z) > 30; ", "const far = Math.hypot(b.x - a.x, b.z - a.z) > 6; ")
 rep("      varying float vAlpha;\n      void main() {\n        float sz = aParams.x;", "      varying float vAlpha; varying vec4 vWS;\n      void main() {\n        float sz = aParams.x;")
 rep("        gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);\n        // Atlas", "        vWS = vec4(worldPos, sz); gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);\n        // Atlas")
 rep("      varying float vAlpha;\n      void main() {\n        vec4 tex = texture2D(uMap, vUv);\n        float a = tex.a * vAlpha;", "      varying float vAlpha; varying vec4 vWS; uniform vec3 uGnd;\n      void main() {\n        vec4 tex = texture2D(uMap, vUv);\n        float a = tex.a * vAlpha;\n        if (vWS.w > 1.6 && distance(vWS.xz, uGnd.xz) < 14.0) a *= smoothstep(-0.1, 1.3, vWS.y - uGnd.y);")
@@ -238,11 +233,10 @@ rep("      uMap: { value: atlas },", "      uMap: { value: atlas }, uGnd: U.uGnd
 
 # ---------- 18. highlights are see-through in the middle with a firm edge; badges near the camera stay a normal size ----------
 rep("h.col[3] * (0.55 + 0.45 * edge)", "h.col[3] * (0.34 + 0.86 * Math.pow(edge, 4))")
-rep("    v.sp.scale.set(bw * 1.9, bw * 1.9 * 0.4375, 1); v.sp.position.y = 2.0 + bw * 0.55;", "    const bs = Math.min(bw, Math.max(0.5, camera.position.distanceTo(v.group.position) * 0.036));\n    v.sp.scale.set(bs * 1.9, bs * 1.9 * 0.4375, 1); v.sp.position.y = 2.0 + bs * 0.55;")
-rep("  v.berm.visible = dug;", "  v.berm.visible = dug && !(t && (t.kind === 'bridge' || t.kind === 'village'));      // on a bridge or between houses there is no earth to pile up; the badge still says DUG")
+rep("    v.sp.scale.set(bw * 1.9, bw * 1.9 * 0.4375, 1); v.sp.position.y = (v.air ? v.fly - v.group.position.y + 1.6 : 2.0) + bw * 0.55;", "    const bs = Math.min(bw, Math.max(0.5, camera.position.distanceTo(v.group.position) * 0.036));\n    v.sp.scale.set(bs * 1.9, bs * 1.9 * 0.4375, 1); v.sp.position.y = (v.air ? v.fly - v.group.position.y + 1.6 : 2.0) + bs * 0.55;")
+rep("  v.berm.visible = dug && v.group.visible;", "  v.berm.visible = dug && v.group.visible && !(t && (t.kind === 'bridge' || t.kind === 'village'));      // on a bridge or between houses there is no earth to pile up; the badge still says DUG")
 
 # ---------- 19. river: real ripples, mirrored banks, muddy edges ----------
 rep('      void main(){\n        vec2 p = vec2(vUv.x*1.4 - uTime*0.55, vUv.y*3.0);\n        float n1 = lt_noise(p*vec2(1.0, 2.2));\n        float n2 = lt_noise(p*vec2(2.7, 5.0) + vec2(-uTime*0.3, 3.0));\n        vec3 nrm = normalize(vec3((n1-0.5)*0.35 + (n2-0.5)*0.2, 1.0, (n2-0.5)*0.25));\n        vec3 v = normalize(vWPos - cameraPosition);\n        vec3 r = reflect(v, nrm);\n        float fres = 0.04 + 0.7*pow(1.0 - max(dot(-v, nrm), 0.0), 5.0);\n        vec3 skyC = mix(fogColAt(r), mix(uHorizon, uZenith, pow(max(r.y,0.0), 0.55)), smoothstep(0.0, 0.3, r.y));\n        vec3 deep = vec3(0.014, 0.034, 0.030);\n        vec3 c = mix(deep, skyC, 0.09 + fres*0.6);\n        c += uSunCol * pow(max(dot(r, uSunDir), 0.0), 220.0) * 2.5;\n        float streak = smoothstep(0.62, 0.9, lt_noise(vec2(vUv.x*3.0 - uTime*1.1, vUv.y*9.0)));\n        c += vec3(0.05) * streak * (1.0 - abs(vUv.y*2.0-1.0));\n        float edge = abs(vUv.y - 0.5);\n        vec3 shallow = vec3(0.055, 0.065, 0.040) + uSunCol * 0.03;\n        c = mix(c, shallow, smoothstep(0.22, 0.46, edge) * 0.75);\n        float foam = smoothstep(0.7, 0.85, lt_noise(vec2(vUv.x*6.0 - uTime*0.8, vUv.y*14.0))) * smoothstep(0.36, 0.47, edge);\n        c += vec3(0.16, 0.17, 0.16) * foam * 0.6;\n        gl_FragColor = vec4(applyFog(c * cloudShade(vWPos), vWPos), 1.0);\n      }`,\n', open('tools/visual/river.glsl').read())
-rep("X1 = WX1 - 1, HALF = 1.0, SEG", "X1 = WX1 - 1, HALF = 1.18, SEG")
 rep("  const m = new THREE.Mesh(g, mat);\n  m.receiveShadow = false;", "  mat.transparent = true; mat.depthWrite = false;\n  const m = new THREE.Mesh(g, mat); m.renderOrder = 0.5;\n  m.receiveShadow = false;")
-rep("    const d = riverDist(cxm, czm);\n", "    const d = riverDist(cxm, czm); if (d < 2.3 && cxm === x) pos[k * 3 + 1] = Math.min(h, waterY(x) - 0.12);      // keep the river bed under the water, so the shoreline is drawn by the water's soft edge and not by the coarse land mesh\n")
+rep("    const d = riverDist(cxm, czm);\n", "    const d = riverDist(cxm, czm); if (d < 2.3 && cxm === x) pos[k * 3 + 1] = Math.min(h, waterY(x, z) - 0.12);      // keep the river bed under the water, so the shoreline is drawn by the water's soft edge and not by the coarse land mesh\n")

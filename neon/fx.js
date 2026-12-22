@@ -265,8 +265,8 @@ function createParticleLayer(THREE, capacity, atlas, additive) {
     slot.vx = o.vx || 0; slot.vy = o.vy || 0; slot.vz = o.vz || 0;
     slot.age = 0;
     slot.life = Math.max(0.03, o.life || 1);
-    slot.s0 = o.s0 ?? 1;
-    slot.s1 = o.s1 ?? slot.s0 * 2;
+    slot.s0 = (o.s0 ?? 1) * FX_SCALE.v;
+    slot.s1 = (o.s1 ?? (o.s0 ?? 1) * 2) * FX_SCALE.v;
     const c0 = o.c0 ?? 0xffffff;
     const c1 = o.c1 ?? c0;
     slot.r0 = ((c0 >> 16) & 255) / 255;
@@ -358,6 +358,7 @@ function createProjectileLayer(THREE) {
   return mesh;
 }
 
+const FX_SCALE = { v: 1 };      // Claude: 0.6 for one vehicle of a platoon, 1 for big moments
 export function createFx({ THREE, scene, camera, height }) {
   const getH = typeof height === 'function' ? height : () => 0;
   const atlas = buildAtlasTexture(THREE);
@@ -1014,5 +1015,6 @@ export function createFx({ THREE, scene, camera, height }) {
     smokeScreen,
     update,
     stats,
+    setScale(k) { FX_SCALE.v = k; },
   };
 }

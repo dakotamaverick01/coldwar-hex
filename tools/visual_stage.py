@@ -12,5 +12,5 @@ def apply(page):
     """Runs tools/visual/edits.py (a plain list of rep(old, new) calls) over the assembled page."""
     global S
     S = page
-    exec(compile(open('tools/visual/edits.py').read(), 'tools/visual/edits.py', 'exec'), {'rep': rep})
+    for f in ('tools/visual/edits.py', 'tools/visual/rich.py'): exec(compile(open(f).read(), f, 'exec'), {'rep': rep})
     return S

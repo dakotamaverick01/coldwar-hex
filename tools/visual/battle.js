@@ -33,12 +33,13 @@ function crater(x, z, R, kind) {
   CRT.touch(q);
 }
 function trackMark(v) {          // two strips behind a moving vehicle
+  if (v.air || v.u.ty.foot) return;
   const L = v.trkLast, x = v.x, z = v.z;
   if (!L) { v.trkLast = { x, z, yaw: v.yaw, l: 0 }; v.trkFrom = TRK.n; return; }
   const d = Math.hypot(x - L.x, z - L.z); if (d < 0.8) return;
   if (d > 6) { v.trkLast = { x, z, yaw: v.yaw, l: 0 }; return; }
   if (riverDist(x, z) > 1.5) {
-    const onRoad = roadDistAt(x, z) < 0.5, half = 0.62, w = 0.20, str = onRoad ? 0.25 : v.u.ty.truck ? 0.45 : 0.85;
+    const onRoad = roadDistAt(x, z) < 0.5, half = 0.44, w = 0.13, str = onRoad ? 0.25 : v.u.ty.truck ? 0.45 : 0.85;
     for (const s of [-1, 1]) { const q = TRK.n++ % TRK.quads; let k = q * 4;
       for (const [px, pz, yaw, l] of [[L.x, L.z, L.yaw, L.l], [x, z, v.yaw, L.l + d]]) for (const e of [-1, 1]) { const o = s * half + e * w, ax = px - Math.sin(yaw) * o, az = pz + Math.cos(yaw) * o;
         TRK.P.setXYZ(k, ax, height(ax, az) + 0.07, az); TRK.T.setXY(k, e * 0.5 + 0.5, l); TRK.D.setXYZW(k, 0, str, 0, 0); k++; }
@@ -50,14 +51,14 @@ function trackUndo(v) { if (v.trkFrom === undefined) return; for (let n = v.trkF
 function onImpact(p, res, tgt, cine) {
   U.uGnd.value.set(p.x, height(p.x, p.z), p.z);
   const dry = riverDist(p.x, p.z) > 1.6;
-  if (res.killed) { if (dry) crater(p.x, p.z, 3.4, 2); FXS.shake = cine ? 0.55 : 0.2; FXS.flash = cine ? 1 : 0.12; if (cine) { FXS.slowUntil = performance.now() + 1250 / Math.min(2, spd()); FXS.dofGoal = 0.85; } }
+  if (res.killed) { if (dry) crater(p.x, p.z, 2.4, 2); FXS.shake = cine ? 0.55 : 0.2; FXS.flash = cine ? 1 : 0.12; if (cine) { FXS.slowUntil = performance.now() + 1250 / Math.min(2, spd()); FXS.dofGoal = 0.85; } }
   else if (!res.hit) { if (dry) crater(p.x, p.z, 1.5 + Math.random() * 0.5, 1); FXS.shake = 0.18; }
   else FXS.shake = 0.28;
 }
-const BLOWS = { T72: 1, T64: 1 };      // autoloader tanks carry their rounds under the crew: a hit often throws the turret clear
-function tossTurret(v) {
-  if (!BLOWS[v.u.type] || !v.turret || Math.random() > 0.65) return;
-  const a = Math.random() * Math.PI * 2, t = v.turret;
+const BLOWS = { T72: 1, T64: 1, T80: 1 };      // autoloader tanks carry their rounds under the crew: a hit often throws the turret clear
+function tossTurret(v, m) {
+  if (!BLOWS[v.u.type] || !m.turret || Math.random() > 0.65) return;
+  const a = Math.random() * Math.PI * 2, t = m.turret;
   FXS.tosses.push({ t, vx: Math.cos(a) * 1.7, vz: Math.sin(a) * 1.7, vy: 9.5, rx: (Math.random() - 0.5) * 7, rz: 3 + Math.random() * 3, yaw: 2 });
 }
 function battleTick(dt, rawDt) {
@@ -69,7 +70,7 @@ function battleTick(dt, rawDt) {
 const _cut = new THREE.Vector3();
 function battleCut(rawDt) {        // where the battle camera's subject sits on screen, for thinning the trees in front of it
   const f = FXS.focus; FXS.cut = (FXS.cut || 0) + ((FXS.cine && f ? 1 : 0) - (FXS.cut || 0)) * Math.min(1, rawDt * 7); const u = U.uCut.value; if (!f || FXS.cut < 0.02) { u.w = 0; return; }
-  camera.updateMatrixWorld(); _cut.set(f.x, height(f.x, f.z) + 0.9, f.z).applyMatrix4(camera.matrixWorldInverse); const d = -_cut.z; if (d < 1) { u.w = 0; return; }
+  camera.updateMatrixWorld(); _cut.set(f.x, standY(f.x, f.z) + 0.9, f.z).applyMatrix4(camera.matrixWorldInverse); const d = -_cut.z; if (d < 1) { u.w = 0; return; }
   _cut.applyMatrix4(camera.projectionMatrix); const s = renderer.getDrawingBufferSize(new THREE.Vector2());
   u.set((_cut.x * 0.5 + 0.5) * s.x, (_cut.y * 0.5 + 0.5) * s.y, d - 1.4, 3.1 * camera.projectionMatrix.elements[5] * s.y * 0.5 / d * FXS.cut);
 }
@@ -78,18 +79,18 @@ function battleCamera() { if (FXS.shake > 0.01) { const k = FXS.shake * Math.min
 /* pick the side with the clearest view: fewest trees, houses and hills between the camera and the subject */
 function clearYaw(tx, tz, dist, base, offs) {
   const others = [...vis.values()].filter((v) => v.group.visible && Math.hypot(v.x - tx, v.z - tz) > 1.5 && Math.hypot(v.x - tx, v.z - tz) < dist + 6);
-  const D = dist * cur.distMul, ph = Math.max(0.1, autoPitch(dist)), ty = height(tx, tz) + 0.9; let best = base, bs = 1e9;
-  for (const off of offs) {
-    const y = base + off, ux = Math.cos(y), uz = Math.sin(y); let s = Math.abs(off) * 0.8;
+  const D = dist * cur.distMul, ph = Math.max(0.1, autoPitch(dist)), ty = standY(tx, tz) + 0.9; let best = base, bs = 1e9; clearYaw.up = 0;
+  for (const up of [0, 0.2]) for (const off of offs) {      // in thick woods look down more steeply, over the treetops
+    const y = base + off, ux = Math.cos(y), uz = Math.sin(y); let s = Math.abs(off) * 0.8 + (up ? 2.5 : 0);
     const seen = new Set();
     for (let d = 1.6; d < D; d += 0.7) {
-      const x = tx + ux * d, z = tz + uz * d, ly = ty + Math.tan(ph) * d; if (height(x, z) + 0.2 > ly) s += 3;
+      const x = tx + ux * d, z = tz + uz * d, ly = ty + Math.tan(ph + up) * d; if (height(x, z) + 0.2 > ly) s += 3;
       for (const v of others) if (!seen.has(v) && Math.hypot(v.x - x, v.z - z) < 2.6 + d * 0.06 && ly < height(v.x, v.z) + 3) { seen.add(v); s += 5; }
       if (nearLot(x, z, 0.1) && ly < height(x, z) + 2.2) s += 2;
       const cx = Math.floor(x / LOD_CELL), cz = Math.floor(z / LOD_CELL);
       for (const r of lodBuckets.get(cx + ',' + cz) || []) if (!seen.has(r) && Math.hypot(r.x - x, r.z - z) < 0.9 && height(r.x, r.z) + 1.9 > ly) { seen.add(r); s += d < 5 ? 1.6 : 1; }
     }
-    if (s < bs) { bs = s; best = y; }
+    if (s < bs) { bs = s; best = y; clearYaw.up = up; }
   }
   return best;
 }

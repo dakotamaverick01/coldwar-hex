@@ -9,9 +9,10 @@ helpers = sl(563, 596)
 maketrees = sl(619, 635)
 roof = sl(643, 649)
 looks_post = sl(991, 1146)
-world = open('tools/build_bridge_page_world.js').read()
+import json as _j
+world = open('tools/build_bridge_page_world.js').read().replace('//@@MAP_OF@@', _j.dumps(_j.load(open('data/maps/index.json'))))      # which mission is fought on which map
 _bk = open('tools/world_buildings.js').read().split('//@@END_PLAN@@')
-scene = open('tools/build_bridge_page_scene.js').read().replace('//@@DETAIL_TREES@@', open('tools/world_trees_detail.js').read()).replace('//@@VILLAGE_PLAN@@', _bk[0]).replace('//@@BUILDINGS@@', _bk[1])
+scene = open('tools/build_bridge_page_scene.js').read().replace('//@@DETAIL_TREES@@', open('tools/world_trees_detail.js').read()).replace('//@@VILLAGE_PLAN@@', _bk[0]).replace('//@@BUILDINGS@@', _bk[1]).replace('//@@BRIDGES@@', open('tools/world_bridges.js').read())
 cam = open('tools/build_bridge_page_cam.js').read()
 _hx = open('tools/hex.js').read().replace('export const ', 'const ').replace('export function ', 'function ')
 hexjs = 'const HX = (() => {\n' + _hx + '\nreturn { HEX_W, ROW_DZ, BOARD, hexCenter, hexKey, pointToHex, neighbors, hexDistance, onBoard, boardHexes, hexesWithin, hexRing, line };\n})();\n'
@@ -21,13 +22,17 @@ def _neon(path, names):     # Neon's files are ES modules: wrap each so its help
     return '(() => {\n' + src + '\nreturn { ' + ', '.join(names) + ' };\n})()'
 neon = ('const NEON_VEH = ' + _neon('neon/vehicles.js', ['buildModelGeo']) + ';\n'
         + 'const NEON_VEH_HI = ' + _neon('neon/vehicles_hi.js', ['buildModelGeoHi']) + ';\n'
+        + 'const NEON_VEH_HI2 = ' + _neon('neon/vehicles_hi2.js', ['buildModelGeoHi2']) + ';\n'
+        + 'const NEON_INF_HI = ' + _neon('neon/infantry_hi.js', ['buildSoldierGeo']) + ';\n'
         + 'const NEON_PROPS = ' + _neon('neon/props.js', ['buildPropGeo']) + ';\n'
         + 'const NEON_FX = ' + _neon('neon/fx.js', ['createFx']) + ';\n'
         + 'const NEON_INF = ' + _neon('neon/infantry.js', ['buildSquadGeo']) + ';\n'
         + 'const NEON_NATO = ' + _neon('neon/nato.js', ['natoSymbol']) + ';\n'
+        + 'const NEON_AIR = ' + _neon('neon/air.js', ['buildAirGeo', 'buildRotorDisc']) + ';\n'
+        + 'const NEON_NATO_AIR = ' + _neon('neon/nato_air.js', ['airIcon']) + ';\n'
         + 'const NEON_MISSIONS = ' + _neon('neon/missions.js', ['NEON_MISSIONS']) + '.NEON_MISSIONS;\n'
         + 'const NEON_HUD_CSS = ' + _json.dumps(open('neon/hud.css').read()) + ';\n')
-units = neon + open('tools/game_rules.js').read() + '\n' + open('tools/build_bridge_page_units.js').read()
+units = neon + open('tools/game_rules.js').read() + '\n' + open('tools/sound.js').read() + '\n' + open('tools/new_vehicles.js').read() + '\n' + open('tools/build_bridge_page_units.js').read().replace('//@@FORCE_SCREEN@@', open('tools/force_screen.js').read())
 
 # ---- render section edits ----
 render = render.replace("new THREE.PerspectiveCamera(50, 1, 0.05, 420)", "new THREE.PerspectiveCamera(35, 1, 0.2, 1400)")

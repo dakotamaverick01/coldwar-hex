@@ -71,6 +71,21 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
   vec3 dirtC = vec3(0.26, 0.21, 0.145) * (0.85 + 0.3*n2) * (0.94 + 0.12*n3);
   base = mix(base, dirtC, max(roadM, sideM));
   base *= 1.0 - 0.28 * ruts;
+  // autobahn: two concrete carriageways, grass strip between, white edge lines; railway: dark ballast and two rails
+  float aD = rt.b * 2.0, aw = fwidth(aD);
+  if (rt.b < 0.99) {
+    vec3 conc = vec3(0.300, 0.292, 0.268) * (0.88 + 0.2*n2) * (0.95 + 0.1*n3);
+    conc *= 1.0 - 0.16 * smoothstep(0.02, 0.0, abs(abs(aD - 0.52) - 0.17)) ;
+    float cM = smoothstep(0.12, 0.15 + aw, aD) * (1.0 - smoothstep(0.90, 0.94 + aw, aD));
+    float lnA = (1.0 - smoothstep(0.012, 0.022 + aw, min(abs(aD - 0.19), abs(aD - 0.85)))) * 0.75;
+    base = mix(base, vec3(0.085, 0.125, 0.040) * (0.8 + 0.4*n2), 1.0 - smoothstep(1.1, 1.7, aD));
+    base = mix(base, mix(conc, vec3(0.62), lnA), cM);
+  }
+  float tD = rt.a * 2.0;
+  if (rt.a < 0.99) {
+    base = mix(base, vec3(0.115, 0.100, 0.088) * (0.75 + 0.5*n3), 1.0 - smoothstep(0.24, 0.34, tD));
+    base = mix(base, vec3(0.32, 0.27, 0.23), (1.0 - smoothstep(0.012, 0.022 + fwidth(tD), abs(tD - 0.065))) * 0.8);
+  }
   // fine grain, only up close where it can be seen without shimmer
   base *= 1.0 + ((n2 - 0.5)*0.14 + (n3 - 0.5)*0.12) * mix(0.35, 1.0, near);
   diffuseColor.rgb = base;

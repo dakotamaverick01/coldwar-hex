@@ -232,12 +232,12 @@ function makeFin(THREE, baseLead, baseTrail, baseY, tipLead, tipTrail, tipY, thi
 function addSideStar(K, x, y, zHalf, r, col) {
   for (const sgn of [1, -1]) {
     const z = sgn * (zHalf + 0.008);
-    // Compact 5-arm star built from 5 thin rotated boxes (low tri count, crisp silhouette)
-    for (let k = 0; k < 5; k++) {
-      const a = (k / 5) * Math.PI * 2 + Math.PI / 2;
-      const mx = x + Math.cos(a) * r * 0.42;
-      const my = y + Math.sin(a) * r * 0.42;
-      K.box(r * 0.88, r * 0.34, 0.010, col, mx, my, z, 0, 0, a);
+    // filled five-pointed star with a thin white edge
+    for (const [q, c, dz] of [[1.28, 0xe8e6dc, 0], [1, col, 0.006]]) {
+      const P = [0, 0, 0], ix = [];
+      for (let k = 0; k < 10; k++) { const a = Math.PI / 2 + k * Math.PI / 5, rr = r * q * (k % 2 ? 0.40 : 1); P.push(Math.cos(a) * rr, Math.sin(a) * rr, 0); ix.push(0, k + 1, (k + 1) % 10 + 1); }
+      const g = new K.THREE.BufferGeometry(); g.setAttribute('position', new K.THREE.BufferAttribute(new Float32Array(P), 3)); g.setIndex(ix); g.computeVertexNormals();
+      K.add(g, c, x, y, z + sgn * dz, 0, sgn > 0 ? 0 : Math.PI, 0);
     }
   }
 }
@@ -278,7 +278,7 @@ function applyAirPaintAndAO(THREE, geo, opts) {
   const { mode, baseHex, lightHex, isTurret, seed } = opts;
   const baseC = baseHex != null ? new THREE.Color(baseHex) : null;
   const lightC = lightHex != null ? new THREE.Color(lightHex) : null;
-  const eps = 0.045;
+  const eps = 0.003;      // exact paint only: the dark glass is close to the dark green
   const tmp = new THREE.Color();
 
   const euroCols = [
@@ -410,6 +410,7 @@ export function buildAirGeo(THREE, Kit, type, side, PAL) {
   const vp = { ...vBase, rubber: ap.rubber, radar: ap.radar, mark: ap.mark };
 
   const H = new Kit();
+  H.THREE = THREE;
   const Tt = new Kit();
   const R = new Kit();
   const L = new Kit();
@@ -428,8 +429,8 @@ export function buildAirGeo(THREE, Kit, type, side, PAL) {
       H.cyl(0.024, 0.024, 1.48, ap.darkSteel, 0.14, 0.024, sz, 0, 0, Math.PI / 2, 6);
       H.cyl(0.022, 0.022, 0.22, ap.darkSteel, 0.94, 0.08, sz, 0, 0, Math.PI / 2 - 0.55, 6); // upturned front toe
       // Front & rear angled struts up into belly
-      H.cyl(0.018, 0.018, 0.32, ap.darkSteel, 0.52, 0.15, sgn * 0.23, sgn * 0.65, 0, 0, 6);
-      H.cyl(0.018, 0.018, 0.32, ap.darkSteel, -0.34, 0.15, sgn * 0.23, sgn * 0.65, 0, 0, 6);
+      H.cyl(0.018, 0.018, 0.40, ap.darkSteel, 0.52, 0.19, sgn * 0.24, -sgn * 0.58, 0, 0, 6);
+      H.cyl(0.018, 0.018, 0.40, ap.darkSteel, -0.34, 0.19, sgn * 0.24, -sgn * 0.58, 0, 0, 6);
     }
 
     // Narrow Cobra fuselage lofted along X (70% scale: ~3.75 u overall length)
@@ -588,8 +589,9 @@ export function buildAirGeo(THREE, Kit, type, side, PAL) {
       { x: -1.40, y: 0.32, w: 0.44, h: 0.44 }, // aft fuselage
       { x: -0.25, y: 0.30, w: 0.56, h: 0.56 }, // mid fuselage
       { x:  0.95, y: 0.28, w: 0.54, h: 0.54 }, // cockpit fuselage (belly y ~ 0.01)
-      { x:  1.72, y: 0.25, w: 0.40, h: 0.42 }, // nose
-      { x:  2.22, y: 0.22, w: 0.14, h: 0.16 }, // nose tip
+      { x:  1.72, y: 0.27, w: 0.47, h: 0.48 }, // nose
+      { x:  2.08, y: 0.26, w: 0.37, h: 0.38 }, // blunt nose
+      { x:  2.22, y: 0.25, w: 0.20, h: 0.21 }, // rounded tip
     ], 10);
     H.add(fuse, ap.euroGreen1, 0, 0, 0);
 
@@ -703,8 +705,8 @@ export function buildAirGeo(THREE, Kit, type, side, PAL) {
     H.add(makeWedge(THREE, 0.72, 0.64, 1.18, 0.12, -0.30), vp.hull, 1.24, 0.67, 0);
     // Swim vane, headlights, rear ramp, exhaust, side floats (M163 amphibious float pods)
     H.box(0.06, 0.18, 1.12, vp.dark, 1.54, 0.62, 0, 0, 0, -0.55);
-    H.box(0.10, 0.08, 0.12, vp.light, 1.34, 0.88, 0.44);
-    H.box(0.10, 0.08, 0.12, vp.light, 1.34, 0.88, -0.44);
+    H.box(0.10, 0.08, 0.12, vp.light, 1.30, 0.80, 0.44);
+    H.box(0.10, 0.08, 0.12, vp.light, 1.30, 0.80, -0.44);
     H.box(0.06, 0.54, 0.82, vp.dark, -1.27, 0.66, 0);
     H.box(0.55, 0.04, 0.42, vp.dark, 0.52, 1.02, 0.30);
     H.cyl(0.04, 0.04, 0.65, vp.steel, 0.25, 1.04, 0.54, 0, 0, Math.PI / 2, 6);
@@ -732,11 +734,11 @@ export function buildAirGeo(THREE, Kit, type, side, PAL) {
       const offZ = Math.sin(a) * 0.042;
       const bx = 0.34 + (bLen * 0.5) * ce - offY * se;
       const by = 0.38 + (bLen * 0.5) * se + offY * ce;
-      Tt.cyl(0.013, 0.013, bLen, vp.steel, bx, by, offZ, 0, 0, Math.PI / 2 - elev, 5);
+      Tt.cyl(0.013, 0.013, bLen, vp.steel, bx, by, offZ, 0, 0, Math.PI / 2 + elev, 5);
     }
     // Barrel clamp rings
     for (const d of [0.35, 0.78]) {
-      Tt.cyl(0.060, 0.060, 0.045, vp.dark, 0.34 + d * ce, 0.38 + d * se, 0, 0, 0, Math.PI / 2 - elev, 8);
+      Tt.cyl(0.060, 0.060, 0.045, vp.dark, 0.34 + d * ce, 0.38 + d * se, 0, 0, 0, Math.PI / 2 + elev, 8);
     }
     // Small AN/VPS-2 range-only radar dish on right (+Z) side of turret
     Tt.box(0.10, 0.20, 0.10, vp.dark, 0.14, 0.44, 0.44);
@@ -754,8 +756,8 @@ export function buildAirGeo(THREE, Kit, type, side, PAL) {
     H.add(makeWedge(THREE, 0.84, 0.42, 1.24, 0.18, -0.33), vp.hull, 1.24, 0.54, 0);
     // Driver hatches & front vision blocks
     H.box(0.32, 0.06, 0.34, vp.dark, 0.92, 0.78, -0.26);
-    H.box(0.08, 0.08, 0.10, vp.light, 1.42, 0.68, 0.44);
-    H.box(0.08, 0.08, 0.10, vp.light, 1.42, 0.68, -0.44);
+    H.box(0.08, 0.08, 0.10, vp.light, 1.36, 0.63, 0.44);
+    H.box(0.08, 0.08, 0.10, vp.light, 1.36, 0.63, -0.44);
     // Rear engine deck & gas-turbine exhaust grilles
     H.box(0.76, 0.06, 1.02, vp.dark, -0.96, 0.80, 0);
     H.box(0.08, 0.34, 0.98, vp.dark, -1.36, 0.56, 0);
@@ -777,9 +779,9 @@ export function buildAirGeo(THREE, Kit, type, side, PAL) {
       const bx = 0.76 + (bLen * 0.5) * ce - oy * se;
       const by = 0.20 + (bLen * 0.5) * se + oy * ce;
       // Water-cooling jacket (thicker base) + slender muzzle half + flash hider
-      Tt.cyl(0.032, 0.036, bLen * 0.56, vp.dark, 0.76 + (bLen * 0.28) * ce - oy * se, 0.20 + (bLen * 0.28) * se + oy * ce, oz, 0, 0, Math.PI / 2 - elev, 6);
-      Tt.cyl(0.019, 0.022, bLen, vp.steel, bx, by, oz, 0, 0, Math.PI / 2 - elev, 6);
-      Tt.cyl(0.028, 0.020, 0.09, vp.steel, 0.76 + (bLen + 0.03) * ce - oy * se, 0.20 + (bLen + 0.03) * se + oy * ce, oz, 0, 0, Math.PI / 2 - elev, 6);
+      Tt.cyl(0.032, 0.036, bLen * 0.56, vp.dark, 0.76 + (bLen * 0.28) * ce - oy * se, 0.20 + (bLen * 0.28) * se + oy * ce, oz, 0, 0, Math.PI / 2 + elev, 6);
+      Tt.cyl(0.019, 0.022, bLen, vp.steel, bx, by, oz, 0, 0, Math.PI / 2 + elev, 6);
+      Tt.cyl(0.028, 0.020, 0.09, vp.steel, 0.76 + (bLen + 0.03) * ce - oy * se, 0.20 + (bLen + 0.03) * se + oy * ce, oz, 0, 0, Math.PI / 2 + elev, 6);
     }
 
     // Commander & gunner roof hatches
@@ -798,7 +800,7 @@ export function buildAirGeo(THREE, Kit, type, side, PAL) {
     Tt.cyl(0.018, 0.028, 0.22, vp.steel, -0.28, 0.88, 0, 0, 0, Math.PI / 2 - 0.22, 6);
 
     // Readable 3-digit bort number on turret sides + white air-rec stripe on hull roof
-    addBortNumber(Tt, '614', -0.06, 0.18, 0.68, vp.mark, 0.14, 0.08);
+    addBortNumber(Tt, '614', -0.06, 0.18, 0.73, vp.mark, 0.24, 0.14);
     H.box(0.11, 0.018, 0.66, vp.mark, 0.62, 0.79, 0);
   } else {
     return null;
