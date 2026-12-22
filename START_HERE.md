@@ -266,6 +266,14 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - Weight in a software test at the same views: start 1,290 ms before, about 1,180 now; mid zoom 1,800 and 1,660. Start-up is about 2 s longer in that test (9 to 11.5 s).
 - Rejected: a closed roof over the woods (hides units), crossed grass quads (look like stars).
 
+## New vehicles (22 Dec)
+- tools/vehicles/ holds all 23 ground vehicles: kit.js (the shape builder, 0.45 map units per metre before platoon scale), nato.js, soviet.js. The assembler inlines them before new_vehicles.js, which now only holds aircraft and foot teams. neon/vehicles*.js are no longer in the page.
+- Each type has a far model, built at start, and a near one (c.mkHi) built later from a queue (VEH.tick) or the moment the camera gets close. That took about 1 s off loading in the software test.
+- Weight: far 800 to 2,100 triangles, near 8,000 to 13,600. Keep to that; John's phone is at its limit. Same views old and new measured equal.
+- On the autobahn bridge two tanks stand abreast 1.1 apart. Wider, and the tilt probe misses the deck and the tanks lean over.
+- Sizes and details were built from knowledge, not checked against photographs (Commons refused the downloads).
+- assets/units/*.webp for the nine NATO vehicles are renders of these models. assets/menu and assets/campaign still show the old ones.
+
 ## Loading screen (22 Dec)
 - tools/visual/boot.js + boot.py (last step of the page build): all files download at once, the bar counts bytes (first 60%) and then building steps (`await BOOT.step(share)` between big blocks). It goes away after the first picture is drawn. A failed download is tried twice, then "Tap to try again".
 - A new file the page needs at start: add it to the list in boot.py, or it loads late and is not counted.

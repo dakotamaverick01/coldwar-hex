@@ -111,8 +111,6 @@ rep("x.textAlign = 'center'; x.textBaseline = 'middle';\n    x.fillText(u.ty.sho
 rep("x.fillText(st.trim(), 199, 74);", "x.textAlign = 'left'; x.fillText(st.trim(), 134, 78);")
 rep("const bw = Math.max(1.5, Math.min(5, cam.dist * 0.034));", "const bw = Math.max(0.9, Math.min(4.2, cam.dist * 0.029));")
 # ---------- 9. camouflage painted per pixel with crisp edges, dust on the lower hull ----------
-rep("  const eps = 0.04;\n  const tmp = new THREE.Color();", "  const eps = 0.04;\n  const tmp = new THREE.Color(), aC = new Float32Array(pos.count); aC.fill(isTurret ? 0.25 : 0); geo.setAttribute('aCamo', new THREE.BufferAttribute(aC, 1));", 3)
-rep("        r = Math.min(1, tmp.r * lift);\n        g = Math.min(1, tmp.g * lift);\n        b = Math.min(1, tmp.b * lift);", "        r = g = b = Math.min(1, 0.93 * lift); aC[i] = (scheme === 'carc' ? 1 : 2) + (isTurret ? 0.25 : 0);", 3)
 rep("${opt.tuft ? 'uniform float uTuftFar;' : ''}`)", "${opt.tuft ? 'uniform float uTuftFar;' : ''}\n        ${opt.unit ? 'attribute float aCamo; varying float vCamo; varying vec3 vOP;' : ''}`)")
 rep("${opt.ground ? 'vKind = aKind;' : ''}", "${opt.ground ? 'vKind = aKind;' : ''}\n        ${opt.unit ? 'vCamo = aCamo; vOP = position;' : ''}")
 rep("${opt.wind ? 'varying float vTH;' : ''}\n        ${opt.wet ? 'varying", "${opt.unit ? 'varying float vCamo; varying vec3 vOP;' : ''}\n        ${opt.wind ? 'varying float vTH;' : ''}\n        ${opt.wet ? 'varying")
@@ -171,10 +169,10 @@ rep("const bermMat = patch(new THREE.MeshStandardMaterial({ color: 0x5b4a33, rou
 
 # ---------- 14. close-up vehicle models (neon/vehicles_hi.js) when the camera is near ----------
 rep("  const c = MODEL_CACHE.get(key);\n  const hull = new THREE.Mesh(c.hull, UMV);", """  const c = MODEL_CACHE.get(key);
-  if (c.hi === undefined) { c.hi = NEON_VEH_HI.buildModelGeoHi(THREE, Kit, type, side, PAL) || NEON_VEH_HI2.buildModelGeoHi2(THREE, Kit, type, side, PAL); for (const g of c.hi ? [c.hi.hull, c.hi.turret] : []) if (g && !g.attributes.aCamo) g.setAttribute('aCamo', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); }
+  if (c.hi === undefined) c.hi = null;
   const hull = new THREE.Mesh(c.hull, UMV); hull.userData.lod = c;""")
 rep("    v.sp.scale.set(bw * 1.9,", """    const lod = v.mem[0] && v.mem[0].hull.userData.lod;
-    if (lod && lod.hi) { const d = camera.position.distanceTo(v.group.position), near = d < (v.near ? 32 : 29); if (near !== !!v.near) { v.near = near; const s = near ? lod.hi : lod; for (const m of v.mem) { m.hull.geometry = s.hull; if (m.turret) m.turret.geometry = s.turret; } } }
+    if (lod && (lod.hi || lod.mkHi)) { const d = camera.position.distanceTo(v.group.position), near = d < (v.near ? 32 : 29); if (near !== !!v.near) { v.near = near; if (near && !lod.hi) lod.mkHi(); const s = near ? lod.hi : lod; for (const m of v.mem) { m.hull.geometry = s.hull; if (m.turret) m.turret.geometry = s.turret; } } }
     v.sp.scale.set(bw * 1.9,""")
 
 # ---------- 15. burnt-out wrecks: soot, rust and ash instead of flat black ----------
