@@ -3,8 +3,8 @@
    Menu -> spend the points -> units stand in a suggested setup on the real map -> tap a unit, tap a hex -> Start.
    Only your own area is outlined; the Soviet setup stays hidden until the mission starts.
    ============================================================ */
-const SHOP = [['Tanks', ['M1', 'M60']], ['Scouts and missiles', ['M3', 'ITV']], ['Infantry', ['INF', 'DRAG']], ['Support', ['M106', 'M163', 'M35']], ['Air', ['AH1', 'A10']]];
-const NEW_UNITS = new Set(['DRAG', 'M163', 'AH1', 'A10']), CAP = 22, MAX_STRIKES = 2, shopR = makeRules(HX, TERR);
+const SHOP = [['Tanks', ['M1', 'M60', 'LEO']], ['Scouts and missiles', ['M3', 'ITV']], ['Infantry', ['INF', 'M2', 'DRAG']], ['Support', ['M106', 'M163', 'M35']], ['Air', ['AH1', 'A10']]];
+const NEW_UNITS = new Set(['M2', 'LEO']), CAP = 22, MAX_STRIKES = 2, shopR = makeRules(HX, TERR);
 const forceCss = document.createElement('style');
 forceCss.textContent = `
 #gForce { position:fixed; inset:0; z-index:60; overflow-y:auto; -webkit-overflow-scrolling:touch; background:#d3c69f; color:#181d14; font:15px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; touch-action:pan-y; }
@@ -44,7 +44,7 @@ function forceScreen(mId, diff) {
     const spent = list().reduce((s, t) => s + priceOf(shopR, t), 0), left = BUD - spent, n = list().filter((t) => !shopR.STRIKES[t]).length;
     q('.left').textContent = left; q('.n').textContent = `${n}/${CAP} units + HQ`; q('.bar i').style.width = 100 * spent / BUD + '%'; q('.st').disabled = !n;
     for (const id of ids) { const el = q(`[data-u="${id}"]`), k = c[id] || 0; el.classList.toggle('on', k > 0); el.querySelector('.ct b').textContent = k; el.querySelector('[data-d]').disabled = !k; el.querySelector('[data-a]').disabled = priceOf(shopR, id) > left || (shopR.STRIKES[id] ? k >= MAX_STRIKES : n >= CAP); el.querySelector('.more').style.display = open === id ? '' : 'none'; el.querySelector('.nm').setAttribute('aria-expanded', open === id); }
-    q('.warn').textContent = !c.INF && M.objectives.length ? 'No rifle platoon: you cannot capture objectives.' : foe.has('MI24') && !c.M163 ? (c.INF ? 'No Vulcan: only infantry can hit their helicopters.' : 'No Vulcan or infantry: nothing can hit their helicopters.') : !c.M35 ? 'No supply trucks: less ammo.' : !c.M3 ? 'No scouts: you will spot them late.' : '';
+    q('.warn').textContent = !c.INF && !c.M2 && M.objectives.length ? 'No rifle platoon: you cannot capture objectives.' : foe.has('MI24') && !c.M163 ? (c.INF || c.M2 ? 'No Vulcan: only infantry can hit their helicopters.' : 'No Vulcan or infantry: nothing can hit their helicopters.') : !c.M35 ? 'No supply trucks: less ammo.' : !c.M3 ? 'No scouts: you will spot them late.' : '';
   }
   wide.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; const { a, d, o, x } = b.dataset;

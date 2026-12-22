@@ -45,7 +45,7 @@ const TERR = new Map();
     on.forEach(([, t], i) => { const q = (i + 0.5) * b.len / on.length; t.px = b.a[0] + b.ux * q; t.pz = b.a[1] + b.uz * q; t.y = standY(t.px, t.pz); });
   }
   { // which bank a hex is on: everything you can reach from your own edge without crossing the river is yours
-    const q = hexes.filter((h) => h.r >= 19).map((h) => TERR.get(HXK(h.r, h.c))).filter((t) => t.kind !== 'river' && !t.fence); for (const t of q) t.bank = 'US';
+    const south = Math.max(...hexes.map((h) => h.r)), q = hexes.filter((h) => h.r >= south - 1).map((h) => TERR.get(HXK(h.r, h.c))).filter((t) => t.kind !== 'river' && !t.fence); for (const t of q) t.bank = 'US';
     while (q.length) { const t = q.pop(); for (const n of HX.neighbors(t.r, t.c)) { const m = TERR.get(HXK(n.r, n.c)); if (m && !m.bank && !m.river && !m.bridge && !m.fence) { m.bank = 'US'; q.push(m); } } }
   }
 }
@@ -534,6 +534,7 @@ function refreshHighlights() {
   if (S.look) { setHighlights(S.look); return; }
   if (!G) { setHighlights(list); return; }
   for (const o of G.objectives) for (const h of o.hexes) list.push({ r: h.r, c: h.c, col: OBJCOL[o.owner], ring: true });
+  list.push(...eventHexes());
   const u = S.sel;
   if (S.air) for (const e of seenUS) if (R.strikeOdds('US', e)) list.push({ r: e.r, c: e.c, col: S.airAim === e ? [1, 0.25, 0.15, 0.9] : [1, 0.55, 0.1, 0.6] });
   if (S.phase === 'place') { if (u) list.push(...coverView(u), { r: u.r, c: u.c, col: [0.9, 0.55, 0.05, 0.75] }); setHighlights(list); return; }
@@ -649,6 +650,7 @@ function hud() {
     const s = R.score(), tot = G.units.filter((u) => u.side === 'SU').length;
     gObj.innerHTML = `<div>Destroyed ${s.kills}/${tot}</div><div>Escaped ${G.escaped}</div>`;
   } else gObj.innerHTML = G.objectives.map((o) => `<div><i style="background:${o.owner === 'US' ? '#5fa6ff' : '#ff5a4d'}"></i>${o.name} · ${o.pts}</div>`).join('');
+  gObj.innerHTML += taskHud();
   gEnd.disabled = S.phase !== 'player' || S.busy;
   gUndo.style.display = S.undo && S.phase === 'player' && !S.busy ? 'block' : 'none';
   const nReady = G ? R.alive('US').filter((x) => !x.done).length : 0;
@@ -701,16 +703,18 @@ function banner(t, sub, ms = 1400) {
 /* ---- objective labels on the map ---- */
 let objTags = [];
 function makeObjTags() {
-  objTags = G.objectives.map((o) => {
-    const el = document.createElement('div'); el.className = 'objTag'; document.body.appendChild(el);
-    let x = 0, z = 0; for (const h of o.hexes) { const c = spotOf(h.r, h.c); x += c.x; z += c.z; }
-    x /= o.hexes.length; z /= o.hexes.length;
-    return { o, el, p: new THREE.Vector3(x, standY(x, z) + 1, z), key: '' };
-  });
+  objTags = G.objectives.map(objTagOf);
   for (const f of MAPJ.fords) {      // fords matter as much as bridges, so they get a sign too
     const el = document.createElement('div'); el.className = 'objTag'; el.textContent = 'Ford'; el.style.background = '#d8e6ea'; el.style.color = '#1d1a12'; document.body.appendChild(el);
     objTags.push({ o: { owner: null }, el, p: new THREE.Vector3(f.x, waterY(f.x, f.z) + 1, f.z), key: null });
   }
+}
+function newObjTag(o) { objTags.push(objTagOf(o)); }
+function objTagOf(o) {
+    const el = document.createElement('div'); el.className = 'objTag'; document.body.appendChild(el);
+    let x = 0, z = 0; for (const h of o.hexes) { const c = spotOf(h.r, h.c); x += c.x; z += c.z; }
+    x /= o.hexes.length; z /= o.hexes.length;
+    return { o, el, p: new THREE.Vector3(x, standY(x, z) + 1, z), key: '' };
 }
 function tickObjTags() {
   for (const t of objTags) {
@@ -1115,8 +1119,8 @@ function afterAction() { refreshHighlights(); hud(); if (G.over) finish(); }
 gEnd.addEventListener('click', () => { if (S.phase === 'player' && !S.busy) endPlayerTurn(); });
 async function endPlayerTurn() {
   S.phase = 'enemy'; cineLeft = 3; extraLeft = 3; S.undo = null; select(null); hud(); gFast.style.display = 'block'; gCine.style.display = 'none';
-  R.endSide();                                         // US -> SU
-  refreshSmokeVis();
+  const shells = R.endSide();                          // US -> SU: shells announced a turn ago land now
+  refreshSmokeVis(); if (shells.length) await playEvents(shells);
   if (G.over) return finish();
   banner('Soviet turn');
   await wait(900);
@@ -1131,6 +1135,7 @@ async function endPlayerTurn() {
   const arrivals = ev.filter((e) => e.kind === 'arrive' && e.u.side === 'SU').length;
   if (arrivals) SND.radio('wave'); else if (G.turn % 3 === 0) SND.radio('turn');
   banner(`Turn ${G.turn}`, arrivals ? 'Soviet reinforcements reported' : '');
+  if (ev.some((e) => e.kind !== 'arrive' && e.kind !== 'smokeGone')) { await wait(900); await playEvents(ev); }
   await sideStart('US');
   if (G.over) return finish();
   S.phase = 'player'; hud(); refreshHighlights();
@@ -1227,7 +1232,7 @@ function finish() {
   window.__result = Object.assign({ over: G.over, turn: G.turn, mission: G.mission.id, diff: G.diff }, s);
   const line = G.mission.type === 'destroy' ? `${s.kills} of ${G.units.filter((u) => u.side === 'SU').length} destroyed, ${s.escaped} escaped.` : `You hold ${s.held} of ${G.objectives.length} objectives.`;
   const m = modal(`<h2>${s.gradeName}</h2><p>${why} ${line}</p>
-    <table>${G.objectives.length ? `<tr><td>Objectives</td><td>+${s.objPts}</td></tr>` : ''}<tr><td>Units destroyed (${s.kills})</td><td>+${s.killPts}</td></tr>
+    <table>${G.objectives.length ? `<tr><td>Objectives</td><td>+${s.objPts}</td></tr>` : ''}${s.taskPts ? `<tr><td>Side objectives</td><td>+${s.taskPts}</td></tr>` : ''}<tr><td>Units destroyed (${s.kills})</td><td>+${s.killPts}</td></tr>
     <tr><td>Units surviving</td><td>+${s.alivePts}</td></tr><tr><td>Units lost (${s.lost})</td><td>−${s.lostPts}</td></tr>
     ${s.escPts ? `<tr><td>Enemy escaped (${s.escaped})</td><td>−${s.escPts}</td></tr>` : ''}
     <tr><td><b>Points</b></td><td>${s.total}</td></tr></table>${planHtml(enemyPlan())}
@@ -1244,7 +1249,7 @@ function startGame(mId, diff, placing, force) {
   setupMission(R, M, HX, diff, Math.random, force); if (campRun) CAMPAIGN.man(campRun, G); S.phase = placing && !AUTO ? 'place' : 'menu';
   for (const u of G.units) makeVis(u);
   for (const v of vis.values()) { placeVis(v); refreshBadge(v); }
-  makeObjTags();
+  makeObjTags(); startEvents();
   refreshFog(); refreshHighlights();
   const focus = M.type === 'capture' ? spotOf(8, -2) : M.type === 'destroy' ? spotOf(-2, 0) : spotOf(2, 0);
   flyTo({ tx: focus.x, tz: focus.z + 20, dist: 150, yaw: 1.75, pitchOff: 0 }, 1.2);
@@ -1257,6 +1262,7 @@ function startGame(mId, diff, placing, force) {
   startPlacing(M, go);
 }
 
+//@@EVENTS@@
 //@@FORCE_SCREEN@@
 //@@CAMPAIGN@@
 window.__lt.setGrid(false);

@@ -15,7 +15,7 @@ _bk = open('tools/world_buildings.js').read().split('//@@END_PLAN@@')
 scene = open('tools/build_bridge_page_scene.js').read().replace('//@@DETAIL_TREES@@', open('tools/world_trees_detail.js').read()).replace('//@@VILLAGE_PLAN@@', _bk[0]).replace('//@@BUILDINGS@@', _bk[1]).replace('//@@BRIDGES@@', open('tools/world_bridges.js').read())
 cam = open('tools/build_bridge_page_cam.js').read()
 _hx = open('tools/hex.js').read().replace('export const ', 'const ').replace('export function ', 'function ')
-hexjs = 'const HX = (() => {\n' + _hx + '\nreturn { HEX_W, ROW_DZ, BOARD, hexCenter, hexKey, pointToHex, neighbors, hexDistance, onBoard, boardHexes, hexesWithin, hexRing, line };\n})();\n'
+hexjs = 'const HX = (() => {\n' + _hx + '\nreturn { HEX_W, ROW_DZ, BOARD, hexCenter, hexKey, pointToHex, neighbors, hexDistance, onBoard, boardHexes, hexesWithin, hexRing, line };\n})();\nObject.assign(HX.BOARD, { hx: BOARD.hx, hz: BOARD.hz });      // small and big maps\n'
 import json as _json
 def _neon(path, names):     # Neon's files are ES modules: wrap each so its helpers can't clash with ours
     src = open(path).read().replace('export function ', 'function ').replace('export const ', 'const ')
@@ -34,7 +34,7 @@ neon = ('const NEON_VEH = ' + _neon('neon/vehicles.js', ['buildModelGeo']) + ';\
         + 'const NEON_HUD_CSS = ' + _json.dumps(open('neon/hud.css').read()) + ';\n')
 neon += ('const NEON_CAMP_ART = ' + _neon('neon/campaign_art.js', ['platoonArt', 'rankBadge', 'medal', 'stamp']) + ';\n'
         + 'const NEON_CAMP_TEXT = ' + _neon('neon/campaign_text.js', ['LEADERS', 'RADIO', 'CITATIONS']) + ';\n')
-units = neon + open('tools/order_of_battle.js').read() + '\n' + open('tools/commander.js').read() + '\n' + open('tools/game_rules.js').read() + '\n' + open('tools/campaign_rules.js').read() + '\n' + open('tools/sound.js').read() + '\n' + open('tools/new_vehicles.js').read() + '\n' + open('tools/build_bridge_page_units.js').read().replace('//@@FORCE_SCREEN@@', open('tools/force_screen.js').read()).replace('//@@CAMPAIGN@@', open('tools/campaign_screens.js').read())
+units = neon + open('tools/order_of_battle.js').read() + '\n' + open('tools/commander.js').read() + '\n' + open('tools/events.js').read() + '\n' + open('tools/game_rules.js').read() + '\n' + open('tools/campaign_rules.js').read() + '\n' + open('tools/sound.js').read() + '\n' + open('tools/new_vehicles.js').read() + '\n' + open('tools/build_bridge_page_units.js').read().replace('//@@EVENTS@@', open('tools/event_show.js').read()).replace('//@@FORCE_SCREEN@@', open('tools/force_screen.js').read()).replace('//@@CAMPAIGN@@', open('tools/campaign_screens.js').read())
 
 # ---- render section edits ----
 render = render.replace("new THREE.PerspectiveCamera(50, 1, 0.05, 420)", "new THREE.PerspectiveCamera(35, 1, 0.2, 1400)")
@@ -44,7 +44,7 @@ render = render.replace("uniform vec3 uTouch; uniform float uTouchAmt; uniform f
 render = render.replace("${opt.ground ? 'varying vec4 vKind; uniform float uSandy;' : ''}", "${opt.ground ? 'varying vec4 vKind; uniform float uSandy; uniform sampler2D uRoadTex;' : ''}")
 render = render.replace("if (uTouchAmt > 0.001) {", "if (uTouchAmt > 0.001 || uGridAll > 0.001) {")
 render = render.replace("float m = uTouchAmt * (1.0 - smoothstep(uHexW*1.3, uHexW*3.3, r));",
-  "float inB = step(abs(vWPos.x), 160.0) * step(abs(vWPos.z), 177.0);\n          float m = max(uTouchAmt * (1.0 - smoothstep(uHexW*1.3, uHexW*3.3, r)), uGridAll*0.45) * inB * (1.0 - 0.5*smoothstep(110.0, 230.0, distance(cameraPosition, vWPos)));\n          gl_FragColor.rgb *= mix(1.0, 0.8, uGridAll * (1.0 - inB));")
+  "float inB = step(abs(vWPos.x), ${BOARD.hx.toFixed(1)}) * step(abs(vWPos.z), ${BOARD.hz.toFixed(1)});\n          float m = max(uTouchAmt * (1.0 - smoothstep(uHexW*1.3, uHexW*3.3, r)), uGridAll*0.45) * inB * (1.0 - 0.5*smoothstep(110.0, 230.0, distance(cameraPosition, vWPos)));\n          gl_FragColor.rgb *= mix(1.0, 0.8, uGridAll * (1.0 - inB));")
 render = render.replace("sel * uTouchAmt;", "sel * uTouchAmt * inB;")
 # new ground detail: roads come from the baked texture
 a = render.index("  // roads and railway bed")

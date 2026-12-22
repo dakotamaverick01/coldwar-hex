@@ -7,6 +7,8 @@
    SU   8th Guards Army, Weimar: 79th Guards Tank Division (Jena), mostly T-64s with a few T-80s in the late 1980s;
         57th Guards Motor Rifle Division (Naumburg); 336th Helicopter Regiment (Nohra); 943rd Anti-Tank Battalion (Altenburg).
         T-72s did not serve with the Soviet army in East Germany. They came from Czechoslovakia: 15th Guards Tank Division, Milovice, had 282 in 1985 (CIA).
+   BW   Leopards: Panzerbataillon 104, Pfreimd, Panzerbrigade 12 (Amberg). Real since 1981; which Leopard it had in 1985 is not known to us, a Leopard 1 is drawn.
+        Bradleys: 1-15 Infantry of the 3rd Infantry Division is listed with M2s in the late 1980s; that it had them in the autumn of 1985 is our guess.
    DDR  T-55s: Panzerregiment 4 "August Bebel", Gotha, 4th Motor Rifle Division.
    Sources: en.wikipedia.org 8th Guards Combined Arms Army, 15th Guards Tank Division; de-academic.com 4. MSD (NVA).
    ============================================================ */
@@ -24,6 +26,8 @@ const OOB = (() => {
     M60: three(['B Company', 'C Company', 'D Company', 'A Company'], TANK),
     INF: three(['A Company', 'B Company', 'C Company', 'D Company'], RIFLE),
     ITV: three(['E Company'], RIFLE),
+    M2: three(['A Company', 'B Company', 'C Company'], '1st Battalion, 15th Infantry, 3rd Infantry Division'),
+    LEO: (i) => [`${i % 3 + 1}. Zug, ${2 + Math.floor(i / 3)}. Kompanie`, 'West German Panzerbataillon 104, Pfreimd'],
     DRAG: (i) => [`Dragons, ${['A', 'B', 'C', 'D'][i % 4]} Company`, RIFLE],
     M163: (i) => [`${th(i + 1)} Vulcan Section`, '2nd Armored Cavalry Regiment'],
     AH1: (i) => [`${th(i + 1)} Cobra Section`, '4th Squadron, 2nd Armored Cavalry'],
@@ -40,6 +44,7 @@ const OOB = (() => {
     BMP2: co(7, `247th Guards Motor Rifle Regiment, ${G79}`),
     BTR: co(1, '174th Guards Motor Rifle Regiment, 57th Guards Motor Rifle Division'),
     ATGM: sec('Missile Plt', '943rd Anti-Tank Battalion'),
+    VDV: co(1, '35th Guards Air Assault Brigade, Cottbus'),
     S2S1: sec('Howitzer Plt', `247th Guards Motor Rifle Regiment, ${G79}`),
     BM21: sec('Rocket Section', `Rocket Battalion, ${G79}`),
     ZSU: sec('Shilka Section', `247th Guards Motor Rifle Regiment, ${G79}`),
@@ -49,5 +54,7 @@ const OOB = (() => {
   };
   function name(type, side, i) { const f = (side === 'US' ? US : SU)[type]; return f ? f(i) : [type, '']; }
   function nameAll(units) { const n = {}; for (const u of units) { const k = u.side + u.type, i = n[k] = (n[k] ?? -1) + 1; [u.call, u.unit] = name(u.type, u.side, i); } }
-  return { name, nameAll };
+  /* platoons that arrive during a battle carry on the numbering */
+  function nameLate(all, late) { for (const u of late) { const i = all.filter((q) => q.side === u.side && q.type === u.type && q !== u && !late.includes(q)).length + late.filter((q) => q.type === u.type).indexOf(u); [u.call, u.unit] = name(u.type, u.side, i); } }
+  return { name, nameAll, nameLate };
 })();

@@ -40,6 +40,10 @@ function makeRules(HX, TERR, opts = {}) {
              tip: 'Long-range tank killer', good: 'Hits tanks at 20 hexes.', weak: 'Cannot fire after moving, or at an adjacent hex.' },
     INF:   { side: 'US', cls: 'inf',   label: 'Rifle platoon', n: 4, short: 'INF', body: 'm113', cost: 8, fast: false, arm: 0, at: 3, sa: 3, range: 4, acc: 0.70, fall: 0.40, sight: 10, ammo: 6, value: 8, inf: true, aa: 1.2, aaRange: 8, aaAcc: 0.22,
              tip: 'Captures objectives', good: 'The only US unit that can capture. Stingers against helicopters.', weak: 'Artillery. Open ground.' },
+    M2:    { side: 'US', cls: 'inf',   label: 'Bradley infantry', n: 4, short: 'M2', body: 'bradley', cost: 13, fast: true, arm: 1, at: 3.5, sa: 4, range: 8, acc: 0.74, fall: 0.42, sight: 12, ammo: 6, value: 12, inf: true, aa: 1.2, aaRange: 8, aaAcc: 0.22,
+             tip: 'Fast infantry with a cannon', good: 'Captures objectives. Twice the speed and range of a rifle platoon.', weak: 'Tanks. Costs more than a rifle platoon.' },
+    LEO:   { side: 'US', cls: 'tank',  label: 'West German Leopards', n: 3, short: 'LEO', body: 'leo1', cost: 12, fast: true, arm: 1.5, at: 4.5, sa: 3, range: 14, acc: 0.86, fall: 0.36, stab: 0.85, sight: 12, ammo: 6, value: 11,
+             tip: 'Fast, long gun, thin armor', good: 'Fast. Accurate at long range.', weak: 'Thin armor. Three tanks to a platoon.' },
     DRAG:  { side: 'US', cls: 'at',    label: 'Dragon teams', n: 3, short: 'DRG', body: 'm113', cost: 5, fast: false, arm: 0, at: 4.5, sa: 1, range: 8, min: 1, acc: 0.62, fall: 0.15, sight: 9, ammo: 3, value: 5, still: true, missile: true, foot: true, stealth: 0.6,
              tip: 'Cheap tank ambush', good: 'Hard to spot in cover. Kills tanks at short range.', weak: 'Slow, 3 missiles. Cannot fire after moving, cannot capture.' },
     M106:  { side: 'US', cls: 'arty',  label: 'M106 mortars', n: 2, short: 'MOR', body: 'm106', cost: 8, fast: false, arm: 1, at: 2, sa: 3, range: 30, min: 3, acc: 0.42, fall: 0.0, sight: 8, ammo: 4, value: 8, indirect: true, smoke: 2,
@@ -71,6 +75,8 @@ function makeRules(HX, TERR, opts = {}) {
              good: 'Captures ground. Swims rivers.', weak: 'Thin armor.' },
     BTR:   { side: 'SU', cls: 'inf',   label: 'BTR-60 infantry', n: 3, short: 'BTR', body: 'btr', fast: true, arm: 0, at: 2, sa: 2.5, range: 5, acc: 0.6, fall: 0.5, sight: 10, ammo: 6, value: 6, inf: true, swim: true, aa: 1, aaRange: 7, aaAcc: 0.18,
              good: 'Captures ground. Fast on roads.', weak: 'No armor.' },
+    VDV:   { side: 'SU', cls: 'inf',   label: 'Paratroopers', n: 4, short: 'PARA', body: 'bmp', fast: false, arm: 0, at: 3, sa: 3.5, range: 4, acc: 0.66, fall: 0.4, sight: 10, ammo: 5, value: 8, inf: true, foot: true, stealth: 0.75, aa: 1.2, aaRange: 7, aaAcc: 0.2,
+             good: 'Land behind your lines. Capture ground.', weak: 'On foot. Artillery, cannon, open ground.' },
     S2S1:  { side: 'SU', cls: 'arty',  label: '2S1 howitzers', n: 3, short: '2S1', body: 'gun', fast: false, arm: 1, at: 2, sa: 3, range: 40, min: 4, acc: 0.40, fall: 0.0, sight: 8, ammo: 4, value: 10, indirect: true, smoke: 2,
              good: 'Fires over hills. Lays smoke.', weak: 'Direct fire.' },
     BM21:  { side: 'SU', cls: 'arty',  label: 'BM-21 rocket trucks', n: 2, short: 'BM21', body: 'bm21', fast: true, arm: 0, at: 1.5, sa: 4, range: 45, min: 8, acc: 0.5, fall: 0.0, sight: 6, ammo: 2, value: 10, indirect: true, area: true,
@@ -166,13 +172,13 @@ function makeRules(HX, TERR, opts = {}) {
   /* ---- spotting: can this unit see that one? ---- */
   function spotRange(viewer, tgt) {
     const t = T(tgt.r, tgt.c);
-    let s = viewer.ty.sight;
+    let s = viewer.ty.sight * EV.see();
     if (covered(t) && !tgt.ty.air) s *= viewer.ty.thermal ? 0.6 : 0.45;
     if (tgt.dug) s *= 0.6;
     if (tgt.ty.stealth) s *= tgt.ty.stealth;
     if (tgt.firedTurn === G.turn) s = Math.max(s, viewer.ty.sight * 0.8);   // muzzle flash gives you away
     if (t.kind === 'river' && !tgt.ty.air) s = viewer.ty.sight;
-    return Math.max(1, s);
+    return Math.max(EV.see() < 1 ? 2 : 1, s);
   }
   function sees(viewer, tgt) {
     const d = dist(viewer, tgt);
@@ -361,7 +367,7 @@ function makeRules(HX, TERR, opts = {}) {
   }
   /* ---- air strikes: one-use planes. Anti-aircraft guns and shoulder-fired missiles near the target may drive them off ---- */
   function strikeOdds(side, tgt) {
-    const id = G.strikes[side][0]; if (!id || G.struck[side] === G.turn || G.over) return null;
+    const id = G.strikes[side][0]; if (!id || G.struck[side] === G.turn || G.over || G.sky === 'fog') return null;
     if (!tgt.alive || tgt.offboard || tgt.ty.air || !spotted(side).has(tgt)) return null;
     const y = STRIKES[id], t = T(tgt.r, tgt.c), why = [];
     let safe = 1; const flakBy = [];
@@ -495,7 +501,8 @@ function makeRules(HX, TERR, opts = {}) {
     const held = G.objectives.filter((o) => o.owner === 'US');
     const objPts = held.reduce((s, o) => s + o.pts, 0);
     const escPts = G.escaped * 15;
-    const total = objPts + killPts + alivePts - lostPts - escPts;
+    const taskPts = (G.tasks || []).filter((t) => t.state === 'done').reduce((s, t) => s + (t.pts || 0), 0);
+    const total = objPts + taskPts + killPts + alivePts - lostPts - escPts;
     let grade;
     if (G.mission && G.mission.type === 'destroy') {
       const suAll = G.units.filter((u) => u.side === 'SU').length, f = kills.length / suAll;
@@ -507,7 +514,7 @@ function makeRules(HX, TERR, opts = {}) {
     }
     if (alive('US').length === 0) grade = 0;
     if (grade > 0 && lost.length > usAll.length / 2) grade--;
-    return { total, objPts, killPts, alivePts, lostPts, escPts, escaped: G.escaped, held: held.length, kills: kills.length, lost: lost.length, grade, gradeName: GRADES[grade] };
+    return { total, taskPts, objPts, killPts, alivePts, lostPts, escPts, escaped: G.escaped, held: held.length, kills: kills.length, lost: lost.length, grade, gradeName: GRADES[grade] };
   }
   function checkOver() {
     if (G.over) return;
@@ -538,6 +545,7 @@ function makeRules(HX, TERR, opts = {}) {
     faceEnemies(G.side);
     updateObjectives();
     const ev = [];
+    if (G.side === 'US') EV.land(ev);
     if (G.side === 'SU') {
       G.turn++;
       for (const [k, until] of G.smoke) if (until < G.turn) { G.smoke.delete(k); ev.push({ kind: 'smokeGone', k }); }
@@ -545,6 +553,7 @@ function makeRules(HX, TERR, opts = {}) {
       for (const u of G.units) if (u.offboard && !u.escaped && u.arrive <= G.turn) {     // reinforcements enter at their edge hex (or the nearest free one)
         const spot = freeNear(u.r, u.c); if (spot) { u.r = spot.r; u.c = spot.c; u.offboard = false; ev.push({ kind: 'arrive', u }); }
       }
+      if (!G.over) EV.turn(ev);
       startSide('US');
     } else startSide('SU');
     checkOver();
@@ -673,6 +682,7 @@ function makeRules(HX, TERR, opts = {}) {
     v -= threatAt(u, h, kn) * AIW.exposure * (u.ty.value / 10) * careful;
     if (u.ty.cls === 'arty' || u.ty.hq) v -= kn.filter((k) => dist(k, h) <= 4).length * 6;
     if (role !== 'attack' && role !== 'run' && u.ty.cls !== 'arty') for (const k of kn) if (dist(k, h) <= reachOf(u, k.u) && los(h, k)) v += 1.5;
+    if (EV.danger(u.side, h)) v -= 14;
     if (G.smoke.has(K(h.r, h.c)) && role === 'attack') v += 2;
     return v;
   }
@@ -730,6 +740,7 @@ function makeRules(HX, TERR, opts = {}) {
   /* run one AI side-turn headless (for the node test); the page runs the same plan step by step with animation */
   function fallBacks(side) { return aiUnits(side).map(fallBackPlan).filter(Boolean); }
   function applyFallBack(fb) { moveUnit(fb.u, fb.r, fb.c); fb.u.done = true; fb.u.dug = false; }
+  const EV = makeEvents({ G, T, K, HX, dist, alive, known, addUnit, freeNear, takeLoss, shake, covered, checkOver, unitAt, all: () => TERR.values(), rnd: () => rnd() });
   const CO = makeCommander({ G, T, K, HX, dist, alive, known, goalDist, covered, rnd: () => rnd() });
   function command(side) { return side === 'SU' && !G.noPlan ? CO.think() : []; }     // the page calls this before the Soviet platoons move
   function aiTurnHeadless(side) {
@@ -752,7 +763,7 @@ function makeRules(HX, TERR, opts = {}) {
     }
   }
 
-  return { G, CLASSES, TYPES, STRIKES, strikeOdds, strike, strikePlan, reachOf, weapon, losU, popped, freeNear, inZone, place, begin, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
+  return { G, EV, WEATHER, CLASSES, TYPES, STRIKES, strikeOdds, strike, strikePlan, reachOf, weapon, losU, popped, freeNear, inZone, place, begin, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
     canSmoke, smokeTargetsOk, fireSmoke, addUnit, alive, unitAt, updateObjectives, score, startSide, endSide, planUnit, command, aiUnits, aiTurnHeadless, enemyOf, covered,
     groundLos, setRandom: (f) => { rnd = f; } };
 }
@@ -797,6 +808,7 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
   const { G, T } = R;
   G.mission = M; G.diff = diff; G.role = Object.assign({}, M.roles);
   const hexes = R_TERR_VALUES(R);
+  const top = Math.min(...hexes.map((t) => t.r)), bottom = Math.max(...hexes.map((t) => t.r));      // maps come in different sizes
   const span = hexes.filter((t) => t.kind === 'bridge').sort((a, b) => b.r - a.r), bridge = span[0];
   const village = hexes.filter((t) => t.kind === 'village' && t.r > 0);
   const mid = bridge || { r: 0, c: 0 }, track = M.track || [], trackAt = (t) => track.length ? Math.min(...track.slice(1).map((b, i) => { const a = track[i], n = 8; let d = 99; for (let k = 0; k <= n; k++) d = Math.min(d, Math.hypot(a[0] + (b[0] - a[0]) * k / n - t.r, a[1] + (b[1] - a[1]) * k / n - t.c)); return d; })) : 0;      // some maps have no bridge; track = the way a column takes, as [row, col] points
@@ -810,6 +822,7 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
   // an objective is a name from OBJ, or { name, hexes: [[r,c],...], pts } (missions 4-6); unknown or river hexes are dropped
   const objOf = (k) => k.town ? { name: k.name || k.town, pts: k.pts, hexes: hexes.filter((t) => t.town === k.town && t.kind === 'village').slice(0, k.max || 9) } : typeof k === 'string' ? OBJ[k] : { name: k.name, pts: k.pts, hexes: k.hexes.map(([r, c]) => T(r, c)).filter((t) => t && t.kind !== 'river') };
   G.objectives = M.objectives.map(objOf).filter((o) => o.hexes.length).map((o) => ({ name: o.name, hexes: o.hexes.map((t) => ({ r: t.r, c: t.c })), pts: o.pts, owner: M.owner }));
+  R.EV.setup(objOf); if (M.turns) G.maxTurn = M.turns;
   const used = new Set();
   const pick = (filter, score) => {
     const c = hexes.filter((t) => t.kind !== 'river' && !used.has(t.r + ',' + t.c) && filter(t));
@@ -817,11 +830,11 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
   };
   const near = (t, r0, c0) => -Math.hypot(t.r - r0, t.c - c0);
   const j = () => rand() * 0.3;
-  const B = M.focus ? { r: M.focus[0], c: M.focus[1] } : mid, ownBank = (t) => (M.map ? t.bank === 'US' && t.r >= (M.north ?? -99) && t.r <= 15 : t.r >= 2 && t.r <= 16);
+  const B = M.focus ? { r: M.focus[0], c: M.focus[1] } : mid, ownBank = (t) => (M.map ? t.bank === 'US' && t.r >= (M.north ?? -99) && t.r <= bottom - 5 : t.r >= 2 && t.r <= 16);
   let su = M.su.slice();
   if (diff === 'easy') su = su.slice(0, su.length - (M.easyDrop || 0));
   if (diff === 'hard') su = su.concat(M.hardAdd || []);
-  const edge = hexes.filter((t) => t.r <= -18 && t.kind !== 'river').sort((a, b) => Math.abs(a.c - (M.entry ?? 2)) - Math.abs(b.c - (M.entry ?? 2)));
+  const edge = hexes.filter((t) => t.r <= top + 2 && t.kind !== 'river').sort((a, b) => Math.abs(a.c - (M.entry ?? 2)) - Math.abs(b.c - (M.entry ?? 2)));
   let ei = 0;
   const edgeNext = () => edge[ei++ % edge.length];
 
@@ -861,7 +874,7 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
       R.addUnit(type, 'SU', t.r, t.c, { call: R.TYPES[type].short, dug: cls !== 'scout' && cls !== 'heli' });
     }
   } else if (M.type === 'destroy') {
-    const exitList = hexes.filter((t) => t.r >= 19);
+    const exitList = hexes.filter((t) => t.r >= bottom - 1);
     G.exitList = exitList.map((t) => ({ r: t.r, c: t.c }));
     G.exit = new Set(exitList.map((t) => t.r + ',' + t.c));
     const road = track.length ? hexes.filter((t) => !R.covered(t) && t.kind !== 'river' && trackAt(t) <= 1) : hexes.filter((t) => t.kind === 'road' || t.kind === 'bridge');

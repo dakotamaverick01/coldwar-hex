@@ -21,6 +21,11 @@ MAPS = {
     river_names=['Saale'], road_bridges=True, min_lot=65),
   # 1985: airfield open since 1968 (720 m of asphalt, lengthened later; the length in 1985 is not known to us, today's 1,480 m is drawn)
   'pirk': dict(name='Pirk, the Hof airfield', lon=11.8564, yards=True, lat=50.2880, vex=1.4, river_half=1.0, towns=['Pirk', 'Konradsreuth', 'Brand', 'Föhrenreuth', 'Wölbattendorf', 'Osseck', 'Martinsreuth'], runway=True, min_lot=65),
+  # a small board (25 rows): the Bundeswehr listening tower on the Grosser Kornberg, in service 1976 to 1994 (en.wikipedia.org, Grosser Kornberg)
+  'kornberg': dict(name='Großer Kornberg, the listening post', lon=12.0275, lat=50.1802, yards=True, vex=1.4, river_half=1.0, towns=['Schönwald', 'Niederlamitz', 'Spielberg', 'Vorsuchhütte'], board=(105, 122), mast=(12.0212, 50.1831), clear=(12.0212, 50.1831, 8),
+    open_land=True, felled=[(8, 22, 11), (-22, 50, 10), (46, 34, 12), (-62, 22, 10), (34, -62, 12), (-24, -78, 11), (70, 84, 14), (12, 92, 12), (-70, 82, 10), (76, -20, 10), (-84, -50, 11)]),      # the felled patches are ours, to open the forest up for the game
+  # a big board (49 rows): the Berlin autobahn passes the town on the west side
+  'muenchberg': dict(name='Münchberg, town on the autobahn', lon=11.7860, lat=50.1965, yards=True, vex=1.4, river_half=1.0, towns=['Münchberg', 'Straas', 'Poppenreuth', 'Mechlenreuth', 'Schlegel', 'Laubersreuth', 'Meierhof', 'Markersreuth', 'Weißdorf', 'Seulbitz', 'Sauerhof', 'Ahornis', 'Schödlas', 'Biengarten'], board=(190, 209), min_lot=75),
 }
 mid, raw = sys.argv[1], sys.argv[2].rstrip('/') + '/'; M = MAPS[mid]
 MPU, HX, HZ = 12.5, 215, 235
@@ -154,16 +159,16 @@ for r in load('building'):
         if pt.distance(auto_geo) < 2.6 or pt.distance(river_geo) < M['river_half'] + 0.8 or (m2 > 500 and new_zone.intersects(pt)) or m2 > 2500: continue
         kind = 'church' if r['class'] in ('church', 'chapel') and m2 > 90 else 'shed' if m2 < 65 else 'house' if m2 < 280 else 'barn'
         lots.append([rnd(cx), rnd(cz), rnd(math.atan2(-d[1], d[0]), 3), rnd(min(L, 60), 1), rnd(min(B, 22), 1), kind])
-lots = [l for l in lots if abs(l[0]) < 185 and abs(l[1]) < 205]      # nobody sees single houses further out
+BHX, BHZ = M.get('board', (160, 177)); lots = [l for l in lots if abs(l[0]) < max(185, BHX) and abs(l[1]) < max(205, BHZ)]      # nobody sees single houses further out
 print('buildings', len(lots), {k: sum(l[5] == k for l in lots) for k in ('church', 'house', 'barn', 'shed')})
 # dense towns: every built-up hex gets one open yard where a platoon can stand without parking inside a house (loses the fewest houses)
 yards = []
 if M.get('yards'):
     HR = 3.2; A = np.array([[l[0], l[1], math.hypot(l[3], l[4]) / 2 / MPU, l[3] * l[4] / 100, l[5] == 'church'] for l in lots]); gone = np.zeros(len(lots), bool)
-    for r in range(-20, 21):
-        for c in range(-16, 17):
+    for r in range(-25, 26):
+        for c in range(-20, 21):
             hx, hz = (c + (.5 if r % 2 else 0)) * 10, r * 8.660254
-            if abs(hx) >= 160: continue
+            if abs(hx) >= BHX or abs(hz) >= BHZ: continue
             near = np.hypot(A[:, 0] - hx, A[:, 1] - hz) < 12; inside = np.hypot(A[:, 0] - hx, A[:, 1] - hz) < 5.2
             if A[inside & ~gone, 3].sum() < 3: continue
             if M.get('runway') and field_zone.contains(Point(hx, hz)): continue
@@ -204,6 +209,13 @@ if M.get('border'):
         mainr, side = shut(mainr), shut(side)
     strip = fence.buffer(4.2 if gap > 5 else 2.6); inside = shapely.contains_xy(strip, fx, fz); f[inside] = 0
     side_ = LineString([(a, b) for a, b in b0.coords])
+# ---- a clearing with a tall mast or tower on it ----
+if M.get('clear'):
+    a, b = (M['clear'][0] - M['lon']) * mx / MPU, (M['lat'] - M['clear'][1]) * my / MPU; d = np.hypot(fx - a, fz - b); f *= np.clip((d - M['clear'][2]) / 3, 0, 1).reshape(f.shape)
+if M.get('open_land'):      # ski slope and meadows are open
+    ol = unary_union([p for r in load('land_use') if r['class'] in ('meadow', 'downhill', 'farmland') for p in polys(r['g'])] + [Point(9999, 9999)]).buffer(1.6); f[shapely.contains_xy(ol, fx, fz).reshape(f.shape)] = 0
+for a, b, q in M.get('felled', []): f *= np.clip((np.hypot((fx - a) * 0.8, fz - b) - q + 2.5 * np.sin(np.arctan2(fz - b, fx - a) * 3 + a)) / 2, 0, 1).reshape(f.shape)
+if M.get('mast'): a, b = (M['mast'][0] - M['lon']) * mx / MPU, (M['lat'] - M['mast'][1]) * my / MPU; lots = [l for l in lots if math.hypot(l[0] - a, l[1] - b) > 2.5] + [[rnd(a), rnd(b), 0.3, 12, 12, 'post']]
 # ---- the airfield ----
 runway, apron, taxi = [], [], []
 if M.get('runway'):
@@ -217,6 +229,6 @@ json.dump(dict(id=mid, name=M['name'], centre=[M['lon'], M['lat']], size=n, spac
     rivers=[dict(half=M['river_half'], pts=[[rnd(a), rnd(b), rnd(Y(c), 3)] for a, b, c in zip(*r)]) for r in RIV],
     streams=[pts(l) for l in streams], ponds=[[[rnd(a), rnd(b)] for a, b in p.exterior.coords] for p in ponds],
     autobahn=autoG, rail=railG, main=[pts(l) for l in mainr], side=[pts(l, 2.0) for l in side], bridges=bridges, fords=M.get('fords', []), marsh=M.get('marsh', []),
-    towns=towns, lots=lots, border=border, **(dict(wall=wall) if wall else {}), **(dict(yards=yards) if yards else {}), **(dict(runway=runway, apron=apron, taxi=taxi) if runway else {}), credit='Roads, water, buildings, borders: Overture Maps (c) OpenStreetMap contributors, ODbL. Woods: ESA WorldCover 2021, CC BY 4.0. Heights: AWS Terrain Tiles.'),
+    towns=towns, lots=lots, border=border, **(dict(board=list(M['board'])) if M.get('board') else {}), **(dict(wall=wall) if wall else {}), **(dict(yards=yards) if yards else {}), **(dict(runway=runway, apron=apron, taxi=taxi) if runway else {}), credit='Roads, water, buildings, borders: Overture Maps (c) OpenStreetMap contributors, ODbL. Woods: ESA WorldCover 2021, CC BY 4.0. Heights: AWS Terrain Tiles.'),
     open(f'data/maps/{mid}.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 print('heights', hm.min(), hm.max(), 'ref', refM, 'river pts', [len(r[0]) for r in RIV], 'streams', len(streams), 'ponds', len(ponds), 'main', len(mainr), 'side', len(side), 'rail', len(rail), 'border', len(border), 'woods', (f > .45).mean())
