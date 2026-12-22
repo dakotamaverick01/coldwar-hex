@@ -115,7 +115,7 @@ rep("/* Bridges, the border strip and signs, all placed from the map file. */", 
 rep("const ROOFS = [lin(0x8e4a34), lin(0x7c4632), lin(0x86553e), lin(0x5e463c), lin(0x965038)];", "const ROOFS = [lin(0xa9695a), lin(0x945f50), lin(0x9c7460), lin(0x6e5c50), lin(0xb0735c), lin(0x66676a), lin(0x8e5a4a)];")
 rep("smoothstep(0.55, 0.85, lt_noise(w * 0.7 + 3.0)) * 0.5);", "smoothstep(0.45, 0.80, lt_noise(w * 0.7 + 3.0)) * 0.6); c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))) * vec3(1.10, 1.0, 0.88), 0.22 + 0.3 * lt_noise(w * 0.35 + 11.0)); c *= 1.0 - 0.28 * smoothstep(0.5, 0.9, lt_noise(vec2(w.x * 2.4, w.y * 0.35)));")
 rep("h.col[3] * 0.26, 0]", "h.col[3] * 0.13, 0]")
-sub(r"(?<=horizon: \[0\.50, 0\.50, 0\.56\], )exposure: 1\.0", "exposure: 2.30")
+sub(r"(?<=horizon: \[0\.50, 0\.50, 0\.56\], )exposure: 1\.0", "exposure: 2.55")
 
 # ---------- 11. battle leftovers: burnt-out wrecks and shell holes made of real soil and soot; trees swap at once when the camera cuts ----------
 sub(r"    \{ vec3 gn = normalize\(cross\(dFdx\(vWPos\), dFdy\(vWPos\)\)\).*?diffuseColor\.rgb = burnt \* \(1\.1 \+ 6\.0 \* min\(lum, 0\.10\)\); \}`\);", """    { vec3 gn = normalize(cross(dFdx(vWPos), dFdy(vWPos))), bn = abs(gn); bn /= bn.x + bn.y + bn.z; vec3 q = vWPos * 0.8; float n1 = lt_noise(vWPos.xz * 1.7 + vWPos.y * 2.1), n2 = lt_noise(vWPos.xz * 6.0 - vWPos.y * 5.0), lum = min(dot(diffuseColor.rgb, vec3(0.33)), 0.9);
