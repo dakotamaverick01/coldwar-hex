@@ -4,7 +4,10 @@
    Regional notes: dark slate roofs (Schieferdach) and slate-hung gables (Schieferverkleidung)
    are widespread around Hof, Muenchberg, Oberkotzau and the Vogtland; exposed half-timber is rare. */
 
-export const KINDS = ['townhouse', 'farmhouse', 'settler', 'villa', 'block', 'inn', 'barn', 'shed'];
+export const KINDS = [
+  'townhouse', 'farmhouse', 'settler', 'villa', 'block', 'inn', 'barn', 'shed',
+  'church', 'station', 'works', 'townhall', 'school', 'fire', 'lpg',
+];
 
 export const SIZES = {
   townhouse: [13, 9],
@@ -15,6 +18,13 @@ export const SIZES = {
   inn: [16, 10.5],
   barn: [16, 9],
   shed: [7, 5],
+  church: [26, 12],
+  station: [20, 9.5],
+  works: [30, 14],
+  townhall: [18, 12],
+  school: [28, 11],
+  fire: [14, 9.5],
+  lpg: [36, 13],
 };
 
 // Material IDs 20..28 handled by PAINT below
@@ -112,7 +122,7 @@ function gableRoof(K, L, B, H, pitchDeg, ov, rMat, rCol, gMat, gCol, tim, gFlags
 }
 
 // Half-hipped roof / Krueppelwalmdach (14 tris): watertight lower gable + upper half-hip
-function halfHipRoof(K, L, B, H, pitchDeg, ov, rMat, rCol, gMat, gCol, tim, gFlags, maxRise = 6.2) {
+function halfHipRoof(K, L, B, H, pitchDeg, ov, rMat, rCol, gMat, gCol, tim, gFlags, maxRise = 6.2, ox = 0) {
   const { rise, effT, effCos } = roofRise(B, pitchDeg, maxRise);
   const Hr = H + rise, He = H - ov * effT;
   const hipFrac = 0.42; // upper 42% of gable is clipped into a half-hip
@@ -126,22 +136,22 @@ function halfHipRoof(K, L, B, H, pitchDeg, ov, rMat, rCol, gMat, gCol, tim, gFla
   // Two trapezoidal lower gables (4 tris) + two upper half-hip triangles (2 tris)
   for (const s of [1, -1]) {
     K.quad(
-      [s * L / 2, H, s * B / 2], [s * L / 2, H, -s * B / 2],
-      [s * L / 2, Hk, -s * wk], [s * L / 2, Hk, s * wk],
+      [ox + s * L / 2, H, s * B / 2], [ox + s * L / 2, H, -s * B / 2],
+      [ox + s * L / 2, Hk, -s * wk], [ox + s * L / 2, Hk, s * wk],
       [0, H], [B, H], [B * (0.5 + hipFrac * 0.5), Hk], [B * (0.5 - hipFrac * 0.5), Hk],
       gCol, [gMat, B, gFlags, H], tim
     );
     K.tri(
-      [s * xr, Hk, s * wk], [s * xr, Hk, -s * wk], [s * rx, Hr, 0],
+      [ox + s * xr, Hk, s * wk], [ox + s * xr, Hk, -s * wk], [ox + s * rx, Hr, 0],
       [0, 0], [wk * 2, 0], [wk, hipSl],
       rCol, [rMat, wk * 2, 0, 0], tim
     );
   }
   // Two main roof slopes split at y = Hk so eaves run full length [-xr..xr] and upper portion tapers to [-rx..rx] (8 tris)
-  K.quad([-xr, He, zr], [xr, He, zr], [xr, Hk, wk], [-xr, Hk, wk], [0, 0], [rl, 0], [rl, sl1], [0, sl1], rCol, [rMat, rl, 0, 0], tim);
-  K.quad([-xr, Hk, wk], [xr, Hk, wk], [rx, Hr, 0], [-rx, Hr, 0], [0, sl1], [rl, sl1], [rl - ridgeOff, sl1 + sl2], [ridgeOff, sl1 + sl2], rCol, [rMat, rl, 0, 0], tim);
-  K.quad([xr, He, -zr], [-xr, He, -zr], [-xr, Hk, -wk], [xr, Hk, -wk], [0, 0], [rl, 0], [rl, sl1], [0, sl1], rCol, [rMat, rl, 0, 0], tim);
-  K.quad([xr, Hk, -wk], [-xr, Hk, -wk], [-rx, Hr, 0], [rx, Hr, 0], [0, sl1], [rl, sl1], [rl - ridgeOff, sl1 + sl2], [ridgeOff, sl1 + sl2], rCol, [rMat, rl, 0, 0], tim);
+  K.quad([ox - xr, He, zr], [ox + xr, He, zr], [ox + xr, Hk, wk], [ox - xr, Hk, wk], [0, 0], [rl, 0], [rl, sl1], [0, sl1], rCol, [rMat, rl, 0, 0], tim);
+  K.quad([ox - xr, Hk, wk], [ox + xr, Hk, wk], [ox + rx, Hr, 0], [ox - rx, Hr, 0], [0, sl1], [rl, sl1], [rl - ridgeOff, sl1 + sl2], [ridgeOff, sl1 + sl2], rCol, [rMat, rl, 0, 0], tim);
+  K.quad([ox + xr, He, -zr], [ox - xr, He, -zr], [ox - xr, Hk, -wk], [ox + xr, Hk, -wk], [0, 0], [rl, 0], [rl, sl1], [0, sl1], rCol, [rMat, rl, 0, 0], tim);
+  K.quad([ox + xr, Hk, -wk], [ox - xr, Hk, -wk], [ox - rx, Hr, 0], [ox + rx, Hr, 0], [0, sl1], [rl, sl1], [rl - ridgeOff, sl1 + sl2], [ridgeOff, sl1 + sl2], rCol, [rMat, rl, 0, 0], tim);
   return { Hr, He, effT };
 }
 
@@ -202,6 +212,87 @@ function dormer(K, cx, yEave, zFace, w, h, d, rMat, rCol, wMat, wCol, tim, eastF
   K.tri([x1, yEave, zFace], [x1, yEave, zb], [x1, y1, zFace], [0, 0], [d, 0], [0, h], wCol, [wMat, d, eastFlag, 0], tim);
   K.tri([x0, yEave, zb], [x0, yEave, zFace], [x0, y1, zFace], [0, 0], [d, 0], [d, h], wCol, [wMat, d, eastFlag, 0], tim);
   K.quad([x0 - 0.12, y1 - 0.04, zFace + 0.16], [x1 + 0.12, y1 - 0.04, zFace + 0.16], [x1 + 0.12, y1 + 0.14, zb], [x0 - 0.12, y1 + 0.14, zb], [0, 0], [w + 0.24, 0], [w + 0.24, d + 0.2], [0, d + 0.2], rCol, [rMat, w + 0.24, 0, 0], tim);
+}
+
+// Tapered octagonal/polygonal ring between (y0, r0) and (y1, r1) centered at (cx, cz)
+function polyRing(K, cx, cz, n, y0, r0, y1, r1, mat, col, tim, fl = 0) {
+  const sl = Math.hypot(r1 - r0, y1 - y0);
+  for (let i = 0; i < n; i++) {
+    const a0 = (i / n) * Math.PI * 2 + Math.PI / n;
+    const a1 = ((i + 1) / n) * Math.PI * 2 + Math.PI / n;
+    const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+    const w0 = 2 * r0 * Math.sin(Math.PI / n);
+    if (r1 < 0.02) {
+      K.tri([cx + r0 * c0, y0, cz + r0 * s0], [cx + r0 * c1, y0, cz + r0 * s1], [cx, y1, cz], [0, 0], [w0, 0], [w0 * 0.5, sl], col, [mat, w0, fl, y0], tim);
+    } else {
+      K.quad([cx + r0 * c0, y0, cz + r0 * s0], [cx + r0 * c1, y0, cz + r0 * s1], [cx + r1 * c1, y1, cz + r1 * s1], [cx + r1 * c0, y1, cz + r1 * s0], [0, 0], [w0, 0], [w0, sl], [0, sl], col, [mat, w0, fl, y0], tim);
+    }
+  }
+}
+
+// Upper Franconian / Vogtland baroque curved church cap (Welsche Haube + lantern, ~88 tris)
+function baroqueTowerCap(K, cx, cz, y0, w, capH, rMat, rCol, tim) {
+  const r = w * 0.58;
+  // Lower flared bell -> bulbous dome -> narrow lantern with dark arches -> upper onion -> finial
+  const prof = [
+    [0.00, r * 1.05, rMat, rCol, 0],
+    [0.18, r * 1.18, rMat, rCol, 0],
+    [0.42, r * 0.44, rMat, rCol, 0],
+    [0.64, r * 0.42, M.STONE_CIVIC, K.lin(0x2d3236), F.GATE], // lantern
+    [0.82, r * 0.56, rMat, rCol, 0],
+    [1.00, 0.00, rMat, rCol, 0],
+  ];
+  for (let i = 0; i < prof.length - 1; i++) {
+    const [f0, r0, m, c, fl] = prof[i], [f1, r1] = prof[i + 1];
+    polyRing(K, cx, cz, 8, y0 + f0 * capH, r0, y0 + f1 * capH, r1, m, c, tim, fl);
+  }
+}
+
+// Steep octagonal pointed spire (Spitzhelm, ~24 tris)
+function pointedSpire(K, cx, cz, y0, w, spireH, rMat, rCol, tim) {
+  const r = w * 0.62;
+  polyRing(K, cx, cz, 8, y0, r, y0 + spireH * 0.14, r * 0.72, rMat, rCol, tim);
+  polyRing(K, cx, cz, 8, y0 + spireH * 0.14, r * 0.72, y0 + spireH, 0, rMat, rCol, tim);
+}
+
+// Tapered 4-sided brick factory chimney (Schornstein, 10 tris)
+function taperedChimney(K, cx, cz, y0, y1, w0, w1, col, tim) {
+  polyRing(K, cx, cz, 4, y0, w0 * 0.707, y1, w1 * 0.707, M.BRICK, col, tim);
+  const h = w1 * 0.5;
+  K.quad([cx - h, y1, cz + h], [cx + h, y1, cz + h], [cx + h, y1, cz - h], [cx - h, y1, cz - h], [0, 0], [w1, 0], [w1, w1], [0, w1], K.lin(0x22201e), [M.TRIM, w1, 0, 0], tim);
+}
+
+// Saw-tooth factory roof (Sheddach): n bays along x, steep northlight glass + shallow back slope (6 tris/bay)
+function sawtoothRoof(K, L, B, H, nBays, rMat, rCol, wallCol, tim, eastFlag) {
+  const bayL = L / nBays, rise = clamp(bayL * 0.34, 1.4, 2.6);
+  const glassCol = K.lin(0x2c3b44);
+  for (let i = 0; i < nBays; i++) {
+    const x0 = -L / 2 + i * bayL, x1 = x0 + bayL, xPeak = x0 + bayL * 0.22;
+    const slGlass = Math.hypot(xPeak - x0, rise), slBack = Math.hypot(x1 - xPeak, rise);
+    // Steep northlight glazed face
+    K.quad([x0, H, B / 2], [x0, H, -B / 2], [xPeak, H + rise, -B / 2], [xPeak, H + rise, B / 2], [0, 0], [B, 0], [B, slGlass], [0, slGlass], glassCol, [M.TRIM, B, 0, 0], tim);
+    // Shallow corrugated/slate back slope
+    K.quad([xPeak, H + rise, B / 2], [xPeak, H + rise, -B / 2], [x1, H, -B / 2], [x1, H, B / 2], [0, 0], [B, 0], [B, slBack], [0, slBack], rCol, [rMat, B, 0, 0], tim);
+    // Two triangular end gables
+    K.tri([x0, H, B / 2], [x1, H, B / 2], [xPeak, H + rise, B / 2], [0, H], [bayL, H], [bayL * 0.22, H + rise], wallCol, [M.BRICK, bayL, eastFlag, H], tim);
+    K.tri([x1, H, -B / 2], [x0, H, -B / 2], [xPeak, H + rise, -B / 2], [0, H], [bayL, H], [bayL * 0.78, H + rise], wallCol, [M.BRICK, bayL, eastFlag, H], tim);
+  }
+  return { Hr: H + rise, He: H };
+}
+
+// Cross-ridge gable roof (ridge runs along z, so gables face +z street/square and -z rear; 6 tris)
+function crossGableRoof(K, L, B, H, pitchDeg, ov, rMat, rCol, gMat, gCol, tim, gFlagsFront, gFlagsBack, maxRise = 6.2) {
+  const { rise, effT, effCos } = roofRise(L, pitchDeg, maxRise);
+  const Hr = H + rise, He = H - ov * effT;
+  const x = L / 2, z = B / 2, xr = x + ov, zr = z + ov;
+  const sl = (x + ov) / effCos, rl = 2 * zr;
+  // Front (+z) and back (-z) gable triangles
+  K.tri([-x, H, z], [x, H, z], [0, Hr, z], [0, H], [L, H], [L / 2, Hr], gCol, [gMat, L, gFlagsFront, H], tim);
+  K.tri([x, H, -z], [-x, H, -z], [0, Hr, -z], [0, H], [L, H], [L / 2, Hr], gCol, [gMat, L, gFlagsBack, H], tim);
+  // Left (-x) and right (+x) roof slopes
+  K.quad([xr, He, zr], [xr, He, -zr], [0, Hr, -zr], [0, Hr, zr], [0, 0], [rl, 0], [rl, sl], [0, sl], rCol, [rMat, rl, 0, 0], tim);
+  K.quad([-xr, He, -zr], [-xr, He, zr], [0, Hr, zr], [0, Hr, -zr], [0, 0], [rl, 0], [rl, sl], [0, sl], rCol, [rMat, rl, 0, 0], tim);
+  return { Hr, He, effT };
 }
 
 // Derive shared building layout parameters so buildShell and buildExtras stay 100% aligned
@@ -419,6 +510,161 @@ export function buildShell(K, o) {
     return;
   }
 
+  if (kind === 'church') {
+    // Upper Franconian / Vogtland parish church (20x10 up to 41x22 m): nave, apse, tower with curved baroque cap or pointed spire
+    const cWall = K.lin(east ? 0xa8a397 : pick([0xd4ccb9, 0xccc2aa, 0xc7bfb0], r(10)));
+    const capCol = K.lin(r(12) < 0.6 ? 0x353a42 : 0x465c52); // dark slate or aged copper patina
+    const naveRMat = r(13) < 0.55 ? M.SLATE : M.TILE;
+    const naveRCol = naveRMat === M.SLATE ? P.slate : P.roof;
+    const tw = clamp(B * 0.44, 4.4, 7.6);
+    const apseD = clamp(L * 0.14, 2.5, 4.8);
+    const naveL = Math.max(8, L - tw - apseD * 0.5);
+    const naveH = clamp(6.6 + B * 0.18, 7.2, 10.2);
+    const naveCx = -L / 2 + tw + naveL / 2;
+    // Nave walls & roof (14 tris)
+    K.walls(naveL, B, -2, naveH, M.STONE_CIVIC, F.WIN | F.TALL | P.eastFlag, F.DOOR | P.eastFlag, cWall, P.tim, 0.7, naveCx, 0);
+    const rf = gableRoof(K, naveL, B, naveH, 48, 0.4, naveRMat, naveRCol, M.STONE_CIVIC, cWall, P.tim, P.eastFlag, naveCx, 0, 7.5);
+    // Polygonal choir apse on +x end (9 tris)
+    const ax0 = naveCx + naveL / 2, ax1 = ax0 + apseD, aw = B * 0.38, aw2 = aw * 0.55, aH = naveH - 0.6;
+    K.quad([ax0, -2, aw], [ax1, -2, aw2], [ax1, aH, aw2], [ax0, aH, aw], [0, -2], [apseD, -2], [apseD, aH], [0, aH], cWall, [M.STONE_CIVIC, apseD, F.WIN | F.TALL | P.eastFlag, 0.7], P.tim);
+    K.quad([ax1, -2, aw2], [ax1, -2, -aw2], [ax1, aH, -aw2], [ax1, aH, aw2], [0, -2], [aw2 * 2, -2], [aw2 * 2, aH], [0, aH], cWall, [M.STONE_CIVIC, aw2 * 2, F.WIN | F.TALL | P.eastFlag, 0.7], P.tim);
+    K.quad([ax1, -2, -aw2], [ax0, -2, -aw], [ax0, aH, -aw], [ax1, aH, -aw2], [0, -2], [apseD, -2], [apseD, aH], [0, aH], cWall, [M.STONE_CIVIC, apseD, F.WIN | F.TALL | P.eastFlag, 0.7], P.tim);
+    const aPeak = [ax0, rf.Hr - 1.2, 0];
+    K.tri([ax0, aH, aw + 0.25], [ax1 + 0.2, aH, aw2 + 0.2], aPeak, [0, 0], [apseD, 0], [apseD * 0.5, 4], naveRCol, [naveRMat, apseD, 0, 0], P.tim);
+    K.tri([ax1 + 0.2, aH, aw2 + 0.2], [ax1 + 0.2, aH, -aw2 - 0.2], aPeak, [0, 0], [aw2 * 2, 0], [aw2, 4], naveRCol, [naveRMat, aw2 * 2, 0, 0], P.tim);
+    K.tri([ax1 + 0.2, aH, -aw2 - 0.2], [ax0, aH, -aw - 0.25], aPeak, [0, 0], [apseD, 0], [apseD * 0.5, 4], naveRCol, [naveRMat, apseD, 0, 0], P.tim);
+    // West tower shaft with belfry louvers & clock face (8 tris)
+    const tx = -L / 2 + tw / 2;
+    const towerH = rf.Hr + clamp(5.5 + B * 0.28, 6.0, 10.5);
+    K.walls(tw, tw, -2, towerH, M.STONE_CIVIC, F.GATE | F.STAIR | P.eastFlag, F.GATE | F.STAIR | P.eastFlag, cWall, P.tim, towerH - 5.2, tx, 0);
+    // Tower top depends on r: baroque Welsche Haube (~88 tris) or pointed Spitzhelm (~24 tris)
+    if (r(11) < 0.52) baroqueTowerCap(K, tx, 0, towerH, tw, clamp(tw * 1.95, 9.5, 14.5), M.SLATE, capCol, P.tim);
+    else pointedSpire(K, tx, 0, towerH, tw, clamp(tw * 2.25, 11.0, 16.5), M.SLATE, capCol, P.tim);
+    return;
+  }
+
+  if (kind === 'station') {
+    // Small Upper Franconian / Vogtland brick or plaster railway station (Bahnhof) + freight wing + trackside canopy
+    const useBrick = r(10) < 0.58;
+    const wMat = useBrick ? M.BRICK : M.PLASTER;
+    const wCol = useBrick ? P.brick : P.wall;
+    const mainL = L * 0.64, wingL = L - mainL;
+    const mainCx = -L / 2 + mainL / 2, wingCx = L / 2 - wingL / 2;
+    const mainH = 6.6, wingH = 4.0;
+    K.walls(mainL, B, -2, mainH, wMat, F.WIN | F.TALL | F.TRIM | F.DOOR | P.eastFlag, F.WIN | F.TALL | P.eastFlag, wCol, P.tim, 0.55, mainCx, 0);
+    const rf = r(11) < 0.55
+      ? halfHipRoof(K, mainL, B, mainH, 40, 0.5, P.roofMat, P.roof, wMat, wCol, P.tim, P.eastFlag, 4.8, mainCx)
+      : gableRoof(K, mainL, B, mainH, 38, 0.5, P.roofMat, P.roof, wMat, wCol, P.tim, P.eastFlag, mainCx, 0, 4.6);
+    if (wingL > 2.5) {
+      K.walls(wingL, B * 0.86, -2, wingH, wMat, F.GATE | F.WIN | P.eastFlag, F.GATE | P.eastFlag, wCol, P.tim, 0.55, wingCx, 0);
+      gableRoof(K, wingL, B * 0.86, wingH, 30, 0.4, P.roofMat, P.roof, wMat, wCol, P.tim, P.eastFlag, wingCx, 0, 2.8);
+    }
+    // Trackside (-z) and street (+z) platform canopy overhang (2 tris)
+    const canD = clamp(B * 0.25, 1.8, 2.8), cy = 3.25;
+    K.quad([mainCx - mainL / 2, cy - 0.35, -B / 2 - canD], [mainCx + mainL / 2, cy - 0.35, -B / 2 - canD], [mainCx + mainL / 2, cy, -B / 2], [mainCx - mainL / 2, cy, -B / 2], [0, 0], [mainL, 0], [mainL, canD], [0, canD], P.metal, [M.SHEET, mainL, 0, 0], P.tim);
+    K.box(mainCx + mainL * 0.2, mainH, -B * 0.12, 0.7, rf.Hr + 0.9 - mainH, 0.7, M.BRICK, P.brick, P.tim);
+    return;
+  }
+
+  if (kind === 'works') {
+    // Hof / Muenchberg textile mill or workshop: brick, big multi-pane windows, saw-tooth or shallow roof, tall chimney
+    const H = clamp(5.2 + (r(10) > 0.5 ? 2.4 : 0), 5.2, 8.0);
+    const wCol = K.lin(east ? 0x62433a : pick([0x7c4435, 0x703e32, 0x844b3a], r(10)));
+    K.walls(L, B, -2, H, M.BRICK, F.WIN | F.TALL | F.GATE | P.eastFlag, F.WIN | F.TALL | P.eastFlag, wCol, P.tim, 0.5);
+    let Hr = H + 2.0;
+    if (r(11) < 0.58 && L >= 14) {
+      const nBays = clamp(Math.round(L / 7.5), 2, 5);
+      const rf = sawtoothRoof(K, L, B, H, nBays, M.SHEET, P.sheet, wCol, P.tim, P.eastFlag);
+      Hr = rf.Hr;
+    } else {
+      const rf = gableRoof(K, L, B, H, 16, 0.35, M.SHEET, P.sheet, M.BRICK, wCol, P.tim, P.eastFlag, 0, 0, 3.0);
+      Hr = rf.Hr;
+      // Raised clerestory skylight monitor along ridge (10 tris)
+      K.box(0, Hr - 0.2, 0, L * 0.62, 1.1, clamp(B * 0.24, 2.0, 3.4), M.TRIM, K.lin(0x3a4850), P.tim);
+    }
+    // Tall tapered brick factory chimney on ~65% of works
+    if (r(12) < 0.65) {
+      const chH = clamp(15 + L * 0.22, 15, 23);
+      taperedChimney(K, -L * 0.34, -B * 0.28, 0, chH, 2.0, 1.05, wCol, P.tim);
+    }
+    return;
+  }
+
+  if (kind === 'townhall') {
+    // Rathaus: gable facing the square (+z), clock on front gable, roof ridge turret (Dachreiter)
+    const thCol = K.lin(east ? 0x9f998d : pick([0xd4c29a, 0xcab08d, 0xc9c1b0], r(10)));
+    const H = 6.8 + (L > 20 ? 2.8 : 0);
+    K.walls(L, B, -2, H, M.PLASTER, F.WIN | F.TALL | F.TRIM | F.DOOR | P.eastFlag, F.WIN | F.TALL | F.TRIM | P.eastFlag, thCol, P.tim, 0.65);
+    // Ridge along z so the main gable faces +z (the market square) with a civic clock face
+    const rf = crossGableRoof(K, L, B, H, 45, 0.45, P.roofMat, P.roof, M.STONE_CIVIC, thCol, P.tim, F.STAIR | P.eastFlag, P.eastFlag, 6.2);
+    // Projecting front civic stone balcony / portal hood on +z (10 tris)
+    const bw = clamp(L * 0.28, 3.2, 5.2);
+    K.box(0, 3.35, B / 2 + 0.55, bw, 0.45, 1.1, M.TRIM, P.stone, P.tim);
+    // Roof ridge turret (Dachreiter: square shaft + 8-sided bell cupola, 32 tris)
+    const turW = clamp(L * 0.14, 1.9, 2.8), turH = 3.2;
+    K.walls(turW, turW, rf.Hr - 0.8, rf.Hr + turH, M.SLATE_WALL, F.GATE | P.eastFlag, F.GATE | P.eastFlag, P.slate, P.tim, rf.Hr - 0.8, 0, B * 0.12);
+    baroqueTowerCap(K, 0, B * 0.12, rf.Hr + turH, turW, turW * 1.65, M.SLATE, K.lin(0x3a4745), P.tim);
+    return;
+  }
+
+  if (kind === 'school') {
+    // Long civic schoolhouse (Schule): 2-3 tall storeys, tall classroom windows, central entrance bay (Mittelrisalit)
+    const storeys = L > 26 || r(10) > 0.5 ? 3 : 2;
+    const sh = 3.25, H = 0.7 + storeys * sh;
+    const sCol = K.lin(east ? 0x9a968c : pick([0xcfc5b0, 0xc6bba4, 0xc4beb2], r(10)));
+    K.walls(L, B, -2, H, M.PLASTER, F.WIN | F.TALL | F.TRIM | F.DOOR | P.eastFlag, F.WIN | F.TALL | P.eastFlag, sCol, P.tim, 0.7);
+    const rf = r(11) < 0.6
+      ? hipRoof(K, L, B, H, 34, 0.45, P.roofMat, P.roof, P.tim, 4.8)
+      : halfHipRoof(K, L, B, H, 36, 0.45, P.roofMat, P.roof, M.PLASTER, sCol, P.tim, P.eastFlag, 4.8);
+    // Projecting central entrance bay with triangular pediment (13 tris)
+    const rw = clamp(L * 0.24, 4.5, 7.5), rd = 1.0;
+    K.walls(rw, rd, -2, H + 0.4, M.PLASTER, F.WIN | F.TALL | F.TRIM | F.DOOR | P.eastFlag, P.eastFlag, sCol, P.tim, 0.7, 0, B / 2 + rd / 2);
+    const pedH = H + 0.4 + Math.min(rw * 0.3, 2.0), zf = B / 2 + rd;
+    K.tri([-rw / 2, H + 0.4, zf], [rw / 2, H + 0.4, zf], [0, pedH, zf], [0, 0], [rw, 0], [rw / 2, pedH - H], sCol, [M.PLASTER, rw, P.eastFlag, 0], P.tim);
+    K.quad([-rw / 2 - 0.2, H + 0.3, zf + 0.2], [-rw / 2 - 0.2, H + 0.3, B / 2 - 0.4], [0, pedH, B / 2 - 0.4], [0, pedH, zf + 0.2], [0, 0], [rd + 0.6, 0], [rd + 0.6, rw * 0.6], [0, rw * 0.6], P.roof, [P.roofMat, rd + 0.6, 0, 0], P.tim);
+    K.quad([rw / 2 + 0.2, H + 0.3, B / 2 - 0.4], [rw / 2 + 0.2, H + 0.3, zf + 0.2], [0, pedH, zf + 0.2], [0, pedH, B / 2 - 0.4], [0, 0], [rd + 0.6, 0], [rd + 0.6, rw * 0.6], [0, rw * 0.6], P.roof, [P.roofMat, rd + 0.6, 0, 0], P.tim);
+    K.box(L * 0.28, H, -B * 0.14, 0.75, rf.Hr + 0.9 - H, 0.75, M.BRICK, P.brick, P.tim);
+    return;
+  }
+
+  if (kind === 'fire') {
+    // UNSURE: exact hose tower proportions and red/green bay door colors for small 1985 Upper Franconia fire stations
+    // Small fire station (Feuerwehrhaus): vehicle bay hall + tall square hose-drying tower (Schlauchturm)
+    const hallH = 4.6, tw = clamp(Math.min(L, B) * 0.28, 2.5, 3.4);
+    const fMat = r(10) < 0.45 ? M.BRICK : M.PLASTER;
+    const fCol = fMat === M.BRICK ? P.brick : P.wall;
+    const bayCol = K.lin(east ? 0x5c2c26 : 0x7c2b24); // muted fire-station bay door accent in vTimber
+    K.walls(L, B, -2, hallH, fMat, F.GATE | F.STABLE | P.eastFlag, F.WIN | P.eastFlag, fCol, bayCol, 0.45);
+    gableRoof(K, L, B, hallH, 30, 0.35, P.roofMat, P.roof, fMat, fCol, P.tim, P.eastFlag, 0, 0, 3.2);
+    // Hose drying tower at right-rear corner (+x, -z)
+    const tx = L / 2 - tw / 2 - 0.3, tz = -B / 2 + tw / 2 + 0.3, towerH = 11.8;
+    const tMat = r(11) < 0.5 ? M.SLATE_WALL : fMat;
+    const tCol = tMat === M.SLATE_WALL ? P.slate : fCol;
+    K.walls(tw, tw, -2, towerH, tMat, F.STABLE | P.eastFlag, F.STABLE | P.eastFlag, tCol, P.tim, 0.45, tx, tz);
+    // 4-sided pyramid cap on hose tower (4 tris)
+    const hw = tw / 2 + 0.25, apex = [tx, towerH + 2.2, tz], sl = Math.hypot(hw, 2.2);
+    for (const [a, b] of [[[-hw, hw], [hw, hw]], [[hw, hw], [hw, -hw]], [[hw, -hw], [-hw, -hw]], [[-hw, -hw], [-hw, hw]]]) {
+      K.tri([tx + a[0], towerH, tz + a[1]], [tx + b[0], towerH, tz + b[1]], apex, [0, 0], [hw * 2, 0], [hw, sl], P.roof, [P.roofMat, hw * 2, 0, 0], P.tim);
+    }
+    return;
+  }
+
+  if (kind === 'lpg') {
+    // Long low East German LPG collective farm barn (Typenstall): grey roughcast/prefab walls, shallow Welleternit roof, ridge vents
+    const H = clamp(3.3 + B * 0.05, 3.4, 4.2);
+    const lpgWall = K.lin(pick([0x96938a, 0x8c8981, 0x9e9a90], r(10)));
+    const lpgRoof = K.lin(pick([0x737672, 0x696c68, 0x7a7c78], r(11)));
+    K.walls(L, B, -2, H, M.PLASTER, F.STABLE | F.GATE | F.EAST, F.GATE | F.EAST, lpgWall, P.tim, 0.35);
+    const rf = gableRoof(K, L, B, H, 15, 0.4, M.SHEET, lpgRoof, M.PLASTER, lpgWall, P.tim, F.EAST, 0, 0, 2.6);
+    // 2 to 3 ridge exhaust ventilation cowls (10 tris each)
+    const nV = L > 26 ? 3 : 2;
+    for (let i = 0; i < nV; i++) {
+      const vx = -L * 0.32 + (i / (nV - 1)) * L * 0.64;
+      K.box(vx, rf.Hr - 0.15, 0, 1.3, 0.85, 1.1, M.SHEET, P.metal, P.tim);
+    }
+    return;
+  }
+
   // shed
   const sMat = r(13) < 0.6 ? M.PLANKS : r(13) < 0.85 ? M.PLASTER : M.SHEET;
   const sCol = sMat === M.PLANKS ? P.plank : sMat === M.SHEET ? P.sheet : P.wall;
@@ -434,8 +680,90 @@ export function buildShell(K, o) {
 export function buildExtras(K, o) {
   const { kind, L, B, r, east } = o;
   const P = palette(K, o);
-  const plan = housePlan(o);
   const metal = P.metal, stone = P.stone, dark = P.tim;
+
+  // Job 2 landmark and work building extras
+  if (kind === 'church') {
+    const tw = clamp(B * 0.44, 4.4, 7.6), apseD = clamp(L * 0.14, 2.5, 4.8);
+    const naveL = Math.max(8, L - tw - apseD * 0.5), naveH = clamp(6.6 + B * 0.18, 7.2, 10.2);
+    const naveCx = -L / 2 + tw + naveL / 2, tx = -L / 2 + tw / 2;
+    const { rise } = roofRise(B, 48, 7.5);
+    const towerH = naveH + rise + clamp(5.5 + B * 0.28, 6.0, 10.5);
+    const capH = r(11) < 0.52 ? clamp(tw * 1.95, 9.5, 14.5) : clamp(tw * 2.25, 11.0, 16.5);
+    // Nave buttresses (up to 4 pairs = 80 tris)
+    const nB = clamp(Math.floor(naveL / 5.5), 2, 4);
+    for (let i = 0; i < nB; i++) {
+      const bx = naveCx - naveL * 0.36 + (i / Math.max(1, nB - 1)) * naveL * 0.72;
+      K.box(bx, 0, B / 2 + 0.25, 0.55, naveH - 1.0, 0.5, M.TRIM, stone, dark);
+      K.box(bx, 0, -B / 2 - 0.25, 0.55, naveH - 1.0, 0.5, M.TRIM, stone, dark);
+    }
+    // Portal steps + tower cross finial (40 tris)
+    K.box(tx, 0, tw / 2 + 0.55, 2.4, 0.45, 1.1, M.TRIM, stone, dark);
+    const yCross = towerH + capH;
+    K.box(tx, yCross - 0.1, 0, 0.12, 1.8, 0.12, M.TRIM, metal, dark);
+    K.box(tx, yCross + 1.0, 0, 0.9, 0.12, 0.12, M.TRIM, metal, dark);
+    // Nave gutters (20 tris)
+    K.box(naveCx, naveH - 0.45, B / 2 + 0.44, naveL + 0.8, 0.14, 0.16, M.TRIM, metal, dark);
+    K.box(naveCx, naveH - 0.45, -B / 2 - 0.44, naveL + 0.8, 0.14, 0.16, M.TRIM, metal, dark);
+    return;
+  }
+  if (kind === 'station') {
+    const mainL = L * 0.64, mainCx = -L / 2 + mainL / 2, canD = clamp(B * 0.25, 1.8, 2.8);
+    // Trackside canopy iron posts (3-4 posts = 40 tris) + street steps & bench
+    const nP = clamp(Math.floor(mainL / 3.8), 2, 4);
+    for (let i = 0; i < nP; i++) {
+      const px = mainCx - mainL * 0.42 + (i / (nP - 1)) * mainL * 0.84;
+      K.box(px, 0, -B / 2 - canD + 0.25, 0.16, 2.95, 0.16, M.TRIM, metal, dark);
+    }
+    K.box(mainCx, 0, B / 2 + 0.45, 2.2, 0.4, 0.9, M.TRIM, stone, dark);
+    K.box(mainCx, 0, -B / 2 - 0.45, mainL, 0.35, 0.9, M.TRIM, stone, dark); // platform curb
+    K.box(mainCx, 6.25, B / 2 + 0.54, mainL + 0.9, 0.14, 0.14, M.TRIM, metal, dark);
+    return;
+  }
+  if (kind === 'works') {
+    // Loading dock + corner downpipes (50 tris)
+    K.box(0, 0, B / 2 + 0.75, clamp(L * 0.32, 4.0, 9.0), 0.95, 1.5, M.TRIM, stone, dark);
+    K.box(L / 2 + 0.1, 0, B / 2 + 0.1, 0.16, 5.2, 0.16, M.TRIM, metal, dark);
+    K.box(-L / 2 - 0.1, 0, B / 2 + 0.1, 0.16, 5.2, 0.16, M.TRIM, metal, dark);
+    return;
+  }
+  if (kind === 'townhall') {
+    const bw = clamp(L * 0.28, 3.2, 5.2);
+    // Civic entrance steps + balcony railing + corner downpipes (~80 tris)
+    K.box(0, 0, B / 2 + 0.65, bw + 0.8, 0.3, 1.3, M.TRIM, stone, dark);
+    K.box(0, 0.3, B / 2 + 0.4, bw + 0.2, 0.3, 0.8, M.TRIM, stone, dark);
+    K.box(0, 4.55, B / 2 + 1.05, bw, 0.1, 0.1, M.TRIM, metal, dark);
+    K.box(-bw / 2 + 0.08, 3.8, B / 2 + 0.6, 0.1, 0.8, 0.95, M.TRIM, metal, dark);
+    K.box(bw / 2 - 0.08, 3.8, B / 2 + 0.6, 0.1, 0.8, 0.95, M.TRIM, metal, dark);
+    K.box(L / 2 + 0.1, 0, B / 2 + 0.1, 0.14, 6.6, 0.14, M.TRIM, metal, dark);
+    K.box(-L / 2 - 0.1, 0, B / 2 + 0.1, 0.14, 6.6, 0.14, M.TRIM, metal, dark);
+    return;
+  }
+  if (kind === 'school') {
+    const rw = clamp(L * 0.24, 4.5, 7.5);
+    K.box(0, 0, B / 2 + 1.5, rw * 0.6, 0.35, 1.0, M.TRIM, stone, dark);
+    K.box(0, 0.35, B / 2 + 1.25, rw * 0.52, 0.35, 0.55, M.TRIM, stone, dark);
+    K.box(L / 2 + 0.1, 0, B / 2 + 0.1, 0.14, 7.0, 0.14, M.TRIM, metal, dark);
+    K.box(-L / 2 - 0.1, 0, -B / 2 - 0.1, 0.14, 7.0, 0.14, M.TRIM, metal, dark);
+    return;
+  }
+  if (kind === 'fire') {
+    // Apron curb + gutter + hose tower cornice (50 tris)
+    K.box(0, 4.35, B / 2 + 0.4, L + 0.7, 0.14, 0.14, M.TRIM, metal, dark);
+    K.box(L / 2 + 0.08, 0, B / 2 + 0.08, 0.12, 4.4, 0.12, M.TRIM, metal, dark);
+    K.box(-L / 2 - 0.08, 0, B / 2 + 0.08, 0.12, 4.4, 0.12, M.TRIM, metal, dark);
+    return;
+  }
+  if (kind === 'lpg') {
+    const H = clamp(3.3 + B * 0.05, 3.4, 4.2);
+    // Sliding door rail + gutters (40 tris)
+    K.box(0, H - 0.25, B / 2 + 0.44, L + 0.8, 0.14, 0.14, M.TRIM, metal, dark);
+    K.box(0, H - 0.25, -B / 2 - 0.44, L + 0.8, 0.14, 0.14, M.TRIM, metal, dark);
+    K.box(0, 3.15, B / 2 + 0.08, 7.2, 0.12, 0.12, M.TRIM, metal, dark);
+    return;
+  }
+
+  const plan = housePlan(o);
   const { rise, effT } = roofRise(B, plan.pitch, kind === 'barn' ? 5.4 : kind === 'shed' ? 2.2 : 6.2);
   const Hr = plan.roofStyle === 'mansard'
     ? plan.H + clamp(B * 0.24, 1.8, 2.7) + clamp(B * 0.16, 1.1, 2.0)
@@ -487,7 +815,7 @@ export function buildExtras(K, o) {
     }
   }
 
-  // 4. Balcony railings on apartment blocks (front + side rail strips: 10 tris per balcony)
+  // 4. Balcony railings on apartment blocks (front + side rail strips: 8 tris per balcony)
   if (kind === 'block') {
     const bw = clamp(L / (plan.balN * 2.4), 2.4, 4.2);
     const floors = plan.storeys >= 3 ? [1, 2] : [1];
@@ -497,7 +825,6 @@ export function buildExtras(K, o) {
       const x0 = bx - bw / 2, x1 = bx + bw / 2;
       for (const fl of floors) {
         const y0 = plan.sb + plan.sh * fl, y1 = y0 + 0.96, ym = y0 + 0.52;
-        // Front top handrail + mid bar + 2 side panels (4 quads = 8 tris per balcony)
         K.quad([x0, y1 - 0.08, zf], [x1, y1 - 0.08, zf], [x1, y1, zf], [x0, y1, zf], [0, 0], [bw, 0], [bw, 0.08], [0, 0.08], metal, [M.TRIM, bw, 0, 0], dark);
         K.quad([x0, ym - 0.14, zf], [x1, ym - 0.14, zf], [x1, ym + 0.14, zf], [x0, ym + 0.14, zf], [0, 0], [bw, 0], [bw, 0.28], [0, 0.28], metal, [M.TRIM, bw, 0, 0], dark);
         K.quad([x0, y0, zb], [x0, y0, zf], [x0, y1, zf], [x0, y1, zb], [0, 0], [1.03, 0], [1.03, 0.96], [0, 0.96], metal, [M.TRIM, 1.03, 0, 0], dark);
@@ -523,7 +850,6 @@ export function buildExtras(K, o) {
       const ax = -cx * 0.45, az = 0.0;
       const mastH = 2.4 + r(22) * 0.9;
       K.box(ax, Hr - 0.15, az, 0.06, mastH, 0.06, M.TRIM, metal, dark);
-      // Horizontal boom + 2 dipole elements
       const y1 = Hr + mastH - 0.35;
       K.box(ax, y1, az, 1.15, 0.04, 0.04, M.TRIM, metal, dark);
       K.box(ax - 0.42, y1, az, 0.04, 0.04, 1.05, M.TRIM, metal, dark);
@@ -740,17 +1066,42 @@ export const PAINT = /* glsl */`
       }
     }
   } else if (t < 25.5) {
-    // 25: Brick (chimneys, barns, workshops, stations)
-    float row = floor((w.y + 4.0) / 0.09), bxs = w.x / 0.25 + 0.5 * mod(row, 2.0);
-    float bu = fract(bxs), bv = fract((w.y + 4.0) / 0.09);
-    float mort = 1.0 - smoothstep(0.0, 0.11 + fw, min(min(bu, 1.0 - bu) * 0.25, min(bv, 1.0 - bv) * 0.09));
-    c *= 0.82 + 0.28 * lt_hash(vec2(floor(bxs), row));
-    c *= 0.92 + 0.12 * nCoarse;
-    c = mix(c, vec3(0.32, 0.30, 0.27), mort * 0.45 * det);
-    if (bHas(fl, 16.0) > 0.5 && yy > 0.0) {
-      float gx = abs(w.x - len * 0.5);
-      float inG = step(gx, min(1.8, len * 0.32)) * step(yy, 3.3);
-      c = mix(c, vTimber * 0.65, inG * det2);
+    // 25: Brick (chimneys, barns, textile works, stations, fire stations)
+    if (yy < 0.0 && bHas(fl, 1.0) + bHas(fl, 16.0) > 0.5) {
+      float pr = floor((w.y + 4.0) / 0.32), pb = w.x / 0.58 + 0.5 * mod(pr, 2.0);
+      c = vec3(0.22, 0.21, 0.19) * (0.82 + 0.3 * lt_hash(vec2(floor(pb), pr)));
+    } else {
+      float row = floor((w.y + 4.0) / 0.09), bxs = w.x / 0.25 + 0.5 * mod(row, 2.0);
+      float bu = fract(bxs), bv = fract((w.y + 4.0) / 0.09);
+      float mort = 1.0 - smoothstep(0.0, 0.11 + fw, min(min(bu, 1.0 - bu) * 0.25, min(bv, 1.0 - bv) * 0.09));
+      c *= 0.82 + 0.28 * lt_hash(vec2(floor(bxs), row));
+      c *= (0.90 + 0.14 * nCoarse) * (1.0 - 0.12 * isEast * smoothstep(0.55, 0.9, nStreak));
+      c = mix(c, vec3(0.32, 0.30, 0.27), mort * 0.45 * det);
+      // Tall multi-pane industrial / station windows
+      if (bHas(fl, 1.0) > 0.5 && yy > 0.0) {
+        float sp = bHas(fl, 128.0) > 0.5 ? 3.2 : 2.6;
+        float nW = max(1.0, floor((len - 1.4) / sp) + 1.0);
+        float off = (len - (nW - 1.0) * sp) * 0.5;
+        float wi = clamp(floor((w.x - off) / sp + 0.5), 0.0, nW - 1.0);
+        float dx = abs(w.x - (off + wi * sp));
+        float sh = 3.6, st = floor(yy / sh), v = yy - st * sh;
+        float hw = bHas(fl, 128.0) > 0.5 ? 0.95 : 0.55;
+        float inW = (1.0 - smoothstep(hw - aa, hw + aa, dx)) * smoothstep(0.75 - aa, 0.75 + aa, v) * (1.0 - smoothstep(3.15 - aa, 3.15 + aa, v));
+        float gx = abs(fract(dx / 0.32) - 0.5) * 0.32, gy = abs(fract(v / 0.42) - 0.5) * 0.42;
+        float grid = max(1.0 - smoothstep(0.02, 0.028 + aa, gx), 1.0 - smoothstep(0.02, 0.028 + aa, gy));
+        vec3 fGlass = vec3(0.03, 0.04, 0.05) + vec3(0.04, 0.05, 0.06) * smoothstep(0.75, 3.15, v);
+        c = mix(c, mix(fGlass, vec3(0.18, 0.19, 0.20), grid * 0.75 * det), inW * det2);
+      }
+      // Loading / fire-station wide bay doors
+      if (bHas(fl, 16.0) > 0.5 && yy > 0.0 && yy < 3.4) {
+        float isFireBay = bHas(fl, 1024.0);
+        float bx = isFireBay > 0.5 ? abs(abs(w.x - len * 0.5) - min(2.2, len * 0.22)) : abs(w.x - len * 0.5);
+        float bw = isFireBay > 0.5 ? 1.45 : min(1.85, len * 0.3);
+        float inG = (1.0 - smoothstep(bw - aa, bw + aa, bx)) * (1.0 - smoothstep(3.15 - aa, 3.15 + aa, yy));
+        float panel = 0.86 + 0.14 * step(0.08, fract(yy / 0.45));
+        vec3 doorC = isFireBay > 0.5 ? vTimber * panel : vTimber * 0.65;
+        c = mix(c, doorC, inG * det2);
+      }
     }
   } else if (t < 26.5) {
     // 26: Corrugated asbestos-cement / sheet metal (Welleternit / Wellblech)
@@ -758,8 +1109,47 @@ export const PAINT = /* glsl */`
     c *= 0.92 + 0.14 * nCoarse;
     c *= 1.0 - 0.18 * (1.0 - smoothstep(0.0, 0.22 + fw, rib)) * det;
     c = mix(c, vec3(0.22, 0.14, 0.09), smoothstep(0.68, 0.94, nStreak) * 0.32);
+  } else if (t < 27.5) {
+    // 27: Church & civic stone/plaster: tall round-arched windows, belfry louver slits, round clock face
+    c *= (0.89 + 0.14 * nz) * (0.93 + 0.12 * nCoarse);
+    c *= 1.0 - 0.16 * (1.0 - smoothstep(0.0, 0.8, w.y));
+    if (bHas(fl, 1.0) > 0.5 && yy > 0.0) {
+      float sp = 3.8;
+      float nW = max(1.0, floor((len - 1.8) / sp) + 1.0);
+      float off = (len - (nW - 1.0) * sp) * 0.5;
+      float wi = clamp(floor((w.x - off) / sp + 0.5), 0.0, nW - 1.0);
+      float dx = abs(w.x - (off + wi * sp));
+      float hw = 0.68, wy0 = 1.6, wy1 = 5.6;
+      float archD = length(vec2(dx / hw, max(0.0, yy - (wy1 - hw)) / hw));
+      float inW = (1.0 - smoothstep(hw - aa, hw + aa, dx)) * smoothstep(wy0 - aa, wy0 + aa, yy) * (1.0 - smoothstep(1.0 - aa, 1.0 + aa, archD));
+      float mull = max(1.0 - smoothstep(0.03, 0.04 + aa, dx), 1.0 - smoothstep(0.03, 0.04 + aa, abs(fract(yy / 0.9) - 0.5) * 0.9));
+      vec3 cGlass = vec3(0.03, 0.038, 0.048) + vec3(0.04, 0.05, 0.06) * smoothstep(wy0, wy1, yy);
+      c = mix(c, mix(cGlass, vec3(0.32, 0.31, 0.28), mull * 0.65 * det), inW * det2);
+    }
+    // Belfry louver openings (church tower / turret)
+    if (bHas(fl, 16.0) > 0.5 && yy > 0.5) {
+      float dx = abs(w.x - len * 0.5);
+      float hw = min(0.65, len * 0.18);
+      float inB = (1.0 - smoothstep(hw - aa, hw + aa, dx)) * smoothstep(1.2 - aa, 1.2 + aa, yy) * (1.0 - smoothstep(3.6 - aa, 3.6 + aa, yy));
+      float louv = 0.55 + 0.45 * step(0.45, fract(yy / 0.18));
+      c = mix(c, vec3(0.05, 0.05, 0.055) * louv, inB * det2);
+    }
+    // Round civic / church tower clock face with dark rim and hands (fl & 64)
+    if (bHas(fl, 64.0) > 0.5) {
+      float cy = sb + 1.55;
+      vec2 dp = vec2(w.x - len * 0.5, w.y - cy);
+      float cr = min(0.92, len * 0.22);
+      float rDist = length(dp);
+      float inRim = 1.0 - smoothstep(cr - aa, cr + aa, rDist);
+      float inDial = 1.0 - smoothstep(cr * 0.86 - aa, cr * 0.86 + aa, rDist);
+      float handH = (1.0 - smoothstep(0.045, 0.055 + aa, abs(dp.x))) * step(0.0, dp.y) * step(dp.y, cr * 0.62);
+      float handM = (1.0 - smoothstep(0.04, 0.05 + aa, abs(dp.y))) * step(0.0, dp.x) * step(dp.x, cr * 0.48);
+      vec3 dialC = mix(vec3(0.14, 0.14, 0.13), vec3(0.76, 0.74, 0.68), inDial);
+      dialC = mix(dialC, vec3(0.05, 0.05, 0.06), max(handH, handM) * det);
+      c = mix(c, dialC, inRim * det2);
+    }
   } else {
-    // 27..28: Solid weathered trim, gutters, metal, stone sills, inn sign
+    // 28: Solid weathered trim, gutters, metal, stone sills, inn sign, factory glazing
     c *= 0.92 + 0.12 * nz;
   }
 `;
