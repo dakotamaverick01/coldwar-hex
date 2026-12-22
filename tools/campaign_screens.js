@@ -1,5 +1,5 @@
 /* ============================================================
-   CAMPAIGN SCREENS (John approved the mock-up on 21 Dec: "Build it as shown").
+   CAMPAIGN SCREENS (the owner approved the mock-up on 21 Dec: "Build it as shown").
    Map -> briefing -> place units -> the battle -> result -> repair yard -> map. Rules: tools/campaign_rules.js.
    Saved on the phone after every step (key af-campaign). Each battle's map loads with the page, so going to another
    battlefield reloads it with ?camp=fight. While a screen is up the 3D view underneath stands still to save battery.

@@ -530,13 +530,13 @@ function setHighlights(list) {      // list of {r, c, col:[r,g,b,a], ring?, flat
 /* ---- player state ---- */
 const S = { sel: null, mode: 'move', fire: 'he', reach: null, target: null, aim: null, smokeAim: null, busy: false, phase: 'menu', undo: null, look: null };
 const OBJCOL = { US: [0.35, 0.65, 1.0, 0.9], SU: [1.0, 0.35, 0.3, 0.9] };
-/* move preview (John, 21 Dec): which reachable hexes give a line of fire on an enemy you know about, and what you'd see from the picked hex */
+/* move preview (the owner, 21 Dec): which reachable hexes give a line of fire on an enemy you know about, and what you'd see from the picked hex */
 function inLine(u, h, e) {
   const d = R.dist(h, e);
   return !!R.weapon(u, e, d, h.r !== u.r || h.c !== u.c) && (u.ty.indirect || d <= 1 || R.losU(u, h, e));
 }
 let lofCache = null;
-/* John, 21 Dec: orange must mean "move here and you can still shoot this turn". Missile carriers can't fire after moving,
+/* the owner, 21 Dec: orange must mean "move here and you can still shoot this turn". Missile carriers can't fire after moving,
    and nobody fires from a river crossing, so those hexes show yellow ("a shot from here next turn") instead. */
 const fireAfterMove = (u, h) => !u.ty.still && u.ammo > 0 && !u.fired && R.morState(u) !== 'broken' && (u.ty.air || R.T(h.r, h.c).kind !== 'river');
 function lineOfFire(u) {
@@ -650,7 +650,7 @@ gCine.classList.toggle('on', cinema); gSnd.classList.toggle('on', SND.on);
 gSnd.addEventListener('click', () => gSnd.classList.toggle('on', SND.toggle()));
 gCine.addEventListener('click', () => { cinema = !cinema; gCine.classList.toggle('on', cinema); try { localStorage.setItem('af-cine', cinema ? '1' : '0'); } catch (e) {} });
 gUndo.addEventListener('click', () => doUndo());
-/* Next unit (John, 21 Dec): jump to the next of your units that can still act */
+/* Next unit (the owner, 21 Dec): jump to the next of your units that can still act */
 gNext.addEventListener('click', () => {
   if (S.phase !== 'player' || S.busy) return;
   const ready = R.alive('US').filter((u) => !u.done);
@@ -780,7 +780,7 @@ function aimTurret(v, x, z) {                // turn the turret (or the whole ve
   else if (v.hasTurret) { const rel = face - v.yaw; v.tYawGoal = Math.atan2(Math.sin(rel), Math.cos(rel)); }
   else { v.yaw = face; placeVis(v); }
 }
-/* battle camera (John, 21 Dec: "it just stops between the two units"): first look over the shooter's shoulder toward
+/* battle camera (the owner, 21 Dec: "it just stops between the two units"): first look over the shooter's shoulder toward
    the target, then cut to the target as the round flies, so you see both the shot and the hit */
 function battleYaw(a, b) { const y = Math.atan2(a.z - b.z, a.x - b.x); return cam.yaw + Math.atan2(Math.sin(y - cam.yaw), Math.cos(y - cam.yaw)); }
 function camOnShooter(a, b, secs = 0.8) {
@@ -1049,7 +1049,7 @@ async function playerMove(u, h, path) {
   const v = V(u), before = new Set([...seenUS].map((e) => e.id));
   const snap = { u, x: v.x, z: v.z, yaw: v.yaw, snap: { r: u.r, c: u.c, moved: u.moved, dug: u.dug, done: u.done, face: u.face } , fYaw: v.fYaw };
   if (Math.random() < 0.5) SND.radio('move');
-  const end = await drive(u, path, true); if (u.alive) placeVis(v); refreshBadge(v); refreshFog();   // moving leaves the foxholes behind (John, 21 Dec)
+  const end = await drive(u, path, true); if (u.alive) placeVis(v); refreshBadge(v); refreshFog();   // moving leaves the foxholes behind (the owner, 21 Dec)
   const revealed = [...seenUS].some((e) => !before.has(e.id));
   const hitBy = v.overwatched || !u.alive; v.overwatched = 0;
   S.undo = revealed || hitBy ? null : snap;

@@ -1,5 +1,5 @@
 /* ============================================================
-   ORDER OF BATTLE: every platoon gets a name from a unit that could really have fought around Hof in 1985 (John, 21 Dec).
+   ORDER OF BATTLE: every platoon gets a name from a unit that could really have fought around Hof in 1985 (the owner, 21 Dec).
    The regiments and battalions are real and were stationed where the notes say; which company met whom is our invention.
    US   2nd Armored Cavalry Regiment held this border: 2nd Squadron (Bamberg) ran the Hof border camp (usarmygermany.com).
         Behind it 3rd Brigade, 1st Armored Division, also Bamberg: 3-35 Armor (M60A3) and 1-54 Infantry (M113).

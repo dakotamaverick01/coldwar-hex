@@ -1,5 +1,5 @@
 /* ============================================================
-   PICK YOUR FORCE and PLACE YOUR UNITS (John, 21 Dec: "I like the points idea... can we place units in a given area in-game?")
+   PICK YOUR FORCE and PLACE YOUR UNITS (the owner, 21 Dec: "I like the points idea... can we place units in a given area in-game?")
    Menu -> spend the points -> units stand in a suggested setup on the real map -> tap a unit, tap a hex -> Start.
    Only your own area is outlined; the Soviet setup stays hidden until the mission starts.
    ============================================================ */

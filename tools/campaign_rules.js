@@ -1,6 +1,6 @@
 /* ============================================================
    CAMPAIGN RULES (no screens here, so tools/sim_campaign.mjs can play whole campaigns): five battles, the same 17 platoons.
-   A platoon p = { ty, name, unit, who, n: vehicles, xp, kills, lost, medals, log }. John approved the mock-up on 21 Dec.
+   A platoon p = { ty, name, unit, who, n: vehicles, xp, kills, lost, medals, log }. The owner approved the mock-up on 21 Dec.
    ============================================================ */
 const CAMPAIGN = (() => {
   const BATTLES = {

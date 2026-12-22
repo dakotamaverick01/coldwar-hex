@@ -23,7 +23,7 @@ function makeRules(HX, TERR, opts = {}) {
     aa:    { name: 'Anti-aircraft', good: 'Shoots down helicopters and drives off air strikes', weak: 'Tanks' },
     supply: { name: 'Supply', good: 'Refills ammo for units within 2 hexes', weak: 'Anything that shoots: it is unarmed' },
   };
-  /* Every unit has a character (John, 21 Dec: "a lot more unit diversity"). good/weak = the lines the player reads.
+  /* Every unit has a character (the owner, 21 Dec: "a lot more unit diversity"). good/weak = the lines the player reads.
      Extra traits: stab = share of accuracy kept after moving; thermal = sees through smoke; gm = missile fired through the gun
      beyond gun range; aa = power vs aircraft (with aaRange, aaAcc); air = helicopter; foot = no vehicles; stealth = hard to spot;
      area = rockets that also hit the neighbouring hexes. cost = price in points on the pick-your-force screen.
@@ -90,7 +90,7 @@ function makeRules(HX, TERR, opts = {}) {
             tip: 'One pass, one use', good: 'Wrecks a whole platoon in the open.', weak: 'Shilkas near the target can drive it off. One use only.' },
     SU25: { side: 'SU', label: 'Su-25 air strike', short: 'Su-25', body: 'su25', runs: 5, acc: 0.5, power: 3.5 },
   };
-  /* PLATOONS (John, 21 Dec): each unit is 2-4 vehicles (n) in one hex. hp = vehicles still running, and every one of them fires.
+  /* PLATOONS (the owner, 21 Dec): each unit is 2-4 vehicles (n) in one hex. hp = vehicles still running, and every one of them fires.
      KP = chance that a hit knocks the vehicle out, by how far the round out-muscles the armor (index: at/sa minus armor). */
   const KP = [0.07, 0.24, 0.42, 0.56, 0.68, 0.78], KP_MISSILE = 1.35;
   const kpAt = (net) => { const x = Math.max(0, Math.min(5, net)), i = Math.min(4, Math.floor(x)); return KP[i] + (KP[i + 1] - KP[i]) * (x - i); };
@@ -454,7 +454,7 @@ function makeRules(HX, TERR, opts = {}) {
   function canDig(u) { return u.alive && !u.ty.air && !u.done && !u.moved && !u.fired && !u.dug && T(u.r, u.c).kind !== 'river'; }
   function digIn(u) { if (!canDig(u)) return false; u.dug = true; u.done = true; return true; }
   function nearEnemy(u, n) { return alive(enemyOf(u.side)).some((e) => dist(e, u) <= n && G.mem[u.side].has(e.id)); }
-  // Rest: steadies the unit (+4 morale) and refills 3 ammo from a truck in reach, or 2 from what the crews carry (John, 21 Dec: losing the truck starved everyone)
+  // Rest: steadies the unit (+4 morale) and refills 3 ammo from a truck in reach, or 2 from what the crews carry (the owner, 21 Dec: losing the truck starved everyone)
   function canRest(u) { return u.alive && !u.done && !u.moved && !u.fired && !nearEnemy(u, 2) && (T(u.r, u.c).kind !== 'river' || u.ty.air) && (u.mor < MOR_MAX || u.ammo < u.ty.ammo); }
   function rest(u) {
     if (!canRest(u)) return false;
@@ -464,7 +464,7 @@ function makeRules(HX, TERR, opts = {}) {
     u.done = true; u.rested = true; return true;
   }
 
-  /* ---- placing your force before the mission (John, 21 Dec). G.zone is set by setupMission ---- */
+  /* ---- placing your force before the mission (the owner, 21 Dec). G.zone is set by setupMission ---- */
   function inZone(u, h) { const t = T(h.r, h.c); return !!(t && G.zone && G.zone(t) && (t.kind !== 'river' || u.ty.air)); }
   function place(u, r, c) {                    // moves u there; a friend already there swaps places. -> the friend or true, or false if not allowed
     if (!inZone(u, { r, c })) return false;
@@ -479,7 +479,7 @@ function makeRules(HX, TERR, opts = {}) {
     for (const o of G.objectives) {
       const here = o.hexes.map((h) => unitAt(h.r, h.c)).filter((u) => u && !u.ty.air);      // helicopters cannot take or block ground
       const us = here.some((u) => u.side === 'US'), su = here.some((u) => u.side === 'SU');
-      // Infantry takes ground (John, 21 Dec): only foot soldiers can take a place; vehicles can only block the enemy from taking it
+      // Infantry takes ground (the owner, 21 Dec): only foot soldiers can take a place; vehicles can only block the enemy from taking it
       const usInf = here.some((u) => u.side === 'US' && u.ty.inf), suInf = here.some((u) => u.side === 'SU' && u.ty.inf);
       if (usInf && !su) o.owner = 'US'; else if (suInf && !us) o.owner = 'SU';
     }

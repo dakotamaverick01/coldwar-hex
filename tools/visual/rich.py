@@ -37,7 +37,7 @@ rep("const bermMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, 
   return m; })();""")
 
 # ---------- 4. more grass, further out, with flowers and seed heads ----------
-# The patch has ONE fixed size (uW): every plant keeps its place on the ground. It used to grow with the zoom, which slid all the plants (John, 21 Dec).
+# The patch has ONE fixed size (uW): every plant keeps its place on the ground. It used to grow with the zoom, which slid all the plants (the owner, 21 Dec).
 rep("uW: { value: 40 },", "uW: { value: 42 }, uShow: { value: 1 },")
 rep("uniform float uW; attribute vec4 aS;", "uniform float uW, uShow; attribute vec4 aS;")
 rep("hgt *= 1.0 - smoothstep(0.72, 0.98, e);", "hgt *= (1.0 - smoothstep(0.72, 0.98, e)) * uShow;")

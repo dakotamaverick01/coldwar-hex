@@ -1,6 +1,6 @@
 # Neon brief: visual quality, three jobs (Autumn Forge, Hof Gap 1985)
 
-Written by Claude on 21 Dec 2026. John's verdict after his phone test: "the game play is pretty close to what we want, visual quality is key now."
+Written by Claude on 21 Dec 2026. The owner's verdict after his phone test: "the game play is pretty close to what we want, visual quality is key now."
 The game is seen on an iPhone from 25-150 m up, mostly in daylight, with a close "battle cam" (about 24 m from the shooter) during every shot. Your three jobs are the things that camera shows most: the shots and hits, the vehicles, and the infantry.
 
 ## Ground rules (same as last time)
@@ -54,4 +54,4 @@ export function buildSquadGeo(THREE, side, pose)   // -> BufferGeometry, ground 
 - Preview `neon/infantry.html`: both squads in all three poses next to a stand-in carrier box, with the fps and triangle counts.
 
 ## Done when
-All three preview pages run on an iPhone at 30 fps or better, every budget number is shown on the page, and each job is pushed to `neon/design` with one line back. Claude then reviews, sends John stills, and wires in what he approves.
+All three preview pages run on an iPhone at 30 fps or better, every budget number is shown on the page, and each job is pushed to `neon/design` with one line back. Claude then reviews, sends the owner stills, and wires in what he approves.

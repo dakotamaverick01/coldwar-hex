@@ -2502,7 +2502,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (pointers.size === 1) showHexAt(pickGround(e.clientX, e.clientY));
   hideHint();
 });
-/* map-app gestures (John 21 Dec): one finger slides the map (the ground stays under the finger), pinch zooms,
+/* map-app gestures (the owner 21 Dec): one finger slides the map (the ground stays under the finger), pinch zooms,
    two-finger twist turns, two fingers dragged up/down together tilt. A flick keeps sliding a little. */
 const _pl = new THREE.Vector3();
 function groundAtY(clientX, clientY, y) {          // where the finger's ray meets a flat plane at height y
@@ -10251,7 +10251,7 @@ const CITATIONS = {
 return { LEADERS, RADIO, CITATIONS };
 })();
 /* ============================================================
-   ORDER OF BATTLE: every platoon gets a name from a unit that could really have fought around Hof in 1985 (John, 21 Dec).
+   ORDER OF BATTLE: every platoon gets a name from a unit that could really have fought around Hof in 1985 (the owner, 21 Dec).
    The regiments and battalions are real and were stationed where the notes say; which company met whom is our invention.
    US   2nd Armored Cavalry Regiment held this border: 2nd Squadron (Bamberg) ran the Hof border camp (usarmygermany.com).
         Behind it 3rd Brigade, 1st Armored Division, also Bamberg: 3-35 Armor (M60A3) and 1-54 Infantry (M113).
@@ -10329,7 +10329,7 @@ function makeRules(HX, TERR, opts = {}) {
     aa:    { name: 'Anti-aircraft', good: 'Shoots down helicopters and drives off air strikes', weak: 'Tanks' },
     supply: { name: 'Supply', good: 'Refills ammo for units within 2 hexes', weak: 'Anything that shoots: it is unarmed' },
   };
-  /* Every unit has a character (John, 21 Dec: "a lot more unit diversity"). good/weak = the lines the player reads.
+  /* Every unit has a character (the owner, 21 Dec: "a lot more unit diversity"). good/weak = the lines the player reads.
      Extra traits: stab = share of accuracy kept after moving; thermal = sees through smoke; gm = missile fired through the gun
      beyond gun range; aa = power vs aircraft (with aaRange, aaAcc); air = helicopter; foot = no vehicles; stealth = hard to spot;
      area = rockets that also hit the neighbouring hexes. cost = price in points on the pick-your-force screen.
@@ -10396,7 +10396,7 @@ function makeRules(HX, TERR, opts = {}) {
             tip: 'One pass, one use', good: 'Wrecks a whole platoon in the open.', weak: 'Shilkas near the target can drive it off. One use only.' },
     SU25: { side: 'SU', label: 'Su-25 air strike', short: 'Su-25', body: 'su25', runs: 5, acc: 0.5, power: 3.5 },
   };
-  /* PLATOONS (John, 21 Dec): each unit is 2-4 vehicles (n) in one hex. hp = vehicles still running, and every one of them fires.
+  /* PLATOONS (the owner, 21 Dec): each unit is 2-4 vehicles (n) in one hex. hp = vehicles still running, and every one of them fires.
      KP = chance that a hit knocks the vehicle out, by how far the round out-muscles the armor (index: at/sa minus armor). */
   const KP = [0.07, 0.24, 0.42, 0.56, 0.68, 0.78], KP_MISSILE = 1.35;
   const kpAt = (net) => { const x = Math.max(0, Math.min(5, net)), i = Math.min(4, Math.floor(x)); return KP[i] + (KP[i + 1] - KP[i]) * (x - i); };
@@ -10760,7 +10760,7 @@ function makeRules(HX, TERR, opts = {}) {
   function canDig(u) { return u.alive && !u.ty.air && !u.done && !u.moved && !u.fired && !u.dug && T(u.r, u.c).kind !== 'river'; }
   function digIn(u) { if (!canDig(u)) return false; u.dug = true; u.done = true; return true; }
   function nearEnemy(u, n) { return alive(enemyOf(u.side)).some((e) => dist(e, u) <= n && G.mem[u.side].has(e.id)); }
-  // Rest: steadies the unit (+4 morale) and refills 3 ammo from a truck in reach, or 2 from what the crews carry (John, 21 Dec: losing the truck starved everyone)
+  // Rest: steadies the unit (+4 morale) and refills 3 ammo from a truck in reach, or 2 from what the crews carry (the owner, 21 Dec: losing the truck starved everyone)
   function canRest(u) { return u.alive && !u.done && !u.moved && !u.fired && !nearEnemy(u, 2) && (T(u.r, u.c).kind !== 'river' || u.ty.air) && (u.mor < MOR_MAX || u.ammo < u.ty.ammo); }
   function rest(u) {
     if (!canRest(u)) return false;
@@ -10770,7 +10770,7 @@ function makeRules(HX, TERR, opts = {}) {
     u.done = true; u.rested = true; return true;
   }
 
-  /* ---- placing your force before the mission (John, 21 Dec). G.zone is set by setupMission ---- */
+  /* ---- placing your force before the mission (the owner, 21 Dec). G.zone is set by setupMission ---- */
   function inZone(u, h) { const t = T(h.r, h.c); return !!(t && G.zone && G.zone(t) && (t.kind !== 'river' || u.ty.air)); }
   function place(u, r, c) {                    // moves u there; a friend already there swaps places. -> the friend or true, or false if not allowed
     if (!inZone(u, { r, c })) return false;
@@ -10785,7 +10785,7 @@ function makeRules(HX, TERR, opts = {}) {
     for (const o of G.objectives) {
       const here = o.hexes.map((h) => unitAt(h.r, h.c)).filter((u) => u && !u.ty.air);      // helicopters cannot take or block ground
       const us = here.some((u) => u.side === 'US'), su = here.some((u) => u.side === 'SU');
-      // Infantry takes ground (John, 21 Dec): only foot soldiers can take a place; vehicles can only block the enemy from taking it
+      // Infantry takes ground (the owner, 21 Dec): only foot soldiers can take a place; vehicles can only block the enemy from taking it
       const usInf = here.some((u) => u.side === 'US' && u.ty.inf), suInf = here.some((u) => u.side === 'SU' && u.ty.inf);
       if (usInf && !su) o.owner = 'US'; else if (suInf && !us) o.owner = 'SU';
     }
@@ -11226,7 +11226,7 @@ const MISSION_1 = MISSIONS[0];
 
 /* ============================================================
    CAMPAIGN RULES (no screens here, so tools/sim_campaign.mjs can play whole campaigns): five battles, the same 17 platoons.
-   A platoon p = { ty, name, unit, who, n: vehicles, xp, kills, lost, medals, log }. John approved the mock-up on 21 Dec.
+   A platoon p = { ty, name, unit, who, n: vehicles, xp, kills, lost, medals, log }. The owner approved the mock-up on 21 Dec.
    ============================================================ */
 const CAMPAIGN = (() => {
   const BATTLES = {
@@ -12013,13 +12013,13 @@ function setHighlights(list) {      // list of {r, c, col:[r,g,b,a], ring?, flat
 /* ---- player state ---- */
 const S = { sel: null, mode: 'move', fire: 'he', reach: null, target: null, aim: null, smokeAim: null, busy: false, phase: 'menu', undo: null, look: null };
 const OBJCOL = { US: [0.35, 0.65, 1.0, 0.9], SU: [1.0, 0.35, 0.3, 0.9] };
-/* move preview (John, 21 Dec): which reachable hexes give a line of fire on an enemy you know about, and what you'd see from the picked hex */
+/* move preview (the owner, 21 Dec): which reachable hexes give a line of fire on an enemy you know about, and what you'd see from the picked hex */
 function inLine(u, h, e) {
   const d = R.dist(h, e);
   return !!R.weapon(u, e, d, h.r !== u.r || h.c !== u.c) && (u.ty.indirect || d <= 1 || R.losU(u, h, e));
 }
 let lofCache = null;
-/* John, 21 Dec: orange must mean "move here and you can still shoot this turn". Missile carriers can't fire after moving,
+/* the owner, 21 Dec: orange must mean "move here and you can still shoot this turn". Missile carriers can't fire after moving,
    and nobody fires from a river crossing, so those hexes show yellow ("a shot from here next turn") instead. */
 const fireAfterMove = (u, h) => !u.ty.still && u.ammo > 0 && !u.fired && R.morState(u) !== 'broken' && (u.ty.air || R.T(h.r, h.c).kind !== 'river');
 function lineOfFire(u) {
@@ -12133,7 +12133,7 @@ gCine.classList.toggle('on', cinema); gSnd.classList.toggle('on', SND.on);
 gSnd.addEventListener('click', () => gSnd.classList.toggle('on', SND.toggle()));
 gCine.addEventListener('click', () => { cinema = !cinema; gCine.classList.toggle('on', cinema); try { localStorage.setItem('af-cine', cinema ? '1' : '0'); } catch (e) {} });
 gUndo.addEventListener('click', () => doUndo());
-/* Next unit (John, 21 Dec): jump to the next of your units that can still act */
+/* Next unit (the owner, 21 Dec): jump to the next of your units that can still act */
 gNext.addEventListener('click', () => {
   if (S.phase !== 'player' || S.busy) return;
   const ready = R.alive('US').filter((u) => !u.done);
@@ -12263,7 +12263,7 @@ function aimTurret(v, x, z) {                // turn the turret (or the whole ve
   else if (v.hasTurret) { const rel = face - v.yaw; v.tYawGoal = Math.atan2(Math.sin(rel), Math.cos(rel)); }
   else { v.yaw = face; placeVis(v); }
 }
-/* battle camera (John, 21 Dec: "it just stops between the two units"): first look over the shooter's shoulder toward
+/* battle camera (the owner, 21 Dec: "it just stops between the two units"): first look over the shooter's shoulder toward
    the target, then cut to the target as the round flies, so you see both the shot and the hit */
 function battleYaw(a, b) { const y = Math.atan2(a.z - b.z, a.x - b.x); return cam.yaw + Math.atan2(Math.sin(y - cam.yaw), Math.cos(y - cam.yaw)); }
 function camOnShooter(a, b, secs = 0.8) {
@@ -12535,7 +12535,7 @@ async function playerMove(u, h, path) {
   const v = V(u), before = new Set([...seenUS].map((e) => e.id));
   const snap = { u, x: v.x, z: v.z, yaw: v.yaw, snap: { r: u.r, c: u.c, moved: u.moved, dug: u.dug, done: u.done, face: u.face } , fYaw: v.fYaw };
   if (Math.random() < 0.5) SND.radio('move');
-  const end = await drive(u, path, true); if (u.alive) placeVis(v); refreshBadge(v); refreshFog();   // moving leaves the foxholes behind (John, 21 Dec)
+  const end = await drive(u, path, true); if (u.alive) placeVis(v); refreshBadge(v); refreshFog();   // moving leaves the foxholes behind (the owner, 21 Dec)
   const revealed = [...seenUS].some((e) => !before.has(e.id));
   const hitBy = v.overwatched || !u.alive; v.overwatched = 0;
   S.undo = revealed || hitBy ? null : snap;
@@ -12741,7 +12741,7 @@ function startGame(mId, diff, placing, force) {
 }
 
 /* ============================================================
-   PICK YOUR FORCE and PLACE YOUR UNITS (John, 21 Dec: "I like the points idea... can we place units in a given area in-game?")
+   PICK YOUR FORCE and PLACE YOUR UNITS (the owner, 21 Dec: "I like the points idea... can we place units in a given area in-game?")
    Menu -> spend the points -> units stand in a suggested setup on the real map -> tap a unit, tap a hex -> Start.
    Only your own area is outlined; the Soviet setup stays hidden until the mission starts.
    ============================================================ */
@@ -12861,7 +12861,7 @@ function howTo() {
 }
 
 /* ============================================================
-   CAMPAIGN SCREENS (John approved the mock-up on 21 Dec: "Build it as shown").
+   CAMPAIGN SCREENS (the owner approved the mock-up on 21 Dec: "Build it as shown").
    Map -> briefing -> place units -> the battle -> result -> repair yard -> map. Rules: tools/campaign_rules.js.
    Saved on the phone after every step (key af-campaign). Each battle's map loads with the page, so going to another
    battlefield reloads it with ?camp=fight. While a screen is up the 3D view underneath stands still to save battery.
