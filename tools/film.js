@@ -57,7 +57,7 @@ const FILM = (() => {
   /* ---------------- 3. the camera: a shot has a start and an end, and is held as if by hand ---------------- */
   let cut = null, cutT = 0; const eye = new THREE.Vector3(), look = new THREE.Vector3(), LENS = 35;
   const ease = (t) => t * t * (3 - 2 * t), at = (p, y = 0.9) => new THREE.Vector3(p.x, Math.max(standY(p.x, p.z), waterAt(p.x, p.z)) + y, p.z);
-  function setCut(c) { cut = c; cutT = 0; FXS.focus = c.focus || null; FXS.cut = c.focus ? 1 : 0; aimCam(0); groundY = standY(cam.tx, cam.tz); }
+  function setCut(c) { cut = c; cutT = 0; FXS.focus = null; FXS.cut = 0; aimCam(0); groundY = standY(cam.tx, cam.tz); camera.position.copy(eye); camera.lookAt(look); camera.updateProjectionMatrix(); lodLast.t = -1e9; lodLast.x = 1e9; selectTrees(performance.now()); for (const t of lodActive) t.f = lodWant.has(t) ? 1 : 0; }
   function aimCam(dt) {
     cutT += dt; const k = cut.linear ? Math.min(1, cutT / cut.dur) : ease(Math.min(1, cutT / cut.dur)), t = performance.now() / 1000;
     if (cut.live) cut.live(eye, look, cutT, dt); else { eye.lerpVectors(cut.e0, cut.e1 || cut.e0, k); look.lerpVectors(cut.l0, cut.l1 || cut.l0, k); }
@@ -80,7 +80,7 @@ const FILM = (() => {
     for (let d = 0.6; d < L - 1.2; d += 0.6) {
       const k = d / L, x = e.x + dx * k, z = e.z + dz * k, y = e.y + dy * k; if (height(x, z) + 0.12 > y) return 0;
       if (nearLot(x, z, 0.15) && y < height(x, z) + 2.4) bad += 1.2;
-      for (const r of lodBuckets.get(Math.floor(x / LOD_CELL) + ',' + Math.floor(z / LOD_CELL)) || []) if (!seen.has(r) && Math.hypot(r.x - x, r.z - z) < (d < 4 ? 1.1 : 0.7) && height(r.x, r.z) + 2 > y) { seen.add(r); bad += d < 4 ? 1 : 0.4; }
+      for (const r of lodBuckets.get(Math.floor(x / LOD_CELL) + ',' + Math.floor(z / LOD_CELL)) || []) if (!seen.has(r) && Math.hypot(r.x - x, r.z - z) < (d < 4 ? 1.1 : 0.7) && height(r.x, r.z) + 2 > y) { seen.add(r); bad += d < 5 ? 1.4 : 0.6; }
       if (bad > 3) return 0;
       for (const b of bodies) if (Math.hypot(b.x - x, b.z - z) < 1.25 && y < b.y + 1.5 && Math.hypot(b.x - p.x, b.z - p.z) > 1.4) { bad += 1.5; break; }
     }
@@ -92,7 +92,7 @@ const FILM = (() => {
     for (const s of spread) for (const d of dist) for (const u of up) {
       const y = yaw + s, e = new THREE.Vector3(c.x + Math.cos(y) * d, 0, c.z + Math.sin(y) * d); e.y = Math.max(height(e.x, e.z), waterAt(e.x, e.z)) + u;
       if (Math.abs(e.x) > BOARD.hx + 20 || Math.abs(e.z) > BOARD.hz + 20 || nearLot(e.x, e.z, 0.6)) continue;
-      const l = at(c, lookUp), fwd = Math.atan2(l.z - e.z, l.x - e.x); let v = -Math.abs(s) * 0.35 - (e.y - l.y > d * 0.45 ? 0.8 : 0); if (riverDist(e.x, e.z) < 1) v -= 0.4;
+      const l = at(c, lookUp), fwd = Math.atan2(l.z - e.z, l.x - e.x); let v = -Math.abs(s) * 0.5 - (e.y - l.y > d * 0.45 ? 0.8 : 0); if (riverDist(e.x, e.z) < 1) v -= 0.4;
       for (const [p, w] of subj) { const a = Math.atan2(p.z - e.z, p.x - e.x) - fwd, off = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); v += w * sight(e, at(p, p.y0 ?? 0.8)) * (off < hf ? 1 : off < hf * 1.4 ? 0.35 : 0); }
       for (const p of bodies) if (Math.hypot(p.x - e.x, p.z - e.z) < clear) v -= 1.5; for (const p of near) if (Math.hypot(p.x - e.x, p.z - e.z) < clear) v -= 2;
       if (!best || v > best.v) best = { v, e, l, y, d };
@@ -108,22 +108,25 @@ const FILM = (() => {
     const v = makeVis(u); Object.assign(v, { x: p.x, z: p.z, yaw: p.yaw, fYaw: p.yaw, halt: true }); v.mem.forEach((m, i) => { m.ox = p.mem[i][0]; m.oz = p.mem[i][1]; }); if (v.air) v.fly = standY(v.x, v.z) + 5;
     v.sp.visible = false; v.group.visible = true; placeVis(v); actors.push(v); return v;
   }
+  function offStage(v) { scene.remove(v.group); scene.remove(v.berm); vis.delete(v.u.id); actors.splice(actors.indexOf(v), 1); }
   function wreck(l, fire) {
     const ty = R.TYPES[l.type], m = buildModel(ty.body, l.side, 0), g = new THREE.Group(); g.rotation.order = 'YXZ'; g.scale.setScalar(1.3 * (ty.n === 1 ? 0.8 : ty.air ? 0.8 : MEM_S));
     for (const o of [m.hull, m.turret, m.rotor, m.tail]) if (o) { o.material = UMW; g.add(o); } if (m.turret) { m.turret.rotation.set(0, 0.5, 0.12); m.turret.position.y -= 0.05; } if (m.rotor) m.rotor.userData.disc.visible = false;
     g.position.set(l.x, Math.max(standY(l.x, l.z), waterAt(l.x, l.z) - 0.5), l.z); g.rotation.set(0.05, -l.yaw, 0.05); scene.add(g); junk.push(g);
     if (fire) emitters.push({ kind: 'wreck', film: true, fire: NFX.burn({ x: l.x, y: g.position.y + 0.6, z: l.z }), until: U.uTime.value + 60 });
   }
+  const snuff = () => { for (let i = emitters.length - 1; i >= 0; i--) if (emitters[i].kind === 'wreck') { emitters[i].fire.stop(); emitters.splice(i, 1); } };
   function strikeSet() {                     // clear the stage
     for (const v of actors) { scene.remove(v.group); scene.remove(v.berm); vis.delete(v.u.id); } for (const g of junk) scene.remove(g); actors = []; junk = []; wrecks.length = 0; crashes.length = 0; FXS.tosses.length = 0;
-    for (const e of emitters) if (e.kind === 'wreck') e.until = 0; if (jet) { scene.remove(jet.g); jet = null; } FXS.slowUntil = 0; FXS.dofGoal = 0; timers.length = 0;
+    snuff(); for (let i = 0; i < 90; i++) NFX.update(0.1); if (jet) { scene.remove(jet.g); jet = null; } FXS.slowUntil = 0; FXS.dofGoal = 0; timers.length = 0;
   }
   function setScene(e) {
     const c = e.a ? { x: (e.a.x + e.b.x) / 2, z: (e.a.z + e.b.z) / 2 } : e.b;
     const old = rec.losses.slice(0, e.seq).map((l, i) => ({ l, i, d: Math.min(Math.hypot(l.x - e.b.x, l.z - e.b.z), Math.hypot(l.x - c.x, l.z - c.z)) })).filter((q) => q.d < 45).sort((p, q) => q.i - p.i).slice(0, 14);
-    old.forEach((q, i) => wreck(q.l, i < 2 && e.turn - q.l.turn <= 1)); for (const p of e.near) actor(p);
+    old.forEach((q, i) => wreck(q.l, i < 2 && e.turn - q.l.turn <= 1)); for (const p of e.near) actor(p); for (let i = 0; i < 40; i++) NFX.update(0.1);      // old fires have been burning for a while
   }
   const wpos = (v) => v.mem.map((m) => ({ x: v.x + m.ox, z: v.z + m.oz, y0: v.air ? v.fly - standY(v.x, v.z) : 0.8 }));
+  const ends = (v, p) => { const L = v.air ? 3 : 1.25, c = Math.cos(v.yaw) * L, s = Math.sin(v.yaw) * L; return [{ x: p.x + c, z: p.z + s, y0: p.y0 }, { x: p.x - c, z: p.z - s, y0: p.y0 }]; };      // nose and tail, so a camera keeps the whole machine in the picture
   const mid = (ps) => ({ x: ps.reduce((s, p) => s + p.x, 0) / ps.length, z: ps.reduce((s, p) => s + p.z, 0) / ps.length });
 
   /* ---------------- 5. the scenes ---------------- */
@@ -167,8 +170,9 @@ const FILM = (() => {
   }
   /* cameras used by the scenes */
   function camGunner(a, b, dur) {            // low beside the lead vehicle, looking back at it as the gun swings round
-    const ps = wpos(a), f = Math.atan2(b.z - a.z, b.x - a.x), lead = ps.slice().sort((p, q) => (q.x * Math.cos(f) + q.z * Math.sin(f)) - (p.x * Math.cos(f) + p.z * Math.sin(f)))[0], c = { x: lead.x - Math.cos(f) * 0.6, z: lead.z - Math.sin(f) * 0.6 };
-    const s = stand({ c, subj: ps.map((p) => [p, p === lead ? 2.5 : 0.7]), yaw: f, spread: [0.6, -0.6, 0.85, -0.85, 1.15, -1.15, 1.6, -1.6, 2.3, -2.3], dist: a.air ? [15, 18] : [11, 13.5, 16], up: a.air ? [3, 6] : [0.9, 1.5, 2.6], fov: 32, lookUp: a.air ? a.fly - standY(a.x, a.z) + 0.2 : 0.95});
+    const foot = R.TYPES[a.u.type].foot;
+    const ps = wpos(a), f = Math.atan2(b.z - a.z, b.x - a.x), lead = ps.slice().sort((p, q) => (q.x * Math.cos(f) + q.z * Math.sin(f)) - (p.x * Math.cos(f) + p.z * Math.sin(f)))[0], c = { x: lead.x + Math.cos(f) * 0.3, z: lead.z + Math.sin(f) * 0.3 }, [nose, tail] = ends(a, lead);
+    const s = stand({ c, subj: [...ps.map((p) => [p, p === lead ? 1.6 : 0.4]), [{ ...nose, y0: a.air ? nose.y0 : 0.25 }, 1.6], [{ ...tail, y0: a.air ? tail.y0 : 0.25 }, 1.4]], yaw: f, spread: [0.45, -0.45, 0.7, -0.7, 0.95, -0.95, 1.25, -1.25, 1.6, -1.6, 2.2, -2.2], dist: a.air ? [20, 25, 30] : foot ? [5, 6.5, 8] : [9.5, 11, 13, 15.5], up: a.air ? [1.5, 3, 5, 7] : foot ? [0.55, 0.9, 1.5] : [0.8, 1.3, 2.1, 3.2], fov: 32, lookUp: a.air ? a.fly - standY(a.x, a.z) + 0.2 : foot ? 0.45 : 0.85, clear: foot ? 3 : 5 });
     const n = Math.sign(Math.sin(s.y - f)) || 1, e1 = s.e.clone().lerp(s.l, 0.14); e1.y = Math.max(e1.y, s.e.y - 0.1); const sx = -Math.sin(s.y) * n * 0.7, sz = Math.cos(s.y) * n * 0.7; s.e.x += sx; s.e.z += sz;
     return { e0: s.e, e1, l0: s.l, l1: s.l.clone().add(new THREE.Vector3(Math.cos(f) * 0.7, 0.1, Math.sin(f) * 0.7)), f0: 32, f1: 30, dur, focus: { x: lead.x, z: lead.z } };
   }
@@ -180,22 +184,23 @@ const FILM = (() => {
   }
   function camHit(b, from, dur, star) {      // near the target, the rounds coming in across the picture, then a slow drift
     const ps = wpos(b), c0 = mid(ps), c = star ? { x: mix(c0.x, star.x, 0.6), z: mix(c0.z, star.z, 0.6) } : c0, f = Math.atan2(from.z - b.z, from.x - b.x);
-    const s = stand({ c, subj: ps.map((p) => [p, star && Math.hypot(p.x - star.x, p.z - star.z) < 0.6 ? 2.4 : 1]), yaw: f, spread: [0.55, -0.55, 0.9, -0.9, 1.4, -1.4, 2.0, -2.0, 2.6, -2.6], dist: b.air ? [19, 23] : [18, 21, 25], up: b.air ? [2, 5] : [1.4, 2.4, 3.8, 6], fov: 36, lookUp: b.air ? b.fly - standY(b.x, b.z) : 1.5});
+    const s = stand({ c, subj: ps.flatMap((p) => star && Math.hypot(p.x - star.x, p.z - star.z) < 0.6 ? [[p, 1.4], ...ends(b, p).map((q) => [q, 1.1])] : [[p, 0.8]]), yaw: f, spread: [0.55, -0.55, 0.9, -0.9, 1.4, -1.4, 2.0, -2.0, 2.6, -2.6], dist: b.air ? [22, 27] : [18, 21, 25], up: b.air ? [2, 5] : [1.4, 2.4, 3.8, 6], fov: 36, lookUp: b.air ? b.fly - standY(b.x, b.z) : 1.5});
     const n = Math.sin(s.y - f) > 0 ? 1 : -1, e1 = new THREE.Vector3(s.l.x + Math.cos(s.y + n * 0.26) * s.d * 0.9, s.e.y + 0.9, s.l.z + Math.sin(s.y + n * 0.26) * s.d * 0.9);
     return { e0: s.e, e1, l0: s.l, l1: s.l.clone().add(new THREE.Vector3(0, 0.7, 0)), f0: 36, f1: 34, dur, linear: true, focus: c, yaw: s.y };
   }
   async function approach(b, path, dur) {    // the platoon drives the last stretch to where it was hit, toward a camera lying in the grass
     let pts = path.map(([x, z]) => ({ x, z })), L = 0, keep = [pts[pts.length - 1]]; for (let i = pts.length - 2; i >= 0 && L < 30; i--) { const q = keep[0], p = pts[i], d = Math.hypot(p.x - q.x, p.z - q.z); if (L + d > 30) { const k = (30 - L) / d; keep.unshift({ x: q.x + (p.x - q.x) * k, z: q.z + (p.z - q.z) * k }); L = 30; } else { keep.unshift(p); L += d; } }
     if (L < 12) return false; const e = keep[keep.length - 1], q = keep[0], f = Math.atan2(e.z - q.z, e.x - q.x), h = HX.pointToHex(e.x, e.z), m0 = pathAt({ pts: keep }, L * 0.42), m1 = pathAt({ pts: keep }, L * 0.62);
-    const c = { x: m0[0], z: m0[1] }, s = stand({ c, subj: [[c, 2], [{ x: m1[0], z: m1[1] }, 2], [{ x: q.x, z: q.z }, 1.6]], yaw: f, spread: [0.3, -0.3, 0.5, -0.5, 0.8, -0.8, 1.2, -1.2], dist: [22, 26, 30], up: [1.6, 2.6, 4, 6, 9], fov: 26, lookUp: 0.8, clear: 6.5, near: [0.6, 0.75, 0.9, 1].map((k) => { const p = pathAt({ pts: keep }, L * k); return { x: p[0], z: p[1] }; }) });
-    if (s.v < 3) return false;
+    const c = { x: m0[0], z: m0[1] }, s = stand({ c, subj: [[c, 2], [{ x: m1[0], z: m1[1] }, 2], [{ x: q.x, z: q.z }, 1.6]], yaw: f, spread: [0.35, -0.35, 0.6, -0.6, 0.9, -0.9, 1.25, -1.25], dist: [34, 40, 46], up: [1.6, 2.6, 4, 6, 9], fov: 17, lookUp: 0.6, clear: 9, near: [0.6, 0.75, 0.9, 1].map((k) => { const p = pathAt({ pts: keep }, L * k); return { x: p[0], z: p[1] }; }) });
+    if (s.v < 3.2) return false; const inWay = (x, z) => keep.some((p, i) => { if (!i) return false; const o = keep[i - 1], l2 = (p.x - o.x) ** 2 + (p.z - o.z) ** 2 || 1, k = clamp(((x - o.x) * (p.x - o.x) + (z - o.z) * (p.z - o.z)) / l2, 0, 1); return Math.hypot(o.x + (p.x - o.x) * k - x, o.z + (p.z - o.z) * k - z) < 3.4; });
+    for (const v of actors.slice()) if (v !== b && wpos(v).some((p) => inWay(p.x, p.z))) offStage(v); for (const g of junk.slice()) if (inWay(g.position.x, g.position.z)) { scene.remove(g); junk.splice(junk.indexOf(g), 1); }
     Object.assign(b, { x: q.x, z: q.z, yaw: f, halt: false }); b.u.r = h.r; b.u.c = h.c; b.u.dug = false; b.fYaw = f; b.mem.forEach((m, i) => { const p = pathAt({ pts: keep }, -i * MEM_GAP); m.ox = p[0] - q.x; m.oz = p[1] - q.z; m.yaw = f; });
     b.path = { pts: keep, i: 0, seg: 0, gone: 0, total: L, last: true, from: b.mem.map((m) => [m.ox, m.oz]), done() { b.halt = true; } }; b.pace = 0.3; placeVis(b);
-    setCut({ dur, f0: 26, f1: 24, focus: c, live(E, K, t) { const p = wpos(b), g = p[Math.min(1, p.length - 1)]; E.copy(s.e); E.x += Math.cos(f) * t * 0.25; E.z += Math.sin(f) * t * 0.25; if (!this.k) this.k = at(g, 0.8); this.k.lerp(at(g, 0.8), 0.06); K.copy(this.k); } });
+    setCut({ dur, f0: 18, f1: 15.5, focus: c, live(E, K, t) { const p = wpos(b), g = p[Math.min(1, p.length - 1)]; E.copy(s.e); E.x += Math.cos(f) * t * 0.25; E.z += Math.sin(f) * t * 0.25; if (!this.k) this.k = at(g, 0.8); this.k.lerp(at(g, 0.7), 0.10); K.copy(this.k); } });
     SND.radio('contact'); await wt(dur); return true;
   }
   async function fight(e) {
-    setScene(e); const a = actor(e.a), b = actor(e.b), ta = R.TYPES[e.a.type];
+    setScene(e); const a = actor(e.a), b = actor(e.b), ta = R.TYPES[e.a.type]; if (ta.foot) for (const v of actors.slice()) if (v !== a && v !== b && Math.hypot(v.x - a.x, v.z - a.z) < 8) offStage(v);
     const face = () => { aimTurret(a, b.x, b.z); }; card(e);
     if (e.path && !b.air && !R.TYPES[e.b.type].foot && await approach(b, e.path, 2.7)) { /* the platoon keeps rolling to its place while we cut to the guns */ }
     face(); setCut(camGunner(a, b, 3.2)); caption(e.a.call, `${ta.label}${e.a.dug ? ', dug in' : ''}`, e.a.side); await wt(1.45);
@@ -218,8 +223,10 @@ const FILM = (() => {
     const from = { x: b.x + (b.x > 0 ? -30 : 30), z: b.z + (y === 'US' ? 112 : -112) }, j = flyJet(e.plane, y, from, { x: b.x, z: b.z }, e.aborted); j.v = 36;
     const until = async (d) => { while (jet === j && j.d < d) await wt(0.01); }, ux = j.ux, uz = j.uz;
     // 1. beside the flight path, the jet growing out of the haze  2. riding behind it  3. on the ground when it lands
-    const ex = b.x - ux * 52 - uz * 5, ez = b.z - uz * 52 + ux * 5; SND.gun('jet', b.x - ux * 40, b.z - uz * 40);
-    setCut({ dur: 9, f0: 30, f1: 40, hand: 2, live(E, K) { E.set(ex, height(ex, ez) + 1.6 + 1.6 * forestAmount(ex, ez) * 1.6, ez); if (jet) K.copy(jet.g.position); } });
+    const jy = (d) => j.gy + 9 + Math.pow(Math.max(0, j.L - 16 - d) / 10, 1.4) * 0.75, jp = (d) => new THREE.Vector3(from.x + ux * d, jy(d), from.z + uz * d); let spot = null; census();
+    for (const back of [40, 46, 52, 60]) for (const o of [5, -5, 9, -9, 14, -14]) for (const up of [1.4, 3, 5.5, 9]) { const x = b.x - ux * back - uz * o, z = b.z - uz * back + ux * o; if (nearLot(x, z, 1) || Math.abs(x) > BOARD.hx || Math.abs(z) > BOARD.hz) continue; const p = new THREE.Vector3(x, Math.max(height(x, z), waterAt(x, z)) + up, z); let v = -up * 0.05 - Math.abs(back - 48) * 0.01; for (const d of [22, 34, 46, 56]) v += sight(p, jp(j.L - 56 - 56 + d)); if (!spot || v > spot.v) spot = { v, p }; }
+    if (!spot) { const x = b.x - ux * 48 - uz * 6, z = b.z - uz * 48 + ux * 6; spot = { p: new THREE.Vector3(x, height(x, z) + 6, z) }; } SND.gun('jet', b.x - ux * 40, b.z - uz * 40);
+    setCut({ dur: 9, f0: 30, f1: 40, hand: 2, live(E, K) { E.copy(spot.p); if (jet) K.copy(jet.g.position); } });
     caption(y === 'US' ? 'A-10 Thunderbolt II' : 'Su-25', y === 'US' ? 'one pass' : 'Soviet Air Force', y); await until(j.L - 56);
     setCut({ dur: 9, f0: 42, f1: 38, hand: 1.6, live(E, K) { if (!jet) return; const p = jet.g.position; E.set(p.x - ux * 19 + uz * 1.2, p.y + 4.6, p.z - uz * 19 - ux * 1.2); K.set(p.x + ux * 16, p.y - 3.4, p.z + uz * 16); } }); await wt(0.5);
     if (!e.aborted) {
@@ -242,7 +249,7 @@ const FILM = (() => {
     big(`<small>Hof Gap, 1985</small><b>${M.title}</b>`); fade(0); await wt(4.3);
   }
   async function closing() {
-    const E = rec.end || { su: rec.losses.filter((l) => l.side === 'SU').length, us: rec.losses.filter((l) => l.side === 'US').length }; const s = widest(true), near = rec.losses.map((l, i) => ({ l, i })); NFX.setScale(1.15); near.slice(-40).forEach((q, i, A) => wreck(q.l, i >= A.length - 8));
+    const E = rec.end || { su: rec.losses.filter((l) => l.side === 'SU').length, us: rec.losses.filter((l) => l.side === 'US').length }; const s = widest(true), near = rec.losses.map((l, i) => ({ l, i })); NFX.setScale(1.15); near.slice(-40).forEach((q, i, A) => wreck(q.l, i >= A.length - 8)); for (let i = 0; i < 60; i++) NFX.update(0.1);
     const e1 = s.e.clone().add(new THREE.Vector3(Math.cos(s.y) * 14, 9, Math.sin(s.y) * 14)); setCut({ e0: s.e, e1, l0: s.l, l1: s.l.clone().add(new THREE.Vector3(0, 6, 0)), f0: 34, f1: 38, dur: 7, linear: true, hand: 0.4 });
     big(`<b>${E.grade || 'The battle is over'}</b><i>${E.su} Soviet vehicles knocked out<br>${E.us} American vehicles lost</i>${E.best ? `<u>Best platoon</u><em>${E.best.call}</em><i>${E.best.label}, ${E.best.kc} knocked out</i>` : ''}`); fade(0); await wt(6); big(); fade(1); await wt(0.7);
   }
@@ -259,7 +266,7 @@ body.filming #film { display:block; }
 #film .cap { position:absolute; left:20px; right:20px; top:calc(81% + 14px); } #film .cap b { display:block; font-size:23px; line-height:1.05; } #film .cap span { font-size:17px; color:#b9b3a2; } #film .cap .SU { color:#ff9a86; } #film .cap .US { color:#a9d0ff; }
 #film .res { margin-top:7px; font-size:21px; line-height:1.05; opacity:0; } #film .good { color:#ffd68a; } #film .bad { color:#ff8b78; }
 #film .big { position:absolute; inset:0; padding:32% 24px 0; background:linear-gradient(rgba(8,10,12,.72) 20%, rgba(8,10,12,.45) 42%, transparent 62%); text-shadow:0 2px 16px rgba(0,0,0,.65); opacity:0; } #film .big b { display:block; font-size:46px; line-height:.98; text-wrap:balance; } #film .big small { display:block; font-size:19px; color:#e9c27a; margin-bottom:6px; } #film .big i { display:block; font-style:normal; font-size:21px; line-height:1.2; margin-top:10px; } #film .big u { display:block; text-decoration:none; color:#e9c27a; font-size:17px; margin-top:22px; } #film .big em { display:block; font-style:normal; font-size:28px; line-height:1.05; } #film .big em + i { margin-top:2px; }
-#film button { position:absolute; right:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); min-height:44px; padding:0 16px; border:0; background:none; color:#b9b3a2; font:700 17px/1 'Film',sans-serif; }`;
+#film button { position:absolute; right:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); min-height:44px; padding:0 16px; border:0; background:none; color:#8d8878; font:700 17px/1 'Film',sans-serif; }`;
   document.head.appendChild(css);
   const el = document.createElement('div'); el.id = 'film'; el.innerHTML = '<div class="black"></div><div class="bar top"></div><div class="bar bot"></div><div class="when"></div><div class="cap"></div><div class="big"></div><button>Skip</button>'; document.body.appendChild(el);
   const q = (s) => el.querySelector(s), FD = new Map(), to = (s, goal, secs, now) => { const f = FD.get(s) || { o: now ?? 0 }; Object.assign(f, { goal, rate: 1 / secs }); if (now !== undefined) f.o = now; FD.set(s, f); const n = q(s); if (n) n.style.opacity = f.o; }, fade = (o) => to('.black', o, 0.3);      // fades run on the film's own clock
