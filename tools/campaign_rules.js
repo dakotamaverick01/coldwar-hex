@@ -16,7 +16,7 @@ const CAMPAIGN = (() => {
   const NAMES = typeof NEON_CAMP_TEXT !== 'undefined' ? NEON_CAMP_TEXT.LEADERS.map((l) => (l.rank === 'SFC' ? 'Sgt. ' : 'Lt. ') + l.last) : null;
   const LEADERS = NAMES || ['Reyes', 'Lindqvist', 'Okafor', 'Brandt', 'Hollis', 'Pruitt', 'Tanaka', 'Delgado', 'Whitcomb', 'Marsh', 'Kowalski', 'Boone', 'Ferrante', 'Yates', 'Sorensen', 'Gaines', 'McCray', 'Aldridge', 'Castellano', 'Hobbs', 'Varga', 'Strand', 'Pickett', 'Romero', 'Eklund', 'Dunn', 'Abbott', 'Ruiz', 'Fairchild', 'Lonergan'];
   const RANK = ['Green', 'Seasoned', 'Veteran', 'Elite'], NEED = [0, 5, 14, 28];      // experience: 1 for a battle, 1 for each vehicle knocked out
-  const EFFECT = ['No bonus yet.', 'Hits a little more often (+4%).', 'Hits more often (+8%) and is harder to shake.', 'Hits much more often (+12%), is hard to shake and steadies itself.'];
+  const EFFECT = ['No bonus.', '+4% to hit.', '+8% to hit. Harder to shake.', '+12% to hit. Hard to shake, recovers faster.'];
   const SUPPLY = { start: 30, win: 45, lose: 45 }, FOE = { floor: 0.45, edge: 1.0, top: 1.1 };
   const level = (xp) => (xp >= NEED[3] ? 3 : xp >= NEED[2] ? 2 : xp >= NEED[1] ? 1 : 0);
   const TY = makeRules(HX, new Map()).TYPES, full = (p) => TY[p.ty].n, unitCost = (p) => Math.max(1, Math.round(TY[p.ty].cost / TY[p.ty].n));
@@ -49,7 +49,7 @@ const CAMPAIGN = (() => {
       if (u.pid === undefined) continue; const p = C.p[u.pid], ko = u.hp0 - u.hp, k = u.kc || 0, b = win ? Math.ceil(ko / 2) : 0, was = level(p.xp);
       p.n = u.hp + b; p.lost += ko - b; p.kills += k; p.xp += 1 + k; kills += k; hit += ko; back += b;
       p.r = { ko, back: b, k, up: level(p.xp) > was, md: '', dead: !p.n };
-      p.log.push([M.title, (k ? `${k} knocked out` : 'No kills') + (ko ? `, ${ko} of its own hit` : ', no losses') + (b ? `, ${b} repaired` : '')]);
+      p.log.push([M.title, (k ? `${k} kill${k > 1 ? 's' : ''}` : 'No kills') + (ko ? `, ${ko} lost` : ', no losses') + (b ? `, ${b} repaired` : '')]);
     }
     const best = C.p.filter((p) => p.r && p.n && p.r.k >= 4).sort((x, y) => y.r.k - x.r.k)[0];
     if (best) { const t = best.r.md = best.r.k >= 14 ? 'Silver Star' : 'Bronze Star', L = cites ? cites[t === 'Silver Star' ? 'silver_star' : 'bronze_star'].filter((x) => M.type === 'hold' || !/defen[sd]|held|holding|halt|blunt/i.test(x)) : ['']; best.medals.push({ t, who: best.who, text: L[(best.r.k + C.done.length) % L.length].replace(/\{leader\}/g, best.who).replace(/\{platoon\}/g, best.name).replace(/\{place\}/g, B.place).replace(/\{kills\}/g, best.r.k) }); best.log[best.log.length - 1][1] += `. ${best.r.md} for ${best.who}`; }

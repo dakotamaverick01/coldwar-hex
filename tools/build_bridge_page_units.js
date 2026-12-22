@@ -47,8 +47,8 @@ const TERR = new Map();
 }
 const terrAt = (r, c) => TERR.get(HXK(r, c));
 /* one line about the ground, shown when you pick a hex to drive to */
-const GROUND = (t) => !t ? '' : t.kind === 'ford' ? 'A ford: wading across takes the whole move, and you are easier to hit in the water. ' : t.kind === 'marsh' ? 'Marsh: slow going, and trucks get stuck. ' : t.kind === 'woods' ? 'Woods: good cover. ' : t.kind === 'village' ? 'Village: good cover. '
-  : t.kind === 'bridge' ? 'On the bridge: no cover. ' : t.hedge ? 'Hedgerow: light cover, blocks some views. ' : t.rail ? 'Railway bank: light cover. ' : t.auto ? 'Autobahn: fast, but wide open. ' : t.stream && !t.road ? 'Stream: slow to cross. ' : '';
+const GROUND = (t) => !t ? '' : t.kind === 'ford' ? 'Ford: takes the whole move, easier to hit. ' : t.kind === 'marsh' ? 'Marsh: takes the whole move. ' : t.kind === 'woods' ? 'Woods: good cover. ' : t.kind === 'village' ? 'Village: good cover. '
+  : t.kind === 'bridge' ? 'Bridge: no cover. ' : t.hedge ? 'Hedgerow: light cover, blocks some views. ' : t.rail ? 'Railway bank: light cover. ' : t.auto ? 'Autobahn: fast, no cover. ' : t.stream && !t.road ? 'Stream: slow to cross. ' : '';
 const spotOf = (r, c) => { const t = terrAt(r, c); return t ? { x: t.px, z: t.pz } : HX.hexCenter(r, c); };      // where a unit in this hex stands
 
 const AUTO = params.has('auto'), SPEED = params.has('speed') ? Math.max(0.25, parseFloat(params.get('speed'))) : 1;
@@ -594,18 +594,6 @@ hudCss.textContent = `
 #gUndo, #gCine, #gSnd, #gFast { position:fixed; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); min-height:48px; padding:0 16px; border-radius:24px; border:1px solid var(--panel-edge); background:var(--panel); color:var(--ink); font:700 14px/1 inherit; font-family:inherit; -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
 #gCine { left:12px; } #gUndo { left:50%; transform:translateX(-50%); display:none; } #gFast { left:12px; display:none; }
 #gFast.on, #gCine.on, #gSnd.on { background:var(--accent); color:var(--accent-ink); }
-#gCard { z-index:5; position:fixed; left:12px; right:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 70px); background:rgba(16,20,22,.8); border:1px solid var(--panel-edge); border-radius:16px; padding:10px 12px 12px; -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); display:none; }
-#gCard .hd { font-size:15px; font-weight:700; } #gCard .hd span { font-weight:500; color:var(--ink-dim); font-size:12px; }
-#gCard .l2 { font-size:12px; color:var(--ink-dim); margin-top:3px; min-height:15px; }
-#gCard .tgs { display:flex; flex-wrap:wrap; gap:4px; margin-top:5px; }
-#gCard .tg { font-weight:600; font-size:11px; padding:2px 7px; border-radius:7px; color:#fff; }
-#gCard .tg.g { background:#2e6b3a; } #gCard .tg.y { background:#8a6a1c; } #gCard .tg.r { background:#8a2e2e; } #gCard .tg.b { background:#2d4e7a; } #gCard .tg.n { background:#454b52; }
-#gCard .l3 { font-size:13px; margin-top:6px; color:#ffe2a8; min-height:17px; }
-#gCard .cmds { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:8px; }
-#gCard button { min-height:46px; border-radius:12px; border:1px solid var(--panel-edge); background:rgba(255,255,255,.07); color:var(--ink); font:700 14px/1 inherit; font-family:inherit; }
-#gCard button.on { background:var(--accent); color:var(--accent-ink); }
-#gCard button:disabled { opacity:.35; }
-#gCard .ammo { display:none; grid-template-columns:1fr 1fr; gap:6px; margin-top:6px; } #gCard .ammo button { min-height:38px; font-size:13px; }
 #gBanner { position:fixed; left:50%; top:36%; transform:translate(-50%,-50%); background:rgba(16,20,22,.8); border:1px solid var(--panel-edge); border-radius:14px; padding:12px 22px; font-weight:800; font-size:20px; pointer-events:none; opacity:0; transition:opacity .4s; text-align:center; max-width:80vw; }
 #gBanner small { display:block; font-weight:500; font-size:12px; color:var(--ink-dim); margin-top:3px; }
 #gModal { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(8,10,12,.55); padding:16px; z-index:50; }
@@ -632,19 +620,28 @@ const neonCss = document.createElement('style'); neonCss.textContent = NEON_HUD_
 #gFast { left:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); }
 #stats { top:calc(env(safe-area-inset-top,0px) + 158px) !important; }
 #gAir { position:fixed; left:12px; top:calc(env(safe-area-inset-top,0px) + 106px); min-height:44px; padding:0 14px; border-radius:3px; border:2px solid var(--af-olive-dk); background:var(--af-paper-hi); color:var(--af-ink); font:800 14px/1 -apple-system,system-ui,sans-serif; display:none; } #gAir.on { background:#b84a1f; color:#fff; } #gAir:disabled { opacity:.55; }
+#gCard { z-index:5; position:fixed; left:12px; right:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 68px); max-width:480px; margin:auto; background:var(--af-paper); color:var(--af-ink); border:2px solid var(--af-olive-dk); border-radius:6px; padding:0 8px; box-shadow:var(--af-shadow); display:none; font:13px/1.35 -apple-system,system-ui,sans-serif; }
+#gCard .hd { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:8px; width:100%; min-height:48px; padding:5px 2px; border:0; background:none; color:inherit; font:inherit; text-align:left; }
+#gCard .nm { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--af-ink-dim); font-size:12px; } #gCard .nm b { font-size:15px; font-weight:800; color:var(--af-ink); margin-right:6px; }
+#gCard .st { display:flex; flex-wrap:wrap; align-items:center; gap:3px 4px; font-weight:600; } #gCard .st > span:not(.ch) { margin-right:5px; } #gCard .st .low { color:var(--af-bad); font-weight:800; }
+#gCard .ch { font-size:11px; font-weight:800; line-height:1.3; padding:1px 5px; border-radius:3px; background:var(--af-khaki); color:var(--af-ink); } #gCard .ch.r { background:#f0cbc0; color:#7d2214; } #gCard .ch.y { background:#f3dfad; color:#6e4804; } #gCard .ch.g { background:#cfe6cf; color:#194d22; }
+#gCard .i { width:24px; height:24px; border-radius:50%; border:1.5px solid var(--af-ink-dim); color:var(--af-ink-dim); display:grid; place-items:center; font:italic 700 14px/1 Georgia,serif; } #gCard.open .i { background:var(--af-olive); border-color:var(--af-olive); color:#fff; }
+#gCard .l3 { padding:5px 2px 6px; border-top:1px solid var(--af-khaki); font-weight:600; } #gCard .l3:empty, #gCard .inf { display:none; } #gCard .warm { color:#a8480f; } #gCard .bad { color:var(--af-bad); }
+#gCard.open .inf { display:block; padding:5px 2px 7px; border-top:1px solid var(--af-khaki); color:var(--af-ink-dim); } #gCard .inf div + div { margin-top:3px; } #gCard .inf b { color:var(--af-ink); }
+#gCard .cmds { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:6px; padding:0 0 8px; } #gCard .cmds button { min-height:44px; padding:0; border-radius:5px; border:1.5px solid var(--af-edge); background:var(--af-paper-hi); color:var(--af-ink); font:700 14px/1 -apple-system,system-ui,sans-serif; }
+#gCard .cmds button.on { background:var(--af-olive); color:var(--af-paper-hi); border-color:var(--af-olive-dk); } #gCard .cmds button.go { background:var(--af-accent); color:#fff; border-color:var(--af-olive-dk); } #gCard .cmds button:disabled { opacity:.38; }
 #gPlace { position:fixed; left:10px; right:10px; bottom:calc(env(safe-area-inset-bottom,0px) + 10px); max-width:560px; margin:auto; background:var(--af-paper-hi); color:var(--af-ink); border:2px solid var(--af-olive-dk); border-radius:4px; padding:10px 12px; display:none; z-index:5; font:15px/1.35 -apple-system,system-ui,sans-serif; }
 #gPlace b { font-size:16px; } #gPlace p { margin:3px 0 9px; min-height:40px; font-size:14px; } #gPlace .row { display:grid; grid-template-columns:1fr 1fr 1.5fr; gap:7px; }
 #gPlace button { min-height:48px; border-radius:3px; border:2px solid var(--af-olive-dk); background:#e6dcc0; color:var(--af-ink); font:800 14px/1.1 -apple-system,system-ui,sans-serif; } #gPlace button.st { background:#b84a1f; color:#fff; font-size:16px; }`; document.head.appendChild(neonCss);   // Neon's 1985 field-map look (neon/hud.css)
 const mk = (tag, id, html) => { const e = document.createElement(tag); e.id = id; if (html) e.innerHTML = html; document.body.appendChild(e); return e; };
 const gTurn = mk('div', 'gTurn'), gObj = mk('div', 'gObj'), gCard = mk('div', 'gCard'), gEnd = mk('button', 'gEnd', 'End turn'), gBanner = mk('div', 'gBanner'),
-  gFast = mk('button', 'gFast', 'Fast ▸▸'), gUndo = mk('button', 'gUndo', '↶ Undo move'), gNext = mk('button', 'gNext', 'Next unit ▸'), gCine = mk('button', 'gCine', 'Battle cam'), gSnd = mk('button', 'gSnd', 'Sound'), gAir = mk('button', 'gAir'), gPlace = mk('div', 'gPlace');
+  gFast = mk('button', 'gFast', 'Fast ▸▸'), gUndo = mk('button', 'gUndo', '↶ Undo'), gNext = mk('button', 'gNext', 'Next ▸'), gCine = mk('button', 'gCine', 'Battle cam'), gSnd = mk('button', 'gSnd', 'Sound'), gAir = mk('button', 'gAir'), gPlace = mk('div', 'gPlace');
 tags.length = 0;
-gCard.innerHTML = `<div class="hd"></div><div class="l2"></div><div class="l3"></div>
-<div class="cmds"><button data-c="move">Move</button><button data-c="attack">Attack</button><button data-c="dig">Dig in</button><button data-c="rest">Rest</button></div>
-<div class="ammo"><button data-f="he">Shells</button><button data-f="smoke">Smoke</button></div>`;
-const cHd = gCard.querySelector('.hd'), cL2 = gCard.querySelector('.l2'), cL3 = gCard.querySelector('.l3'), cAmmo = gCard.querySelector('.ammo'), cBtn = {}, fBtn = {};
+gCard.innerHTML = `<button class="hd" aria-expanded="false"><span><span class="nm"></span><span class="st"></span></span><span class="i" aria-label="Details">i</span></button><div class="inf"></div><div class="l3"></div>
+<div class="cmds"><button data-c="move">Move</button><button data-c="attack">Attack</button><button data-c="smoke">Smoke</button><button data-c="dig">Dig in</button><button data-c="rest">Rest</button></div>`;
+const cHd = gCard.querySelector('.hd'), cNm = gCard.querySelector('.nm'), cSt = gCard.querySelector('.st'), cInf = gCard.querySelector('.inf'), cL3 = gCard.querySelector('.l3'), cCmds = gCard.querySelector('.cmds'), cBtn = {};
 gCard.querySelectorAll('.cmds button').forEach((b) => { cBtn[b.dataset.c] = b; b.addEventListener('click', (e) => { e.stopPropagation(); command(b.dataset.c); }); });
-gCard.querySelectorAll('.ammo button').forEach((b) => { fBtn[b.dataset.f] = b; b.addEventListener('click', (e) => { e.stopPropagation(); S.fire = b.dataset.f; S.aim = null; S.smokeAim = null; refreshHighlights(); hud(); }); });
+cHd.addEventListener('click', () => { S.info = !S.info; hud(); });
 let fast = false;
 gFast.addEventListener('click', () => { fast = !fast; gFast.classList.toggle('on', fast); });
 gCine.classList.toggle('on', cinema); gSnd.classList.toggle('on', SND.on);
@@ -655,7 +652,7 @@ gUndo.addEventListener('click', () => doUndo());
 gNext.addEventListener('click', () => {
   if (S.phase !== 'player' || S.busy) return;
   const ready = R.alive('US').filter((u) => !u.done);
-  if (!ready.length) { banner('All units have acted', 'Tap End turn'); return; }
+  if (!ready.length) { banner('All units done'); return; }
   const i = S.sel ? ready.indexOf(S.sel) : -1, u = ready[(i + 1) % ready.length];
   const v = V(u); flyTo({ tx: v.x, tz: v.z + 8, dist: Math.min(cam.dist, 90) }, 0.6); select(u);
 });
@@ -670,63 +667,55 @@ function hud() {
   gCine.style.display = gSnd.style.display = S.phase === 'player' && !S.sel && !S.undo ? 'block' : 'none';
   hudPlace();
   if (!G) { gCard.style.display = gAir.style.display = 'none'; gUndo.style.display = 'none'; return; }
-  gTurn.innerHTML = `Turn ${Math.min(G.turn, G.maxTurn)} of ${G.maxTurn}<small>${clock()} · ${S.phase === 'enemy' ? 'Soviet move' : 'Your move'} · ${R.DIFF[G.diff].name}</small>`;
+  gTurn.innerHTML = `Turn ${Math.min(G.turn, G.maxTurn)}/${G.maxTurn}<small>${clock()}${S.phase === 'enemy' ? ' · Soviet turn' : ''}</small>`;
   if (G.mission.type === 'destroy') {
     const s = R.score(), tot = G.units.filter((u) => u.side === 'SU').length;
-    gObj.innerHTML = `<div>Knocked out ${s.kills} of ${tot}</div><div>Got away ${G.escaped}</div>`;
+    gObj.innerHTML = `<div>Destroyed ${s.kills}/${tot}</div><div>Escaped ${G.escaped}</div>`;
   } else gObj.innerHTML = G.objectives.map((o) => `<div><i style="background:${o.owner === 'US' ? '#5fa6ff' : '#ff5a4d'}"></i>${o.name} · ${o.pts}</div>`).join('');
   gEnd.disabled = S.phase !== 'player' || S.busy;
   gUndo.style.display = S.undo && S.phase === 'player' && !S.busy ? 'block' : 'none';
   const nReady = G ? R.alive('US').filter((x) => !x.done).length : 0;
-  gNext.style.display = S.phase === 'player' ? 'block' : 'none'; gNext.textContent = nReady ? `Next unit ▸ (${nReady})` : 'All done';
+  gNext.style.display = S.phase === 'player' ? 'block' : 'none'; gNext.textContent = nReady ? `Next ▸ ${nReady}` : 'All done';
   const u = S.sel, planes = G.strikes.US.length, flew = G.struck.US === G.turn;
-  gAir.style.display = S.phase === 'player' && planes ? 'block' : 'none'; gAir.classList.toggle('on', !!S.air); gAir.disabled = S.busy || flew; gAir.textContent = flew ? 'A-10 back next turn' : S.air ? 'Cancel air strike' : `A-10 air strike${planes > 1 ? ' ×' + planes : ''}`;
+  gAir.style.display = S.phase === 'player' && planes ? 'block' : 'none'; gAir.classList.toggle('on', !!S.air); gAir.disabled = S.busy || flew; gAir.textContent = flew ? 'A-10 next turn' : S.air ? 'Cancel A-10' : `A-10${planes > 1 ? ' ×' + planes : ''}`;
   if (S.air && S.phase === 'player') { hudStrike(); return; }
-  gCard.classList.remove('air');
   if (!u || S.phase !== 'player') { gCard.style.display = 'none'; return; }
-  gCard.style.display = 'block';
-  const cls = R.CLASSES[u.ty.cls];
-  cHd.innerHTML = `${u.call || u.ty.short} · ${u.ty.label} <span>${u.unit || cls.name}</span>`;
-  const status = [u.ty.n > 1 ? `${u.hp} of ${u.ty.n} ${u.ty.air ? 'helicopters' : u.ty.foot ? 'teams' : 'vehicles'}` : null, u.ty.truck ? `Loads ${u.loads}` : `Ammo ${u.ammo}/${u.ty.ammo}`, u.ty.smoke ? `Smoke ${u.smokeLeft}` : null, u.dug ? 'Dug in' : null, u.side === 'US' && R.onWatch(u) ? (u.done ? 'On overwatch' : null) : u.fired ? 'Fired: no overwatch' : null, u.done ? 'Done this turn' : u.moved ? 'Moved' : null].filter(Boolean).join(' · ');
-  const ms = R.morState(u), MW = { steady: 'Steady', shaken: 'Shaken: shoots worse, moves half', broken: 'Broken: falls back, cannot attack' };
-  const tg = (cls, t) => `<span class="af-tag ${cls}">${t}</span>`;
-  const sup = u.ty.truck ? tg('supply', `Refills units within ${R.SUP_RANGE} hexes`) : u.ty.ammo ? (R.supplyFor(u) ? tg('supply', 'In supply') : tg('nosup', 'Out of supply')) : '';
-  const cmd = u.ty.hq ? tg('cmd', `Commands units within ${R.CMD_RANGE} hexes`) : R.inCommand(u) ? tg('cmd', 'In command') : tg('nosup', 'Out of command');
-  const pips = u.ty.ammo ? `<span class="af-pips">AMMO ${Array.from({ length: u.ty.ammo }, (_, i) => `<i class="${i < u.ammo ? 'on' : ''}"></i>`).join('')}</span>` : '';
-  const foot = u.ty.foot ? tg('cmd', 'On foot: very hard to spot in cover') : u.ty.air ? tg('cmd', 'In the air: only anti-aircraft fire can hit it') : u.ty.inf && u.alive ? (R.dismounted(u) ? tg('cmd', 'On foot: takes ground, close anti-tank') : tg('nosup', 'Mounted: back on foot next turn')) : '';
-  cL2.innerHTML = `${u.vet !== undefined ? tg('cmd', CAMPAIGN.RANK[u.vet]) : ''}${tg(ms, MW[ms])}${foot}${sup}${cmd}${pips}<span style="flex-basis:100%">${status}${status ? ' · ' : ''}${u.ty.good || cls.good}</span>`;
-  const mine = u.side === 'US';
-  for (const b of Object.values(cBtn)) b.style.visibility = mine ? 'visible' : 'hidden';
-  cBtn.move.disabled = !mine || u.done || u.moved;
-  cBtn.attack.disabled = !mine || !(R.canAttack(u) || R.canSmoke(u));
-  cBtn.dig.disabled = !mine || !R.canDig(u);
-  cBtn.rest.disabled = !mine || !R.canRest(u);
-  cBtn.move.classList.toggle('on', S.mode === 'move' && !cBtn.move.disabled);
-  cBtn.attack.classList.toggle('on', S.mode === 'attack' && !cBtn.attack.disabled);
-  const showAmmo = mine && S.mode === 'attack' && R.canSmoke(u);
-  cAmmo.style.display = showAmmo ? 'grid' : 'none';
-  fBtn.he.classList.toggle('on', S.fire === 'he'); fBtn.smoke.classList.toggle('on', S.fire === 'smoke');
-  fBtn.smoke.textContent = `Smoke (${u.smokeLeft} left)`;
+  const cls = R.CLASSES[u.ty.cls], mine = u.side === 'US', ms = R.morState(u), foes = [...seenUS], lost = u.ty.n - u.hp;
+  const noun = u.ty.cls === 'tank' ? 'Tanks' : u.ty.truck ? 'Trucks' : u.ty.air ? 'Helos' : u.ty.foot ? 'Teams' : 'Vehicles', num = (t, low) => `<span${low ? ' class="low"' : ''}>${t}</span>`;
+  // only what is out of the ordinary gets a chip; its meaning is one tap away in the details
+  const chips = [], chip = (c, t, why) => chips.push({ c, t, why });
+  if (ms === 'shaken') chip('y', 'Shaken', 'less accurate, half move'); else if (ms === 'broken') chip('r', 'Broken', 'falls back, cannot attack');
+  if (u.ty.ammo && !R.supplyFor(u)) chip('r', 'No supply', `no truck within ${R.SUP_RANGE} hexes`);
+  if (!u.ty.hq && !R.inCommand(u)) chip('r', 'No HQ', `none within ${R.CMD_RANGE} hexes, so no accuracy or morale bonus`);
+  if (u.dug) chip('g', 'Dug in', 'harder to see and hit until it moves');
+  if (u.ty.inf && !u.dug && !R.dismounted(u)) chip('y', 'Mounted', 'dismounts next turn');
+  if (mine && u.done) chip('', 'Done');
+  cNm.innerHTML = `<b>${u.ty.label}</b>${u.call || cls.name}`;
+  cSt.innerHTML = (u.ty.n > 1 ? num(`${noun} ${u.hp}/${u.ty.n}`, lost * 2 >= u.ty.n) : '') + (u.ty.truck ? num(`Loads ${u.loads}`, !u.loads) : u.ty.ammo ? num(`Ammo ${u.ammo}/${u.ty.ammo}`, u.ammo < 2) : '') + (u.ty.smoke ? num(`Smoke ${u.smokeLeft}`) : '') + chips.map((x) => `<span class="ch ${x.c}">${x.t}</span>`).join('');
+  const watch = !mine || u.ty.truck || u.ty.indirect || u.ty.hq ? '' : R.onWatch(u) ? 'On overwatch: fires at enemies that drive into view.' : u.fired ? 'Fired this turn: no overwatch.' : '';
+  setCard([[u.vet !== undefined ? CAMPAIGN.RANK[u.vet] : '', u.unit].filter(Boolean).join(' · '), `<b>Strong:</b> ${u.ty.good || cls.good}`, mine ? `<b>Weak:</b> ${u.ty.weak || cls.weak}` : '', ...chips.filter((x) => x.why).map((x) => `<b>${x.t}:</b> ${x.why}.`), watch, S.aim ? `<b>Odds:</b> ${S.aim.o.why.join(', ')}.` : '']);
+  const can = { move: !u.done && !u.moved, attack: R.canAttack(u) && foes.some((e) => R.odds(u, e)), smoke: R.canSmoke(u), dig: R.canDig(u), rest: R.canRest(u) };
+  const has = { move: true, attack: !u.ty.truck, smoke: !!u.ty.smoke, dig: true, rest: true }, lit = S.mode === 'attack' && S.fire === 'smoke' ? 'smoke' : S.mode;
+  cCmds.style.display = mine && Object.values(can).some(Boolean) ? '' : 'none';
+  for (const [c, b] of Object.entries(cBtn)) { b.style.display = has[c] ? '' : 'none'; b.disabled = !can[c]; b.classList.toggle('on', lit === c && can[c]); b.classList.remove('go'); }
+  const confirm = (c, t) => { cBtn[c].textContent = t; cBtn[c].classList.add('go'); };
+  cBtn.move.textContent = 'Move'; cBtn.attack.textContent = 'Attack'; cBtn.smoke.textContent = 'Smoke';
   let l3 = '';
-  if (!mine) l3 = `Enemy unit. Weak spot: ${u.ty.weak || cls.weak}`;
-  else if (S.mode === 'attack' && S.fire === 'smoke' && R.canSmoke(u)) l3 = S.smokeAim ? 'Tap the same hex again to drop smoke (hides 7 hexes until the end of next turn).' : 'Tap any hex in range to place a smoke screen.';
+  if (!mine) l3 = `Weak: ${u.ty.weak || cls.weak}`;
+  else if (lit === 'smoke' && can.smoke) { l3 = S.smokeAim ? 'Blocks sight until the end of next turn.' : 'Pick a hex.'; if (S.smokeAim) confirm('smoke', 'Fire'); }
   else if (S.aim) {
-    const o = S.aim.o, t = S.aim.t, bk = R.wouldReturn(u, t), many = (lo, hi) => lo === hi ? `${lo}` : `${lo} to ${hi}`;
-    const gain = o.hi === 0 ? (o.ev < 0.25 ? 'armor too thick to expect much' : 'may knock one out') : `expect ${many(o.lo, o.hi)} of ${t.hp} knocked out`;
-    l3 = `<b>${o.n > 1 ? `${o.n} shots, ${Math.round(o.p * 100)}% each to hit` : `${Math.round(o.p * 100)}% to hit`}</b>${o.side !== 'front' ? ` · <b style="color:#c0661a">${o.side} armor</b>` : ''} · ${gain} · ${bk ? `they shoot back (${bk.hi ? `could cost you ${many(bk.lo, bk.hi)}` : 'low risk'})` : 'they can\'t shoot back'} · tap again to fire<br><span style="color:var(--ink-dim);font-size:11px">${o.why.join(' · ')}</span>`;
+    const o = S.aim.o, t = S.aim.t, bk = R.wouldReturn(u, t);
+    l3 = `<b>${t.ty.short}</b> · ${o.n > 1 ? `${o.n} shots at ` : ''}${Math.round(o.p * 100)}%${o.side !== 'front' ? ` · <span class="warm">${o.side} armor</span>` : ''} · ${o.hi ? `kills ${span(o.lo, o.hi)} of ${t.hp}` : o.ev < 0.25 ? 'armor too thick' : 'kill unlikely'}<br>${bk ? `<span class="bad">Return fire: ${bk.hi ? `you lose ${span(bk.lo, bk.hi)}` : 'low risk'}</span>` : 'No return fire'}`;
+    confirm('attack', 'Fire');
+  } else if (S.target) {
+    const sh = shotsFrom(u, S.target), best = sh.filter((x) => x.o).sort((a, b) => b.o.ev - a.o.ev);
+    l3 = GROUND(R.T(S.target.r, S.target.c)) + (best.length ? `Shots: ${best.slice(0, 3).map((x) => `${x.e.ty.short} ${Math.round(x.o.p * 100)}%${x.o.side !== 'front' ? ` (${x.o.side})` : ''}`).join(', ')}` : sh.length ? `${sh.length} in sight, ${u.ty.still ? 'can fire next turn' : 'no shot this turn'}` : 'No enemy in sight from there');
+    confirm('move', 'Go');
   }
-  else if (S.target) {
-    const sh = shotsFrom(u, S.target);
-    const best = sh.filter((x) => x.o).sort((a, b) => b.o.ev - a.o.ev);
-    l3 = `Tap the green hex again to ${u.ty.air ? 'fly' : u.ty.foot ? 'walk' : 'drive'} there.` + (sh.length
-      ? `<br><span style="font-size:12px">${GROUND(R.T(S.target.r, S.target.c))}From there: ${u.ty.still ? `in sight of ${sh.length} known enem${sh.length > 1 ? 'ies' : 'y'} (missiles fire next turn)` : best.length ? `a shot at ${best.slice(0, 3).map((x) => `${x.e.ty.short} ${Math.round(x.o.p * 100)}%${x.o.side !== 'front' ? ` (${x.o.side})` : ''}`).join(', ')}` : `in sight of ${sh.length}, but no shot this turn${R.T(S.target.r, S.target.c).kind === 'river' ? ' (crossing the river)' : ''}`} (red rings).</span>`
-      : `<br><span style="font-size:12px">${GROUND(R.T(S.target.r, S.target.c))}From there: no known enemy in line of fire.</span>`);
-  }
-  else if (u.done) l3 = 'This unit has finished its turn.';
-  else if (S.mode === 'move' && !u.moved) l3 = 'Tap a white hex to move' + (R.canAttack(u) ? ', or a red hex to attack' : '') + '. <b style="color:#c0661a">Orange</b>: move there and you can still fire this turn.' + (u.ty.still ? ' <b style="color:#a08000">Yellow</b>: in sight, but missiles can only fire next turn.' : '');
-  else if (R.canAttack(u)) l3 = [...seenUS].some((e) => R.odds(u, e)) ? 'Tap a red hex to attack.' : 'No enemy in sight and range.';
   cL3.innerHTML = l3;
 }
+const span = (lo, hi) => (lo === hi ? `${lo}` : `${lo} to ${hi}`);
+function setCard(info) { gCard.style.display = 'block'; gCard.classList.toggle('open', !!S.info); cHd.setAttribute('aria-expanded', !!S.info); cInf.innerHTML = info.filter(Boolean).map((x) => `<div>${x}</div>`).join(''); }
 function banner(t, sub, ms = 1400) {
   gBanner.innerHTML = t + (sub ? `<small>${sub}</small>` : ''); gBanner.style.opacity = 1;
   clearTimeout(banner.to); banner.to = setTimeout(() => (gBanner.style.opacity = 0), ms / Math.min(2, spd()));
@@ -758,21 +747,29 @@ function tickObjTags() {
 
 /* ---- the commands ---- */
 function select(u) {
-  S.sel = u; S.target = null; S.aim = null; S.smokeAim = null; S.fire = 'he';
+  S.sel = u; S.info = false; S.target = null; S.aim = null; S.smokeAim = null; S.fire = 'he';
   const fresh = u && u.side === 'US' && !u.moved && !u.done;
   S.mode = fresh ? 'move' : 'attack';
   S.reach = fresh ? R.reach(u) : null;
   refreshHighlights(); hud();
 }
 function command(c) {
-  const u = S.sel; if (!u || S.busy || S.phase !== 'player') return;
-  if (c !== 'move') S.target = null;
+  if (S.busy || S.phase !== 'player') return;
+  if (S.air) { if (c === 'attack' && S.airAim) strikeAt(S.airAim); return; }
+  const u = S.sel; if (!u) return;
+  if (c === 'move' && S.target) { const t = S.target; playerMove(u, t, t.path); return; }      // the lit button confirms, like a second tap on the map
+  if (c === 'attack' && S.aim) { fireAt(u, S.aim.t); return; }
+  if (c === 'smoke' && S.smokeAim) { smokeAt(u, S.smokeAim); return; }
+  S.target = S.smokeAim = null;
   if (c === 'move') { S.mode = 'move'; S.reach = R.reach(u); S.aim = null; }
-  else if (c === 'attack') { S.mode = 'attack'; S.fire = R.canAttack(u) ? 'he' : 'smoke'; }
-  else if (c === 'dig') { if (R.digIn(u)) { S.undo = null; banner('Dug in', `${u.call}: harder to see and hit until it moves`); refreshBadge(V(u)); dust(V(u)); select(null); return; } }
-  else if (c === 'rest') { if (R.rest(u)) { S.undo = null; banner('Resting', `${u.call}: suppression cleared, ammo ${u.ammo}`); refreshBadge(V(u)); select(null); return; } }
+  else if (c === 'attack' || c === 'smoke') { S.mode = 'attack'; S.fire = c === 'smoke' ? 'smoke' : 'he'; S.aim = null; }
+  else if (c === 'dig') { if (R.digIn(u)) { S.undo = null; banner('Dug in'); refreshBadge(V(u)); dust(V(u)); select(null); return; } }
+  else if (c === 'rest') { if (R.rest(u)) { S.undo = null; banner('Rested', `Ammo ${u.ammo}/${u.ty.ammo}`); refreshBadge(V(u)); select(null); return; } }
   refreshHighlights(); hud();
 }
+async function fireAt(u, t) { S.aim = null; S.target = null; S.undo = null; setHighlights([]); await doFire(u, t); select(null); afterAction(); }
+async function smokeAt(u, h) { S.smokeAim = null; S.undo = null; await doSmoke(u, h); select(null); afterAction(); }
+async function strikeAt(t) { S.undo = null; setHighlights([]); await doStrike('US', t); select(null); afterAction(); }
 function dust(v) { for (let i = 0; i < 6; i++) puff(v.x + (Math.random() - 0.5) * 4, standY(v.x, v.z) + 0.4, v.z + (Math.random() - 0.5) * 4, { color: 0x8a7458, size: 1.8, life: 1.8, grow: 1.5, rise: 0.6, op: 0.6 }); }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms / spd()));
 function aimTurret(v, x, z) {                // turn the turret (or the whole vehicle when it has none) toward a point
@@ -833,11 +830,11 @@ async function volley(att, tgt, react, cine) {
   });
   await Promise.all(shots); NFX.setScale(1);
   if (res.killed) makeWreck(b);
-  const n0 = targets.length, word = res.killed ? (tgt.ty.n > 1 ? 'Platoon destroyed' : 'Destroyed') : res.dmg ? `${res.dmg} of ${n0} ${b.air ? 'shot down' : 'knocked out'}` : res.hit ? (b.air ? 'Damaged, still flying' : tgt.ty.arm < 1 ? 'Hit, still fighting' : 'Hit, armor held') : n0 && res.shots.length > 1 ? 'All missed' : 'Missed';
+  const n0 = targets.length, word = res.killed ? (tgt.ty.n > 1 ? 'Platoon destroyed' : 'Destroyed') : res.dmg ? `${res.dmg} of ${n0} ${b.air ? 'shot down' : 'knocked out'}` : res.hit ? (b.air ? 'Damaged, still flying' : tgt.ty.arm < 1 ? 'Hit, no kill' : 'Hit, armor held') : n0 && res.shots.length > 1 ? 'All missed' : 'Missed';
   if (b.group.visible || tgt.side === 'US') floatText(look.x, standY(look.x, look.z) + 3.4, look.z, word + (res.dmg && res.side !== 'front' ? ` (${res.side} hit)` : ''), res.killed ? 'kill' : res.hit ? 'hit' : 'miss');
   refreshBadge(a); refreshBadge(b);
   if (res.dmg && tgt.side === 'US') SND.radio(res.killed ? 'lostAll' : 'lost'); else if (res.killed && att.side === 'US') SND.radio('kill');
-  if (res.killed && tgt.ty.hq) banner(tgt.side === 'US' ? 'Command post lost' : 'Soviet command post destroyed', tgt.side === 'US' ? 'Every unit of yours is shaken' : 'Their whole force is shaken', 1800);
+  if (res.killed && tgt.ty.hq) banner(tgt.side === 'US' ? 'HQ lost' : 'Soviet HQ destroyed', tgt.side === 'US' ? 'Your units lose morale' : 'Their units lose morale', 1800);
   return res;
 }
 /* vehicles lost to something that hits several units at once (rockets, bombs) */
@@ -886,7 +883,7 @@ async function doStrike(side, tgt) {
   const b = V(tgt); S.busy = true; S.air = false; S.airAim = null; b.forceShow = true; refreshFog();
   const res = R.strike(side, tgt); hud();
   const y = R.STRIKES[res.strike], from = { x: b.x + (Math.random() < 0.5 ? -1 : 1) * 30, z: b.z + (side === 'US' ? 104 : -104) }, targets = b.mem.slice(), sm = Math.min(2, spd());
-  banner(side === 'US' ? 'A-10 rolling in' : 'Su-25 attacking!', side === 'US' ? '' : 'Soviet jet inbound', 1500);
+  banner(side === 'US' ? 'A-10 inbound' : 'Su-25 inbound', '', 1500);
   let save = null;
   if (cinema) {                                 // stand back and to one side of the run, high enough to have the jet and the target in one picture
     save = { yaw: cam.yaw, pitchOff: cam.pitchOff, dist: cam.dist, tx: cam.tx, tz: cam.tz }; camGoal = null; FXS.cine = true; FXS.focus = b;
@@ -911,7 +908,7 @@ async function doStrike(side, tgt) {
       NFX.setScale(0.62); NFX.impact(p, sh.kill ? 'kill' : sh.hit ? 'hit' : 'miss'); NFX.setScale(1); onImpact(p, { killed: sh.kill, hit: sh.hit }, b, !!save && i === last); SND.boom(sh.kill ? 'kill' : sh.hit ? 'hit' : 'miss', x, z); if (sh.kill) loseVehicle(b, m); await wait(110);
     }
     if (res.killed) makeWreck(b); everSeen.add(tgt.id);
-    floatText(b.x, standY(b.x, b.z) + 3.6, b.z, res.killed ? 'Platoon destroyed' : res.dmg ? `${res.dmg} of ${targets.length} knocked out` : 'They took cover in time', res.killed ? 'kill' : res.dmg ? 'hit' : 'miss');
+    floatText(b.x, standY(b.x, b.z) + 3.6, b.z, res.killed ? 'Platoon destroyed' : res.dmg ? `${res.dmg} of ${targets.length} knocked out` : 'Missed', res.killed ? 'kill' : res.dmg ? 'hit' : 'miss');
     if (res.dmg) SND.radio(side === 'US' ? 'kill' : 'lost'); await wait(res.dmg ? 2000 : 1300);
   }
   b.forceShow = false; b.sp.visible = !b.wreck; FXS.dofGoal = 0; FXS.cine = false; for (const v of vis.values()) refreshBadge(v); refreshFog();
@@ -962,7 +959,7 @@ async function drive(u, path, show) {
   }
   if (!u.alive) return end;
   if (from < end) await leg(end, true);
-  const h = path[end]; R.moveUnit(u, h.r, h.c); if (end < path.length - 1) { u.done = true; if (u.side === 'US') banner(`${u.call} halted`, 'Hit by overwatch fire: the crews have lost their nerve', 2000); }
+  const h = path[end]; R.moveUnit(u, h.r, h.c); if (end < path.length - 1) { u.done = true; if (u.side === 'US') banner(`${u.call} halted`, 'Hit by overwatch fire', 2000); }
   v.overwatched = n; return end;
 }
 async function doSmoke(u, h) {
@@ -1032,7 +1029,7 @@ canvas.addEventListener('pointerdown', (e) => {
     clearTimeout(holdTimer);
     if (S.phase === 'player' && !S.busy) {
       const u = unitAtScreen(e.clientX, e.clientY, false);
-      if (u) holdTimer = setTimeout(() => { if (tapStart && !tapBad) { S.look = lookView(u); tapBad = true; refreshHighlights(); banner(`What ${u.call} can see`, 'Dark = hidden ground (hills, woods, smoke). Let go to return.', 2600); } }, 480);
+      if (u) holdTimer = setTimeout(() => { if (tapStart && !tapBad) { S.look = lookView(u); tapBad = true; refreshHighlights(); banner(`${u.call}: view`, 'Dark = out of sight', 2600); } }, 480);
     }
   }
 });
@@ -1055,8 +1052,8 @@ async function playerMove(u, h, path) {
   const hitBy = v.overwatched || !u.alive; v.overwatched = 0;
   S.undo = revealed || hitBy ? null : snap;
   if (hitBy) { /* the firefight itself told the story */ }
-  else if (revealed) banner('Contact!', 'New enemy spotted, so this move cannot be undone');
-  else if (!u.ty.inf && !u.ty.air) { const o = G.objectives.find((o) => o.owner !== 'US' && o.hexes.some((x) => x.r === h.r && x.c === h.c)); if (o) banner(`${o.name}: bring infantry`, 'Vehicles can block a place but only a rifle platoon can take it', 2200); }
+  else if (revealed) banner('Enemy spotted', 'This move stands');
+  else if (!u.ty.inf && !u.ty.air) { const o = G.objectives.find((o) => o.owner !== 'US' && o.hexes.some((x) => x.r === h.r && x.c === h.c)); if (o) banner(`${o.name}: not taken`, 'Only a rifle platoon can capture', 2200); }
   S.busy = false; S.reach = null;
   select(u.done || !u.alive ? null : u); if (S.sel) S.mode = 'attack';
   afterAction();
@@ -1067,7 +1064,7 @@ async function onTap(sx, sy) {
   const hit = unitAtScreen(sx, sy, true);
   const u = S.sel;
   if (S.air) {                                 // picking a target for the A-10
-    if (hit && hit.side === 'SU' && R.strikeOdds('US', hit)) { if (S.airAim === hit) { S.undo = null; setHighlights([]); await doStrike('US', hit); select(null); afterAction(); return; } S.airAim = hit; }
+    if (hit && hit.side === 'SU' && R.strikeOdds('US', hit)) { if (S.airAim === hit) { await strikeAt(hit); return; } S.airAim = hit; }
     else { S.air = false; S.airAim = null; }
     refreshHighlights(); hud(); return;
   }
@@ -1077,7 +1074,7 @@ async function onTap(sx, sy) {
     if (p) {
       const h = HX.pointToHex(p.x, p.z);
       if (R.smokeTargetsOk(u, h)) {
-        if (S.smokeAim && S.smokeAim.r === h.r && S.smokeAim.c === h.c) { S.smokeAim = null; S.undo = null; await doSmoke(u, h); select(null); afterAction(); return; }
+        if (S.smokeAim && S.smokeAim.r === h.r && S.smokeAim.c === h.c) { await smokeAt(u, h); return; }
         S.smokeAim = h; refreshHighlights(); hud(); return;
       }
     }
@@ -1085,7 +1082,7 @@ async function onTap(sx, sy) {
   if (hit && hit.side === 'SU' && u && u.side === 'US') {
     const o = R.canAttack(u) ? R.odds(u, hit) : null;
     if (o) {
-      if (S.aim && S.aim.t === hit) { S.aim = null; S.target = null; S.undo = null; setHighlights([]); await doFire(u, hit); select(null); afterAction(); return; }
+      if (S.aim && S.aim.t === hit) { await fireAt(u, hit); return; }
       S.aim = { t: hit, o }; S.target = null; S.mode = 'attack'; S.fire = 'he'; refreshHighlights(); hud(); return;
     }
   }
@@ -1103,15 +1100,16 @@ async function onTap(sx, sy) {
 gAir.addEventListener('click', () => {
   if (S.phase !== 'player' || S.busy) return; S.airAim = null;
   if (S.air) { S.air = false; refreshHighlights(); hud(); return; }
-  if (![...seenUS].some((e) => R.strikeOdds('US', e))) { banner('No target in sight', 'The pilot needs an enemy your units can see'); return; }
+  if (![...seenUS].some((e) => R.strikeOdds('US', e))) { banner('No target in sight'); return; }
   select(null); S.air = true; refreshHighlights(); hud();
 });
 function hudStrike() {
-  gCard.style.display = 'block'; gCard.classList.add('air'); cHd.innerHTML = 'A-10 air strike <span>one pass, one use</span>'; cL2.innerHTML = ''; cAmmo.style.display = 'none'; for (const b of Object.values(cBtn)) b.style.visibility = 'hidden';
   const t = S.airAim, o = t && R.strikeOdds('US', t);
-  if (!o) { cL3.innerHTML = 'Tap an orange enemy to see the odds. The A-10 cannot hit helicopters.'; return; }
-  const many = o.lo === o.hi ? `${o.lo}` : `${o.lo} to ${o.hi}`;
-  cL3.innerHTML = `<b>${t.ty.label}</b>: ${o.hi ? `expect ${many} of ${t.hp} knocked out` : 'not worth a strike'}${o.why.length ? ' (' + o.why.join(', ') + ')' : ''}.<br>${o.flak > 0.02 ? `<b style="color:#b02a1a">${Math.round(o.flak * 100)}% risk of being driven off</b> by ${[...new Set(o.flakBy.map((e) => e.ty.short))].join(', ')} nearby, as far as anyone can tell.` : '<b style="color:#2c6e38">No guns seen near it.</b>'} Tap it again to send the jet.`;
+  cNm.innerHTML = '<b>A-10 strike</b>one pass'; cSt.innerHTML = o ? '' : 'Pick an orange enemy';
+  setCard(['Cannot hit helicopters. Anti-aircraft guns near the target can drive it off.', o && o.why.length ? `<b>Odds:</b> ${o.why.join(', ')}.` : '']);
+  cCmds.style.display = o ? '' : 'none'; for (const [c, b] of Object.entries(cBtn)) b.style.display = c === 'attack' ? '' : 'none';
+  cBtn.attack.disabled = false; cBtn.attack.textContent = 'Strike'; cBtn.attack.classList.remove('on'); cBtn.attack.classList.add('go');
+  cL3.innerHTML = o ? `<b>${t.ty.short}</b> · ${o.hi ? `kills ${span(o.lo, o.hi)} of ${t.hp}` : 'poor target'}<br>${o.flak > 0.02 ? `<span class="bad">${Math.round(o.flak * 100)}% chance ${[...new Set(o.flakBy.map((e) => e.ty.short))].join(', ')} drives it off</span>` : 'No anti-aircraft guns seen'}` : '';
 }
 function afterAction() { refreshHighlights(); hud(); if (G.over) finish(); }
 
@@ -1122,19 +1120,19 @@ async function endPlayerTurn() {
   R.endSide();                                         // US -> SU
   refreshSmokeVis();
   if (G.over) return finish();
-  banner('Soviet turn', 'Watch what your units can see');
+  banner('Soviet turn');
   await wait(900);
   await runSide('SU');
   if (G.over) return finish();
   const ev = R.endSide();                              // SU -> US, next turn
   for (const n of G.units) if (!vis.has(n.id)) { makeVis(n); if (!n.offboard) placeVis(V(n)); }        // new supply trucks sent up from the rear
-  for (const e of ev) if (e.kind === 'arrive') { const v = V(e.u), p = spotOf(e.u.r, e.u.c); v.x = p.x; v.z = p.z; placeVis(v); if (e.u.side === 'US') banner('New supply trucks', 'They have reached the southern edge', 2000); }
+  for (const e of ev) if (e.kind === 'arrive') { const v = V(e.u), p = spotOf(e.u.r, e.u.c); v.x = p.x; v.z = p.z; placeVis(v); if (e.u.side === 'US') banner('New supply trucks', 'South edge', 2000); }
   refreshFog(); refreshSmokeVis();
   if (G.over) return finish();
   gFast.style.display = 'none';
   const arrivals = ev.filter((e) => e.kind === 'arrive' && e.u.side === 'SU').length;
   if (arrivals) SND.radio('wave'); else if (G.turn % 3 === 0) SND.radio('turn');
-  banner(`Turn ${G.turn}`, (arrivals ? 'Radio: more Soviet armor reported coming. ' : '') + 'Your move');
+  banner(`Turn ${G.turn}`, arrivals ? 'Soviet reinforcements reported' : '');
   await sideStart('US');
   if (G.over) return finish();
   S.phase = 'player'; hud(); refreshHighlights();
@@ -1149,7 +1147,7 @@ async function sideStart(side) {
     const u = fb.u, v = V(u);
     if (shown(u)) {
       if (side === 'US') SND.radio('fallback');
-      if (side === 'US') banner(`${u.call || u.ty.short} falls back`, 'Its crews are broken. Rest it or keep it near the HQ to rally', 1600);
+      if (side === 'US') banner(`${u.call || u.ty.short} falls back`, 'Rest it near the HQ', 1600);
       v.forceShow = true; glideTo(v.x, v.z); floatText(v.x, standY(v.x, v.z) + 4, v.z, 'Falling back', 'hit');
       await animateMove(u, fb.path); v.forceShow = false;
     } else { const e = spotOf(fb.r, fb.c); v.x = e.x; v.z = e.z; v.halt = false; }
@@ -1184,7 +1182,7 @@ async function runSide(side) {               // the computer plays one side, one
       } else if (a.kind === 'smoke') {
         if (side === 'SU') { const c = spotOf(a.r, a.c); glideTo(c.x, c.z); }
         await doSmoke(u, a);
-        if (side === 'SU') banner('Smoke!', 'The Soviets are screening their advance', 1600);
+        if (side === 'SU') banner('Soviet smoke', '', 1600);
       } else if (a.kind === 'dig') { R.digIn(u); refreshBadge(v); if (showMe) dust(v); }
       else if (a.kind === 'rest') { R.rest(u); refreshBadge(v); }
       R.remember(side);
@@ -1195,7 +1193,7 @@ async function runSide(side) {               // the computer plays one side, one
 }
 /* after the battle: what the Soviet commander tried, turn by turn */
 function enemyPlan() { return G.plan ? G.plan.log.map((e) => [e.turn, e.text]) : []; }
-const planHtml = (log) => log && log.length ? `<div class="plan"><h3>What the Soviet commander tried</h3><ul>${log.map(([n, x]) => `<li><b>Turn ${n}</b> ${x}</li>`).join('')}</ul></div>` : '';
+const planHtml = (log) => log && log.length ? `<div class="plan"><h3>Soviet plan</h3><ul>${log.map(([n, x]) => `<li><b>Turn ${n}</b> ${x}</li>`).join('')}</ul></div>` : '';
 let camGoal = null;
 function glideTo(x, z) { camGoal = { x, z }; }
 
@@ -1210,10 +1208,10 @@ function menu() {
   try { pickM = +(localStorage.getItem('af-m') || 1); pickD = localStorage.getItem('af-d') || 'normal'; } catch (e) {}
   const campNow = campLoad();
   const draw = () => {
-    const m = modal(`<h2>Autumn Forge · Hof Gap 1985</h2><button class="mis on camp"><span>${campNow ? `Battle ${campNow.at ? CAMPAIGN.BATTLES[campNow.at].n + ' of 5' : 'over'}` : 'New'}</span><b>Campaign: hold the Hof Gap</b><small>Five battles with the same platoons. They take losses, get repaired and turn into veterans.</small></button><p>Or play a single mission:</p>
-      ${MISSIONS.map((M, i) => `${i && M.map === MISSIONS[i - 1].map ? '' : `<p class="mapName">${M.map ? `New battlefield: ${M.where}` : 'The Saale valley'}</p>`}<button class="mis ${M.id === pickM ? 'on' : ''}" data-m="${M.id}"><span>${M.short}</span><b>${M.id}. ${M.title}</b><small>${M.brief}</small></button>`).join('')}
+    const m = modal(`<h2>Autumn Forge · Hof Gap 1985</h2><button class="mis on camp"><span>${campNow ? `Battle ${campNow.at ? CAMPAIGN.BATTLES[campNow.at].n + ' of 5' : 'over'}` : 'New'}</span><b>Campaign</b><small>Five battles, one force. Losses and experience carry over.</small></button><p><b>Single missions</b></p>
+      ${MISSIONS.map((M, i) => `${i && M.map === MISSIONS[i - 1].map ? '' : `<p class="mapName">${M.map ? M.where : 'Saale valley'}</p>`}<button class="mis ${M.id === pickM ? 'on' : ''}" data-m="${M.id}"><span>${M.short}</span><b>${M.id}. ${M.title}</b><small>${M.brief}</small></button>`).join('')}
       <div class="seg">${['easy', 'normal', 'hard'].map((d) => `<button data-d="${d}" class="${d === pickD ? 'on' : ''}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}</div>
-      <button class="go">Start mission</button><p class="credit">Map data: © OpenStreetMap contributors (ODbL), Overture Maps Foundation. Woods: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (CC BY 4.0). Heights: AWS Terrain Tiles, Copernicus EU-DEM, USGS SRTM.</p>`);
+      <button class="go">Choose units</button><p class="credit">Map data: © OpenStreetMap contributors (ODbL), Overture Maps Foundation. Woods: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (CC BY 4.0). Heights: AWS Terrain Tiles, Copernicus EU-DEM, USGS SRTM.</p>`);
     m.querySelector('.camp').addEventListener('click', () => { m.remove(); campScreen(); });
     m.querySelectorAll('.mis[data-m]').forEach((b) => b.addEventListener('click', () => { pickM = +b.dataset.m; draw(); }));
     m.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { pickD = b.dataset.d; draw(); }));
@@ -1226,16 +1224,16 @@ function finish() {
   S.phase = 'over'; select(null); hud(); gFast.style.display = 'none'; gEnd.disabled = true; gUndo.style.display = 'none';
   R.updateObjectives();
   const s = R.score();
-  const why = G.over === 'Time' ? 'Time is up.' : G.over === 'US wiped out' ? 'Your force was destroyed.' : G.over === 'Soviet force destroyed' ? 'The Soviet force was destroyed.' : G.over === 'Soviet column gone' ? 'The column is gone: destroyed or off the map.' : '';
+  const why = G.over === 'Time' ? 'Out of time.' : G.over === 'US wiped out' ? 'Your force was destroyed.' : G.over === 'Soviet force destroyed' ? 'The Soviet force was destroyed.' : G.over === 'Soviet column gone' ? 'The column is gone.' : '';
   if (campRun) { window.__result = { over: G.over, mission: G.mission.id, grade: s.grade }; campFinish(s); return; }
   window.__result = Object.assign({ over: G.over, turn: G.turn, mission: G.mission.id, diff: G.diff }, s);
-  const line = G.mission.type === 'destroy' ? `You knocked out ${s.kills} of ${G.units.filter((u) => u.side === 'SU').length}; ${s.escaped} got away.` : `You hold ${s.held} of ${G.objectives.length} places.`;
+  const line = G.mission.type === 'destroy' ? `${s.kills} of ${G.units.filter((u) => u.side === 'SU').length} destroyed, ${s.escaped} escaped.` : `You hold ${s.held} of ${G.objectives.length} objectives.`;
   const m = modal(`<h2>${s.gradeName}</h2><p>${why} ${line}</p>
-    <table>${G.objectives.length ? `<tr><td>Places held</td><td>+${s.objPts}</td></tr>` : ''}<tr><td>Enemy knocked out (${s.kills})</td><td>+${s.killPts}</td></tr>
-    <tr><td>Your units still fighting</td><td>+${s.alivePts}</td></tr><tr><td>Your losses (${s.lost})</td><td>−${s.lostPts}</td></tr>
-    ${s.escPts ? `<tr><td>Enemy got away (${s.escaped})</td><td>−${s.escPts}</td></tr>` : ''}
+    <table>${G.objectives.length ? `<tr><td>Objectives</td><td>+${s.objPts}</td></tr>` : ''}<tr><td>Units destroyed (${s.kills})</td><td>+${s.killPts}</td></tr>
+    <tr><td>Units surviving</td><td>+${s.alivePts}</td></tr><tr><td>Units lost (${s.lost})</td><td>−${s.lostPts}</td></tr>
+    ${s.escPts ? `<tr><td>Enemy escaped (${s.escaped})</td><td>−${s.escPts}</td></tr>` : ''}
     <tr><td><b>Points</b></td><td>${s.total}</td></tr></table>${planHtml(enemyPlan())}
-    <button class="go">Play again</button><button class="go alt">Choose mission</button>`);
+    <button class="go">Play again</button><button class="go alt">Main menu</button>`);
   const [again, choose] = m.querySelectorAll('.go');
   again.addEventListener('click', () => { location.href = location.pathname + `?m=${G.mission.id}&d=${G.diff}&pick=1`; });
   choose.addEventListener('click', () => { location.href = location.pathname; });
@@ -1254,7 +1252,7 @@ function startGame(mId, diff, placing, force) {
   flyTo({ tx: focus.x, tz: focus.z + 20, dist: 150, yaw: 1.75, pitchOff: 0 }, 1.2);
   Object.assign(window.__lt.game, { R, G });
   const go = () => {
-    S.phase = 'player'; banner('Turn 1', 'Your move'); hud(); refreshHighlights();
+    S.phase = 'player'; banner('Turn 1'); hud(); refreshHighlights();
     if (AUTO) { (async () => { await wait(600); await runSide('US'); endPlayerTurn(); })(); }
   };
   if (S.phase !== 'place') { go(); return; }

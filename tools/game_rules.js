@@ -15,13 +15,13 @@ function makeRules(HX, TERR, opts = {}) {
   const CLASSES = {
     tank:  { name: 'Tank', good: 'Kills tanks and vehicles at range', weak: 'Anti-tank missiles from cover' },
     scout: { name: 'Scout', good: 'Sees far, moves fast', weak: 'Tanks' },
-    at:    { name: 'Anti-tank', good: 'Kills tanks from far away', weak: 'Cannot fire after moving' },
+    at:    { name: 'Anti-tank', good: 'Kills tanks from far away', weak: 'Close range' },
     inf:   { name: 'Infantry', good: 'The only unit that can capture ground', weak: 'Artillery, open ground' },
     arty:  { name: 'Artillery', good: 'Hits anything your side can see; can fire smoke', weak: 'Anything that reaches it' },
-    hq:    { name: 'HQ', good: 'Units within 4 hexes shoot better and steady faster', weak: 'Being caught alone' },
+    hq:    { name: 'HQ', good: 'Units within 4 hexes shoot better and steady faster', weak: 'Light armor' },
     heli:  { name: 'Helicopter', good: 'Flies over anything and fires after moving', weak: 'Anti-aircraft guns. Cannot hold ground' },
     aa:    { name: 'Anti-aircraft', good: 'Shoots down helicopters and drives off air strikes', weak: 'Tanks' },
-    supply: { name: 'Supply', good: 'Refills ammo for units within 2 hexes', weak: 'Anything that shoots: it is unarmed' },
+    supply: { name: 'Supply', good: 'Refills ammo for units within 2 hexes', weak: 'No armor, no weapons' },
   };
   /* Every unit has a character (the owner, 21 Dec: "a lot more unit diversity"). good/weak = the lines the player reads.
      Extra traits: stab = share of accuracy kept after moving; thermal = sees through smoke; gm = missile fired through the gun
@@ -30,64 +30,64 @@ function makeRules(HX, TERR, opts = {}) {
      Facts: the M1 and M60A3 of 1985 fire the same 105 mm gun, so at is equal. T-64B and T-80B fire the Kobra missile (4 km). */
   const TYPES = {
     // US
-    M1:    { side: 'US', cls: 'tank',  label: 'M1 Abrams platoon', n: 4, short: 'M1', body: 'm1', cost: 18, fast: true, arm: 4, at: 4.5, sa: 3, range: 14, acc: 0.88, fall: 0.35, stab: 0.92, sight: 12, ammo: 6, value: 15,
-             tip: 'Thick armor, fast', good: 'Heavy front armor, and it shoots well right after moving.', weak: 'Same gun as the M60. Side and rear hits still kill it.' },
-    M60:   { side: 'US', cls: 'tank',  label: 'M60A3 tank platoon', n: 4, short: 'M60', body: 'm60', cost: 13, fast: false, arm: 2, at: 4.5, sa: 3, range: 13, acc: 0.84, fall: 0.38, sight: 14, ammo: 6, value: 11, thermal: true,
-             tip: 'Heat sight sees through smoke', good: 'Its heat sight sees through smoke and spots hidden units sooner.', weak: 'Thinner armor, and slow.' },
+    M1:    { side: 'US', cls: 'tank',  label: 'M1 Abrams tanks', n: 4, short: 'M1', body: 'm1', cost: 18, fast: true, arm: 4, at: 4.5, sa: 3, range: 14, acc: 0.88, fall: 0.35, stab: 0.92, sight: 12, ammo: 6, value: 15,
+             tip: 'Thick armor, fast', good: 'Heavy front armor. Accurate on the move.', weak: 'Side and rear armor.' },
+    M60:   { side: 'US', cls: 'tank',  label: 'M60A3 tanks', n: 4, short: 'M60', body: 'm60', cost: 13, fast: false, arm: 2, at: 4.5, sa: 3, range: 13, acc: 0.84, fall: 0.38, sight: 14, ammo: 6, value: 11, thermal: true,
+             tip: 'Sees through smoke', good: 'Thermal sight: sees through smoke, spots hidden units sooner.', weak: 'Slow. Thinner armor than the M1.' },
     M3:    { side: 'US', cls: 'scout', label: 'M3 Bradley scouts', n: 4, short: 'M3', body: 'bradley', cost: 9, fast: true, arm: 1, at: 3, sa: 3, range: 9, acc: 0.75, fall: 0.45, sight: 16, ammo: 6, value: 9,
-             tip: 'Sees farthest', good: 'Finds the enemy for everyone else.', weak: 'Any tank shell goes through it.' },
+             tip: 'Sees farthest', good: 'Longest sight of any US unit.', weak: 'Tanks. Light armor.' },
     ITV:   { side: 'US', cls: 'at',    label: 'M901 missile carriers', n: 2, short: 'ITV', body: 'itv', cost: 9, fast: false, arm: 1, at: 5.5, sa: 1, range: 20, min: 2, acc: 0.78, fall: 0.0, sight: 12, ammo: 4, value: 9, still: true, missile: true,
-             tip: 'Kills tanks from far away', good: 'The longest reach on the ground.', weak: 'Must stand still to fire. Helpless close up.' },
-    INF:   { side: 'US', cls: 'inf',   label: 'Rifle platoon, M113s', n: 4, short: 'INF', body: 'm113', cost: 8, fast: false, arm: 0, at: 3, sa: 3, range: 4, acc: 0.70, fall: 0.40, sight: 10, ammo: 6, value: 8, inf: true, aa: 1.2, aaRange: 8, aaAcc: 0.22,
-             tip: 'Takes and holds ground', good: 'The only US unit that can capture a place. Carries a few Stingers against helicopters.', weak: 'Artillery, and open fields.' },
-    DRAG:  { side: 'US', cls: 'at',    label: 'Dragon missile teams', n: 3, short: 'DRG', body: 'm113', cost: 5, fast: false, arm: 0, at: 4.5, sa: 1, range: 8, min: 1, acc: 0.62, fall: 0.15, sight: 9, ammo: 3, value: 5, still: true, missile: true, foot: true, stealth: 0.6,
-             tip: 'Cheap tank ambush', good: 'Very hard to spot in woods and houses. Hits tanks hard at short range.', weak: 'Slow on foot, with few missiles. Cannot capture.' },
-    M106:  { side: 'US', cls: 'arty',  label: 'M106 mortar section', n: 2, short: 'MOR', body: 'm106', cost: 8, fast: false, arm: 1, at: 2, sa: 3, range: 30, min: 3, acc: 0.42, fall: 0.0, sight: 8, ammo: 4, value: 8, indirect: true, smoke: 2,
-             tip: 'Hits what scouts can see', good: 'Fires over hills, and lays smoke.', weak: 'Anything that reaches it.' },
-    M163:  { side: 'US', cls: 'aa',    label: 'Vulcan gun section', n: 2, short: 'VUL', body: 'm163', cost: 6, fast: false, arm: 1, at: 1, sa: 4, range: 7, acc: 0.72, fall: 0.4, sight: 12, ammo: 6, value: 6, aa: 3, aaRange: 11, aaAcc: 0.6,
-             tip: 'Shoots down helicopters', good: 'Keeps Hinds away and shreds infantry.', weak: 'Useless against tanks.' },
+             tip: 'Long-range tank killer', good: 'Hits tanks at 20 hexes.', weak: 'Cannot fire after moving, or at an adjacent hex.' },
+    INF:   { side: 'US', cls: 'inf',   label: 'Rifle platoon', n: 4, short: 'INF', body: 'm113', cost: 8, fast: false, arm: 0, at: 3, sa: 3, range: 4, acc: 0.70, fall: 0.40, sight: 10, ammo: 6, value: 8, inf: true, aa: 1.2, aaRange: 8, aaAcc: 0.22,
+             tip: 'Captures objectives', good: 'The only US unit that can capture. Stingers against helicopters.', weak: 'Artillery. Open ground.' },
+    DRAG:  { side: 'US', cls: 'at',    label: 'Dragon teams', n: 3, short: 'DRG', body: 'm113', cost: 5, fast: false, arm: 0, at: 4.5, sa: 1, range: 8, min: 1, acc: 0.62, fall: 0.15, sight: 9, ammo: 3, value: 5, still: true, missile: true, foot: true, stealth: 0.6,
+             tip: 'Cheap tank ambush', good: 'Hard to spot in cover. Kills tanks at short range.', weak: 'Slow, 3 missiles. Cannot fire after moving, cannot capture.' },
+    M106:  { side: 'US', cls: 'arty',  label: 'M106 mortars', n: 2, short: 'MOR', body: 'm106', cost: 8, fast: false, arm: 1, at: 2, sa: 3, range: 30, min: 3, acc: 0.42, fall: 0.0, sight: 8, ammo: 4, value: 8, indirect: true, smoke: 2,
+             tip: 'Hits what others can see', good: 'Fires over hills. Lays smoke.', weak: 'Direct fire.' },
+    M163:  { side: 'US', cls: 'aa',    label: 'Vulcan guns', n: 2, short: 'VUL', body: 'm163', cost: 6, fast: false, arm: 1, at: 1, sa: 4, range: 7, acc: 0.72, fall: 0.4, sight: 12, ammo: 6, value: 6, aa: 3, aaRange: 11, aaAcc: 0.6,
+             tip: 'Shoots down helicopters', good: 'Shoots down helicopters. Strong against infantry.', weak: 'Tanks.' },
     AH1:   { side: 'US', cls: 'heli',  label: 'Cobra gunships', n: 2, short: 'AH-1', body: 'ah1', cost: 18, fast: true, air: true, arm: 0, at: 5.5, sa: 3, range: 20, min: 2, acc: 0.74, fall: 0.1, stab: 1, sight: 14, ammo: 4, value: 18, missile: true,
-             tip: 'Pops up, kills tanks, hides', good: 'Flies over anything and kills tanks from far away.', weak: 'Shilka guns and shoulder-fired missiles. Cannot hold ground.' },
+             tip: 'Flying tank killer', good: 'Ignores terrain. Kills tanks at 20 hexes, even after moving.', weak: 'Shilkas and infantry missiles. Cannot capture.' },
     M35:   { side: 'US', cls: 'supply', label: 'M35 supply trucks', n: 2, short: 'SUP', body: 'm35', cost: 4, fast: true, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 8, ammo: 0, loads: 12, value: 4, truck: true,
-             tip: 'Refills ammo', good: 'Units within 2 hexes get ammo back each turn.', weak: 'Soft and unarmed.' },
-    M577:  { side: 'US', cls: 'hq',    label: 'M577 command post', n: 1, short: 'HQ', body: 'm577', cost: 0, fast: false, arm: 1, at: 0, sa: 1, range: 3, acc: 0.40, fall: 0.5, sight: 12, ammo: 4, value: 15, hq: true,
-             good: 'Units within 4 hexes shoot better and steady faster.', weak: 'Being caught alone.' },
+             tip: 'Refills ammo', good: 'Units within 2 hexes get 2 ammo a turn.', weak: 'No armor, no weapons.' },
+    M577:  { side: 'US', cls: 'hq',    label: 'Command post', n: 1, short: 'HQ', body: 'm577', cost: 0, fast: false, arm: 1, at: 0, sa: 1, range: 3, acc: 0.40, fall: 0.5, sight: 12, ammo: 4, value: 15, hq: true,
+             good: 'Units within 4 hexes shoot better and recover morale faster.', weak: 'Light armor. Losing it hurts morale everywhere.' },
     // Soviet
-    T80:   { side: 'SU', cls: 'tank',  label: 'T-80 tank platoon', n: 3, short: 'T-80', body: 't80', fast: true, arm: 3.5, at: 5, sa: 3, range: 12, acc: 0.78, fall: 0.42, stab: 0.85, sight: 11, ammo: 6, value: 16, gm: { range: 18, acc: 0.6, at: 5 },
-             good: 'The best Soviet tank: fast, tough, and it fires missiles through its gun.', weak: 'TOW missiles, and shots from the side.' },
-    T64:   { side: 'SU', cls: 'tank',  label: 'T-64 tank platoon', n: 3, short: 'T-64', body: 't64', fast: false, arm: 3, at: 5, sa: 3, range: 12, acc: 0.74, fall: 0.45, sight: 10, ammo: 6, value: 13, gm: { range: 16, acc: 0.5, at: 5 },
-             good: 'Good armor. Standing still, it fires missiles farther than your tanks can shoot.', weak: 'Slower. Its missiles need it to stand still.' },
-    T72:   { side: 'SU', cls: 'tank',  label: 'T-72 tank platoon', n: 3, short: 'T-72', body: 't72', fast: true, arm: 2.5, at: 5, sa: 3, range: 12, acc: 0.72, fall: 0.47, sight: 10, ammo: 6, value: 11,
-             good: 'Hits hard, and it comes in numbers.', weak: 'Poor sights at long range.' },
-    T55:   { side: 'SU', cls: 'tank',  label: 'East German T-55 platoon', n: 4, short: 'T-55', body: 't55', fast: false, arm: 1.5, at: 3.5, sa: 3, range: 10, acc: 0.64, fall: 0.5, sight: 9, ammo: 6, value: 7,
-             good: 'There are a lot of them.', weak: 'Old: thin armor, weak gun, poor sights.' },
+    T80:   { side: 'SU', cls: 'tank',  label: 'T-80 tanks', n: 3, short: 'T-80', body: 't80', fast: true, arm: 3.5, at: 5, sa: 3, range: 12, acc: 0.78, fall: 0.42, stab: 0.85, sight: 11, ammo: 6, value: 16, gm: { range: 18, acc: 0.6, at: 5 },
+             good: 'Fast, heavy armor, fires missiles from its gun.', weak: 'TOW missiles. Side shots.' },
+    T64:   { side: 'SU', cls: 'tank',  label: 'T-64 tanks', n: 3, short: 'T-64', body: 't64', fast: false, arm: 3, at: 5, sa: 3, range: 12, acc: 0.74, fall: 0.45, sight: 10, ammo: 6, value: 13, gm: { range: 16, acc: 0.5, at: 5 },
+             good: 'Good armor. When still, its missiles outrange your tanks.', weak: 'Slow. No missiles after moving.' },
+    T72:   { side: 'SU', cls: 'tank',  label: 'T-72 tanks', n: 3, short: 'T-72', body: 't72', fast: true, arm: 2.5, at: 5, sa: 3, range: 12, acc: 0.72, fall: 0.47, sight: 10, ammo: 6, value: 11,
+             good: 'Strong gun.', weak: 'Inaccurate at long range.' },
+    T55:   { side: 'SU', cls: 'tank',  label: 'East German T-55s', n: 4, short: 'T-55', body: 't55', fast: false, arm: 1.5, at: 3.5, sa: 3, range: 10, acc: 0.64, fall: 0.5, sight: 9, ammo: 6, value: 7,
+             good: 'Four tanks to a platoon.', weak: 'Thin armor, weak gun, poor sights.' },
     BRDM:  { side: 'SU', cls: 'scout', label: 'BRDM-2 scouts', n: 3, short: 'BRDM', body: 'brdm', fast: true, arm: 0, at: 1, sa: 2, range: 6, acc: 0.65, fall: 0.5, sight: 14, ammo: 6, value: 6, swim: true,
-             good: 'Fast, and it swims rivers.', weak: 'Everything can kill it.' },
-    ATGM:  { side: 'SU', cls: 'at',    label: '9P148 missile platoon', n: 3, short: 'ATGM', body: 'brdmat', fast: true, arm: 0, at: 5, sa: 1, range: 16, min: 2, acc: 0.66, fall: 0.0, sight: 10, ammo: 4, value: 9, still: true, swim: true, missile: true,
-             good: 'Long-range tank killer.', weak: 'No armor. Must stand still to fire.' },
-    BMP2:  { side: 'SU', cls: 'inf',   label: 'Motor rifle platoon, BMP-2s', n: 3, short: 'BMP2', body: 'bmp2', fast: true, arm: 1, at: 3.5, sa: 4, range: 8, acc: 0.68, fall: 0.45, sight: 11, ammo: 6, value: 11, inf: true, swim: true, aa: 1.6, aaRange: 9, aaAcc: 0.3,
-             good: 'Its fast cannon tears up infantry and light vehicles, and can hit helicopters.', weak: 'Tanks.' },
-    BMP:   { side: 'SU', cls: 'inf',   label: 'Motor rifle platoon, BMP-1s', n: 3, short: 'BMP', body: 'bmp', fast: true, arm: 1, at: 3, sa: 3, range: 6, acc: 0.62, fall: 0.5, sight: 10, ammo: 6, value: 9, inf: true, swim: true, aa: 1, aaRange: 7, aaAcc: 0.18,
-             good: 'Takes ground, and swims rivers.', weak: 'Thin armor.' },
-    BTR:   { side: 'SU', cls: 'inf',   label: 'Motor rifle platoon, BTR-60s', n: 3, short: 'BTR', body: 'btr', fast: true, arm: 0, at: 2, sa: 2.5, range: 5, acc: 0.6, fall: 0.5, sight: 10, ammo: 6, value: 6, inf: true, swim: true, aa: 1, aaRange: 7, aaAcc: 0.18,
-             good: 'Cheap infantry that moves fast on roads.', weak: 'Machine guns can stop it.' },
-    S2S1:  { side: 'SU', cls: 'arty',  label: '2S1 howitzer platoon', n: 3, short: '2S1', body: 'gun', fast: false, arm: 1, at: 2, sa: 3, range: 40, min: 4, acc: 0.40, fall: 0.0, sight: 8, ammo: 4, value: 10, indirect: true, smoke: 2,
-             good: 'Fires over hills, and lays smoke.', weak: 'Anything that reaches it.' },
+             good: 'Fast. Swims rivers.', weak: 'No real armor.' },
+    ATGM:  { side: 'SU', cls: 'at',    label: '9P148 missile carriers', n: 3, short: 'ATGM', body: 'brdmat', fast: true, arm: 0, at: 5, sa: 1, range: 16, min: 2, acc: 0.66, fall: 0.0, sight: 10, ammo: 4, value: 9, still: true, swim: true, missile: true,
+             good: 'Long-range tank killer.', weak: 'No armor. Cannot fire after moving.' },
+    BMP2:  { side: 'SU', cls: 'inf',   label: 'BMP-2 infantry', n: 3, short: 'BMP2', body: 'bmp2', fast: true, arm: 1, at: 3.5, sa: 4, range: 8, acc: 0.68, fall: 0.45, sight: 11, ammo: 6, value: 11, inf: true, swim: true, aa: 1.6, aaRange: 9, aaAcc: 0.3,
+             good: 'Cannon beats infantry and light vehicles, can hit helicopters.', weak: 'Tanks.' },
+    BMP:   { side: 'SU', cls: 'inf',   label: 'BMP-1 infantry', n: 3, short: 'BMP', body: 'bmp', fast: true, arm: 1, at: 3, sa: 3, range: 6, acc: 0.62, fall: 0.5, sight: 10, ammo: 6, value: 9, inf: true, swim: true, aa: 1, aaRange: 7, aaAcc: 0.18,
+             good: 'Captures ground. Swims rivers.', weak: 'Thin armor.' },
+    BTR:   { side: 'SU', cls: 'inf',   label: 'BTR-60 infantry', n: 3, short: 'BTR', body: 'btr', fast: true, arm: 0, at: 2, sa: 2.5, range: 5, acc: 0.6, fall: 0.5, sight: 10, ammo: 6, value: 6, inf: true, swim: true, aa: 1, aaRange: 7, aaAcc: 0.18,
+             good: 'Captures ground. Fast on roads.', weak: 'No armor.' },
+    S2S1:  { side: 'SU', cls: 'arty',  label: '2S1 howitzers', n: 3, short: '2S1', body: 'gun', fast: false, arm: 1, at: 2, sa: 3, range: 40, min: 4, acc: 0.40, fall: 0.0, sight: 8, ammo: 4, value: 10, indirect: true, smoke: 2,
+             good: 'Fires over hills. Lays smoke.', weak: 'Direct fire.' },
     BM21:  { side: 'SU', cls: 'arty',  label: 'BM-21 rocket trucks', n: 2, short: 'BM21', body: 'bm21', fast: true, arm: 0, at: 1.5, sa: 4, range: 45, min: 8, acc: 0.5, fall: 0.0, sight: 6, ammo: 2, value: 10, indirect: true, area: true,
-             good: 'Its rockets hit a whole area at once. Spread your units out.', weak: 'Only two salvos, and no armor.' },
-    ZSU:   { side: 'SU', cls: 'aa',    label: 'Shilka gun section', n: 2, short: 'ZSU', body: 'zsu23', fast: false, arm: 0.5, at: 1, sa: 4, range: 8, acc: 0.72, fall: 0.4, sight: 12, ammo: 6, value: 9, aa: 3, aaRange: 13, aaAcc: 0.6,
-             good: 'Shoots down helicopters and drives off air strikes.', weak: 'Thin armor. Kill it before you send in aircraft.' },
+             good: 'Rockets also hit neighboring hexes.', weak: 'Two salvos. No armor.' },
+    ZSU:   { side: 'SU', cls: 'aa',    label: 'Shilka guns', n: 2, short: 'ZSU', body: 'zsu23', fast: false, arm: 0.5, at: 1, sa: 4, range: 8, acc: 0.72, fall: 0.4, sight: 12, ammo: 6, value: 9, aa: 3, aaRange: 13, aaAcc: 0.6,
+             good: 'Shoots down helicopters, drives off air strikes.', weak: 'Thin armor.' },
     MI24:  { side: 'SU', cls: 'heli',  label: 'Hind gunships', n: 2, short: 'HIND', body: 'mi24', fast: true, air: true, arm: 1, at: 4.5, sa: 4, range: 15, min: 2, acc: 0.62, fall: 0.2, stab: 1, sight: 12, ammo: 4, value: 18, missile: true,
-             good: 'Armored, and hits tanks and infantry alike.', weak: 'Vulcans, and Stingers carried by infantry.' },
+             good: 'Armored. Hits tanks and infantry.', weak: 'Vulcans. Infantry Stingers.' },
     URAL:  { side: 'SU', cls: 'supply', label: 'Ural-375 supply trucks', n: 2, short: 'SUP', body: 'ural', fast: true, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 8, ammo: 0, loads: 12, value: 8, truck: true,
-             good: 'Keeps the enemy firing.', weak: 'Soft and unarmed.' },
-    BMPK:  { side: 'SU', cls: 'hq',    label: 'BMP-1K command', n: 1, short: 'HQ', body: 'bmp', fast: true, arm: 1, at: 1, sa: 2, range: 4, acc: 0.45, fall: 0.5, sight: 10, ammo: 4, value: 15, hq: true, swim: true,
-             good: 'Steadies the units around it.', weak: 'Losing it shakes the whole force.' },
+             good: 'Refills enemy ammo.', weak: 'No armor, no weapons.' },
+    BMPK:  { side: 'SU', cls: 'hq',    label: 'Command BMP', n: 1, short: 'HQ', body: 'bmp', fast: true, arm: 1, at: 1, sa: 2, range: 4, acc: 0.45, fall: 0.5, sight: 10, ammo: 4, value: 15, hq: true, swim: true,
+             good: 'Units near it shoot better and recover faster.', weak: 'Losing it hurts morale everywhere.' },
   };
   /* air strikes: not units but one-use assets. arm for strikes counts half, because they hit the thin top armor */
   const STRIKES = {
     A10:  { side: 'US', label: 'A-10 air strike', short: 'A-10', body: 'a10', cost: 14, runs: 6, acc: 0.62, power: 4,
-            tip: 'One pass, one use', good: 'Wrecks a whole platoon in the open.', weak: 'Shilkas near the target can drive it off. One use only.' },
+            tip: 'One air strike', good: 'Can destroy a platoon in the open.', weak: 'Shilkas can drive it off. Cannot hit helicopters.' },
     SU25: { side: 'SU', label: 'Su-25 air strike', short: 'Su-25', body: 'su25', runs: 5, acc: 0.5, power: 3.5 },
   };
   /* PLATOONS (the owner, 21 Dec): each unit is 2-4 vehicles (n) in one hex. hp = vehicles still running, and every one of them fires.
@@ -301,14 +301,14 @@ function makeRules(HX, TERR, opts = {}) {
     if (morState(att) === 'shaken') { p *= 0.7; why.push('shooter shaken'); }
     const amb = reacting === 'return' ? false : reacting ? !spotted(enemyOf(att.side)).has(att) : ambushOk(att, fromHex);
     if (reacting) { p *= reacting === 'over' ? 0.65 : 0.8; why.push(reacting === 'return' ? 'shooting back' : 'overwatch'); }
-    if (amb) { p *= 1.3; why.push('ambush: they cannot see you'); }
+    if (amb) { p *= 1.3; why.push('ambush'); }
     if (att.vet) { p += 0.04 * att.vet; why.push(['', 'seasoned crews', 'veteran crews', 'elite crews'][att.vet]); }
     const hb = hqBoost(att); if (hb > 1) { p *= hb; why.push('HQ nearby'); }
     if (att.side === 'SU') p *= DIFF[G.diff].su;
     p = Math.max(0.03, Math.min(0.95, p));
     let power = w.power;
     const closeAT = !fromHex && !!att.ty.inf && dismounted(att) && tgt.ty.arm >= 1 && d <= 2;     // Dragon / RPG-7 teams up close
-    if (closeAT) { power += 1; p = Math.min(0.95, p * 1.15); why.push(att.side === 'US' ? 'Dragon team up close' : 'RPG team up close'); }
+    if (closeAT) { power += 1; p = Math.min(0.95, p * 1.15); why.push(att.side === 'US' ? 'Dragon at close range' : 'RPG at close range'); }
     const side = att.ty.indirect || tgt.ty.arm < 1 || tgt.ty.air || att.ty.air ? 'front' : aspect(tgt, a);
     if (side === 'side') { power += 1; why.push('side armor'); } else if (side === 'rear') { power += 2; why.push('rear armor'); }
     if (att.ty.air && tgt.ty.arm >= 1) { power += 0.5; why.push('from above'); }

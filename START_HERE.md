@@ -212,3 +212,10 @@ Measured (software browser): about 720,000 triangles and 82 draw calls per frame
 - Attack: main attack plus feint, picked partly by chance; first echelon masses, then crosses; second echelon follows; the weight shifts if the attack stalls. Defend: garrison, tank reserve, counterattack. Column: tanks pin the ambush, the rest look for a way around. Easy makes one plain plan and never changes it.
 - G.plan.log holds each decision { turn, side, kind, text, r, c, heard }. `heard` lines show as "Radio intercept" while your HQ is alive; all texts show after the battle.
 - Check: `PLANS=1 node tools/sim.mjs 12 1 normal` prints decisions, `NOPLAN=1` plays without the commander, `MAIN=west|center|east` forces the main attack.
+
+## Short unit card (22 Dec)
+- The owner: the unit card took too much screen, and the wording was wordy. The card is now two lines plus buttons (104 px, was 253), and one short strip when the unit is done (70 px, was 280). Code: hud(), setCard() and hudStrike() in tools/build_bridge_page_units.js; its CSS is there too, no longer in neon/hud.css.
+- Only problems get a chip (Shaken, Broken, No supply, No HQ, Mounted). Steady, supplied and in command say nothing. Meanings, strong / weak and the list of odds factors are behind the (i).
+- The lit button confirms: Move turns into Go, Attack into Fire, Smoke into Fire, the A-10 into Strike. A second tap on the map still works.
+- Wording rule for new text: name the thing, give the number, stop. No instructions for what the screen already shows, no jokes, no drama, one word for one thing (objective, kill, capture, rifle platoon, HQ).
+- Hex colors are explained once, in How to play.
