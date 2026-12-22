@@ -7,6 +7,7 @@
 export const KINDS = [
   'townhouse', 'farmhouse', 'settler', 'villa', 'block', 'inn', 'barn', 'shed',
   'church', 'station', 'works', 'townhall', 'school', 'fire', 'lpg',
+  'post', 'airtower', 'hangar', 'filling_station', 'silo',
 ];
 
 export const SIZES = {
@@ -25,6 +26,11 @@ export const SIZES = {
   school: [28, 11],
   fire: [14, 9.5],
   lpg: [36, 13],
+  post: [12, 12],
+  airtower: [7, 7],
+  hangar: [32, 22],
+  filling_station: [14, 9],
+  silo: [9, 6],
 };
 
 // Material IDs 20..28 (intact) and 32..37 (battle damage) handled by PAINT below; 29..31 are reserved
@@ -671,6 +677,157 @@ export function buildShell(K, o) {
     return;
   }
 
+  if (kind === 'post') {
+    // Bundeswehr Fernmeldesektor F listening tower on Grosser Kornberg (1976-1994). Footprint 12 x 12 m, shell <= 420 tris.
+    // UNSURE: exact deck count and radome diameter ratio on the 1985 Grosser Kornberg tower (3 circular decks + geodesic white radome used)
+    const conc = K.lin(0x9b9991), concD = K.lin(0x7c7a72), radome = K.lin(0xc7c6be);
+    const minD = Math.min(L, B), rShaft = clamp(minD * 0.21, 1.4, 2.6);
+    // Concrete operations base block (10 tris)
+    K.box(0, -2, 0, L * 0.84, 6.2, B * 0.84, M.STONE_CIVIC, concD, P.tim);
+    // Tall 10-sided concrete shaft (y = 4.2 .. 25.5 m, 20 tris)
+    polyRing(K, 0, 0, 10, 4.2, rShaft * 1.06, 25.5, rShaft * 0.94, M.STONE_CIVIC, conc, P.tim);
+    // 3 cantilevered circular antenna/equipment decks (3 x 40 = 120 tris)
+    for (const [dy, dr] of [[15.5, rShaft * 1.85], [19.8, rShaft * 1.95], [24.2, rShaft * 1.80]]) {
+      polyRing(K, 0, 0, 10, dy - 0.55, rShaft * 0.98, dy, dr, M.STONE_CIVIC, concD, P.tim);
+      polyRing(K, 0, 0, 10, dy, dr, dy + 0.45, dr, M.STONE_CIVIC, conc, P.tim);
+      // Deck top cap (fan = 8 tris)
+      for (let i = 1; i < 9; i++) {
+        const a0 = Math.PI / 10, a1 = (i / 10) * Math.PI * 2 + a0, a2 = ((i + 1) / 10) * Math.PI * 2 + a0;
+        K.tri([Math.cos(a0) * dr, dy + 0.45, Math.sin(a0) * dr], [Math.cos(a2) * dr, dy + 0.45, Math.sin(a2) * dr], [Math.cos(a1) * dr, dy + 0.45, Math.sin(a1) * dr], [0, 0], [dr, 0], [dr, dr], concD, [M.TRIM, dr, 0, 0], P.tim);
+      }
+    }
+    // Upper receiver drum (y = 25.5 .. 28.6 m, 20 tris)
+    const rDrum = rShaft * 1.32;
+    polyRing(K, 0, 0, 10, 25.5, rDrum, 28.6, rDrum, M.STONE_CIVIC, conc, P.tim);
+    // Off-white geodesic radome sphere crowning the tower (y = 28.6 .. 34.4 m, 50 tris)
+    polyRing(K, 0, 0, 10, 28.6, rDrum * 0.92, 30.6, rDrum * 1.16, M.TRIM, radome, P.tim);
+    polyRing(K, 0, 0, 10, 30.6, rDrum * 1.16, 32.8, rDrum * 0.84, M.TRIM, radome, P.tim);
+    polyRing(K, 0, 0, 10, 32.8, rDrum * 0.84, 34.4, 0, M.TRIM, radome, P.tim);
+    // Top lightning / UHF mast (10 tris)
+    K.box(0, 34.3, 0, 0.14, 4.2, 0.14, M.TRIM, P.metal, P.tim);
+    return;
+  }
+
+  if (kind === 'airtower') {
+    // Small control tower at Hof airfield (7 x 7 m): glazed cab, aerials, windsock on roof. Shell <= 160 tris.
+    // UNSURE: exact 1985 Hof airfield control tower cab height and plaster tint (muted off-white concrete + dark green-grey cab used)
+    const towerCol = K.lin(0xbfbba9), cabTrim = K.lin(0x4b5357), glass = K.lin(0x1f2b32);
+    const sw = L * 0.72, sd = B * 0.72, sh = 9.2;
+    K.walls(sw, sd, -2, sh, M.PLASTER, F.WIN | F.DOOR | P.eastFlag, F.WIN | P.eastFlag, towerCol, P.tim, 0.45);
+    // Cantilevered control cab apron (10 tris)
+    K.box(0, sh, 0, L * 0.94, 0.95, B * 0.94, M.TRIM, cabTrim, P.tim);
+    // Outward-flared glazed control cabin (8 tris)
+    const w0 = L * 0.44, d0 = B * 0.44, w1 = L * 0.49, d1 = B * 0.49, y0 = sh + 0.95, y1 = sh + 2.95;
+    K.quad([-w0, y0, d0], [w0, y0, d0], [w1, y1, d1], [-w1, y1, d1], [0, 0], [L, 0], [L, 2], [0, 2], glass, [M.TRIM, L, 0, 0], P.tim);
+    K.quad([w0, y0, -d0], [-w0, y0, -d0], [-w1, y1, -d1], [w1, y1, -d1], [0, 0], [L, 0], [L, 2], [0, 2], glass, [M.TRIM, L, 0, 0], P.tim);
+    K.quad([w0, y0, d0], [w0, y0, -d0], [w1, y1, -d1], [w1, y1, d1], [0, 0], [B, 0], [B, 2], [0, 2], glass, [M.TRIM, B, 0, 0], P.tim);
+    K.quad([-w0, y0, -d0], [-w0, y0, d0], [-w1, y1, d1], [-w1, y1, -d1], [0, 0], [B, 0], [B, 2], [0, 2], glass, [M.TRIM, B, 0, 0], P.tim);
+    // Overhanging flat cab roof (10 tris)
+    K.box(0, y1, 0, L * 1.04, 0.35, B * 1.04, M.TRIM, cabTrim, P.tim);
+    // Roof aerial mast (10 tris) + windsock pole & muted orange/white tapered sock (22 tris)
+    K.box(-L * 0.25, y1 + 0.35, -B * 0.22, 0.1, 3.4, 0.1, M.TRIM, P.metal, P.tim);
+    const wx = L * 0.28, wz = B * 0.22, wy = y1 + 0.35;
+    K.box(wx, wy, wz, 0.08, 2.2, 0.08, M.TRIM, P.metal, P.tim);
+    // Windsock pointing along +x (2 striped tapered 4-sided segments = 16 tris)
+    const wsO = K.lin(0xa85232), wsW = K.lin(0xc7c3b6);
+    const sockSeg = (x0, x1, r0, r1, col) => {
+      const cy = wy + 2.05;
+      for (let i = 0; i < 4; i++) {
+        const a0 = (i / 4) * Math.PI * 2, a1 = ((i + 1) / 4) * Math.PI * 2;
+        K.quad(
+          [x0, cy + Math.cos(a0) * r0, wz + Math.sin(a0) * r0],
+          [x1, cy + Math.cos(a0) * r1, wz + Math.sin(a0) * r1],
+          [x1, cy + Math.cos(a1) * r1, wz + Math.sin(a1) * r1],
+          [x0, cy + Math.cos(a1) * r0, wz + Math.sin(a1) * r0],
+          [0, 0], [1, 0], [1, 1], [0, 1], col, [M.TRIM, 1, 0, 0], P.tim
+        );
+      }
+    };
+    sockSeg(wx + 0.12, wx + 0.85, 0.22, 0.16, wsO);
+    sockSeg(wx + 0.85, wx + 1.55, 0.16, 0.10, wsW);
+    return;
+  }
+
+  if (kind === 'hangar') {
+    // Airfield hangar (16 x 16 m up to 62 x 36 m): curved/shallow roof, big sliding doors on +z, skylights, side offices. Shell <= 120 tris.
+    const hasOffice = L >= 18;
+    const offL = hasOffice ? clamp(L * 0.16, 3.0, 7.0) : 0;
+    const mainL = L - offL;
+    const mainCx = offL * 0.5;
+    const H = clamp(5.8 + B * 0.12, 6.0, 10.2);
+    const hWall = K.lin(east ? 0x767973 : 0x868a86), doorCol = K.lin(0x4b5154), roofCol = K.lin(0x5d6264);
+    // Main hangar walls (8 tris) + big recessed sliding door leaves on +z (4 tris)
+    K.walls(mainL, B, -2, H, M.SHEET, P.eastFlag, P.eastFlag, hWall, P.tim, 0.4, mainCx, 0);
+    const dw = mainL * 0.84, dh = H - 0.8;
+    K.quad([mainCx - dw / 2, 0, B / 2 + 0.06], [mainCx + dw / 2, 0, B / 2 + 0.06], [mainCx + dw / 2, dh, B / 2 + 0.06], [mainCx - dw / 2, dh, B / 2 + 0.06], [0, 0], [dw, 0], [dw, dh], [0, dh], doorCol, [M.SHEET, dw, 0, 0], P.tim);
+    // 4-segment curved bowstring arch roof (or shallow gable) along X (16 tris) + 2 skylight strips (4 tris)
+    const archH = clamp(B * 0.16, 2.0, 4.8);
+    const x0 = mainCx - mainL / 2 - 0.3, x1 = mainCx + mainL / 2 + 0.3;
+    const zPts = [-B / 2 - 0.3, -B * 0.25, 0, B * 0.25, B / 2 + 0.3];
+    const yPts = [H - 0.1, H + archH * 0.72, H + archH, H + archH * 0.72, H - 0.1];
+    for (let i = 0; i < 4; i++) {
+      K.quad([x0, yPts[i + 1], zPts[i + 1]], [x1, yPts[i + 1], zPts[i + 1]], [x1, yPts[i], zPts[i]], [x0, yPts[i], zPts[i]], [0, 0], [mainL, 0], [mainL, B * 0.26], [0, B * 0.26], roofCol, [M.SHEET, mainL, 0, 0], P.tim);
+      // End gable fill triangles on +x and -x (8 tris total)
+      K.tri([mainCx + mainL / 2, H, zPts[i + 1]], [mainCx + mainL / 2, H, zPts[i]], [mainCx + mainL / 2, yPts[i + 1], zPts[i + 1]], [0, 0], [1, 0], [1, 1], hWall, [M.SHEET, B, 0, 0], P.tim);
+      K.tri([mainCx - mainL / 2, H, zPts[i]], [mainCx - mainL / 2, H, zPts[i + 1]], [mainCx - mainL / 2, yPts[i + 1], zPts[i + 1]], [0, 0], [1, 0], [1, 1], hWall, [M.SHEET, B, 0, 0], P.tim);
+    }
+    // Two translucent skylight bands along the upper arch (4 tris)
+    const skyCol = K.lin(0x8899a0);
+    K.quad([mainCx - mainL * 0.38, yPts[2] - 0.04, 0.3], [mainCx + mainL * 0.38, yPts[2] - 0.04, 0.3], [mainCx + mainL * 0.38, yPts[1] + 0.18, B * 0.22], [mainCx - mainL * 0.38, yPts[1] + 0.18, B * 0.22], [0, 0], [mainL, 0], [mainL, 2], [0, 2], skyCol, [M.TRIM, mainL, 0, 0], P.tim);
+    K.quad([mainCx + mainL * 0.38, yPts[2] - 0.04, -0.3], [mainCx - mainL * 0.38, yPts[2] - 0.04, -0.3], [mainCx - mainL * 0.38, yPts[1] + 0.18, -B * 0.22], [mainCx + mainL * 0.38, yPts[1] + 0.18, -B * 0.22], [0, 0], [mainL, 0], [mainL, 2], [0, 2], skyCol, [M.TRIM, mainL, 0, 0], P.tim);
+    // Side office lean-to wing on -x (10 tris)
+    if (hasOffice) {
+      const ocx = -L / 2 + offL / 2;
+      K.walls(offL, B * 0.86, -2, 3.6, M.PLASTER, F.WIN | F.DOOR | P.eastFlag, F.WIN | P.eastFlag, P.wall, P.tim, 0.4, ocx, 0);
+      K.quad([ocx - offL / 2, 3.6, B * 0.43], [ocx + offL / 2, 3.6, B * 0.43], [ocx + offL / 2, 3.85, -B * 0.43], [ocx - offL / 2, 3.85, -B * 0.43], [0, 0], [offL, 0], [offL, B], [0, B], roofCol, [M.SHEET, offL, 0, 0], P.tim);
+    }
+    return;
+  }
+
+  if (kind === 'filling_station') {
+    // 1970s filling station (14 x 9 m): kiosk, cantilevered flat canopy (no brand names), 2 pumps. Shell <= 90 tris.
+    const kL = L * 0.34, kB = B * 0.62, kCx = -L / 2 + kL / 2, kCz = -B * 0.12;
+    const cL = L * 0.64, cB = B * 0.74, cCx = L / 2 - cL / 2, cCz = B * 0.08;
+    const fasciaCol = K.lin(east ? 0x627060 : pick([0x5a6e7c, 0x8a6d3b, 0x7c4a3e], r(10))); // muted 1970s band, no brand names
+    const canCol = K.lin(0xbbb8ae);
+    // Kiosk with shop window & flat roof (10 tris)
+    K.walls(kL, kB, -2, 3.2, M.PLASTER, F.SHOP | F.WIN | P.eastFlag, F.WIN | P.eastFlag, P.wall, P.tim, 0.35, kCx, kCz);
+    K.quad([kCx - kL / 2 - 0.15, 3.2, kCz + kB / 2 + 0.15], [kCx + kL / 2 + 0.15, 3.2, kCz + kB / 2 + 0.15], [kCx + kL / 2 + 0.15, 3.2, kCz - kB / 2 - 0.15], [kCx - kL / 2 - 0.15, 3.2, kCz - kB / 2 - 0.15], [0, 0], [kL, 0], [kL, kB], [0, kB], P.metal, [M.TRIM, kL, 0, 0], P.tim);
+    // Cantilevered canopy slab (10 tris) + colored fascia trim band (8 tris)
+    K.box(cCx, 3.95, cCz, cL, 0.42, cB, M.TRIM, canCol, P.tim);
+    K.walls(cL + 0.06, cB + 0.06, 4.18, 4.44, M.TRIM, 0, 0, fasciaCol, P.tim, 4.18, cCx, cCz);
+    // 2 steel canopy columns (20 tris)
+    K.box(cCx - cL * 0.26, -0.5, cCz, 0.28, 4.5, 0.28, M.TRIM, P.metal, P.tim);
+    K.box(cCx + cL * 0.26, -0.5, cCz, 0.28, 4.5, 0.28, M.TRIM, P.metal, P.tim);
+    // Concrete pump island curb (10 tris) + 2 boxy 1970s fuel pumps (20 tris) -> 78 tris total
+    K.box(cCx, -0.2, cCz, cL * 0.72, 0.38, 1.05, M.TRIM, P.stone, P.tim);
+    K.box(cCx - cL * 0.14, 0.18, cCz, 0.65, 1.42, 0.44, M.TRIM, fasciaCol, P.tim);
+    K.box(cCx + cL * 0.14, 0.18, cCz, 0.65, 1.42, 0.44, M.TRIM, fasciaCol, P.tim);
+    return;
+  }
+
+  if (kind === 'silo') {
+    // Farm grain / silage silo pair with inclined conveyor (9 x 6 m). Shell <= 110 tris.
+    const rad = clamp(Math.min(L * 0.21, B * 0.42), 1.0, 3.2);
+    const H = clamp(8.5 + B * 0.45, 9.0, 14.0);
+    const sx = Math.min(L * 0.25, rad * 1.18);
+    const siloCol = K.lin(east ? 0x82847e : pick([0x8b8e88, 0x5c6b5c, 0x7a7e78], r(10)));
+    const capCol = K.lin(0x636769);
+    // Concrete plinth base (10 tris)
+    K.box(0, -2, 0, L * 0.92, 2.35, B * 0.84, M.TRIM, P.stone, P.tim);
+    // Two 8-sided cylindrical silos + conical caps (2 x (16 + 8) = 48 tris)
+    for (const cx of [-sx, sx]) {
+      polyRing(K, cx, 0, 8, 0.35, rad, H, rad, M.SHEET, siloCol, P.tim);
+      polyRing(K, cx, 0, 8, H, rad * 1.06, H + rad * 0.78, 0, M.SHEET, capCol, P.tim);
+    }
+    // Top cross-bridge conveyor housing between silo peaks (10 tris)
+    K.box(0, H + rad * 0.55, 0, sx * 2.1, 0.72, 0.78, M.SHEET, P.metal, P.tim);
+    // Inclined grain elevator / auger chute rising to silo top (20 tris)
+    K.box(sx + rad * 0.85, 0.35, 0, 0.62, H + rad * 0.7, 0.62, M.SHEET, P.metal, P.tim);
+    K.box(sx + rad * 0.42, H + rad * 0.55, 0, rad * 0.95, 0.55, 0.58, M.SHEET, P.metal, P.tim);
+    return;
+  }
+
   // shed
   const sMat = r(13) < 0.6 ? M.PLANKS : r(13) < 0.85 ? M.PLASTER : M.SHEET;
   const sCol = sMat === M.PLANKS ? P.plank : sMat === M.SHEET ? P.sheet : P.wall;
@@ -766,6 +923,117 @@ export function buildExtras(K, o) {
     K.box(0, H - 0.25, B / 2 + 0.44, L + 0.8, 0.14, 0.14, M.TRIM, metal, dark);
     K.box(0, H - 0.25, -B / 2 - 0.44, L + 0.8, 0.14, 0.14, M.TRIM, metal, dark);
     K.box(0, 3.15, B / 2 + 0.08, 7.2, 0.12, 0.12, M.TRIM, metal, dark);
+    return;
+  }
+
+  if (kind === 'post') {
+    // Extras for Grosser Kornberg listening tower (<= 450 tris): deck railings, microwave dishes, dipole aerials, entry steps
+    const minD = Math.min(L, B), rShaft = clamp(minD * 0.21, 1.4, 2.6);
+    const dishCol = K.lin(0xb7b5ad);
+    // Deck safety railings on all 3 decks (3 x 20 = 60 tris)
+    for (const [dy, dr] of [[15.5, rShaft * 1.85], [19.8, rShaft * 1.95], [24.2, rShaft * 1.80]]) {
+      polyRing(K, 0, 0, 10, dy + 1.22, dr, dy + 1.32, dr, M.TRIM, metal, dark);
+    }
+    // 4 directional microwave drum dishes on middle & upper decks (4 x 20 = 80 tris)
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + 0.35;
+      const dy = i % 2 === 0 ? 20.6 : 25.0, dr = rShaft * 1.72;
+      const dx = Math.cos(a) * dr, dz = Math.sin(a) * dr;
+      K.box(dx, dy, dz, 0.85, 0.85, 0.85, M.TRIM, dishCol, dark);
+      K.box(dx, dy - 0.35, dz, 0.16, 0.65, 0.16, M.TRIM, metal, dark);
+    }
+    // 4 vertical VHF/UHF log-periodic / dipole masts on lowest & top decks (4 x 20 = 80 tris)
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + 0.8;
+      const dy = i < 2 ? 16.0 : 24.7, dr = rShaft * 1.68;
+      const dx = Math.cos(a) * dr, dz = Math.sin(a) * dr;
+      K.box(dx, dy, dz, 0.08, 3.8, 0.08, M.TRIM, metal, dark);
+      K.box(dx, dy + 2.8, dz, 1.2, 0.06, 0.06, M.TRIM, metal, dark);
+    }
+    // Base entry steps & security porch hood (20 tris)
+    K.box(0, 0, B * 0.42 + 0.45, 2.2, 0.35, 0.9, M.TRIM, stone, dark);
+    K.box(0, 2.6, B * 0.42 + 0.45, 2.4, 0.14, 0.95, M.TRIM, metal, dark);
+    return;
+  }
+
+  if (kind === 'airtower') {
+    // Extras for Hof airfield control tower (<= 300 tris): cab catwalk rail, window mullions, roof radar/VHF aerials, steps
+    const sh = 9.2, y0 = sh + 0.95, y1 = sh + 2.95;
+    // Catwalk railing around cab (4 rails x 10 = 40 tris)
+    const rx = L * 0.51, rz = B * 0.51;
+    K.box(0, y0 + 0.72, rz, L * 1.02, 0.08, 0.08, M.TRIM, metal, dark);
+    K.box(0, y0 + 0.72, -rz, L * 1.02, 0.08, 0.08, M.TRIM, metal, dark);
+    K.box(rx, y0 + 0.72, 0, 0.08, 0.08, B * 1.02, M.TRIM, metal, dark);
+    K.box(-rx, y0 + 0.72, 0, 0.08, 0.08, B * 1.02, M.TRIM, metal, dark);
+    // 4 corner cab mullions (40 tris)
+    for (const [cx, cz] of [[-L * 0.46, B * 0.46], [L * 0.46, B * 0.46], [L * 0.46, -B * 0.46], [-L * 0.46, -B * 0.46]]) {
+      K.box(cx, y0, cz, 0.1, 2.0, 0.1, M.TRIM, metal, dark);
+    }
+    // Roof anemometer, radar bar, VHF crossbars, base steps (50 tris)
+    K.box(-L * 0.25, y1 + 3.2, -B * 0.22, 1.2, 0.06, 0.06, M.TRIM, metal, dark);
+    K.box(-L * 0.25, y1 + 2.6, -B * 0.22, 0.06, 0.06, 1.0, M.TRIM, metal, dark);
+    K.box(0, y1 + 0.35, 0, 0.24, 0.9, 0.24, M.TRIM, metal, dark);
+    K.box(0, y1 + 1.25, 0, 1.4, 0.16, 0.16, M.TRIM, K.lin(0xbab7ad), dark);
+    K.box(0, 0, B * 0.36 + 0.45, 1.8, 0.35, 0.9, M.TRIM, stone, dark);
+    return;
+  }
+
+  if (kind === 'hangar') {
+    // Extras for airfield hangar (<= 300 tris): sliding door track, door leaf mullions, side buttresses, downpipes
+    const hasOffice = L >= 18, offL = hasOffice ? clamp(L * 0.16, 3.0, 7.0) : 0;
+    const mainL = L - offL, mainCx = offL * 0.5;
+    const H = clamp(5.8 + B * 0.12, 6.0, 10.2), dw = mainL * 0.84, dh = H - 0.8;
+    // Top door rail (10 tris) + 5 vertical door leaf dividers (50 tris)
+    K.box(mainCx, dh, B / 2 + 0.16, mainL * 0.94, 0.22, 0.24, M.TRIM, metal, dark);
+    for (let i = 0; i < 5; i++) {
+      const dx = mainCx - dw / 2 + (i / 4) * dw;
+      K.box(dx, 0, B / 2 + 0.12, 0.14, dh, 0.12, M.TRIM, metal, dark);
+    }
+    // 4 exterior steel structural ribs along rear -z wall + 2 corner downpipes (60 tris)
+    for (let i = 0; i < 4; i++) {
+      const rx = mainCx - mainL * 0.38 + (i / 3) * mainL * 0.76;
+      K.box(rx, 0, -B / 2 - 0.14, 0.22, H - 0.2, 0.26, M.TRIM, metal, dark);
+    }
+    K.box(mainCx + mainL / 2 + 0.1, 0, B / 2 + 0.08, 0.16, H, 0.16, M.TRIM, metal, dark);
+    K.box(mainCx - mainL / 2 - 0.1, 0, -B / 2 - 0.08, 0.16, H, 0.16, M.TRIM, metal, dark);
+    return;
+  }
+
+  if (kind === 'filling_station') {
+    // Extras for 1970s filling station (<= 250 tris): pump dials, hoses, protective bollards, oil rack, blank price totem
+    const cL = L * 0.64, cCx = L / 2 - cL / 2, cCz = B * 0.08;
+    const kL = L * 0.34, kB = B * 0.62, kCx = -L / 2 + kL / 2, kCz = -B * 0.12;
+    const dialCol = K.lin(0xccc9be), hoseCol = K.lin(0x252628);
+    // Pump white dial faces & black side hoses (40 tris)
+    for (const px of [cCx - cL * 0.14, cCx + cL * 0.14]) {
+      K.box(px, 1.02, cCz, 0.48, 0.42, 0.48, M.TRIM, dialCol, dark);
+      K.box(px + 0.36, 0.55, cCz, 0.08, 0.85, 0.08, M.TRIM, hoseCol, dark);
+    }
+    // 2 wheel-stop bollards at ends of pump island (20 tris)
+    K.box(cCx - cL * 0.34, 0.18, cCz, 0.18, 0.72, 0.18, M.TRIM, K.lin(0x9a8340), dark);
+    K.box(cCx + cL * 0.34, 0.18, cCz, 0.18, 0.72, 0.18, M.TRIM, K.lin(0x9a8340), dark);
+    // Blank roadside price sign pylon (no brand names, 20 tris)
+    K.box(cCx + cL * 0.44, 0, cCz + B * 0.32, 0.16, 3.6, 0.16, M.TRIM, metal, dark);
+    K.box(cCx + cL * 0.44, 2.0, cCz + B * 0.32, 1.1, 1.5, 0.22, M.TRIM, dialCol, dark);
+    // Kiosk doorstep + outdoor oil display rack (20 tris)
+    K.box(kCx, 0, kCz + kB / 2 + 0.35, 1.4, 0.22, 0.7, M.TRIM, stone, dark);
+    K.box(kCx + kL / 2 + 0.28, 0, kCz + 0.4, 0.45, 1.15, 0.9, M.TRIM, metal, dark);
+    return;
+  }
+
+  if (kind === 'silo') {
+    // Extras for farm silo pair (<= 150 tris): vertical ladder, blower pipe, unloading hopper, steel bands
+    const rad = clamp(Math.min(L * 0.21, B * 0.42), 1.0, 3.2);
+    const H = clamp(8.5 + B * 0.45, 9.0, 14.0);
+    const sx = Math.min(L * 0.25, rad * 1.18);
+    // Vertical access ladder rails on front of left silo (20 tris)
+    K.box(-sx - 0.18, 0.35, rad + 0.12, 0.06, H - 0.4, 0.06, M.TRIM, metal, dark);
+    K.box(-sx + 0.18, 0.35, rad + 0.12, 0.06, H - 0.4, 0.06, M.TRIM, metal, dark);
+    // Silo top roof guardrails + blower pipe + unloading chute (40 tris)
+    K.box(sx, 0.35, rad + 0.16, 0.18, H - 0.2, 0.18, M.TRIM, metal, dark);
+    K.box(-sx, 1.6, -rad - 0.45, 1.1, 1.2, 0.85, M.TRIM, metal, dark);
+    K.box(sx, 1.6, -rad - 0.45, 1.1, 1.2, 0.85, M.TRIM, metal, dark);
+    K.box(0, H + rad * 0.55 + 0.72, 0.36, sx * 2.0, 0.08, 0.08, M.TRIM, metal, dark);
     return;
   }
 
@@ -1337,6 +1605,124 @@ export function buildDamaged(K, o, level) {
       return;
     }
     ruinBox(K, L, B, H, 0.35, M.DMG_PLASTER, lpgWall, P.tim, r, { chimney: false, win: false });
+    return;
+  }
+
+  // ---- POST (Grosser Kornberg listening tower) ----
+  if (kind === 'post') {
+    const conc = K.lin(0x8a8880), concD = K.lin(0x6d6b64), radome = K.lin(0x9a9992), charCol = K.lin(0x211d1a);
+    const minD = Math.min(L, B), rShaft = clamp(minD * 0.21, 1.4, 2.6);
+    if (lv === 1) {
+      // Hit tower: scorched base with corner rubble, 8-sided shaft, 2 decks, breached/scorched radome (<= 160 tris)
+      dmg1Walls(K, L * 0.84, B * 0.84, -2, 4.2, M.SOOT_WALL, 0, 0, concD, P.tim, 0.4, r);
+      polyRing(K, 0, 0, 8, 4.2, rShaft * 1.06, 25.5, rShaft * 0.94, M.SOOT_WALL, conc, P.tim);
+      for (const [dy, dr] of [[16.0, rShaft * 1.85], [22.5, rShaft * 1.90]]) {
+        polyRing(K, 0, 0, 8, dy - 0.5, rShaft * 0.98, dy, dr, M.SOOT_WALL, concD, P.tim);
+        polyRing(K, 0, 0, 8, dy, dr, dy + 0.45, dr, M.SOOT_WALL, conc, P.tim);
+      }
+      polyRing(K, 0, 0, 8, 25.5, rShaft * 1.3, 28.4, rShaft * 1.3, M.SOOT_WALL, conc, P.tim);
+      polyRing(K, 0, 0, 8, 28.4, rShaft * 1.2, 31.2, rShaft * 1.35, M.DMG_ROOF, radome, P.tim);
+      polyRing(K, 0, 0, 8, 31.2, rShaft * 1.35, 33.4, rShaft * 0.45, M.CHARRED, charCol, P.tim);
+      charredBeam(K, [0, 33.2, 0], [1.4, 36.2, 0.6], 0.1, charCol, P.tim);
+      return;
+    }
+    // Burnt-out tower: ruined base, scorched shaft, radome blown off leaving charred top stubs (<= 260 tris)
+    ruinBox(K, L * 0.84, B * 0.84, 4.2, 0.4, M.SOOT_WALL, concD, P.tim, r, { gable: false, chimney: false, win: false });
+    polyRing(K, 0, 0, 8, 4.0, rShaft * 1.04, 24.5, rShaft * 0.92, M.SOOT_WALL, conc, P.tim);
+    polyRing(K, 0, 0, 8, 16.0, rShaft * 1.8, 16.5, rShaft * 1.8, M.SOOT_WALL, concD, P.tim);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + r(70 + i);
+      charredBeam(K, [Math.cos(a) * rShaft * 0.8, 24.2, Math.sin(a) * rShaft * 0.8], [Math.cos(a) * rShaft * 1.5, 27.5 + r(74 + i) * 2.5, Math.sin(a) * rShaft * 1.5], 0.12, charCol, P.tim);
+    }
+    return;
+  }
+
+  // ---- AIRTOWER (Hof airfield control tower) ----
+  if (kind === 'airtower') {
+    const towerCol = K.lin(0xbfbba9), cabTrim = K.lin(0x4b5357), charCol = K.lin(0x211c19);
+    const sw = L * 0.72, sd = B * 0.72, sh = 9.2;
+    if (lv === 1) {
+      dmg1Walls(K, sw, sd, -2, sh, M.DMG_PLASTER, F.WIN | F.DOOR | P.eastFlag, F.WIN | P.eastFlag, towerCol, P.tim, 0.45, r);
+      K.box(0, sh, 0, L * 0.94, 0.95, B * 0.94, M.SOOT_WALL, cabTrim, P.tim);
+      // Blown-out cab glass (dark hollow interior + 3 bent mullions + tilted roof)
+      K.walls(L * 0.88, B * 0.88, sh + 0.95, sh + 2.95, M.CHARRED, 0, 0, charCol, P.tim, sh + 0.95);
+      K.box(0, sh + 2.95, 0, L * 1.02, 0.32, B * 1.02, M.SOOT_WALL, cabTrim, P.tim);
+      charredBeam(K, [-L * 0.2, sh + 3.2, 0], [L * 0.35, sh + 5.6, 0.3], 0.08, charCol, P.tim);
+      return;
+    }
+    // Burnt-out control tower: hollow ruined shaft, cab blown out leaving charred roof frame & rubble
+    ruinBox(K, sw, sd, sh, 0.45, M.DMG_PLASTER, towerCol, P.tim, r, { gable: false, chimney: false });
+    K.box(0, sh * 0.82, 0, L * 0.9, 0.65, B * 0.9, M.SOOT_WALL, cabTrim, P.tim);
+    for (let i = 0; i < 3; i++) {
+      const a = i * 2.1 + r(70);
+      charredBeam(K, [Math.cos(a) * L * 0.38, sh * 0.88, Math.sin(a) * B * 0.38], [Math.cos(a) * L * 0.12, sh + 2.2, Math.sin(a) * B * 0.12], 0.1, charCol, P.tim);
+    }
+    return;
+  }
+
+  // ---- HANGAR ----
+  if (kind === 'hangar') {
+    const H = clamp(5.8 + B * 0.12, 6.0, 10.2);
+    const hWall = K.lin(east ? 0x767973 : 0x868a86), roofCol = K.lin(0x5d6264);
+    if (lv === 1) {
+      dmg1Walls(K, L, B, -2, H, M.SOOT_WALL, P.eastFlag, P.eastFlag, hWall, P.tim, 0.4, r);
+      dmg1RoofHole(K, L, B, H, 14, 0.35, roofCol, M.SOOT_WALL, hWall, P.tim, P.eastFlag, r, 0, 0, 3.6);
+      return;
+    }
+    ruinBox(K, L, B, H, 0.4, M.SOOT_WALL, hWall, P.tim, r, { gable: false, chimney: false, win: false });
+    return;
+  }
+
+  // ---- FILLING STATION ----
+  if (kind === 'filling_station') {
+    const kL = L * 0.34, kB = B * 0.62, kCx = -L / 2 + kL / 2, kCz = -B * 0.12;
+    const cL = L * 0.64, cB = B * 0.74, cCx = L / 2 - cL / 2, cCz = B * 0.08;
+    const fasciaCol = K.lin(east ? 0x627060 : pick([0x5a6e7c, 0x8a6d3b, 0x7c4a3e], r(10)));
+    const charCol = K.lin(0x231e1b), rubCol = K.lin(0x4f463e);
+    if (lv === 1) {
+      dmg1Walls(K, kL, kB, -2, 3.2, M.DMG_PLASTER, F.SHOP | F.WIN | P.eastFlag, F.WIN | P.eastFlag, P.wall, P.tim, 0.35, r, kCx, kCz);
+      K.box(cCx, 3.9, cCz, cL, 0.4, cB, M.SOOT_WALL, fasciaCol, P.tim);
+      K.box(cCx - cL * 0.26, -0.5, cCz, 0.28, 4.45, 0.28, M.SOOT_WALL, P.metal, P.tim);
+      K.box(cCx + cL * 0.26, -0.5, cCz, 0.28, 4.45, 0.28, M.SOOT_WALL, P.metal, P.tim);
+      K.box(cCx - cL * 0.14, 0.18, cCz, 0.65, 1.4, 0.44, M.CHARRED, charCol, P.tim);
+      rubbleHeap(K, cCx + cL * 0.14, cCz, 1.1, 0.9, 0.7, 0, rubCol, P.tim, r, 72);
+      return;
+    }
+    // Burnt-out filling station: ruined hollow kiosk + collapsed canopy slab resting on ground & bent columns
+    ruinBox(K, kL, kB, 3.2, 0.35, M.DMG_PLASTER, P.wall, P.tim, r, { ox: kCx, oz: kCz, gable: false, chimney: false, win: false });
+    const x0 = cCx - cL / 2, x1 = cCx + cL / 2, z0 = cCz - cB / 2, z1 = cCz + cB / 2;
+    K.quad([x0, 0.35, z1], [x1, 2.1, z1], [x1, 2.3, z0], [x0, 0.55, z0], [0, 0], [cL, 0], [cL, cB], [0, cB], fasciaCol, [M.SOOT_WALL, cL, 0, 0], P.tim);
+    charredBeam(K, [cCx + cL * 0.25, 0, cCz], [cCx + cL * 0.18, 2.2, cCz], 0.14, charCol, P.tim);
+    rubbleHeap(K, cCx, cCz, cL * 0.3, cB * 0.28, 0.9, 0, rubCol, P.tim, r, 74);
+    return;
+  }
+
+  // ---- SILO ----
+  if (kind === 'silo') {
+    const rad = clamp(Math.min(L * 0.21, B * 0.42), 1.0, 3.2);
+    const H = clamp(8.5 + B * 0.45, 9.0, 14.0);
+    const sx = Math.min(L * 0.25, rad * 1.18);
+    const siloCol = K.lin(east ? 0x82847e : pick([0x8b8e88, 0x5c6b5c, 0x7a7e78], r(10)));
+    const charCol = K.lin(0x211c19), rubCol = K.lin(0x52483e);
+    if (lv === 1) {
+      K.box(0, -2, 0, L * 0.92, 2.35, B * 0.84, M.SOOT_WALL, P.stone, P.tim);
+      polyRing(K, -sx, 0, 8, 0.35, rad, H, rad, M.SOOT_WALL, siloCol, P.tim);
+      polyRing(K, -sx, 0, 8, H, rad * 1.05, H + rad * 0.75, 0, M.DMG_ROOF, P.metal, P.tim);
+      // Second silo roof blown off & rim jagged
+      polyRing(K, sx, 0, 8, 0.35, rad, H * 0.82, rad, M.SOOT_WALL, siloCol, P.tim);
+      charredBeam(K, [-sx, H + 0.4, 0], [sx, H * 0.78, 0.2], 0.16, charCol, P.tim);
+      rubbleHeap(K, sx, rad * 0.6, rad * 0.85, rad * 0.75, 1.0, 0.3, rubCol, P.tim, r, 75);
+      return;
+    }
+    // Burnt-out silos: both roofless and sheared off at uneven heights, collapsed elevator, rubble
+    K.box(0, -2, 0, L * 0.92, 2.35, B * 0.84, M.SOOT_WALL, P.stone, P.tim);
+    const hA = H * (0.42 + r(70) * 0.26), hB = H * (0.28 + r(71) * 0.26);
+    polyRing(K, -sx, 0, 8, 0.35, rad, hA, rad, M.SOOT_WALL, siloCol, P.tim);
+    polyRing(K, sx, 0, 8, 0.35, rad, hB, rad, M.SOOT_WALL, siloCol, P.tim);
+    charredBeam(K, [-sx, hA, 0], [sx, 0.5, rad * 0.5], 0.15, charCol, P.tim);
+    charredBeam(K, [sx, hB, -0.2], [-sx * 0.3, 0.4, -rad * 0.4], 0.14, charCol, P.tim);
+    rubbleHeap(K, -sx, 0, rad * 0.95, rad * 0.95, 1.5, 0.35, rubCol, P.tim, r, 76);
+    rubbleHeap(K, sx, 0, rad * 0.95, rad * 0.95, 1.2, 0.35, rubCol, P.tim, r, 80);
     return;
   }
 
