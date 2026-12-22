@@ -68,6 +68,7 @@ function heightBase(x, z) {
     const d = riverDist(x, z);
     if (d < 4) { const wy = waterY(x, z), bank = wy - 0.18 + 0.75 * smooth(0.5, 1.7, d) + 0.45 * smooth(1.7, 6, d); h = mix(h, bank, 1 - smooth(1.4, 4.0, d)); }      // a gentle bank that meets the real ground further out
   }
+  for (const q of MAPJ.fords) { const d = Math.hypot(q.x - x, q.z - z); if (d < 9) h = mix(h, Math.min(h, waterY(x, z) + 0.35 + d * 0.14), 1 - smooth(4, 9, d)); }      // the banks are worn down where vehicles go in
   if (MAPJ.autobahn.length) { nAuto.both(x, z, _g); if (_g.d < 4.5) { let w = 1 - smooth(1.5, 4.5, _g.d); for (const b of BRIDGES) if (b.kind === 'autobahn') { const [s, o] = alongBridge(b, x, z); if (Math.abs(o) < 7) w *= Math.max(1 - smooth(0, 0.8, s), smooth(b.len - 0.8, b.len, s)); } h = mix(h, _g.y, w); } }
   if (MAPJ.rail.length) { nRail.both(x, z, _g); if (_g.d < 1.7) h = mix(h, _g.y + 0.25, 1 - smooth(0.45, 1.7, _g.d)); }
   if (PONDS.length) { const p = pondAt(x, z, 1.5); if (p) h = mix(h, p.y - 0.25, inPoly(p.P, x, z) ? 1 : 0.5); }

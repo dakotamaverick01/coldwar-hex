@@ -116,6 +116,7 @@ for r in load('building'):
         if pt.distance(auto_geo) < 2.6 or pt.distance(river_geo) < M['river_half'] + 0.8 or (m2 > 500 and new_zone.intersects(pt)) or m2 > 2500: continue
         kind = 'church' if r['class'] in ('church', 'chapel') and m2 > 90 else 'shed' if m2 < 65 else 'house' if m2 < 280 else 'barn'
         lots.append([rnd(cx), rnd(cz), rnd(math.atan2(-d[1], d[0]), 3), rnd(min(L, 60), 1), rnd(min(B, 22), 1), kind])
+lots = [l for l in lots if abs(l[0]) < 185 and abs(l[1]) < 205]      # nobody sees single houses further out
 print('buildings', len(lots), {k: sum(l[5] == k for l in lots) for k in ('church', 'house', 'barn', 'shed')})
 towns = []
 for r in load('division'):

@@ -524,6 +524,7 @@ function heightBase(x, z) {
     const d = riverDist(x, z);
     if (d < 4) { const wy = waterY(x, z), bank = wy - 0.18 + 0.75 * smooth(0.5, 1.7, d) + 0.45 * smooth(1.7, 6, d); h = mix(h, bank, 1 - smooth(1.4, 4.0, d)); }      // a gentle bank that meets the real ground further out
   }
+  for (const q of MAPJ.fords) { const d = Math.hypot(q.x - x, q.z - z); if (d < 9) h = mix(h, Math.min(h, waterY(x, z) + 0.35 + d * 0.14), 1 - smooth(4, 9, d)); }      // the banks are worn down where vehicles go in
   if (MAPJ.autobahn.length) { nAuto.both(x, z, _g); if (_g.d < 4.5) { let w = 1 - smooth(1.5, 4.5, _g.d); for (const b of BRIDGES) if (b.kind === 'autobahn') { const [s, o] = alongBridge(b, x, z); if (Math.abs(o) < 7) w *= Math.max(1 - smooth(0, 0.8, s), smooth(b.len - 0.8, b.len, s)); } h = mix(h, _g.y, w); } }
   if (MAPJ.rail.length) { nRail.both(x, z, _g); if (_g.d < 1.7) h = mix(h, _g.y + 0.25, 1 - smooth(0.45, 1.7, _g.d)); }
   if (PONDS.length) { const p = pondAt(x, z, 1.5); if (p) h = mix(h, p.y - 0.25, inPoly(p.P, x, z) ? 1 : 0.5); }
@@ -1647,7 +1648,7 @@ const treeSpots = { spruce: [], broad: [] }, alleySpots = [];
   for (let z = Z0; z < Z1; z += step) for (let x = X0; x < X1; x += step) {
     const jx = x + (rand() - 0.5) * step * 0.95, jz = z + (rand() - 0.5) * step * 0.95;
     const f = forestAmount(jx, jz);
-    if (rand() > f * (REAL ? Math.abs(jx) > 168 || Math.abs(jz) > 185 ? 0.34 : 0.78 : 0.95) || nearLot(jx, jz, 0.25)) continue;
+    if (rand() > f * (REAL ? Math.abs(jx) > 168 || Math.abs(jz) > 185 ? 0.34 : 0.78 : 0.95) || nearLot(jx, jz, 0.25) || MAPJ.fords.some((q) => Math.hypot(q.x - jx, q.z - jz) < 8.5)) continue;
     const h = height(jx, jz);
     const lowness = 1 - smooth(1.5, 7.0, h - waterY(jx, jz));
     const broad = rand() < 0.06 + 0.2 * lowness;
@@ -1844,6 +1845,17 @@ const houses = [];             // chimney tops, for the smoke
     const g = merge(parts.map((q) => { const p = q.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + (p.getY(i) > deep + 0.01 ? yAt(Math.max(0, Math.min(b.len, p.getX(i)))) : Math.min(b.ya, b.yb))); q.computeVertexNormals(); return q; }));
     { const c = new Float32Array(g.attributes.position.count * 3); let o = 0; for (const q of parts) { c.set(q.attributes.color.array, o); o += q.attributes.color.array.length; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
     const m = new THREE.Mesh(g, stone); m.position.set(b.a[0], 0, b.a[1]); m.rotation.y = -Math.atan2(b.uz, b.ux); m.castShadow = m.receiveShadow = true; scene.add(m);
+  }
+  // fords: gravel bars and stones just breaking the water, with a pair of marker posts on each bank
+  for (const f of MAPJ.fords) {
+    let ux = 1, uz = 0, bd = 1e9; for (const r of RIVERS) for (let i = 0; i + 1 < r.pts.length; i++) { const [ax, az] = r.pts[i], [cx, cz] = r.pts[i + 1], d = Math.hypot((ax + cx) / 2 - f.x, (az + cz) / 2 - f.z), L = Math.hypot(cx - ax, cz - az); if (d < bd && L > 0.01) { bd = d; ux = (cx - ax) / L; uz = (cz - az) / L; } }
+    const parts = [], put = (g, c, x, y, z) => { g = g.index ? g.toNonIndexed() : g; g.translate(x, y, z); const n = g.attributes.position.count, a = new Float32Array(n * 3), q = lin(c); for (let i = 0; i < n; i++) { a[i * 3] = q.r; a[i * 3 + 1] = q.g; a[i * 3 + 2] = q.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(g); };
+    const wy = waterY(f.x, f.z), at = (s, o) => [f.x + ux * s - uz * o, f.z + uz * s + ux * o], rnd = (i) => { const v = Math.sin(i * 91.7 + f.x) * 4375.5; return v - Math.floor(v); };
+    for (let i = 0; i < 9; i++) { const [x, z] = at((rnd(i) - 0.5) * 2.6, (i / 8 - 0.5) * 3.4), g = new THREE.SphereGeometry(1, 9, 5); g.scale(0.55 + rnd(i + 20) * 0.5, 0.1, 0.4 + rnd(i + 40) * 0.35); g.rotateY(rnd(i + 60) * 3); put(g, i % 2 ? 0x9b8f78 : 0x877c69, x, wy + 0.16, z); }
+    for (let i = 0; i < 26; i++) { const [x, z] = at((rnd(i + 80) - 0.5) * 4.4, (rnd(i + 120) - 0.5) * 4.2), k = 0.08 + rnd(i + 160) * 0.13; put(new THREE.DodecahedronGeometry(k), i % 3 ? 0x8d8a80 : 0x6d6a62, x, wy + 0.2, z); }
+    for (const s of [-1.8, 1.8]) for (const o of [-2.6, 2.6]) { const [x, z] = at(s, o), y = height(x, z); put(new THREE.BoxGeometry(0.1, 0.5, 0.1), 0xe8e2d2, x, y + 0.25, z); put(new THREE.BoxGeometry(0.12, 0.2, 0.12), 0xb5382a, x, y + 0.6, z); }
+    const g = merge(parts), c = new Float32Array(g.attributes.position.count * 3); let o = 0; for (const q of parts) { c.set(q.attributes.color.array, o); o += q.attributes.color.array.length; } g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    const m = new THREE.Mesh(g, stone); m.castShadow = m.receiveShadow = true; scene.add(m);
   }
   // the inner-German border: fence, control strip, towers and posts along the line in the map file, open where a road goes through
   const B = MAPJ.border;
@@ -9992,8 +10004,8 @@ const ROSTERS = {
     us: L({ M577: 1, M1: 3, M60: 2, DRAG: 3, ITV: 2, M3: 2, INF: 1, M106: 1, A10: 1, M163: 1, M35: 1 }), suStrikes: [],
     su: L({ 'BRDM@1': 2, 'T55@1': 4, 'BTR@1': 4, 'URAL@1': 3, 'BMPK@1': 1, 'ZSU@1': 1, 'BM21@3': 1, 'T64@3': 4, 'BMP@3': 4, 'URAL@3': 3, 'MI24@4': 1, 'T80@4': 5, 'BMP2@4': 2, 'T72@5': 2 }), easyDrop: 5, hardAdd: L({ 'T80@4': 2, 'BMP2@4': 1, 'URAL@5': 1 }) },
   7: { intel: 'Tanks are lined up on the autobahn, and T-80s are behind them. BMPs can swim the river anywhere. Tanks need the bridge or a ford.',
-    us: L({ M577: 1, M1: 3, M60: 4, M3: 2, ITV: 2, DRAG: 2, INF: 4, M106: 1, M163: 1, A10: 1, M35: 2 }), suStrikes: [],
-    su: L({ 'BRDM@1': 3, 'T72@1': 7, 'BMP@1': 6, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'URAL@1': 1, 'BMP2@3': 4, 'T80@3': 4, 'MI24@3': 2, 'ATGM@4': 2, 'BTR@4': 4, 'BM21@5': 1, 'T72@5': 4, 'BMP@6': 4, 'T80@7': 3 }), easyDrop: 7, hardAdd: L({ 'T80@5': 2, 'BMP2@5': 2 }) },
+    us: L({ M577: 1, M1: 4, M60: 4, M3: 2, ITV: 2, DRAG: 2, INF: 5, M106: 1, M163: 1, A10: 1, M35: 2 }), suStrikes: [],
+    su: L({ 'BRDM@1': 3, 'T72@1': 7, 'BMP@1': 6, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'URAL@1': 1, 'BMP2@3': 4, 'T80@3': 3, 'MI24@3': 2, 'ATGM@4': 1, 'BTR@4': 3, 'BM21@5': 1, 'T72@5': 2, 'BMP@6': 3 }), easyDrop: 7, hardAdd: L({ 'T80@5': 2, 'BMP2@5': 2 }) },
 };
 for (const M of MISSIONS) Object.assign(M, ROSTERS[M.id]);
 const MISSION_1 = MISSIONS[0];
@@ -10185,6 +10197,10 @@ const TERR = new Map();
     t.woods = f > 0.22 && !t.village; if (REAL && t.village) { const n = TOWNS.map((q) => [Math.hypot(q.x - h.x, q.z - h.z), q.name]).sort((p, q) => p[0] - q[0])[0]; if (n[0] < 24) t.town = n[1]; }
     t.kind = t.bridge ? 'bridge' : t.river ? (fordHex.has(key) ? 'ford' : 'river') : t.village ? 'village' : t.road ? 'road' : t.marsh ? 'marsh' : t.woods ? 'woods' : 'open';
     TERR.set(key, t);
+  }
+  for (const b of BRIDGES) if (b.kind === 'autobahn') {      // share the deck out evenly, so platoons on neighboring hexes don't stand in each other
+    const on = [...TERR.values()].filter((t) => t.dir !== undefined && bridgeHex.get(HXK(t.r, t.c)) === b).map((t) => [alongBridge(b, t.px, t.pz)[0], t]).sort((p, q) => p[0] - q[0]);
+    on.forEach(([, t], i) => { const q = (i + 0.5) * b.len / on.length; t.px = b.a[0] + b.ux * q; t.pz = b.a[1] + b.uz * q; t.y = standY(t.px, t.pz); });
   }
   { // which bank a hex is on: everything you can reach from your own edge without crossing the river is yours
     const q = hexes.filter((h) => h.r >= 19).map((h) => TERR.get(HXK(h.r, h.c))).filter((t) => t.kind !== 'river'); for (const t of q) t.bank = 'US';
@@ -10436,7 +10452,7 @@ function makeVis(u) {
 /* where vehicle i of n stands when the platoon has stopped, as an offset from the middle of the hex */
 function slotAt(v, i, n) {
   const t = terrAt(v.u.r, v.u.c);
-  if (t && t.dir !== undefined) { const q = ((n - 1) / 2 - i) * 2.1 * (Math.cos(v.fYaw - t.dir) < 0 ? -1 : 1), e = (i % 2 - 0.5) * 0.7; return [Math.cos(t.dir) * q - Math.sin(t.dir) * e, Math.sin(t.dir) * q + Math.cos(t.dir) * e]; }
+  if (t && t.dir !== undefined) { const rows = Math.ceil(n / 2), sg = Math.cos(v.fYaw - t.dir) < 0 ? -1 : 1, q = ((rows - 1) / 2 - (i >> 1)) * 2.4 * sg, e = n > 1 ? (i % 2 - 0.5) * 1.05 : 0; return [Math.cos(t.dir) * q - Math.sin(t.dir) * e, Math.sin(t.dir) * q + Math.cos(t.dir) * e]; }      // on the autobahn bridge: two abreast
   if (t && (t.kind === 'bridge' || t.kind === 'river')) return [0, ((n - 1) / 2 - i) * 2.3 * (Math.sin(v.fYaw) < 0 ? -1 : 1)];      // on the bridge: nose to tail
   const m = v.mem[i], f = FORM[n][i], c = Math.cos(v.fYaw), s = Math.sin(v.fYaw);
   let x = f[0] * c - f[1] * s + m.jx, z = f[0] * s + f[1] * c + m.jz;
@@ -10475,7 +10491,7 @@ function placeVis(v) {
       ox = s0[0] + P.pts[0].x - v.x; oz = s0[1] + P.pts[0].z - v.z;
       ox += (s1[0] - ox) * a; oz += (s1[1] - oz) * a; ox += (se[0] - ox) * e; oz += (se[1] - oz) * e;
       yaw = turnTo(m.yaw, turnTo(py, v.fYaw, e * 0.4), 0.25);
-    } else { [ox, oz] = v.halt ? [m.ox, m.oz] : slotAt(v, i, n); }
+    } else { [ox, oz] = v.halt ? [m.ox, m.oz] : slotAt(v, i, n); if (t && t.dir !== undefined && !v.halt) yaw = Math.cos(v.yaw - t.dir) < 0 ? t.dir + Math.PI : t.dir; }
     m.ox = ox; m.oz = oz; m.yaw = yaw;
     const wx = v.x + ox, wz = v.z + oz, c = Math.cos(yaw) * 0.9, s = Math.sin(yaw) * 0.9;
     const h = swim ? gy : standY(wx, wz), pit = swim ? 0 : Math.atan2(standY(wx + c, wz + s) - standY(wx - c, wz - s), 1.8), rol = swim ? 0 : Math.atan2(standY(wx + s, wz - c) - standY(wx - s, wz + c), 1.8);
@@ -10743,6 +10759,8 @@ function refreshHighlights() {
 const hudCss = document.createElement('style');
 hudCss.textContent = `
 #title, #note, .tag, #hint { display:none !important; }
+#gModal .mapName { margin:12px 0 6px; font-weight:700; }
+#gModal .credit { margin:12px 0 0; font-size:10px; line-height:1.35; opacity:.65; }
 #gTurn { position:fixed; left:12px; top:calc(env(safe-area-inset-top,0px) + 10px); background:var(--panel); border:1px solid var(--panel-edge); border-radius:12px; padding:7px 12px; font-weight:700; font-size:14px; -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); pointer-events:none; }
 #gTurn small { display:block; font-weight:500; font-size:11px; color:var(--ink-dim); }
 #gObj { position:fixed; right:12px; top:calc(env(safe-area-inset-top,0px) + 10px); display:flex; flex-direction:column; gap:4px; pointer-events:none; align-items:flex-end; }
@@ -10901,6 +10919,10 @@ function makeObjTags() {
     x /= o.hexes.length; z /= o.hexes.length;
     return { o, el, p: new THREE.Vector3(x, standY(x, z) + 1, z), key: '' };
   });
+  for (const f of MAPJ.fords) {      // fords matter as much as bridges, so they get a sign too
+    const el = document.createElement('div'); el.className = 'objTag'; el.textContent = 'Ford'; el.style.background = '#d8e6ea'; el.style.color = '#1d1a12'; document.body.appendChild(el);
+    objTags.push({ o: { owner: null }, el, p: new THREE.Vector3(f.x, waterY(f.x, f.z) + 1, f.z), key: null });
+  }
 }
 function tickObjTags() {
   for (const t of objTags) {
@@ -11362,9 +11384,9 @@ function menu() {
   try { pickM = +(localStorage.getItem('af-m') || 1); pickD = localStorage.getItem('af-d') || 'normal'; } catch (e) {}
   const draw = () => {
     const m = modal(`<h2>Autumn Forge · Hof Gap 1985</h2><p>Pick a mission and a difficulty.</p>
-      ${MISSIONS.map((M) => `<button class="mis ${M.id === pickM ? 'on' : ''}" data-m="${M.id}"><span>${M.short}</span><b>${M.id}. ${M.title}</b><small>${M.brief}</small></button>`).join('')}
+      ${MISSIONS.map((M, i) => `${i && M.map === MISSIONS[i - 1].map ? '' : `<p class="mapName">${M.map ? `New battlefield: ${M.where}` : 'The Saale valley'}</p>`}<button class="mis ${M.id === pickM ? 'on' : ''}" data-m="${M.id}"><span>${M.short}</span><b>${M.id}. ${M.title}</b><small>${M.brief}</small></button>`).join('')}
       <div class="seg">${['easy', 'normal', 'hard'].map((d) => `<button data-d="${d}" class="${d === pickD ? 'on' : ''}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}</div>
-      <button class="go">Start mission</button>`);
+      <button class="go">Start mission</button><p class="credit">Map data: © OpenStreetMap contributors (ODbL), Overture Maps Foundation. Woods: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (CC BY 4.0). Heights: AWS Terrain Tiles, Copernicus EU-DEM, USGS SRTM.</p>`);
     m.querySelectorAll('.mis').forEach((b) => b.addEventListener('click', () => { pickM = +b.dataset.m; draw(); }));
     m.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { pickD = b.dataset.d; draw(); }));
     m.querySelector('.go').addEventListener('click', () => { try { localStorage.setItem('af-m', pickM); localStorage.setItem('af-d', pickD); } catch (e) {} m.remove(); if ((MAP_OF[pickM] || 'saale') !== MAP_ID) { location.href = location.pathname + `?m=${pickM}&d=${pickD}&pick=1`; return; } forceScreen(pickM, pickD); });

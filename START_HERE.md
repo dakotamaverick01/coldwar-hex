@@ -184,3 +184,11 @@ Measured (software browser): about 720,000 triangles and 82 draw calls per frame
 - Soviet turn: battle camera for the first 3 fights and up to 3 more big ones, the rest play faster on the map (`cineLeft`, `extraLeft`, `quick`).
 - Balance, computer as US, 12 games each on normal: 67, 83, 67, 75, 92, 75%. Tank-heavy lists are still the strongest. `node tools/sim.mjs 12 all normal M1:6,INF:3,A10:1` tests a list.
 - Test links: `?m=1&d=normal` straight in, `&pick=1` force screen, `&place=1` placement, `&auto=1` computer plays.
+
+## Map maker stage (21-22 Dec)
+- Each battlefield is a set of files in data/maps/: <id>.json (rivers, streams, ponds, autobahn, rail, main and side roads, bridges, fords, marsh, towns, lots = buildings, border), <id>_h.bin (heights), <id>_f.bin (woods). Old valley = saale; new = rudolphstein.
+- New map: 1) tools/mapmaker/fetch_overture.py downloads the raw data, 2) add an entry to MAPS in tools/mapmaker/make_map.py (centre, towns, 1985 corrections, fords, marsh), run it, 3) python3 tools/assemble_bridge_page.py, look at it with ?map=<id>, 4) node tools/dump_terrain.cjs <id> (terrain for the balance test), 5) add a mission with map: '<id>' in MISSIONS (tools/game_rules.js) plus its forces in ROSTERS, and the line in data/maps/index.json (mission number: map).
+- One page load holds one map; picking a mission on another map in the menu reloads the page.
+- New ground rules (tools/game_rules.js stepCost, hit chances): ford = whole move, easier to hit; marsh = whole move for tracks, closed to wheels; stream costs extra off-road; autobahn faster than a road; hedgerow and railway bank = light cover and block some views. The Saale map has none of these, so missions 1-6 play as before.
+- The computer measures the real driving distance on new maps (goalDist), so it finds bridges and fords.
+- 1985 corrections at Rudolphstein: roads over the border river are cut, only the autobahn bridge stands. The two fords are our invention for the game, not surveyed. Buildings and woods are today's.
