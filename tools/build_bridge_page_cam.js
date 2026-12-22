@@ -6,7 +6,7 @@ const cam = { yaw: 1.75, pitchOff: 0, dist: 120, tx: 0, tz: 4, lift: 0 };      /
 let camAnim = null;
 const DMIN = 4, DMAX = 240;
 function autoPitch(dist) { const t = smooth(0, 1, (dist - DMIN) / (DMAX - DMIN)); return mix(0.1, cur.pitchMax, Math.pow(t, 0.7)); }
-let groundY = height(cam.tx, cam.tz), camPitchUsed = 0.5;
+let groundY = standY(cam.tx, cam.tz), camPitchUsed = 0.5;
 function updateCamera(dt) {
   twoFingerStep();
   if (fling.on && !camAnim) { cam.tx += fling.vx * dt; cam.tz += fling.vz * dt; const k = Math.exp(-dt * 5); fling.vx *= k; fling.vz *= k; if (Math.hypot(fling.vx, fling.vz) < 0.5) fling.on = false; }
@@ -19,7 +19,7 @@ function updateCamera(dt) {
   cam.tx = Math.max(-BOARD.hx, Math.min(BOARD.hx, cam.tx)); cam.tz = Math.max(-BOARD.hz, Math.min(BOARD.hz, cam.tz));
   cam.dist = Math.max(DMIN, Math.min(DMAX, cam.dist));
   let pitch = Math.max(0.04, Math.min(1.35, autoPitch(cam.dist) + cam.pitchOff));
-  groundY += (height(cam.tx, cam.tz) - groundY) * Math.min(1, dt * 4);
+  groundY += (standY(cam.tx, cam.tz) - groundY) * Math.min(1, dt * 4);
   const ty = groundY + 0.3 + cam.lift;
   const dist = cam.dist * cur.distMul;
   let px, py, pz;
@@ -69,9 +69,9 @@ function pickGround(clientX, clientY) {
   let prev = 0;
   for (let t = 0.3; t < 700; t += 0.3 + t * 0.012) {
     const x = o.x + d.x * t, z = o.z + d.z * t, y = o.y + d.y * t;
-    if (y < height(x, z)) {
+    if (y < standY(x, z)) {
       let lo = prev, hi = t;
-      for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; (o.y + d.y * m < height(o.x + d.x * m, o.z + d.z * m)) ? hi = m : lo = m; }
+      for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; (o.y + d.y * m < standY(o.x + d.x * m, o.z + d.z * m)) ? hi = m : lo = m; }
       return new THREE.Vector3(o.x + d.x * hi, o.y + d.y * hi, o.z + d.z * hi);
     }
     prev = t;

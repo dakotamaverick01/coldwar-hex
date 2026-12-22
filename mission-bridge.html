@@ -2406,7 +2406,7 @@ const cam = { yaw: 1.75, pitchOff: 0, dist: 120, tx: 0, tz: 4, lift: 0 };      /
 let camAnim = null;
 const DMIN = 4, DMAX = 240;
 function autoPitch(dist) { const t = smooth(0, 1, (dist - DMIN) / (DMAX - DMIN)); return mix(0.1, cur.pitchMax, Math.pow(t, 0.7)); }
-let groundY = height(cam.tx, cam.tz), camPitchUsed = 0.5;
+let groundY = standY(cam.tx, cam.tz), camPitchUsed = 0.5;
 function updateCamera(dt) {
   twoFingerStep();
   if (fling.on && !camAnim) { cam.tx += fling.vx * dt; cam.tz += fling.vz * dt; const k = Math.exp(-dt * 5); fling.vx *= k; fling.vz *= k; if (Math.hypot(fling.vx, fling.vz) < 0.5) fling.on = false; }
@@ -2419,7 +2419,7 @@ function updateCamera(dt) {
   cam.tx = Math.max(-BOARD.hx, Math.min(BOARD.hx, cam.tx)); cam.tz = Math.max(-BOARD.hz, Math.min(BOARD.hz, cam.tz));
   cam.dist = Math.max(DMIN, Math.min(DMAX, cam.dist));
   let pitch = Math.max(0.04, Math.min(1.35, autoPitch(cam.dist) + cam.pitchOff));
-  groundY += (height(cam.tx, cam.tz) - groundY) * Math.min(1, dt * 4);
+  groundY += (standY(cam.tx, cam.tz) - groundY) * Math.min(1, dt * 4);
   const ty = groundY + 0.3 + cam.lift;
   const dist = cam.dist * cur.distMul;
   let px, py, pz;
@@ -2469,9 +2469,9 @@ function pickGround(clientX, clientY) {
   let prev = 0;
   for (let t = 0.3; t < 700; t += 0.3 + t * 0.012) {
     const x = o.x + d.x * t, z = o.z + d.z * t, y = o.y + d.y * t;
-    if (y < height(x, z)) {
+    if (y < standY(x, z)) {
       let lo = prev, hi = t;
-      for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; (o.y + d.y * m < height(o.x + d.x * m, o.z + d.z * m)) ? hi = m : lo = m; }
+      for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; (o.y + d.y * m < standY(o.x + d.x * m, o.z + d.z * m)) ? hi = m : lo = m; }
       return new THREE.Vector3(o.x + d.x * hi, o.y + d.y * hi, o.z + d.z * hi);
     }
     prev = t;
@@ -10967,14 +10967,14 @@ function camOnShooter(a, b, secs = 0.8) {
   camGoal = null; FXS.cine = true; FXS.focus = a;      // stop the map camera from pulling the view back to the last unit that moved
   const save = { yaw: cam.yaw, pitchOff: cam.pitchOff, dist: cam.dist, tx: cam.tx, tz: cam.tz };
   const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / d, uz = (b.z - a.z) / d, ahead = a.air ? 1 : Math.min(9, d * 0.3);
-  flyTo({ lift: a.air ? 5 : b.air ? 1.6 : 0, tx: a.x + ux * ahead, tz: a.z + uz * ahead, dist: a.air ? 22 : 17, yaw: clearYaw(a.x, a.z, 17, battleYaw(a, b), [0, 0.22, -0.22, 0.45, -0.45]), pitchOff: 0.0 }, secs / Math.min(2, spd()));
+  flyTo({ lift: a.air ? 5 : b.air ? 1.6 : 0, tx: a.x + ux * ahead, tz: a.z + uz * ahead, dist: a.air ? 22 : 17, yaw: clearYaw(a.x, a.z, 17, battleYaw(a, b), [0, 0.22, -0.22, 0.45, -0.45]), pitchOff: clearYaw.up }, secs / Math.min(2, spd()));
   return save;
 }
 function camOnTarget(a, b, dur) {
   FXS.focus = b;
   const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / d, uz = (b.z - a.z) / d;
   const cy = clearYaw(b.x, b.z, 15, battleYaw(a, b), [0.5, -0.5, 0.15, 0.9, -0.9, 1.4, -1.4, 2.1, -2.1]);      // aim a little past the subject, so it sits low in the frame with its smoke above it
-  flyTo({ lift: b.air ? 3.2 : 0, tx: b.x - Math.cos(cy) * 3.2, tz: b.z - Math.sin(cy) * 3.2, dist: b.air ? 25 : 16, yaw: cy, pitchOff: 0.05 }, dur);
+  flyTo({ lift: b.air ? 3.2 : 0, tx: b.x - Math.cos(cy) * 3.2, tz: b.z - Math.sin(cy) * 3.2, dist: b.air ? 25 : 16, yaw: cy, pitchOff: 0.05 + clearYaw.up }, dur);
 }
 /* one side's volley: every running vehicle fires, each round lands where it lands, and each vehicle knocked out burns on its own */
 async function volley(att, tgt, react, cine) {
@@ -11625,7 +11625,7 @@ function battleTick(dt, rawDt) {
 const _cut = new THREE.Vector3();
 function battleCut(rawDt) {        // where the battle camera's subject sits on screen, for thinning the trees in front of it
   const f = FXS.focus; FXS.cut = (FXS.cut || 0) + ((FXS.cine && f ? 1 : 0) - (FXS.cut || 0)) * Math.min(1, rawDt * 7); const u = U.uCut.value; if (!f || FXS.cut < 0.02) { u.w = 0; return; }
-  camera.updateMatrixWorld(); _cut.set(f.x, height(f.x, f.z) + 0.9, f.z).applyMatrix4(camera.matrixWorldInverse); const d = -_cut.z; if (d < 1) { u.w = 0; return; }
+  camera.updateMatrixWorld(); _cut.set(f.x, standY(f.x, f.z) + 0.9, f.z).applyMatrix4(camera.matrixWorldInverse); const d = -_cut.z; if (d < 1) { u.w = 0; return; }
   _cut.applyMatrix4(camera.projectionMatrix); const s = renderer.getDrawingBufferSize(new THREE.Vector2());
   u.set((_cut.x * 0.5 + 0.5) * s.x, (_cut.y * 0.5 + 0.5) * s.y, d - 1.4, 3.1 * camera.projectionMatrix.elements[5] * s.y * 0.5 / d * FXS.cut);
 }
@@ -11634,18 +11634,18 @@ function battleCamera() { if (FXS.shake > 0.01) { const k = FXS.shake * Math.min
 /* pick the side with the clearest view: fewest trees, houses and hills between the camera and the subject */
 function clearYaw(tx, tz, dist, base, offs) {
   const others = [...vis.values()].filter((v) => v.group.visible && Math.hypot(v.x - tx, v.z - tz) > 1.5 && Math.hypot(v.x - tx, v.z - tz) < dist + 6);
-  const D = dist * cur.distMul, ph = Math.max(0.1, autoPitch(dist)), ty = height(tx, tz) + 0.9; let best = base, bs = 1e9;
-  for (const off of offs) {
-    const y = base + off, ux = Math.cos(y), uz = Math.sin(y); let s = Math.abs(off) * 0.8;
+  const D = dist * cur.distMul, ph = Math.max(0.1, autoPitch(dist)), ty = standY(tx, tz) + 0.9; let best = base, bs = 1e9; clearYaw.up = 0;
+  for (const up of [0, 0.2]) for (const off of offs) {      // in thick woods look down more steeply, over the treetops
+    const y = base + off, ux = Math.cos(y), uz = Math.sin(y); let s = Math.abs(off) * 0.8 + (up ? 2.5 : 0);
     const seen = new Set();
     for (let d = 1.6; d < D; d += 0.7) {
-      const x = tx + ux * d, z = tz + uz * d, ly = ty + Math.tan(ph) * d; if (height(x, z) + 0.2 > ly) s += 3;
+      const x = tx + ux * d, z = tz + uz * d, ly = ty + Math.tan(ph + up) * d; if (height(x, z) + 0.2 > ly) s += 3;
       for (const v of others) if (!seen.has(v) && Math.hypot(v.x - x, v.z - z) < 2.6 + d * 0.06 && ly < height(v.x, v.z) + 3) { seen.add(v); s += 5; }
       if (nearLot(x, z, 0.1) && ly < height(x, z) + 2.2) s += 2;
       const cx = Math.floor(x / LOD_CELL), cz = Math.floor(z / LOD_CELL);
       for (const r of lodBuckets.get(cx + ',' + cz) || []) if (!seen.has(r) && Math.hypot(r.x - x, r.z - z) < 0.9 && height(r.x, r.z) + 1.9 > ly) { seen.add(r); s += d < 5 ? 1.6 : 1; }
     }
-    if (s < bs) { bs = s; best = y; }
+    if (s < bs) { bs = s; best = y; clearYaw.up = up; }
   }
   return best;
 }

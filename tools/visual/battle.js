@@ -70,7 +70,7 @@ function battleTick(dt, rawDt) {
 const _cut = new THREE.Vector3();
 function battleCut(rawDt) {        // where the battle camera's subject sits on screen, for thinning the trees in front of it
   const f = FXS.focus; FXS.cut = (FXS.cut || 0) + ((FXS.cine && f ? 1 : 0) - (FXS.cut || 0)) * Math.min(1, rawDt * 7); const u = U.uCut.value; if (!f || FXS.cut < 0.02) { u.w = 0; return; }
-  camera.updateMatrixWorld(); _cut.set(f.x, height(f.x, f.z) + 0.9, f.z).applyMatrix4(camera.matrixWorldInverse); const d = -_cut.z; if (d < 1) { u.w = 0; return; }
+  camera.updateMatrixWorld(); _cut.set(f.x, standY(f.x, f.z) + 0.9, f.z).applyMatrix4(camera.matrixWorldInverse); const d = -_cut.z; if (d < 1) { u.w = 0; return; }
   _cut.applyMatrix4(camera.projectionMatrix); const s = renderer.getDrawingBufferSize(new THREE.Vector2());
   u.set((_cut.x * 0.5 + 0.5) * s.x, (_cut.y * 0.5 + 0.5) * s.y, d - 1.4, 3.1 * camera.projectionMatrix.elements[5] * s.y * 0.5 / d * FXS.cut);
 }
@@ -79,18 +79,18 @@ function battleCamera() { if (FXS.shake > 0.01) { const k = FXS.shake * Math.min
 /* pick the side with the clearest view: fewest trees, houses and hills between the camera and the subject */
 function clearYaw(tx, tz, dist, base, offs) {
   const others = [...vis.values()].filter((v) => v.group.visible && Math.hypot(v.x - tx, v.z - tz) > 1.5 && Math.hypot(v.x - tx, v.z - tz) < dist + 6);
-  const D = dist * cur.distMul, ph = Math.max(0.1, autoPitch(dist)), ty = height(tx, tz) + 0.9; let best = base, bs = 1e9;
-  for (const off of offs) {
-    const y = base + off, ux = Math.cos(y), uz = Math.sin(y); let s = Math.abs(off) * 0.8;
+  const D = dist * cur.distMul, ph = Math.max(0.1, autoPitch(dist)), ty = standY(tx, tz) + 0.9; let best = base, bs = 1e9; clearYaw.up = 0;
+  for (const up of [0, 0.2]) for (const off of offs) {      // in thick woods look down more steeply, over the treetops
+    const y = base + off, ux = Math.cos(y), uz = Math.sin(y); let s = Math.abs(off) * 0.8 + (up ? 2.5 : 0);
     const seen = new Set();
     for (let d = 1.6; d < D; d += 0.7) {
-      const x = tx + ux * d, z = tz + uz * d, ly = ty + Math.tan(ph) * d; if (height(x, z) + 0.2 > ly) s += 3;
+      const x = tx + ux * d, z = tz + uz * d, ly = ty + Math.tan(ph + up) * d; if (height(x, z) + 0.2 > ly) s += 3;
       for (const v of others) if (!seen.has(v) && Math.hypot(v.x - x, v.z - z) < 2.6 + d * 0.06 && ly < height(v.x, v.z) + 3) { seen.add(v); s += 5; }
       if (nearLot(x, z, 0.1) && ly < height(x, z) + 2.2) s += 2;
       const cx = Math.floor(x / LOD_CELL), cz = Math.floor(z / LOD_CELL);
       for (const r of lodBuckets.get(cx + ',' + cz) || []) if (!seen.has(r) && Math.hypot(r.x - x, r.z - z) < 0.9 && height(r.x, r.z) + 1.9 > ly) { seen.add(r); s += d < 5 ? 1.6 : 1; }
     }
-    if (s < bs) { bs = s; best = y; }
+    if (s < bs) { bs = s; best = y; clearYaw.up = up; }
   }
   return best;
 }
