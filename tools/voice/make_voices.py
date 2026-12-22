@@ -14,15 +14,14 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 WORK = os.environ.get("VOICE_WORK", "/tmp/voice-work")
 API, MODEL = "https://generativelanguage.googleapis.com/v1beta/", "gemini-3.8-flash-tts"
 CODE = {"English": "en-US", "German": "de-DE", "Russian": "ru-RU"}
-QUIET = {"six", "bn", "bde", "arty", "scout1", "tow1", "guns1", "pilot1", "hog", "lp", "ctrl", "ru_air", "log1"}      # voices that never shout
-HOT = {"contact", "contactTank", "lost", "fallback", "miss", "air", "spot", "dry"}
+QUIET = {"six", "bn", "scout1", "tow1", "guns1", "pilot1", "hog", "ru_air", "log1"}      # voices that never shout
+HOT = {"contact", "contactTank", "lost", "hurt", "dead", "fallback", "miss", "air", "spot", "dry"}
 FIRE = {"fire", "fireTank", "missile", "kill", "killTank", "foot"}
 
 
 def style(v, key):
     if key in HOT: return "tense and urgent, fast" if v in QUIET else "shouting, urgent, in danger"
     if key in FIRE: return "focused, clipped" if v in QUIET else "loud, excited, fast"
-    if key is None: return "clear and brisk radio message"
     return "short radio reply"
 
 
@@ -67,7 +66,7 @@ def record(only, again=()):
     said = json.load(open(p)) if os.path.exists(p) else {}
     todo = [j for j in jobs() if j[1] in only and (j[0] in again or not os.path.exists(raw(j[0])) or said.get(j[0]) != [j[2], ids[j[1]]["id"]])]
     def one(j):
-        n, v, text, key, _ = j
+        n, v, text, key = j
         r = call("interactions", {"model": MODEL, "input": [{"type": "user_input", "content": [{"type": "text", "text": text, "annotations": [{"type": "speech_metadata", "style": style(v, key)}]}]}],
                                   "response_format": {"type": "audio"}, "generation_config": {"speech_config": [{"voice": ids[v]["id"]}]}})
         open(raw(n), "wb").write(audio_of(r)); said[n] = [text, ids[v]["id"]]
@@ -91,7 +90,7 @@ def check():
     from difflib import SequenceMatcher; from faster_whisper import WhisperModel; from scipy.signal import resample_poly
     m = WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=4); bad = []
     norm = lambda s: re.sub(r"[^\w]", "", s.lower().replace("ё", "е"))
-    for n, v, text, key, _ in jobs():
+    for n, v, text, key in jobs():
         if not os.path.exists(raw(n)): bad.append(n); print("MISSING", n); continue
         x, sr = trimmed(n); s, _i = m.transcribe(resample_poly(x, 16000, sr).astype("float32"), language=CODE[VOICES[v]["lang"]][:2], beam_size=2)
         got = " ".join(q.text for q in s).strip(); like = SequenceMatcher(None, norm(text), norm(got)).ratio(); sec = len(x) / sr
@@ -112,17 +111,16 @@ def radio(x, sr, side, seed):
 
 
 def pack():
-    out = os.path.join(ROOT, "assets", "snd", "voices"); os.makedirs(out, exist_ok=True); book = {"voices": {}, "say": {}}; blobs = {v: b"" for v in VOICES}
+    out = os.path.join(ROOT, "assets", "snd", "voices"); os.makedirs(out, exist_ok=True); book = {"voices": {}}; blobs = {v: b"" for v in VOICES}
     for v, d in VOICES.items(): book["voices"][v] = {"side": d["side"], "types": d.get("types", []), "lines": {}}
     def mp3(j):
         x, sr = trimmed(j[0]); y = radio(x, sr, VOICES[j[1]]["side"], int(hashlib.md5(j[0].encode()).hexdigest()[:8], 16))
         return subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "-", "-ar", "24000", "-b:a", "32k", "-map_metadata", "-1", "-write_xing", "0", "-id3v2_version", "0", "-f", "mp3", "-"], input=y.astype("float32").tobytes(), capture_output=True, check=True).stdout
     J = [j for j in jobs() if os.path.exists(raw(j[0]))]
     with cf.ThreadPoolExecutor(4) as ex:
-        for (n, v, text, key, screen), b in zip(J, ex.map(mp3, J)):
+        for (n, v, text, key), b in zip(J, ex.map(mp3, J)):
             at = [len(blobs[v]), len(b), n]; blobs[v] += b
-            if key: book["voices"][v]["lines"].setdefault(key, []).append(at)
-            else: book["say"][screen] = [v, at]
+            book["voices"][v]["lines"].setdefault(key, []).append(at)
     for f in os.listdir(out): os.remove(os.path.join(out, f))
     for v, b in blobs.items():
         if not b: del book["voices"][v]; continue

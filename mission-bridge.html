@@ -11546,8 +11546,8 @@ const SND = (() => {
   const SET = { tank: ['tank1', 'tank2', 'tank3'], autocannon: ['auto1', 'mg1'], missile: ['missile1'], mortar: ['mortar1'], howitzer: ['how1'], aa: ['aa1'], gau: ['gau1'], jet: ['jet1'], rocket: ['rocket1'], kill: ['kill1', 'kill2'], miss: ['miss1', 'miss2'], hit: ['hit1', 'hit2', 'hit3'] };
   const VOL = { tank: 0.95, autocannon: 0.6, missile: 0.7, mortar: 0.75, howitzer: 0.9, aa: 0.75, gau: 1.3, jet: 1.5, rocket: 1.1, kill: 1.0, miss: 0.55, hit: 0.5 };
   // how much a call matters: a higher one cuts off a lower one. GAP = seconds before the same kind of call again, ODDS = how often it is made at all
-  const PRIO = { say: 4, hqdown: 4, win: 4, lose: 4, lostAll: 3, lost: 3, order: 3, wave: 3, gone: 3, taken: 3, inbound: 3, fallback: 2, contact: 2, kill: 2, foot: 2, air: 2, spot: 2, dry: 2, turn: 2, arrive: 2, smoke: 2, fire: 1, miss: 1 };
-  const GAP = { ack: 5, move: 6, fire: 7, miss: 8, kill: 3, lost: 4, contact: 5, spot: 7, dig: 4, rest: 4 }, ODDS = { ack: 0.5, move: 0.75, fire: 0.6, miss: 0.6 };
+  const PRIO = { hqdown: 4, win: 4, lose: 4, lostAll: 3, lost: 3, dead: 4, order: 3, note: 3, wave: 3, gone: 3, taken: 3, inbound: 3, fallback: 2, hurt: 2, contact: 2, kill: 2, foot: 2, air: 2, spot: 2, dry: 2, turn: 2, arrive: 2, smoke: 2, fire: 1, miss: 1 };
+  const GAP = { ack: 2, move: 3, fire: 4, hurt: 4, miss: 8, kill: 3, lost: 4, contact: 5, spot: 7, dig: 4, rest: 4 }, ODDS = { ack: 0.8, move: 0.85, fire: 0.8, miss: 0.6, hurt: 0.8 };
   const LOOPS = ['drive', 'engine', 'rain', 'birds', 'rotor'];
   let ctx = null, out = null, on = true, book = null, now = null; const buf = {}, loops = {}, packs = {}, lastRadio = {}, lastLine = {}, played = { fx: 0, radio: 0, log: [] };
   try { on = localStorage.getItem('af-snd') !== '0'; } catch (e) {}
@@ -11607,9 +11607,6 @@ const SND = (() => {
       if (ctx.currentTime < (lastRadio[k] ?? -99) + (GAP[k] || 0)) return;
       const key = v + k, l = pool.length > 1 ? pick(pool.filter((q) => q !== lastLine[key])) : pool[0];
       if (say(v, l, PRIO[k] || 0, book.voices[v].side === 'SU' ? 0.34 : 0.55, k)) { lastRadio[k] = ctx.currentTime; lastLine[key] = l; }
-    },
-    speak(text) {                              // reads a radio message that is on the screen; true if there is a recording
-      const e = book && book.say[text]; return !!e && say(e[0], e[1], PRIO.say, 0.6, 'say');
     },
     hush() { if (now) stopNow(); },
     drive() {},
@@ -12681,11 +12678,15 @@ async function volley(att, tgt, react, cine) {
 /* what the radio says about the result: losses first, then a kill or a miss; now and then you hear the enemy instead */
 function calls(att, tgt, res, kind = 'kill', tank = false) {
   const them = V(tgt).group.visible || V(tgt).wreck;
-  if (res.dmg && tgt.side === 'US') { if (res.killed) SND.radio(tgt.ty.hq ? 'hqdown' : 'lostAll', tgt.ty.hq ? 'bn' : undefined); else SND.radio('lost', tgt); }
+  if (res.killed && (tgt.side === 'US' || (them && Math.random() < 0.4))) lastWords(tgt);
+  else if (res.dmg && tgt.side === 'US') SND.radio('lost', tgt);
   else if (res.dmg && them && Math.random() < 0.35) SND.radio('lost', tgt);
   else if (res.dmg) SND.radio(kind, att, tank && kind === 'kill' && ['killTank']);
+  else if (res.hit && (tgt.side === 'US' || (them && Math.random() < 0.35))) SND.radio('hurt', tgt);
   else if (att.side === 'US' && !res.hit) SND.radio('miss', att);
 }
+/* a destroyed platoon is heard once more, then the HQ (or battalion, when the HQ itself is gone) */
+function lastWords(u) { if (!u.ty.hq) SND.radio('dead', u); if (u.side === 'US') setTimeout(() => SND.radio(u.ty.hq ? 'hqdown' : 'lostAll', u.ty.hq ? 'bn' : undefined), u.ty.hq ? 0 : 3200); }
 /* vehicles lost to something that hits several units at once (rockets, bombs) */
 function takeOut(v, n, killed) { for (let i = 0; i < n; i++) if (v.mem.length) loseVehicle(v, v.mem[Math.floor(Math.random() * v.mem.length)]); if (killed) makeWreck(v); everSeen.add(v.u.id); refreshBadge(v); }
 /* BM-21: a ripple of rockets climbs away, then the whole area around the target goes up */
@@ -12709,7 +12710,7 @@ async function rockets(att, tgt, res, targets, guns, cine) {
   NFX.setScale(1); takeOut(b, left, res.killed);
   for (const s of splash) { takeOut(s.v, s.n, s.s.killed); if (s.n && (s.v.group.visible || s.s.tgt.side === 'US')) floatText(s.v.x, standY(s.v.x, s.v.z) + 3.4, s.v.z, `${s.n} lost to rockets`, 'hit'); }
   floatText(b.x, standY(b.x, b.z) + 3.4, b.z, res.killed ? 'Platoon destroyed' : res.dmg ? `${res.dmg} of ${targets.length} knocked out` : 'Rockets missed', res.killed ? 'kill' : res.dmg ? 'hit' : 'miss');
-  refreshBadge(a); refreshBadge(b); if ((res.dmg || splash.some((s) => s.n)) && tgt.side === 'US') SND.radio(res.killed && !tgt.ty.hq ? 'lostAll' : 'lost', res.killed ? undefined : tgt); return res;
+  refreshBadge(a); refreshBadge(b); if ((res.dmg || splash.some((s) => s.n)) && tgt.side === 'US') calls(att, tgt, res); return res;
 }
 /* an air strike: the jet comes in low over the camera, fires along the target and pulls away; guns near the target shoot back */
 let jet = null;
@@ -12758,7 +12759,7 @@ async function doStrike(side, tgt) {
     }
     if (res.killed) makeWreck(b); everSeen.add(tgt.id);
     floatText(b.x, standY(b.x, b.z) + 3.6, b.z, res.killed ? 'Platoon destroyed' : res.dmg ? `${res.dmg} of ${targets.length} knocked out` : 'Missed', res.killed ? 'kill' : res.dmg ? 'hit' : 'miss');
-    if (side === 'US') SND.radio(res.dmg ? 'kill' : 'miss', flyer); else if (res.dmg) SND.radio(res.killed ? 'lostAll' : 'lost', res.killed ? undefined : tgt); await wait(res.dmg ? 2000 : 1300);
+    if (side === 'US') SND.radio(res.dmg ? 'kill' : 'miss', flyer); else if (res.killed) lastWords(tgt); else if (res.dmg) SND.radio('lost', tgt); await wait(res.dmg ? 2000 : 1300);
   }
   b.forceShow = false; b.sp.visible = !b.wreck; FXS.dofGoal = 0; FXS.cine = false; for (const v of vis.values()) refreshBadge(v); refreshFog();
   if (save) { camGoal = null; flyTo(save, 0.9 / sm); await wait(500); }
@@ -13189,7 +13190,7 @@ async function playEvents(ev) {
   const slow = (ms) => wait(AUTO ? Math.min(ms, 1200) : ms);
   for (const e of ev) {
     if (G.over && e.kind !== 'barrage') return;
-    if (e.kind === 'radio') { SND.speak(e.text); banner(e.from || 'Radio', e.text, 5200); await slow(3400); }
+    if (e.kind === 'radio') { SND.radio('note', e.from === 'Scouts' ? 'scout1' : 'bn'); banner(e.from || 'Radio', e.text, 5200); await slow(3400); }
     else if (e.kind === 'task') { dropTags((t) => t.kind === 'task' && t.id === e.t.id); refreshHighlights(); banner(e.t.state === 'done' ? `${e.t.name}: done` : `${e.t.name}: failed`, e.t.state === 'done' ? e.t.win || '' : e.t.lose || '', 3000); if (e.t.state === 'done') SND.radio('kill'); await slow(2200); }
     else if (e.kind === 'weather') { skyTo(e.to); refreshFog(); banner({ fog: 'Fog', rain: 'Rain', clear: 'The weather clears' }[e.to], { fog: 'Everyone sees half as far. No air strikes.', rain: 'Everyone sees a little less.', clear: 'Sight is back to normal' }[e.to], 3200); await slow(2600); }
     else if (e.kind === 'strikes') { banner('A-10 ready', 'One more air strike', 2400); hud(); await slow(1600); }

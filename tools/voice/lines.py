@@ -1,4 +1,4 @@
-"""Every spoken line in the game. One entry per voice: who it is, how it sounds, and what it says for each game event.
+"""Every spoken line in the game. One entry per voice: who it is, how it sounds, and what it says for each kind of call. All lines are generic, so they fit any mission (the owner, 22 Dec).
 Used by make_voices.py (records the lines) and by the build (tells the game which lines exist).
 Rule for new lines: short (under 3 seconds), plain 1985 radio talk, no jokes, no "over and out"."""
 
@@ -23,7 +23,7 @@ US_TANK = dict(
 
 VOICES = {
   # ---- US, on the troop's own radio net
-  "six": dict(side="US", lang="English", who="Squadron commander", gem="Charon",
+  "six": dict(side="US", lang="English", who="Squadron commander",
     how="American army officer in his early forties, calm low baritone, clipped, tired but in full control, talking into a radio handset",
     lines=dict(
       turn=["All stations, this is Six. Report.", "Six here. Pick your shots.", "All stations, watch your flanks.", "This is Six. We hold here.", "Check your ammo and stand by."],
@@ -35,10 +35,10 @@ VOICES = {
       gone=["We lost the objective. I want it back.", "They're on the objective."],
       win=["That's it. Well done, all stations.", "Good work today. Get me your losses."],
       lose=["All stations, break contact. Fall back south."])),
-  "tank1": dict(side="US", lang="English", who="Tank platoon leader, Texas", gem="Fenrir", types=["M1", "M60"],
+  "tank1": dict(side="US", lang="English", who="Tank platoon leader, Texas", types=["M1", "M60"],
     how="American tank platoon leader in his late twenties, Texas drawl, shouting into a headset over a loud engine, fast and urgent but controlled",
     lines=US_TANK),
-  "tank2": dict(side="US", lang="English", who="Tank platoon sergeant, Chicago", gem="Algenib", types=["M1", "M60"],
+  "tank2": dict(side="US", lang="English", who="Tank platoon sergeant, Chicago", types=["M1", "M60"],
     how="Veteran American tank sergeant in his forties, gravelly rough Chicago voice, unhurried and gruff, raising his voice over engine noise",
     lines=dict(
       ack=["Yeah, go for sergeant.", "Listening.", "What do you need, Six?"],
@@ -55,7 +55,7 @@ VOICES = {
       fallback=["Too hot. Pull back, pull back!"],
       dig=["Good spot. We stay here."],
       rest=["Shut down. Load up."])),
-  "tank3": dict(side="US", lang="English", who="Young lieutenant, Georgia", gem="Puck", types=["M1", "M60"],
+  "tank3": dict(side="US", lang="English", who="Young lieutenant, Georgia", types=["M1", "M60"],
     how="Young Black American lieutenant from Georgia, twenty-four, clear tenor voice, adrenaline showing, speaking quickly into a headset over engine noise",
     lines=dict(
       ack=["Go ahead, Six.", "Ready here.", "Standing by."],
@@ -72,7 +72,7 @@ VOICES = {
       fallback=["Six, we're falling back!"],
       dig=["In position. Guns covering."],
       rest=["Rearming now."])),
-  "scout1": dict(side="US", lang="English", who="Cavalry scout", gem="Enceladus", types=["M3"], events=["Scouts"],
+  "scout1": dict(side="US", lang="English", who="Cavalry scout", types=["M3"],
     how="American cavalry scout sergeant around thirty, hushed and close to the microphone, tense, quick, Pacific Northwest accent",
     lines=dict(
       ack=["Scouts, go.", "Eyes on. Send it."],
@@ -90,7 +90,7 @@ VOICES = {
       fallback=["We're blown. Getting out."],
       dig=["Hidden. Watching."],
       rest=["Reloading the launcher."])),
-  "inf1": dict(side="US", lang="English", who="Rifle platoon sergeant, Alabama", gem="Orus", types=["INF", "DRAG"],
+  "inf1": dict(side="US", lang="English", who="Rifle platoon sergeant, Alabama", types=["INF", "DRAG"],
     how="American infantry platoon sergeant, late thirties, deep powerful Alabama voice, hoarse from shouting orders outdoors",
     lines=dict(
       ack=["Rifles, go ahead.", "Infantry here."],
@@ -108,7 +108,7 @@ VOICES = {
       dig=["Dig in! Deep!", "Get those holes dug."],
       taken=["We have it. House is clear.", "On the objective."],
       rest=["Pass out the ammo."])),
-  "inf2": dict(side="US", lang="English", who="Infantry lieutenant, New York", gem="Achird", types=["INF", "M2", "DRAG"],
+  "inf2": dict(side="US", lang="English", who="Infantry lieutenant, New York", types=["INF", "M2", "DRAG"],
     how="American infantry lieutenant, twenty-six, New York Puerto Rican accent, out of breath, talking fast into a field radio",
     lines=dict(
       ack=["Yeah, we're here.", "Send your traffic."],
@@ -125,7 +125,7 @@ VOICES = {
       dig=["Digging in. We'll be here."],
       taken=["We're in. We've got the place.", "Position taken, Six."],
       rest=["Checking ammo and water."])),
-  "tow1": dict(side="US", lang="English", who="Missile crew chief", gem="Iapetus", types=["ITV"],
+  "tow1": dict(side="US", lang="English", who="Missile crew chief", types=["ITV"],
     how="American missile gunner, early thirties, flat Midwestern accent, cold and precise, concentrating, quiet",
     lines=dict(
       ack=["Launchers ready.", "Go for launchers."],
@@ -141,7 +141,7 @@ VOICES = {
       fallback=["They have our range. Pulling out."],
       dig=["Launcher up. Good field of view."],
       rest=["Loading missiles."])),
-  "guns1": dict(side="US", lang="English", who="Mortar fire direction", gem="Zubenelgenubi", types=["M106"],
+  "guns1": dict(side="US", lang="English", who="Mortar fire direction", types=["M106"],
     how="American mortar fire direction sergeant, thirty-five, brisk New England accent, businesslike, reading numbers off a chart",
     lines=dict(
       ack=["Mortars, send your mission."],
@@ -152,9 +152,7 @@ VOICES = {
       lost=["Incoming on the gun line!"],
       dig=["Tubes laid. Ready."],
       rest=["Restocking rounds."])),
-  "arty": dict(side="US", lang="English", who="Artillery", gem="Rasalgethi", events=["Artillery"],
-    how="American artillery officer, forty, steady resonant voice, formal, measured radio procedure", lines=dict()),
-  "pilot1": dict(side="US", lang="English", who="Cobra pilot", gem="Umbriel", types=["AH1"],
+  "pilot1": dict(side="US", lang="English", who="Cobra pilot", types=["AH1"],
     how="American attack helicopter pilot, Vietnam veteran around forty, relaxed laconic West Virginia drawl, slight vibration in the voice",
     lines=dict(
       ack=["Cobras, go."],
@@ -168,13 +166,13 @@ VOICES = {
       lost=["Taking fire! Breaking left!", "Cobra down! Cobra down!"],
       fallback=["We're shot up. Heading out."],
       rest=["Rearming."])),
-  "hog": dict(side="US", lang="English", who="A-10 pilot", gem="Alnilam",
+  "hog": dict(side="US", lang="English", who="A-10 pilot",
     how="American fighter pilot in his thirties, cool, bored, breathing through an oxygen mask, clipped",
     lines=dict(
       inbound=["Hawg is in from the south.", "Tally target. Rolling in.", "Keep your heads down. In hot."],
       kill=["Good guns. He's burning.", "Splash one. Off to the west."],
       miss=["No hits. Off dry."])),
-  "aaa1": dict(side="US", lang="English", who="Vulcan gunner", gem="Puck", types=["M163"],
+  "aaa1": dict(side="US", lang="English", who="Vulcan gunner", types=["M163"],
     how="Young American man, anti-aircraft gunner, twenty-two, Boston accent, excited, shouting over a turbine",
     lines=dict(
       ack=["Vulcan here."],
@@ -191,13 +189,7 @@ VOICES = {
       dig=["Gun's in place. Watching the sky."],
       dry=["Drum's empty!"],
       rest=["Filling the drum."])),
-  "bde": dict(side="US", lang="English", who="Brigade", gem="Sadaltager", events=["Brigade"],
-    how="American colonel, a man in his fifties, slow deep Virginia voice, confident, over a clean headquarters radio", lines=dict()),
-  "lp": dict(side="US", lang="English", who="Listening post", gem="Aoede", events=["Listening post"],
-    how="American woman, army signals specialist, twenty-three, soft voice, tense, wearing headphones and speaking quietly", lines=dict()),
-  "ctrl": dict(side="US", lang="English", who="Control tower", gem="Achernar", events=["Control tower"],
-    how="American woman, airfield controller, thirty-five, quick even professional voice, slightly shaken", lines=dict()),
-  "log1": dict(side="US", lang="English", who="Supply truck driver", gem="Sulafat", types=["M35"],
+  "log1": dict(side="US", lang="English", who="Supply truck driver", types=["M35"],
     how="American woman, army supply sergeant in her late twenties, Ohio accent, practical and brisk, driving a noisy truck",
     lines=dict(
       ack=["Trucks here."],
@@ -205,7 +197,7 @@ VOICES = {
       lost=["They're shooting at the trucks!"],
       rest=["Trucks parked. Come and get it."],
       arrive=["Fresh trucks, coming up from the south."])),
-  "bn": dict(side="US", lang="English", who="Battalion operations", gem="Kore", events=["Battalion"],
+  "bn": dict(side="US", lang="English", who="Battalion operations",
     how="American woman, army captain in her thirties at a headquarters radio, crisp clear neutral accent, composed",
     lines=dict(
       turn=["Battalion here. Send your status.", "Battalion copies. Continue."],
@@ -216,10 +208,8 @@ VOICES = {
       gone=["You've lost the objective."],
       win=["Battalion here. Well done."],
       lose=["All stations, break contact and fall back."])),
-  "trains": dict(side="US", lang="English", who="Rear area", gem="Sadachbia", events=["Trains"],
-    how="Nervous American supply corporal, twenty-one, Southern accent, scared, half whispering", lines=dict()),
   # ---- West German Leopards, in German
-  "leo1": dict(side="US", lang="German", who="Leopard platoon leader, Bavaria", gem="Alnilam", types=["LEO"],
+  "leo1": dict(side="US", lang="German", who="Leopard platoon leader, Bavaria", types=["LEO"],
     how="West German tank officer in his thirties, native German with a light Bavarian accent, firm, shouting over the engine into a headset",
     lines=dict(
       ack=["Hier Leopard, kommen.", "Ich höre."],
@@ -236,7 +226,7 @@ VOICES = {
       fallback=["Wir müssen zurück! Rückwärts, marsch!"],
       dig=["Stellung bezogen."],
       rest=["Munition aufnehmen."])),
-  "leo2": dict(side="US", lang="German", who="Leopard sergeant, Hamburg", gem="Schedar", types=["LEO"],
+  "leo2": dict(side="US", lang="German", who="Leopard sergeant, Hamburg", types=["LEO"],
     how="West German tank sergeant in his forties, native German from Hamburg, dry, deep, calm voice, slightly raised over engine noise",
     lines=dict(
       ack=["Zweiter Zug, kommen.", "Verstanden, ich höre."],
@@ -254,7 +244,7 @@ VOICES = {
       dig=["Zug steht. Wir überwachen."],
       rest=["Wir laden nach."])),
   # ---- Soviet, in Russian: tanks and infantry you can see, and the regiment's net your radio operators listen to
-  "ru_hq": dict(side="SU", lang="Russian", who="Soviet regiment commander", gem="Algieba",
+  "ru_hq": dict(side="SU", lang="Russian", who="Soviet regiment commander",
     how="Soviet army colonel in his fifties, native Russian, harsh commanding bass, impatient, giving orders over a field telephone",
     lines=dict(
       assault=["Всем: в атаку! Вперёд!", "Первый эшелон, вперёд!"],
@@ -264,7 +254,7 @@ VOICES = {
       reserve=["Танковый резерв, вперёд."],
       pin=["Танкам развернуться! Подавить засаду!"],
       detour=["Колонне искать обход."])),
-  "ru_t1": dict(side="SU", lang="Russian", who="Soviet tank commander", gem="Alnilam", types=["T80", "T64", "T72"],
+  "ru_t1": dict(side="SU", lang="Russian", who="Soviet tank commander", types=["T80", "T64", "T72"],
     how="Soviet tank company commander around thirty, native Russian, shouting through a throat microphone over a roaring engine",
     lines=dict(
       move=["Вперёд! Не останавливаться!", "Держать дистанцию!"],
@@ -273,7 +263,7 @@ VOICES = {
       kill=["Есть! Горит!", "Цель поражена!"],
       lost=["Нас подбили!", "Горим! Покинуть машину!"],
       fallback=["Отходим! Назад!"])),
-  "ru_t2": dict(side="SU", lang="Russian", who="Soviet platoon leader", gem="Puck", types=["T80", "T64", "T72", "BRDM", "BMPK", "ATGM", "ZSU"],
+  "ru_t2": dict(side="SU", lang="Russian", who="Soviet platoon leader", types=["T80", "T64", "T72", "BRDM", "BMPK", "ATGM", "ZSU"],
     how="Very young Soviet tank lieutenant, native Russian, twenty-two, high tense voice, close to panic, shouting over an engine",
     lines=dict(
       move=["Понял, выдвигаюсь!", "За мной!"],
@@ -281,7 +271,7 @@ VOICES = {
       kill=["Попал! Попал!", "Противник уничтожен!"],
       lost=["Второй горит! Второй горит!", "В нас попали!"],
       fallback=["Не можем пройти! Отходим!"])),
-  "ru_inf": dict(side="SU", lang="Russian", who="Soviet infantry sergeant", gem="Fenrir", types=["BMP", "BMP2", "BTR", "VDV"],
+  "ru_inf": dict(side="SU", lang="Russian", who="Soviet infantry sergeant", types=["BMP", "BMP2", "BTR", "VDV"],
     how="Soviet motor rifle sergeant, native Russian with a slight Ukrainian accent, hoarse, bellowing at soldiers outdoors",
     lines=dict(
       move=["К машинам! Живо!", "Пошли, пошли!"],
@@ -289,7 +279,7 @@ VOICES = {
       kill=["Есть попадание!", "Готов! Вперёд!"],
       lost=["Санитара сюда!", "Машина горит! Наружу!"],
       fallback=["Назад! В укрытие!"])),
-  "ddr": dict(side="SU", lang="German", who="East German tank commander, Saxony", gem="Iapetus", types=["T55"],
+  "ddr": dict(side="SU", lang="German", who="East German tank commander, Saxony", types=["T55"],
     how="East German tank commander, native German with a Saxon accent, thirty, strict, shouting over a rattling engine",
     lines=dict(
       move=["Vorwärts, Genossen!", "Kolonne, marsch!"],
@@ -297,7 +287,7 @@ VOICES = {
       kill=["Ziel getroffen!", "Gegner brennt!"],
       lost=["Wir brennen! Aussteigen!", "Treffer!"],
       fallback=["Zurück! Alles zurück!"])),
-  "ru_air": dict(side="SU", lang="Russian", who="Soviet pilot", gem="Umbriel", types=["MI24"],
+  "ru_air": dict(side="SU", lang="Russian", who="Soviet pilot", types=["MI24"],
     how="Soviet military pilot, a man in his late thirties, native Russian, cold level voice through an oxygen mask",
     lines=dict(
       inbound=["Цель вижу. Захожу.", "На боевом курсе."],
@@ -307,22 +297,46 @@ VOICES = {
       lost=["Подбит! Падаю!"])),
 }
 
-"""What the game writes on screen and what is said, when a screen instruction would sound odd on the radio."""
-SPOKEN = [("Shells land when you end the turn.", "Shells land in three minutes."), ("Shells land behind you when you end the turn.", "Shells will land behind you."), ("Move out of the red area.", "Move out of there.")]
+# More of the calls you hear most. ack = selected, move = ordered to move, fire = attacks, hurt = hit but nothing lost,
+# lost = lost a vehicle or men, dead = the platoon's last words when it is destroyed.
+MORE = {
+  "six": dict(ack=["Go for Six.", "Six here."], move=["Moving the command post.", "We're too close. Shifting."], hurt=["That was close.", "Headquarters is taking fire."], lost=["Command track's hit!"], fire=["Headquarters is engaging."]),
+  "tank1": dict(ack=["Right here, Six.", "What have you got for us?", "Tanks are ready."], move=["Here we go. Stay with me.", "Pedal down, driver.", "Rolling. Keep it tight."], fire=["Let him have it!", "Fire! Fire!", "Gunner, take the shot!"],
+    hurt=["Took a hit! Still running!", "It bounced! We're okay!", "That rang our bell!"], lost=["They got one of mine!", "Tank's gone! Keep shooting!"], dead=["We're burning! Bail out!", "Get out! Get out!"]),
+  "tank2": dict(ack=["I'm here.", "Talk to me.", "Engines are warm."], move=["Driver, forward.", "Okay, let's move it.", "On our way."], fire=["Send it!", "He's mine. Fire!", "Put one in him."],
+    hurt=["Armor held.", "Just a scratch. Keep going.", "They'll have to do better."], lost=["We're down a tank.", "Damn it. Lost one."], dead=["Six, we're finished here.", "Everybody out! She's going up!"]),
+  "tank3": dict(ack=["We're up, Six.", "Send it, Six.", "Listening, Six."], move=["On the move.", "Moving to your mark.", "Driver, go! Go!"], fire=["Take him!", "Lined up. Firing!", "Shoot! Shoot!"],
+    hurt=["We're hit! Still in it!", "That one hurt! We're good!", "Armor held! Armor held!"], lost=["Lost a crew, Six!", "One tank down!"], dead=["Six, we're all hit! We're ...", "Bail out! Bail out!"]),
+  "scout1": dict(ack=["Scouts here. Quiet.", "Listening.", "We're in place."], move=["Going. Stay low.", "Relocating.", "On the move. Watch the gaps."], fire=["Engaging.", "Take the shot.", "Light him up."],
+    hurt=["That was too close.", "We're hit. Still mobile.", "They know where we are."], lost=["Lost a Bradley!", "One of ours is gone."], dead=["They're all around us!", "Scouts are finished. Watch your front."]),
+  "inf1": dict(ack=["Right here, sir.", "What do you need?", "We're ready."], move=["Let's go! Double time!", "Keep low, keep moving!", "Up! Up! Move!"], fire=["Pour it on 'em!", "Light 'em up!", "Hit 'em! Hit 'em hard!"],
+    hurt=["Heads down! Heads down!", "They're on to us! Stay in cover!", "We're all right! Stay down!"], lost=["We're losing people!", "I've got men down!"], dead=["We're overrun! Overrun!", "It's over, Six. Tell them we held."]),
+  "inf2": dict(ack=["Go for infantry.", "We're listening.", "Right here."], move=["Come on, come on! Move!", "Spread out and go!", "Okay, we're moving."], fire=["Open up!", "Shoot! Keep shooting!", "Take 'em down!"],
+    hurt=["Incoming! Get down!", "Still here! Still here!", "They almost had us!"], lost=["I'm losing guys here!", "We're hurt bad, Six!"], dead=["They're inside our line!", "We can't hold them! We can't ..."]),
+  "tow1": dict(ack=["Listening.", "Missiles ready.", "Standing by."], move=["Relocating.", "Backing off the crest.", "On the move."], fire=["Hold it steady. Fire.", "Locked on. Firing.", "Sending it."],
+    hurt=["Close one. No damage.", "They're shooting back.", "We're hit. Still working."], lost=["One launcher gone.", "Lost a crew."], dead=["We're hit bad. Getting out.", "Launchers are gone, Six."]),
+  "guns1": dict(ack=["Fire direction. Go.", "Tubes are ready.", "Give me a target."], move=["Packing up the guns.", "Shifting the gun line.", "Mortars on the road."], fire=["Hang it. Fire!", "Splash in ten.", "Battery, fire!"],
+    hurt=["They have our range.", "Close. Guns still up."], lost=["Lost a tube!", "One gun out of action."], dead=["Gun line's gone.", "They're on top of the guns!"]),
+  "pilot1": dict(ack=["Go ahead.", "Got you loud and clear.", "Hovering. Say the word."], move=["Nose down. Going.", "Sliding over.", "Staying in the trees."], fire=["Got him in the sight. Firing.", "Missile off the rail.", "Rolling in. Firing."],
+    hurt=["Took a few holes. Still flying.", "That was tracer. Moving.", "Warning light. I'll live."], lost=["My wingman's down!", "Lost a bird!"], dead=["We're going in! We're going in!", "Mayday, mayday!"]),
+  "aaa1": dict(ack=["Go for Vulcan.", "Gun's hot.", "Yeah, we're up."], move=["Moving the gun!", "Rolling."], fire=["Hose him down!", "Long burst!", "Keep it on him!"],
+    hurt=["Hey, they're shooting at us!", "Still turning!"], lost=["Lost a gun!"], dead=["Vulcan's burning! Get out!", "We're done! We're done!"]),
+  "log1": dict(ack=["Supply here.", "Who needs ammo?", "Trucks are loaded."], move=["On the road.", "Coming through.", "Keep those trucks spread out."], hurt=["That was way too close!", "Tires are gone. Still rolling."], lost=["We lost a truck!"], dead=["The trucks are burning!", "Ammo's going up! Run!"]),
+  "leo1": dict(ack=["Bereit.", "Was gibt's?", "Leopard hört."], move=["Vorwärts!", "Fahrer, marsch!", "Zug folgt mir!"], fire=["Ziel aufgefasst! Feuer!", "Feuer frei!", "Drauf!"],
+    hurt=["Abgeprallt! Weiter!", "Treffer, aber wir fahren noch!", "Das war knapp!"], lost=["Einen Wagen verloren!", "Die haben einen erwischt!"], dead=["Ausbooten! Ausbooten!", "Wir brennen! Raus hier!"]),
+  "leo2": dict(ack=["Hier. Kommen.", "Zug ist bereit.", "Sprechen Sie."], move=["Anfahren. Abstand halten.", "Wir verlegen.", "Langsam vor."], fire=["Feuer.", "Den nehme ich.", "Ruhig. Feuer!"],
+    hurt=["Panzerung hält.", "Nur ein Kratzer.", "Wir sind noch da."], lost=["Ein Leopard weniger.", "Besatzung steigt aus!"], dead=["Zug ist zerschlagen.", "Alle raus! Schnell!"]),
+  "ru_t1": dict(move=["За мной, марш!", "Прибавить ходу!"], fire=["По цели, огонь!", "Заряжай! Огонь!"], hurt=["Броня держит!", "Рикошет! Вперёд!"], lost=["Одного потеряли!"], dead=["Все из машины!", "Конец нам, горим!"]),
+  "ru_t2": dict(move=["Иду вперёд!", "Механик, ходу!"], fire=["Стреляю!", "Бей его!"], hurt=["Мимо прошло!", "Живы! Живы!"], lost=["Потерял машину!"], dead=["Горим! Помогите!", "Всё, нас накрыло!"]),
+  "ru_inf": dict(move=["Бегом! Не отставать!", "Рассредоточиться! Вперёд!"], fire=["Бей по ним!", "Пулемёт, огонь!"], hurt=["Ложись!", "Не высовываться!"], lost=["У нас потери!"], dead=["Нас окружили!", "Взвода больше нет!"]),
+  "ddr": dict(move=["Alles vorwärts!", "Tempo, Tempo!"], fire=["Feuer frei!", "Draufhalten! Feuer!"], hurt=["Weiter! Weiter!", "Noch einsatzbereit!"], lost=["Ein Panzer verloren!"], dead=["Panzer verlassen!", "Alle raus, sofort!"]),
+  "ru_air": dict(move=["Меняю позицию."], fire=["Ракета пошла."], hurt=["Есть повреждения. Держусь."], dead=["Падаем! Падаем!"]),
+  "bn": dict(note=["Stand by for traffic.", "New message for you.", "Listen up, all stations.", "Battalion here with an update."]),
+}
+for _v, _m in MORE.items():
+    VOICES[_v]["lines"] = {k: VOICES[_v]["lines"].get(k, []) + _m.get(k, []) for k in {**VOICES[_v]["lines"], **_m}}
 
 
 def jobs():
-    """-> [(file id, voice, words, key or None, screen text or None)]"""
-    import os, re
-    out = [(f"{v}_{k}{i + 1}", v, t, k, None) for v, d in VOICES.items() for k, l in d["lines"].items() for i, t in enumerate(l)]
-    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "events.js"), encoding="utf-8").read()
-    who = {e: v for v, d in VOICES.items() for e in d.get("events", [])}
-    seen = {}
-    for frm, say in re.findall(r"from: '([^']*)', say: '([^']*)'", src):
-        if say in seen: continue
-        t = say
-        for a, b in SPOKEN: t = t.replace(a, b)
-        n = seen[say] = f"{who[frm]}_say{sum(x.startswith(who[frm] + '_say') for x in seen.values()) + 1}"
-        out.append((n, who[frm], t, None, say))
-    assert len({o[0] for o in out}) == len(out)
-    return out
+    """-> [(file id, voice, words, kind of call)]"""
+    return [(f"{v}_{k}{i + 1}", v, t, k) for v, d in VOICES.items() for k, l in d["lines"].items() for i, t in enumerate(l)]

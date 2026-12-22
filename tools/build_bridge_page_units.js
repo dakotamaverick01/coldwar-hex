@@ -849,11 +849,15 @@ async function volley(att, tgt, react, cine) {
 /* what the radio says about the result: losses first, then a kill or a miss; now and then you hear the enemy instead */
 function calls(att, tgt, res, kind = 'kill', tank = false) {
   const them = V(tgt).group.visible || V(tgt).wreck;
-  if (res.dmg && tgt.side === 'US') { if (res.killed) SND.radio(tgt.ty.hq ? 'hqdown' : 'lostAll', tgt.ty.hq ? 'bn' : undefined); else SND.radio('lost', tgt); }
+  if (res.killed && (tgt.side === 'US' || (them && Math.random() < 0.4))) lastWords(tgt);
+  else if (res.dmg && tgt.side === 'US') SND.radio('lost', tgt);
   else if (res.dmg && them && Math.random() < 0.35) SND.radio('lost', tgt);
   else if (res.dmg) SND.radio(kind, att, tank && kind === 'kill' && ['killTank']);
+  else if (res.hit && (tgt.side === 'US' || (them && Math.random() < 0.35))) SND.radio('hurt', tgt);
   else if (att.side === 'US' && !res.hit) SND.radio('miss', att);
 }
+/* a destroyed platoon is heard once more, then the HQ (or battalion, when the HQ itself is gone) */
+function lastWords(u) { if (!u.ty.hq) SND.radio('dead', u); if (u.side === 'US') setTimeout(() => SND.radio(u.ty.hq ? 'hqdown' : 'lostAll', u.ty.hq ? 'bn' : undefined), u.ty.hq ? 0 : 3200); }
 /* vehicles lost to something that hits several units at once (rockets, bombs) */
 function takeOut(v, n, killed) { for (let i = 0; i < n; i++) if (v.mem.length) loseVehicle(v, v.mem[Math.floor(Math.random() * v.mem.length)]); if (killed) makeWreck(v); everSeen.add(v.u.id); refreshBadge(v); }
 /* BM-21: a ripple of rockets climbs away, then the whole area around the target goes up */
@@ -877,7 +881,7 @@ async function rockets(att, tgt, res, targets, guns, cine) {
   NFX.setScale(1); takeOut(b, left, res.killed);
   for (const s of splash) { takeOut(s.v, s.n, s.s.killed); if (s.n && (s.v.group.visible || s.s.tgt.side === 'US')) floatText(s.v.x, standY(s.v.x, s.v.z) + 3.4, s.v.z, `${s.n} lost to rockets`, 'hit'); }
   floatText(b.x, standY(b.x, b.z) + 3.4, b.z, res.killed ? 'Platoon destroyed' : res.dmg ? `${res.dmg} of ${targets.length} knocked out` : 'Rockets missed', res.killed ? 'kill' : res.dmg ? 'hit' : 'miss');
-  refreshBadge(a); refreshBadge(b); if ((res.dmg || splash.some((s) => s.n)) && tgt.side === 'US') SND.radio(res.killed && !tgt.ty.hq ? 'lostAll' : 'lost', res.killed ? undefined : tgt); return res;
+  refreshBadge(a); refreshBadge(b); if ((res.dmg || splash.some((s) => s.n)) && tgt.side === 'US') calls(att, tgt, res); return res;
 }
 /* an air strike: the jet comes in low over the camera, fires along the target and pulls away; guns near the target shoot back */
 let jet = null;
@@ -926,7 +930,7 @@ async function doStrike(side, tgt) {
     }
     if (res.killed) makeWreck(b); everSeen.add(tgt.id);
     floatText(b.x, standY(b.x, b.z) + 3.6, b.z, res.killed ? 'Platoon destroyed' : res.dmg ? `${res.dmg} of ${targets.length} knocked out` : 'Missed', res.killed ? 'kill' : res.dmg ? 'hit' : 'miss');
-    if (side === 'US') SND.radio(res.dmg ? 'kill' : 'miss', flyer); else if (res.dmg) SND.radio(res.killed ? 'lostAll' : 'lost', res.killed ? undefined : tgt); await wait(res.dmg ? 2000 : 1300);
+    if (side === 'US') SND.radio(res.dmg ? 'kill' : 'miss', flyer); else if (res.killed) lastWords(tgt); else if (res.dmg) SND.radio('lost', tgt); await wait(res.dmg ? 2000 : 1300);
   }
   b.forceShow = false; b.sp.visible = !b.wreck; FXS.dofGoal = 0; FXS.cine = false; for (const v of vis.values()) refreshBadge(v); refreshFog();
   if (save) { camGoal = null; flyTo(save, 0.9 / sm); await wait(500); }

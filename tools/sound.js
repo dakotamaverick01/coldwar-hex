@@ -9,8 +9,8 @@ const SND = (() => {
   const SET = { tank: ['tank1', 'tank2', 'tank3'], autocannon: ['auto1', 'mg1'], missile: ['missile1'], mortar: ['mortar1'], howitzer: ['how1'], aa: ['aa1'], gau: ['gau1'], jet: ['jet1'], rocket: ['rocket1'], kill: ['kill1', 'kill2'], miss: ['miss1', 'miss2'], hit: ['hit1', 'hit2', 'hit3'] };
   const VOL = { tank: 0.95, autocannon: 0.6, missile: 0.7, mortar: 0.75, howitzer: 0.9, aa: 0.75, gau: 1.3, jet: 1.5, rocket: 1.1, kill: 1.0, miss: 0.55, hit: 0.5 };
   // how much a call matters: a higher one cuts off a lower one. GAP = seconds before the same kind of call again, ODDS = how often it is made at all
-  const PRIO = { say: 4, hqdown: 4, win: 4, lose: 4, lostAll: 3, lost: 3, order: 3, wave: 3, gone: 3, taken: 3, inbound: 3, fallback: 2, contact: 2, kill: 2, foot: 2, air: 2, spot: 2, dry: 2, turn: 2, arrive: 2, smoke: 2, fire: 1, miss: 1 };
-  const GAP = { ack: 5, move: 6, fire: 7, miss: 8, kill: 3, lost: 4, contact: 5, spot: 7, dig: 4, rest: 4 }, ODDS = { ack: 0.5, move: 0.75, fire: 0.6, miss: 0.6 };
+  const PRIO = { hqdown: 4, win: 4, lose: 4, lostAll: 3, lost: 3, dead: 4, order: 3, note: 3, wave: 3, gone: 3, taken: 3, inbound: 3, fallback: 2, hurt: 2, contact: 2, kill: 2, foot: 2, air: 2, spot: 2, dry: 2, turn: 2, arrive: 2, smoke: 2, fire: 1, miss: 1 };
+  const GAP = { ack: 2, move: 3, fire: 4, hurt: 4, miss: 8, kill: 3, lost: 4, contact: 5, spot: 7, dig: 4, rest: 4 }, ODDS = { ack: 0.8, move: 0.85, fire: 0.8, miss: 0.6, hurt: 0.8 };
   const LOOPS = ['drive', 'engine', 'rain', 'birds', 'rotor'];
   let ctx = null, out = null, on = true, book = null, now = null; const buf = {}, loops = {}, packs = {}, lastRadio = {}, lastLine = {}, played = { fx: 0, radio: 0, log: [] };
   try { on = localStorage.getItem('af-snd') !== '0'; } catch (e) {}
@@ -70,9 +70,6 @@ const SND = (() => {
       if (ctx.currentTime < (lastRadio[k] ?? -99) + (GAP[k] || 0)) return;
       const key = v + k, l = pool.length > 1 ? pick(pool.filter((q) => q !== lastLine[key])) : pool[0];
       if (say(v, l, PRIO[k] || 0, book.voices[v].side === 'SU' ? 0.34 : 0.55, k)) { lastRadio[k] = ctx.currentTime; lastLine[key] = l; }
-    },
-    speak(text) {                              // reads a radio message that is on the screen; true if there is a recording
-      const e = book && book.say[text]; return !!e && say(e[0], e[1], PRIO.say, 0.6, 'say');
     },
     hush() { if (now) stopNow(); },
     drive() {},

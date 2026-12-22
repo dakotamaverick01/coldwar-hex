@@ -281,7 +281,7 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - The pause button replaces the camera and sound buttons. "Save and quit" uses the autosave.
 
 ## Voices (22 Dec)
-- 403 spoken lines, 27 voices. All words and voice descriptions are in tools/voice/lines.py; US units speak English, Leopards and East Germans German, Soviets Russian. Every radio message in tools/events.js is read aloud (lines.py says who speaks for "Battalion", "Scouts" and so on).
-- After changing a line or a radio message: `python3 tools/voice/make_voices.py record`, then `check` (a speech recognizer reads every line back), then `pack`. Needs the Google key (see the top of that file). A radio message without a recording is simply silent.
-- In the game: SND.radio(kind, unit) makes a call, SND.speak(text) reads a message. A platoon keeps one voice for the battle, picked by its type and id. One voice at a time; losses and messages cut off small talk (PRIO, GAP and ODDS in tools/sound.js). When your HQ is gone, battalion speaks instead.
+- 22 voices, all words and voice descriptions in tools/voice/lines.py. The owner (22 Dec): generic lines for select, move, attack, hit, destroyed; nothing written for one mission. US units speak English, Leopards and East Germans German, Soviets Russian.
+- After changing a line: `python3 tools/voice/make_voices.py record`, then `check` (a speech recognizer reads every line back), then `pack`. Needs the Google key (see the top of that file).
+- In the game: SND.radio(kind, unit) makes a call: ack (selected), move, fire, hurt (hit, nothing lost), lost, dead (last words), kill, and so on. A platoon keeps one voice for the battle, picked by its type and id. One voice at a time; losses cut off small talk (PRIO, GAP and ODDS in tools/sound.js). When your HQ is gone, battalion speaks instead.
 - Lines must fit what is on screen: `foot` = infantry was hit, `air` = aircraft, `fireTank` / `killTank` / `contactTank` = only against tanks, `missile` = only when a missile flies. No counts or directions the game does not know.
