@@ -597,7 +597,7 @@ function makeRules(HX, TERR, opts = {}) {
     return s;
   }
   function goalFor(u) {
-    const role = G.role[u.side];
+    const role = G.role[u.side], ord = CO.order(u); if (ord) return ord;     // the commander's orders come first (tools/commander.js)
     if (role === 'run') return { hexes: G.exitList, pts: 0 };
     if (role === 'ambush') return { hexes: G.ambushZone, pts: 0 };
     const objs = G.objectives;
@@ -612,7 +612,7 @@ function makeRules(HX, TERR, opts = {}) {
      need this: in a straight line a tank would sit at the river bank for ever. Worked out once per goal and kind of vehicle. */
   const roadField = new Map();
   function goalDist(u, h, goal) {
-    if (!(G.mission && G.mission.map)) return Math.min(...goal.hexes.map((g) => dist(g, h)));
+    if (!(G.mission && G.mission.map) && !(u.side !== 'US' && G.plan)) return Math.min(...goal.hexes.map((g) => dist(g, h)));
     const kind = u.ty.foot ? 'f' : u.ty.swim ? 's' : WHEELS.has(u.type) ? 'w' : 't', key = kind + goal.hexes.map((g) => K(g.r, g.c)).join();
     let F = roadField.get(key);
     if (!F) {
@@ -627,7 +627,8 @@ function makeRules(HX, TERR, opts = {}) {
     const v = F.get(K(h.r, h.c)); return v === undefined ? 40 : v;
   }
   const wrongBank = (u, h) => u.side === 'US' && G.mission && G.mission.usBank && (G.mission.map ? T(h.r, h.c).bank !== 'US' : h.r < 0);
-  function staging(u) {                        // attackers' main body waits for the recon (or turn 3)
+  function staging(u, goal) { if (goal.hold !== undefined) return goal.hold;
+                          // attackers' main body waits for the recon (or turn 3)
     if (G.role[u.side] !== 'attack' || u.ty.cls === 'scout') return 0;
     if (G.turn >= 3 || known(u.side).length >= 2) return 0;
     return 7;                                    // hold about 7 hexes short of the goal
@@ -652,14 +653,14 @@ function makeRules(HX, TERR, opts = {}) {
   }
   function posValue(u, h, kn, goal) {
     if (u.ty.truck) return truckValue(u, h, kn);
-    const t = T(h.r, h.c), role = G.role[u.side]; let v = 0;
+    const t = T(h.r, h.c), role = goal.charge ? 'attack' : goal.pin ? 'attack' : G.role[u.side]; let v = 0;
     if (u.ty.air) return heliValue(u, h, kn, goal, t);
     if (u.ty.cls === 'aa') { let n = 0; for (const m of alive(u.side)) if (m !== u && !m.ty.truck && !m.ty.air && dist(m, h) <= 4) n++; v += Math.min(n, 5) * 2; }   // guns stay with the troops they protect
     if (u.ammo <= 2 && u.ty.ammo) for (const tr of alive(u.side)) if (tr.ty.truck && tr.loads > 0 && dist(tr, h) <= SUP_RANGE) { v += 6; break; }
     if (alive(u.side).some((x) => x.ty.hq && x !== u && dist(x, h) <= CMD_RANGE)) v += 1;
     const dg = goalDist(u, h, goal);
     if (role === 'attack' || role === 'run') {
-      const hold = staging(u);
+      const hold = staging(u, goal);
       v -= Math.max(dg, hold) * AIW.progress * (role === 'run' ? 1.6 : 1) * (u.ty.cls === 'arty' ? 0.15 : u.ty.cls === 'at' ? 0.6 : u.ty.cls === 'aa' ? 0.5 : 1);
     } else v -= Math.max(0, dg - (u.ty.cls === 'scout' ? 6 : u.ty.cls === 'arty' ? 8 : u.ty.cls === 'aa' ? 4 : u.ty.inf ? 0 : 3)) * AIW.progress * 0.8;
     if (role !== 'run' && goal.hexes.some((g) => g.r === h.r && g.c === h.c)) v += AIW.hold * (u.ty.inf ? (role === 'attack' ? 2.5 : 1.5) : role === 'attack' ? 0.3 : 1);   // attacking vehicles leave the objective hexes free for the infantry
@@ -676,7 +677,7 @@ function makeRules(HX, TERR, opts = {}) {
   }
   function bestShot(u, fromHex) {
     let best = null;
-    for (const e of spotted(u.side)) { const v = expDamage(u, e, fromHex); if (v > 0 && (!best || v > best.v)) best = { t: e, v }; }
+    for (const e of spotted(u.side)) { const v = expDamage(u, e, fromHex) * (u.side === 'US' ? 1 : CO.focus(e)); if (v > 0 && (!best || v > best.v)) best = { t: e, v }; }
     return best;
   }
   function smokePlan(u) {                      // attackers: blind the known enemy that covers the most of our units
@@ -709,7 +710,7 @@ function makeRules(HX, TERR, opts = {}) {
       const exits = G.exit && G.exit.has(k);
       if (!u.ty.still && (T(r, c).kind !== 'river' || u.ty.air) && !exits) {
         let shot = null;
-        for (const e of spotted(u.side)) { const ev = expDamage(u, e, h); if (ev > 0 && (!shot || ev > shot.v)) shot = { t: e, v: ev }; }
+        for (const e of spotted(u.side)) { const ev = expDamage(u, e, h) * (u.side === 'US' ? 1 : CO.focus(e)); if (ev > 0 && (!shot || ev > shot.v)) shot = { t: e, v: ev }; }
         if (shot) { v += shot.v * 10; acts = acts.concat([{ kind: 'fire', t: shot.t }]); }
       }
       if (exits && u.side === 'SU') { if (u.ty.air) continue; v += 60; }
@@ -728,8 +729,10 @@ function makeRules(HX, TERR, opts = {}) {
   /* run one AI side-turn headless (for the node test); the page runs the same plan step by step with animation */
   function fallBacks(side) { return aiUnits(side).map(fallBackPlan).filter(Boolean); }
   function applyFallBack(fb) { moveUnit(fb.u, fb.r, fb.c); fb.u.done = true; fb.u.dug = false; }
+  const CO = makeCommander({ G, T, K, HX, dist, alive, known, goalDist, covered, rnd: () => rnd() });
+  function command(side) { return side === 'SU' && !G.noPlan ? CO.think() : []; }     // the page calls this before the Soviet platoons move
   function aiTurnHeadless(side) {
-    for (const fb of fallBacks(side)) applyFallBack(fb);
+    command(side); for (const fb of fallBacks(side)) applyFallBack(fb);
     remember(side); { const st = strikePlan(side); if (st) { strike(side, st); remember(side); } }
     for (const u of aiUnits(side)) {
       if (!u.alive || u.offboard || G.over) continue;
@@ -749,7 +752,7 @@ function makeRules(HX, TERR, opts = {}) {
   }
 
   return { G, CLASSES, TYPES, STRIKES, strikeOdds, strike, strikePlan, reachOf, weapon, losU, popped, freeNear, inZone, place, begin, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
-    canSmoke, smokeTargetsOk, fireSmoke, addUnit, alive, unitAt, updateObjectives, score, startSide, endSide, planUnit, aiUnits, aiTurnHeadless, enemyOf, covered,
+    canSmoke, smokeTargetsOk, fireSmoke, addUnit, alive, unitAt, updateObjectives, score, startSide, endSide, planUnit, command, aiUnits, aiTurnHeadless, enemyOf, covered,
     groundLos, setRandom: (f) => { rnd = f; } };
 }
 
@@ -895,7 +898,7 @@ const L = (o) => Object.entries(o).flatMap(([k, n]) => { const [t, w] = k.split(
 const ROSTERS = {
   1: { intel: 'Many T-72s are coming, with East German T-55s behind them. We hear helicopters to the north.',
     us: L({ M577: 1, M1: 3, M60: 4, M3: 2, ITV: 2, DRAG: 2, INF: 3, M106: 1, M163: 1, M35: 2 }), suStrikes: [],
-    su: L({ 'BRDM@1': 3, 'T72@1': 6, 'BMP@1': 5, 'BMPK@1': 1, 'S2S1@1': 2, 'URAL@1': 1, 'ZSU@1': 1, 'MI24@3': 2, 'T55@3': 6, 'BTR@3': 4, 'ATGM@4': 2, 'T72@5': 5, 'BMP@5': 4, 'URAL@5': 1, 'BM21@5': 1, 'T64@7': 4, 'BMP@7': 3 }), easyDrop: 7, hardAdd: L({ 'T64@6': 3, 'BMP2@6': 1 }) },
+    su: L({ 'BRDM@1': 3, 'T72@1': 6, 'BMP@1': 5, 'BMPK@1': 1, 'S2S1@1': 2, 'URAL@1': 1, 'ZSU@1': 1, 'MI24@3': 2, 'T55@3': 6, 'BTR@3': 4, 'ATGM@4': 2, 'T72@5': 5, 'BMP@5': 4, 'URAL@5': 1, 'BM21@5': 1, 'T64@7': 4 }), easyDrop: 7, hardAdd: L({ 'T64@6': 3, 'BMP2@6': 1 }) },
   2: { intel: 'Dug-in tanks and infantry with missiles. Few vehicles are moving. Expect rockets once they spot you.',
     us: L({ M577: 1, M1: 3, M60: 4, M3: 2, ITV: 2, INF: 4, M106: 2, A10: 1, M35: 2 }), suStrikes: [],
     su: L({ 'T72@0': 4, 'T55@0': 2, 'BMP@0': 3, 'BMP2@0': 1, 'ATGM@0': 2, 'BRDM@0': 1, 'BM21@0': 1, 'ZSU@0': 1, 'URAL@0': 1, 'T64@6': 4, 'BMP@6': 5, 'URAL@6': 1 }), easyDrop: 4, hardAdd: L({ 'T64@4': 2, 'BMP@4': 2 }) },
@@ -904,7 +907,7 @@ const ROSTERS = {
     su: L({ 'BRDM@1': 2, 'T72@1': 6, 'BMP@1': 4, 'ZSU@1': 1, 'BMPK@1': 1, 'BTR@1': 2, 'T64@3': 4, 'BMP@3': 4, 'ATGM@3': 2, 'URAL@3': 2, 'BTR@4': 3, 'T55@4': 4, 'URAL@4': 1, 'MI24@4': 1 }), easyDrop: 5, hardAdd: L({ 'T64@5': 2, 'BMP@5': 1 }) },
   4: { intel: 'New T-80s, the best they have, with BMP-2s. Soviet jets have been seen over the border.',
     us: L({ M577: 1, M1: 3, M60: 2, M3: 2, ITV: 2, DRAG: 2, INF: 3, M106: 1, M163: 1, AH1: 1, M35: 1 }), suStrikes: ['SU25'],
-    su: L({ 'BRDM@1': 3, 'T72@1': 6, 'BMP@1': 5, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'T80@3': 4, 'BMP2@3': 4, 'ATGM@4': 2, 'URAL@4': 1, 'MI24@4': 2, 'BM21@4': 1, 'T80@6': 4, 'BMP2@6': 4, 'ZSU@6': 1, 'T72@7': 4 }), easyDrop: 7, hardAdd: L({ 'T80@6': 2, 'BMP2@6': 2 }) },
+    su: L({ 'BRDM@1': 3, 'T72@1': 6, 'BMP@1': 5, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'T80@3': 4, 'BMP2@3': 3, 'ATGM@4': 2, 'URAL@4': 1, 'MI24@4': 2, 'BM21@4': 1, 'T80@6': 4, 'BMP2@6': 3, 'ZSU@6': 1 }), easyDrop: 7, hardAdd: L({ 'T80@6': 2, 'BMP2@6': 2 }) },
   5: { intel: 'T-64s that fire missiles through their guns are covering the bridge. Gunships are on call.',
     us: L({ M577: 1, M1: 4, M60: 3, M3: 2, INF: 5, M106: 2, M163: 1, AH1: 1, A10: 1, M35: 2 }), suStrikes: [],
     su: L({ 'T64@0': 4, 'T72@0': 3, 'BMP2@0': 2, 'BMP@0': 3, 'ATGM@0': 1, 'BRDM@0': 1, 'S2S1@0': 1, 'BM21@0': 1, 'ZSU@0': 1, 'URAL@0': 1, 'MI24@3': 1, 'T64@6': 5, 'BMP@6': 5 }), easyDrop: 4, hardAdd: L({ 'T80@5': 2, 'BMP2@5': 2 }) },

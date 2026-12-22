@@ -400,7 +400,7 @@ function refreshFog() {
   for (const v of vis.values()) {
     const u = v.u;
     if (u.offboard) { v.group.visible = v.berm.visible = false; continue; }
-    const show = u.side === 'US' || seenUS.has(u) || (!u.alive && everSeen.has(u.id)) || v.forceShow;
+    const show = u.side === 'US' || seenUS.has(u) || (!u.alive && everSeen.has(u.id)) || !!v.forceShow;
     if (show && u.alive) everSeen.add(u.id);
     v.group.visible = show; v.berm.visible = show && u.dug && u.alive && !v.path;
     if (!u.alive && !v.wreck && show) makeWreck(v);
@@ -580,6 +580,7 @@ function refreshHighlights() {
 const hudCss = document.createElement('style');
 hudCss.textContent = `
 #title, #note, .tag, #hint { display:none !important; }
+.plan h3 { margin:14px 0 6px; font-size:16px; } .plan ul { list-style:none; margin:0; padding:0; } .plan li { font-size:14px; line-height:1.4; padding:7px 0; border-top:1px solid rgba(128,128,110,.35); } .plan li b { display:block; font-size:12px; opacity:.75; }
 #gModal .mapName { margin:12px 0 6px; font-weight:700; }
 #gModal .credit { margin:12px 0 0; font-size:10px; line-height:1.35; opacity:.65; }
 #gTurn { position:fixed; left:12px; top:calc(env(safe-area-inset-top,0px) + 10px); background:var(--panel); border:1px solid var(--panel-edge); border-radius:12px; padding:7px 12px; font-weight:700; font-size:14px; -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); pointer-events:none; }
@@ -1158,6 +1159,10 @@ async function sideStart(side) {
 }
 async function runSide(side) {               // the computer plays one side, one unit at a time, with animation
   if (side === 'SU') await sideStart('SU');
+  for (const e of R.command(side)) {         // the Soviet commander thinks (tools/commander.js); your HQ's radio operators catch some of it
+    if (typeof FILM !== 'undefined' && FILM.note) FILM.note(e);
+    if (e.heard && R.alive('US').some((u) => u.ty.hq)) { SND.radio('wave'); banner('Radio intercept', e.heard, 4200); await wait(2600); }
+  }
   R.remember(side); { const st = R.strikePlan(side); if (st) { await doStrike(side, st); hud(); if (G.over) return; } }
   for (const u of R.aiUnits(side)) {
     if (!u.alive || u.offboard || G.over) continue;
@@ -1188,6 +1193,9 @@ async function runSide(side) {               // the computer plays one side, one
     if (showMe || seenUS.has(u)) await wait(120);
   }
 }
+/* after the battle: what the Soviet commander tried, turn by turn */
+function enemyPlan() { return G.plan ? G.plan.log.map((e) => [e.turn, e.text]) : []; }
+const planHtml = (log) => log && log.length ? `<div class="plan"><h3>What the Soviet commander tried</h3><ul>${log.map(([n, x]) => `<li><b>Turn ${n}</b> ${x}</li>`).join('')}</ul></div>` : '';
 let camGoal = null;
 function glideTo(x, z) { camGoal = { x, z }; }
 
@@ -1226,7 +1234,7 @@ function finish() {
     <table>${G.objectives.length ? `<tr><td>Places held</td><td>+${s.objPts}</td></tr>` : ''}<tr><td>Enemy knocked out (${s.kills})</td><td>+${s.killPts}</td></tr>
     <tr><td>Your units still fighting</td><td>+${s.alivePts}</td></tr><tr><td>Your losses (${s.lost})</td><td>−${s.lostPts}</td></tr>
     ${s.escPts ? `<tr><td>Enemy got away (${s.escaped})</td><td>−${s.escPts}</td></tr>` : ''}
-    <tr><td><b>Points</b></td><td>${s.total}</td></tr></table>
+    <tr><td><b>Points</b></td><td>${s.total}</td></tr></table>${planHtml(enemyPlan())}
     <button class="go">Play again</button><button class="go alt">Choose mission</button>`);
   const [again, choose] = m.querySelectorAll('.go');
   again.addEventListener('click', () => { location.href = location.pathname + `?m=${G.mission.id}&d=${G.diff}&pick=1`; });
