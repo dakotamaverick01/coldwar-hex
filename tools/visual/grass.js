@@ -3,8 +3,8 @@
 const LANDTEX = (() => {      // height, field, forest, road distance on a 1-unit grid
   const W = 400, H = 440, d = new Uint16Array(W * H * 4), hf = THREE.DataUtils.toHalfFloat;
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-    const x = -200 + i + 0.5, z = -220 + j + 0.5, k = (j * W + i) * 4, fa = forestAmount(x, z), rd = riverDist(x, z), F = waterY(x);
-    const fz = (1 - lotAmount(x, z)) * smooth(2.2, 3.2, rd) * (1 - smooth(0.11, 0.2, slopeAt(x, z))) * (1 - smooth(0.25, 0.5, fa)) * smooth(VIL.r * 0.7, VIL.r * 1.1, Math.hypot(x - VIL.x, z - VIL.z));
+    const x = -200 + i + 0.5, z = -220 + j + 0.5, k = (j * W + i) * 4, fa = forestAmount(x, z), rd = riverDist(x, z), F = 0;
+    const fz = (1 - lotAmount(x, z)) * smooth(2.2, 3.2, rd) * (1 - smooth(0.11, 0.2, slopeAt(x, z))) * (1 - smooth(0.25, 0.5, fa)) * smooth(0.7, 1.1, townN(x, z));
     d[k] = hf(height(x, z)); d[k + 1] = hf(fz); d[k + 2] = hf(Math.max(fa, lotAmount(x, z), 1 - smooth(1.3, 1.8, rd))); d[k + 3] = hf(roadDistAt(x, z));
   }
   const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;

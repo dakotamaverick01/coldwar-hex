@@ -3,7 +3,7 @@
 const propsVis = (() => {
   let sd = 1985; const R = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
   const spots = {}, put = (n, x, z, yaw, s = 1) => (spots[n] = spots[n] || []).push([x, z, yaw, s]);
-  const dryAt = (x, z) => riverDist(x, z) > 2.6 && slopeAt(x, z) < 0.16 && !nearLot(x, z, 0.4) && Math.hypot(x - BX, z - BZ) > 8;
+  const dryAt = (x, z) => riverDist(x, z) > 2.6 && slopeAt(x, z) < 0.16 && !nearLot(x, z, 0.4) && !nearBridge(x, z, 5);
   const clear = (x, z) => dryAt(x, z) && forestAmount(x, z) < 0.08 && roadDistAt(x, z) > 0.97 && Math.hypot(x - VIL.x, z - VIL.z) > VIL.r + 1.5;
   // bales: a dozen or two mown fields, each with a loose row of them
   for (let i = 0, f = 0; i < 900 && f < 62; i++) { const x = (R() - 0.5) * 300, z = (R() - 0.5) * 340; if (!clear(x, z) || forestAmount(x, z) > 0.01) continue; f++;
@@ -13,7 +13,7 @@ const propsVis = (() => {
   const wire = []; let last = null, acc = 99;
   for (let k = 1; k < roadA.length; k++) { const [x0, z0] = roadA[k - 1], [x, z] = roadA[k], dl = Math.hypot(x - x0, z - z0) || 1; acc += dl; if (acc < 8.5) continue;
     const ux = (x - x0) / dl, uz = (z - z0) / dl, px = x - uz * 0.95, pz = z + ux * 0.95;
-    if (nearLot(px, pz, 0.35) || riverDist(px, pz) < 1.9 || Math.hypot(px - BX, pz - BZ) < 5) { if (acc > 17) last = null; continue; }
+    if (nearLot(px, pz, 0.35) || riverDist(px, pz) < 1.9 || nearBridge(px, pz, 3)) { if (acc > 17) last = null; continue; }
     acc = 0; const yaw = -Math.atan2(uz, ux); put('pole', px, pz, yaw); const top = [px, height(px, pz) + 2.06, pz, -uz, ux];
     if (last && Math.hypot(px - last[0], pz - last[2]) < 16) for (const s of [-0.3, 0.3]) for (let q = 0; q < 6; q++) for (const t of [q / 6, (q + 1) / 6]) { const L = (i) => last[i] + (top[i] - last[i]) * t; wire.push(L(0) + L(3) * s, L(1) - 0.9 * t * (1 - t), L(2) + L(4) * s); }
     last = top; }

@@ -9,6 +9,7 @@ const COL = {
   wheat: lin(0x6c8838), fallow: lin(0x7d6c45), forest: lin(0x2b2a1b), rock: lin(0x726c62),
   road: lin(0x8c8271), mud: lin(0x3b3226), village: lin(0x675d47), ridge: lin(0x5a5838),
 };
+const RIDGE = MAPJ.ridge || [9, 26];       // height above the river where grass turns to dry upland colours
 function axis(inner, outerMax, fine = 1) {
   const a = [];
   for (let v = -inner; v <= inner + 1e-6; v += fine) a.push(v);
@@ -30,23 +31,24 @@ const terrain = (() => {
     pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z;
     const slope = slopeAt(cxm, czm);
     const d = riverDist(cxm, czm);
-    const F = waterY(cxm);
+    const F = waterY(cxm, czm);
     const fa = forestAmount(x, z);
-    c.copy(COL.meadow).lerp(COL.ridge, smooth(2, 9, h - F));
+    c.copy(COL.meadow).lerp(COL.ridge, smooth(RIDGE[0], RIDGE[1], h - F));
     // field patchwork on the flat valley floor
     const lotA = lotAmount(x, z);
-    const fieldZone = (1 - lotA) * smooth(2.2, 3.2, d) * (1 - smooth(0.11, 0.2, slope)) * (1 - smooth(0.25, 0.5, fa)) * smooth(VIL.r * 0.7, VIL.r * 1.1, Math.hypot(x - VIL.x, z - VIL.z)) * (1 - smooth(180, 200, Math.max(Math.abs(x), Math.abs(z))));
+    const fieldZone = (1 - lotA) * smooth(2.2, 3.2, d) * (1 - smooth(0.11, 0.2, slope)) * (1 - smooth(0.25, 0.5, fa)) * smooth(0.7, 1.1, townN(x, z)) * (PONDS.length && pondAt(x, z, 1) || marshAt(x, z) ? 0 : 1) * (1 - smooth(180, 200, Math.max(Math.abs(x), Math.abs(z))));
     wet[k] = 0;
     if (fieldZone > 0) wet[k] = 0.3 * fieldZone;          // field colours are drawn per pixel in the ground shader
     wet[k] = Math.max(wet[k], 1 - smooth(0.8, 2.2, d));
     c.lerp(COL.mud, 1 - smooth(0.8, 1.6, d));
     c.lerp(COL.forest, fa * 0.5);
     c.lerp(COL.rock, smooth(0.35, 0.7, slope) * 0.7);
-    const vd = Math.hypot(x - VIL.x, z - VIL.z);
-    c.lerp(COL.village, Math.max((1 - smooth(2.5, VIL.r * 0.9, vd)) * 0.5, lotA * 0.7));
+    const vd = townN(x, z);
+    c.lerp(COL.village, Math.max((1 - smooth(0.36, 0.9, vd)) * 0.5, lotA * (REAL ? 0.45 : 0.7)));
+    if (marshAt(x, z)) { c.lerp(COL.mud, 0.55); wet[k] = 0.9; }
     const far = smooth(172, 215, Math.max(Math.abs(x) * 1.1, Math.abs(z)));
     c.lerp(COL.forest, far * 0.7);
-    kind[k * 4] = (1 - fieldZone) * (1 - fa) * smooth(1.4, 2.0, d) * (1 - smooth(0.25, 0.5, slope)) * smooth(2.5, VIL.r, vd) * (1 - far);
+    kind[k * 4] = (1 - fieldZone) * (1 - fa) * smooth(1.4, 2.0, d) * (1 - smooth(0.25, 0.5, slope)) * smooth(0.36, 1, vd) * (1 - far);
     kind[k * 4 + 1] = Math.max(0, fieldZone) * (1 - fa);
     kind[k * 4 + 2] = fa * (1 - far * 0.5);
     // baked ambient occlusion and ridge light: hollows a little darker, crests a little brighter
@@ -82,29 +84,25 @@ scene.add(terrain);
 /* ============================================================
    6. RIVER: a ribbon that follows the traced river line
    ============================================================ */
-const river = (() => {
-  const X0 = WX0 + 1, X1 = WX1 - 1, HALF = 1.0, SEG = Math.round((X1 - X0) / 1.0);
-  const pos = new Float32Array((SEG + 1) * 2 * 3), uv = new Float32Array((SEG + 1) * 2 * 2);
-  let len = 0, px = X0, pz = riverZ(X0);
-  for (let s = 0; s <= SEG; s++) {
-    const x = X0 + (X1 - X0) * s / SEG, z = riverZ(x), dz = riverDZ(x);
-    len += Math.hypot(x - px, z - pz); px = x; pz = z;
-    const n = Math.hypot(1, dz), nx = -dz / n, nz = 1 / n;
-    const y = waterY(x) + 0.17;
-    for (let side = 0; side < 2; side++) {
-      const sgn = side ? 1 : -1, k = s * 2 + side;
-      pos.set([x + nx * HALF * sgn, y, z + nz * HALF * sgn], k * 3);
-      uv.set([len, side], k * 2);
+const river = (() => {      // rivers and streams as ribbons, ponds as flat sheets, all in one mesh
+  const pos = [], uv = [], idx = [];
+  const ribbon = (n, half, yOf) => {
+    const { X, Z, end } = n; let len = 0;
+    for (let k = 0; k < X.length; k++) {
+      const a = k > 0 && !end[k - 1] ? k - 1 : k, b = end[k] ? k : k + 1, dx = X[b] - X[a], dz = Z[b] - Z[a], L = Math.hypot(dx, dz) || 1, y = yOf(X[k], Z[k], k), o = pos.length / 3;
+      for (const s of [-1, 1]) { pos.push(X[k] - dz / L * half * s, y, Z[k] + dx / L * half * s); uv.push(len, (s + 1) / 2); }
+      if (!end[k]) { idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); len += Math.hypot(X[k + 1] - X[k], Z[k + 1] - Z[k]); }
     }
-  }
-  const idx = [];
-  for (let s = 0; s < SEG; s++) { const a = s * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  };
+  ribbon(nRiv, RHALF * 1.18, (x, z, k) => nRiv.Y[k] - 0.03);
+  ribbon(nStr, 0.42, (x, z) => height(x, z) + 0.1);
+  for (const p of PONDS) { const o = pos.length / 3; for (const [x, z] of p.P) { pos.push(x, p.y, z); uv.push(x, 0.5 + (z - p.cz) / p.r * 0.12); } for (const f of THREE.ShapeUtils.triangulateShape(p.P.slice(0, -1).map((q) => new THREE.Vector2(q[0], q[1])), [])) idx.push(o + f[0], o + f[1], o + f[2]); }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
   const mat = new THREE.ShaderMaterial({
-    uniforms: Object.assign({}, U),
+    side: THREE.DoubleSide, uniforms: Object.assign({}, U),
     vertexShader: `varying vec2 vUv; varying vec3 vWPos;
       void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position,1.0); vWPos = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `${GLSL_FOG}
@@ -147,11 +145,11 @@ const treeSpots = { spruce: [], broad: [] }, alleySpots = [];
   for (let z = Z0; z < Z1; z += step) for (let x = X0; x < X1; x += step) {
     const jx = x + (rand() - 0.5) * step * 0.95, jz = z + (rand() - 0.5) * step * 0.95;
     const f = forestAmount(jx, jz);
-    if (rand() > f * 0.95 || nearLot(jx, jz, 0.25)) continue;
+    if (rand() > f * (REAL ? Math.abs(jx) > 168 || Math.abs(jz) > 185 ? 0.34 : 0.78 : 0.95) || nearLot(jx, jz, 0.25)) continue;
     const h = height(jx, jz);
-    const lowness = 1 - smooth(1.5, 7.0, h - waterY(jx));
+    const lowness = 1 - smooth(1.5, 7.0, h - waterY(jx, jz));
     const broad = rand() < 0.06 + 0.2 * lowness;
-    if (Math.abs(jz + 186) < 4) continue;                // the border strip is kept clear of trees (Schutzstreifen)
+    if (borderDist(jx, jz) < 4) continue;                // the border strip is kept clear of trees (Schutzstreifen)
     (broad ? treeSpots.broad : treeSpots.spruce).push([jx, h, jz]);
   }
   // orchards behind the farms, as around every Franconian village
@@ -167,9 +165,8 @@ const treeSpots = { spruce: [], broad: [] }, alleySpots = [];
   }
   // lone broadleaf trees along roads, field edges and the river for autumn colour
   for (let i = 0; i < 1100; i++) {
-    const x = (rand() - 0.5) * 380, r = rand(), side = rand() < 0.5 ? -1 : 1;
-    const z = r < 0.5 ? riverZ(x) + side * (1.6 + rand() * 1.0) : riverZ(x) + (rand() - 0.5) * 36;
-    if (riverDist(x, z) < 1.4 || roadDistAt(x, z) < 0.5 || Math.hypot(x - VIL.x, z - VIL.z) < 3 || Math.hypot(x - BX, z - BZ) < 3) continue;
+    const k = Math.floor(rand() * nRiv.X.length), r = rand(), a = rand() * 6.283, q = r < 0.5 ? RHALF + 0.6 + rand() * 1.4 : rand() * (REAL ? 60 : 18), x = nRiv.X[k] + Math.cos(a) * q, z = nRiv.Z[k] + Math.sin(a) * q;
+    if (riverDist(x, z) < 1.4 || roadDistAt(x, z) < 0.5 || townN(x, z) < 0.43 || nearBridge(x, z, 3)) continue;
     if (forestAmount(x, z) > 0.4 || nearLot(x, z, 0.3)) continue;
     treeSpots.broad.push([x, height(x, z), z]);
   }
@@ -220,34 +217,16 @@ window.__propCounts = { spruce: treeSpots.spruce.length, broad: treeSpots.broad.
    8. VILLAGE, FARM AND BRIDGE (all stand-ins, labelled on screen)
    ============================================================ */
 //@@BUILDINGS@@
-// stand-in stone road bridge over the river
-const BR_HALF = 4.6;                                   // half length (units) along z
-const groundN = height(BX, BZ - BR_HALF), groundS = height(BX, BZ + BR_HALF);
-const bridgeTop = Math.max(waterY(BX) + 1.0, groundN + 0.12, groundS + 0.12);
-{
-  // Neon's three-arch sandstone bridge (neon/scenery.js), sunk so its piers stand in the river bed
-  const ctx = { THREE, height, waterY, riverZ, patch };
-  const base = waterY(BX) - 0.6;
-  const g = NEON_SCENE.buildStoneBridge(ctx, { length: BR_HALF * 2, width: 0.95, deckY: bridgeTop - base });
-  g.position.set(BX, base, BZ);
-  scene.add(g);
-  // the inner-German border just past the north edge of the board: fence, control strip, BT-11 towers, posts and signs,
-  // with a gap where the road crosses (the crossing point)
-  const zB = -186, xRoad = BX + 27;
-  for (const [x0, x1] of [[-200, xRoad - 3.5], [xRoad + 3.5, 200]]) scene.add(NEON_SCENE.buildBorderStrip(ctx, { from: [x0, zB], to: [x1, zB] }));
-  // a white direction sign on the road south toward Hof
-  const sp = roadA.reduce((b, q) => (Math.abs(q[1] - (BZ + 35)) < Math.abs(b[1] - (BZ + 35)) ? q : b), roadA[0]);   // the road south toward Hof
-  if (sp) { const sg = NEON_SCENE.buildRoadSign(ctx, { text: 'Hof', kind: 'dir' }); sg.position.set(sp[0] + 0.7, height(sp[0] + 0.7, sp[1]), sp[1]); sg.rotation.y = Math.PI / 2; scene.add(sg); }
-}
+//@@BRIDGES@@
 // fruit trees lining stretches of road, as on Franconian country roads
-for (const line of [roadA, roadB]) {
+for (const line of MAPJ.main.map((l) => spline(l))) {
   for (let k = 0; k < line.length; k += 4) {
     const [x, z] = line[k], [x2, z2] = line[Math.min(line.length - 1, k + 1)];
-    if (vnoise(x * 0.05 + 3, z * 0.05) < 0.5) continue;
+    if (vnoise(x * 0.05 + 3, z * 0.05) < (REAL ? 0.62 : 0.5) || forestAmount(x, z) > 0.2) continue;
     const dl = Math.hypot(x2 - x, z2 - z) || 1, nx = -(z2 - z) / dl, nz = (x2 - x) / dl;
     for (const sd of [-1, 1]) {
       const tx = x + nx * sd * 0.62, tz = z + nz * sd * 0.62;
-      if (riverDist(tx, tz) < 2 ||  Math.abs(tz - BZ) < 5 && Math.abs(tx - BX) < 3 || nearLot(tx, tz, 0.15) || rand() < 0.15) continue;
+      if (riverDist(tx, tz) < 2 || nearBridge(tx, tz, 3) || nearLot(tx, tz, 0.15) || rand() < 0.15) continue;
       alleySpots.push([tx, height(tx, tz), tz]);
     }
   }
@@ -295,8 +274,8 @@ const smoke = (() => {
 })();
 scene.add(smoke);
 
-const bridgeLabelPos = new THREE.Vector3(BX, bridgeTop + 0.6, BZ);
+const bridgeLabelPos = new THREE.Vector3(BX, (BRIDGES.length ? BRIDGES[0].ya : 0) + 0.6, BZ);
 const churchLot = lots.find((l) => l.kind === 'church') || VIL;
 const villageLabelPos = new THREE.Vector3(churchLot.x, VIL.y + 3.6, churchLot.z);
-const northLot = lots.find((l) => l.z < riverZ(l.x)) || { x: farmX, z: farmZ };
+const northLot = { x: farmX, z: farmZ };
 const farmLabelPos = new THREE.Vector3(northLot.x, height(northLot.x, northLot.z) + 1.8, northLot.z);

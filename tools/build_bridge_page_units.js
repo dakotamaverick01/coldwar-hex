@@ -12,25 +12,40 @@ const HXK = HX.hexKey;
 const TERR = new Map();
 {
   const hexes = HX.boardHexes();
-  const riverHex = new Set(), roadHex = new Set(), bridgeHex = new Set();
-  const mark = (set, x, z) => { const h = HX.pointToHex(x, z); set.add(HXK(h.r, h.c)); };
-  for (let x = RIV[0][0]; x <= RIV[RIV.length - 1][0]; x += 0.4) mark(riverHex, x, riverZ(x));
-  for (const line of [roadA, roadB]) for (const [x, z] of line) mark(roadHex, x, z);
-  for (const [x, z] of roadA) if (riverDist(x, z) < 2.4) mark(bridgeHex, x, z);
-  const villageHex = new Set();
-  for (const l of lots) mark(villageHex, l.x, l.z);
+  const riverHex = new Set(), roadHex = new Set(), autoHex = new Set(), railHex = new Set(), streamHex = new Set(), townHex = new Map(), fordHex = new Set(), bridgeHex = new Map();
+  const at = (x, z) => { const h = HX.pointToHex(x, z); return HXK(h.r, h.c); }, mark = (set, x, z) => set.add(at(x, z));
+  const along = (l, f, st = 0.4) => { for (let i = 0; i + 1 < l.length; i++) { const L = Math.hypot(l[i + 1][0] - l[i][0], l[i + 1][1] - l[i][1]), n = Math.max(1, Math.ceil(L / st)); for (let k = 0; k <= n; k++) f(mix(l[i][0], l[i + 1][0], k / n), mix(l[i][1], l[i + 1][1], k / n)); } };
+  for (const r of RIVERS) along(r.pts, (x, z) => mark(riverHex, x, z));
+  for (const l of MAPJ.main) along(l, (x, z) => mark(roadHex, x, z));
+  for (const l of MAPJ.autobahn) along(l, (x, z) => mark(autoHex, x, z));
+  for (const l of MAPJ.rail) along(l, (x, z) => mark(railHex, x, z));
+  for (const l of MAPJ.streams) along(l, (x, z) => mark(streamHex, x, z));
+  for (const b of BRIDGES) { along([b.a, b.b], (x, z) => { if (b.kind === 'autobahn' || riverDist(x, z) < 2.4) bridgeHex.set(at(x, z), b); }); }
+  for (const f of MAPJ.fords) mark(fordHex, f.x, f.z);
+  for (const l of lots) { const k = at(l.x, l.z); townHex.set(k, (townHex.get(k) || 0) + (REAL ? (l.L * l.B) / 100 : 9)); }      // built-up when houses cover enough of the hex
   const ring = [[0, 0]]; for (let k = 0; k < 6; k++) ring.push([Math.cos(k * 1.0472) * 3.6, Math.sin(k * 1.0472) * 3.6]);
   for (const h of hexes) {
-    const key = HXK(h.r, h.c);
+    const key = HXK(h.r, h.c), b = bridgeHex.get(key);
     let f = 0; for (const [dx, dz] of ring) f += forestAmount(h.x + dx, h.z + dz);
     f /= ring.length;
-    const t = { r: h.r, c: h.c, x: h.x, z: h.z, y: height(h.x, h.z), forest: f, river: riverHex.has(key), bridge: bridgeHex.has(key), road: roadHex.has(key), village: villageHex.has(key) };
-    t.woods = f > 0.22 && !t.village;
-    t.kind = t.river && !t.bridge ? 'river' : t.bridge ? 'bridge' : t.village ? 'village' : t.road ? 'road' : t.woods ? 'woods' : 'open';
+    const t = { r: h.r, c: h.c, x: h.x, z: h.z, px: h.x, pz: h.z, forest: f, river: riverHex.has(key) || !!(PONDS.length && ring.filter(([dx, dz]) => pondAt(h.x + dx, h.z + dz)).length > 2), bridge: !!b, road: roadHex.has(key) || autoHex.has(key), village: (townHex.get(key) || 0) >= 6 };
+    if (b && b.kind === 'autobahn') { const [s] = alongBridge(b, h.x, h.z), q = Math.max(0.6, Math.min(b.len - 0.6, s)); t.px = b.a[0] + b.ux * q; t.pz = b.a[1] + b.uz * q; t.dir = Math.atan2(b.uz, b.ux); }      // on a long bridge a unit stands on the deck, not in the middle of the hex
+    t.y = standY(t.px, t.pz);
+    if (autoHex.has(key)) t.auto = 1; if (railHex.has(key)) t.rail = 1; if (streamHex.has(key)) t.stream = 1; if (REAL && f > 0.09 && f <= 0.22) t.hedge = 1; if (MARSH.length && marshAt(h.x, h.z)) t.marsh = 1;
+    t.woods = f > 0.22 && !t.village; if (REAL && t.village) { const n = TOWNS.map((q) => [Math.hypot(q.x - h.x, q.z - h.z), q.name]).sort((p, q) => p[0] - q[0])[0]; if (n[0] < 24) t.town = n[1]; }
+    t.kind = t.bridge ? 'bridge' : t.river ? (fordHex.has(key) ? 'ford' : 'river') : t.village ? 'village' : t.road ? 'road' : t.marsh ? 'marsh' : t.woods ? 'woods' : 'open';
     TERR.set(key, t);
+  }
+  { // which bank a hex is on: everything you can reach from your own edge without crossing the river is yours
+    const q = hexes.filter((h) => h.r >= 19).map((h) => TERR.get(HXK(h.r, h.c))).filter((t) => t.kind !== 'river'); for (const t of q) t.bank = 'US';
+    while (q.length) { const t = q.pop(); for (const n of HX.neighbors(t.r, t.c)) { const m = TERR.get(HXK(n.r, n.c)); if (m && !m.bank && !m.river && !m.bridge) { m.bank = 'US'; q.push(m); } } }
   }
 }
 const terrAt = (r, c) => TERR.get(HXK(r, c));
+/* one line about the ground, shown when you pick a hex to drive to */
+const GROUND = (t) => !t ? '' : t.kind === 'ford' ? 'A ford: wading across takes the whole move, and you are easier to hit in the water. ' : t.kind === 'marsh' ? 'Marsh: slow going, and trucks get stuck. ' : t.kind === 'woods' ? 'Woods: good cover. ' : t.kind === 'village' ? 'Village: good cover. '
+  : t.kind === 'bridge' ? 'On the bridge: no cover. ' : t.hedge ? 'Hedgerow: light cover, blocks some views. ' : t.rail ? 'Railway bank: light cover. ' : t.auto ? 'Autobahn: fast, but wide open. ' : t.stream && !t.road ? 'Stream: slow to cross. ' : '';
+const spotOf = (r, c) => { const t = terrAt(r, c); return t ? { x: t.px, z: t.pz } : HX.hexCenter(r, c); };      // where a unit in this hex stands
 
 const AUTO = params.has('auto'), SPEED = params.has('speed') ? Math.max(0.25, parseFloat(params.get('speed'))) : 1;
 let cinema = params.get('cine') !== '0';
@@ -247,13 +262,14 @@ function makeVis(u) {
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
   sp.renderOrder = 20; group.add(sp);
   scene.add(group);
-  const c = HX.hexCenter(u.r, u.c);
-  const v = { u, group, body, mem, hasTurret: !!(mem[0] && mem[0].turret), berm, sp, cv, tex, key: '', x: c.x, z: c.z, yaw: u.face, fYaw: u.face, tYaw: 0, tYawGoal: 0, path: null, wreck: false, shake: 0, air: !!u.ty.air, fly: height(c.x, c.z) + 4.4, tilt: 0, bank: 0 };
+  const c = spotOf(u.r, u.c);
+  const v = { u, group, body, mem, hasTurret: !!(mem[0] && mem[0].turret), berm, sp, cv, tex, key: '', x: c.x, z: c.z, yaw: u.face, fYaw: u.face, tYaw: 0, tYawGoal: 0, path: null, wreck: false, shake: 0, air: !!u.ty.air, fly: standY(c.x, c.z) + 4.4, tilt: 0, bank: 0 };
   vis.set(u.id, v); return v;
 }
 /* where vehicle i of n stands when the platoon has stopped, as an offset from the middle of the hex */
 function slotAt(v, i, n) {
   const t = terrAt(v.u.r, v.u.c);
+  if (t && t.dir !== undefined) { const q = ((n - 1) / 2 - i) * 2.1 * (Math.cos(v.fYaw - t.dir) < 0 ? -1 : 1), e = (i % 2 - 0.5) * 0.7; return [Math.cos(t.dir) * q - Math.sin(t.dir) * e, Math.sin(t.dir) * q + Math.cos(t.dir) * e]; }
   if (t && (t.kind === 'bridge' || t.kind === 'river')) return [0, ((n - 1) / 2 - i) * 2.3 * (Math.sin(v.fYaw) < 0 ? -1 : 1)];      // on the bridge: nose to tail
   const m = v.mem[i], f = FORM[n][i], c = Math.cos(v.fYaw), s = Math.sin(v.fYaw);
   let x = f[0] * c - f[1] * s + m.jx, z = f[0] * s + f[1] * c + m.jz;
@@ -269,7 +285,7 @@ function pathAt(P, d) {                       // point and direction d units alo
 const turnTo = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 /* helicopters: v.fly = height above the sea they are at now; gameTick eases it over the ground and up when they pop up to shoot */
 function placeAir(v) {
-  const gy = height(v.x, v.z), n = v.mem.length, c = Math.cos(v.yaw), s = Math.sin(v.yaw), tm = U.uTime.value;
+  const gy = standY(v.x, v.z), n = v.mem.length, c = Math.cos(v.yaw), s = Math.sin(v.yaw), tm = U.uTime.value;
   v.group.position.set(v.x, gy, v.z); v.berm.visible = false;
   for (let i = 0; i < n; i++) {
     const m = v.mem[i], f = n > 1 ? [i ? -2.2 : 1.6, i ? 2.7 : -2.3] : [0, 0]; m.ox = f[0] * c - f[1] * s; m.oz = f[0] * s + f[1] * c; m.yaw = v.yaw;
@@ -278,11 +294,11 @@ function placeAir(v) {
   }
 }
 /* where a vehicle's gun is, and where a round has to land to hit it */
-const memY = (v, m) => v.air ? v.fly : height(v.x + m.ox, v.z + m.oz);
+const memY = (v, m) => v.air ? v.fly : standY(v.x + m.ox, v.z + m.oz);
 function placeVis(v) {
   if (v.air) { placeAir(v); return; }
-  const y = height(v.x, v.z), t = terrAt(v.u.r, v.u.c), swim = t && t.kind === 'river' && !v.path, dug = v.u.dug && !v.path && v.u.alive, P = v.path, n = v.mem.length;
-  const gy = swim ? waterY(v.x) - 0.25 : y;
+  const y = standY(v.x, v.z), t = terrAt(v.u.r, v.u.c), swim = t && t.kind === 'river' && !v.path, dug = v.u.dug && !v.path && v.u.alive, P = v.path, n = v.mem.length;
+  const gy = swim ? waterY(v.x, v.z) - 0.25 : y;
   v.group.position.set(v.x, gy, v.z);
   for (let i = 0; i < n; i++) {
     const m = v.mem[i]; let ox, oz, yaw = v.yaw;
@@ -295,7 +311,7 @@ function placeVis(v) {
     } else { [ox, oz] = v.halt ? [m.ox, m.oz] : slotAt(v, i, n); }
     m.ox = ox; m.oz = oz; m.yaw = yaw;
     const wx = v.x + ox, wz = v.z + oz, c = Math.cos(yaw) * 0.9, s = Math.sin(yaw) * 0.9;
-    const h = swim ? gy : height(wx, wz), pit = swim ? 0 : Math.atan2(height(wx + c, wz + s) - height(wx - c, wz - s), 1.8), rol = swim ? 0 : Math.atan2(height(wx + s, wz - c) - height(wx - s, wz + c), 1.8);
+    const h = swim ? gy : standY(wx, wz), pit = swim ? 0 : Math.atan2(standY(wx + c, wz + s) - standY(wx - c, wz - s), 1.8), rol = swim ? 0 : Math.atan2(standY(wx + s, wz - c) - standY(wx - s, wz + c), 1.8);
     m.g.position.set(ox - Math.cos(yaw) * m.kick * 0.35, h - gy - (dug ? 0.16 : 0), oz - Math.sin(yaw) * m.kick * 0.35);
     m.g.rotation.set(rol, -yaw, pit + m.kick * 0.07, 'YXZ');
   }
@@ -315,7 +331,7 @@ function digBerms(v) {
   const S0 = 0.86, src = bermGeo.attributes, N = src.position.count, P = new Float32Array(v.mem.length * N * 3), C = new Float32Array(v.mem.length * N * 3), idx = [], ix = bermGeo.index.array;
   v.mem.forEach((m, q) => { const c = Math.cos(m.yaw), s = Math.sin(m.yaw);
     for (let i = 0; i < N; i++) { const x = src.position.getX(i) * S0, z = src.position.getZ(i) * S0, wx = v.x + m.ox + x * c - z * s, wz = v.z + m.oz + x * s + z * c, o = (q * N + i) * 3;
-      P[o] = wx; P[o + 1] = height(wx, wz) + 0.03 + src.position.getY(i) * S0; P[o + 2] = wz; C[o] = src.color.getX(i); C[o + 1] = src.color.getY(i); C[o + 2] = src.color.getZ(i); }
+      P[o] = wx; P[o + 1] = standY(wx, wz) + 0.03 + src.position.getY(i) * S0; P[o + 2] = wz; C[o] = src.color.getX(i); C[o + 1] = src.color.getY(i); C[o + 2] = src.color.getZ(i); }
     for (const k of ix) idx.push(q * N + k); });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(idx); g.computeVertexNormals();
   v.berm.geometry.dispose(); v.berm.geometry = g;
@@ -326,7 +342,7 @@ function loseVehicle(v, m, quiet) {
   if (v.u.ty.foot) { v.halt = true; v.body.remove(m.g); return; }      // men on foot: nothing burns
   if (v.air) {                                    // a helicopter spins down and burns where it hits the ground
     scene.attach(m.g); m.g.visible = true; m.rotor.userData.disc.visible = false;
-    if (quiet) { m.g.position.y = height(m.g.position.x, m.g.position.z) + 0.1; burnOut(v, m, true); }
+    if (quiet) { m.g.position.y = standY(m.g.position.x, m.g.position.z) + 0.1; burnOut(v, m, true); }
     else crashes.push({ v, m, vy: 1.2, vx: Math.cos(v.yaw) * 2.2, vz: Math.sin(v.yaw) * 2.2, spin: Math.random() < 0.5 ? 5 : -5 });
     return;
   }
@@ -338,7 +354,7 @@ function tickCrashes(dt) {
   for (let i = crashes.length - 1; i >= 0; i--) {
     const k = crashes[i], p = k.m.g.position; k.vy -= 7 * dt; p.x += k.vx * dt; p.z += k.vz * dt; p.y += k.vy * dt; k.m.g.rotation.y += k.spin * dt; k.m.g.rotation.z += 0.35 * dt; k.m.rotor.rotation.y += 9 * dt;
     if (Math.random() < dt * 26) puff(p.x, p.y + 0.6, p.z, { color: 0x2b2926, size: 1.3, life: 1.8, grow: 1.8, rise: 0.6, op: 0.75 });
-    const gy = Math.max(height(p.x, p.z), waterY(p.x)); if (p.y > gy + 0.15) continue;
+    const gy = Math.max(standY(p.x, p.z), waterAt(p.x, p.z)); if (p.y > gy + 0.15) continue;
     p.y = gy + 0.1; crashes.splice(i, 1); NFX.setScale(0.6); NFX.impact({ x: p.x, y: gy + 0.4, z: p.z }, 'kill'); NFX.setScale(1); onImpact({ x: p.x, y: gy, z: p.z }, { killed: true, hit: true }, k.v, false); SND.boom('kill', p.x, p.z);
     burnOut(k.v, k.m, true);
   }
@@ -425,7 +441,7 @@ function refreshSmokeVis() {
     const [r, c] = k.split(',').map(Number), p = HX.hexCenter(r, c);
     const e = { kind: 'smoke', x: p.x, z: p.z, acc: Math.random(), dead: false };
     smokeVis.set(k, e); emitters.push(e);
-    for (let i = 0; i < 3; i++) puff(p.x + (Math.random() - 0.5) * 7, height(p.x, p.z) + 1.5, p.z + (Math.random() - 0.5) * 7, { color: 0xe8e8e2, size: 5, life: 7, grow: 1.2, rise: 0.4, op: 0.85, drift: 0.6, must: true });
+    for (let i = 0; i < 3; i++) puff(p.x + (Math.random() - 0.5) * 7, standY(p.x, p.z) + 1.5, p.z + (Math.random() - 0.5) * 7, { color: 0xe8e8e2, size: 5, life: 7, grow: 1.2, rise: 0.4, op: 0.85, drift: 0.6, must: true });
   }
 }
 const floats = [];
@@ -462,7 +478,7 @@ function tickFx(dt) {
     } else if (e.kind === 'smoke') {
       if (e.dead) { emitters.splice(i, 1); continue; }
       e.acc += dt;
-      while (e.acc > 0.7) { e.acc -= 0.7; puff(e.x + (Math.random() - 0.5) * 8, height(e.x, e.z) + 1.2 + Math.random() * 2, e.z + (Math.random() - 0.5) * 8, { color: 0xe6e6df, size: 5, life: 7, grow: 1.3, rise: 0.3, op: 0.8, drift: 0.7 }); }
+      while (e.acc > 0.7) { e.acc -= 0.7; puff(e.x + (Math.random() - 0.5) * 8, standY(e.x, e.z) + 1.2 + Math.random() * 2, e.z + (Math.random() - 0.5) * 8, { color: 0xe6e6df, size: 5, life: 7, grow: 1.3, rise: 0.3, op: 0.8, drift: 0.7 }); }
     }
   }
   NFX.update(dt);
@@ -488,7 +504,7 @@ function setHighlights(list) {      // list of {r, c, col:[r,g,b,a], ring?, flat
       for (let i = 0; i <= SUB; i++) for (let j = 0; j <= SUB - i; j++) {
         const u1 = i / SUB, v1 = j / SUB, w1 = 1 - u1 - v1;
         const x = o[0] * w1 + a[0] * u1 + b[0] * v1, z = o[1] * w1 + a[1] * u1 + b[1] * v1;
-        pos.push(x, Math.max(height(x, z), waterY(x)) + 0.12, z);
+        pos.push(x, Math.max(standY(x, z), waterAt(x, z)) + 0.12, z);
         const edge = u1 + v1;
         const al = h.ring ? h.col[3] * Math.pow(edge, 6) : h.flat ? h.col[3] : h.col[3] * (0.55 + 0.45 * edge);
         colr.push(h.col[0], h.col[1], h.col[2], al);
@@ -696,8 +712,8 @@ function hud() {
     const sh = shotsFrom(u, S.target);
     const best = sh.filter((x) => x.o).sort((a, b) => b.o.ev - a.o.ev);
     l3 = `Tap the green hex again to ${u.ty.air ? 'fly' : u.ty.foot ? 'walk' : 'drive'} there.` + (sh.length
-      ? `<br><span style="font-size:12px">From there: ${u.ty.still ? `in sight of ${sh.length} known enem${sh.length > 1 ? 'ies' : 'y'} (missiles fire next turn)` : best.length ? `a shot at ${best.slice(0, 3).map((x) => `${x.e.ty.short} ${Math.round(x.o.p * 100)}%${x.o.side !== 'front' ? ` (${x.o.side})` : ''}`).join(', ')}` : `in sight of ${sh.length}, but no shot this turn${R.T(S.target.r, S.target.c).kind === 'river' ? ' (crossing the river)' : ''}`} (red rings).</span>`
-      : '<br><span style="font-size:12px">From there: no known enemy in line of fire.</span>');
+      ? `<br><span style="font-size:12px">${GROUND(R.T(S.target.r, S.target.c))}From there: ${u.ty.still ? `in sight of ${sh.length} known enem${sh.length > 1 ? 'ies' : 'y'} (missiles fire next turn)` : best.length ? `a shot at ${best.slice(0, 3).map((x) => `${x.e.ty.short} ${Math.round(x.o.p * 100)}%${x.o.side !== 'front' ? ` (${x.o.side})` : ''}`).join(', ')}` : `in sight of ${sh.length}, but no shot this turn${R.T(S.target.r, S.target.c).kind === 'river' ? ' (crossing the river)' : ''}`} (red rings).</span>`
+      : `<br><span style="font-size:12px">${GROUND(R.T(S.target.r, S.target.c))}From there: no known enemy in line of fire.</span>`);
   }
   else if (u.done) l3 = 'This unit has finished its turn.';
   else if (S.mode === 'move' && !u.moved) l3 = 'Tap a white hex to move' + (R.canAttack(u) ? ', or a red hex to attack' : '') + '. <b style="color:#c0661a">Orange</b>: move there and you can still fire this turn.' + (u.ty.still ? ' <b style="color:#a08000">Yellow</b>: in sight, but missiles can only fire next turn.' : '');
@@ -714,9 +730,9 @@ let objTags = [];
 function makeObjTags() {
   objTags = G.objectives.map((o) => {
     const el = document.createElement('div'); el.className = 'objTag'; document.body.appendChild(el);
-    let x = 0, z = 0; for (const h of o.hexes) { const c = HX.hexCenter(h.r, h.c); x += c.x; z += c.z; }
+    let x = 0, z = 0; for (const h of o.hexes) { const c = spotOf(h.r, h.c); x += c.x; z += c.z; }
     x /= o.hexes.length; z /= o.hexes.length;
-    return { o, el, p: new THREE.Vector3(x, height(x, z) + 1, z), key: '' };
+    return { o, el, p: new THREE.Vector3(x, standY(x, z) + 1, z), key: '' };
   });
 }
 function tickObjTags() {
@@ -746,7 +762,7 @@ function command(c) {
   else if (c === 'rest') { if (R.rest(u)) { S.undo = null; banner('Resting', `${u.call}: suppression cleared, ammo ${u.ammo}`); refreshBadge(V(u)); select(null); return; } }
   refreshHighlights(); hud();
 }
-function dust(v) { for (let i = 0; i < 6; i++) puff(v.x + (Math.random() - 0.5) * 4, height(v.x, v.z) + 0.4, v.z + (Math.random() - 0.5) * 4, { color: 0x8a7458, size: 1.8, life: 1.8, grow: 1.5, rise: 0.6, op: 0.6 }); }
+function dust(v) { for (let i = 0; i < 6; i++) puff(v.x + (Math.random() - 0.5) * 4, standY(v.x, v.z) + 0.4, v.z + (Math.random() - 0.5) * 4, { color: 0x8a7458, size: 1.8, life: 1.8, grow: 1.5, rise: 0.6, op: 0.6 }); }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms / spd()));
 function aimTurret(v, x, z) {                // turn the turret (or the whole vehicle when it has none) toward a point
   const face = Math.atan2(z - v.z, x - v.x);
@@ -775,8 +791,8 @@ async function volley(att, tgt, react, cine) {
   if (att.ty.area) return rockets(att, tgt, res, targets, guns, cine);
   const kind = res.gm ? 'missile' : fxKind(att.ty, tgt.ty), base = att.ty.indirect ? 260 : kind === 'missile' ? 420 : 210;
   const face = Math.atan2(b.z - a.z, b.x - a.x), lastKill = res.shots.map((s) => s.kill).lastIndexOf(true); let alive = targets.slice(), cutDone = false;
-  if (res.ambush && a.group.visible) floatText(a.x, height(a.x, a.z) + 4, a.z, 'Ambush!', 'amb');
-  else if (react && a.group.visible) floatText(a.x, height(a.x, a.z) + 4, a.z, react === 'return' ? 'Shooting back' : 'Overwatch!', 'amb');
+  if (res.ambush && a.group.visible) floatText(a.x, standY(a.x, a.z) + 4, a.z, 'Ambush!', 'amb');
+  else if (react && a.group.visible) floatText(a.x, standY(a.x, a.z) + 4, a.z, react === 'return' ? 'Shooting back' : 'Overwatch!', 'amb');
   if (react === 'over' && att.side === 'US') SND.radio('contact');
   const aims = res.shots.map((sh, i) => { const pool = alive.length ? alive : targets, m = sh.kill ? pool[Math.floor(Math.random() * pool.length)] : targets[(i + (sh.hit ? 0 : 1)) % targets.length]; if (sh.kill) alive = alive.filter((q) => q !== m); return m; });
   const star = aims[lastKill >= 0 ? lastKill : Math.max(0, res.shots.findIndex((q) => q.hit))] || { ox: 0, oz: 0 }, look = { x: b.x + star.ox * 0.85, z: b.z + star.oz * 0.85, air: b.air };
@@ -784,8 +800,8 @@ async function volley(att, tgt, react, cine) {
     await wait(i * base + Math.random() * 110);
     const g = guns[i % guns.length], gx = a.x + g.ox, gz = a.z + g.oz, gy = memY(a, g) - (a.air ? 0.5 : 0);
     const m = aims[i];
-    const tx = b.x + m.ox, tz = b.z + m.oz, pa = new THREE.Vector3(gx + Math.cos(face) * 2.0, gy + 0.85, gz + Math.sin(face) * 2.0), pb = new THREE.Vector3(tx, b.air ? b.fly + 0.5 : Math.max(height(tx, tz), waterY(tx)) + 0.7, tz);
-    if (!sh.hit) { pb.x += (Math.random() - 0.5) * 6; pb.z += (Math.random() - 0.5) * 6; pb.y = b.air ? pb.y + 1 + Math.random() * 2.5 : height(pb.x, pb.z) + 0.2; }
+    const tx = b.x + m.ox, tz = b.z + m.oz, pa = new THREE.Vector3(gx + Math.cos(face) * 2.0, gy + 0.85, gz + Math.sin(face) * 2.0), pb = new THREE.Vector3(tx, b.air ? b.fly + 0.5 : Math.max(standY(tx, tz), waterAt(tx, tz)) + 0.7, tz);
+    if (!sh.hit) { pb.x += (Math.random() - 0.5) * 6; pb.z += (Math.random() - 0.5) * 6; pb.y = b.air ? pb.y + 1 + Math.random() * 2.5 : standY(pb.x, pb.z) + 0.2; }
     NFX.setScale(0.6);
     if (a.group.visible) {
       if (att.ty.indirect) NFX.muzzle({ x: gx, y: gy + 1.4, z: gz }, { x: Math.cos(face) * 0.3, y: 1, z: Math.sin(face) * 0.3 }, kind);
@@ -807,7 +823,7 @@ async function volley(att, tgt, react, cine) {
   await Promise.all(shots); NFX.setScale(1);
   if (res.killed) makeWreck(b);
   const n0 = targets.length, word = res.killed ? (tgt.ty.n > 1 ? 'Platoon destroyed' : 'Destroyed') : res.dmg ? `${res.dmg} of ${n0} ${b.air ? 'shot down' : 'knocked out'}` : res.hit ? (b.air ? 'Damaged, still flying' : tgt.ty.arm < 1 ? 'Hit, still fighting' : 'Hit, armor held') : n0 && res.shots.length > 1 ? 'All missed' : 'Missed';
-  if (b.group.visible || tgt.side === 'US') floatText(look.x, height(look.x, look.z) + 3.4, look.z, word + (res.dmg && res.side !== 'front' ? ` (${res.side} hit)` : ''), res.killed ? 'kill' : res.hit ? 'hit' : 'miss');
+  if (b.group.visible || tgt.side === 'US') floatText(look.x, standY(look.x, look.z) + 3.4, look.z, word + (res.dmg && res.side !== 'front' ? ` (${res.side} hit)` : ''), res.killed ? 'kill' : res.hit ? 'hit' : 'miss');
   refreshBadge(a); refreshBadge(b);
   if (res.dmg && tgt.side === 'US') SND.radio(res.killed ? 'lostAll' : 'lost'); else if (res.killed && att.side === 'US') SND.radio('kill');
   if (res.killed && tgt.ty.hq) banner(tgt.side === 'US' ? 'Command post lost' : 'Soviet command post destroyed', tgt.side === 'US' ? 'Every unit of yours is shaken' : 'Their whole force is shaken', 1800);
@@ -820,7 +836,7 @@ async function rockets(att, tgt, res, targets, guns, cine) {
   const a = V(att), b = V(tgt), face = Math.atan2(b.z - a.z, b.x - a.x), N = 6 * guns.length, sm = Math.min(2, spd());
   SND.gun('rocket', a.x, a.z); SND.gun('missile', a.x, a.z);
   for (let i = 0; i < N; i++) {
-    const g = guns[i % guns.length], pa = new THREE.Vector3(a.x + g.ox, height(a.x + g.ox, a.z + g.oz) + 1.6, a.z + g.oz), pb = new THREE.Vector3(pa.x + Math.cos(face) * 62, pa.y + 40, pa.z + Math.sin(face) * 62);
+    const g = guns[i % guns.length], pa = new THREE.Vector3(a.x + g.ox, standY(a.x + g.ox, a.z + g.oz) + 1.6, a.z + g.oz), pb = new THREE.Vector3(pa.x + Math.cos(face) * 62, pa.y + 40, pa.z + Math.sin(face) * 62);
     if (a.group.visible) { NFX.setScale(0.32); if (i % 3 === 0) NFX.muzzle(pa, { x: Math.cos(face) * 0.8, y: 0.6, z: Math.sin(face) * 0.8 }, 'missile'); NFX.setScale(0.6); for (let q = 1; q < 9; q++) puff(pa.x + (pb.x - pa.x) * q / 20, pa.y + (pb.y - pa.y) * q / 20, pa.z + (pb.z - pa.z) * q / 20, { color: 0xe4e0d6, size: 0.45 + q * 0.06, life: 1.6, grow: 1.6, rise: 0.15, op: 0.5 }); shot(pa, pb, 'missile', att.side); if (i % 4 === 3) SND.gun('missile', a.x, a.z, 0.7); }
     await wait(95);
   }
@@ -828,21 +844,21 @@ async function rockets(att, tgt, res, targets, guns, cine) {
   let left = res.dmg; const splash = res.splash.map((s) => ({ v: V(s.tgt), s, n: s.dmg }));
   for (let i = 0; i < N + 4; i++) {
     const on = i % 2 === 0 && targets.length, m = on ? targets[(i / 2) % targets.length] : null, q = Math.random() * 6.28, d = 3 + Math.random() * 9;
-    const x = on ? b.x + m.ox + (Math.random() - 0.5) * 1.5 : b.x + Math.cos(q) * d, z = on ? b.z + m.oz + (Math.random() - 0.5) * 1.5 : b.z + Math.sin(q) * d, p = new THREE.Vector3(x, Math.max(height(x, z), waterY(x)) + 0.3, z);
+    const x = on ? b.x + m.ox + (Math.random() - 0.5) * 1.5 : b.x + Math.cos(q) * d, z = on ? b.z + m.oz + (Math.random() - 0.5) * 1.5 : b.z + Math.sin(q) * d, p = new THREE.Vector3(x, Math.max(standY(x, z), waterAt(x, z)) + 0.3, z);
     const kill = on && left > 0 && b.mem.includes(m); if (kill) left--;
     NFX.setScale(0.6); NFX.impact(p, kill ? 'kill' : 'miss'); onImpact(p, { killed: kill, hit: false }, b, cine && kill && !left); SND.boom(kill ? 'kill' : 'miss', x, z); if (kill) loseVehicle(b, m); else b.shake = 0.3;
     await wait(70 + Math.random() * 60);
   }
   NFX.setScale(1); takeOut(b, left, res.killed);
-  for (const s of splash) { takeOut(s.v, s.n, s.s.killed); if (s.n && (s.v.group.visible || s.s.tgt.side === 'US')) floatText(s.v.x, height(s.v.x, s.v.z) + 3.4, s.v.z, `${s.n} lost to rockets`, 'hit'); }
-  floatText(b.x, height(b.x, b.z) + 3.4, b.z, res.killed ? 'Platoon destroyed' : res.dmg ? `${res.dmg} of ${targets.length} knocked out` : 'Rockets missed', res.killed ? 'kill' : res.dmg ? 'hit' : 'miss');
+  for (const s of splash) { takeOut(s.v, s.n, s.s.killed); if (s.n && (s.v.group.visible || s.s.tgt.side === 'US')) floatText(s.v.x, standY(s.v.x, s.v.z) + 3.4, s.v.z, `${s.n} lost to rockets`, 'hit'); }
+  floatText(b.x, standY(b.x, b.z) + 3.4, b.z, res.killed ? 'Platoon destroyed' : res.dmg ? `${res.dmg} of ${targets.length} knocked out` : 'Rockets missed', res.killed ? 'kill' : res.dmg ? 'hit' : 'miss');
   refreshBadge(a); refreshBadge(b); if ((res.dmg || splash.some((s) => s.n)) && tgt.side === 'US') SND.radio('lost'); return res;
 }
 /* an air strike: the jet comes in low over the camera, fires along the target and pulls away; guns near the target shoot back */
 let jet = null;
 function flyJet(type, side, from, tgt, broken) {
   const c = NEWV.air(type), g = new THREE.Group(); g.rotation.order = 'YXZ'; g.scale.setScalar(1.5); const h = new THREE.Mesh(c.hull, UMV); h.castShadow = true; g.add(h); scene.add(g);
-  const dx = tgt.x - from.x, dz = tgt.z - from.z, L = Math.hypot(dx, dz); jet = { g, x: from.x, z: from.z, ux: dx / L, uz: dz / L, d: 0, L, gy: height(tgt.x, tgt.z), v: 52, broken, bank: 0 }; return jet;
+  const dx = tgt.x - from.x, dz = tgt.z - from.z, L = Math.hypot(dx, dz); jet = { g, x: from.x, z: from.z, ux: dx / L, uz: dz / L, d: 0, L, gy: standY(tgt.x, tgt.z), v: 52, broken, bank: 0 }; return jet;
 }
 function tickJet(dt) {
   if (!jet) return; const j = jet, g = j.g; j.d += j.v * dt * Math.min(2, spd()); const k = j.d - (j.L - 16), away = Math.max(0, j.broken ? j.d - (j.L - 14) : k);
@@ -870,21 +886,21 @@ async function doStrike(side, tgt) {
   const j = flyJet(y.body, side, from, { x: b.x, z: b.z }, res.aborted), at = async (d) => { while (jet === j && j.d < d) await new Promise((r) => setTimeout(r, 16)); };
   if (res.flakBy) (async () => {                 // tracers climb toward the jet
     const f = V(res.flakBy); f.forceShow = f.group.visible = true; await at(j.L - 75);
-    for (let q = 0; q < 20 && jet === j; q++) { const p = j.g.position, h = f.mem[q % f.mem.length] || { ox: 0, oz: 0 }, o = new THREE.Vector3(f.x + h.ox, height(f.x, f.z) + 1.4, f.z + h.oz), e = new THREE.Vector3(p.x + j.ux * 16 + (Math.random() - 0.5) * 7, p.y + (Math.random() - 0.5) * 5, p.z + j.uz * 16 + (Math.random() - 0.5) * 7); aimTurret(f, p.x, p.z); if (q % 5 === 0) SND.gun('aa', f.x, f.z); shot(o, e, 'autocannon', res.flakBy.side).then(() => puff(e.x, e.y, e.z, { color: 0x35332f, size: 1.2, life: 1.8, grow: 1.4, rise: 0.1, op: 0.75 })); await wait(75); }
+    for (let q = 0; q < 20 && jet === j; q++) { const p = j.g.position, h = f.mem[q % f.mem.length] || { ox: 0, oz: 0 }, o = new THREE.Vector3(f.x + h.ox, standY(f.x, f.z) + 1.4, f.z + h.oz), e = new THREE.Vector3(p.x + j.ux * 16 + (Math.random() - 0.5) * 7, p.y + (Math.random() - 0.5) * 5, p.z + j.uz * 16 + (Math.random() - 0.5) * 7); aimTurret(f, p.x, p.z); if (q % 5 === 0) SND.gun('aa', f.x, f.z); shot(o, e, 'autocannon', res.flakBy.side).then(() => puff(e.x, e.y, e.z, { color: 0x35332f, size: 1.2, life: 1.8, grow: 1.4, rise: 0.1, op: 0.75 })); await wait(75); }
     f.forceShow = false;
   })();
-  if (res.aborted) { await at(j.L - 10); await wait(300); floatText(b.x, height(b.x, b.z) + 5, b.z, `Driven off by ${res.flakBy.ty.label}`, 'miss'); await wait(1300); }
+  if (res.aborted) { await at(j.L - 10); await wait(300); floatText(b.x, standY(b.x, b.z) + 5, b.z, `Driven off by ${res.flakBy.ty.label}`, 'miss'); await wait(1300); }
   else {
     await at(j.L - 46); SND.gun('gau', b.x, b.z);
-    for (let q = 0; q < 14; q++) (async () => { await wait(q * 45); if (jet !== j) return; const p = j.g.position.clone(); p.x += j.ux * 3; p.z += j.uz * 3; const w = (q / 13 - 0.5) * 11, x = b.x + j.ux * w + (Math.random() - 0.5) * 3, z = b.z + j.uz * w + (Math.random() - 0.5) * 3, e = new THREE.Vector3(x, height(x, z) + 0.2, z); await shot(p, e, 'autocannon', side); NFX.setScale(0.45); NFX.impact(e, 'miss'); NFX.setScale(1); })();
+    for (let q = 0; q < 14; q++) (async () => { await wait(q * 45); if (jet !== j) return; const p = j.g.position.clone(); p.x += j.ux * 3; p.z += j.uz * 3; const w = (q / 13 - 0.5) * 11, x = b.x + j.ux * w + (Math.random() - 0.5) * 3, z = b.z + j.uz * w + (Math.random() - 0.5) * 3, e = new THREE.Vector3(x, standY(x, z) + 0.2, z); await shot(p, e, 'autocannon', side); NFX.setScale(0.45); NFX.impact(e, 'miss'); NFX.setScale(1); })();
     await wait(420); let alive = targets.slice(); const last = res.shots.map((s) => s.kill).lastIndexOf(true);
     for (let i = 0; i < res.shots.length; i++) {
       const sh = res.shots[i], m = (sh.kill ? alive : targets)[Math.floor(Math.random() * (sh.kill ? alive : targets).length)] || targets[0]; if (sh.kill) alive = alive.filter((q) => q !== m);
-      const x = b.x + m.ox + (sh.hit ? 0 : (Math.random() - 0.5) * 7), z = b.z + m.oz + (sh.hit ? 0 : (Math.random() - 0.5) * 7), p = new THREE.Vector3(x, Math.max(height(x, z), waterY(x)) + 0.6, z);
+      const x = b.x + m.ox + (sh.hit ? 0 : (Math.random() - 0.5) * 7), z = b.z + m.oz + (sh.hit ? 0 : (Math.random() - 0.5) * 7), p = new THREE.Vector3(x, Math.max(standY(x, z), waterAt(x, z)) + 0.6, z);
       NFX.setScale(0.62); NFX.impact(p, sh.kill ? 'kill' : sh.hit ? 'hit' : 'miss'); NFX.setScale(1); onImpact(p, { killed: sh.kill, hit: sh.hit }, b, !!save && i === last); SND.boom(sh.kill ? 'kill' : sh.hit ? 'hit' : 'miss', x, z); if (sh.kill) loseVehicle(b, m); await wait(110);
     }
     if (res.killed) makeWreck(b); everSeen.add(tgt.id);
-    floatText(b.x, height(b.x, b.z) + 3.6, b.z, res.killed ? 'Platoon destroyed' : res.dmg ? `${res.dmg} of ${targets.length} knocked out` : 'They took cover in time', res.killed ? 'kill' : res.dmg ? 'hit' : 'miss');
+    floatText(b.x, standY(b.x, b.z) + 3.6, b.z, res.killed ? 'Platoon destroyed' : res.dmg ? `${res.dmg} of ${targets.length} knocked out` : 'They took cover in time', res.killed ? 'kill' : res.dmg ? 'hit' : 'miss');
     if (res.dmg) SND.radio(side === 'US' ? 'kill' : 'lost'); await wait(res.dmg ? 2000 : 1300);
   }
   b.forceShow = false; b.sp.visible = !b.wreck; FXS.dofGoal = 0; FXS.cine = false; for (const v of vis.values()) refreshBadge(v); refreshFog();
@@ -923,7 +939,7 @@ async function doFire(att, tgt, react) {
    -> the index where the drive really ended */
 async function drive(u, path, show) {
   const v = V(u); let from = 0, n = 0, end = path.length - 1;
-  const leg = async (i, last) => { if (show) { v.forceShow = true; v.group.visible = true; if (S.phase === 'enemy' || AUTO) glideTo(v.x, v.z); await animateMove(u, path.slice(from, i + 1), last); v.forceShow = false; } else { const e = HX.hexCenter(path[i].r, path[i].c); v.x = e.x; v.z = e.z; v.fYaw = v.yaw = u.face; v.halt = false; } from = i; };
+  const leg = async (i, last) => { if (show) { v.forceShow = true; v.group.visible = true; if (S.phase === 'enemy' || AUTO) glideTo(v.x, v.z); await animateMove(u, path.slice(from, i + 1), last); v.forceShow = false; } else { const e = spotOf(path[i].r, path[i].c); v.x = e.x; v.z = e.z; v.fYaw = v.yaw = u.face; v.halt = false; } from = i; };
   for (let i = 1; i <= end; i++) {
     const occ = R.unitAt(path[i].r, path[i].c); if (occ && occ !== u) continue;
     R.stepTo(u, path, i);
@@ -940,23 +956,23 @@ async function drive(u, path, show) {
 }
 async function doSmoke(u, h) {
   S.busy = true; hud();
-  const v = V(u), c = HX.hexCenter(h.r, h.c); aimTurret(v, c.x, c.z);
+  const v = V(u), c = spotOf(h.r, h.c); aimTurret(v, c.x, c.z);
   const hexes = R.fireSmoke(u, h); if (!hexes) { S.busy = false; return; }
   const mp = v.group.position.clone(); mp.y += 2;
   if (v.group.visible) NFX.muzzle(mp, { x: 0, y: 1, z: 0 }, 'mortar');
-  const pb = new THREE.Vector3(c.x, height(c.x, c.z) + 0.5, c.z);
+  const pb = new THREE.Vector3(c.x, standY(c.x, c.z) + 0.5, c.z);
   if (u.side === 'US') SND.radio('smoke');
   await wait(400); SND.gun(fxKind(u.ty), v.x, v.z); await shot(mp, pb, 'mortar', u.side);
   NFX.smokeScreen(pb, 7);
   glow(pb, 3, 0xfff2d0, 0.25);
   refreshSmokeVis(); refreshFog(); refreshBadge(v);
-  if (u.side === 'US') floatText(c.x, height(c.x, c.z) + 5, c.z, 'Smoke', 'miss');
+  if (u.side === 'US') floatText(c.x, standY(c.x, c.z) + 5, c.z, 'Smoke', 'miss');
   await wait(500);
   S.busy = false;
 }
 function animateMove(u, path, last = true) {
   return new Promise((done) => {
-    const v = V(u), pts = (v.air && path.length > 2 ? [path[0], path[path.length - 1]] : path).map((p) => HX.hexCenter(p.r, p.c)); v.tYawGoal = 0; v.halt = false; v.turn = null;
+    const v = V(u), pts = (v.air && path.length > 2 ? [path[0], path[path.length - 1]] : path).map((p) => spotOf(p.r, p.c)); v.tYawGoal = 0; v.halt = false; v.turn = null;
     let total = 0; for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
     if (pts.length < 2 || total < 0.01) { done(); return; }
     v.fYaw = Math.atan2(pts[pts.length - 1].z - pts[pts.length - 2].z, pts[pts.length - 1].x - pts[pts.length - 2].x);
@@ -980,7 +996,7 @@ function unitAtScreen(sx, sy, any) {
   let hit = null, bd = 34;
   for (const v of vis.values()) {
     if (!v.group.visible || !v.u.alive || (!any && v.u.side !== 'US')) continue;
-    _v.set(v.x, v.air ? v.fly + 0.4 : height(v.x, v.z) + 1.2, v.z).project(camera);
+    _v.set(v.x, v.air ? v.fly + 0.4 : standY(v.x, v.z) + 1.2, v.z).project(camera);
     if (_v.z > 1) continue;
     const d = Math.hypot((_v.x * 0.5 + 0.5) * innerWidth - sx, (-_v.y * 0.5 + 0.5) * innerHeight - sy);
     if (d < bd) { bd = d; hit = v.u; }
@@ -1101,7 +1117,7 @@ async function endPlayerTurn() {
   if (G.over) return finish();
   const ev = R.endSide();                              // SU -> US, next turn
   for (const n of G.units) if (!vis.has(n.id)) { makeVis(n); if (!n.offboard) placeVis(V(n)); }        // new supply trucks sent up from the rear
-  for (const e of ev) if (e.kind === 'arrive') { const v = V(e.u), p = HX.hexCenter(e.u.r, e.u.c); v.x = p.x; v.z = p.z; placeVis(v); if (e.u.side === 'US') banner('New supply trucks', 'They have reached the southern edge', 2000); }
+  for (const e of ev) if (e.kind === 'arrive') { const v = V(e.u), p = spotOf(e.u.r, e.u.c); v.x = p.x; v.z = p.z; placeVis(v); if (e.u.side === 'US') banner('New supply trucks', 'They have reached the southern edge', 2000); }
   refreshFog(); refreshSmokeVis();
   if (G.over) return finish();
   gFast.style.display = 'none';
@@ -1116,16 +1132,16 @@ async function endPlayerTurn() {
 /* start of a side's turn: show automatic resupply and rallies, then broken units fall back on their own */
 async function sideStart(side) {
   const shown = (u) => u.side === 'US' || seenUS.has(u);
-  for (const u of G.resupply || []) if (shown(u)) { const v = V(u); floatText(v.x, height(v.x, v.z) + 4, v.z, '+2 ammo', 'miss'); refreshBadge(v); }
-  for (const u of G.rallied || []) if (shown(u)) { const v = V(u); floatText(v.x, height(v.x, v.z) + 5.5, v.z, 'Rallied', 'amb'); refreshBadge(v); }
+  for (const u of G.resupply || []) if (shown(u)) { const v = V(u); floatText(v.x, standY(v.x, v.z) + 4, v.z, '+2 ammo', 'miss'); refreshBadge(v); }
+  for (const u of G.rallied || []) if (shown(u)) { const v = V(u); floatText(v.x, standY(v.x, v.z) + 5.5, v.z, 'Rallied', 'amb'); refreshBadge(v); }
   for (const fb of R.fallBacks(side)) {
     const u = fb.u, v = V(u);
     if (shown(u)) {
       if (side === 'US') SND.radio('fallback');
       if (side === 'US') banner(`${u.call || u.ty.short} falls back`, 'Its crews are broken. Rest it or keep it near the HQ to rally', 1600);
-      v.forceShow = true; glideTo(v.x, v.z); floatText(v.x, height(v.x, v.z) + 4, v.z, 'Falling back', 'hit');
+      v.forceShow = true; glideTo(v.x, v.z); floatText(v.x, standY(v.x, v.z) + 4, v.z, 'Falling back', 'hit');
       await animateMove(u, fb.path); v.forceShow = false;
-    } else { const e = HX.hexCenter(fb.r, fb.c); v.x = e.x; v.z = e.z; v.halt = false; }
+    } else { const e = spotOf(fb.r, fb.c); v.x = e.x; v.z = e.z; v.halt = false; }
     R.applyFallBack(fb); placeVis(v); refreshBadge(v); refreshFog();
   }
   for (const v of vis.values()) refreshBadge(v);
@@ -1151,7 +1167,7 @@ async function runSide(side) {               // the computer plays one side, one
         if (!a.t.alive || a.t.offboard) continue;
         await doFire(u, a.t);
       } else if (a.kind === 'smoke') {
-        if (side === 'SU') { const c = HX.hexCenter(a.r, a.c); glideTo(c.x, c.z); }
+        if (side === 'SU') { const c = spotOf(a.r, a.c); glideTo(c.x, c.z); }
         await doSmoke(u, a);
         if (side === 'SU') banner('Smoke!', 'The Soviets are screening their advance', 1600);
       } else if (a.kind === 'dig') { R.digIn(u); refreshBadge(v); if (showMe) dust(v); }
@@ -1181,7 +1197,7 @@ function menu() {
       <button class="go">Start mission</button>`);
     m.querySelectorAll('.mis').forEach((b) => b.addEventListener('click', () => { pickM = +b.dataset.m; draw(); }));
     m.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { pickD = b.dataset.d; draw(); }));
-    m.querySelector('.go').addEventListener('click', () => { try { localStorage.setItem('af-m', pickM); localStorage.setItem('af-d', pickD); } catch (e) {} m.remove(); forceScreen(pickM, pickD); });
+    m.querySelector('.go').addEventListener('click', () => { try { localStorage.setItem('af-m', pickM); localStorage.setItem('af-d', pickD); } catch (e) {} m.remove(); if ((MAP_OF[pickM] || 'saale') !== MAP_ID) { location.href = location.pathname + `?m=${pickM}&d=${pickD}&pick=1`; return; } forceScreen(pickM, pickD); });
   };
   draw();
 }
@@ -1213,7 +1229,7 @@ function startGame(mId, diff, placing, force) {
   for (const v of vis.values()) { placeVis(v); refreshBadge(v); }
   makeObjTags();
   refreshFog(); refreshHighlights();
-  const focus = M.type === 'capture' ? HX.hexCenter(8, -2) : M.type === 'destroy' ? HX.hexCenter(-2, 0) : HX.hexCenter(2, 0);
+  const focus = M.type === 'capture' ? spotOf(8, -2) : M.type === 'destroy' ? spotOf(-2, 0) : spotOf(2, 0);
   flyTo({ tx: focus.x, tz: focus.z + 20, dist: 150, yaw: 1.75, pitchOff: 0 }, 1.2);
   Object.assign(window.__lt.game, { R, G });
   const go = () => {
@@ -1235,7 +1251,7 @@ else menu();
 /* helicopters: hug the ground, climb a little to shoot, lean into the flight, rotors always turning */
 function tickAir(v, dt) {
   const k = Math.min(1, dt * 1.8 * Math.min(2, spd())), up = v.u.alive && v.u.firedTurn === G.turn && FXS.cine ? 6.4 : 4.4, P = v.path, ax = v.x + Math.cos(v.yaw) * (P ? 6 : 0), az = v.z + Math.sin(v.yaw) * (P ? 6 : 0);
-  v.fly += (Math.max(height(v.x, v.z), height(ax, az)) + up - v.fly) * k; v.tilt += ((P ? 0.24 : 0) - v.tilt) * k;
+  v.fly += (Math.max(standY(v.x, v.z), standY(ax, az)) + up - v.fly) * k; v.tilt += ((P ? 0.24 : 0) - v.tilt) * k;
   const y0 = v.yaw;
   if (!P && v.turn != null) { const d = Math.atan2(Math.sin(v.turn - v.yaw), Math.cos(v.turn - v.yaw)); v.yaw += d * Math.min(1, dt * 5 * Math.min(2, spd())); if (Math.abs(d) < 0.02) { v.u.face = v.turn; v.turn = null; } }
   v.bank += (Math.max(-0.4, Math.min(0.4, Math.atan2(Math.sin(v.yaw - y0), Math.cos(v.yaw - y0)) / Math.max(dt, 0.004) * 0.12)) - v.bank) * k;
@@ -1258,7 +1274,7 @@ function gameTick(dt) {
       }
       if (P.i >= P.pts.length - 1) { const e = P.pts[P.pts.length - 1]; v.x = e.x; v.z = e.z; }
       else { const a = P.pts[P.i], b = P.pts[P.i + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, k = P.seg / L; v.x = a.x + (b.x - a.x) * k; v.z = a.z + (b.z - a.z) * k; }
-      if (Math.random() < dt * 12 * Math.min(2, spd()) && v.group.visible && !v.air && !v.u.ty.foot) NFX.dust((() => { const m = v.mem[Math.floor(Math.random() * v.mem.length)] || { ox: 0, oz: 0, yaw: v.yaw }, x = v.x + m.ox - Math.cos(m.yaw) * 1.3, z = v.z + m.oz - Math.sin(m.yaw) * 1.3; return { x, y: height(x, z) + 0.3, z }; })(), { x: Math.cos(v.yaw), y: 0, z: Math.sin(v.yaw) }, roadDistAt(v.x, v.z) < 0.5);
+      if (Math.random() < dt * 12 * Math.min(2, spd()) && v.group.visible && !v.air && !v.u.ty.foot) NFX.dust((() => { const m = v.mem[Math.floor(Math.random() * v.mem.length)] || { ox: 0, oz: 0, yaw: v.yaw }, x = v.x + m.ox - Math.cos(m.yaw) * 1.3, z = v.z + m.oz - Math.sin(m.yaw) * 1.3; return { x, y: standY(x, z) + 0.3, z }; })(), { x: Math.cos(v.yaw), y: 0, z: Math.sin(v.yaw) }, roadDistAt(v.x, v.z) < 0.5);
       if (P.i >= P.pts.length - 1) { v.path = null; if (!P.last) v.halt = true; placeVis(v); P.done(); }
       else placeVis(v);
       if (camGoal && v.forceShow) camGoal = { x: v.x, z: v.z };
@@ -1275,7 +1291,7 @@ function gameTick(dt) {
     if (v.shake > 0) { v.shake = Math.max(0, v.shake - dt); v.body.position.x = (Math.random() - 0.5) * v.shake * 0.5; v.body.position.z = (Math.random() - 0.5) * v.shake * 0.5; }
     else if (v.u.alive && R.morState(v.u) !== 'steady' && v.group.visible) {
       v.body.position.x = Math.sin(U.uTime.value * 23 + v.u.id) * 0.03;
-      if (Math.random() < dt * 1.2) puff(v.x, (v.air ? v.fly : height(v.x, v.z)) + 1.2, v.z, { color: 0x8f8a80, size: 1.2, life: 2, grow: 1.6, rise: 0.8, op: 0.45 });
+      if (Math.random() < dt * 1.2) puff(v.x, (v.air ? v.fly : standY(v.x, v.z)) + 1.2, v.z, { color: 0x8f8a80, size: 1.2, life: 2, grow: 1.6, rise: 0.8, op: 0.45 });
     }
   }
   if (camGoal && !camAnim) {

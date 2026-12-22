@@ -68,7 +68,7 @@ function drawZone() {                        // one bright line around your own 
   for (const t of TERR.values()) if (G.zone(t)) for (let k = 0; k < 6; k++) {
     const m = Math.PI / 3 * (k + 1), nb = HX.pointToHex(t.x + Math.cos(m) * 10, t.z + Math.sin(m) * 10), T2 = TERR.get(HXK(nb.r, nb.c)); if (T2 && G.zone(T2)) continue;
     const a0 = Math.PI / 6 + k * Math.PI / 3, a1 = a0 + Math.PI / 3, b0 = P.length / 3;
-    for (let i = 0; i <= SEG; i++) for (const q of [RAD, RAD - W * 1.6]) { const f = i / SEG, x = t.x + (Math.cos(a0) * (1 - f) + Math.cos(a1) * f) * q, z = t.z + (Math.sin(a0) * (1 - f) + Math.sin(a1) * f) * q; P.push(x, Math.max(height(x, z), waterY(x)) + 0.22, z); C.push(1, 0.96, 0.78, 0.95); }
+    for (let i = 0; i <= SEG; i++) for (const q of [RAD, RAD - W * 1.6]) { const f = i / SEG, x = t.x + (Math.cos(a0) * (1 - f) + Math.cos(a1) * f) * q, z = t.z + (Math.sin(a0) * (1 - f) + Math.sin(a1) * f) * q; P.push(x, Math.max(height(x, z), waterAt(x, z)) + 0.22, z); C.push(1, 0.96, 0.78, 0.95); }
     for (let i = 0; i < SEG; i++) { const o = b0 + i * 2; I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(C), 4)); g.setIndex(I); zoneMesh.geometry.dispose(); zoneMesh.geometry = g; zoneMesh.visible = true;
@@ -93,7 +93,7 @@ function hudPlace() {
   for (const [t, cls, f] of [['Change force', '', () => { const M = placing.M, d = G.diff; lastForce = G.units.filter((x) => x.side === 'US' && !x.ty.hq).map((x) => x.type).concat(G.strikes.US); clearGame(); forceScreen(M.id, d); }],
     [placing.moved ? 'Suggested setup' : 'Suggested', '', () => { for (const [id, p] of placing.start) { const x = G.units.find((q) => q.id === id); x.r = p.r; x.c = p.c; settle(x); } placing.moved = false; S.sel = null; refreshHighlights(); hud(); }], ['Start', 'st', beginBattle]]) { const b = document.createElement('button'); b.textContent = t; b.className = cls; b.addEventListener('click', f); if (t === 'Suggested') b.disabled = true, b.style.opacity = 0.45; row.appendChild(b); }
 }
-function settle(u) { const v = V(u), p = HX.hexCenter(u.r, u.c); v.x = p.x; v.z = p.z; v.halt = false; v.bermKey = ''; if (v.air) v.fly = height(p.x, p.z) + 4.4; placeVis(v); }
+function settle(u) { const v = V(u), p = spotOf(u.r, u.c); v.x = p.x; v.z = p.z; v.halt = false; v.bermKey = ''; if (v.air) v.fly = standY(p.x, p.z) + 4.4; placeVis(v); }
 function placeTap(sx, sy) {
   const hit = unitAtScreen(sx, sy, false), u = S.sel;
   if (hit) S.sel = hit === u ? null : hit;

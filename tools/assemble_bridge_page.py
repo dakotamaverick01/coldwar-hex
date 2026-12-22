@@ -9,9 +9,10 @@ helpers = sl(563, 596)
 maketrees = sl(619, 635)
 roof = sl(643, 649)
 looks_post = sl(991, 1146)
-world = open('tools/build_bridge_page_world.js').read()
+import json as _j
+world = open('tools/build_bridge_page_world.js').read().replace('//@@MAP_OF@@', _j.dumps(_j.load(open('data/maps/index.json'))))      # which mission is fought on which map
 _bk = open('tools/world_buildings.js').read().split('//@@END_PLAN@@')
-scene = open('tools/build_bridge_page_scene.js').read().replace('//@@DETAIL_TREES@@', open('tools/world_trees_detail.js').read()).replace('//@@VILLAGE_PLAN@@', _bk[0]).replace('//@@BUILDINGS@@', _bk[1])
+scene = open('tools/build_bridge_page_scene.js').read().replace('//@@DETAIL_TREES@@', open('tools/world_trees_detail.js').read()).replace('//@@VILLAGE_PLAN@@', _bk[0]).replace('//@@BUILDINGS@@', _bk[1]).replace('//@@BRIDGES@@', open('tools/world_bridges.js').read())
 cam = open('tools/build_bridge_page_cam.js').read()
 _hx = open('tools/hex.js').read().replace('export const ', 'const ').replace('export function ', 'function ')
 hexjs = 'const HX = (() => {\n' + _hx + '\nreturn { HEX_W, ROW_DZ, BOARD, hexCenter, hexKey, pointToHex, neighbors, hexDistance, onBoard, boardHexes, hexesWithin, hexRing, line };\n})();\n'

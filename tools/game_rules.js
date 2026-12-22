@@ -101,7 +101,9 @@ function makeRules(HX, TERR, opts = {}) {
 
   /* ---- terrain helpers ---- */
   const covered = (t) => t && (t.kind === 'woods' || t.kind === 'village');
-  const canopy = (t) => !t ? 0 : t.kind === 'woods' ? 1.6 : t.kind === 'village' ? 1.1 : 0;
+  const canopy = (t) => !t ? 0 : t.kind === 'woods' ? 1.6 : t.kind === 'village' ? 1.1 : t.hedge ? 0.5 : t.rail ? 0.35 : 0;
+  const WHEELS = new Set(['BRDM', 'BTR', 'URAL', 'M35', 'BM21', 'ATGM']);          // too heavy on their tires for marsh
+  const screen = (t) => (t && t.kind !== 'woods' && t.kind !== 'village' && t.kind !== 'bridge' && (t.hedge || t.rail)) ? (t.rail ? 'behind the railway bank' : 'behind a hedgerow') : null;      // light cover
   const EYE = 0.35, TGT = 0.25;
   const losCache = new Map(), lineCache = new Map();
   function hexLine(a, b) {
@@ -193,11 +195,15 @@ function makeRules(HX, TERR, opts = {}) {
   function stepCost(u, from, to) {
     if (!to) return Infinity;
     if (u.ty.air) return MOVE / 10;                                // helicopters fly 10 hexes over anything
+    if (to.kind === 'ford') return MOVE;                           // wading through a ford takes the whole move, for everyone
+    if (to.kind === 'marsh') return u.ty.foot ? 1 : WHEELS.has(u.type) ? Infinity : MOVE;
     if (u.ty.foot) return to.kind === 'river' ? Infinity : to.kind === 'woods' || to.kind === 'village' ? 1 : 0.67;   // on foot: 2-3 hexes
     if (to.kind === 'river') return u.ty.swim ? MOVE : Infinity;   // amphibious vehicles swim: takes the whole move
     if (from.kind === 'river') return MOVE;                        // climbing out also takes the whole move
     if (to.kind === 'woods' || to.kind === 'village') return u.ty.inf ? 0.5 : 1;
     const road = to.kind === 'road' || to.kind === 'bridge', fromRoad = from.kind === 'road' || from.kind === 'bridge';
+    if (to.stream && !road) return u.ty.inf ? 0.67 : 1;             // down into the stream bed and up again
+    if (to.auto && from.auto) return 1 / (u.ty.fast ? 7 : 6);       // the autobahn: fast, and nowhere to hide
     const rate = u.ty.fast ? (road && fromRoad ? 5 : 3) : (road && fromRoad ? 4 : 2);
     return 1 / rate;
   }
@@ -286,6 +292,8 @@ function makeRules(HX, TERR, opts = {}) {
     if (t.kind === 'woods') { p *= tgt.ty.inf ? 0.55 : 0.7; why.push('target in woods'); }
     if (t.kind === 'village') { p *= tgt.ty.inf ? 0.5 : 0.65; why.push('target in village'); }
     if (t.kind === 'river') { p *= 1.2; why.push('target swimming'); }
+    if (t.kind === 'ford') { p *= 1.2; why.push('target in the ford'); }
+    if (screen(t)) { p *= tgt.ty.inf ? 0.75 : 0.85; why.push('target ' + screen(t)); }
     if (tgt.dug) { p *= 0.7; why.push('target dug in'); }
     if (dismounted(tgt) && t.kind !== 'woods' && t.kind !== 'village' && !tgt.dug) { p *= 0.85; why.push('target on foot'); }
     const moved = reacting ? false : fromHex ? true : att.moved;
@@ -578,7 +586,7 @@ function makeRules(HX, TERR, opts = {}) {
       if (d > e.ty.range) continue;
       if (!e.ty.indirect && d > 1 && !(e.ty.air ? groundLos(k, h, LIFT, 0) : los(k, h))) continue;
       let p = e.ty.acc * (1 - e.ty.fall * d / e.ty.range);
-      if (t.kind === 'woods') p *= u.ty.inf ? 0.55 : 0.7; if (t.kind === 'village') p *= u.ty.inf ? 0.5 : 0.65;
+      if (t.kind === 'woods') p *= u.ty.inf ? 0.55 : 0.7; if (t.kind === 'village') p *= u.ty.inf ? 0.5 : 0.65; if (screen(t)) p *= 0.85;
       if (d > e.ty.sight * (covered(t) ? 0.45 : 1)) p *= 0.3;
       const power = u.ty.arm >= 1 ? e.ty.at : e.ty.sa, net = power - u.ty.arm;
       s += p * Math.max(0.3, net >= 3 ? 3 : net);
@@ -597,6 +605,25 @@ function makeRules(HX, TERR, opts = {}) {
     }
     return objs.reduce((b, o) => (dist(u, o.hexes[0]) - o.pts / 30 < dist(u, b.hexes[0]) - b.pts / 30 ? o : b), objs[0]);
   }
+  /* how far it really is to drive to the goal, around rivers and over bridges, in hexes. Maps with more than one way across
+     need this: in a straight line a tank would sit at the river bank for ever. Worked out once per goal and kind of vehicle. */
+  const roadField = new Map();
+  function goalDist(u, h, goal) {
+    if (!(G.mission && G.mission.map)) return Math.min(...goal.hexes.map((g) => dist(g, h)));
+    const kind = u.ty.foot ? 'f' : u.ty.swim ? 's' : WHEELS.has(u.type) ? 'w' : 't', key = kind + goal.hexes.map((g) => K(g.r, g.c)).join();
+    let F = roadField.get(key);
+    if (!F) {
+      F = new Map(); const q = goal.hexes.map((g) => [0, g.r, g.c]); for (const g of goal.hexes) F.set(K(g.r, g.c), 0);
+      while (q.length) {
+        let bi = 0; for (let i = 1; i < q.length; i++) if (q[i][0] < q[bi][0]) bi = i;
+        const [d, r, c] = q.splice(bi, 1)[0], to = T(r, c); if (d > F.get(K(r, c))) continue;
+        for (const n of HX.neighbors(r, c)) { const from = T(n.r, n.c); if (!from) continue; const s = stepCost(u, from, to); if (s === Infinity) continue; const nd = d + Math.max(0.5, Math.min(4, s * 2)), k = K(n.r, n.c); if (!F.has(k) || nd < F.get(k) - 1e-9) { F.set(k, nd); q.push([nd, n.r, n.c]); } }
+      }
+      roadField.set(key, F);
+    }
+    const v = F.get(K(h.r, h.c)); return v === undefined ? 40 : v;
+  }
+  const wrongBank = (u, h) => u.side === 'US' && G.mission && G.mission.usBank && (G.mission.map ? T(h.r, h.c).bank !== 'US' : h.r < 0);
   function staging(u) {                        // attackers' main body waits for the recon (or turn 3)
     if (G.role[u.side] !== 'attack' || u.ty.cls === 'scout') return 0;
     if (G.turn >= 3 || known(u.side).length >= 2) return 0;
@@ -607,7 +634,7 @@ function makeRules(HX, TERR, opts = {}) {
     for (const m of mine) { const d = dist(m, h); if (d <= SUP_RANGE) v += 2 + (m.ty.ammo - m.ammo) * 1.5; else v -= Math.min(d - SUP_RANGE, 6) * 0.25; }
     v -= threatAt(u, h, kn) * 12 + kn.filter((k) => dist(k, h) <= 5).length * 6;
     if (covered(t)) v += 3; if (t.kind === 'river') v -= 20;
-    if (u.side === 'US' && G.mission && G.mission.usBank && h.r < 0) v -= 25;
+    if (wrongBank(u, h)) v -= 25;
     if (G.exit && G.role[u.side] === 'run') v -= Math.min(...G.exitList.map((g) => dist(g, h))) * 3;
     return v;
   }
@@ -627,15 +654,16 @@ function makeRules(HX, TERR, opts = {}) {
     if (u.ty.cls === 'aa') { let n = 0; for (const m of alive(u.side)) if (m !== u && !m.ty.truck && !m.ty.air && dist(m, h) <= 4) n++; v += Math.min(n, 5) * 2; }   // guns stay with the troops they protect
     if (u.ammo <= 2 && u.ty.ammo) for (const tr of alive(u.side)) if (tr.ty.truck && tr.loads > 0 && dist(tr, h) <= SUP_RANGE) { v += 6; break; }
     if (alive(u.side).some((x) => x.ty.hq && x !== u && dist(x, h) <= CMD_RANGE)) v += 1;
-    const dg = Math.min(...goal.hexes.map((g) => dist(g, h)));
+    const dg = goalDist(u, h, goal);
     if (role === 'attack' || role === 'run') {
       const hold = staging(u);
       v -= Math.max(dg, hold) * AIW.progress * (role === 'run' ? 1.6 : 1) * (u.ty.cls === 'arty' ? 0.15 : u.ty.cls === 'at' ? 0.6 : u.ty.cls === 'aa' ? 0.5 : 1);
     } else v -= Math.max(0, dg - (u.ty.cls === 'scout' ? 6 : u.ty.cls === 'arty' ? 8 : u.ty.cls === 'aa' ? 4 : u.ty.inf ? 0 : 3)) * AIW.progress * 0.8;
     if (role !== 'run' && goal.hexes.some((g) => g.r === h.r && g.c === h.c)) v += AIW.hold * (u.ty.inf ? (role === 'attack' ? 2.5 : 1.5) : role === 'attack' ? 0.3 : 1);   // attacking vehicles leave the objective hexes free for the infantry
     if (covered(t)) v += AIW.cover * (u.ty.inf ? 1.6 : 0.8) * (role === 'run' ? 0.2 : 1);
-    if (t.kind === 'river') v -= 8;
-    if (u.side === 'US' && G.mission && G.mission.usBank && h.r < 0) v -= 25;    // defenders stay on their own bank
+    if (screen(t)) v += AIW.cover * 0.3;
+    if (t.kind === 'river' || t.kind === 'ford') v -= 8;
+    if (wrongBank(u, h)) v -= 25;    // defenders stay on their own bank
     const careful = role === 'attack' ? 0.6 : role === 'run' ? 0.25 : 2.2;
     v -= threatAt(u, h, kn) * AIW.exposure * (u.ty.value / 10) * careful;
     if (u.ty.cls === 'arty' || u.ty.hq) v -= kn.filter((k) => dist(k, h) <= 4).length * 6;
@@ -762,17 +790,17 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
   const { G, T } = R;
   G.mission = M; G.diff = diff; G.role = Object.assign({}, M.roles);
   const hexes = R_TERR_VALUES(R);
-  const bridge = hexes.find((t) => t.kind === 'bridge');
+  const span = hexes.filter((t) => t.kind === 'bridge').sort((a, b) => b.r - a.r), bridge = span[0];
   const village = hexes.filter((t) => t.kind === 'village' && t.r > 0);
   const hill = hexes.filter((t) => t.r >= 6 && t.r <= 11 && Math.abs(t.c - bridge.c) <= 6 && t.kind !== 'river').sort((a, b) => b.y - a.y)[0];
   const ring = (t) => [t, ...HX.neighbors(t.r, t.c).map((n) => T(n.r, n.c)).filter((x) => x && x.kind !== 'river')];
   const OBJ = {
-    bridge: { name: 'Bridge', hexes: [bridge], pts: 150 },
+    bridge: { name: 'Bridge', hexes: M.map ? span : [bridge], pts: 150 },
     village: { name: 'Village', hexes: village, pts: 100 },
     hill: { name: 'Hill road', hexes: ring(hill), pts: 75 },
   };
   // an objective is a name from OBJ, or { name, hexes: [[r,c],...], pts } (missions 4-6); unknown or river hexes are dropped
-  const objOf = (k) => typeof k === 'string' ? OBJ[k] : { name: k.name, pts: k.pts, hexes: k.hexes.map(([r, c]) => T(r, c)).filter((t) => t && t.kind !== 'river') };
+  const objOf = (k) => k.town ? { name: k.name || k.town, pts: k.pts, hexes: hexes.filter((t) => t.town === k.town && t.kind === 'village').slice(0, k.max || 9) } : typeof k === 'string' ? OBJ[k] : { name: k.name, pts: k.pts, hexes: k.hexes.map(([r, c]) => T(r, c)).filter((t) => t && t.kind !== 'river') };
   G.objectives = M.objectives.map(objOf).filter((o) => o.hexes.length).map((o) => ({ name: o.name, hexes: o.hexes.map((t) => ({ r: t.r, c: t.c })), pts: o.pts, owner: M.owner }));
   const used = new Set();
   const pick = (filter, score) => {
@@ -781,18 +809,18 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
   };
   const near = (t, r0, c0) => -Math.hypot(t.r - r0, t.c - c0);
   const j = () => rand() * 0.3;
-  const B = bridge;
+  const B = M.focus ? { r: M.focus[0], c: M.focus[1] } : bridge, ownBank = (t) => (M.map ? t.bank === 'US' && t.r <= 15 : t.r >= 2 && t.r <= 16);
   let su = M.su.slice();
   if (diff === 'easy') su = su.slice(0, su.length - (M.easyDrop || 0));
   if (diff === 'hard') su = su.concat(M.hardAdd || []);
-  const edge = hexes.filter((t) => t.r <= -18 && t.kind !== 'river').sort((a, b) => Math.abs(a.c - 2) - Math.abs(b.c - 2));
+  const edge = hexes.filter((t) => t.r <= -18 && t.kind !== 'river').sort((a, b) => Math.abs(a.c - (M.entry ?? 2)) - Math.abs(b.c - (M.entry ?? 2)));
   let ei = 0;
   const edgeNext = () => edge[ei++ % edge.length];
 
-  G.zone = M.type === 'hold' ? (t) => t.r >= 2 && t.r <= 16 : M.type === 'capture' ? (t) => t.r >= 13 : (t) => t.r >= -6 && t.r <= 14;
+  G.zone = M.type === 'hold' ? ownBank : M.type === 'capture' ? (t) => t.r >= 13 : (t) => t.r >= -6 && t.r <= 14;
   if (M.type === 'hold') {
     for (const [type, call] of US) {
-      const cls = R.TYPES[type].cls, own = (t) => t.r >= 2 && t.r <= 16;
+      const cls = R.TYPES[type].cls, own = ownBank;
       const t = cls === 'tank' ? pick(own, (t) => t.y * 0.8 + near(t, 6, B.c) * 0.9 + (t.kind === 'woods' ? 1.5 : 0) + j())
         : cls === 'scout' ? pick(own, (t) => near(t, 3, B.c) + (R.covered(t) ? 1 : 0) + j())
         : cls === 'at' ? pick(own, (t) => t.y * 0.9 + near(t, 8, B.c) * 0.7 + (t.kind === 'woods' ? 2 : 0) + j())
@@ -855,6 +883,12 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
 }
 function R_TERR_VALUES(R) { const out = []; for (let r = -25; r <= 25; r++) for (let c = -20; c <= 20; c++) { const t = R.T(r, c); if (t) out.push(t); } return out; }
 if (typeof NEON_MISSIONS !== 'undefined') MISSIONS.push(...NEON_MISSIONS);   // missions 4-6, designed by Neon (neon/missions.js)
+/* missions on their own maps: map = file in data/maps, focus = [row, col] the defense gathers around, entry = column where the Soviets come on */
+MISSIONS.push({ id: 7, map: 'rudolphstein', type: 'hold', title: 'The autobahn bridge', short: 'Hold', where: 'Rudolphstein',
+  brief: 'The Berlin autobahn crosses the border here on a stone bridge high over the Saale. Hold the bridge and the villages of Rudolphstein and Moos for 12 turns. The river has two shallow fords, so watch them.',
+  history: 'The bridge was built in 1936, blown up in 1945 and reopened in December 1966. In 1985 it carried the main road between Bavaria and Berlin.',
+  roles: { US: 'defend', SU: 'attack' }, usBank: true, owner: 'US', focus: [3, 0], entry: 8,
+  objectives: ['bridge', { town: 'Rudolphstein', pts: 100 }, { town: 'Moos', pts: 75 }], us: [], su: [] });
 /* Rosters for the pick-your-force stage: us = the suggested force, intel = the scouts' report, suStrikes = Soviet planes.
    Kept in one place for all six missions so the balance run only touches this table. */
 const L = (o) => Object.entries(o).flatMap(([k, n]) => { const [t, w] = k.split('@'); return Array.from({ length: n }, () => (w === undefined ? [t] : [t, +w])); });
@@ -877,6 +911,9 @@ const ROSTERS = {
   6: { intel: 'A supply convoy with a light escort in front, and tanks closing up behind it.',
     us: L({ M577: 1, M1: 3, M60: 2, DRAG: 3, ITV: 2, M3: 2, INF: 1, M106: 1, A10: 1, M163: 1, M35: 1 }), suStrikes: [],
     su: L({ 'BRDM@1': 2, 'T55@1': 4, 'BTR@1': 4, 'URAL@1': 3, 'BMPK@1': 1, 'ZSU@1': 1, 'BM21@3': 1, 'T64@3': 4, 'BMP@3': 4, 'URAL@3': 3, 'MI24@4': 1, 'T80@4': 5, 'BMP2@4': 2, 'T72@5': 2 }), easyDrop: 5, hardAdd: L({ 'T80@4': 2, 'BMP2@4': 1, 'URAL@5': 1 }) },
+  7: { intel: 'Tanks are lined up on the autobahn, and T-80s are behind them. BMPs can swim the river anywhere. Tanks need the bridge or a ford.',
+    us: L({ M577: 1, M1: 3, M60: 4, M3: 2, ITV: 2, DRAG: 2, INF: 4, M106: 1, M163: 1, A10: 1, M35: 2 }), suStrikes: [],
+    su: L({ 'BRDM@1': 3, 'T72@1': 7, 'BMP@1': 6, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'URAL@1': 1, 'BMP2@3': 4, 'T80@3': 4, 'MI24@3': 2, 'ATGM@4': 2, 'BTR@4': 4, 'BM21@5': 1, 'T72@5': 4, 'BMP@6': 4, 'T80@7': 3 }), easyDrop: 7, hardAdd: L({ 'T80@5': 2, 'BMP2@5': 2 }) },
 };
 for (const M of MISSIONS) Object.assign(M, ROSTERS[M.id]);
 const MISSION_1 = MISSIONS[0];

@@ -1,17 +1,17 @@
 // Headless balance test: plays each mission computer-vs-computer many times.
 // Usage: node tools/sim.mjs [games] [mission id or all] [easy|normal|hard] [force, e.g. M1:6,INF:3,A10:1] [first seed]
-// Needs tools/terr_cache.json (hex terrain dumped from the page).
+// Needs tools/terr_cache.json, and terr_cache_<map>.json for missions on other maps (made by tools/dump_terrain.cjs).
 import * as HX from './hex.js';
 import fs from 'fs';
 const neon = fs.readFileSync(new URL('../neon/missions.js', import.meta.url), 'utf8').replace('export const ', 'const ');
 const src = neon + '\n' + fs.readFileSync(new URL('./game_rules.js', import.meta.url), 'utf8');
 const { makeRules, MISSIONS, setupMission } = new Function(src + '\nreturn { makeRules, MISSIONS, setupMission };')();
-const terr = JSON.parse(fs.readFileSync(new URL('./terr_cache.json', import.meta.url)));
+const terrOf = (map) => JSON.parse(fs.readFileSync(new URL(map ? `./terr_cache_${map}.json` : './terr_cache.json', import.meta.url)));
 const N = +process.argv[2] || 100, which = process.argv[3] || 'all', diff = process.argv[4] || 'normal';
 const force = process.argv[5] ? process.argv[5].split(',').flatMap((x) => { const [t, n] = x.split(':'); return Array(+n || 1).fill(t); }) : null, seed0 = +process.argv[6] || 1000;   // e.g. M1:6,INF:3 and a different first seed
 let seed = 1; const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 for (const M of MISSIONS.filter((m) => which === 'all' || String(m.id) === which)) {
-  const tally = {}, scores = [], usLost = [], suLost = [], esc = [];
+  const terr = terrOf(M.map), tally = {}, scores = [], usLost = [], suLost = [], esc = [];
   const t0 = Date.now();
   let nSU = 0;
   for (let g = 0; g < N; g++) {
