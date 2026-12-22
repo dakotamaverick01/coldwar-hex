@@ -24,7 +24,7 @@ const TERR = new Map();
   if (MAPJ.wall) for (const l of [MAPJ.border, MAPJ.wall]) along(l, (x, z) => mark(fenceHex, x, z));      // only where the fence is something you fight over
   for (const l of RUNWAY) along(l, (x, z) => mark(runHex, x, z));
   for (const f of MAPJ.fords) mark(fordHex, f.x, f.z);
-  for (const l of lots) { const k = at(l.x, l.z); townHex.set(k, (townHex.get(k) || 0) + (REAL ? (l.L * l.B) / 100 : 9)); }      // built-up when houses cover enough of the hex
+  for (const l of lots) { const k = at(l.mx, l.mz); townHex.set(k, (townHex.get(k) || 0) + (REAL ? l.area : 9)); }      // built-up when houses cover enough of the hex
   const ring = [[0, 0]]; for (let k = 0; k < 6; k++) ring.push([Math.cos(k * 1.0472) * 3.6, Math.sin(k * 1.0472) * 3.6]);
   for (const h of hexes) {
     const key = HXK(h.r, h.c), b = bridgeHex.get(key);
@@ -1154,6 +1154,7 @@ function tickAir(v, dt) {
 /* called every frame from the main loop */
 let vehT = 0;
 function gameTick(dt) {
+  townTick();
   if (++vehT % 5 === 0) { if (VEH.queue.length) VEH.tick(); else if (vehT % 300 === 0 && G) { if (G.strikes.US.length) VEH.model('a10', 'US'); if (G.strikes.SU.length) VEH.model('su25', 'SU'); } }      // close-up models are made one by one after the first picture, so loading is short
   camera.updateMatrixWorld();                  // so labels use this frame's camera, not last frame's
   for (const v of vis.values()) {
