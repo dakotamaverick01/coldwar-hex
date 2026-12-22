@@ -216,6 +216,15 @@ Measured (software browser): about 720,000 triangles and 82 draw calls per frame
 - Fixed for every map: windows with holes in them (whole-number codes were not rounded in the building shader), low mist that vanished below its floor and left a hard line at eye level (edits.py), craters that glowed at dusk (battle.js), objective outlines painted over house walls.
 - Campaign pictures: tools/visual/campaign_pic.cjs. Balance, computer against computer on normal (20 games each): US wins M8 75%, M9 70%, M10 80%, M11 80%, M12 75%; campaigns about 4 of 5 battles.
 
+## Events, new units, small and big maps (22 Dec, on the branch until the owner says go)
+- tools/events.js: event engine (makeEvents) and all event data (MISSION_EVENTS, by mission id). Format is at the top of that file: reinforcements, barrages (warned at the start of your turn, land when you end it), weather (fog 55% sight and no strikes, rain 80%), extra strikes, ammo, longer battle, new objective. `tasks` = side objectives with points and a reward event (`when: { done: id }`). tools/event_show.js draws them (red area, radio line, arrivals, sky). `hard: true` = not on easy.
+- New units: M2 Bradley infantry, LEO West German Leopards (you can buy both), VDV Soviet paratroopers (events only). Guesses: 1-15 Infantry with M2s already in 1985, and which Leopard type Panzerbataillon 104 had.
+- Board size: `board=(hx, hz)` in tools/mapmaker/make_map.py goes into the map json (default 160, 177). The page, tests, shader and mission setup read it. kornberg = small (595 hexes), muenchberg = big (1,837 hexes, default is 1,291).
+- Missions 13 The listening post, 14 Retake the tower (kornberg), 15 The road to Nuremberg, 16 Counterattack at Münchberg (muenchberg). Mission data: `turns` = length, `base` = how far north the defense stands.
+- Real: tower on the Großer Kornberg (in use 1976 to 1994), ski lift, Münchberg and its villages, the autobahn. Ours: the tower's height and shape in detail, the felled patches in the forest.
+- Smoke: a puff close to the camera thins out (neon/fx.js step), so the battle camera never sits in a white wall. Floating texts move apart and stay off the banner (tickFx).
+- Unit pictures in assets/units are now photographs of the game's own models.
+
 ## Soviet commander stage (22 Dec)
 - tools/commander.js thinks once at the start of each Soviet turn (R.command('SU')) and gives every platoon a job; goalFor() in game_rules.js asks it first (CO.order). It only knows what Soviet platoons have seen. It works out crossings and approaches from the map, so a new map needs no data for it.
 - Attack: main attack plus feint, picked partly by chance; first echelon masses, then crosses; second echelon follows; the weight shifts if the attack stalls. Defend: garrison, tank reserve, counterattack. Column: tanks pin the ambush, the rest look for a way around. Easy makes one plain plan and never changes it.

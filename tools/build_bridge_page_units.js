@@ -461,13 +461,14 @@ function tickFx(dt) {
       while (e.acc > 0.7) { e.acc -= 0.7; puff(e.x + (Math.random() - 0.5) * 8, standY(e.x, e.z) + 1.2 + Math.random() * 2, e.z + (Math.random() - 0.5) * 8, { color: 0xe6e6df, size: 5, life: 7, grow: 1.3, rise: 0.3, op: 0.8, drift: 0.7 }); }
     }
   }
+  { const k = Math.max(0, Math.min(1, (62 - cam.dist) / 20)); NFX.focus(cam.tx, standY(cam.tx, cam.tz) + 1.2, cam.tz, k); }
   NFX.update(dt);
-  const taken = []; if (floats.length && +gBanner.style.opacity > 0) { const b = gBanner.getBoundingClientRect(); taken.push({ x: (b.left + b.right) / 2, w: b.width, top: b.top, y: b.bottom, ban: 1 }); }      // texts never cover each other or the banner
+  const taken = [], top0 = floats.length ? Math.max(104, gObj.getBoundingClientRect().bottom) : 0; if (floats.length && +gBanner.style.opacity > 0) { const b = gBanner.getBoundingClientRect(); taken.push({ x: (b.left + b.right) / 2, w: b.width, top: b.top, y: b.bottom, ban: 1 }); }      // texts never cover each other or the banner
   for (let i = floats.length - 1; i >= 0; i--) {
     const f = floats[i]; f.t += dt * Math.min(2, spd());
     const p = f.p.clone(); p.y += f.t * 2.2; p.project(camera);
     f.w = f.w || f.el.offsetWidth + 8; f.h = f.h || f.el.offsetHeight + 5;
-    const x = Math.max(80, Math.min(innerWidth - 80, (p.x * 0.5 + 0.5) * innerWidth)), y0 = Math.max(130, (-p.y * 0.5 + 0.5) * innerHeight); let y = y0;
+    const x = Math.max(f.w / 2 + 6, Math.min(innerWidth - f.w / 2 - 6, (p.x * 0.5 + 0.5) * innerWidth)), y0 = Math.max(top0 + f.h, (-p.y * 0.5 + 0.5) * innerHeight); let y = y0;
     for (let n = 0; n < 6; n++) { const o = taken.find((q) => Math.abs(q.x - x) < (q.w + f.w) / 2 && y > q.top && y - f.h < q.y); if (!o) break; y = o.y + f.h; }      // the newest text keeps its place, older ones move down
     f.dy = f.dy === undefined ? y - y0 : f.dy + (y - y0 - f.dy) * Math.min(1, dt * 12); taken.push({ x, w: f.w, top: y - f.h, y });
     f.el.style.transform = `translate(${x}px, ${y0 + f.dy}px) translate(-50%, -100%)`;      // never cut off at the edge
@@ -577,7 +578,7 @@ hudCss.textContent = `
 #gUndo, #gCine, #gSnd, #gFast { position:fixed; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); min-height:48px; padding:0 16px; border-radius:24px; border:1px solid var(--panel-edge); background:var(--panel); color:var(--ink); font:700 14px/1 inherit; font-family:inherit; -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
 #gCine { left:12px; } #gUndo { left:50%; transform:translateX(-50%); display:none; } #gFast { left:12px; display:none; }
 #gFast.on, #gCine.on, #gSnd.on { background:var(--accent); color:var(--accent-ink); }
-#gBanner { position:fixed; left:50%; top:36%; transform:translate(-50%,-50%); background:rgba(16,20,22,.8); border:1px solid var(--panel-edge); border-radius:14px; padding:12px 22px; font-weight:800; font-size:20px; pointer-events:none; opacity:0; transition:opacity .4s; text-align:center; max-width:80vw; }
+#gBanner { z-index:3; position:fixed; left:50%; top:36%; transform:translate(-50%,-50%); background:rgba(16,20,22,.8); border:1px solid var(--panel-edge); border-radius:14px; padding:12px 22px; font-weight:800; font-size:20px; pointer-events:none; opacity:0; transition:opacity .4s; text-align:center; max-width:80vw; }
 #gBanner small { display:block; font-weight:500; font-size:12px; color:var(--ink-dim); margin-top:3px; }
 #gModal { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(8,10,12,.55); padding:16px; z-index:50; }
 #gModal .box { width:100%; max-width:430px; max-height:92vh; overflow:auto; background:rgba(20,24,26,.95); border:1px solid var(--panel-edge); border-radius:18px; padding:16px 16px 14px; }

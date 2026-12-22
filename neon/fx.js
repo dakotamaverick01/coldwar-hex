@@ -161,7 +161,10 @@ function createParticleLayer(THREE, capacity, extra, atlas, additive, look, came
     if (!additive) for (let i = 1; i < capacity; i++) { const p = order[i]; let j = i - 1; while (j >= 0 && order[j].depth < p.depth) { order[j + 1] = order[j]; j--; } order[j + 1] = p; }      // far to near, so near smoke covers far smoke
     for (const p of order) {
       if (!p.alive) continue; const k = p.age / p.life; let a = p.alpha; if (p.fadeIn > 0 && k < p.fadeIn) a *= k / p.fadeIn; a *= Math.min(1, (1 - k) * 1.6);
-      const sz = p.s0 + (p.s1 - p.s0) * Math.pow(k, 0.62); if (!additive) { const q = Math.min(1, Math.max(0, (sz / Math.max(0.1, Math.hypot(p.x - cx, p.y - cy, p.z - cz)) - 0.4) / 0.7)); a *= 1 - q * q * (3 - 2 * q); if (a < 0.004) continue; }      // a puff right in front of the camera thins out, so the camera never sits inside a white wall
+      const sz = p.s0 + (p.s1 - p.s0) * Math.pow(k, 0.62); if (!additive) { const q = Math.min(1, Math.max(0, (sz / Math.max(0.1, Math.hypot(p.x - cx, p.y - cy, p.z - cz)) - 0.26) / 0.6)); a *= 1 - q * q * (3 - 2 * q); if (FOCUS.k > 0) {      // smoke between the camera and what it looks at thins out too
+          const fx = FOCUS.x - cx, fy = FOCUS.y - cy, fz = FOCUS.z - cz, L2 = fx * fx + fy * fy + fz * fz || 1, qx = p.x - cx, qy = p.y - cy, qz = p.z - cz, t = Math.max(0, Math.min(1, (qx * fx + qy * fy + qz * fz) / L2)), off = Math.hypot(qx - fx * t, qy - fy * t, qz - fz * t);
+          a *= 1 - 0.82 * FOCUS.k * Math.min(1, Math.max(0, (1.04 - t) / 0.12)) * Math.min(1, Math.max(0, 1.8 - off / (sz * 0.55 + 1.6)));
+        } if (a < 0.004) continue; }      // a puff right in front of the camera thins out, so the camera never sits inside a white wall
       let ax = p.ax, ay = p.ay, az = p.az, len = p.len;
       if (p.streak) { const v = Math.hypot(p.vx, p.vy, p.vz) || 1; ax = p.vx / v; ay = p.vy / v; az = p.vz / v; len = Math.max(sz * 1.2, v * p.streak); }
       put(p.x, p.y, p.z, p.gy, p.r0 + (p.r1 - p.r0) * k, p.g0 + (p.g1 - p.g0) * k, p.b0 + (p.b1 - p.b0) * k, additive || p.heat < 0 ? p.heat : p.heat * Math.max(0, 1 - k * p.cool), sz, p.rot, a, p.tile, k, ax, ay, az, len);
@@ -176,6 +179,7 @@ function createProjectileLayer(THREE) {                // missile and shell bodi
   const mesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0x23241f }), MAX_PROJ); mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; return mesh;
 }
 
+const FOCUS = { x: 0, y: 0, z: 0, k: 0 };      // what the battle camera looks at; k = 0 on the map
 const FX_SCALE = { v: 1 };      // 0.6 for one vehicle of a platoon, 1 for big moments
 export function createFx({ THREE, scene, camera, height, look }) {
   const getH = typeof height === 'function' ? height : () => 0, L = look || { glsl: FALLBACK_LOOK.glsl, uniforms: FALLBACK_LOOK.uniforms(THREE) };
@@ -317,5 +321,5 @@ export function createFx({ THREE, scene, camera, height, look }) {
 
   function stats() { return { live: smoke.count + hot.count, max: MAX_NORMAL + MAX_ADD, normal: smoke.count, additive: hot.count, projectiles: projMesh.count, drawCalls: (smoke.mesh.visible ? 1 : 0) + (hot.mesh.visible ? 1 : 0) + (projMesh.visible ? 1 : 0), maxDrawCalls: 3 }; }
 
-  return { muzzle, tracer, impact, burn, dust, smokeScreen, puff, update, stats, atlas, setScale(k) { FX_SCALE.v = k; } };
+  return { muzzle, tracer, impact, burn, dust, smokeScreen, puff, update, stats, atlas, setScale(k) { FX_SCALE.v = k; }, focus(x, y, z, k) { FOCUS.x = x; FOCUS.y = y; FOCUS.z = z; FOCUS.k = k; } };
 }

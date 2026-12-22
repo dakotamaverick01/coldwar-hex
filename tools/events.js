@@ -202,10 +202,10 @@ const MISSION_EVENTS = {
     events: [
       { id: 'guns', when: { turn: 3 }, from: 'Scouts', say: 'Rockets are coming. The target is the autobahn exit.', do: [{ barrage: 'Autobahn exit', by: 'SU', wide: 3 }] },
       { id: 'air', when: { done: 'fwd' }, from: 'Battalion', say: 'Laubersreuth held them up. Two A-10s are on the way.', do: [{ strike: 'A10' }, { strike: 'A10' }] },
-      { id: 'leo', when: { turn: 5 }, from: 'Brigade', say: 'A West German Leopard company is coming up the autobahn.', do: [{ units: ['LEO', 'LEO', 'LEO', 'LEO'], at: [23, -17] }] },
+      { id: 'leo', when: { turn: 5 }, from: 'Brigade', say: 'A West German Leopard company is coming up the autobahn.', do: [{ units: ['LEO', 'LEO', 'LEO'], at: [23, -17] }] },
       { id: 'para', when: { turn: 7 }, hard: true, from: 'Trains', say: 'Helicopters over Straas. Paratroopers are landing.', do: [{ units: ['VDV', 'VDV', 'VDV'], side: 'SU', at: [13, -9], drop: true }] },
       { id: 'rain', when: { turn: 8 }, from: 'Battalion', say: 'Rain is coming in from the west. You will not see as far.', do: [{ weather: 'rain' }] },
-      { id: 'brad', when: { turn: 9 }, from: 'Brigade', say: 'Three Bradley platoons are coming up from the south.', do: [{ units: ['M2', 'M2', 'M2', 'M1'], at: [23, 4] }] },
+      { id: 'brad', when: { turn: 9 }, from: 'Brigade', say: 'Three Bradley platoons are coming up from the south.', do: [{ units: ['M2', 'M2', 'M2'], at: [23, 4] }] },
       { id: 'guns2', when: { turn: 11 }, from: 'Scouts', say: 'They are shelling Münchberg. Move out of the red area.', do: [{ barrage: 'Münchberg', by: 'SU', wide: 3 }] },
       { id: 'dry', when: { turn: 12 }, from: 'Battalion', say: 'The rain is over. An A-10 can fly.', do: [{ weather: 'clear' }, { strike: 'A10' }] },
     ] },

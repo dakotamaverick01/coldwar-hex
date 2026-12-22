@@ -7014,7 +7014,10 @@ function createParticleLayer(THREE, capacity, extra, atlas, additive, look, came
     if (!additive) for (let i = 1; i < capacity; i++) { const p = order[i]; let j = i - 1; while (j >= 0 && order[j].depth < p.depth) { order[j + 1] = order[j]; j--; } order[j + 1] = p; }      // far to near, so near smoke covers far smoke
     for (const p of order) {
       if (!p.alive) continue; const k = p.age / p.life; let a = p.alpha; if (p.fadeIn > 0 && k < p.fadeIn) a *= k / p.fadeIn; a *= Math.min(1, (1 - k) * 1.6);
-      const sz = p.s0 + (p.s1 - p.s0) * Math.pow(k, 0.62); if (!additive) { const q = Math.min(1, Math.max(0, (sz / Math.max(0.1, Math.hypot(p.x - cx, p.y - cy, p.z - cz)) - 0.4) / 0.7)); a *= 1 - q * q * (3 - 2 * q); if (a < 0.004) continue; }      // a puff right in front of the camera thins out, so the camera never sits inside a white wall
+      const sz = p.s0 + (p.s1 - p.s0) * Math.pow(k, 0.62); if (!additive) { const q = Math.min(1, Math.max(0, (sz / Math.max(0.1, Math.hypot(p.x - cx, p.y - cy, p.z - cz)) - 0.26) / 0.6)); a *= 1 - q * q * (3 - 2 * q); if (FOCUS.k > 0) {      // smoke between the camera and what it looks at thins out too
+          const fx = FOCUS.x - cx, fy = FOCUS.y - cy, fz = FOCUS.z - cz, L2 = fx * fx + fy * fy + fz * fz || 1, qx = p.x - cx, qy = p.y - cy, qz = p.z - cz, t = Math.max(0, Math.min(1, (qx * fx + qy * fy + qz * fz) / L2)), off = Math.hypot(qx - fx * t, qy - fy * t, qz - fz * t);
+          a *= 1 - 0.82 * FOCUS.k * Math.min(1, Math.max(0, (1.04 - t) / 0.12)) * Math.min(1, Math.max(0, 1.8 - off / (sz * 0.55 + 1.6)));
+        } if (a < 0.004) continue; }      // a puff right in front of the camera thins out, so the camera never sits inside a white wall
       let ax = p.ax, ay = p.ay, az = p.az, len = p.len;
       if (p.streak) { const v = Math.hypot(p.vx, p.vy, p.vz) || 1; ax = p.vx / v; ay = p.vy / v; az = p.vz / v; len = Math.max(sz * 1.2, v * p.streak); }
       put(p.x, p.y, p.z, p.gy, p.r0 + (p.r1 - p.r0) * k, p.g0 + (p.g1 - p.g0) * k, p.b0 + (p.b1 - p.b0) * k, additive || p.heat < 0 ? p.heat : p.heat * Math.max(0, 1 - k * p.cool), sz, p.rot, a, p.tile, k, ax, ay, az, len);
@@ -7029,6 +7032,7 @@ function createProjectileLayer(THREE) {                // missile and shell bodi
   const mesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0x23241f }), MAX_PROJ); mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; return mesh;
 }
 
+const FOCUS = { x: 0, y: 0, z: 0, k: 0 };      // what the battle camera looks at; k = 0 on the map
 const FX_SCALE = { v: 1 };      // 0.6 for one vehicle of a platoon, 1 for big moments
 function createFx({ THREE, scene, camera, height, look }) {
   const getH = typeof height === 'function' ? height : () => 0, L = look || { glsl: FALLBACK_LOOK.glsl, uniforms: FALLBACK_LOOK.uniforms(THREE) };
@@ -7170,7 +7174,7 @@ function createFx({ THREE, scene, camera, height, look }) {
 
   function stats() { return { live: smoke.count + hot.count, max: MAX_NORMAL + MAX_ADD, normal: smoke.count, additive: hot.count, projectiles: projMesh.count, drawCalls: (smoke.mesh.visible ? 1 : 0) + (hot.mesh.visible ? 1 : 0) + (projMesh.visible ? 1 : 0), maxDrawCalls: 3 }; }
 
-  return { muzzle, tracer, impact, burn, dust, smokeScreen, puff, update, stats, atlas, setScale(k) { FX_SCALE.v = k; } };
+  return { muzzle, tracer, impact, burn, dust, smokeScreen, puff, update, stats, atlas, setScale(k) { FX_SCALE.v = k; }, focus(x, y, z, k) { FOCUS.x = x; FOCUS.y = y; FOCUS.z = z; FOCUS.k = k; } };
 }
 
 return { createFx };
@@ -10322,10 +10326,10 @@ const MISSION_EVENTS = {
     events: [
       { id: 'guns', when: { turn: 3 }, from: 'Scouts', say: 'Rockets are coming. The target is the autobahn exit.', do: [{ barrage: 'Autobahn exit', by: 'SU', wide: 3 }] },
       { id: 'air', when: { done: 'fwd' }, from: 'Battalion', say: 'Laubersreuth held them up. Two A-10s are on the way.', do: [{ strike: 'A10' }, { strike: 'A10' }] },
-      { id: 'leo', when: { turn: 5 }, from: 'Brigade', say: 'A West German Leopard company is coming up the autobahn.', do: [{ units: ['LEO', 'LEO', 'LEO', 'LEO'], at: [23, -17] }] },
+      { id: 'leo', when: { turn: 5 }, from: 'Brigade', say: 'A West German Leopard company is coming up the autobahn.', do: [{ units: ['LEO', 'LEO', 'LEO'], at: [23, -17] }] },
       { id: 'para', when: { turn: 7 }, hard: true, from: 'Trains', say: 'Helicopters over Straas. Paratroopers are landing.', do: [{ units: ['VDV', 'VDV', 'VDV'], side: 'SU', at: [13, -9], drop: true }] },
       { id: 'rain', when: { turn: 8 }, from: 'Battalion', say: 'Rain is coming in from the west. You will not see as far.', do: [{ weather: 'rain' }] },
-      { id: 'brad', when: { turn: 9 }, from: 'Brigade', say: 'Three Bradley platoons are coming up from the south.', do: [{ units: ['M2', 'M2', 'M2', 'M1'], at: [23, 4] }] },
+      { id: 'brad', when: { turn: 9 }, from: 'Brigade', say: 'Three Bradley platoons are coming up from the south.', do: [{ units: ['M2', 'M2', 'M2'], at: [23, 4] }] },
       { id: 'guns2', when: { turn: 11 }, from: 'Scouts', say: 'They are shelling Münchberg. Move out of the red area.', do: [{ barrage: 'Münchberg', by: 'SU', wide: 3 }] },
       { id: 'dry', when: { turn: 12 }, from: 'Battalion', say: 'The rain is over. An A-10 can fly.', do: [{ weather: 'clear' }, { strike: 'A10' }] },
     ] },
@@ -11341,12 +11345,12 @@ const ROSTERS = {
     su: L({ 'BRDM@1': 2, 'BMP@1': 6, 'T72@1': 4, 'BMPK@1': 1, 'S2S1@1': 2, 'ATGM@1': 1, 'BTR@2': 5, 'T72@3': 3, 'BMP2@3': 4, 'T64@5': 2, 'BMP@5': 2 }), easyDrop: 3, hardAdd: L({ 'BMP2@5': 2 }) },
   14: { intel: 'Infantry around the tower and tanks on the ski slope.', us: L({ M577: 1, M1: 2, M60: 2, M3: 1, INF: 4, M2: 1, M106: 1, M35: 1 }), suStrikes: [],
     su: L({ 'BMP@0': 4, 'BTR@0': 2, 'T72@0': 2, 'ATGM@0': 1, 'BRDM@0': 1, 'URAL@0': 1, 'BMP@4': 2, 'T72@4': 1 }), easyDrop: 2, hardAdd: L({ 'T64@4': 1, 'BMP2@4': 1 }) },
-  15: { intel: 'A full regiment. T-72s come first, T-80s follow around turn 5, and more come later. Expect jets and gunships.',
-    us: L({ M577: 1, M1: 6, M60: 5, M3: 3, ITV: 3, DRAG: 3, INF: 6, M2: 1, M106: 2, M163: 2, AH1: 1, A10: 1, M35: 3 }), suStrikes: ['SU25'],
-    su: L({ 'BRDM@1': 3, 'T72@1': 7, 'BMP@1': 7, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'URAL@1': 1, 'T80@5': 5, 'BMP2@5': 5, 'ATGM@5': 2, 'MI24@5': 2, 'BM21@5': 1, 'URAL@5': 1, 'T72@9': 6, 'BTR@9': 5, 'ZSU@9': 1, 'T64@12': 4, 'BMP@12': 5 }), easyDrop: 6, hardAdd: L({ 'T80@9': 3, 'BMP2@9': 2 }) },
+  15: { intel: 'A full regiment. T-72s come first, T-80s follow around turn 4, and more come later. Expect jets and gunships.',
+    us: L({ M577: 1, M1: 4, M60: 4, M3: 2, ITV: 2, DRAG: 2, INF: 5, M106: 2, M163: 1, AH1: 1, A10: 1, M35: 3 }), suStrikes: ['SU25'],
+    su: L({ 'BRDM@1': 3, 'T72@1': 10, 'BMP@1': 8, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'URAL@1': 1, 'T80@4': 7, 'BMP2@4': 6, 'ATGM@5': 2, 'MI24@5': 2, 'BM21@5': 1, 'URAL@5': 1, 'T72@8': 6, 'BTR@8': 5, 'ZSU@8': 1, 'T64@11': 5, 'BMP@11': 5 }), easyDrop: 6, hardAdd: L({ 'T80@9': 3, 'BMP2@9': 2 }) },
   16: { intel: 'Infantry in every town, tanks between them, and rocket launchers behind. T-64s are on their way.',
-    us: L({ M577: 1, M1: 6, M60: 5, M3: 3, ITV: 2, INF: 5, M2: 3, M106: 2, M163: 1, AH1: 2, A10: 2, M35: 3 }), suStrikes: ['SU25'],
-    su: L({ 'T72@0': 5, 'T55@0': 4, 'BMP@0': 7, 'BMP2@0': 2, 'ATGM@0': 3, 'BRDM@0': 2, 'S2S1@0': 1, 'BM21@0': 1, 'ZSU@0': 2, 'URAL@0': 1, 'T64@6': 5, 'BMP@6': 5, 'URAL@6': 1, 'T80@10': 3, 'BMP2@10': 3 }), easyDrop: 6, hardAdd: L({ 'T80@10': 3, 'BMP2@10': 2 }) },
+    us: L({ M577: 1, M1: 5, M60: 4, M3: 3, ITV: 2, INF: 5, M2: 3, M106: 2, M163: 1, AH1: 1, A10: 2, M35: 3 }), suStrikes: ['SU25'],
+    su: L({ 'T72@0': 6, 'T55@0': 4, 'BMP@0': 8, 'BMP2@0': 2, 'ATGM@0': 3, 'BRDM@0': 2, 'S2S1@0': 1, 'BM21@0': 1, 'ZSU@0': 2, 'URAL@0': 1, 'T64@6': 5, 'BMP@6': 5, 'URAL@6': 1, 'T80@10': 4, 'BMP2@10': 3 }), easyDrop: 6, hardAdd: L({ 'T80@10': 3, 'BMP2@10': 2 }) },
 };
 for (const M of MISSIONS) Object.assign(M, ROSTERS[M.id], MISSION_EVENTS[M.id]);      // events and side objectives: tools/events.js
 const MISSION_1 = MISSIONS[0];
@@ -12128,13 +12132,14 @@ function tickFx(dt) {
       while (e.acc > 0.7) { e.acc -= 0.7; puff(e.x + (Math.random() - 0.5) * 8, standY(e.x, e.z) + 1.2 + Math.random() * 2, e.z + (Math.random() - 0.5) * 8, { color: 0xe6e6df, size: 5, life: 7, grow: 1.3, rise: 0.3, op: 0.8, drift: 0.7 }); }
     }
   }
+  { const k = Math.max(0, Math.min(1, (62 - cam.dist) / 20)); NFX.focus(cam.tx, standY(cam.tx, cam.tz) + 1.2, cam.tz, k); }
   NFX.update(dt);
-  const taken = []; if (floats.length && +gBanner.style.opacity > 0) { const b = gBanner.getBoundingClientRect(); taken.push({ x: (b.left + b.right) / 2, w: b.width, top: b.top, y: b.bottom, ban: 1 }); }      // texts never cover each other or the banner
+  const taken = [], top0 = floats.length ? Math.max(104, gObj.getBoundingClientRect().bottom) : 0; if (floats.length && +gBanner.style.opacity > 0) { const b = gBanner.getBoundingClientRect(); taken.push({ x: (b.left + b.right) / 2, w: b.width, top: b.top, y: b.bottom, ban: 1 }); }      // texts never cover each other or the banner
   for (let i = floats.length - 1; i >= 0; i--) {
     const f = floats[i]; f.t += dt * Math.min(2, spd());
     const p = f.p.clone(); p.y += f.t * 2.2; p.project(camera);
     f.w = f.w || f.el.offsetWidth + 8; f.h = f.h || f.el.offsetHeight + 5;
-    const x = Math.max(80, Math.min(innerWidth - 80, (p.x * 0.5 + 0.5) * innerWidth)), y0 = Math.max(130, (-p.y * 0.5 + 0.5) * innerHeight); let y = y0;
+    const x = Math.max(f.w / 2 + 6, Math.min(innerWidth - f.w / 2 - 6, (p.x * 0.5 + 0.5) * innerWidth)), y0 = Math.max(top0 + f.h, (-p.y * 0.5 + 0.5) * innerHeight); let y = y0;
     for (let n = 0; n < 6; n++) { const o = taken.find((q) => Math.abs(q.x - x) < (q.w + f.w) / 2 && y > q.top && y - f.h < q.y); if (!o) break; y = o.y + f.h; }      // the newest text keeps its place, older ones move down
     f.dy = f.dy === undefined ? y - y0 : f.dy + (y - y0 - f.dy) * Math.min(1, dt * 12); taken.push({ x, w: f.w, top: y - f.h, y });
     f.el.style.transform = `translate(${x}px, ${y0 + f.dy}px) translate(-50%, -100%)`;      // never cut off at the edge
@@ -12258,7 +12263,7 @@ hudCss.textContent = `
 #gUndo, #gCine, #gSnd, #gFast { position:fixed; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); min-height:48px; padding:0 16px; border-radius:24px; border:1px solid var(--panel-edge); background:var(--panel); color:var(--ink); font:700 14px/1 inherit; font-family:inherit; -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
 #gCine { left:12px; } #gUndo { left:50%; transform:translateX(-50%); display:none; } #gFast { left:12px; display:none; }
 #gFast.on, #gCine.on, #gSnd.on { background:var(--accent); color:var(--accent-ink); }
-#gBanner { position:fixed; left:50%; top:36%; transform:translate(-50%,-50%); background:rgba(16,20,22,.8); border:1px solid var(--panel-edge); border-radius:14px; padding:12px 22px; font-weight:800; font-size:20px; pointer-events:none; opacity:0; transition:opacity .4s; text-align:center; max-width:80vw; }
+#gBanner { z-index:3; position:fixed; left:50%; top:36%; transform:translate(-50%,-50%); background:rgba(16,20,22,.8); border:1px solid var(--panel-edge); border-radius:14px; padding:12px 22px; font-weight:800; font-size:20px; pointer-events:none; opacity:0; transition:opacity .4s; text-align:center; max-width:80vw; }
 #gBanner small { display:block; font-weight:500; font-size:12px; color:var(--ink-dim); margin-top:3px; }
 #gModal { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(8,10,12,.55); padding:16px; z-index:50; }
 #gModal .box { width:100%; max-width:430px; max-height:92vh; overflow:auto; background:rgba(20,24,26,.95); border:1px solid var(--panel-edge); border-radius:18px; padding:16px 16px 14px; }

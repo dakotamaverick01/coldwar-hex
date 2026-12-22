@@ -998,12 +998,12 @@ const ROSTERS = {
     su: L({ 'BRDM@1': 2, 'BMP@1': 6, 'T72@1': 4, 'BMPK@1': 1, 'S2S1@1': 2, 'ATGM@1': 1, 'BTR@2': 5, 'T72@3': 3, 'BMP2@3': 4, 'T64@5': 2, 'BMP@5': 2 }), easyDrop: 3, hardAdd: L({ 'BMP2@5': 2 }) },
   14: { intel: 'Infantry around the tower and tanks on the ski slope.', us: L({ M577: 1, M1: 2, M60: 2, M3: 1, INF: 4, M2: 1, M106: 1, M35: 1 }), suStrikes: [],
     su: L({ 'BMP@0': 4, 'BTR@0': 2, 'T72@0': 2, 'ATGM@0': 1, 'BRDM@0': 1, 'URAL@0': 1, 'BMP@4': 2, 'T72@4': 1 }), easyDrop: 2, hardAdd: L({ 'T64@4': 1, 'BMP2@4': 1 }) },
-  15: { intel: 'A full regiment. T-72s come first, T-80s follow around turn 5, and more come later. Expect jets and gunships.',
-    us: L({ M577: 1, M1: 6, M60: 5, M3: 3, ITV: 3, DRAG: 3, INF: 6, M2: 1, M106: 2, M163: 2, AH1: 1, A10: 1, M35: 3 }), suStrikes: ['SU25'],
-    su: L({ 'BRDM@1': 3, 'T72@1': 7, 'BMP@1': 7, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'URAL@1': 1, 'T80@5': 5, 'BMP2@5': 5, 'ATGM@5': 2, 'MI24@5': 2, 'BM21@5': 1, 'URAL@5': 1, 'T72@9': 6, 'BTR@9': 5, 'ZSU@9': 1, 'T64@12': 4, 'BMP@12': 5 }), easyDrop: 6, hardAdd: L({ 'T80@9': 3, 'BMP2@9': 2 }) },
+  15: { intel: 'A full regiment. T-72s come first, T-80s follow around turn 4, and more come later. Expect jets and gunships.',
+    us: L({ M577: 1, M1: 4, M60: 4, M3: 2, ITV: 2, DRAG: 2, INF: 5, M106: 2, M163: 1, AH1: 1, A10: 1, M35: 3 }), suStrikes: ['SU25'],
+    su: L({ 'BRDM@1': 3, 'T72@1': 10, 'BMP@1': 8, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'URAL@1': 1, 'T80@4': 7, 'BMP2@4': 6, 'ATGM@5': 2, 'MI24@5': 2, 'BM21@5': 1, 'URAL@5': 1, 'T72@8': 6, 'BTR@8': 5, 'ZSU@8': 1, 'T64@11': 5, 'BMP@11': 5 }), easyDrop: 6, hardAdd: L({ 'T80@9': 3, 'BMP2@9': 2 }) },
   16: { intel: 'Infantry in every town, tanks between them, and rocket launchers behind. T-64s are on their way.',
-    us: L({ M577: 1, M1: 6, M60: 5, M3: 3, ITV: 2, INF: 5, M2: 3, M106: 2, M163: 1, AH1: 2, A10: 2, M35: 3 }), suStrikes: ['SU25'],
-    su: L({ 'T72@0': 5, 'T55@0': 4, 'BMP@0': 7, 'BMP2@0': 2, 'ATGM@0': 3, 'BRDM@0': 2, 'S2S1@0': 1, 'BM21@0': 1, 'ZSU@0': 2, 'URAL@0': 1, 'T64@6': 5, 'BMP@6': 5, 'URAL@6': 1, 'T80@10': 3, 'BMP2@10': 3 }), easyDrop: 6, hardAdd: L({ 'T80@10': 3, 'BMP2@10': 2 }) },
+    us: L({ M577: 1, M1: 5, M60: 4, M3: 3, ITV: 2, INF: 5, M2: 3, M106: 2, M163: 1, AH1: 1, A10: 2, M35: 3 }), suStrikes: ['SU25'],
+    su: L({ 'T72@0': 6, 'T55@0': 4, 'BMP@0': 8, 'BMP2@0': 2, 'ATGM@0': 3, 'BRDM@0': 2, 'S2S1@0': 1, 'BM21@0': 1, 'ZSU@0': 2, 'URAL@0': 1, 'T64@6': 5, 'BMP@6': 5, 'URAL@6': 1, 'T80@10': 4, 'BMP2@10': 3 }), easyDrop: 6, hardAdd: L({ 'T80@10': 3, 'BMP2@10': 2 }) },
 };
 for (const M of MISSIONS) Object.assign(M, ROSTERS[M.id], MISSION_EVENTS[M.id]);      // events and side objectives: tools/events.js
 const MISSION_1 = MISSIONS[0];
