@@ -126,8 +126,7 @@ const MISSION_EVENTS = {
     events: [
       { id: 'guns', when: { turn: 3 }, from: 'Scouts', say: 'Rocket launchers are firing. The south road is the target.', do: [{ barrage: 'South road', by: 'SU' }] },
       { id: 'cb', when: { done: 'road' }, from: 'Artillery', say: 'We see their column from there. Firing now.', do: [{ barrage: 'front', by: 'US', guns: 1.3 }] },
-      { id: 'para', when: { turn: 5 }, hard: true, from: 'Trains', say: 'Paratroopers are landing behind you, near the west wood.', do: [{ units: ['VDV', 'VDV'], side: 'SU', at: [6, -7], drop: true }] },
-      { id: 'leo', when: { turn: 7 }, from: 'Battalion', say: 'Three West German Leopard platoons are coming up from the south.', do: [{ units: ['LEO', 'LEO', 'LEO'], at: 'S' }] },
+      { id: 'leo', when: { turn: 5 }, from: 'Battalion', say: 'Four West German Leopard platoons are coming up from the south.', do: [{ units: ['LEO', 'LEO', 'LEO', 'LEO'], at: 'S' }] },
     ] },
   5: { events: [
       { id: 'prep', when: { turn: 2 }, from: 'Artillery', say: 'We are firing on the village before you go in.', do: [{ barrage: 'Village', by: 'US' }] },
@@ -137,7 +136,6 @@ const MISSION_EVENTS = {
     ], sky: 'rain' },
   6: { tasks: [{ id: 'cork', name: 'Crossroads', hexes: [[7, -2], [8, -2], [9, -2]], by: 6, hold: true, pts: 40, win: 'An A-10 is yours.' }],
     events: [
-      { id: 'fire', when: { turn: 2 }, from: 'Artillery', say: 'Our guns are laid on the bridge. Shells land when you end the turn.', do: [{ barrage: 'Bridge', by: 'US' }] },
       { id: 'air', when: { done: 'cork' }, from: 'Battalion', say: 'The crossroads held. An A-10 is on the way.', do: [{ strike: 'A10' }] },
       { id: 'para', when: { killed: 0.3 }, hard: true, from: 'Scouts', say: 'Paratroopers are landing beside the road to clear a way for the trucks.', do: [{ units: ['VDV', 'VDV'], side: 'SU', at: [4, 3], drop: true }] },
       { id: 'fog', when: { turn: 9 }, from: 'Battalion', say: 'Evening fog is coming up from the river. No air strikes in fog.', do: [{ weather: 'fog' }] },
@@ -154,7 +152,6 @@ const MISSION_EVENTS = {
     events: [
       { id: 'air', when: { done: 'tower' }, from: 'Control tower', say: 'We have our radio back. An A-10 is on the way.', do: [{ strike: 'A10' }] },
       { id: 'fire', when: { turn: 3 }, from: 'Artillery', say: 'Our guns are laid on the village of Pirk. Shells land when you end the turn.', do: [{ barrage: [0, 8], by: 'US' }] },
-      { id: 'para', when: { killed: 0.3 }, hard: true, from: 'Scouts', say: 'Paratroopers are landing on the runway to clear a way for the trucks.', do: [{ units: ['VDV', 'VDV'], side: 'SU', at: [2, 6], drop: true }] },
       { id: 'late', when: { lost: 0.3 }, from: 'Battalion', say: 'We are sending you two Bradley platoons.', do: [{ units: ['M2', 'M2'], at: [18, 4] }] },
     ] },
   9: { tasks: [{ id: 'tower', name: 'Control tower', hexes: [[1, 1], [2, 1], [1, 2]], by: 7, hold: true, pts: 40, win: 'An A-10 is yours.' }],
@@ -170,7 +167,6 @@ const MISSION_EVENTS = {
       { id: 'para', when: { turn: 4 }, hard: true, from: 'Trains', say: 'Helicopters behind us. Paratroopers are landing in the wood.', do: [{ units: ['VDV', 'VDV'], side: 'SU', at: [9, 4], drop: true }] },
       { id: 'leo', when: { turn: 6 }, from: 'Battalion', say: 'Three West German Leopard platoons are coming up from the south.', do: [{ units: ['LEO', 'LEO', 'LEO'], at: 'S' }] },
       { id: 'air', when: { done: 'yard' }, from: 'Battalion', say: 'The rail yard held. An A-10 is on the way.', do: [{ strike: 'A10' }] },
-      { id: 'guns2', when: { turn: 9 }, hard: true, from: 'Scouts', say: 'They are shelling the main bridge. Move out of the red area.', do: [{ barrage: 'Main bridge', by: 'SU' }] },
     ] },
   11: { sky: 'fog', tasks: [{ id: 'yard', name: 'Rail yard', hexes: [[-1, 7], [-1, 8], [0, 9]], by: 5, pts: 50, win: 'Full ammo for everyone.' }],
     events: [
