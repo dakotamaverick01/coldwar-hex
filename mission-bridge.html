@@ -118,23 +118,19 @@ const U = {
   uGTex:     { value: null },
   uLand:     { value: null },
   uGQ:       { value: 1 },
+  uGBake:    { value: null },
+  uGAO:      { value: null },
+  uShBox:    { value: new THREE.Vector3(0, 0, 80) },
   uCover:    { value: 0 },
   uDusk:     { value: 0 },
   uRainy:    { value: 0 },
 };
 
-const GTEX = await (async () => {      // 4 layers: grass, ploughed soil, forest litter, road gravel; rgb = detail around 0.5, a = height
-  const N = 512, names = ['leafy_grass', 'brown_mud_dry', 'forest_leaves_02', 'rocky_trail'], data = new Uint8Array(N * N * 4 * 4);
-  await Promise.all(names.map(async (n, l) => {
-    const img = await createImageBitmap(await (await fetch('./assets/tex/' + n + '.jpg')).blob());
-    const cv = new OffscreenCanvas(N, N), g = cv.getContext('2d'); g.drawImage(img, 0, 0, N, N);
-    const d = g.getImageData(0, 0, N, N).data, m = [0, 0, 0];
-    for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) m[k] += d[i + k];
-    for (let k = 0; k < 3; k++) m[k] /= N * N;
-    const o = l * N * N * 4;
-    for (let i = 0; i < d.length; i += 4) { let L = 0; for (let k = 0; k < 3; k++) { const v = d[i + k] / m[k] * 0.5; L += v / 3; data[o + i + k] = Math.min(255, v * 255); } data[o + i + 3] = Math.min(255, L * 255); }
-  }));
-  const t = new THREE.DataArrayTexture(data, N, N, 4); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
+const GTEX = await (async () => {      // 5 layers: grass, ploughed soil, forest litter, road gravel, straw; rgb = detail around 0.5, a = height (tools/art/make_ground.py)
+  const N = 512, NL = 5, data = new Uint8Array(N * N * 4 * NL), img = await createImageBitmap(await (await fetch('./assets/tex/ground.webp')).blob());
+  const cv = document.createElement('canvas'); cv.width = N * 2; cv.height = N * NL; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
+  const c = g.getImageData(0, 0, N, N * NL).data, h = g.getImageData(N, 0, N, N * NL).data; for (let i = 0; i < c.length; i += 4) { data[i] = c[i]; data[i + 1] = c[i + 1]; data[i + 2] = c[i + 2]; data[i + 3] = h[i]; }
+  const t = new THREE.DataArrayTexture(data, N, N, NL); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 })();
 U.uGTex.value = GTEX;
 const GLSL_FOG = /* glsl */`
@@ -162,8 +158,8 @@ vec3 applyFog(vec3 col, vec3 wp){
   float hf = abs(dy) > 0.01 ? uHFogA * dist * (e0 - e1) / (b * dy) : uHFogA * dist * e0;
   float patchy = mix(1.0, 0.25 + 1.5*lt_noise(wp.xz*0.11 + vec2(uTime*0.035, uTime*0.013)), uFogPatch);
   hf *= patchy;
-  float far = pow(dist/680.0, 4.0) + 5.0 * smoothstep(330.0, 600.0, max(abs(wp.x), abs(wp.z)));
-  float tot = 1.0 - exp(-(max(dist - 150.0, 0.0)*uFogDens*1.6 + max(hf, 0.0) + far));
+  float far = pow(max(dist - cameraPosition.y * 0.9, 0.0)/600.0, 4.0) + 5.0 * smoothstep(330.0, 600.0, max(abs(wp.x), abs(wp.z)));
+  float tot = 1.0 - exp(-(max(dist - max(150.0, cameraPosition.y * 1.7), 0.0)*uFogDens*1.6 + max(hf, 0.0) + far));
   return mix(col, fogColAt(rd), clamp(tot, 0.0, 1.0));
 }`;
 
@@ -177,114 +173,93 @@ vec4 hexCoords(vec2 uv){ vec2 r = vec2(1.0, 1.7320508); vec2 h = r*0.5;
 /* Ground detail, drawn per pixel: grass and sandy patches, crop rows, dirt roads with wheel ruts, railway ballast. */
 const f1 = (v) => v.toFixed(4);
 const GLSL_GROUND_DETAIL = /* glsl */`{
-  // ---- Shared ground look (any map): macro colour drift, grass, crisp field patchwork with margins,
-  //      forest floor, roads with verges, fine grain. Inputs: vertex colour (base), vKind (x open grass,
-  //      y field, z forest), uRoadTex (distance to roads). Everything is procedural: no image files.
-  vec2 xz = vWPos.xz;
-  float camD = distance(cameraPosition, vWPos);
-  float near = 1.0 - smoothstep(25.0, 70.0, camD);
-  float n1 = lt_noise(xz*1.3), n2 = lt_noise(xz*5.1 + 3.0), n3 = lt_noise(xz*21.0 + 9.0);
-  float m1 = lt_noise(xz*0.022 + 2.0), m2 = lt_noise(xz*0.085 - 5.0);
-  vec3 base = diffuseColor.rgb;
-  base *= mix(vec3(1.08, 1.03, 0.84), vec3(0.88, 1.02, 1.02), m1);   // drier vs lusher ground
-  base *= 0.88 + 0.24*m2;
-  // open grass: mostly grass, a few small bare patches
-  float pm = lt_noise(xz*0.45 + 7.0)*0.55 + n1*0.45;
-  vec3 sandC = vec3(0.34, 0.28, 0.17) * (0.9 + 0.2*n2);
-  vec3 openC = mix(base * (0.86 + 0.28*n2), sandC, smoothstep(0.63, 0.82, pm) * 0.5 * uSandy);
-  // up close: grass streaks and dry tufts
-  float n4 = lt_noise(vec2(xz.x*38.0 + xz.y*9.0, xz.y*14.0 - xz.x*3.0));
-  openC *= mix(1.0, 0.82 + 0.34*n4, near);
-  openC = mix(openC, openC * vec3(1.25, 1.12, 0.7), smoothstep(0.55, 0.8, lt_noise(xz*2.3 + 4.0)) * 0.35);
-  base = mix(base, openC, vKind.x);
-  // fields: farmland parcels (24 units) with their own direction, cut into long strip fields of varied
-  //         width and length, the way Franconian farmland looks from the air; some parcels are whole meadows
-  vec2 wq = xz + (vec2(lt_noise(xz*0.04 + 1.7), lt_noise(xz*0.04 - 3.1)) - 0.5) * 3.0;
-  float PS = 24.0;
-  float prow = floor(wq.y / PS);
-  float poff = lt_hash(vec2(prow, 1.7)) * PS;
-  vec2 pid = vec2(floor((wq.x + poff) / PS), prow);
-  vec2 pl = vec2(fract((wq.x + poff) / PS), fract(wq.y / PS)) * PS;
-  float pEdge = min(min(pl.x, PS - pl.x), min(pl.y, PS - pl.y));
-  float ang = (lt_hash(pid + 2.3) - 0.5) * 1.4 + 0.35;
-  vec2 dir = vec2(cos(ang), sin(ang)), per = vec2(-dir.y, dir.x);
-  float sw = 1.6 + 2.6 * lt_hash(pid + 5.1);
-  float sA = dot(wq, per) / sw, sid = floor(sA);
-  float sl = 7.0 + 9.0 * lt_hash(vec2(sid, pid.x + pid.y * 13.0));
-  float sL = dot(wq, dir) / sl + lt_hash(vec2(sid, pid.y)) * 3.0, lid = floor(sL);
-  vec2 fidv = vec2(sid + pid.x * 31.0, lid + pid.y * 17.0);
-  float meadowParcel = step(lt_hash(pid + 9.9), 0.28);
-  float h1 = mix(lt_hash(fidv + 0.37), 0.75, meadowParcel), h2 = lt_hash(fidv + 7.71);
-  vec3 fc = h1 < 0.18 ? vec3(0.090, 0.058, 0.034)      // ploughed
-          : h1 < 0.36 ? vec3(0.290, 0.218, 0.105)      // stubble
-          : h1 < 0.58 ? vec3(0.088, 0.160, 0.042)      // winter crop
-          : h1 < 0.85 ? vec3(0.128, 0.170, 0.062)      // pasture
-          :             vec3(0.185, 0.150, 0.078);     // fallow
-  fc *= 0.86 + 0.28*h2;
-  float along = dot(wq, dir);
-  float rows = 0.5 + 0.5*sin(along * 30.0);
-  float fadeR = 1.0 - smoothstep(0.8, 2.0, fwidth(along) * 30.0);
-  fc *= 1.0 + (rows - 0.5) * 0.3 * fadeR * (h1 < 0.58 ? 1.0 : 0.2);
-  fc *= 0.9 + 0.2*n2;
-  float eA = min(fract(sA), 1.0 - fract(sA)) * sw, eL = min(fract(sL), 1.0 - fract(sL)) * sl;
-  float ed = mix(min(min(eA, eL), pEdge), pEdge, meadowParcel), efw = fwidth(ed);
-  float vis = 1.0 - smoothstep(0.05, 0.3, efw);
-  float margin = (1.0 - smoothstep(0.07, 0.09 + efw*1.5, ed)) * vis;
-  float lane = (1.0 - smoothstep(0.18, 0.22 + efw*1.5, pEdge)) * vis;      // wider grass lanes between parcels
-  fc = mix(fc, vec3(0.075, 0.115, 0.032) * (0.8 + 0.4*n2), max(margin, lane));
-  base = mix(base, fc, vKind.y);
-  // forest floor: dark, mottled needle litter and shade
-  vec3 floorC = vec3(0.045, 0.052, 0.022) * (0.7 + 0.6*lt_noise(xz*0.8 + 1.0));
-  base = mix(base, floorC, smoothstep(0.12, 0.55, vKind.z));
-  // roads: packed dirt with wheel ruts and a dry trampled verge
-  vec2 ruv = (xz - vec2(-200.0, -220.0)) / vec2(400.0, 440.0);
-  vec4 rt = texture2D(uRoadTex, ruv);
-  float roadD = rt.r, sideD = rt.g;
-  float roadM = 1.0 - smoothstep(0.27, 0.31 + fwidth(roadD)*1.5, roadD);
-  float sideM = 1.0 - smoothstep(0.18, 0.22 + fwidth(sideD)*1.5, sideD);
-  float verge = (1.0 - smoothstep(0.30, 0.6, min(roadD, sideD + 0.08))) * (1.0 - max(roadM, sideM));
-  base = mix(base, base * vec3(1.3, 1.18, 0.82) + vec3(0.02, 0.015, 0.0), verge * 0.55);
-  float ruts = (1.0 - smoothstep(0.012, 0.035, abs(roadD - 0.14))) * roadM
-             + (1.0 - smoothstep(0.010, 0.03, abs(sideD - 0.09))) * sideM;
-  vec3 dirtC = vec3(0.26, 0.21, 0.145) * (0.85 + 0.3*n2) * (0.94 + 0.12*n3);
-  base = mix(base, dirtC, max(roadM, sideM));
-  base *= 1.0 - 0.28 * ruts;
-  // autobahn: two concrete carriageways, grass strip between, white edge lines; railway: dark ballast and two rails
-  float aD = rt.b * 2.0, aw = fwidth(aD);
-  if (rt.b < 0.99) {
-    vec3 conc = vec3(0.300, 0.292, 0.268) * (0.88 + 0.2*n2) * (0.95 + 0.1*n3);
-    conc *= 1.0 - 0.16 * smoothstep(0.02, 0.0, abs(abs(aD - 0.52) - 0.17)) ;
-    float cM = smoothstep(0.12, 0.15 + aw, aD) * (1.0 - smoothstep(0.90, 0.94 + aw, aD));
-    float lnA = (1.0 - smoothstep(0.012, 0.022 + aw, min(abs(aD - 0.19), abs(aD - 0.85)))) * 0.75;
-    base = mix(base, vec3(0.085, 0.125, 0.040) * (0.8 + 0.4*n2), 1.0 - smoothstep(1.1, 1.7, aD));
-    base = mix(base, mix(conc, vec3(0.62), lnA), cM);
+  // ---- Ground of every map. Far away it reads one picture of the whole battlefield, painted once per mission by this same code (GBAKE);
+  //      near the camera it paints the fields, roads and tracks per pixel and adds photo-scanned soil, turf, litter and gravel.
+  //      Inputs: vertex colour, vKind (x open grass, y field, z forest), uRoadTex (distances to road, track, autobahn, railway), uGAO (r shade under trees and houses, g fallen leaves, b long tree shadows).
+  vec2 xz = vWPos.xz, du = dFdx(xz), dv = dFdy(xz);
+  float camD = distance(cameraPosition, vWPos), px = max(length(du), length(dv)) + 1e-4;
+  #ifdef GBAKE
+    float wB = 0.0, near = 0.0;
+  #else
+    float inB = step(abs(xz.x), 199.0) * step(abs(xz.y), 219.0), wB = smoothstep(58.0, 74.0, camD) * inB, near = 1.0 - smoothstep(22.0, 60.0, camD);
+  #endif
+  vec2 guv = (xz + vec2(200.0, 220.0)) / vec2(400.0, 440.0);
+  vec3 base = diffuseColor.rgb; float layer = vKind.z > 0.35 ? 2.0 : 0.0, plant = 0.0, rowA = 0.0, rowPh = 0.0; vec2 rowDir = vec2(0.0);
+  if (wB < 1.0) {
+    float n1 = lt_noise(xz * 1.3), n2 = lt_noise(xz * 5.1 + 3.0), m1 = lt_noise(xz * 0.022 + 2.0), m2 = lt_noise(xz * 0.085 - 5.0), m3 = lt_noise(xz * 0.33 + 17.0);
+    vec3 grassC = mix(vec3(0.098, 0.118, 0.040), vec3(0.150, 0.146, 0.064), smoothstep(0.25, 0.8, m1 * 0.5 + m3 * 0.5));
+    grassC *= 0.82 + 0.22 * m2 + 0.16 * n1; grassC = mix(grassC, vec3(0.190, 0.160, 0.085), smoothstep(0.62, 0.86, m3 * 0.55 + n1 * 0.45) * 0.45);
+    base = mix(base * (0.85 + 0.3 * m2), grassC, vKind.x); plant = vKind.x * 0.42;
+    // ---- fields: parcels of 24 units with their own direction, cut into long strips
+    vec2 wq = xz + (vec2(lt_noise(xz * 0.04 + 1.7), lt_noise(xz * 0.04 - 3.1)) - 0.5) * 3.0 + (vec2(n1, lt_noise(xz * 1.1 + 40.0)) - 0.5) * 0.14;
+    float PS = 24.0, prow = floor(wq.y / PS), poff = lt_hash(vec2(prow, 1.7)) * PS;
+    vec2 pid = vec2(floor((wq.x + poff) / PS), prow), pl = vec2(fract((wq.x + poff) / PS), fract(wq.y / PS)) * PS;
+    float pEdge = min(min(pl.x, PS - pl.x), min(pl.y, PS - pl.y)), ang = (lt_hash(pid + 2.3) - 0.5) * 1.4 + 0.35;
+    vec2 dir = vec2(cos(ang), sin(ang)), per = vec2(-dir.y, dir.x);
+    float sw = 1.6 + 2.6 * lt_hash(pid + 5.1), sA = dot(wq, per) / sw, sid = floor(sA), sl = 7.0 + 9.0 * lt_hash(vec2(sid, pid.x + pid.y * 13.0));
+    float sL = dot(wq, dir) / sl + lt_hash(vec2(sid, pid.y)) * 3.0, lid = floor(sL); vec2 fidv = vec2(sid + pid.x * 31.0, lid + pid.y * 17.0);
+    float mead = step(lt_hash(pid + 9.9), 0.30), h1 = mix(lt_hash(fidv + 0.37), 0.75, mead), h2 = lt_hash(fidv + 7.71), h3 = lt_hash(fidv + 3.33);
+    float eA = min(fract(sA), 1.0 - fract(sA)) * sw, eL = min(fract(sL), 1.0 - fract(sL)) * sl, ed = mix(min(min(eA, eL), pEdge), pEdge, mead);
+    float head = 1.0 - step(0.42, eL); vec2 rd2 = mix(per, dir, head * (1.0 - mead));      // at the ends of a strip the farmer turns: a few rows run across
+    float cross1 = dot(wq, rd2), fr = 1.0 - smoothstep(0.25, 0.7, px * 9.5);
+    vec3 fc; float fp, kindF;      // 0 ploughed, 1 stubble, 2 winter crop, 3 pasture, 4 fallow
+    if (h1 < 0.17)      { kindF = 0.0; fp = 0.0;  fc = mix(vec3(0.074, 0.050, 0.034), vec3(0.112, 0.080, 0.055), m3 * 0.7 + h3 * 0.3); rowA = 5.0; }
+    else if (h1 < 0.34) { kindF = 1.0; fp = 0.30; fc = mix(vec3(0.225, 0.172, 0.092), vec3(0.262, 0.212, 0.128), h3); rowA = 9.5; }
+    else if (h1 < 0.56) { kindF = 2.0; fp = 0.30; fc = mix(vec3(0.074, 0.104, 0.036), vec3(0.092, 0.150, 0.042), h3); rowA = 9.5; }
+    else if (h1 < 0.84) { kindF = 3.0; fp = 0.36; fc = mix(vec3(0.092, 0.120, 0.040), vec3(0.136, 0.148, 0.058), h3 * 0.6 + m3 * 0.4); }
+    else                { kindF = 4.0; fp = 0.75; fc = mix(vec3(0.150, 0.132, 0.066), vec3(0.185, 0.152, 0.082), m3); }
+    fc *= (0.88 + 0.24 * h2) * (0.84 + 0.20 * m2 + 0.14 * n1);
+    if (rowA > 0.0) { float s = cos(cross1 * rowA * 6.2832), k = rowA < 6.0 ? 1.0 - smoothstep(0.2, 0.55, px * rowA) : fr; fc *= 1.0 + s * k * (kindF < 0.5 ? 0.16 : 0.22); rowDir = rd2 * k; rowPh = cross1 * rowA * 6.2832; if (kindF > 1.5) fc = mix(vec3(0.085, 0.062, 0.042), fc, 0.62 + 0.38 * smoothstep(-0.7, 0.4, s * k + (1.0 - k))); }
+    if (kindF > 0.5 && kindF < 2.5) { float tq = abs(mod(cross1 + 0.7, 1.55) - 0.775), tl = 1.0 - smoothstep(0.0, 0.028 + px * 0.6, abs(tq - 0.085)); fc = mix(fc, vec3(0.135, 0.104, 0.068), tl * 0.55 * min(1.0, 0.05 / px)); fp *= 1.0 - tl; }      // tramlines left by the tractor
+    if (mead > 0.5) fc *= 1.0 + 0.055 * sin(cross1 * 5.5) * (1.0 - smoothstep(0.1, 0.4, px));
+    float mw = 0.085 + 0.05 * n2, aw = px * 0.75, mg = (1.0 - smoothstep(mw - aw, mw + aw, ed)) * min(1.0, 0.42 + mw / px * 0.5);      // grass strip between fields; thins to a soft line in the distance instead of a jagged step
+    float lane = (1.0 - smoothstep(0.17 - aw, 0.20 + aw, pEdge)) * min(1.0, 0.42 + 0.2 / px * 0.5); mg = max(mg, lane);
+    fc = mix(fc, grassC * vec3(0.86, 0.92, 0.80), mg); fp = mix(fp, 0.55, mg); rowA *= 1.0 - mg;
+    base = mix(base, fc, vKind.y); plant = mix(plant, fp, vKind.y);
+    if (vKind.y > 0.5 && mg < 0.5) layer = kindF < 0.5 ? 1.0 : kindF < 1.5 ? 4.0 : kindF < 2.5 ? 1.0 : 0.0;
+    // ---- forest floor: needles, moss, fallen leaves
+    float fo = smoothstep(0.10, 0.50, vKind.z + (n1 - 0.5) * 0.25); vec3 floorC = mix(vec3(0.062, 0.048, 0.030), vec3(0.060, 0.070, 0.028), smoothstep(0.4, 0.75, m3 * 0.6 + n1 * 0.4)) * (0.8 + 0.4 * n2);
+    base = mix(base, floorC, fo); plant *= 1.0 - fo * 0.55; if (fo > 0.5) layer = 2.0; rowA *= 1.0 - fo;
+    // ---- roads: main road in worn asphalt with dusty edges, farm tracks in packed earth with two ruts and grass between
+    vec4 rt = texture2D(uRoadTex, guv); float jag = (n2 - 0.5) * 0.05 + (n1 - 0.5) * 0.04, rd = rt.r + jag, sd = rt.g + jag;
+    float rM = 1.0 - smoothstep(0.27 - px, 0.30 + px, rd), sM = (1.0 - smoothstep(0.17 - px, 0.21 + px, sd)) * (1.0 - rM), verge = (1.0 - smoothstep(0.30, 0.62, min(rd, sd + 0.08)));
+    vec3 dirt = vec3(0.205, 0.160, 0.108) * (0.82 + 0.24 * n2 + 0.18 * n1);
+    base = mix(base, mix(base, dirt, 0.55 + 0.35 * n1), verge * 0.60);
+    vec3 trk = mix(dirt, base * 0.9, (1.0 - smoothstep(0.02, 0.05 + px, sd)) * 0.55); trk *= 1.0 - 0.25 * (1.0 - smoothstep(0.02, 0.045 + px, abs(sd - 0.095)));
+    vec3 asp = vec3(0.112, 0.108, 0.100) * (0.88 + 0.18 * n1 + 0.12 * n2); asp = mix(asp, vec3(0.070, 0.068, 0.066), smoothstep(0.66, 0.70, lt_noise(xz * vec2(0.9, 0.7) + 60.0)) * 0.7); asp *= 1.0 + 0.14 * (1.0 - smoothstep(0.02, 0.07 + px, abs(rt.r - 0.13))); asp = mix(asp, dirt, smoothstep(0.17, 0.29, rd) * 0.75);
+    base = mix(base, trk, sM); base = mix(base, asp, rM); float hard = max(sM, rM); if (hard > 0.5) layer = 3.0; plant *= 1.0 - smoothstep(0.1, 0.5, hard) - 0.4 * verge * (1.0 - hard); rowA *= 1.0 - hard;
+    // ---- autobahn: two concrete carriageways, grass between them; railway: dark ballast and two rails
+    float aD = rt.b * 2.0, bw = fwidth(aD);
+    if (rt.b < 0.99) {
+      vec3 conc = vec3(0.270, 0.258, 0.232) * (0.86 + 0.16 * n2 + 0.10 * n1); conc *= 1.0 - 0.14 * smoothstep(0.03, 0.0, abs(abs(aD - 0.52) - 0.17));
+      float cM = smoothstep(0.12, 0.15 + bw, aD) * (1.0 - smoothstep(0.90, 0.94 + bw, aD)), lnA = (1.0 - smoothstep(0.012, 0.022 + bw, min(abs(aD - 0.19), abs(aD - 0.85)))) * 0.7;
+      base = mix(base, grassC, 1.0 - smoothstep(1.1, 1.7, aD)); base = mix(base, mix(conc, vec3(0.55), lnA), cM); if (cM > 0.5) layer = 3.0; plant *= 1.0 - cM; rowA *= smoothstep(1.1, 1.7, aD);
+    }
+    float tD = rt.a * 2.0;
+    if (rt.a < 0.99) {
+      float bl = 1.0 - smoothstep(0.24, 0.34, tD); base = mix(base, vec3(0.112, 0.096, 0.084) * (0.75 + 0.5 * n2), bl); plant *= 1.0 - bl; if (bl > 0.5) { layer = 3.0; rowA = 0.0; }
+      base = mix(base, vec3(0.30, 0.25, 0.21), (1.0 - smoothstep(0.012, 0.022 + fwidth(tD), abs(tD - 0.065))) * 0.8);
+    }
   }
-  float tD = rt.a * 2.0;
-  if (rt.a < 0.99) {
-    base = mix(base, vec3(0.115, 0.100, 0.088) * (0.75 + 0.5*n3), 1.0 - smoothstep(0.24, 0.34, tD));
-    base = mix(base, vec3(0.32, 0.27, 0.23), (1.0 - smoothstep(0.012, 0.022 + fwidth(tD), abs(tD - 0.065))) * 0.8);
+  #ifdef GBAKE
+    gB = vec4(sqrt(clamp(base, 0.0, 1.0)), clamp(plant, 0.0, 1.0));
+  #else
+  if (wB > 0.0) { vec3 b0 = texture2D(uGBake, guv).rgb; base = mix(base, b0 * b0, wB); if (wB > 0.5) { rowA = 0.0; layer = vKind.z > 0.35 ? 2.0 : 0.0; } }
+  vec4 ga = inB > 0.5 ? texture2D(uGAO, guv) : vec4(1.0);
+  { // photo-scanned surface at two sizes, so the repeat never shows; its height gives the light something to catch
+    mat2 R1 = mat2(0.8, 0.6, -0.6, 0.8); vec3 pa = vec3(xz * 0.55, layer); float kf = 1.0 - smoothstep(70.0, 210.0, camD);
+    vec4 a = textureGrad(uGTex, pa, du * 0.55, dv * 0.55), b = textureGrad(uGTex, vec3(R1 * xz * 0.121, layer), R1 * du * 0.121, R1 * dv * 0.121);
+    vec3 det = mix(vec3(1.0), a.rgb * 2.0, layer < 0.5 ? 0.42 : 0.50) * mix(vec3(1.0), b.rgb * 2.0, 0.30) * (0.80 + 0.40 * a.a);
+    base *= mix(vec3(1.0), det, 0.30 + 0.70 * kf);
+    if (kf > 0.0) { float ep = max(px * 0.55, 0.0035); float hx = textureGrad(uGTex, pa + vec3(ep, 0.0, 0.0), du * 0.55, dv * 0.55).a - a.a, hz = textureGrad(uGTex, pa + vec3(0.0, ep, 0.0), du * 0.55, dv * 0.55).a - a.a;
+      gG = clamp(vec2(hx, hz) / ep * (layer == 1.0 ? 0.030 : 0.018), -0.6, 0.6) * kf; }
+    if (rowA > 0.5) gG -= rowDir * sin(rowPh) * (rowA < 6.0 ? 0.55 : 0.26) * vKind.y;
   }
-
-  if (uGQ > 0.5) { // real ground texture, two sizes mixed so the repeat never shows
-    float soil = vKind.y * step(h1, 0.18) * (1.0 - max(margin, lane)), wood = smoothstep(0.12, 0.55, vKind.z), rd = max(roadM, sideM);
-    float layer = rd > 0.5 ? 3.0 : wood > 0.5 ? 2.0 : soil > 0.5 ? 1.0 : 0.0;
-    vec2 du = dFdx(xz), dv = dFdy(xz);
-    mat2 R1 = mat2(0.8, 0.6, -0.6, 0.8);
-    vec4 a = textureGrad(uGTex, vec3(xz * 0.42, layer), du * 0.42, dv * 0.42);
-    vec4 b = textureGrad(uGTex, vec3(R1 * xz * 0.093, layer), R1 * du * 0.093, R1 * dv * 0.093);
-    float kf = 1.0 - smoothstep(90.0, 230.0, camD);
-    vec3 det = mix(vec3(1.0), a.rgb * 2.0, mix(0.32, 0.50, near)) * mix(vec3(1.0), b.rgb * 2.0, 0.38);
-    base *= mix(vec3(1.0), det, 0.35 + 0.65 * kf);
-    // slope of the surface from two neighbouring texture reads (smooth, no pixel blocks, fades out with distance by itself)
-    float ep = max(length(du), length(dv)) * 0.42 + 0.004;
-    float hx = textureGrad(uGTex, vec3(xz * 0.42 + vec2(ep, 0.0), layer), du * 0.42, dv * 0.42).a - a.a, hz = textureGrad(uGTex, vec3(xz * 0.42 + vec2(0.0, ep), layer), du * 0.42, dv * 0.42).a - a.a;
-    gG = clamp(vec2(hx, hz) / ep * 0.042, -0.55, 0.55) * (soil > 0.5 ? 1.3 : 0.8) * kf;
-    gG += dir * cos(along * 30.0) * 0.45 * fadeR * vKind.y * step(h1, 0.58) * (1.0 - max(margin, lane));
-    base *= 1.12;
-  }
-  base *= 1.0 - 0.30 * uRainy;
-  // fine grain, only up close where it can be seen without shimmer
-  base *= 1.0 + ((n2 - 0.5)*0.14 + (n3 - 0.5)*0.12) * mix(0.35, 1.0, near);
+  base = mix(base, base * vec3(0.95, 0.62, 0.36) + vec3(0.055, 0.026, 0.008), (1.0 - ga.g) * 0.75);      // leaves under the autumn trees
+  gShade = ga.r * mix(1.0, ga.b, smoothstep(0.80, 0.97, max(abs(xz.x - uShBox.x), abs(xz.y - uShBox.y)) / uShBox.z));      // long tree shadows where the real shadow map ends
+  base *= mix(vec3(0.50, 0.55, 0.62), vec3(1.0), gShade);
+  base *= 1.0 - 0.32 * uRainy;
+  #endif
   diffuseColor.rgb = base;
 }`;
 
@@ -336,11 +311,11 @@ function patch(mat, opt = {}) {
         ${opt.unit ? 'varying float vCamo; varying vec3 vOP;' : ''}
         ${opt.wind ? 'varying float vTH;' : ''}
         ${opt.wet ? 'varying float vWet;' : ''}
-        ${opt.ground ? 'varying vec4 vKind; uniform float uSandy; uniform sampler2D uRoadTex; uniform mediump sampler2DArray uGTex; uniform float uGQ, uRainy; vec2 gG = vec2(0.0);' : ''}
+        ${opt.ground ? 'varying vec4 vKind; uniform float uSandy; uniform sampler2D uRoadTex; uniform mediump sampler2DArray uGTex; uniform float uGQ, uRainy; uniform sampler2D uGBake, uGAO; uniform vec3 uShBox; vec4 gB; float gShade = 1.0; vec2 gG = vec2(0.0);' : ''}
         ${GLSL_FOG}
         ${opt.hex ? GLSL_HEX : ''}`)
-      .replace('#include <fog_fragment>', `gl_FragColor.rgb = applyFog(gl_FragColor.rgb * cloudShade(vWPos), vWPos);`);
-    if (opt.ground) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      .replace('#include <fog_fragment>', opt.bake ? 'gl_FragColor = gB;' : `gl_FragColor.rgb = applyFog(gl_FragColor.rgb * cloudShade(vWPos), vWPos);`);
+    if (opt.ground) sh.fragmentShader = (opt.bake ? '#define GBAKE\n' : '') + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       ${GLSL_GROUND_DETAIL}`);
     if (opt.ground) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       normal = normalize(normal - (viewMatrix * vec4(gG.x, 0.0, gG.y, 0.0)).xyz);`);
@@ -1729,7 +1704,7 @@ function chunked(geo, spots, palette, scaleRange, kind) {
   return out;
 }
 const spruces = chunked(spruceFar, treeSpots.spruce, [[0.66, 0.74, 0.86], [0.56, 0.66, 0.80], [0.76, 0.80, 0.80], [0.50, 0.60, 0.76], [0.64, 0.74, 0.92], [0.86, 0.84, 0.72]].map((c) => new THREE.Color().setRGB(...c)), [1.2, 2.6], 'spruce');
-const broads = chunked(broadFar, treeSpots.broad, [[2.10, 1.10, 0.42], [2.45, 1.55, 0.50], [1.60, 0.78, 0.36], [2.70, 2.00, 0.72], [1.25, 1.25, 0.50], [1.70, 0.98, 0.42], [0.92, 1.10, 0.48], [2.30, 1.18, 0.38]].map((c) => new THREE.Color().setRGB(...c)), [1.05, 1.95], 'broad');
+const broads = chunked(broadFar, treeSpots.broad, [[1.70, 0.96, 0.42], [2.10, 1.45, 0.52], [1.25, 0.66, 0.36], [2.30, 1.85, 0.74], [1.10, 1.16, 0.50], [0.95, 1.05, 0.46], [0.74, 0.96, 0.46], [1.90, 0.92, 0.36], [1.35, 1.22, 0.52], [1.05, 0.80, 0.42]].map((c) => new THREE.Color().setRGB(...c)), [1.05, 1.95], 'broad');
 spruces.concat(broads).forEach((m) => scene.add(m));
 window.__propCounts = { spruce: treeSpots.spruce.length, broad: treeSpots.broad.length };
 
@@ -1890,7 +1865,7 @@ for (const line of MAPJ.main.map((l) => spline(l))) {
     }
   }
 }
-if (alleySpots.length) chunked(broadFar, alleySpots, [[2.10, 1.10, 0.42], [2.45, 1.55, 0.50], [1.60, 0.78, 0.36], [2.70, 2.00, 0.72], [1.25, 1.25, 0.50], [1.70, 0.98, 0.42], [0.92, 1.10, 0.48], [2.30, 1.18, 0.38]].map((c) => new THREE.Color().setRGB(...c)), [0.75, 1.1], 'broad').forEach((m) => scene.add(m));
+if (alleySpots.length) chunked(broadFar, alleySpots, [[1.70, 0.96, 0.42], [2.10, 1.45, 0.52], [1.25, 0.66, 0.36], [2.30, 1.85, 0.74], [1.10, 1.16, 0.50], [0.95, 1.05, 0.46], [0.74, 0.96, 0.46], [1.90, 0.92, 0.36], [1.35, 1.22, 0.52], [1.05, 0.80, 0.42]].map((c) => new THREE.Color().setRGB(...c)), [0.75, 1.1], 'broad').forEach((m) => scene.add(m));
 window.__propCounts.alley = alleySpots.length;
 
 /* ============================================================
@@ -2120,8 +2095,37 @@ function updateTreeLOD(now) {
 }
 
 
-/* Standing crops and grass: one patch of plants that wraps around the camera's focus point, planted by the same
-   field pattern the ground shader paints, so stubble grows on stubble fields and ploughed soil stays bare. */
+/* One picture of the whole battlefield from straight above, painted once per mission by the ground's own shader (GBAKE), so the map view is
+   crisp without jagged field edges and costs the phone one texture read instead of the full field recipe. rgb = square root of colour, a = plant height.
+   A second, smaller picture holds the shade under trees and houses (r), fallen leaves (g) and long tree shadows for the current sun (b). */
+const bakeGround = (() => {
+  const rtB = new THREE.WebGLRenderTarget(3072, 3392, { depthBuffer: true, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 8 });
+  const rtS = new THREE.WebGLRenderTarget(1600, 1760, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+  U.uGBake.value = rtB.texture; U.uGAO.value = rtS.texture;
+  const oc = new THREE.OrthographicCamera(-200, 200, 220, -220, 1, 1000); oc.up.set(0, 0, 1); oc.position.set(0, 500, 0); oc.lookAt(0, 0, 0); oc.up.set(0, 0, -1);
+  oc.matrixAutoUpdate = false; oc.matrix.makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, -1, 0)); oc.matrix.setPosition(0, -500, 0); oc.matrixWorld.copy(oc.matrix); oc.matrixWorldInverse.copy(oc.matrix).invert();      // seen from below with x to the right and z up, so the picture lines up with (x + 200) / 400, (z + 220) / 440
+  const gm = patch(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), { ground: true, bake: true }); let first = true;
+  const quadG = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), n = lodRefs.spruce.length + lodRefs.broad.length + lots.length, blobs = new THREE.InstancedMesh(quadG, new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor,
+    vertexShader: 'attribute vec3 aK; varying vec3 vK; varying vec2 vQ; void main(){ vK = aK; vQ = position.xz; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'varying vec3 vK; varying vec2 vQ; void main(){ float d = length(vQ), f = 1.0 - smoothstep(0.15, 1.0, d); gl_FragColor = vec4(1.0 - vK * f, 1.0); }' }), n * 2);
+  const K = new Float32Array(n * 6); quadG.setAttribute('aK', new THREE.InstancedBufferAttribute(K, 3)); blobs.frustumCulled = false; blobs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  const M = new THREE.Matrix4(), T = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S3 = new THREE.Vector3();
+  return () => {
+    const keep = renderer.getRenderTarget(), kc = renderer.getClearColor(new THREE.Color()), ka = renderer.getClearAlpha(), km = terrain.material, sc1 = new THREE.Scene(), par = terrain.parent;
+    if (first) { sc1.add(terrain); terrain.material = gm; renderer.setRenderTarget(rtB); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(sc1, oc); terrain.material = km; par.add(terrain); first = false; }
+    const el = Math.max(0.12, THREE.MathUtils.degToRad(cur.sunEl)), az = THREE.MathUtils.degToRad(cur.sunAz), sx = -Math.cos(az), sz = -Math.sin(az); let i = 0;
+    const put = (x, z, lenA, lenB, ux, uz, a, b, c) => { M.makeBasis(new THREE.Vector3(ux * lenA, 0, uz * lenA), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-uz * lenB, 0, ux * lenB)); M.setPosition(x, 0, z); blobs.setMatrixAt(i, M); K[i * 3] = a; K[i * 3 + 1] = b; K[i * 3 + 2] = c; i++; };
+    for (const kind of ['spruce', 'broad']) for (const r of lodRefs[kind]) { if (r.saved) T.copy(r.saved); else r.im.getMatrixAt(r.i, T); T.decompose(P, Q, S3); const br = kind === 'broad', h = S3.y * (br ? 1.0 : 1.2), w = S3.x * (br ? 0.46 : 0.26), L = Math.min(9, h / Math.tan(el)) * 0.5;
+      put(r.x, r.z, w * 1.5, w * 1.5, 1, 0, br ? 0.42 : 0.50, br ? 0.55 : 0, 0); put(r.x + sx * L * 1.05, r.z + sz * L * 1.05, L * 1.15, w * 1.05, sx, sz, 0, 0, 0.62); }
+    for (const l of lots) { const w = l.kind === 'church' ? 1.5 : 1.35; put(l.x, l.z, w, w, 1, 0, 0.35, 0, 0); }
+    blobs.count = i; blobs.instanceMatrix.needsUpdate = quadG.attributes.aK.needsUpdate = true; const sc2 = new THREE.Scene(); sc2.add(blobs);
+    renderer.setRenderTarget(rtS); renderer.setClearColor(0xffffff, 1); renderer.clear(); renderer.render(sc2, oc); renderer.setRenderTarget(keep); renderer.setClearColor(kc, ka);
+  };
+})();
+
+/* Standing crops and grass: one patch of photo-scanned tufts that wraps around the camera's focus point. Height and colour come from the
+   picture of the ground (bake.js), so stubble grows on stubble fields, ploughed soil stays bare and every plant matches the soil under it.
+   The patch has ONE fixed size: every plant keeps its place on the ground when you zoom. */
 const LANDTEX = (() => {      // height, field, forest, road distance on a 1-unit grid
   const W = 400, H = 440, d = new Uint16Array(W * H * 4), hf = THREE.DataUtils.toHalfFloat;
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
@@ -2131,55 +2135,40 @@ const LANDTEX = (() => {      // height, field, forest, road distance on a 1-uni
   }
   const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 })();
+U.uLand.value = LANDTEX;
 const grass = (() => {
-  const N = 18000, BL = 7, pos = [], idx = [];
-  for (let b = 0; b < BL; b++) { const a = b / BL * 6.283 + 0.4, r = 0.05 + 0.10 * ((b * 5) % 7) / 6, w = 0.013, cx = Math.cos(a), cz = Math.sin(a), o = pos.length / 3;
-    pos.push(cx * r - cz * w, 0, cz * r + cx * w, cx * r + cz * w, 0, cz * r - cx * w, cx * (r + 0.12), 0.75 + 0.25 * ((b * 7) % 5) / 4 * 1.0, cz * (r + 0.12)); idx.push(o, o + 1, o + 2); }
+  const N = 21000, W = 42, pos = [], uvs = [], idx = [];
+  for (let k = 0; k < 2; k++) { const a = k * 1.62 + 0.3, cx = Math.cos(a) * 0.5, cz = Math.sin(a) * 0.5, o = pos.length / 3;
+    for (const [s, y] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) { pos.push(cx * s + (y ? Math.sin(a) * 0.10 : 0), y, cz * s - (y ? Math.cos(a) * 0.10 : 0)); uvs.push((s + 1) / 2, y); } idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
   const g = new THREE.InstancedBufferGeometry(); g.instanceCount = N;
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
-  const s = new Float32Array(N * 4); for (let i = 0; i < N * 4; i++) s[i] = rand(); g.setAttribute('aS', new THREE.InstancedBufferAttribute(s, 4));
-  U.uLand.value = LANDTEX;
-  const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: Object.assign({ uC: { value: new THREE.Vector2() }, uW: { value: 42 }, uShow: { value: 1 }, uAmb: { value: new THREE.Vector3(0.34, 0.42, 0.52) } }, U),
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx);
+  const s = new Float32Array(N * 4); let sd = 4242; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647; for (let i = 0; i < N * 4; i++) s[i] = rnd(); g.setAttribute('aS', new THREE.InstancedBufferAttribute(s, 4));
+  const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, uniforms: Object.assign({ uC: { value: new THREE.Vector2() }, uShow: { value: 1 }, uAmb: { value: new THREE.Vector3() }, tT: { value: null } }, U),
     vertexShader: `${GLSL_FOG}
-      uniform float uWind; uniform vec3 uAmb; uniform sampler2D uLand; uniform vec2 uC; uniform float uW, uShow; attribute vec4 aS; varying vec3 vCol; varying vec3 vWPos;
+      uniform float uWind, uShow; uniform vec3 uAmb, uShBox; uniform sampler2D uLand, uGBake, uGAO; uniform vec2 uC; attribute vec4 aS; varying vec3 vCol; varying vec3 vWPos; varying vec2 vU;
       void main(){
-        vec2 xz = uC + (fract(aS.xy - uC / uW + 0.5) - 0.5) * uW;
-        // ---- same field pattern as the ground shader ----
-        vec2 wq = xz + (vec2(lt_noise(xz*0.04 + 1.7), lt_noise(xz*0.04 - 3.1)) - 0.5) * 3.0;
-        float PS = 24.0, prow = floor(wq.y / PS), poff = lt_hash(vec2(prow, 1.7)) * PS;
-        vec2 pid = vec2(floor((wq.x + poff) / PS), prow), pl = vec2(fract((wq.x + poff) / PS), fract(wq.y / PS)) * PS;
-        float pEdge = min(min(pl.x, PS - pl.x), min(pl.y, PS - pl.y)), ang = (lt_hash(pid + 2.3) - 0.5) * 1.4 + 0.35;
-        vec2 dir = vec2(cos(ang), sin(ang)), per = vec2(-dir.y, dir.x); float sw = 1.6 + 2.6 * lt_hash(pid + 5.1);
-        float sA = dot(wq, per) / sw, sid = floor(sA), sl = 7.0 + 9.0 * lt_hash(vec2(sid, pid.x + pid.y * 13.0));
-        float sL = dot(wq, dir) / sl + lt_hash(vec2(sid, pid.y)) * 3.0; vec2 fidv = vec2(sid + pid.x * 31.0, floor(sL) + pid.y * 17.0);
-        float mead = step(lt_hash(pid + 9.9), 0.28), h1 = mix(lt_hash(fidv + 0.37), 0.75, mead);
-        float ed = mix(min(min(min(fract(sA), 1.0 - fract(sA)) * sw, min(fract(sL), 1.0 - fract(sL)) * sl), pEdge), pEdge, mead);
-        vec4 L = texture2D(uLand, (xz + vec2(200.0, 220.0)) / vec2(400.0, 440.0));
-        bool field = L.y > 0.4 && ed > 0.10; float hgt; vec3 c;
-        if (!field) { hgt = 0.26; c = vec3(0.105, 0.150, 0.045); float pat = lt_noise(xz * 0.35 + 11.0); if (aS.z > 1.0 - 0.45 * pat) { c = vec3(0.28, 0.215, 0.10); hgt = 0.36; } c *= 0.8 + 0.45 * lt_noise(xz * 0.9); }
-        else if (h1 < 0.18) { hgt = 0.0; c = vec3(0.0); }
-        else if (h1 < 0.36) { hgt = 0.20; c = vec3(0.44, 0.33, 0.15); }
-        else if (h1 < 0.58) { hgt = 0.17; c = vec3(0.10, 0.19, 0.045); }
-        else if (h1 < 0.85) { hgt = aS.z > 0.6 ? 0.24 : 0.12; c = vec3(0.14, 0.185, 0.065); }
-        else { hgt = 0.42; c = vec3(0.27, 0.21, 0.10); }
-        if (field && h1 < 0.58) { float al = dot(wq, dir), t = (floor(al * 4.77 + 0.5) / 4.77 - al); xz += dir * t * 0.9; }   // sow in rows
-        hgt *= (0.65 + 0.7 * aS.w) * (1.0 - smoothstep(0.35, 0.6, L.z)) * smoothstep(0.32, 0.55, L.w);
-        float d = distance(cameraPosition.xz, xz), e = length(xz - uC) / (uW * 0.5); hgt *= (1.0 - smoothstep(0.72, 0.98, e)) * uShow;
-        float a = aS.w * 6.283; vec3 p = position; p.xz = mat2(cos(a), sin(a), -sin(a), cos(a)) * p.xz;
-        float wv = (sin(uTime*1.9 + xz.x*0.7 + xz.y*0.4) + 0.5*sin(uTime*3.7 + xz.x*1.9)) * uWind * 0.09;
-        vec3 w = vec3(xz.x + p.x + wv * p.y * hgt * 3.0, texture2D(uLand, (xz + vec2(200.0, 220.0)) / vec2(400.0, 440.0)).r + p.y * hgt - 0.02, xz.y + p.z);
-        if (hgt < 0.02) w = vec3(0.0, -99.0, 0.0);
-        vWPos = w; vec3 V = normalize(w - cameraPosition); float back = pow(max(dot(V, uSunDir), 0.0), 3.0);
-        vCol = c * (0.75 + 0.5 * aS.z) * mix(0.35, 1.15, position.y) * (uSunCol * (0.42 + 0.7 * back * position.y) + uAmb);
+        const float W = ${W.toFixed(1)}; vec2 xz = uC + (fract(aS.xy - uC / W + 0.5) - 0.5) * W, guv = (xz + vec2(200.0, 220.0)) / vec2(400.0, 440.0);
+        vec4 L = texture2D(uLand, guv), B = textureLod(uGBake, guv, 0.0), A = textureLod(uGAO, guv, 0.0); vec3 c = B.rgb * B.rgb;
+        float clump = lt_noise(xz * 0.7 + 11.0), dry = step(0.80, aS.z * 0.6 + clump * 0.5), hgt = B.a * (0.40 + 0.55 * aS.w) * (0.45 + 1.0 * clump) * 0.62;
+        hgt *= smoothstep(0.40, 0.62, L.w) * uShow * (1.0 - smoothstep(0.70, 0.97, length(xz - uC) / (W * 0.5)));
+        float a = aS.w * 97.0; vec3 p = position; p.xz = mat2(cos(a), sin(a), -sin(a), cos(a)) * p.xz * (0.24 + 0.30 * aS.z) * (0.6 + hgt * 1.6);
+        float wv = (sin(uTime * 1.7 + xz.x * 0.55 + xz.y * 0.35) + 0.4 * sin(uTime * 3.9 + xz.x * 2.1 + aS.x * 5.0)) * uWind * 0.20 * hgt;
+        vec3 w = vec3(xz.x + p.x + wv * p.y, L.r + p.y * hgt * 1.25 - 0.015, xz.y + p.z + wv * 0.5 * p.y); if (hgt < 0.035) w = vec3(0.0, -99.0, 0.0);
+        vWPos = w; vU = vec2((uv.x * 0.97 + 0.015 + floor(aS.x * 2.0) + dry * 2.0) * 0.25, 1.0 - uv.y * 0.93 - 0.01); vec3 V = normalize(w - cameraPosition); float back = pow(max(dot(V, uSunDir), 0.0), 3.0);
+        c = mix(c, vec3(0.215, 0.170, 0.088), dry * 0.55) * (0.85 + 0.45 * aS.z); float sh = A.r * mix(0.45, 1.0, A.b);
+        vCol = c * mix(0.42, 1.18, uv.y) * (uSunCol * (0.40 + 0.28 * uSunDir.y + 0.75 * back * uv.y) * sh + uAmb * (0.5 + 0.5 * A.r)) * 1.9;
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
     fragmentShader: `${GLSL_FOG}
-      varying vec3 vCol; varying vec3 vWPos; void main(){ gl_FragColor = vec4(applyFog(vCol * cloudShade(vWPos), vWPos), 1.0); }` });
+      uniform sampler2D tT; varying vec3 vCol; varying vec3 vWPos; varying vec2 vU;
+      void main(){ vec4 t = texture2D(tT, vU); vec2 tp = vU * vec2(1024.0, 256.0); float ml = 0.5 * log2(max(max(dot(dFdx(tp), dFdx(tp)), dot(dFdy(tp), dFdy(tp))), 1.0)); t.a *= 1.0 + 0.35 * ml; if (t.a < 0.25) discard;
+        gl_FragColor = vec4(applyFog(vCol * t.rgb * t.rgb * 4.0 * cloudShade(vWPos), vWPos), clamp((t.a - 0.45) / max(fwidth(t.a), 0.02) + 0.5, 0.0, 1.0)); }` });
+  (async () => { const img = await createImageBitmap(await (await fetch('./assets/tex/tufts.webp')).blob(), { premultiplyAlpha: 'none' }), t = new THREE.Texture(img); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; mat.uniforms.tT.value = t; })();
   const m = new THREE.Mesh(g, mat); m.frustumCulled = false; scene.add(m); return m;
 })();
 function tickGrass() {      // only drawn when the camera is low enough to see plants
-  grass.visible = cam.dist < 60 && !window.__noGrass; const cx = camera.position.x, cz = camera.position.z, k = 0.45;
-  grass.material.uniforms.uShow.value = 1 - smooth(44, 58, cam.dist);      // sinks into the ground when you zoom out
-  grass.material.uniforms.uC.value.set(mix(cam.tx, cx, k), mix(cam.tz, cz, k));
+  const gu = grass.material.uniforms, k = 0.45; grass.visible = cam.dist < 58 && !window.__noGrass; gu.uShow.value = 1 - smooth(40, 56, cam.dist);
+  gu.uC.value.set(mix(cam.tx, camera.position.x, k), mix(cam.tz, camera.position.z, k)); gu.uAmb.value.set(...cur.hemiSky).multiplyScalar(cur.hemiI * 0.30);
+  U.uShBox.value.set(sun.target.position.x, sun.target.position.z, sun.shadow.camera.right);
 }
 
 const smoke = (() => {
@@ -2236,7 +2225,7 @@ const LOOKS = {
     hemiSky: [0.46, 0.60, 0.86], hemiGnd: [0.42, 0.35, 0.22], hemiI: 1.55,
     fogCol: [0.60, 0.70, 0.84], fogDens: 0.0003, hA: 0.0003, hB: 2.2, hH: 0.5, patchy: 0.4, mist: 0,
     zenith: [0.10, 0.25, 0.58], horizon: [0.40, 0.56, 0.80], shadowR: 2,
-    exposure: 1.35, sat: 1.24, contrast: 1.0, vig: 0.20, bloom: 0.16, bloomThr: 0.9, tilt: 0, soft: 0, paint: 0, grain: 0.006,
+    exposure: 1.85, sat: 1.30, contrast: 1.15, vig: 0.16, bloom: 0.16, bloomThr: 0.9, tilt: 0, soft: 0, paint: 0, grain: 0.006,
     lift: [0.006, 0.010, 0.020], gain: [1.03, 1.0, 0.95], wind: 0.8,
     sandy: 1, fov: 35, distMul: 1.45, pitchMax: 1.11,
   },
@@ -11829,24 +11818,26 @@ function buildModelGeo(type, side) {
   return { hull, turret, tX, tY };
 }
 // dug-in earth berm, shared geometry
-const bermGeo = (() => {
-  const A = 44, B = 9, pos = [], col = [], idx = [], fresh = new THREE.Color(0x5f4831), dark = new THREE.Color(0x3b2c1f), turf = new THREE.Color(0x55652e), c = new THREE.Color();
-  for (let i = 0; i <= A; i++) { const a = -Math.PI + i / A * 2 * Math.PI, open = 1 - smooth(2.45, 2.95, Math.abs(a)), front = 0.62 + 0.38 * Math.cos(a), lump = vnoise(a * 2.6 + 20, 3) - 0.5;
-    for (let j = 0; j <= B; j++) { const t = j / B, n = vnoise(a * 5 + 40, t * 4) - 0.5, r = 1.42 + t * (1.0 + 0.45 * lump) + n * 0.10;
-      const h = (t < 0.34 ? smooth(0, 0.34, t) : 1 - smooth(0.34, 1, t)) * (0.50 * front + 0.15) * (1 - 0.55 * Math.exp(-a * a * 22)) * (1 + lump * 0.7) * open + n * 0.12 * open * Math.sin(Math.PI * t);
-      pos.push(Math.cos(a) * r * 1.28, h - 0.13, Math.sin(a) * r * 0.98);
-      c.copy(fresh).lerp(dark, Math.min(1, Math.max(0, 0.45 - t + n * 0.9))).lerp(turf, smooth(0.72, 1, t + n * 0.35) * 0.75); col.push(c.r, c.g, c.b); } }
-  for (let i = 0; i < A; i++) for (let j = 0; j < B; j++) { const k = i * (B + 1) + j; idx.push(k, k + 1, k + B + 1, k + 1, k + B + 2, k + B + 1); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-  if (g.attributes.normal.getY(Math.floor(A / 2) * (B + 1) + 3) < 0) { for (let i = 0; i < idx.length; i += 3) { const q = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = q; } g.setIndex(idx); g.computeVertexNormals(); }
+const bermGeo = (() => {      // a fighting position scraped by a dozer: spoil banked in front and at the sides, bare trodden earth inside, open at the back. Colour: r height in the bank, g turf, b hollow; a fades the rim into the field
+  const A = 40, rows = [0.0, 0.62, 1.12, 1.30, 1.46, 1.64, 1.86, 2.12, 2.42], prof = [0, 0, 0.02, 0.34, 0.86, 1.0, 0.66, 0.24, 0.0], pos = [], col = [], idx = [];
+  for (let i = 0; i <= A; i++) { const a = -Math.PI + i / A * 2 * Math.PI, side = 1 - smooth(1.55, 2.35, Math.abs(a)), lump = vnoise(a * 2.4 + 20, 3) - 0.5, lip = 1 - 0.5 * Math.exp(-a * a * 16);
+    rows.forEach((r0, j) => { const n = vnoise(Math.cos(a) * 3 + 40 + j, Math.sin(a) * 3 + 11) - 0.5, r = r0 * (1 + (j > 3 ? 0.16 * lump + 0.10 * n : 0.05 * n)), h = prof[j] * (0.30 + 0.13 * lump + 0.12 * n) * side * lip;
+      pos.push(Math.cos(a) * r * 1.30, h - (j < 3 ? 0.005 : 0) , Math.sin(a) * r * 0.98);
+      col.push(prof[j] * side, j < 3 ? 0 : smooth(1.55, 2.2, r0) * 0.75 + 0.5 * n, j < 3 ? 1 : 0, j === 8 ? 0 : j === 7 ? 0.35 + 0.5 * side : j < 3 ? (0.55 + 0.4 * side) : 0.25 + 0.75 * side); }); }
+  const B = rows.length; for (let i = 0; i < A; i++) for (let j = 0; j < B - 1; j++) { const k = i * B + j; idx.push(k, k + B, k + 1, k + 1, k + B, k + B + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx); g.computeVertexNormals();
+  if (g.attributes.normal.getY(Math.floor(A / 2) * B + 6) < 0) { for (let i = 0; i < idx.length; i += 3) { const q = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = q; } g.setIndex(idx); g.computeVertexNormals(); }
   return g; })();
-const bermMat = (() => { const m = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), { berm: true }), prev = m.onBeforeCompile;
-  m.onBeforeCompile = (sh, rr) => { prev(sh, rr); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform mediump sampler2DArray uGTex; vec4 bSoil(vec2 p){ return texture(uGTex, vec3(p, 1.0)); }').replace('#include <color_fragment>', `#include <color_fragment>
-    vec2 bp = vWPos.xz * 0.62 + vWPos.y * vec2(0.45, 0.31); vec4 bs = bSoil(bp), bl = bSoil(bp * 0.31 + 3.0);
-    float turf = smoothstep(0.02, 0.10, diffuseColor.g - diffuseColor.r); vec3 soil = vec3(0.105, 0.075, 0.048) * (0.45 + 1.1 * dot(diffuseColor.rgb, vec3(4.0)));
-    diffuseColor.rgb = mix(soil, vec3(0.095, 0.120, 0.045), turf) * bs.rgb * 2.0 * mix(vec3(1.0), bl.rgb * 2.0, 0.6);`)
-    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-    { vec2 e = vec2(0.012, 0.0); vec2 bg = vec2(bSoil(bp + e).a - bs.a, bSoil(bp + e.yx).a - bs.a) * 3.2; normal = normalize(normal - (viewMatrix * vec4(bg.x, 0.0, bg.y, 0.0)).xyz); }`); };
+
+const bermMat = (() => { const m = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, alphaToCoverage: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { berm: true }), prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, rr) => { prev(sh, rr); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform mediump sampler2DArray uGTex; uniform sampler2D uGBake, uGAO; vec3 bmpG;').replace('#include <color_fragment>', `
+    { vec3 k = vColor.rgb; float edge = vColor.a; vec3 gn = abs(normalize(cross(dFdx(vWPos), dFdy(vWPos)))); vec2 pu = vWPos.xz * 0.55, ps = vec2(vWPos.x * 0.7 + vWPos.z * 0.7, vWPos.y) * 0.55; float wy = smoothstep(0.35, 0.75, gn.y);
+      vec4 s = mix(texture(uGTex, vec3(ps, 1.0)), texture(uGTex, vec3(pu, 1.0)), wy), t = texture(uGTex, vec3(pu * 1.3, 0.0)); vec2 gu = (vWPos.xz + vec2(200.0, 220.0)) / vec2(400.0, 440.0); vec3 fld = texture2D(uGBake, gu).rgb; fld *= fld;
+      float turf = smoothstep(0.42, 0.62, k.g + (t.a - 0.5) * 0.7), n = lt_noise(vWPos.xz * 1.7);
+      vec3 soil = mix(vec3(0.150, 0.106, 0.070), vec3(0.092, 0.064, 0.043), k.b * 0.75 + (n - 0.5) * 0.5) * mix(vec3(1.0), s.rgb * 2.0, 0.75) * (0.7 + 0.6 * s.a);
+      diffuseColor.rgb = mix(soil, fld * mix(vec3(1.0), t.rgb * 2.0, 0.5) * vec3(0.92, 0.88, 0.80), turf) * mix(0.55, 1.0, texture2D(uGAO, gu).r) * (1.0 - 0.3 * uRainy); diffuseColor.a = smoothstep(0.18, 0.62, edge + (s.a - 0.5) * 0.7 + (n - 0.5) * 0.25);
+      float e = 0.006; bmpG = vec3(texture(uGTex, vec3(pu + vec2(e, 0.0), 1.0)).a - texture(uGTex, vec3(pu, 1.0)).a, 0.0, texture(uGTex, vec3(pu + vec2(0.0, e), 1.0)).a - texture(uGTex, vec3(pu, 1.0)).a) * 3.4 * (1.0 - turf * 0.5); }`)
+    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal - (viewMatrix * vec4(clamp(bmpG, -0.7, 0.7), 0.0)).xyz);').replace('uniform mediump sampler2DArray uGTex;', 'uniform mediump sampler2DArray uGTex; uniform float uRainy;'); };
   return m; })();
 
 /* ---- badges: short name, side colour, health pips and status marks ---- */
@@ -11965,12 +11956,12 @@ function placeVis(v) {
 /* one bank of earth per dug-in vehicle, joined into a single shape */
 function digBerms(v) {
   const key = v.mem.map((m) => m.ox.toFixed(1) + m.oz.toFixed(1) + m.yaw.toFixed(1)).join() + v.x + v.z; if (v.bermKey === key) return; v.bermKey = key;
-  const S0 = 0.86, src = bermGeo.attributes, N = src.position.count, P = new Float32Array(v.mem.length * N * 3), C = new Float32Array(v.mem.length * N * 3), idx = [], ix = bermGeo.index.array;
+  const S0 = v.u.ty.foot ? 0.52 : 0.90, src = bermGeo.attributes, N = src.position.count, P = new Float32Array(v.mem.length * N * 3), C = new Float32Array(v.mem.length * N * 4), idx = [], ix = bermGeo.index.array;
   v.mem.forEach((m, q) => { const c = Math.cos(m.yaw), s = Math.sin(m.yaw);
     for (let i = 0; i < N; i++) { const x = src.position.getX(i) * S0, z = src.position.getZ(i) * S0, wx = v.x + m.ox + x * c - z * s, wz = v.z + m.oz + x * s + z * c, o = (q * N + i) * 3;
-      P[o] = wx; P[o + 1] = standY(wx, wz) + 0.03 + src.position.getY(i) * S0; P[o + 2] = wz; C[o] = src.color.getX(i); C[o + 1] = src.color.getY(i); C[o + 2] = src.color.getZ(i); }
+      P[o] = wx; P[o + 1] = standY(wx, wz) + 0.03 + src.position.getY(i) * S0; P[o + 2] = wz; C.set([src.color.getX(i), src.color.getY(i), src.color.getZ(i), src.color.getW(i)], (q * N + i) * 4); }
     for (const k of ix) idx.push(q * N + k); });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 4)); g.setIndex(idx); g.computeVertexNormals();
   v.berm.geometry.dispose(); v.berm.geometry = g;
 }
 /* one vehicle is knocked out: it leaves the platoon and burns where it stands */
@@ -13255,7 +13246,7 @@ const MISSION_LOOK = {
 function missionLook(id) {
   const k = { ...LOOK_BASE, cloud: 0.46, cover: 0, rain: 0, dusk: 0, ...(MISSION_LOOK[id] || {}) };
   Object.assign(cur, JSON.parse(JSON.stringify(k)));
-  U.uCloud.value = k.cloud; U.uCover.value = k.cover; U.uDusk.value = k.dusk; U.uRainy.value = k.rain; post.uniforms.uRain.value = k.rain;
+  U.uCloud.value = k.cloud; U.uCover.value = k.cover; U.uDusk.value = k.dusk; U.uRainy.value = k.rain; post.uniforms.uRain.value = k.rain; bakeGround();
 }
 /* Farm props from neon/props.js: hay bales on the fields, telegraph poles and wires along the main road, pasture fences,
    hunting stands at the wood edge, carts, troughs and wayside shrines. One draw call per kind, placed the same way every time. */
