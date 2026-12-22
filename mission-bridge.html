@@ -9101,7 +9101,7 @@ const NEON_MISSIONS = [
 
 return { NEON_MISSIONS };
 })().NEON_MISSIONS;
-const NEON_HUD_CSS = "/* ============================================================\n   Neon Job 2: 1985 Military Field-Map HUD Stylesheet\n   Drop-in replacement for hudCss in tools/build_bridge_page_units.js.\n   Theme: Cold War 1985 Bavarian field-map paper, olive drab & khaki,\n          high-contrast sunlight readability, 44pt+ iPhone tap targets.\n   ============================================================ */\n\n:root {\n  --af-paper: #efe8d4;\n  --af-paper-hi: #f7f2e4;\n  --af-khaki: #d7cca8;\n  --af-olive: #3a462c;\n  --af-olive-dk: #242c1b;\n  --af-olive-lt: #556442;\n  --af-ink: #181d14;\n  --af-ink-dim: #464e3c;\n  --af-accent: #b84a1f;       /* 1985 grease-pencil / battle-map red-ochre */\n  --af-accent-ink: #faf6ea;\n  --af-brass: #b88c2e;\n  --af-us: #1f5f99;\n  --af-su: #a83228;\n  --af-ok: #2c6e38;\n  --af-warn: #9c6b12;\n  --af-bad: #a62820;\n  --af-edge: #3a422f;\n  --af-shadow: 0 3px 10px rgba(18, 22, 14, 0.38);\n\n  /* Compatibility aliases for existing game variables */\n  --panel: rgba(239, 232, 212, 0.96);\n  --panel-edge: #3a422f;\n  --ink: #181d14;\n  --ink-dim: #464e3c;\n  --accent: #3a462c;\n  --accent-ink: #f7f2e4;\n}\n\n/* Stencil-inspired military heading treatment (system fonts, zero external downloads) */\n.af-stencil,\n#gTurn,\n#gBanner,\n#gModal h2,\n#gModal .mis span,\n.objTag {\n  font-family: \"Arial Black\", \"Impact\", \"SF Pro Display\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  letter-spacing: 0.06em;\n  text-transform: uppercase;\n}\n\n#title, #note, .tag, #hint, .views { display: none !important; }\n\n/* ---- Top-left turn counter ---- */\n#gTurn {\n  position: fixed;\n  left: 12px;\n  top: calc(env(safe-area-inset-top, 0px) + 10px);\n  background: var(--af-paper);\n  color: var(--af-ink);\n  border: 2px solid var(--af-olive-dk);\n  border-left: 6px solid var(--af-olive);\n  border-radius: 4px;\n  padding: 6px 11px;\n  font-weight: 800;\n  font-size: 13px;\n  line-height: 1.2;\n  box-shadow: var(--af-shadow);\n  pointer-events: none;\n}\n#gTurn small {\n  display: block;\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif;\n  text-transform: none;\n  letter-spacing: 0.01em;\n  font-weight: 600;\n  font-size: 11px;\n  color: var(--af-ink-dim);\n  margin-top: 2px;\n}\n\n/* ---- Top-right objectives stack ---- */\n#gObj {\n  position: fixed;\n  right: 12px;\n  top: calc(env(safe-area-inset-top, 0px) + 10px);\n  display: flex;\n  flex-direction: column;\n  gap: 5px;\n  pointer-events: none;\n  align-items: flex-end;\n}\n#gObj div {\n  background: var(--af-paper);\n  color: var(--af-ink);\n  border: 1.5px solid var(--af-edge);\n  border-radius: 4px;\n  padding: 4px 9px;\n  font-size: 12px;\n  font-weight: 700;\n  box-shadow: 0 2px 6px rgba(18, 22, 14, 0.28);\n}\n#gObj i {\n  display: inline-block;\n  width: 9px;\n  height: 9px;\n  border-radius: 2px;\n  margin-right: 6px;\n  border: 1px solid var(--af-ink);\n  vertical-align: -1px;\n}\n\n#stats {\n  top: calc(env(safe-area-inset-top, 0px) + 60px) !important;\n  left: 12px;\n  right: auto !important;\n  text-align: left !important;\n  opacity: 0.72;\n}\n\n/* ---- Bottom control buttons (48px tap targets, safe-area aware) ---- */\n#gEnd {\n  position: fixed;\n  right: 12px;\n  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);\n  min-height: 48px;\n  min-width: 112px;\n  padding: 0 18px;\n  border-radius: 6px;\n  border: 2px solid var(--af-olive-dk);\n  background: var(--af-accent);\n  color: var(--af-accent-ink);\n  font: 800 14px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  letter-spacing: 0.05em;\n  text-transform: uppercase;\n  box-shadow: var(--af-shadow);\n  cursor: pointer;\n}\n#gEnd:disabled { opacity: 0.45; }\n\n#gUndo, #gCine, #gSnd, #gFast {\n  position: fixed;\n  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);\n  min-height: 48px;\n  padding: 0 14px;\n  border-radius: 6px;\n  border: 2px solid var(--af-edge);\n  background: var(--af-paper);\n  color: var(--af-ink);\n  font: 700 13px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  box-shadow: var(--af-shadow);\n  cursor: pointer;\n}\n#gCine { left: 12px; }\n#gUndo { left: 50%; transform: translateX(-50%); display: none; }\n#gFast { left: 12px; display: none; }\n#gFast.on, #gCine.on, #gSnd.on {\n  background: var(--af-olive);\n  color: var(--af-paper-hi);\n  border-color: var(--af-olive-dk);\n}\n\n/* ---- Selected unit card ---- */\n#gCard {\n  position: fixed;\n  left: 12px;\n  right: 12px;\n  bottom: calc(env(safe-area-inset-bottom, 0px) + 70px);\n  background: var(--af-paper);\n  color: var(--af-ink);\n  border: 2px solid var(--af-olive-dk);\n  border-top: 5px solid var(--af-olive);\n  border-radius: 6px;\n  padding: 10px 12px 12px;\n  box-shadow: var(--af-shadow);\n  display: none;\n}\n#gCard .hd {\n  font-size: 15px;\n  font-weight: 800;\n  color: var(--af-ink);\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n}\n#gCard .hd span {\n  font-weight: 600;\n  color: var(--af-ink-dim);\n  font-size: 12px;\n}\n#gCard .l2 {\n  font-size: 12px;\n  color: var(--af-ink-dim);\n  margin-top: 5px;\n  min-height: 18px;\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 5px;\n}\n#gCard .l3 {\n  font-size: 13px;\n  font-weight: 700;\n  margin-top: 6px;\n  color: var(--af-olive-dk);\n  background: var(--af-khaki);\n  border-left: 3px solid var(--af-brass);\n  padding: 4px 8px;\n  border-radius: 2px;\n  min-height: 20px;\n}\n\n/* Stage 2 status badges & ammo pips inside .l2 */\n.af-tag {\n  display: inline-flex;\n  align-items: center;\n  gap: 4px;\n  padding: 2px 7px;\n  border-radius: 3px;\n  font-size: 11px;\n  font-weight: 800;\n  letter-spacing: 0.03em;\n  text-transform: uppercase;\n  border: 1px solid rgba(24, 29, 20, 0.35);\n}\n.af-tag.steady  { background: #cfe6cf; color: #194d22; }\n.af-tag.shaken  { background: #f3dfad; color: #6e4804; }\n.af-tag.broken  { background: #f3c4be; color: #7a1812; }\n.af-tag.supply  { background: #d6e4c8; color: #24401a; }\n.af-tag.nosup   { background: #f0cbc0; color: #7d2214; }\n.af-tag.cmd     { background: #cfe0f2; color: #163f66; }\n\n.af-pips {\n  display: inline-flex;\n  align-items: center;\n  gap: 3px;\n  padding: 2px 6px;\n  background: var(--af-olive-dk);\n  border-radius: 3px;\n  color: var(--af-paper-hi);\n  font-size: 10px;\n  font-weight: 700;\n}\n.af-pips i {\n  display: inline-block;\n  width: 6px;\n  height: 10px;\n  border-radius: 1px;\n  background: #4e5645;\n}\n.af-pips i.on { background: #e8be4a; }\n\n/* Command buttons (46px >= 44pt) */\n#gCard .cmds {\n  display: grid;\n  grid-template-columns: repeat(4, 1fr);\n  gap: 6px;\n  margin-top: 8px;\n}\n#gCard button {\n  min-height: 46px;\n  border-radius: 5px;\n  border: 1.5px solid var(--af-edge);\n  background: var(--af-paper-hi);\n  color: var(--af-ink);\n  font: 700 13px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  cursor: pointer;\n}\n#gCard button.on {\n  background: var(--af-olive);\n  color: var(--af-paper-hi);\n  border-color: var(--af-olive-dk);\n}\n#gCard button:disabled { opacity: 0.38; }\n\n#gCard .ammo {\n  display: none;\n  grid-template-columns: 1fr 1fr;\n  gap: 6px;\n  margin-top: 6px;\n}\n#gCard .ammo button {\n  min-height: 44px;\n  font-size: 13px;\n}\n\n/* ---- Center battle banner ---- */\n#gBanner {\n  position: fixed;\n  left: 50%;\n  top: 34%;\n  transform: translate(-50%, -50%);\n  background: var(--af-olive-dk);\n  color: var(--af-paper-hi);\n  border: 2px solid var(--af-brass);\n  border-radius: 4px;\n  padding: 12px 22px;\n  font-weight: 900;\n  font-size: 19px;\n  pointer-events: none;\n  opacity: 0;\n  transition: opacity 0.35s;\n  text-align: center;\n  max-width: 84vw;\n  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);\n}\n#gBanner small {\n  display: block;\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif;\n  text-transform: none;\n  letter-spacing: 0.01em;\n  font-weight: 600;\n  font-size: 12px;\n  color: #ddd4b8;\n  margin-top: 4px;\n}\n\n/* ---- Modal (Mission menu, Briefing, End screen) ---- */\n#gModal {\n  position: fixed;\n  inset: 0;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  background: rgba(20, 24, 16, 0.62);\n  padding: calc(env(safe-area-inset-top, 0px) + 14px) 14px calc(env(safe-area-inset-bottom, 0px) + 14px);\n  z-index: 50;\n}\n#gModal .box {\n  width: 100%;\n  max-width: 390px;\n  max-height: 92vh;\n  overflow: auto;\n  background: var(--af-paper);\n  color: var(--af-ink);\n  border: 2.5px solid var(--af-olive-dk);\n  border-top: 8px solid var(--af-olive);\n  border-radius: 6px;\n  padding: 16px 16px 14px;\n  box-shadow: 0 10px 30px rgba(10, 14, 8, 0.55);\n}\n#gModal h2 {\n  margin: 0 0 6px;\n  font-size: 19px;\n  color: var(--af-olive-dk);\n  border-bottom: 2px solid var(--af-khaki);\n  padding-bottom: 6px;\n}\n#gModal p {\n  margin: 8px 0;\n  font-size: 14px;\n  line-height: 1.45;\n  color: var(--af-ink);\n}\n#gModal table {\n  width: 100%;\n  font-size: 14px;\n  margin: 10px 0;\n  border-collapse: collapse;\n}\n#gModal td {\n  padding: 5px 2px;\n  border-bottom: 1px dashed var(--af-khaki);\n}\n#gModal td:last-child {\n  text-align: right;\n  font-weight: 800;\n}\n\n#gModal .go {\n  width: 100%;\n  min-height: 48px;\n  margin-top: 10px;\n  border-radius: 5px;\n  border: 2px solid var(--af-olive-dk);\n  background: var(--af-olive);\n  color: var(--af-paper-hi);\n  font: 800 15px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  letter-spacing: 0.05em;\n  text-transform: uppercase;\n  cursor: pointer;\n}\n#gModal .alt {\n  background: var(--af-khaki);\n  color: var(--af-ink);\n  border-color: var(--af-edge);\n}\n\n#gModal .mis {\n  display: block;\n  width: 100%;\n  min-height: 54px;\n  text-align: left;\n  margin: 8px 0 0;\n  padding: 10px 12px;\n  border-radius: 5px;\n  border: 1.5px solid var(--af-edge);\n  background: var(--af-paper-hi);\n  color: var(--af-ink);\n  font-family: inherit;\n  cursor: pointer;\n}\n#gModal .mis b { font-size: 15px; }\n#gModal .mis span {\n  float: right;\n  font-size: 11px;\n  font-weight: 800;\n  padding: 2px 6px;\n  border-radius: 3px;\n  background: var(--af-khaki);\n  color: var(--af-olive-dk);\n}\n#gModal .mis small {\n  display: block;\n  color: var(--af-ink-dim);\n  font-size: 12px;\n  margin-top: 4px;\n  line-height: 1.35;\n}\n#gModal .mis.on {\n  border: 2px solid var(--af-accent);\n  background: #f9f0dc;\n}\n#gModal .mis.on span {\n  background: var(--af-accent);\n  color: var(--af-accent-ink);\n}\n\n#gModal .seg {\n  display: grid;\n  grid-template-columns: repeat(3, 1fr);\n  gap: 6px;\n  margin-top: 10px;\n}\n#gModal .seg button {\n  min-height: 44px;\n  border-radius: 5px;\n  border: 1.5px solid var(--af-edge);\n  background: var(--af-paper-hi);\n  color: var(--af-ink);\n  font: 700 13px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  cursor: pointer;\n}\n#gModal .seg button.on {\n  background: var(--af-olive);\n  color: var(--af-paper-hi);\n  border-color: var(--af-olive-dk);\n}\n\n/* ---- Map objective tags ---- */\n.objTag {\n  position: fixed;\n  left: 0;\n  top: 0;\n  pointer-events: none;\n  font-weight: 800;\n  font-size: 11px;\n  line-height: 1;\n  padding: 5px 8px;\n  border-radius: 3px;\n  border: 1.5px solid var(--af-ink);\n  color: var(--af-paper-hi);\n  background: var(--af-us);\n  white-space: nowrap;\n  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.42);\n}\n";
+const NEON_HUD_CSS = "/* ============================================================\n   Neon Job 2: 1985 Military Field-Map HUD Stylesheet\n   Drop-in replacement for hudCss in tools/build_bridge_page_units.js.\n   Theme: Cold War 1985 Bavarian field-map paper, olive drab & khaki,\n          high-contrast sunlight readability, 44pt+ iPhone tap targets.\n   ============================================================ */\n\n:root {\n  --af-paper: #efe8d4;\n  --af-paper-hi: #f7f2e4;\n  --af-khaki: #d7cca8;\n  --af-olive: #3a462c;\n  --af-olive-dk: #242c1b;\n  --af-olive-lt: #556442;\n  --af-ink: #181d14;\n  --af-ink-dim: #464e3c;\n  --af-accent: #b84a1f;       /* 1985 grease-pencil / battle-map red-ochre */\n  --af-accent-ink: #faf6ea;\n  --af-brass: #b88c2e;\n  --af-us: #1f5f99;\n  --af-su: #a83228;\n  --af-ok: #2c6e38;\n  --af-warn: #9c6b12;\n  --af-bad: #a62820;\n  --af-edge: #3a422f;\n  --af-shadow: 0 3px 10px rgba(18, 22, 14, 0.38);\n\n  /* Compatibility aliases for existing game variables */\n  --panel: rgba(239, 232, 212, 0.96);\n  --panel-edge: #3a422f;\n  --ink: #181d14;\n  --ink-dim: #464e3c;\n  --accent: #3a462c;\n  --accent-ink: #f7f2e4;\n}\n\n/* Stencil-inspired military heading treatment (system fonts, zero external downloads) */\n.af-stencil,\n#gTurn,\n#gBanner,\n#gModal h2,\n#gModal .mis span,\n.objTag {\n  font-family: \"Arial Black\", \"Impact\", \"SF Pro Display\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  letter-spacing: 0.06em;\n  text-transform: uppercase;\n}\n\n#title, #note, .tag, #hint, .views { display: none !important; }\n\n/* ---- Top-left turn counter ---- */\n#gTurn {\n  position: fixed;\n  left: 12px;\n  top: calc(env(safe-area-inset-top, 0px) + 10px);\n  background: var(--af-paper);\n  color: var(--af-ink);\n  border: 2px solid var(--af-olive-dk);\n  border-left: 6px solid var(--af-olive);\n  border-radius: 4px;\n  padding: 6px 11px;\n  font-weight: 800;\n  font-size: 13px;\n  line-height: 1.2;\n  box-shadow: var(--af-shadow);\n  pointer-events: none;\n}\n#gTurn small {\n  display: block;\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif;\n  text-transform: none;\n  letter-spacing: 0.01em;\n  font-weight: 600;\n  font-size: 11px;\n  color: var(--af-ink-dim);\n  margin-top: 2px;\n}\n\n/* ---- Top-right objectives stack ---- */\n#gObj {\n  position: fixed;\n  right: 12px;\n  top: calc(env(safe-area-inset-top, 0px) + 10px);\n  display: flex;\n  flex-direction: column;\n  gap: 5px;\n  pointer-events: none;\n  align-items: flex-end;\n}\n#gObj div {\n  background: var(--af-paper);\n  color: var(--af-ink);\n  border: 1.5px solid var(--af-edge);\n  border-radius: 4px;\n  padding: 4px 9px;\n  font-size: 12px;\n  font-weight: 700;\n  box-shadow: 0 2px 6px rgba(18, 22, 14, 0.28);\n}\n#gObj i {\n  display: inline-block;\n  width: 9px;\n  height: 9px;\n  border-radius: 2px;\n  margin-right: 6px;\n  border: 1px solid var(--af-ink);\n  vertical-align: -1px;\n}\n\n#stats {\n  top: calc(env(safe-area-inset-top, 0px) + 60px) !important;\n  left: 12px;\n  right: auto !important;\n  text-align: left !important;\n  opacity: 0.72;\n}\n\n/* ---- Bottom control buttons (48px tap targets, safe-area aware) ---- */\n#gEnd {\n  position: fixed;\n  right: 12px;\n  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);\n  min-height: 48px;\n  min-width: 112px;\n  padding: 0 18px;\n  border-radius: 6px;\n  border: 2px solid var(--af-olive-dk);\n  background: var(--af-accent);\n  color: var(--af-accent-ink);\n  font: 800 14px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  letter-spacing: 0.05em;\n  text-transform: uppercase;\n  box-shadow: var(--af-shadow);\n  cursor: pointer;\n}\n#gEnd:disabled { opacity: 0.45; }\n\n#gUndo, #gCine, #gSnd, #gFast {\n  position: fixed;\n  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);\n  min-height: 48px;\n  padding: 0 14px;\n  border-radius: 6px;\n  border: 2px solid var(--af-edge);\n  background: var(--af-paper);\n  color: var(--af-ink);\n  font: 700 13px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  box-shadow: var(--af-shadow);\n  cursor: pointer;\n}\n#gCine { left: 12px; }\n#gUndo { left: 50%; transform: translateX(-50%); display: none; }\n#gFast { left: 12px; display: none; }\n#gFast.on, #gCine.on, #gSnd.on {\n  background: var(--af-olive);\n  color: var(--af-paper-hi);\n  border-color: var(--af-olive-dk);\n}\n\n/* The unit card is styled in tools/build_bridge_page_units.js */\n\n/* ---- Center battle banner ---- */\n#gBanner {\n  position: fixed;\n  left: 50%;\n  top: 34%;\n  transform: translate(-50%, -50%);\n  background: var(--af-olive-dk);\n  color: var(--af-paper-hi);\n  border: 2px solid var(--af-brass);\n  border-radius: 4px;\n  padding: 12px 22px;\n  font-weight: 900;\n  font-size: 19px;\n  pointer-events: none;\n  opacity: 0;\n  transition: opacity 0.35s;\n  text-align: center;\n  max-width: 84vw;\n  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);\n}\n#gBanner small {\n  display: block;\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif;\n  text-transform: none;\n  letter-spacing: 0.01em;\n  font-weight: 600;\n  font-size: 12px;\n  color: #ddd4b8;\n  margin-top: 4px;\n}\n\n/* ---- Modal (Mission menu, Briefing, End screen) ---- */\n#gModal {\n  position: fixed;\n  inset: 0;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  background: rgba(20, 24, 16, 0.62);\n  padding: calc(env(safe-area-inset-top, 0px) + 14px) 14px calc(env(safe-area-inset-bottom, 0px) + 14px);\n  z-index: 50;\n}\n#gModal .box {\n  width: 100%;\n  max-width: 390px;\n  max-height: 92vh;\n  overflow: auto;\n  background: var(--af-paper);\n  color: var(--af-ink);\n  border: 2.5px solid var(--af-olive-dk);\n  border-top: 8px solid var(--af-olive);\n  border-radius: 6px;\n  padding: 16px 16px 14px;\n  box-shadow: 0 10px 30px rgba(10, 14, 8, 0.55);\n}\n#gModal h2 {\n  margin: 0 0 6px;\n  font-size: 19px;\n  color: var(--af-olive-dk);\n  border-bottom: 2px solid var(--af-khaki);\n  padding-bottom: 6px;\n}\n#gModal p {\n  margin: 8px 0;\n  font-size: 14px;\n  line-height: 1.45;\n  color: var(--af-ink);\n}\n#gModal table {\n  width: 100%;\n  font-size: 14px;\n  margin: 10px 0;\n  border-collapse: collapse;\n}\n#gModal td {\n  padding: 5px 2px;\n  border-bottom: 1px dashed var(--af-khaki);\n}\n#gModal td:last-child {\n  text-align: right;\n  font-weight: 800;\n}\n\n#gModal .go {\n  width: 100%;\n  min-height: 48px;\n  margin-top: 10px;\n  border-radius: 5px;\n  border: 2px solid var(--af-olive-dk);\n  background: var(--af-olive);\n  color: var(--af-paper-hi);\n  font: 800 15px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  letter-spacing: 0.05em;\n  text-transform: uppercase;\n  cursor: pointer;\n}\n#gModal .alt {\n  background: var(--af-khaki);\n  color: var(--af-ink);\n  border-color: var(--af-edge);\n}\n\n#gModal .mis {\n  display: block;\n  width: 100%;\n  min-height: 54px;\n  text-align: left;\n  margin: 8px 0 0;\n  padding: 10px 12px;\n  border-radius: 5px;\n  border: 1.5px solid var(--af-edge);\n  background: var(--af-paper-hi);\n  color: var(--af-ink);\n  font-family: inherit;\n  cursor: pointer;\n}\n#gModal .mis b { font-size: 15px; }\n#gModal .mis span {\n  float: right;\n  font-size: 11px;\n  font-weight: 800;\n  padding: 2px 6px;\n  border-radius: 3px;\n  background: var(--af-khaki);\n  color: var(--af-olive-dk);\n}\n#gModal .mis small {\n  display: block;\n  color: var(--af-ink-dim);\n  font-size: 12px;\n  margin-top: 4px;\n  line-height: 1.35;\n}\n#gModal .mis.on {\n  border: 2px solid var(--af-accent);\n  background: #f9f0dc;\n}\n#gModal .mis.on span {\n  background: var(--af-accent);\n  color: var(--af-accent-ink);\n}\n\n#gModal .seg {\n  display: grid;\n  grid-template-columns: repeat(3, 1fr);\n  gap: 6px;\n  margin-top: 10px;\n}\n#gModal .seg button {\n  min-height: 44px;\n  border-radius: 5px;\n  border: 1.5px solid var(--af-edge);\n  background: var(--af-paper-hi);\n  color: var(--af-ink);\n  font: 700 13px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  cursor: pointer;\n}\n#gModal .seg button.on {\n  background: var(--af-olive);\n  color: var(--af-paper-hi);\n  border-color: var(--af-olive-dk);\n}\n\n/* ---- Map objective tags ---- */\n.objTag {\n  position: fixed;\n  left: 0;\n  top: 0;\n  pointer-events: none;\n  font-weight: 800;\n  font-size: 11px;\n  line-height: 1;\n  padding: 5px 8px;\n  border-radius: 3px;\n  border: 1.5px solid var(--af-ink);\n  color: var(--af-paper-hi);\n  background: var(--af-us);\n  white-space: nowrap;\n  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.42);\n}\n";
 const NEON_CAMP_ART = (() => {
 /* ============================================================
    Neon Campaign Job 1: Campaign Art (Autumn Forge, Hof Gap 1985)
@@ -10511,13 +10511,13 @@ function makeRules(HX, TERR, opts = {}) {
   const CLASSES = {
     tank:  { name: 'Tank', good: 'Kills tanks and vehicles at range', weak: 'Anti-tank missiles from cover' },
     scout: { name: 'Scout', good: 'Sees far, moves fast', weak: 'Tanks' },
-    at:    { name: 'Anti-tank', good: 'Kills tanks from far away', weak: 'Cannot fire after moving' },
+    at:    { name: 'Anti-tank', good: 'Kills tanks from far away', weak: 'Close range' },
     inf:   { name: 'Infantry', good: 'The only unit that can capture ground', weak: 'Artillery, open ground' },
     arty:  { name: 'Artillery', good: 'Hits anything your side can see; can fire smoke', weak: 'Anything that reaches it' },
-    hq:    { name: 'HQ', good: 'Units within 4 hexes shoot better and steady faster', weak: 'Being caught alone' },
+    hq:    { name: 'HQ', good: 'Units within 4 hexes shoot better and steady faster', weak: 'Light armor' },
     heli:  { name: 'Helicopter', good: 'Flies over anything and fires after moving', weak: 'Anti-aircraft guns. Cannot hold ground' },
     aa:    { name: 'Anti-aircraft', good: 'Shoots down helicopters and drives off air strikes', weak: 'Tanks' },
-    supply: { name: 'Supply', good: 'Refills ammo for units within 2 hexes', weak: 'Anything that shoots: it is unarmed' },
+    supply: { name: 'Supply', good: 'Refills ammo for units within 2 hexes', weak: 'No armor, no weapons' },
   };
   /* Every unit has a character (the owner, 21 Dec: "a lot more unit diversity"). good/weak = the lines the player reads.
      Extra traits: stab = share of accuracy kept after moving; thermal = sees through smoke; gm = missile fired through the gun
@@ -10526,64 +10526,64 @@ function makeRules(HX, TERR, opts = {}) {
      Facts: the M1 and M60A3 of 1985 fire the same 105 mm gun, so at is equal. T-64B and T-80B fire the Kobra missile (4 km). */
   const TYPES = {
     // US
-    M1:    { side: 'US', cls: 'tank',  label: 'M1 Abrams platoon', n: 4, short: 'M1', body: 'm1', cost: 18, fast: true, arm: 4, at: 4.5, sa: 3, range: 14, acc: 0.88, fall: 0.35, stab: 0.92, sight: 12, ammo: 6, value: 15,
-             tip: 'Thick armor, fast', good: 'Heavy front armor, and it shoots well right after moving.', weak: 'Same gun as the M60. Side and rear hits still kill it.' },
-    M60:   { side: 'US', cls: 'tank',  label: 'M60A3 tank platoon', n: 4, short: 'M60', body: 'm60', cost: 13, fast: false, arm: 2, at: 4.5, sa: 3, range: 13, acc: 0.84, fall: 0.38, sight: 14, ammo: 6, value: 11, thermal: true,
-             tip: 'Heat sight sees through smoke', good: 'Its heat sight sees through smoke and spots hidden units sooner.', weak: 'Thinner armor, and slow.' },
+    M1:    { side: 'US', cls: 'tank',  label: 'M1 Abrams tanks', n: 4, short: 'M1', body: 'm1', cost: 18, fast: true, arm: 4, at: 4.5, sa: 3, range: 14, acc: 0.88, fall: 0.35, stab: 0.92, sight: 12, ammo: 6, value: 15,
+             tip: 'Thick armor, fast', good: 'Heavy front armor. Accurate on the move.', weak: 'Side and rear armor.' },
+    M60:   { side: 'US', cls: 'tank',  label: 'M60A3 tanks', n: 4, short: 'M60', body: 'm60', cost: 13, fast: false, arm: 2, at: 4.5, sa: 3, range: 13, acc: 0.84, fall: 0.38, sight: 14, ammo: 6, value: 11, thermal: true,
+             tip: 'Sees through smoke', good: 'Thermal sight: sees through smoke, spots hidden units sooner.', weak: 'Slow. Thinner armor than the M1.' },
     M3:    { side: 'US', cls: 'scout', label: 'M3 Bradley scouts', n: 4, short: 'M3', body: 'bradley', cost: 9, fast: true, arm: 1, at: 3, sa: 3, range: 9, acc: 0.75, fall: 0.45, sight: 16, ammo: 6, value: 9,
-             tip: 'Sees farthest', good: 'Finds the enemy for everyone else.', weak: 'Any tank shell goes through it.' },
+             tip: 'Sees farthest', good: 'Longest sight of any US unit.', weak: 'Tanks. Light armor.' },
     ITV:   { side: 'US', cls: 'at',    label: 'M901 missile carriers', n: 2, short: 'ITV', body: 'itv', cost: 9, fast: false, arm: 1, at: 5.5, sa: 1, range: 20, min: 2, acc: 0.78, fall: 0.0, sight: 12, ammo: 4, value: 9, still: true, missile: true,
-             tip: 'Kills tanks from far away', good: 'The longest reach on the ground.', weak: 'Must stand still to fire. Helpless close up.' },
-    INF:   { side: 'US', cls: 'inf',   label: 'Rifle platoon, M113s', n: 4, short: 'INF', body: 'm113', cost: 8, fast: false, arm: 0, at: 3, sa: 3, range: 4, acc: 0.70, fall: 0.40, sight: 10, ammo: 6, value: 8, inf: true, aa: 1.2, aaRange: 8, aaAcc: 0.22,
-             tip: 'Takes and holds ground', good: 'The only US unit that can capture a place. Carries a few Stingers against helicopters.', weak: 'Artillery, and open fields.' },
-    DRAG:  { side: 'US', cls: 'at',    label: 'Dragon missile teams', n: 3, short: 'DRG', body: 'm113', cost: 5, fast: false, arm: 0, at: 4.5, sa: 1, range: 8, min: 1, acc: 0.62, fall: 0.15, sight: 9, ammo: 3, value: 5, still: true, missile: true, foot: true, stealth: 0.6,
-             tip: 'Cheap tank ambush', good: 'Very hard to spot in woods and houses. Hits tanks hard at short range.', weak: 'Slow on foot, with few missiles. Cannot capture.' },
-    M106:  { side: 'US', cls: 'arty',  label: 'M106 mortar section', n: 2, short: 'MOR', body: 'm106', cost: 8, fast: false, arm: 1, at: 2, sa: 3, range: 30, min: 3, acc: 0.42, fall: 0.0, sight: 8, ammo: 4, value: 8, indirect: true, smoke: 2,
-             tip: 'Hits what scouts can see', good: 'Fires over hills, and lays smoke.', weak: 'Anything that reaches it.' },
-    M163:  { side: 'US', cls: 'aa',    label: 'Vulcan gun section', n: 2, short: 'VUL', body: 'm163', cost: 6, fast: false, arm: 1, at: 1, sa: 4, range: 7, acc: 0.72, fall: 0.4, sight: 12, ammo: 6, value: 6, aa: 3, aaRange: 11, aaAcc: 0.6,
-             tip: 'Shoots down helicopters', good: 'Keeps Hinds away and shreds infantry.', weak: 'Useless against tanks.' },
+             tip: 'Long-range tank killer', good: 'Hits tanks at 20 hexes.', weak: 'Cannot fire after moving, or at an adjacent hex.' },
+    INF:   { side: 'US', cls: 'inf',   label: 'Rifle platoon', n: 4, short: 'INF', body: 'm113', cost: 8, fast: false, arm: 0, at: 3, sa: 3, range: 4, acc: 0.70, fall: 0.40, sight: 10, ammo: 6, value: 8, inf: true, aa: 1.2, aaRange: 8, aaAcc: 0.22,
+             tip: 'Captures objectives', good: 'The only US unit that can capture. Stingers against helicopters.', weak: 'Artillery. Open ground.' },
+    DRAG:  { side: 'US', cls: 'at',    label: 'Dragon teams', n: 3, short: 'DRG', body: 'm113', cost: 5, fast: false, arm: 0, at: 4.5, sa: 1, range: 8, min: 1, acc: 0.62, fall: 0.15, sight: 9, ammo: 3, value: 5, still: true, missile: true, foot: true, stealth: 0.6,
+             tip: 'Cheap tank ambush', good: 'Hard to spot in cover. Kills tanks at short range.', weak: 'Slow, 3 missiles. Cannot fire after moving, cannot capture.' },
+    M106:  { side: 'US', cls: 'arty',  label: 'M106 mortars', n: 2, short: 'MOR', body: 'm106', cost: 8, fast: false, arm: 1, at: 2, sa: 3, range: 30, min: 3, acc: 0.42, fall: 0.0, sight: 8, ammo: 4, value: 8, indirect: true, smoke: 2,
+             tip: 'Hits what others can see', good: 'Fires over hills. Lays smoke.', weak: 'Direct fire.' },
+    M163:  { side: 'US', cls: 'aa',    label: 'Vulcan guns', n: 2, short: 'VUL', body: 'm163', cost: 6, fast: false, arm: 1, at: 1, sa: 4, range: 7, acc: 0.72, fall: 0.4, sight: 12, ammo: 6, value: 6, aa: 3, aaRange: 11, aaAcc: 0.6,
+             tip: 'Shoots down helicopters', good: 'Shoots down helicopters. Strong against infantry.', weak: 'Tanks.' },
     AH1:   { side: 'US', cls: 'heli',  label: 'Cobra gunships', n: 2, short: 'AH-1', body: 'ah1', cost: 18, fast: true, air: true, arm: 0, at: 5.5, sa: 3, range: 20, min: 2, acc: 0.74, fall: 0.1, stab: 1, sight: 14, ammo: 4, value: 18, missile: true,
-             tip: 'Pops up, kills tanks, hides', good: 'Flies over anything and kills tanks from far away.', weak: 'Shilka guns and shoulder-fired missiles. Cannot hold ground.' },
+             tip: 'Flying tank killer', good: 'Ignores terrain. Kills tanks at 20 hexes, even after moving.', weak: 'Shilkas and infantry missiles. Cannot capture.' },
     M35:   { side: 'US', cls: 'supply', label: 'M35 supply trucks', n: 2, short: 'SUP', body: 'm35', cost: 4, fast: true, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 8, ammo: 0, loads: 12, value: 4, truck: true,
-             tip: 'Refills ammo', good: 'Units within 2 hexes get ammo back each turn.', weak: 'Soft and unarmed.' },
-    M577:  { side: 'US', cls: 'hq',    label: 'M577 command post', n: 1, short: 'HQ', body: 'm577', cost: 0, fast: false, arm: 1, at: 0, sa: 1, range: 3, acc: 0.40, fall: 0.5, sight: 12, ammo: 4, value: 15, hq: true,
-             good: 'Units within 4 hexes shoot better and steady faster.', weak: 'Being caught alone.' },
+             tip: 'Refills ammo', good: 'Units within 2 hexes get 2 ammo a turn.', weak: 'No armor, no weapons.' },
+    M577:  { side: 'US', cls: 'hq',    label: 'Command post', n: 1, short: 'HQ', body: 'm577', cost: 0, fast: false, arm: 1, at: 0, sa: 1, range: 3, acc: 0.40, fall: 0.5, sight: 12, ammo: 4, value: 15, hq: true,
+             good: 'Units within 4 hexes shoot better and recover morale faster.', weak: 'Light armor. Losing it hurts morale everywhere.' },
     // Soviet
-    T80:   { side: 'SU', cls: 'tank',  label: 'T-80 tank platoon', n: 3, short: 'T-80', body: 't80', fast: true, arm: 3.5, at: 5, sa: 3, range: 12, acc: 0.78, fall: 0.42, stab: 0.85, sight: 11, ammo: 6, value: 16, gm: { range: 18, acc: 0.6, at: 5 },
-             good: 'The best Soviet tank: fast, tough, and it fires missiles through its gun.', weak: 'TOW missiles, and shots from the side.' },
-    T64:   { side: 'SU', cls: 'tank',  label: 'T-64 tank platoon', n: 3, short: 'T-64', body: 't64', fast: false, arm: 3, at: 5, sa: 3, range: 12, acc: 0.74, fall: 0.45, sight: 10, ammo: 6, value: 13, gm: { range: 16, acc: 0.5, at: 5 },
-             good: 'Good armor. Standing still, it fires missiles farther than your tanks can shoot.', weak: 'Slower. Its missiles need it to stand still.' },
-    T72:   { side: 'SU', cls: 'tank',  label: 'T-72 tank platoon', n: 3, short: 'T-72', body: 't72', fast: true, arm: 2.5, at: 5, sa: 3, range: 12, acc: 0.72, fall: 0.47, sight: 10, ammo: 6, value: 11,
-             good: 'Hits hard, and it comes in numbers.', weak: 'Poor sights at long range.' },
-    T55:   { side: 'SU', cls: 'tank',  label: 'East German T-55 platoon', n: 4, short: 'T-55', body: 't55', fast: false, arm: 1.5, at: 3.5, sa: 3, range: 10, acc: 0.64, fall: 0.5, sight: 9, ammo: 6, value: 7,
-             good: 'There are a lot of them.', weak: 'Old: thin armor, weak gun, poor sights.' },
+    T80:   { side: 'SU', cls: 'tank',  label: 'T-80 tanks', n: 3, short: 'T-80', body: 't80', fast: true, arm: 3.5, at: 5, sa: 3, range: 12, acc: 0.78, fall: 0.42, stab: 0.85, sight: 11, ammo: 6, value: 16, gm: { range: 18, acc: 0.6, at: 5 },
+             good: 'Fast, heavy armor, fires missiles from its gun.', weak: 'TOW missiles. Side shots.' },
+    T64:   { side: 'SU', cls: 'tank',  label: 'T-64 tanks', n: 3, short: 'T-64', body: 't64', fast: false, arm: 3, at: 5, sa: 3, range: 12, acc: 0.74, fall: 0.45, sight: 10, ammo: 6, value: 13, gm: { range: 16, acc: 0.5, at: 5 },
+             good: 'Good armor. When still, its missiles outrange your tanks.', weak: 'Slow. No missiles after moving.' },
+    T72:   { side: 'SU', cls: 'tank',  label: 'T-72 tanks', n: 3, short: 'T-72', body: 't72', fast: true, arm: 2.5, at: 5, sa: 3, range: 12, acc: 0.72, fall: 0.47, sight: 10, ammo: 6, value: 11,
+             good: 'Strong gun.', weak: 'Inaccurate at long range.' },
+    T55:   { side: 'SU', cls: 'tank',  label: 'East German T-55s', n: 4, short: 'T-55', body: 't55', fast: false, arm: 1.5, at: 3.5, sa: 3, range: 10, acc: 0.64, fall: 0.5, sight: 9, ammo: 6, value: 7,
+             good: 'Four tanks to a platoon.', weak: 'Thin armor, weak gun, poor sights.' },
     BRDM:  { side: 'SU', cls: 'scout', label: 'BRDM-2 scouts', n: 3, short: 'BRDM', body: 'brdm', fast: true, arm: 0, at: 1, sa: 2, range: 6, acc: 0.65, fall: 0.5, sight: 14, ammo: 6, value: 6, swim: true,
-             good: 'Fast, and it swims rivers.', weak: 'Everything can kill it.' },
-    ATGM:  { side: 'SU', cls: 'at',    label: '9P148 missile platoon', n: 3, short: 'ATGM', body: 'brdmat', fast: true, arm: 0, at: 5, sa: 1, range: 16, min: 2, acc: 0.66, fall: 0.0, sight: 10, ammo: 4, value: 9, still: true, swim: true, missile: true,
-             good: 'Long-range tank killer.', weak: 'No armor. Must stand still to fire.' },
-    BMP2:  { side: 'SU', cls: 'inf',   label: 'Motor rifle platoon, BMP-2s', n: 3, short: 'BMP2', body: 'bmp2', fast: true, arm: 1, at: 3.5, sa: 4, range: 8, acc: 0.68, fall: 0.45, sight: 11, ammo: 6, value: 11, inf: true, swim: true, aa: 1.6, aaRange: 9, aaAcc: 0.3,
-             good: 'Its fast cannon tears up infantry and light vehicles, and can hit helicopters.', weak: 'Tanks.' },
-    BMP:   { side: 'SU', cls: 'inf',   label: 'Motor rifle platoon, BMP-1s', n: 3, short: 'BMP', body: 'bmp', fast: true, arm: 1, at: 3, sa: 3, range: 6, acc: 0.62, fall: 0.5, sight: 10, ammo: 6, value: 9, inf: true, swim: true, aa: 1, aaRange: 7, aaAcc: 0.18,
-             good: 'Takes ground, and swims rivers.', weak: 'Thin armor.' },
-    BTR:   { side: 'SU', cls: 'inf',   label: 'Motor rifle platoon, BTR-60s', n: 3, short: 'BTR', body: 'btr', fast: true, arm: 0, at: 2, sa: 2.5, range: 5, acc: 0.6, fall: 0.5, sight: 10, ammo: 6, value: 6, inf: true, swim: true, aa: 1, aaRange: 7, aaAcc: 0.18,
-             good: 'Cheap infantry that moves fast on roads.', weak: 'Machine guns can stop it.' },
-    S2S1:  { side: 'SU', cls: 'arty',  label: '2S1 howitzer platoon', n: 3, short: '2S1', body: 'gun', fast: false, arm: 1, at: 2, sa: 3, range: 40, min: 4, acc: 0.40, fall: 0.0, sight: 8, ammo: 4, value: 10, indirect: true, smoke: 2,
-             good: 'Fires over hills, and lays smoke.', weak: 'Anything that reaches it.' },
+             good: 'Fast. Swims rivers.', weak: 'No real armor.' },
+    ATGM:  { side: 'SU', cls: 'at',    label: '9P148 missile carriers', n: 3, short: 'ATGM', body: 'brdmat', fast: true, arm: 0, at: 5, sa: 1, range: 16, min: 2, acc: 0.66, fall: 0.0, sight: 10, ammo: 4, value: 9, still: true, swim: true, missile: true,
+             good: 'Long-range tank killer.', weak: 'No armor. Cannot fire after moving.' },
+    BMP2:  { side: 'SU', cls: 'inf',   label: 'BMP-2 infantry', n: 3, short: 'BMP2', body: 'bmp2', fast: true, arm: 1, at: 3.5, sa: 4, range: 8, acc: 0.68, fall: 0.45, sight: 11, ammo: 6, value: 11, inf: true, swim: true, aa: 1.6, aaRange: 9, aaAcc: 0.3,
+             good: 'Cannon beats infantry and light vehicles, can hit helicopters.', weak: 'Tanks.' },
+    BMP:   { side: 'SU', cls: 'inf',   label: 'BMP-1 infantry', n: 3, short: 'BMP', body: 'bmp', fast: true, arm: 1, at: 3, sa: 3, range: 6, acc: 0.62, fall: 0.5, sight: 10, ammo: 6, value: 9, inf: true, swim: true, aa: 1, aaRange: 7, aaAcc: 0.18,
+             good: 'Captures ground. Swims rivers.', weak: 'Thin armor.' },
+    BTR:   { side: 'SU', cls: 'inf',   label: 'BTR-60 infantry', n: 3, short: 'BTR', body: 'btr', fast: true, arm: 0, at: 2, sa: 2.5, range: 5, acc: 0.6, fall: 0.5, sight: 10, ammo: 6, value: 6, inf: true, swim: true, aa: 1, aaRange: 7, aaAcc: 0.18,
+             good: 'Captures ground. Fast on roads.', weak: 'No armor.' },
+    S2S1:  { side: 'SU', cls: 'arty',  label: '2S1 howitzers', n: 3, short: '2S1', body: 'gun', fast: false, arm: 1, at: 2, sa: 3, range: 40, min: 4, acc: 0.40, fall: 0.0, sight: 8, ammo: 4, value: 10, indirect: true, smoke: 2,
+             good: 'Fires over hills. Lays smoke.', weak: 'Direct fire.' },
     BM21:  { side: 'SU', cls: 'arty',  label: 'BM-21 rocket trucks', n: 2, short: 'BM21', body: 'bm21', fast: true, arm: 0, at: 1.5, sa: 4, range: 45, min: 8, acc: 0.5, fall: 0.0, sight: 6, ammo: 2, value: 10, indirect: true, area: true,
-             good: 'Its rockets hit a whole area at once. Spread your units out.', weak: 'Only two salvos, and no armor.' },
-    ZSU:   { side: 'SU', cls: 'aa',    label: 'Shilka gun section', n: 2, short: 'ZSU', body: 'zsu23', fast: false, arm: 0.5, at: 1, sa: 4, range: 8, acc: 0.72, fall: 0.4, sight: 12, ammo: 6, value: 9, aa: 3, aaRange: 13, aaAcc: 0.6,
-             good: 'Shoots down helicopters and drives off air strikes.', weak: 'Thin armor. Kill it before you send in aircraft.' },
+             good: 'Rockets also hit neighboring hexes.', weak: 'Two salvos. No armor.' },
+    ZSU:   { side: 'SU', cls: 'aa',    label: 'Shilka guns', n: 2, short: 'ZSU', body: 'zsu23', fast: false, arm: 0.5, at: 1, sa: 4, range: 8, acc: 0.72, fall: 0.4, sight: 12, ammo: 6, value: 9, aa: 3, aaRange: 13, aaAcc: 0.6,
+             good: 'Shoots down helicopters, drives off air strikes.', weak: 'Thin armor.' },
     MI24:  { side: 'SU', cls: 'heli',  label: 'Hind gunships', n: 2, short: 'HIND', body: 'mi24', fast: true, air: true, arm: 1, at: 4.5, sa: 4, range: 15, min: 2, acc: 0.62, fall: 0.2, stab: 1, sight: 12, ammo: 4, value: 18, missile: true,
-             good: 'Armored, and hits tanks and infantry alike.', weak: 'Vulcans, and Stingers carried by infantry.' },
+             good: 'Armored. Hits tanks and infantry.', weak: 'Vulcans. Infantry Stingers.' },
     URAL:  { side: 'SU', cls: 'supply', label: 'Ural-375 supply trucks', n: 2, short: 'SUP', body: 'ural', fast: true, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 8, ammo: 0, loads: 12, value: 8, truck: true,
-             good: 'Keeps the enemy firing.', weak: 'Soft and unarmed.' },
-    BMPK:  { side: 'SU', cls: 'hq',    label: 'BMP-1K command', n: 1, short: 'HQ', body: 'bmp', fast: true, arm: 1, at: 1, sa: 2, range: 4, acc: 0.45, fall: 0.5, sight: 10, ammo: 4, value: 15, hq: true, swim: true,
-             good: 'Steadies the units around it.', weak: 'Losing it shakes the whole force.' },
+             good: 'Refills enemy ammo.', weak: 'No armor, no weapons.' },
+    BMPK:  { side: 'SU', cls: 'hq',    label: 'Command BMP', n: 1, short: 'HQ', body: 'bmp', fast: true, arm: 1, at: 1, sa: 2, range: 4, acc: 0.45, fall: 0.5, sight: 10, ammo: 4, value: 15, hq: true, swim: true,
+             good: 'Units near it shoot better and recover faster.', weak: 'Losing it hurts morale everywhere.' },
   };
   /* air strikes: not units but one-use assets. arm for strikes counts half, because they hit the thin top armor */
   const STRIKES = {
     A10:  { side: 'US', label: 'A-10 air strike', short: 'A-10', body: 'a10', cost: 14, runs: 6, acc: 0.62, power: 4,
-            tip: 'One pass, one use', good: 'Wrecks a whole platoon in the open.', weak: 'Shilkas near the target can drive it off. One use only.' },
+            tip: 'One air strike', good: 'Can destroy a platoon in the open.', weak: 'Shilkas can drive it off. Cannot hit helicopters.' },
     SU25: { side: 'SU', label: 'Su-25 air strike', short: 'Su-25', body: 'su25', runs: 5, acc: 0.5, power: 3.5 },
   };
   /* PLATOONS (the owner, 21 Dec): each unit is 2-4 vehicles (n) in one hex. hp = vehicles still running, and every one of them fires.
@@ -10797,14 +10797,14 @@ function makeRules(HX, TERR, opts = {}) {
     if (morState(att) === 'shaken') { p *= 0.7; why.push('shooter shaken'); }
     const amb = reacting === 'return' ? false : reacting ? !spotted(enemyOf(att.side)).has(att) : ambushOk(att, fromHex);
     if (reacting) { p *= reacting === 'over' ? 0.65 : 0.8; why.push(reacting === 'return' ? 'shooting back' : 'overwatch'); }
-    if (amb) { p *= 1.3; why.push('ambush: they cannot see you'); }
+    if (amb) { p *= 1.3; why.push('ambush'); }
     if (att.vet) { p += 0.04 * att.vet; why.push(['', 'seasoned crews', 'veteran crews', 'elite crews'][att.vet]); }
     const hb = hqBoost(att); if (hb > 1) { p *= hb; why.push('HQ nearby'); }
     if (att.side === 'SU') p *= DIFF[G.diff].su;
     p = Math.max(0.03, Math.min(0.95, p));
     let power = w.power;
     const closeAT = !fromHex && !!att.ty.inf && dismounted(att) && tgt.ty.arm >= 1 && d <= 2;     // Dragon / RPG-7 teams up close
-    if (closeAT) { power += 1; p = Math.min(0.95, p * 1.15); why.push(att.side === 'US' ? 'Dragon team up close' : 'RPG team up close'); }
+    if (closeAT) { power += 1; p = Math.min(0.95, p * 1.15); why.push(att.side === 'US' ? 'Dragon at close range' : 'RPG at close range'); }
     const side = att.ty.indirect || tgt.ty.arm < 1 || tgt.ty.air || att.ty.air ? 'front' : aspect(tgt, a);
     if (side === 'side') { power += 1; why.push('side armor'); } else if (side === 'rear') { power += 2; why.push('rear armor'); }
     if (att.ty.air && tgt.ty.arm >= 1) { power += 0.5; why.push('from above'); }
@@ -11435,7 +11435,7 @@ const CAMPAIGN = (() => {
   const NAMES = typeof NEON_CAMP_TEXT !== 'undefined' ? NEON_CAMP_TEXT.LEADERS.map((l) => (l.rank === 'SFC' ? 'Sgt. ' : 'Lt. ') + l.last) : null;
   const LEADERS = NAMES || ['Reyes', 'Lindqvist', 'Okafor', 'Brandt', 'Hollis', 'Pruitt', 'Tanaka', 'Delgado', 'Whitcomb', 'Marsh', 'Kowalski', 'Boone', 'Ferrante', 'Yates', 'Sorensen', 'Gaines', 'McCray', 'Aldridge', 'Castellano', 'Hobbs', 'Varga', 'Strand', 'Pickett', 'Romero', 'Eklund', 'Dunn', 'Abbott', 'Ruiz', 'Fairchild', 'Lonergan'];
   const RANK = ['Green', 'Seasoned', 'Veteran', 'Elite'], NEED = [0, 5, 14, 28];      // experience: 1 for a battle, 1 for each vehicle knocked out
-  const EFFECT = ['No bonus yet.', 'Hits a little more often (+4%).', 'Hits more often (+8%) and is harder to shake.', 'Hits much more often (+12%), is hard to shake and steadies itself.'];
+  const EFFECT = ['No bonus.', '+4% to hit.', '+8% to hit. Harder to shake.', '+12% to hit. Hard to shake, recovers faster.'];
   const SUPPLY = { start: 30, win: 45, lose: 45 }, FOE = { floor: 0.45, edge: 1.0, top: 1.1 };
   const level = (xp) => (xp >= NEED[3] ? 3 : xp >= NEED[2] ? 2 : xp >= NEED[1] ? 1 : 0);
   const TY = makeRules(HX, new Map()).TYPES, full = (p) => TY[p.ty].n, unitCost = (p) => Math.max(1, Math.round(TY[p.ty].cost / TY[p.ty].n));
@@ -11468,7 +11468,7 @@ const CAMPAIGN = (() => {
       if (u.pid === undefined) continue; const p = C.p[u.pid], ko = u.hp0 - u.hp, k = u.kc || 0, b = win ? Math.ceil(ko / 2) : 0, was = level(p.xp);
       p.n = u.hp + b; p.lost += ko - b; p.kills += k; p.xp += 1 + k; kills += k; hit += ko; back += b;
       p.r = { ko, back: b, k, up: level(p.xp) > was, md: '', dead: !p.n };
-      p.log.push([M.title, (k ? `${k} knocked out` : 'No kills') + (ko ? `, ${ko} of its own hit` : ', no losses') + (b ? `, ${b} repaired` : '')]);
+      p.log.push([M.title, (k ? `${k} kill${k > 1 ? 's' : ''}` : 'No kills') + (ko ? `, ${ko} lost` : ', no losses') + (b ? `, ${b} repaired` : '')]);
     }
     const best = C.p.filter((p) => p.r && p.n && p.r.k >= 4).sort((x, y) => y.r.k - x.r.k)[0];
     if (best) { const t = best.r.md = best.r.k >= 14 ? 'Silver Star' : 'Bronze Star', L = cites ? cites[t === 'Silver Star' ? 'silver_star' : 'bronze_star'].filter((x) => M.type === 'hold' || !/defen[sd]|held|holding|halt|blunt/i.test(x)) : ['']; best.medals.push({ t, who: best.who, text: L[(best.r.k + C.done.length) % L.length].replace(/\{leader\}/g, best.who).replace(/\{platoon\}/g, best.name).replace(/\{place\}/g, B.place).replace(/\{kills\}/g, best.r.k) }); best.log[best.log.length - 1][1] += `. ${best.r.md} for ${best.who}`; }
@@ -11685,8 +11685,8 @@ const TERR = new Map();
 }
 const terrAt = (r, c) => TERR.get(HXK(r, c));
 /* one line about the ground, shown when you pick a hex to drive to */
-const GROUND = (t) => !t ? '' : t.kind === 'ford' ? 'A ford: wading across takes the whole move, and you are easier to hit in the water. ' : t.kind === 'marsh' ? 'Marsh: slow going, and trucks get stuck. ' : t.kind === 'woods' ? 'Woods: good cover. ' : t.kind === 'village' ? 'Village: good cover. '
-  : t.kind === 'bridge' ? 'On the bridge: no cover. ' : t.hedge ? 'Hedgerow: light cover, blocks some views. ' : t.rail ? 'Railway bank: light cover. ' : t.auto ? 'Autobahn: fast, but wide open. ' : t.stream && !t.road ? 'Stream: slow to cross. ' : '';
+const GROUND = (t) => !t ? '' : t.kind === 'ford' ? 'Ford: takes the whole move, easier to hit. ' : t.kind === 'marsh' ? 'Marsh: takes the whole move. ' : t.kind === 'woods' ? 'Woods: good cover. ' : t.kind === 'village' ? 'Village: good cover. '
+  : t.kind === 'bridge' ? 'Bridge: no cover. ' : t.hedge ? 'Hedgerow: light cover, blocks some views. ' : t.rail ? 'Railway bank: light cover. ' : t.auto ? 'Autobahn: fast, no cover. ' : t.stream && !t.road ? 'Stream: slow to cross. ' : '';
 const spotOf = (r, c) => { const t = terrAt(r, c); return t ? { x: t.px, z: t.pz } : HX.hexCenter(r, c); };      // where a unit in this hex stands
 
 const AUTO = params.has('auto'), SPEED = params.has('speed') ? Math.max(0.25, parseFloat(params.get('speed'))) : 1;
@@ -12270,18 +12270,6 @@ hudCss.textContent = `
 #gUndo, #gCine, #gSnd, #gFast { position:fixed; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); min-height:48px; padding:0 16px; border-radius:24px; border:1px solid var(--panel-edge); background:var(--panel); color:var(--ink); font:700 14px/1 inherit; font-family:inherit; -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
 #gCine { left:12px; } #gUndo { left:50%; transform:translateX(-50%); display:none; } #gFast { left:12px; display:none; }
 #gFast.on, #gCine.on, #gSnd.on { background:var(--accent); color:var(--accent-ink); }
-#gCard { z-index:5; position:fixed; left:12px; right:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 70px); background:rgba(16,20,22,.8); border:1px solid var(--panel-edge); border-radius:16px; padding:10px 12px 12px; -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); display:none; }
-#gCard .hd { font-size:15px; font-weight:700; } #gCard .hd span { font-weight:500; color:var(--ink-dim); font-size:12px; }
-#gCard .l2 { font-size:12px; color:var(--ink-dim); margin-top:3px; min-height:15px; }
-#gCard .tgs { display:flex; flex-wrap:wrap; gap:4px; margin-top:5px; }
-#gCard .tg { font-weight:600; font-size:11px; padding:2px 7px; border-radius:7px; color:#fff; }
-#gCard .tg.g { background:#2e6b3a; } #gCard .tg.y { background:#8a6a1c; } #gCard .tg.r { background:#8a2e2e; } #gCard .tg.b { background:#2d4e7a; } #gCard .tg.n { background:#454b52; }
-#gCard .l3 { font-size:13px; margin-top:6px; color:#ffe2a8; min-height:17px; }
-#gCard .cmds { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:8px; }
-#gCard button { min-height:46px; border-radius:12px; border:1px solid var(--panel-edge); background:rgba(255,255,255,.07); color:var(--ink); font:700 14px/1 inherit; font-family:inherit; }
-#gCard button.on { background:var(--accent); color:var(--accent-ink); }
-#gCard button:disabled { opacity:.35; }
-#gCard .ammo { display:none; grid-template-columns:1fr 1fr; gap:6px; margin-top:6px; } #gCard .ammo button { min-height:38px; font-size:13px; }
 #gBanner { position:fixed; left:50%; top:36%; transform:translate(-50%,-50%); background:rgba(16,20,22,.8); border:1px solid var(--panel-edge); border-radius:14px; padding:12px 22px; font-weight:800; font-size:20px; pointer-events:none; opacity:0; transition:opacity .4s; text-align:center; max-width:80vw; }
 #gBanner small { display:block; font-weight:500; font-size:12px; color:var(--ink-dim); margin-top:3px; }
 #gModal { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(8,10,12,.55); padding:16px; z-index:50; }
@@ -12308,19 +12296,28 @@ const neonCss = document.createElement('style'); neonCss.textContent = NEON_HUD_
 #gFast { left:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); }
 #stats { top:calc(env(safe-area-inset-top,0px) + 158px) !important; }
 #gAir { position:fixed; left:12px; top:calc(env(safe-area-inset-top,0px) + 106px); min-height:44px; padding:0 14px; border-radius:3px; border:2px solid var(--af-olive-dk); background:var(--af-paper-hi); color:var(--af-ink); font:800 14px/1 -apple-system,system-ui,sans-serif; display:none; } #gAir.on { background:#b84a1f; color:#fff; } #gAir:disabled { opacity:.55; }
+#gCard { z-index:5; position:fixed; left:12px; right:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 68px); max-width:480px; margin:auto; background:var(--af-paper); color:var(--af-ink); border:2px solid var(--af-olive-dk); border-radius:6px; padding:0 8px; box-shadow:var(--af-shadow); display:none; font:13px/1.35 -apple-system,system-ui,sans-serif; }
+#gCard .hd { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:8px; width:100%; min-height:48px; padding:5px 2px; border:0; background:none; color:inherit; font:inherit; text-align:left; }
+#gCard .nm { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--af-ink-dim); font-size:12px; } #gCard .nm b { font-size:15px; font-weight:800; color:var(--af-ink); margin-right:6px; }
+#gCard .st { display:flex; flex-wrap:wrap; align-items:center; gap:3px 4px; font-weight:600; } #gCard .st > span:not(.ch) { margin-right:5px; } #gCard .st .low { color:var(--af-bad); font-weight:800; }
+#gCard .ch { font-size:11px; font-weight:800; line-height:1.3; padding:1px 5px; border-radius:3px; background:var(--af-khaki); color:var(--af-ink); } #gCard .ch.r { background:#f0cbc0; color:#7d2214; } #gCard .ch.y { background:#f3dfad; color:#6e4804; } #gCard .ch.g { background:#cfe6cf; color:#194d22; }
+#gCard .i { width:24px; height:24px; border-radius:50%; border:1.5px solid var(--af-ink-dim); color:var(--af-ink-dim); display:grid; place-items:center; font:italic 700 14px/1 Georgia,serif; } #gCard.open .i { background:var(--af-olive); border-color:var(--af-olive); color:#fff; }
+#gCard .l3 { padding:5px 2px 6px; border-top:1px solid var(--af-khaki); font-weight:600; } #gCard .l3:empty, #gCard .inf { display:none; } #gCard .warm { color:#a8480f; } #gCard .bad { color:var(--af-bad); }
+#gCard.open .inf { display:block; padding:5px 2px 7px; border-top:1px solid var(--af-khaki); color:var(--af-ink-dim); } #gCard .inf div + div { margin-top:3px; } #gCard .inf b { color:var(--af-ink); }
+#gCard .cmds { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:6px; padding:0 0 8px; } #gCard .cmds button { min-height:44px; padding:0; border-radius:5px; border:1.5px solid var(--af-edge); background:var(--af-paper-hi); color:var(--af-ink); font:700 14px/1 -apple-system,system-ui,sans-serif; }
+#gCard .cmds button.on { background:var(--af-olive); color:var(--af-paper-hi); border-color:var(--af-olive-dk); } #gCard .cmds button.go { background:var(--af-accent); color:#fff; border-color:var(--af-olive-dk); } #gCard .cmds button:disabled { opacity:.38; }
 #gPlace { position:fixed; left:10px; right:10px; bottom:calc(env(safe-area-inset-bottom,0px) + 10px); max-width:560px; margin:auto; background:var(--af-paper-hi); color:var(--af-ink); border:2px solid var(--af-olive-dk); border-radius:4px; padding:10px 12px; display:none; z-index:5; font:15px/1.35 -apple-system,system-ui,sans-serif; }
 #gPlace b { font-size:16px; } #gPlace p { margin:3px 0 9px; min-height:40px; font-size:14px; } #gPlace .row { display:grid; grid-template-columns:1fr 1fr 1.5fr; gap:7px; }
 #gPlace button { min-height:48px; border-radius:3px; border:2px solid var(--af-olive-dk); background:#e6dcc0; color:var(--af-ink); font:800 14px/1.1 -apple-system,system-ui,sans-serif; } #gPlace button.st { background:#b84a1f; color:#fff; font-size:16px; }`; document.head.appendChild(neonCss);   // Neon's 1985 field-map look (neon/hud.css)
 const mk = (tag, id, html) => { const e = document.createElement(tag); e.id = id; if (html) e.innerHTML = html; document.body.appendChild(e); return e; };
 const gTurn = mk('div', 'gTurn'), gObj = mk('div', 'gObj'), gCard = mk('div', 'gCard'), gEnd = mk('button', 'gEnd', 'End turn'), gBanner = mk('div', 'gBanner'),
-  gFast = mk('button', 'gFast', 'Fast ▸▸'), gUndo = mk('button', 'gUndo', '↶ Undo move'), gNext = mk('button', 'gNext', 'Next unit ▸'), gCine = mk('button', 'gCine', 'Battle cam'), gSnd = mk('button', 'gSnd', 'Sound'), gAir = mk('button', 'gAir'), gPlace = mk('div', 'gPlace');
+  gFast = mk('button', 'gFast', 'Fast ▸▸'), gUndo = mk('button', 'gUndo', '↶ Undo'), gNext = mk('button', 'gNext', 'Next ▸'), gCine = mk('button', 'gCine', 'Battle cam'), gSnd = mk('button', 'gSnd', 'Sound'), gAir = mk('button', 'gAir'), gPlace = mk('div', 'gPlace');
 tags.length = 0;
-gCard.innerHTML = `<div class="hd"></div><div class="l2"></div><div class="l3"></div>
-<div class="cmds"><button data-c="move">Move</button><button data-c="attack">Attack</button><button data-c="dig">Dig in</button><button data-c="rest">Rest</button></div>
-<div class="ammo"><button data-f="he">Shells</button><button data-f="smoke">Smoke</button></div>`;
-const cHd = gCard.querySelector('.hd'), cL2 = gCard.querySelector('.l2'), cL3 = gCard.querySelector('.l3'), cAmmo = gCard.querySelector('.ammo'), cBtn = {}, fBtn = {};
+gCard.innerHTML = `<button class="hd" aria-expanded="false"><span><span class="nm"></span><span class="st"></span></span><span class="i" aria-label="Details">i</span></button><div class="inf"></div><div class="l3"></div>
+<div class="cmds"><button data-c="move">Move</button><button data-c="attack">Attack</button><button data-c="smoke">Smoke</button><button data-c="dig">Dig in</button><button data-c="rest">Rest</button></div>`;
+const cHd = gCard.querySelector('.hd'), cNm = gCard.querySelector('.nm'), cSt = gCard.querySelector('.st'), cInf = gCard.querySelector('.inf'), cL3 = gCard.querySelector('.l3'), cCmds = gCard.querySelector('.cmds'), cBtn = {};
 gCard.querySelectorAll('.cmds button').forEach((b) => { cBtn[b.dataset.c] = b; b.addEventListener('click', (e) => { e.stopPropagation(); command(b.dataset.c); }); });
-gCard.querySelectorAll('.ammo button').forEach((b) => { fBtn[b.dataset.f] = b; b.addEventListener('click', (e) => { e.stopPropagation(); S.fire = b.dataset.f; S.aim = null; S.smokeAim = null; refreshHighlights(); hud(); }); });
+cHd.addEventListener('click', () => { S.info = !S.info; hud(); });
 let fast = false;
 gFast.addEventListener('click', () => { fast = !fast; gFast.classList.toggle('on', fast); });
 gCine.classList.toggle('on', cinema); gSnd.classList.toggle('on', SND.on);
@@ -12331,7 +12328,7 @@ gUndo.addEventListener('click', () => doUndo());
 gNext.addEventListener('click', () => {
   if (S.phase !== 'player' || S.busy) return;
   const ready = R.alive('US').filter((u) => !u.done);
-  if (!ready.length) { banner('All units have acted', 'Tap End turn'); return; }
+  if (!ready.length) { banner('All units done'); return; }
   const i = S.sel ? ready.indexOf(S.sel) : -1, u = ready[(i + 1) % ready.length];
   const v = V(u); flyTo({ tx: v.x, tz: v.z + 8, dist: Math.min(cam.dist, 90) }, 0.6); select(u);
 });
@@ -12346,63 +12343,55 @@ function hud() {
   gCine.style.display = gSnd.style.display = S.phase === 'player' && !S.sel && !S.undo ? 'block' : 'none';
   hudPlace();
   if (!G) { gCard.style.display = gAir.style.display = 'none'; gUndo.style.display = 'none'; return; }
-  gTurn.innerHTML = `Turn ${Math.min(G.turn, G.maxTurn)} of ${G.maxTurn}<small>${clock()} · ${S.phase === 'enemy' ? 'Soviet move' : 'Your move'} · ${R.DIFF[G.diff].name}</small>`;
+  gTurn.innerHTML = `Turn ${Math.min(G.turn, G.maxTurn)}/${G.maxTurn}<small>${clock()}${S.phase === 'enemy' ? ' · Soviet turn' : ''}</small>`;
   if (G.mission.type === 'destroy') {
     const s = R.score(), tot = G.units.filter((u) => u.side === 'SU').length;
-    gObj.innerHTML = `<div>Knocked out ${s.kills} of ${tot}</div><div>Got away ${G.escaped}</div>`;
+    gObj.innerHTML = `<div>Destroyed ${s.kills}/${tot}</div><div>Escaped ${G.escaped}</div>`;
   } else gObj.innerHTML = G.objectives.map((o) => `<div><i style="background:${o.owner === 'US' ? '#5fa6ff' : '#ff5a4d'}"></i>${o.name} · ${o.pts}</div>`).join('');
   gEnd.disabled = S.phase !== 'player' || S.busy;
   gUndo.style.display = S.undo && S.phase === 'player' && !S.busy ? 'block' : 'none';
   const nReady = G ? R.alive('US').filter((x) => !x.done).length : 0;
-  gNext.style.display = S.phase === 'player' ? 'block' : 'none'; gNext.textContent = nReady ? `Next unit ▸ (${nReady})` : 'All done';
+  gNext.style.display = S.phase === 'player' ? 'block' : 'none'; gNext.textContent = nReady ? `Next ▸ ${nReady}` : 'All done';
   const u = S.sel, planes = G.strikes.US.length, flew = G.struck.US === G.turn;
-  gAir.style.display = S.phase === 'player' && planes ? 'block' : 'none'; gAir.classList.toggle('on', !!S.air); gAir.disabled = S.busy || flew; gAir.textContent = flew ? 'A-10 back next turn' : S.air ? 'Cancel air strike' : `A-10 air strike${planes > 1 ? ' ×' + planes : ''}`;
+  gAir.style.display = S.phase === 'player' && planes ? 'block' : 'none'; gAir.classList.toggle('on', !!S.air); gAir.disabled = S.busy || flew; gAir.textContent = flew ? 'A-10 next turn' : S.air ? 'Cancel A-10' : `A-10${planes > 1 ? ' ×' + planes : ''}`;
   if (S.air && S.phase === 'player') { hudStrike(); return; }
-  gCard.classList.remove('air');
   if (!u || S.phase !== 'player') { gCard.style.display = 'none'; return; }
-  gCard.style.display = 'block';
-  const cls = R.CLASSES[u.ty.cls];
-  cHd.innerHTML = `${u.call || u.ty.short} · ${u.ty.label} <span>${u.unit || cls.name}</span>`;
-  const status = [u.ty.n > 1 ? `${u.hp} of ${u.ty.n} ${u.ty.air ? 'helicopters' : u.ty.foot ? 'teams' : 'vehicles'}` : null, u.ty.truck ? `Loads ${u.loads}` : `Ammo ${u.ammo}/${u.ty.ammo}`, u.ty.smoke ? `Smoke ${u.smokeLeft}` : null, u.dug ? 'Dug in' : null, u.side === 'US' && R.onWatch(u) ? (u.done ? 'On overwatch' : null) : u.fired ? 'Fired: no overwatch' : null, u.done ? 'Done this turn' : u.moved ? 'Moved' : null].filter(Boolean).join(' · ');
-  const ms = R.morState(u), MW = { steady: 'Steady', shaken: 'Shaken: shoots worse, moves half', broken: 'Broken: falls back, cannot attack' };
-  const tg = (cls, t) => `<span class="af-tag ${cls}">${t}</span>`;
-  const sup = u.ty.truck ? tg('supply', `Refills units within ${R.SUP_RANGE} hexes`) : u.ty.ammo ? (R.supplyFor(u) ? tg('supply', 'In supply') : tg('nosup', 'Out of supply')) : '';
-  const cmd = u.ty.hq ? tg('cmd', `Commands units within ${R.CMD_RANGE} hexes`) : R.inCommand(u) ? tg('cmd', 'In command') : tg('nosup', 'Out of command');
-  const pips = u.ty.ammo ? `<span class="af-pips">AMMO ${Array.from({ length: u.ty.ammo }, (_, i) => `<i class="${i < u.ammo ? 'on' : ''}"></i>`).join('')}</span>` : '';
-  const foot = u.ty.foot ? tg('cmd', 'On foot: very hard to spot in cover') : u.ty.air ? tg('cmd', 'In the air: only anti-aircraft fire can hit it') : u.ty.inf && u.alive ? (R.dismounted(u) ? tg('cmd', 'On foot: takes ground, close anti-tank') : tg('nosup', 'Mounted: back on foot next turn')) : '';
-  cL2.innerHTML = `${u.vet !== undefined ? tg('cmd', CAMPAIGN.RANK[u.vet]) : ''}${tg(ms, MW[ms])}${foot}${sup}${cmd}${pips}<span style="flex-basis:100%">${status}${status ? ' · ' : ''}${u.ty.good || cls.good}</span>`;
-  const mine = u.side === 'US';
-  for (const b of Object.values(cBtn)) b.style.visibility = mine ? 'visible' : 'hidden';
-  cBtn.move.disabled = !mine || u.done || u.moved;
-  cBtn.attack.disabled = !mine || !(R.canAttack(u) || R.canSmoke(u));
-  cBtn.dig.disabled = !mine || !R.canDig(u);
-  cBtn.rest.disabled = !mine || !R.canRest(u);
-  cBtn.move.classList.toggle('on', S.mode === 'move' && !cBtn.move.disabled);
-  cBtn.attack.classList.toggle('on', S.mode === 'attack' && !cBtn.attack.disabled);
-  const showAmmo = mine && S.mode === 'attack' && R.canSmoke(u);
-  cAmmo.style.display = showAmmo ? 'grid' : 'none';
-  fBtn.he.classList.toggle('on', S.fire === 'he'); fBtn.smoke.classList.toggle('on', S.fire === 'smoke');
-  fBtn.smoke.textContent = `Smoke (${u.smokeLeft} left)`;
+  const cls = R.CLASSES[u.ty.cls], mine = u.side === 'US', ms = R.morState(u), foes = [...seenUS], lost = u.ty.n - u.hp;
+  const noun = u.ty.cls === 'tank' ? 'Tanks' : u.ty.truck ? 'Trucks' : u.ty.air ? 'Helos' : u.ty.foot ? 'Teams' : 'Vehicles', num = (t, low) => `<span${low ? ' class="low"' : ''}>${t}</span>`;
+  // only what is out of the ordinary gets a chip; its meaning is one tap away in the details
+  const chips = [], chip = (c, t, why) => chips.push({ c, t, why });
+  if (ms === 'shaken') chip('y', 'Shaken', 'less accurate, half move'); else if (ms === 'broken') chip('r', 'Broken', 'falls back, cannot attack');
+  if (u.ty.ammo && !R.supplyFor(u)) chip('r', 'No supply', `no truck within ${R.SUP_RANGE} hexes`);
+  if (!u.ty.hq && !R.inCommand(u)) chip('r', 'No HQ', `none within ${R.CMD_RANGE} hexes, so no accuracy or morale bonus`);
+  if (u.dug) chip('g', 'Dug in', 'harder to see and hit until it moves');
+  if (u.ty.inf && !u.dug && !R.dismounted(u)) chip('y', 'Mounted', 'dismounts next turn');
+  if (mine && u.done) chip('', 'Done');
+  cNm.innerHTML = `<b>${u.ty.label}</b>${u.call || cls.name}`;
+  cSt.innerHTML = (u.ty.n > 1 ? num(`${noun} ${u.hp}/${u.ty.n}`, lost * 2 >= u.ty.n) : '') + (u.ty.truck ? num(`Loads ${u.loads}`, !u.loads) : u.ty.ammo ? num(`Ammo ${u.ammo}/${u.ty.ammo}`, u.ammo < 2) : '') + (u.ty.smoke ? num(`Smoke ${u.smokeLeft}`) : '') + chips.map((x) => `<span class="ch ${x.c}">${x.t}</span>`).join('');
+  const watch = !mine || u.ty.truck || u.ty.indirect || u.ty.hq ? '' : R.onWatch(u) ? 'On overwatch: fires at enemies that drive into view.' : u.fired ? 'Fired this turn: no overwatch.' : '';
+  setCard([[u.vet !== undefined ? CAMPAIGN.RANK[u.vet] : '', u.unit].filter(Boolean).join(' · '), `<b>Strong:</b> ${u.ty.good || cls.good}`, mine ? `<b>Weak:</b> ${u.ty.weak || cls.weak}` : '', ...chips.filter((x) => x.why).map((x) => `<b>${x.t}:</b> ${x.why}.`), watch, S.aim ? `<b>Odds:</b> ${S.aim.o.why.join(', ')}.` : '']);
+  const can = { move: !u.done && !u.moved, attack: R.canAttack(u) && foes.some((e) => R.odds(u, e)), smoke: R.canSmoke(u), dig: R.canDig(u), rest: R.canRest(u) };
+  const has = { move: true, attack: !u.ty.truck, smoke: !!u.ty.smoke, dig: true, rest: true }, lit = S.mode === 'attack' && S.fire === 'smoke' ? 'smoke' : S.mode;
+  cCmds.style.display = mine && Object.values(can).some(Boolean) ? '' : 'none';
+  for (const [c, b] of Object.entries(cBtn)) { b.style.display = has[c] ? '' : 'none'; b.disabled = !can[c]; b.classList.toggle('on', lit === c && can[c]); b.classList.remove('go'); }
+  const confirm = (c, t) => { cBtn[c].textContent = t; cBtn[c].classList.add('go'); };
+  cBtn.move.textContent = 'Move'; cBtn.attack.textContent = 'Attack'; cBtn.smoke.textContent = 'Smoke';
   let l3 = '';
-  if (!mine) l3 = `Enemy unit. Weak spot: ${u.ty.weak || cls.weak}`;
-  else if (S.mode === 'attack' && S.fire === 'smoke' && R.canSmoke(u)) l3 = S.smokeAim ? 'Tap the same hex again to drop smoke (hides 7 hexes until the end of next turn).' : 'Tap any hex in range to place a smoke screen.';
+  if (!mine) l3 = `Weak: ${u.ty.weak || cls.weak}`;
+  else if (lit === 'smoke' && can.smoke) { l3 = S.smokeAim ? 'Blocks sight until the end of next turn.' : 'Pick a hex.'; if (S.smokeAim) confirm('smoke', 'Fire'); }
   else if (S.aim) {
-    const o = S.aim.o, t = S.aim.t, bk = R.wouldReturn(u, t), many = (lo, hi) => lo === hi ? `${lo}` : `${lo} to ${hi}`;
-    const gain = o.hi === 0 ? (o.ev < 0.25 ? 'armor too thick to expect much' : 'may knock one out') : `expect ${many(o.lo, o.hi)} of ${t.hp} knocked out`;
-    l3 = `<b>${o.n > 1 ? `${o.n} shots, ${Math.round(o.p * 100)}% each to hit` : `${Math.round(o.p * 100)}% to hit`}</b>${o.side !== 'front' ? ` · <b style="color:#c0661a">${o.side} armor</b>` : ''} · ${gain} · ${bk ? `they shoot back (${bk.hi ? `could cost you ${many(bk.lo, bk.hi)}` : 'low risk'})` : 'they can\'t shoot back'} · tap again to fire<br><span style="color:var(--ink-dim);font-size:11px">${o.why.join(' · ')}</span>`;
+    const o = S.aim.o, t = S.aim.t, bk = R.wouldReturn(u, t);
+    l3 = `<b>${t.ty.short}</b> · ${o.n > 1 ? `${o.n} shots at ` : ''}${Math.round(o.p * 100)}%${o.side !== 'front' ? ` · <span class="warm">${o.side} armor</span>` : ''} · ${o.hi ? `kills ${span(o.lo, o.hi)} of ${t.hp}` : o.ev < 0.25 ? 'armor too thick' : 'kill unlikely'}<br>${bk ? `<span class="bad">Return fire: ${bk.hi ? `you lose ${span(bk.lo, bk.hi)}` : 'low risk'}</span>` : 'No return fire'}`;
+    confirm('attack', 'Fire');
+  } else if (S.target) {
+    const sh = shotsFrom(u, S.target), best = sh.filter((x) => x.o).sort((a, b) => b.o.ev - a.o.ev);
+    l3 = GROUND(R.T(S.target.r, S.target.c)) + (best.length ? `Shots: ${best.slice(0, 3).map((x) => `${x.e.ty.short} ${Math.round(x.o.p * 100)}%${x.o.side !== 'front' ? ` (${x.o.side})` : ''}`).join(', ')}` : sh.length ? `${sh.length} in sight, ${u.ty.still ? 'can fire next turn' : 'no shot this turn'}` : 'No enemy in sight from there');
+    confirm('move', 'Go');
   }
-  else if (S.target) {
-    const sh = shotsFrom(u, S.target);
-    const best = sh.filter((x) => x.o).sort((a, b) => b.o.ev - a.o.ev);
-    l3 = `Tap the green hex again to ${u.ty.air ? 'fly' : u.ty.foot ? 'walk' : 'drive'} there.` + (sh.length
-      ? `<br><span style="font-size:12px">${GROUND(R.T(S.target.r, S.target.c))}From there: ${u.ty.still ? `in sight of ${sh.length} known enem${sh.length > 1 ? 'ies' : 'y'} (missiles fire next turn)` : best.length ? `a shot at ${best.slice(0, 3).map((x) => `${x.e.ty.short} ${Math.round(x.o.p * 100)}%${x.o.side !== 'front' ? ` (${x.o.side})` : ''}`).join(', ')}` : `in sight of ${sh.length}, but no shot this turn${R.T(S.target.r, S.target.c).kind === 'river' ? ' (crossing the river)' : ''}`} (red rings).</span>`
-      : `<br><span style="font-size:12px">${GROUND(R.T(S.target.r, S.target.c))}From there: no known enemy in line of fire.</span>`);
-  }
-  else if (u.done) l3 = 'This unit has finished its turn.';
-  else if (S.mode === 'move' && !u.moved) l3 = 'Tap a white hex to move' + (R.canAttack(u) ? ', or a red hex to attack' : '') + '. <b style="color:#c0661a">Orange</b>: move there and you can still fire this turn.' + (u.ty.still ? ' <b style="color:#a08000">Yellow</b>: in sight, but missiles can only fire next turn.' : '');
-  else if (R.canAttack(u)) l3 = [...seenUS].some((e) => R.odds(u, e)) ? 'Tap a red hex to attack.' : 'No enemy in sight and range.';
   cL3.innerHTML = l3;
 }
+const span = (lo, hi) => (lo === hi ? `${lo}` : `${lo} to ${hi}`);
+function setCard(info) { gCard.style.display = 'block'; gCard.classList.toggle('open', !!S.info); cHd.setAttribute('aria-expanded', !!S.info); cInf.innerHTML = info.filter(Boolean).map((x) => `<div>${x}</div>`).join(''); }
 function banner(t, sub, ms = 1400) {
   gBanner.innerHTML = t + (sub ? `<small>${sub}</small>` : ''); gBanner.style.opacity = 1;
   clearTimeout(banner.to); banner.to = setTimeout(() => (gBanner.style.opacity = 0), ms / Math.min(2, spd()));
@@ -12434,21 +12423,29 @@ function tickObjTags() {
 
 /* ---- the commands ---- */
 function select(u) {
-  S.sel = u; S.target = null; S.aim = null; S.smokeAim = null; S.fire = 'he';
+  S.sel = u; S.info = false; S.target = null; S.aim = null; S.smokeAim = null; S.fire = 'he';
   const fresh = u && u.side === 'US' && !u.moved && !u.done;
   S.mode = fresh ? 'move' : 'attack';
   S.reach = fresh ? R.reach(u) : null;
   refreshHighlights(); hud();
 }
 function command(c) {
-  const u = S.sel; if (!u || S.busy || S.phase !== 'player') return;
-  if (c !== 'move') S.target = null;
+  if (S.busy || S.phase !== 'player') return;
+  if (S.air) { if (c === 'attack' && S.airAim) strikeAt(S.airAim); return; }
+  const u = S.sel; if (!u) return;
+  if (c === 'move' && S.target) { const t = S.target; playerMove(u, t, t.path); return; }      // the lit button confirms, like a second tap on the map
+  if (c === 'attack' && S.aim) { fireAt(u, S.aim.t); return; }
+  if (c === 'smoke' && S.smokeAim) { smokeAt(u, S.smokeAim); return; }
+  S.target = S.smokeAim = null;
   if (c === 'move') { S.mode = 'move'; S.reach = R.reach(u); S.aim = null; }
-  else if (c === 'attack') { S.mode = 'attack'; S.fire = R.canAttack(u) ? 'he' : 'smoke'; }
-  else if (c === 'dig') { if (R.digIn(u)) { S.undo = null; banner('Dug in', `${u.call}: harder to see and hit until it moves`); refreshBadge(V(u)); dust(V(u)); select(null); return; } }
-  else if (c === 'rest') { if (R.rest(u)) { S.undo = null; banner('Resting', `${u.call}: suppression cleared, ammo ${u.ammo}`); refreshBadge(V(u)); select(null); return; } }
+  else if (c === 'attack' || c === 'smoke') { S.mode = 'attack'; S.fire = c === 'smoke' ? 'smoke' : 'he'; S.aim = null; }
+  else if (c === 'dig') { if (R.digIn(u)) { S.undo = null; banner('Dug in'); refreshBadge(V(u)); dust(V(u)); select(null); return; } }
+  else if (c === 'rest') { if (R.rest(u)) { S.undo = null; banner('Rested', `Ammo ${u.ammo}/${u.ty.ammo}`); refreshBadge(V(u)); select(null); return; } }
   refreshHighlights(); hud();
 }
+async function fireAt(u, t) { S.aim = null; S.target = null; S.undo = null; setHighlights([]); await doFire(u, t); select(null); afterAction(); }
+async function smokeAt(u, h) { S.smokeAim = null; S.undo = null; await doSmoke(u, h); select(null); afterAction(); }
+async function strikeAt(t) { S.undo = null; setHighlights([]); await doStrike('US', t); select(null); afterAction(); }
 function dust(v) { for (let i = 0; i < 6; i++) puff(v.x + (Math.random() - 0.5) * 4, standY(v.x, v.z) + 0.4, v.z + (Math.random() - 0.5) * 4, { color: 0x8a7458, size: 1.8, life: 1.8, grow: 1.5, rise: 0.6, op: 0.6 }); }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms / spd()));
 function aimTurret(v, x, z) {                // turn the turret (or the whole vehicle when it has none) toward a point
@@ -12512,11 +12509,11 @@ async function volley(att, tgt, react, cine) {
   });
   await Promise.all(shots); NFX.setScale(1);
   if (res.killed) makeWreck(b);
-  const n0 = targets.length, word = res.killed ? (tgt.ty.n > 1 ? 'Platoon destroyed' : 'Destroyed') : res.dmg ? `${res.dmg} of ${n0} ${b.air ? 'shot down' : 'knocked out'}` : res.hit ? (b.air ? 'Damaged, still flying' : tgt.ty.arm < 1 ? 'Hit, still fighting' : 'Hit, armor held') : n0 && res.shots.length > 1 ? 'All missed' : 'Missed';
+  const n0 = targets.length, word = res.killed ? (tgt.ty.n > 1 ? 'Platoon destroyed' : 'Destroyed') : res.dmg ? `${res.dmg} of ${n0} ${b.air ? 'shot down' : 'knocked out'}` : res.hit ? (b.air ? 'Damaged, still flying' : tgt.ty.arm < 1 ? 'Hit, no kill' : 'Hit, armor held') : n0 && res.shots.length > 1 ? 'All missed' : 'Missed';
   if (b.group.visible || tgt.side === 'US') floatText(look.x, standY(look.x, look.z) + 3.4, look.z, word + (res.dmg && res.side !== 'front' ? ` (${res.side} hit)` : ''), res.killed ? 'kill' : res.hit ? 'hit' : 'miss');
   refreshBadge(a); refreshBadge(b);
   if (res.dmg && tgt.side === 'US') SND.radio(res.killed ? 'lostAll' : 'lost'); else if (res.killed && att.side === 'US') SND.radio('kill');
-  if (res.killed && tgt.ty.hq) banner(tgt.side === 'US' ? 'Command post lost' : 'Soviet command post destroyed', tgt.side === 'US' ? 'Every unit of yours is shaken' : 'Their whole force is shaken', 1800);
+  if (res.killed && tgt.ty.hq) banner(tgt.side === 'US' ? 'HQ lost' : 'Soviet HQ destroyed', tgt.side === 'US' ? 'Your units lose morale' : 'Their units lose morale', 1800);
   return res;
 }
 /* vehicles lost to something that hits several units at once (rockets, bombs) */
@@ -12565,7 +12562,7 @@ async function doStrike(side, tgt) {
   const b = V(tgt); S.busy = true; S.air = false; S.airAim = null; b.forceShow = true; refreshFog();
   const res = R.strike(side, tgt); hud();
   const y = R.STRIKES[res.strike], from = { x: b.x + (Math.random() < 0.5 ? -1 : 1) * 30, z: b.z + (side === 'US' ? 104 : -104) }, targets = b.mem.slice(), sm = Math.min(2, spd());
-  banner(side === 'US' ? 'A-10 rolling in' : 'Su-25 attacking!', side === 'US' ? '' : 'Soviet jet inbound', 1500);
+  banner(side === 'US' ? 'A-10 inbound' : 'Su-25 inbound', '', 1500);
   let save = null;
   if (cinema) {                                 // stand back and to one side of the run, high enough to have the jet and the target in one picture
     save = { yaw: cam.yaw, pitchOff: cam.pitchOff, dist: cam.dist, tx: cam.tx, tz: cam.tz }; camGoal = null; FXS.cine = true; FXS.focus = b;
@@ -12590,7 +12587,7 @@ async function doStrike(side, tgt) {
       NFX.setScale(0.62); NFX.impact(p, sh.kill ? 'kill' : sh.hit ? 'hit' : 'miss'); NFX.setScale(1); onImpact(p, { killed: sh.kill, hit: sh.hit }, b, !!save && i === last); SND.boom(sh.kill ? 'kill' : sh.hit ? 'hit' : 'miss', x, z); if (sh.kill) loseVehicle(b, m); await wait(110);
     }
     if (res.killed) makeWreck(b); everSeen.add(tgt.id);
-    floatText(b.x, standY(b.x, b.z) + 3.6, b.z, res.killed ? 'Platoon destroyed' : res.dmg ? `${res.dmg} of ${targets.length} knocked out` : 'They took cover in time', res.killed ? 'kill' : res.dmg ? 'hit' : 'miss');
+    floatText(b.x, standY(b.x, b.z) + 3.6, b.z, res.killed ? 'Platoon destroyed' : res.dmg ? `${res.dmg} of ${targets.length} knocked out` : 'Missed', res.killed ? 'kill' : res.dmg ? 'hit' : 'miss');
     if (res.dmg) SND.radio(side === 'US' ? 'kill' : 'lost'); await wait(res.dmg ? 2000 : 1300);
   }
   b.forceShow = false; b.sp.visible = !b.wreck; FXS.dofGoal = 0; FXS.cine = false; for (const v of vis.values()) refreshBadge(v); refreshFog();
@@ -12641,7 +12638,7 @@ async function drive(u, path, show) {
   }
   if (!u.alive) return end;
   if (from < end) await leg(end, true);
-  const h = path[end]; R.moveUnit(u, h.r, h.c); if (end < path.length - 1) { u.done = true; if (u.side === 'US') banner(`${u.call} halted`, 'Hit by overwatch fire: the crews have lost their nerve', 2000); }
+  const h = path[end]; R.moveUnit(u, h.r, h.c); if (end < path.length - 1) { u.done = true; if (u.side === 'US') banner(`${u.call} halted`, 'Hit by overwatch fire', 2000); }
   v.overwatched = n; return end;
 }
 async function doSmoke(u, h) {
@@ -12711,7 +12708,7 @@ canvas.addEventListener('pointerdown', (e) => {
     clearTimeout(holdTimer);
     if (S.phase === 'player' && !S.busy) {
       const u = unitAtScreen(e.clientX, e.clientY, false);
-      if (u) holdTimer = setTimeout(() => { if (tapStart && !tapBad) { S.look = lookView(u); tapBad = true; refreshHighlights(); banner(`What ${u.call} can see`, 'Dark = hidden ground (hills, woods, smoke). Let go to return.', 2600); } }, 480);
+      if (u) holdTimer = setTimeout(() => { if (tapStart && !tapBad) { S.look = lookView(u); tapBad = true; refreshHighlights(); banner(`${u.call}: view`, 'Dark = out of sight', 2600); } }, 480);
     }
   }
 });
@@ -12734,8 +12731,8 @@ async function playerMove(u, h, path) {
   const hitBy = v.overwatched || !u.alive; v.overwatched = 0;
   S.undo = revealed || hitBy ? null : snap;
   if (hitBy) { /* the firefight itself told the story */ }
-  else if (revealed) banner('Contact!', 'New enemy spotted, so this move cannot be undone');
-  else if (!u.ty.inf && !u.ty.air) { const o = G.objectives.find((o) => o.owner !== 'US' && o.hexes.some((x) => x.r === h.r && x.c === h.c)); if (o) banner(`${o.name}: bring infantry`, 'Vehicles can block a place but only a rifle platoon can take it', 2200); }
+  else if (revealed) banner('Enemy spotted', 'This move stands');
+  else if (!u.ty.inf && !u.ty.air) { const o = G.objectives.find((o) => o.owner !== 'US' && o.hexes.some((x) => x.r === h.r && x.c === h.c)); if (o) banner(`${o.name}: not taken`, 'Only a rifle platoon can capture', 2200); }
   S.busy = false; S.reach = null;
   select(u.done || !u.alive ? null : u); if (S.sel) S.mode = 'attack';
   afterAction();
@@ -12746,7 +12743,7 @@ async function onTap(sx, sy) {
   const hit = unitAtScreen(sx, sy, true);
   const u = S.sel;
   if (S.air) {                                 // picking a target for the A-10
-    if (hit && hit.side === 'SU' && R.strikeOdds('US', hit)) { if (S.airAim === hit) { S.undo = null; setHighlights([]); await doStrike('US', hit); select(null); afterAction(); return; } S.airAim = hit; }
+    if (hit && hit.side === 'SU' && R.strikeOdds('US', hit)) { if (S.airAim === hit) { await strikeAt(hit); return; } S.airAim = hit; }
     else { S.air = false; S.airAim = null; }
     refreshHighlights(); hud(); return;
   }
@@ -12756,7 +12753,7 @@ async function onTap(sx, sy) {
     if (p) {
       const h = HX.pointToHex(p.x, p.z);
       if (R.smokeTargetsOk(u, h)) {
-        if (S.smokeAim && S.smokeAim.r === h.r && S.smokeAim.c === h.c) { S.smokeAim = null; S.undo = null; await doSmoke(u, h); select(null); afterAction(); return; }
+        if (S.smokeAim && S.smokeAim.r === h.r && S.smokeAim.c === h.c) { await smokeAt(u, h); return; }
         S.smokeAim = h; refreshHighlights(); hud(); return;
       }
     }
@@ -12764,7 +12761,7 @@ async function onTap(sx, sy) {
   if (hit && hit.side === 'SU' && u && u.side === 'US') {
     const o = R.canAttack(u) ? R.odds(u, hit) : null;
     if (o) {
-      if (S.aim && S.aim.t === hit) { S.aim = null; S.target = null; S.undo = null; setHighlights([]); await doFire(u, hit); select(null); afterAction(); return; }
+      if (S.aim && S.aim.t === hit) { await fireAt(u, hit); return; }
       S.aim = { t: hit, o }; S.target = null; S.mode = 'attack'; S.fire = 'he'; refreshHighlights(); hud(); return;
     }
   }
@@ -12782,15 +12779,16 @@ async function onTap(sx, sy) {
 gAir.addEventListener('click', () => {
   if (S.phase !== 'player' || S.busy) return; S.airAim = null;
   if (S.air) { S.air = false; refreshHighlights(); hud(); return; }
-  if (![...seenUS].some((e) => R.strikeOdds('US', e))) { banner('No target in sight', 'The pilot needs an enemy your units can see'); return; }
+  if (![...seenUS].some((e) => R.strikeOdds('US', e))) { banner('No target in sight'); return; }
   select(null); S.air = true; refreshHighlights(); hud();
 });
 function hudStrike() {
-  gCard.style.display = 'block'; gCard.classList.add('air'); cHd.innerHTML = 'A-10 air strike <span>one pass, one use</span>'; cL2.innerHTML = ''; cAmmo.style.display = 'none'; for (const b of Object.values(cBtn)) b.style.visibility = 'hidden';
   const t = S.airAim, o = t && R.strikeOdds('US', t);
-  if (!o) { cL3.innerHTML = 'Tap an orange enemy to see the odds. The A-10 cannot hit helicopters.'; return; }
-  const many = o.lo === o.hi ? `${o.lo}` : `${o.lo} to ${o.hi}`;
-  cL3.innerHTML = `<b>${t.ty.label}</b>: ${o.hi ? `expect ${many} of ${t.hp} knocked out` : 'not worth a strike'}${o.why.length ? ' (' + o.why.join(', ') + ')' : ''}.<br>${o.flak > 0.02 ? `<b style="color:#b02a1a">${Math.round(o.flak * 100)}% risk of being driven off</b> by ${[...new Set(o.flakBy.map((e) => e.ty.short))].join(', ')} nearby, as far as anyone can tell.` : '<b style="color:#2c6e38">No guns seen near it.</b>'} Tap it again to send the jet.`;
+  cNm.innerHTML = '<b>A-10 strike</b>one pass'; cSt.innerHTML = o ? '' : 'Pick an orange enemy';
+  setCard(['Cannot hit helicopters. Anti-aircraft guns near the target can drive it off.', o && o.why.length ? `<b>Odds:</b> ${o.why.join(', ')}.` : '']);
+  cCmds.style.display = o ? '' : 'none'; for (const [c, b] of Object.entries(cBtn)) b.style.display = c === 'attack' ? '' : 'none';
+  cBtn.attack.disabled = false; cBtn.attack.textContent = 'Strike'; cBtn.attack.classList.remove('on'); cBtn.attack.classList.add('go');
+  cL3.innerHTML = o ? `<b>${t.ty.short}</b> · ${o.hi ? `kills ${span(o.lo, o.hi)} of ${t.hp}` : 'poor target'}<br>${o.flak > 0.02 ? `<span class="bad">${Math.round(o.flak * 100)}% chance ${[...new Set(o.flakBy.map((e) => e.ty.short))].join(', ')} drives it off</span>` : 'No anti-aircraft guns seen'}` : '';
 }
 function afterAction() { refreshHighlights(); hud(); if (G.over) finish(); }
 
@@ -12801,19 +12799,19 @@ async function endPlayerTurn() {
   R.endSide();                                         // US -> SU
   refreshSmokeVis();
   if (G.over) return finish();
-  banner('Soviet turn', 'Watch what your units can see');
+  banner('Soviet turn');
   await wait(900);
   await runSide('SU');
   if (G.over) return finish();
   const ev = R.endSide();                              // SU -> US, next turn
   for (const n of G.units) if (!vis.has(n.id)) { makeVis(n); if (!n.offboard) placeVis(V(n)); }        // new supply trucks sent up from the rear
-  for (const e of ev) if (e.kind === 'arrive') { const v = V(e.u), p = spotOf(e.u.r, e.u.c); v.x = p.x; v.z = p.z; placeVis(v); if (e.u.side === 'US') banner('New supply trucks', 'They have reached the southern edge', 2000); }
+  for (const e of ev) if (e.kind === 'arrive') { const v = V(e.u), p = spotOf(e.u.r, e.u.c); v.x = p.x; v.z = p.z; placeVis(v); if (e.u.side === 'US') banner('New supply trucks', 'South edge', 2000); }
   refreshFog(); refreshSmokeVis();
   if (G.over) return finish();
   gFast.style.display = 'none';
   const arrivals = ev.filter((e) => e.kind === 'arrive' && e.u.side === 'SU').length;
   if (arrivals) SND.radio('wave'); else if (G.turn % 3 === 0) SND.radio('turn');
-  banner(`Turn ${G.turn}`, (arrivals ? 'Radio: more Soviet armor reported coming. ' : '') + 'Your move');
+  banner(`Turn ${G.turn}`, arrivals ? 'Soviet reinforcements reported' : '');
   await sideStart('US');
   if (G.over) return finish();
   S.phase = 'player'; hud(); refreshHighlights();
@@ -12828,7 +12826,7 @@ async function sideStart(side) {
     const u = fb.u, v = V(u);
     if (shown(u)) {
       if (side === 'US') SND.radio('fallback');
-      if (side === 'US') banner(`${u.call || u.ty.short} falls back`, 'Its crews are broken. Rest it or keep it near the HQ to rally', 1600);
+      if (side === 'US') banner(`${u.call || u.ty.short} falls back`, 'Rest it near the HQ', 1600);
       v.forceShow = true; glideTo(v.x, v.z); floatText(v.x, standY(v.x, v.z) + 4, v.z, 'Falling back', 'hit');
       await animateMove(u, fb.path); v.forceShow = false;
     } else { const e = spotOf(fb.r, fb.c); v.x = e.x; v.z = e.z; v.halt = false; }
@@ -12863,7 +12861,7 @@ async function runSide(side) {               // the computer plays one side, one
       } else if (a.kind === 'smoke') {
         if (side === 'SU') { const c = spotOf(a.r, a.c); glideTo(c.x, c.z); }
         await doSmoke(u, a);
-        if (side === 'SU') banner('Smoke!', 'The Soviets are screening their advance', 1600);
+        if (side === 'SU') banner('Soviet smoke', '', 1600);
       } else if (a.kind === 'dig') { R.digIn(u); refreshBadge(v); if (showMe) dust(v); }
       else if (a.kind === 'rest') { R.rest(u); refreshBadge(v); }
       R.remember(side);
@@ -12874,7 +12872,7 @@ async function runSide(side) {               // the computer plays one side, one
 }
 /* after the battle: what the Soviet commander tried, turn by turn */
 function enemyPlan() { return G.plan ? G.plan.log.map((e) => [e.turn, e.text]) : []; }
-const planHtml = (log) => log && log.length ? `<div class="plan"><h3>What the Soviet commander tried</h3><ul>${log.map(([n, x]) => `<li><b>Turn ${n}</b> ${x}</li>`).join('')}</ul></div>` : '';
+const planHtml = (log) => log && log.length ? `<div class="plan"><h3>Soviet plan</h3><ul>${log.map(([n, x]) => `<li><b>Turn ${n}</b> ${x}</li>`).join('')}</ul></div>` : '';
 let camGoal = null;
 function glideTo(x, z) { camGoal = { x, z }; }
 
@@ -12889,10 +12887,10 @@ function menu() {
   try { pickM = +(localStorage.getItem('af-m') || 1); pickD = localStorage.getItem('af-d') || 'normal'; } catch (e) {}
   const campNow = campLoad();
   const draw = () => {
-    const m = modal(`<h2>Autumn Forge · Hof Gap 1985</h2><button class="mis on camp"><span>${campNow ? `Battle ${campNow.at ? CAMPAIGN.BATTLES[campNow.at].n + ' of 5' : 'over'}` : 'New'}</span><b>Campaign: hold the Hof Gap</b><small>Five battles with the same platoons. They take losses, get repaired and turn into veterans.</small></button><p>Or play a single mission:</p>
-      ${MISSIONS.map((M, i) => `${i && M.map === MISSIONS[i - 1].map ? '' : `<p class="mapName">${M.map ? `New battlefield: ${M.where}` : 'The Saale valley'}</p>`}<button class="mis ${M.id === pickM ? 'on' : ''}" data-m="${M.id}"><span>${M.short}</span><b>${M.id}. ${M.title}</b><small>${M.brief}</small></button>`).join('')}
+    const m = modal(`<h2>Autumn Forge · Hof Gap 1985</h2><button class="mis on camp"><span>${campNow ? `Battle ${campNow.at ? CAMPAIGN.BATTLES[campNow.at].n + ' of 5' : 'over'}` : 'New'}</span><b>Campaign</b><small>Five battles, one force. Losses and experience carry over.</small></button><p><b>Single missions</b></p>
+      ${MISSIONS.map((M, i) => `${i && M.map === MISSIONS[i - 1].map ? '' : `<p class="mapName">${M.map ? M.where : 'Saale valley'}</p>`}<button class="mis ${M.id === pickM ? 'on' : ''}" data-m="${M.id}"><span>${M.short}</span><b>${M.id}. ${M.title}</b><small>${M.brief}</small></button>`).join('')}
       <div class="seg">${['easy', 'normal', 'hard'].map((d) => `<button data-d="${d}" class="${d === pickD ? 'on' : ''}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}</div>
-      <button class="go">Start mission</button><p class="credit">Map data: © OpenStreetMap contributors (ODbL), Overture Maps Foundation. Woods: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (CC BY 4.0). Heights: AWS Terrain Tiles, Copernicus EU-DEM, USGS SRTM.</p>`);
+      <button class="go">Choose units</button><p class="credit">Map data: © OpenStreetMap contributors (ODbL), Overture Maps Foundation. Woods: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (CC BY 4.0). Heights: AWS Terrain Tiles, Copernicus EU-DEM, USGS SRTM.</p>`);
     m.querySelector('.camp').addEventListener('click', () => { m.remove(); campScreen(); });
     m.querySelectorAll('.mis[data-m]').forEach((b) => b.addEventListener('click', () => { pickM = +b.dataset.m; draw(); }));
     m.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { pickD = b.dataset.d; draw(); }));
@@ -12905,16 +12903,16 @@ function finish() {
   S.phase = 'over'; select(null); hud(); gFast.style.display = 'none'; gEnd.disabled = true; gUndo.style.display = 'none';
   R.updateObjectives();
   const s = R.score();
-  const why = G.over === 'Time' ? 'Time is up.' : G.over === 'US wiped out' ? 'Your force was destroyed.' : G.over === 'Soviet force destroyed' ? 'The Soviet force was destroyed.' : G.over === 'Soviet column gone' ? 'The column is gone: destroyed or off the map.' : '';
+  const why = G.over === 'Time' ? 'Out of time.' : G.over === 'US wiped out' ? 'Your force was destroyed.' : G.over === 'Soviet force destroyed' ? 'The Soviet force was destroyed.' : G.over === 'Soviet column gone' ? 'The column is gone.' : '';
   if (campRun) { window.__result = { over: G.over, mission: G.mission.id, grade: s.grade }; campFinish(s); return; }
   window.__result = Object.assign({ over: G.over, turn: G.turn, mission: G.mission.id, diff: G.diff }, s);
-  const line = G.mission.type === 'destroy' ? `You knocked out ${s.kills} of ${G.units.filter((u) => u.side === 'SU').length}; ${s.escaped} got away.` : `You hold ${s.held} of ${G.objectives.length} places.`;
+  const line = G.mission.type === 'destroy' ? `${s.kills} of ${G.units.filter((u) => u.side === 'SU').length} destroyed, ${s.escaped} escaped.` : `You hold ${s.held} of ${G.objectives.length} objectives.`;
   const m = modal(`<h2>${s.gradeName}</h2><p>${why} ${line}</p>
-    <table>${G.objectives.length ? `<tr><td>Places held</td><td>+${s.objPts}</td></tr>` : ''}<tr><td>Enemy knocked out (${s.kills})</td><td>+${s.killPts}</td></tr>
-    <tr><td>Your units still fighting</td><td>+${s.alivePts}</td></tr><tr><td>Your losses (${s.lost})</td><td>−${s.lostPts}</td></tr>
-    ${s.escPts ? `<tr><td>Enemy got away (${s.escaped})</td><td>−${s.escPts}</td></tr>` : ''}
+    <table>${G.objectives.length ? `<tr><td>Objectives</td><td>+${s.objPts}</td></tr>` : ''}<tr><td>Units destroyed (${s.kills})</td><td>+${s.killPts}</td></tr>
+    <tr><td>Units surviving</td><td>+${s.alivePts}</td></tr><tr><td>Units lost (${s.lost})</td><td>−${s.lostPts}</td></tr>
+    ${s.escPts ? `<tr><td>Enemy escaped (${s.escaped})</td><td>−${s.escPts}</td></tr>` : ''}
     <tr><td><b>Points</b></td><td>${s.total}</td></tr></table>${planHtml(enemyPlan())}
-    <button class="go">Play again</button><button class="go alt">Choose mission</button>`);
+    <button class="go">Play again</button><button class="go alt">Main menu</button>`);
   const [again, choose] = m.querySelectorAll('.go');
   again.addEventListener('click', () => { location.href = location.pathname + `?m=${G.mission.id}&d=${G.diff}&pick=1`; });
   choose.addEventListener('click', () => { location.href = location.pathname; });
@@ -12934,7 +12932,7 @@ function startGame(mId, diff, placing, force) {
   flyTo({ tx: focus.x, tz: focus.z + 20, dist: 150, yaw: 1.75, pitchOff: 0 }, 1.2);
   Object.assign(window.__lt.game, { R, G });
   const go = () => {
-    S.phase = 'player'; banner('Turn 1', 'Your move'); hud(); refreshHighlights();
+    S.phase = 'player'; banner('Turn 1'); hud(); refreshHighlights();
     if (AUTO) { (async () => { await wait(600); await runSide('US'); endPlayerTurn(); })(); }
   };
   if (S.phase !== 'place') { go(); return; }
@@ -12977,17 +12975,17 @@ function forceScreen(mId, diff) {
   if (!saved) try { saved = JSON.parse(localStorage.getItem(key)); } catch (e) {}
   let c = tally(legalForce(M, saved) ? saved : suggested(M)), open = '';
   S.phase = 'menu'; hud(); const old = document.getElementById('gForce'); if (old) old.remove();
-  const ty = (id) => shopR.STRIKES[id] || shopR.TYPES[id], name = (id) => ty(id).label.replace(/ (tank )?platoon$/, '').replace('Rifle', 'Rifle platoon').replace(/^Rifle platoon, M113s$/, 'Rifle platoon');
+  const ty = (id) => shopR.STRIKES[id] || shopR.TYPES[id], name = (id) => ty(id).label;
   const hist = M.history ? M.history.replace(/https?:\/\/\S+/g, '').replace(/Source:\s*$/, '').replace(/\s*Verified place names:[^.]*\./, '').trim() : '';
-  const ids = SHOP.flatMap((g) => g[1]), wide = mk('div', 'gForce', `<header><div class="in"><h1>Pick your force</h1><p><b>${M.title}.</b> ${M.brief}</p><div class="rep"><b>Scouts report:</b> ${M.intel}</div>${hist ? `<details><summary>The history behind it</summary>${hist}</details>` : ''}</div></header>
-    <main class="in">${SHOP.map(([t, us]) => `<h2>${t}</h2>` + us.map((id) => { const y = ty(id); return `<section class="u" data-u="${id}"><div class="top"><img src="./assets/units/${id}.webp" alt="" width="96" height="60"><button class="nm" data-o="${id}"><strong>${name(id)}${NEW_UNITS.has(id) ? '<em>New</em>' : ''}</strong><span>${y.tip}</span></button><div class="ct"><i>${y.cost} points</i><button data-d="${id}" aria-label="Remove one ${name(id)}">−</button><b></b><button data-a="${id}" aria-label="Add one ${name(id)}">+</button></div></div><div class="more"><p>${shopR.STRIKES[id] ? 'Not a unit: you call it in once, on any enemy you can see.' : `${y.n} ${y.air ? 'helicopters' : y.foot ? 'two-man teams' : 'vehicles'} per unit.`}</p><p><span class="g">Strong:</span> ${y.good}</p><p><span class="w">Weak:</span> ${y.weak}</p></div></section>`; }).join('')).join('')}</main>
-    <footer><div class="in"><div class="ln"><span><b class="left"></b> of ${BUD} points left</span><span class="n"></span></div><div class="bar"><i></i></div><p class="warn" role="status"></p><div class="go3"><button data-x="back">Back</button><button data-x="sug">Suggested</button><button data-x="go" class="st">Place units ▸</button></div></div></footer>`);
+  const ids = SHOP.flatMap((g) => g[1]), wide = mk('div', 'gForce', `<header><div class="in"><h1>Pick your force</h1><p><b>${M.title}.</b> ${M.brief}</p><div class="rep"><b>Intel:</b> ${M.intel}</div>${hist ? `<details><summary>History</summary>${hist}</details>` : ''}</div></header>
+    <main class="in">${SHOP.map(([t, us]) => `<h2>${t}</h2>` + us.map((id) => { const y = ty(id); return `<section class="u" data-u="${id}"><div class="top"><img src="./assets/units/${id}.webp" alt="" width="96" height="60"><button class="nm" data-o="${id}"><strong>${name(id)}${NEW_UNITS.has(id) ? '<em>New</em>' : ''}</strong><span>${y.tip}</span></button><div class="ct"><i>${y.cost} pts</i><button data-d="${id}" aria-label="Remove one ${name(id)}">−</button><b></b><button data-a="${id}" aria-label="Add one ${name(id)}">+</button></div></div><div class="more"><p>${shopR.STRIKES[id] ? 'Call it in once, on any enemy in sight.' : `${y.n} ${y.air ? 'helicopters' : y.foot ? 'two-man teams' : 'vehicles'}`}</p><p><span class="g">Strong:</span> ${y.good}</p><p><span class="w">Weak:</span> ${y.weak}</p></div></section>`; }).join('')).join('')}</main>
+    <footer><div class="in"><div class="ln"><span><b class="left"></b> of ${BUD} pts left</span><span class="n"></span></div><div class="bar"><i></i></div><p class="warn" role="status"></p><div class="go3"><button data-x="back">Back</button><button data-x="sug">Suggested</button><button data-x="go" class="st">Place units ▸</button></div></div></footer>`);
   const q = (s) => wide.querySelector(s), list = () => ids.flatMap((t) => Array(c[t] || 0).fill(t)), foe = new Set(M.su.map((x) => x[0]));
   function draw() {
     const spent = list().reduce((s, t) => s + priceOf(shopR, t), 0), left = BUD - spent, n = list().filter((t) => !shopR.STRIKES[t]).length;
-    q('.left').textContent = left; q('.n').textContent = `${n} of ${CAP} units + HQ`; q('.bar i').style.width = 100 * spent / BUD + '%'; q('.st').disabled = !n;
+    q('.left').textContent = left; q('.n').textContent = `${n}/${CAP} units + HQ`; q('.bar i').style.width = 100 * spent / BUD + '%'; q('.st').disabled = !n;
     for (const id of ids) { const el = q(`[data-u="${id}"]`), k = c[id] || 0; el.classList.toggle('on', k > 0); el.querySelector('.ct b').textContent = k; el.querySelector('[data-d]').disabled = !k; el.querySelector('[data-a]').disabled = priceOf(shopR, id) > left || (shopR.STRIKES[id] ? k >= MAX_STRIKES : n >= CAP); el.querySelector('.more').style.display = open === id ? '' : 'none'; el.querySelector('.nm').setAttribute('aria-expanded', open === id); }
-    q('.warn').textContent = !c.INF && M.objectives.length ? 'No rifle platoon: you will not be able to capture ground.' : foe.has('MI24') && !c.M163 ? (c.INF ? 'No Vulcan: only your infantry can bother their helicopters.' : 'No Vulcan: their helicopters will roam free.') : !c.M35 ? 'No supply trucks: ammo will run out.' : !c.M3 ? 'No scouts: you will see them later than they see you.' : '';
+    q('.warn').textContent = !c.INF && M.objectives.length ? 'No rifle platoon: you cannot capture objectives.' : foe.has('MI24') && !c.M163 ? (c.INF ? 'No Vulcan: only infantry can hit their helicopters.' : 'No Vulcan or infantry: nothing can hit their helicopters.') : !c.M35 ? 'No supply trucks: less ammo.' : !c.M3 ? 'No scouts: you will spot them late.' : '';
   }
   wide.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; const { a, d, o, x } = b.dataset;
@@ -13029,12 +13027,12 @@ function startPlacing(M, go) {
 }
 function hudPlace() {
   gPlace.style.display = S.phase === 'place' && placing ? 'block' : 'none'; if (!placing || S.phase !== 'place') return;
-  const u = S.sel, def = placing.M.type !== 'capture';
-  gPlace.innerHTML = u ? `<b>${u.call} · ${u.ty.label}</b><p>${u.unit ? `<i>${u.unit}.</i> ` : ''}${u.ty.range && !u.ty.indirect ? 'Light hexes: it can hit these from here. Dark: hidden from it. ' : u.ty.truck ? 'Units inside the yellow ring get ammo. ' : u.ty.indirect ? 'Fires over hills, so keep it back. ' : 'Keep it close to the units it leads. '}Tap a hex inside the line to move it.</p>`
-    : `<b>Place your units</b><p>${def ? 'They are dug in and ready.' : 'They start at the southern edge.'} Tap a unit to see what it covers, then tap a hex inside the bright line to move it. Or just press Start.</p>`;
+  const u = S.sel, def = R.alive('US').some((x) => x.dug);
+  gPlace.innerHTML = u ? `<b>${u.ty.label}</b> ${u.call}<p>${u.ty.hq ? `Leads units within ${R.CMD_RANGE} hexes.` : u.ty.truck ? 'Yellow ring: supply range.' : u.ty.indirect ? 'Fires over hills. Keep it back.' : 'Light hexes: in its line of fire. Dark: hidden.'}</p>`
+    : `<b>Place your units</b><p>Tap a unit, then a hex inside the line.${def ? ' Ground units start dug in.' : ''}</p>`;
   const row = document.createElement('div'); row.className = 'row'; gPlace.appendChild(row);
   for (const [t, cls, f] of [[campRun ? 'Briefing' : 'Change force', '', () => { if (campRun) { campRun = null; clearGame(); campScreen('brief'); return; } const M = placing.M, d = G.diff; lastForce = G.units.filter((x) => x.side === 'US' && !x.ty.hq).map((x) => x.type).concat(G.strikes.US); clearGame(); forceScreen(M.id, d); }],
-    [placing.moved ? 'Suggested setup' : 'Suggested', '', () => { for (const [id, p] of placing.start) { const x = G.units.find((q) => q.id === id); x.r = p.r; x.c = p.c; settle(x); } placing.moved = false; S.sel = null; refreshHighlights(); hud(); }], ['Start', 'st', beginBattle]]) { const b = document.createElement('button'); b.textContent = t; b.className = cls; b.addEventListener('click', f); if (t === 'Suggested') b.disabled = true, b.style.opacity = 0.45; row.appendChild(b); }
+    ['Reset', '', () => { for (const [id, p] of placing.start) { const x = G.units.find((q) => q.id === id); x.r = p.r; x.c = p.c; settle(x); } placing.moved = false; S.sel = null; refreshHighlights(); hud(); }], ['Start', 'st', beginBattle]]) { const b = document.createElement('button'); b.textContent = t; b.className = cls; b.addEventListener('click', f); if (t === 'Reset' && !placing.moved) b.disabled = true, b.style.opacity = 0.45; row.appendChild(b); }
 }
 function settle(u) { const v = V(u), p = spotOf(u.r, u.c); v.x = p.x; v.z = p.z; v.halt = false; v.bermKey = ''; if (v.air) v.fly = standY(p.x, p.z) + 4.4; placeVis(v); }
 function placeTap(sx, sy) {
@@ -13042,7 +13040,7 @@ function placeTap(sx, sy) {
   if (hit) S.sel = hit === u ? null : hit;
   else if (u) {
     const p = pickGround(sx, sy); if (!p) return; const h = HX.pointToHex(p.x, p.z), o = R.place(u, h.r, h.c);
-    if (!o) { banner('Outside your area', 'Units start inside the bright line' + (terrAt(h.r, h.c) && terrAt(h.r, h.c).kind === 'river' ? ', and not in the river' : '')); return; }
+    if (!o) { banner('Outside your area', terrAt(h.r, h.c) && terrAt(h.r, h.c).kind === 'river' ? 'Not in the river' : ''); return; }
     settle(u); if (o !== true) settle(o); placing.moved = true;
   }
   refreshHighlights(); hud();
@@ -13052,12 +13050,14 @@ function beginBattle() {
 }
 function howTo() {
   try { localStorage.setItem('af-howto2', '1'); } catch (e) {}
-  const m = modal(`<h2>How it works</h2>
-    <p><b>Tap a unit</b>, then pick a command: <b>Move</b>, <b>Attack</b> (the odds are shown first), <b>Dig in</b> or <b>Rest</b>. A unit can move and then attack; missiles cannot fire after moving.</p>
-    <p><b>Each unit is a platoon.</b> Losses cost you guns. The target <b>shoots back</b>, and units that hold their fire shoot at enemies who drive into view. Hits on the <b>side or rear</b> do far more damage.</p>
-    <p><b>Infantry takes ground.</b> Only a rifle platoon (INF) can capture a place.</p>
-    <p><b>Helicopters</b> fly over anything and fire after moving, but anti-aircraft fire can hit them: watch for Shilkas. Your Vulcans and infantry can shoot down theirs. The <b>A-10</b> button calls in one air strike.</p>
-    <p><b>Press and hold</b> a unit to see what it can see.</p><button class="go">Got it</button>`);
+  const key = (c, t) => `<p><i style="display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid #181d14;background:${c};vertical-align:-2px;margin-right:7px"></i>${t}</p>`;
+  const m = modal(`<h2>How to play</h2>
+    <p>Tap a unit, then a hex or an enemy. Tap again to confirm.</p>
+    ${key('#f7f7ed', 'Move')}${key('#ff7a2a', 'Move, then fire this turn')}${key('#ffdb4d', 'Move, then fire missiles next turn')}${key('#e8452f', 'Attack')}
+    <p><b>Side and rear hits</b> do the most damage.</p>
+    <p><b>Hold fire</b> and a unit shoots at enemies that drive into view.</p>
+    <p><b>Only rifle platoons (INF)</b> capture objectives.</p>
+    <p><b>Press and hold</b> a unit to see its view.</p><button class="go">Start</button>`);
   m.querySelector('.go').addEventListener('click', () => m.remove());
 }
 
@@ -13116,35 +13116,35 @@ function campScreen(view = 'map', arg = null, keep = false) {
         <span class="side" style="left:32%;top:4%;color:#a62820">East Germany</span><span class="side" style="left:4%;top:29%;color:#1f5f99">West Germany</span>${[['Hof', 68, 63.5], ['Berg', 21, 36], ['Selbitz', 15, 66], ['Hirschberg', 44, 12], ['Töpen', 72, 24], ['Naila', 7, 58]].map((t) => `<span class="town" style="left:${t[1]}%;top:${t[2]}%">${t[0]}</span>`).join('')}
         ${Object.entries(B).filter(([i]) => i in D || i === C.at || may.includes(i)).map(([i, m]) => `<button class="pin ${i === C.at ? 'now' : i in D ? (D[i] ? 'win' : 'lose') : 'may'}" ${i === C.at ? 'data-v="brief"' : 'tabindex="-1"'} style="left:${m.x}%;top:${m.y}%" aria-label="${titleOf(i)}"><i>${m.n}</i></button>`).join('')}</div>
         <div class="pad next grow">${cur ? `<h1>${titleOf(C.at)}</h1><p>${cur.b}</p>${C.done.length ? '' : `<div class="seg" role="group" aria-label="Difficulty">${['easy', 'normal', 'hard'].map((d) => `<button data-diff="${d}" class="${d === C.diff ? 'on' : ''}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}</div>`}`
-          : `<h1>${wins} of 5 battles won</h1><p>${C.done[C.done.length - 1][1] ? 'The border is back in your hands.' : 'They kept their bridgehead, but the road to Hof cost them dearly.'} ${armed.length} of ${C.p.length} platoons came through, ${C.p.filter((p) => p.n && level(p.xp) > 1).length} of them veteran or better.</p>`}</div>
+          : `<h1>${wins} of 5 battles won</h1><p>${C.done[C.done.length - 1][1] ? 'The border is restored.' : 'They kept their bridgehead.'} ${armed.length} of ${C.p.length} platoons survived, ${C.p.filter((p) => p.n && level(p.xp) > 1).length} veteran or better.</p>`}</div>
         <div class="foot"><div class="two"><button class="alt" data-v="list">Your platoons</button>${cur ? '<button class="go" data-v="brief">Briefing</button>' : '<button class="go" data-x="new">New campaign</button>'}</div><div class="${C.done.length && cur ? 'two' : ''}"><button class="txt" data-x="menu">Main menu</button>${C.done.length && cur ? '<button class="txt" data-v="over">Start over</button>' : ''}</div></div><p class="cr pad">Map: © OpenStreetMap contributors (ODbL), Overture Maps Foundation, AWS Terrain Tiles.</p>`;
     },
-    over: () => top('Start over?', `Battle ${cur.n} of 5`) + `<div class="pad next grow"><h1>This erases the campaign</h1><p>Your platoons, their experience and their medals go back to the beginning.</p></div><div class="foot"><button class="go" data-v="map">Keep playing</button><button class="alt" data-x="new">Erase and start over</button></div>`,
+    over: () => top('Start over', `Battle ${cur.n} of 5`) + `<div class="pad next grow"><h1>Erase this campaign?</h1><p>You lose all platoons, experience and medals.</p></div><div class="foot"><button class="go" data-v="map">Keep playing</button><button class="alt" data-x="new">Erase and start over</button></div>`,
     brief() {
       const M = CAMPAIGN.missionOf(C), str = CAMPAIGN.strength(C), w = cur.win && cur.win !== cur.lose, s = CAMPAIGN.SUPPLY, hist = M.history ? M.history.replace(/https?:\/\/\S+/g, '').replace(/Source:\s*$/, '').replace(/\s*Verified place names:[^.]*\./, '').trim() : '';
-      return hero(C.at, M.title, `${KIND[M.type]} · ${cur.when}`) + `<div class="pad next grow"><p>${cur.b}</p><p><b>Scouts report:</b> ${M.intel}</p><div class="fork"><div><b style="color:#2c6e38">If you win</b><span>You keep the field: half your knocked-out vehicles get repaired.${cur.win ? ` +${s.win} supply.` : ''}${w ? ` Next: <b>${titleOf(cur.win)}</b>.` : ''}</span></div><div><b style="color:#a62820">If you lose</b><span>Every wreck is left behind.${cur.win ? ` +${s.lose} supply.` : ''}${w ? ` Next: <b>${titleOf(cur.lose)}</b>.` : ''}</span></div></div>
-        <p class="dim">Going in: ${armed.length} platoons with ${armed.reduce((a, p) => a + p.n, 0)} vehicles, plus HQ and two truck sections.${str < 0.8 ? ' You are short of vehicles, but so are they: their force is smaller too.' : ''}</p></div>
-        <div class="foot"><button class="go" data-x="fight" ${armed.length ? '' : 'disabled'}>Place your units ▸</button><button class="txt" data-v="map">Back to the map</button></div>`;
+      return hero(C.at, M.title, `${KIND[M.type]} · ${cur.when}`) + `<div class="pad next grow"><p>${cur.b}</p><p><b>Intel:</b> ${M.intel}</p><div class="fork"><div><b style="color:#2c6e38">If you win</b><span>Half your lost vehicles are repaired.${cur.win ? ` +${s.win} supply.` : ''}${w ? ` Next: <b>${titleOf(cur.win)}</b>.` : ''}</span></div><div><b style="color:#a62820">If you lose</b><span>No lost vehicles are repaired.${cur.win ? ` +${s.lose} supply.` : ''}${w ? ` Next: <b>${titleOf(cur.lose)}</b>.` : ''}</span></div></div>
+        <p class="dim">Your force: ${armed.length} platoons, ${armed.reduce((a, p) => a + p.n, 0)} vehicles, HQ, two truck sections.${str < 0.8 ? ' The Soviet force is smaller to match your losses.' : ''}</p></div>
+        <div class="foot"><button class="go" data-x="fight" ${armed.length ? '' : 'disabled'}>Place your units ▸</button><button class="txt" data-v="map">Map</button></div>`;
     },
     result() {
       const L = C.last, show = C.p.filter((p) => p.r && (p.r.dead || p.r.up || p.r.md)).sort((a, b) => !!b.r.md - !!a.r.md || b.r.dead - a.r.dead || b.r.k - a.r.k);
-      return hero(L.id, L.win ? 'Victory' : 'Defeat', titleOf(L.id), NEON_CAMP_ART.stamp(L.win ? (MISSIONS.find((m) => m.id === B[L.id].m).type === 'hold' ? 'held' : 'victory') : 'lost')) + `<div class="big"><div><b class="n">${L.kills}</b><span>enemy vehicles knocked out by your platoons</span></div><div><b class="n">${L.hit}</b><span>of yours knocked out</span></div><div><b class="n">${L.back}</b><span>${L.win ? 'towed back and repaired' : 'recovered: the ground is lost'}</span></div></div>
-        <div class="pad next" style="padding-bottom:8px"><p class="radio"><b>Radio:</b> “${pick(NEON_CAMP_TEXT.RADIO[L.win ? 'battle_won' : 'battle_lost'], L.kills)}”</p><p class="dim">${L.grade} · ${L.total} points</p><h2 style="margin-top:6px">Who stood out</h2></div>
-        <div class="grow">${show.map((p) => row(p, `<span class="ctag ${p.r.dead ? 'bad' : ''}">${p.r.dead ? 'Destroyed' : p.r.md || RANK[level(p.xp)]}</span>`, p.r.dead ? `${p.who} is wounded and out` : `${p.r.k} knocked out${p.r.up ? `, now ${RANK[level(p.xp)].toLowerCase()}` : ''}`)).join('') || '<p class="pad">Nobody this time.</p>'}<div class="pad">${planHtml(L.plan)}</div></div>
-        <div class="foot"><button class="go" data-v="${C.at ? 'yard' : 'map'}">${C.at ? `Repair yard · ${C.pts} points` : 'See how it ended'}</button></div>`;
+      return hero(L.id, L.win ? 'Victory' : 'Defeat', titleOf(L.id), NEON_CAMP_ART.stamp(L.win ? (MISSIONS.find((m) => m.id === B[L.id].m).type === 'hold' ? 'held' : 'victory') : 'lost')) + `<div class="big"><div><b class="n">${L.kills}</b><span>enemy vehicles destroyed</span></div><div><b class="n">${L.hit}</b><span>of yours lost</span></div><div><b class="n">${L.back}</b><span>repaired</span></div></div>
+        <div class="pad next" style="padding-bottom:8px"><p class="radio"><b>Radio:</b> “${pick(NEON_CAMP_TEXT.RADIO[L.win ? 'battle_won' : 'battle_lost'], L.kills)}”</p><p class="dim">${L.grade} · ${L.total} points</p><h2 style="margin-top:6px">Notable platoons</h2></div>
+        <div class="grow">${show.map((p) => row(p, `<span class="ctag ${p.r.dead ? 'bad' : ''}">${p.r.dead ? 'Destroyed' : p.r.md || RANK[level(p.xp)]}</span>`, p.r.dead ? `${p.who} wounded` : `${p.r.k} kills${p.r.up ? `, now ${RANK[level(p.xp)].toLowerCase()}` : ''}`)).join('') || '<p class="pad">None.</p>'}<div class="pad">${planHtml(L.plan)}</div></div>
+        <div class="foot"><button class="go" data-v="${C.at ? 'yard' : 'map'}">${C.at ? `Repair yard · ${C.pts} points` : 'Campaign result'}</button></div>`;
     },
     yard() {
       const need = C.p.filter((p) => p.n < full(p)), ok = C.p.length - need.length;
-      return top('Repair yard', C.last ? `After ${titleOf(C.last.id)}` : '') + `<img src="./assets/campaign/yard.jpg" alt="" style="display:block;width:100%;height:auto;aspect-ratio:780/345"><div class="pad"><p>New vehicles come with new crews, so each one costs the platoon some experience. Points you don’t spend carry over.</p></div><div class="grow">${need.map((p) => { const i = C.p.indexOf(p), c = fixCost(p); return `<div class="pl ${p.n ? '' : 'gone'}"><button data-one="${i}" style="display:contents">${img(p)}<span><b>${p.name}</b><small>${p.n ? `${TY[p.ty].label.replace(/ (tank )?platoon$/, '')} · ${RANK[level(p.xp)]}` : 'Destroyed. Starts again as green'}</small>${dots(p)}</span></button><button class="fix" data-fix="${i}" ${C.pts < c ? 'disabled' : ''}>${p.n ? 'Add 1' : 'Rebuild'}<br><small>${c} points</small></button></div>`; }).join('') || '<p class="pad"><b>Every platoon is at full strength.</b></p>'}${ok && need.length ? `<p class="pad dim">${ok} other platoon${ok > 1 ? 's are' : ' is'} at full strength.</p>` : ''}</div><div class="foot"><button class="go" data-v="map">Back to the map</button></div>`;
+      return top('Repair yard', C.last ? `After ${titleOf(C.last.id)}` : '') + `<img src="./assets/campaign/yard.jpg" alt="" style="display:block;width:100%;height:auto;aspect-ratio:780/345"><div class="pad"><p>New crews lower a platoon’s experience. Unspent points carry over.</p></div><div class="grow">${need.map((p) => { const i = C.p.indexOf(p), c = fixCost(p); return `<div class="pl ${p.n ? '' : 'gone'}"><button data-one="${i}" style="display:contents">${img(p)}<span><b>${p.name}</b><small>${p.n ? `${TY[p.ty].label} · ${RANK[level(p.xp)]}` : 'Destroyed. Rebuilds as green'}</small>${dots(p)}</span></button><button class="fix" data-fix="${i}" ${C.pts < c ? 'disabled' : ''}>${p.n ? 'Add 1' : 'Rebuild'}<br><small>${c} points</small></button></div>`; }).join('') || '<p class="pad"><b>All platoons at full strength.</b></p>'}${ok && need.length ? `<p class="pad dim">${ok} other${ok > 1 ? 's' : ''} at full strength.</p>` : ''}</div><div class="foot"><button class="go" data-v="map">Back to the map</button></div>`;
     },
-    list: () => top('Your platoons', `${armed.length} of ${C.p.length} in action`) + `<div class="grow">${C.p.map((p) => row(p, NEON_CAMP_ART.rankBadge(level(p.xp)), `${TY[p.ty].label.replace(/ (tank )?platoon$/, '')} · ${RANK[level(p.xp)]}`)).join('')}</div><div class="foot"><div class="two"><button class="alt" data-v="yard">Repair yard</button><button class="go" data-v="map">Back to the map</button></div></div>`,
+    list: () => top('Your platoons', `${armed.length} of ${C.p.length} in action`) + `<div class="grow">${C.p.map((p) => row(p, NEON_CAMP_ART.rankBadge(level(p.xp)), `${TY[p.ty].label} · ${RANK[level(p.xp)]}`)).join('')}</div><div class="foot"><div class="two"><button class="alt" data-v="yard">Repair yard</button><button class="go" data-v="map">Back to the map</button></div></div>`,
     one() {
       const p = C.p[arg.i], l = level(p.xp), nx = NEED[l + 1];
       return `<div style="background:#d3c69f;padding-top:env(safe-area-inset-top,0px)"><img src="./assets/units/${p.ty}.webp" alt="" style="display:block;width:100%;max-width:340px;height:auto;margin:auto"></div><div class="top" style="padding-top:10px"><div><h1 style="font-size:29px">${p.name}</h1><small style="font-size:15px">${p.unit}</small><small style="font-size:15px">${TY[p.ty].label} · ${p.who}</small></div><div class="rk" style="background:#f7f2e4;border-radius:4px;padding:5px;flex:none">${NEON_CAMP_ART.rankBadge(l).replace('<svg', '<svg width="40" height="40"')}</div></div>
-        <div class="pad grow"><h2>${RANK[l]}</h2><p>${EFFECT[l]}</p><div class="bar"><i style="width:${nx ? Math.min(100, (p.xp - NEED[l]) / (nx - NEED[l]) * 100) : 100}%"></i></div><p class="dim" style="font-size:14px;margin:4px 0 8px">${nx ? `${nx - p.xp} more experience to ${RANK[l + 1].toLowerCase()}. A battle gives 1, each kill gives 1.` : 'Top rank.'}</p>
-        <div class="stat"><span>Vehicles</span><b>${p.n} of ${full(p)}</b></div><div class="stat"><span>Enemy knocked out</span><b>${p.kills}</b></div><div class="stat"><span>Lost for good</span><b>${p.lost}</b></div>
+        <div class="pad grow"><h2>${RANK[l]}</h2><p>${EFFECT[l]}</p><div class="bar"><i style="width:${nx ? Math.min(100, (p.xp - NEED[l]) / (nx - NEED[l]) * 100) : 100}%"></i></div><p class="dim" style="font-size:14px;margin:4px 0 8px">${nx ? `${nx - p.xp} XP to ${RANK[l + 1].toLowerCase()}. 1 per battle, 1 per kill.` : 'Top rank.'}</p>
+        <div class="stat"><span>Vehicles</span><b>${p.n} of ${full(p)}</b></div><div class="stat"><span>Kills</span><b>${p.kills}</b></div><div class="stat"><span>Lost</span><b>${p.lost}</b></div>
         ${p.medals.map((m) => `<div class="medal">${NEON_CAMP_ART.medal(MEDAL_ID[m.t])}<span><b>${m.t}, ${m.who}</b><br>${m.text}</span></div>`).join('')}
-        <h2 style="margin-top:18px">Battle record</h2><ul class="log">${p.log.map((x) => `<li><b>${x[0]}</b><br>${x[1]}</li>`).join('') || '<li>Hasn’t fought yet.</li>'}</ul></div><div class="foot"><button class="go" data-v="${arg.from}">Back</button></div>`;
+        <h2 style="margin-top:18px">Battle record</h2><ul class="log">${p.log.map((x) => `<li><b>${x[0]}</b><br>${x[1]}</li>`).join('') || '<li>No battles yet.</li>'}</ul></div><div class="foot"><button class="go" data-v="${arg.from}">Back</button></div>`;
     },
   };
   if (!V[view] || ((view === 'brief' || view === 'over') && !cur) || (view === 'result' && !C.last)) view = 'map';
@@ -13168,8 +13168,8 @@ function campFight() {                       // puts the campaign's platoons on 
   campRun = C; startGame(CAMPAIGN.BATTLES[C.at].m, C.diff, true, CAMPAIGN.force(C));
 }
 function campFinish(score) {                 // called by finish(): the battle's losses and kills go home with the platoons
-  const C = campRun; campRun = null; const L = CAMPAIGN.settle(C, G, score, NEON_CAMP_TEXT.CITATIONS); L.plan = enemyPlan(); if (!campSave(C)) banner('Not saved', 'This phone is blocking storage, so the campaign ends when you close the page', 4000);
-  const m = modal(`<h2>${score.gradeName}</h2><p>${L.win ? 'You keep the field. Recovery vehicles are already towing.' : 'You have to give up the ground, and the wrecks on it.'}</p><button class="go">See the result</button>`);
+  const C = campRun; campRun = null; const L = CAMPAIGN.settle(C, G, score, NEON_CAMP_TEXT.CITATIONS); L.plan = enemyPlan(); if (!campSave(C)) banner('Not saved', 'Storage is blocked. Closing the page ends the campaign.', 4000);
+  const m = modal(`<h2>${score.gradeName}</h2><p>${L.win ? 'You hold the field. Half your lost vehicles will be repaired.' : 'You lost the field and every wreck on it.'}</p><button class="go">Continue</button>`);
   m.querySelector('.go').addEventListener('click', () => { m.remove(); campScreen('result'); });
 }
 
