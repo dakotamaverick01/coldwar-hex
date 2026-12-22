@@ -74,6 +74,19 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
   #else
   if (wB > 0.0) { vec3 b0 = texture2D(uGBake, guv).rgb; base = mix(base, b0 * b0, wB); if (wB > 0.5) { rowA = 0.0; layer = vKind.z > 0.35 ? 2.0 : 0.0; } }
   vec4 ga = inB > 0.5 ? texture2D(uGAO, guv) : vec4(1.0);
+  float hd = ga.a * 1.2;
+  if (hd < 1.17) { // between the houses: pavement and yard toward the street, lawn and beds behind, a gravel strip along the walls. No crop rows in a town.
+    float q1 = lt_noise(xz * 2.3 + 11.0), q2 = lt_noise(xz * 9.0 + 5.0); vec4 tr = texture2D(uRoadTex, guv); float jt = (q1 - 0.5) * 0.12, rr = min(tr.r, tr.g), off = smoothstep(0.24, 0.32, tr.r) * smoothstep(0.17, 0.23, tr.g) * smoothstep(0.17, 0.2, tr.a);
+    float tw = (1.0 - smoothstep(0.80 + jt, 1.12 + jt, hd)) * off * (1.0 - smoothstep(0.35, 0.6, vKind.z));
+    vec3 lawn = mix(vec3(0.088, 0.112, 0.036), vec3(0.142, 0.144, 0.058), q1) * (0.86 + 0.28 * q2);
+    vec2 bw = xz * 1.9 + (q1 - 0.5) * 0.3, bi = floor(bw), bf = fract(bw); float bed = step(0.86, lt_hash(bi + 3.1)) * step(0.12, min(min(bf.x, 1.0 - bf.x), min(bf.y, 1.0 - bf.y))) * step(0.25, hd);
+    lawn = mix(lawn, vec3(0.098, 0.070, 0.045) * (0.8 + 0.4 * q2), bed);
+    float pave = (1.0 - smoothstep(0.86 + jt, 0.93 + jt + px, hd + rr)) * step(rr, 0.8), strip = 1.0 - smoothstep(0.10 + jt * 0.5, 0.15 + jt * 0.5 + px, hd), walk = 1.0 - smoothstep(0.40 - px, 0.42 + px, tr.r);
+    vec3 cob = vec3(0.168, 0.158, 0.142) * (0.80 + 0.28 * q1 + 0.16 * q2); vec2 cf = abs(fract(xz * vec2(14.0, 14.0) + vec2(0.5 * step(0.5, fract(xz.y * 7.0)), 0.0)) - 0.5); cob *= 1.0 - 0.28 * smoothstep(0.38, 0.47, max(cf.x, cf.y)) * (1.0 - smoothstep(0.02, 0.05, px));
+    vec3 slab = vec3(0.232, 0.224, 0.208) * (0.86 + 0.18 * q1); float hardT = max(max(pave, strip * 0.8), walk);
+    vec3 yardC = mix(mix(lawn, cob, max(pave, strip * 0.8)), slab, walk); yardC = mix(yardC, vec3(0.10, 0.098, 0.092), walk * (1.0 - smoothstep(0.0, 0.03 + px, abs(tr.r - 0.325))) * 0.7);
+    base = mix(base, yardC, tw); rowA *= 1.0 - tw; if (tw > 0.5) { layer = hardT > 0.5 ? 3.0 : bed > 0.5 ? 1.0 : 0.0; if (hardT > 0.5) smoothR = 0.45; }
+  }
   { // photo-scanned surface at two sizes, so the repeat never shows; its height gives the light something to catch
     mat2 R1 = mat2(0.8, 0.6, -0.6, 0.8); vec3 pa = vec3(xz * 0.55, layer); float kf = 1.0 - smoothstep(70.0, 210.0, camD);
     vec4 a = textureGrad(uGTex, pa, du * 0.55, dv * 0.55), b = textureGrad(uGTex, vec3(R1 * xz * 0.121, layer), R1 * du * 0.121, R1 * dv * 0.121);

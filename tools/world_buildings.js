@@ -190,14 +190,38 @@ function pyramid(P, w, y0, y1, type, col, tim) {   // a four-sided spire
 /* ---- village plan (runs before trees and fields, so they keep clear of the farms) ---- */
 const lots = [];
 for (const [x, z, yaw, L, B, kind, r, seed] of MAPJ.lots) lots.push({ x, z, yaw, L, B, kind, r: r || Math.hypot(L, B) / 2 / MPU, seed: seed ?? hash2(Math.round(x * 7), Math.round(z * 7)) });     // farms and houses, from the map file
+for (const l of lots) { l.area = (l.L * l.B) / 100; l.mx = l.x; l.mz = l.z; }       // built-up size as mapped: the rules count this, whatever the drawing below trims away
+/* Footprints come as the smallest rectangle around each real house, so angled and L-shaped houses run into each other. Line neighbors up, then cut
+   the smaller of two overlapping houses back to the wall of the bigger one, or drop it when less than half would be left. */
+const STREET_SOLIDS = [];                              // { x, z, r }: street pieces a vehicle has to drive around (tools/ground_moves.js reads it, world_town.js fills it)
+if (MAPJ.centre) {
+  const own = lots.filter((l) => l.L && ['house', 'barn', 'shed', 'church'].includes(l.kind)), G = new Map(), gk = (x, z) => Math.floor(x / 6) * 1000 + Math.floor(z / 6), H = Math.PI / 2;
+  for (const l of own) { const k = gk(l.x, l.z); (G.get(k) || G.set(k, []).get(k)).push(l); }
+  const about = (l) => { const o = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const m of G.get(gk(l.x + i * 6, l.z + j * 6)) || []) if (m !== l && !m.gone && Math.hypot(m.x - l.x, m.z - l.z) < m.r + l.r) o.push(m); return o; };
+  const heavy = (l) => l.L * l.B + (l.kind === 'church' ? 1e5 : 0), order = own.slice().sort((a, b) => heavy(b) - heavy(a));
+  for (const l of order) { const b = about(l).filter((m) => heavy(m) > heavy(l)).sort((p, q) => Math.hypot(p.x - l.x, p.z - l.z) - Math.hypot(q.x - l.x, q.z - l.z))[0]; if (!b) continue; const d = l.yaw - b.yaw, off = d - Math.round(d / H) * H; if (Math.abs(off) < 0.16) l.yaw -= off; }
+  for (let round = 0; round < 3; round++) for (const l of order) { if (l.gone || l.kind === 'church') continue; for (const b of about(l)) {
+    if (heavy(b) < heavy(l) || heavy(b) === heavy(l) && b.x < l.x) continue;
+    const c = Math.cos(l.yaw), s = Math.sin(l.yaw), cb = Math.cos(b.yaw), sb = Math.sin(b.yaw), hx = l.L / 2, hz = l.B / 2, X = b.L / 2, Z = b.B / 2;
+    let q = [[-X, -Z], [X, -Z], [X, Z], [-X, Z]].map(([u, v]) => { const dx = (b.x - l.x) * MPU + u * cb + v * sb, dz = (b.z - l.z) * MPU - u * sb + v * cb; return [dx * c - dz * s, dx * s + dz * c]; });      // the other house, seen from this one, cut to this one's outline
+    for (const [ax, lim, sg] of [[0, hx, 1], [0, hx, -1], [1, hz, 1], [1, hz, -1]]) { const o = []; for (let i = 0; i < q.length; i++) { const A = q[i], B = q[(i + 1) % q.length], a = lim - sg * A[ax], e = lim - sg * B[ax]; if (a >= 0) o.push(A); if ((a >= 0) !== (e >= 0)) { const t = a / (a - e); o.push([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t]); } } q = o; if (!q.length) break; }
+    if (q.length < 3) continue; const xs = q.map((p) => p[0]), zs = q.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs); if (Math.min(x1 - x0, z1 - z0) < 0.35) continue;
+    const cut = [[(hx - x0) / l.L, 0, -1, hx - x0], [(x1 + hx) / l.L, 0, 1, x1 + hx], [(hz - z0) / l.B, 1, -1, hz - z0], [(z1 + hz) / l.B, 1, 1, z1 + hz]].sort((p, r) => p[0] - r[0])[0], [share, ax, sg, m] = cut;
+    if (share > 0.55 || (ax ? l.B : l.L) - m < 4) { l.gone = 1; break; }
+    if (ax) l.B -= m; else l.L -= m; const mv = sg * m / 2 / MPU; if (ax) { l.x += mv * s; l.z += mv * c; } else { l.x += mv * c; l.z -= mv * s; }
+    if (l.B > l.L) { const w = l.L; l.L = l.B; l.B = w; l.yaw += H; } l.r = Math.hypot(l.L, l.B) / 2 / MPU;
+  } }
+}
+const houseGap = (x, z, me) => { let m = 3; for (const l of lotsAt(x, z)) { if (l === me) continue; const dx = x - l.x, dz = z - l.z; let d; if (!l.L) d = Math.hypot(dx, dz) - l.r; else { const c = Math.cos(l.yaw), s = Math.sin(l.yaw), a = Math.abs(dx * c - dz * s) - l.L / 2 / MPU, b = Math.abs(dx * s + dz * c) - l.B / 2 / MPU; d = Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(0, Math.max(a, b)); } if (d < m) m = d; } return m; };      // how far to the next house wall, leaving out one house
 const LOTG = new Map();      // which lots reach into each 4-unit square
-for (const l of lots) for (let i = Math.floor((l.x - l.r - 1.2) / 4); i <= Math.floor((l.x + l.r + 1.2) / 4); i++) for (let j = Math.floor((l.z - l.r - 1.2) / 4); j <= Math.floor((l.z + l.r + 1.2) / 4); j++) { const k = i * 1000 + j; (LOTG.get(k) || LOTG.set(k, []).get(k)).push(l); }
+for (const l of lots) if (!l.gone) for (let i = Math.floor((l.x - l.r - 1.2) / 4); i <= Math.floor((l.x + l.r + 1.2) / 4); i++) for (let j = Math.floor((l.z - l.r - 1.2) / 4); j <= Math.floor((l.z + l.r + 1.2) / 4); j++) { const k = i * 1000 + j; (LOTG.get(k) || LOTG.set(k, []).get(k)).push(l); }
 const lotsAt = (x, z) => LOTG.get(Math.floor(x / 4) * 1000 + Math.floor(z / 4)) || [];
 const nearLot = (x, z, pad = 0) => { for (const l of lotsAt(x, z)) if (Math.hypot(l.x - x, l.z - z) < l.r + pad) return true; return false; };
 const lotAmount = (x, z) => { let m = 0; for (const l of lotsAt(x, z)) m = Math.max(m, 1 - smooth(l.r * 0.85, l.r * 1.25, Math.hypot(l.x - x, l.z - z))); return m; };
 //@@END_PLAN@@
 
 let BMAT = null;
+//@@TOWN@@
 function flushBuildings() {
   if (!BLD.pos.length) return;
   const g = new THREE.BufferGeometry();
@@ -215,7 +239,7 @@ function flushBuildings() {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aBUv; attribute vec4 aBMat; attribute vec3 aTimber; varying vec2 vBUv; varying vec4 vBMat; varying vec3 vTimber;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBUv = aBUv; vBMat = aBMat; vTimber = aTimber;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vBUv; varying vec4 vBMat; varying vec3 vTimber;\nfloat bHas(float f, float b){ return mod(floor(f / b + 0.001), 2.0); }')
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + GLSL_BUILDING);
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + GLSL_BUILDING.replace('  diffuseColor.rgb = c;\n}', () => '  if (t > 19.5 && t < 29.5) { c = diffuseColor.rgb;\n' + NEON_TOWN.PAINT + '\n  float rf = step(21.5, t) * step(t, 23.5); c = mix(vec3(dot(c, vec3(0.30, 0.55, 0.15))), c, mix(0.74, t > 22.5 ? 0.25 : 0.50, rf)) * mix(0.90, t > 22.5 ? 1.45 : 1.0, rf); } else ' + GLSL_GARDEN + '\n  diffuseColor.rgb = c;\n}'));
   };
   return mat; })();
   const m = new THREE.Mesh(g, BMAT);
@@ -230,7 +254,7 @@ const houses = [];             // chimney tops, for the smoke
   const TIMBERS = [lin(0x3e2618), lin(0x5a2418), lin(0x2e2620), lin(0x4a3020)];
   const ROOFS = [lin(0x8e4a34), lin(0x7c4632), lin(0x86553e), lin(0x5e463c), lin(0x965038)];
   const PLANK = [lin(0x6a5038), lin(0x5a4a3a), lin(0x7a6248)];
-  const cellOf = (l) => Math.floor(l.x / 95) * 100 + Math.floor(l.z / 95), order = lots.slice().sort((p, q) => cellOf(p) - cellOf(q)); let cell = null;      // one mesh per part of the map, so parts out of view cost nothing
+  const cellOf = (l) => Math.floor(l.x / 95) * 100 + Math.floor(l.z / 95), order = lots.filter((l) => !l.gone).sort((p, q) => cellOf(p) - cellOf(q)); let cell = null;      // one mesh per part of the map, so parts out of view cost nothing
   for (const lot of order) {
     if (cell !== null && cellOf(lot) !== cell) flushBuildings(); cell = cellOf(lot);
     const r = (k) => hash2(Math.round(lot.seed * 9973) + k * 17, k * 31 + 7);
@@ -259,44 +283,14 @@ const houses = [];             // chimney tops, for the smoke
       for (let k = 0; k < n; k++) { const x = (k - n / 2) * wd, o = k % 2 ? 0.14 : 0.3; pane(x + 0.04, x + wd - 0.04, 0.1, 6.1, o, dcol, BT.METAL); pane(x + wd * 0.2, x + wd * 0.8, 3.7, 4.9, o + 0.05, lin(0x27343b), BT.PLASTER); }
       continue;
     }
-    if (lot.L && lot.kind !== 'church') {              // a real building from the map: its own size and direction
-      const big = lot.kind === 'barn', shed = lot.kind === 'shed', half = r(5) < 0.3;
-      const h = gableBuilding({ x: lot.x, z: lot.z, yaw: lot.yaw, L: lot.L, B: lot.B, pitch: big ? 34 : shed ? 30 : 46 + r(10) * 8, over: shed ? 0.2 : 0.45, wall, timber, roof, chimney: !big && !shed,
-        storeys: big ? [{ h: 4.6, type: r(4) < 0.6 ? BT.PLANKS : BT.PLASTER, col: r(4) < 0.6 ? PLANK[Math.floor(r(6) * PLANK.length)] : wall, flagsLong: BF.GATE, flagsEnd: 0 }]
-          : shed ? [{ h: 2.3, type: BT.PLANKS, col: PLANK[Math.floor(r(6) * PLANK.length)], flagsLong: BF.DOOR }]
-          : [{ h: 2.9, type: BT.PLASTER, flagsLong: BF.WIN | BF.DOOR, flagsEnd: BF.WIN }, { h: 2.6, type: half ? BT.TIMBER : BT.PLASTER, flagsLong: BF.WIN | (r(7) < 0.5 ? BF.SHUT : 0), flagsEnd: BF.WIN }], gableType: big || shed ? BT.PLANKS : undefined });
-      if (h.chimTop && r(8) < 0.12) houses.push({ chimTop: h.chimTop });
-      continue;
-    }
-    if (lot.kind === 'church') {
-      const c = at(0, -1), yaw = lot.yaw + Math.PI / 2;
-      const nave = gableBuilding({ x: c.x, z: c.z, yaw, L: 20, B: 10.5, storeys: [{ h: 7.5, type: BT.PLASTER, flagsLong: BF.WIN | BF.TALL, flagsEnd: BF.DOOR | BF.WIN | BF.TALL }], pitch: 52, wall: lin(0xe4dece), roof: lin(0x8a5a4a), timber });
-      const tw = bFrame(c.x, c.z, 0, yaw), tp = tw(-12.5, 0, 0);       // tower at the west end
-      const Pt0 = bFrame(tp.x, tp.z, 0, yaw), tb = groundBase(Pt0, 3, 3), Pt = bFrame(tp.x, tp.z, tb, yaw);
-      bWalls(Pt, 6, 6, -2, 0.4, BT.STONE, 0, 0, lin(0x8f887a), timber);
-      bWalls(Pt, 6, 6, 0.4, 21, BT.PLASTER, BF.WIN, BF.WIN, lin(0xeee8da), timber, 15.5);
-      bWalls(Pt, 6.3, 6.3, 21, 21.6, BT.STONE, 0, 0, lin(0x9a9284), timber);
-      pyramid(Pt, 6.6, 21.6, 36, BT.SLATE, lin(0x3a3f44), timber);
-      continue;
-    }
-    const ty = PLANK[Math.floor(r(4) * PLANK.length)];
-    const half = r(5) < 0.25;                          // some farms are fully plastered, no timber frame
-    const side = r(6) < 0.5 ? 1 : -1;                  // which side of the yard the house stands on
-    const shut = r(7) < 0.55 ? BF.SHUT : 0;
-    // farmhouse, gable end to the road (as in Franconian villages)
-    const hp = at(-side * 6.5, 2.5);
-    const hL = 12 + r(8) * 3, hB = 8.5 + r(9) * 1.5;
-    const h = gableBuilding({ x: hp.x, z: hp.z, yaw: lot.yaw + Math.PI / 2, L: hL, B: hB, pitch: 50 + r(10) * 6, wall, timber, roof, chimney: true,
-      storeys: [{ h: 3.0, type: BT.PLASTER, flagsLong: BF.WIN | shut | BF.DOOR, flagsEnd: BF.WIN | shut },
-                { h: 2.7, type: half ? BT.PLASTER : BT.TIMBER, flagsLong: BF.WIN | shut, flagsEnd: BF.WIN | shut }],
-      gableFlags: BF.WIN });
-    houses.push({ chimTop: h.chimTop });
-    // barn across the back of the yard
-    if (r(11) < 0.9) { const bp = at(0, -8.5); gableBuilding({ x: bp.x, z: bp.z, yaw: lot.yaw, L: 18 + r(12) * 5, B: 9, pitch: 45, roof, timber,
-      storeys: [{ h: 5.2, type: BT.PLANKS, col: ty, flagsLong: BF.GATE, flagsEnd: 0 }], gableType: BT.PLANKS }); }
-    // stable on the other side of the yard
-    if (r(13) < 0.75) { const sp = at(side * 7.5, 1.0); gableBuilding({ x: sp.x, z: sp.z, yaw: lot.yaw + Math.PI / 2, L: 11, B: 6.5, pitch: 45, roof, timber,
-      storeys: [{ h: 3.0, type: BT.STONE, col: lin(0xa09a8c), flagsLong: BF.WIN | BF.DOOR, flagsEnd: 0 }], gableType: BT.PLANKS, gableFlags: 0 }); }
+    if (lot.tk) { const h = townShell(lot.x, lot.z, lot.fy, lot.L, lot.B, lot.tk, lot.seed, lot.east), k = lot.tk; if (r(8) < 0.12 && ['townhouse', 'farmhouse', 'settler', 'inn', 'villa'].includes(k)) houses.push({ chimTop: bFrame(h.x, h.z, h.y, h.yaw)(lot.L * 0.2, 12.5, 0) }); continue; }      // a real building from the map: its own size and direction
+    if (lot.kind === 'church') { const c = at(0, -1); townShell(c.x, c.z, lot.yaw + Math.PI / 2, 27, 12, 'church', lot.seed, false); continue; }
+    const ty = PLANK[Math.floor(r(4) * PLANK.length)], side = r(6) < 0.5 ? 1 : -1;                  // which side of the yard the house stands on
+    const hp = at(-side * 6.5, 2.5), hL = 13 + r(8) * 3, hB = 8.5 + r(9) * 1.5;      // farmhouse, gable end to the road (as in Franconian villages)
+    const h = townShell(hp.x, hp.z, lot.yaw + side * Math.PI / 2, hL, hB, r(5) < 0.7 ? 'farmhouse' : r(5) < 0.85 ? 'inn' : 'townhouse', lot.seed, false);
+    houses.push({ chimTop: bFrame(h.x, h.z, h.y, h.yaw)(hL * 0.2, 12.5, 0) });
+    if (r(11) < 0.9) { const bp = at(0, -8.5); townShell(bp.x, bp.z, lot.yaw, 18 + r(12) * 5, 9, 'barn', lot.seed + 0.31, false); }                      // barn across the back of the yard
+    if (r(13) < 0.75) { const sp = at(side * 7.5, 1.0); townShell(sp.x, sp.z, lot.yaw - side * Math.PI / 2, 11, 6.5, 'barn', lot.seed + 0.57, false); }      // stable on the other side of the yard
     // small things around the yard
     const wp = at(r(14) * 6 - 3, -3.2); boxThing(wp.x, wp.z, lot.yaw, 4.5, 1.1, 1.6, BT.LOGS, lin(0x8a6a48), BT.LOGS, lin(0x6a5038));
     if (r(15) < 0.7) { const mp = at(side * 1.5, -1); boxThing(mp.x, mp.z, lot.yaw + 0.3, 3.2, 2.6, 0.9, BT.MUCK, lin(0x3a2c1e)); }
@@ -306,5 +300,5 @@ const houses = [];             // chimney tops, for the smoke
       storeys: [{ h: 2.0, type: BT.PLANKS, col: PLANK[0], flagsEnd: BF.DOOR }], gableType: BT.PLANKS }); }  // outhouse
   }
   flushBuildings();
-  
+  planTown();
 }

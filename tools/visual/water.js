@@ -52,7 +52,7 @@ const bakeCanopy = (() => {
     for (const [r, b] of all) { if (r.saved) T.copy(r.saved); else r.im.getMatrixAt(r.i, T); T.decompose(P, Q, S3); if (r.im.instanceColor) r.im.getColorAt(r.i, C); else C.setRGB(1, 1, 1);
       const h = S3.y * (b ? 1.35 : 1.75), w = S3.x * (b ? 0.46 : 0.28), c = b ? C.clone().multiplyScalar(0.17) : new THREE.Color(C.r * 0.055, C.g * 0.085, C.b * 0.036); S[b].push({ x: P.x, y: 0, z: P.z, sx: w, sz: w, h: b ? h * 0.7 : h, y0: b ? h * 0.3 : 0, c }); }
     make(cone, S[0]); make(geo, S[1]);
-    const roof = new THREE.Color(0.20, 0.075, 0.045); make(box, lots.map((l) => ({ x: l.x, y: 0, z: l.z, yaw: l.yaw, sx: l.L / MPU, sz: l.B / MPU, h: l.kind === 'church' ? 2.4 : 0.9, y0: 0, c: roof })));
+    const roof = new THREE.Color(0.20, 0.075, 0.045); make(box, lots.filter((l) => !l.gone).map((l) => ({ x: l.x, y: 0, z: l.z, yaw: l.yaw, sx: l.L / MPU, sz: l.B / MPU, h: l.kind === 'church' ? 2.4 : 0.9, y0: 0, c: roof })));
     renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(sc, cam2);
     for (const o of sc.children) { o.geometry.dispose(); o.material.dispose(); }
   };

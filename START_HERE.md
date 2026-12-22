@@ -298,3 +298,12 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - New solid things in a town: put houses in `lots`, other solid pieces in `STREET_SOLIDS` as `{x, z, r}`, and vehicles go round them.
 - Known: in tight streets a hull can touch a wall by up to 0.2 units (2.5 m on the map scale); hidden vehicles are found by a check every 10 frames.
 - Not in this stage: open ground (wedge, dips, hedges) and settling in (tracks, dust, grass). Tests: project files test-tools/platoons/.
+
+## Towns (22 Dec)
+- Shapes: Neon's neon/town.js (15 kinds; test page neon/town_lab.html) and neon/town_props.js (21 street and garden pieces). tools/world_town.js decides what stands where: kind by size, distance from the town center, size of the town and side of the border (north of it = East German look). One town hall, school, station (needs a railway), fire station and inn per town.
+- Three layers: shells for every house (about 37 triangles each, as many as before), gutters and sills for the 20 houses nearest the camera (one mesh), gardens and street pieces per 24-unit cell, built one at a time when the camera first comes within 46 units.
+- Footprints that ran into each other are cut back at load in the village plan (tools/world_buildings.js); about 9 of 2,000 houses per map are dropped. `lot.area`, `mx`, `mz` keep the mapped size and place for the rules, so hexes and balance did not change.
+- Ground in towns: tools/visual/ground.glsl reads the distance to the nearest wall from the fourth channel of uGAO (bake.js): paving toward the street, lawn and beds behind, no crop rows.
+- Solid street pieces go in STREET_SOLIDS { x, z, r }; vehicles drive around them (tools/ground_moves.js).
+- Neon's colors are toned down in the building shader (GLSL_BUILDING in flushBuildings), because the game's picture is stronger in color than the test page.
+- Not certain: which kind of house stood on a lot in 1985 (chosen by rule), today's footprints, exact shelter and well shapes (UNSURE notes in Neon's files).
