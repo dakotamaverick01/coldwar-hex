@@ -77,7 +77,7 @@ sub(r"        if \(vCamo > 0\.5\) \{\n.*?diffuseColor\.rgb \*= 0\.88 \+ 0\.24 \*
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.7 + vec3(0.040, 0.038, 0.032), wear * 0.75);
           float cav = 1.0 - smoothstep(0.35, 0.85, ao); diffuseColor.rgb *= mix(1.0, 0.45, cav * 0.8);      // old oil and shade in the corners
           vec3 soil = mix(vec3(0.190, 0.150, 0.105), vec3(0.090, 0.064, 0.044), uRainy) * (0.55 + 0.9 * g1.a);
-          float dust = low * (1.0 - smoothstep(0.10, 0.72, vOP.y + (n1 - 0.5) * 0.35 + grit * 0.4)) * 0.85 + has * smoothstep(0.55, 0.95, up) * (0.16 + 0.22 * smoothstep(0.35, 0.7, n1 + grit * 0.6)) * (1.0 - 0.6 * uRainy) + 0.10 * has * cav;
+          float dust = low * (1.0 - smoothstep(0.10, 0.72, vOP.y + (n1 - 0.5) * 0.35 + grit * 0.4)) * 0.85 + has * smoothstep(0.55, 0.95, up) * (0.07 + 0.18 * smoothstep(0.35, 0.7, n1 + grit * 0.6)) * (1.0 - 0.6 * uRainy) + 0.10 * has * cav;
           diffuseColor.rgb = mix(diffuseColor.rgb, soil, clamp(dust, 0.0, 0.88));
           diffuseColor.rgb *= mix(0.40, 1.0, ao); uRg = clamp(dust, 0.0, 1.0) * 0.28 + 0.16 * grit - wear * 0.12 - 0.22 * uRainy * (1.0 - dust);
           if (has < 0.5) diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.92)) * 1.10; }`)
@@ -115,3 +115,28 @@ rep("/* Bridges, the border strip and signs, all placed from the map file. */", 
 rep("const ROOFS = [lin(0x8e4a34), lin(0x7c4632), lin(0x86553e), lin(0x5e463c), lin(0x965038)];", "const ROOFS = [lin(0x8a5a48), lin(0x765044), lin(0x80604e), lin(0x54483f), lin(0x8e6350), lin(0x4c4c4e), lin(0x6c4c42)];")
 rep("smoothstep(0.55, 0.85, lt_noise(w * 0.7 + 3.0)) * 0.5);", "smoothstep(0.45, 0.80, lt_noise(w * 0.7 + 3.0)) * 0.6); c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))) * vec3(1.10, 1.0, 0.88), 0.22 + 0.3 * lt_noise(w * 0.35 + 11.0)); c *= 1.0 - 0.28 * smoothstep(0.5, 0.9, lt_noise(vec2(w.x * 2.4, w.y * 0.35)));")
 rep("h.col[3] * 0.26, 0]", "h.col[3] * 0.13, 0]")
+sub(r"(?<=horizon: \[0\.50, 0\.50, 0\.56\], )exposure: 1\.0", "exposure: 2.30")
+
+# ---------- 11. battle leftovers: burnt-out wrecks and shell holes made of real soil and soot; trees swap at once when the camera cuts ----------
+sub(r"    \{ vec3 gn = normalize\(cross\(dFdx\(vWPos\), dFdy\(vWPos\)\)\).*?diffuseColor\.rgb = burnt \* \(1\.1 \+ 6\.0 \* min\(lum, 0\.10\)\); \}`\);", """    { vec3 gn = normalize(cross(dFdx(vWPos), dFdy(vWPos))), bn = abs(gn); bn /= bn.x + bn.y + bn.z; vec3 q = vWPos * 0.8; float n1 = lt_noise(vWPos.xz * 1.7 + vWPos.y * 2.1), n2 = lt_noise(vWPos.xz * 6.0 - vWPos.y * 5.0), lum = min(dot(diffuseColor.rgb, vec3(0.33)), 0.9);
+      float g = texture(uGTex, vec3(q.zy, 1.0)).a * bn.x + texture(uGTex, vec3(q.xz, 1.0)).a * bn.y + texture(uGTex, vec3(q.xy, 1.0)).a * bn.z;
+      vec3 rust = mix(vec3(0.085, 0.040, 0.020), vec3(0.150, 0.082, 0.045), g), soot = vec3(0.014, 0.013, 0.012), ash = vec3(0.150, 0.142, 0.132);
+      float r = smoothstep(0.42, 0.72, n1 * 0.55 + g * 0.45), as = smoothstep(0.45, 0.9, gn.y) * smoothstep(0.50, 0.72, n2 * 0.45 + g * 0.6);
+      vec3 b = mix(soot, rust, r * 0.75); b = mix(b, ash, as * 0.6); diffuseColor.rgb = b * (0.55 + 0.9 * g) * (0.75 + 0.7 * lum); }`).replace('#include <common>', '#include <common>\\nuniform mediump sampler2DArray uGTex;');""")
+sub(r"      else \{ vec2 p = vUv \* 2\.0 - 1\.0; float r = length\(p\).*?a = edge \* vD\.y \* \(vD\.x < 1\.5 \? 0\.92 : 0\.86 - 0\.35 \* r\); \}", """      else { vec2 p = vUv * 2.0 - 1.0; float an = atan(p.y, p.x), r = length(p), n = lt_noise(vec2(an * 1.6 + vD.z * 9.0, vD.z * 7.0)), ry = lt_noise(vec2(an * 6.0 + vD.z * 40.0, r * 1.5)); vec4 s = texture(uGTex, vec3(vWPos.xz * 0.9, 1.0)), s2 = texture(uGTex, vec3(vWPos.zx * 0.37 + 0.3, 1.0));
+        float h = s.a * 0.6 + s2.a * 0.4, rr = r * (0.80 + 0.45 * n);      // thrown earth lies in rays, thick near the hole and thinning into single clods
+        if (vD.x < 1.5) { float bowl = 1.0 - smoothstep(0.13, 0.30, rr), rim = smoothstep(0.16, 0.30, rr) * (1.0 - smoothstep(0.32, 0.52, rr)), cover = 1.0 - smoothstep(0.30, 0.95 - 0.25 * ry, rr), side = dot(normalize(p + 1e-4), normalize(uSunDir.xz));
+          c = mix(vec3(0.098, 0.068, 0.045), vec3(0.150, 0.110, 0.074), h) * (0.45 + 1.1 * h); c *= 1.0 + rim * 0.55 * side - bowl * 0.45 * (1.0 + 0.6 * side); c = mix(c, vec3(0.018, 0.016, 0.014), bowl * 0.45 + 0.25 * smoothstep(0.6, 0.9, ry) * (1.0 - rr));
+          a = max(bowl, max(rim, smoothstep(0.62 - 0.5 * cover, 0.80 - 0.5 * cover, h + (ry - 0.5) * 0.35) * cover)) * vD.y; }
+        else { float cover = 1.0 - smoothstep(0.15, 0.95 - 0.35 * ry, rr); c = vec3(0.016, 0.014, 0.012) + 0.03 * h; a = smoothstep(0.75 - 0.75 * cover, 1.05 - 0.6 * cover, h + 0.30 + (ry - 0.5) * 0.3) * smoothstep(0.0, 0.25, cover) * 0.88 * vD.y; } }""")
+rep("varying vec4 vD; varying vec2 vUv; varying vec3 vWPos;      // vD", "uniform mediump sampler2DArray uGTex; varying vec4 vD; varying vec2 vUv; varying vec3 vWPos;      // vD")
+rep("  selectTrees(now); selectGhosts(Math.min(0.1, (now - lodPrevT) / 1000));\n  const dt = Math.min(0.1, (now - lodPrevT) / 1000); lodPrevT = now;", """  const cut = lodCam.distanceTo(camera.position) > 5; lodCam.copy(camera.position); const dt = cut ? 9 : Math.min(0.1, (now - lodPrevT) / 1000); lodPrevT = now;      // a cut to another place: no cross-fade
+  if (cut) lodLast.t = -1e9; selectTrees(now); selectGhosts(dt);""")
+rep("const ghosts = new Map(),", "const lodCam = new THREE.Vector3(1e6, 0, 0), ghosts = new Map(),")
+rep("both: (x, z, o) => { ask(x, z); o.d = rd; o.y = ry; return o; }", "both: (x, z, o) => { ask(x, z); o.d = rd; o.y = ry; const a = end[rk] ? rk - 1 : rk; o.s = (X[a + 1] - X[a]) * (z - Z[a]) - (Z[a + 1] - Z[a]) * (x - X[a]) < 0 ? -1 : 1; return o; }")
+rep("return s > 0.6 && s < b.len - 0.6 && Math.abs(o) < 6; })) continue; data[(j * RTW + i) * 4 + ch] = Math.round(Math.min(1, n.dist(x, z) / 2) * 255); }",
+    "return s > 0.6 && s < b.len - 0.6 && Math.abs(o) < 6; })) { data[(j * RTW + i) * 4 + ch] = n.both(x, z, _g).s < 0 ? 0 : 255; continue; } if (ch === 3) { data[(j * RTW + i) * 4 + ch] = Math.round(Math.min(1, n.dist(x, z) / 2) * 255); continue; } n.both(x, z, _g); data[(j * RTW + i) * 4 + ch] = Math.round((0.5 + _g.s * Math.min(2, _g.d) / 4) * 255); }")
+# streams go under roads in a pipe instead of flowing over the tarmac
+rep("  ribbon(nStr, 0.42, (x, z) => height(x, z) + 0.1);", "  ribbon(nStr, 0.42, (x, z) => height(x, z) + 0.1, (x, z) => autoDist(x, z) < 1.25 || roadDistAt(x, z) < 0.42 || railDist(x, z) < 0.5);")
+rep("const ribbon = (n, half, yOf) => {", "const ribbon = (n, half, yOf, dry) => {")
+rep("if (!end[k]) { idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2);", "if (!end[k]) { if (!dry || !dry((X[k] + X[k + 1]) / 2, (Z[k] + Z[k + 1]) / 2)) idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2);")

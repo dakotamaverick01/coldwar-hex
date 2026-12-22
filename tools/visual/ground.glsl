@@ -10,7 +10,7 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
     float inB = step(abs(xz.x), 199.0) * step(abs(xz.y), 219.0), wB = smoothstep(58.0, 74.0, camD) * inB, near = 1.0 - smoothstep(22.0, 60.0, camD);
   #endif
   vec2 guv = (xz + vec2(200.0, 220.0)) / vec2(400.0, 440.0);
-  vec3 base = diffuseColor.rgb; float layer = vKind.z > 0.35 ? 2.0 : 0.0, plant = 0.0, rowA = 0.0, rowPh = 0.0; vec2 rowDir = vec2(0.0);
+  vec3 base = diffuseColor.rgb; float layer = vKind.z > 0.35 ? 2.0 : 0.0, plant = 0.0, rowA = 0.0, rowPh = 0.0, smoothR = 1.0; vec2 rowDir = vec2(0.0);
   if (wB < 1.0) {
     float n1 = lt_noise(xz * 1.3), n2 = lt_noise(xz * 5.1 + 3.0), m1 = lt_noise(xz * 0.022 + 2.0), m2 = lt_noise(xz * 0.085 - 5.0), m3 = lt_noise(xz * 0.33 + 17.0);
     vec3 grassC = mix(vec3(0.098, 0.118, 0.040), vec3(0.150, 0.146, 0.064), smoothstep(0.25, 0.8, m1 * 0.5 + m3 * 0.5));
@@ -53,13 +53,13 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
     base = mix(base, mix(base, dirt, 0.55 + 0.35 * n1), verge * 0.60);
     vec3 trk = mix(dirt, base * 0.9, (1.0 - smoothstep(0.02, 0.05 + px, sd)) * 0.55); trk *= 1.0 - 0.25 * (1.0 - smoothstep(0.02, 0.045 + px, abs(sd - 0.095)));
     vec3 asp = vec3(0.112, 0.108, 0.100) * (0.88 + 0.18 * n1 + 0.12 * n2); asp = mix(asp, vec3(0.070, 0.068, 0.066), smoothstep(0.66, 0.70, lt_noise(xz * vec2(0.9, 0.7) + 60.0)) * 0.7); asp *= 1.0 + 0.14 * (1.0 - smoothstep(0.02, 0.07 + px, abs(rt.r - 0.13))); asp = mix(asp, dirt, smoothstep(0.17, 0.29, rd) * 0.75);
-    base = mix(base, trk, sM); base = mix(base, asp, rM); float hard = max(sM, rM); if (hard > 0.5) layer = 3.0; plant *= 1.0 - smoothstep(0.1, 0.5, hard) - 0.4 * verge * (1.0 - hard); rowA *= 1.0 - hard;
+    base = mix(base, trk, sM); base = mix(base, asp, rM); float hard = max(sM, rM); if (hard > 0.5) { layer = 3.0; smoothR = rM > 0.5 ? 0.45 : 1.0; } plant *= 1.0 - smoothstep(0.1, 0.5, hard) - 0.4 * verge * (1.0 - hard); rowA *= 1.0 - hard;
     // ---- autobahn: two concrete carriageways, grass between them; railway: dark ballast and two rails
-    float aD = rt.b * 2.0, bw = fwidth(aD);
-    if (rt.b < 0.99) {
+    float aS = rt.b * 4.0 - 2.0, aD = abs(aS), bw = fwidth(aS);      // signed, so the narrow strip in the middle stays a clean line
+    if (rt.b < 0.985 && rt.b > 0.015) {
       vec3 conc = vec3(0.270, 0.258, 0.232) * (0.86 + 0.16 * n2 + 0.10 * n1); conc *= 1.0 - 0.14 * smoothstep(0.03, 0.0, abs(abs(aD - 0.52) - 0.17));
       float cM = smoothstep(0.12, 0.15 + bw, aD) * (1.0 - smoothstep(0.90, 0.94 + bw, aD)), lnA = (1.0 - smoothstep(0.012, 0.022 + bw, min(abs(aD - 0.19), abs(aD - 0.85)))) * 0.7;
-      base = mix(base, grassC, 1.0 - smoothstep(1.1, 1.7, aD)); base = mix(base, mix(conc, vec3(0.55), lnA), cM); if (cM > 0.5) layer = 3.0; plant *= 1.0 - cM; rowA *= smoothstep(1.1, 1.7, aD);
+      base = mix(base, grassC, 1.0 - smoothstep(1.1, 1.7, aD)); base = mix(base, mix(conc, vec3(0.55), lnA), cM); if (cM > 0.5) { layer = 3.0; smoothR = 0.25; } plant *= 1.0 - cM; rowA *= smoothstep(1.1, 1.7, aD);
     }
     float tD = rt.a * 2.0;
     if (rt.a < 0.99) {
@@ -76,9 +76,9 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
     mat2 R1 = mat2(0.8, 0.6, -0.6, 0.8); vec3 pa = vec3(xz * 0.55, layer); float kf = 1.0 - smoothstep(70.0, 210.0, camD);
     vec4 a = textureGrad(uGTex, pa, du * 0.55, dv * 0.55), b = textureGrad(uGTex, vec3(R1 * xz * 0.121, layer), R1 * du * 0.121, R1 * dv * 0.121);
     vec3 det = mix(vec3(1.0), a.rgb * 2.0, layer < 0.5 ? 0.42 : 0.50) * mix(vec3(1.0), b.rgb * 2.0, 0.30) * (layer < 0.5 ? 0.93 + 0.14 * a.a : 0.80 + 0.40 * a.a);
-    base *= mix(vec3(1.0), det, 0.30 + 0.70 * kf);
+    base *= mix(vec3(1.0), det, (0.30 + 0.70 * kf) * mix(0.55, 1.0, smoothR));
     if (kf > 0.0) { float ep = max(px * 0.55, 0.0035); float hx = textureGrad(uGTex, pa + vec3(ep, 0.0, 0.0), du * 0.55, dv * 0.55).a - a.a, hz = textureGrad(uGTex, pa + vec3(0.0, ep, 0.0), du * 0.55, dv * 0.55).a - a.a;
-      gG = clamp(vec2(hx, hz) / ep * (layer == 1.0 ? 0.026 : layer == 0.0 ? 0.0055 : 0.014), -0.6, 0.6) * kf; }
+      gG = clamp(vec2(hx, hz) / ep * (layer == 1.0 ? 0.026 : layer == 0.0 ? 0.0055 : 0.014), -0.6, 0.6) * kf * smoothR; }
     if (rowA > 0.5) gG -= rowDir * sin(rowPh) * (rowA < 6.0 ? 0.36 : 0.13) * vKind.y;
   }
   base = mix(base, base * vec3(0.95, 0.62, 0.36) + vec3(0.055, 0.026, 0.008), (1.0 - ga.g) * 0.75);      // leaves under the autumn trees

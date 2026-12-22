@@ -31,8 +31,8 @@ const grass = (() => {
         float wv = (sin(uTime * 1.7 + xz.x * 0.55 + xz.y * 0.35) + 0.4 * sin(uTime * 3.9 + xz.x * 2.1 + aS.x * 5.0)) * uWind * 0.20 * hgt;
         vec3 w = vec3(xz.x + p.x + wv * p.y, L.r + p.y * hgt * 1.25 - 0.015, xz.y + p.z + wv * 0.5 * p.y); if (hgt < 0.035) w = vec3(0.0, -99.0, 0.0);
         vWPos = w; vU = vec2((uv.x * 0.97 + 0.015 + floor(aS.x * 2.0) + dry * 2.0) * 0.25, 1.0 - uv.y * 0.93 - 0.01); vec3 V = normalize(w - cameraPosition); float back = pow(max(dot(V, uSunDir), 0.0), 3.0);
-        c = mix(c, vec3(0.215, 0.170, 0.088), dry * 0.55) * (0.85 + 0.45 * aS.z); float sh = A.r * mix(0.45, 1.0, A.b);
-        vCol = c * mix(0.50, 1.02, uv.y) * (uSunCol * (0.40 + 0.28 * uSunDir.y + 0.75 * back * uv.y) * sh + uAmb * (0.5 + 0.5 * A.r)) * 1.45;
+        c = mix(c, vec3(0.215, 0.170, 0.088), dry * 0.55) * (0.85 + 0.45 * aS.z); float sh = A.r * mix(0.45, 1.0, A.b); vec3 sn = normalize(vec3(L.r - texture2D(uLand, guv + vec2(0.0025, 0.0)).r, 1.0, L.r - texture2D(uLand, guv + vec2(0.0, 1.0 / 440.0)).r)); float slopeSun = clamp(dot(sn, uSunDir) / max(uSunDir.y, 0.15), 0.0, 1.3);
+        vCol = c * mix(0.50, 1.02, uv.y) * (uSunCol * (0.40 + 0.28 * uSunDir.y + 0.75 * back * uv.y) * sh * slopeSun + uAmb * (0.5 + 0.5 * A.r)) * mix(1.40, 0.95, dry);
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
     fragmentShader: `${GLSL_FOG}
       uniform sampler2D tT; varying vec3 vCol; varying vec3 vWPos; varying vec2 vU;
