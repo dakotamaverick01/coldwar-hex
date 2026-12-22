@@ -172,7 +172,7 @@ rep("if (!P.last) v.halt = true; placeVis(v); P.done(); }", "if (!P.last) v.halt
 rep("const v = V(u); v.x = s.x; v.z = s.z; v.yaw = s.yaw;", "const v = V(u); trackUndo(v); v.x = s.x; v.z = s.z; v.yaw = s.yaw;")
 
 # ---------- 12. time of day and weather ----------
-rep("  for (const u of G.units) makeVis(u);", "  missionLook(M.id); clearScars();\n  for (const u of G.units) makeVis(u);")
+rep("  for (const u of G.units) makeVis(u);", "  missionLook(M.id); clearScars(); mendFences();\n  for (const u of G.units) makeVis(u);")
 rep("const m = 6 * 60 + (G.turn - 1) * 3", "const m = (MISSION_LOOK[G.mission ? G.mission.id : S.mId] || MISSION_LOOK[1]).t + (G.turn - 1) * 3")
 rep("  uGQ:       { value: 1 },", "  uGQ:       { value: 1 },\n  uCover:    { value: 0 },\n  uDusk:     { value: 0 },\n  uRainy:    { value: 0 },")
 rep("float d = smoothstep(0.42, 0.62, f)", "float d = smoothstep(0.42 - uCover, 0.62 - uCover * 0.6, f)")

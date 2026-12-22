@@ -1,4 +1,17 @@
 /* Bridges, the border strip and signs, all placed from the map file. */
+/* Where a vehicle breaks through the border wall or fence, that stretch goes down for the rest of the battle. */
+const FENCES = [], BREACH = new Set();
+function breachFence(x, z) {      // returns true when something new came down
+  const key = Math.round(x) + ',' + Math.round(z); if (BREACH.has(key)) return false; BREACH.add(key); let hit = false;
+  for (const f of FENCES) {
+    const p = f.m.geometry.attributes.position; if (!f.keep) f.keep = p.array.slice(); let ch = false;
+    if (f.whole) { let o = 0; for (const n of f.parts) { let cx = 0, cz = 0; for (let i = o; i < o + n; i++) { cx += p.getX(i) / n; cz += p.getZ(i) / n; } if (Math.hypot(cx - x, cz - z) < 1.35 && p.getY(o) < 900) { for (let i = o; i < o + n; i++) { const h = f.keep[i * 3 + 1] - height(cx, cz), side = ((o * 7) % 5 - 2) * 0.12; p.setXYZ(i, f.keep[i * 3] + side + h * 0.7 * Math.sin(o), height(cx, cz) + 0.03 + h * 0.13, f.keep[i * 3 + 2] + h * 0.7 * Math.cos(o)); } ch = true; } o += n; } }      // whole slabs fall over
+    else for (let i = 0; i < p.count; i++) { const a = p.getX(i) + f.m.position.x, b = p.getZ(i) + f.m.position.z; if (Math.hypot(a - x, b - z) < 1.5) { const g = height(a, b) - f.m.position.y, y = p.getY(i) - g; if (y > 0.08 && y < 0.45) { p.setY(i, g + 0.04); ch = true; } } }
+    if (ch) { p.needsUpdate = true; hit = true; }
+  }
+  return hit;
+}
+function mendFences() { BREACH.clear(); for (const f of FENCES) if (f.keep) { f.m.geometry.attributes.position.array.set(f.keep); f.m.geometry.attributes.position.needsUpdate = true; } }
 {
   const ctx = { THREE, height, waterY, patch }, stone = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
   for (const b of BRIDGES) {
@@ -36,10 +49,10 @@
     const m = new THREE.Mesh(g, stone); m.castShadow = m.receiveShadow = true; scene.add(m);
   }
   // the inner-German border: fence, control strip, towers and posts along the line in the map file, open where a road goes through
-  const B = MAPJ.border;
+  const B = MAPJ.border, strip = (o) => { const g = NEON_SCENE.buildBorderStrip(ctx, o); scene.add(g); if (MAPJ.wall) g.traverse((m) => { if (m.isMesh) FENCES.push({ m, whole: false }); }); };
   for (let i = 0; i + 1 < B.length; i++) {
     const [ax, az] = B[i], [bx, bz] = B[i + 1], L = Math.hypot(bx - ax, bz - az), N = Math.max(1, Math.round(L / 2)); let from = null;
-    const flush = (k) => { if (from !== null && (k - from) * L / N > 7) scene.add(NEON_SCENE.buildBorderStrip(ctx, { from: [mix(ax, bx, from / N), mix(az, bz, from / N)], to: [mix(ax, bx, k / N), mix(az, bz, k / N)] })); from = null; };
+    const flush = (k) => { if (from !== null && (k - from) * L / N > 7) strip({ from: [mix(ax, bx, from / N), mix(az, bz, from / N)], to: [mix(ax, bx, k / N), mix(az, bz, k / N)] }); from = null; };
     for (let k = 0; k <= N; k++) { const x = mix(ax, bx, k / N), z = mix(az, bz, k / N), ok = Math.abs(x) < 201 && Math.abs(z) < 215 && MAPJ.main.every((l) => !l.some((p) => Math.hypot(p[0] - x, p[1] - z) < 3.2)) && nAuto.dist(x, z) > 4 && riverDist(x, z) > 3 && !nearLot(x, z, 0.6);
       if (ok) { if (from === null) from = k; } else flush(k - 1); }
     flush(N);
@@ -56,7 +69,7 @@
       }
     }
     const m = new THREE.Mesh(merge(parts), stone); { const c = new Float32Array(m.geometry.attributes.position.count * 3); let o = 0; for (const q of parts) { c.set(q.attributes.color.array, o); o += q.attributes.color.array.length; } m.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
-    m.castShadow = m.receiveShadow = true; scene.add(m);
+    m.castShadow = m.receiveShadow = true; scene.add(m); FENCES.push({ m, whole: true, parts: parts.map((q) => q.attributes.position.count) });
   }
   // the airfield: asphalt with painted markings, the apron, a small tower, two hangars and a windsock
   for (const l of RUNWAY) {
