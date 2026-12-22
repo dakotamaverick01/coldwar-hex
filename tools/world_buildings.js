@@ -255,7 +255,7 @@ const houses = [];             // chimney tops, for the smoke
     }
     if (lot.kind === 'church') {
       const c = at(0, -1), yaw = lot.yaw + Math.PI / 2;
-      const nave = gableBuilding({ x: c.x, z: c.z, yaw, L: 20, B: 10.5, storeys: [{ h: 7.5, type: BT.PLASTER, flagsLong: BF.WIN | BF.TALL, flagsEnd: BF.DOOR | BF.WIN | BF.TALL }], pitch: 52, wall: lin(0xeee8da), roof: lin(0x7a3626), timber });
+      const nave = gableBuilding({ x: c.x, z: c.z, yaw, L: 20, B: 10.5, storeys: [{ h: 7.5, type: BT.PLASTER, flagsLong: BF.WIN | BF.TALL, flagsEnd: BF.DOOR | BF.WIN | BF.TALL }], pitch: 52, wall: lin(0xe4dece), roof: lin(0x8a5a4a), timber });
       const tw = bFrame(c.x, c.z, 0, yaw), tp = tw(-12.5, 0, 0);       // tower at the west end
       const Pt0 = bFrame(tp.x, tp.z, 0, yaw), tb = groundBase(Pt0, 3, 3), Pt = bFrame(tp.x, tp.z, tb, yaw);
       bWalls(Pt, 6, 6, -2, 0.4, BT.STONE, 0, 0, lin(0x8f887a), timber);
