@@ -106,5 +106,12 @@ rep("sunEl: 27, sunAz: -22, sunCol: [1.0, 0.83, 0.60], sunI: 6.6,", "sunEl: 29, 
 rep("hemiGnd: [0.42, 0.35, 0.22], hemiI: 1.55,", "hemiGnd: [0.42, 0.35, 0.22], hemiI: 1.40,")
 rep("fogCol: [0.60, 0.70, 0.84], fogDens: 0.0003", "fogCol: [0.66, 0.76, 0.90], fogDens: 0.0003")
 rep("exposure: 1.85, sat: 1.30, contrast: 1.15", "exposure: 2.05, sat: 1.30, contrast: 1.12")
-rep("c = mix(c, vec3(0.215, 0.170, 0.088), dry * 0.55)", "hgt *= 1.0 - 0.85 * smoothstep(0.50, 0.85, (cameraPosition.y - L.r) / distance(cameraPosition, vec3(xz.x, L.r, xz.y))) * step(hgt, 0.45); c = mix(c, vec3(0.215, 0.170, 0.088), dry * 0.45)")
+rep("c = mix(c, vec3(0.215, 0.170, 0.088), dry * 0.55)", "c = mix(c, vec3(0.190, 0.155, 0.080), dry * 0.26)")
 
+
+# ---------- 10. the sandstone bridge (bridge.js), aged roof tiles, quieter objective outlines close to the camera ----------
+rep("g = NEON_SCENE.buildStoneBridge(ctx, {", "g = stoneArchBridge({")
+rep("/* Bridges, the border strip and signs, all placed from the map file. */", open('tools/visual/bridge.js').read() + "/* Bridges, the border strip and signs, all placed from the map file. */")
+rep("const ROOFS = [lin(0x8e4a34), lin(0x7c4632), lin(0x86553e), lin(0x5e463c), lin(0x965038)];", "const ROOFS = [lin(0x8a5a48), lin(0x765044), lin(0x80604e), lin(0x54483f), lin(0x8e6350), lin(0x4c4c4e), lin(0x6c4c42)];")
+rep("smoothstep(0.55, 0.85, lt_noise(w * 0.7 + 3.0)) * 0.5);", "smoothstep(0.45, 0.80, lt_noise(w * 0.7 + 3.0)) * 0.6); c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))) * vec3(1.10, 1.0, 0.88), 0.22 + 0.3 * lt_noise(w * 0.35 + 11.0)); c *= 1.0 - 0.28 * smoothstep(0.5, 0.9, lt_noise(vec2(w.x * 2.4, w.y * 0.35)));")
+rep("h.col[3] * 0.26, 0]", "h.col[3] * 0.13, 0]")

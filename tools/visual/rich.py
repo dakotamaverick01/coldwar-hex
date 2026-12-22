@@ -23,7 +23,7 @@ rep("  for (const h of list) {\n    const ctr = HX.hexCenter(h.r, h.c);", """  c
 rep("sunCol: [1.0, 0.84, 0.62], sunI: 5.6,", "sunCol: [1.0, 0.83, 0.60], sunI: 6.6,")
 rep("hemiGnd: [0.42, 0.35, 0.22], hemiI: 1.75,", "hemiGnd: [0.42, 0.35, 0.22], hemiI: 1.55,")
 rep("const k = { ...LOOK_BASE, cloud: 0.30,", "const k = { ...LOOK_BASE, cloud: 0.46,")
-rep("  6: { t: 17 * 60 + 15,", """  7: { t: 7 * 60 + 40, sunEl: 17, sunAz: -36, sunCol: [1.0, 0.73, 0.46], sunI: 7.2, hemiSky: [0.42, 0.55, 0.86], hemiGnd: [0.42, 0.33, 0.22], hemiI: 1.65, fogCol: [0.74, 0.72, 0.74], fogDens: 0.0009, hA: 0.014, hB: 0.55, hH: 0.6, patchy: 0.9, zenith: [0.13, 0.27, 0.58], horizon: [0.95, 0.78, 0.62], exposure: 0.98, bloom: 0.24, cover: 0.02, cloud: 0.36 },
+rep("  6: { t: 17 * 60 + 15,", """  7: { t: 7 * 60 + 40, sunEl: 17, sunAz: -36, sunCol: [1.0, 0.73, 0.46], sunI: 7.2, hemiSky: [0.42, 0.55, 0.86], hemiGnd: [0.42, 0.33, 0.22], hemiI: 1.65, fogCol: [0.74, 0.72, 0.74], fogDens: 0.0009, hA: 0.014, hB: 0.55, hH: 0.6, patchy: 0.9, zenith: [0.13, 0.27, 0.58], horizon: [0.95, 0.78, 0.62], exposure: 2.30, bloom: 0.24, cover: 0.02, cloud: 0.36 },
   6: { t: 17 * 60 + 15,""")
 
 # ---------- 3. earthworks of real soil ----------

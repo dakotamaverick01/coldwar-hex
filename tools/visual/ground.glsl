@@ -75,11 +75,11 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
   { // photo-scanned surface at two sizes, so the repeat never shows; its height gives the light something to catch
     mat2 R1 = mat2(0.8, 0.6, -0.6, 0.8); vec3 pa = vec3(xz * 0.55, layer); float kf = 1.0 - smoothstep(70.0, 210.0, camD);
     vec4 a = textureGrad(uGTex, pa, du * 0.55, dv * 0.55), b = textureGrad(uGTex, vec3(R1 * xz * 0.121, layer), R1 * du * 0.121, R1 * dv * 0.121);
-    vec3 det = mix(vec3(1.0), a.rgb * 2.0, layer < 0.5 ? 0.42 : 0.50) * mix(vec3(1.0), b.rgb * 2.0, 0.30) * (0.80 + 0.40 * a.a);
+    vec3 det = mix(vec3(1.0), a.rgb * 2.0, layer < 0.5 ? 0.42 : 0.50) * mix(vec3(1.0), b.rgb * 2.0, 0.30) * (layer < 0.5 ? 0.93 + 0.14 * a.a : 0.80 + 0.40 * a.a);
     base *= mix(vec3(1.0), det, 0.30 + 0.70 * kf);
     if (kf > 0.0) { float ep = max(px * 0.55, 0.0035); float hx = textureGrad(uGTex, pa + vec3(ep, 0.0, 0.0), du * 0.55, dv * 0.55).a - a.a, hz = textureGrad(uGTex, pa + vec3(0.0, ep, 0.0), du * 0.55, dv * 0.55).a - a.a;
-      gG = clamp(vec2(hx, hz) / ep * (layer == 1.0 ? 0.030 : 0.018), -0.6, 0.6) * kf; }
-    if (rowA > 0.5) gG -= rowDir * sin(rowPh) * (rowA < 6.0 ? 0.55 : 0.26) * vKind.y;
+      gG = clamp(vec2(hx, hz) / ep * (layer == 1.0 ? 0.026 : layer == 0.0 ? 0.0055 : 0.014), -0.6, 0.6) * kf; }
+    if (rowA > 0.5) gG -= rowDir * sin(rowPh) * (rowA < 6.0 ? 0.36 : 0.13) * vKind.y;
   }
   base = mix(base, base * vec3(0.95, 0.62, 0.36) + vec3(0.055, 0.026, 0.008), (1.0 - ga.g) * 0.75);      // leaves under the autumn trees
   gShade = ga.r * mix(1.0, ga.b, smoothstep(0.80, 0.97, max(abs(xz.x - uShBox.x), abs(xz.y - uShBox.y)) / uShBox.z));      // long tree shadows where the real shadow map ends

@@ -11,7 +11,7 @@ const reeds = (() => {
   const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, uniforms: Object.assign({}, U, { tT: grass.material.uniforms.tT }), fragmentShader: grass.material.fragmentShader,
     vertexShader: `${GLSL_FOG}
       uniform float uWind; uniform vec3 uWAmb; uniform sampler2D uGAO; attribute vec4 aP; attribute float aR; varying vec3 vCol; varying vec3 vWPos; varying vec2 vU;
-      void main(){ float far = 1.0 - smoothstep(44.0, 62.0, distance(cameraPosition, aP.xyz)), h = aP.w * far, a = aR * 97.0; vec3 p = position; p.xz = mat2(cos(a), sin(a), -sin(a), cos(a)) * p.xz * (0.22 + 0.26 * aP.w);
+      void main(){ float far = 1.0 - smoothstep(44.0, 62.0, distance(cameraPosition, aP.xyz)), h = aP.w * far; vec2 fd = normalize(aP.xz - cameraPosition.xz); float ta = (fract(aR * 97.0) - 0.5) * 1.3; fd = mat2(cos(ta), sin(ta), -sin(ta), cos(ta)) * fd; float lean = clamp((cameraPosition.y - aP.y) / distance(cameraPosition, aP.xyz), 0.0, 0.9); vec3 p = position; float side = p.x * (0.24 + 0.28 * aP.w); p.xz = vec2(-fd.y, fd.x) * side + fd * p.y * h * lean * 0.8;
         float wv = (sin(uTime * 1.5 + aP.x * 0.55 + aP.z * 0.35) + 0.4 * sin(uTime * 3.5 + aP.x * 2.1 + aR * 5.0)) * uWind * 0.16 * h; vec3 w = aP.xyz + vec3(p.x + wv * p.y, p.y * h * 1.15, p.z + wv * 0.5 * p.y); if (far < 0.02) w.y = -99.0;
         vWPos = w; vU = vec2((uv.x * 0.97 + 0.015 + (aR > 0.35 ? 2.0 : 0.0) + step(0.5, fract(aR * 7.0))) * 0.25, 1.0 - uv.y * 0.93 - 0.01);
         vec4 A = textureLod(uGAO, (w.xz + vec2(200.0, 220.0)) / vec2(400.0, 440.0), 0.0); vec3 V = normalize(w - cameraPosition), c = mix(vec3(0.105, 0.115, 0.045), vec3(0.235, 0.180, 0.095), smoothstep(0.2, 0.6, aR)); float back = pow(max(dot(V, uSunDir), 0.0), 3.0);

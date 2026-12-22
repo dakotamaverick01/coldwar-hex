@@ -12,9 +12,9 @@ const LANDTEX = (() => {      // height, field, forest, road distance on a 1-uni
 })();
 U.uLand.value = LANDTEX;
 const grass = (() => {
-  const N = 21000, W = 42, pos = [], uvs = [], idx = [];
-  for (let k = 0; k < 2; k++) { const a = k * 1.62 + 0.3, cx = Math.cos(a) * 0.5, cz = Math.sin(a) * 0.5, o = pos.length / 3;
-    for (const [s, y] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) { pos.push(cx * s + (y ? Math.sin(a) * 0.10 : 0), y, cz * s - (y ? Math.cos(a) * 0.10 : 0)); uvs.push((s + 1) / 2, y); } idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+  const N = 32000, W = 42, pos = [], uvs = [], idx = [];
+  for (let k = 0; k < 1; k++) { const a = 0, cx = 0.5, cz = 0, o = pos.length / 3;
+    for (const [s, y] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) { pos.push(cx * s + 0, y, cz * s - 0); uvs.push((s + 1) / 2, y); } idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
   const g = new THREE.InstancedBufferGeometry(); g.instanceCount = N;
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx);
   const s = new Float32Array(N * 4); let sd = 4242; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647; for (let i = 0; i < N * 4; i++) s[i] = rnd(); g.setAttribute('aS', new THREE.InstancedBufferAttribute(s, 4));
@@ -24,14 +24,15 @@ const grass = (() => {
       void main(){
         const float W = ${W.toFixed(1)}; vec2 xz = uC + (fract(aS.xy - uC / W + 0.5) - 0.5) * W, guv = (xz + vec2(200.0, 220.0)) / vec2(400.0, 440.0);
         vec4 L = texture2D(uLand, guv), B = textureLod(uGBake, guv, 0.0), A = textureLod(uGAO, guv, 0.0); vec3 c = B.rgb * B.rgb;
-        float clump = lt_noise(xz * 0.7 + 11.0), dry = step(0.80, aS.z * 0.6 + clump * 0.5), hgt = B.a * (0.40 + 0.55 * aS.w) * (0.45 + 1.0 * clump) * 0.62;
+        float clump = lt_noise(xz * 0.7 + 11.0), dry = step(0.80, aS.z * 0.6 + clump * 0.5), hgt = B.a * (0.40 + 0.55 * aS.w) * (0.60 + 0.85 * clump) * 0.62;
         hgt *= smoothstep(0.40, 0.62, L.w) * uShow * (1.0 - smoothstep(0.70, 0.97, length(xz - uC) / (W * 0.5)));
-        float a = aS.w * 97.0; vec3 p = position; p.xz = mat2(cos(a), sin(a), -sin(a), cos(a)) * p.xz * (0.24 + 0.30 * aS.z) * (0.6 + hgt * 1.6);
+        // every plant turns its flat side to the camera and leans back when seen from above, so it never reads as a flat cross
+        vec2 fd = normalize(xz - cameraPosition.xz); float ta = (fract(aS.w * 97.0) - 0.5) * 1.3; fd = mat2(cos(ta), sin(ta), -sin(ta), cos(ta)) * fd; float lean = clamp((cameraPosition.y - L.r) / distance(cameraPosition, vec3(xz.x, L.r, xz.y)), 0.0, 0.9); vec3 p = position; float side = p.x * (0.20 + 0.20 * aS.z) * min(0.75 + hgt * 1.2, hgt * 7.0); p.xz = vec2(-fd.y, fd.x) * side + fd * p.y * hgt * lean * 0.55;
         float wv = (sin(uTime * 1.7 + xz.x * 0.55 + xz.y * 0.35) + 0.4 * sin(uTime * 3.9 + xz.x * 2.1 + aS.x * 5.0)) * uWind * 0.20 * hgt;
         vec3 w = vec3(xz.x + p.x + wv * p.y, L.r + p.y * hgt * 1.25 - 0.015, xz.y + p.z + wv * 0.5 * p.y); if (hgt < 0.035) w = vec3(0.0, -99.0, 0.0);
         vWPos = w; vU = vec2((uv.x * 0.97 + 0.015 + floor(aS.x * 2.0) + dry * 2.0) * 0.25, 1.0 - uv.y * 0.93 - 0.01); vec3 V = normalize(w - cameraPosition); float back = pow(max(dot(V, uSunDir), 0.0), 3.0);
         c = mix(c, vec3(0.215, 0.170, 0.088), dry * 0.55) * (0.85 + 0.45 * aS.z); float sh = A.r * mix(0.45, 1.0, A.b);
-        vCol = c * mix(0.42, 1.18, uv.y) * (uSunCol * (0.40 + 0.28 * uSunDir.y + 0.75 * back * uv.y) * sh + uAmb * (0.5 + 0.5 * A.r)) * 1.9;
+        vCol = c * mix(0.50, 1.02, uv.y) * (uSunCol * (0.40 + 0.28 * uSunDir.y + 0.75 * back * uv.y) * sh + uAmb * (0.5 + 0.5 * A.r)) * 1.45;
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
     fragmentShader: `${GLSL_FOG}
       uniform sampler2D tT; varying vec3 vCol; varying vec3 vWPos; varying vec2 vU;
