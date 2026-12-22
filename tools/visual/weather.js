@@ -9,6 +9,7 @@ const MISSION_LOOK = {
   5: { t: 7 * 60 + 10, sunEl: 30, sunAz: -42, sunCol: [0.86, 0.92, 1.0], sunI: 1.5, hemiSky: [0.62, 0.70, 0.80], hemiGnd: [0.32, 0.32, 0.30], hemiI: 2.7, fogCol: [0.50, 0.56, 0.61], fogDens: 0.0014, hA: 0.004, hB: 0.9, zenith: [0.33, 0.38, 0.45], horizon: [0.52, 0.58, 0.63], exposure: 0.98, sat: 0.92, contrast: 1.10, cloud: 0, cover: 0.40, rain: 1, wind: 1.7, gain: [0.98, 1.0, 1.03] },
   6: { t: 17 * 60 + 15, sunEl: 7, sunAz: 78, sunCol: [1.0, 0.42, 0.20], sunI: 3.6, hemiSky: [0.36, 0.42, 0.76], hemiGnd: [0.30, 0.24, 0.26], hemiI: 1.9, fogCol: [0.58, 0.46, 0.54], fogDens: 0.0005, zenith: [0.08, 0.11, 0.32], horizon: [0.98, 0.52, 0.34], exposure: 1.12, bloom: 0.36, cover: 0.02, dusk: 1 },
 };
+for (const [a, b] of [[8, 6], [9, 3], [10, 4], [11, 2], [12, 5]]) MISSION_LOOK[a] = MISSION_LOOK[b];      // the battles around Hof keep the hour and weather of the Saale battles they replace in the campaign
 function missionLook(id) {
   const k = { ...LOOK_BASE, cloud: 0.30, cover: 0, rain: 0, dusk: 0, ...(MISSION_LOOK[id] || {}) };
   Object.assign(cur, JSON.parse(JSON.stringify(k)));

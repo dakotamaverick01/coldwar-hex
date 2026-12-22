@@ -46,7 +46,7 @@ function nearLines(lines, step = 1) {
   return { dist: (x, z) => { ask(x, z); return rd; }, y: (x, z) => { ask(x, z); return ry; }, both: (x, z, o) => { ask(x, z); o.d = rd; o.y = ry; return o; }, X, Z, Y, end };
 }
 const RIVERS = MAPJ.rivers, RHALF = RIVERS.length ? RIVERS[0].half : 1, W0 = RHALF - 1;      // W0: how much wider than a 2-unit river
-const nRiv = nearLines(RIVERS.map((r) => r.pts)), nStr = nearLines(MAPJ.streams), nAuto = nearLines(MAPJ.autobahn), nRail = nearLines(MAPJ.rail), nBord = nearLines(MAPJ.border.length ? [MAPJ.border] : []);
+const nRiv = nearLines(RIVERS.map((r) => r.pts)), nStr = nearLines(MAPJ.streams), nAuto = nearLines(MAPJ.autobahn), nRail = nearLines(MAPJ.rail), nBord = nearLines(MAPJ.border.length ? [MAPJ.border] : []), RUNWAY = MAPJ.runway || [], nRun = nearLines(RUNWAY);
 const riverDist = (x, z) => Math.max(0, nRiv.dist(x, z) - W0), streamDist = nStr.dist, autoDist = nAuto.dist, railDist = nRail.dist, borderDist = nBord.dist;     // riverDist is measured as if every river were 2 units wide
 const inPoly = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
 const PONDS = MAPJ.ponds.map((P) => { const xs = P.map((p) => p[0]), zs = P.map((p) => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2; return { P, cx, cz, r: Math.max(...P.map((p) => Math.hypot(p[0] - cx, p[1] - cz))), y: Math.min(...P.map((p) => Yraw(p[0], p[1]))) - 0.05 }; });
@@ -71,6 +71,7 @@ function heightBase(x, z) {
   for (const q of MAPJ.fords) { const d = Math.hypot(q.x - x, q.z - z); if (d < 9) h = mix(h, Math.min(h, waterY(x, z) + 0.35 + d * 0.14), 1 - smooth(4, 9, d)); }      // the banks are worn down where vehicles go in
   if (MAPJ.autobahn.length) { nAuto.both(x, z, _g); if (_g.d < 4.5) { let w = 1 - smooth(1.5, 4.5, _g.d); for (const b of BRIDGES) if (b.kind === 'autobahn') { const [s, o] = alongBridge(b, x, z); if (Math.abs(o) < 7) w *= Math.max(1 - smooth(0, 0.8, s), smooth(b.len - 0.8, b.len, s)); } h = mix(h, _g.y, w); } }
   if (MAPJ.rail.length) { nRail.both(x, z, _g); if (_g.d < 1.7) h = mix(h, _g.y + 0.25, 1 - smooth(0.45, 1.7, _g.d)); }
+  if (RUNWAY.length) { nRun.both(x, z, _g); if (_g.d < 7) h = mix(h, _g.y, 1 - smooth(2.4, 7, _g.d)); }
   if (PONDS.length) { const p = pondAt(x, z, 1.5); if (p) h = mix(h, p.y - 0.25, inPoly(p.P, x, z) ? 1 : 0.5); }
   return h;
 }

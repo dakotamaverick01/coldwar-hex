@@ -12,7 +12,7 @@ const HXK = HX.hexKey;
 const TERR = new Map();
 {
   const hexes = HX.boardHexes();
-  const riverHex = new Set(), roadHex = new Set(), autoHex = new Set(), railHex = new Set(), streamHex = new Set(), townHex = new Map(), fordHex = new Set(), bridgeHex = new Map();
+  const riverHex = new Set(), roadHex = new Set(), autoHex = new Set(), railHex = new Set(), streamHex = new Set(), townHex = new Map(), fenceHex = new Set(), runHex = new Set(), fordHex = new Set(), bridgeHex = new Map();
   const at = (x, z) => { const h = HX.pointToHex(x, z); return HXK(h.r, h.c); }, mark = (set, x, z) => set.add(at(x, z));
   const along = (l, f, st = 0.4) => { for (let i = 0; i + 1 < l.length; i++) { const L = Math.hypot(l[i + 1][0] - l[i][0], l[i + 1][1] - l[i][1]), n = Math.max(1, Math.ceil(L / st)); for (let k = 0; k <= n; k++) f(mix(l[i][0], l[i + 1][0], k / n), mix(l[i][1], l[i + 1][1], k / n)); } };
   for (const r of RIVERS) along(r.pts, (x, z) => mark(riverHex, x, z));
@@ -21,6 +21,8 @@ const TERR = new Map();
   for (const l of MAPJ.rail) along(l, (x, z) => mark(railHex, x, z));
   for (const l of MAPJ.streams) along(l, (x, z) => mark(streamHex, x, z));
   for (const b of BRIDGES) { along([b.a, b.b], (x, z) => { if (b.kind === 'autobahn' || riverDist(x, z) < 2.4) bridgeHex.set(at(x, z), b); }); }
+  if (MAPJ.wall) for (const l of [MAPJ.border, MAPJ.wall]) along(l, (x, z) => mark(fenceHex, x, z));      // only where the fence is something you fight over
+  for (const l of RUNWAY) along(l, (x, z) => mark(runHex, x, z));
   for (const f of MAPJ.fords) mark(fordHex, f.x, f.z);
   for (const l of lots) { const k = at(l.x, l.z); townHex.set(k, (townHex.get(k) || 0) + (REAL ? (l.L * l.B) / 100 : 9)); }      // built-up when houses cover enough of the hex
   const ring = [[0, 0]]; for (let k = 0; k < 6; k++) ring.push([Math.cos(k * 1.0472) * 3.6, Math.sin(k * 1.0472) * 3.6]);
@@ -28,9 +30,10 @@ const TERR = new Map();
     const key = HXK(h.r, h.c), b = bridgeHex.get(key);
     let f = 0; for (const [dx, dz] of ring) f += forestAmount(h.x + dx, h.z + dz);
     f /= ring.length;
-    const t = { r: h.r, c: h.c, x: h.x, z: h.z, px: h.x, pz: h.z, forest: f, river: riverHex.has(key) || !!(PONDS.length && ring.filter(([dx, dz]) => pondAt(h.x + dx, h.z + dz)).length > 2), bridge: !!b, road: roadHex.has(key) || autoHex.has(key), village: (townHex.get(key) || 0) >= 6 };
+    const t = { r: h.r, c: h.c, x: h.x, z: h.z, px: h.x, pz: h.z, forest: f, river: riverHex.has(key) || !!(PONDS.length && ring.filter(([dx, dz]) => pondAt(h.x + dx, h.z + dz)).length > 2), bridge: !!b, road: roadHex.has(key) || autoHex.has(key) || runHex.has(key), village: (townHex.get(key) || 0) >= 6 };
     if (b && b.kind === 'autobahn') { const [s] = alongBridge(b, h.x, h.z), q = Math.max(0.6, Math.min(b.len - 0.6, s)); t.px = b.a[0] + b.ux * q; t.pz = b.a[1] + b.uz * q; t.dir = Math.atan2(b.uz, b.ux); }      // on a long bridge a unit stands on the deck, not in the middle of the hex
     t.y = standY(t.px, t.pz);
+    if (runHex.has(key)) t.auto = t.run = 1; if (fenceHex.has(key)) t.fence = 1;
     if (autoHex.has(key)) t.auto = 1; if (railHex.has(key)) t.rail = 1; if (streamHex.has(key)) t.stream = 1; if (REAL && f > 0.09 && f <= 0.22) t.hedge = 1; if (MARSH.length && marshAt(h.x, h.z)) t.marsh = 1;
     t.woods = f > 0.22 && !t.village; if (REAL && t.village) { const n = TOWNS.map((q) => [Math.hypot(q.x - h.x, q.z - h.z), q.name]).sort((p, q) => p[0] - q[0])[0]; if (n[0] < 24) t.town = n[1]; }
     t.kind = t.bridge ? 'bridge' : t.river ? (fordHex.has(key) ? 'ford' : 'river') : t.village ? 'village' : t.road ? 'road' : t.marsh ? 'marsh' : t.woods ? 'woods' : 'open';
@@ -41,14 +44,14 @@ const TERR = new Map();
     on.forEach(([, t], i) => { const q = (i + 0.5) * b.len / on.length; t.px = b.a[0] + b.ux * q; t.pz = b.a[1] + b.uz * q; t.y = standY(t.px, t.pz); });
   }
   { // which bank a hex is on: everything you can reach from your own edge without crossing the river is yours
-    const q = hexes.filter((h) => h.r >= 19).map((h) => TERR.get(HXK(h.r, h.c))).filter((t) => t.kind !== 'river'); for (const t of q) t.bank = 'US';
-    while (q.length) { const t = q.pop(); for (const n of HX.neighbors(t.r, t.c)) { const m = TERR.get(HXK(n.r, n.c)); if (m && !m.bank && !m.river && !m.bridge) { m.bank = 'US'; q.push(m); } } }
+    const q = hexes.filter((h) => h.r >= 19).map((h) => TERR.get(HXK(h.r, h.c))).filter((t) => t.kind !== 'river' && !t.fence); for (const t of q) t.bank = 'US';
+    while (q.length) { const t = q.pop(); for (const n of HX.neighbors(t.r, t.c)) { const m = TERR.get(HXK(n.r, n.c)); if (m && !m.bank && !m.river && !m.bridge && !m.fence) { m.bank = 'US'; q.push(m); } } }
   }
 }
 const terrAt = (r, c) => TERR.get(HXK(r, c));
 /* one line about the ground, shown when you pick a hex to drive to */
-const GROUND = (t) => !t ? '' : t.kind === 'ford' ? 'A ford: wading across takes the whole move, and you are easier to hit in the water. ' : t.kind === 'marsh' ? 'Marsh: slow going, and trucks get stuck. ' : t.kind === 'woods' ? 'Woods: good cover. ' : t.kind === 'village' ? 'Village: good cover. '
-  : t.kind === 'bridge' ? 'On the bridge: no cover. ' : t.hedge ? 'Hedgerow: light cover, blocks some views. ' : t.rail ? 'Railway bank: light cover. ' : t.auto ? 'Autobahn: fast, but wide open. ' : t.stream && !t.road ? 'Stream: slow to cross. ' : '';
+const GROUND = (t) => !t ? '' : t.fence ? 'The border wall and fence: breaking through takes the whole move. ' : t.kind === 'ford' ? 'A ford: wading across takes the whole move, and you are easier to hit in the water. ' : t.kind === 'marsh' ? 'Marsh: slow going, and trucks get stuck. ' : t.kind === 'woods' ? 'Woods: good cover. ' : t.kind === 'village' ? 'Village: good cover. '
+  : t.kind === 'bridge' ? 'On the bridge: no cover. ' : t.hedge ? 'Hedgerow: light cover, blocks some views. ' : t.rail ? 'Railway bank: light cover. ' : t.run ? 'Runway: fast, but wide open. ' : t.auto ? 'Autobahn: fast, but wide open. ' : t.stream && !t.road ? 'Stream: slow to cross. ' : '';
 const spotOf = (r, c) => { const t = terrAt(r, c); return t ? { x: t.px, z: t.pz } : HX.hexCenter(r, c); };      // where a unit in this hex stands
 
 const AUTO = params.has('auto'), SPEED = params.has('speed') ? Math.max(0.25, parseFloat(params.get('speed'))) : 1;

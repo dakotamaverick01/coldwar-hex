@@ -44,5 +44,32 @@
       if (ok) { if (from === null) from = k; } else flush(k - 1); }
     flush(N);
   }
+  // the concrete border wall through a village (3.3 m high in reality, drawn a little taller like everything else on the map)
+  if (MAPJ.wall && MAPJ.wall.length) {
+    const parts = [], col = (g, c) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, a = new Float32Array(n * 3), q = lin(c); for (let i = 0; i < n; i++) { a[i * 3] = q.r; a[i * 3 + 1] = q.g; a[i * 3 + 2] = q.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(g); };
+    for (let i = 0; i + 1 < MAPJ.wall.length; i++) {
+      const [ax, az] = MAPJ.wall[i], [bx, bz] = MAPJ.wall[i + 1], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 1.0)), yaw = -Math.atan2(bz - az, bx - ax);
+      for (let k = 0; k < n; k++) {      // one slab per 12 m, with a dark joint, and a round pipe along the top so nobody could get a grip
+        const t = (k + 0.5) / n, x = mix(ax, bx, t), z = mix(az, bz, t), y = height(x, z), slab = new THREE.BoxGeometry(L / n - 0.03, 0.62, 0.07), pipe = new THREE.CylinderGeometry(0.06, 0.06, L / n, 6);
+        slab.rotateY(yaw); slab.translate(x, y + 0.27, z); col(slab, (i + k) % 3 ? 0xd9d6cb : 0xcbc8bc);
+        pipe.rotateZ(Math.PI / 2); pipe.rotateY(yaw); pipe.translate(x, y + 0.6, z); col(pipe, 0xb7b4a9);
+      }
+    }
+    const m = new THREE.Mesh(merge(parts), stone); { const c = new Float32Array(m.geometry.attributes.position.count * 3); let o = 0; for (const q of parts) { c.set(q.attributes.color.array, o); o += q.attributes.color.array.length; } m.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
+    m.castShadow = m.receiveShadow = true; scene.add(m);
+  }
+  // the airfield: asphalt with painted markings, the apron, a small tower, two hangars and a windsock
+  for (const l of RUNWAY) {
+    const parts = [], col = (g, c) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, a = new Float32Array(n * 3), q = lin(c); for (let i = 0; i < n; i++) { a[i * 3] = q.r; a[i * 3 + 1] = q.g; a[i * 3 + 2] = q.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.computeVertexNormals(); parts.push(g); };
+    const A = l[0], Z = l[l.length - 1], len = Math.hypot(Z[0] - A[0], Z[1] - A[1]), ux = (Z[0] - A[0]) / len, uz = (Z[1] - A[1]) / len, at = (s, o) => [A[0] + ux * s - uz * o, A[1] + uz * s + ux * o];
+    const flat = (s0, s1, o0, o1, up, c, st = 2) => { const v = [], n = Math.max(1, Math.ceil((s1 - s0) / st)); for (let i = 0; i < n; i++) { const q = [[i, o0], [i, o1], [i + 1, o1], [i, o0], [i + 1, o1], [i + 1, o0]]; for (const [k, o] of q) { const [x, z] = at(s0 + (s1 - s0) * k / n, o); v.push(x, height(x, z) + up, z); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3)); col(g, c); };
+    const W = 1.5; flat(0, len, -W, W, 0.07, 0x5d5d5a); flat(0, len, -W, -W + 0.07, 0.085, 0xdedbd0); flat(0, len, W - 0.07, W, 0.085, 0xdedbd0);
+    for (let s = 6; s < len - 6; s += 4.6) flat(s, s + 2.4, -0.05, 0.05, 0.085, 0xdedbd0);
+    for (const e of [1, len - 3.2]) for (let k = 0; k < 6; k++) flat(e, e + 2.2, -1.2 + k * 0.42, -1.0 + k * 0.42, 0.085, 0xdedbd0);
+    for (const P of MAPJ.apron || []) { const g0 = new THREE.ShapeGeometry(new THREE.Shape(P.map((p) => new THREE.Vector2(p[0], -p[1])))); g0.rotateX(-Math.PI / 2); const p = g0.attributes.position; let top = -99; for (let i = 0; i < p.count; i++) top = Math.max(top, height(p.getX(i), p.getZ(i))); for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i)) + 0.09); col(g0.index ? g0.toNonIndexed() : g0, 0x6c6b66); }
+    const m = new THREE.Mesh(merge(parts), stone); { const c = new Float32Array(m.geometry.attributes.position.count * 3); let o = 0; for (const q of parts) { c.set(q.attributes.color.array, o); o += q.attributes.color.array.length; } m.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
+    m.receiveShadow = true; scene.add(m);
+  }
   for (const s of MAPJ.signs || []) { const sg = NEON_SCENE.buildRoadSign(ctx, { text: s.text, kind: 'dir' }); sg.position.set(s.x, height(s.x, s.z), s.z); sg.rotation.y = Math.PI / 2; scene.add(sg); }
 }
