@@ -20,6 +20,7 @@ export function buildExtras(K, o)  // added on top for the 12 houses nearest the
 export const PAINT                 // GLSL for material types 20 to 39: windows, doors, plaster, slate, painted per pixel
 ```
 - `o = { kind, L, B, r, east }`: footprint in metres, `r(n)` = fixed random number 0 to 1 for this house, `east` = East German side. Every kind must look right at any footprint it is given: 5 x 4 m up to 60 x 22 m. A longer building gets more windows, more doors, a second stair or a cross gable. Never stretch a window or a roof tile.
+- Stay inside the footprint L x B: tanks steer around that rectangle. Only roof overhang (0.5 m) and extras such as steps, balconies and signs (1.2 m) may stick out. Porches, bays, towers and mill chimneys go inside it.
 - `K` has `tri`, `quad`, `walls`, `box`, `BT`, `BF`, `lin`, `THREE`. Metres, y up, +z is the street. Walls start at y = -2 because the ground slopes. Use only `K` to make faces, and only `r` for chance.
 - Limits: shells 45 triangles on average in the Town view, 110 for any one; extras 450 for any one building. So the shell gives the outline, PAINT gives the windows, and extras give the depth you see up close. The outline must not change when extras appear.
 - PAINT runs for every pixel of every wall: no loops, at most 4 calls to `lt_noise`. Fade fine lines with `det` and windows with `det2`, or they shimmer when the camera moves.
