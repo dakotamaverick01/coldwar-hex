@@ -2588,6 +2588,7 @@ addEventListener('resize', resize);
 resize();
 
 const stats = document.getElementById('stats');
+if (new URLSearchParams(location.search).has('fps')) stats.style.cssText = 'display:block !important; position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom) + 76px); top:auto; right:auto; transform:translateX(-50%); z-index:99; padding:5px 10px; border-radius:4px; background:rgba(18,24,20,.8); color:#f3ead0; font:600 13px/1.2 system-ui; white-space:nowrap; opacity:1; pointer-events:none;';
 const frameMs = [], sceneInfo = { calls: 0, tris: 0 };
 let lastT = performance.now(), lastAdjust = lastT, lastDrop = -1e9, frames = 0;
 const tags = [[document.getElementById('tag0'), bridgeLabelPos], [document.getElementById('tag1'), villageLabelPos], [document.getElementById('tag2'), farmLabelPos]];

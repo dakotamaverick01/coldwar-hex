@@ -79,3 +79,6 @@ rep("horizon: [1.0, 0.71, 0.52]", "horizon: [0.74, 0.50, 0.40]")
 rep("horizon: [0.96, 0.78, 0.60]", "horizon: [0.52, 0.52, 0.54]")
 rep("horizon: [0.66, 0.73, 0.82]", "horizon: [0.42, 0.53, 0.68]")
 rep("horizon: [0.98, 0.52, 0.34]", "horizon: [0.80, 0.38, 0.26]")
+
+# ---------- 10. ?fps=1 in the link shows speed, sharpness and tree detail, for tests on a phone ----------
+rep("const stats = document.getElementById('stats');", "const stats = document.getElementById('stats');\nif (new URLSearchParams(location.search).has('fps')) stats.style.cssText = 'display:block !important; position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom) + 76px); top:auto; right:auto; transform:translateX(-50%); z-index:99; padding:5px 10px; border-radius:4px; background:rgba(18,24,20,.8); color:#f3ead0; font:600 13px/1.2 system-ui; white-space:nowrap; opacity:1; pointer-events:none;';")
