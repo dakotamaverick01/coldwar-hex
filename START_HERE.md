@@ -219,7 +219,7 @@ Measured (software browser): about 720,000 triangles and 82 draw calls per frame
 - Ground rules: fence = whole move to break (breachFence, mendFences in tools/world_bridges.js), runway = fast and no cover.
 - tools/world_bridges.js also draws the strip behind the wall, rails, sleepers, ballast and goods wagons (only maps with yards), runway numbers, light aircraft. Trees between houses are thinned to garden trees and none stand in ponds, on rails or by the wall (build_bridge_page_scene.js, builtUp()).
 - Fixed for every map: windows with holes in them (whole-number codes were not rounded in the building shader), low mist that vanished below its floor and left a hard line at eye level (edits.py), craters that glowed at dusk (battle.js), objective outlines painted over house walls.
-- Campaign pictures: tools/visual/campaign_pic.cjs. Balance, computer against computer on normal (20 games each): US wins M8 75%, M9 70%, M10 80%, M11 80%, M12 75%; campaigns about 4 of 5 battles.
+- Campaign pictures: tools/visual/pictures.cjs (see "Menu screens"). Balance, computer against computer on normal (20 games each): US wins M8 75%, M9 70%, M10 80%, M11 80%, M12 75%; campaigns about 4 of 5 battles.
 
 ## Events, new units, small and big maps (live 22 Dec, backup/before-more-missions)
 
@@ -274,7 +274,7 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - References: 10 of the 23 vehicles checked against the Army's Desert Shield vehicle recognition book (1990) and FM 100-2-3; M60A3, Bradley and M113 corrected. Aircraft measured off the three-view drawings in FM 44-80. The other 13 vehicles and the soldiers' gear are from knowledge.
 - Soldiers: weapon placed first, arms and legs bent to fit (`joint`), so there are no gaps. Far about 350 triangles each, near about 900, swapped together with their carriers. aCamo 3 Soviet aircraft, 4 US helicopter, 5 A-10, 6 US woodland cloth.
 - A tree in the way now thins out by leaf clumps fixed to the tree (aaa.py, `lt_n3`), not by screen dots.
-- assets/units/*.webp are all renders of these models. assets/menu and assets/campaign still show the old ones.
+- assets/units/*.webp are all renders of these models.
 
 ## Loading screen (22 Dec)
 - tools/visual/boot.js + boot.py (last step of the page build): all files download at once, the bar counts bytes (first 60%) and then building steps (`await BOOT.step(share)` between big blocks). It goes away after the first picture is drawn. A failed download is tried twice, then "Tap to try again".
@@ -285,7 +285,7 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - Two pages. index.html is the menu (no 3D, about 275 KB, opens at once); mission-bridge.html is the battle. Both are built by `python3 tools/assemble_bridge_page.py` (it runs tools/build_home.py last). Never edit the built pages.
 - tools/menu_screens.js goes into both pages (`HOME` is true on the menu page): title, missions by battlefield, briefing, points screen, settings, how to play, credits, pause, victory and defeat. Style: tools/menu.css (the build puts `#gMenu` in front of every rule). tools/home_page.js is the frame of the menu page: links, browser Back, loading the next map ahead.
 - data/places.json: the battlefields with picture, one true line for the loading screen, and mission ids. A new mission must be added there or it does not show in the picker.
-- Pictures: assets/menu/, 780 x 1688, renders of the game. tools/visual/boot.js shows the battlefield picture while loading.
+- Pictures: assets/menu/, 780 x 1688, renders of the game. All menu, campaign and repair yard pictures are shot by `node tools/visual/pictures.cjs <out folder> [names] [scale]` from the shot list tools/visual/pictures.json (needs `python3 -m http.server 8123`); after a change to models, towns or light, run it again and shrink the results. Keep sky behind the title, Victory and Defeat words, and the subject in the upper half of the campaign pictures. tools/visual/boot.js shows the battlefield picture while loading.
 - Links: `/?brief=7`, `/?force=7&d=easy`, `/?camp=1`. The old `menu=1`, `pick=1` and `camp=1` links on mission-bridge.html, and the bare page, go to the menu page.
 - Stored in the browser: `af-best` (best medal per mission, single battles only, counted from this version on), `af-cine`, `af-fast`.
 - The pause button replaces the camera and sound buttons. "Save and quit" uses the autosave.
