@@ -109,7 +109,7 @@ function campScreen(view = 'map', arg = null, keep = false) {
     else if (d.x === 'new') { dropSave('camp'); campSave(CAMPAIGN.fresh(C.diff)); campScreen('map'); }
     else if (d.x === 'resume') { close(); resumeBattle('camp'); }
     else if (d.x === 'menu') { close(); clearGame(); menu(); }
-    else if (d.x === 'fight') { const m = B[C.at].m; if ((MAP_OF[m] || 'saale') !== MAP_ID) { location.href = location.pathname + `?m=${m}&camp=fight`; return; } close(); campFight(); }
+    else if (d.x === 'fight') { const m = B[C.at].m; if ((MAP_OF[m] || 'saale') !== MAP_ID) { toGame(`m=${m}&camp=fight`); return; } close(); campFight(); }
   });
 }
 function campFight() {                       // puts the campaign's platoons on the map and starts the placing step
@@ -119,6 +119,6 @@ function campFight() {                       // puts the campaign's platoons on 
 }
 function campFinish(score) {                 // called by finish(): the battle's losses and kills go home with the platoons
   const C = campRun; campRun = null; const L = CAMPAIGN.settle(C, G, score, NEON_CAMP_TEXT.CITATIONS); L.plan = enemyPlan(); if (!campSave(C)) banner('Not saved', 'Storage is blocked. Closing the page ends the campaign.', 4000);
-  const esc = G.mission.type === 'breakout', m = modal(`<h2>${score.gradeName}</h2><p>${L.win ? (esc ? 'You are back over the Saale.' : 'You hold the field.') + ' Half your lost vehicles will be repaired.' : 'You lost the field and every wreck on it.'}</p><button class="go">Continue</button>`);
-  m.querySelector('.go').addEventListener('click', () => { m.remove(); campScreen('result'); });
+  const esc = G.mission.type === 'breakout';
+  endScreen({ win: L.win, sub: L.win ? score.gradeName : G.mission.title, text: L.win ? (esc ? 'You are back over the Saale.' : 'You hold the field.') + ' Half your lost vehicles will be repaired.' : 'You lost the field and every wreck on it.', then: () => campScreen('result') });
 }

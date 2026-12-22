@@ -1,0 +1,14 @@
+{
+  "name": "Autumn Forge",
+  "short_name": "Autumn Forge",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#171c12",
+  "theme_color": "#171c12",
+  "icons": [
+    { "src": "assets/menu/icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "assets/menu/icon.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

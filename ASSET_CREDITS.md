@@ -22,3 +22,4 @@ Every outside asset used in this project, with source and licence.
 | Campaign pictures (a, b, c, d, e, g, yard .jpg) | Rendered by us from this game's own scenes and models (repair yard models by our helper Neon, neon/yard.js) | Own work | assets/campaign/ |
 | Campaign map (map.jpg) | Drawn by us from Overture Maps release 2026-12-16.0 (OpenStreetMap) and AWS Terrain Tiles heights | ODbL 1.0 for the map data, heights as the elevation row above. Credit shown under the map in the game | assets/campaign/map.jpg |
 | Lettering in the campaign screens: Barlow Condensed Bold | Google Fonts, https://fonts.google.com/specimen/Barlow+Condensed (The Barlow Project Authors) | SIL Open Font License 1.1 | assets/fonts/ |
+| Menu, loading and result pictures, Home Screen icon (*.webp, icon*.png) | Rendered by us from this game's own scenes and models | Own work | assets/menu/ |

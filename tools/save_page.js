@@ -30,7 +30,7 @@ function pageUrl(set) {                       // what a refresh opens: same map,
 }
 function resumeBattle(kind) {
   const sv = savedBattle(kind); if (!sv) { menu(); return; }
-  if ((MAP_OF[sv.m] || 'saale') !== MAP_ID) { location.href = location.pathname + `?m=${sv.m}&resume=${kind}`; return; }
+  if ((MAP_OF[sv.m] || 'saale') !== MAP_ID) { toGame(`m=${sv.m}&resume=${kind}`); return; }
   try { campRun = kind === 'camp' ? campLoad() : null; startGame(sv.m, sv.diff, false, null, sv); }
   catch (e) { console.warn('resume', e); campRun = null; dropSave(kind); clearGame(); menu('Your saved battle no longer works with this version of the game.'); }
 }

@@ -115,7 +115,7 @@ Read this first every chat. It is the current state and overrides older docs (in
 Result: none of A, B, C chosen; builder pointed to the Field of Command reference instead (see LOCKED). A, B, C stay on the page for comparison.
 Task 1b DONE 2026-10-25 (built by Opus in the same chat): look D "Clear morning" is now the first look on the page. Adds: high tabletop camera (35 degree lens), clear light, ground detail drawn per pixel in every look (sandy and grass patches, crop rows, dirt roads with wheel ruts, railway ballast), a railway with sleepers and rails, telegraph poles with sagging wires, a stone arch bridge on a side road, fences and hedgerows on field edges, about 16,000 grass tufts (hidden when zoomed far out), rocks, anti-tank obstacles by the bridge, rounder broadleaf trees, houses with chimneys, placeholder tanks in two groups of 3.
 Measured (software browser): about 720,000 triangles and 82 draw calls per frame including shadows. Over the 600k/60 target; the automatic resolution drop covers it for now. First trims if the iPhone struggles: fewer spruces, no tree shadows when zoomed far out.
-- Page: https://dakotamaverick01.github.io/coldwar-hex/look-test.html (index.html untouched).
+- Page: https://dakotamaverick01.github.io/coldwar-hex/look-test.html.
 - One code-made stand-in valley shaped like the Hof Gap (forested ridges, river, fields, village with church), about 9,500 trees.
 - Three switchable looks: A Misty dawn, B Tilt-shift miniature, C Painterly glow. All share wind in the trees, flowing river, chimney smoke, drifting valley mist, a hex grid that fades in around the finger, two labelled placeholder tank shapes.
 - Camera: drag to turn, pinch to zoom (camera swoops lower as it zooms in), two fingers to slide, Overview / Low view buttons.
@@ -179,11 +179,11 @@ Measured (software browser): about 720,000 triangles and 82 draw calls per frame
 
 ## Pick-your-force stage (live 21 Dec, backup/before-force)
 - 11 new units, attack helicopters, rockets, one-pass air strikes (`STRIKES`), prices and rosters in tools/game_rules.js; budgets come from `budgetOf`. New models: tools/new_vehicles.js, neon/air.js.
-- tools/force_screen.js: points screen, scouts' report, placement on the map, how-to card. The assembler inserts it at `//@@FORCE_SCREEN@@`. Saved force: localStorage `af-force2-<mission>`.
+- tools/force_screen.js: placement on the map (the points screen and how-to moved to tools/menu_screens.js). The assembler inserts it at `//@@FORCE_SCREEN@@`. Saved force: localStorage `af-force2-<mission>`.
 - Ammo: Rest refills 3 near a truck, 2 without; units in HQ range get 1 per turn when no truck is left; new trucks arrive 3 turns after the last one is lost.
 - Soviet turn: battle camera for the first 3 fights and up to 3 more big ones, the rest play faster on the map (`cineLeft`, `extraLeft`, `quick`).
 - Balance, computer as US, 12 games each on normal: 67, 83, 67, 75, 92, 75%. Tank-heavy lists are still the strongest. `node tools/sim.mjs 12 all normal M1:6,INF:3,A10:1` tests a list.
-- Test links: `?m=1&d=normal` straight in, `&pick=1` force screen, `&place=1` placement, `&auto=1` computer plays.
+- Test links: `?m=1&d=normal` straight in, `&place=1` placement; the points screen is `/?force=1&d=normal` on the menu page, `&auto=1` computer plays.
 
 ## Map maker stage (21-22 Dec)
 - Each battlefield is a set of files in data/maps/: <id>.json (rivers, streams, ponds, autobahn, rail, main and side roads, bridges, fords, marsh, towns, lots = buildings, border), <id>_h.bin (heights), <id>_f.bin (woods). Old valley = saale; new = rudolphstein.
@@ -209,7 +209,7 @@ Measured (software browser): about 720,000 triangles and 82 draw calls per frame
 - Files: tools/campaign_rules.js (rules, no screen code), tools/campaign_screens.js (map, briefing, result, repair yard, platoons), neon/campaign_art.js and neon/campaign_text.js (badges, medals, leaders, radio lines), assets/campaign/ (pictures).
 - Rules: 1 experience per battle and 1 per vehicle knocked out; ranks at 5, 14, 28 (+4% to hit each; veterans shake less, elite recover faster). A new vehicle dilutes experience. Win: half the lost vehicles come back; loss: none. 45 supply either way. The Soviet force is sized to what you have left, so a bad start does not snowball.
 - Unit names: tools/order_of_battle.js, sources in its header. The units and garrisons are real; who fought whom is invented.
-- Balance check: `node tools/sim_campaign.mjs [runs] [difficulty] [seed]`. Test entry: `mission-bridge.html?camp=1` (screens) or `?camp=fight&m=7` (straight to a battle).
+- Balance check: `node tools/sim_campaign.mjs [runs] [difficulty] [seed]`. Test entry: `/?camp=1` (screens) or `?camp=fight&m=7` (straight to a battle).
 - neon/yard.js is only used for the repair yard picture. neon/battlefields.md holds five ideas for new maps; check places and facts before building one.
 
 ## Battlefields around Hof (22 Dec)
@@ -229,7 +229,7 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - Board size: `board=(hx, hz)` in tools/mapmaker/make_map.py goes into the map json (default 160, 177). The page, tests, shader and mission setup read it. kornberg = small (595 hexes), muenchberg = big (1,837 hexes, default is 1,291).
 - Missions 13 The listening post, 14 Retake the tower (kornberg), 15 The road to Nuremberg, 16 Counterattack at Münchberg (muenchberg). Mission data: `turns` = length, `base` = how far north the defense stands.
 - Mission type `breakout` (17 Back over the Saale): you start in the north (`start` = [row, col]) and leave over the green hexes (`exitRow`). Win = share of your own ground units out: 50% / 65% / 80%. G.exitSide says whose units may leave.
-- Unit limit in the picker: capOf(M) in tools/force_screen.js (14 on small maps, 22 normal, more for the big battles).
+- Unit limit in the picker: capOf(M) in tools/menu_screens.js (14 on small maps, 22 normal, more for the big battles).
 - Balance, computer against computer on normal, 8 to 12 games each (3 to 6 for 15 and 16, so rough): US wins between 50% and 90% everywhere. Lowest: 9 and 14 (about 60%). Highest: 2 and 8 (about 90%). Two test campaigns: 4 of 5 battles each.
 - Real: tower on the Großer Kornberg (in use 1976 to 1994), ski lift, Münchberg and its villages, the autobahn. Ours: the tower's height and shape in detail, the felled patches in the forest.
 - Smoke: a puff close to the camera thins out (neon/fx.js step), so the battle camera never sits in a white wall. Floating texts move apart and stay off the banner (tickFx).
@@ -270,3 +270,12 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - tools/visual/boot.js + boot.py (last step of the page build): all files download at once, the bar counts bytes (first 60%) and then building steps (`await BOOT.step(share)` between big blocks). It goes away after the first picture is drawn. A failed download is tried twice, then "Tap to try again".
 - A new file the page needs at start: add it to the list in boot.py, or it loads late and is not counted.
 - Tried without gain: preparing the graphics programs early (compileAsync).
+
+## Menu screens (22 Dec)
+- Two pages. index.html is the menu (no 3D, about 275 KB, opens at once); mission-bridge.html is the battle. Both are built by `python3 tools/assemble_bridge_page.py` (it runs tools/build_home.py last). Never edit the built pages.
+- tools/menu_screens.js goes into both pages (`HOME` is true on the menu page): title, missions by battlefield, briefing, points screen, settings, how to play, credits, pause, victory and defeat. Style: tools/menu.css (the build puts `#gMenu` in front of every rule). tools/home_page.js is the frame of the menu page: links, browser Back, loading the next map ahead.
+- data/places.json: the battlefields with picture, one true line for the loading screen, and mission ids. A new mission must be added there or it does not show in the picker.
+- Pictures: assets/menu/, 780 x 1688, renders of the game. tools/visual/boot.js shows the battlefield picture while loading.
+- Links: `/?brief=7`, `/?force=7&d=easy`, `/?camp=1`. The old `menu=1`, `pick=1` and `camp=1` links on mission-bridge.html, and the bare page, go to the menu page.
+- Stored in the browser: `af-best` (best medal per mission, single battles only, counted from this version on), `af-cine`, `af-fast`.
+- The pause button replaces the camera and sound buttons. "Save and quit" uses the autosave.

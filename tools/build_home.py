@@ -1,0 +1,49 @@
+"""Builds the menu page index.html (no 3D). tools/assemble_bridge_page.py runs it last; the shared parts are also used there."""
+import json, re
+
+def scoped(css):      # puts #gMenu in front of every selector of tools/menu.css
+    css = re.sub(r'/\*.*?\*/', '', css, flags=re.S)
+    def rule(m):
+        sel = m.group(1).strip()
+        if sel.startswith((':root', '@', '#gMenu', 'from', 'to')): return m.group(0)
+        return ','.join('#gMenu ' + s.strip() for s in sel.split(',')) + '{'
+    return re.sub(r'([^{}]+)\{', rule, css)
+
+read = lambda p: open(p).read()
+def menu_part():      # goes into both pages
+    return 'const MENU_CSS = ' + json.dumps(scoped(read('tools/menu.css'))) + ';\nconst PLACES = ' + json.dumps(json.loads(read('data/places.json')), ensure_ascii=False) + ';\n' + read('tools/menu_screens.js')
+
+def titles():         # mission id -> title, for the loading screen
+    out = {int(a): b for a, b in re.findall(r"\bid: (\d+),[^\n]*?title: '([^']*)'", read('tools/game_rules.js'))}
+    out.update({int(a): b for a, b in re.findall(r"\bid: (\d+),.*?title: '([^']*)'", read('neon/missions.js'), flags=re.S)})
+    ids = sorted(i for p in json.loads(read('data/places.json')) for i in p['ids'])
+    assert ids == sorted(out), f'data/places.json lists missions {ids}, the game has {sorted(out)}'
+    return out
+
+def build(neon, hexjs, warm):
+    rules = ''.join(read(f'tools/{f}.js') + '\n' for f in ('order_of_battle', 'commander', 'events', 'game_rules', 'save_battle', 'campaign_rules'))
+    parts = neon + hexjs + rules + read('tools/save_page.js') + '\n' + read('tools/campaign_screens.js') + '\n' + menu_part() + '\nconst planHtml = ' + re.search(r'const planHtml = (.*)', read('tools/build_bridge_page_units.js')).group(1) + '\nconst WARM = ' + json.dumps(warm) + ';\nconst MAP_OF = ' + json.dumps(json.load(open('data/maps/index.json'))) + ';\n'
+    html = f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Autumn Forge</title>
+<meta name="description" content="Turn-based strategy at the Hof Gap, 1985.">
+<meta name="theme-color" content="#171c12">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Autumn Forge">
+<link rel="apple-touch-icon" href="./assets/menu/icon-180.png">
+<link rel="icon" type="image/png" href="./assets/menu/icon-180.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="preload" as="image" href="./assets/menu/title.webp">
+<link rel="preload" as="font" type="font/woff2" href="./assets/fonts/BarlowCondensed-Bold.woff2" crossorigin>
+<style>html,body{{margin:0;height:100%;background:#171c12;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}.plan h3{{margin:14px 0 6px;font-size:16px}}.plan ul{{list-style:none;margin:0;padding:0}}.plan li{{font-size:14px;line-height:1.4;padding:7px 0;border-top:1px solid rgba(128,128,110,.35)}}.plan li b{{display:block;font-size:12px;opacity:.75}}</style>
+</head>
+<body>
+<script type="module">
+""" + read('tools/home_page.js').replace('//@@PARTS@@', parts) + '</script>\n</body>\n</html>\n'
+    open('index.html', 'w').write(html); print('menu page', len(html))
+

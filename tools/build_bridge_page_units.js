@@ -3,7 +3,7 @@
    undo, the enemy turn, battle effects, battle camera, unit states, "what can it see" view, end screen.
    Rules live in tools/game_rules.js (inlined above as makeRules / MISSIONS / setupMission); this file draws them.
    Hex maths comes from tools/hex.js (inlined by the assemble script as HX.*).
-   Test hooks: ?m=1..3 &d=easy|normal|hard skip the menu, ?auto=1 lets the computer play your side too,
+   Test hooks: ?m=1..17 &d=easy|normal|hard skip the menu, ?auto=1 lets the computer play your side too,
    ?speed=4 speeds up every animation, ?cine=0 turns the battle camera off.
    ============================================================ */
 const HXK = HX.hexKey;
@@ -573,8 +573,6 @@ const hudCss = document.createElement('style');
 hudCss.textContent = `
 #title, #note, .tag, #hint { display:none !important; }
 .plan h3 { margin:14px 0 6px; font-size:16px; } .plan ul { list-style:none; margin:0; padding:0; } .plan li { font-size:14px; line-height:1.4; padding:7px 0; border-top:1px solid rgba(128,128,110,.35); } .plan li b { display:block; font-size:12px; opacity:.75; }
-#gModal .mapName { margin:12px 0 6px; font-weight:700; }
-#gModal .credit { margin:12px 0 0; font-size:10px; line-height:1.35; opacity:.65; }
 #gTurn { position:fixed; left:12px; top:calc(env(safe-area-inset-top,0px) + 10px); background:var(--panel); border:1px solid var(--panel-edge); border-radius:12px; padding:7px 12px; font-weight:700; font-size:14px; -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); pointer-events:none; }
 #gTurn small { display:block; font-weight:500; font-size:11px; color:var(--ink-dim); }
 #gObj { position:fixed; right:12px; top:calc(env(safe-area-inset-top,0px) + 10px); display:flex; flex-direction:column; gap:4px; pointer-events:none; align-items:flex-end; }
@@ -583,11 +581,11 @@ hudCss.textContent = `
 #stats { top:calc(env(safe-area-inset-top,0px) + 58px) !important; left:12px; right:auto !important; text-align:left !important; opacity:.6; }
 #gEnd { position:fixed; right:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); min-height:48px; padding:0 18px; border-radius:24px; border:0; background:var(--accent); color:var(--accent-ink); font:700 15px/1 inherit; font-family:inherit; }
 #gEnd:disabled { opacity:.45; }
-#gUndo, #gCine, #gSnd, #gFast { position:fixed; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); min-height:48px; padding:0 16px; border-radius:24px; border:1px solid var(--panel-edge); background:var(--panel); color:var(--ink); font:700 14px/1 inherit; font-family:inherit; -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
-#gCine { left:12px; } #gUndo { left:50%; transform:translateX(-50%); display:none; } #gFast { left:12px; display:none; }
-#gFast.on, #gCine.on, #gSnd.on { background:var(--accent); color:var(--accent-ink); }
+#gUndo, #gFast { position:fixed; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); min-height:48px; padding:0 16px; border-radius:24px; border:1px solid var(--panel-edge); background:var(--panel); color:var(--ink); font:700 14px/1 inherit; font-family:inherit; -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
+#gUndo { left:50%; transform:translateX(-50%); display:none; } #gFast { left:12px; display:none; }
+#gFast.on { background:var(--accent); color:var(--accent-ink); }
 #gBanner { z-index:3; position:fixed; left:50%; top:36%; transform:translate(-50%,-50%); background:rgba(16,20,22,.8); border:1px solid var(--panel-edge); border-radius:14px; padding:12px 22px; font-weight:800; font-size:20px; pointer-events:none; opacity:0; transition:opacity .4s; text-align:center; max-width:80vw; }
-#gTurn, #gObj, #gEnd, #gNext, #gFast, #gUndo, #gCine, #gSnd, #gAir { z-index:2; }
+#gTurn, #gObj, #gEnd, #gNext, #gFast, #gUndo, #gPause, #gAir { z-index:2; }
 #gBanner small { display:block; font-weight:500; font-size:12px; color:var(--ink-dim); margin-top:3px; }
 #gModal { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(8,10,12,.55); padding:16px; z-index:50; }
 #gModal .box { width:100%; max-width:430px; max-height:92vh; overflow:auto; background:rgba(20,24,26,.95); border:1px solid var(--panel-edge); border-radius:18px; padding:16px 16px 14px; }
@@ -595,24 +593,16 @@ hudCss.textContent = `
 #gModal table { width:100%; font-size:14px; margin:8px 0; border-collapse:collapse; } #gModal td { padding:3px 0; } #gModal td:last-child { text-align:right; font-weight:700; }
 #gModal .go { width:100%; min-height:50px; margin-top:10px; border-radius:14px; border:0; background:var(--accent); color:var(--accent-ink); font:800 16px/1 inherit; font-family:inherit; }
 #gModal .alt { background:rgba(255,255,255,.1); color:var(--ink); }
-#gModal .mis { display:block; width:100%; text-align:left; margin:8px 0 0; padding:10px 12px; border-radius:14px; border:1px solid var(--panel-edge); background:rgba(255,255,255,.05); color:var(--ink); font-family:inherit; }
-#gModal .mis b { font-size:15px; } #gModal .mis span { float:right; font-size:11px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--accent); }
-#gModal .mis small { display:block; color:var(--ink-dim); font-size:12px; margin-top:4px; line-height:1.35; }
-#gModal .mis.on { border-color:var(--accent); background:rgba(233,194,122,.12); }
-#gModal .seg { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:10px; }
-#gModal .seg button { min-height:42px; border-radius:12px; border:1px solid var(--panel-edge); background:rgba(255,255,255,.06); color:var(--ink); font:700 14px/1 inherit; font-family:inherit; }
-#gModal .seg button.on { background:var(--accent); color:var(--accent-ink); }
 .views { display:none !important; }
 .objTag { z-index:1; position:fixed; left:0; top:0; pointer-events:none; font:800 11px/1 -apple-system,system-ui,sans-serif; letter-spacing:.05em; text-transform:uppercase; padding:5px 8px; border-radius:8px; color:#0e1a26; white-space:nowrap; box-shadow:0 1px 4px rgba(0,0,0,.5); }
 `;
 document.head.appendChild(hudCss);
 const neonCss = document.createElement('style'); neonCss.textContent = NEON_HUD_CSS + `
 #gNext { position:fixed; left:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); min-height:48px; padding:0 16px; border-radius:3px; border:2px solid var(--af-olive-dk); background:var(--af-paper-hi); color:var(--af-ink); font:800 14px/1 -apple-system,system-ui,sans-serif; display:none; }
-#gCine { left:12px !important; right:auto !important; bottom:auto !important; top:calc(env(safe-area-inset-top,0px) + 66px) !important; min-height:34px !important; font-size:12px !important; padding:0 12px !important; }
-#gSnd { left:112px !important; right:auto !important; bottom:auto !important; top:calc(env(safe-area-inset-top,0px) + 66px) !important; min-height:34px !important; font-size:12px !important; padding:0 12px !important; }
+#gPause { position:fixed; left:12px; top:calc(env(safe-area-inset-top,0px) + 62px); width:44px; height:44px; padding:0; place-items:center; border-radius:3px; border:2px solid var(--af-olive-dk); background:var(--af-paper-hi); color:var(--af-ink); display:none; } #gPause:disabled { opacity:.55; }
 #gFast { left:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 12px); }
 #stats { top:calc(env(safe-area-inset-top,0px) + 158px) !important; }
-#gAir { position:fixed; left:12px; top:calc(env(safe-area-inset-top,0px) + 106px); min-height:44px; padding:0 14px; border-radius:3px; border:2px solid var(--af-olive-dk); background:var(--af-paper-hi); color:var(--af-ink); font:800 14px/1 -apple-system,system-ui,sans-serif; display:none; } #gAir.on { background:#b84a1f; color:#fff; } #gAir:disabled { opacity:.55; }
+#gAir { position:fixed; left:12px; top:calc(env(safe-area-inset-top,0px) + 112px); min-height:44px; padding:0 14px; border-radius:3px; border:2px solid var(--af-olive-dk); background:var(--af-paper-hi); color:var(--af-ink); font:800 14px/1 -apple-system,system-ui,sans-serif; display:none; } #gAir.on { background:#b84a1f; color:#fff; } #gAir:disabled { opacity:.55; }
 #gCard { z-index:5; position:fixed; left:12px; right:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 68px); max-width:480px; margin:auto; background:var(--af-paper); color:var(--af-ink); border:2px solid var(--af-olive-dk); border-radius:6px; padding:0 8px; box-shadow:var(--af-shadow); display:none; font:13px/1.35 -apple-system,system-ui,sans-serif; }
 #gCard .hd { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:8px; width:100%; min-height:48px; padding:5px 2px; border:0; background:none; color:inherit; font:inherit; text-align:left; }
 #gCard .nm { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--af-ink-dim); font-size:12px; } #gCard .nm b { font-size:15px; font-weight:800; color:var(--af-ink); margin-right:6px; }
@@ -628,18 +618,23 @@ const neonCss = document.createElement('style'); neonCss.textContent = NEON_HUD_
 #gPlace button { min-height:48px; border-radius:3px; border:2px solid var(--af-olive-dk); background:#e6dcc0; color:var(--af-ink); font:800 14px/1.1 -apple-system,system-ui,sans-serif; } #gPlace button.st { background:#b84a1f; color:#fff; font-size:16px; }`; document.head.appendChild(neonCss);   // Neon's 1985 field-map look (neon/hud.css)
 const mk = (tag, id, html) => { const e = document.createElement(tag); e.id = id; if (html) e.innerHTML = html; document.body.appendChild(e); return e; };
 const gTurn = mk('div', 'gTurn'), gObj = mk('div', 'gObj'), gCard = mk('div', 'gCard'), gEnd = mk('button', 'gEnd', 'End turn'), gBanner = mk('div', 'gBanner'),
-  gFast = mk('button', 'gFast', 'Fast ▸▸'), gUndo = mk('button', 'gUndo', '↶ Undo'), gNext = mk('button', 'gNext', 'Next ▸'), gCine = mk('button', 'gCine', 'Battle cam'), gSnd = mk('button', 'gSnd', 'Sound'), gAir = mk('button', 'gAir'), gPlace = mk('div', 'gPlace');
+  gFast = mk('button', 'gFast', 'Fast ▸▸'), gUndo = mk('button', 'gUndo', '↶ Undo'), gNext = mk('button', 'gNext', 'Next ▸'), gPause = mk('button', 'gPause', '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg>'), gAir = mk('button', 'gAir'), gPlace = mk('div', 'gPlace');
 tags.length = 0;
 gCard.innerHTML = `<button class="hd" aria-expanded="false"><span><span class="nm"></span><span class="st"></span></span><span class="i" aria-label="Details">i</span></button><div class="inf"></div><div class="l3"></div>
 <div class="cmds"><button data-c="move">Move</button><button data-c="attack">Attack</button><button data-c="smoke">Smoke</button><button data-c="dig">Dig in</button><button data-c="rest">Rest</button></div>`;
 const cHd = gCard.querySelector('.hd'), cNm = gCard.querySelector('.nm'), cSt = gCard.querySelector('.st'), cInf = gCard.querySelector('.inf'), cL3 = gCard.querySelector('.l3'), cCmds = gCard.querySelector('.cmds'), cBtn = {};
 gCard.querySelectorAll('.cmds button').forEach((b) => { cBtn[b.dataset.c] = b; b.addEventListener('click', (e) => { e.stopPropagation(); command(b.dataset.c); }); });
 cHd.addEventListener('click', () => { S.info = !S.info; hud(); });
-let fast = false;
-gFast.addEventListener('click', () => { fast = !fast; gFast.classList.toggle('on', fast); });
-gCine.classList.toggle('on', cinema); gSnd.classList.toggle('on', SND.on);
-gSnd.addEventListener('click', () => gSnd.classList.toggle('on', SND.toggle()));
-gCine.addEventListener('click', () => { cinema = !cinema; gCine.classList.toggle('on', cinema); try { localStorage.setItem('af-cine', cinema ? '1' : '0'); } catch (e) {} });
+let fast = false; try { fast = localStorage.getItem('af-fast') === '1'; } catch (e) {}
+gFast.classList.toggle('on', fast);
+/* what the switches in the pause menu do (tools/menu_screens.js) */
+const HOME = false, gameOpt = {
+  snd: () => SND.toggle(),
+  cine: () => { cinema = !cinema; try { localStorage.setItem('af-cine', cinema ? '1' : '0'); } catch (e) {} },
+  fast: () => { fast = !fast; gFast.classList.toggle('on', fast); try { localStorage.setItem('af-fast', fast ? '1' : '0'); } catch (e) {} },
+};
+gFast.addEventListener('click', gameOpt.fast);
+gPause.addEventListener('click', () => pauseMenu());
 gUndo.addEventListener('click', () => doUndo());
 /* Next unit (the owner, 21 Dec): jump to the next of your units that can still act */
 gNext.addEventListener('click', () => {
@@ -657,7 +652,7 @@ function clock() { const m = 6 * 60 + (G.turn - 1) * 3, hh = String(Math.floor(m
 function hud() {
   const playing = S.phase === 'player' || S.phase === 'enemy' || S.phase === 'over';
   for (const el of [gTurn, gObj, gEnd]) el.style.display = playing ? '' : 'none';
-  gCine.style.display = gSnd.style.display = S.phase === 'player' && !S.sel && !S.undo ? 'block' : 'none';
+  gPause.style.display = S.phase === 'player' ? 'grid' : 'none'; gPause.disabled = S.busy;
   hudPlace();
   if (!G) { gCard.style.display = gAir.style.display = 'none'; gUndo.style.display = 'none'; return; }
   gTurn.innerHTML = `Turn ${Math.min(G.turn, G.maxTurn)}/${G.maxTurn}<small>${clock()}${S.phase === 'enemy' ? ' · Soviet turn' : ''}</small>`;
@@ -1149,7 +1144,7 @@ function afterAction() { refreshHighlights(); hud(); if (G.over) finish(); else 
 /* ---- turns ---- */
 gEnd.addEventListener('click', () => { if (S.phase === 'player' && !S.busy) endPlayerTurn(); });
 async function endPlayerTurn() {
-  S.phase = 'enemy'; cineLeft = 3; extraLeft = 3; S.undo = null; select(null); hud(); gFast.style.display = 'block'; gCine.style.display = 'none';
+  S.phase = 'enemy'; cineLeft = 3; extraLeft = 3; S.undo = null; select(null); hud(); gFast.style.display = 'block';
   const shells = R.endSide();                          // US -> SU: shells announced a turn ago land now
   refreshSmokeVis(); if (shells.length) await playEvents(shells);
   if (G.over) return finish();
@@ -1231,29 +1226,10 @@ const planHtml = (log) => log && log.length ? `<div class="plan"><h3>Soviet plan
 let camGoal = null;
 function glideTo(x, z) { camGoal = { x, z }; }
 
-/* ---- menu, intro and end screens ---- */
+/* ---- boxes over the map, and the end of a battle ---- */
 function modal(html) {
   const old = document.getElementById('gModal'); if (old) old.remove();
   return mk('div', 'gModal', `<div class="box">${html}</div>`);
-}
-function menu(note) {      // note: one line at the top, e.g. why a save could not be opened
-  S.phase = 'menu'; hud();
-  let pickM = 1, pickD = 'normal';
-  try { pickM = +(localStorage.getItem('af-m') || 1); pickD = localStorage.getItem('af-d') || 'normal'; } catch (e) {}
-  const campNow = campLoad(), campSv = savedBattle('camp'), sv = savedBattle('single'), nameOf = (id) => MISSIONS.find((M) => M.id === id).title;
-  const resume = (kind, s, note) => s ? `<button class="mis on" data-resume="${kind}"><span>Turn ${s.turn}/${s.maxTurn}</span><b>Resume battle</b><small>${note}</small></button>` : '';
-  const draw = () => {
-    const m = modal(`<h2>Autumn Forge · Hof Gap 1985</h2>${note ? `<p><b>${note}</b></p>` : ''}${resume('camp', campSv, campSv && `Campaign: ${nameOf(campSv.m)}`)}${resume('single', sv, sv && `${nameOf(sv.m)}. Starting another single mission replaces it.`)}<button class="mis ${campSv || sv ? '' : 'on '}camp"><span>${campNow ? `Battle ${campNow.at ? CAMPAIGN.BATTLES[campNow.at].n + ' of 5' : 'over'}` : 'New'}</span><b>Campaign</b><small>Five battles, one force. Losses and experience carry over.</small></button><p><b>Single missions</b></p>
-      ${MISSIONS.map((M, i) => `${i && M.map === MISSIONS[i - 1].map ? '' : `<p class="mapName">${M.map ? M.where : 'Saale valley'}${M.size ? ` <small>${M.size} map</small>` : ''}</p>`}<button class="mis ${M.id === pickM ? 'on' : ''}" data-m="${M.id}"><span>${M.short}</span><b>${M.id}. ${M.title}</b><small>${M.brief}</small></button>`).join('')}
-      <div class="seg">${['easy', 'normal', 'hard'].map((d) => `<button data-d="${d}" class="${d === pickD ? 'on' : ''}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}</div>
-      <button class="go">Choose units</button><p class="credit">Map data: © OpenStreetMap contributors (ODbL), Overture Maps Foundation. Woods: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (CC BY 4.0). Heights: AWS Terrain Tiles, Copernicus EU-DEM, USGS SRTM.</p>`);
-    m.querySelectorAll('[data-resume]').forEach((b) => b.addEventListener('click', () => { m.remove(); resumeBattle(b.dataset.resume); }));
-    m.querySelector('.camp').addEventListener('click', () => { m.remove(); campScreen(); });
-    m.querySelectorAll('.mis[data-m]').forEach((b) => b.addEventListener('click', () => { pickM = +b.dataset.m; draw(); }));
-    m.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { pickD = b.dataset.d; draw(); }));
-    m.querySelector('.go').addEventListener('click', () => { try { localStorage.setItem('af-m', pickM); localStorage.setItem('af-d', pickD); } catch (e) {} m.remove(); if ((MAP_OF[pickM] || 'saale') !== MAP_ID) { location.href = location.pathname + `?m=${pickM}&d=${pickD}&pick=1`; return; } forceScreen(pickM, pickD); });
-  };
-  draw();
 }
 function finish() {
   if (S.phase === 'over') return;
@@ -1264,16 +1240,10 @@ function finish() {
   dropSave(campRun ? 'camp' : 'single'); pageUrl(campRun ? { camp: 1, m: G.mission.id } : { m: G.mission.id, menu: 1 });
   if (campRun) { window.__result = { over: G.over, mission: G.mission.id, grade: s.grade }; campFinish(s); return; }
   window.__result = Object.assign({ over: G.over, turn: G.turn, mission: G.mission.id, diff: G.diff }, s);
-  const line = G.mission.type === 'destroy' ? `${s.kills} of ${G.units.filter((u) => u.side === 'SU').length} destroyed, ${s.escaped} escaped.` : G.mission.type === 'breakout' ? `${s.out} of ${usGround} units got away.` : `You hold ${s.held} of ${G.objectives.length} objectives.`;
-  const m = modal(`<h2>${s.gradeName}</h2><p>${why} ${line}</p>
-    <table>${G.objectives.length ? `<tr><td>Objectives</td><td>+${s.objPts}</td></tr>` : ''}${s.taskPts ? `<tr><td>Side objectives</td><td>+${s.taskPts}</td></tr>` : ''}<tr><td>Units destroyed (${s.kills})</td><td>+${s.killPts}</td></tr>
-    <tr><td>Units surviving</td><td>+${s.alivePts}</td></tr><tr><td>Units lost (${s.lost})</td><td>−${s.lostPts}</td></tr>
-    ${s.escPts ? `<tr><td>Enemy escaped (${s.escaped})</td><td>−${s.escPts}</td></tr>` : ''}
-    <tr><td><b>Points</b></td><td>${s.total}</td></tr></table>${planHtml(enemyPlan())}
-    <button class="go">Play again</button><button class="go alt">Main menu</button>`);
-  const [again, choose] = m.querySelectorAll('.go');
-  again.addEventListener('click', () => { location.href = location.pathname + `?m=${G.mission.id}&d=${G.diff}&pick=1`; });
-  choose.addEventListener('click', () => { location.href = location.pathname; });
+  noteBest(G.mission.id, s.grade);
+  const col = G.mission.type === 'destroy' ? [s.escaped, 'units escaped'] : G.mission.type === 'breakout' ? [`${s.out} of ${usGround}`, 'of your units got out'] : [`${s.held} of ${G.objectives.length}`, 'objectives held'];
+  const rows = [G.objectives.length && ['Objectives', '+' + s.objPts], s.taskPts && ['Side objectives', '+' + s.taskPts], [`Units destroyed (${s.kills})`, '+' + s.killPts], ['Units surviving', '+' + s.alivePts], [`Units lost (${s.lost})`, '−' + s.lostPts], s.escPts && [`Enemy escaped (${s.escaped})`, '−' + s.escPts]].filter(Boolean);
+  endScreen({ win: s.grade > 0, sub: s.grade > 0 ? s.gradeName : why.replace(/\.$/, '') || 'Mission failed', nums: [[vehiclesLost('SU'), 'enemy vehicles destroyed'], [vehiclesLost('US'), 'of yours lost'], col], rows, total: String(s.total).replace('-', '−'), plan: enemyPlan() });
 }
 
 /* ---- start a mission ---- */
@@ -1297,17 +1267,17 @@ function startGame(mId, diff, placing, force, saved) {      // saved: go on with
 }
 
 //@@EVENTS@@
+//@@MENU@@
 //@@FORCE_SCREEN@@
 //@@CAMPAIGN@@
 //@@SAVE@@
 window.__lt.setGrid(false);
 window.__lt.camera = camera; window.__lt.hl = hlMesh;
-window.__lt.snd = SND; window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud, playerMove, makeVis, forceScreen, placeTap, doStrike, doFire, drive, saveBattle, savedBattle, resumeBattle, everSeen, fallen };
+window.__lt.snd = SND; window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud, playerMove, makeVis, placeTap, pauseMenu, doStrike, doFire, drive, saveBattle, savedBattle, resumeBattle, everSeen, fallen };
 hud();
 if (params.has('camp')) { if (params.get('camp') === 'fight') campFight(); else campScreen(); }
 else if (params.has('resume')) resumeBattle(params.get('resume') === 'camp' ? 'camp' : 'single');
-else if (params.has('menu')) menu();
-else if (params.has('m') || AUTO) { const m = +(params.get('m') || 1), d = params.get('d') || 'normal'; if (params.has('pick') && !AUTO) forceScreen(m, d); else startGame(m, d, params.has('place')); }
+else if (params.has('m') || AUTO) { const m = +(params.get('m') || 1); startGame(m, params.get('d') || 'normal', params.has('place'), params.has('place') ? savedForce(missionOfId(m)) : null); }      // place = the force chosen on the menu page
 else menu();
 
 /* helicopters: hug the ground, climb a little to shoot, lean into the flight, rotors always turning */

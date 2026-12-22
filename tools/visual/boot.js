@@ -2,7 +2,13 @@
    The bar slides in CSS, so it keeps moving while the page is busy. tools/visual/boot.py fills in the file sizes. */
 window.BOOT = (() => {
   const MAPS = /*MAPS*/{}, SIZES = /*SIZES*/{}, NET = 0.6;      // the downloads own the first 60% of the bar
-  const q = new URLSearchParams(location.search), last = (() => { try { return localStorage.getItem('af-battle-m'); } catch (e) { return null; } })();      // the battle you left: its map loads with the page
+  const q = new URLSearchParams(location.search), PLACES = /*PLACES*/[], TITLES = /*TITLES*/{};
+  /* Menus live on their own page (index.html): old links and a refresh in the middle of a battle end up there. */
+  if (!(q.has('auto') || q.has('resume') || q.has('map') || q.get('camp') === 'fight' || (q.has('m') && !q.has('menu') && !q.has('pick') && !q.has('camp')))) {
+    const to = q.has('camp') ? ['camp=1'] : q.has('pick') ? [`force=${q.get('m') || 1}`, `d=${q.get('d') || 'normal'}`] : []; if (q.has('fps')) to.push('fps=' + (q.get('fps') || 1));
+    location.replace('./' + (to.length ? '?' + to.join('&') : '')); return { js() {}, sync() {}, fail() {}, step: () => new Promise(() => {}), done() {}, on: true };
+  }
+  const last = (() => { try { return localStorage.getItem('af-battle-m'); } catch (e) { return null; } })();      // the battle you left: its map loads with the page
   const map = q.get('map') || MAPS[q.get('m') || last] || 'saale';
   const names = Object.keys(SIZES).map((n) => n.replace('@', map)).filter((n) => !/\.js$/.test(n)), size = (n) => SIZES[n] || SIZES[n.replace(map, '@')];
   const got = {}, kept = new Map(), plain = window.fetch.bind(window), total = Object.values(SIZES).reduce((a, s) => a + s[1], 0);
@@ -22,7 +28,7 @@ window.BOOT = (() => {
   function fail() { if (!on) return; const t = $('bootNote'); if (!t) { setTimeout(fail, 50); return; } t.textContent = 'Loading failed. Tap to try again.'; $('bootBar').hidden = true; $('boot').onclick = () => location.reload(); }
   window.addEventListener('error', fail); window.addEventListener('unhandledrejection', fail);
   return {
-    js: (n) => count(n, 1), sync: () => set(shown), fail,
+    js: (n) => count(n, 1), sync: () => { const p = PLACES.find((x) => x.map === map), t = $('bootTxt').children; if (p) { $('bootPic').style.backgroundImage = `url(./assets/menu/${p.pic}.webp)`; t[0].textContent = p.name; t[1].textContent = TITLES[q.get('m') || last] || p.line; t[2].textContent = p.fact; } set(shown); }, fail,
     step: (v) => { set(NET + (1 - NET) * v); return new Promise((ok) => { let hit = false; const go = () => { if (!hit) { hit = true; ok(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 80); }); },     // lets the phone draw the bar; the timer covers a hidden tab
     done: () => { if (!on) return; on = false; set(1); const b = $('boot'); b.classList.add('out'); setTimeout(() => b.remove(), 450); },
     get on() { return on; },
