@@ -206,3 +206,9 @@ Measured (software browser): about 720,000 triangles and 82 draw calls per frame
 - Unit names: tools/order_of_battle.js, sources in its header. The units and garrisons are real; who fought whom is invented.
 - Balance check: `node tools/sim_campaign.mjs [runs] [difficulty] [seed]`. Test entry: `mission-bridge.html?camp=1` (screens) or `?camp=fight&m=7` (straight to a battle).
 - neon/yard.js is only used for the repair yard picture. neon/battlefields.md holds five ideas for new maps; check places and facts before building one.
+
+## Soviet commander stage (22 Dec)
+- tools/commander.js thinks once at the start of each Soviet turn (R.command('SU')) and gives every platoon a job; goalFor() in game_rules.js asks it first (CO.order). It only knows what Soviet platoons have seen. It works out crossings and approaches from the map, so a new map needs no data for it.
+- Attack: main attack plus feint, picked partly by chance; first echelon masses, then crosses; second echelon follows; the weight shifts if the attack stalls. Defend: garrison, tank reserve, counterattack. Column: tanks pin the ambush, the rest look for a way around. Easy makes one plain plan and never changes it.
+- G.plan.log holds each decision { turn, side, kind, text, r, c, heard }. `heard` lines show as "Radio intercept" while your HQ is alive; all texts show after the battle.
+- Check: `PLANS=1 node tools/sim.mjs 12 1 normal` prints decisions, `NOPLAN=1` plays without the commander, `MAIN=west|center|east` forces the main attack.

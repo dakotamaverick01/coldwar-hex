@@ -2,7 +2,7 @@
 import * as HX from './hex.js';
 import fs from 'fs';
 const rd = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
-const src = rd('../neon/missions.js').replace('export const ', 'const ') + '\n' + rd('./order_of_battle.js') + rd('./game_rules.js') + '\n' + rd('./campaign_rules.js');
+const src = rd('../neon/missions.js').replace('export const ', 'const ') + '\n' + rd('./order_of_battle.js') + rd('./commander.js') + rd('./game_rules.js') + '\n' + rd('./campaign_rules.js');
 const { makeRules, setupMission, CAMPAIGN } = new Function('HX', src + '\nreturn { makeRules, setupMission, CAMPAIGN };')(HX);
 const N = +process.argv[2] || 10, diff = process.argv[3] || 'normal', seed0 = +process.argv[4] || 1000;
 let seed = 1; const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
