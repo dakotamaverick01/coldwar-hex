@@ -2145,8 +2145,8 @@ function selectTrees(now) {
   const camX = camera.position.x, camZ = camera.position.z;
   const on = cam.dist < 44;
   const cx = mix(cam.tx, camX, 0.25), cz = mix(cam.tz, camZ, 0.25);
-  if (now - lodLast.t < 250 || (Math.hypot(cx - lodLast.x, cz - lodLast.z) < 1.5 && Math.abs(cam.dist - lodLast.d) < 2 && now - lodLast.t < 1500)) return;
-  lodLast = { t: now, x: cx, z: cz, d: cam.dist };
+  if (now - lodLast.t < 250 || (Math.hypot(cx - lodLast.x, cz - lodLast.z) < 1.5 && Math.abs(cam.dist - lodLast.d) < 2 && lodLast.q && Math.abs(lodLast.q.dot(camera.quaternion)) > 0.9994 && lodLast.p.distanceToSquared(camera.position) < 1 && now - lodLast.t < 1500)) return;      // a swing of 4 degrees or a step of the lens itself counts too
+  lodLast = { t: now, x: cx, z: cz, d: cam.dist, q: camera.quaternion.clone(), p: camera.position.clone() };
   const R = on ? Math.min(40, 14 + cam.dist * 0.7) : 0;
   const pick = { spruce: [], broad: [] };
   if (on) {
@@ -2154,7 +2154,7 @@ function selectTrees(now) {
     const c0 = Math.floor((cx - R) / LOD_CELL), c1 = Math.floor((cx + R) / LOD_CELL), r0 = Math.floor((cz - R) / LOD_CELL), r1 = Math.floor((cz + R) / LOD_CELL);
     for (let a = c0; a <= c1; a++) for (let b = r0; b <= r1; b++) {
       const list = lodBuckets.get(a + ',' + b); if (!list) continue;
-      for (const ref of list) { const d = Math.hypot(ref.x - cx, ref.z - cz); if (d >= R) continue; lodSphere.center.set(ref.x, height(ref.x, ref.z) + 0.8, ref.z); if (lodFrustum.intersectsSphere(lodSphere)) pick[ref.kind].push([d, ref]); }
+      for (const ref of list) { const d = Math.hypot(ref.x - cx, ref.z - cz); if (d >= R) continue; lodSphere.center.set(ref.x, height(ref.x, ref.z) + 0.8, ref.z); if (lodFrustum.intersectsSphere(lodSphere)) pick[ref.kind].push([Math.hypot(ref.x - camX, ref.z - camZ), ref]); /* nearest to the lens first */ }
     }
   }
   lodWant = new Set();

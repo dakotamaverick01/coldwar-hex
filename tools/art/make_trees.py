@@ -124,12 +124,12 @@ def spruce(h, radius, start, levels, per, droop, gap, seed):
     az = R(0, 6.28)
     prof = lambda t: radius * h * (max(0.0, (1 - t)) ** 0.82) * min(1, 0.55 + (t - start) * 4)
     for k in range(levels):
-        t = start + (0.975 - start) * ((k + 0.9 * R()) / levels) ** 0.76; n = per if t < 0.8 else max(4, per - 2)
+        t = start + (0.975 - start) * ((k + 0.9 * R()) / levels) ** 0.68; n = per if t < 0.8 else max(5, per - 1)
         for j in range(n):
             az += 2 * math.pi / n * (1 + R(-0.18, 0.18)) + (0.55 if j == 0 else 0)
             if R() < gap * (1 - t): continue
-            ln = max(0.034 * h, prof(t)) * R(0.70, 1.18); out = np.array([math.cos(az), 0, math.sin(az)]); side = np.array([-out[2], 0, out[0]])
-            elev = (-droop * (1 - 0.6 * t) * R(0.7, 1.7) + 0.75 * t ** 5) ; hw = ln * 0.40 * (1 + 0.25 * t) * (1 - 0.35 * t ** 4); col = 0.25 * int(rng.integers(2)); flip = rng.random() < 0.5
+            ln = max(0.024 * h, prof(t) * (1 + 0.20 * t)) * R(0.70, 1.18); out = np.array([math.cos(az), 0, math.sin(az)]); side = np.array([-out[2], 0, out[0]])
+            elev = (-droop * (1 - 0.6 * t) * R(0.7, 1.7) + 1.05 * t ** 3.5) ; hw = ln * 0.40 * (1 + 0.42 * t); col = 0.25 * int(rng.integers(2)); flip = rng.random() < 0.5
             base = axis(t); rows = []
             for s in range(4):
                 q = s / 3; e = elev + 0.34 * q * q * (1 - t); c = base + out * ln * q * math.cos(e) + UP * (ln * q * math.sin(e)); roof = 0.95 * hw * math.sin(math.pi * min(1, q * 0.8 + 0.2))
@@ -141,7 +141,7 @@ def spruce(h, radius, start, levels, per, droop, gap, seed):
             for a, b in zip(rows, rows[1:]):
                 for w in (0, 1): L.i += [a[w], a[w + 1], b[w], a[w + 1], b[w + 1], b[w]]
     ring = []      # a dark heart of old twigs, so neither the bare pole nor the sky shows between the whorls
-    for t, f in ((start + 0.02, 0.10), (start + 0.10, 0.50), (0.50, 0.32), (0.78, 0.06)):
+    for t, f in ((start + 0.02, 0.10), (start + 0.10, 0.50), (0.50, 0.34), (0.75, 0.30), (0.93, 0.22)):
         c = axis(t); r = prof(t) * f; ring.append([L.v(c + np.array([math.cos(a), 0, math.sin(a)]) * r, nrm(np.array([math.cos(a), 0.5, math.sin(a)])), (0.125 + 0.03 * math.cos(a), 0.25 + 0.25 * t + 0.02 * math.sin(a)), 0.16 + 0.10 * t) for a in np.linspace(0, 2 * math.pi, 7)])
     for a, b in zip(ring, ring[1:]):
         for j in range(6): L.i += [a[j], b[j], a[j + 1], a[j + 1], b[j], b[j + 1]]
