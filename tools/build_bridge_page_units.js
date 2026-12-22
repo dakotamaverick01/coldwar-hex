@@ -400,7 +400,7 @@ function refreshFog() {
   for (const v of vis.values()) {
     const u = v.u;
     if (u.offboard) { v.group.visible = v.berm.visible = false; continue; }
-    const show = u.side === 'US' || seenUS.has(u) || (!u.alive && everSeen.has(u.id)) || v.forceShow;
+    const show = u.side === 'US' || seenUS.has(u) || (!u.alive && everSeen.has(u.id)) || !!v.forceShow;      // must be true or false: three.js draws anything whose visible is undefined
     if (show && u.alive) everSeen.add(u.id);
     v.group.visible = show; v.berm.visible = show && u.dug && u.alive && !v.path;
     if (!u.alive && !v.wreck && show) makeWreck(v);
