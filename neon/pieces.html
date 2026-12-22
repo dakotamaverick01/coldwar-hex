@@ -17,10 +17,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#b9c4c9;font:600 12px/
    with triangle counts against limits, touch navigation, and Border / Railway / Close / Far buttons. */
 import * as THREE from 'three';
 import { buildBorderGeo, BORDER_LIMITS, BORDER_NAMES } from './border.js';
+import { buildRailGeo, RAIL_LIMITS, RAIL_NAMES } from './rail.js';
 
 const SETS = {
   border: { label: 'neon/border.js', build: buildBorderGeo, limits: BORDER_LIMITS, names: BORDER_NAMES },
-  rail: null,
+  rail: { label: 'neon/rail.js', build: buildRailGeo, limits: RAIL_LIMITS, names: RAIL_NAMES },
 };
 
 const Q = new URLSearchParams(location.search), info = document.getElementById('info');
