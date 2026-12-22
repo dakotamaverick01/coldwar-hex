@@ -49,7 +49,7 @@ window.BOOT = (() => {
   /* Menus live on their own page (index.html): old links and a refresh in the middle of a battle end up there. */
   if (!(q.has('auto') || q.has('resume') || q.has('map') || q.get('camp') === 'fight' || (q.has('m') && !q.has('menu') && !q.has('pick') && !q.has('camp')))) {
     const to = q.has('camp') ? ['camp=1'] : q.has('pick') ? [`force=${q.get('m') || 1}`, `d=${q.get('d') || 'normal'}`] : []; if (q.has('fps')) to.push('fps=' + (q.get('fps') || 1));
-    location.replace('./' + (to.length ? '?' + to.join('&') : '')); return { js() {}, sync() {}, fail() {}, step: () => new Promise(() => {}), done() {}, on: true };
+    location.replace('./index.html' + (to.length ? '?' + to.join('&') : '')); return { js() {}, sync() {}, fail() {}, step: () => new Promise(() => {}), done() {}, on: true };
   }
   const last = (() => { try { return localStorage.getItem('af-battle-m'); } catch (e) { return null; } })();      // the battle you left: its map loads with the page
   const map = q.get('map') || MAPS[q.get('m') || last] || 'saale';
@@ -8317,8 +8317,8 @@ function hiddenFrom(x, y, z) {                // does a tree or a house stand be
   return false;
 }
 let outTurn = 0, outN = 0;
-function tickOutlines() {
-  const list = [...vis.values()], px = 0.5 + 0.6 * Math.min(1, 40 / Math.max(20, cam.dist)), shown = (v) => !v.air && !v.wreck && !v.u.ty.foot && v.group.visible && cam.dist < 190; let n = 0, fresh = false; uOutPx.value.set(px * 2 / innerWidth, px * 2 / innerHeight); outTurn++;
+function tickOutlines() {                     // map view only: the battle camera has no outlines, like the unit badges
+  const list = [...vis.values()], px = 0.5 + 0.6 * Math.min(1, 40 / Math.max(20, cam.dist)), shown = (v) => !v.air && !v.wreck && !v.u.ty.foot && v.group.visible && cam.dist < 190 && !FXS.cine; let n = 0, fresh = false; uOutPx.value.set(px * 2 / innerWidth, px * 2 / innerHeight); outTurn++;
   for (let q = 0; q < list.length; q++) { const v = list[q], on = shown(v); if (on && (outTurn + q) % 10 === 0) for (const m of v.mem) { const x = v.x + m.ox, z = v.z + m.oz, h = hiddenFrom(x, standY(x, z) + 0.7, z); if (h !== !!m.hid) { m.hid = h; fresh = true; } } if (on) for (const m of v.mem) if (m.hid) { n++; if (v.path || v.easing || v.hasTurret && Math.abs(v.tYawGoal - v.tYaw) > 0.02) fresh = true; } }
   if (!fresh && n === outN && outTurn % 30) return; outN = n;                 // nothing moved: keep what is there
   for (const s of outSets.values()) s.n = 0;
@@ -9427,7 +9427,7 @@ const menuCss = document.createElement('style'); menuCss.textContent = MENU_CSS;
 const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, drop(k) { try { localStorage.removeItem(k); } catch (e) {} } };
 const extra = () => (params.has('fps') ? '&fps=' + (params.get('fps') || 1) : '');      // ?fps=1 stays on from page to page
 const toGame = (q) => { location.href = './mission-bridge.html?' + q + extra(); };
-const toHome = (q = '') => { const s = (q + extra()).replace(/^&/, ''); location.href = './' + (s ? '?' + s : ''); };
+const toHome = (q = '') => { const s = (q + extra()).replace(/^&/, ''); location.href = './index.html' + (s ? '?' + s : ''); };
 const missionOfId = (id) => MISSIONS.find((m) => m.id === id) || MISSIONS[0], placeOf = (id) => PLACES.find((p) => p.ids.includes(id)) || PLACES[0];
 const turnsOf = (M) => `${M.turns || 12} turns`;
 const GRADE = ['Defeat', 'Marginal victory', 'Tactical victory', 'Decisive victory'];
