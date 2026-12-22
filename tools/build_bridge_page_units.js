@@ -758,7 +758,7 @@ function select(u) {
   const fresh = u && u.side === 'US' && !u.moved && !u.done;
   S.mode = fresh ? 'move' : 'attack';
   S.reach = fresh ? R.reach(u) : null;
-  refreshHighlights(); hud();
+  refreshHighlights(); hud(); if (fresh && S.phase === 'player' && !S.busy && !AUTO) SND.radio('ack', u);
 }
 function command(c) {
   if (S.busy || S.phase !== 'player') return;
@@ -770,11 +770,11 @@ function command(c) {
   S.target = S.smokeAim = null;
   if (c === 'move') { S.mode = 'move'; S.reach = R.reach(u); S.aim = null; }
   else if (c === 'attack' || c === 'smoke') { S.mode = 'attack'; S.fire = c === 'smoke' ? 'smoke' : 'he'; S.aim = null; }
-  else if (c === 'dig') { if (R.digIn(u)) { S.undo = null; banner('Dug in'); refreshBadge(V(u)); dust(V(u)); select(null); saveBattle(); return; } }
-  else if (c === 'rest') { if (R.rest(u)) { S.undo = null; banner('Rested', `Ammo ${u.ammo}/${u.ty.ammo}`); refreshBadge(V(u)); select(null); saveBattle(); return; } }
+  else if (c === 'dig') { if (R.digIn(u)) { S.undo = null; banner('Dug in'); SND.radio('dig', u); refreshBadge(V(u)); dust(V(u)); select(null); saveBattle(); return; } }
+  else if (c === 'rest') { if (R.rest(u)) { S.undo = null; banner('Rested', `Ammo ${u.ammo}/${u.ty.ammo}`); SND.radio('rest', u); refreshBadge(V(u)); select(null); saveBattle(); return; } }
   refreshHighlights(); hud();
 }
-async function fireAt(u, t) { S.aim = null; S.target = null; S.undo = null; setHighlights([]); await doFire(u, t); select(null); afterAction(); }
+async function fireAt(u, t) { S.aim = null; S.target = null; S.undo = null; setHighlights([]); await doFire(u, t); if (u.alive && u.ty.ammo && u.ammo < 1) SND.radio('dry', u); select(null); afterAction(); }
 async function smokeAt(u, h) { S.smokeAim = null; S.undo = null; await doSmoke(u, h); select(null); afterAction(); }
 async function strikeAt(t) { S.undo = null; setHighlights([]); await doStrike('US', t); select(null); afterAction(); }
 function dust(v) { for (let i = 0; i < 6; i++) puff(v.x + (Math.random() - 0.5) * 4, standY(v.x, v.z) + 0.4, v.z + (Math.random() - 0.5) * 4, { color: 0x8a7458, size: 1.8, life: 1.8, grow: 1.5, rise: 0.6, op: 0.6 }); }
@@ -808,7 +808,9 @@ async function volley(att, tgt, react, cine) {
   const face = Math.atan2(b.z - a.z, b.x - a.x), lastKill = res.shots.map((s) => s.kill).lastIndexOf(true); let alive = targets.slice(), cutDone = false;
   if (res.ambush && a.group.visible) floatText(a.x, standY(a.x, a.z) + 4, a.z, 'Ambush!', 'amb');
   else if (react && a.group.visible) floatText(a.x, standY(a.x, a.z) + 4, a.z, react === 'return' ? 'Shooting back' : 'Overwatch!', 'amb');
-  if (react === 'over' && att.side === 'US') SND.radio('contact');
+  const heard = (u) => u.side === 'US' || V(u).group.visible, tank = tgt.ty.cls === 'tank', foot = tgt.ty.foot, callKill = foot ? 'foot' : tgt.ty.air ? 'air' : 'kill';      // who can be heard, and what the call is about
+  if (react === 'over' && att.side === 'US') SND.radio('contact', att, tank && ['contactTank']);
+  else if (heard(att) && att.ty.cls !== 'supply') SND.radio('fire', att, res.gm ? ['missile'] : tank && ['fireTank']);
   const aims = res.shots.map((sh, i) => { const pool = alive.length ? alive : targets, m = sh.kill ? pool[Math.floor(Math.random() * pool.length)] : targets[(i + (sh.hit ? 0 : 1)) % targets.length]; if (sh.kill) alive = alive.filter((q) => q !== m); return m; });
   const star = aims[lastKill >= 0 ? lastKill : Math.max(0, res.shots.findIndex((q) => q.hit))] || { ox: 0, oz: 0 }, look = { x: b.x + star.ox * 0.85, z: b.z + star.oz * 0.85, air: b.air };
   const shots = res.shots.map(async (sh, i) => {
@@ -840,9 +842,17 @@ async function volley(att, tgt, react, cine) {
   const n0 = targets.length, word = res.killed ? (tgt.ty.n > 1 ? 'Platoon destroyed' : 'Destroyed') : res.dmg ? `${res.dmg} of ${n0} ${b.air ? 'shot down' : 'knocked out'}` : res.hit ? (b.air ? 'Damaged, still flying' : tgt.ty.arm < 1 ? 'Hit, no kill' : 'Hit, armor held') : n0 && res.shots.length > 1 ? 'All missed' : 'Missed';
   if (b.group.visible || tgt.side === 'US') floatText(look.x, standY(look.x, look.z) + 3.4, look.z, word + (res.dmg && res.side !== 'front' ? ` (${res.side} hit)` : ''), res.killed ? 'kill' : res.hit ? 'hit' : 'miss');
   refreshBadge(a); refreshBadge(b);
-  if (res.dmg && tgt.side === 'US') SND.radio(res.killed ? 'lostAll' : 'lost'); else if (res.killed && att.side === 'US') SND.radio('kill');
+  calls(att, tgt, res, callKill, tank);
   if (res.killed && tgt.ty.hq) banner(tgt.side === 'US' ? 'HQ lost' : 'Soviet HQ destroyed', tgt.side === 'US' ? 'Your units lose morale' : 'Their units lose morale', 1800);
   return res;
+}
+/* what the radio says about the result: losses first, then a kill or a miss; now and then you hear the enemy instead */
+function calls(att, tgt, res, kind = 'kill', tank = false) {
+  const them = V(tgt).group.visible || V(tgt).wreck;
+  if (res.dmg && tgt.side === 'US') { if (res.killed) SND.radio(tgt.ty.hq ? 'hqdown' : 'lostAll', tgt.ty.hq ? 'bn' : undefined); else SND.radio('lost', tgt); }
+  else if (res.dmg && them && Math.random() < 0.35) SND.radio('lost', tgt);
+  else if (res.dmg) SND.radio(kind, att, tank && kind === 'kill' && ['killTank']);
+  else if (att.side === 'US' && !res.hit) SND.radio('miss', att);
 }
 /* vehicles lost to something that hits several units at once (rockets, bombs) */
 function takeOut(v, n, killed) { for (let i = 0; i < n; i++) if (v.mem.length) loseVehicle(v, v.mem[Math.floor(Math.random() * v.mem.length)]); if (killed) makeWreck(v); everSeen.add(v.u.id); refreshBadge(v); }
@@ -867,7 +877,7 @@ async function rockets(att, tgt, res, targets, guns, cine) {
   NFX.setScale(1); takeOut(b, left, res.killed);
   for (const s of splash) { takeOut(s.v, s.n, s.s.killed); if (s.n && (s.v.group.visible || s.s.tgt.side === 'US')) floatText(s.v.x, standY(s.v.x, s.v.z) + 3.4, s.v.z, `${s.n} lost to rockets`, 'hit'); }
   floatText(b.x, standY(b.x, b.z) + 3.4, b.z, res.killed ? 'Platoon destroyed' : res.dmg ? `${res.dmg} of ${targets.length} knocked out` : 'Rockets missed', res.killed ? 'kill' : res.dmg ? 'hit' : 'miss');
-  refreshBadge(a); refreshBadge(b); if ((res.dmg || splash.some((s) => s.n)) && tgt.side === 'US') SND.radio('lost'); return res;
+  refreshBadge(a); refreshBadge(b); if ((res.dmg || splash.some((s) => s.n)) && tgt.side === 'US') SND.radio(res.killed && !tgt.ty.hq ? 'lostAll' : 'lost', res.killed ? undefined : tgt); return res;
 }
 /* an air strike: the jet comes in low over the camera, fires along the target and pulls away; guns near the target shoot back */
 let jet = null;
@@ -897,7 +907,7 @@ async function doStrike(side, tgt) {
     const back = battleYaw(from, b); flyTo({ tx: b.x, tz: b.z, dist: 36, lift: 4.5, pitchOff: -0.12, yaw: clearYaw(b.x, b.z, 36, back, [0.42, -0.42, 0.6, -0.6]) }, 0.8 / sm);
   } else glideTo(b.x, b.z);
   if (save) b.sp.visible = false;
-  await wait(700); SND.gun('jet', b.x, b.z);
+  const flyer = side === 'US' ? 'hog' : 'ru_air'; SND.radio('inbound', flyer); await wait(700); SND.gun('jet', b.x, b.z);
   const j = flyJet(y.body, side, from, { x: b.x, z: b.z }, res.aborted), at = async (d) => { while (jet === j && j.d < d) await new Promise((r) => setTimeout(r, 16)); };
   if (res.flakBy) (async () => {                 // tracers climb toward the jet
     const f = V(res.flakBy); f.forceShow = f.group.visible = true; await at(j.L - 75);
@@ -916,7 +926,7 @@ async function doStrike(side, tgt) {
     }
     if (res.killed) makeWreck(b); everSeen.add(tgt.id);
     floatText(b.x, standY(b.x, b.z) + 3.6, b.z, res.killed ? 'Platoon destroyed' : res.dmg ? `${res.dmg} of ${targets.length} knocked out` : 'Missed', res.killed ? 'kill' : res.dmg ? 'hit' : 'miss');
-    if (res.dmg) SND.radio(side === 'US' ? 'kill' : 'lost'); await wait(res.dmg ? 2000 : 1300);
+    if (side === 'US') SND.radio(res.dmg ? 'kill' : 'miss', flyer); else if (res.dmg) SND.radio(res.killed ? 'lostAll' : 'lost', res.killed ? undefined : tgt); await wait(res.dmg ? 2000 : 1300);
   }
   b.forceShow = false; b.sp.visible = !b.wreck; FXS.dofGoal = 0; FXS.cine = false; for (const v of vis.values()) refreshBadge(v); refreshFog();
   if (save) { camGoal = null; flyTo(save, 0.9 / sm); await wait(500); }
@@ -953,7 +963,7 @@ async function doFire(att, tgt, react) {
 /* drive a path hex by hex: enemies who did not fire in their own turn shoot when they get a good view (overwatch).
    -> the index where the drive really ended */
 async function drive(u, path, show) {
-  const v = V(u); let from = 0, n = 0, end = path.length - 1;
+  const v = V(u); let from = 0, n = 0, end = path.length - 1; if (show && path.length > 1) SND.radio('move', u);
   const leg = async (i, last) => { if (show) { v.forceShow = true; v.group.visible = true; if (S.phase === 'enemy' || AUTO) glideTo(v.x, v.z); await animateMove(u, path.slice(from, i + 1), last); v.forceShow = false; } else { const e = spotOf(path[i].r, path[i].c); v.x = e.x; v.z = e.z; v.fYaw = v.yaw = u.face; v.halt = false; } from = i; };
   for (let i = 1; i <= end; i++) {
     const occ = R.unitAt(path[i].r, path[i].c); if (occ && occ !== u) continue;
@@ -976,7 +986,7 @@ async function doSmoke(u, h) {
   const mp = v.group.position.clone(); mp.y += 2;
   if (v.group.visible) NFX.muzzle(mp, { x: 0, y: 1, z: 0 }, 'mortar');
   const pb = new THREE.Vector3(c.x, standY(c.x, c.z) + 0.5, c.z);
-  if (u.side === 'US') SND.radio('smoke');
+  if (u.side === 'US') SND.radio('smoke', u);
   await wait(400); SND.gun(fxKind(u.ty), v.x, v.z); await shot(mp, pb, 'mortar', u.side);
   NFX.smokeScreen(pb, 7);
   glow(pb, 3, 0xfff2d0, 0.25);
@@ -1074,13 +1084,12 @@ async function playerMove(u, h, path) {
   S.busy = true; S.target = null; setHighlights([]); hud();
   const v = V(u), before = new Set([...seenUS].map((e) => e.id));
   const snap = { u, x: v.x, z: v.z, yaw: v.yaw, snap: { r: u.r, c: u.c, moved: u.moved, dug: u.dug, done: u.done, face: u.face } , fYaw: v.fYaw };
-  if (Math.random() < 0.5) SND.radio('move');
   const end = await drive(u, path, true); if (u.alive) placeVis(v); refreshBadge(v); refreshFog();   // moving leaves the foxholes behind (the owner, 21 Dec)
   const revealed = [...seenUS].some((e) => !before.has(e.id));
   const hitBy = v.overwatched || !u.alive; v.overwatched = 0;
   S.undo = revealed || hitBy || u.escaped ? null : snap; if (u.escaped) floatText(v.x, standY(v.x, v.z) + 5, v.z, 'Out', 'amb');
   if (hitBy) { /* the firefight itself told the story */ }
-  else if (revealed) banner('Enemy spotted', 'This move stands');
+  else if (revealed) { banner('Enemy spotted', 'This move stands'); SND.radio('spot', u); }
   else if (!u.ty.inf && !u.ty.air) { const o = G.objectives.find((o) => o.owner !== 'US' && o.hexes.some((x) => x.r === h.r && x.c === h.c)); if (o) banner(`${o.name}: not taken`, 'Only infantry (INF, M2) can capture', 2200); }
   S.busy = false; S.reach = null;
   select(u.done || !u.alive || u.offboard ? null : u); if (S.sel) S.mode = 'attack';
@@ -1144,6 +1153,7 @@ function afterAction() { refreshHighlights(); hud(); if (G.over) finish(); else 
 /* ---- turns ---- */
 gEnd.addEventListener('click', () => { if (S.phase === 'player' && !S.busy) endPlayerTurn(); });
 async function endPlayerTurn() {
+  const owned = G.objectives.map((o) => o.owner);
   S.phase = 'enemy'; cineLeft = 3; extraLeft = 3; S.undo = null; select(null); hud(); gFast.style.display = 'block';
   const shells = R.endSide();                          // US -> SU: shells announced a turn ago land now
   refreshSmokeVis(); if (shells.length) await playEvents(shells);
@@ -1154,12 +1164,13 @@ async function endPlayerTurn() {
   if (G.over) return finish();
   const ev = R.endSide();                              // SU -> US, next turn
   for (const n of G.units) if (!vis.has(n.id)) { makeVis(n); if (!n.offboard) placeVis(V(n)); }        // new supply trucks sent up from the rear
-  for (const e of ev) if (e.kind === 'arrive') { const v = V(e.u), p = spotOf(e.u.r, e.u.c); v.x = p.x; v.z = p.z; placeVis(v); if (e.u.side === 'US') banner('New supply trucks', 'South edge', 2000); }
+  for (const e of ev) if (e.kind === 'arrive') { const v = V(e.u), p = spotOf(e.u.r, e.u.c); v.x = p.x; v.z = p.z; placeVis(v); if (e.u.side === 'US') { banner('New supply trucks', 'South edge', 2000); SND.radio('arrive', 'log1'); } }
   refreshFog(); refreshSmokeVis();
   if (G.over) return finish();
   gFast.style.display = 'none';
   const arrivals = ev.filter((e) => e.kind === 'arrive' && e.u.side === 'SU').length;
-  if (arrivals) SND.radio('wave'); else if (G.turn % 3 === 0) SND.radio('turn');
+  const flip = G.objectives.find((o, i) => o.owner !== owned[i]);
+  if (arrivals) SND.radio('wave'); else if (flip) SND.radio(flip.owner === 'US' ? 'taken' : 'gone'); else if (G.turn % 2 === 0) SND.radio('turn', G.turn % 6 === 0 ? 'bn' : undefined);
   banner(`Turn ${G.turn}`, G.mission.type === 'breakout' ? `${outUnits().filter((u) => u.escaped).length} out, need ${outNeed()}` : arrivals ? 'Soviet reinforcements reported' : '', G.mission.type === 'breakout' ? 2200 : 1400);
   if (ev.some((e) => e.kind !== 'arrive' && e.kind !== 'smokeGone')) { await wait(900); await playEvents(ev); }
   await sideStart('US');
@@ -1175,7 +1186,7 @@ async function sideStart(side) {
   for (const fb of R.fallBacks(side)) {
     const u = fb.u, v = V(u);
     if (shown(u)) {
-      if (side === 'US') SND.radio('fallback');
+      if (side === 'US') SND.radio('fallback', u);
       if (side === 'US') banner(`${u.call || u.ty.short} falls back`, 'Rest it near the HQ', 1600);
       v.forceShow = true; glideTo(v.x, v.z); floatText(v.x, standY(v.x, v.z) + 4, v.z, 'Falling back', 'hit');
       await animateMove(u, fb.path); v.forceShow = false;
@@ -1188,7 +1199,7 @@ async function runSide(side) {               // the computer plays one side, one
   if (side === 'SU') await sideStart('SU');
   for (const e of R.command(side)) {         // the Soviet commander thinks (tools/commander.js); your HQ's radio operators catch some of it
     if (typeof FILM !== 'undefined' && FILM.note) FILM.note(e);
-    if (e.heard && R.alive('US').some((u) => u.ty.hq)) { SND.radio('wave'); banner('Radio intercept', e.heard, 4200); await wait(2600); }
+    if (e.heard && R.alive('US').some((u) => u.ty.hq)) { SND.radio('order', 'ru_hq', [e.kind]); banner('Radio intercept', e.heard, 4200); await wait(2600); }
   }
   R.remember(side); { const st = R.strikePlan(side); if (st) { await doStrike(side, st); hud(); if (G.over) return; } }
   for (const u of R.aiUnits(side)) {
@@ -1238,9 +1249,9 @@ function finish() {
   const s = R.score();
   const why = G.over === 'Time' ? 'Out of time.' : G.over === 'US wiped out' ? 'Your force was destroyed.' : G.over === 'Soviet force destroyed' ? 'The Soviet force was destroyed.' : G.over === 'Soviet column gone' ? 'The column is gone.' : '', usGround = G.units.filter((u) => u.side === 'US' && !u.ty.air && !u.late).length;
   dropSave(campRun ? 'camp' : 'single'); pageUrl(campRun ? { camp: 1, m: G.mission.id } : { m: G.mission.id, menu: 1 });
-  if (campRun) { window.__result = { over: G.over, mission: G.mission.id, grade: s.grade }; campFinish(s); return; }
+  if (campRun) { SND.radio(s.grade > 0 ? 'win' : 'lose'); window.__result = { over: G.over, mission: G.mission.id, grade: s.grade }; campFinish(s); return; }
   window.__result = Object.assign({ over: G.over, turn: G.turn, mission: G.mission.id, diff: G.diff }, s);
-  noteBest(G.mission.id, s.grade);
+  noteBest(G.mission.id, s.grade); SND.radio(s.grade > 0 ? 'win' : 'lose');
   const col = G.mission.type === 'destroy' ? [s.escaped, 'units escaped'] : G.mission.type === 'breakout' ? [`${s.out} of ${usGround}`, 'of your units got out'] : [`${s.held} of ${G.objectives.length}`, 'objectives held'];
   const rows = [G.objectives.length && ['Objectives', '+' + s.objPts], s.taskPts && ['Side objectives', '+' + s.taskPts], [`Units destroyed (${s.kills})`, '+' + s.killPts], ['Units surviving', '+' + s.alivePts], [`Units lost (${s.lost})`, '−' + s.lostPts], s.escPts && [`Enemy escaped (${s.escaped})`, '−' + s.escPts]].filter(Boolean);
   endScreen({ win: s.grade > 0, sub: s.grade > 0 ? s.gradeName : why.replace(/\.$/, '') || 'Mission failed', nums: [[vehiclesLost('SU'), 'enemy vehicles destroyed'], [vehiclesLost('US'), 'of yours lost'], col], rows, total: String(s.total).replace('-', '−'), plan: enemyPlan() });

@@ -77,7 +77,7 @@ async function playEvents(ev) {
   const slow = (ms) => wait(AUTO ? Math.min(ms, 1200) : ms);
   for (const e of ev) {
     if (G.over && e.kind !== 'barrage') return;
-    if (e.kind === 'radio') { SND.radio('wave'); banner(e.from || 'Radio', e.text, 5200); await slow(3400); }
+    if (e.kind === 'radio') { SND.speak(e.text); banner(e.from || 'Radio', e.text, 5200); await slow(3400); }
     else if (e.kind === 'task') { dropTags((t) => t.kind === 'task' && t.id === e.t.id); refreshHighlights(); banner(e.t.state === 'done' ? `${e.t.name}: done` : `${e.t.name}: failed`, e.t.state === 'done' ? e.t.win || '' : e.t.lose || '', 3000); if (e.t.state === 'done') SND.radio('kill'); await slow(2200); }
     else if (e.kind === 'weather') { skyTo(e.to); refreshFog(); banner({ fog: 'Fog', rain: 'Rain', clear: 'The weather clears' }[e.to], { fog: 'Everyone sees half as far. No air strikes.', rain: 'Everyone sees a little less.', clear: 'Sight is back to normal' }[e.to], 3200); await slow(2600); }
     else if (e.kind === 'strikes') { banner('A-10 ready', 'One more air strike', 2400); hud(); await slow(1600); }
@@ -90,7 +90,7 @@ async function playEvents(ev) {
     } else if (e.kind === 'reinforce') {
       for (const u of e.units) { let v = vis.get(u.id); if (!v) { makeVis(u); v = V(u); } const p = spotOf(u.r, u.c); v.x = p.x; v.z = p.z; placeVis(v); refreshBadge(v); }
       refreshFog();
-      if (e.side === 'US') { const p = spotOf(e.r, e.c); glideTo(p.x, p.z); banner('Reinforcements', countOf(e.units), 3200); SND.radio('turn'); await slow(2600); }
+      if (e.side === 'US') { const p = spotOf(e.r, e.c); glideTo(p.x, p.z); banner('Reinforcements', countOf(e.units), 3200); SND.radio('arrive', 'bn'); await slow(2600); }
       else if (e.drop) { SND.gun('jet', 0, 0, 0.4); banner('Paratroopers', 'Soviet troops landed behind you', 3200); const seen = e.units.find((u) => seenUS.has(u)); if (seen) { const p = spotOf(seen.r, seen.c); glideTo(p.x, p.z); } await slow(2600); }
     } else if (e.kind === 'barrage') await showBarrage(e);
   }
