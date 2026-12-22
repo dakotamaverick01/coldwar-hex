@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Town props lab</title><link rel="icon" href="data:,">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#b9c4c9;font:600 12px/1.35 -apple-system,"Segoe UI",sans-serif;touch-action:none}
+#info{position:fixed;left:12px;top:calc(env(safe-area-inset-top,0px) + 10px);max-height:72vh;overflow:auto;background:#181e16e0;color:#eef2e6;border-radius:10px;padding:8px 12px;white-space:pre;pointer-events:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+#info .bad{color:#ff8a80}
+#bar{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);display:flex;flex-wrap:wrap;gap:8px}
+#bar button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid #fff3;background:#181e16e0;color:#eef2e6;font:inherit}
+#bar button.on{background:#d4b068;color:#191d16}
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script></head>
+<body><div id="info">Loading</div><div id="bar"></div>
+<script type="module">
+/* Town props preview (Autumn Forge, Hof Gap 1985).
+   Shows all 21 props from neon/town_props.js beside a 1.8 m reference figure and prints triangle counts. */
+import * as THREE from 'three';
+import { buildTownPropGeo, PROP_LIMITS, PROP_NAMES } from './town_props.js';
+
+const Q = new URLSearchParams(location.search), info = document.getElementById('info');
+const S = { focus: Q.get('prop') || '', dist: 16, yaw: 0.45, pitch: 0.38, x: 0, z: 0 };
+
+const ren = new THREE.WebGLRenderer({ antialias: true }); document.body.prepend(ren.domElement);
+ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFShadowMap;
+ren.toneMapping = THREE.AgXToneMapping; ren.toneMappingExposure = 1.15;
+
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xb9c4c9);
+const cam = new THREE.PerspectiveCamera(38, 1, 0.1, 300);
+scene.add(new THREE.HemisphereLight(0xc8d8e8, 0x6a6450, 1.8));
+const sun = new THREE.DirectionalLight(0xffe6c4, 4.4);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = 0.02;
+scene.add(sun, sun.target);
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(160, 160).rotateX(-Math.PI / 2),
+  new THREE.MeshLambertMaterial({ color: 0x6c7548 })
+);
+ground.receiveShadow = true; scene.add(ground);
+const grid = new THREE.GridHelper(60, 60, 0x3b4430, 0x545d42);
+grid.position.y = 0.005; scene.add(grid);
+
+const propMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+
+// 1.8 m reference human figure (placed beside the props for scale)
+function makeFigure180() {
+  const g = new THREE.Group();
+  const bodyM = new THREE.MeshLambertMaterial({ color: 0x364454 });
+  const skinM = new THREE.MeshLambertMaterial({ color: 0xd8b294 });
+  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); };
+  add(new THREE.BoxGeometry(0.14, 0.84, 0.16), bodyM, -0.1, 0.42, 0);
+  add(new THREE.BoxGeometry(0.14, 0.84, 0.16), bodyM, 0.1, 0.42, 0);
+  add(new THREE.BoxGeometry(0.42, 0.68, 0.22), bodyM, 0, 1.18, 0);
+  add(new THREE.BoxGeometry(0.22, 0.26, 0.22), skinM, 0, 1.67, 0); // top at y = 1.80 m
+  return g;
+}
+
+const root = new THREE.Group(); scene.add(root);
+const counts = {};
+
+function rebuild() {
+  while (root.children.length) {
+    const c = root.children[0];
+    if (c.geometry) c.geometry.dispose();
+    root.remove(c);
+  }
+  const names = S.focus ? [S.focus] : PROP_NAMES;
+  const cols = S.focus ? 1 : 7, spX = 5.4, spZ = 5.6;
+  let total = 0, over = 0;
+  const lines = [];
+
+  names.forEach((name, idx) => {
+    const geo = buildTownPropGeo(THREE, name);
+    const tris = geo.attributes.position.count / 3;
+    const lim = PROP_LIMITS[name];
+    counts[name] = { tris, lim };
+    total += tris;
+    if (tris > lim) over++;
+    lines.push(`${name.padEnd(13)} ${String(tris).padStart(3)} / ${String(lim).padStart(3)} ${tris <= lim ? 'OK' : 'OVER'}`);
+
+    const mesh = new THREE.Mesh(geo, propMat);
+    mesh.castShadow = mesh.receiveShadow = true;
+    const col = idx % cols, row = Math.floor(idx / cols);
+    const px = S.focus ? 0 : (col - (cols - 1) / 2) * spX;
+    const pz = S.focus ? 0 : (row - 1) * spZ;
+    mesh.position.set(px, 0, pz);
+    root.add(mesh);
+
+    // Place a 1.8 m reference figure beside each row (or directly beside the focused prop)
+    if (S.focus || col === 0) {
+      const fig = makeFigure180();
+      fig.position.set(px - (S.focus ? 2.4 : 3.2), 0, pz + 0.4);
+      root.add(fig);
+    }
+  });
+
+  const hdr = `neon/town_props.js: ${names.length} props (${total} tris total, ${over ? over + ' OVER' : 'all within limits'})\n1.8 m figure on left\n`;
+  info.textContent = hdr + lines.join('\n');
+}
+
+const btn = (t, f, on) => {
+  const b = document.createElement('button');
+  b.textContent = t;
+  b.onclick = () => { f(); draw(true); };
+  document.getElementById('bar').append(b);
+  return () => b.classList.toggle('on', on());
+};
+let idx = -1;
+const marks = [
+  btn('All (21)', () => { S.focus = ''; idx = -1; S.dist = 24; S.x = S.z = 0; S.pitch = 0.42; }, () => !S.focus),
+  btn('Prev', () => { idx = (idx <= 0 ? PROP_NAMES.length - 1 : idx - 1); S.focus = PROP_NAMES[idx]; S.dist = 7; S.x = S.z = 0; S.pitch = 0.28; }, () => false),
+  btn('Next', () => { idx = (idx + 1) % PROP_NAMES.length; S.focus = PROP_NAMES[idx]; S.dist = 7; S.x = S.z = 0; S.pitch = 0.28; }, () => false),
+  btn('Close', () => { S.dist = 5.5; S.pitch = 0.24; }, () => false),
+  btn('Play', () => { S.dist = 16; S.pitch = 0.42; }, () => false),
+  btn('Far', () => { S.dist = 32; S.pitch = 0.58; }, () => false),
+];
+
+function draw(re) {
+  if (re) { rebuild(); marks.forEach((m) => m()); }
+  const W = innerWidth, H = innerHeight;
+  ren.setPixelRatio(Math.min(2, devicePixelRatio));
+  ren.setSize(W, H);
+  cam.aspect = W / H;
+  cam.updateProjectionMatrix();
+  const d = S.dist, p = S.pitch;
+  cam.position.set(S.x + Math.sin(S.yaw) * Math.cos(p) * d, Math.sin(p) * d + 0.9, S.z + Math.cos(S.yaw) * Math.cos(p) * d);
+  cam.lookAt(S.x, 0.9, S.z);
+  const R = Math.max(8, d * 1.1);
+  Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 160 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.target.position.set(S.x, 0, S.z);
+  sun.position.set(S.x + 28, 34, S.z + 36);
+  ren.render(scene, cam);
+}
+
+// Touch & mouse: one finger turns, two fingers (or shift) pan and zoom
+const pts = new Map(); let pd = 0;
+ren.domElement.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, [e.clientX, e.clientY]); pd = 0; });
+addEventListener('pointerup', (e) => pts.delete(e.pointerId));
+addEventListener('pointercancel', (e) => pts.delete(e.pointerId));
+addEventListener('pointermove', (e) => {
+  const q = pts.get(e.pointerId); if (!q) return;
+  const dx = e.clientX - q[0], dy = e.clientY - q[1];
+  pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 1 && !e.shiftKey) {
+    S.yaw -= dx * 0.008;
+    S.pitch = Math.max(0.06, Math.min(1.4, S.pitch + dy * 0.006));
+  } else {
+    const k = S.dist * 0.0014 / Math.max(1, pts.size), c = Math.cos(S.yaw), s = Math.sin(S.yaw);
+    S.x -= (dx * c + dy * s) * k; S.z -= (-dx * s + dy * c) * k;
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()], n = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pd) S.dist = Math.max(2, Math.min(80, S.dist * pd / n));
+      pd = n;
+    }
+  }
+  draw();
+});
+addEventListener('wheel', (e) => { S.dist = Math.max(2, Math.min(80, S.dist * Math.exp(e.deltaY * 0.001))); draw(); });
+addEventListener('resize', () => draw());
+
+S.dist = S.focus ? 7 : 26;
+draw(true);
+window.__propsLab = { S, counts, draw };
+</script></body></html>
