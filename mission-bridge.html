@@ -198,18 +198,18 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
     vec2 pid = vec2(floor((wq.x + poff) / PS), prow), pl = vec2(fract((wq.x + poff) / PS), fract(wq.y / PS)) * PS;
     float pEdge = min(min(pl.x, PS - pl.x), min(pl.y, PS - pl.y)), ang = (lt_hash(pid + 2.3) - 0.5) * 1.4 + 0.35;
     vec2 dir = vec2(cos(ang), sin(ang)), per = vec2(-dir.y, dir.x);
-    float sw = 1.6 + 2.6 * lt_hash(pid + 5.1), sA = dot(wq, per) / sw, sid = floor(sA), sl = 7.0 + 9.0 * lt_hash(vec2(sid, pid.x + pid.y * 13.0));
+    float sw = 2.6 + 3.8 * lt_hash(pid + 5.1), sA = dot(wq, per) / sw, sid = floor(sA), sl = 10.0 + 12.0 * lt_hash(vec2(sid, pid.x + pid.y * 13.0));
     float sL = dot(wq, dir) / sl + lt_hash(vec2(sid, pid.y)) * 3.0, lid = floor(sL); vec2 fidv = vec2(sid + pid.x * 31.0, lid + pid.y * 17.0);
-    float mead = step(lt_hash(pid + 9.9), 0.30), h1 = mix(lt_hash(fidv + 0.37), 0.75, mead), h2 = lt_hash(fidv + 7.71), h3 = lt_hash(fidv + 3.33);
+    float mead = step(lt_hash(pid + 9.9), 0.38), h1 = mix(lt_hash(fidv + 0.37), 0.75, mead), h2 = lt_hash(fidv + 7.71), h3 = lt_hash(fidv + 3.33);
     float eA = min(fract(sA), 1.0 - fract(sA)) * sw, eL = min(fract(sL), 1.0 - fract(sL)) * sl, ed = mix(min(min(eA, eL), pEdge), pEdge, mead);
     float head = 1.0 - step(0.42, eL); vec2 rd2 = mix(per, dir, head * (1.0 - mead));      // at the ends of a strip the farmer turns: a few rows run across
     float cross1 = dot(wq, rd2), fr = 1.0 - smoothstep(0.25, 0.7, px * 9.5);
     vec3 fc; float fp, kindF;      // 0 ploughed, 1 stubble, 2 winter crop, 3 pasture, 4 fallow
-    if (h1 < 0.17)      { kindF = 0.0; fp = 0.0;  fc = mix(vec3(0.074, 0.050, 0.034), vec3(0.112, 0.080, 0.055), m3 * 0.7 + h3 * 0.3); rowA = 5.0; }
-    else if (h1 < 0.34) { kindF = 1.0; fp = 0.30; fc = mix(vec3(0.225, 0.172, 0.092), vec3(0.262, 0.212, 0.128), h3); rowA = 9.5; }
-    else if (h1 < 0.56) { kindF = 2.0; fp = 0.30; fc = mix(vec3(0.074, 0.104, 0.036), vec3(0.092, 0.150, 0.042), h3); rowA = 9.5; }
-    else if (h1 < 0.84) { kindF = 3.0; fp = 0.36; fc = mix(vec3(0.092, 0.120, 0.040), vec3(0.136, 0.148, 0.058), h3 * 0.6 + m3 * 0.4); }
-    else                { kindF = 4.0; fp = 0.75; fc = mix(vec3(0.150, 0.132, 0.066), vec3(0.185, 0.152, 0.082), m3); }
+    if (h1 < 0.13)      { kindF = 0.0; fp = 0.0;  fc = mix(vec3(0.088, 0.066, 0.043), vec3(0.120, 0.092, 0.060), m3 * 0.7 + h3 * 0.3); rowA = 5.0; }
+    else if (h1 < 0.29) { kindF = 1.0; fp = 0.30; fc = mix(vec3(0.186, 0.154, 0.080), vec3(0.214, 0.182, 0.100), h3); rowA = 9.5; }
+    else if (h1 < 0.58) { kindF = 2.0; fp = 0.30; fc = mix(vec3(0.084, 0.114, 0.038), vec3(0.094, 0.142, 0.042), h3); rowA = 9.5; }
+    else if (h1 < 0.93) { kindF = 3.0; fp = 0.36; fc = mix(vec3(0.092, 0.120, 0.040), vec3(0.136, 0.148, 0.058), h3 * 0.6 + m3 * 0.4); }
+    else                { kindF = 4.0; fp = 0.75; fc = mix(vec3(0.142, 0.134, 0.062), vec3(0.168, 0.150, 0.074), m3); }
     fc *= (0.88 + 0.24 * h2) * (0.84 + 0.20 * m2 + 0.14 * n1);
     if (rowA > 0.0) { float s = cos(cross1 * rowA * 6.2832), k = rowA < 6.0 ? 1.0 - smoothstep(0.2, 0.55, px * rowA) : fr; fc *= 1.0 + s * k * (kindF < 0.5 ? 0.16 : 0.22); rowDir = rd2 * k; rowPh = cross1 * rowA * 6.2832; if (kindF > 1.5) fc = mix(vec3(0.085, 0.062, 0.042), fc, 0.62 + 0.38 * smoothstep(-0.7, 0.4, s * k + (1.0 - k))); }
     if (kindF > 0.5 && kindF < 2.5) { float tq = abs(mod(cross1 + 0.7, 1.55) - 0.775), tl = 1.0 - smoothstep(0.0, 0.028 + px * 0.6, abs(tq - 0.085)); fc = mix(fc, vec3(0.135, 0.104, 0.068), tl * 0.55 * min(1.0, 0.05 / px)); fp *= 1.0 - tl; }      // tramlines left by the tractor
@@ -222,7 +222,7 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
     // ---- forest floor: needles, moss, fallen leaves
     float fo = smoothstep(0.10, 0.50, vKind.z + (n1 - 0.5) * 0.25); vec3 floorC = mix(vec3(0.062, 0.048, 0.030), vec3(0.060, 0.070, 0.028), smoothstep(0.4, 0.75, m3 * 0.6 + n1 * 0.4)) * (0.8 + 0.4 * n2);
     #ifdef GBAKE
-      floorC = mix(vec3(0.026, 0.036, 0.018), vec3(0.052, 0.060, 0.028), lt_noise(xz * 0.9 + 4.0) * 0.6 + n2 * 0.4);      // seen from high up the gaps between crowns are deep green shade, not brown earth
+      floorC = mix(vec3(0.026, 0.036, 0.018), vec3(0.040, 0.052, 0.024), lt_noise(xz * 0.9 + 4.0) * 0.6 + n2 * 0.4);      // seen from high up the gaps between crowns are deep green shade, not brown earth
     #endif
     base = mix(base, floorC, fo); plant *= 1.0 - fo * 0.55; if (fo > 0.5) layer = 2.0; rowA *= 1.0 - fo;
     // ---- roads: main road in worn asphalt with dusty edges, farm tracks in packed earth with two ruts and grass between
@@ -647,7 +647,7 @@ function makeTrees(geo, spots, palette, scaleRange) {
   spots.forEach(([x, y, z], i) => {
     const sc = scaleRange[0] + rand() * (scaleRange[1] - scaleRange[0]);
     e.set((rand() - 0.5) * 0.08, rand() * Math.PI * 2, (rand() - 0.5) * 0.08);
-    m4.compose(p.set(x, y - 0.03, z), q.setFromEuler(e), s.set(sc, sc * (0.9 + rand() * 0.25), sc));
+    m4.compose(p.set(x, y - 0.03, z), q.setFromEuler(e), s.set(sc * 1.20, sc * (0.74 + rand() * 0.52), sc * 1.20));
     im.setMatrixAt(i, m4);
     c.copy(palette[Math.floor(rand() * palette.length)]).multiplyScalar(0.85 + rand() * 0.3);
     im.setColorAt(i, c);
@@ -1695,11 +1695,11 @@ scene.add(river);
    ============================================================ */
 const treeSpots = { spruce: [], broad: [] }, alleySpots = [];
 {
-  const X0 = -190, X1 = 190, Z0 = -210, Z1 = 210, step = 0.98;
+  const X0 = -190, X1 = 190, Z0 = -210, Z1 = 210, step = 1.2;
   for (let z = Z0; z < Z1; z += step) for (let x = X0; x < X1; x += step) {
     const jx = x + (rand() - 0.5) * step * 0.95, jz = z + (rand() - 0.5) * step * 0.95;
     const f = forestAmount(jx, jz);
-    if (rand() > f * (REAL ? Math.abs(jx) > 168 || Math.abs(jz) > 185 ? 0.34 : 0.78 : 0.95) || nearLot(jx, jz, 0.25) || MAPJ.fords.some((q) => Math.hypot(q.x - jx, q.z - jz) < 8.5)) continue;
+    if (rand() > smooth(0.07, 0.36, f) * (Math.abs(jx) > 168 || Math.abs(jz) > 185 ? 0.55 : 0.95) || nearLot(jx, jz, 0.25) || MAPJ.fords.some((q) => Math.hypot(q.x - jx, q.z - jz) < 8.5)) continue;
     const h = height(jx, jz);
     const lowness = 1 - smooth(1.5, 7.0, h - waterY(jx, jz));
     const broad = rand() < 0.05 + 0.2 * lowness + 0.26 * smooth(0.60, 0.80, vnoise(jx * 0.07 + 31, jz * 0.07));      // stands of beech among the spruce
@@ -1775,8 +1775,8 @@ function chunked(geo, spots, palette, scaleRange, kind) {
     if (kind) list.forEach((sp, i) => lodRefs[kind].push({ x: sp[0], z: sp[2], im, i, f: 0 })); }
   return out;
 }
-const spruces = chunked(spruceFar, treeSpots.spruce, [[0.66, 0.74, 0.86], [0.56, 0.66, 0.80], [0.76, 0.80, 0.80], [0.50, 0.60, 0.76], [0.64, 0.74, 0.92], [0.86, 0.84, 0.72]].map((c) => new THREE.Color().setRGB(...c)), [1.2, 2.6], 'spruce');
-const broads = chunked(broadFar, treeSpots.broad, [[1.70, 0.96, 0.42], [2.10, 1.45, 0.52], [1.25, 0.66, 0.36], [2.30, 1.85, 0.74], [1.10, 1.16, 0.50], [0.95, 1.05, 0.46], [0.74, 0.96, 0.46], [1.90, 0.92, 0.36], [1.35, 1.22, 0.52], [1.05, 0.80, 0.42]].map((c) => new THREE.Color().setRGB(...c)), [1.05, 1.95], 'broad');
+const spruces = chunked(spruceFar, treeSpots.spruce, [[0.58, 0.70, 0.86], [0.50, 0.62, 0.80], [0.64, 0.72, 0.80], [0.45, 0.57, 0.76], [0.56, 0.70, 0.92], [0.70, 0.74, 0.74]].map((c) => new THREE.Color().setRGB(...c)), [1.25, 2.7], 'spruce');
+const broads = chunked(broadFar, treeSpots.broad, [[1.42, 0.92, 0.50], [1.72, 1.30, 0.62], [1.08, 0.68, 0.44], [1.80, 1.50, 0.76], [1.04, 1.08, 0.56], [0.90, 0.98, 0.52], [0.74, 0.92, 0.50], [1.46, 0.86, 0.46], [1.22, 1.12, 0.58], [0.98, 0.78, 0.48]].map((c) => new THREE.Color().setRGB(...c)), [1.05, 1.95], 'broad');
 spruces.concat(broads).forEach((m) => scene.add(m));
 window.__propCounts = { spruce: treeSpots.spruce.length, broad: treeSpots.broad.length };
 
@@ -1976,7 +1976,7 @@ for (const line of MAPJ.main.map((l) => spline(l))) {
     }
   }
 }
-if (alleySpots.length) chunked(broadFar, alleySpots, [[1.70, 0.96, 0.42], [2.10, 1.45, 0.52], [1.25, 0.66, 0.36], [2.30, 1.85, 0.74], [1.10, 1.16, 0.50], [0.95, 1.05, 0.46], [0.74, 0.96, 0.46], [1.90, 0.92, 0.36], [1.35, 1.22, 0.52], [1.05, 0.80, 0.42]].map((c) => new THREE.Color().setRGB(...c)), [0.75, 1.1], 'broad').forEach((m) => scene.add(m));
+if (alleySpots.length) chunked(broadFar, alleySpots, [[1.42, 0.92, 0.50], [1.72, 1.30, 0.62], [1.08, 0.68, 0.44], [1.80, 1.50, 0.76], [1.04, 1.08, 0.56], [0.90, 0.98, 0.52], [0.74, 0.92, 0.50], [1.46, 0.86, 0.46], [1.22, 1.12, 0.58], [0.98, 0.78, 0.48]].map((c) => new THREE.Color().setRGB(...c)), [0.75, 1.1], 'broad').forEach((m) => scene.add(m));
 window.__propCounts.alley = alleySpots.length;
 
 /* ============================================================
@@ -2358,7 +2358,7 @@ const LOOKS = {
     hemiSky: [0.46, 0.60, 0.86], hemiGnd: [0.42, 0.35, 0.22], hemiI: 1.40,
     fogCol: [0.66, 0.76, 0.90], fogDens: 0.0003, hA: 0.0003, hB: 2.2, hH: 0.5, patchy: 0.4, mist: 0,
     zenith: [0.10, 0.25, 0.58], horizon: [0.40, 0.56, 0.80], shadowR: 2,
-    exposure: 2.05, sat: 1.30, contrast: 1.12, vig: 0.16, bloom: 0.16, bloomThr: 0.9, tilt: 0, soft: 0, paint: 0, grain: 0.006,
+    exposure: 2.40, sat: 1.32, contrast: 1.24, vig: 0.08, bloom: 0.16, bloomThr: 0.9, tilt: 0, soft: 0, paint: 0, grain: 0.006,
     lift: [0.006, 0.010, 0.020], gain: [1.03, 1.0, 0.95], wind: 0.8,
     sandy: 1, fov: 35, distMul: 1.45, pitchMax: 1.11,
   },

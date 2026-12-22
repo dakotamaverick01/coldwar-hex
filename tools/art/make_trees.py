@@ -124,24 +124,29 @@ def spruce(h, radius, start, levels, per, droop, gap, seed):
     az = R(0, 6.28)
     prof = lambda t: radius * h * (max(0.0, (1 - t)) ** 0.82) * min(1, 0.55 + (t - start) * 4)
     for k in range(levels):
-        t = start + (0.965 - start) * (k + 0.5 * R()) / levels; n = per if t < 0.8 else max(3, per - 2)
+        t = start + (0.965 - start) * (k + 0.9 * R()) / levels; n = per if t < 0.8 else max(3, per - 2)
         for j in range(n):
             az += 2 * math.pi / n * (1 + R(-0.18, 0.18)) + (0.55 if j == 0 else 0)
             if R() < gap * (1 - t): continue
-            ln = max(0.045 * h, prof(t)) * R(0.74, 1.14); out = np.array([math.cos(az), 0, math.sin(az)]); side = np.array([-out[2], 0, out[0]])
-            elev = (-droop * (1 - t) * R(0.7, 1.25) + 0.62 * t ** 2.2) ; hw = ln * 0.40 * (1 + 0.25 * t); col = 0.25 * int(rng.integers(2)); flip = rng.random() < 0.5
+            ln = max(0.030 * h, prof(t)) * R(0.70, 1.18); out = np.array([math.cos(az), 0, math.sin(az)]); side = np.array([-out[2], 0, out[0]])
+            elev = (-droop * (1 - 0.7 * t) * R(0.75, 1.35) + 0.45 * t ** 4) ; hw = ln * 0.40 * (1 + 0.25 * t) * (1 - 0.45 * t ** 4); col = 0.25 * int(rng.integers(2)); flip = rng.random() < 0.5
             base = axis(t); rows = []
             for s in range(4):
                 q = s / 3; e = elev + 0.34 * q * q * (1 - t); c = base + out * ln * q * math.cos(e) + UP * (ln * q * math.sin(e)); roof = 0.42 * hw * math.sin(math.pi * min(1, q * 0.8 + 0.2))
                 row = []
                 for w in (-1, 0, 1):
-                    p = c + side * w * hw - UP * abs(w) * roof; rr = math.hypot(p[0], p[2]) / (prof(t) + 1e-6); sh = min(1, 0.30 + 0.70 * min(1.0, rr) ** 1.1) * (0.85 + 0.15 * t)
+                    p = c + side * w * hw - UP * abs(w) * roof; rr = math.hypot(p[0], p[2]) / (prof(t) + 1e-6); sh = min(1, 0.32 + 0.56 * min(1.0, rr) ** 1.1) * (0.85 + 0.15 * t)
                     nn = nrm(nrm(np.array([p[0], 0, p[2]]) + out * 0.02) * 0.75 + UP * 0.62 + side * w * 0.35); row.append(L.v(p, nn, (col + 0.25 * (0.5 + 0.5 * w * (-1 if flip else 1)), q), sh))
                 rows.append(row)
             for a, b in zip(rows, rows[1:]):
                 for w in (0, 1): L.i += [a[w], a[w + 1], b[w], a[w + 1], b[w + 1], b[w]]
+    ring = []      # a dark heart of old twigs, so neither the bare pole nor the sky shows between the whorls
+    for t, f in ((start + 0.02, 0.10), (start + 0.10, 0.50), (0.55, 0.44), (0.90, 0.30)):
+        c = axis(t); r = prof(t) * f; ring.append([L.v(c + np.array([math.cos(a), 0, math.sin(a)]) * r, nrm(np.array([math.cos(a), 0.5, math.sin(a)])), (0.125 + 0.03 * math.cos(a), 0.25 + 0.25 * t + 0.02 * math.sin(a)), 0.16 + 0.10 * t) for a in np.linspace(0, 2 * math.pi, 7)])
+    for a, b in zip(ring, ring[1:]):
+        for j in range(6): L.i += [a[j], b[j], a[j + 1], a[j + 1], b[j], b[j + 1]]
     for q in range(2):      # the leader at the very top
-        o = np.array([math.cos(q * 1.57 + .4), 0, math.sin(q * 1.57 + .4)]); c = axis(0.90); w = 0.032 * h; hh = 0.115 * h
+        o = np.array([math.cos(q * 1.57 + .4), 0, math.sin(q * 1.57 + .4)]); c = axis(0.90); w = 0.017 * h; hh = 0.110 * h
         ids = [L.v(c + o * s * w + UP * (hh * y), nrm(UP + o * s * 0.6), (0.125 + s * 0.12, y), 1.0) for y in (0, 1) for s in (-1, 1)]; L.i += [ids[0], ids[1], ids[2], ids[1], ids[3], ids[2]]
     return B, L
 

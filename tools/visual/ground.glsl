@@ -22,18 +22,18 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
     vec2 pid = vec2(floor((wq.x + poff) / PS), prow), pl = vec2(fract((wq.x + poff) / PS), fract(wq.y / PS)) * PS;
     float pEdge = min(min(pl.x, PS - pl.x), min(pl.y, PS - pl.y)), ang = (lt_hash(pid + 2.3) - 0.5) * 1.4 + 0.35;
     vec2 dir = vec2(cos(ang), sin(ang)), per = vec2(-dir.y, dir.x);
-    float sw = 1.6 + 2.6 * lt_hash(pid + 5.1), sA = dot(wq, per) / sw, sid = floor(sA), sl = 7.0 + 9.0 * lt_hash(vec2(sid, pid.x + pid.y * 13.0));
+    float sw = 2.6 + 3.8 * lt_hash(pid + 5.1), sA = dot(wq, per) / sw, sid = floor(sA), sl = 10.0 + 12.0 * lt_hash(vec2(sid, pid.x + pid.y * 13.0));
     float sL = dot(wq, dir) / sl + lt_hash(vec2(sid, pid.y)) * 3.0, lid = floor(sL); vec2 fidv = vec2(sid + pid.x * 31.0, lid + pid.y * 17.0);
-    float mead = step(lt_hash(pid + 9.9), 0.30), h1 = mix(lt_hash(fidv + 0.37), 0.75, mead), h2 = lt_hash(fidv + 7.71), h3 = lt_hash(fidv + 3.33);
+    float mead = step(lt_hash(pid + 9.9), 0.38), h1 = mix(lt_hash(fidv + 0.37), 0.75, mead), h2 = lt_hash(fidv + 7.71), h3 = lt_hash(fidv + 3.33);
     float eA = min(fract(sA), 1.0 - fract(sA)) * sw, eL = min(fract(sL), 1.0 - fract(sL)) * sl, ed = mix(min(min(eA, eL), pEdge), pEdge, mead);
     float head = 1.0 - step(0.42, eL); vec2 rd2 = mix(per, dir, head * (1.0 - mead));      // at the ends of a strip the farmer turns: a few rows run across
     float cross1 = dot(wq, rd2), fr = 1.0 - smoothstep(0.25, 0.7, px * 9.5);
     vec3 fc; float fp, kindF;      // 0 ploughed, 1 stubble, 2 winter crop, 3 pasture, 4 fallow
-    if (h1 < 0.17)      { kindF = 0.0; fp = 0.0;  fc = mix(vec3(0.074, 0.050, 0.034), vec3(0.112, 0.080, 0.055), m3 * 0.7 + h3 * 0.3); rowA = 5.0; }
-    else if (h1 < 0.34) { kindF = 1.0; fp = 0.30; fc = mix(vec3(0.225, 0.172, 0.092), vec3(0.262, 0.212, 0.128), h3); rowA = 9.5; }
-    else if (h1 < 0.56) { kindF = 2.0; fp = 0.30; fc = mix(vec3(0.074, 0.104, 0.036), vec3(0.092, 0.150, 0.042), h3); rowA = 9.5; }
-    else if (h1 < 0.84) { kindF = 3.0; fp = 0.36; fc = mix(vec3(0.092, 0.120, 0.040), vec3(0.136, 0.148, 0.058), h3 * 0.6 + m3 * 0.4); }
-    else                { kindF = 4.0; fp = 0.75; fc = mix(vec3(0.150, 0.132, 0.066), vec3(0.185, 0.152, 0.082), m3); }
+    if (h1 < 0.13)      { kindF = 0.0; fp = 0.0;  fc = mix(vec3(0.088, 0.066, 0.043), vec3(0.120, 0.092, 0.060), m3 * 0.7 + h3 * 0.3); rowA = 5.0; }
+    else if (h1 < 0.29) { kindF = 1.0; fp = 0.30; fc = mix(vec3(0.186, 0.154, 0.080), vec3(0.214, 0.182, 0.100), h3); rowA = 9.5; }
+    else if (h1 < 0.58) { kindF = 2.0; fp = 0.30; fc = mix(vec3(0.084, 0.114, 0.038), vec3(0.094, 0.142, 0.042), h3); rowA = 9.5; }
+    else if (h1 < 0.93) { kindF = 3.0; fp = 0.36; fc = mix(vec3(0.092, 0.120, 0.040), vec3(0.136, 0.148, 0.058), h3 * 0.6 + m3 * 0.4); }
+    else                { kindF = 4.0; fp = 0.75; fc = mix(vec3(0.142, 0.134, 0.062), vec3(0.168, 0.150, 0.074), m3); }
     fc *= (0.88 + 0.24 * h2) * (0.84 + 0.20 * m2 + 0.14 * n1);
     if (rowA > 0.0) { float s = cos(cross1 * rowA * 6.2832), k = rowA < 6.0 ? 1.0 - smoothstep(0.2, 0.55, px * rowA) : fr; fc *= 1.0 + s * k * (kindF < 0.5 ? 0.16 : 0.22); rowDir = rd2 * k; rowPh = cross1 * rowA * 6.2832; if (kindF > 1.5) fc = mix(vec3(0.085, 0.062, 0.042), fc, 0.62 + 0.38 * smoothstep(-0.7, 0.4, s * k + (1.0 - k))); }
     if (kindF > 0.5 && kindF < 2.5) { float tq = abs(mod(cross1 + 0.7, 1.55) - 0.775), tl = 1.0 - smoothstep(0.0, 0.028 + px * 0.6, abs(tq - 0.085)); fc = mix(fc, vec3(0.135, 0.104, 0.068), tl * 0.55 * min(1.0, 0.05 / px)); fp *= 1.0 - tl; }      // tramlines left by the tractor
@@ -46,7 +46,7 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
     // ---- forest floor: needles, moss, fallen leaves
     float fo = smoothstep(0.10, 0.50, vKind.z + (n1 - 0.5) * 0.25); vec3 floorC = mix(vec3(0.062, 0.048, 0.030), vec3(0.060, 0.070, 0.028), smoothstep(0.4, 0.75, m3 * 0.6 + n1 * 0.4)) * (0.8 + 0.4 * n2);
     #ifdef GBAKE
-      floorC = mix(vec3(0.026, 0.036, 0.018), vec3(0.052, 0.060, 0.028), lt_noise(xz * 0.9 + 4.0) * 0.6 + n2 * 0.4);      // seen from high up the gaps between crowns are deep green shade, not brown earth
+      floorC = mix(vec3(0.026, 0.036, 0.018), vec3(0.040, 0.052, 0.024), lt_noise(xz * 0.9 + 4.0) * 0.6 + n2 * 0.4);      // seen from high up the gaps between crowns are deep green shade, not brown earth
     #endif
     base = mix(base, floorC, fo); plant *= 1.0 - fo * 0.55; if (fo > 0.5) layer = 2.0; rowA *= 1.0 - fo;
     // ---- roads: main road in worn asphalt with dusty edges, farm tracks in packed earth with two ruts and grass between

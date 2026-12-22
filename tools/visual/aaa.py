@@ -2,8 +2,8 @@
 
 # ---------- 1. trees: photo foliage needs neutral tints, no second darkening, and whole trees step aside instead of dissolving into dots ----------
 rep("[lin(0x35552b), lin(0x436333), lin(0x2c4a28), lin(0x55703a), lin(0x3b5a3a), lin(0x6b7a3c)], [1.1, 2.5], 'spruce'",
-    "[[0.66, 0.74, 0.86], [0.56, 0.66, 0.80], [0.76, 0.80, 0.80], [0.50, 0.60, 0.76], [0.64, 0.74, 0.92], [0.86, 0.84, 0.72]].map((c) => new THREE.Color().setRGB(...c)), [1.2, 2.6], 'spruce'")
-AUT = "[[1.70, 0.96, 0.42], [2.10, 1.45, 0.52], [1.25, 0.66, 0.36], [2.30, 1.85, 0.74], [1.10, 1.16, 0.50], [0.95, 1.05, 0.46], [0.74, 0.96, 0.46], [1.90, 0.92, 0.36], [1.35, 1.22, 0.52], [1.05, 0.80, 0.42]].map((c) => new THREE.Color().setRGB(...c))"
+    "[[0.58, 0.70, 0.86], [0.50, 0.62, 0.80], [0.64, 0.72, 0.80], [0.45, 0.57, 0.76], [0.56, 0.70, 0.92], [0.70, 0.74, 0.74]].map((c) => new THREE.Color().setRGB(...c)), [1.25, 2.7], 'spruce'")
+AUT = "[[1.42, 0.92, 0.50], [1.72, 1.30, 0.62], [1.08, 0.68, 0.44], [1.80, 1.50, 0.76], [1.04, 1.08, 0.56], [0.90, 0.98, 0.52], [0.74, 0.92, 0.50], [1.46, 0.86, 0.46], [1.22, 1.12, 0.58], [0.98, 0.78, 0.48]].map((c) => new THREE.Color().setRGB(...c))"
 rep("[lin(0xb5651d), lin(0xc98a2b), lin(0x9c3d1c), lin(0xd4a73c), lin(0x6f7a2c), lin(0x8e5a22)], [1.0, 1.7], 'broad'", AUT + ", [1.05, 1.95], 'broad'")
 rep("[lin(0x8e9a3a), lin(0xb5651d), lin(0xc98a2b), lin(0x6f7a2c)], [0.7, 0.95], 'broad'", AUT + ", [0.75, 1.1], 'broad'")
 rep("if (opt.wind && !opt.imp) sh.fragmentShader", "if (opt.wind && !opt.imp && !opt.leaf) sh.fragmentShader")
@@ -142,3 +142,7 @@ rep("const ribbon = (n, half, yOf) => {", "const ribbon = (n, half, yOf, dry) =>
 rep("if (!end[k]) { idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2);", "if (!end[k]) { if (!dry || !dry((X[k] + X[k + 1]) / 2, (Z[k] + Z[k + 1]) / 2)) idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2);")
 rep(".replace('#include <fog_fragment>', opt.bake", ".replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\\n' + (opt.ground || opt.farland ? 'reflectedLight.directSpecular *= 0.12 + 0.88 * uRainy;' : '')).replace('#include <fog_fragment>', opt.bake")
 rep("${opt.ground ? 'varying vec4 vKind;", "${opt.farland ? 'uniform float uRainy;' : ''}\n        ${opt.ground ? 'varying vec4 vKind;")
+
+# ---------- 12. second draft, after an outside critique of the pictures: closed woods, calmer fields, cleaner light ----------
+rep("s.set(sc, sc * (0.9 + rand() * 0.25), sc)", "s.set(sc * 1.20, sc * (0.74 + rand() * 0.52), sc * 1.20)")
+rep("exposure: 2.05, sat: 1.30, contrast: 1.12, vig: 0.16", "exposure: 2.40, sat: 1.32, contrast: 1.24, vig: 0.08")
