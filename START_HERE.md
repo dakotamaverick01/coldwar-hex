@@ -221,6 +221,9 @@ Measured (software browser): about 720,000 triangles and 82 draw calls per frame
 - New units: M2 Bradley infantry, LEO West German Leopards (you can buy both), VDV Soviet paratroopers (events only). Guesses: 1-15 Infantry with M2s already in 1985, and which Leopard type Panzerbataillon 104 had.
 - Board size: `board=(hx, hz)` in tools/mapmaker/make_map.py goes into the map json (default 160, 177). The page, tests, shader and mission setup read it. kornberg = small (595 hexes), muenchberg = big (1,837 hexes, default is 1,291).
 - Missions 13 The listening post, 14 Retake the tower (kornberg), 15 The road to Nuremberg, 16 Counterattack at Münchberg (muenchberg). Mission data: `turns` = length, `base` = how far north the defense stands.
+- Mission type `breakout` (17 Back over the Saale): you start in the north (`start` = [row, col]) and leave over the green hexes (`exitRow`). Win = share of your own ground units out: 50% / 65% / 80%. G.exitSide says whose units may leave.
+- Unit limit in the picker: capOf(M) in tools/force_screen.js (14 on small maps, 22 normal, more for the big battles).
+- Balance, computer against computer on normal, 8 to 12 games each (3 to 6 for 15 and 16, so rough): US wins between 50% and 90% everywhere. Lowest: 14 (60%), 10 and 5 (63%). Highest: 2 and 8 (about 90%). Two test campaigns: 4 of 5 battles each.
 - Real: tower on the Großer Kornberg (in use 1976 to 1994), ski lift, Münchberg and its villages, the autobahn. Ours: the tower's height and shape in detail, the felled patches in the forest.
 - Smoke: a puff close to the camera thins out (neon/fx.js step), so the battle camera never sits in a white wall. Floating texts move apart and stay off the banner (tickFx).
 - Unit pictures in assets/units are now photographs of the game's own models.
