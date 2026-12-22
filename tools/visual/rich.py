@@ -36,14 +36,6 @@ rep("const bermMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, 
     { vec2 e = vec2(0.012, 0.0); vec2 bg = vec2(bSoil(bp + e).a - bs.a, bSoil(bp + e.yx).a - bs.a) * 3.2; normal = normalize(normal - (viewMatrix * vec4(bg.x, 0.0, bg.y, 0.0)).xyz); }`); };
   return m; })();""")
 
-# ---------- 4. more grass, further out, with flowers and seed heads ----------
-# The patch has ONE fixed size (uW): every plant keeps its place on the ground. It used to grow with the zoom, which slid all the plants (the owner, 21 Dec).
-rep("uW: { value: 40 },", "uW: { value: 42 }, uShow: { value: 1 },")
-rep("uniform float uW; attribute vec4 aS;", "uniform float uW, uShow; attribute vec4 aS;")
-rep("hgt *= 1.0 - smoothstep(0.72, 0.98, e);", "hgt *= (1.0 - smoothstep(0.72, 0.98, e)) * uShow;")
-rep("  grass.material.uniforms.uW.value = 26 + Math.min(34, cam.dist * 0.8);\n", "  grass.material.uniforms.uShow.value = 1 - smooth(44, 58, cam.dist);      // sinks into the ground when you zoom out\n")
-rep("if (aS.z > 0.8) { c = vec3(0.26, 0.20, 0.09); hgt = 0.34; } }", "float pat = lt_noise(xz * 0.35 + 11.0); if (aS.z > 1.0 - 0.45 * pat) { c = vec3(0.28, 0.215, 0.10); hgt = 0.36; } c *= 0.8 + 0.45 * lt_noise(xz * 0.9); }")
-
 # ---------- 5. vehicles: lifted out of the black ----------
 rep("diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.95)) * 1.05;", "diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.88)) * 1.22;")
 rep("reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.17, 0.20, 0.25) + vec3(0.50, 0.58, 0.72) * rim * 0.12; }", "reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.27, 0.30, 0.36) + mix(vec3(0.50, 0.58, 0.72), uSunCol * 0.45, 0.4) * rim * 0.20; }")

@@ -416,24 +416,10 @@ function refreshFog() {
 /* ============================================================
    EFFECTS: glows, tracers, missiles with smoke trails, falling shells, dust, fires, smoke screens, floating text
    ============================================================ */
-const puffTex = (() => {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d');
-  const g = x.createRadialGradient(32, 32, 2, 32, 32, 30); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.5, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-  x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(cv);
-})();
-const fxList = [], emitters = [];
-const MAX_FX = 420;
-function puff(x, y, z, o) {
-  if (fxList.length > MAX_FX && !o.must) return;
-  const m = new THREE.SpriteMaterial({ map: puffTex, color: o.color || 0x9a958c, transparent: true, depthWrite: false, opacity: o.op ?? 0.8, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: !o.add });
-  const s = new THREE.Sprite(m); s.position.set(x, y, z); s.scale.setScalar(o.size || 2); s.renderOrder = o.add ? 9 : 8; scene.add(s);
-  fxList.push({ s, t: 0, life: (o.life || 2), grow: o.grow ?? 1.5, rise: o.rise ?? 1.2, op: o.op ?? 0.8, size: o.size || 2, drift: o.drift || 0, flick: o.flick || 0 });
-}
-const NFX = NEON_FX.createFx({ THREE, scene, camera, height });   // Neon's battle effects (neon/fx.js): flashes, tracers, impacts, wreck fires, dust
+const emitters = [];
+const puff = (x, y, z, o) => NFX.puff(x, y, z, o);
+const NFX = NEON_FX.createFx({ THREE, scene, camera, height, look: { glsl: GLSL_FOG, uniforms: U } });   // battle effects (neon/fx.js): flashes, tracers, impacts, wreck fires, dust
 const glow = (p, size, col = 0xffb860, life = 0.22) => puff(p.x, p.y, p.z, { color: col, add: true, size, life, grow: 0.4, rise: 0, op: 1, must: true });
-const tracerMat = new THREE.MeshBasicMaterial({ color: 0xffd27a, toneMapped: false });
-const tracerMatSU = new THREE.MeshBasicMaterial({ color: 0xff9a66, toneMapped: false });
-const missileMat = new THREE.MeshBasicMaterial({ color: 0x3a3a30 });
 function shot(a, b, kind, side) {             // -> promise that resolves when the round arrives. kind: tank | autocannon | missile | mortar | howitzer
   const len = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
   const life = kind === 'missile' ? Math.max(cinema ? 1.1 : 0.6, len / 70) : (kind === 'mortar' || kind === 'howitzer') ? (cinema ? 1.0 : 0.45) : (cinema ? Math.max(0.6, len / 110) : Math.max(0.16, len / 280));
@@ -465,22 +451,6 @@ function floatText(x, y, z, text, cls) {
 }
 function tickFx(dt) {
   const tm = U.uTime.value;
-  for (let i = fxList.length - 1; i >= 0; i--) {
-    const f = fxList[i]; f.t += dt;
-    if (f.obj) {
-      const k = Math.min(1, f.t / f.life);
-      f.obj.position.lerpVectors(f.a, f.b, k);
-      if (f.arc) f.obj.position.y += Math.sin(k * Math.PI) * f.arc;
-      if (f.trail === 'missile') { puff(f.obj.position.x, f.obj.position.y, f.obj.position.z, { color: 0xdedbd2, size: 0.7, life: 1.8, grow: 2.2, rise: 0.3, op: 0.6 }); if (Math.random() < 0.6) glow(f.obj.position, 1.2, 0xffd080, 0.08); }
-      if (k >= 1) { scene.remove(f.obj); f.obj.geometry.dispose(); fxList.splice(i, 1); if (f.done) f.done(); }
-      continue;
-    }
-    const k = f.t / f.life;
-    if (k >= 1) { scene.remove(f.s); f.s.material.dispose(); fxList.splice(i, 1); continue; }
-    f.s.position.y += f.rise * dt; f.s.position.x += f.drift * dt;
-    f.s.scale.setScalar(f.size * (1 + f.grow * k));
-    f.s.material.opacity = f.op * (1 - k) * Math.min(1, k * 8 + 0.3) * (f.flick ? 0.7 + 0.3 * Math.sin(tm * 30 + i) : 1);
-  }
   for (let i = emitters.length - 1; i >= 0; i--) {
     const e = emitters[i];
     if (e.kind === 'wreck') {

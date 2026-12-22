@@ -141,11 +141,11 @@ scene.add(river);
    ============================================================ */
 const treeSpots = { spruce: [], broad: [] }, alleySpots = [];
 {
-  const X0 = -190, X1 = 190, Z0 = -210, Z1 = 210, step = 0.98;
+  const X0 = -190, X1 = 190, Z0 = -210, Z1 = 210, step = 1.2;
   for (let z = Z0; z < Z1; z += step) for (let x = X0; x < X1; x += step) {
     const jx = x + (rand() - 0.5) * step * 0.95, jz = z + (rand() - 0.5) * step * 0.95;
     const f = forestAmount(jx, jz);
-    if (rand() > f * (REAL ? Math.abs(jx) > 168 || Math.abs(jz) > 185 ? 0.34 : 0.78 : 0.95) || nearLot(jx, jz, 0.25) || MAPJ.fords.some((q) => Math.hypot(q.x - jx, q.z - jz) < 8.5)) continue;
+    if (rand() > smooth(0.07, 0.36, f) * (Math.abs(jx) > 168 || Math.abs(jz) > 185 ? 0.55 : 0.95) || nearLot(jx, jz, 0.25) || MAPJ.fords.some((q) => Math.hypot(q.x - jx, q.z - jz) < 8.5)) continue;
     const h = height(jx, jz);
     const lowness = 1 - smooth(1.5, 7.0, h - waterY(jx, jz));
     const broad = rand() < 0.06 + 0.2 * lowness;
@@ -156,8 +156,8 @@ const treeSpots = { spruce: [], broad: [] }, alleySpots = [];
   for (const l of lots) {
     if (l.kind !== 'farm') continue;
     const sn = Math.sin(l.yaw), cs = Math.cos(l.yaw);
-    for (let k = 0; k < 5; k++) {
-      const lx = (rand() - 0.5) * 2.2, lz = -1.35 - rand() * 1.1;     // units, behind the yard
+    for (let k = 0; k < 4; k++) {
+      const lx = (rand() - 0.5) * 2.4, lz = -1.6 - rand() * 1.1;     // units, behind the yard
       const x = l.x + lx * cs + lz * sn, z = l.z - lx * sn + lz * cs;
       if (nearLot(x, z, 0.1) || roadDistAt(x, z) < 0.5 || riverDist(x, z) < 1.6) continue;
       treeSpots.broad.push([x, height(x, z), z]);
@@ -167,11 +167,11 @@ const treeSpots = { spruce: [], broad: [] }, alleySpots = [];
   for (let i = 0; i < 1100; i++) {
     const k = Math.floor(rand() * nRiv.X.length), r = rand(), a = rand() * 6.283, q = r < 0.5 ? RHALF + 0.6 + rand() * 1.4 : rand() * (REAL ? 60 : 18), x = nRiv.X[k] + Math.cos(a) * q, z = nRiv.Z[k] + Math.sin(a) * q;
     if (riverDist(x, z) < 1.4 || roadDistAt(x, z) < 0.5 || townN(x, z) < 0.43 || nearBridge(x, z, 3)) continue;
-    if (forestAmount(x, z) > 0.4 || nearLot(x, z, 0.3)) continue;
+    if (forestAmount(x, z) > 0.4 || nearLot(x, z, 0.3) || Math.hypot(x - VIL.x, z - VIL.z) < VIL.r * 0.9) continue;
     treeSpots.broad.push([x, height(x, z), z]);
   }
-  if (PONDS.length) for (const k in treeSpots) treeSpots[k] = treeSpots[k].filter(([x, , z]) => !pondAt(x, z, 0.4));      // no trees standing in the ponds
 }
+if (PONDS.length) for (const k in treeSpots) treeSpots[k] = treeSpots[k].filter(([x, , z]) => !pondAt(x, z, 0.4));      // no trees standing in the ponds
 /* Screen-door fade: a material drops pixels in a fine dither pattern, so two versions of a tree can
    cross-fade without sorting transparent objects. inv = true draws the complementary pixels. */
 function addFade(mat, inv = false) {
