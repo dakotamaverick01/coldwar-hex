@@ -290,7 +290,7 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - Stored in the browser: `af-best` (best medal per mission, single battles only, counted from this version on), `af-cine`, `af-fast`.
 - The pause button replaces the camera and sound buttons. "Save and quit" uses the autosave.
 
-## Platoons in the terrain (22 Dec, branch test, NOT live)
+## Platoons in the terrain (live 22 Dec, backup/before-platoons-terrain)
 - Looks only: tools/game_rules.js is untouched, so hexes, move distances, cover and hit chances are the same. Code: tools/ground_moves.js (inlined at `//@@GROUND_MOVES@@`).
 - Every vehicle drives its own route: joins the road in column, goes round houses, parked friends and wrecks (`planWay`, `planDrive`, `walkDrive`), then stops at the wood edge, in a street or on the verge (`standFor`). The place is `u.stand` (plain data on the unit, so the autosave keeps it).
 - Trees in the way fall and stay down (`crushTrees`; saved as `down`, undo stands them up again). Infantry lines walls, wood edges and ditches (`squadSpots`).
