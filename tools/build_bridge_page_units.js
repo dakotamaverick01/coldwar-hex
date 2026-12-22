@@ -472,12 +472,13 @@ function tickFx(dt) {
 }
 
 /* ---- hex highlights draped on the ground ---- */
-const hlMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, toneMapped: false });
+const hlMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, toneMapped: false });
 const hlMesh = new THREE.Mesh(new THREE.BufferGeometry(), hlMat); hlMesh.frustumCulled = false; hlMesh.renderOrder = 5; scene.add(hlMesh);
 function setHighlights(list) {      // list of {r, c, col:[r,g,b,a], ring?, flat?}
-  const pos = [], colr = [], RAD = 5.1, SUB = 3, idx = [];
+  const pos = [], colr = [], RAD = 5.1, idx = [];
   for (const h of list) {
     const ctr = HX.hexCenter(h.r, h.c);
+    const SUB = h.ring ? 9 : 3;      // a ring is only its outer edge, so it needs more points to lie on the ground without gaps
     const corner = (k) => [ctr.x + Math.cos(Math.PI / 6 + k * Math.PI / 3) * RAD, ctr.z + Math.sin(Math.PI / 6 + k * Math.PI / 3) * RAD];
     for (let k = 0; k < 6; k++) {
       const a = corner(k), b = corner((k + 1) % 6), o = [ctr.x, ctr.z], b0 = pos.length / 3;
@@ -486,7 +487,7 @@ function setHighlights(list) {      // list of {r, c, col:[r,g,b,a], ring?, flat
         const x = o[0] * w1 + a[0] * u1 + b[0] * v1, z = o[1] * w1 + a[1] * u1 + b[1] * v1;
         pos.push(x, Math.max(standY(x, z), waterAt(x, z)) + 0.12, z);
         const edge = u1 + v1;
-        const al = h.ring ? h.col[3] * Math.pow(edge, 6) : h.flat ? h.col[3] : h.col[3] * (0.55 + 0.45 * edge);
+        const al = h.ring ? h.col[3] * Math.pow(edge, 9) : h.flat ? h.col[3] : h.col[3] * (0.55 + 0.45 * edge);
         colr.push(h.col[0], h.col[1], h.col[2], al);
       }
       const id = (i, j) => b0 + (i * (SUB + 1) - (i * (i - 1)) / 2) + j;

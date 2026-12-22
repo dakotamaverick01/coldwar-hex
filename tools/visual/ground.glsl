@@ -67,7 +67,6 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
     float tD = rt.a * 2.0;
     if (rt.a < 0.99) {
       float bl = 1.0 - smoothstep(0.24, 0.34, tD); base = mix(base, vec3(0.112, 0.096, 0.084) * (0.75 + 0.5 * n2), bl); plant *= 1.0 - bl; if (bl > 0.5) { layer = 3.0; rowA = 0.0; }
-      base = mix(base, vec3(0.30, 0.25, 0.21), (1.0 - smoothstep(0.012, 0.022 + fwidth(tD), abs(tD - 0.065))) * 0.8);
     }
   }
   #ifdef GBAKE

@@ -171,7 +171,11 @@ const treeSpots = { spruce: [], broad: [] }, alleySpots = [];
     treeSpots.broad.push([x, height(x, z), z]);
   }
 }
-if (PONDS.length) for (const k in treeSpots) treeSpots[k] = treeSpots[k].filter(([x, , z]) => !pondAt(x, z, 0.4));      // no trees standing in the ponds
+if (REAL) {      // trees on real maps: none in ponds, by the border wall, on the tracks or right at a town bridge; between houses a few garden trees instead of tall spruces
+  const pick = (x, z, n) => hash2(Math.round(x * 13) + n, Math.round(z * 13)), open = ([x, , z]) => !(PONDS.length && pondAt(x, z, 0.4)) && borderDist(x, z) > 2.4 && !(MAPJ.yards && (railDist(x, z) < 1.1 || nearBridge(x, z, 4)));
+  for (const k in treeSpots) treeSpots[k] = treeSpots[k].filter(open);
+  if (MAPJ.yards) { const keep = []; for (const s of treeSpots.spruce) { const n = builtUp(s[0], s[2]); if (n < 3) keep.push(s); else if (pick(s[0], s[2], 1) < (n < 6 ? 0.30 : 0.16)) treeSpots.broad.push(s); } treeSpots.spruce = keep; }
+}
 /* Screen-door fade: a material drops pixels in a fine dither pattern, so two versions of a tree can
    cross-fade without sorting transparent objects. inv = true draws the complementary pixels. */
 function addFade(mat, inv = false) {

@@ -1,6 +1,6 @@
 
 const GLSL_BUILDING = /* glsl */`{
-  vec2 w = vBUv; float t = vBMat.x, len = vBMat.y, fl = vBMat.z, sb = vBMat.w;
+  vec2 w = vBUv; float t = floor(vBMat.x + 0.5), len = floor(vBMat.y * 200.0 + 0.5) / 200.0 + 0.0013, fl = floor(vBMat.z + 0.5), sb = vBMat.w;      // whole numbers again: tiny errors between corners used to eat holes in the windows
   float fw = max(fwidth(w.x), fwidth(w.y)) + 1e-4;
   float det = 1.0 - smoothstep(0.05, 0.25, fw);        // fine detail fades where it would shimmer
   float det2 = 1.0 - smoothstep(0.2, 0.7, fw);         // windows stay visible further out
@@ -36,6 +36,13 @@ const GLSL_BUILDING = /* glsl */`{
     float mortar = 1.0 - smoothstep(0.0, 0.08, min(min(bu, 1.0 - bu) * 0.6, min(bv, 1.0 - bv) * 0.34));
     c *= 0.8 + 0.35 * lt_hash(vec2(floor(bxs), row));
     c = mix(c, vec3(0.42, 0.40, 0.36), mortar * 0.6 * det);
+  } else if (t < 4.5) {                                // painted sheet metal: wide even ribs, rust runs, a strip of roof light under the eaves
+    float rb = abs(fract(w.x / 0.9) - 0.5) * 2.0;
+    c *= 0.94 + 0.10 * lt_noise(vec2(w.x * 0.35, 3.0));
+    c *= 1.0 - 0.20 * (1.0 - smoothstep(0.0, 0.16 + fw, rb)) * det2;
+    c = mix(c, vec3(0.20, 0.10, 0.05), 0.35 * smoothstep(0.62, 0.95, lt_noise(vec2(w.x * 1.7, w.y * 0.14 + 7.0))));
+    c *= 1.0 - 0.30 * (1.0 - smoothstep(0.3, 1.4, w.y));
+    if (fl > 15.5) c = mix(c, vec3(0.46, 0.50, 0.46), smoothstep(6.0 - fw, 6.0 + fw, w.y) * (1.0 - smoothstep(6.9 - fw, 6.9 + fw, w.y)) * 0.85);
   } else if (t < 11.5) {                               // roof tiles (10) or slate (11)
     float rh = t > 10.5 ? 0.2 : 0.33, tw = t > 10.5 ? 0.3 : 0.24;
     float row = floor(w.y / rh), rv = fract(w.y / rh);
@@ -69,12 +76,12 @@ const GLSL_BUILDING = /* glsl */`{
     bool win = bHas(fl, 1.0) > 0.5;
     float wy0 = door ? 0.0 : (tall ? 1.8 : 0.85), wy1 = door ? 2.2 : (tall ? 5.6 : 2.0), hw = door ? 0.6 : (tall ? 0.7 : 0.45);
     if (door || win) {
-      float inW = step(dx, hw) * step(wy0, yy) * step(yy, wy1);
+      float aa = fw * 0.7, inW = (1.0 - smoothstep(hw - aa, hw + aa, dx)) * smoothstep(wy0 - aa, wy0 + aa, yy) * (1.0 - smoothstep(wy1 - aa, wy1 + aa, yy));
       if (tall) inW *= step(length(vec2(dx / hw, max(0.0, yy - (wy1 - hw)) / hw)), 1.0);     // round-topped church windows
-      float inner = step(dx, hw - 0.08) * step(wy0 + 0.08, yy) * step(yy, wy1 - 0.08);
+      float inner = (1.0 - smoothstep(hw - 0.08 - aa, hw - 0.08 + aa, dx)) * smoothstep(wy0 + 0.08 - aa, wy0 + 0.08 + aa, yy) * (1.0 - smoothstep(wy1 - 0.08 - aa, wy1 - 0.08 + aa, yy));
       vec3 glass = vec3(0.025, 0.032, 0.04) + vec3(0.05, 0.06, 0.07) * smoothstep(wy0, wy1, yy);
       vec3 wood = vec3(0.10, 0.065, 0.04) * (0.8 + 0.4 * nz);
-      float mull = (1.0 - step(0.035, dx)) + (1.0 - step(0.035, abs(yy - mix(wy0, wy1, 0.55))));
+      float mull = ((1.0 - smoothstep(0.035, 0.035 + aa, dx)) + (1.0 - smoothstep(0.035, 0.035 + aa, abs(yy - mix(wy0, wy1, 0.55))))) * (1.0 - smoothstep(0.06, 0.16, fw));
       vec3 wc = door ? mix(wood * 0.75, wood, inner) : mix(vec3(0.78, 0.76, 0.7), glass, inner * (1.0 - clamp(mull, 0.0, 1.0)));
       c = mix(c, wc, inW * det2);
       if (bHas(fl, 2.0) > 0.5 && !door) {
@@ -103,7 +110,7 @@ const GLSL_BUILDING = /* glsl */`{
       planks and stonework are painted per pixel by the building shader below.
    ============================================================ */
 const MU = 1 / MPU;                                    // metres -> world units
-const BT = { PLASTER: 0, TIMBER: 1, PLANKS: 2, STONE: 3, TILE: 10, SLATE: 11, BRICK: 12, LOGS: 14, MUCK: 15 };
+const BT = { PLASTER: 0, TIMBER: 1, PLANKS: 2, STONE: 3, METAL: 4, TILE: 10, SLATE: 11, BRICK: 12, LOGS: 14, MUCK: 15 };
 const BF = { WIN: 1, SHUT: 2, GATE: 4, DOOR: 8, TALL: 16 };
 const BLD = { pos: [], nor: [], uv: [], col: [], mat: [], tim: [] };
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _vn = new THREE.Vector3();
@@ -236,12 +243,12 @@ const houses = [];             // chimney tops, for the smoke
     }
     if (lot.kind === 'hangar') {     // sheet-metal hall with a shallow roof
       const metal = lin(r(4) < 0.5 ? 0xaeb8b6 : 0xc4c0b0), dcol = lin(r(6) < 0.5 ? 0x5f7f86 : 0x7d8a72), pale = lin(0xd9d6ca);
-      gableBuilding({ x: lot.x, z: lot.z, yaw: lot.yaw, L: lot.L, B: lot.B, pitch: 11, over: 0.3, wall: metal, timber, roof: lin(0x7f8885), roofType: BT.PLANKS, storeys: [{ h: 7.5, type: BT.PLANKS, flagsLong: 0, flagsEnd: 0 }] });
+      gableBuilding({ x: lot.x, z: lot.z, yaw: lot.yaw, L: lot.L, B: lot.B, pitch: 11, over: 0.3, wall: metal, timber, roof: lin(0x7f8885), roofType: BT.METAL, gableFlags: 0, storeys: [{ h: 7.5, type: BT.METAL, flagsLong: BF.TALL, flagsEnd: 0 }] });
       const P0 = bFrame(lot.x, lot.z, 0, lot.yaw), base = groundBase(P0, lot.L / 2, lot.B / 2, REAL_MAP ? 0.6 : 0), P = bFrame(lot.x, lot.z, base, lot.yaw), A = (MAPJ.apron || [])[0] || [[0, 0]], ax = A.reduce((q, p) => q + p[0], 0) / A.length, az = A.reduce((q, p) => q + p[1], 0) / A.length;
       const near = (q) => Math.hypot(q[0] - ax, q[2] - az), a1 = P(0, 0, lot.B / 2), a2 = P(0, 0, -lot.B / 2), v3 = (q) => (Array.isArray(q) ? q : [q.x, q.y, q.z]), side = near(v3(a1)) < near(v3(a2)) ? 1 : -1, n = 6, wd = Math.min(lot.L * 0.72, 30) / n;
       const pane = (x0, x1, y0, y1, out, c, t) => { const z = side * (lot.B / 2 + out), [p, q] = side > 0 ? [x0, x1] : [x1, x0]; bQuad(P(p, y0, z), P(q, y0, z), P(q, y1, z), P(p, y1, z), [0, 0.5], [x1 - x0, 0.5], [x1 - x0, 0.5 + y1 - y0], [0, 0.5 + y1 - y0], c, [t, x1 - x0, 0, 0], timber); };
       pane(-n * wd / 2 - 0.5, n * wd / 2 + 0.5, 6.1, 6.7, 0.42, pale, BT.PLASTER);      // the rail the sliding doors hang from
-      for (let k = 0; k < n; k++) { const x = (k - n / 2) * wd, o = k % 2 ? 0.14 : 0.3; pane(x + 0.04, x + wd - 0.04, 0.1, 6.1, o, dcol, BT.PLANKS); pane(x + wd * 0.2, x + wd * 0.8, 3.7, 4.9, o + 0.05, lin(0x27343b), BT.PLASTER); }
+      for (let k = 0; k < n; k++) { const x = (k - n / 2) * wd, o = k % 2 ? 0.14 : 0.3; pane(x + 0.04, x + wd - 0.04, 0.1, 6.1, o, dcol, BT.METAL); pane(x + wd * 0.2, x + wd * 0.8, 3.7, 4.9, o + 0.05, lin(0x27343b), BT.PLASTER); }
       continue;
     }
     if (lot.L && lot.kind !== 'church') {              // a real building from the map: its own size and direction

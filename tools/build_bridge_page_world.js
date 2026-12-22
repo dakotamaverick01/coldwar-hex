@@ -127,9 +127,11 @@ const slopeAt = (x, z) => { const e = 0.8; return Math.hypot(height(x + e, z) - 
 const roadA = MAPJ.main.length ? spline(MAPJ.main[0]) : [[0, 0], [1, 0]];         // the longest road: poles, sign and carts go along it
 const [farmX, farmZ] = MAPJ.farm || [VIL.x, VIL.z];
 
+const LOTC = new Map(); for (const l of MAPJ.lots) { const k = Math.floor(l[0] / 3) * 1000 + Math.floor(l[1] / 3); LOTC.set(k, (LOTC.get(k) || 0) + 1); }
+const builtUp = (x, z) => { let n = 0; const i = Math.floor(x / 3), j = Math.floor(z / 3); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) n += LOTC.get((i + a) * 1000 + j + b) || 0; return n; };      // houses within about 50 m
 const roadTex = (() => {      // distances to: main road, track (within 1 unit), autobahn, railway (within 2 units)
   const data = new Uint8Array(RTW * RTH * 4).fill(255);
-  for (let k = 0; k < RTW * RTH; k++) { data[k * 4] = Math.round(roadMain[k] * 255); data[k * 4 + 1] = Math.round(roadSide[k] * 255); }
+  for (let k = 0; k < RTW * RTH; k++) { const sd = roadSide[k], st = MAPJ.yards && sd < 0.9 && builtUp(RX0 + (k % RTW + 0.5) / RRES, RZ0 + (Math.floor(k / RTW) + 0.5) / RRES) >= 5 ? Math.min(1, sd + 0.09) : 1; data[k * 4] = Math.round(Math.min(roadMain[k], st) * 255); data[k * 4 + 1] = Math.round(sd * 255); }      // side streets between houses are asphalt too, a little narrower
   for (const [n, ch] of [[nAuto, 2], [nRail, 3]]) if (n.X.length) for (let j = 0; j < RTH; j++) for (let i = 0; i < RTW; i++) { const x = RX0 + (i + 0.5) / RRES, z = RZ0 + (j + 0.5) / RRES; if (ch === 2 && BRIDGES.some((b) => { if (b.kind !== 'autobahn') return false; const [s, o] = alongBridge(b, x, z); return s > 0.6 && s < b.len - 0.6 && Math.abs(o) < 6; })) continue; data[(j * RTW + i) * 4 + ch] = Math.round(Math.min(1, n.dist(x, z) / 2) * 255); }
   const t = new THREE.DataTexture(data, RTW, RTH);
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;

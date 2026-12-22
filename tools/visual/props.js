@@ -4,7 +4,7 @@ const propsVis = (() => {
   let sd = 1985; const R = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
   const spots = {}, put = (n, x, z, yaw, s = 1) => (spots[n] = spots[n] || []).push([x, z, yaw, s]);
   const dryAt = (x, z) => !airfield(x, z, 2) && riverDist(x, z) > 2.6 && slopeAt(x, z) < 0.16 && !nearLot(x, z, 0.4) && !nearBridge(x, z, 5);
-  const clear = (x, z) => dryAt(x, z) && forestAmount(x, z) < 0.08 && roadDistAt(x, z) > 0.97 && Math.hypot(x - VIL.x, z - VIL.z) > VIL.r + 1.5;
+  const clear = (x, z) => dryAt(x, z) && !(REAL && (streamDist(x, z) < 1.3 || railDist(x, z) < 1.6 || borderDist(x, z) < 3)) && forestAmount(x, z) < 0.08 && roadDistAt(x, z) > 0.97 && Math.hypot(x - VIL.x, z - VIL.z) > VIL.r + 1.5;
   // bales: a dozen or two mown fields, each with a loose row of them
   for (let i = 0, f = 0; i < 900 && f < 26; i++) { const x = (R() - 0.5) * 300, z = (R() - 0.5) * 340; if (!clear(x, z) || forestAmount(x, z) > 0.01) continue; f++;
     const a = R() * Math.PI, n = 3 + Math.floor(R() * 5); for (let k = 0; k < n; k++) { const d = (k - n / 2) * 2.3 + R(), o = (k % 2 - 0.5) * 2.4 + R() * 0.8, px = x + Math.cos(a) * d - Math.sin(a) * o, pz = z + Math.sin(a) * d + Math.cos(a) * o; if (clear(px, pz)) put('bale_round', px, pz, a + (R() - 0.5) * 0.7, 0.95 + R() * 0.2); }
