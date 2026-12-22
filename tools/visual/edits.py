@@ -24,41 +24,15 @@ rep("c = mix(fogColAt(rd), c, smoothstep(-0.02, 0.22, rd.y));", """
 
 # ---------- 3. ground: photo textures (Poly Haven, CC0) + bump ----------
 rep("  uCloud:    { value: 0.22 },", "  uCloud:    { value: 0.30 },\n  uGTex:     { value: null },\n  uLand:     { value: null },\n  uGQ:       { value: 1 },")
-rep("const GLSL_FOG = ", """const GTEX = await (async () => {      // 4 layers: grass, ploughed soil, forest litter, road gravel; rgb = detail around 0.5, a = height
-  const N = 512, names = ['leafy_grass', 'brown_mud_dry', 'forest_leaves_02', 'rocky_trail'], data = new Uint8Array(N * N * 4 * 4);
-  await Promise.all(names.map(async (n, l) => {
-    const img = await createImageBitmap(await (await fetch('./assets/tex/' + n + '.jpg')).blob());
-    const cv = new OffscreenCanvas(N, N), g = cv.getContext('2d'); g.drawImage(img, 0, 0, N, N);
-    const d = g.getImageData(0, 0, N, N).data, m = [0, 0, 0];
-    for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) m[k] += d[i + k];
-    for (let k = 0; k < 3; k++) m[k] /= N * N;
-    const o = l * N * N * 4;
-    for (let i = 0; i < d.length; i += 4) { let L = 0; for (let k = 0; k < 3; k++) { const v = d[i + k] / m[k] * 0.5; L += v / 3; data[o + i + k] = Math.min(255, v * 255); } data[o + i + 3] = Math.min(255, L * 255); }
-  }));
-  const t = new THREE.DataArrayTexture(data, N, N, 4); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
+rep("const GLSL_FOG = ", """const GTEX = await (async () => {      // 5 layers: grass, ploughed soil, forest litter, road gravel, straw; rgb = detail around 0.5, a = height (tools/art/make_ground.py)
+  const N = 512, NL = 5, data = new Uint8Array(N * N * 4 * NL), img = await createImageBitmap(await (await fetch('./assets/tex/ground.webp')).blob());
+  const cv = document.createElement('canvas'); cv.width = N * 2; cv.height = N * NL; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
+  const c = g.getImageData(0, 0, N, N * NL).data, h = g.getImageData(N, 0, N, N * NL).data; for (let i = 0; i < c.length; i += 4) { data[i] = c[i]; data[i + 1] = c[i + 1]; data[i + 2] = c[i + 2]; data[i + 3] = h[i]; }
+  const t = new THREE.DataArrayTexture(data, N, N, NL); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 })();
 U.uGTex.value = GTEX;
 const GLSL_FOG = """)
 rep("uniform float uSandy; uniform sampler2D uRoadTex;' : ''}", "uniform float uSandy; uniform sampler2D uRoadTex; uniform mediump sampler2DArray uGTex; uniform float uGQ; vec2 gG = vec2(0.0);' : ''}")
-rep("  // fine grain, only up close where it can be seen without shimmer", """
-  if (uGQ > 0.5) { // real ground texture, two sizes mixed so the repeat never shows
-    float soil = vKind.y * step(h1, 0.18) * (1.0 - max(margin, lane)), wood = smoothstep(0.12, 0.55, vKind.z), rd = max(roadM, sideM);
-    float layer = rd > 0.5 ? 3.0 : wood > 0.5 ? 2.0 : soil > 0.5 ? 1.0 : 0.0;
-    vec2 du = dFdx(xz), dv = dFdy(xz);
-    mat2 R1 = mat2(0.8, 0.6, -0.6, 0.8);
-    vec4 a = textureGrad(uGTex, vec3(xz * 0.42, layer), du * 0.42, dv * 0.42);
-    vec4 b = textureGrad(uGTex, vec3(R1 * xz * 0.093, layer), R1 * du * 0.093, R1 * dv * 0.093);
-    float kf = 1.0 - smoothstep(90.0, 230.0, camD);
-    vec3 det = mix(vec3(1.0), a.rgb * 2.0, mix(0.32, 0.50, near)) * mix(vec3(1.0), b.rgb * 2.0, 0.38);
-    base *= mix(vec3(1.0), det, 0.35 + 0.65 * kf);
-    // slope of the surface from two neighbouring texture reads (smooth, no pixel blocks, fades out with distance by itself)
-    float ep = max(length(du), length(dv)) * 0.42 + 0.004;
-    float hx = textureGrad(uGTex, vec3(xz * 0.42 + vec2(ep, 0.0), layer), du * 0.42, dv * 0.42).a - a.a, hz = textureGrad(uGTex, vec3(xz * 0.42 + vec2(0.0, ep), layer), du * 0.42, dv * 0.42).a - a.a;
-    gG = clamp(vec2(hx, hz) / ep * 0.042, -0.55, 0.55) * (soil > 0.5 ? 1.3 : 0.8) * kf;
-    gG += dir * cos(along * 30.0) * 0.45 * fadeR * vKind.y * step(h1, 0.58) * (1.0 - max(margin, lane));
-    base *= 1.12;
-  }
-  // fine grain, only up close where it can be seen without shimmer""")
 rep("if (opt.wet) {\n", """if (opt.ground) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       normal = normalize(normal - (viewMatrix * vec4(gG.x, 0.0, gG.y, 0.0)).xyz);`);
     if (opt.wet) {
@@ -94,7 +68,7 @@ rep("    if (opt.wind) sh.fragmentShader = sh.fragmentShader.replace(", """    i
         diffuseColor.rgb *= mix(0.42, 1.22, smoothstep(0.1, 1.05, vTH)) * (0.72 + 0.56 * lt_noise(vWPos.xz * 7.0 + vWPos.y * 11.0));`).replace(""")
 
 # ---------- 6. standing crops and grass near the camera ----------
-GRASS = open('tools/visual/grass.js').read()
+GRASS = open('tools/visual/bake.js').read() + '\n' + open('tools/visual/grass.js').read()
 rep("const smoke = (() => {", GRASS + "\nconst smoke = (() => {")
 rep("  updateTreeLOD(now);\n  sky.position", "  updateTreeLOD(now); tickGrass();\n  sky.position")
 
@@ -137,8 +111,6 @@ rep("x.textAlign = 'center'; x.textBaseline = 'middle';\n    x.fillText(u.ty.sho
 rep("x.fillText(st.trim(), 199, 74);", "x.textAlign = 'left'; x.fillText(st.trim(), 134, 78);")
 rep("const bw = Math.max(1.5, Math.min(5, cam.dist * 0.034));", "const bw = Math.max(0.9, Math.min(4.2, cam.dist * 0.029));")
 # ---------- 9. camouflage painted per pixel with crisp edges, dust on the lower hull ----------
-rep("  const eps = 0.04;\n  const tmp = new THREE.Color();", "  const eps = 0.04;\n  const tmp = new THREE.Color(), aC = new Float32Array(pos.count); aC.fill(isTurret ? 0.25 : 0); geo.setAttribute('aCamo', new THREE.BufferAttribute(aC, 1));", 3)
-rep("        r = Math.min(1, tmp.r * lift);\n        g = Math.min(1, tmp.g * lift);\n        b = Math.min(1, tmp.b * lift);", "        r = g = b = Math.min(1, 0.93 * lift); aC[i] = (scheme === 'carc' ? 1 : 2) + (isTurret ? 0.25 : 0);", 3)
 rep("${opt.tuft ? 'uniform float uTuftFar;' : ''}`)", "${opt.tuft ? 'uniform float uTuftFar;' : ''}\n        ${opt.unit ? 'attribute float aCamo; varying float vCamo; varying vec3 vOP;' : ''}`)")
 rep("${opt.ground ? 'vKind = aKind;' : ''}", "${opt.ground ? 'vKind = aKind;' : ''}\n        ${opt.unit ? 'vCamo = aCamo; vOP = position;' : ''}")
 rep("${opt.wind ? 'varying float vTH;' : ''}\n        ${opt.wet ? 'varying", "${opt.unit ? 'varying float vCamo; varying vec3 vOP;' : ''}\n        ${opt.wind ? 'varying float vTH;' : ''}\n        ${opt.wet ? 'varying")
@@ -172,17 +144,15 @@ rep("if (!P.last) v.halt = true; placeVis(v); P.done(); }", "if (!P.last) v.halt
 rep("const v = V(u); v.x = s.x; v.z = s.z; v.yaw = s.yaw;", "const v = V(u); trackUndo(v); v.x = s.x; v.z = s.z; v.yaw = s.yaw;")
 
 # ---------- 12. time of day and weather ----------
-rep("  for (const u of G.units) makeVis(u);", "  missionLook(M.id); clearScars();\n  for (const u of G.units) makeVis(u);")
+rep("  for (const u of G.units) makeVis(u);", "  missionLook(M.id); clearScars(); mendFences();\n  for (const u of G.units) makeVis(u);")
 rep("const m = 6 * 60 + (G.turn - 1) * 3", "const m = (MISSION_LOOK[G.mission ? G.mission.id : S.mId] || MISSION_LOOK[1]).t + (G.turn - 1) * 3")
-rep("  uGQ:       { value: 1 },", "  uGQ:       { value: 1 },\n  uCover:    { value: 0 },\n  uDusk:     { value: 0 },\n  uRainy:    { value: 0 },")
+rep("  uGQ:       { value: 1 },", "  uGQ:       { value: 1 },\n  uGBake:    { value: null },\n  uGAO:      { value: null },\n  uShBox:    { value: new THREE.Vector3(0, 0, 80) },\n  uCover:    { value: 0 },\n  uDusk:     { value: 0 },\n  uRainy:    { value: 0 },")
 rep("float d = smoothstep(0.42, 0.62, f)", "float d = smoothstep(0.42 - uCover, 0.62 - uCover * 0.6, f)")
 rep("uniform vec3 uZenith; uniform vec3 uHorizon; varying vec3 vDir;", "uniform vec3 uZenith; uniform vec3 uHorizon; uniform float uCover, uRainy; varying vec3 vDir;")
 rep("vec3 cc = mix(vec3(0.46, 0.53, 0.66), vec3(1.22, 1.10, 0.94), lit)", "vec3 cc = mix(mix(uHorizon * 0.62 + vec3(0.02, 0.03, 0.08), uSunCol * 0.32 + uHorizon * 0.42, lit), mix(uZenith * 0.95, uHorizon * 1.12, lit * 0.8), uRainy)")
 rep("      c = mix(c, wc, inW * det2);", "      c = mix(c, wc, inW * det2);\n      if (!door) totalEmissiveRadiance += vec3(3.2, 1.6, 0.5) * uDusk * inner * inW * (1.0 - clamp(mull, 0.0, 1.0)) * step(0.45, lt_hash(vec2(i + floor(sb), floor(len * 7.0))));")
 rep("    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\\nvarying vec2 vBUv;", "    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\\nuniform float uDusk; varying vec2 vBUv;")
-rep("  gG = vec2(0.0)", "  gG = vec2(0.0)") if False else None
-rep("  // fine grain, only up close where it can be seen without shimmer", "  base *= 1.0 - 0.30 * uRainy;\n  // fine grain, only up close where it can be seen without shimmer")
-rep("uniform float uGQ;", "uniform float uGQ, uRainy;")
+rep("uniform float uGQ;", "uniform float uGQ, uRainy; uniform sampler2D uGBake, uGAO; uniform vec3 uShBox; vec4 gB; float gShade = 1.0;")
 rep("uFocus: { value: 0 }", "uRain: { value: 0 }, uFocus: { value: 0 }")
 rep("uniform float uFocus, uDof;", "uniform float uFocus, uDof, uRain;")
 rep("      vec2 d = vUv - 0.5; d.x *= uRes.x / uRes.y;", """      if (uRain > 0.01) { float s = 0.0; for (int i = 0; i < 3; i++) { float k = 1.0 + float(i) * 0.7;
@@ -199,10 +169,10 @@ rep("const bermMat = patch(new THREE.MeshStandardMaterial({ color: 0x5b4a33, rou
 
 # ---------- 14. close-up vehicle models (neon/vehicles_hi.js) when the camera is near ----------
 rep("  const c = MODEL_CACHE.get(key);\n  const hull = new THREE.Mesh(c.hull, UMV);", """  const c = MODEL_CACHE.get(key);
-  if (c.hi === undefined) { c.hi = NEON_VEH_HI.buildModelGeoHi(THREE, Kit, type, side, PAL) || NEON_VEH_HI2.buildModelGeoHi2(THREE, Kit, type, side, PAL); for (const g of c.hi ? [c.hi.hull, c.hi.turret] : []) if (g && !g.attributes.aCamo) g.setAttribute('aCamo', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); }
+  if (c.hi === undefined) c.hi = null;
   const hull = new THREE.Mesh(c.hull, UMV); hull.userData.lod = c;""")
 rep("    v.sp.scale.set(bw * 1.9,", """    const lod = v.mem[0] && v.mem[0].hull.userData.lod;
-    if (lod && lod.hi) { const d = camera.position.distanceTo(v.group.position), near = d < (v.near ? 32 : 29); if (near !== !!v.near) { v.near = near; const s = near ? lod.hi : lod; for (const m of v.mem) { m.hull.geometry = s.hull; if (m.turret) m.turret.geometry = s.turret; } } }
+    if (lod && (lod.hi || lod.mkHi)) { const d = camera.position.distanceTo(v.group.position), near = d < (v.near ? 32 : 29); if (near !== !!v.near) { v.near = near; if (near && !lod.hi) lod.mkHi(); const s = near ? lod.hi : lod; for (const m of v.mem) { m.hull.geometry = s.hull; if (m.turret) m.turret.geometry = s.turret; } } }
     v.sp.scale.set(bw * 1.9,""")
 
 # ---------- 15. burnt-out wrecks: soot, rust and ash instead of flat black ----------
@@ -225,11 +195,7 @@ rep("'if (lt_ign(gl_FragCoord.xy) > vFade) discard;'));", """'if (lt_ign(gl_Frag
 rep("    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\\nattribute float aFade;", "    sh.uniforms.uCut = U.uCut;\n    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\\nattribute float aFade;")
 rep("function camOnTarget(a, b, dur) {\n", "function camOnTarget(a, b, dur) {\n  FXS.focus = b;\n")
 
-# ---------- 17. battle camera always cuts to the target; fireballs melt into the ground instead of being sliced by it ----------
-rep("      varying float vAlpha;\n      void main() {\n        float sz = aParams.x;", "      varying float vAlpha; varying vec4 vWS;\n      void main() {\n        float sz = aParams.x;")
-rep("        gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);\n        // Atlas", "        vWS = vec4(worldPos, sz); gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);\n        // Atlas")
-rep("      varying float vAlpha;\n      void main() {\n        vec4 tex = texture2D(uMap, vUv);\n        float a = tex.a * vAlpha;", "      varying float vAlpha; varying vec4 vWS; uniform vec3 uGnd;\n      void main() {\n        vec4 tex = texture2D(uMap, vUv);\n        float a = tex.a * vAlpha;\n        if (vWS.w > 1.6 && distance(vWS.xz, uGnd.xz) < 14.0) a *= smoothstep(-0.1, 1.3, vWS.y - uGnd.y);")
-rep("      uMap: { value: atlas },", "      uMap: { value: atlas }, uGnd: U.uGnd,")
+# ---------- 17. battle camera always cuts to the target (the melt into the ground now lives in neon/fx.js) ----------
 
 # ---------- 18. highlights are see-through in the middle with a firm edge; badges near the camera stay a normal size ----------
 rep("h.col[3] * (0.55 + 0.45 * edge)", "h.col[3] * (0.34 + 0.86 * Math.pow(edge, 4))")
@@ -240,3 +206,7 @@ rep("  v.berm.visible = dug && v.group.visible;", "  v.berm.visible = dug && v.g
 rep('      void main(){\n        vec2 p = vec2(vUv.x*1.4 - uTime*0.55, vUv.y*3.0);\n        float n1 = lt_noise(p*vec2(1.0, 2.2));\n        float n2 = lt_noise(p*vec2(2.7, 5.0) + vec2(-uTime*0.3, 3.0));\n        vec3 nrm = normalize(vec3((n1-0.5)*0.35 + (n2-0.5)*0.2, 1.0, (n2-0.5)*0.25));\n        vec3 v = normalize(vWPos - cameraPosition);\n        vec3 r = reflect(v, nrm);\n        float fres = 0.04 + 0.7*pow(1.0 - max(dot(-v, nrm), 0.0), 5.0);\n        vec3 skyC = mix(fogColAt(r), mix(uHorizon, uZenith, pow(max(r.y,0.0), 0.55)), smoothstep(0.0, 0.3, r.y));\n        vec3 deep = vec3(0.014, 0.034, 0.030);\n        vec3 c = mix(deep, skyC, 0.09 + fres*0.6);\n        c += uSunCol * pow(max(dot(r, uSunDir), 0.0), 220.0) * 2.5;\n        float streak = smoothstep(0.62, 0.9, lt_noise(vec2(vUv.x*3.0 - uTime*1.1, vUv.y*9.0)));\n        c += vec3(0.05) * streak * (1.0 - abs(vUv.y*2.0-1.0));\n        float edge = abs(vUv.y - 0.5);\n        vec3 shallow = vec3(0.055, 0.065, 0.040) + uSunCol * 0.03;\n        c = mix(c, shallow, smoothstep(0.22, 0.46, edge) * 0.75);\n        float foam = smoothstep(0.7, 0.85, lt_noise(vec2(vUv.x*6.0 - uTime*0.8, vUv.y*14.0))) * smoothstep(0.36, 0.47, edge);\n        c += vec3(0.16, 0.17, 0.16) * foam * 0.6;\n        gl_FragColor = vec4(applyFog(c * cloudShade(vWPos), vWPos), 1.0);\n      }`,\n', open('tools/visual/river.glsl').read())
 rep("  const m = new THREE.Mesh(g, mat);\n  m.receiveShadow = false;", "  mat.transparent = true; mat.depthWrite = false;\n  const m = new THREE.Mesh(g, mat); m.renderOrder = 0.5;\n  m.receiveShadow = false;")
 rep("    const d = riverDist(cxm, czm);\n", "    const d = riverDist(cxm, czm); if (d < 2.3 && cxm === x) pos[k * 3 + 1] = Math.min(h, waterY(x, z) - 0.12);      // keep the river bed under the water, so the shoreline is drawn by the water's soft edge and not by the coarse land mesh\n")
+
+# ---------- low mist: the part of a sight line below the mist's floor counts too (without this the mist vanished for a camera in a valley, and left a hard line at eye level) ----------
+rep("""  float hf = abs(dy) > 0.01 ? uHFogA * dist * (e0 - e1) / (b * dy) : uHFogA * dist * e0;""", """  float eF = exp(1.2*b), F0 = y0 < -1.2 ? (y0 + 1.2)*eF : (eF - e0)/b, F1 = y1 < -1.2 ? (y1 + 1.2)*eF : (eF - e1)/b;
+  float hf = uHFogA * dist * mix(0.5*(e0 + e1), (F1 - F0) / (abs(dy) < 1e-3 ? 1e-3 : dy), smoothstep(0.01, 0.05, abs(dy)));""")

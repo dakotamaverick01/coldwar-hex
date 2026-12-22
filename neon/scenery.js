@@ -450,13 +450,25 @@ export function buildBorderStrip(ctx, opts = {}) {
     return [x, heightAt(x, z), z];
   };
 
-  // 1. Ploughed control strip (Kontrollstreifen) on East side (lateral = -0.45)
-  const stripSteps = Math.max(1, Math.min(48, Math.ceil(totalLen / 5)));
+  // 1. Ploughed control strip (Kontrollstreifen) on the East side: a band of bare earth that follows the ground
+  const stripSteps = Math.max(1, Math.min(400, Math.ceil(totalLen / 0.8)));
   const segLen = totalLen / stripSteps;
-  for (let i = 0; i < stripSteps; i++) {
-    const sm = (i + 0.5) * segLen;
-    const [x, y, z] = pt(sm, -0.48);
-    K.box(0.55, 0.03, segLen + 0.04, sand, x, y + 0.015, z, 0, yaw, 0);
+  const ribbon = (at, col) => {      // at(s) gives the two edges of the band at distance s
+    const v = [];
+    for (let i = 0; i < stripSteps; i++) {
+      const [a, b] = at(i * segLen), [c, d] = at((i + 1) * segLen);
+      v.push(...a, ...b, ...d, ...a, ...d, ...c);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3));
+    g.computeVertexNormals();
+    K.add(g, col);
+  };
+  const lift = (p, h) => [p[0], p[1] + h, p[2]];
+  const furrow = [0x7d6446, 0x8c7250, 0x755d41, 0x876d4c];
+  for (let k = 0; k < 4; k++) {      // four plough passes, slightly different browns
+    const o0 = -0.24 - k * 0.16, o1 = o0 - 0.16;
+    ribbon((d) => [lift(pt(d, o1), 0.05), lift(pt(d, o0), 0.05)], furrow[k]);
   }
 
   // 2. East German metal mesh fence posts & rails (lateral = -0.15)
@@ -466,16 +478,14 @@ export function buildBorderStrip(ctx, opts = {}) {
     const [x, y, z] = pt(sc, -0.15);
     K.box(0.045, 0.34, 0.045, concrete, x, y + 0.17, z, 0, yaw, 0);
   }
-  // Top & bottom fence rails
-  for (let i = 0; i < stripSteps; i++) {
-    const sm = (i + 0.5) * segLen;
-    const [x, y, z] = pt(sm, -0.15);
-    K.box(0.025, 0.025, segLen, steel, x, y + 0.31, z, 0, yaw, 0);
-    K.box(0.025, 0.025, segLen, steel, x, y + 0.16, z, 0, yaw, 0);
+  // Top & bottom fence rails, both faces
+  for (const h of [0.3, 0.15]) {
+    ribbon((d) => { const p = pt(d, -0.15); return [lift(p, h), lift(p, h + 0.025)]; }, steel);
+    ribbon((d) => { const p = pt(d, -0.15); return [lift(p, h + 0.025), lift(p, h)]; }, steel);
   }
 
   // 3. BT-11 Watchtowers (11m tall -> ~0.88 units; octagonal shaft + wider observation cabin)
-  const towerCount = Math.max(1, Math.min(6, Math.floor(totalLen / 38) + 1));
+  const towerCount = opts.towers !== undefined ? opts.towers : Math.max(1, Math.min(6, Math.floor(totalLen / 38) + 1));
   for (let i = 0; i < towerCount; i++) {
     const s = totalLen * ((i + 0.5) / towerCount);
     const [x, y, z] = pt(s, -0.95);
@@ -562,7 +572,7 @@ export function buildBorderStrip(ctx, opts = {}) {
     const g = baseQ.clone().toNonIndexed();
     g.applyMatrix4(new THREE.Matrix4().compose(
       new THREE.Vector3(sx + wx * 0.012, sy, sz + wz * 0.012),
-      new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw + Math.PI / 2, 0)),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw - Math.PI / 2, 0)),
       new THREE.Vector3(1, 1, 1)
     ));
     sP.push(...g.attributes.position.array);

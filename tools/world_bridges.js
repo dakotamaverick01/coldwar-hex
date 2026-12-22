@@ -1,4 +1,17 @@
 /* Bridges, the border strip and signs, all placed from the map file. */
+/* Where a vehicle breaks through the border wall or fence, that stretch goes down for the rest of the battle. */
+const FENCES = [], BREACH = new Set();
+function breachFence(x, z) {      // returns true when something new came down
+  const key = Math.round(x) + ',' + Math.round(z); if (BREACH.has(key)) return false; BREACH.add(key); let hit = false;
+  for (const f of FENCES) {
+    const p = f.m.geometry.attributes.position; if (!f.keep) f.keep = p.array.slice(); let ch = false;
+    if (f.whole) { let o = 0; for (const n of f.parts) { let cx = 0, cz = 0; for (let i = o; i < o + n; i++) { cx += p.getX(i) / n; cz += p.getZ(i) / n; } if (Math.hypot(cx - x, cz - z) < 1.35 && p.getY(o) < 900) { for (let i = o; i < o + n; i++) { const h = f.keep[i * 3 + 1] - height(cx, cz), side = ((o * 7) % 5 - 2) * 0.12; p.setXYZ(i, f.keep[i * 3] + side + h * 0.7 * Math.sin(o), height(cx, cz) + 0.03 + h * 0.13, f.keep[i * 3 + 2] + h * 0.7 * Math.cos(o)); } ch = true; } o += n; } }      // whole slabs fall over
+    else for (let i = 0; i < p.count; i++) { const a = p.getX(i) + f.m.position.x, b = p.getZ(i) + f.m.position.z; if (Math.hypot(a - x, b - z) < 1.5) { const g = height(a, b) - f.m.position.y, y = p.getY(i) - g; if (y > 0.08 && y < 0.45) { p.setY(i, g + 0.04); ch = true; } } }
+    if (ch) { p.needsUpdate = true; hit = true; }
+  }
+  return hit;
+}
+function mendFences() { BREACH.clear(); for (const f of FENCES) if (f.keep) { f.m.geometry.attributes.position.array.set(f.keep); f.m.geometry.attributes.position.needsUpdate = true; } }
 {
   const ctx = { THREE, height, waterY, patch }, stone = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
   for (const b of BRIDGES) {
@@ -36,13 +49,109 @@
     const m = new THREE.Mesh(g, stone); m.castShadow = m.receiveShadow = true; scene.add(m);
   }
   // the inner-German border: fence, control strip, towers and posts along the line in the map file, open where a road goes through
-  const B = MAPJ.border;
+  const B = MAPJ.border, strip = (o) => { const g = NEON_SCENE.buildBorderStrip(ctx, o); scene.add(g); if (MAPJ.wall) g.traverse((m) => { if (m.isMesh) FENCES.push({ m, whole: false }); }); };
   for (let i = 0; i + 1 < B.length; i++) {
     const [ax, az] = B[i], [bx, bz] = B[i + 1], L = Math.hypot(bx - ax, bz - az), N = Math.max(1, Math.round(L / 2)); let from = null;
-    const flush = (k) => { if (from !== null && (k - from) * L / N > 7) scene.add(NEON_SCENE.buildBorderStrip(ctx, { from: [mix(ax, bx, from / N), mix(az, bz, from / N)], to: [mix(ax, bx, k / N), mix(az, bz, k / N)] })); from = null; };
-    for (let k = 0; k <= N; k++) { const x = mix(ax, bx, k / N), z = mix(az, bz, k / N), ok = Math.abs(x) < 201 && Math.abs(z) < 215 && MAPJ.main.every((l) => !l.some((p) => Math.hypot(p[0] - x, p[1] - z) < 3.2)) && nAuto.dist(x, z) > 4 && riverDist(x, z) > 3 && !nearLot(x, z, 0.6);
+    const flush = (k) => { if (from !== null && (k - from) * L / N > (MAPJ.wall ? 2 : 7)) strip({ from: [mix(ax, bx, from / N), mix(az, bz, from / N)], to: [mix(ax, bx, k / N), mix(az, bz, k / N)], ...(MAPJ.wall ? { towers: (from === 0 && L > 14 || i % 4 === 0) ? 1 : 0 } : {}) }); from = null; };
+    for (let k = 0; k <= N; k++) { const x = mix(ax, bx, k / N), z = mix(az, bz, k / N), ok = Math.abs(x) < 201 && Math.abs(z) < 215 && MAPJ.main.every((l) => !l.some((p) => Math.hypot(p[0] - x, p[1] - z) < 3.2)) && nAuto.dist(x, z) > 4 && !(MAPJ.wall && MAPJ.wall.some((p) => Math.hypot(p[0] - x, p[1] - z) < 1.6)) && riverDist(x, z) > 3 && !nearLot(x, z, 0.6);
       if (ok) { if (from === null) from = k; } else flush(k - 1); }
     flush(N);
+  }
+  // the concrete border wall through a village (3.3 m high in reality, drawn a little taller like everything else on the map)
+  if (MAPJ.wall && MAPJ.wall.length) {
+    const parts = [], col = (g, c) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, a = new Float32Array(n * 3), q = lin(c); for (let i = 0; i < n; i++) { a[i * 3] = q.r; a[i * 3 + 1] = q.g; a[i * 3 + 2] = q.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(g); };
+    for (let i = 0; i + 1 < MAPJ.wall.length; i++) {
+      const [ax, az] = MAPJ.wall[i], [bx, bz] = MAPJ.wall[i + 1], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 1.0)), yaw = -Math.atan2(bz - az, bx - ax);
+      for (let k = 0; k < n; k++) {      // one slab per 12 m, with a dark joint, and a round pipe along the top so nobody could get a grip
+        const t = (k + 0.5) / n, x = mix(ax, bx, t), z = mix(az, bz, t), y = height(x, z), slab = new THREE.BoxGeometry(L / n - 0.03, 0.62, 0.07), pipe = new THREE.CylinderGeometry(0.06, 0.06, L / n, 6);
+        slab.rotateY(yaw); slab.translate(x, y + 0.27, z); col(slab, (i + k) % 3 ? 0xd9d6cb : 0xcbc8bc);
+        pipe.rotateZ(Math.PI / 2); pipe.rotateY(yaw); pipe.translate(x, y + 0.6, z); col(pipe, 0xb7b4a9);
+      }
+    }
+    const m = new THREE.Mesh(merge(parts), stone); { const c = new Float32Array(m.geometry.attributes.position.count * 3); let o = 0; for (const q of parts) { c.set(q.attributes.color.array, o); o += q.attributes.color.array.length; } m.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
+    m.castShadow = m.receiveShadow = true; scene.add(m); FENCES.push({ m, whole: true, parts: parts.map((q) => q.attributes.position.count) });
+  }
+  /* what stood behind the wall on the eastern side: raked sand, the patrol track of perforated slabs, lamps, a lighter signal fence and two watchtowers */
+  if (MAPJ.wall && MAPJ.wall.length) {
+    const parts = [], K = (g, c) => { g = g.index ? g.toNonIndexed() : g; if (g.attributes.uv) g.deleteAttribute('uv'); if (!g.attributes.normal) g.computeVertexNormals(); const n = g.attributes.position.count, a = new Float32Array(n * 3), q = lin(c); for (let i = 0; i < n; i++) { a[i * 3] = q.r; a[i * 3 + 1] = q.g; a[i * 3 + 2] = q.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(g); };
+    const pts = []; for (let i = 0; i + 1 < MAPJ.wall.length; i++) { const [ax, az] = MAPJ.wall[i], [bx, bz] = MAPJ.wall[i + 1], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 0.5)); for (let k = 0; k < n; k++) pts.push([mix(ax, bx, k / n), mix(az, bz, k / n)]); }
+    const nor = pts.map((p, i) => { const a = pts[Math.max(0, i - 4)], b = pts[Math.min(pts.length - 1, i + 4)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; });
+    const at = (i, o) => [pts[i][0] + nor[i][0] * o, pts[i][1] + nor[i][1] * o], free = (i, o) => { const [x, z] = at(i, o); return !nearLot(x, z, 0.1) && nStr.dist(x, z) > 0.5 && riverDist(x, z) > 1 && roadDistAt(x, z) > 0.3; };
+    const band = (o0, o1, up, c, every = 1) => { const v = []; for (let i = 0; i + 1 < pts.length; i++) { if (i % every !== 0 && every > 1 || !free(i, (o0 + o1) / 2) || !free(i + 1, (o0 + o1) / 2)) continue; const q = [at(i, o0), at(i + 1, o0), at(i + 1, o1), at(i, o1)]; for (const k of [0, 1, 2, 0, 2, 3]) v.push(q[k][0], drawnY(q[k][0], q[k][1]) + up, q[k][1]); } if (!v.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3)); K(g, c); };
+    for (let k = 0; k < 4; k++) band(0.16 + k * 0.15, 0.31 + k * 0.15, 0.05, [0x8a7352, 0x957d5a, 0x846d4e, 0x90785a][k]);
+    for (const o of [1.0, 1.24]) band(o, o + 0.1, 0.06, 0x9b988e);
+    const box = (w, h, d, x, y, z, c, yaw = 0) => { const g = new THREE.BoxGeometry(w, h, d); g.rotateY(yaw); g.translate(x, y, z); K(g, c); };
+    for (let i = 4; i < pts.length; i += 7) if (free(i, 0.88)) { const [x, z] = at(i, 0.88), y = height(x, z), yaw = -Math.atan2(nor[i][1], nor[i][0]); box(0.035, 0.85, 0.035, x, y + 0.42, z, 0xa9a69d); box(0.2, 0.03, 0.05, x - nor[i][0] * 0.09, y + 0.85, z - nor[i][1] * 0.09, 0x6f726e, yaw); }
+    for (let i = 0; i < pts.length; i += 3) if (free(i, 2.0)) { const [x, z] = at(i, 2.0); box(0.03, 0.3, 0.03, x, height(x, z) + 0.15, z, 0xa39f94); }
+    for (const h of [0.1, 0.18, 0.26]) band(2.0, 2.014, h, 0x5c6360);
+    let n = 0; for (const f of [0.2, 0.32, 0.72, 0.84, 0.94]) { const i = Math.floor(pts.length * f); if (n > 1 || !free(i, 1.62)) continue; n++; const [x, z] = at(i, 1.62), y = height(x, z), yaw = -Math.atan2(nor[i][1], nor[i][0]); { const g = new THREE.CylinderGeometry(0.15, 0.17, 1.0, 10); g.translate(x, y + 0.5, z); K(g, 0xb2afa5); } box(0.46, 0.13, 0.46, x, y + 1.05, z, 0xb2afa5, yaw); box(0.44, 0.13, 0.44, x, y + 1.18, z, 0x2e3d45, yaw); box(0.5, 0.06, 0.5, x, y + 1.27, z, 0x7c7a72, yaw); box(0.07, 0.1, 0.07, x, y + 1.35, z, 0x5c6360, yaw); }
+    if (parts.length) { const m = new THREE.Mesh(merge(parts), stone), c = new Float32Array(m.geometry.attributes.position.count * 3); let o = 0; for (const q of parts) { c.set(q.attributes.color.array, o); o += q.attributes.color.array.length; } m.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); m.castShadow = m.receiveShadow = true; scene.add(m); FENCES.push({ m, whole: false }); }
+  }
+  // the ground as it is drawn (flat triangles), or the bridge deck: strips laid on the exact height sank into slopes
+  const seenY = (x, z) => Math.max(drawnY(x, z), BRIDGES.length ? deckAt(x, z) : -99);
+  // rails and sleepers, laid as real strips: painted rails broke up into dashes a little way off
+  if (MAPJ.rail.length) {
+    const v = [], c = [], q4 = (P, k) => { const e = lin(k); for (const i of [0, 1, 2, 0, 2, 3]) { v.push(P[i][0], P[i][1], P[i][2]); c.push(e.r, e.g, e.b); } };
+    for (const l of MAPJ.rail) { let s = 0, next = 0; for (let i = 0; i + 1 < l.length; i++) { const [ax, az] = l[i], [bx, bz] = l[i + 1], L = Math.hypot(bx - ax, bz - az) || 1e-6, ux = (bx - ax) / L, uz = (bz - az) / L, n = Math.max(1, Math.ceil(L / 0.5)), at = (d, o, up) => { const x = ax + ux * d - uz * o, z = az + uz * d + ux * o; return [x, seenY(x, z) + up, z]; };
+      if (Math.abs(ax) > 200 || Math.abs(az) > 220) { s += L; next = Math.max(next, s); continue; }
+      for (let k = 0; k < n; k++) { const d0 = L * k / n, d1 = L * (k + 1) / n; if (BRIDGES.length === 0 || deckAt(ax + ux * d0, az + uz * d0) < -90) { q4([at(d0, -0.21, 0.03), at(d0, 0, 0.042), at(d1, 0, 0.042), at(d1, -0.21, 0.03)], 0x6b625a); q4([at(d0, 0, 0.042), at(d0, 0.21, 0.03), at(d1, 0.21, 0.03), at(d1, 0, 0.042)], 0x655c55); } for (const o of [-0.075, 0.055]) q4([at(d0, o, 0.075), at(d0, o + 0.02, 0.075), at(d1, o + 0.02, 0.075), at(d1, o, 0.075)], 0x8f8a84); }
+      for (; next <= s + L; next += 0.16) { const d = next - s; q4([at(d, -0.12, 0.05), at(d, 0.12, 0.05), at(d + 0.05, 0.12, 0.05), at(d + 0.05, -0.12, 0.05)], 0x4a4038); }
+      s += L; } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(c), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(v.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    const m = new THREE.Mesh(g, stone); m.receiveShadow = true; scene.add(m);
+  }
+  /* goods wagons standing on the town's sidings, clear of roads, bridges and the middle of the hexes where vehicles stop */
+  if (MAPJ.yards && MAPJ.rail.length) {
+    const parts = [], K = (g, c) => { g = g.index ? g.toNonIndexed() : g; if (g.attributes.uv) g.deleteAttribute('uv'); const n = g.attributes.position.count, a = new Float32Array(n * 3), q = lin(c); for (let i = 0; i < n; i++) { a[i * 3] = q.r; a[i * 3 + 1] = q.g; a[i * 3 + 2] = q.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(g); };
+    const T = MAPJ.towns[0]; let count = 0;
+    for (const l of MAPJ.rail) { let next = 0, s = 0; for (let i = 0; i + 1 < l.length; i++) { const [ax, az] = l[i], [bx, bz] = l[i + 1], L = Math.hypot(bx - ax, bz - az) || 1e-6, ux = (bx - ax) / L, uz = (bz - az) / L;
+      while (next <= s + L) { const t = (next - s) / L, x = mix(ax, bx, t), z = mix(az, bz, t), near = Math.hypot(x - T.x, z - T.z); next += 1.24; const hr = Math.round(z / 8.660254), hz = hr * 8.660254, odd = (hr & 1) * 5, hx = Math.round((x - odd) / 10) * 10 + odd;
+        if (count > 40 || near > 75 || roadDistAt(x, z) < 0.95 || nearBridge(x, z, 2) || riverDist(x, z) < 1.5 || nStr.dist(x, z) < 1 || Math.hypot(hx - x, hz - z) < 2.4 || hash2(Math.floor(near / 9), Math.round(l.length)) < 0.35) continue; count++;
+        const yaw = -Math.atan2(uz, ux), y = height(x, z) + 0.05, kind = hash2(count, 7), tilt = Math.atan2(height(x + ux * 0.5, z + uz * 0.5) - height(x - ux * 0.5, z - uz * 0.5), 1), P = (g, c) => { g.rotateZ(tilt); g.rotateY(yaw); g.translate(x, y, z); K(g, c); }, B = (w, hh, d, px, py, pz, c) => { const g = new THREE.BoxGeometry(w, hh, d); g.translate(px, py, pz); P(g, c); };
+        B(1.1, 0.04, 0.2, 0, 0.12, 0, 0x2f2c29); for (const e of [-0.36, 0.36]) for (const q of [-0.075, 0.075]) { const g = new THREE.CylinderGeometry(0.045, 0.045, 0.02, 8); g.rotateX(Math.PI / 2); g.translate(e, 0.05, q); P(g, 0x26231f); }
+        if (kind < 0.5) { B(1.02, 0.2, 0.23, 0, 0.24, 0, [0x6e4030, 0x7a4a36, 0x5f3a2e][count % 3]); B(0.22, 0.17, 0.236, 0, 0.23, 0, 0x57352a); const g = new THREE.CylinderGeometry(0.15, 0.15, 1.04, 10, 1, false, 0, Math.PI); g.rotateZ(Math.PI / 2); g.scale(1, 0.4, 0.82); g.translate(0, 0.335, 0); P(g, 0x8b8a84); }
+        else if (kind < 0.75) { const g = new THREE.CylinderGeometry(0.11, 0.11, 0.94, 12); g.rotateZ(Math.PI / 2); g.translate(0, 0.25, 0); P(g, 0x8d9290); B(0.08, 0.05, 0.08, 0, 0.375, 0, 0x5c5f5d); }
+        else { for (const q of [-0.105, 0.105]) B(1.02, 0.14, 0.02, 0, 0.21, q, 0x67564a); for (const q of [-0.5, 0.5]) B(0.02, 0.14, 0.21, q, 0.21, 0, 0x67564a); B(0.98, 0.09, 0.19, 0, 0.21, 0, 0x3a3532); } }
+      s += L; } }
+    if (parts.length) { const m = new THREE.Mesh(merge(parts), stone), c = new Float32Array(m.geometry.attributes.position.count * 3); let o = 0; for (const q of parts) { c.set(q.attributes.color.array, o); o += q.attributes.color.array.length; } m.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); m.castShadow = m.receiveShadow = true; scene.add(m); window.__wagons = parts.filter((_, i) => i % 9 === 0).map((g) => [g.attributes.position.getX(0).toFixed(0), g.attributes.position.getZ(0).toFixed(0)].join()); }
+  }
+  // the airfield: asphalt with painted markings, the apron, a small tower, two hangars and a windsock
+  const PLANES = [];
+  for (const l of RUNWAY) {
+    const planes = [], parts = [], col = (g, c) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, a = new Float32Array(n * 3), q = lin(c); for (let i = 0; i < n; i++) { a[i * 3] = q.r; a[i * 3 + 1] = q.g; a[i * 3 + 2] = q.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.computeVertexNormals(); parts.push(g); };
+    const A = l[0], Z = l[l.length - 1], len = Math.hypot(Z[0] - A[0], Z[1] - A[1]), ux = (Z[0] - A[0]) / len, uz = (Z[1] - A[1]) / len, at = (s, o) => [A[0] + ux * s - uz * o, A[1] + uz * s + ux * o];
+    const flat = (s0, s1, o0, o1, up, c, st = 2) => { const v = [], n = Math.max(1, Math.ceil((s1 - s0) / st)); for (let i = 0; i < n; i++) { const q = [[i, o0], [i, o1], [i + 1, o1], [i, o0], [i + 1, o1], [i + 1, o0]]; for (const [k, o] of q) { const [x, z] = at(s0 + (s1 - s0) * k / n, o); v.push(x, height(x, z) + up, z); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3)); col(g, c); };
+    const W = 1.5; { for (let s = 0, k = 0; s < len; k++) { const e = Math.min(len, s + 5 + (k * 7) % 5), c = [0x645f50, 0x5c584b, 0x696453, 0x605b4d][(k * 3) % 4]; flat(s, e, -W, 0, 0.07, c); flat(s, e, 0, W, 0.07, [0x615c4e, 0x676252, 0x5c5749][k % 3]); s = e; }      // laid in lanes and lengths, patched over the years
+      for (const [a, d] of [[4, 1], [len - 4, -1]]) for (let k = 0; k < 14; k++) { const q = a + d * (1 + (k * 5) % 9), o = ((k * 11) % 9 - 4) * 0.1, l = 1.5 + (k % 4) * 0.6; flat(Math.min(q, q + d * l), Math.max(q, q + d * l), o, o + 0.07, 0.078, 0x46443f); }      // tyre rubber where they touch down
+      const SEG = { 0: 'abcdef', 7: 'abc', 9: 'abcdfg', 2: 'abdeg' }, num = (s0, d, txt) => [...txt].forEach((ch, i) => { const ox = (i - 0.5) * 0.62, bar = (u0, u1, v0, v1) => { const a = s0 + d * v0, b = s0 + d * v1, p = d * (ox + u0), q = d * (ox + u1); flat(Math.min(a, b), Math.max(a, b), Math.min(p, q), Math.max(p, q), 0.088, 0xdedbd0, 1); }, h = 0.21, t = 0.09, S = SEG[ch] || '';
+        if (S.includes('a')) bar(-h, h, 1.2 - t, 1.2); if (S.includes('d')) bar(-h, h, 0, t); if (S.includes('g')) bar(-h, h, 0.6 - t / 2, 0.6 + t / 2); if (S.includes('b')) bar(h - t, h, 0.6, 1.2); if (S.includes('c')) bar(h - t, h, 0, 0.6); if (S.includes('e')) bar(-h, -h + t, 0, 0.6); if (S.includes('f')) bar(-h, -h + t, 0.6, 1.2); });
+      const west = ux > 0; num(3.8, 1, west ? '09' : '27'); num(len - 3.8, -1, west ? '27' : '09'); }      // runway numbers, read by the pilot coming in
+    flat(0, len, -W, -W + 0.07, 0.085, 0xdedbd0); flat(0, len, W - 0.07, W, 0.085, 0xdedbd0);
+    for (let s = 6; s < len - 6; s += 4.6) flat(s, s + 2.4, -0.05, 0.05, 0.085, 0xdedbd0);
+    for (const e of [1, len - 3.2]) for (let k = 0; k < 6; k++) flat(e, e + 2.2, -1.2 + k * 0.42, -1.0 + k * 0.42, 0.085, 0xdedbd0);
+    for (let s = 0; s <= len; s += 4.8) for (const o of [-W - 0.25, W + 0.25]) { const [x, z] = at(s, o), q = new THREE.BoxGeometry(0.04, 0.09, 0.04); q.translate(x, height(x, z) + 0.045, z); col(q, 0xf3efdf); }      // edge lights
+    for (const T of MAPJ.taxi || []) for (let i = 0; i + 1 < T.length; i++) { if ((MAPJ.apron || []).some((P) => inPoly(P, (T[i][0] + T[i + 1][0]) / 2, (T[i][1] + T[i + 1][1]) / 2))) continue; const [ax, az] = T[i], [bx, bz] = T[i + 1], L = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / L * 0.55, nz = (bx - ax) / L * 0.55, ex = (bx - ax) / L * 0.2, ez = (bz - az) / L * 0.2, c = [[ax - ex + nx, az - ez + nz], [bx + ex + nx, bz + ez + nz], [bx + ex - nx, bz + ez - nz], [ax - ex - nx, az - ez - nz]], v = []; for (const k of [0, 1, 2, 0, 2, 3]) v.push(c[k][0], height(c[k][0], c[k][1]) + 0.065, c[k][1]); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3)); col(g, 0x646154); }
+    { const [x, z] = at(len - 14, 4.4), y = height(x, z), pole = new THREE.CylinderGeometry(0.03, 0.04, 1.1, 6), sock = new THREE.ConeGeometry(0.14, 0.75, 8, 1, true); pole.translate(x, y + 0.55, z); col(pole, 0xe8e4d8); sock.rotateZ(-Math.PI / 2 - 0.25); sock.translate(x + 0.4, y + 1.0, z); col(sock, 0xe0632a); }      // windsock
+    for (const P of MAPJ.apron || []) { const xs = P.map((p) => p[0]), zs = P.map((p) => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;      // three parked light aircraft
+      let n = 0; for (let k = 0; k < 60 && n < 3; k++) { const x = cx + ((k * 7) % 11 - 5) * 1.6, z = cz + ((k * 5) % 9 - 4) * 1.9; if (!inPoly(P, x, z) || nearLot(x, z, 1.2) || (n && [...Array(n)].some((_, i) => Math.hypot(x - PLANES[i][0], z - PLANES[i][1]) < 2.4))) continue; PLANES[n++] = [x, z]; const y = height(x, z) + 0.09, yaw = 0.6 + n * 0.25, red = n === 2 ? 0x2f5f9e : 0xb63a2c;
+        const put = (g, c) => { g.rotateY(yaw); g.translate(x, y, z); col(g, c); planes.push(parts.pop()); };
+        const loft = (R, c, n = 8, wing) => { const v = [], pt = ([px, py, h, w], i) => { const t = (i + 0.5) / n * Math.PI * 2, q = Math.cos(t), r = Math.sin(t); return wing ? [px + q * h, py + r * w * 0.5, 0] : [px, py + r * h, q * w]; };      // a skin stretched over cross-sections: body (x, y, half height, half width) or wing (chord, thickness, at z)
+          for (let k = 0; k + 1 < R.length; k++) for (let i = 0; i < n; i++) { const p = [pt(R[k], i), pt(R[k], i + 1), pt(R[k + 1], i + 1), pt(R[k + 1], i)]; if (wing) { p[0][2] = p[1][2] = R[k][4]; p[2][2] = p[3][2] = R[k + 1][4]; } for (const j of wing ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) v.push(...p[j]); }
+          for (const [K, o] of [[R[0], 1], [R[R.length - 1], 0]]) for (let i = 1; i + 1 < n; i++) { const p = [pt(K, 0), pt(K, i), pt(K, i + 1)]; if (wing) for (const q of p) q[2] = K[4]; for (const j of (o ? !wing : !!wing) ? [0, 1, 2] : [0, 2, 1]) v.push(...p[j]); }
+          const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3)); put(g, c); };
+        const box = (w, h, d, px, py, pz, c, tilt = 0) => { const g = new THREE.BoxGeometry(w, h, d); if (tilt) g.rotateX(tilt); g.translate(px, py, pz); put(g, c); }, white = 0xeeece4;
+        loft([[-0.52, 0.27, 0.02, 0.012], [-0.3, 0.245, 0.045, 0.03], [-0.08, 0.22, 0.075, 0.062], [0.14, 0.215, 0.08, 0.066], [0.33, 0.21, 0.062, 0.056], [0.4, 0.205, 0.035, 0.034]], white); loft([[-0.515, 0.262, 0.012, 0.0135], [-0.3, 0.232, 0.013, 0.033], [-0.08, 0.205, 0.013, 0.066], [0.14, 0.2, 0.013, 0.07], [0.34, 0.2, 0.013, 0.058]], red);
+        loft([[-0.12, 0.27, 0.025, 0.03], [-0.03, 0.315, 0.04, 0.056], [0.1, 0.315, 0.04, 0.056], [0.19, 0.275, 0.02, 0.05]], 0x2d3b42);      // cabin glass under the high wing
+        loft([[0.05, 0.372, 0.07, 0.016, -0.68], [0.05, 0.36, 0.1, 0.026, -0.3], [0.05, 0.36, 0.1, 0.026, 0.3], [0.05, 0.372, 0.07, 0.016, 0.68]], white, 8, 1); for (const e of [-1, 1]) loft([[0.05, 0.372, 0.071, 0.02, e * 0.64 - 0.045], [0.05, 0.372, 0.071, 0.02, e * 0.64 + 0.045]], red, 8, 1);
+        loft([[-0.47, 0.285, 0.045, 0.012, -0.22], [-0.45, 0.285, 0.065, 0.016, 0], [-0.47, 0.285, 0.045, 0.012, 0.22]], white, 8, 1);
+        { const g = new THREE.ExtrudeGeometry(new THREE.Shape([[-0.36, 0.27], [-0.47, 0.46], [-0.54, 0.46], [-0.52, 0.27]].map(([a, b]) => new THREE.Vector2(a, b))), { depth: 0.014, bevelEnabled: false }); g.translate(0, 0, -0.007); put(g, red); }
+        for (const e of [-1, 1]) { box(0.02, 0.24, 0.012, 0.06, 0.265, e * 0.19, white, e * 1.02); box(0.025, 0.012, 0.13, 0.0, 0.115, e * 0.1, 0xd6d2c6, e * 0.55); const t = new THREE.CylinderGeometry(0.038, 0.038, 0.025, 10); t.rotateX(Math.PI / 2); t.translate(0, 0.038, e * 0.165); put(t, 0x26262a); }
+        { const t = new THREE.CylinderGeometry(0.032, 0.032, 0.022, 10); t.rotateX(Math.PI / 2); t.translate(0.3, 0.032, 0); put(t, 0x26262a); } box(0.015, 0.13, 0.015, 0.3, 0.1, 0, 0x8a8a88); box(0.01, 0.26, 0.022, 0.415, 0.205, 0, 0x2c2c2a, 0.5); box(0.03, 0.03, 0.03, 0.42, 0.205, 0, red); } }
+    for (const P of MAPJ.apron || []) { const g0 = new THREE.ShapeGeometry(new THREE.Shape(P.map((p) => new THREE.Vector2(p[0], -p[1])))); g0.rotateX(-Math.PI / 2); const p = g0.attributes.position; let top = -99; for (let i = 0; i < p.count; i++) top = Math.max(top, height(p.getX(i), p.getZ(i))); for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i)) + 0.09); col(g0.index ? g0.toNonIndexed() : g0, 0x6e6b5c); }
+    const m = new THREE.Mesh(merge(parts), stone); { const c = new Float32Array(m.geometry.attributes.position.count * 3); let o = 0; for (const q of parts) { c.set(q.attributes.color.array, o); o += q.attributes.color.array.length; } m.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
+    m.receiveShadow = true; scene.add(m);
+    if (planes.length) { const pm = new THREE.Mesh(merge(planes), stone), c = new Float32Array(pm.geometry.attributes.position.count * 3); let o = 0; for (const q of planes) { c.set(q.attributes.color.array, o); o += q.attributes.color.array.length; } pm.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); pm.castShadow = pm.receiveShadow = true; scene.add(pm); }
   }
   for (const s of MAPJ.signs || []) { const sg = NEON_SCENE.buildRoadSign(ctx, { text: s.text, kind: 'dir' }); sg.position.set(s.x, height(s.x, s.z), s.z); sg.rotation.y = Math.PI / 2; scene.add(sg); }
 }

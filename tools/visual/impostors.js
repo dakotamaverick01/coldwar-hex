@@ -9,11 +9,10 @@ const IMP_EL = [10, 38, 66], IMP_T = 256;
   const rtCol = new THREE.WebGLRenderTarget(W, H, opt), rtNor = new THREE.WebGLRenderTarget(W, H, opt);
   const bakeMat = (bark) => new THREE.ShaderMaterial({ side: THREE.DoubleSide,
     uniforms: { tMap: { value: bark ? barkTex : leafTex }, uN: { value: 0 }, uR: { value: 1 }, uTop: { value: 1 } },
-    vertexShader: 'varying vec2 vU; varying vec3 vN, vP; void main(){ vU = uv; vP = position; vN = normalize(mat3(viewMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform sampler2D tMap; uniform float uN, uR, uTop; varying vec2 vU; varying vec3 vN, vP;
-      void main(){ vec4 t = texture2D(tMap, vU); ${bark ? 't.rgb *= 0.28;' : 'if (t.a < 0.42) discard;'}
-        float ao = (0.42 + 0.58 * smoothstep(0.05, 0.75, length(vP.xz) / uR)) * mix(0.62, 1.12, clamp(vP.y / uTop, 0.0, 1.0));
-        gl_FragColor = uN > 0.5 ? vec4(normalize(vN) * 0.5 + 0.5, 1.0) : vec4(sqrt(clamp(t.rgb * ao, 0.0, 1.0)), 1.0); }` });
+    vertexShader: 'attribute vec3 color; varying float vS; varying vec2 vU; varying vec3 vN, vP; void main(){ vU = uv; vS = color.r; vP = position; vN = normalize(mat3(viewMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D tMap; uniform float uN, uR, uTop; varying float vS; varying vec2 vU; varying vec3 vN, vP;
+      void main(){ vec4 t = texture2D(tMap, vU); ${bark ? 't.rgb *= vS * vec3(0.24, 0.20, 0.17);' : 'if (t.a < 0.33) discard; t.rgb *= vS;'}
+        gl_FragColor = uN > 0.5 ? vec4(normalize(vN) * 0.5 + 0.5, 1.0) : vec4(sqrt(clamp(t.rgb, 0.0, 1.0)), 1.0); }` });
   const mL = bakeMat(false), mB = bakeMat(true), sc = new THREE.Scene(), oc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20);
   const keepC = renderer.getClearColor(new THREE.Color()).clone(), keepA = renderer.getClearAlpha(), keepAuto = renderer.autoClear;
   for (const v of vars) {
@@ -40,14 +39,15 @@ const IMP_EL = [10, 38, 66], IMP_T = 256;
     { mat3 im3 = mat3(instanceMatrix); vec3 ctr = (instanceMatrix * vec4(0.0, aImp.z, 0.0, 1.0)).xyz;
       float sx = length(im3[0]), sy = length(im3[1]), fl = im3[0].x < 0.0 ? -1.0 : 1.0;
       vec3 vd = ${dir}; vec3 rt = normalize(cross(vec3(0.0, 1.0, 0.0), vd)), up = cross(vd, rt);
-      vec3 off = rt * position.x * aImp.y * sx + up * position.y * aImp.y * mix(sy, sx, vd.y * vd.y) ${push};
-      transformed = inverse(im3) * (ctr + off - instanceMatrix[3].xyz);
+      float wr = fract(aImp.x) * 1.0204; vec3 off = rt * position.x * wr * aImp.y * sx + up * position.y * aImp.y * mix(sy, sx, vd.y * vd.y) ${push};
+      vec3 lp = ctr + off - instanceMatrix[3].xyz; transformed = vec3(dot(im3[0], lp) / dot(im3[0], im3[0]), dot(im3[1], lp) / dot(im3[1], im3[1]), dot(im3[2], lp) / dot(im3[2], im3[2]));      // the inverse of turn and scale, without a full matrix inverse
       float t = clamp((degrees(asin(clamp(vd.y, -1.0, 1.0))) - ${f1(IMP_EL[0])}) / 28.0, 0.0, 1.999);
-      vIT = vec2(floor(t), smoothstep(0.25, 0.75, fract(t))); vIU = vec3((position.xy * vec2(fl, 1.0)) * 0.5 + 0.5, aImp.x); vIR = rt * fl; vID = vd; }`;
+      vIT = vec2(floor(t), smoothstep(0.40, 0.60, fract(t))); vIU = vec3((position.xy * vec2(fl * wr, 1.0)) * 0.5 + 0.5, floor(aImp.x)); vIR = rt * fl; vID = vd; }`;
   const FRAG_HEAD = `#include <common>
     varying vec3 vIU; varying vec3 vIR, vID; varying vec2 vIT; uniform sampler2D uImpC, uImpN;
     vec4 impTex(sampler2D s){ vec2 g = vec2(${f1(NV)}, ${f1(IMP_EL.length)}), q = clamp(vIU.xy, 0.012, 0.988) + vec2(vIU.z, vIT.x);
       vec2 dx = dFdx(vIU.xy) / g, dy = dFdy(vIU.xy) / g;
+      if (vIT.y < 0.01) return textureGrad(s, q / g, dx, dy); if (vIT.y > 0.99) return textureGrad(s, (q + vec2(0.0, 1.0)) / g, dx, dy);
       return mix(textureGrad(s, q / g, dx, dy), textureGrad(s, (q + vec2(0.0, 1.0)) / g, dx, dy), vIT.y); }
     float impA(float a){ float px = max(length(dFdx(vIU.xy)), length(dFdy(vIU.xy))) * ${f1(IMP_T)}; return a * (1.0 + 0.22 * max(0.0, log2(max(px, 1.0)))); }`;
   const impMat = (() => {
@@ -58,18 +58,19 @@ const IMP_EL = [10, 38, 66], IMP_T = 256;
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', FRAG_HEAD)
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec4 ic = impTex(uImpC); float ia = impA(ic.a); if (ia < 0.30) discard;
-          vec3 irgb = ic.rgb / max(ic.a, 0.05); diffuseColor.rgb *= irgb * irgb * (vIU.z < 2.5 ? 2.3 : 1.5);
+          vec3 irgb = ic.rgb / max(ic.a, 0.05); diffuseColor.rgb *= irgb * irgb;
           diffuseColor.a = clamp((ia - 0.48) / max(fwidth(ia), 0.02) + 0.5, 0.0, 1.0);`)
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
           { vec4 nt = impTex(uImpN); vec3 nn = nt.rgb / max(nt.a, 0.05) * 2.0 - 1.0; vec3 iu = cross(vID, vIR * (dot(cross(vec3(0.0,1.0,0.0), vID), vIR) < 0.0 ? -1.0 : 1.0));
             normal = normalize((viewMatrix * vec4(vIR * nn.x + iu * nn.y + vID * nn.z, 0.0)).xyz); }`);
     };
+    m.shadowSide = THREE.DoubleSide;      // the card faces the sun: without this the engine draws only its back, and no tree casts a shadow
     return addFade(m, true);
   })();
   const impDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   impDepth.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_HEAD).replace('#include <begin_vertex>', VERT('uSunDir', '- vd * aImp.y * sx * 0.75'));
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_HEAD).replace('#include <begin_vertex>', VERT('uSunDir', '- vd * aImp.y * sx * 0.75 * smoothstep(-0.9, 0.1, position.y)'));
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', FRAG_HEAD).replace('#include <map_fragment>', 'if (impA(impTex(uImpC).a) < 0.42) discard;');
   };
   const byMesh = new Map();
@@ -77,7 +78,8 @@ const IMP_EL = [10, 38, 66], IMP_T = 256;
   const quadG = new THREE.PlaneGeometry(2, 2);
   for (const [im, refs] of byMesh) {
     const g = quadG.clone(), a = new Float32Array(im.count * 3);
-    for (const r of refs) { const k = (r.kind === 'broad' ? detailSets.spruce.length : 0) + r.v, v = vars[k]; a[r.i * 3] = k; a[r.i * 3 + 1] = v.half; a[r.i * 3 + 2] = v.cy; }
+    for (const r of refs) { const k = (r.kind === 'broad' ? detailSets.spruce.length : 0) + r.v, v = vars[k]; a[r.i * 3] = k + Math.min(0.98, v.r / v.half * 1.06 * 0.98);      // which photo, and how much of its width the tree fills: spruces are slim, so their cards are too
+      a[r.i * 3 + 1] = v.half; a[r.i * 3 + 2] = v.cy; }
     g.setAttribute('aImp', new THREE.InstancedBufferAttribute(a, 3)); g.setAttribute('aFade', im.geometry.attributes.aFade);
     im.geometry = g; im.material = impMat; im.customDepthMaterial = impDepth;
   }

@@ -36,7 +36,7 @@ const terrain = (() => {
     c.copy(COL.meadow).lerp(COL.ridge, smooth(RIDGE[0], RIDGE[1], h - F));
     // field patchwork on the flat valley floor
     const lotA = lotAmount(x, z);
-    const fieldZone = (1 - lotA) * smooth(2.2, 3.2, d) * (1 - smooth(0.11, 0.2, slope)) * (1 - smooth(0.25, 0.5, fa)) * smooth(0.7, 1.1, townN(x, z)) * (PONDS.length && pondAt(x, z, 1) || marshAt(x, z) ? 0 : 1) * (1 - smooth(180, 200, Math.max(Math.abs(x), Math.abs(z))));
+    const fieldZone = (airfield(x, z) ? 0 : 1) * (1 - lotA) * smooth(2.2, 3.2, d) * (1 - smooth(0.11, 0.2, slope)) * (1 - smooth(0.25, 0.5, fa)) * smooth(0.7, 1.1, townN(x, z)) * (PONDS.length && pondAt(x, z, 1) || marshAt(x, z) ? 0 : 1) * (1 - smooth(180, 200, Math.max(Math.abs(x), Math.abs(z))));
     wet[k] = 0;
     if (fieldZone > 0) wet[k] = 0.3 * fieldZone;          // field colours are drawn per pixel in the ground shader
     wet[k] = Math.max(wet[k], 1 - smooth(0.8, 2.2, d));
@@ -141,11 +141,11 @@ scene.add(river);
    ============================================================ */
 const treeSpots = { spruce: [], broad: [] }, alleySpots = [];
 {
-  const X0 = -190, X1 = 190, Z0 = -210, Z1 = 210, step = 0.98;
+  const X0 = -190, X1 = 190, Z0 = -210, Z1 = 210, step = 1.2;
   for (let z = Z0; z < Z1; z += step) for (let x = X0; x < X1; x += step) {
     const jx = x + (rand() - 0.5) * step * 0.95, jz = z + (rand() - 0.5) * step * 0.95;
     const f = forestAmount(jx, jz);
-    if (rand() > f * (REAL ? Math.abs(jx) > 168 || Math.abs(jz) > 185 ? 0.34 : 0.78 : 0.95) || nearLot(jx, jz, 0.25) || MAPJ.fords.some((q) => Math.hypot(q.x - jx, q.z - jz) < 8.5)) continue;
+    if (rand() > smooth(0.07, 0.36, f) * (Math.abs(jx) > 168 || Math.abs(jz) > 185 ? 0.55 : 0.95) || nearLot(jx, jz, 0.25) || MAPJ.fords.some((q) => Math.hypot(q.x - jx, q.z - jz) < 8.5)) continue;
     const h = height(jx, jz);
     const lowness = 1 - smooth(1.5, 7.0, h - waterY(jx, jz));
     const broad = rand() < 0.06 + 0.2 * lowness;
@@ -156,8 +156,8 @@ const treeSpots = { spruce: [], broad: [] }, alleySpots = [];
   for (const l of lots) {
     if (l.kind !== 'farm') continue;
     const sn = Math.sin(l.yaw), cs = Math.cos(l.yaw);
-    for (let k = 0; k < 5; k++) {
-      const lx = (rand() - 0.5) * 2.2, lz = -1.35 - rand() * 1.1;     // units, behind the yard
+    for (let k = 0; k < 4; k++) {
+      const lx = (rand() - 0.5) * 2.4, lz = -1.6 - rand() * 1.1;     // units, behind the yard
       const x = l.x + lx * cs + lz * sn, z = l.z - lx * sn + lz * cs;
       if (nearLot(x, z, 0.1) || roadDistAt(x, z) < 0.5 || riverDist(x, z) < 1.6) continue;
       treeSpots.broad.push([x, height(x, z), z]);
@@ -167,9 +167,14 @@ const treeSpots = { spruce: [], broad: [] }, alleySpots = [];
   for (let i = 0; i < 1100; i++) {
     const k = Math.floor(rand() * nRiv.X.length), r = rand(), a = rand() * 6.283, q = r < 0.5 ? RHALF + 0.6 + rand() * 1.4 : rand() * (REAL ? 60 : 18), x = nRiv.X[k] + Math.cos(a) * q, z = nRiv.Z[k] + Math.sin(a) * q;
     if (riverDist(x, z) < 1.4 || roadDistAt(x, z) < 0.5 || townN(x, z) < 0.43 || nearBridge(x, z, 3)) continue;
-    if (forestAmount(x, z) > 0.4 || nearLot(x, z, 0.3)) continue;
+    if (forestAmount(x, z) > 0.4 || nearLot(x, z, 0.3) || Math.hypot(x - VIL.x, z - VIL.z) < VIL.r * 0.9) continue;
     treeSpots.broad.push([x, height(x, z), z]);
   }
+}
+if (REAL) {      // trees on real maps: none in ponds, by the border wall, on the tracks or right at a town bridge; between houses a few garden trees instead of tall spruces
+  const pick = (x, z, n) => hash2(Math.round(x * 13) + n, Math.round(z * 13)), open = ([x, , z]) => !(PONDS.length && pondAt(x, z, 0.4)) && borderDist(x, z) > 2.4 && !(MAPJ.yards && (railDist(x, z) < 1.1 || nearBridge(x, z, 4)));
+  for (const k in treeSpots) treeSpots[k] = treeSpots[k].filter(open);
+  if (MAPJ.yards) { const keep = []; for (const s of treeSpots.spruce) { const n = builtUp(s[0], s[2]); if (n < 3) keep.push(s); else if (pick(s[0], s[2], 1) < (n < 6 ? 0.30 : 0.16)) treeSpots.broad.push(s); } treeSpots.spruce = keep; }
 }
 /* Screen-door fade: a material drops pixels in a fine dither pattern, so two versions of a tree can
    cross-fade without sorting transparent objects. inv = true draws the complementary pixels. */

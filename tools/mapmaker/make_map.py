@@ -3,7 +3,7 @@ Usage: python3 tools/mapmaker/make_map.py <map id> <folder with the raw data>
 Raw data (not in the repo): parquet files from fetch_overture.py (Overture Maps), wc.npy (ESA WorldCover woods), N50E011.hgt / N50E012.hgt (AWS Terrain Tiles).
 World units: 1 unit = 12.5 m, +x = east, +z = south, north (-z) is the enemy side. The settings for each map are in MAPS below."""
 import sys, json, math, numpy as np, pyarrow.parquet as pq, shapely
-from shapely.ops import linemerge, unary_union
+from shapely.ops import linemerge, unary_union, substring
 from shapely.geometry import LineString, Point, Polygon, box
 from scipy.ndimage import map_coordinates, gaussian_filter, gaussian_filter1d
 MAPS = {
@@ -13,6 +13,19 @@ MAPS = {
     cut_river_roads=True, autobahn_bridge=dict(len=254 / 12.5, width=1.9, spans=8), border=True,
     # shallow places a tank can wade: at Sparnberg, and in the bend to the east (our choice for the game, not surveyed in 1985)
     fords=[dict(x=-42, z=25), dict(x=118, z=-1)]),
+  # 1985: the B2 crossing at Toepen/Juchhoeh had been closed since 19 Dec 1966; a 700 m concrete wall (1966) split Moedlareuth along the Tannbach
+  'moedlareuth': dict(name='Mödlareuth, the divided village', lon=11.8830, yards=True, lat=50.4184, vex=1.4, river_half=1.0, towns=['Mödlareuth', 'Töpen', 'Gebersreuth', 'Königshof', 'Untertiefendorf', 'Obertiefendorf', 'Dobareuth', 'Straßenreuth', 'Juchhöh', 'Hohendorf'],
+    border=True, fence_gap=3.2, wall=(11.8830, 50.4150, 700)),
+  # 1985: the Untreusee dam was finished in 1981, so the lake is right; the western bypass (approved 2014) is left out
+  'oberkotzau': dict(name='Oberkotzau, the railway town', lon=11.9331, yards=True, lat=50.2632, vex=1.4, river_half=1.05, towns=['Oberkotzau', 'Fattigau', 'Döhlau', 'Haideck', 'Autengrün', 'Pfaffengrün'],
+    river_names=['Saale'], road_bridges=True, min_lot=65),
+  # 1985: airfield open since 1968 (720 m of asphalt, lengthened later; the length in 1985 is not known to us, today's 1,480 m is drawn)
+  'pirk': dict(name='Pirk, the Hof airfield', lon=11.8564, yards=True, lat=50.2880, vex=1.4, river_half=1.0, towns=['Pirk', 'Konradsreuth', 'Brand', 'Föhrenreuth', 'Wölbattendorf', 'Osseck', 'Martinsreuth'], runway=True, min_lot=65),
+  # a small board (25 rows): the Bundeswehr listening tower on the Grosser Kornberg, in service 1976 to 1994 (en.wikipedia.org, Grosser Kornberg)
+  'kornberg': dict(name='Großer Kornberg, the listening post', lon=12.0275, lat=50.1802, yards=True, vex=1.4, river_half=1.0, towns=['Schönwald', 'Niederlamitz', 'Spielberg', 'Vorsuchhütte'], board=(105, 122), mast=(12.0212, 50.1831), clear=(12.0212, 50.1831, 8),
+    open_land=True, felled=[(8, 22, 11), (-22, 50, 10), (46, 34, 12), (-62, 22, 10), (34, -62, 12), (-24, -78, 11), (70, 84, 14), (12, 92, 12), (-70, 82, 10), (76, -20, 10), (-84, -50, 11)]),      # the felled patches are ours, to open the forest up for the game
+  # a big board (49 rows): the Berlin autobahn passes the town on the west side
+  'muenchberg': dict(name='Münchberg, town on the autobahn', lon=11.7860, lat=50.1965, yards=True, vex=1.4, river_half=1.0, towns=['Münchberg', 'Straas', 'Poppenreuth', 'Mechlenreuth', 'Schlegel', 'Laubersreuth', 'Meierhof', 'Markersreuth', 'Weißdorf', 'Seulbitz', 'Sauerhof', 'Ahornis', 'Schödlas', 'Biengarten'], board=(190, 209), min_lot=75),
 }
 mid, raw = sys.argv[1], sys.argv[2].rstrip('/') + '/'; M = MAPS[mid]
 MPU, HX, HZ = 12.5, 215, 235
@@ -47,7 +60,7 @@ hm = elev(GX.ravel(), GZ.ravel()).reshape(n, n); base = float(np.floor(hm.min())
 np.round((hm - base) * 10).astype('<u2').tofile(f'data/maps/{mid}_h.bin')
 
 # ---- water ----
-wat = load('water'); rivers = merge([l for r in wat if r['class'] == 'river' for l in lines(r['g'])])
+wat = load('water'); rivers = merge([l for r in wat if r['class'] == 'river' and (not M.get('river_names') or (r['names'] or {}).get('primary') in M['river_names']) for l in lines(r['g'])])
 rivers = [l for l in rivers if l.length > 60]
 def profile(l, step):      # points [x, z, metres]: the water falls steadily downstream
     P = even(l, step); x = np.array([p.x for p in P]); z = np.array([p.y for p in P]); d = np.linspace(-3, 3, 7)
@@ -58,7 +71,7 @@ def profile(l, step):      # points [x, z, metres]: the water falls steadily dow
 RIV = [profile(l, 1.0) for l in rivers]
 refM = float(np.median(np.concatenate([e for _, _, e in RIV]))) if RIV else float(np.median(hm)); Y = lambda m: (m - refM) / MPU * M['vex']
 river_geo = unary_union(rivers) if rivers else Point(9999, 9999)
-streams = [l for l in merge([l for r in wat if r['class'] == 'stream' for l in lines(r['g'])]) if l.length > 28]
+streams = [l for l in merge([l for r in wat if r['class'] == 'stream' or (r['class'] == 'river' and M.get('river_names') and (r['names'] or {}).get('primary') not in M['river_names']) for l in lines(r['g'])]) if l.length > 28]
 ponds = [p.simplify(0.15) for r in wat if r['class'] in ('pond', 'water', 'reservoir', 'lake') for p in polys(r['g']) if p.area * MPU ** 2 > 1500 and p.distance(river_geo) > 1.5]
 
 # ---- roads, autobahn, railway ----
@@ -83,6 +96,12 @@ def nocross(ls):
 mainr = nocross(road_set(['trunk', 'primary', 'secondary', 'tertiary', 'unclassified'], lambda l: l.length > 6))
 side = nocross(road_set(['residential', 'living_street'], lambda l: l.length > 2)) + nocross(road_set(['track'], lambda l: l.length > 22))
 rail = [l for l in merge([l for r in seg if r['subtype'] == 'rail' for l in lines(r['g'])]) if l.length > 20]
+if M.get('road_bridges'):      # parallel tracks and sidings become one line, so the embankment is not drawn several times over
+    keep = []
+    for l in rail:
+        rest = l.difference(unary_union([k.buffer(2.6) for k in keep])) if keep else l
+        keep += [q for q in lines(rest) if q.length > 14]
+    rail = keep
 pts = lambda l, step=1.5: [[rnd(p.x), rnd(p.y)] for p in even(l.simplify(0.12), step)]
 
 # ---- bridges: the autobahn over the river ----
@@ -93,6 +112,25 @@ if auto and rivers and M.get('autobahn_bridge'):
     s = float(np.mean([auto[0].project(p) for p in X])); b = M['autobahn_bridge']; p0, p1 = (auto[0].interpolate(s + d * b['len'] / 2) for d in (-1, 1))
     bridges.append(dict(kind='autobahn', a=[rnd(p0.x), rnd(p0.y)], b=[rnd(p1.x), rnd(p1.y)], width=b['width'], spans=b['spans']))
     s0, s1 = s - b['len'] / 2, s + b['len'] / 2
+rail_cuts = []
+if M.get('road_bridges'):      # an ordinary road or railway over the river: one straight bridge at each crossing, main roads first
+    used = []
+    def over(l, kind, width, reach):
+        x = l.intersection(river_geo)
+        for p in ([x] if x.geom_type == 'Point' else [q for q in getattr(x, 'geoms', []) if q.geom_type == 'Point']):
+            if any(p.distance(q) < reach for q in used) or abs(p.x) > 175 or abs(p.y) > 195: continue
+            s = l.project(p); h = M['river_half'] + 1.15; a, b = l.interpolate(max(0, s - h)), l.interpolate(min(l.length, s + h))
+            if a.distance(b) < 1.6 * h: continue
+            used.append(p); bridges.append(dict(kind=kind, a=[rnd(a.x), rnd(a.y)], b=[rnd(b.x), rnd(b.y)], width=width))
+    for l in mainr: over(l, 'stone', 0.9, 9)
+    for l in side: over(l, 'stone', 0.7, 9)
+    bridges.sort(key=lambda b: abs(b['a'][0]) + abs(b['a'][1])); used = []
+    for l in rail: over(l, 'rail', 0.8, 3)
+    cut = river_geo.buffer(M['river_half'] + 1.1)
+    bank = unary_union([LineString([b['a'], b['b']]).buffer(1.2) for b in bridges])
+    mainr = [q for l in mainr for q in lines(l.difference(cut.difference(bank))) if q.length > 3]; side = [q for l in side for q in lines(l.difference(cut.difference(bank))) if q.length > 3]
+    rail = [q for l in rail for q in lines(l.difference(cut)) if q.length > 6]
+    print('bridges', [(b['kind'], round(b['a'][0]), round(b['a'][1])) for b in bridges])
 def grade(l, br=None):     # a smooth roadbed: [x, z, y]
     P = even(l, 2.0); x = np.array([p.x for p in P]); z = np.array([p.y for p in P]); e = elev(x, z); d = np.linspace(0, l.length, len(P))
     if br:
@@ -103,21 +141,46 @@ railG = [grade(l) for l in rail]
 
 # ---- buildings: size and direction of every real one, big modern halls left out ----
 new_zone = unary_union([r['g'] for r in load('land_use') if r['class'] in ('industrial', 'commercial', 'retail')] or [Point(9999, 9999)]).buffer(0)
+field_zone = unary_union([r['g'] for r in load('infrastructure') if r['class'] == 'airport' and r['names']] or [Point(9999, 9999)]).buffer(1) if M.get('runway') else Point(9999, 9999)
 lots = []; auto_geo = unary_union(auto) if auto else Point(9999, 9999)
 for r in load('building'):
     for p in polys(r['g']):
         m2 = p.area * MPU ** 2
-        if m2 < 28: continue
+        if m2 < M.get('min_lot', 28) and (r['names'] or {}).get('primary') != 'Tower': continue
         q = p.minimum_rotated_rectangle; c = np.array(q.exterior.coords) if q.geom_type == 'Polygon' else None
         if c is None: continue
         e0, e1 = c[1] - c[0], c[2] - c[1]; l0, l1 = np.hypot(*e0) * MPU, np.hypot(*e1) * MPU
         L, B, d = (l0, l1, e0) if l0 >= l1 else (l1, l0, e1)
         cx, cz = q.centroid.x, q.centroid.y; pt = Point(cx, cz)
+        if field_zone.contains(pt):      # the airfield's own buildings
+            tower = (r['names'] or {}).get('primary') == 'Tower'
+            if tower or m2 > 200: lots.append([rnd(cx), rnd(cz), rnd(math.atan2(-d[1], d[0]), 3), rnd(L, 1), rnd(B, 1), 'tower' if tower else 'hangar'])
+            continue
         if pt.distance(auto_geo) < 2.6 or pt.distance(river_geo) < M['river_half'] + 0.8 or (m2 > 500 and new_zone.intersects(pt)) or m2 > 2500: continue
         kind = 'church' if r['class'] in ('church', 'chapel') and m2 > 90 else 'shed' if m2 < 65 else 'house' if m2 < 280 else 'barn'
         lots.append([rnd(cx), rnd(cz), rnd(math.atan2(-d[1], d[0]), 3), rnd(min(L, 60), 1), rnd(min(B, 22), 1), kind])
-lots = [l for l in lots if abs(l[0]) < 185 and abs(l[1]) < 205]      # nobody sees single houses further out
+BHX, BHZ = M.get('board', (160, 177)); lots = [l for l in lots if abs(l[0]) < max(185, BHX) and abs(l[1]) < max(205, BHZ)]      # nobody sees single houses further out
 print('buildings', len(lots), {k: sum(l[5] == k for l in lots) for k in ('church', 'house', 'barn', 'shed')})
+# dense towns: every built-up hex gets one open yard where a platoon can stand without parking inside a house (loses the fewest houses)
+yards = []
+if M.get('yards'):
+    HR = 3.2; A = np.array([[l[0], l[1], math.hypot(l[3], l[4]) / 2 / MPU, l[3] * l[4] / 100, l[5] == 'church'] for l in lots]); gone = np.zeros(len(lots), bool)
+    for r in range(-25, 26):
+        for c in range(-20, 21):
+            hx, hz = (c + (.5 if r % 2 else 0)) * 10, r * 8.660254
+            if abs(hx) >= BHX or abs(hz) >= BHZ: continue
+            near = np.hypot(A[:, 0] - hx, A[:, 1] - hz) < 12; inside = np.hypot(A[:, 0] - hx, A[:, 1] - hz) < 5.2
+            if A[inside & ~gone, 3].sum() < 3: continue
+            if M.get('runway') and field_zone.contains(Point(hx, hz)): continue
+            best = None
+            for ox in np.arange(-2.4, 2.5, .6):
+                for oz in np.arange(-2.4, 2.5, .6):
+                    if river_geo.distance(Point(hx + ox, hz + oz)) < M['river_half'] + 3.4: continue
+                    hit = near & ~gone & (np.hypot(A[:, 0] - hx - ox, A[:, 1] - hz - oz) < HR + A[:, 2]); cost = hit.sum() + 50 * A[hit, 4].sum() + .1 * math.hypot(ox, oz)
+                    if best is None or cost < best[0]: best = (cost, ox, oz, hit)
+            if best is None or best[0] > 40: continue
+            gone |= best[3]; yards.append([r, c, rnd(hx + best[1]), rnd(hz + best[2])])
+    print('yards', len(yards), 'houses given up', int(gone.sum()), 'of', len(lots)); lots = [l for l, g in zip(lots, gone) if not g]
 towns = []
 for r in load('division'):
     nm = r['names'] and r['names']['primary']
@@ -131,19 +194,41 @@ WC = np.load(raw + 'wc.npy'); fx, fz = np.meshgrid(-210 + np.arange(420) + .5, -
 tree = gaussian_filter((WC == 10).astype('f4'), 0.8); f = map_coordinates(tree, [(50.52 - la) * 12000 - .5, (lo - 11.5) * 12000 - .5], order=1).reshape(460, 420)
 
 # ---- the border: fence line a little way behind it on the East German side ----
-border = []
+border, wall = [], []
 if M.get('border'):
-    bl = merge([l for r in load('division_boundary') for l in lines(r['g'])]); b0 = bl[0].simplify(9)
+    # only the borders of Bavaria: the Thuringia-Saxony line (it reaches far north of here) was not a frontier
+    bl = merge([l for r in load('division_boundary') if r['subtype'] == 'region' and r['bbox']['ymax'] < 50.6 for l in lines(r['g'])]); gap = M.get('fence_gap', 9); b0 = bl[0].simplify(9 if gap > 5 else 2)
     c = list(b0.coords); b0 = b0 if c[0][0] < c[-1][0] else LineString(c[::-1])
-    cand = [lines(b0.offset_curve(d, join_style=2)) for d in (9, -9)]; north = min(cand, key=lambda ls: np.mean([l.centroid.y for l in ls]) if ls else 1e9)
-    fence = max(north, key=lambda l: l.length).simplify(6); border = [[rnd(a), rnd(b)] for a, b in fence.coords]
-    strip = fence.buffer(4.2); inside = shapely.contains_xy(strip, fx, fz); f[inside] = 0
+    cand = [lines(b0.offset_curve(d, join_style=2)) for d in (gap, -gap)]; north = min(cand, key=lambda ls: np.mean([l.centroid.y for l in ls]) if ls else 1e9)
+    fence = max(north, key=lambda l: l.length).simplify(6 if gap > 5 else 1); border = [[rnd(a), rnd(b)] for a, b in fence.coords]
+    if M.get('wall'):      # the concrete wall through the village, on the fence line
+        wx, wz = (M['wall'][0] - M['lon']) * mx / MPU, (M['lat'] - M['wall'][1]) * my / MPU; s = fence.project(Point(wx, wz)); h = M['wall'][2] / MPU / 2
+        wall = [[rnd(p.x), rnd(p.y)] for p in even(substring(fence, s - h, s + h), 2.0)]
+        far = [q.simplify(5) for q in lines(fence.difference(LineString(wall).buffer(.5)))]; far.sort(key=lambda q: q.centroid.x); fence = LineString(list(far[0].coords) + [tuple(p) for p in wall] + list(far[-1].coords)); border = [[rnd(a), rnd(b)] for a, b in fence.coords]
+        def shut(ls): return [q for l in ls for q in lines(l.difference(fence.buffer(1.0))) if q.length > 3]      # every road over the border ended at the fence
+        mainr, side = shut(mainr), shut(side)
+    strip = fence.buffer(4.2 if gap > 5 else 2.6); inside = shapely.contains_xy(strip, fx, fz); f[inside] = 0
     side_ = LineString([(a, b) for a, b in b0.coords])
+# ---- a clearing with a tall mast or tower on it ----
+if M.get('clear'):
+    a, b = (M['clear'][0] - M['lon']) * mx / MPU, (M['lat'] - M['clear'][1]) * my / MPU; d = np.hypot(fx - a, fz - b); f *= np.clip((d - M['clear'][2]) / 3, 0, 1).reshape(f.shape)
+if M.get('open_land'):      # ski slope and meadows are open
+    ol = unary_union([p for r in load('land_use') if r['class'] in ('meadow', 'downhill', 'farmland') for p in polys(r['g'])] + [Point(9999, 9999)]).buffer(1.6); f[shapely.contains_xy(ol, fx, fz).reshape(f.shape)] = 0
+for a, b, q in M.get('felled', []): f *= np.clip((np.hypot((fx - a) * 0.8, fz - b) - q + 2.5 * np.sin(np.arctan2(fz - b, fx - a) * 3 + a)) / 2, 0, 1).reshape(f.shape)
+if M.get('mast'): a, b = (M['mast'][0] - M['lon']) * mx / MPU, (M['lat'] - M['mast'][1]) * my / MPU; lots = [l for l in lots if math.hypot(l[0] - a, l[1] - b) > 2.5] + [[rnd(a), rnd(b), 0.3, 12, 12, 'post']]
+# ---- the airfield ----
+runway, apron, taxi = [], [], []
+if M.get('runway'):
+    for r in load('infrastructure'):
+        if r['class'] == 'runway': runway = [grade(l) for l in lines(r['g'])]
+        if r['class'] == 'taxiway': taxi += [pts(l) for l in lines(r['g'])]
+        if r['class'] == 'apron': apron = [[[rnd(a), rnd(b)] for a, b in p.exterior.coords] for p in polys(r['g'])]
+    zone = unary_union([LineString(l).buffer(3) for l in taxi] + [Polygon(a).buffer(2) for a in apron] + [LineString([(p[0], p[1]) for p in l]).buffer(4) for l in runway]); f[shapely.contains_xy(zone, fx, fz)] = 0
 np.clip(f * 255, 0, 255).astype('u1').tofile(f'data/maps/{mid}_f.bin')
 json.dump(dict(id=mid, name=M['name'], centre=[M['lon'], M['lat']], size=n, spacing=S, half=R, mpu=MPU, base_m=base, ref_m=rnd(refM, 2), vex=M['vex'],
     rivers=[dict(half=M['river_half'], pts=[[rnd(a), rnd(b), rnd(Y(c), 3)] for a, b, c in zip(*r)]) for r in RIV],
     streams=[pts(l) for l in streams], ponds=[[[rnd(a), rnd(b)] for a, b in p.exterior.coords] for p in ponds],
     autobahn=autoG, rail=railG, main=[pts(l) for l in mainr], side=[pts(l, 2.0) for l in side], bridges=bridges, fords=M.get('fords', []), marsh=M.get('marsh', []),
-    towns=towns, lots=lots, border=border, credit='Roads, water, buildings, borders: Overture Maps (c) OpenStreetMap contributors, ODbL. Woods: ESA WorldCover 2021, CC BY 4.0. Heights: AWS Terrain Tiles.'),
+    towns=towns, lots=lots, border=border, **(dict(board=list(M['board'])) if M.get('board') else {}), **(dict(wall=wall) if wall else {}), **(dict(yards=yards) if yards else {}), **(dict(runway=runway, apron=apron, taxi=taxi) if runway else {}), credit='Roads, water, buildings, borders: Overture Maps (c) OpenStreetMap contributors, ODbL. Woods: ESA WorldCover 2021, CC BY 4.0. Heights: AWS Terrain Tiles.'),
     open(f'data/maps/{mid}.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 print('heights', hm.min(), hm.max(), 'ref', refM, 'river pts', [len(r[0]) for r in RIV], 'streams', len(streams), 'ponds', len(ponds), 'main', len(mainr), 'side', len(side), 'rail', len(rail), 'border', len(border), 'woods', (f > .45).mean())

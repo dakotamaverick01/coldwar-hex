@@ -91,7 +91,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (pointers.size === 1) showHexAt(pickGround(e.clientX, e.clientY));
   hideHint();
 });
-/* map-app gestures (John 21 Dec): one finger slides the map (the ground stays under the finger), pinch zooms,
+/* map-app gestures (the owner 21 Dec): one finger slides the map (the ground stays under the finger), pinch zooms,
    two-finger twist turns, two fingers dragged up/down together tilt. A flick keeps sliding a little. */
 const _pl = new THREE.Vector3();
 function groundAtY(clientX, clientY, y) {          // where the finger's ray meets a flat plane at height y
