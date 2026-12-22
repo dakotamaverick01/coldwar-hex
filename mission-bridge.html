@@ -221,6 +221,9 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
     if (vKind.y > 0.5 && mg < 0.5) layer = kindF < 0.5 ? 1.0 : kindF < 1.5 ? 4.0 : kindF < 2.5 ? 1.0 : 0.0;
     // ---- forest floor: needles, moss, fallen leaves
     float fo = smoothstep(0.10, 0.50, vKind.z + (n1 - 0.5) * 0.25); vec3 floorC = mix(vec3(0.062, 0.048, 0.030), vec3(0.060, 0.070, 0.028), smoothstep(0.4, 0.75, m3 * 0.6 + n1 * 0.4)) * (0.8 + 0.4 * n2);
+    #ifdef GBAKE
+      floorC = mix(vec3(0.026, 0.036, 0.018), vec3(0.052, 0.060, 0.028), lt_noise(xz * 0.9 + 4.0) * 0.6 + n2 * 0.4);      // seen from high up the gaps between crowns are deep green shade, not brown earth
+    #endif
     base = mix(base, floorC, fo); plant *= 1.0 - fo * 0.55; if (fo > 0.5) layer = 2.0; rowA *= 1.0 - fo;
     // ---- roads: main road in worn asphalt with dusty edges, farm tracks in packed earth with two ruts and grass between
     vec4 rt = texture2D(uRoadTex, guv); float jag = (n2 - 0.5) * 0.05 + (n1 - 0.5) * 0.04, rd = rt.r + jag, sd = rt.g + jag;
@@ -313,10 +316,11 @@ function patch(mat, opt = {}) {
         ${opt.unit ? 'varying float vCamo; varying vec3 vOP, vON; varying vec4 vF; uniform mediump sampler2DArray uGTex; float uRg = 0.0;' : ''}
         ${opt.wind ? 'varying float vTH;' : ''}
         ${opt.wet ? 'varying float vWet;' : ''}
+        ${opt.farland ? 'uniform float uRainy;' : ''}
         ${opt.ground ? 'varying vec4 vKind; uniform float uSandy; uniform sampler2D uRoadTex; uniform mediump sampler2DArray uGTex; uniform float uGQ, uRainy; uniform sampler2D uGBake, uGAO; uniform vec3 uShBox; vec4 gB; float gShade = 1.0; vec2 gG = vec2(0.0);' : ''}
         ${GLSL_FOG}
         ${opt.hex ? GLSL_HEX : ''}`)
-      .replace('#include <fog_fragment>', opt.bake ? 'gl_FragColor = gB;' : `gl_FragColor.rgb = applyFog(gl_FragColor.rgb * cloudShade(vWPos), vWPos);`);
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + (opt.ground || opt.farland ? 'reflectedLight.directSpecular *= 0.12 + 0.88 * uRainy;' : '')).replace('#include <fog_fragment>', opt.bake ? 'gl_FragColor = gB;' : `gl_FragColor.rgb = applyFog(gl_FragColor.rgb * cloudShade(vWPos), vWPos);`);
     if (opt.ground) sh.fragmentShader = (opt.bake ? '#define GBAKE\n' : '') + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       ${GLSL_GROUND_DETAIL}`);
     if (opt.ground) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -1812,7 +1816,7 @@ const houses = [];             // chimney tops, for the smoke
 {
   const WALLS = [lin(0xece6d6), lin(0xe4d9bf), lin(0xdcc9a0), lin(0xe8ddd3), lin(0xd8d2c4)];
   const TIMBERS = [lin(0x3e2618), lin(0x5a2418), lin(0x2e2620), lin(0x4a3020)];
-  const ROOFS = [lin(0x8a5a48), lin(0x765044), lin(0x80604e), lin(0x54483f), lin(0x8e6350), lin(0x4c4c4e), lin(0x6c4c42)];
+  const ROOFS = [lin(0xa9695a), lin(0x945f50), lin(0x9c7460), lin(0x6e5c50), lin(0xb0735c), lin(0x66676a), lin(0x8e5a4a)];
   const PLANK = [lin(0x6a5038), lin(0x5a4a3a), lin(0x7a6248)];
   const cellOf = (l) => Math.floor(l.x / 95) * 100 + Math.floor(l.z / 95), order = lots.slice().sort((p, q) => cellOf(p) - cellOf(q)); let cell = null;      // one mesh per part of the map, so parts out of view cost nothing
   for (const lot of order) {

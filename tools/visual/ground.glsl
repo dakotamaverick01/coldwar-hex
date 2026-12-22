@@ -45,6 +45,9 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
     if (vKind.y > 0.5 && mg < 0.5) layer = kindF < 0.5 ? 1.0 : kindF < 1.5 ? 4.0 : kindF < 2.5 ? 1.0 : 0.0;
     // ---- forest floor: needles, moss, fallen leaves
     float fo = smoothstep(0.10, 0.50, vKind.z + (n1 - 0.5) * 0.25); vec3 floorC = mix(vec3(0.062, 0.048, 0.030), vec3(0.060, 0.070, 0.028), smoothstep(0.4, 0.75, m3 * 0.6 + n1 * 0.4)) * (0.8 + 0.4 * n2);
+    #ifdef GBAKE
+      floorC = mix(vec3(0.026, 0.036, 0.018), vec3(0.052, 0.060, 0.028), lt_noise(xz * 0.9 + 4.0) * 0.6 + n2 * 0.4);      // seen from high up the gaps between crowns are deep green shade, not brown earth
+    #endif
     base = mix(base, floorC, fo); plant *= 1.0 - fo * 0.55; if (fo > 0.5) layer = 2.0; rowA *= 1.0 - fo;
     // ---- roads: main road in worn asphalt with dusty edges, farm tracks in packed earth with two ruts and grass between
     vec4 rt = texture2D(uRoadTex, guv); float jag = (n2 - 0.5) * 0.05 + (n1 - 0.5) * 0.04, rd = rt.r + jag, sd = rt.g + jag;

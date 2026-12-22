@@ -112,7 +112,7 @@ rep("c = mix(c, vec3(0.215, 0.170, 0.088), dry * 0.55)", "c = mix(c, vec3(0.190,
 # ---------- 10. the sandstone bridge (bridge.js), aged roof tiles, quieter objective outlines close to the camera ----------
 rep("g = NEON_SCENE.buildStoneBridge(ctx, {", "g = stoneArchBridge({")
 rep("/* Bridges, the border strip and signs, all placed from the map file. */", open('tools/visual/bridge.js').read() + "/* Bridges, the border strip and signs, all placed from the map file. */")
-rep("const ROOFS = [lin(0x8e4a34), lin(0x7c4632), lin(0x86553e), lin(0x5e463c), lin(0x965038)];", "const ROOFS = [lin(0x8a5a48), lin(0x765044), lin(0x80604e), lin(0x54483f), lin(0x8e6350), lin(0x4c4c4e), lin(0x6c4c42)];")
+rep("const ROOFS = [lin(0x8e4a34), lin(0x7c4632), lin(0x86553e), lin(0x5e463c), lin(0x965038)];", "const ROOFS = [lin(0xa9695a), lin(0x945f50), lin(0x9c7460), lin(0x6e5c50), lin(0xb0735c), lin(0x66676a), lin(0x8e5a4a)];")
 rep("smoothstep(0.55, 0.85, lt_noise(w * 0.7 + 3.0)) * 0.5);", "smoothstep(0.45, 0.80, lt_noise(w * 0.7 + 3.0)) * 0.6); c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))) * vec3(1.10, 1.0, 0.88), 0.22 + 0.3 * lt_noise(w * 0.35 + 11.0)); c *= 1.0 - 0.28 * smoothstep(0.5, 0.9, lt_noise(vec2(w.x * 2.4, w.y * 0.35)));")
 rep("h.col[3] * 0.26, 0]", "h.col[3] * 0.13, 0]")
 sub(r"(?<=horizon: \[0\.50, 0\.50, 0\.56\], )exposure: 1\.0", "exposure: 2.30")
@@ -140,3 +140,5 @@ rep("return s > 0.6 && s < b.len - 0.6 && Math.abs(o) < 6; })) continue; data[(j
 rep("  ribbon(nStr, 0.42, (x, z) => height(x, z) + 0.1);", "  ribbon(nStr, 0.42, (x, z) => height(x, z) + 0.1, (x, z) => autoDist(x, z) < 1.25 || roadDistAt(x, z) < 0.42 || railDist(x, z) < 0.5);")
 rep("const ribbon = (n, half, yOf) => {", "const ribbon = (n, half, yOf, dry) => {")
 rep("if (!end[k]) { idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2);", "if (!end[k]) { if (!dry || !dry((X[k] + X[k + 1]) / 2, (Z[k] + Z[k + 1]) / 2)) idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2);")
+rep(".replace('#include <fog_fragment>', opt.bake", ".replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\\n' + (opt.ground || opt.farland ? 'reflectedLight.directSpecular *= 0.12 + 0.88 * uRainy;' : '')).replace('#include <fog_fragment>', opt.bake")
+rep("${opt.ground ? 'varying vec4 vKind;", "${opt.farland ? 'uniform float uRainy;' : ''}\n        ${opt.ground ? 'varying vec4 vKind;")
