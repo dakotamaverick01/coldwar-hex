@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Bridge Mission Map</title>
+<title>Autumn Forge</title>
 <style>
   :root { --ink:#eef1ea; --ink-dim:rgba(238,241,234,.72); --panel:rgba(16,20,22,.58); --panel-edge:rgba(255,255,255,.14); --accent:#e9c27a; --accent-ink:#1d1a12; }
   html, body { margin:0; height:100%; background:#14181c; overflow:hidden; touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
@@ -24,8 +24,54 @@
   #stats { display:none !important; }
   .objTag { background:rgba(18,24,20,.62) !important; color:#f3ead0 !important; font-size:10px !important; padding:5px 8px 5px 7px !important; border-radius:3px !important; border-left:3px solid var(--oc,#6fb1ff); box-shadow:none !important; }
 </style>
+<style>
+  #boot { position:fixed; inset:0; z-index:9999; background:#14181c; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:22px; transition:opacity .4s; }
+  #boot.out { opacity:0; pointer-events:none; }
+  #boot b { font-size:26px; letter-spacing:.02em; color:#f3ead0; }
+  #bootBar { width:min(62vw, 280px); height:6px; border-radius:3px; background:rgba(243,234,208,.16); overflow:hidden; }
+  #bootBar[hidden] { display:none; }
+  #bootFill { height:100%; border-radius:3px; background:#e9c27a; transform:scaleX(0); transform-origin:0 50%; transition:transform .9s ease-out; }
+  #bootNote { font-size:15px; color:#f3ead0; }
+  #bootNote:empty { display:none; }
+</style>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+<script>
+/* Loading screen. Starts every download at once (they used to wait for each other) and counts the bytes; the page then reports each building step with `await BOOT.step(share)`.
+   The bar slides in CSS, so it keeps moving while the page is busy. tools/visual/boot.py fills in the file sizes. */
+window.BOOT = (() => {
+  const MAPS = {"7": "rudolphstein"}, SIZES = {"vendor/three.module.js": [662772, 131399], "vendor/three.core.js": [1458113, 288292], "assets/tex/ground.webp": [1067998, 1068346], "assets/tex/foliage.webp": [1104828, 1105181], "assets/tex/bark.webp": [175692, 175765], "assets/tex/tufts.webp": [60846, 60845], "data/trees.json": [2515, 822], "data/trees.bin": [547164, 349281], "data/maps/@.json": [16201, 6423], "data/maps/@_h.bin": [157922, 100018], "data/maps/@_f.bin": [193200, 53798]}, NET = 0.6;      // the downloads own the first 60% of the bar
+  const q = new URLSearchParams(location.search), map = q.get('map') || MAPS[q.get('m')] || 'saale';
+  const names = Object.keys(SIZES).map((n) => n.replace('@', map)).filter((n) => !/\.js$/.test(n)), size = (n) => SIZES[n] || SIZES[n.replace(map, '@')];
+  const got = {}, kept = new Map(), plain = window.fetch.bind(window), total = Object.values(SIZES).reduce((a, s) => a + s[1], 0);
+  let shown = 0, on = true;
+  const $ = (id) => document.getElementById(id);
+  const set = (v) => { shown = Math.max(shown, Math.min(1, v)); const b = $('bootFill'); if (b) { b.style.transform = `scaleX(${shown})`; b.parentNode.setAttribute('aria-valuenow', Math.round(shown * 100)); } };
+  const count = (n, part) => { got[n] = Math.min(1, part) * size(n)[1]; set(NET * Object.values(got).reduce((a, b) => a + b, 0) / total); };
+  const pull = async (n) => {
+    const r = await plain('./' + n); if (!r.ok) throw new Error(n + ' ' + r.status);
+    if (!r.body) { const b = await r.blob(); count(n, 1); return b; }
+    const rd = r.body.getReader(), bits = []; let sum = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; bits.push(value); sum += value.length; count(n, sum / size(n)[0]); }
+    count(n, 1); return new Blob(bits, { type: r.headers.get('content-type') || '' });
+  };
+  for (const n of names) { const p = pull(n).catch(() => pull(n)); p.catch(() => fail()); kept.set('./' + n, p); }      // one more try before giving up
+  window.fetch = (u, o) => { const p = kept.get(u); if (!p) return plain(u, o); kept.delete(u); return p.then((b) => new Response(b)); };
+  function fail() { if (!on) return; const t = $('bootNote'); if (!t) { setTimeout(fail, 50); return; } t.textContent = 'Loading failed. Tap to try again.'; $('bootBar').hidden = true; $('boot').onclick = () => location.reload(); }
+  window.addEventListener('error', fail); window.addEventListener('unhandledrejection', fail);
+  return {
+    js: (n) => count(n, 1), sync: () => set(shown), fail,
+    step: (v) => { set(NET + (1 - NET) * v); return new Promise((ok) => { let hit = false; const go = () => { if (!hit) { hit = true; ok(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 80); }); },     // lets the phone draw the bar; the timer covers a hidden tab
+    done: () => { if (!on) return; on = false; set(1); const b = $('boot'); b.classList.add('out'); setTimeout(() => b.remove(), 450); },
+    get on() { return on; },
+  };
+})();
+</script>
+<link rel="modulepreload" href="./vendor/three.module.js" onload="BOOT.js('vendor/three.module.js')">
+<link rel="modulepreload" href="./vendor/three.core.js" onload="BOOT.js('vendor/three.core.js')">
 </head>
 <body>
+<div id="boot"><b>Autumn Forge</b><div id="bootBar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><div id="bootFill"></div></div><div id="bootNote" role="status"></div></div>
+<script>BOOT.sync();</script>
 <div id="top">
   <div id="title">Bridge mission map (test)</div>
   <div id="note">Real Hof elevation and a river line traced from it. Bridge and roads are stand-ins.</div>
@@ -44,7 +90,6 @@
 <div class="tag" id="tag2">Farm</div>
 <div id="err"></div>
 
-<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
 <script type="module">
 import * as THREE from 'three';
 
@@ -1540,6 +1585,7 @@ function axis(inner, outerMax, fine = 1) {
 }
 const drawn = {}; const drawnY = (x, z) => { const { xs, zs, pos } = drawn, NX = xs.length, f = (a, v) => { let l = 0, r = a.length - 2; while (l < r) { const m = (l + r + 1) >> 1; if (a[m] <= v) l = m; else r = m - 1; } return l; }; const i = f(xs, x), j = f(zs, z), u = Math.max(0, Math.min(1, (x - xs[i]) / (xs[i + 1] - xs[i]))), v = Math.max(0, Math.min(1, (z - zs[j]) / (zs[j + 1] - zs[j]))), Y = (a, b) => pos[(b * NX + a) * 3 + 1];
   return u + v < 1 ? Y(i, j) + (Y(i + 1, j) - Y(i, j)) * u + (Y(i, j + 1) - Y(i, j)) * v : Y(i + 1, j + 1) + (Y(i, j + 1) - Y(i + 1, j + 1)) * (1 - u) + (Y(i + 1, j) - Y(i + 1, j + 1)) * (1 - v); };
+await BOOT.step(0.10);
 const terrain = (() => {
   const xs = axis(172, 199, 1.5), zs = axis(189, 216, 1.5);
   const NX = xs.length, NZ = zs.length;
@@ -1717,6 +1763,7 @@ const river = (() => {      // rivers and streams as ribbons, ponds as flat shee
 })();
 scene.add(river);
 
+await BOOT.step(0.22);
 /* ============================================================
    7. FORESTS: spruce cones plus autumn broadleaf, instanced in chunks so far chunks are skipped
    ============================================================ */
@@ -2131,6 +2178,7 @@ for (const line of MAPJ.main.map((l) => spline(l))) {
 if (alleySpots.length) chunked(broadFar, alleySpots, [[1.25, 0.81, 0.44], [1.51, 1.14, 0.55], [0.95, 0.6, 0.39], [1.58, 1.32, 0.67], [0.92, 0.95, 0.49], [0.79, 0.86, 0.46], [0.65, 0.81, 0.44], [1.28, 0.76, 0.4], [1.07, 0.99, 0.51], [0.86, 0.69, 0.42]].map((c) => new THREE.Color().setRGB(...c)), [0.75, 1.1], 'broad').forEach((m) => scene.add(m));
 window.__propCounts.alley = alleySpots.length;
 
+await BOOT.step(0.30);
 /* ============================================================
    7b. DETAILED TREES NEAR THE CAMERA
        Shapes and pictures come from tools/art/make_trees.py (data/trees.*, assets/tex/foliage.webp, bark.webp). Close trees swap from the simple shapes to these,
@@ -2402,6 +2450,7 @@ const LANDTEX = (() => {      // height, field, forest, road distance on a 1-uni
   const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 })();
 U.uLand.value = LANDTEX;
+await BOOT.step(0.42);
 const grass = (() => {
   const N = 32000, W = 42, pos = [], uvs = [], idx = [];
   for (let k = 0; k < 1; k++) { const a = 0, cx = 0.5, cz = 0, o = pos.length / 3;
@@ -2855,7 +2904,7 @@ function frame() {
   const now = performance.now();
   let dt = Math.min(0.1, (now - lastT) / 1000);
   frameMs.push(now - lastT); if (frameMs.length > 60) frameMs.shift();
-  lastT = now; frames++;
+  lastT = now; frames++; if (frames === 2) BOOT.done();      // the first picture is on screen
   const rawDt = dt; dt *= FXS.ts;
   U.uTime.value += dt;
   applyLook(); post.uniforms.uExposure.value *= 1 + 0.55 * FXS.flash;
@@ -11722,6 +11771,7 @@ function refreshFog() {
   }
 }
 
+await BOOT.step(0.55);
 /* ============================================================
    EFFECTS: glows, tracers, missiles with smoke trails, falling shells, dust, fires, smoke screens, floating text
    ============================================================ */
@@ -12981,6 +13031,7 @@ window.__lt.setGrid(false);
 window.__lt.camera = camera; window.__lt.hl = hlMesh;
 window.__lt.snd = SND; window.__lt.stage = { setPR: (v) => { pr = v; resize(); }, setLook: (n) => Object.assign(cur, JSON.parse(JSON.stringify(LOOKS[n]))), NFX, camOnShooter, camOnTarget, placeVis, aimTurret, makeWreck }; window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud, playerMove, makeVis, forceScreen, placeTap, doStrike, doFire, drive };
 hud();
+await BOOT.step(0.68);
 if (params.has('camp')) { if (params.get('camp') === 'fight') campFight(); else campScreen(); }
 else if (params.has('m') || AUTO) { const m = +(params.get('m') || 1), d = params.get('d') || 'normal'; if (params.has('pick') && !AUTO) forceScreen(m, d); else startGame(m, d, params.has('place')); }
 else menu();
@@ -13051,6 +13102,7 @@ function gameTick(dt) {
   }
 }
 
+await BOOT.step(0.88);
 renderer.setAnimationLoop(frame);
 window.__lt.pause = () => renderer.setAnimationLoop(null);
 window.__lt.resume = () => { lastT = performance.now(); renderer.setAnimationLoop(frame); };
