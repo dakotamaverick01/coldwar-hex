@@ -13,10 +13,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#b9c4c9;font:600 13px/
 <body><div id="info">Loading</div><div id="bar"></div>
 <script type="module">
 /* Town lab (Claude, 22 Dec 2026). Shows neon/town.js with the game's own building kit and paint, taken live from tools/world_buildings.js.
-   Links: ?view=row|town &d=<distance> &yaw=<radians> &old=1 (today's houses) &map=<name> &seed=<n> &kind=<one kind> &dmg=1|2 (hit, burnt out)  Do not change this file. */
+   Links: ?view=row|town &d=<distance> &yaw=<radians> &old=1 (today's houses) &map=<name> &seed=<n> &kind=<one kind> &dmg=1|2 (hit, burnt out) &mod=hof (neon/hof.js, row view)  Do not change this file. */
 import * as THREE from 'three';
-import * as TOWN from './town.js';
-const Q = new URLSearchParams(location.search), num = (k, d) => (Q.has(k) ? +Q.get(k) : d), info = document.getElementById('info');
+import * as TOWN0 from './town.js';
+const Q = new URLSearchParams(location.search), HOF = Q.get('mod') === 'hof' ? await import('./hof.js') : null, TOWN = HOF ? { ...HOF, PAINT: TOWN0.PAINT + '\n' + (HOF.PAINT || '') } : TOWN0, num = (k, d) => (Q.has(k) ? +Q.get(k) : d), info = document.getElementById('info');
 const S = { view: Q.get('view') || 'row', old: Q.get('old') === '1', dist: num('d', 0), yaw: num('yaw', 0.5), pitch: num('pitch', 0), seed: num('seed', 1), x: 0, z: 0 };
 const ren = new THREE.WebGLRenderer({ antialias: true }); document.body.prepend(ren.domElement);
 ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFShadowMap; ren.toneMapping = THREE.AgXToneMapping; ren.toneMappingExposure = 1.15;
@@ -91,7 +91,7 @@ function build(map) {
     const K = kit(l.x, l.z, l.yaw), o = { kind: l.kind, L: l.L, B: l.B, r, east: S.east || false }; let a = n(); if (S.dmg && TOWN.buildDamaged) TOWN.buildDamaged(K, o, S.dmg); else TOWN.buildShell(K, o); let d = n() - a; T.shell += d; if (d > T.worstS) { T.worstS = d; T.kS = l.kind; }
     if (near.includes(l) && S.extras !== false && !S.dmg) { a = n(); TOWN.buildExtras(K, o); d = n() - a; T.extras += d; if (d > T.worstE) { T.worstE = d; T.kE = l.kind; } } }
   flush();
-  info.textContent = `${S.old ? "The old houses" : 'neon/town.js' + (S.dmg ? (TOWN.buildDamaged ? ', damage ' + S.dmg : ', buildDamaged missing') : '')}: ${LOTS.length} buildings\nShells ${Math.round(T.shell / LOTS.length)} triangles on average, limit 45` + (S.old ? '' : `\nWorst shell ${T.worstS} (${T.kS}), limit ${S.dmg ? 260 : 110}\nExtras for the nearest ${Math.min(NEAR, LOTS.length)}: ${T.extras}, worst ${T.worstE} (${T.kE}), limit 450`);
+  info.textContent = `${HOF ? 'neon/hof.js' : S.old ? "The old houses" : 'neon/town.js' + (S.dmg ? (TOWN.buildDamaged ? ', damage ' + S.dmg : ', buildDamaged missing') : '')}: ${LOTS.length} buildings\nShells ${Math.round(T.shell / LOTS.length)} triangles on average, limit 45` + (S.old ? '' : `\nWorst shell ${T.worstS} (${T.kS}), limit ${S.dmg ? 260 : 110}\nExtras for the nearest ${Math.min(NEAR, LOTS.length)}: ${T.extras}, worst ${T.worstE} (${T.kE}), limit 450`);
 }
 const map = await (await fetch(`../data/maps/${Q.get('map') || 'oberkotzau'}.json`)).json();
 const btn = (t, f, on) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { f(); draw(true); }; document.getElementById('bar').append(b); return () => b.classList.toggle('on', on()); };
