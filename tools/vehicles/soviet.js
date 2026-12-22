@@ -173,9 +173,10 @@ const VEH_SU = {
 };
 /* one vehicle in both versions, shrunk to map units */
 const VEH = (() => {
-  const make = (R, side, type, near) => { const su = side === 'SU', H = new MB(near, su ? 2 : 1, false), T = new MB(near, su ? 2 : 1, true), o = R[type](H, T) || {}, S = VEH_S * (o.s || 1), t = T.geo(S); return { hull: H.geo(S), turret: t, tX: (o.tX || 0) * S, tY: (o.tY || 0) * S, muz: o.muz ? [o.muz[0] * S, ((o.tY || 0) + o.muz[1]) * S] : null }; };
+  const make = (R, side, type, near) => { const air = R === VEH_AIR, camo = air ? VEH_AIR._camo[type] : side === 'SU' ? 2 : 1, mb = (up) => new MB(near, camo, up), H = mb(air), T = mb(true), Q = mb(true), L = mb(true), o = R[type](H, T, Q, L) || {}, S = air ? o.s : VEH_S * (o.s || 1), t = T.geo(S), m = { hull: H.geo(S), turret: t, tX: (o.tX || 0) * S, tY: (o.tY || 0) * S, muz: o.muz ? [o.muz[0] * S, ((o.tY || 0) + o.muz[1]) * S] : null, air };
+    if (o.disc && !near) Object.assign(m, { rotor: Q.geo(S), tail: L.geo(S), rX: o.rX * S, rY: o.rY * S, lX: o.lX * S, lY: o.lY * S, lZ: o.lZ * S, disc: o.disc * S }); return m; };
   const cache = new Map();
-  const has = (t) => t[0] === '_' ? null : VEH_US[t] || VEH_SU[t] || null, set = (type) => VEH_US[type] ? VEH_US : VEH_SU;
+  const has = (t) => t[0] === '_' ? null : VEH_US[t] || VEH_SU[t] || (t !== 'disc' && VEH_AIR[t]) || null, set = (type) => VEH_US[type] ? VEH_US : VEH_SU[type] ? VEH_SU : VEH_AIR;
   /* the far version at once; the near one is made by mkHi(), a moment later or when the camera first comes close */
   return { model(type, side) { if (!has(type)) return null; const k = type + side; if (!cache.has(k)) { const c = make(set(type), side, type, false); c.hi = null; c.mkHi = () => { if (c.hi) return; const h = make(set(type), side, type, true); finishModel(h); c.hi = h; }; VEH.queue.push(c); cache.set(k, c); } return cache.get(k); },
     queue: [], tick() { const c = this.queue.shift(); if (c) c.mkHi(); }, fresh(type, side) { const t0 = Date.now(), c = make(set(type), side, type, false); c.hi = make(set(type), side, type, true); c.ms = Date.now() - t0; return c; }, types: () => [...Object.keys(VEH_US).filter((t) => t[0] !== '_').map((t) => [t, 'US']), ...Object.keys(VEH_SU).filter((t) => t[0] !== '_').map((t) => [t, 'SU'])] };

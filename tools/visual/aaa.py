@@ -11,6 +11,15 @@ rep("""        if (lt_ign(gl_FragCoord.xy + 5.0) > smoothstep(1.5, 5.0, 1.0 / gl
         if (uCut.w > 1.0 && 1.0 / gl_FragCoord.w < uCut.z) { vec2 cd = (gl_FragCoord.xy - uCut.xy) / uCut.w; cd.y *= cd.y < 0.0 ? 0.36 : 1.2; if (lt_ign(gl_FragCoord.xy + 17.0) > smoothstep(0.75, 1.5, length(cd))) discard; }
 """, "        if (1.0 / gl_FragCoord.w < 0.9) discard;\n")
 
+# ... and when a tree does step aside, or swaps to its detailed shape, it thins out in clumps of leaves fixed to the tree, never in screen dots
+rep("0.00583715)))); }')", "0.00583715)))); }\\nfloat lt_h3(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }\\nfloat lt_n3(vec3 p){ vec3 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(lt_h3(i), lt_h3(i + vec3(1,0,0)), f.x), mix(lt_h3(i + vec3(0,1,0)), lt_h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(lt_h3(i + vec3(0,0,1)), lt_h3(i + vec3(1,0,1)), f.x), mix(lt_h3(i + vec3(0,1,1)), lt_h3(i + vec3(1,1,1)), f.x), f.y), f.z); }')")
+rep("(inv ? 'if (lt_ign(gl_FragCoord.xy) < 1.0 - vFade) discard;' : 'if (lt_ign(gl_FragCoord.xy) > vFade) discard;')", """`
+      #ifdef DEPTH_PACKING
+        if (lt_ign(gl_FragCoord.xy) > vFade) discard;
+      #else
+        if (vFade < 0.999) { vec3 lp = cameraPosition - (vec4(vViewPosition, 0.0) * viewMatrix).xyz; float ln = clamp((lt_n3(lp * 6.5) * 0.7 + lt_n3(lp * 19.0) * 0.3 - 0.22) / 0.56, 0.001, 0.999); if (${inv ? 'ln < 1.0 - vFade' : 'ln > vFade'}) discard; }
+      #endif`""")
+
 # ---------- 2. film response: AgX (as in Blender and three.js) keeps bright and strong colours natural, where the old curve pushed greens toward neon ----------
 rep("vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }", """vec3 agx(vec3 c){
       const mat3 A = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336, 0.0792237451477643, 0.0791661274605434, 0.879142973793104);
@@ -68,6 +77,14 @@ sub(r"        if \(vCamo > 0\.5\) \{\n.*?diffuseColor\.rgb \*= 0\.88 \+ 0\.24 \*
             float f1 = lt_noise(q * 1.05), f2 = lt_noise(q * vec2(1.0, 1.9) + 31.0), w1 = fwidth(f1) + 0.012, w2 = fwidth(f2) + 0.012; bool su = vCamo > 1.5;
             vec3 cm = su ? vec3(0.080, 0.100, 0.044) : vec3(0.060, 0.080, 0.046), br = su ? vec3(0.170, 0.138, 0.084) : vec3(0.118, 0.078, 0.053);      // 4BO green and sand; NATO green, brown, black
             cm = mix(cm, br, smoothstep(-w1, w1, f1 - (su ? 0.80 : 0.56))); cm = mix(cm, vec3(0.020, 0.021, 0.021), smoothstep(-w2, w2, f2 - (su ? 2.0 : 0.71)));
+            if (vCamo > 2.5) {      // aircraft: 3 = Soviet green and sand over blue, 4 = US helicopter green, 5 = A-10 dark greens and grey
+              float f3 = lt_noise(q * 0.8 + 5.0), w3 = fwidth(f3) + 0.02;
+              if (vCamo > 5.5) {     // 6 = US woodland cloth, small blotches
+                vec2 c = vec2(vOP.x + vOP.y * 0.6, vOP.z - vOP.y * 0.8) * 13.0; c += (vec2(lt_noise(c * 1.9), lt_noise(c * 1.9 + 9.0)) - 0.5) * 0.9; float a1 = lt_noise(c), a2 = lt_noise(c * 1.1 + 17.0), a3 = lt_noise(c * vec2(1.7, 1.2) + 40.0), wc = fwidth(c.x) * 0.6 + 0.02;
+                cm = mix(vec3(0.075, 0.100, 0.044), vec3(0.190, 0.165, 0.098), smoothstep(-wc, wc, a1 - 0.60)); cm = mix(cm, vec3(0.098, 0.064, 0.038), smoothstep(-wc, wc, a2 - 0.58)); cm = mix(cm, vec3(0.022, 0.023, 0.020), smoothstep(-wc, wc, a3 - 0.74)); }
+              else if (vCamo < 3.5) { cm = mix(vec3(0.062, 0.084, 0.040), vec3(0.175, 0.142, 0.088), smoothstep(-w3, w3, f3 - 0.52)); cm = mix(cm, vec3(0.200, 0.275, 0.330), smoothstep(-0.30, -0.50, vON.y)); }
+              else if (vCamo < 4.5) cm = vec3(0.046, 0.054, 0.034);
+              else { cm = mix(vec3(0.038, 0.058, 0.036), vec3(0.078, 0.092, 0.050), smoothstep(-w3, w3, f3 - 0.50)); cm = mix(cm, vec3(0.066, 0.070, 0.070), smoothstep(-w2, w2, f2 - 0.60)); } }
             diffuseColor.rgb = diffuseColor.rgb * cm * (0.86 + 0.28 * n1) * (1.0 + 0.5 * grit); }
           else diffuseColor.rgb *= 0.85 + 0.6 * (g1.a - 0.25);
           float lum = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
