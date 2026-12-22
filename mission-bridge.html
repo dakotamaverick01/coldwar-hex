@@ -11440,25 +11440,32 @@ function unpackBattle(R, data) {
 }
 
 /* ============================================================
-   CAMPAIGN RULES (no screens here, so tools/sim_campaign.mjs can play whole campaigns): five battles, the same 17 platoons.
+   CAMPAIGN RULES (no screens here, so tools/sim_campaign.mjs can play whole campaigns): eight battles in a week, the same 17 platoons.
+   A win leads to one battle, a loss to another. Ids are kept in saved campaigns: never rename or reuse one.
    A platoon p = { ty, name, unit, who, n: vehicles, xp, kills, lost, medals, log }. The owner approved the mock-up on 21 Dec.
    ============================================================ */
 const CAMPAIGN = (() => {
-  const BATTLES = {
-    a: { place: 'Rudolphstein', foe: 0.9, m: 7, n: 1, x: 27.9, y: 14.8, when: 'Saturday, 07:40', bg: 'a', b: 'Soviet tanks are lined up on the Berlin autobahn. Hold the bridge and the villages for 12 turns.', win: 'b', lose: 'c' },
-    b: { place: 'the airfield at Pirk', m: 8, n: 2, x: 55, y: 73.9, when: 'Saturday, 17:15', bg: 'b', b: 'Their tanks went around you, west of Hof. Ambush the supply convoy that follows them.', win: 'd', lose: 'd' },
-    c: { place: 'the airfield at Pirk', m: 9, n: 2, x: 55, y: 73.9, when: 'Saturday, 16:30', bg: 'c', b: 'The bridge is lost and a tank column is past Hof. Ambush it at the airfield.', win: 'd', lose: 'd' },
-    d: { place: 'the Saale crossing', m: 1, n: 3, x: 77, y: 59, when: 'Sunday, 08:30', bg: 'd', b: 'The main attack. Hold the bridge, the village and the hill road north of Hof.', win: 'e', lose: 'f' },
-    e: { place: 'Oberkotzau', m: 10, n: 4, x: 82, y: 85.6, when: 'Sunday, 11:00', bg: 'e', b: 'The crossing held, so new T-80s are going around Hof. Stop them at Oberkotzau.', win: 'g', lose: 'g' },
-    f: { place: 'Oberkotzau', m: 11, n: 4, x: 82, y: 85.6, when: 'Monday, 06:40', bg: 'f', b: 'They got past Hof in the night and hold Oberkotzau. Drive them out.', win: 'g', lose: 'g' },
-    g: { place: 'Mödlareuth', m: 12, n: 5, x: 64, y: 14.4, when: 'Tuesday, 07:10', bg: 'g', b: 'The last battle. Go north through the border wall and take Mödlareuth.' },
-  };
+  const BATTLES = {                           // x, y: percent of assets/campaign/map.jpg (tools/campaign_map.py prints them)
+    a: { place: 'Rudolphstein', foe: 0.9, m: 7, n: 1, x: 32.1, y: 13, when: 'Saturday, 07:40', bg: 'a', b: 'Soviet tanks are lined up on the Berlin autobahn. Hold the bridge and the villages for 12 turns.', win: 'b', lose: 'h' },
+    b: { place: 'the airfield at Pirk', m: 8, n: 2, x: 49.2, y: 51, when: 'Saturday, 17:15', bg: 'b', b: 'Their tanks went around you, west of Hof. Ambush the supply convoy that follows them.', win: 'i', lose: 'c' },
+    h: { place: 'Rudolphstein', m: 17, n: 2, x: 34.5, y: 23, when: 'Saturday, 17:15', bg: 'h', b: 'The bridge is lost and you are cut off north of the river. Get half your units back over the Saale.', win: 'i', lose: 'c' },
+    i: { place: 'the Saale crossing', foe: 1.1, m: 2, n: 3, x: 53, y: 37, when: 'Sunday, 06:40', bg: 'i', b: 'A Soviet advance guard took the bridge and the village north of Hof in the night. Take them back.', win: 'd', lose: 'd' },
+    c: { place: 'the airfield at Pirk', m: 9, n: 3, x: 41, y: 55, when: 'Sunday, 16:30', bg: 'c', b: 'A tank column is past Hof. Ambush it at the airfield.', win: 'd', lose: 'd' },
+    d: { place: 'the Saale crossing', m: 1, n: 4, x: 63.1, y: 41.3, when: 'Monday, 08:30', bg: 'd', b: 'The main attack. Hold the bridge, the village and the hill road north of Hof.', win: 'e', lose: 'f' },
+    e: { place: 'Oberkotzau', m: 10, n: 5, x: 66.2, y: 58.4, when: 'Monday, 11:00', bg: 'e', b: 'The crossing held, so new T-80s are going around Hof. Stop them at Oberkotzau.', win: 'j', lose: 'k' },
+    f: { place: 'Oberkotzau', m: 11, n: 5, x: 66.2, y: 58.4, when: 'Tuesday, 06:40', bg: 'f', b: 'They got past Hof in the night and hold Oberkotzau. Drive them out.', win: 'j', lose: 'k' },
+    j: { place: 'the Kornberg', foe: 1.1, m: 13, n: 6, x: 87.2, y: 83.5, when: 'Wednesday, 06:40', bg: 'j', b: 'Now they are trying the hills in the south-east. Hold the listening post and the ski lift for 8 turns in the fog.', win: 'l', lose: 'm' },
+    k: { place: 'the Kornberg', foe: 1.1, m: 14, n: 6, x: 87.2, y: 83.5, when: 'Wednesday, 16:30', bg: 'k', b: 'While you fought for Oberkotzau they took the listening post. Take it back.', win: 'l', lose: 'm' },
+    l: { place: 'Münchberg', foe: 1.15, m: 15, n: 7, x: 33.6, y: 78.5, when: 'Thursday, 11:00', bg: 'l', b: 'A fresh regiment is coming down the autobahn. Hold Münchberg for 16 turns.', win: 'g', lose: 'g' },
+    m: { place: 'Münchberg', foe: 1.05, m: 16, n: 7, x: 33.6, y: 78.5, when: 'Thursday, 08:30', bg: 'm', b: 'They have reached Münchberg on the autobahn. Attack from the south and take it back.', win: 'g', lose: 'g' },
+    g: { place: 'Mödlareuth', foe: 1.1, m: 12, n: 8, x: 55.1, y: 11.6, when: 'Friday, 07:10', bg: 'g', b: 'The last battle. Go north through the border wall and take Mödlareuth.' },
+  }, LAST = 8;
   const FORCE = [['M1', 3], ['M60', 3], ['M3', 2], ['ITV', 2], ['INF', 3], ['DRAG', 1], ['M106', 1], ['M163', 1], ['AH1', 1]], TRUCKS = 2;
   const NAMES = typeof NEON_CAMP_TEXT !== 'undefined' ? NEON_CAMP_TEXT.LEADERS.map((l) => (l.rank === 'SFC' ? 'Sgt. ' : 'Lt. ') + l.last) : null;
   const LEADERS = NAMES || ['Reyes', 'Lindqvist', 'Okafor', 'Brandt', 'Hollis', 'Pruitt', 'Tanaka', 'Delgado', 'Whitcomb', 'Marsh', 'Kowalski', 'Boone', 'Ferrante', 'Yates', 'Sorensen', 'Gaines', 'McCray', 'Aldridge', 'Castellano', 'Hobbs', 'Varga', 'Strand', 'Pickett', 'Romero', 'Eklund', 'Dunn', 'Abbott', 'Ruiz', 'Fairchild', 'Lonergan'];
   const RANK = ['Green', 'Seasoned', 'Veteran', 'Elite'], NEED = [0, 5, 14, 28];      // experience: 1 for a battle, 1 for each vehicle knocked out
   const EFFECT = ['No bonus.', '+4% to hit.', '+8% to hit. Harder to shake.', '+12% to hit. Hard to shake, recovers faster.'];
-  const SUPPLY = { start: 30, win: 45, lose: 45 }, FOE = { floor: 0.45, edge: 1.0, top: 1.1 };
+  const SUPPLY = { start: 30, win: 45, lose: 45 }, FOE = { floor: 0.45, edge: 1.0, top: 1.3 };      // foe in BATTLES: later battles are harder, because by then your platoons are veterans
   const level = (xp) => (xp >= NEED[3] ? 3 : xp >= NEED[2] ? 2 : xp >= NEED[1] ? 1 : 0);
   const TY = makeRules(HX, new Map()).TYPES, full = (p) => TY[p.ty].n, unitCost = (p) => Math.max(1, Math.round(TY[p.ty].cost / TY[p.ty].n));
   function fresh(diff = 'normal') {
@@ -11466,18 +11473,27 @@ const CAMPAIGN = (() => {
     return { v: 1, diff, at: 'a', done: [], pts: SUPPLY.start, p, next: k, last: null };
   }
   const base = (C) => MISSIONS.find((m) => m.id === BATTLES[C.at].m);
+  /* The small map has room for 12 platoons and two truck sections: the player picks who goes (C.pick), the rest sit it out. */
+  const room = (C) => (base(C).size === 'Small' ? 12 : 99);
+  function picked(C) {                        // indexes of the platoons that fight this battle
+    const up = C.p.map((p, i) => i).filter((i) => C.p[i].n > 0), max = room(C); if (up.length <= max) return up;
+    if (C.pick && C.pick.at === C.at) return C.pick.ids.filter((i) => up.includes(i)).slice(0, max);
+    const val = (i) => { const p = C.p[i]; return (p.ty === 'INF' ? 100 : 0) + TY[p.ty].cost * (p.n / full(p)) * (1 + 0.1 * level(p.xp)); };      // suggestion: all rifle platoons (they take ground), then the strongest
+    return up.sort((a, b) => val(b) - val(a)).slice(0, max).sort((a, b) => a - b);
+  }
   /* The missions are balanced for a full force. The Soviets are cut to match what you have left (experience not counted), so losses hurt but one bad battle does not end the campaign. */
   const worth = (list) => list.reduce((s, t) => s + (TY[t] ? TY[t].cost : 14), 0);
-  const strength = (C) => { const M = base(C); return (C.p.reduce((s, p) => s + TY[p.ty].cost * p.n / full(p), 0) + worth(M.us.map((x) => x[0]).filter((t) => t === 'M35' || t === 'A10'))) / worth(M.us.map((x) => x[0])); };
+  const strength = (C) => { const M = base(C); return (picked(C).reduce((s, i) => s + TY[C.p[i].ty].cost * C.p[i].n / full(C.p[i]), 0) + worth(M.us.map((x) => x[0]).filter((t) => t === 'M35' || t === 'A10'))) / worth(M.us.map((x) => x[0])); };
+  const fit = (C) => C.p.reduce((s, p) => s + p.n, 0) / C.p.reduce((s, p) => s + full(p), 0);      // share of your vehicles still running
   function missionOf(C) {
     const M = base(C), keep = Math.max(FOE.floor, Math.min(FOE.top, strength(C) * FOE.edge * (BATTLES[C.at].foe || 1))), su = []; let acc = 0;
     for (const x of M.su) { if (TY[x[0]].hq || TY[x[0]].truck) { su.push(x); continue; } const was = Math.floor(acc + 1e-6); acc += keep; for (let i = was; i < Math.floor(acc + 1e-6); i++) su.push(x); }
     return { ...M, su, easyDrop: Math.round((M.easyDrop || 0) * keep) };
   }
   /* what goes on the map: every platoon with vehicles left, two truck sections, and the mission's air strikes. HQ is added by setupMission */
-  const force = (C) => C.p.filter((p) => p.n > 0).map((p) => p.ty).concat(Array(TRUCKS).fill('M35'), missionOf(C).us.map((x) => x[0]).filter((t) => t === 'A10'));
+  const force = (C) => picked(C).map((i) => C.p[i].ty).concat(Array(TRUCKS).fill('M35'), missionOf(C).us.map((x) => x[0]).filter((t) => t === 'A10'));
   function man(C, G) {                        // hands each unit on the map to its platoon. Call right after setupMission
-    const left = C.p.map((p, i) => ({ p, i })).filter((x) => x.p.n > 0);
+    const left = picked(C).map((i) => ({ p: C.p[i], i }));
     for (const u of G.units) {
       if (u.side !== 'US') continue; const k = left.findIndex((x) => x.p.ty === u.type); if (k < 0) continue;
       const { p, i } = left.splice(k, 1)[0]; Object.assign(u, { pid: i, hp: p.n, hp0: p.n, vet: level(p.xp), call: p.name, unit: p.unit, who: p.who });
@@ -11505,7 +11521,7 @@ const CAMPAIGN = (() => {
     else { p.n = full(p); p.xp = 0; p.medals = []; p.who = LEADERS[C.next++ % LEADERS.length]; p.log.push(['Repair yard', `Rebuilt with new crews under ${p.who}`]); }
     return true;
   }
-  return { BATTLES, RANK, NEED, EFFECT, SUPPLY, TY, level, full, fresh, missionOf, strength, force, man, settle, fix, fixCost };
+  return { BATTLES, LAST, room, picked, RANK, NEED, EFFECT, SUPPLY, TY, level, full, fresh, missionOf, strength, fit, force, man, settle, fix, fixCost };
 })();
 
 /* ============================================================
@@ -13338,6 +13354,7 @@ campCss.textContent = `
 #gCamp .fork { border-block:2px solid #d7cca8; margin-top:6px; } #gCamp .fork div { display:grid; grid-template-columns:78px minmax(0,1fr); gap:10px; padding:11px 0; } #gCamp .fork div + div { border-top:1px solid #d7cca8; } #gCamp .fork div > b { font:700 19px/1.25 "Barlow Condensed",sans-serif; }
 #gCamp .big { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; background:#3a462c; color:#f7f2e4; padding:14px 16px; } #gCamp .big .n { font-size:36px; display:block; } #gCamp .big span { font-size:14px; line-height:1.25; display:block; }
 #gCamp .pl { display:grid; grid-template-columns:92px minmax(0,1fr) auto; gap:12px; align-items:center; width:100%; padding:8px 16px; border-bottom:1px solid #d7cca8; font-weight:500; } #gCamp .pl img { width:92px; height:58px; object-fit:contain; display:block; } #gCamp .pl b { display:block; font-size:16px; line-height:1.25; } #gCamp .pl small { font-size:14px; font-weight:400; color:#464e3c; display:block; line-height:1.35; } #gCamp .gone img { filter:grayscale(1); opacity:.45; } #gCamp .pl .rk svg { width:34px; height:34px; display:block; }
+#gCamp .out { background:#ddd3b6; } #gCamp .out img, #gCamp .out span { opacity:.6; } #gCamp .tick { width:32px; height:32px; border-radius:4px; border:2px solid #3a462c; background:#f7f2e4; display:grid; place-items:center; font:700 20px/1 -apple-system,sans-serif; color:#fff; } #gCamp .pl:not(.out) .tick { background:#2c6e38; border-color:#2c6e38; }
 #gCamp .dots { display:flex; gap:4px; margin-top:5px; } #gCamp .dots i { width:17px; height:9px; border-radius:2px; background:#3a462c; } #gCamp .dots i.x { background:none; border:2px solid #a62820; }
 #gCamp .fix { background:#1f5f99; color:#fff; border-radius:4px; padding:0 12px; text-align:center; font-size:15px; min-height:48px; } #gCamp .fix:disabled { background:#d7cca8; color:#5f5a42; } #gCamp .fix small { color:inherit; font-size:13px; }
 #gCamp .ctag { display:inline-block; font:700 14px/1 -apple-system,sans-serif; padding:5px 7px; border-radius:3px; background:#2c6e38; color:#fff; } #gCamp .ctag.bad { background:#a62820; }
@@ -13356,23 +13373,29 @@ function campScreen(view = 'map', arg = null, keep = false) {
   const top = (a, b) => `<header class="top"><div><div class="n">${a}</div><small>${b}</small></div><div class="pts"><div class="n">${C.pts}</div><small>supply points</small></div></header>`;
   const hero = (id, a, b, st = '') => `<div class="hero" style="background-image:url(./assets/campaign/${B[id].bg}.jpg)">${st ? `<span class="st">${st}</span>` : ''}<div><h1>${a}</h1><p>${b}</p></div></div>`;
   const row = (p, right, sub) => `<button class="pl ${p.n ? '' : 'gone'}" data-one="${C.p.indexOf(p)}">${img(p)}<span><b>${p.name}</b><small>${sub}</small>${dots(p)}</span><span class="rk">${right}</span></button>`;
-  const KIND = { hold: 'Hold', capture: 'Capture', destroy: 'Destroy' };
+  const TOWNS = [['Hof', 57.5, 46.5], ['Berg', 46, 27], ['Töpen', 60, 21], ['Naila', 11, 41], ['Hof airfield', 51, 57.5], ['Oberkotzau', 83, 58], ['Rehau', 90, 64], ['Schwarzenbach', 71, 71.5], ['Münchberg', 35, 85], ['Kornberg', 85, 90], ['Mödlareuth', 73, 11.6], ['Rudolphstein', 14, 14.5]];
+  const KIND = { hold: 'Hold', capture: 'Capture', destroy: 'Destroy', breakout: 'Escape' };
   const V = {
     map() {
       const D = Object.fromEntries(C.done.map((d) => [d[0], d[1]])), may = cur ? [...new Set([cur.win, cur.lose])].filter(Boolean) : [], path = C.done.map((d) => B[d[0]]).concat(cur ? [cur] : []), wins = C.done.filter((d) => d[1]).length;
-      return top('Autumn Forge campaign', cur ? `Battle ${cur.n} of 5 · ${cur.when}` : 'Campaign over') + `<div class="map"><img src="./assets/campaign/map.jpg" alt="Map of the border country around Hof"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${path.length > 1 ? `<polyline points="${path.map((m) => m.x + ',' + m.y).join(' ')}" fill="none" stroke="#1f5f99" stroke-width="4" vector-effect="non-scaling-stroke"/>` : ''}${may.map((i) => `<line x1="${cur.x}" y1="${cur.y}" x2="${B[i].x}" y2="${B[i].y}" stroke="#1f5f99" stroke-width="3" stroke-dasharray="6 6" vector-effect="non-scaling-stroke"/>`).join('')}</svg>
-        <span class="side" style="left:32%;top:4%;color:#a62820">East Germany</span><span class="side" style="left:4%;top:29%;color:#1f5f99">West Germany</span>${[['Hof', 68, 63.5], ['Berg', 21, 36], ['Selbitz', 15, 66], ['Hirschberg', 44, 12], ['Töpen', 72, 24], ['Naila', 7, 58], ['Pirk', 66, 77], ['Oberkotzau', 60, 90], ['Mödlareuth', 82, 14]].map((t) => `<span class="town" style="left:${t[1]}%;top:${t[2]}%">${t[0]}</span>`).join('')}
+      return top('Autumn Forge campaign', cur ? `Battle ${cur.n} of ${CAMPAIGN.LAST} · ${cur.when}` : 'Campaign over') + `<div class="map"><img src="./assets/campaign/map.jpg" alt="Map of the border country around Hof"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${path.length > 1 ? `<polyline points="${path.map((m) => m.x + ',' + m.y).join(' ')}" fill="none" stroke="#1f5f99" stroke-width="4" vector-effect="non-scaling-stroke"/>` : ''}${may.map((i) => `<line x1="${cur.x}" y1="${cur.y}" x2="${B[i].x}" y2="${B[i].y}" stroke="#1f5f99" stroke-width="3" stroke-dasharray="6 6" vector-effect="non-scaling-stroke"/>`).join('')}</svg>
+        <span class="side" style="left:4%;top:5%;color:#a62820">East Germany</span><span class="side" style="left:4%;top:24%;color:#1f5f99">West Germany</span>${TOWNS.map((t) => `<span class="town" style="left:${t[1]}%;top:${t[2]}%">${t[0]}</span>`).join('')}
         ${Object.entries(B).filter(([i]) => i in D || i === C.at || may.includes(i)).map(([i, m]) => `<button class="pin ${i === C.at ? 'now' : i in D ? (D[i] ? 'win' : 'lose') : 'may'}" ${i === C.at ? 'data-v="brief"' : 'tabindex="-1"'} style="left:${m.x}%;top:${m.y}%" aria-label="${titleOf(i)}"><i>${m.n}</i></button>`).join('')}</div>
         <div class="pad next grow">${cur ? `<h1>${titleOf(C.at)}</h1><p>${cur.b}</p>${C.done.length || sv ? '' : `<div class="seg" role="group" aria-label="Difficulty">${['easy', 'normal', 'hard'].map((d) => `<button data-diff="${d}" class="${d === C.diff ? 'on' : ''}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}</div>`}`
-          : `<h1>${wins} of 5 battles won</h1><p>${C.done[C.done.length - 1][1] ? 'The border is restored.' : 'They kept their bridgehead.'} ${armed.length} of ${C.p.length} platoons survived, ${C.p.filter((p) => p.n && level(p.xp) > 1).length} veteran or better.</p>`}</div>
+          : `<h1>${wins} of ${C.done.length} battles won</h1><p>${C.done[C.done.length - 1][1] ? 'The border is restored.' : 'They kept their bridgehead.'} ${armed.length} of ${C.p.length} platoons survived, ${C.p.filter((p) => p.n && level(p.xp) > 1).length} veteran or better.</p>`}</div>
         <div class="foot"><div class="two"><button class="alt" data-v="list">Your platoons</button>${sv ? `<button class="go" data-x="resume">Resume battle<br><small>Turn ${sv.turn}/${sv.maxTurn}</small></button>` : cur ? '<button class="go" data-v="brief">Briefing</button>' : '<button class="go" data-x="new">New campaign</button>'}</div><div class="${C.done.length && cur ? 'two' : ''}"><button class="txt" data-x="menu">Main menu</button>${C.done.length && cur ? '<button class="txt" data-v="over">Start over</button>' : ''}</div></div><p class="cr pad">Map: © OpenStreetMap contributors (ODbL), Overture Maps Foundation, AWS Terrain Tiles.</p>`;
     },
-    over: () => top('Start over', `Battle ${cur.n} of 5`) + `<div class="pad next grow"><h1>Erase this campaign?</h1><p>You lose all platoons, experience and medals.</p></div><div class="foot"><button class="go" data-v="map">Keep playing</button><button class="alt" data-x="new">Erase and start over</button></div>`,
+    over: () => top('Start over', `Battle ${cur.n} of ${CAMPAIGN.LAST}`) + `<div class="pad next grow"><h1>Erase this campaign?</h1><p>You lose all platoons, experience and medals.</p></div><div class="foot"><button class="go" data-v="map">Keep playing</button><button class="alt" data-x="new">Erase and start over</button></div>`,
     brief() {
-      const M = CAMPAIGN.missionOf(C), str = CAMPAIGN.strength(C), w = cur.win && cur.win !== cur.lose, s = CAMPAIGN.SUPPLY, hist = M.history ? M.history.replace(/https?:\/\/\S+/g, '').replace(/Source:\s*$/, '').replace(/\s*Verified place names:[^.]*\./, '').trim() : '';
+      const M = CAMPAIGN.missionOf(C), w = cur.win && cur.win !== cur.lose, s = CAMPAIGN.SUPPLY, hist = M.history ? M.history.replace(/https?:\/\/\S+/g, '').replace(/Source:\s*$/, '').replace(/\s*Verified place names:[^.]*\./, '').trim() : '';
       return hero(C.at, M.title, `${KIND[M.type]} · ${cur.when}`) + `<div class="pad next grow"><p>${cur.b}</p><p><b>Intel:</b> ${M.intel}</p><div class="fork"><div><b style="color:#2c6e38">If you win</b><span>Half your lost vehicles are repaired.${cur.win ? ` +${s.win} supply.` : ''}${w ? ` Next: <b>${titleOf(cur.win)}</b>.` : ''}</span></div><div><b style="color:#a62820">If you lose</b><span>No lost vehicles are repaired.${cur.win ? ` +${s.lose} supply.` : ''}${w ? ` Next: <b>${titleOf(cur.lose)}</b>.` : ''}</span></div></div>
-        <p class="dim">Your force: ${armed.length} platoons, ${armed.reduce((a, p) => a + p.n, 0)} vehicles, HQ, two truck sections.${str < 0.8 ? ' The Soviet force is smaller to match your losses.' : ''}</p></div>
-        <div class="foot">${sv ? `<button class="go" data-x="resume">Resume battle, turn ${sv.turn}/${sv.maxTurn}</button><button class="alt" data-x="fight">Restart this battle</button>` : `<button class="go" data-x="fight" ${armed.length ? '' : 'disabled'}>Place your units ▸</button>`}<button class="txt" data-v="map">Map</button></div>`;
+        <p class="dim">${armed.length > CAMPAIGN.room(C) ? `The hill only has room for ${CAMPAIGN.room(C)} of your ${armed.length} platoons.` : `Your force: ${armed.length} platoons, ${armed.reduce((a, p) => a + p.n, 0)} vehicles, HQ, two truck sections.`}${CAMPAIGN.fit(C) < 0.8 ? ' The Soviet force is smaller to match your losses.' : ''}</p></div>
+        <div class="foot">${sv ? `<button class="go" data-x="resume">Resume battle, turn ${sv.turn}/${sv.maxTurn}</button><button class="alt" data-x="fight">Restart this battle</button>` : `<button class="go" ${armed.length > CAMPAIGN.room(C) ? 'data-v="pick">Pick your platoons' : `data-x="fight" ${armed.length ? '' : 'disabled'}>Place your units`} ▸</button>`}<button class="txt" data-v="map">Map</button></div>`;
+    },
+    pick() {                                 // small battlefields: who goes
+      const on = CAMPAIGN.picked(C), max = CAMPAIGN.room(C), rifles = on.filter((i) => C.p[i].ty === 'INF').length;
+      return top('Pick your platoons', `${on.length} of ${max} picked. The rest sit this one out.`) + `<div class="grow">${C.p.map((p, i) => (p.n ? `<button class="pl ${on.includes(i) ? '' : 'out'}" data-pick="${i}" aria-pressed="${on.includes(i)}">${img(p)}<span><b>${p.name}</b><small>${TY[p.ty].label} · ${RANK[level(p.xp)]}</small>${dots(p)}</span><span class="tick">${on.includes(i) ? '✓' : ''}</span></button>` : '')).join('')}</div>
+        <div class="foot">${rifles ? '' : '<p><b>No rifle platoon picked. Only rifle platoons take objectives.</b></p>'}<button class="go" data-x="fight" ${on.length ? '' : 'disabled'}>Place your units ▸</button><button class="txt" data-v="brief">Briefing</button></div>`;
     },
     result() {
       const L = C.last, show = C.p.filter((p) => p.r && (p.r.dead || p.r.up || p.r.md)).sort((a, b) => !!b.r.md - !!a.r.md || b.r.dead - a.r.dead || b.r.k - a.r.k);
@@ -13395,13 +13418,18 @@ function campScreen(view = 'map', arg = null, keep = false) {
         <h2 style="margin-top:18px">Battle record</h2><ul class="log">${p.log.map((x) => `<li><b>${x[0]}</b><br>${x[1]}</li>`).join('') || '<li>No battles yet.</li>'}</ul></div><div class="foot"><button class="go" data-v="${arg.from}">Back</button></div>`;
     },
   };
-  if (!V[view] || ((view === 'brief' || view === 'over') && !cur) || (view === 'result' && !C.last)) view = 'map';
+  if (!V[view] || ((view === 'brief' || view === 'over' || view === 'pick') && !cur) || (view === 'result' && !C.last)) view = 'map';
   const el = mk('div', 'gCamp', `<div class="in">${V[view]()}</div>`); el.scrollTop = y0;
   setTimeout(() => { if (document.getElementById('gCamp') && window.__lt.pause) window.__lt.pause(); }, 50);
   const close = () => { el.remove(); window.__lt.resume && window.__lt.resume(); };
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
     if (d.fix !== undefined) { if (CAMPAIGN.fix(C, +d.fix)) campSave(C); campScreen('yard', null, true); }
+    else if (d.pick !== undefined) {
+      const on = CAMPAIGN.picked(C), i = +d.pick, k = on.indexOf(i);
+      if (k >= 0) on.splice(k, 1); else if (on.length < CAMPAIGN.room(C)) on.push(i); else { el.querySelector('.top small').textContent = `${on.length} is the limit. Take one out first.`; return; }
+      C.pick = { at: C.at, ids: on.sort((a, b) => a - b) }; campSave(C); campScreen('pick', null, true);
+    }
     else if (d.one !== undefined) campScreen('one', { i: +d.one, from: view });
     else if (d.v) campScreen(d.v);
     else if (d.diff) { C.diff = d.diff; campSave(C); campScreen('map', null, true); }
@@ -13418,7 +13446,7 @@ function campFight() {                       // puts the campaign's platoons on 
 }
 function campFinish(score) {                 // called by finish(): the battle's losses and kills go home with the platoons
   const C = campRun; campRun = null; const L = CAMPAIGN.settle(C, G, score, NEON_CAMP_TEXT.CITATIONS); L.plan = enemyPlan(); if (!campSave(C)) banner('Not saved', 'Storage is blocked. Closing the page ends the campaign.', 4000);
-  const m = modal(`<h2>${score.gradeName}</h2><p>${L.win ? 'You hold the field. Half your lost vehicles will be repaired.' : 'You lost the field and every wreck on it.'}</p><button class="go">Continue</button>`);
+  const esc = G.mission.type === 'breakout', m = modal(`<h2>${score.gradeName}</h2><p>${L.win ? (esc ? 'You are back over the Saale.' : 'You hold the field.') + ' Half your lost vehicles will be repaired.' : 'You lost the field and every wreck on it.'}</p><button class="go">Continue</button>`);
   m.querySelector('.go').addEventListener('click', () => { m.remove(); campScreen('result'); });
 }
 

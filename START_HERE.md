@@ -200,7 +200,12 @@ Measured (software browser): about 720,000 triangles and 82 draw calls per frame
 - Cost of the first richer look against the version before it: 2-65% more triangles depending on the view (worst: low views near the ground), about 5-20% more draw calls. The page still lowers tree detail and sharpness by itself when a phone falls under about 53 fps.
 
 ## Campaign stage (22 Dec)
-- Five battles over three days, built from the 7 missions (order and texts: BATTLES in tools/campaign_rules.js). 17 platoons carry over with losses, experience, leaders and medals; HQ, trucks and A-10s always come. Saved in localStorage `af-campaign`. A battle in progress is saved too: "Autosave and Resume" below.
+- Eight battles in one week, Saturday to Friday (order and texts: BATTLES in tools/campaign_rules.js). A win leads to one battle, a loss to the other: M7; M8 or M17; M2 or M9; M1; M10 or M11; M13 or M14; M15 or M16; M12. The ids a to m are stored in saved campaigns: never rename or reuse one. A campaign started when there were five battles carries on from its battle.
+- The Kornberg map has room for 12 platoons and two truck sections: the player picks them (`room`, `picked`, C.pick; screen `pick`). The others sit it out.
+- `foe` in BATTLES raises the Soviet force in later battles, when your platoons are veterans. 15 test campaigns on normal, computer against computer: 6.9 of 8 battles won on average, lowest 5; the last battle was won 10 of 15 times.
+- Map: `tools/campaign_map.py` draws assets/campaign/map.jpg and prints the pin positions. The A72 and A93 are left out, as on the first map: the A72 was cut at the border, and we have not checked how much of either was open in 1985.
+- Test one campaign battle on screen: `node tools/visual/playthrough.cjs <out> <mission> 12 900 <battle id>`.
+- 17 platoons carry over with losses, experience, leaders and medals; HQ, trucks and A-10s always come. Saved in localStorage `af-campaign`. A battle in progress is saved too: "Autosave and Resume" below.
 - Files: tools/campaign_rules.js (rules, no screen code), tools/campaign_screens.js (map, briefing, result, repair yard, platoons), neon/campaign_art.js and neon/campaign_text.js (badges, medals, leaders, radio lines), assets/campaign/ (pictures).
 - Rules: 1 experience per battle and 1 per vehicle knocked out; ranks at 5, 14, 28 (+4% to hit each; veterans shake less, elite recover faster). A new vehicle dilutes experience. Win: half the lost vehicles come back; loss: none. 45 supply either way. The Soviet force is sized to what you have left, so a bad start does not snowball.
 - Unit names: tools/order_of_battle.js, sources in its header. The units and garrisons are real; who fought whom is invented.

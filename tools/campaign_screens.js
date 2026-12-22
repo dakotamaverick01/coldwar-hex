@@ -27,6 +27,7 @@ campCss.textContent = `
 #gCamp .fork { border-block:2px solid #d7cca8; margin-top:6px; } #gCamp .fork div { display:grid; grid-template-columns:78px minmax(0,1fr); gap:10px; padding:11px 0; } #gCamp .fork div + div { border-top:1px solid #d7cca8; } #gCamp .fork div > b { font:700 19px/1.25 "Barlow Condensed",sans-serif; }
 #gCamp .big { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; background:#3a462c; color:#f7f2e4; padding:14px 16px; } #gCamp .big .n { font-size:36px; display:block; } #gCamp .big span { font-size:14px; line-height:1.25; display:block; }
 #gCamp .pl { display:grid; grid-template-columns:92px minmax(0,1fr) auto; gap:12px; align-items:center; width:100%; padding:8px 16px; border-bottom:1px solid #d7cca8; font-weight:500; } #gCamp .pl img { width:92px; height:58px; object-fit:contain; display:block; } #gCamp .pl b { display:block; font-size:16px; line-height:1.25; } #gCamp .pl small { font-size:14px; font-weight:400; color:#464e3c; display:block; line-height:1.35; } #gCamp .gone img { filter:grayscale(1); opacity:.45; } #gCamp .pl .rk svg { width:34px; height:34px; display:block; }
+#gCamp .out { background:#ddd3b6; } #gCamp .out img, #gCamp .out span { opacity:.6; } #gCamp .tick { width:32px; height:32px; border-radius:4px; border:2px solid #3a462c; background:#f7f2e4; display:grid; place-items:center; font:700 20px/1 -apple-system,sans-serif; color:#fff; } #gCamp .pl:not(.out) .tick { background:#2c6e38; border-color:#2c6e38; }
 #gCamp .dots { display:flex; gap:4px; margin-top:5px; } #gCamp .dots i { width:17px; height:9px; border-radius:2px; background:#3a462c; } #gCamp .dots i.x { background:none; border:2px solid #a62820; }
 #gCamp .fix { background:#1f5f99; color:#fff; border-radius:4px; padding:0 12px; text-align:center; font-size:15px; min-height:48px; } #gCamp .fix:disabled { background:#d7cca8; color:#5f5a42; } #gCamp .fix small { color:inherit; font-size:13px; }
 #gCamp .ctag { display:inline-block; font:700 14px/1 -apple-system,sans-serif; padding:5px 7px; border-radius:3px; background:#2c6e38; color:#fff; } #gCamp .ctag.bad { background:#a62820; }
@@ -45,23 +46,29 @@ function campScreen(view = 'map', arg = null, keep = false) {
   const top = (a, b) => `<header class="top"><div><div class="n">${a}</div><small>${b}</small></div><div class="pts"><div class="n">${C.pts}</div><small>supply points</small></div></header>`;
   const hero = (id, a, b, st = '') => `<div class="hero" style="background-image:url(./assets/campaign/${B[id].bg}.jpg)">${st ? `<span class="st">${st}</span>` : ''}<div><h1>${a}</h1><p>${b}</p></div></div>`;
   const row = (p, right, sub) => `<button class="pl ${p.n ? '' : 'gone'}" data-one="${C.p.indexOf(p)}">${img(p)}<span><b>${p.name}</b><small>${sub}</small>${dots(p)}</span><span class="rk">${right}</span></button>`;
-  const KIND = { hold: 'Hold', capture: 'Capture', destroy: 'Destroy' };
+  const TOWNS = [['Hof', 57.5, 46.5], ['Berg', 46, 27], ['Töpen', 60, 21], ['Naila', 11, 41], ['Hof airfield', 51, 57.5], ['Oberkotzau', 83, 58], ['Rehau', 90, 64], ['Schwarzenbach', 71, 71.5], ['Münchberg', 35, 85], ['Kornberg', 85, 90], ['Mödlareuth', 73, 11.6], ['Rudolphstein', 14, 14.5]];
+  const KIND = { hold: 'Hold', capture: 'Capture', destroy: 'Destroy', breakout: 'Escape' };
   const V = {
     map() {
       const D = Object.fromEntries(C.done.map((d) => [d[0], d[1]])), may = cur ? [...new Set([cur.win, cur.lose])].filter(Boolean) : [], path = C.done.map((d) => B[d[0]]).concat(cur ? [cur] : []), wins = C.done.filter((d) => d[1]).length;
-      return top('Autumn Forge campaign', cur ? `Battle ${cur.n} of 5 · ${cur.when}` : 'Campaign over') + `<div class="map"><img src="./assets/campaign/map.jpg" alt="Map of the border country around Hof"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${path.length > 1 ? `<polyline points="${path.map((m) => m.x + ',' + m.y).join(' ')}" fill="none" stroke="#1f5f99" stroke-width="4" vector-effect="non-scaling-stroke"/>` : ''}${may.map((i) => `<line x1="${cur.x}" y1="${cur.y}" x2="${B[i].x}" y2="${B[i].y}" stroke="#1f5f99" stroke-width="3" stroke-dasharray="6 6" vector-effect="non-scaling-stroke"/>`).join('')}</svg>
-        <span class="side" style="left:32%;top:4%;color:#a62820">East Germany</span><span class="side" style="left:4%;top:29%;color:#1f5f99">West Germany</span>${[['Hof', 68, 63.5], ['Berg', 21, 36], ['Selbitz', 15, 66], ['Hirschberg', 44, 12], ['Töpen', 72, 24], ['Naila', 7, 58], ['Pirk', 66, 77], ['Oberkotzau', 60, 90], ['Mödlareuth', 82, 14]].map((t) => `<span class="town" style="left:${t[1]}%;top:${t[2]}%">${t[0]}</span>`).join('')}
+      return top('Autumn Forge campaign', cur ? `Battle ${cur.n} of ${CAMPAIGN.LAST} · ${cur.when}` : 'Campaign over') + `<div class="map"><img src="./assets/campaign/map.jpg" alt="Map of the border country around Hof"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${path.length > 1 ? `<polyline points="${path.map((m) => m.x + ',' + m.y).join(' ')}" fill="none" stroke="#1f5f99" stroke-width="4" vector-effect="non-scaling-stroke"/>` : ''}${may.map((i) => `<line x1="${cur.x}" y1="${cur.y}" x2="${B[i].x}" y2="${B[i].y}" stroke="#1f5f99" stroke-width="3" stroke-dasharray="6 6" vector-effect="non-scaling-stroke"/>`).join('')}</svg>
+        <span class="side" style="left:4%;top:5%;color:#a62820">East Germany</span><span class="side" style="left:4%;top:24%;color:#1f5f99">West Germany</span>${TOWNS.map((t) => `<span class="town" style="left:${t[1]}%;top:${t[2]}%">${t[0]}</span>`).join('')}
         ${Object.entries(B).filter(([i]) => i in D || i === C.at || may.includes(i)).map(([i, m]) => `<button class="pin ${i === C.at ? 'now' : i in D ? (D[i] ? 'win' : 'lose') : 'may'}" ${i === C.at ? 'data-v="brief"' : 'tabindex="-1"'} style="left:${m.x}%;top:${m.y}%" aria-label="${titleOf(i)}"><i>${m.n}</i></button>`).join('')}</div>
         <div class="pad next grow">${cur ? `<h1>${titleOf(C.at)}</h1><p>${cur.b}</p>${C.done.length || sv ? '' : `<div class="seg" role="group" aria-label="Difficulty">${['easy', 'normal', 'hard'].map((d) => `<button data-diff="${d}" class="${d === C.diff ? 'on' : ''}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}</div>`}`
-          : `<h1>${wins} of 5 battles won</h1><p>${C.done[C.done.length - 1][1] ? 'The border is restored.' : 'They kept their bridgehead.'} ${armed.length} of ${C.p.length} platoons survived, ${C.p.filter((p) => p.n && level(p.xp) > 1).length} veteran or better.</p>`}</div>
+          : `<h1>${wins} of ${C.done.length} battles won</h1><p>${C.done[C.done.length - 1][1] ? 'The border is restored.' : 'They kept their bridgehead.'} ${armed.length} of ${C.p.length} platoons survived, ${C.p.filter((p) => p.n && level(p.xp) > 1).length} veteran or better.</p>`}</div>
         <div class="foot"><div class="two"><button class="alt" data-v="list">Your platoons</button>${sv ? `<button class="go" data-x="resume">Resume battle<br><small>Turn ${sv.turn}/${sv.maxTurn}</small></button>` : cur ? '<button class="go" data-v="brief">Briefing</button>' : '<button class="go" data-x="new">New campaign</button>'}</div><div class="${C.done.length && cur ? 'two' : ''}"><button class="txt" data-x="menu">Main menu</button>${C.done.length && cur ? '<button class="txt" data-v="over">Start over</button>' : ''}</div></div><p class="cr pad">Map: © OpenStreetMap contributors (ODbL), Overture Maps Foundation, AWS Terrain Tiles.</p>`;
     },
-    over: () => top('Start over', `Battle ${cur.n} of 5`) + `<div class="pad next grow"><h1>Erase this campaign?</h1><p>You lose all platoons, experience and medals.</p></div><div class="foot"><button class="go" data-v="map">Keep playing</button><button class="alt" data-x="new">Erase and start over</button></div>`,
+    over: () => top('Start over', `Battle ${cur.n} of ${CAMPAIGN.LAST}`) + `<div class="pad next grow"><h1>Erase this campaign?</h1><p>You lose all platoons, experience and medals.</p></div><div class="foot"><button class="go" data-v="map">Keep playing</button><button class="alt" data-x="new">Erase and start over</button></div>`,
     brief() {
-      const M = CAMPAIGN.missionOf(C), str = CAMPAIGN.strength(C), w = cur.win && cur.win !== cur.lose, s = CAMPAIGN.SUPPLY, hist = M.history ? M.history.replace(/https?:\/\/\S+/g, '').replace(/Source:\s*$/, '').replace(/\s*Verified place names:[^.]*\./, '').trim() : '';
+      const M = CAMPAIGN.missionOf(C), w = cur.win && cur.win !== cur.lose, s = CAMPAIGN.SUPPLY, hist = M.history ? M.history.replace(/https?:\/\/\S+/g, '').replace(/Source:\s*$/, '').replace(/\s*Verified place names:[^.]*\./, '').trim() : '';
       return hero(C.at, M.title, `${KIND[M.type]} · ${cur.when}`) + `<div class="pad next grow"><p>${cur.b}</p><p><b>Intel:</b> ${M.intel}</p><div class="fork"><div><b style="color:#2c6e38">If you win</b><span>Half your lost vehicles are repaired.${cur.win ? ` +${s.win} supply.` : ''}${w ? ` Next: <b>${titleOf(cur.win)}</b>.` : ''}</span></div><div><b style="color:#a62820">If you lose</b><span>No lost vehicles are repaired.${cur.win ? ` +${s.lose} supply.` : ''}${w ? ` Next: <b>${titleOf(cur.lose)}</b>.` : ''}</span></div></div>
-        <p class="dim">Your force: ${armed.length} platoons, ${armed.reduce((a, p) => a + p.n, 0)} vehicles, HQ, two truck sections.${str < 0.8 ? ' The Soviet force is smaller to match your losses.' : ''}</p></div>
-        <div class="foot">${sv ? `<button class="go" data-x="resume">Resume battle, turn ${sv.turn}/${sv.maxTurn}</button><button class="alt" data-x="fight">Restart this battle</button>` : `<button class="go" data-x="fight" ${armed.length ? '' : 'disabled'}>Place your units ▸</button>`}<button class="txt" data-v="map">Map</button></div>`;
+        <p class="dim">${armed.length > CAMPAIGN.room(C) ? `The hill only has room for ${CAMPAIGN.room(C)} of your ${armed.length} platoons.` : `Your force: ${armed.length} platoons, ${armed.reduce((a, p) => a + p.n, 0)} vehicles, HQ, two truck sections.`}${CAMPAIGN.fit(C) < 0.8 ? ' The Soviet force is smaller to match your losses.' : ''}</p></div>
+        <div class="foot">${sv ? `<button class="go" data-x="resume">Resume battle, turn ${sv.turn}/${sv.maxTurn}</button><button class="alt" data-x="fight">Restart this battle</button>` : `<button class="go" ${armed.length > CAMPAIGN.room(C) ? 'data-v="pick">Pick your platoons' : `data-x="fight" ${armed.length ? '' : 'disabled'}>Place your units`} ▸</button>`}<button class="txt" data-v="map">Map</button></div>`;
+    },
+    pick() {                                 // small battlefields: who goes
+      const on = CAMPAIGN.picked(C), max = CAMPAIGN.room(C), rifles = on.filter((i) => C.p[i].ty === 'INF').length;
+      return top('Pick your platoons', `${on.length} of ${max} picked. The rest sit this one out.`) + `<div class="grow">${C.p.map((p, i) => (p.n ? `<button class="pl ${on.includes(i) ? '' : 'out'}" data-pick="${i}" aria-pressed="${on.includes(i)}">${img(p)}<span><b>${p.name}</b><small>${TY[p.ty].label} · ${RANK[level(p.xp)]}</small>${dots(p)}</span><span class="tick">${on.includes(i) ? '✓' : ''}</span></button>` : '')).join('')}</div>
+        <div class="foot">${rifles ? '' : '<p><b>No rifle platoon picked. Only rifle platoons take objectives.</b></p>'}<button class="go" data-x="fight" ${on.length ? '' : 'disabled'}>Place your units ▸</button><button class="txt" data-v="brief">Briefing</button></div>`;
     },
     result() {
       const L = C.last, show = C.p.filter((p) => p.r && (p.r.dead || p.r.up || p.r.md)).sort((a, b) => !!b.r.md - !!a.r.md || b.r.dead - a.r.dead || b.r.k - a.r.k);
@@ -84,13 +91,18 @@ function campScreen(view = 'map', arg = null, keep = false) {
         <h2 style="margin-top:18px">Battle record</h2><ul class="log">${p.log.map((x) => `<li><b>${x[0]}</b><br>${x[1]}</li>`).join('') || '<li>No battles yet.</li>'}</ul></div><div class="foot"><button class="go" data-v="${arg.from}">Back</button></div>`;
     },
   };
-  if (!V[view] || ((view === 'brief' || view === 'over') && !cur) || (view === 'result' && !C.last)) view = 'map';
+  if (!V[view] || ((view === 'brief' || view === 'over' || view === 'pick') && !cur) || (view === 'result' && !C.last)) view = 'map';
   const el = mk('div', 'gCamp', `<div class="in">${V[view]()}</div>`); el.scrollTop = y0;
   setTimeout(() => { if (document.getElementById('gCamp') && window.__lt.pause) window.__lt.pause(); }, 50);
   const close = () => { el.remove(); window.__lt.resume && window.__lt.resume(); };
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
     if (d.fix !== undefined) { if (CAMPAIGN.fix(C, +d.fix)) campSave(C); campScreen('yard', null, true); }
+    else if (d.pick !== undefined) {
+      const on = CAMPAIGN.picked(C), i = +d.pick, k = on.indexOf(i);
+      if (k >= 0) on.splice(k, 1); else if (on.length < CAMPAIGN.room(C)) on.push(i); else { el.querySelector('.top small').textContent = `${on.length} is the limit. Take one out first.`; return; }
+      C.pick = { at: C.at, ids: on.sort((a, b) => a - b) }; campSave(C); campScreen('pick', null, true);
+    }
     else if (d.one !== undefined) campScreen('one', { i: +d.one, from: view });
     else if (d.v) campScreen(d.v);
     else if (d.diff) { C.diff = d.diff; campSave(C); campScreen('map', null, true); }
@@ -107,6 +119,6 @@ function campFight() {                       // puts the campaign's platoons on 
 }
 function campFinish(score) {                 // called by finish(): the battle's losses and kills go home with the platoons
   const C = campRun; campRun = null; const L = CAMPAIGN.settle(C, G, score, NEON_CAMP_TEXT.CITATIONS); L.plan = enemyPlan(); if (!campSave(C)) banner('Not saved', 'Storage is blocked. Closing the page ends the campaign.', 4000);
-  const m = modal(`<h2>${score.gradeName}</h2><p>${L.win ? 'You hold the field. Half your lost vehicles will be repaired.' : 'You lost the field and every wreck on it.'}</p><button class="go">Continue</button>`);
+  const esc = G.mission.type === 'breakout', m = modal(`<h2>${score.gradeName}</h2><p>${L.win ? (esc ? 'You are back over the Saale.' : 'You hold the field.') + ' Half your lost vehicles will be repaired.' : 'You lost the field and every wreck on it.'}</p><button class="go">Continue</button>`);
   m.querySelector('.go').addEventListener('click', () => { m.remove(); campScreen('result'); });
 }
