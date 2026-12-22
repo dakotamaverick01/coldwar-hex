@@ -6,7 +6,7 @@ const LANDTEX = (() => {      // height, field, forest, road distance on a 1-uni
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const x = -200 + i + 0.5, z = -220 + j + 0.5, k = (j * W + i) * 4, fa = forestAmount(x, z), rd = riverDist(x, z), F = 0;
     const fz = (1 - lotAmount(x, z)) * smooth(2.2, 3.2, rd) * (1 - smooth(0.11, 0.2, slopeAt(x, z))) * (1 - smooth(0.25, 0.5, fa)) * smooth(0.7, 1.1, townN(x, z));
-    d[k] = hf(height(x, z)); d[k + 1] = hf(fz); d[k + 2] = hf(Math.max(fa, lotAmount(x, z), 1 - smooth(1.3, 1.8, rd))); d[k + 3] = hf(roadDistAt(x, z));
+    d[k] = hf(rd < 4 ? drawnY(x, z) : height(x, z)); d[k + 1] = hf(fz); d[k + 2] = hf(Math.max(fa, lotAmount(x, z), 1 - smooth(1.3, 1.8, rd))); d[k + 3] = hf(roadDistAt(x, z));
   }
   const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 })();
@@ -34,12 +34,12 @@ const grass = (() => {
         vWPos = w; vU = vec2((uv.x * 0.97 + 0.015 + floor(aS.x * 2.0) + dry * 2.0) * 0.25, 1.0 - uv.y * 0.93 - 0.01); vec3 V = normalize(w - cameraPosition); float back = pow(max(dot(V, uSunDir), 0.0), 3.0);
         c = mix(c, vec3(0.215, 0.170, 0.088), dry * 0.55) * (0.85 + 0.45 * aS.z); float sh = A.r; vec3 sn = normalize(vec3(L.r - texture2D(uLand, guv + vec2(0.0025, 0.0)).r, 1.0, L.r - texture2D(uLand, guv + vec2(0.0, 1.0 / 440.0)).r)); float slopeSun = clamp(dot(sn, uSunDir) / max(uSunDir.y, 0.15), 0.0, 1.3);
         vSun = uSunCol * mix(0.36, 1.0, smoothstep(0.12, 0.46, uSunDir.y)) * (0.40 + 0.28 * uSunDir.y + 0.75 * back * uv.y) * sh * slopeSun; vec3 k = c * mix(0.50, 1.02, uv.y) * mix(1.40, 0.95, dry); vSun *= k; vCol = k * uAmb * (0.5 + 0.5 * A.r);
-        vQ = vec4((uSMM * vec4(w.x, mix(L.r, w.y, 0.25) - 0.09, w.z, 1.0)).xyz, A.b);      // the same shadow the ground gets
+        vQ = vec4((uSMM * vec4(w.x, mix(L.r, w.y, 0.35), w.z, 1.0)).xyz, A.b);      // the same shadow the ground gets
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
     fragmentShader: `${GLSL_FOG}
       uniform sampler2D tT; uniform highp sampler2DShadow uSM; varying vec4 vQ; varying vec3 vSun; varying vec3 vCol; varying vec3 vWPos; varying vec2 vU;
       void main(){ vec4 t = texture2D(tT, vU); vec2 tp = vU * vec2(1024.0, 256.0); float ml = 0.5 * log2(max(max(dot(dFdx(tp), dFdx(tp)), dot(dFdy(tp), dFdy(tp))), 1.0)); t.a *= 1.0 + 0.35 * ml; if (t.a < 0.25) discard;
-        gl_FragColor = vec4(applyFog((vCol + vSun * mix(0.05, 1.0, max(abs(vQ.x - 0.5), abs(vQ.y - 0.5)) > 0.48 ? vQ.w : texture(uSM, vec3(vQ.xy, vQ.z - 0.0004)))) * t.rgb * t.rgb * 4.0 * cloudShade(vWPos), vWPos), clamp((t.a - 0.45) / max(fwidth(t.a), 0.02) + 0.5, 0.0, 1.0)); }` });
+        gl_FragColor = vec4(applyFog((vCol + vSun * mix(0.05, 1.0, max(abs(vQ.x - 0.5), abs(vQ.y - 0.5)) > 0.48 ? vQ.w : texture(uSM, vec3(vQ.xy, vQ.z - 0.0003)))) * t.rgb * t.rgb * 4.0 * cloudShade(vWPos), vWPos), clamp((t.a - 0.45) / max(fwidth(t.a), 0.02) + 0.5, 0.0, 1.0)); }` });
   (async () => { const img = await createImageBitmap(await (await fetch('./assets/tex/tufts.webp')).blob(), { premultiplyAlpha: 'none' }), t = new THREE.Texture(img); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; mat.uniforms.tT.value = t; })();
   const m = new THREE.Mesh(g, mat); m.frustumCulled = false; scene.add(m); return m;
 })();

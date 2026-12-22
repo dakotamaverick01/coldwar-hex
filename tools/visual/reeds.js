@@ -5,7 +5,7 @@ const reeds = (() => {
     const x0 = n.X[k], z0 = n.Z[k], dx = n.X[k + 1] - x0, dz = n.Z[k + 1] - z0, L = Math.hypot(dx, dz) || 1, m = Math.ceil(L * 5);
     for (let i = 0; i < m; i++) for (const s of [-1, 1]) { const f = (i + hs(x0 + i, z0 + s)) / m, px = x0 + dx * f, pz = z0 + dz * f, clump = vnoise(px * 0.55 + s * 9, pz * 0.55), r = hs(px, pz + s * 3), big = half > 0.6; if (clump < 0.50 + 0.25 * r) continue;
       const o = half * (big ? 0.86 + 0.34 * hs(pz, px) : 1.0 + 0.8 * hs(pz, px)), x = px - dz / L * o * s, z = pz + dx / L * o * s; if (Math.abs(x) > 199 || Math.abs(z) > 219 || roadDistAt(x, z) < 0.5 || nearBridge(x, z, 0.6)) continue;
-      A.push(x, Math.max(height(x, z), waterY(x, z) - 0.10) - 0.03, z, 0.30 + 0.75 * r * smooth(0.5, 0.8, clump), hs(x, z)); } }
+      A.push(x, Math.max(drawnY(x, z), waterY(x, z) - 0.10) - 0.03, z, 0.30 + 0.75 * r * smooth(0.5, 0.8, clump), hs(x, z)); } }
   const src = grass.geometry, g = new THREE.InstancedBufferGeometry(); g.index = src.index; g.setAttribute('position', src.attributes.position); g.setAttribute('uv', src.attributes.uv);
   const b = new THREE.InstancedInterleavedBuffer(new Float32Array(A), 5); g.setAttribute('aP', new THREE.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('aR', new THREE.InterleavedBufferAttribute(b, 1, 4)); g.instanceCount = A.length / 5;
   const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, uniforms: Object.assign({}, U, { tT: grass.material.uniforms.tT, uSM: grass.material.uniforms.uSM, uSMM: grass.material.uniforms.uSMM }), fragmentShader: grass.material.fragmentShader,
