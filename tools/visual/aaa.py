@@ -51,3 +51,35 @@ rep("g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(idx); 
 rep("max(dist - 150.0, 0.0)", "max(dist - max(150.0, cameraPosition.y * 1.7), 0.0)")
 rep("pow(dist/680.0, 4.0)", "pow(max(dist - cameraPosition.y * 0.9, 0.0)/600.0, 4.0)")
 rep("exposure: 1.35, sat: 1.24, contrast: 1.0, vig: 0.20", "exposure: 1.85, sat: 1.30, contrast: 1.15, vig: 0.16")
+
+# ---------- 6. vehicles: real paint colours, worn edges, shaded gaps, dust and mud from the photo-scanned soil (see vehicle_finish.js) ----------
+rep("const MODEL_CACHE = new Map();", open('tools/visual/vehicle_finish.js').read() + "const MODEL_CACHE = new Map();")
+rep("  const hull = new THREE.Mesh(c.hull, UMV); hull.userData.lod = c;", """  if (type !== 'team' && !c.done) { c.done = true; finishModel(c, true); if (c.hi) { c.hi.tX = c.tX; c.hi.tY = c.tY; finishModel(c.hi); } }
+  const hull = new THREE.Mesh(c.hull, UMV); hull.userData.lod = c;""")
+rep("attribute float aCamo; varying float vCamo; varying vec3 vOP;' : ''}`)", "attribute float aCamo; attribute vec4 aF; varying float vCamo; varying vec3 vOP, vON; varying vec4 vF;' : ''}`)")
+rep("vCamo = aCamo; vOP = position;", "vCamo = aCamo; vOP = position; vON = normal; vF = aF;")
+rep("${opt.unit ? 'varying float vCamo; varying vec3 vOP;' : ''}", "${opt.unit ? 'varying float vCamo; varying vec3 vOP, vON; varying vec4 vF; uniform mediump sampler2DArray uGTex; float uRg = 0.0;' : ''}")
+sub(r"        if \(vCamo > 0\.5\) \{\n.*?diffuseColor\.rgb \*= 0\.88 \+ 0\.24 \* lt_noise\(vWPos\.xz \* 9\.0 \+ vWPos\.y \* 7\.0\);`\)", """        { vec3 bn = abs(vON); bn /= bn.x + bn.y + bn.z + 1e-4; float has = step(1e-4, vF.x + vF.y + vF.z), ao = mix(1.0, vF.w, has), up = vON.y;
+          vec3 tq = vOP * 0.9 + vec3(3.7, 1.3, 5.1); vec4 g1 = texture(uGTex, vec3(tq.zy, 1.0)) * bn.x + texture(uGTex, vec3(tq.xz, 1.0)) * bn.y + texture(uGTex, vec3(tq.xy, 1.0)) * bn.z;      // scanned soil: colour and height
+          float n1 = lt_noise(vOP.xz * 2.3 + vOP.y * 1.7), n2 = lt_noise(vOP.xz * 7.0 + vOP.y * 9.0), grit = g1.a - 0.5;
+          float painted = step(0.5, vCamo), low = has * step(fract(vCamo + 0.01), 0.1);
+          if (vCamo > 0.5) {
+            vec2 q = vec2(vOP.x * 1.05 + vOP.y * 0.8, vOP.z * 1.3 - vOP.y * 1.0) + 11.0; q += (vec2(lt_noise(q * 1.7), lt_noise(q * 1.7 + 9.0)) - 0.5) * 1.1;
+            float f1 = lt_noise(q * 1.05), f2 = lt_noise(q * vec2(1.0, 1.9) + 31.0), w1 = fwidth(f1) + 0.012, w2 = fwidth(f2) + 0.012; bool su = vCamo > 1.5;
+            vec3 cm = su ? vec3(0.066, 0.076, 0.036) : vec3(0.050, 0.066, 0.038), br = su ? vec3(0.150, 0.120, 0.072) : vec3(0.098, 0.064, 0.044);      // 4BO green and sand; NATO green, brown, black
+            cm = mix(cm, br, smoothstep(-w1, w1, f1 - (su ? 0.70 : 0.56))); cm = mix(cm, vec3(0.020, 0.021, 0.021), smoothstep(-w2, w2, f2 - (su ? 0.80 : 0.68)));
+            diffuseColor.rgb = diffuseColor.rgb * cm * (0.86 + 0.28 * n1) * (1.0 + 0.5 * grit); }
+          else diffuseColor.rgb *= 0.85 + 0.6 * (g1.a - 0.25);
+          float lum = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lum) * vec3(1.04, 1.0, 0.90) + 0.006, 0.18 + 0.22 * max(up, 0.0));      // sun-bleached on top
+          float ed = min(vF.x, min(vF.y, vF.z)), wd = 0.007 + 0.011 * smoothstep(-0.1, 0.35, grit + n1 - 0.45), fe = fwidth(ed) + 0.002;
+          float wear = has * painted * (1.0 - smoothstep(wd - fe, wd + fe, ed)) * clamp(0.022 / (fe + 0.012), 0.0, 1.0) * (0.35 + 0.65 * smoothstep(0.35, 0.65, n2 + grit * 0.7));
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.7 + vec3(0.040, 0.038, 0.032), wear * 0.75);
+          float cav = 1.0 - smoothstep(0.35, 0.85, ao); diffuseColor.rgb *= mix(1.0, 0.45, cav * 0.8);      // old oil and shade in the corners
+          vec3 soil = mix(vec3(0.190, 0.150, 0.105), vec3(0.090, 0.064, 0.044), uRainy) * (0.55 + 0.9 * g1.a);
+          float dust = low * (1.0 - smoothstep(0.10, 0.72, vOP.y + (n1 - 0.5) * 0.35 + grit * 0.4)) * 0.85 + has * smoothstep(0.55, 0.95, up) * (0.16 + 0.22 * smoothstep(0.35, 0.7, n1 + grit * 0.6)) * (1.0 - 0.6 * uRainy) + 0.10 * has * cav;
+          diffuseColor.rgb = mix(diffuseColor.rgb, soil, clamp(dust, 0.0, 0.88));
+          diffuseColor.rgb *= mix(0.40, 1.0, ao); uRg = clamp(dust, 0.0, 1.0) * 0.28 + 0.16 * grit - wear * 0.12 - 0.22 * uRainy * (1.0 - dust);
+          if (has < 0.5) diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.92)) * 1.10; }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(roughness + uRg, 0.25, 1.0);')
+      .replace('uniform mediump sampler2DArray uGTex;', 'uniform mediump sampler2DArray uGTex; uniform float uRainy;')""")
