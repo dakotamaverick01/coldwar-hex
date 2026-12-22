@@ -124,12 +124,12 @@ def spruce(h, radius, start, levels, per, droop, gap, seed):
     az = R(0, 6.28)
     prof = lambda t: radius * h * (max(0.0, (1 - t)) ** 0.82) * min(1, 0.55 + (t - start) * 4)
     for k in range(levels):
-        t = start + (0.965 - start) * (k + 0.9 * R()) / levels; n = per if t < 0.8 else max(3, per - 2)
+        t = start + (0.975 - start) * ((k + 0.9 * R()) / levels) ** 0.76; n = per if t < 0.8 else max(4, per - 2)
         for j in range(n):
             az += 2 * math.pi / n * (1 + R(-0.18, 0.18)) + (0.55 if j == 0 else 0)
             if R() < gap * (1 - t): continue
-            ln = max(0.030 * h, prof(t)) * R(0.70, 1.18); out = np.array([math.cos(az), 0, math.sin(az)]); side = np.array([-out[2], 0, out[0]])
-            elev = (-droop * (1 - 0.6 * t) * R(0.7, 1.7) + 0.45 * t ** 4) ; hw = ln * 0.40 * (1 + 0.25 * t) * (1 - 0.35 * t ** 4); col = 0.25 * int(rng.integers(2)); flip = rng.random() < 0.5
+            ln = max(0.034 * h, prof(t)) * R(0.70, 1.18); out = np.array([math.cos(az), 0, math.sin(az)]); side = np.array([-out[2], 0, out[0]])
+            elev = (-droop * (1 - 0.6 * t) * R(0.7, 1.7) + 0.75 * t ** 5) ; hw = ln * 0.40 * (1 + 0.25 * t) * (1 - 0.35 * t ** 4); col = 0.25 * int(rng.integers(2)); flip = rng.random() < 0.5
             base = axis(t); rows = []
             for s in range(4):
                 q = s / 3; e = elev + 0.34 * q * q * (1 - t); c = base + out * ln * q * math.cos(e) + UP * (ln * q * math.sin(e)); roof = 0.95 * hw * math.sin(math.pi * min(1, q * 0.8 + 0.2))
@@ -141,13 +141,13 @@ def spruce(h, radius, start, levels, per, droop, gap, seed):
             for a, b in zip(rows, rows[1:]):
                 for w in (0, 1): L.i += [a[w], a[w + 1], b[w], a[w + 1], b[w + 1], b[w]]
     ring = []      # a dark heart of old twigs, so neither the bare pole nor the sky shows between the whorls
-    for t, f in ((start + 0.02, 0.10), (start + 0.10, 0.50), (0.55, 0.44), (0.90, 0.30)):
+    for t, f in ((start + 0.02, 0.10), (start + 0.10, 0.50), (0.50, 0.32), (0.78, 0.06)):
         c = axis(t); r = prof(t) * f; ring.append([L.v(c + np.array([math.cos(a), 0, math.sin(a)]) * r, nrm(np.array([math.cos(a), 0.5, math.sin(a)])), (0.125 + 0.03 * math.cos(a), 0.25 + 0.25 * t + 0.02 * math.sin(a)), 0.16 + 0.10 * t) for a in np.linspace(0, 2 * math.pi, 7)])
     for a, b in zip(ring, ring[1:]):
         for j in range(6): L.i += [a[j], b[j], a[j + 1], a[j + 1], b[j], b[j + 1]]
     for q in range(2):      # the leader at the very top
-        o = np.array([math.cos(q * 1.57 + .4), 0, math.sin(q * 1.57 + .4)]); c = axis(0.90); w = 0.011 * h; hh = 0.105 * h
-        ids = [L.v(c + o * s * w + UP * (hh * y), nrm(UP + o * s * 0.6), (0.125 + s * 0.06, 0.45 + 0.5 * y), 0.55) for y in (0, 1) for s in (-1, 1)]; L.i += [ids[0], ids[1], ids[2], ids[1], ids[3], ids[2]]
+        o = np.array([math.cos(q * 1.57 + .4), 0, math.sin(q * 1.57 + .4)]); c = axis(0.915); w = 0.010 * h; hh = 0.085 * h
+        ids = [L.v(c + o * s * w * (1 - 0.9 * y) + UP * (hh * y), nrm(UP * 0.4 + o * s), (0.125 + s * 0.05, 0.45 + 0.5 * y), 0.50) for y in (0, 1) for s in (-1, 1)]; L.i += [ids[0], ids[1], ids[2], ids[1], ids[3], ids[2]]
     return B, L
 
 def broad(h, lobes, cards, size, trunk, seed, tight=1.0):
@@ -181,8 +181,8 @@ OAK = [(0.62, 0.0, 0.24), (0.52, 0.27, 0.19), (0.55, 0.26, 0.20), (0.50, 0.28, 0
 BEECH = [(0.45, 0.10, 0.20), (0.42, 0.18, 0.15), (0.60, 0.13, 0.20), (0.62, 0.12, 0.19), (0.76, 0.06, 0.18), (0.88, 0.02, 0.13), (0.34, 0.15, 0.12)]
 BIRCH = [(0.40, 0.09, 0.13), (0.50, 0.12, 0.14), (0.58, 0.08, 0.14), (0.68, 0.09, 0.13), (0.78, 0.05, 0.12), (0.90, 0.01, 0.09), (0.44, 0.14, 0.10)]
 LIME = [(0.52, 0.05, 0.24), (0.46, 0.20, 0.19), (0.50, 0.20, 0.18), (0.48, 0.19, 0.19), (0.70, 0.10, 0.20), (0.72, 0.12, 0.18), (0.85, 0.02, 0.15)]
-VAR = [('spruce', 'Norway spruce, full', spruce(1.2, 0.215, 0.05, 22, 7, 0.42, 0.02, 11)), ('spruce', 'Norway spruce, slim', spruce(1.2, 0.165, 0.07, 23, 6, 0.55, 0.05, 12)),
-       ('spruce', 'Norway spruce, forest', spruce(1.2, 0.195, 0.24, 18, 7, 0.40, 0.14, 13)), ('spruce', 'Norway spruce, old', spruce(1.2, 0.235, 0.10, 19, 7, 0.50, 0.12, 14)),
+VAR = [('spruce', 'Norway spruce, full', spruce(1.2, 0.215, 0.05, 25, 7, 0.42, 0.02, 11)), ('spruce', 'Norway spruce, slim', spruce(1.2, 0.170, 0.07, 26, 6, 0.55, 0.05, 12)),
+       ('spruce', 'Norway spruce, forest', spruce(1.2, 0.200, 0.24, 21, 7, 0.40, 0.14, 13)), ('spruce', 'Norway spruce, old', spruce(1.2, 0.235, 0.10, 22, 7, 0.50, 0.12, 14)),
        ('broad', 'oak', broad(1.0, OAK, 430, 0.078, 0.26, 21)), ('broad', 'beech', broad(1.0, BEECH, 400, 0.074, 0.24, 22)), ('broad', 'birch', broad(1.0, BIRCH, 320, 0.064, 0.28, 23)), ('broad', 'lime', broad(1.0, LIME, 420, 0.080, 0.24, 24))]
 buf = b''
 def push(a):

@@ -18,8 +18,9 @@ const grass = (() => {
   const g = new THREE.InstancedBufferGeometry(); g.instanceCount = N;
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx);
   const s = new Float32Array(N * 4); let sd = 4242; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647; for (let i = 0; i < N * 4; i++) s[i] = rnd(); g.setAttribute('aS', new THREE.InstancedBufferAttribute(s, 4));
-  const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, uniforms: Object.assign({ uC: { value: new THREE.Vector2() }, uShow: { value: 1 }, uAmb: { value: new THREE.Vector3() }, tT: { value: null } }, U),
+  const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, uniforms: Object.assign({ uC: { value: new THREE.Vector2() }, uShow: { value: 1 }, uAmb: { value: new THREE.Vector3() }, tT: { value: null }, uSM: { value: null }, uSMM: { value: sun.shadow.matrix } }, U),
     vertexShader: `${GLSL_FOG}
+      uniform mat4 uSMM; varying vec4 vQ; varying vec3 vSun;
       uniform float uWind, uShow; uniform vec3 uAmb, uShBox; uniform sampler2D uLand, uGBake, uGAO; uniform vec2 uC; attribute vec4 aS; varying vec3 vCol; varying vec3 vWPos; varying vec2 vU;
       void main(){
         const float W = ${W.toFixed(1)}; vec2 xz = uC + (fract(aS.xy - uC / W + 0.5) - 0.5) * W, guv = (xz + vec2(200.0, 220.0)) / vec2(400.0, 440.0);
@@ -31,18 +32,20 @@ const grass = (() => {
         float wv = (sin(uTime * 1.7 + xz.x * 0.55 + xz.y * 0.35) + 0.4 * sin(uTime * 3.9 + xz.x * 2.1 + aS.x * 5.0)) * uWind * 0.20 * hgt;
         vec3 w = vec3(xz.x + p.x + wv * p.y, L.r + p.y * hgt * 1.25 - 0.015, xz.y + p.z + wv * 0.5 * p.y); if (hgt < 0.035) w = vec3(0.0, -99.0, 0.0);
         vWPos = w; vU = vec2((uv.x * 0.97 + 0.015 + floor(aS.x * 2.0) + dry * 2.0) * 0.25, 1.0 - uv.y * 0.93 - 0.01); vec3 V = normalize(w - cameraPosition); float back = pow(max(dot(V, uSunDir), 0.0), 3.0);
-        c = mix(c, vec3(0.215, 0.170, 0.088), dry * 0.55) * (0.85 + 0.45 * aS.z); float sh = A.r * mix(0.10, 1.0, A.b); vec3 sn = normalize(vec3(L.r - texture2D(uLand, guv + vec2(0.0025, 0.0)).r, 1.0, L.r - texture2D(uLand, guv + vec2(0.0, 1.0 / 440.0)).r)); float slopeSun = clamp(dot(sn, uSunDir) / max(uSunDir.y, 0.15), 0.0, 1.3);
-        vCol = c * mix(0.50, 1.02, uv.y) * (uSunCol * (0.40 + 0.28 * uSunDir.y + 0.75 * back * uv.y) * sh * slopeSun + uAmb * (0.5 + 0.5 * A.r)) * mix(1.40, 0.95, dry);
+        c = mix(c, vec3(0.215, 0.170, 0.088), dry * 0.55) * (0.85 + 0.45 * aS.z); float sh = A.r; vec3 sn = normalize(vec3(L.r - texture2D(uLand, guv + vec2(0.0025, 0.0)).r, 1.0, L.r - texture2D(uLand, guv + vec2(0.0, 1.0 / 440.0)).r)); float slopeSun = clamp(dot(sn, uSunDir) / max(uSunDir.y, 0.15), 0.0, 1.3);
+        vSun = uSunCol * (0.40 + 0.28 * uSunDir.y + 0.75 * back * uv.y) * sh * slopeSun; vec3 k = c * mix(0.50, 1.02, uv.y) * mix(1.40, 0.95, dry); vSun *= k; vCol = k * uAmb * (0.5 + 0.5 * A.r);
+        vQ = vec4((uSMM * vec4(w.x, mix(L.r, w.y, 0.25) - 0.09, w.z, 1.0)).xyz, A.b);      // the same shadow the ground gets
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
     fragmentShader: `${GLSL_FOG}
-      uniform sampler2D tT; varying vec3 vCol; varying vec3 vWPos; varying vec2 vU;
+      uniform sampler2D tT; uniform highp sampler2DShadow uSM; varying vec4 vQ; varying vec3 vSun; varying vec3 vCol; varying vec3 vWPos; varying vec2 vU;
       void main(){ vec4 t = texture2D(tT, vU); vec2 tp = vU * vec2(1024.0, 256.0); float ml = 0.5 * log2(max(max(dot(dFdx(tp), dFdx(tp)), dot(dFdy(tp), dFdy(tp))), 1.0)); t.a *= 1.0 + 0.35 * ml; if (t.a < 0.25) discard;
-        gl_FragColor = vec4(applyFog(vCol * t.rgb * t.rgb * 4.0 * cloudShade(vWPos), vWPos), clamp((t.a - 0.45) / max(fwidth(t.a), 0.02) + 0.5, 0.0, 1.0)); }` });
+        gl_FragColor = vec4(applyFog((vCol + vSun * mix(0.05, 1.0, max(abs(vQ.x - 0.5), abs(vQ.y - 0.5)) > 0.48 ? vQ.w : texture(uSM, vec3(vQ.xy, vQ.z - 0.0004)))) * t.rgb * t.rgb * 4.0 * cloudShade(vWPos), vWPos), clamp((t.a - 0.45) / max(fwidth(t.a), 0.02) + 0.5, 0.0, 1.0)); }` });
   (async () => { const img = await createImageBitmap(await (await fetch('./assets/tex/tufts.webp')).blob(), { premultiplyAlpha: 'none' }), t = new THREE.Texture(img); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; mat.uniforms.tT.value = t; })();
   const m = new THREE.Mesh(g, mat); m.frustumCulled = false; scene.add(m); return m;
 })();
 function tickGrass() {      // only drawn when the camera is low enough to see plants
   const gu = grass.material.uniforms, k = 0.45; grass.visible = cam.dist < 58 && !window.__noGrass; gu.uShow.value = 1 - smooth(40, 56, cam.dist);
   gu.uC.value.set(mix(cam.tx, camera.position.x, k), mix(cam.tz, camera.position.z, k)); gu.uAmb.value.set(...cur.hemiSky).multiplyScalar(cur.hemiI * 0.30);
+  gu.uSM.value = sun.shadow.map && sun.shadow.map.depthTexture;
   U.uShBox.value.set(sun.target.position.x, sun.target.position.z, sun.shadow.camera.right);
 }

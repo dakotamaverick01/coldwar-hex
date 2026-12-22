@@ -2255,8 +2255,9 @@ const grass = (() => {
   const g = new THREE.InstancedBufferGeometry(); g.instanceCount = N;
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx);
   const s = new Float32Array(N * 4); let sd = 4242; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647; for (let i = 0; i < N * 4; i++) s[i] = rnd(); g.setAttribute('aS', new THREE.InstancedBufferAttribute(s, 4));
-  const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, uniforms: Object.assign({ uC: { value: new THREE.Vector2() }, uShow: { value: 1 }, uAmb: { value: new THREE.Vector3() }, tT: { value: null } }, U),
+  const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, uniforms: Object.assign({ uC: { value: new THREE.Vector2() }, uShow: { value: 1 }, uAmb: { value: new THREE.Vector3() }, tT: { value: null }, uSM: { value: null }, uSMM: { value: sun.shadow.matrix } }, U),
     vertexShader: `${GLSL_FOG}
+      uniform mat4 uSMM; varying vec4 vQ; varying vec3 vSun;
       uniform float uWind, uShow; uniform vec3 uAmb, uShBox; uniform sampler2D uLand, uGBake, uGAO; uniform vec2 uC; attribute vec4 aS; varying vec3 vCol; varying vec3 vWPos; varying vec2 vU;
       void main(){
         const float W = ${W.toFixed(1)}; vec2 xz = uC + (fract(aS.xy - uC / W + 0.5) - 0.5) * W, guv = (xz + vec2(200.0, 220.0)) / vec2(400.0, 440.0);
@@ -2268,13 +2269,14 @@ const grass = (() => {
         float wv = (sin(uTime * 1.7 + xz.x * 0.55 + xz.y * 0.35) + 0.4 * sin(uTime * 3.9 + xz.x * 2.1 + aS.x * 5.0)) * uWind * 0.20 * hgt;
         vec3 w = vec3(xz.x + p.x + wv * p.y, L.r + p.y * hgt * 1.25 - 0.015, xz.y + p.z + wv * 0.5 * p.y); if (hgt < 0.035) w = vec3(0.0, -99.0, 0.0);
         vWPos = w; vU = vec2((uv.x * 0.97 + 0.015 + floor(aS.x * 2.0) + dry * 2.0) * 0.25, 1.0 - uv.y * 0.93 - 0.01); vec3 V = normalize(w - cameraPosition); float back = pow(max(dot(V, uSunDir), 0.0), 3.0);
-        c = mix(c, vec3(0.190, 0.155, 0.080), dry * 0.26) * (0.85 + 0.45 * aS.z); float sh = A.r * mix(0.10, 1.0, A.b); vec3 sn = normalize(vec3(L.r - texture2D(uLand, guv + vec2(0.0025, 0.0)).r, 1.0, L.r - texture2D(uLand, guv + vec2(0.0, 1.0 / 440.0)).r)); float slopeSun = clamp(dot(sn, uSunDir) / max(uSunDir.y, 0.15), 0.0, 1.3);
-        vCol = c * mix(0.50, 1.02, uv.y) * (uSunCol * (0.40 + 0.28 * uSunDir.y + 0.75 * back * uv.y) * sh * slopeSun + uAmb * (0.5 + 0.5 * A.r)) * mix(1.40, 0.95, dry);
+        c = mix(c, vec3(0.190, 0.155, 0.080), dry * 0.26) * (0.85 + 0.45 * aS.z); float sh = A.r; vec3 sn = normalize(vec3(L.r - texture2D(uLand, guv + vec2(0.0025, 0.0)).r, 1.0, L.r - texture2D(uLand, guv + vec2(0.0, 1.0 / 440.0)).r)); float slopeSun = clamp(dot(sn, uSunDir) / max(uSunDir.y, 0.15), 0.0, 1.3);
+        vSun = uSunCol * (0.40 + 0.28 * uSunDir.y + 0.75 * back * uv.y) * sh * slopeSun; vec3 k = c * mix(0.50, 1.02, uv.y) * mix(1.40, 0.95, dry); vSun *= k; vCol = k * uAmb * (0.5 + 0.5 * A.r);
+        vQ = vec4((uSMM * vec4(w.x, mix(L.r, w.y, 0.25) - 0.09, w.z, 1.0)).xyz, A.b);      // the same shadow the ground gets
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
     fragmentShader: `${GLSL_FOG}
-      uniform sampler2D tT; varying vec3 vCol; varying vec3 vWPos; varying vec2 vU;
+      uniform sampler2D tT; uniform highp sampler2DShadow uSM; varying vec4 vQ; varying vec3 vSun; varying vec3 vCol; varying vec3 vWPos; varying vec2 vU;
       void main(){ vec4 t = texture2D(tT, vU); vec2 tp = vU * vec2(1024.0, 256.0); float ml = 0.5 * log2(max(max(dot(dFdx(tp), dFdx(tp)), dot(dFdy(tp), dFdy(tp))), 1.0)); t.a *= 1.0 + 0.35 * ml; if (t.a < 0.25) discard;
-        gl_FragColor = vec4(applyFog(vCol * t.rgb * t.rgb * 4.0 * cloudShade(vWPos), vWPos), clamp((t.a - 0.45) / max(fwidth(t.a), 0.02) + 0.5, 0.0, 1.0)); }` });
+        gl_FragColor = vec4(applyFog((vCol + vSun * mix(0.05, 1.0, max(abs(vQ.x - 0.5), abs(vQ.y - 0.5)) > 0.48 ? vQ.w : texture(uSM, vec3(vQ.xy, vQ.z - 0.0004)))) * t.rgb * t.rgb * 4.0 * cloudShade(vWPos), vWPos), clamp((t.a - 0.45) / max(fwidth(t.a), 0.02) + 0.5, 0.0, 1.0)); }` });
   (async () => { const img = await createImageBitmap(await (await fetch('./assets/tex/tufts.webp')).blob(), { premultiplyAlpha: 'none' }), t = new THREE.Texture(img); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; mat.uniforms.tT.value = t; })();
   const m = new THREE.Mesh(g, mat); m.frustumCulled = false; scene.add(m); return m;
 })();
@@ -2288,20 +2290,22 @@ const reeds = (() => {
       A.push(x, Math.max(height(x, z), waterY(x, z) - 0.10) - 0.03, z, 0.30 + 0.75 * r * smooth(0.5, 0.8, clump), hs(x, z)); } }
   const src = grass.geometry, g = new THREE.InstancedBufferGeometry(); g.index = src.index; g.setAttribute('position', src.attributes.position); g.setAttribute('uv', src.attributes.uv);
   const b = new THREE.InstancedInterleavedBuffer(new Float32Array(A), 5); g.setAttribute('aP', new THREE.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('aR', new THREE.InterleavedBufferAttribute(b, 1, 4)); g.instanceCount = A.length / 5;
-  const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, uniforms: Object.assign({}, U, { tT: grass.material.uniforms.tT }), fragmentShader: grass.material.fragmentShader,
+  const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, uniforms: Object.assign({}, U, { tT: grass.material.uniforms.tT, uSM: grass.material.uniforms.uSM, uSMM: grass.material.uniforms.uSMM }), fragmentShader: grass.material.fragmentShader,
     vertexShader: `${GLSL_FOG}
+      uniform mat4 uSMM; varying vec4 vQ; varying vec3 vSun;
       uniform float uWind; uniform vec3 uWAmb; uniform sampler2D uGAO; attribute vec4 aP; attribute float aR; varying vec3 vCol; varying vec3 vWPos; varying vec2 vU;
       void main(){ float far = 1.0 - smoothstep(44.0, 62.0, distance(cameraPosition, aP.xyz)), h = aP.w * far; vec2 fd = normalize(aP.xz - cameraPosition.xz); float ta = (fract(aR * 97.0) - 0.5) * 1.3; fd = mat2(cos(ta), sin(ta), -sin(ta), cos(ta)) * fd; float lean = clamp((cameraPosition.y - aP.y) / distance(cameraPosition, aP.xyz), 0.0, 0.9); vec3 p = position; float side = p.x * (0.24 + 0.28 * aP.w); p.xz = vec2(-fd.y, fd.x) * side + fd * p.y * h * lean * 0.8;
         float wv = (sin(uTime * 1.5 + aP.x * 0.55 + aP.z * 0.35) + 0.4 * sin(uTime * 3.5 + aP.x * 2.1 + aR * 5.0)) * uWind * 0.16 * h; vec3 w = aP.xyz + vec3(p.x + wv * p.y, p.y * h * 1.15, p.z + wv * 0.5 * p.y); if (far < 0.02) w.y = -99.0;
         vWPos = w; vU = vec2((uv.x * 0.97 + 0.015 + (aR > 0.35 ? 2.0 : 0.0) + step(0.5, fract(aR * 7.0))) * 0.25, 1.0 - uv.y * 0.93 - 0.01);
         vec4 A = textureLod(uGAO, (w.xz + vec2(200.0, 220.0)) / vec2(400.0, 440.0), 0.0); vec3 V = normalize(w - cameraPosition), c = mix(vec3(0.105, 0.115, 0.045), vec3(0.235, 0.180, 0.095), smoothstep(0.2, 0.6, aR)); float back = pow(max(dot(V, uSunDir), 0.0), 3.0);
-        vCol = c * mix(0.35, 1.15, uv.y) * (uSunCol * (0.40 + 0.28 * uSunDir.y + 0.75 * back * uv.y) * A.r * mix(0.45, 1.0, A.b) + uWAmb * 0.9) * 1.9;
+        vec3 k = c * mix(0.35, 1.15, uv.y) * 1.9; vSun = k * uSunCol * (0.40 + 0.28 * uSunDir.y + 0.75 * back * uv.y) * A.r; vCol = k * uWAmb * 0.9; vQ = vec4((uSMM * vec4(w, 1.0)).xyz, A.b);
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }` });
   const m = new THREE.Mesh(g, mat); m.frustumCulled = false; scene.add(m); return m;
 })();
 function tickGrass() {      // only drawn when the camera is low enough to see plants
   const gu = grass.material.uniforms, k = 0.45; grass.visible = cam.dist < 58 && !window.__noGrass; gu.uShow.value = 1 - smooth(40, 56, cam.dist); reeds.visible = cam.dist < 60; propsVis.traverse((o) => { if (o.name === 'fence') o.visible = cam.dist < 80; });
   gu.uC.value.set(mix(cam.tx, camera.position.x, k), mix(cam.tz, camera.position.z, k)); gu.uAmb.value.set(...cur.hemiSky).multiplyScalar(cur.hemiI * 0.30);
+  gu.uSM.value = sun.shadow.map && sun.shadow.map.depthTexture;
   U.uShBox.value.set(sun.target.position.x, sun.target.position.z, sun.shadow.camera.right);
 }
 
@@ -2355,11 +2359,11 @@ const farmLabelPos = new THREE.Vector3(northLot.x, height(northLot.x, northLot.z
    ============================================================ */
 const LOOKS = {
   D: { // Clear morning: high tabletop camera, clean bright light, crisp shadows, sandy textured ground
-    sunEl: 29, sunAz: -22, sunCol: [1.0, 0.86, 0.66], sunI: 7.6,
+    sunEl: 29, sunAz: -22, sunCol: [1.0, 0.86, 0.64], sunI: 8.6,
     hemiSky: [0.46, 0.60, 0.86], hemiGnd: [0.42, 0.35, 0.22], hemiI: 1.40,
     fogCol: [0.66, 0.76, 0.90], fogDens: 0.0003, hA: 0.0003, hB: 2.2, hH: 0.5, patchy: 0.4, mist: 0,
     zenith: [0.10, 0.25, 0.58], horizon: [0.40, 0.56, 0.80], shadowR: 2,
-    exposure: 2.40, sat: 1.32, contrast: 1.24, vig: 0.08, bloom: 0.16, bloomThr: 0.9, tilt: 0, soft: 0, paint: 0, grain: 0.006,
+    exposure: 2.70, sat: 1.32, contrast: 1.22, vig: 0.08, bloom: 0.16, bloomThr: 0.9, tilt: 0, soft: 0, paint: 0, grain: 0.006,
     lift: [0.006, 0.010, 0.020], gain: [1.03, 1.0, 0.95], wind: 0.8,
     sandy: 1, fov: 35, distMul: 1.45, pitchMax: 1.11,
   },
@@ -12731,12 +12735,12 @@ const propsVis = (() => {
     { const px = x + Math.cos(a) * 1.2 - Math.sin(a) * 1.2, pz = z + Math.sin(a) * 1.2 + Math.cos(a) * 1.2; if (clear(px, pz)) put('trough', px, pz, -a); } }
   // hunting stands where wood meets field, looking out over the field
   for (let i = 0, f = 0; i < 2500 && f < 16; i++) { const x = (R() - 0.5) * 320, z = (R() - 0.5) * 360, fa = forestAmount(x, z); if (fa < 0.08 || fa > 0.3 || slopeAt(x, z) > 0.2 || riverDist(x, z) < 4 || roadDistAt(x, z) < 0.97 || nearLot(x, z, 1)) continue; f++;
-    const gx = forestAmount(x + 2, z) - forestAmount(x - 2, z), gz = forestAmount(x, z + 2) - forestAmount(x, z - 2); put('raised_hide', x, z, -Math.atan2(-gz, -gx), 1.1); }
+    const gx = forestAmount(x + 2, z) - forestAmount(x - 2, z), gz = forestAmount(x, z + 2) - forestAmount(x, z - 2); put('raised_hide', x, z, -Math.atan2(-gz, -gx), 0.62); }
   for (let i = 0, f = 0; i < 300 && f < 5; i++) { const a = R() * 6.283, r = VIL.r + 1.5 + R() * 9, x = VIL.x + Math.cos(a) * r, z = VIL.z + Math.sin(a) * r; if (clear(x, z)) { f++; R(); } }
   for (let k = 25, f = 0; k < roadA.length && f < 4; k += 60) { const [x, z] = roadA[k], [x2, z2] = roadA[Math.min(roadA.length - 1, k + 1)], d = Math.hypot(x2 - x, z2 - z) || 1, px = x + (z2 - z) / d * 1.0, pz = z - (x2 - x) / d * 1.0; if (dryAt(px, pz)) { f++; put('shrine', px, pz, -Math.atan2(z2 - z, x2 - x) + Math.PI / 2); } }
   const mat = patch(new THREE.MeshStandardMaterial({ color: 0xe0d2c0, vertexColors: true, roughness: 0.95 }), { prop: true }), group = new THREE.Group(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   let seed = 3; for (const n in spots) { const m = new THREE.InstancedMesh(NEON_PROPS.buildPropGeo(THREE, n, seed++), mat, spots[n].length);
-    spots[n].forEach(([x, z, yaw, s], i) => m.setMatrixAt(i, M.compose(P.set(x, height(x, z) - 0.03, z), Q.setFromAxisAngle(Y, yaw), n === 'fence' ? S.set(s, s * 0.8, s * 0.55) : S.setScalar(s)))); const tone = { bale_round: [0.62, 0.60, 0.50], bale_stack: [0.62, 0.60, 0.50], fence: [0.62, 0.66, 0.70] }[n]; if (tone) { const C = new THREE.Color(); spots[n].forEach((q, i) => { const v = 0.85 + 0.3 * ((i * 0.618) % 1); m.setColorAt(i, C.setRGB(tone[0] * v, tone[1] * v, tone[2] * v)); }); } if (n === 'fence') m.name = 'fence'; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; group.add(m); }
+    spots[n].forEach(([x, z, yaw, s], i) => m.setMatrixAt(i, M.compose(P.set(x, height(x, z) - 0.03, z), Q.setFromAxisAngle(Y, yaw), n === 'fence' ? S.set(s, s * 0.8, s * 0.55) : S.setScalar(s)))); const tone = { bale_round: [0.62, 0.60, 0.50], bale_stack: [0.62, 0.60, 0.50], fence: [0.62, 0.66, 0.70], raised_hide: [0.50, 0.56, 0.52] }[n]; if (tone) { const C = new THREE.Color(); spots[n].forEach((q, i) => { const v = 0.85 + 0.3 * ((i * 0.618) % 1); m.setColorAt(i, C.setRGB(tone[0] * v, tone[1] * v, tone[2] * v)); }); } if (n === 'fence') m.name = 'fence'; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; group.add(m); }
   const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3));
   const wires = new THREE.LineSegments(wg, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, vertexShader: 'varying vec3 vW; void main(){ vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'varying vec3 vW; void main(){ float d = distance(vW, cameraPosition); gl_FragColor = vec4(0.02, 0.02, 0.022, 0.75 * (1.0 - smoothstep(18.0, 60.0, d))); }' })); wires.frustumCulled = false; group.add(wires);

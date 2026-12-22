@@ -145,7 +145,7 @@ rep("${opt.ground ? 'varying vec4 vKind;", "${opt.farland ? 'uniform float uRain
 
 # ---------- 12. second draft, after an outside critique of the pictures: closed woods, calmer fields, cleaner light ----------
 rep("s.set(sc, sc * (0.9 + rand() * 0.25), sc)", "s.set(sc * 1.20, sc * (0.74 + rand() * 0.52), sc * 1.20)")
-rep("exposure: 2.05, sat: 1.30, contrast: 1.12, vig: 0.16", "exposure: 2.40, sat: 1.32, contrast: 1.24, vig: 0.08")
+rep("exposure: 2.05, sat: 1.30, contrast: 1.12, vig: 0.16", "exposure: 2.70, sat: 1.32, contrast: 1.22, vig: 0.08")
 rep("P[o + 1] = standY(wx, wz) + 0.03 + src.position.getY(i) * S0;", "P[o + 1] = standY(wx, wz) + 0.03 + src.position.getY(i) * S0 * (v.u.ty.foot ? 0.62 : 0.86 + 0.28 * vr);")
 rep("  v.mem.forEach((m, q) => { const c = Math.cos(m.yaw), s = Math.sin(m.yaw);\n    for (let i = 0; i < N; i++) { const x = src.position.getX(i) * S0, z = src.position.getZ(i) * S0,",
     "  v.mem.forEach((m, q) => { const vr = vnoise(v.x * 3.1 + m.ox * 7, v.z * 2.7 + m.oz * 5), fl = q % 2 ? 1 : -1, y2 = m.yaw + (vr - 0.5) * 0.5, c = Math.cos(y2), s = Math.sin(y2), sx = S0 * (0.90 + 0.22 * vr), sz = fl * S0 * (1.12 - 0.20 * vr);      // no two positions alike\n    for (let i = 0; i < N; i++) { const x = src.position.getX(i) * sx, z = src.position.getZ(i) * sz,")
@@ -156,3 +156,4 @@ rep("s = Math.abs(off) * 0.8 + (up ? 2.5 : 0)", "s = Math.abs(off) * 0.8 + up * 
 rep("[0, 0.22, -0.22, 0.45, -0.45]", "[0, 0.2, -0.2, 0.4, -0.4, 0.65, -0.65]")
 rep("tx: b.x - Math.cos(cy) * 3.2, tz: b.z - Math.sin(cy) * 3.2,", "tx: b.x - Math.cos(cy) * 1.5, tz: b.z - Math.sin(cy) * 1.5,")
 rep("reeds.visible = cam.dist < 60;", "reeds.visible = cam.dist < 60; propsVis.traverse((o) => { if (o.name === 'fence') o.visible = cam.dist < 80; });")
+rep("sunCol: [1.0, 0.86, 0.66], sunI: 7.6,", "sunCol: [1.0, 0.86, 0.64], sunI: 8.6,")
