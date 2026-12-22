@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Town lab</title><link rel="icon" href="data:,">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#b9c4c9;font:600 13px/1.4 -apple-system,"Segoe UI",sans-serif;touch-action:none}
+#info{position:fixed;left:12px;top:calc(env(safe-area-inset-top,0px) + 10px);background:#181e16e0;color:#eef2e6;border-radius:10px;padding:8px 12px;white-space:pre;pointer-events:none}
+#bar{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);display:flex;flex-wrap:wrap;gap:8px}
+#bar button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid #fff3;background:#181e16e0;color:#eef2e6;font:inherit}
+#bar button.on{background:#d4b068;color:#191d16}
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script></head>
+<body><div id="info">Loading</div><div id="bar"></div>
+<script type="module">
+/* Town lab (Claude, 22 Dec 2026). Shows neon/town.js with the game's own building kit and paint, taken live from tools/world_buildings.js.
+   Links: ?view=row|town &d=<distance> &yaw=<radians> &old=1 (today's houses) &map=<name> &seed=<n> &kind=<one kind>  Do not change this file. */
+import * as THREE from 'three';
+import * as TOWN from './town.js';
+const Q = new URLSearchParams(location.search), num = (k, d) => (Q.has(k) ? +Q.get(k) : d), info = document.getElementById('info');
+const S = { view: Q.get('view') || 'row', old: Q.get('old') === '1', dist: num('d', 0), yaw: num('yaw', 0.5), pitch: num('pitch', 0), seed: num('seed', 1), x: 0, z: 0 };
+const ren = new THREE.WebGLRenderer({ antialias: true }); document.body.prepend(ren.domElement);
+ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFShadowMap; ren.toneMapping = THREE.AgXToneMapping; ren.toneMappingExposure = 1.15;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xb9c4c9);
+const cam = new THREE.PerspectiveCamera(38, 1, 0.1, 900);
+scene.add(new THREE.HemisphereLight(0xc8d8e8, 0x6a6450, 1.8));
+const sun = new THREE.DirectionalLight(0xffe6c4, 4.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = 0.03; scene.add(sun, sun.target);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x66703f })); ground.receiveShadow = true; scene.add(ground);
+
+const MPU = 12.5, lin = (h) => new THREE.Color(h);
+const hash2 = (a, b) => { let h = Math.imul(a, 374761393) + Math.imul(b, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+// the game's kit: everything in world_buildings.js above the village plan
+const src = await (await fetch('../tools/world_buildings.js')).text(), cut = src.indexOf('/* ---- village plan');
+if (cut < 0) throw Error('village plan marker not found in tools/world_buildings.js');
+const G = new Function('THREE', 'MPU', 'MAPJ', 'height', 'lin', src.slice(0, cut) + '\nreturn { GLSL_BUILDING, BT, BF, BLD, bTri, bQuad, bFrame, bWalls, gableBuilding };')(THREE, MPU, { centre: 1 }, () => 0, lin);
+const HOOK = '  diffuseColor.rgb = c;\n}';
+if (!G.GLSL_BUILDING.includes(HOOK)) throw Error('paint hook not found');
+const PAINT = G.GLSL_BUILDING.replace(HOOK, '  if (t > 19.5) { c = diffuseColor.rgb;\n' + TOWN.PAINT + '\n  }\n' + HOOK);
+const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+mat.onBeforeCompile = (sh) => {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aBUv; attribute vec4 aBMat; attribute vec3 aTimber; varying vec2 vBUv; varying vec4 vBMat; varying vec3 vTimber; varying vec3 vWPos;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBUv = aBUv; vBMat = aBMat; vTimber = aTimber; vWPos = position;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+    varying vec2 vBUv; varying vec4 vBMat; varying vec3 vTimber; varying vec3 vWPos;
+    float bHas(float f, float b){ return mod(floor(f / b + 0.001), 2.0); }
+    float lt_hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
+    float lt_noise(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.0-2.0*f);
+      return mix(mix(lt_hash(i), lt_hash(i+vec2(1,0)), u.x), mix(lt_hash(i+vec2(0,1)), lt_hash(i+vec2(1,1)), u.x), u.y); }`)
+    .replace('#include <color_fragment>', '#include <color_fragment>\n' + PAINT);
+};
+// what town.js gets as K: metres in, faces out
+function kit(x, z, yaw) {
+  const P = G.bFrame(x, z, 0, yaw), p = (a) => P(a[0], a[1], a[2]);
+  const K = { THREE, lin, BT: G.BT, BF: G.BF,
+    tri: (a, b, c, ua, ub, uc, col, m, tim) => G.bTri(p(a), p(b), p(c), ua, ub, uc, col, m, tim),
+    quad: (a, b, c, d, ua, ub, uc, ud, col, m, tim) => G.bQuad(p(a), p(b), p(c), p(d), ua, ub, uc, ud, col, m, tim),
+    walls: (L, B, y0, y1, type, fLong, fEnd, col, tim, sb = y0, ox = 0, oz = 0) => G.bWalls((a, b, c) => P(a + ox, b, c + oz), L, B, y0, y1, type, fLong, fEnd, col, tim, sb),
+    box: (cx, y, cz, sx, sy, sz, type, col, tim) => { K.walls(sx, sz, y, y + sy, type, 0, 0, col, tim, y, cx, cz); const X = sx / 2, Z = sz / 2, t = y + sy;
+      K.quad([cx - X, t, cz + Z], [cx + X, t, cz + Z], [cx + X, t, cz - Z], [cx - X, t, cz - Z], [0, 0], [sx, 0], [sx, sz], [0, sz], col, [type, sx, 0, 0], tim); } };
+  return K;
+}
+let mesh = null, NEAR = 12;
+function flush() {
+  if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); }
+  const g = new THREE.BufferGeometry(), B = G.BLD;
+  for (const [n, a, s] of [['position', B.pos, 3], ['normal', B.nor, 3], ['color', B.col, 3], ['aBUv', B.uv, 2], ['aBMat', B.mat, 4], ['aTimber', B.tim, 3]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, s));
+  mesh = new THREE.Mesh(g, mat); mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh); for (const k in B) B[k] = [];
+}
+function oldHouse(l, r) {
+  const { BT, BF } = G, big = l.kind === 'barn', wall = lin([0xece6d6, 0xe4d9bf, 0xdcc9a0, 0xe8ddd3, 0xd8d2c4][Math.floor(r(1) * 5)]);
+  G.gableBuilding({ x: l.x, z: l.z, yaw: l.yaw, L: l.L, B: l.B, pitch: big ? 34 : 48, wall, timber: lin(0x3e2618), roof: lin([0xa9695a, 0x945f50, 0x6e5c50][Math.floor(r(3) * 3)]), chimney: !big,
+    storeys: big ? [{ h: 4.6, type: BT.PLANKS, col: lin(0x6a5038), flagsLong: BF.GATE }] : [{ h: 2.9, type: BT.PLASTER, flagsLong: BF.WIN | BF.DOOR, flagsEnd: BF.WIN }, { h: 2.6, type: r(5) < 0.3 ? BT.TIMBER : BT.PLASTER, flagsLong: BF.WIN | BF.SHUT, flagsEnd: BF.WIN }], gableType: big ? BT.PLANKS : undefined, gableFlags: big ? 0 : BF.WIN });
+}
+// typical ground sizes, in metres, only for the row; real maps bring their own (from 5 x 4 up to 60 x 22)
+const SIZE = TOWN.SIZES || {}, DEF = [14, 10];
+function lots(map) {
+  if (S.view === 'row') { let x = 0; const all = TOWN.KINDS.filter((k) => !Q.get('kind') || k === Q.get('kind')), n = Q.get('kind') ? 6 : all.length === 1 ? 6 : all.length, out = [];
+    for (let i = 0; i < n; i++) { const kind = all[i % all.length], [L, B] = SIZE[kind] || DEF; x += L / 2 / MPU; out.push({ x, z: 0, yaw: 0, L, B, kind, seed: S.seed + i * 0.377 }); x += L / 2 / MPU + 0.5; }
+    for (const l of out) l.x -= x / 2; return out; }
+  const [cx, cz] = [map.towns[0].x, map.towns[0].z];      // the real town: today's footprints, laid flat
+  return map.lots.filter((l) => l[3] && Math.hypot(l[0] - cx, l[1] - cz) < 60).map(([x, z, yaw, L, B, kind]) => { const sd = hash2(Math.round(x * 7), Math.round(z * 7)) + S.seed, area = L * B;
+    // rough choice, for the lab only; the game picks by place, side of the border and size
+    const want = kind === 'church' ? ['church'] : kind === 'barn' ? ['barn', 'works'] : kind === 'shed' ? ['shed'] : area > 420 ? ['block', 'works', 'school'] : area > 150 ? ['townhouse', 'townhouse', 'farmhouse', 'villa', 'inn'] : ['settler', 'settler', 'townhouse', 'farmhouse', 'villa'];
+    const have = want.filter((k) => TOWN.KINDS.includes(k)); return { x: x - cx, z: z - cz, yaw, L, B, kind: have.length ? have[Math.floor(hash2(Math.round(x * 31), Math.round(z * 17)) * have.length)] : S.old ? kind : TOWN.KINDS[0], seed: sd }; });
+}
+let LOTS = [], T = {};
+function build(map) {
+  LOTS = lots(map); T = { shell: 0, extras: 0, worstS: 0, worstE: 0, kS: '', kE: '' }; const n = () => G.BLD.pos.length / 9;
+  const near = LOTS.slice().sort((a, b) => Math.hypot(a.x - S.x, a.z - S.z) - Math.hypot(b.x - S.x, b.z - S.z)).slice(0, NEAR);
+  for (const l of LOTS) { const r = (k) => hash2(Math.round(l.seed * 9973) + k * 17, k * 31 + 7);
+    if (S.old) { const a = n(); oldHouse(l, r); T.shell += n() - a; continue; }
+    const K = kit(l.x, l.z, l.yaw), o = { kind: l.kind, L: l.L, B: l.B, r, east: S.east || false }; let a = n(); TOWN.buildShell(K, o); let d = n() - a; T.shell += d; if (d > T.worstS) { T.worstS = d; T.kS = l.kind; }
+    if (near.includes(l) && S.extras !== false) { a = n(); TOWN.buildExtras(K, o); d = n() - a; T.extras += d; if (d > T.worstE) { T.worstE = d; T.kE = l.kind; } } }
+  flush();
+  info.textContent = `${S.old ? "Today's houses" : 'neon/town.js'}: ${LOTS.length} buildings\nShells ${Math.round(T.shell / LOTS.length)} triangles on average, limit 45` + (S.old ? '' : `\nWorst shell ${T.worstS} (${T.kS}), limit 110\nExtras for the nearest ${Math.min(NEAR, LOTS.length)}: ${T.extras}, worst ${T.worstE} (${T.kE}), limit 450`);
+}
+const map = await (await fetch(`../data/maps/${Q.get('map') || 'oberkotzau'}.json`)).json();
+const btn = (t, f, on) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { f(); draw(true); }; document.getElementById('bar').append(b); return () => b.classList.toggle('on', on()); };
+const marks = [btn('Row', () => { S.view = 'row'; S.dist = 0; S.x = S.z = 0; }, () => S.view === 'row'), btn('Town', () => { S.view = 'town'; S.dist = 0; }, () => S.view === 'town'), btn('Today', () => { S.old = !S.old; }, () => S.old),
+  btn('East', () => { S.east = !S.east; }, () => !!S.east), btn('Extras', () => { S.extras = S.extras === false; }, () => S.extras !== false), btn('Seed', () => { S.seed++; }, () => false),
+  btn('Close', () => { S.dist = 5; S.pitch = 0.2; }, () => false), btn('Play', () => { S.dist = 16; S.pitch = 0.6; }, () => false), btn('Far', () => { S.dist = 45; S.pitch = 0.8; }, () => false)];
+if (Q.get('east') === '1') S.east = true;
+function draw(re) {
+  if (re) { build(map); marks.forEach((m) => m()); }
+  const W = innerWidth, H = innerHeight; ren.setPixelRatio(Math.min(2, devicePixelRatio)); ren.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix();
+  const d = S.dist || (S.view === 'row' ? 9 : 18), p = S.pitch || (S.view === 'row' ? 0.35 : 0.6);
+  cam.position.set(S.x + Math.sin(S.yaw) * Math.cos(p) * d, Math.sin(p) * d + 0.4, S.z + Math.cos(S.yaw) * Math.cos(p) * d); cam.lookAt(S.x, 0.4, S.z);
+  const R = Math.max(6, d * 1.2); Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 200 }); sun.shadow.camera.updateProjectionMatrix();
+  sun.target.position.set(S.x, 0, S.z); sun.position.set(S.x + 45, 48, S.z + 60);
+  ren.render(scene, cam);
+}
+// one finger turns, two fingers (or shift) move and zoom
+const pts = new Map(); let pd = 0, moved = false;
+ren.domElement.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, [e.clientX, e.clientY]); pd = 0; });
+addEventListener('pointerup', (e) => { pts.delete(e.pointerId); if (moved) { moved = false; draw(true); } }); addEventListener('pointercancel', (e) => pts.delete(e.pointerId));
+addEventListener('pointermove', (e) => { const q = pts.get(e.pointerId); if (!q) return; const dx = e.clientX - q[0], dy = e.clientY - q[1]; pts.set(e.pointerId, [e.clientX, e.clientY]); const d = S.dist || (S.view === 'row' ? 9 : 18);
+  if (pts.size === 1 && !e.shiftKey) { S.yaw -= dx * 0.008; S.pitch = Math.max(0.06, Math.min(1.4, (S.pitch || 0.5) + dy * 0.006)); }
+  else { const k = d * 0.0012 / Math.max(1, pts.size), c = Math.cos(S.yaw), s = Math.sin(S.yaw); S.x -= (dx * c + dy * s) * k; S.z -= (-dx * s + dy * c) * k; moved = true;
+    if (pts.size === 2) { const [a, b] = [...pts.values()], n = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pd) S.dist = Math.max(2, Math.min(120, d * pd / n)); pd = n; } } draw(); });
+addEventListener('wheel', (e) => { S.dist = Math.max(2, Math.min(120, (S.dist || 16) * Math.exp(e.deltaY * 0.001))); draw(); });
+addEventListener('resize', () => draw());
+draw(true); window.__lab = { S, draw, get T() { return T; } };
+</script></body></html>
