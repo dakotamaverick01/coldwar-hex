@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Autumn Forge 1985 — Campaign Art Preview (Job 1)</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --af-paper: #efe8d4;
+    --af-paper-hi: #f7f2e4;
+    --af-khaki: #d7cca8;
+    --af-olive: #3a462c;
+    --af-olive-dk: #242c1b;
+    --af-olive-lt: #556442;
+    --af-ink: #181d14;
+    --af-ink-dim: #464e3c;
+    --af-accent: #b84a1f;
+    --af-brass: #b88c2e;
+    --af-ok: #2c6e38;
+    --af-bad: #a62820;
+    --af-edge: #3a422f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: calc(env(safe-area-inset-top, 0px) + 14px) 14px calc(env(safe-area-inset-bottom, 0px) + 28px);
+    background: var(--af-paper);
+    color: var(--af-ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    background: var(--af-paper-hi);
+    border: 2px solid var(--af-olive-dk);
+    border-left: 6px solid var(--af-olive);
+    border-radius: 6px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+  }
+  h1 {
+    margin: 0 0 4px;
+    font-size: 17px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .sub { font-size: 13px; color: var(--af-ink-dim); margin: 0 0 10px; }
+  .summary { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .ok { color: var(--af-ok); }
+  .bad { color: var(--af-bad); }
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px;
+  }
+  .controls button {
+    min-height: 44px; padding: 0 14px;
+    border-radius: 6px; border: 2px solid var(--af-olive-dk);
+    background: var(--af-khaki); color: var(--af-ink);
+    font: 700 13px/1 inherit; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .controls button.on {
+    background: var(--af-olive); color: var(--af-paper-hi);
+  }
+  h2 {
+    margin: 20px 0 10px;
+    padding-bottom: 4px;
+    border-bottom: 2px solid var(--af-olive);
+    font-size: 14px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--af-olive-dk);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(344px, 1fr));
+    gap: 12px;
+  }
+  .grid-sm {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px;
+  }
+  .card {
+    background: var(--af-paper-hi);
+    border: 1.5px solid var(--af-edge);
+    border-radius: 6px;
+    padding: 10px 12px;
+  }
+  .card-head {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 8px; gap: 8px;
+  }
+  .card-head b { font-size: 14px; }
+  .bytes {
+    font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+  }
+  .pair {
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .row {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  .frame {
+    background: var(--af-paper-hi);
+    border: 1px dashed rgba(58, 66, 47, 0.35);
+    border-radius: 4px;
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 2px;
+  }
+  .frame svg { display: block; width: 100%; height: auto; }
+  .cap { font-size: 11px; color: var(--af-ink-dim); margin-bottom: 2px; }
+  .bw { filter: grayscale(100%) contrast(1.15); }
+  .hide { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Autumn Forge 1985 — Campaign Art Preview</h1>
+  <p class="sub">Every recognition silhouette, rank badge, medal, and stamp shown at 80 px and 320 px on <code>--af-paper-hi</code> (#f7f2e4). Ceiling: 6,144 bytes (6 KB) per SVG.</p>
+  <div id="summary" class="summary">Loading…</div>
+  <div class="controls">
+    <button id="btnAll" class="on" data-filter="all">All</button>
+    <button id="btnUS" data-filter="us">US (12)</button>
+    <button id="btnSU" data-filter="su">Soviet (16)</button>
+    <button id="btnOther" data-filter="other">Badges / Medals / Stamps</button>
+    <button id="btnBW">Grayscale check: OFF</button>
+  </div>
+</header>
+
+<section id="secUS">
+  <h2>US Platoons &amp; Air (12)</h2>
+  <div id="gridUS" class="grid"></div>
+</section>
+
+<section id="secSU">
+  <h2>Soviet Platoons &amp; Air (16)</h2>
+  <div id="gridSU" class="grid"></div>
+</section>
+
+<section id="secOther">
+  <h2>Rank Badges (0–3) — 20 px &amp; 80 px &amp; 320 px</h2>
+  <div id="gridRanks" class="grid-sm"></div>
+
+  <h2>Medals (1985 US Army) — 80 px &amp; 320 px</h2>
+  <div id="gridMedals" class="grid"></div>
+
+  <h2>Stamps — 80 px &amp; 320 px</h2>
+  <div id="gridStamps" class="grid"></div>
+</section>
+
+<script type="module">
+import { platoonArt, rankBadge, medal, stamp } from './campaign_art.js';
+
+const MAX_BYTES = 6144;
+const enc = new TextEncoder();
+const byteLen = (s) => enc.encode(s).length;
+
+const US_TYPES = [
+  ['M1',   'M1 Abrams (7 wheels)'],
+  ['M60',  'M60A3 Patton (6 wheels)'],
+  ['M3',   'M3 Bradley CFV (6 wheels)'],
+  ['ITV',  'M901 ITV (5 wheels)'],
+  ['INF',  'Rifle Platoon, M113s (5 wheels)'],
+  ['DRAG', 'Dragon Missile Teams (foot)'],
+  ['M106', 'M106 Mortar Carrier (5 wheels)'],
+  ['M163', 'M163 Vulcan (5 wheels)'],
+  ['AH1',  'AH-1 Cobra'],
+  ['M35',  'M35 2.5t Supply Truck (6x6)'],
+  ['M577', 'M577 Command Post (5 wheels)'],
+  ['A10',  'A-10A Thunderbolt II'],
+];
+
+const SU_TYPES = [
+  ['T80',  'T-80B (6 wheels)'],
+  ['T64',  'T-64B (6 small wheels)'],
+  ['T72',  'T-72A (6 large wheels)'],
+  ['T55',  'T-55A (5 wheels, front gap)'],
+  ['BRDM', 'BRDM-2 (4x4)'],
+  ['ATGM', '9P148 Konkurs (BRDM-2)'],
+  ['BMP2', 'BMP-2 (6 wheels, 30mm)'],
+  ['BMP',  'BMP-1 (6 wheels, 73mm)'],
+  ['BTR',  'BTR-60PB (8x8)'],
+  ['S2S1', '2S1 Gvozdika (7 wheels)'],
+  ['BM21', 'BM-21 Grad (6x6)'],
+  ['ZSU',  'ZSU-23-4 Shilka (6 wheels)'],
+  ['MI24', 'Mi-24 Hind'],
+  ['URAL', 'Ural-375D Supply Truck (6x6)'],
+  ['BMPK', 'BMP-1K Command'],
+  ['SU25', 'Su-25 Frogfoot'],
+];
+
+const RANKS = [
+  [0, '0 — Green'],
+  [1, '1 — Seasoned'],
+  [2, '2 — Veteran'],
+  [3, '3 — Elite'],
+];
+
+const MEDAL_LIST = [
+  ['purple_heart',      'Purple Heart'],
+  ['army_commendation', 'Army Commendation'],
+  ['bronze_star',       'Bronze Star'],
+  ['silver_star',       'Silver Star'],
+];
+
+const STAMP_LIST = [
+  ['victory',     'Victory'],
+  ['held',        'Held'],
+  ['lost',        'Lost'],
+  ['knocked_out', 'Knocked Out'],
+  ['in_repair',   'In Repair'],
+];
+
+let totalCount = 0;
+let maxBytes = 0;
+let overCount = 0;
+
+function makeCard(title, svg, sizes) {
+  const b = byteLen(svg);
+  totalCount++;
+  if (b > maxBytes) maxBytes = b;
+  const ok = b <= MAX_BYTES;
+  if (!ok) overCount++;
+
+  const el = document.createElement('div');
+  el.className = 'card';
+  el.innerHTML =
+    `<div class="card-head"><b>${title}</b><span class="bytes ${ok ? 'ok' : 'bad'}">${b} B (${(b / 1024).toFixed(2)} KB) ${ok ? 'OK' : 'OVER'}</span></div>` +
+    `<div class="pair">` +
+    sizes.map(({ w, label, extraClass }) =>
+      `<div><div class="cap">${label}</div><div class="frame ${extraClass || ''}" style="width:${w}px">${svg}</div></div>`
+    ).join('') +
+    `</div>`;
+  return el;
+}
+
+const gUS = document.getElementById('gridUS');
+for (const [k, label] of US_TYPES) {
+  gUS.appendChild(makeCard(`${k} — ${label}`, platoonArt(k), [
+    { w: 80, label: '80 px' },
+    { w: 320, label: '320 px' },
+  ]));
+}
+
+const gSU = document.getElementById('gridSU');
+for (const [k, label] of SU_TYPES) {
+  gSU.appendChild(makeCard(`${k} — ${label}`, platoonArt(k), [
+    { w: 80, label: '80 px' },
+    { w: 320, label: '320 px' },
+  ]));
+}
+
+const gRanks = document.getElementById('gridRanks');
+for (const [lv, label] of RANKS) {
+  const svg = rankBadge(lv);
+  const b = byteLen(svg);
+  totalCount++;
+  if (b > maxBytes) maxBytes = b;
+  const ok = b <= MAX_BYTES;
+  if (!ok) overCount++;
+  const el = document.createElement('div');
+  el.className = 'card';
+  el.innerHTML =
+    `<div class="card-head"><b>${label}</b><span class="bytes ${ok ? 'ok' : 'bad'}">${b} B OK</span></div>` +
+    `<div class="row">` +
+      `<div><div class="cap">20 px</div><div class="frame" style="width:20px">${svg}</div></div>` +
+      `<div><div class="cap">20 px B&amp;W</div><div class="frame bw" style="width:20px">${svg}</div></div>` +
+      `<div><div class="cap">80 px</div><div class="frame" style="width:80px">${svg}</div></div>` +
+    `</div>` +
+    `<div style="margin-top:8px"><div class="cap">320 px</div><div class="frame" style="width:180px">${svg}</div></div>`;
+  gRanks.appendChild(el);
+}
+
+const gMedals = document.getElementById('gridMedals');
+for (const [id, label] of MEDAL_LIST) {
+  gMedals.appendChild(makeCard(label, medal(id), [
+    { w: 80, label: '80 px' },
+    { w: 320, label: '320 px (scaled)' },
+  ]));
+}
+
+const gStamps = document.getElementById('gridStamps');
+for (const [id, label] of STAMP_LIST) {
+  gStamps.appendChild(makeCard(label, stamp(id), [
+    { w: 80, label: '80 px' },
+    { w: 320, label: '320 px' },
+  ]));
+}
+
+const sum = document.getElementById('summary');
+sum.innerHTML =
+  `${totalCount} SVGs rendered &middot; Largest: <span class="${overCount === 0 ? 'ok' : 'bad'}">${maxBytes} B (${(maxBytes / 1024).toFixed(2)} KB)</span> &middot; ` +
+  (overCount === 0 ? `<span class="ok">ALL UNDER 6 KB</span>` : `<span class="bad">${overCount} OVER BUDGET</span>`);
+
+// Filter & grayscale controls (touch-friendly)
+const secs = { us: document.getElementById('secUS'), su: document.getElementById('secSU'), other: document.getElementById('secOther') };
+document.querySelectorAll('[data-filter]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-filter]').forEach(b => b.classList.remove('on'));
+    btn.classList.add('on');
+    const f = btn.dataset.filter;
+    secs.us.classList.toggle('hide', f !== 'all' && f !== 'us');
+    secs.su.classList.toggle('hide', f !== 'all' && f !== 'su');
+    secs.other.classList.toggle('hide', f !== 'all' && f !== 'other');
+  });
+});
+
+let bwOn = false;
+const btnBW = document.getElementById('btnBW');
+btnBW.addEventListener('click', () => {
+  bwOn = !bwOn;
+  btnBW.classList.toggle('on', bwOn);
+  btnBW.textContent = `Grayscale check: ${bwOn ? 'ON' : 'OFF'}`;
+  document.querySelectorAll('.grid .frame, .grid-sm .frame').forEach(el => {
+    if (!el.classList.contains('bw')) el.style.filter = bwOn ? 'grayscale(100%)' : '';
+  });
+});
+</script>
+</body>
+</html>

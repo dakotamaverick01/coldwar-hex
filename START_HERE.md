@@ -198,3 +198,11 @@ Measured (software browser): about 720,000 triangles and 82 draw calls per frame
 - Trim after John's phone test (21 Dec, "slowing a bit"): the grass patch size (uW) must stay constant. It used to grow with the zoom, which slid the plants across the ground. Zoom now only changes uShow (plants sink into the ground from distance 44 to 58). Also fewer beech stands, 5,000 instead of 9,000 candidate trees beyond the board (drawn in big groups), sharpening with two reads instead of four.
 - Triangles, first richer look to trimmed: close-up and mid views down 9 to 41%, whole-map view about the same.
 - Cost of the first richer look against the version before it: 2-65% more triangles depending on the view (worst: low views near the ground), about 5-20% more draw calls. The page still lowers tree detail and sharpness by itself when a phone falls under about 53 fps.
+
+## Campaign stage (22 Dec)
+- Five battles over three days, built from the 7 missions (order and texts: BATTLES in tools/campaign_rules.js). 17 platoons carry over with losses, experience, leaders and medals; HQ, trucks and A-10s always come. Saved in localStorage `af-campaign`. Leaving mid-battle restarts that battle from its briefing.
+- Files: tools/campaign_rules.js (rules, no screen code), tools/campaign_screens.js (map, briefing, result, repair yard, platoons), neon/campaign_art.js and neon/campaign_text.js (badges, medals, leaders, radio lines), assets/campaign/ (pictures).
+- Rules: 1 experience per battle and 1 per vehicle knocked out; ranks at 5, 14, 28 (+4% to hit each; veterans shake less, elite recover faster). A new vehicle dilutes experience. Win: half the lost vehicles come back; loss: none. 45 supply either way. The Soviet force is sized to what you have left, so a bad start does not snowball.
+- Unit names: tools/order_of_battle.js, sources in its header. The units and garrisons are real; who fought whom is invented.
+- Balance check: `node tools/sim_campaign.mjs [runs] [difficulty] [seed]`. Test entry: `mission-bridge.html?camp=1` (screens) or `?camp=fight&m=7` (straight to a battle).
+- neon/yard.js is only used for the repair yard picture. neon/battlefields.md holds five ideas for new maps; check places and facts before building one.

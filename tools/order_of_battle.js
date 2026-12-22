@@ -1,0 +1,53 @@
+/* ============================================================
+   ORDER OF BATTLE: every platoon gets a name from a unit that could really have fought around Hof in 1985 (John, 21 Dec).
+   The regiments and battalions are real and were stationed where the notes say; which company met whom is our invention.
+   US   2nd Armored Cavalry Regiment held this border: 2nd Squadron (Bamberg) ran the Hof border camp (usarmygermany.com).
+        Behind it 3rd Brigade, 1st Armored Division, also Bamberg: 3-35 Armor (M60A3) and 1-54 Infantry (M113).
+        A cavalry troop had two scout platoons (1st, 3rd) and two tank platoons (2nd, 4th); the squadron's tank company was H.
+   SU   8th Guards Army, Weimar: 79th Guards Tank Division (Jena), mostly T-64s with a few T-80s in the late 1980s;
+        57th Guards Motor Rifle Division (Naumburg); 336th Helicopter Regiment (Nohra); 943rd Anti-Tank Battalion (Altenburg).
+        T-72s did not serve with the Soviet army in East Germany. They came from Czechoslovakia: 15th Guards Tank Division, Milovice, had 282 in 1985 (CIA).
+   DDR  T-55s: Panzerregiment 4 "August Bebel", Gotha, 4th Motor Rifle Division.
+   Sources: en.wikipedia.org 8th Guards Combined Arms Army, 15th Guards Tank Division; de-academic.com 4. MSD (NVA).
+   ============================================================ */
+const OOB = (() => {
+  const TH = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th'], th = (n) => TH[n] || n + 'th';
+  const CAV = '2nd Squadron, 2nd Armored Cavalry', TANK = '3rd Battalion, 35th Armor', RIFLE = '1st Battalion, 54th Infantry';
+  const plt = (n, co) => `${th(n)} Plt, ${co}`;
+  // i counts from 0 within one type and side -> [name on the map, the unit it belongs to]
+  const three = (cos, unit) => (i) => [plt(i % 3 + 1, cos[Math.floor(i / 3) % cos.length]), unit];
+  const US = {
+    M577: () => ['Squadron HQ', CAV],
+    M1: (i) => i < 3 ? [plt(i + 1, 'H Company'), CAV] : [plt((i - 3) % 2 ? 4 : 2, ['E', 'F', 'G'][Math.floor((i - 3) / 2) % 3] + ' Troop'), CAV],
+    M3: (i) => [plt(i % 2 ? 3 : 1, ['E', 'F', 'G'][Math.floor(i / 2) % 3] + ' Troop'), CAV],
+    M106: (i) => [`Mortars, ${['E', 'F', 'G'][i % 3]} Troop`, CAV],
+    M60: three(['B Company', 'C Company', 'D Company', 'A Company'], TANK),
+    INF: three(['A Company', 'B Company', 'C Company', 'D Company'], RIFLE),
+    ITV: three(['E Company'], RIFLE),
+    DRAG: (i) => [`Dragons, ${['A', 'B', 'C', 'D'][i % 4]} Company`, RIFLE],
+    M163: (i) => [`${th(i + 1)} Vulcan Section`, '2nd Armored Cavalry Regiment'],
+    AH1: (i) => [`${th(i + 1)} Cobra Section`, '4th Squadron, 2nd Armored Cavalry'],
+    M35: (i) => [`${th(i + 1)} Truck Section`, 'Support Squadron, 2nd Armored Cavalry'],
+  };
+  const G79 = '79th Guards Tank Division', co = (first, unit) => (i) => [plt(i % 3 + 1, th(first + Math.floor(i / 3)) + ' Co'), unit], sec = (n, unit) => (i) => [`${th(i + 1)} ${n}`, unit];
+  const SU = {
+    BRDM: co(1, `Recon Battalion, ${G79}`),
+    T80: co(1, `211th Guards Tank Regiment, ${G79}`),
+    T64: co(4, `17th Guards Tank Regiment, ${G79}`),
+    T72: co(1, '239th Guards Tank Regiment, 15th Guards Tank Division'),
+    T55: co(1, 'East German Panzerregiment 4 "August Bebel"'),
+    BMP: co(1, `247th Guards Motor Rifle Regiment, ${G79}`),
+    BMP2: co(7, `247th Guards Motor Rifle Regiment, ${G79}`),
+    BTR: co(1, '174th Guards Motor Rifle Regiment, 57th Guards Motor Rifle Division'),
+    ATGM: sec('Missile Plt', '943rd Anti-Tank Battalion'),
+    S2S1: sec('Howitzer Plt', `247th Guards Motor Rifle Regiment, ${G79}`),
+    BM21: sec('Rocket Section', `Rocket Battalion, ${G79}`),
+    ZSU: sec('Shilka Section', `247th Guards Motor Rifle Regiment, ${G79}`),
+    MI24: sec('Hind Section', '336th Helicopter Regiment'),
+    URAL: sec('Truck Section', '116th Supply Brigade'),
+    BMPK: () => ['Battalion HQ', `247th Guards Motor Rifle Regiment, ${G79}`],
+  };
+  function name(type, side, i) { const f = (side === 'US' ? US : SU)[type]; return f ? f(i) : [type, '']; }
+  function nameAll(units) { const n = {}; for (const u of units) { const k = u.side + u.type, i = n[k] = (n[k] ?? -1) + 1; [u.call, u.unit] = name(u.type, u.side, i); } }
+  return { name, nameAll };
+})();

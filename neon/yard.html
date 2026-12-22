@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Autumn Forge 1985 — Repair Yard Preview (Job 3)</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: #c5d4c2;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    touch-action: none;
+  }
+  #hud {
+    position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 10px);
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+    pointer-events: none; z-index: 10;
+  }
+  .pill {
+    background: rgba(24, 30, 22, 0.88); color: #eef2e6;
+    border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 10px; padding: 8px 12px; font-size: 12px; line-height: 1.4;
+    backdrop-filter: blur(6px);
+  }
+  .pill b { font-size: 14px; display: block; color: #e8c982; }
+  #counts { margin-top: 4px; font-variant-numeric: tabular-nums; white-space: pre-wrap; }
+  .ok { color: #8fe39c; font-weight: 700; }
+  .bad { color: #ff8e80; font-weight: 700; }
+  #bar {
+    position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+    display: flex; flex-wrap: wrap; gap: 8px; z-index: 10;
+  }
+  #bar button {
+    min-height: 44px; padding: 0 14px; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(24, 30, 22, 0.88); color: #eef2e6;
+    font: 700 13px/1 inherit; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #bar button.on { background: #d4b068; color: #191d16; }
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
+</head>
+<body>
+<div id="hud">
+  <div class="pill">
+    <b>Autumn Forge 1985 — Field Repair Yard (Job 3)</b>
+    M88A1 lifting M60A3 &middot; Drag / 1-finger orbit &middot; Pinch / wheel zoom
+    <div id="counts">Loading…</div>
+  </div>
+  <div class="pill" id="summary">Loading…</div>
+</div>
+<div id="bar">
+  <button id="btnYard" class="on">Yard Scene</button>
+  <button id="btnLineup">Lineup (8)</button>
+  <button id="btnDusk">Dusk Lights: OFF</button>
+  <button id="btnReset">Reset View</button>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { buildYardGeo } from './yard.js';
+import { buildModelGeo } from './vehicles.js';
+
+const ASSETS = [
+  { name: 'm88',          label: 'M88A1 (Boom Up)',  max: 2500 },
+  { name: 'm88_tow',      label: 'M88A1 (Tow Bar)',  max: 2500 },
+  { name: 'gp_medium',    label: 'GP Medium Tent',   max: 300  },
+  { name: 'camo_net',     label: 'Camo Net (6u)',    max: 400  },
+  { name: 'fuel_pod',     label: 'Fuel Pod',         max: 200  },
+  { name: 'ammo_crates',  label: 'Ammo Crates',      max: 200  },
+  { name: 'engine_stand', label: 'Engine Stand',     max: 500  },
+  { name: 'lamp_pole',    label: 'Lamp Pole',        max: 80   },
+];
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xc5d4c2);
+scene.fog = new THREE.Fog(0xc5d4c2, 28, 85);
+
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 160);
+
+const hemi = new THREE.HemisphereLight(0xf6f8ef, 0x5c6d4e, 0.85);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff4dc, 1.35);
+sun.position.set(12, 18, 12);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -16; sun.shadow.camera.right = 16;
+sun.shadow.camera.top = 14; sun.shadow.camera.bottom = -14;
+scene.add(sun);
+
+// Grass field + packed dirt/gravel repair yard pad
+const grass = new THREE.Mesh(
+  new THREE.PlaneGeometry(70, 70),
+  new THREE.MeshStandardMaterial({ color: 0x7b9360, roughness: 0.96 })
+);
+grass.rotation.x = -Math.PI / 2;
+grass.receiveShadow = true;
+scene.add(grass);
+
+const pad = new THREE.Mesh(
+  new THREE.PlaneGeometry(18, 13),
+  new THREE.MeshStandardMaterial({ color: 0x8f856e, roughness: 0.98 })
+);
+pad.rotation.x = -Math.PI / 2;
+pad.position.y = 0.01;
+pad.receiveShadow = true;
+scene.add(pad);
+
+const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, metalness: 0.08 });
+const triCount = (g) => (g ? Math.round((g.index ? g.index.count : g.attributes.position.count) / 3) : 0);
+
+// Build all 8 yard geometries once and check triangle ceilings
+const geos = {};
+let allOk = true;
+let totalTris = 0;
+const lines = [];
+for (const a of ASSETS) {
+  const g = buildYardGeo(THREE, a.name);
+  geos[a.name] = g;
+  const n = triCount(g);
+  totalTris += n;
+  const ok = n <= a.max;
+  if (!ok) allOk = false;
+  lines.push(`${a.name}: <span class="${ok ? 'ok' : 'bad'}">${n}/${a.max}</span>`);
+}
+document.getElementById('counts').innerHTML = lines.join(' &middot; ');
+document.getElementById('summary').innerHTML =
+  `8 yard assets &middot; Total: <b>${totalTris.toLocaleString()} tris</b> ` +
+  (allOk ? `<span class="ok">ALL WITHIN BUDGET</span>` : `<span class="bad">OVER BUDGET</span>`);
+
+function spawn(name, x, y, z, ry = 0) {
+  const m = new THREE.Mesh(geos[name], mat);
+  m.position.set(x, y, z);
+  m.rotation.y = ry;
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
+}
+
+// Kit helper to build the M60A3 from neon/vehicles.js
+class Kit {
+  constructor() { this.geos = []; }
+  add(geo, col, x, y, z, rx = 0, ry = 0, rz = 0) {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    const m = new THREE.Matrix4().compose(
+      new THREE.Vector3(x, y, z),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)),
+      new THREE.Vector3(1, 1, 1)
+    );
+    g.applyMatrix4(m);
+    const c = new THREE.Color(col), n = g.attributes.position.count, arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    if (g.attributes.uv) g.deleteAttribute('uv');
+    this.geos.push(g);
+    return this;
+  }
+  box(l, h, w, col, x, y, z, rx, ry, rz) { return this.add(new THREE.BoxGeometry(l, h, w), col, x, y, z, rx, ry, rz); }
+  cyl(r1, r2, len, col, x, y, z, rx, ry, rz, seg = 10) { return this.add(new THREE.CylinderGeometry(r1, r2, len, seg), col, x, y, z, rx, ry, rz); }
+  mesh() {
+    let n = 0; for (const g of this.geos) n += g.attributes.position.count;
+    const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3); let o = 0;
+    for (const g of this.geos) {
+      P.set(g.attributes.position.array, o * 3);
+      N.set(g.attributes.normal.array, o * 3);
+      C.set(g.attributes.color.array, o * 3);
+      o += g.attributes.position.count;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(C, 3));
+    return { geometry: geo };
+  }
+}
+
+const US_PAL = {
+  US: { hull: 0x5a613f, dark: 0x3d422b, track: 0x24261d, steel: 0x30322a, light: 0x6d7250, wheel: 0x2c2e24, canvas: 0x6f6c4f, rubber: 0x1e201b, glass: 0x4b636e, wood: 0x6b4f32 },
+};
+
+function makeM60Group() {
+  const res = buildModelGeo(THREE, Kit, 'm60', 'US', US_PAL);
+  const g = new THREE.Group();
+  const hull = new THREE.Mesh(res.hull, mat);
+  hull.castShadow = true; hull.receiveShadow = true;
+  g.add(hull);
+  if (res.turret) {
+    const tur = new THREE.Mesh(res.turret, mat);
+    tur.position.set(res.tX, res.tY, 0);
+    tur.rotation.y = Math.PI * 0.85; // Turret traversed back out of the way of the hoist
+    tur.castShadow = true; tur.receiveShadow = true;
+    g.add(tur);
+  }
+  return g;
+}
+
+// ---- Mode 1: Field Repair Yard Diorama ----
+const yardGroup = new THREE.Group();
+scene.add(yardGroup);
+
+// Hero centerpiece: M88A1 with boom raised, lifting the front of an M60A3
+const m88Hero = spawn('m88', -2.3, 0, 0.4, 0);
+yardGroup.add(m88Hero);
+
+// M60A3 suspended nose-up under the M88A1 hook (hook is at x = -2.3 + 2.90 = +0.60, y = 1.35)
+const m60 = makeM60Group();
+m60.position.set(1.95, 0.36, 0.4);
+m60.rotation.y = Math.PI; // Nose facing toward M88A1
+m60.rotation.z = -0.22;   // Front nose lifted cleanly off the ground by the boom
+yardGroup.add(m60);
+
+// Twin lifting sling chains connecting M88 hook (0.60, 1.38, 0.4) to M60 front tow lugs
+const slingMat = new THREE.MeshStandardMaterial({ color: 0x2c302a, roughness: 0.7, metalness: 0.4 });
+function addSling(a, b) {
+  const dir = new THREE.Vector3().subVectors(b, a);
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, dir.length(), 6), slingMat);
+  mesh.position.copy(a).add(b).multiplyScalar(0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  yardGroup.add(mesh);
+}
+addSling(new THREE.Vector3(0.60, 1.38, 0.40), new THREE.Vector3(0.66, 0.92, 0.05));
+addSling(new THREE.Vector3(0.60, 1.38, 0.40), new THREE.Vector3(0.66, 0.92, 0.75));
+
+// Second M88A1 in tow configuration parked on the apron
+yardGroup.add(spawn('m88_tow', -3.6, 0, -3.6, 0.35));
+
+// Camo net bay covering the spare tank power pack on its maintenance stand
+yardGroup.add(spawn('camo_net', 4.6, 0, -3.2, -0.15));
+yardGroup.add(spawn('engine_stand', 4.4, 0, -3.2, 0.2));
+
+// GP Medium maintenance tent + fuel pod + ammo crates
+yardGroup.add(spawn('gp_medium', -4.2, 0, 4.1, 0.08));
+yardGroup.add(spawn('fuel_pod', 2.4, 0, 4.2, -0.4));
+yardGroup.add(spawn('ammo_crates', 4.8, 0, 3.8, 0.3));
+yardGroup.add(spawn('ammo_crates', 5.6, 0, 2.5, -0.5));
+
+// Two field work-light poles overlooking the lifting bay
+yardGroup.add(spawn('lamp_pole', -0.4, 0, -2.5, -Math.PI * 0.45));
+yardGroup.add(spawn('lamp_pole',  0.8, 0,  3.1,  Math.PI * 0.55));
+
+const lampLights = [
+  new THREE.PointLight(0xffdfa0, 0, 14, 1.5),
+  new THREE.PointLight(0xffdfa0, 0, 14, 1.5),
+];
+lampLights[0].position.set(-0.4, 2.65, -2.35);
+lampLights[1].position.set( 0.8, 2.65,  2.95);
+yardGroup.add(lampLights[0], lampLights[1]);
+
+// ---- Mode 2: Lineup (All 8 pieces side-by-side) ----
+const lineupGroup = new THREE.Group();
+lineupGroup.visible = false;
+scene.add(lineupGroup);
+
+const lineupPos = [
+  ['m88',          -6.0, -2.6],
+  ['m88_tow',      -0.2, -2.6],
+  ['gp_medium',     5.2, -2.6],
+  ['camo_net',     -4.6,  3.2],
+  ['fuel_pod',      0.4,  3.2],
+  ['ammo_crates',   2.8,  3.2],
+  ['engine_stand',  5.0,  3.2],
+  ['lamp_pole',     7.0,  3.2],
+];
+for (const [name, x, z] of lineupPos) {
+  lineupGroup.add(spawn(name, x, 0, z, 0));
+}
+
+// ---- Orbit & touch camera controls ----
+let yaw = 0.68, pitch = 0.44, dist = 14.5;
+const target = new THREE.Vector3(0.4, 0.9, 0.2);
+
+function updateCam() {
+  pitch = Math.max(0.10, Math.min(1.42, pitch));
+  dist = Math.max(4.5, Math.min(34, dist));
+  camera.position.set(
+    target.x + dist * Math.cos(pitch) * Math.sin(yaw),
+    target.y + dist * Math.sin(pitch),
+    target.z + dist * Math.cos(pitch) * Math.cos(yaw)
+  );
+  camera.lookAt(target);
+}
+updateCam();
+
+const dom = renderer.domElement;
+const ptrs = new Map();
+let lastPinch = 0;
+
+dom.addEventListener('pointerdown', (e) => {
+  dom.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  lastPinch = 0;
+});
+dom.addEventListener('pointermove', (e) => {
+  if (!ptrs.has(e.pointerId)) return;
+  const prev = ptrs.get(e.pointerId);
+  const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 1) {
+    yaw -= dx * 0.007;
+    pitch += dy * 0.006;
+    updateCam();
+  } else if (ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (lastPinch > 0) {
+      dist *= lastPinch / Math.max(10, d);
+      updateCam();
+    }
+    lastPinch = d;
+  }
+});
+const endPtr = (e) => { ptrs.delete(e.pointerId); lastPinch = 0; };
+dom.addEventListener('pointerup', endPtr);
+dom.addEventListener('pointercancel', endPtr);
+dom.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  dist *= 1 + Math.sign(e.deltaY) * 0.1;
+  updateCam();
+}, { passive: false });
+
+// Buttons
+const btnYard = document.getElementById('btnYard');
+const btnLineup = document.getElementById('btnLineup');
+const btnDusk = document.getElementById('btnDusk');
+const btnReset = document.getElementById('btnReset');
+
+btnYard.addEventListener('click', () => {
+  yardGroup.visible = true; lineupGroup.visible = false;
+  btnYard.classList.add('on'); btnLineup.classList.remove('on');
+});
+btnLineup.addEventListener('click', () => {
+  yardGroup.visible = false; lineupGroup.visible = true;
+  btnLineup.classList.add('on'); btnYard.classList.remove('on');
+});
+
+let dusk = false;
+btnDusk.addEventListener('click', () => {
+  dusk = !dusk;
+  btnDusk.classList.toggle('on', dusk);
+  btnDusk.textContent = `Dusk Lights: ${dusk ? 'ON' : 'OFF'}`;
+  scene.background.setHex(dusk ? 0x1d2533 : 0xc5d4c2);
+  scene.fog.color.setHex(dusk ? 0x1d2533 : 0xc5d4c2);
+  hemi.intensity = dusk ? 0.28 : 0.85;
+  sun.intensity = dusk ? 0.22 : 1.35;
+  for (const l of lampLights) l.intensity = dusk ? 6.5 : 0;
+});
+
+btnReset.addEventListener('click', () => {
+  yaw = 0.68; pitch = 0.44; dist = 14.5;
+  updateCam();
+});
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+renderer.setAnimationLoop(() => renderer.render(scene, camera));
+</script>
+</body>
+</html>

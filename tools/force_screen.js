@@ -87,10 +87,10 @@ function startPlacing(M, go) {
 function hudPlace() {
   gPlace.style.display = S.phase === 'place' && placing ? 'block' : 'none'; if (!placing || S.phase !== 'place') return;
   const u = S.sel, def = placing.M.type !== 'capture';
-  gPlace.innerHTML = u ? `<b>${u.call} · ${u.ty.label}</b><p>${u.ty.range && !u.ty.indirect ? 'Light hexes: it can hit these from here. Dark: hidden from it. ' : u.ty.truck ? 'Units inside the yellow ring get ammo. ' : u.ty.indirect ? 'Fires over hills, so keep it back. ' : 'Keep it close to the units it leads. '}Tap a hex inside the line to move it.</p>`
+  gPlace.innerHTML = u ? `<b>${u.call} · ${u.ty.label}</b><p>${u.unit ? `<i>${u.unit}.</i> ` : ''}${u.ty.range && !u.ty.indirect ? 'Light hexes: it can hit these from here. Dark: hidden from it. ' : u.ty.truck ? 'Units inside the yellow ring get ammo. ' : u.ty.indirect ? 'Fires over hills, so keep it back. ' : 'Keep it close to the units it leads. '}Tap a hex inside the line to move it.</p>`
     : `<b>Place your units</b><p>${def ? 'They are dug in and ready.' : 'They start at the southern edge.'} Tap a unit to see what it covers, then tap a hex inside the bright line to move it. Or just press Start.</p>`;
   const row = document.createElement('div'); row.className = 'row'; gPlace.appendChild(row);
-  for (const [t, cls, f] of [['Change force', '', () => { const M = placing.M, d = G.diff; lastForce = G.units.filter((x) => x.side === 'US' && !x.ty.hq).map((x) => x.type).concat(G.strikes.US); clearGame(); forceScreen(M.id, d); }],
+  for (const [t, cls, f] of [[campRun ? 'Briefing' : 'Change force', '', () => { if (campRun) { campRun = null; clearGame(); campScreen('brief'); return; } const M = placing.M, d = G.diff; lastForce = G.units.filter((x) => x.side === 'US' && !x.ty.hq).map((x) => x.type).concat(G.strikes.US); clearGame(); forceScreen(M.id, d); }],
     [placing.moved ? 'Suggested setup' : 'Suggested', '', () => { for (const [id, p] of placing.start) { const x = G.units.find((q) => q.id === id); x.r = p.r; x.c = p.c; settle(x); } placing.moved = false; S.sel = null; refreshHighlights(); hud(); }], ['Start', 'st', beginBattle]]) { const b = document.createElement('button'); b.textContent = t; b.className = cls; b.addEventListener('click', f); if (t === 'Suggested') b.disabled = true, b.style.opacity = 0.45; row.appendChild(b); }
 }
 function settle(u) { const v = V(u), p = spotOf(u.r, u.c); v.x = p.x; v.z = p.z; v.halt = false; v.bermKey = ''; if (v.air) v.fly = standY(p.x, p.z) + 4.4; placeVis(v); }

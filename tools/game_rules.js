@@ -153,7 +153,7 @@ function makeRules(HX, TERR, opts = {}) {
   /* ---- morale (Stage 2, replaces suppression): 10 = fresh. Steady 6+, Shaken 3-5 (shoots worse, moves half), Broken 0-2
      (falls back on its own at the start of its turn and cannot attack). Nothing to command: it all happens by itself. ---- */
   function morState(u) { return u.mor >= 6 ? 'steady' : u.mor >= 3 ? 'shaken' : 'broken'; }
-  function shake(u, n) { if (u.alive) u.mor = Math.max(0, Math.min(MOR_MAX, u.mor - n)); }
+  function shake(u, n) { if (u.vet >= 2 && n > 0) n *= 0.7; if (u.alive) u.mor = Math.max(0, Math.min(MOR_MAX, u.mor - n)); }
   /* ---- HQ command range and supply reach ---- */
   function inCommand(u) { return alive(u.side).some((h) => h.ty.hq && h !== u && dist(h, u) <= CMD_RANGE); }
   function supplyFor(u) {                    // the nearest truck of u's side, with loads left, within reach (or null)
@@ -302,6 +302,7 @@ function makeRules(HX, TERR, opts = {}) {
     const amb = reacting === 'return' ? false : reacting ? !spotted(enemyOf(att.side)).has(att) : ambushOk(att, fromHex);
     if (reacting) { p *= reacting === 'over' ? 0.65 : 0.8; why.push(reacting === 'return' ? 'shooting back' : 'overwatch'); }
     if (amb) { p *= 1.3; why.push('ambush: they cannot see you'); }
+    if (att.vet) { p += 0.04 * att.vet; why.push(['', 'seasoned crews', 'veteran crews', 'elite crews'][att.vet]); }
     const hb = hqBoost(att); if (hb > 1) { p *= hb; why.push('HQ nearby'); }
     if (att.side === 'SU') p *= DIFF[G.diff].su;
     p = Math.max(0.03, Math.min(0.95, p));
@@ -328,11 +329,13 @@ function makeRules(HX, TERR, opts = {}) {
       if (hit) hits++; if (kill) kills++;
       shots.push({ hit, kill });
     }
+    att.kc = (att.kc || 0) + kills;
     const hit = hits > 0, killed = takeLoss(tgt, kills, hit);
     const res = { att, tgt, hit, hits, shots, dmg: kills, killed, p: o.p, side: o.side, ambush: o.ambush, gm: o.gm, aa: o.aa, missile: o.missile, react, splash: [] };
     if (att.ty.area) for (const e of alive(tgt.side).concat(killed ? [] : []).filter((e) => e !== tgt && !e.ty.air && dist(e, tgt) === 1)) {   // rockets land all over the neighbouring hexes too
       let k = 0; const kp = o.p * 0.5 * kpAt((e.ty.arm >= 1 ? att.ty.at : att.ty.sa) - e.ty.arm) * (e.dug ? 0.7 : 1) * (covered(T(e.r, e.c)) ? 0.7 : 1);
       for (let i = 0; i < att.hp * 2 && k < e.hp; i++) if (rnd() < kp) k++;
+      att.kc += k;
       res.splash.push({ tgt: e, dmg: k, killed: takeLoss(e, k, true) });
     }
     G.log.push({ turn: G.turn, kind: 'fire', a: att.id, t: tgt.id, hit, dmg: kills, killed, react: react || null });
@@ -349,7 +352,7 @@ function makeRules(HX, TERR, opts = {}) {
       tgt.alive = false; tgt.hp = 0;
       for (const f of alive(tgt.side)) if (dist(f, tgt) <= 2) shake(f, 2);       // watching a neighbour brew up
       if (tgt.ty.truck && tgt.side === 'US' && !G.units.some((x) => x.side === 'US' && x.ty.truck && x.alive)) {      // battalion sends up new trucks three turns later
-        addUnit('M35', 'US', 22, 0, { offboard: true, arrive: G.turn + 3, call: 'New trucks' }); G.log.push({ turn: G.turn, kind: 'newTrucks' });
+        addUnit('M35', 'US', 22, 0, { offboard: true, arrive: G.turn + 3, call: 'New trucks', unit: 'Support Squadron, 2nd Armored Cavalry' }); G.log.push({ turn: G.turn, kind: 'newTrucks' });
       }
       if (tgt.ty.hq) { for (const f of alive(tgt.side)) shake(f, 2); G.log.push({ turn: G.turn, kind: 'hqLost', side: tgt.side }); }
     }
@@ -520,7 +523,7 @@ function makeRules(HX, TERR, opts = {}) {
     for (const u of alive(side)) {
       u.moved = false; u.fired = false; u.done = false; u.rested = false;
       const was = morState(u);
-      let up = 1 + (inCommand(u) ? 1 : 0) + (u.dug ? 1 : 0) + (kn.some((k) => dist(k, u) <= 3) ? 0 : 1);
+      let up = 1 + (inCommand(u) ? 1 : 0) + (u.dug ? 1 : 0) + (kn.some((k) => dist(k, u) <= 3) ? 0 : 1) + (u.vet === 3 ? 1 : 0);
       u.mor = Math.min(MOR_MAX, u.mor + up);
       if (was === 'broken' && morState(u) !== 'broken') G.rallied.push(u);
       const tr = u.ammo < u.ty.ammo ? supplyFor(u) : null;       // automatic resupply from a nearby truck
@@ -875,10 +878,7 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
       R.addUnit(type, 'SU', t.r, t.c, { call: R.TYPES[type].short });
     }
   }
-  // platoon names: 1st Tanks, 2nd Tanks, 1st Scouts ...
-  const cnt = {}, NAME = { tank: 'Tanks', scout: 'Scouts', at: 'TOWs', inf: 'Rifles', arty: 'Mortars', supply: 'Trucks', hq: 'HQ', heli: 'Cobras', aa: 'Vulcans', foot: 'Dragons' }, key = (u) => (u.ty.foot ? 'foot' : u.ty.cls), TH = ['', '1st ', '2nd ', '3rd ', '4th ', '5th ', '6th '];
-  const tot = {}; for (const u of G.units) if (u.side === 'US') tot[key(u)] = (tot[key(u)] || 0) + 1;
-  for (const u of G.units) if (u.side === 'US') { const c = key(u); cnt[c] = (cnt[c] || 0) + 1; u.call = (tot[c] > 1 ? TH[cnt[c]] || cnt[c] + 'th ' : '') + NAME[c]; }
+  OOB.nameAll(G.units);                      // real 1985 units: tools/order_of_battle.js
   R.startSide('US');
 }
 function R_TERR_VALUES(R) { const out = []; for (let r = -25; r <= 25; r++) for (let c = -20; c <= 20; c++) { const t = R.T(r, c); if (t) out.push(t); } return out; }

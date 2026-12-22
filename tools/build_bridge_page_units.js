@@ -685,7 +685,7 @@ function hud() {
   if (!u || S.phase !== 'player') { gCard.style.display = 'none'; return; }
   gCard.style.display = 'block';
   const cls = R.CLASSES[u.ty.cls];
-  cHd.innerHTML = `${u.call || u.ty.short} · ${u.ty.label} <span>${cls.name}</span>`;
+  cHd.innerHTML = `${u.call || u.ty.short} · ${u.ty.label} <span>${u.unit || cls.name}</span>`;
   const status = [u.ty.n > 1 ? `${u.hp} of ${u.ty.n} ${u.ty.air ? 'helicopters' : u.ty.foot ? 'teams' : 'vehicles'}` : null, u.ty.truck ? `Loads ${u.loads}` : `Ammo ${u.ammo}/${u.ty.ammo}`, u.ty.smoke ? `Smoke ${u.smokeLeft}` : null, u.dug ? 'Dug in' : null, u.side === 'US' && R.onWatch(u) ? (u.done ? 'On overwatch' : null) : u.fired ? 'Fired: no overwatch' : null, u.done ? 'Done this turn' : u.moved ? 'Moved' : null].filter(Boolean).join(' · ');
   const ms = R.morState(u), MW = { steady: 'Steady', shaken: 'Shaken: shoots worse, moves half', broken: 'Broken: falls back, cannot attack' };
   const tg = (cls, t) => `<span class="af-tag ${cls}">${t}</span>`;
@@ -693,7 +693,7 @@ function hud() {
   const cmd = u.ty.hq ? tg('cmd', `Commands units within ${R.CMD_RANGE} hexes`) : R.inCommand(u) ? tg('cmd', 'In command') : tg('nosup', 'Out of command');
   const pips = u.ty.ammo ? `<span class="af-pips">AMMO ${Array.from({ length: u.ty.ammo }, (_, i) => `<i class="${i < u.ammo ? 'on' : ''}"></i>`).join('')}</span>` : '';
   const foot = u.ty.foot ? tg('cmd', 'On foot: very hard to spot in cover') : u.ty.air ? tg('cmd', 'In the air: only anti-aircraft fire can hit it') : u.ty.inf && u.alive ? (R.dismounted(u) ? tg('cmd', 'On foot: takes ground, close anti-tank') : tg('nosup', 'Mounted: back on foot next turn')) : '';
-  cL2.innerHTML = `${tg(ms, MW[ms])}${foot}${sup}${cmd}${pips}<span style="flex-basis:100%">${status}${status ? ' · ' : ''}${u.ty.good || cls.good}</span>`;
+  cL2.innerHTML = `${u.vet !== undefined ? tg('cmd', CAMPAIGN.RANK[u.vet]) : ''}${tg(ms, MW[ms])}${foot}${sup}${cmd}${pips}<span style="flex-basis:100%">${status}${status ? ' · ' : ''}${u.ty.good || cls.good}</span>`;
   const mine = u.side === 'US';
   for (const b of Object.values(cBtn)) b.style.visibility = mine ? 'visible' : 'hidden';
   cBtn.move.disabled = !mine || u.done || u.moved;
@@ -1200,12 +1200,14 @@ function menu() {
   S.phase = 'menu'; hud();
   let pickM = 1, pickD = 'normal';
   try { pickM = +(localStorage.getItem('af-m') || 1); pickD = localStorage.getItem('af-d') || 'normal'; } catch (e) {}
+  const campNow = campLoad();
   const draw = () => {
-    const m = modal(`<h2>Autumn Forge · Hof Gap 1985</h2><p>Pick a mission and a difficulty.</p>
+    const m = modal(`<h2>Autumn Forge · Hof Gap 1985</h2><button class="mis on camp"><span>${campNow ? `Battle ${campNow.at ? CAMPAIGN.BATTLES[campNow.at].n + ' of 5' : 'over'}` : 'New'}</span><b>Campaign: hold the Hof Gap</b><small>Five battles with the same platoons. They take losses, get repaired and turn into veterans.</small></button><p>Or play a single mission:</p>
       ${MISSIONS.map((M, i) => `${i && M.map === MISSIONS[i - 1].map ? '' : `<p class="mapName">${M.map ? `New battlefield: ${M.where}` : 'The Saale valley'}</p>`}<button class="mis ${M.id === pickM ? 'on' : ''}" data-m="${M.id}"><span>${M.short}</span><b>${M.id}. ${M.title}</b><small>${M.brief}</small></button>`).join('')}
       <div class="seg">${['easy', 'normal', 'hard'].map((d) => `<button data-d="${d}" class="${d === pickD ? 'on' : ''}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}</div>
       <button class="go">Start mission</button><p class="credit">Map data: © OpenStreetMap contributors (ODbL), Overture Maps Foundation. Woods: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (CC BY 4.0). Heights: AWS Terrain Tiles, Copernicus EU-DEM, USGS SRTM.</p>`);
-    m.querySelectorAll('.mis').forEach((b) => b.addEventListener('click', () => { pickM = +b.dataset.m; draw(); }));
+    m.querySelector('.camp').addEventListener('click', () => { m.remove(); campScreen(); });
+    m.querySelectorAll('.mis[data-m]').forEach((b) => b.addEventListener('click', () => { pickM = +b.dataset.m; draw(); }));
     m.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { pickD = b.dataset.d; draw(); }));
     m.querySelector('.go').addEventListener('click', () => { try { localStorage.setItem('af-m', pickM); localStorage.setItem('af-d', pickD); } catch (e) {} m.remove(); if ((MAP_OF[pickM] || 'saale') !== MAP_ID) { location.href = location.pathname + `?m=${pickM}&d=${pickD}&pick=1`; return; } forceScreen(pickM, pickD); });
   };
@@ -1217,6 +1219,7 @@ function finish() {
   R.updateObjectives();
   const s = R.score();
   const why = G.over === 'Time' ? 'Time is up.' : G.over === 'US wiped out' ? 'Your force was destroyed.' : G.over === 'Soviet force destroyed' ? 'The Soviet force was destroyed.' : G.over === 'Soviet column gone' ? 'The column is gone: destroyed or off the map.' : '';
+  if (campRun) { window.__result = { over: G.over, mission: G.mission.id, grade: s.grade }; campFinish(s); return; }
   window.__result = Object.assign({ over: G.over, turn: G.turn, mission: G.mission.id, diff: G.diff }, s);
   const line = G.mission.type === 'destroy' ? `You knocked out ${s.kills} of ${G.units.filter((u) => u.side === 'SU').length}; ${s.escaped} got away.` : `You hold ${s.held} of ${G.objectives.length} places.`;
   const m = modal(`<h2>${s.gradeName}</h2><p>${why} ${line}</p>
@@ -1232,9 +1235,9 @@ function finish() {
 
 /* ---- start a mission ---- */
 function startGame(mId, diff, placing, force) {
-  const M = MISSIONS.find((x) => x.id === mId) || MISSIONS[0];
-  clearGame(); R = makeRules(HX, TERR); G = R.G;
-  setupMission(R, M, HX, diff, Math.random, force); S.phase = placing && !AUTO ? 'place' : 'menu';
+  const M = campRun ? CAMPAIGN.missionOf(campRun) : MISSIONS.find((x) => x.id === mId) || MISSIONS[0];
+  clearGame(); gEnd.disabled = false; R = makeRules(HX, TERR); G = R.G;
+  setupMission(R, M, HX, diff, Math.random, force); if (campRun) CAMPAIGN.man(campRun, G); S.phase = placing && !AUTO ? 'place' : 'menu';
   for (const u of G.units) makeVis(u);
   for (const v of vis.values()) { placeVis(v); refreshBadge(v); }
   makeObjTags();
@@ -1251,11 +1254,13 @@ function startGame(mId, diff, placing, force) {
 }
 
 //@@FORCE_SCREEN@@
+//@@CAMPAIGN@@
 window.__lt.setGrid(false);
 window.__lt.camera = camera; window.__lt.hl = hlMesh;
 window.__lt.snd = SND; window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud, playerMove, makeVis, forceScreen, placeTap, doStrike, doFire, drive };
 hud();
-if (params.has('m') || AUTO) { const m = +(params.get('m') || 1), d = params.get('d') || 'normal'; if (params.has('pick') && !AUTO) forceScreen(m, d); else startGame(m, d, params.has('place')); }
+if (params.has('camp')) { if (params.get('camp') === 'fight') campFight(); else campScreen(); }
+else if (params.has('m') || AUTO) { const m = +(params.get('m') || 1), d = params.get('d') || 'normal'; if (params.has('pick') && !AUTO) forceScreen(m, d); else startGame(m, d, params.has('place')); }
 else menu();
 
 /* helicopters: hug the ground, climb a little to shoot, lean into the flight, rotors always turning */

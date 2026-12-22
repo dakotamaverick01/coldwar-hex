@@ -32,7 +32,9 @@ neon = ('const NEON_VEH = ' + _neon('neon/vehicles.js', ['buildModelGeo']) + ';\
         + 'const NEON_NATO_AIR = ' + _neon('neon/nato_air.js', ['airIcon']) + ';\n'
         + 'const NEON_MISSIONS = ' + _neon('neon/missions.js', ['NEON_MISSIONS']) + '.NEON_MISSIONS;\n'
         + 'const NEON_HUD_CSS = ' + _json.dumps(open('neon/hud.css').read()) + ';\n')
-units = neon + open('tools/game_rules.js').read() + '\n' + open('tools/sound.js').read() + '\n' + open('tools/new_vehicles.js').read() + '\n' + open('tools/build_bridge_page_units.js').read().replace('//@@FORCE_SCREEN@@', open('tools/force_screen.js').read())
+neon += ('const NEON_CAMP_ART = ' + _neon('neon/campaign_art.js', ['platoonArt', 'rankBadge', 'medal', 'stamp']) + ';\n'
+        + 'const NEON_CAMP_TEXT = ' + _neon('neon/campaign_text.js', ['LEADERS', 'RADIO', 'CITATIONS']) + ';\n')
+units = neon + open('tools/order_of_battle.js').read() + '\n' + open('tools/game_rules.js').read() + '\n' + open('tools/campaign_rules.js').read() + '\n' + open('tools/sound.js').read() + '\n' + open('tools/new_vehicles.js').read() + '\n' + open('tools/build_bridge_page_units.js').read().replace('//@@FORCE_SCREEN@@', open('tools/force_screen.js').read()).replace('//@@CAMPAIGN@@', open('tools/campaign_screens.js').read())
 
 # ---- render section edits ----
 render = render.replace("new THREE.PerspectiveCamera(50, 1, 0.05, 420)", "new THREE.PerspectiveCamera(35, 1, 0.2, 1400)")
