@@ -5,12 +5,12 @@
 const CAMPAIGN = (() => {
   const BATTLES = {
     a: { place: 'Rudolphstein', foe: 0.9, m: 7, n: 1, x: 27.9, y: 14.8, when: 'Saturday, 07:40', bg: 'a', b: 'Soviet tanks are lined up on the Berlin autobahn. Hold the bridge and the villages for 12 turns.', win: 'b', lose: 'c' },
-    b: { place: 'the B2 near Hof', m: 6, n: 2, x: 66.5, y: 37, when: 'Saturday, 17:15', bg: 'b', b: 'They went around you. Their fuel and ammunition are coming down the B2, and you get to them first.', win: 'd', lose: 'd' },
-    c: { place: 'the Hof road', m: 3, n: 2, x: 73, y: 47, when: 'Saturday, 16:30', bg: 'c', b: 'The bridge is lost and their column is driving for Hof. Hit it from the woods before it gets there.', win: 'd', lose: 'd' },
+    b: { place: 'the airfield at Pirk', m: 8, n: 2, x: 55, y: 73.9, when: 'Saturday, 17:15', bg: 'b', b: 'They went around you, west of Hof. Their fuel and ammunition are crossing the airfield at Pirk, and you get there first.', win: 'd', lose: 'd' },
+    c: { place: 'the airfield at Pirk', m: 9, n: 2, x: 55, y: 73.9, when: 'Saturday, 16:30', bg: 'c', b: 'The bridge is lost and a tank column is already past Hof. Hit it from the woods while it crosses the open airfield at Pirk.', win: 'd', lose: 'd' },
     d: { place: 'the Saale crossing', m: 1, n: 3, x: 77, y: 59, when: 'Sunday, 08:30', bg: 'd', b: 'The main attack. Hold the bridge, the village and the hill road north of Hof.', win: 'e', lose: 'f' },
-    e: { place: 'the Saale bend', m: 4, n: 4, x: 55, y: 45.5, when: 'Sunday, 11:00', bg: 'e', b: 'The crossing held, so they try upriver with new T-80s. Stop them at the bend.', win: 'g', lose: 'g' },
-    f: { place: 'the Saale crossing', m: 2, n: 4, x: 84, y: 67, when: 'Monday, 06:40', bg: 'd', b: 'They hold the bridge and the village. Drive them out before their main body arrives.', win: 'g', lose: 'g' },
-    g: { place: 'Töpen', m: 5, n: 5, x: 61, y: 26.6, when: 'Tuesday, 07:10', bg: 'g', b: 'The last push. Everything you still have goes north to throw them back over the border.' },
+    e: { place: 'Oberkotzau', m: 10, n: 4, x: 82, y: 85.6, when: 'Sunday, 11:00', bg: 'e', b: 'The crossing held, so they swing around Hof with new T-80s. Stop them in the railway town south of the city.', win: 'g', lose: 'g' },
+    f: { place: 'Oberkotzau', m: 11, n: 4, x: 82, y: 85.6, when: 'Monday, 06:40', bg: 'f', b: 'They got past Hof in the night and hold Oberkotzau, the railway town to the south. Drive them out before their main body arrives.', win: 'g', lose: 'g' },
+    g: { place: 'Mödlareuth', m: 12, n: 5, x: 64, y: 14.4, when: 'Tuesday, 07:10', bg: 'g', b: 'The last push. Everything you still have goes north, through the wall that cuts Mödlareuth in two, to throw them back over the border.' },
   };
   const FORCE = [['M1', 3], ['M60', 3], ['M3', 2], ['ITV', 2], ['INF', 3], ['DRAG', 1], ['M106', 1], ['M163', 1], ['AH1', 1]], TRUCKS = 2;
   const NAMES = typeof NEON_CAMP_TEXT !== 'undefined' ? NEON_CAMP_TEXT.LEADERS.map((l) => (l.rank === 'SFC' ? 'Sgt. ' : 'Lt. ') + l.last) : null;

@@ -39,6 +39,7 @@ const TERR = new Map();
     t.kind = t.bridge ? 'bridge' : t.river ? (fordHex.has(key) ? 'ford' : 'river') : t.village ? 'village' : t.road ? 'road' : t.marsh ? 'marsh' : t.woods ? 'woods' : 'open';
     TERR.set(key, t);
   }
+  for (const [r, c, x, z] of MAPJ.yards || []) { const t = TERR.get(HXK(r, c)); if (t && !t.bridge) { t.px = x; t.pz = z; t.yard = 1; t.y = standY(x, z); } }      // in a town a platoon stands in the open yard, not in the houses
   for (const b of BRIDGES) if (b.kind === 'autobahn') {      // share the deck out evenly, so platoons on neighboring hexes don't stand in each other
     const on = [...TERR.values()].filter((t) => t.dir !== undefined && bridgeHex.get(HXK(t.r, t.c)) === b).map((t) => [alongBridge(b, t.px, t.pz)[0], t]).sort((p, q) => p[0] - q[0]);
     on.forEach(([, t], i) => { const q = (i + 0.5) * b.len / on.length; t.px = b.a[0] + b.ux * q; t.pz = b.a[1] + b.uz * q; t.y = standY(t.px, t.pz); });
@@ -253,6 +254,7 @@ const V = (u) => vis.get(u.id);
 /* PLATOONS: every unit is 1-4 vehicles. v.mem = the running ones, each with its own place, so losses burn where they stopped.
    Standing: a loose wedge. Driving: one behind the other along the path, so they stay on roads and bridges. */
 const MEM_S = 0.62, MEM_GAP = 2.9;
+const YARD = { 1: [[0, 0]], 2: [[0, -1], [0, 1]], 3: [[1.5, 0], [-1.4, -1], [-1.4, 1]], 4: [[1.5, -1], [1.5, 1], [-1.5, -1], [-1.5, 1]] };      // closed up, for a yard between houses
 const FORM = { 1: [[0, 0]], 2: [[1.0, -2.1], [-1.0, 2.1]], 3: [[2.0, 0], [-1.3, -2.9], [-1.3, 2.9]], 4: [[2.3, -1.4], [0.9, 1.6], [-1.3, -3.5], [-2.4, 3.6]] };
 function makeVis(u) {
   const su = u.side === 'SU';
@@ -278,7 +280,8 @@ function slotAt(v, i, n) {
   const t = terrAt(v.u.r, v.u.c);
   if (t && t.dir !== undefined) { const rows = Math.ceil(n / 2), sg = Math.cos(v.fYaw - t.dir) < 0 ? -1 : 1, q = ((rows - 1) / 2 - (i >> 1)) * 2.4 * sg, e = n > 1 ? (i % 2 - 0.5) * 1.05 : 0; return [Math.cos(t.dir) * q - Math.sin(t.dir) * e, Math.sin(t.dir) * q + Math.cos(t.dir) * e]; }      // on the autobahn bridge: two abreast
   if (t && (t.kind === 'bridge' || t.kind === 'river')) return [0, ((n - 1) / 2 - i) * 2.3 * (Math.sin(v.fYaw) < 0 ? -1 : 1)];      // on the bridge: nose to tail
-  const m = v.mem[i], f = FORM[n][i], c = Math.cos(v.fYaw), s = Math.sin(v.fYaw);
+  const m = v.mem[i], f = t && t.yard ? YARD[n][i] : FORM[n][i], c = Math.cos(v.fYaw), s = Math.sin(v.fYaw);
+  if (t && t.yard) return [f[0] * c - f[1] * s, f[0] * s + f[1] * c];
   let x = f[0] * c - f[1] * s + m.jx, z = f[0] * s + f[1] * c + m.jz;
   for (let k = 0; k < 4 && (nearLot(v.x + x, v.z + z, 0.35) || riverDist(v.x + x, v.z + z) < 2.6); k++) { x *= 0.7; z *= 0.7; }              // not inside a house, not in the river
   return [x, z];
@@ -983,9 +986,30 @@ async function doSmoke(u, h) {
   await wait(500);
   S.busy = false;
 }
+/* driving through a town: from yard to yard around the houses, along the streets where there are any (cheapest way over a small grid) */
+const STREETS = new Map();
+function streetWay(a, b) {
+  const key = [a.x, a.z, b.x, b.z].join(); if (STREETS.has(key)) return STREETS.get(key);
+  const st = 0.7, x0 = Math.min(a.x, b.x) - 5, z0 = Math.min(a.z, b.z) - 5, W = Math.ceil((Math.abs(a.x - b.x) + 10) / st) + 1, H = Math.ceil((Math.abs(a.z - b.z) + 10) / st) + 1, N = W * H;
+  const at = (p) => Math.round((p.z - z0) / st) * W + Math.round((p.x - x0) / st), s = at(a), e = at(b), cost = new Float32Array(N), best = new Float32Array(N).fill(1e9), prev = new Int32Array(N).fill(-1), done = new Uint8Array(N);
+  for (let k = 0; k < N; k++) { const x = x0 + (k % W) * st, z = z0 + Math.floor(k / W) * st; cost[k] = (riverDist(x, z) < 2 && deckAt(x, z) < -50) ? 60 : nearLot(x, z, 0.25) ? 30 : nearLot(x, z, 0.8) ? 3 : roadDistAt(x, z) < 0.5 ? 0.7 : 1; }
+  best[s] = 0; const open = [s];
+  while (open.length) {
+    let m = 0; for (let i = 1; i < open.length; i++) if (best[open[i]] < best[open[m]]) m = i;
+    const k = open[m]; open[m] = open[open.length - 1]; open.pop(); if (done[k]) continue; done[k] = 1; if (k === e) break;
+    const i = k % W, j = Math.floor(k / W);
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { if (!di && !dj || i + di < 0 || j + dj < 0 || i + di >= W || j + dj >= H) continue; const n = k + dj * W + di, d = best[k] + (cost[k] + cost[n]) / 2 * (di && dj ? 1.414 : 1); if (d < best[n]) { best[n] = d; prev[n] = k; open.push(n); } }
+  }
+  let way = []; for (let k = e; k >= 0; k = prev[k]) way.unshift({ x: x0 + (k % W) * st, z: z0 + Math.floor(k / W) * st });
+  way[0] = a; way[way.length - 1] = b;
+  for (let r = 0; r < 3; r++) way = way.map((p, i) => (i && i < way.length - 1 ? { x: (way[i - 1].x + 2 * p.x + way[i + 1].x) / 4, z: (way[i - 1].z + 2 * p.z + way[i + 1].z) / 4 } : p));      // round the corners
+  way = way.filter((p, i) => i === way.length - 1 || i % 2 === 0); STREETS.set(key, way); return way;
+}
 function animateMove(u, path, last = true) {
   return new Promise((done) => {
-    const v = V(u), pts = (v.air && path.length > 2 ? [path[0], path[path.length - 1]] : path).map((p) => spotOf(p.r, p.c)); v.tYawGoal = 0; v.halt = false; v.turn = null;
+    const v = V(u), pts = (v.air && path.length > 2 ? [path[0], path[path.length - 1]] : path).map((p) => spotOf(p.r, p.c)); v.tYawGoal = 0;
+    if (!v.air && MAPJ.yards) for (let i = path.length - 1; i > 0; i--) { const a = terrAt(path[i - 1].r, path[i - 1].c), b = terrAt(path[i].r, path[i].c); if (a && b && (a.yard || b.yard)) pts.splice(i, 0, ...streetWay(pts[i - 1], pts[i]).slice(1, -1)); }
+     v.halt = false; v.turn = null;
     let total = 0; for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
     if (pts.length < 2 || total < 0.01) { done(); return; }
     v.fYaw = Math.atan2(pts[pts.length - 1].z - pts[pts.length - 2].z, pts[pts.length - 1].x - pts[pts.length - 2].x);

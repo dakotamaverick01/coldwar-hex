@@ -14,13 +14,13 @@ MAPS = {
     # shallow places a tank can wade: at Sparnberg, and in the bend to the east (our choice for the game, not surveyed in 1985)
     fords=[dict(x=-42, z=25), dict(x=118, z=-1)]),
   # 1985: the B2 crossing at Toepen/Juchhoeh had been closed since 19 Dec 1966; a 700 m concrete wall (1966) split Moedlareuth along the Tannbach
-  'moedlareuth': dict(name='Mödlareuth, the divided village', lon=11.8830, lat=50.4184, vex=1.4, river_half=1.0, towns=['Mödlareuth', 'Töpen', 'Gebersreuth', 'Königshof', 'Untertiefendorf', 'Obertiefendorf', 'Dobareuth', 'Straßenreuth', 'Juchhöh', 'Hohendorf'],
+  'moedlareuth': dict(name='Mödlareuth, the divided village', lon=11.8830, yards=True, lat=50.4184, vex=1.4, river_half=1.0, towns=['Mödlareuth', 'Töpen', 'Gebersreuth', 'Königshof', 'Untertiefendorf', 'Obertiefendorf', 'Dobareuth', 'Straßenreuth', 'Juchhöh', 'Hohendorf'],
     border=True, fence_gap=3.2, wall=(11.8830, 50.4150, 700)),
   # 1985: the Untreusee dam was finished in 1981, so the lake is right; the western bypass (approved 2014) is left out
-  'oberkotzau': dict(name='Oberkotzau, the railway town', lon=11.9331, lat=50.2632, vex=1.4, river_half=1.05, towns=['Oberkotzau', 'Fattigau', 'Döhlau', 'Haideck', 'Autengrün', 'Pfaffengrün'],
+  'oberkotzau': dict(name='Oberkotzau, the railway town', lon=11.9331, yards=True, lat=50.2632, vex=1.4, river_half=1.05, towns=['Oberkotzau', 'Fattigau', 'Döhlau', 'Haideck', 'Autengrün', 'Pfaffengrün'],
     river_names=['Saale'], road_bridges=True, min_lot=65),
   # 1985: airfield open since 1968 (720 m of asphalt, lengthened later; the length in 1985 is not known to us, today's 1,480 m is drawn)
-  'pirk': dict(name='Pirk, the Hof airfield', lon=11.8564, lat=50.2880, vex=1.4, river_half=1.0, towns=['Pirk', 'Konradsreuth', 'Brand', 'Föhrenreuth', 'Wölbattendorf', 'Osseck', 'Martinsreuth'], runway=True, min_lot=65),
+  'pirk': dict(name='Pirk, the Hof airfield', lon=11.8564, yards=True, lat=50.2880, vex=1.4, river_half=1.0, towns=['Pirk', 'Konradsreuth', 'Brand', 'Föhrenreuth', 'Wölbattendorf', 'Osseck', 'Martinsreuth'], runway=True, min_lot=65),
 }
 mid, raw = sys.argv[1], sys.argv[2].rstrip('/') + '/'; M = MAPS[mid]
 MPU, HX, HZ = 12.5, 215, 235
@@ -151,6 +151,25 @@ for r in load('building'):
         lots.append([rnd(cx), rnd(cz), rnd(math.atan2(-d[1], d[0]), 3), rnd(min(L, 60), 1), rnd(min(B, 22), 1), kind])
 lots = [l for l in lots if abs(l[0]) < 185 and abs(l[1]) < 205]      # nobody sees single houses further out
 print('buildings', len(lots), {k: sum(l[5] == k for l in lots) for k in ('church', 'house', 'barn', 'shed')})
+# dense towns: every built-up hex gets one open yard where a platoon can stand without parking inside a house (loses the fewest houses)
+yards = []
+if M.get('yards'):
+    HR = 3.2; A = np.array([[l[0], l[1], math.hypot(l[3], l[4]) / 2 / MPU, l[3] * l[4] / 100, l[5] == 'church'] for l in lots]); gone = np.zeros(len(lots), bool)
+    for r in range(-20, 21):
+        for c in range(-16, 17):
+            hx, hz = (c + (.5 if r % 2 else 0)) * 10, r * 8.660254
+            if abs(hx) >= 160: continue
+            near = np.hypot(A[:, 0] - hx, A[:, 1] - hz) < 12; inside = np.hypot(A[:, 0] - hx, A[:, 1] - hz) < 5.2
+            if A[inside & ~gone, 3].sum() < 3: continue
+            best = None
+            for ox in np.arange(-2.4, 2.5, .6):
+                for oz in np.arange(-2.4, 2.5, .6):
+                    if river_geo.distance(Point(hx + ox, hz + oz)) < M['river_half'] + 3.4: continue
+                    hit = near & ~gone & (np.hypot(A[:, 0] - hx - ox, A[:, 1] - hz - oz) < HR + A[:, 2]); cost = hit.sum() + 50 * A[hit, 4].sum() + .1 * math.hypot(ox, oz)
+                    if best is None or cost < best[0]: best = (cost, ox, oz, hit)
+            if best is None or best[0] > 40: continue
+            gone |= best[3]; yards.append([r, c, rnd(hx + best[1]), rnd(hz + best[2])])
+    print('yards', len(yards), 'houses given up', int(gone.sum()), 'of', len(lots)); lots = [l for l, g in zip(lots, gone) if not g]
 towns = []
 for r in load('division'):
     nm = r['names'] and r['names']['primary']
@@ -190,6 +209,6 @@ json.dump(dict(id=mid, name=M['name'], centre=[M['lon'], M['lat']], size=n, spac
     rivers=[dict(half=M['river_half'], pts=[[rnd(a), rnd(b), rnd(Y(c), 3)] for a, b, c in zip(*r)]) for r in RIV],
     streams=[pts(l) for l in streams], ponds=[[[rnd(a), rnd(b)] for a, b in p.exterior.coords] for p in ponds],
     autobahn=autoG, rail=railG, main=[pts(l) for l in mainr], side=[pts(l, 2.0) for l in side], bridges=bridges, fords=M.get('fords', []), marsh=M.get('marsh', []),
-    towns=towns, lots=lots, border=border, **(dict(wall=wall) if wall else {}), **(dict(runway=runway, apron=apron) if runway else {}), credit='Roads, water, buildings, borders: Overture Maps (c) OpenStreetMap contributors, ODbL. Woods: ESA WorldCover 2021, CC BY 4.0. Heights: AWS Terrain Tiles.'),
+    towns=towns, lots=lots, border=border, **(dict(wall=wall) if wall else {}), **(dict(yards=yards) if yards else {}), **(dict(runway=runway, apron=apron) if runway else {}), credit='Roads, water, buildings, borders: Overture Maps (c) OpenStreetMap contributors, ODbL. Woods: ESA WorldCover 2021, CC BY 4.0. Heights: AWS Terrain Tiles.'),
     open(f'data/maps/{mid}.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 print('heights', hm.min(), hm.max(), 'ref', refM, 'river pts', [len(r[0]) for r in RIV], 'streams', len(streams), 'ponds', len(ponds), 'main', len(mainr), 'side', len(side), 'rail', len(rail), 'border', len(border), 'woods', (f > .45).mean())
