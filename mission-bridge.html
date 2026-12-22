@@ -1710,9 +1710,9 @@ const treeSpots = { spruce: [], broad: [] }, alleySpots = [];
     if (borderDist(jx, jz) < 4) continue;                // the border strip is kept clear of trees (Schutzstreifen)
     (broad ? treeSpots.broad : treeSpots.spruce).push([jx, h, jz]);
   }
-  for (let n = 0; n < 5000; n++) {      // sparse, larger trees outside the playing area, thinning out into the haze
-    const x = (rand() - 0.5) * 760, z = (rand() - 0.5) * 760; if (Math.abs(x) < 190 && Math.abs(z) < 210) continue;
-    const e = Math.max(Math.abs(x) - 190, Math.abs(z) - 210); const rr = rand(); if (e > 34 ? rr > 0.0 : rr > (e < 12 ? forestAmount(x, z) * 1.15 : farWood(x, z) * 1.2)) continue;
+  for (let n = 0; n < 88000; n++) {      // sparse, larger trees outside the playing area, thinning out into the haze
+    const x = (rand() - 0.5) * 460, z = (rand() - 0.5) * 500; if (Math.abs(x) < 190 && Math.abs(z) < 210) continue;
+    const e = Math.max(Math.abs(x) - 190, Math.abs(z) - 210); const rr = rand(); if (e > 34 ? rr > 0.0 : rr > ((e < 9 ? smooth(0.07, 0.36, forestAmount(x, z)) * 0.7 : farWood(x, z)) * (1 - 0.8 * smooth(8, 34, e)))) continue;
     const qx = Math.max(-GR + 1, Math.min(GR - 1, x)), qz = Math.max(-GR + 1, Math.min(GR - 1, z)); treeSpots.spruce.push([x, e > 10 ? farHeight(x, z) : height(qx, qz), z]);
   }
   // orchards behind the farms, as around every Franconian village

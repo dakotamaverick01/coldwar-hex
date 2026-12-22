@@ -98,7 +98,7 @@ rep("const xs = axis(172, 640, 1.5), zs = axis(189, 640, 1.5);", "const xs = axi
 rep("const far = smooth(172, 215, Math.max(Math.abs(x) * 1.1, Math.abs(z)));\n    c.lerp(COL.forest, far * 0.7);", "const far = 0;")
 rep("* (1 - smooth(180, 200, Math.max(Math.abs(x), Math.abs(z))));\n    wet[k] = 0;", ";\n    wet[k] = 0;")
 rep("scene.add(terrain);\n", "scene.add(terrain);\n" + open('tools/visual/farland.js').read())
-rep("if (rand() > forestAmount(x, z) * (1.15 - e / 260)) continue;\n", "const rr = rand(); if (e > 34 ? rr > 0.0 : rr > (e < 12 ? forestAmount(x, z) * 1.15 : farWood(x, z) * 1.2)) continue;\n")
+rep("if (rand() > forestAmount(x, z) * (1.15 - e / 260)) continue;\n", "const rr = rand(); if (e > 34 ? rr > 0.0 : rr > ((e < 9 ? smooth(0.07, 0.36, forestAmount(x, z)) * 0.7 : farWood(x, z)) * (1 - 0.8 * smooth(8, 34, e)))) continue;\n")
 rep("treeSpots.spruce.push([x, height(qx, qz), z]);", "treeSpots.spruce.push([x, e > 10 ? farHeight(x, z) : height(qx, qz), z]);")
 
 # ---------- 9. light: brighter sun against cooler shade, cleaner air ----------
@@ -160,6 +160,8 @@ rep("sunCol: [1.0, 0.86, 0.66], sunI: 7.6,", "sunCol: [1.0, 0.86, 0.64], sunI: 8
 # the shadow picture is redrawn every second or third frame (at once when the view moves): nothing on the map moves fast enough to show it
 rep("  sun.shadow.camera.updateProjectionMatrix();\n", "  sun.shadow.camera.updateProjectionMatrix();\n  { const q = shTick, mv = Math.hypot(sx - q.x, sz - q.z) > half * 0.06 || Math.abs(half - q.h) > half * 0.05; renderer.shadowMap.autoUpdate = false; if (mv || ++q.n >= (half > 24 ? 3 : 2)) { q.n = 0; q.x = sx; q.z = sz; q.h = half; renderer.shadowMap.needsUpdate = true; } }\n")
 rep("sun.shadow.normalBias = 0.04;", "sun.shadow.normalBias = 0.04;\nconst shTick = { n: 9, x: 1e9, z: 0, h: 0 };")
+rep("for (let n = 0; n < 5000; n++) {", "for (let n = 0; n < 88000; n++) {")
+rep("const x = (rand() - 0.5) * 760, z = (rand() - 0.5) * 760; if (Math.abs(x) < 190", "const x = (rand() - 0.5) * 460, z = (rand() - 0.5) * 500; if (Math.abs(x) < 190")
 # the drawn land dips under the river further out than height() says: plants near the bank stand on the land you see
 rep("const terrain = (() => {", "const drawn = {}; const drawnY = (x, z) => { const { xs, zs, pos } = drawn, NX = xs.length, f = (a, v) => { let l = 0, r = a.length - 2; while (l < r) { const m = (l + r + 1) >> 1; if (a[m] <= v) l = m; else r = m - 1; } return l; }; const i = f(xs, x), j = f(zs, z), u = Math.max(0, Math.min(1, (x - xs[i]) / (xs[i + 1] - xs[i]))), v = Math.max(0, Math.min(1, (z - zs[j]) / (zs[j + 1] - zs[j]))), Y = (a, b) => pos[(b * NX + a) * 3 + 1];\n  return u + v < 1 ? Y(i, j) + (Y(i + 1, j) - Y(i, j)) * u + (Y(i, j + 1) - Y(i, j)) * v : Y(i + 1, j + 1) + (Y(i, j + 1) - Y(i + 1, j + 1)) * (1 - u) + (Y(i + 1, j) - Y(i + 1, j + 1)) * (1 - v); };\nconst terrain = (() => {")
 rep("  const NX = xs.length, NZ = zs.length;\n  const cnt = NX * NZ;", "  const NX = xs.length, NZ = zs.length;\n  const cnt = NX * NZ; drawn.xs = xs; drawn.zs = zs;")
