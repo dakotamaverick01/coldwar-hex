@@ -214,7 +214,7 @@ Measured (software browser): about 720,000 triangles and 82 draw calls per frame
 - Ground rules: fence = whole move to break (breachFence, mendFences in tools/world_bridges.js), runway = fast and no cover.
 - tools/world_bridges.js also draws the strip behind the wall, rails, sleepers, ballast and goods wagons (only maps with yards), runway numbers, light aircraft. Trees between houses are thinned to garden trees and none stand in ponds, on rails or by the wall (build_bridge_page_scene.js, builtUp()).
 - Fixed for every map: windows with holes in them (whole-number codes were not rounded in the building shader), low mist that vanished below its floor and left a hard line at eye level (edits.py), craters that glowed at dusk (battle.js), objective outlines painted over house walls.
-- Campaign pictures: tools/visual/campaign_pic.cjs. Balance, computer against computer on normal: see the numbers in the commit that put this live.
+- Campaign pictures: tools/visual/campaign_pic.cjs. Balance, computer against computer on normal (20 games each): US wins M8 75%, M9 70%, M10 80%, M11 80%, M12 75%; campaigns about 4 of 5 battles.
 
 ## Soviet commander stage (22 Dec)
 - tools/commander.js thinks once at the start of each Soviet turn (R.command('SU')) and gives every platoon a job; goalFor() in game_rules.js asks it first (CO.order). It only knows what Soviet platoons have seen. It works out crossings and approaches from the map, so a new map needs no data for it.

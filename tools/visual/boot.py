@@ -30,3 +30,4 @@ rep(_bar + '   EFFECTS: glows', 'await BOOT.step(0.55);\n' + _bar + '   EFFECTS:
 rep("hud();\nif (params.has('camp'))", "hud();\nawait BOOT.step(0.68);\nif (params.has('camp'))")
 rep('renderer.setAnimationLoop(frame);\nwindow.__lt.pause', 'await BOOT.step(0.88);\nrenderer.setAnimationLoop(frame);\nwindow.__lt.pause')
 rep('lastT = now; frames++;', 'lastT = now; frames++; if (frames === 2 || (params.has("camp") && params.get("camp") !== "fight")) BOOT.done();      // the first picture is on screen')
+rep('window.__lt.pause = () => renderer.setAnimationLoop(null);', 'window.__lt.pause = () => { renderer.setAnimationLoop(null); BOOT.done(); };')      # the campaign screens can pause the view before any frame is drawn
