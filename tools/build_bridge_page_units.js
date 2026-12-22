@@ -99,7 +99,7 @@ class Kit {
 const MODEL_CACHE = new Map();
 function buildModel(type, side, i = 0) {    // -> { hull, turret|null, rotor?, tail? }
   const key = type === 'team' ? type + side + i % 3 : type + side;
-  if (!MODEL_CACHE.has(key)) MODEL_CACHE.set(key, type === 'team' ? { hull: NEWV.team(side, i), turret: null, hi: null } : VEH.model(type, side) || NEWV.air(type));      // tools/vehicles/ makes everything on the ground, neon/air.js the aircraft
+  if (!MODEL_CACHE.has(key)) MODEL_CACHE.set(key, type === 'team' ? SOLDIER.make(side, [['at', 'kneel', 0.5, -0.45, 0, i * 5 + 1], ['rifle', i % 3 % 2 ? 'prone' : 'kneel', -0.35, 0.6, 0, i * 5 + 4]]) : VEH.model(type, side));      // tools/vehicles/ makes every vehicle and aircraft
   const c = MODEL_CACHE.get(key);
   const hull = new THREE.Mesh(c.hull, UMV); hull.castShadow = hull.receiveShadow = true;
   let turret = null;
@@ -107,7 +107,7 @@ function buildModel(type, side, i = 0) {    // -> { hull, turret|null, rotor?, t
   let rotor = null, tail = null;
   if (c.rotor) {                             // main rotor: blades plus a faint spinning disc
     rotor = new THREE.Mesh(c.rotor, UMV); rotor.castShadow = true; rotor.position.set(c.rX, c.rY, 0);
-    rotor.userData.disc = NEON_AIR.buildRotorDisc(THREE, type === 'mi24' ? 2.35 : 1.9); rotor.add(rotor.userData.disc);
+    rotor.userData.disc = VEH_AIR.disc(c.disc); rotor.add(rotor.userData.disc);
     tail = new THREE.Mesh(c.tail, UMV); tail.position.set(c.lX, c.lY, c.lZ);
   }
   return { hull, turret, rotor, tail };
@@ -136,14 +136,11 @@ function drawBadge(cv, u) {                  // NATO map symbol (Neon, neon/nato
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 const SQUAD_CACHE = new Map();
-/* a squad of Neon's soldiers (neon/infantry_hi.js) in a loose line in front of the carriers */
+/* a squad (tools/vehicles/soldier.js) in a loose line in front of the carriers, with a gap in the middle for the leading one */
 function squadGeo(side, pose) {
   const P = pose === 'dug' ? [['rifle', 'prone'], ['mg', 'prone'], ['rifle', 'prone'], ['at', 'kneel'], ['leader', 'kneel'], ['rifle', 'prone'], ['mg', 'prone'], ['rifle', 'prone']]
-    : [['rifle', 'kneel'], ['mg', 'prone'], ['rifle', 'stand'], ['at', 'kneel'], ['leader', 'stand'], ['rifle', 'run'], ['mg', 'kneel'], ['rifle', 'kneel']];
-  const gs = P.map(([role, ps], i) => { const g = NEON_INF_HI.buildSoldierGeo(THREE, side, role, ps, i * 7 + 3), n = g.index ? g.toNonIndexed() : g; n.rotateY((hash2(i, 5) - 0.5) * 0.7); n.translate(3.3 + (hash2(i, 9) - 0.5) * 1.5 - (role === 'leader' ? 0.9 : 0), 0, (i - 3.5) * 0.92 + (hash2(i, 3) - 0.5) * 0.4); return n; });
-  const out = new THREE.BufferGeometry();
-  for (const k of ['position', 'normal', 'color']) { const F = new Float32Array(gs.reduce((s, g) => s + g.attributes[k].array.length, 0)); let o = 0; for (const g of gs) { F.set(g.attributes[k].array, o); o += g.attributes[k].array.length; } out.setAttribute(k, new THREE.BufferAttribute(F, 3)); }
-  out.setAttribute('aCamo', new THREE.BufferAttribute(new Float32Array(out.attributes.position.count), 1)); return out;
+    : [['rifle', 'kneel'], ['mg', 'prone'], ['rifle', 'stand'], ['at', 'kneel'], ['leader', 'kneel'], ['rifle', 'run'], ['mg', 'prone'], ['rifle', 'kneel']];
+  return SOLDIER.make(side, P.map(([role, ps], i) => [role, ps, 3.65 + (hash2(i, 9) - 0.5) * 1.5 - (role === 'leader' ? 0.5 : 0), (i - 3.5) * 0.9 + (i < 4 ? -0.75 : 0.75) + (hash2(i, 3) - 0.5) * 0.36, (hash2(i, 5) - 0.5) * 0.7, i * 7 + 3]));
 }
 const vis = new Map();                       // unit id -> what is drawn
 const V = (u) => vis.get(u.id);
@@ -225,11 +222,11 @@ function placeVis(v) {
   }
   v.berm.visible = dug && v.group.visible;
   if (dug) digBerms(v);
-  if (v.u.ty.inf) {                                  // Neon's infantry (neon/infantry.js): out in front when the unit stands, mounted while it drives
+  if (v.u.ty.inf) {                                  // the infantry: out in front when the unit stands, mounted while it drives
     const pose = dug ? 'dug' : 'fire', key = v.u.side + pose;
     if (!SQUAD_CACHE.has(key)) SQUAD_CACHE.set(key, squadGeo(v.u.side, pose));
-    if (!v.squad) { v.squad = new THREE.Mesh(SQUAD_CACHE.get(key), UMV); v.squad.castShadow = true; v.squad.scale.setScalar(0.95); v.body.add(v.squad); }
-    v.squad.geometry = SQUAD_CACHE.get(key); v.squad.rotation.y = -v.yaw;
+    if (!v.squad) { v.squad = new THREE.Mesh(SQUAD_CACHE.get(key).hull, UMV); v.squad.castShadow = true; v.squad.scale.setScalar(0.95); v.body.add(v.squad); }
+    { const c = SQUAD_CACHE.get(key); if (v.near) c.mkHi(); v.squadC = c; v.squad.geometry = v.near ? c.hi.hull : c.hull; } v.squad.rotation.y = -v.yaw;
     v.squad.visible = v.u.alive && !v.path && !swim && !(t && t.kind === 'bridge');
   }
 }
@@ -769,7 +766,7 @@ async function rockets(att, tgt, res, targets, guns, cine) {
 /* an air strike: the jet comes in low over the camera, fires along the target and pulls away; guns near the target shoot back */
 let jet = null;
 function flyJet(type, side, from, tgt, broken) {
-  const c = NEWV.air(type), g = new THREE.Group(); g.rotation.order = 'YXZ'; g.scale.setScalar(1.5); const h = new THREE.Mesh(c.hull, UMV); h.castShadow = true; g.add(h); scene.add(g);
+  const c = VEH.model(type, side), g = new THREE.Group(); c.mkHi(); g.rotation.order = 'YXZ'; g.scale.setScalar(1.5); const h = new THREE.Mesh(c.hi.hull, UMV); h.castShadow = true; g.add(h); scene.add(g);
   const dx = tgt.x - from.x, dz = tgt.z - from.z, L = Math.hypot(dx, dz); jet = { g, x: from.x, z: from.z, ux: dx / L, uz: dz / L, d: 0, L, gy: standY(tgt.x, tgt.z), v: 52, broken, bank: 0 }; return jet;
 }
 function tickJet(dt) {
@@ -1190,7 +1187,7 @@ function tickAir(v, dt) {
 /* called every frame from the main loop */
 let vehT = 0;
 function gameTick(dt) {
-  if (VEH.queue.length && ++vehT % 5 === 0) VEH.tick();      // close-up models are made one by one after the first picture, so loading is short
+  if (++vehT % 5 === 0) { if (VEH.queue.length) VEH.tick(); else if (vehT % 300 === 0 && G) { if (G.strikes.US.length) VEH.model('a10', 'US'); if (G.strikes.SU.length) VEH.model('su25', 'SU'); } }      // close-up models are made one by one after the first picture, so loading is short
   camera.updateMatrixWorld();                  // so labels use this frame's camera, not last frame's
   for (const v of vis.values()) {
     const P = v.path;

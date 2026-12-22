@@ -13,7 +13,7 @@ function finishModel(m, far) {
         if (x >= 0 && y >= 0 && z >= 0 && x < nx && y < ny && z < nz) V[x + nx * (y + ny * z)] = 1; }
     }
   }
-  for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) for (let y = 0; y < 3; y++) V[x + nx * (y + ny * z)] = 1;      // the ground
+  if (!m.air) for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) for (let y = 0; y < 3; y++) V[x + nx * (y + ny * z)] = 1;      // the ground
   const RAYS = []; for (let i = 0; i < 22; i++) { const y = 1 - (i + 0.5) / 11, r = Math.sqrt(1 - y * y), a = i * 2.39996; RAYS.push([Math.cos(a) * r, y, Math.sin(a) * r]); }      // how much open sky and air a spot sees: feel along rays through the block model
   const seen = new Map();      // corners shared by several triangles are worked out once
   const open = (x, y, z, a, b, c) => { const key = (Math.round(x * 100) + 400) + (Math.round(y * 100) + 100) * 1024 + (Math.round(z * 100) + 200) * 1048576 + (Math.round(a * 4) + 4 + (Math.round(b * 4) + 4) * 9 + (Math.round(c * 4) + 4) * 81) * 536870912, had = seen.get(key); if (had !== undefined) return had; let s = 0, t = 0; x += a * 0.07; y += b * 0.07; z += c * 0.07;

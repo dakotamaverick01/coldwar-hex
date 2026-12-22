@@ -22,18 +22,15 @@ import build_home      # the menu page and the menu screens
 def _neon(path, names):     # Neon's files are ES modules: wrap each so its helpers can't clash with ours
     src = open(path).read().replace('export function ', 'function ').replace('export const ', 'const ')
     return '(() => {\n' + src + '\nreturn { ' + ', '.join(names) + ' };\n})()'
-neon = ('const NEON_INF_HI = ' + _neon('neon/infantry_hi.js', ['buildSoldierGeo']) + ';\n'
-        + 'const NEON_PROPS = ' + _neon('neon/props.js', ['buildPropGeo']) + ';\n'
+neon = ('const NEON_PROPS = ' + _neon('neon/props.js', ['buildPropGeo']) + ';\n'
         + 'const NEON_FX = ' + _neon('neon/fx.js', ['createFx']) + ';\n'
-        + 'const NEON_INF = ' + _neon('neon/infantry.js', ['buildSquadGeo']) + ';\n'
         + 'const NEON_NATO = ' + _neon('neon/nato.js', ['natoSymbol']) + ';\n'
-        + 'const NEON_AIR = ' + _neon('neon/air.js', ['buildAirGeo', 'buildRotorDisc']) + ';\n'
         + 'const NEON_NATO_AIR = ' + _neon('neon/nato_air.js', ['airIcon']) + ';\n'
         + 'const NEON_MISSIONS = ' + _neon('neon/missions.js', ['NEON_MISSIONS']) + '.NEON_MISSIONS;\n'
         + 'const NEON_HUD_CSS = ' + _json.dumps(open('neon/hud.css').read()) + ';\n')
 neon += ('const NEON_CAMP_ART = ' + _neon('neon/campaign_art.js', ['platoonArt', 'rankBadge', 'medal', 'stamp']) + ';\n'
         + 'const NEON_CAMP_TEXT = ' + _neon('neon/campaign_text.js', ['LEADERS', 'RADIO', 'CITATIONS']) + ';\n')
-units = neon + open('tools/order_of_battle.js').read() + '\n' + open('tools/commander.js').read() + '\n' + open('tools/events.js').read() + '\n' + open('tools/game_rules.js').read() + '\n' + open('tools/save_battle.js').read() + '\n' + open('tools/campaign_rules.js').read() + '\n' + open('tools/sound.js').read() + '\n' + ''.join(open('tools/vehicles/' + f + '.js').read() for f in ('kit', 'nato', 'soviet')) + '\n' + open('tools/new_vehicles.js').read() + '\n' + open('tools/build_bridge_page_units.js').read().replace('//@@EVENTS@@', open('tools/event_show.js').read()).replace('//@@MENU@@', build_home.menu_part()).replace('//@@FORCE_SCREEN@@', open('tools/force_screen.js').read()).replace('//@@CAMPAIGN@@', open('tools/campaign_screens.js').read()).replace('//@@SAVE@@', open('tools/save_page.js').read())
+units = neon + open('tools/order_of_battle.js').read() + '\n' + open('tools/commander.js').read() + '\n' + open('tools/events.js').read() + '\n' + open('tools/game_rules.js').read() + '\n' + open('tools/save_battle.js').read() + '\n' + open('tools/campaign_rules.js').read() + '\n' + open('tools/sound.js').read() + '\n' + ''.join(open('tools/vehicles/' + f + '.js').read() for f in ('kit', 'nato', 'air', 'soviet', 'soldier')) + '\n' + open('tools/build_bridge_page_units.js').read().replace('//@@EVENTS@@', open('tools/event_show.js').read()).replace('//@@MENU@@', build_home.menu_part()).replace('//@@FORCE_SCREEN@@', open('tools/force_screen.js').read()).replace('//@@CAMPAIGN@@', open('tools/campaign_screens.js').read()).replace('//@@SAVE@@', open('tools/save_page.js').read())
 
 # ---- render section edits ----
 render = render.replace("new THREE.PerspectiveCamera(50, 1, 0.05, 420)", "new THREE.PerspectiveCamera(35, 1, 0.2, 1400)")

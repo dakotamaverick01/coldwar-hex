@@ -403,6 +403,14 @@ function patch(mat, opt = {}) {
             float f1 = lt_noise(q * 1.05), f2 = lt_noise(q * vec2(1.0, 1.9) + 31.0), w1 = fwidth(f1) + 0.012, w2 = fwidth(f2) + 0.012; bool su = vCamo > 1.5;
             vec3 cm = su ? vec3(0.080, 0.100, 0.044) : vec3(0.060, 0.080, 0.046), br = su ? vec3(0.170, 0.138, 0.084) : vec3(0.118, 0.078, 0.053);      // 4BO green and sand; NATO green, brown, black
             cm = mix(cm, br, smoothstep(-w1, w1, f1 - (su ? 0.80 : 0.56))); cm = mix(cm, vec3(0.020, 0.021, 0.021), smoothstep(-w2, w2, f2 - (su ? 2.0 : 0.71)));
+            if (vCamo > 2.5) {      // aircraft: 3 = Soviet green and sand over blue, 4 = US helicopter green, 5 = A-10 dark greens and grey
+              float f3 = lt_noise(q * 0.8 + 5.0), w3 = fwidth(f3) + 0.02;
+              if (vCamo > 5.5) {     // 6 = US woodland cloth, small blotches
+                vec2 c = vec2(vOP.x + vOP.y * 0.6, vOP.z - vOP.y * 0.8) * 13.0; c += (vec2(lt_noise(c * 1.9), lt_noise(c * 1.9 + 9.0)) - 0.5) * 0.9; float a1 = lt_noise(c), a2 = lt_noise(c * 1.1 + 17.0), a3 = lt_noise(c * vec2(1.7, 1.2) + 40.0), wc = fwidth(c.x) * 0.6 + 0.02;
+                cm = mix(vec3(0.075, 0.100, 0.044), vec3(0.190, 0.165, 0.098), smoothstep(-wc, wc, a1 - 0.60)); cm = mix(cm, vec3(0.098, 0.064, 0.038), smoothstep(-wc, wc, a2 - 0.58)); cm = mix(cm, vec3(0.022, 0.023, 0.020), smoothstep(-wc, wc, a3 - 0.74)); }
+              else if (vCamo < 3.5) { cm = mix(vec3(0.062, 0.084, 0.040), vec3(0.175, 0.142, 0.088), smoothstep(-w3, w3, f3 - 0.52)); cm = mix(cm, vec3(0.200, 0.275, 0.330), smoothstep(-0.30, -0.50, vON.y)); }
+              else if (vCamo < 4.5) cm = vec3(0.046, 0.054, 0.034);
+              else { cm = mix(vec3(0.038, 0.058, 0.036), vec3(0.078, 0.092, 0.050), smoothstep(-w3, w3, f3 - 0.50)); cm = mix(cm, vec3(0.066, 0.070, 0.070), smoothstep(-w2, w2, f2 - 0.60)); } }
             diffuseColor.rgb = diffuseColor.rgb * cm * (0.86 + 0.28 * n1) * (1.0 + 0.5 * grit); }
           else diffuseColor.rgb *= 0.85 + 0.6 * (g1.a - 0.25);
           float lum = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
@@ -1830,8 +1838,13 @@ function addFade(mat, inv = false) {
     sh.uniforms.uCut = U.uCut;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFade; varying float vFade;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFade = aFade;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFade; uniform vec4 uCut;\nfloat lt_ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }')
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + (inv ? 'if (lt_ign(gl_FragCoord.xy) < 1.0 - vFade) discard;' : 'if (lt_ign(gl_FragCoord.xy) > vFade) discard;') + `
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFade; uniform vec4 uCut;\nfloat lt_ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }\nfloat lt_h3(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }\nfloat lt_n3(vec3 p){ vec3 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(lt_h3(i), lt_h3(i + vec3(1,0,0)), f.x), mix(lt_h3(i + vec3(0,1,0)), lt_h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(lt_h3(i + vec3(0,0,1)), lt_h3(i + vec3(1,0,1)), f.x), mix(lt_h3(i + vec3(0,1,1)), lt_h3(i + vec3(1,1,1)), f.x), f.y), f.z); }')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + `
+      #ifdef DEPTH_PACKING
+        if (lt_ign(gl_FragCoord.xy) > vFade) discard;
+      #else
+        if (vFade < 0.999) { vec3 lp = cameraPosition - (vec4(vViewPosition, 0.0) * viewMatrix).xyz; float ln = clamp((lt_n3(lp * 6.5) * 0.7 + lt_n3(lp * 19.0) * 0.3 - 0.22) / 0.56, 0.001, 0.999); if (${inv ? 'ln < 1.0 - vFade' : 'ln > vFade'}) discard; }
+      #endif` + `
       #ifndef DEPTH_PACKING
         if (1.0 / gl_FragCoord.w < 0.9) discard;
       #endif`);
@@ -3066,477 +3079,6 @@ function line(a, b) {
 return { HEX_W, ROW_DZ, BOARD, hexCenter, hexKey, pointToHex, neighbors, hexDistance, onBoard, boardHexes, hexesWithin, hexRing, line };
 })();
 Object.assign(HX.BOARD, { hx: BOARD.hx, hz: BOARD.hz });      // small and big maps
-const NEON_INF_HI = (() => {
-/* ============================================================
-   Neon Air Job 2: Close-Up Soldiers (Autumn Forge, Hof Gap 1985)
-
-   Contract:
-     function buildSoldierGeo(THREE, side, role, pose, seed)
-       -> BufferGeometry (feet at y = 0, facing +x, position/normal/color)
-
-   side: 'US' | 'SU'
-   role: 'rifle' | 'mg' | 'at' | 'leader'
-   pose: 'stand' | 'kneel' | 'prone' | 'run'
-   seed: number (varies pose slightly and camo phase)
-
-   Scale: matches neon/infantry.js (~0.60 units standing height, 1 u ~ 3 m).
-   Budget: <= 450 triangles per soldier, single vertex-colored BufferGeometry.
-   ============================================================ */
-
-const PAL = {
-  US: {
-    base: 0x4b5a36,     // M81 Woodland base tag (replaced by 4-color vertex camo)
-    web: 0x3b422a,      // ALICE webbing / suspenders / pouches
-    pack: 0x454d32,     // ALICE medium rucksack
-    helmet: 0x435032,   // Helmet cover base (camo-eligible)
-    band: 0x262920,     // Helmet cat-eye band
-    skin: 0xc99c7a,
-    boot: 0x1b1a18,     // Black leather combat boots
-    gun: 0x232523,      // Parkerized steel / black furniture
-    gunDark: 0x171817,
-    tube: 0x525a38,     // M47 Dragon launch tube
-    accent: 0xd4cfb8,   // Dragon rear endcap / tracker accent
-    radio: 0x3d462e,    // AN/PRC-77 radio
-  },
-  SU: {
-    base: 0x7c704a,     // Soviet khaki-olive M69/Afghanka field uniform
-    web: 0x5b4a33,      // Leather/canvas belt & Y-harness
-    pack: 0x6b6040,     // Veshmeshok / RD-54 field pack
-    helmet: 0x485734,   // SSh-68 painted olive-green steel helmet
-    band: 0x3a4629,
-    skin: 0xc99c7a,
-    boot: 0x1c1b19,     // Black kirza jackboots
-    gun: 0x252624,      // Blued steel
-    gunDark: 0x181918,
-    wood: 0x7a4b28,     // AK-74/RPK laminated wood furniture
-    bakelite: 0x994a24, // Orange-brown bakelite magazine
-    tube: 0x495234,     // RPG-7 warhead / tube olive
-    accent: 0x3a462c,
-    radio: 0x4d5438,    // R-107M / R-126 squad radio
-  },
-};
-
-// M81 US Woodland 4-color vertex palette: Forest Green, Field Brown, Khaki Tan, Black
-const WOODLAND_COLS = [0x3d4f2f, 0x5d442d, 0x7d724f, 0x1e201b];
-
-function seededRand(seed) {
-  let s = (Math.floor(seed * 1000) ^ 0x6d2b79f5) >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(s ^ (s >>> 15), 1 | s);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function makeBuilder(THREE) {
-  const parts = [];
-  const mat = new THREE.Matrix4();
-  const quat = new THREE.Quaternion();
-  const euler = new THREE.Euler();
-  const pos = new THREE.Vector3();
-  const scl = new THREE.Vector3(1, 1, 1);
-  const col = new THREE.Color();
-  const upVec = new THREE.Vector3(0, 1, 0);
-  const dirVec = new THREE.Vector3();
-
-  function pushGeo(geo, hex, m) {
-    const g = geo.index ? geo.toNonIndexed() : geo;
-    g.applyMatrix4(m);
-    col.setHex(hex);
-    const n = g.attributes.position.count;
-    const arr = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) {
-      arr[i * 3] = col.r;
-      arr[i * 3 + 1] = col.g;
-      arr[i * 3 + 2] = col.b;
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-    if (g.attributes.uv) g.deleteAttribute('uv');
-    parts.push(g);
-  }
-
-  function addBox(l, h, w, hex, x, y, z, rx = 0, ry = 0, rz = 0) {
-    euler.set(rx, ry, rz);
-    quat.setFromEuler(euler);
-    pos.set(x, y, z);
-    mat.compose(pos, quat, scl);
-    pushGeo(new THREE.BoxGeometry(l, h, w), hex, mat);
-  }
-
-  function addCyl(r1, r2, len, hex, x, y, z, rx = 0, ry = 0, rz = 0, seg = 5, open = false) {
-    euler.set(rx, ry, rz);
-    quat.setFromEuler(euler);
-    pos.set(x, y, z);
-    mat.compose(pos, quat, scl);
-    pushGeo(new THREE.CylinderGeometry(r1, r2, len, seg, 1, open), hex, mat);
-  }
-
-  // Rounded limb segment connecting 3D points a -> b (tapered cylinder, very low tri count)
-  function addLimb(a, b, rA, rB, hex, seg = 5, open = false) {
-    const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
-    const len = Math.hypot(dx, dy, dz);
-    if (len < 1e-4) return;
-    dirVec.set(dx / len, dy / len, dz / len);
-    quat.setFromUnitVectors(upVec, dirVec);
-    pos.set((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5, (a[2] + b[2]) * 0.5);
-    mat.compose(pos, quat, scl);
-    pushGeo(new THREE.CylinderGeometry(rB, rA, len, seg, 1, open), hex, mat);
-  }
-
-  function addSphere(r, sx, sy, sz, hex, x, y, z, ws = 6, hs = 4) {
-    const g = new THREE.SphereGeometry(r, ws, hs);
-    g.scale(sx, sy, sz);
-    euler.set(0, 0, 0);
-    quat.setFromEuler(euler);
-    pos.set(x, y, z);
-    mat.compose(pos, quat, scl);
-    pushGeo(g, hex, mat);
-  }
-
-  function addHelmet(side, x, y, z, pitch, yaw, p) {
-    // UNSURE: In autumn 1985 USAREUR units were mid-transition between the steel M1 helmet
-    // and the new PASGT ("Fritz") Kevlar helmet; we model a flared PASGT/M1-compatible silhouette.
-    const dome = new THREE.SphereGeometry(0.068, 7, 4, 0, Math.PI * 2, 0, Math.PI * 0.58);
-    if (side === 'US') {
-      dome.scale(1.10, 0.94, 1.06); // PASGT slightly deeper ear/neck cover
-    } else {
-      dome.scale(1.08, 0.90, 1.02); // Soviet SSh-68 sloped crown
-    }
-    euler.set(0, yaw, pitch + (side === 'SU' ? -0.10 : 0.04));
-    quat.setFromEuler(euler);
-    pos.set(x, y, z);
-    mat.compose(pos, quat, scl);
-    pushGeo(dome, p.helmet, mat);
-
-    // Flared lower helmet rim / skirt
-    const rim = new THREE.CylinderGeometry(0.066, 0.075, 0.024, 7, 1, true);
-    rim.scale(1.10, 1.0, 1.05);
-    pos.set(x - Math.sin(pitch) * 0.01, y - 0.012, z);
-    mat.compose(pos, quat, scl);
-    pushGeo(rim, side === 'US' ? p.band : p.helmet, mat);
-  }
-
-  function build(side, baseHex, helmetHex, seed) {
-    let total = 0;
-    for (const g of parts) total += g.attributes.position.count;
-    const P = new Float32Array(total * 3);
-    const N = new Float32Array(total * 3);
-    const C = new Float32Array(total * 3);
-    let off = 0;
-    for (const g of parts) {
-      P.set(g.attributes.position.array, off * 3);
-      N.set(g.attributes.normal.array, off * 3);
-      C.set(g.attributes.color.array, off * 3);
-      off += g.attributes.position.count;
-    }
-
-    const baseC = new THREE.Color(baseHex);
-    const helmC = new THREE.Color(helmetHex);
-    const wlCols = WOODLAND_COLS.map((h) => new THREE.Color(h));
-    const tmp = new THREE.Color();
-    const eps = 0.04;
-    const ph = seed * 1.73;
-
-    for (let i = 0; i < total; i++) {
-      const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
-      const ny = N[i * 3 + 1];
-      let r = C[i * 3], g = C[i * 3 + 1], b = C[i * 3 + 2];
-
-      const isUniform = Math.abs(r - baseC.r) < eps && Math.abs(g - baseC.g) < eps && Math.abs(b - baseC.b) < eps;
-      const isHelm = side === 'US' && Math.abs(r - helmC.r) < eps && Math.abs(g - helmC.g) < eps && Math.abs(b - helmC.b) < eps;
-
-      if (isUniform || isHelm) {
-        if (side === 'US') {
-          // 4-color M81 Woodland camouflage by vertex position
-          const f = Math.sin(x * 16.5 + y * 13.0 + z * 14.0 + ph) * 0.55
-                  + Math.cos(x * 11.0 - z * 18.0 + y * 9.5 - ph * 0.6) * 0.45;
-          if (f > 0.36) tmp.copy(wlCols[1]);       // brown
-          else if (f > 0.14) tmp.copy(wlCols[2]);  // tan
-          else if (f < -0.42) tmp.copy(wlCols[3]); // black
-          else tmp.copy(wlCols[0]);                // forest green
-          r = tmp.r; g = tmp.g; b = tmp.b;
-        } else {
-          // Soviet khaki: subtle fabric shading variation
-          const v = 0.93 + 0.09 * Math.sin(x * 12 + y * 14 + z * 11 + ph);
-          r = Math.min(1, r * v); g = Math.min(1, g * v); b = Math.min(1, b * v);
-        }
-      }
-
-      // Baked AO: ground contact + underside darkening + top sky lift
-      let ao = 1.0;
-      if (ny < 0) ao *= 0.66 + 0.34 * (1 + ny);
-      else if (ny > 0.6) ao *= 1.05;
-      if (y < 0.14) ao *= 0.72 + 0.28 * Math.max(0, y / 0.14);
-
-      C[i * 3] = Math.min(1, r * ao);
-      C[i * 3 + 1] = Math.min(1, g * ao);
-      C[i * 3 + 2] = Math.min(1, b * ao);
-    }
-
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
-    geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(C, 3));
-    return geo;
-  }
-
-  return { addBox, addCyl, addLimb, addSphere, addHelmet, build };
-}
-
-function addWeapon(B, side, role, wx, wy, wz, pitch, yaw, p) {
-  const cp = Math.cos(pitch), sp = Math.sin(pitch);
-  const cy = Math.cos(yaw), sy = Math.sin(yaw);
-  const pt = (d, up = 0, right = 0) => [
-    wx + d * cp * cy - up * sp * cy + right * sy,
-    wy + d * sp + up * cp,
-    wz - d * cp * sy + up * sp * sy + right * cy,
-  ];
-  const seg = (d0, d1, up0, up1, r0, r1, hex, sides = 5, right = 0, open = true) => {
-    B.addLimb(pt(d0, up0, right), pt(d1, up1, right), r0, r1, hex, sides, open);
-  };
-
-  if (side === 'US') {
-    if (role === 'mg') {
-      // M60 GPMG: receiver, long barrel, gas tube, side ammo pouch, folded/deployed bipod
-      const [rx, ry, rz] = pt(0.06, 0, 0);
-      B.addBox(0.20, 0.042, 0.036, p.gun, rx, ry, rz, 0, yaw, pitch);
-      seg(-0.10, -0.02, -0.006, 0.0, 0.020, 0.022, p.gunDark, 5); // buttstock
-      seg(0.15, 0.37, 0.008, 0.008, 0.011, 0.009, p.gun, 5);      // long barrel
-      seg(0.15, 0.30, -0.010, -0.010, 0.009, 0.009, p.gunDark, 4); // gas cylinder
-      const [ax, ay, az] = pt(0.08, -0.022, -0.036);
-      B.addBox(0.06, 0.06, 0.045, p.web, ax, ay, az, 0, yaw, pitch); // ammo pouch
-      seg(0.31, 0.33, -0.005, -0.075, 0.006, 0.005, p.gunDark, 4, 0.028); // bipod R
-      seg(0.31, 0.33, -0.005, -0.075, 0.006, 0.005, p.gunDark, 4, -0.028); // bipod L
-    } else if (role === 'at') {
-      // M47 Dragon ATGM: chunky olive tube on shoulder, flared tan rear endcap, day tracker
-      seg(-0.19, 0.24, 0.042, 0.042, 0.036, 0.036, p.tube, 6);
-      seg(-0.22, -0.16, 0.042, 0.042, 0.046, 0.038, p.accent, 6); // flared rear endcap
-      seg(0.22, 0.26, 0.042, 0.042, 0.042, 0.042, p.accent, 6);   // front ring
-      const [tx, ty, tz] = pt(0.04, 0.082, -0.028);
-      B.addBox(0.09, 0.042, 0.042, p.gunDark, tx, ty, tz, 0, yaw, pitch); // day tracker
-    } else {
-      // M16A1 ('rifle' & 'leader'): buttstock, receiver + carry handle, triangular handguard, barrel, mag
-      const [rx, ry, rz] = pt(0.06, 0.0, 0);
-      B.addBox(0.14, 0.032, 0.024, p.gun, rx, ry, rz, 0, yaw, pitch); // receiver
-      const [hx, hy, hz] = pt(0.04, 0.024, 0);
-      B.addBox(0.09, 0.020, 0.018, p.gun, hx, hy, hz, 0, yaw, pitch); // iconic carry handle
-      seg(-0.09, 0.0, -0.004, 0.0, 0.018, 0.015, p.gunDark, 5);       // straight stock
-      seg(0.12, 0.23, 0.002, 0.002, 0.016, 0.011, p.gunDark, 5);      // triangular handguard
-      seg(0.22, 0.34, 0.004, 0.004, 0.007, 0.006, p.gun, 4);          // slender barrel + front sight
-      const [mx, my, mz] = pt(0.08, -0.038, 0);
-      B.addBox(0.026, 0.062, 0.016, p.gunDark, mx, my, mz, 0, yaw, pitch + 0.14); // 30rd magazine
-    }
-  } else {
-    if (role === 'mg') {
-      // RPK-74: wooden stock, long barrel, bipod, long curved bakelite magazine
-      const [rx, ry, rz] = pt(0.06, 0, 0);
-      B.addBox(0.15, 0.032, 0.026, p.gun, rx, ry, rz, 0, yaw, pitch);
-      seg(-0.09, 0.0, -0.008, 0.0, 0.019, 0.015, p.wood, 5);          // wood stock
-      seg(0.12, 0.22, 0.0, 0.0, 0.015, 0.013, p.wood, 5);             // wood handguard
-      seg(0.21, 0.38, 0.004, 0.004, 0.009, 0.008, p.gun, 5);          // long heavy barrel
-      const [mx, my, mz] = pt(0.10, -0.052, 0);
-      B.addBox(0.028, 0.095, 0.018, p.bakelite, mx, my, mz, 0, yaw, pitch + 0.22); // 45rd bakelite mag
-      seg(0.34, 0.35, -0.004, -0.072, 0.005, 0.004, p.gunDark, 4, 0.024);
-      seg(0.34, 0.35, -0.004, -0.072, 0.005, 0.004, p.gunDark, 4, -0.024);
-    } else if (role === 'at') {
-      // RPG-7: long dark tube, flared rear venturi, bulbous PG-7 warhead protruding in front
-      seg(-0.18, 0.22, 0.042, 0.042, 0.018, 0.018, p.gun, 6);
-      seg(-0.24, -0.17, 0.042, 0.042, 0.030, 0.018, p.gunDark, 6);    // flared exhaust cone
-      seg(0.22, 0.30, 0.042, 0.042, 0.016, 0.036, p.tube, 6);         // PG-7 rear cone
-      seg(0.30, 0.37, 0.042, 0.042, 0.036, 0.008, p.tube, 6);         // PG-7 warhead nose
-      const [sx, sy, sz] = pt(0.05, 0.076, -0.022);
-      B.addBox(0.05, 0.034, 0.020, p.gunDark, sx, sy, sz, 0, yaw, pitch); // PGO-7 sight
-    } else {
-      // AK-74 ('rifle' & 'leader'): angled wood stock, wood handguard, curved bakelite mag, gas tube
-      const [rx, ry, rz] = pt(0.06, 0, 0);
-      B.addBox(0.14, 0.030, 0.024, p.gun, rx, ry, rz, 0, yaw, pitch);
-      seg(-0.08, 0.0, -0.010, 0.0, 0.018, 0.014, p.wood, 5);          // wood buttstock
-      seg(0.12, 0.21, 0.0, 0.0, 0.014, 0.012, p.wood, 5);             // wood foregrip
-      seg(0.20, 0.32, 0.004, 0.004, 0.008, 0.007, p.gun, 4);          // barrel + muzzle brake
-      const [mx, my, mz] = pt(0.09, -0.042, 0);
-      B.addBox(0.026, 0.072, 0.016, p.bakelite, mx, my, mz, 0, yaw, pitch + 0.26); // curved bakelite mag
-    }
-  }
-}
-
-/* ==================== MAIN EXPORT ==================== */
-
-function buildSoldierGeo(THREE, side = 'US', role = 'rifle', pose = 'stand', seed = 0) {
-  const isSU = side === 'SU';
-  const sideKey = isSU ? 'SU' : 'US';
-  const p = PAL[sideKey];
-  const rand = seededRand(seed + (isSU ? 17 : 3));
-
-  // Subtle deterministic pose variation from seed
-  const headYaw = (rand() - 0.5) * 0.26;
-  const torsoTwist = (rand() - 0.5) * 0.14;
-  const aimJitter = (rand() - 0.5) * 0.08;
-  const strideSign = rand() > 0.5 ? 1 : -1;
-
-  const B = makeBuilder(THREE);
-
-  // Articulated joint layout per pose (feet/boots sit at y = 0, facing +x)
-  let hip, chest, neck, headPos, headPitch;
-  let lHip, lKnee, lAnkle, rHip, rKnee, rAnkle;
-  let lSh, lElb, lHand, rSh, rElb, rHand;
-  let wPos, wPitch, wYaw;
-
-  if (pose === 'prone') {
-    // Prone firing stance (~0.24 units tall, belly & boots at y ~ 0.03)
-    hip     = [-0.14, 0.065, 0];
-    chest   = [ 0.04, 0.095, 0];
-    neck    = [ 0.12, 0.130, 0];
-    headPos = [ 0.15, 0.175, 0];
-    headPitch = 0.18;
-
-    lHip   = [-0.15, 0.055, -0.048]; lKnee  = [-0.28, 0.045, -0.070]; lAnkle = [-0.41, 0.032, -0.082];
-    rHip   = [-0.15, 0.055,  0.048]; rKnee  = [-0.28, 0.045,  0.072]; rAnkle = [-0.41, 0.032,  0.085];
-
-    lSh    = [ 0.06, 0.110, -0.075]; lElb   = [ 0.16, 0.050, -0.085]; lHand  = [ 0.24, 0.115, -0.012];
-    rSh    = [ 0.06, 0.110,  0.075]; rElb   = [ 0.12, 0.050,  0.090]; rHand  = [ 0.15, 0.115,  0.025];
-
-    wPos   = [ 0.15, 0.125,  0.015];
-    wPitch = 0.05 + aimJitter;
-    wYaw   = headYaw * 0.4;
-
-  } else if (pose === 'kneel') {
-    // Kneeling firing stance (~0.46 units tall)
-    hip     = [-0.03, 0.185, 0];
-    chest   = [ 0.02, 0.325, 0];
-    neck    = [ 0.04, 0.365, 0];
-    headPos = [ 0.05, 0.415, 0];
-    headPitch = -0.06;
-
-    // Left leg planted forward, right knee down on ground
-    lHip   = [-0.02, 0.180, -0.050]; lKnee  = [ 0.09, 0.165, -0.065]; lAnkle = [ 0.08, 0.028, -0.065];
-    rHip   = [-0.04, 0.175,  0.050]; rKnee  = [-0.01, 0.034,  0.065]; rAnkle = [-0.15, 0.032,  0.065];
-
-    lSh    = [ 0.02, 0.325, -0.078]; lElb   = [ 0.11, 0.245, -0.068]; lHand  = [ 0.20, 0.315, -0.005];
-    rSh    = [ 0.01, 0.325,  0.078]; rElb   = [ 0.05, 0.255,  0.105]; rHand  = [ 0.11, 0.315,  0.030];
-
-    wPos   = [ 0.11, 0.325,  0.020];
-    wPitch = 0.04 + aimJitter;
-    wYaw   = torsoTwist;
-
-  } else if (pose === 'run') {
-    // Crouched combat run (~0.55 units tall, alternating bent knees & elbows)
-    const s = strideSign;
-    hip     = [ 0.00, 0.270, 0];
-    chest   = [ 0.06, 0.415, 0];
-    neck    = [ 0.08, 0.455, 0];
-    headPos = [ 0.10, 0.505, 0];
-    headPitch = -0.14;
-
-    lHip   = [ 0.00, 0.265, -0.048];
-    lKnee  = [ 0.07 * s, 0.155, -0.052];
-    lAnkle = [ 0.09 * s - (s < 0 ? 0.04 : 0), 0.028 + (s < 0 ? 0.025 : 0), -0.052];
-
-    rHip   = [ 0.00, 0.265,  0.048];
-    rKnee  = [-0.07 * s, 0.155,  0.052];
-    rAnkle = [-0.09 * s - (s > 0 ? 0.04 : 0), 0.028 + (s > 0 ? 0.025 : 0),  0.052];
-
-    lSh    = [ 0.06, 0.410, -0.078]; lElb   = [ 0.11, 0.335, -0.095]; lHand  = [ 0.19, 0.345, -0.018];
-    rSh    = [ 0.05, 0.410,  0.078]; rElb   = [ 0.04, 0.335,  0.102]; rHand  = [ 0.13, 0.330,  0.042];
-
-    wPos   = [ 0.13, 0.340,  0.022];
-    wPitch = role === 'at' ? 0.16 : -0.14 + aimJitter;
-    wYaw   = -0.26 + torsoTwist;
-
-  } else {
-    // 'stand': alert ready/firing stance (~0.60 units tall)
-    hip     = [ 0.00, 0.295, 0];
-    chest   = [ 0.02, 0.455, 0];
-    neck    = [ 0.03, 0.495, 0];
-    headPos = [ 0.04, 0.545, 0];
-    headPitch = -0.03;
-
-    lHip   = [ 0.01, 0.290, -0.048]; lKnee  = [ 0.05, 0.160, -0.054]; lAnkle = [ 0.04, 0.028, -0.056];
-    rHip   = [-0.01, 0.290,  0.048]; rKnee  = [-0.03, 0.160,  0.056]; rAnkle = [-0.05, 0.028,  0.060];
-
-    lSh    = [ 0.02, 0.450, -0.080]; lElb   = [ 0.10, 0.375, -0.075]; lHand  = [ 0.20, 0.430, -0.005];
-    rSh    = [ 0.01, 0.450,  0.080]; rElb   = [ 0.05, 0.380,  0.108]; rHand  = [ 0.11, 0.430,  0.032];
-
-    wPos   = [ 0.11, 0.440,  0.022];
-    wPitch = 0.03 + aimJitter;
-    wYaw   = torsoTwist;
-  }
-
-  // AT role raises hands slightly to shoulder-mounted tube
-  if (role === 'at' && pose !== 'prone') {
-    wPos[1] += 0.022;
-    wPos[2] += 0.030;
-    lHand[1] += 0.030;
-    rHand[1] += 0.030;
-  }
-
-  // 1. Torso & pelvis (rounded tapered cylinder, open/capped)
-  B.addLimb(hip, chest, 0.068, 0.080, p.base, 6, false);
-  // Shoulder cap bar to give broad jacket silhouette
-  B.addLimb(lSh, rSh, 0.040, 0.040, p.base, 5, false);
-
-  // 2. Webbing belt, ammo pouches & field pack (or leader radio + whip antenna)
-  const torsoAngleZ = -Math.atan2(chest[0] - hip[0], Math.max(0.01, chest[1] - hip[1]));
-  const beltY = hip[1] + (chest[1] - hip[1]) * 0.22;
-  const beltX = hip[0] + (chest[0] - hip[0]) * 0.22;
-  B.addCyl(0.074, 0.074, 0.026, p.web, beltX, beltY, 0, 0, 0, torsoAngleZ, 6, true);
-  // Front ammo pouches on webbing
-  B.addBox(0.032, 0.048, 0.034, p.web, beltX + 0.068, beltY + 0.01,  0.042, 0, 0, torsoAngleZ);
-  B.addBox(0.032, 0.048, 0.034, p.web, beltX + 0.068, beltY + 0.01, -0.042, 0, 0, torsoAngleZ);
-
-  // Back pack or squad radio (leader)
-  const backX = hip[0] + (chest[0] - hip[0]) * 0.60 - Math.cos(torsoAngleZ) * 0.082;
-  const backY = hip[1] + (chest[1] - hip[1]) * 0.60 - Math.sin(torsoAngleZ) * 0.082;
-  if (role === 'leader') {
-    B.addBox(0.065, 0.135, 0.110, p.radio, backX, backY, 0, 0, 0, torsoAngleZ);
-    // Tall whip antenna (clear squad-leader silhouette!)
-    B.addLimb(
-      [backX - 0.01, backY + 0.06, -0.038],
-      [backX - 0.04, backY + 0.34, -0.045],
-      0.004, 0.002, p.gunDark, 4, true
-    );
-  } else {
-    B.addBox(0.068, 0.125, 0.118, p.pack, backX, backY, 0, 0, 0, torsoAngleZ);
-  }
-
-  // 3. Articulated legs (thigh + calf) + combat boots
-  B.addLimb(lHip, lKnee, 0.040, 0.033, p.base, 5, true);
-  B.addLimb(lKnee, lAnkle, 0.032, 0.026, p.base, 5, true);
-  B.addLimb(rHip, rKnee, 0.040, 0.033, p.base, 5, true);
-  B.addLimb(rKnee, rAnkle, 0.032, 0.026, p.base, 5, true);
-
-  // Boots sitting flat on y = 0 (or toe-down in prone)
-  if (pose === 'prone') {
-    B.addBox(0.055, 0.065, 0.042, p.boot, lAnkle[0] - 0.02, 0.033, lAnkle[2]);
-    B.addBox(0.055, 0.065, 0.042, p.boot, rAnkle[0] - 0.02, 0.033, rAnkle[2]);
-  } else {
-    B.addBox(0.088, 0.044, 0.046, p.boot, lAnkle[0] + 0.018, Math.max(0.022, lAnkle[1] - 0.006), lAnkle[2]);
-    B.addBox(0.088, 0.044, 0.046, p.boot, rAnkle[0] + 0.018, Math.max(0.022, rAnkle[1] - 0.006), rAnkle[2]);
-  }
-
-  // 4. Articulated arms (upper arm + forearm) + hands gripping weapon
-  B.addLimb(lSh, lElb, 0.031, 0.025, p.base, 5, true);
-  B.addLimb(lElb, lHand, 0.024, 0.020, p.base, 5, true);
-  B.addLimb(rSh, rElb, 0.031, 0.025, p.base, 5, true);
-  B.addLimb(rElb, rHand, 0.024, 0.020, p.base, 5, true);
-
-  // Hands on the weapon
-  B.addBox(0.032, 0.028, 0.028, p.skin, lHand[0], lHand[1], lHand[2]);
-  B.addBox(0.032, 0.028, 0.028, p.skin, rHand[0], rHand[1], rHand[2]);
-
-  // 5. Neck, rounded face under helmet, and real helmet shape
-  B.addLimb(chest, headPos, 0.028, 0.026, p.skin, 5, true);
-  B.addSphere(0.050, 1.04, 1.12, 0.94, p.skin, headPos[0], headPos[1], headPos[2], 6, 3);
-  B.addHelmet(sideKey, headPos[0] - 0.004, headPos[1] + 0.018, headPos[2], headPitch, headYaw, p);
-
-  // 6. Role-specific weapon
-  addWeapon(B, sideKey, role, wPos[0], wPos[1], wPos[2], wPitch, wYaw, p);
-
-  return B.build(sideKey, p.base, p.helmet, seed);
-}
-
-return { buildSoldierGeo };
-})();
 const NEON_PROPS = (() => {
 /* ============================================================
    Neon Close-Up Job 2: Farm & Battlefield Props
@@ -4300,284 +3842,6 @@ function createFx({ THREE, scene, camera, height, look }) {
 
 return { createFx };
 })();
-const NEON_INF = (() => {
-/* ============================================================
-   Neon Visual Job 3: Infantry Squad Figures (Autumn Forge 1985)
-
-   Contract:
-     function buildSquadGeo(THREE, side, pose)
-       -> BufferGeometry (ground at y = 0, facing +x, vertexColors)
-
-   side: 'US' (6-man rifle squad: 4x M16A1, 1x M60, 1x M47 Dragon)
-       | 'SU' (7-man motor-rifle squad: 5x AKM/AK-74, 1x RPK, 1x RPG-7)
-   pose: 'dug'  (prone / in foxholes in a loose line, ~6 m / 2.0 u ahead)
-       | 'move' (crouched, walking in a staggered file)
-       | 'fire' (kneeling, rifles up in a firing line)
-
-   Scale: 1 unit ~ 3 m; a standing soldier (1.8 m) is ~0.60 units tall.
-   Budget: <= 1,200 triangles per squad, single vertex-colored mesh.
-   ============================================================ */
-
-const PAL = {
-  US: {
-    // Woodland BDU / olive drab + M1 steel helmet
-    bduA: 0x4b5937,
-    bduB: 0x5d4c35,
-    web: 0x3b4129,
-    helmet: 0x445132,
-    skin: 0xc99c7a,
-    boot: 0x201f1c,
-    gun: 0x252724,
-    tube: 0x555d3b,
-    accent: 0xc8c3ad,
-    dirt: 0x6b5840,
-  },
-  SU: {
-    // Khaki-olive field uniform + SSh-68 olive-green steel helmet
-    bduA: 0x7a6f4b,
-    bduB: 0x6c6242,
-    web: 0x5b4a33,
-    helmet: 0x485634,
-    skin: 0xc99c7a,
-    boot: 0x1e1d1a,
-    gun: 0x262624,
-    wood: 0x764c2b,
-    tube: 0x4c5436,
-    accent: 0x3c4a2e,
-    dirt: 0x6b5840,
-  },
-};
-
-function makeBuilder(THREE) {
-  const parts = [];
-  const mat = new THREE.Matrix4();
-  const quat = new THREE.Quaternion();
-  const euler = new THREE.Euler();
-  const pos = new THREE.Vector3();
-  const scl = new THREE.Vector3(1, 1, 1);
-  const col = new THREE.Color();
-
-  function addBox(l, h, w, hex, x, y, z, rx = 0, ry = 0, rz = 0) {
-    const g = new THREE.BoxGeometry(l, h, w).toNonIndexed();
-    euler.set(rx, ry, rz);
-    quat.setFromEuler(euler);
-    pos.set(x, y, z);
-    mat.compose(pos, quat, scl);
-    g.applyMatrix4(mat);
-    col.setHex(hex);
-    const n = g.attributes.position.count;
-    const arr = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) {
-      arr[i * 3] = col.r;
-      arr[i * 3 + 1] = col.g;
-      arr[i * 3 + 2] = col.b;
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-    if (g.attributes.uv) g.deleteAttribute('uv');
-    parts.push(g);
-  }
-
-  function build() {
-    let total = 0;
-    for (const g of parts) total += g.attributes.position.count;
-    const P = new Float32Array(total * 3);
-    const N = new Float32Array(total * 3);
-    const C = new Float32Array(total * 3);
-    let off = 0;
-    for (const g of parts) {
-      P.set(g.attributes.position.array, off * 3);
-      N.set(g.attributes.normal.array, off * 3);
-      C.set(g.attributes.color.array, off * 3);
-      off += g.attributes.position.count;
-    }
-
-    // Bake subtle ambient occlusion into vertex colors (ground contact + undersides)
-    for (let i = 0; i < total; i++) {
-      const y = P[i * 3 + 1];
-      const ny = N[i * 3 + 1];
-      let ao = 1.0;
-      if (ny < 0) ao *= 0.68 + 0.32 * (1 + ny);
-      else if (ny > 0.6) ao *= 1.06;
-      if (y < 0.16) ao *= 0.72 + 0.28 * Math.max(0, y / 0.16);
-      C[i * 3] = Math.min(1, C[i * 3] * ao);
-      C[i * 3 + 1] = Math.min(1, C[i * 3 + 1] * ao);
-      C[i * 3 + 2] = Math.min(1, C[i * 3 + 2] * ao);
-    }
-
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
-    geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(C, 3));
-    return geo;
-  }
-
-  return { addBox, build };
-}
-
-function addWeapon(B, side, role, wx, wy, wz, pitch, yaw, p) {
-  const cp = Math.cos(pitch), sp = Math.sin(pitch);
-  const cy = Math.cos(yaw), sy = Math.sin(yaw);
-  const fwd = (d) => [wx + d * cp * cy, wy + d * sp, wz - d * cp * sy];
-
-  if (role === 'm16') {
-    const [bx, by, bz] = fwd(0.11);
-    B.addBox(0.34, 0.036, 0.034, p.gun, bx, by, bz, 0, yaw, pitch);
-    const [hx, hy, hz] = fwd(0.05);
-    B.addBox(0.10, 0.036, 0.028, p.gun, hx, hy + 0.026, hz, 0, yaw, pitch); // carry handle
-  } else if (role === 'm60') {
-    const [bx, by, bz] = fwd(0.15);
-    B.addBox(0.42, 0.048, 0.046, p.gun, bx, by, bz, 0, yaw, pitch);
-    const [ax, ay, az] = fwd(0.10);
-    B.addBox(0.07, 0.065, 0.08, p.web, ax, ay - 0.025, az + 0.035, 0, yaw, pitch); // ammo pouch
-    const [px, py, pz] = fwd(0.30);
-    B.addBox(0.025, 0.08, 0.08, p.gun, px, py - 0.04, pz, 0, yaw, pitch); // bipod
-  } else if (role === 'dragon') {
-    // M47 Dragon ATGM: chunky olive tube on shoulder with flared white/tan rear & tracker
-    const [tx, ty, tz] = fwd(0.06);
-    B.addBox(0.42, 0.072, 0.072, p.tube, tx, ty + 0.04, tz, 0, yaw, pitch);
-    const [rx, ry, rz] = fwd(-0.14);
-    B.addBox(0.07, 0.095, 0.095, p.accent, rx, ry + 0.04, rz, 0, yaw, pitch);
-  } else if (role === 'ak') {
-    const [bx, by, bz] = fwd(0.12);
-    B.addBox(0.30, 0.036, 0.032, p.gun, bx, by, bz, 0, yaw, pitch);
-    const [sx, sy, sz] = fwd(-0.02);
-    B.addBox(0.11, 0.038, 0.034, p.wood, sx, sy - 0.005, sz, 0, yaw, pitch); // wooden stock
-    const [mx, my, mz] = fwd(0.11);
-    B.addBox(0.035, 0.075, 0.026, p.gun, mx, my - 0.045, mz, 0, yaw, pitch + 0.25); // curved mag
-  } else if (role === 'rpk') {
-    const [bx, by, bz] = fwd(0.16);
-    B.addBox(0.40, 0.040, 0.038, p.gun, bx, by, bz, 0, yaw, pitch);
-    const [sx, sy, sz] = fwd(-0.02);
-    B.addBox(0.11, 0.042, 0.036, p.wood, sx, sy - 0.005, sz, 0, yaw, pitch);
-    const [mx, my, mz] = fwd(0.13);
-    B.addBox(0.04, 0.10, 0.032, p.gun, mx, my - 0.055, mz, 0, yaw, pitch + 0.18); // long RPK mag
-  } else if (role === 'rpg') {
-    // RPG-7: long dark tube + bulbous olive warhead protruding in front
-    const [tx, ty, tz] = fwd(0.04);
-    B.addBox(0.42, 0.044, 0.044, p.gun, tx, ty + 0.035, tz, 0, yaw, pitch);
-    const [wx2, wy2, wz2] = fwd(0.28);
-    B.addBox(0.12, 0.078, 0.078, p.accent, wx2, wy2 + 0.035, wz2, 0, yaw, pitch); // PG-7 warhead
-    const [rx, ry, rz] = fwd(-0.18);
-    B.addBox(0.06, 0.062, 0.062, p.gun, rx, ry + 0.035, rz, 0, yaw, pitch); // rear venturi
-  }
-}
-
-function addSoldier(B, side, pose, role, x, z, yaw, idx) {
-  const p = PAL[side] || PAL.US;
-  const tunic = idx % 2 === 0 ? p.bduA : p.bduB;
-  const pants = idx % 2 === 0 ? p.bduB : p.bduA;
-
-  // Local offset helper rotated by soldier yaw around (x, z)
-  const cy = Math.cos(yaw), sy = Math.sin(yaw);
-  const place = (lx, ly, lz, l, h, w, hex, rx = 0, ry = 0, rz = 0) => {
-    const wx = x + lx * cy + lz * sy;
-    const wz = z - lx * sy + lz * cy;
-    B.addBox(l, h, w, hex, wx, ly, wz, rx, yaw + ry, rz);
-  };
-
-  if (pose === 'dug') {
-    // Foxhole dirt parapet in front + prone/dug-in soldier peeking over rim
-    place(0.18, 0.07, 0, 0.24, 0.14, 0.44, p.dirt, 0, 0, -0.18);
-    // Prone/low torso & webbing behind parapet
-    place(-0.10, 0.12, 0, 0.28, 0.14, 0.20, tunic, 0, 0, -0.12);
-    // Low legs stretched behind
-    place(-0.34, 0.06, 0.045, 0.24, 0.09, 0.075, pants);
-    place(-0.34, 0.06, -0.045, 0.24, 0.09, 0.075, pants);
-    // Head + helmet peeking up
-    place(0.05, 0.21, 0, 0.095, 0.095, 0.095, p.skin);
-    place(0.04, 0.255, 0, 0.125, 0.07, 0.13, p.helmet, 0, 0, side === 'SU' ? -0.12 : 0);
-    // Arms braced forward on parapet
-    place(0.10, 0.15, 0.08, 0.16, 0.06, 0.06, tunic, 0, -0.25, 0.15);
-    place(0.10, 0.15, -0.08, 0.16, 0.06, 0.06, tunic, 0, 0.25, 0.15);
-    // Weapon resting over foxhole rim
-    const wx = x + 0.14 * cy + 0.04 * sy;
-    const wz = z - 0.14 * sy + 0.04 * cy;
-    addWeapon(B, side, role, wx, 0.18, wz, 0.04, yaw, p);
-
-  } else if (pose === 'fire') {
-    // Kneeling firing stance (~0.46 units tall), rifles/AT raised
-    // Rear kneeling leg + front planted leg
-    place(-0.08, 0.055, 0.055, 0.22, 0.10, 0.085, pants);
-    place(0.06, 0.11, -0.065, 0.11, 0.20, 0.085, pants, 0, 0, 0.12);
-    // Leaning-forward torso + pack/webbing
-    place(-0.01, 0.26, 0, 0.14, 0.21, 0.20, tunic, 0, 0, -0.16);
-    place(-0.09, 0.27, 0, 0.07, 0.15, 0.15, p.web, 0, 0, -0.16);
-    // Head + helmet
-    place(0.03, 0.40, 0, 0.095, 0.095, 0.095, p.skin);
-    place(0.02, 0.445, 0, 0.125, 0.072, 0.132, p.helmet, 0, 0, side === 'SU' ? -0.12 : 0);
-    // Raised aiming arms
-    place(0.09, 0.30, 0.08, 0.17, 0.062, 0.062, tunic, 0, -0.28, 0.12);
-    place(0.11, 0.29, -0.07, 0.18, 0.062, 0.062, tunic, 0, 0.32, 0.16);
-    // Shouldered weapon aimed forward (+x)
-    const wx = x + 0.10 * cy + 0.05 * sy;
-    const wz = z - 0.10 * sy + 0.05 * cy;
-    addWeapon(B, side, role, wx, 0.325, wz, 0.05, yaw, p);
-
-  } else {
-    // 'move': crouched combat walk (~0.54 units tall), alternating stride
-    const stride = idx % 2 === 0 ? 1 : -1;
-    // Left & right legs mid-stride
-    place(0.06 * stride, 0.13, 0.055, 0.10, 0.24, 0.08, pants, 0, 0, -0.26 * stride);
-    place(-0.06 * stride, 0.13, -0.055, 0.10, 0.24, 0.08, pants, 0, 0, 0.26 * stride);
-    // Boots
-    place(0.09 * stride, 0.03, 0.055, 0.11, 0.055, 0.078, p.boot);
-    place(-0.09 * stride, 0.03, -0.055, 0.11, 0.055, 0.078, p.boot);
-    // Crouched torso leaning forward + pack
-    place(0.02, 0.33, 0, 0.14, 0.22, 0.20, tunic, 0, 0, -0.22);
-    place(-0.07, 0.35, 0, 0.075, 0.16, 0.15, p.web, 0, 0, -0.22);
-    // Head + helmet
-    place(0.07, 0.47, 0, 0.095, 0.095, 0.095, p.skin);
-    place(0.06, 0.515, 0, 0.125, 0.072, 0.132, p.helmet, 0, 0, side === 'SU' ? -0.14 : 0);
-    // Arms carrying weapon across chest / at port arms
-    place(0.11, 0.34, 0.08, 0.16, 0.062, 0.062, tunic, 0, -0.35, -0.25);
-    place(0.12, 0.34, -0.07, 0.16, 0.062, 0.062, tunic, 0, 0.35, -0.15);
-    const wx = x + 0.12 * cy + 0.04 * sy;
-    const wz = z - 0.12 * sy + 0.04 * cy;
-    const carryPitch = (role === 'dragon' || role === 'rpg') ? 0.18 : -0.18;
-    addWeapon(B, side, role, wx, 0.34, wz, carryPitch, yaw - 0.22, p);
-  }
-}
-
-function buildSquadGeo(THREE, side = 'US', pose = 'fire') {
-  const isSU = side === 'SU';
-  const roles = isSU
-    ? ['ak', 'rpk', 'ak', 'rpg', 'ak', 'ak', 'ak']         // 7 Soviet motor-riflemen
-    : ['m16', 'm60', 'm16', 'dragon', 'm16', 'm16'];       // 6 US riflemen
-
-  const B = makeBuilder(THREE);
-  const count = roles.length;
-
-  for (let i = 0; i < count; i++) {
-    const frac = count > 1 ? i / (count - 1) - 0.5 : 0; // -0.5 .. +0.5
-    let x = 0, z = 0, yaw = 0;
-
-    if (pose === 'dug') {
-      // Loose defensive line ~6 m (2.0 u) ahead of the carrier
-      const stagger = ((i % 3) - 1) * 0.22;
-      x = 2.05 + stagger;
-      z = frac * (isSU ? 3.8 : 3.4);
-      yaw = -frac * 0.18; // subtle fan outward
-    } else if (pose === 'move') {
-      // Crouched, walking in a staggered combat file
-      x = 1.65 - i * (isSU ? 0.56 : 0.62);
-      z = (i % 2 === 0 ? 1 : -1) * 0.28;
-      yaw = (i % 2 === 0 ? -0.06 : 0.06);
-    } else {
-      // 'fire': kneeling skirmish line facing +x
-      const stagger = (i % 2 === 0 ? 0.16 : -0.16);
-      x = 1.85 + stagger;
-      z = frac * (isSU ? 3.7 : 3.3);
-      yaw = -frac * 0.15;
-    }
-
-    addSoldier(B, isSU ? 'SU' : 'US', pose, roles[i], x, z, yaw, i);
-  }
-
-  return B.build();
-}
-
-return { buildSquadGeo };
-})();
 const NEON_NATO = (() => {
 /* ============================================================
    Neon Job 2: MIL-STD-2525 / APP-6 NATO map symbols
@@ -4765,891 +4029,6 @@ function natoSymbol(type, side = 'US', opts = {}) {
 }
 
 return { natoSymbol };
-})();
-const NEON_AIR = (() => {
-/* ============================================================
-   Neon Air Job 1: Helicopters, Attack Jets & Air Defence
-   (Autumn Forge, Hof Gap 1985)
-
-   Contract:
-     function buildAirGeo(THREE, Kit, type, side, PAL)
-       -> { hull, turret|null, tX, tY, rotor|null, rX, rY, tail|null, lX, lY, lZ }
-       Each non-null part is one BufferGeometry with position, normal, color.
-
-     function buildRotorDisc(THREE, radius)
-       -> THREE.Mesh (horizontal translucent spinning-rotor blur disc, y = 0)
-
-   Coordinate system:
-     +x = forward, +y = up, +z = right, -z = left.
-     Aircraft belly/skids sit at y = 0 (drawn at 70% of vehicle scale).
-     AA vehicles tracks sit at y = 0 (full vehicle scale, matching vehicles.js).
-     rotor spins about its own Y axis at (rX, rY, 0).
-     tail  spins about its own Z axis at (lX, lY, lZ).
-     turret turns about its own Y axis at (tX, tY, 0).
-     Budget: <= 3,000 triangles total per unit.
-   ============================================================ */
-
-const AIR_PAL = {
-  US: {
-    olive: 0x3b442c,      // AH-1S dark CARC olive drab
-    oliveDark: 0x2b3220,
-    euroGreen1: 0x36472c, // A-10A European One dark green (FS 34092)
-    euroGreen2: 0x4b5c37, // A-10A European One medium green (FS 34102)
-    euroGrey: 0x393d3b,   // A-10A European One charcoal grey (FS 36081)
-    canopy: 0x2f4854,
-    canopyHi: 0x4d6f80,
-    steel: 0x2c2f2c,
-    darkSteel: 0x1d1f1d,
-    blade: 0x1e201e,
-    tipYellow: 0xc9b044,
-    ordWhite: 0xd8d7ce,   // Maverick / missile body
-    ordOlive: 0x454e32,   // Rocket pod / TOW tube
-    rubber: 0x1a1c18,
-    radar: 0x5c6252,
-    mark: 0xebe8dc,
-  },
-  SU: {
-    green: 0x475732,      // Soviet air camo green
-    brown: 0x624e35,      // Soviet air camo earth brown
-    bellyBlue: 0x8aa8b8,  // Pale blue-grey underside
-    darkGreen: 0x344026,
-    canopy: 0x2b434e,
-    canopyHi: 0x4a6b7a,
-    steel: 0x2d302c,
-    darkSteel: 0x1e201e,
-    blade: 0x232622,
-    tipYellow: 0xc9b044,
-    ordGrey: 0x50554e,
-    ordOlive: 0x444c34,
-    rubber: 0x191b16,
-    radar: 0x5a6342,
-    starRed: 0xb82925,
-    mark: 0xf0eee6,
-  },
-};
-
-const CARC_COLS = [0x3d4e31, 0x5d452f, 0x20221e];
-const MERDC_COLS = [0x3b4d30, 0x5c4f38, 0x8a7c58, 0x21231f];
-
-const DIGIT_SEGS = {
-  '0': [0, 2, 3, 4, 5, 6],
-  '1': [4, 6],
-  '2': [0, 1, 2, 4, 5],
-  '3': [0, 1, 2, 4, 6],
-  '4': [1, 3, 4, 6],
-  '5': [0, 1, 2, 3, 6],
-  '6': [0, 1, 2, 3, 5, 6],
-  '7': [0, 4, 6],
-  '8': [0, 1, 2, 3, 4, 5, 6],
-  '9': [0, 1, 2, 3, 4, 6],
-};
-
-function camoField(x, y, z, seed) {
-  const a = Math.sin(x * 2.0 + z * 1.5 + y * 1.2 + seed) * 0.55;
-  const b = Math.cos(x * 1.3 - z * 2.2 + y * 1.7 - seed * 0.7) * 0.45;
-  const c = Math.sin((x - z) * 2.9 + y * 0.8 + seed * 1.3) * 0.22;
-  return a + b + c;
-}
-
-// Tapered 8-vertex wedge/frustum along X (matches vehicles.js)
-function makeWedge(THREE, l, h, w, topLen, topShiftX = 0) {
-  const hl = l / 2, hh = h / 2, hw = w / 2;
-  const x0b = -hl, x1b = hl;
-  const x0t = topShiftX - topLen / 2, x1t = topShiftX + topLen / 2;
-  const v = [
-    [x0b, -hh, -hw], [x1b, -hh, -hw], [x1b, -hh, hw], [x0b, -hh, hw],
-    [x0t,  hh, -hw], [x1t,  hh, -hw], [x1t,  hh, hw], [x0t,  hh, hw],
-  ];
-  const quads = [
-    [0, 1, 2, 3], [7, 6, 5, 4], [1, 5, 6, 2],
-    [0, 3, 7, 4], [3, 2, 6, 7], [0, 4, 5, 1],
-  ];
-  const pos = [];
-  for (const [a, b, c, d] of quads) {
-    pos.push(...v[a], ...v[b], ...v[c], ...v[a], ...v[c], ...v[d]);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
-  geo.computeVertexNormals();
-  return geo;
-}
-
-// Tapered fuselage/wing section: lofted 8-sided or 4-sided cross-sections along X
-// stations: Array of { x, y, w, h, topFlat?, botFlat? }
-function makeLoftX(THREE, stations, segs = 8) {
-  const nS = stations.length;
-  const rings = [];
-  for (let i = 0; i < nS; i++) {
-    const st = stations[i];
-    const ring = [];
-    for (let s = 0; s < segs; s++) {
-      const ang = (s / segs) * Math.PI * 2;
-      const cz = Math.cos(ang);
-      const sy = Math.sin(ang);
-      const z = cz * (st.w * 0.5);
-      const y = st.y + sy * (st.h * 0.5);
-      ring.push([st.x, y, z]);
-    }
-    rings.push(ring);
-  }
-  const verts = [];
-  const idx = [];
-  for (let i = 0; i < nS; i++) {
-    for (let s = 0; s < segs; s++) {
-      verts.push(...rings[i][s]);
-    }
-  }
-  // Connect rings; check normal direction: +X increases with i or decreases with i
-  const forward = stations[nS - 1].x > stations[0].x;
-  for (let i = 0; i < nS - 1; i++) {
-    for (let s = 0; s < segs; s++) {
-      const sn = (s + 1) % segs;
-      const a = i * segs + s;
-      const b = i * segs + sn;
-      const c = (i + 1) * segs + sn;
-      const d = (i + 1) * segs + s;
-      if (forward) {
-        idx.push(a, c, b, a, d, c);
-      } else {
-        idx.push(a, b, c, a, c, d);
-      }
-    }
-  }
-  // End caps
-  const c0 = verts.length / 3;
-  verts.push(stations[0].x, stations[0].y, 0);
-  const c1 = verts.length / 3;
-  verts.push(stations[nS - 1].x, stations[nS - 1].y, 0);
-  for (let s = 0; s < segs; s++) {
-    const sn = (s + 1) % segs;
-    if (forward) {
-      idx.push(c0, s, sn);
-      idx.push(c1, (nS - 1) * segs + sn, (nS - 1) * segs + s);
-    } else {
-      idx.push(c0, sn, s);
-      idx.push(c1, (nS - 1) * segs + s, (nS - 1) * segs + sn);
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(verts), 3));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  return geo;
-}
-
-// Swept/tapered wing panel from z0 to z1 (with optional dihedral/anhedral and sweep)
-function makeWingPanel(THREE, rootX, rootY, rootZ, rootChord, rootThick, tipX, tipY, tipZ, tipChord, tipThick) {
-  const sgn = tipZ >= rootZ ? 1 : -1;
-  const rLead = rootX + rootChord * 0.5, rTrail = rootX - rootChord * 0.5;
-  const tLead = tipX + tipChord * 0.5, tTrail = tipX - tipChord * 0.5;
-  const rh = rootThick * 0.5, th = tipThick * 0.5;
-  const v = [
-    [rLead,  rootY + rh, rootZ], // 0 root top lead
-    [rTrail, rootY + rh * 0.55, rootZ], // 1 root top trail
-    [rTrail, rootY - rh * 0.55, rootZ], // 2 root bot trail
-    [rLead,  rootY - rh, rootZ], // 3 root bot lead
-    [tLead,  tipY + th, tipZ],   // 4 tip top lead
-    [tTrail, tipY + th * 0.55, tipZ],   // 5 tip top trail
-    [tTrail, tipY - th * 0.55, tipZ],   // 6 tip bot trail
-    [tLead,  tipY - th, tipZ],   // 7 tip bot lead
-  ];
-  const quads = sgn > 0
-    ? [[0, 1, 5, 4], [3, 7, 6, 2], [0, 4, 7, 3], [1, 2, 6, 5], [4, 5, 6, 7], [0, 3, 2, 1]]
-    : [[0, 4, 5, 1], [3, 2, 6, 7], [0, 3, 7, 4], [1, 5, 6, 2], [4, 7, 6, 5], [0, 1, 2, 3]];
-  const pos = [];
-  for (const [a, b, c, d] of quads) {
-    pos.push(...v[a], ...v[b], ...v[c], ...v[a], ...v[c], ...v[d]);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
-  geo.computeVertexNormals();
-  return geo;
-}
-
-// Swept vertical tail fin in XY plane (centered at z=0, thickness t)
-function makeFin(THREE, baseLead, baseTrail, baseY, tipLead, tipTrail, tipY, thick) {
-  const hz = thick * 0.5;
-  const v = [
-    [baseLead,  baseY,  hz], // 0
-    [baseTrail, baseY,  hz], // 1
-    [tipTrail,  tipY,   hz * 0.65], // 2
-    [tipLead,   tipY,   hz * 0.65], // 3
-    [baseLead,  baseY, -hz], // 4
-    [baseTrail, baseY, -hz], // 5
-    [tipTrail,  tipY,  -hz * 0.65], // 6
-    [tipLead,   tipY,  -hz * 0.65], // 7
-  ];
-  const quads = [
-    [0, 1, 2, 3], // +Z side
-    [5, 4, 7, 6], // -Z side
-    [0, 3, 7, 4], // leading edge
-    [1, 5, 6, 2], // trailing edge
-    [3, 2, 6, 7], // top edge
-    [0, 4, 5, 1], // base
-  ];
-  const pos = [];
-  for (const [a, b, c, d] of quads) {
-    pos.push(...v[a], ...v[b], ...v[c], ...v[a], ...v[c], ...v[d]);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
-  geo.computeVertexNormals();
-  return geo;
-}
-
-// 5-point star plaque on both sides of a tail/boom (symmetric, reads identically from both sides)
-function addSideStar(K, x, y, zHalf, r, col) {
-  for (const sgn of [1, -1]) {
-    const z = sgn * (zHalf + 0.008);
-    // filled five-pointed star with a thin white edge
-    for (const [q, c, dz] of [[1.28, 0xe8e6dc, 0], [1, col, 0.006]]) {
-      const P = [0, 0, 0], ix = [];
-      for (let k = 0; k < 10; k++) { const a = Math.PI / 2 + k * Math.PI / 5, rr = r * q * (k % 2 ? 0.40 : 1); P.push(Math.cos(a) * rr, Math.sin(a) * rr, 0); ix.push(0, k + 1, (k + 1) % 10 + 1); }
-      const g = new K.THREE.BufferGeometry(); g.setAttribute('position', new K.THREE.BufferAttribute(new Float32Array(P), 3)); g.setIndex(ix); g.computeVertexNormals();
-      K.add(g, c, x, y, z + sgn * dz, 0, sgn > 0 ? 0 : Math.PI, 0);
-    }
-  }
-}
-
-// Readable 3-digit Soviet tactical number on both sides (never mirrored)
-function addBortNumber(K, digits, xCenter, yCenter, zHalf, col, charH = 0.15, charW = 0.085) {
-  const t = 0.020;
-  const gap = charW * 1.38;
-  for (const sgn of [1, -1]) {
-    const z = sgn * (zHalf + 0.012);
-    for (let idx = 0; idx < digits.length; idx++) {
-      const segs = DIGIT_SEGS[digits[idx]];
-      if (!segs) continue;
-      // Read left-to-right when viewed from outside each side (+Z looks -Z, so +x is right; -Z looks +Z, so -x is right)
-      const cx = xCenter + (idx - 1) * gap * (sgn > 0 ? 1 : -1);
-      const hw = charW / 2, hh = charH / 2;
-      for (const s of segs) {
-        if (s === 0) K.box(charW, t, 0.012, col, cx, yCenter + hh, z);
-        else if (s === 1) K.box(charW, t, 0.012, col, cx, yCenter, z);
-        else if (s === 2) K.box(charW, t, 0.012, col, cx, yCenter - hh, z);
-        else if (s === 3) K.box(t, hh, 0.012, col, cx + (sgn > 0 ? -hw : hw), yCenter + hh / 2, z);
-        else if (s === 4) K.box(t, hh, 0.012, col, cx + (sgn > 0 ? hw : -hw), yCenter + hh / 2, z);
-        else if (s === 5) K.box(t, hh, 0.012, col, cx + (sgn > 0 ? -hw : hw), yCenter - hh / 2, z);
-        else if (s === 6) K.box(t, hh, 0.012, col, cx + (sgn > 0 ? hw : -hw), yCenter - hh / 2, z);
-      }
-    }
-  }
-}
-
-// Post-process vertex colors for aircraft camo & baked AO
-function applyAirPaintAndAO(THREE, geo, opts) {
-  if (!geo) return;
-  const pos = geo.attributes.position;
-  const norm = geo.attributes.normal;
-  const col = geo.attributes.color;
-  if (!pos || !col) return;
-
-  const { mode, baseHex, lightHex, isTurret, seed } = opts;
-  const baseC = baseHex != null ? new THREE.Color(baseHex) : null;
-  const lightC = lightHex != null ? new THREE.Color(lightHex) : null;
-  const eps = 0.003;      // exact paint only: the dark glass is close to the dark green
-  const tmp = new THREE.Color();
-
-  const euroCols = [
-    new THREE.Color(AIR_PAL.US.euroGreen1),
-    new THREE.Color(AIR_PAL.US.euroGreen2),
-    new THREE.Color(AIR_PAL.US.euroGrey),
-  ];
-  const suAirCols = [
-    new THREE.Color(AIR_PAL.SU.green),
-    new THREE.Color(AIR_PAL.SU.brown),
-    new THREE.Color(AIR_PAL.SU.bellyBlue),
-  ];
-  const carcCols = CARC_COLS.map((h) => new THREE.Color(h));
-  const merdcCols = MERDC_COLS.map((h) => new THREE.Color(h));
-
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    const nx = norm ? norm.getX(i) : 0;
-    const ny = norm ? norm.getY(i) : 1;
-
-    let r = col.getX(i), g = col.getY(i), b = col.getZ(i);
-    const isBase = baseC && Math.abs(r - baseC.r) < eps && Math.abs(g - baseC.g) < eps && Math.abs(b - baseC.b) < eps;
-    const isLight = lightC && Math.abs(r - lightC.r) < eps && Math.abs(g - lightC.g) < eps && Math.abs(b - lightC.b) < eps;
-
-    if (isBase || isLight) {
-      if (mode === 'euro1') {
-        const f = camoField(x * 0.85, y * 1.1, z * 0.85, seed);
-        if (f > 0.25) tmp.copy(euroCols[1]);
-        else if (f < -0.22) tmp.copy(euroCols[2]);
-        else tmp.copy(euroCols[0]);
-        r = tmp.r; g = tmp.g; b = tmp.b;
-      } else if (mode === 'su_air') {
-        // Pale blue-grey belly on downward-facing or low surfaces, two-tone green/brown on top
-        if (ny < -0.25 || y < (opts.bellyY ?? 0.24)) {
-          tmp.copy(suAirCols[2]);
-        } else {
-          const f = camoField(x * 0.9, y * 1.1, z * 0.9, seed);
-          tmp.copy(f > 0.10 ? suAirCols[1] : suAirCols[0]);
-        }
-        r = tmp.r; g = tmp.g; b = tmp.b;
-      } else if (mode === 'us_olive') {
-        const v = 0.94 + 0.07 * Math.sin(x * 2.1 + z * 2.3 + seed);
-        r = Math.min(1, r * v); g = Math.min(1, g * v); b = Math.min(1, b * v);
-      } else if (mode === 'carc' || mode === 'merdc') {
-        const pal = mode === 'carc' ? carcCols : merdcCols;
-        const f = camoField(x, y + (isTurret ? 0.8 : 0), z, seed);
-        if (mode === 'carc') {
-          if (f > 0.30) tmp.copy(pal[1]);
-          else if (f < -0.44) tmp.copy(pal[2]);
-          else tmp.copy(pal[0]);
-        } else {
-          if (f > 0.38) tmp.copy(pal[1]);
-          else if (f > 0.14 && Math.sin(x * 4.2 + z * 2.6 + seed) > 0.45) tmp.copy(pal[2]);
-          else if (f < -0.52) tmp.copy(pal[3]);
-          else tmp.copy(pal[0]);
-        }
-        const lift = isLight ? 1.07 : 1.0;
-        r = Math.min(1, tmp.r * lift); g = Math.min(1, tmp.g * lift); b = Math.min(1, tmp.b * lift);
-      } else if (mode === '4bo') {
-        const v = 0.96 + 0.06 * Math.sin(x * 2.4 + z * 1.9 + seed);
-        r = Math.min(1, r * v); g = Math.min(1, g * v); b = Math.min(1, b * v);
-      }
-    }
-
-    // Baked AO
-    let ao = 1.0;
-    if (ny < 0) ao *= 0.68 + 0.32 * (1 + ny);
-    else if (ny > 0.65) ao *= 1.05;
-    else ao *= 0.94 + 0.04 * Math.abs(nx);
-
-    if (opts.groundAO && !isTurret && y < 0.44) {
-      ao *= 0.68 + 0.32 * Math.max(0, y / 0.44);
-    }
-    ao = Math.max(0.48, Math.min(1.08, ao));
-    col.setXYZ(i, Math.min(1, r * ao), Math.min(1, g * ao), Math.min(1, b * ao));
-  }
-  col.needsUpdate = true;
-}
-
-// Reusable ground-vehicle track helper (matches vehicles.js)
-function addTracks(H, p, len, y, z, h = 0.24, w = 0.30, sagSegs = 4) {
-  const halfL = len / 2;
-  const botY = y - h * 0.42;
-  const topY = y + h * 0.44;
-  for (const sgn of [1, -1]) {
-    const zs = z * sgn;
-    H.box(len - 0.16, 0.055, w, p.track, 0, botY, zs);
-    H.box(len - 0.24, h * 0.62, w * 0.52, p.track, 0, y, zs - sgn * 0.06);
-    const span = (len - 0.34) / sagSegs;
-    for (let i = 0; i < sagSegs; i++) {
-      const cx = -halfL + 0.17 + (i + 0.5) * span;
-      H.box(span * 0.54, 0.04, w, p.track, cx - span * 0.24, topY - 0.015, zs, 0, 0, -0.08);
-      H.box(span * 0.54, 0.04, w, p.track, cx + span * 0.24, topY - 0.015, zs, 0, 0, 0.08);
-    }
-    const sr = h * 0.58;
-    H.cyl(sr, sr, w * 0.92, p.track, halfL - 0.06, y + 0.06, zs, Math.PI / 2, 0, 0, 8);
-    H.cyl(sr * 0.72, sr * 0.72, w + 0.02, p.steel, halfL - 0.06, y + 0.06, zs, Math.PI / 2, 0, 0, 6);
-    H.cyl(sr, sr, w * 0.92, p.track, -halfL + 0.06, y + 0.06, zs, Math.PI / 2, 0, 0, 8);
-    H.cyl(sr * 0.78, sr * 0.78, w + 0.03, p.steel, -halfL + 0.06, y + 0.06, zs, Math.PI / 2, 0, 0, 6);
-    H.box(len + 0.06, 0.04, w + 0.08, p.dark, 0, topY + 0.06, zs);
-    H.box(0.05, 0.15, w + 0.06, p.rubber, halfL + 0.05, y + 0.02, zs, 0, 0, -0.25);
-  }
-}
-
-function addRoadWheels(H, p, n, r, x0, x1, y, z, w = 0.14) {
-  for (let i = 0; i < n; i++) {
-    const x = n === 1 ? x0 : x0 + (x1 - x0) * i / (n - 1);
-    H.cyl(r, r, w, p.rubber, x, y, z, Math.PI / 2, 0, 0, 8);
-    H.cyl(r, r, w, p.rubber, x, y, -z, Math.PI / 2, 0, 0, 8);
-    H.cyl(r * 0.62, r * 0.62, w + 0.02, p.hull, x, y, z, Math.PI / 2, 0, 0, 6);
-    H.cyl(r * 0.62, r * 0.62, w + 0.02, p.hull, x, y, -z, Math.PI / 2, 0, 0, 6);
-  }
-}
-
-/* ==================== MAIN EXPORT ==================== */
-
-function buildAirGeo(THREE, Kit, type, side, PAL) {
-  const isSU = side === 'SU' || type === 'mi24' || type === 'su25' || type === 'zsu23';
-  const sideKey = isSU ? 'SU' : 'US';
-  const ap = AIR_PAL[sideKey];
-  const vBase = (PAL && PAL[sideKey]) || {
-    hull: isSU ? 0x5e6a39 : 0x5a613f,
-    dark: isSU ? 0x46502a : 0x3d422b,
-    track: 0x24261d,
-    steel: 0x30322a,
-    light: isSU ? 0x707c48 : 0x6d7250,
-    wheel: 0x2c2e24,
-  };
-  const vp = { ...vBase, rubber: ap.rubber, radar: ap.radar, mark: ap.mark };
-
-  const H = new Kit();
-  H.THREE = THREE;
-  const Tt = new Kit();
-  const R = new Kit();
-  const L = new Kit();
-
-  let tX = 0, tY = 0;
-  let rX = 0, rY = 0;
-  let lX = 0, lY = 0, lZ = 0;
-  let paintOpts = { mode: 'us_olive', baseHex: ap.olive, seed: 1.1 };
-
-  /* -------------------- 1. AH-1S COBRA -------------------- */
-  if (type === 'ah1') {
-    paintOpts = { mode: 'us_olive', baseHex: ap.olive, seed: 1.3 };
-    // Skids sitting at y = 0 (tubular skids + cross struts)
-    for (const sgn of [1, -1]) {
-      const sz = sgn * 0.34;
-      H.cyl(0.024, 0.024, 1.48, ap.darkSteel, 0.14, 0.024, sz, 0, 0, Math.PI / 2, 6);
-      H.cyl(0.022, 0.022, 0.22, ap.darkSteel, 0.94, 0.08, sz, 0, 0, Math.PI / 2 - 0.55, 6); // upturned front toe
-      // Front & rear angled struts up into belly
-      H.cyl(0.018, 0.018, 0.40, ap.darkSteel, 0.52, 0.19, sgn * 0.24, -sgn * 0.58, 0, 0, 6);
-      H.cyl(0.018, 0.018, 0.40, ap.darkSteel, -0.34, 0.19, sgn * 0.24, -sgn * 0.58, 0, 0, 6);
-    }
-
-    // Narrow Cobra fuselage lofted along X (70% scale: ~3.75 u overall length)
-    const fuse = makeLoftX(THREE, [
-      { x: -2.05, y: 0.54, w: 0.10, h: 0.14 }, // tail boom end
-      { x: -1.15, y: 0.52, w: 0.18, h: 0.22 }, // mid boom
-      { x: -0.45, y: 0.50, w: 0.34, h: 0.36 }, // boom root / engine
-      { x:  0.15, y: 0.52, w: 0.36, h: 0.44 }, // center fuselage
-      { x:  0.85, y: 0.46, w: 0.34, h: 0.38 }, // cockpit lower
-      { x:  1.45, y: 0.42, w: 0.24, h: 0.24 }, // nose TOW sight fairing
-      { x:  1.66, y: 0.42, w: 0.12, h: 0.12 }, // TSU nose tip
-    ], 8);
-    H.add(fuse, ap.olive, 0, 0, 0);
-
-    // Armored flat-plate canopy (AH-1S Mod signature faceted glass)
-    H.add(makeWedge(THREE, 1.02, 0.26, 0.28, 0.52, -0.10), ap.canopy, 0.72, 0.72, 0);
-    // Canopy frame ribs
-    H.box(0.03, 0.27, 0.29, ap.oliveDark, 0.66, 0.72, 0, 0, 0, -0.15);
-    H.box(0.03, 0.24, 0.29, ap.oliveDark, 0.96, 0.71, 0, 0, 0, -0.52);
-    // Engine cowling / transmission fairing + upward IR-suppressed exhaust
-    H.box(0.82, 0.24, 0.28, ap.olive, -0.16, 0.78, 0);
-    H.cyl(0.09, 0.11, 0.28, ap.darkSteel, -0.62, 0.76, 0, 0, 0, Math.PI / 2 + 0.32, 8);
-    // TSU nose optical sight window
-    H.box(0.06, 0.10, 0.14, ap.canopyHi, 1.64, 0.43, 0);
-
-    // Swept vertical tail fin + horizontal elevator
-    H.add(makeFin(THREE, -1.78, -2.08, 0.54, -2.14, -2.36, 1.12, 0.08), ap.olive, 0, 0, 0);
-    H.box(0.18, 0.035, 0.58, ap.oliveDark, -1.52, 0.54, 0);
-    // Tail skid
-    H.cyl(0.012, 0.012, 0.20, ap.darkSteel, -1.96, 0.42, 0, 0, 0, 0.45, 5);
-
-    // Stub wings + 2x M261/M158 rocket pods (inner) + 2x 4-round TOW racks (outer)
-    for (const sgn of [1, -1]) {
-      H.add(makeWingPanel(THREE, 0.18, 0.46, sgn * 0.16, 0.44, 0.07, 0.10, 0.42, sgn * 0.66, 0.28, 0.045), ap.olive, 0, 0, 0);
-      // Inner rocket pod
-      H.cyl(0.065, 0.065, 0.42, ap.ordOlive, 0.16, 0.33, sgn * 0.36, 0, 0, Math.PI / 2, 8);
-      H.cyl(0.060, 0.060, 0.04, ap.darkSteel, 0.38, 0.33, sgn * 0.36, 0, 0, Math.PI / 2, 8);
-      // Outer 4-round TOW rack (2x2 tubes)
-      H.box(0.08, 0.08, 0.16, ap.oliveDark, 0.12, 0.37, sgn * 0.58);
-      for (const dy of [-0.042, 0.042]) {
-        for (const dz of [-0.042, 0.042]) {
-          H.cyl(0.026, 0.026, 0.44, ap.ordOlive, 0.14, 0.28 + dy, sgn * 0.58 + dz, 0, 0, Math.PI / 2, 6);
-        }
-      }
-    }
-
-    // Nose M197 20 mm 3-barrel chin turret
-    tX = 1.38; tY = 0.26;
-    Tt.cyl(0.11, 0.12, 0.12, ap.oliveDark, 0, 0, 0, 0, 0, 0, 8);
-    Tt.box(0.20, 0.10, 0.14, ap.darkSteel, 0.06, -0.02, 0);
-    // 3 barrels in triangular cluster
-    for (const [by, bz] of [[0.022, 0], [-0.014, 0.020], [-0.014, -0.020]]) {
-      Tt.cyl(0.011, 0.011, 0.46, ap.steel, 0.30, -0.02 + by, bz, 0, 0, Math.PI / 2, 5);
-    }
-
-    // Main 2-blade teetering rotor (spins about Y at rX, rY)
-    rX = 0.06; rY = 1.08;
-    R.cyl(0.045, 0.055, 0.22, ap.darkSteel, 0, -0.09, 0, 0, 0, 0, 8);
-    R.box(0.16, 0.05, 0.09, ap.steel, 0, 0, 0);
-    for (const sgn of [1, -1]) {
-      R.box(1.86, 0.018, 0.105, ap.blade, sgn * 0.94, 0.01, 0);
-      R.box(0.12, 0.020, 0.106, ap.tipYellow, sgn * 1.80, 0.01, 0);
-    }
-
-    // 2-blade tail rotor (spins about Z at lX, lY, lZ)
-    // UNSURE: AH-1S production moved tail rotor to right (+Z) side; early AH-1G/Q had it on left (-Z).
-    lX = -2.18; lY = 0.98; lZ = 0.08;
-    L.cyl(0.032, 0.032, 0.06, ap.darkSteel, 0, 0, 0, Math.PI / 2, 0, 0, 6);
-    for (const sgn of [1, -1]) {
-      L.box(0.042, 0.34, 0.012, ap.blade, 0, sgn * 0.17, 0.02);
-      L.box(0.044, 0.05, 0.014, ap.tipYellow, 0, sgn * 0.32, 0.02);
-    }
-
-  /* -------------------- 2. Mi-24V HIND-E -------------------- */
-  } else if (type === 'mi24') {
-    paintOpts = { mode: 'su_air', baseHex: ap.green, bellyY: 0.24, seed: 2.7 };
-    // Heavy gunship fuselage, wheels up (belly sits at y = 0), 70% scale (~4.6 u long)
-    const fuse = makeLoftX(THREE, [
-      { x: -2.42, y: 0.62, w: 0.14, h: 0.18 }, // tail end
-      { x: -1.45, y: 0.56, w: 0.26, h: 0.30 }, // mid tail boom
-      { x: -0.62, y: 0.50, w: 0.52, h: 0.58 }, // cabin rear
-      { x:  0.18, y: 0.42, w: 0.62, h: 0.84 }, // main troop cabin (belly y = 0.0)
-      { x:  0.96, y: 0.38, w: 0.52, h: 0.72 }, // pilot cockpit
-      { x:  1.62, y: 0.32, w: 0.40, h: 0.50 }, // gunner nose
-      { x:  1.92, y: 0.28, w: 0.20, h: 0.28 }, // nose tip
-    ], 10);
-    H.add(fuse, ap.green, 0, 0, 0);
-
-    // Double-bubble stepped tandem canopies (iconic Mi-24D/V silhouette)
-    const pilotDome = new THREE.SphereGeometry(0.24, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55);
-    pilotDome.scale(1.65, 0.85, 0.82);
-    H.add(pilotDome, ap.canopy, 0.92, 0.72, 0);
-    const gunnerDome = new THREE.SphereGeometry(0.21, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55);
-    gunnerDome.scale(1.55, 0.78, 0.78);
-    H.add(gunnerDome, ap.canopy, 1.48, 0.56, 0);
-
-    // Twin TV3-117 engine intakes & upper doghouse fairing
-    H.box(1.18, 0.32, 0.48, ap.green, -0.04, 0.86, 0);
-    for (const sgn of [1, -1]) {
-      H.cyl(0.11, 0.11, 0.22, ap.darkSteel, 0.60, 0.88, sgn * 0.16, 0, 0, Math.PI / 2, 8);
-      H.cyl(0.085, 0.095, 0.26, ap.steel, -0.52, 0.80, sgn * 0.26, 0, sgn * 0.35, Math.PI / 2, 7); // side exhaust
-    }
-
-    // Swept vertical tail fin + horizontal stabilizer + red stars
-    H.add(makeFin(THREE, -2.06, -2.44, 0.62, -2.52, -2.80, 1.34, 0.10), ap.green, 0, 0, 0);
-    H.box(0.22, 0.04, 0.76, ap.green, -1.88, 0.60, 0);
-    addSideStar(H, -2.44, 0.98, 0.055, 0.11, ap.starRed);
-
-    // Drooped anhedral stub wings (~2.0 u span) + UB-32 rocket pods + 9M114 Shturm wingtip pairs
-    for (const sgn of [1, -1]) {
-      H.add(makeWingPanel(THREE, 0.20, 0.62, sgn * 0.28, 0.56, 0.09, 0.06, 0.44, sgn * 1.02, 0.34, 0.055), ap.green, 0, 0, 0);
-      // Inner & mid UB-32 rocket pods
-      for (const [pyX, pyY, pyZ] of [[0.18, 0.41, 0.52], [0.14, 0.36, 0.78]]) {
-        H.box(0.16, 0.10, 0.04, ap.darkGreen, pyX, pyY + 0.09, sgn * pyZ);
-        H.cyl(0.072, 0.072, 0.46, ap.ordGrey, pyX + 0.02, pyY, sgn * pyZ, 0, 0, Math.PI / 2, 8);
-        H.cyl(0.066, 0.066, 0.04, ap.darkSteel, pyX + 0.26, pyY, sgn * pyZ, 0, 0, Math.PI / 2, 8);
-      }
-      // Wingtip twin 9M114 Shturm ATGM launch tubes
-      H.box(0.10, 0.05, 0.14, ap.darkGreen, 0.06, 0.42, sgn * 1.04);
-      H.cyl(0.030, 0.030, 0.52, ap.ordOlive, 0.10, 0.47, sgn * 1.05, 0, 0, Math.PI / 2, 6);
-      H.cyl(0.030, 0.030, 0.52, ap.ordOlive, 0.10, 0.38, sgn * 1.05, 0, 0, Math.PI / 2, 6);
-    }
-
-    // Chin YakB-12.7 4-barrel rotary gun turret
-    tX = 1.78; tY = 0.14;
-    Tt.cyl(0.11, 0.13, 0.12, ap.darkGreen, 0, 0.02, 0, 0, 0, 0, 8);
-    Tt.cyl(0.034, 0.038, 0.44, ap.steel, 0.24, 0.0, 0, 0, 0, Math.PI / 2, 6);
-
-    // 5-blade main rotor
-    rX = 0.08; rY = 1.24;
-    R.cyl(0.06, 0.07, 0.24, ap.darkSteel, 0, -0.10, 0, 0, 0, 0, 8);
-    R.cyl(0.14, 0.14, 0.06, ap.steel, 0, 0.02, 0, 0, 0, 0, 8);
-    for (let k = 0; k < 5; k++) {
-      const a = (k / 5) * Math.PI * 2;
-      const bx = Math.cos(a) * 1.18, bz = Math.sin(a) * 1.18;
-      R.box(2.26, 0.018, 0.095, ap.blade, bx, 0.02, bz, 0, -a, 0);
-      const tx = Math.cos(a) * 2.24, tz = Math.sin(a) * 2.24;
-      R.box(0.14, 0.020, 0.098, ap.tipYellow, tx, 0.02, tz, 0, -a, 0);
-    }
-
-    // 3-blade tail rotor on LEFT (-Z) side (Mi-24V)
-    lX = -2.62; lY = 1.20; lZ = -0.10;
-    L.cyl(0.038, 0.038, 0.07, ap.darkSteel, 0, 0, 0, Math.PI / 2, 0, 0, 6);
-    for (let k = 0; k < 3; k++) {
-      const a = (k / 3) * Math.PI * 2;
-      const dx = Math.cos(a) * 0.22, dy = Math.sin(a) * 0.22;
-      L.box(0.42, 0.044, 0.012, ap.blade, dx, dy, -0.02, 0, 0, a);
-    }
-
-  /* -------------------- 3. A-10A THUNDERBOLT II -------------------- */
-  } else if (type === 'a10') {
-    paintOpts = { mode: 'euro1', baseHex: ap.euroGreen1, seed: 3.5 };
-    // Belly at y = 0, 70% scale (~4.55 u long, ~4.90 u wingspan)
-    const fuse = makeLoftX(THREE, [
-      { x: -2.28, y: 0.34, w: 0.22, h: 0.24 }, // tail cone
-      { x: -1.40, y: 0.32, w: 0.44, h: 0.44 }, // aft fuselage
-      { x: -0.25, y: 0.30, w: 0.56, h: 0.56 }, // mid fuselage
-      { x:  0.95, y: 0.28, w: 0.54, h: 0.54 }, // cockpit fuselage (belly y ~ 0.01)
-      { x:  1.72, y: 0.27, w: 0.47, h: 0.48 }, // nose
-      { x:  2.08, y: 0.26, w: 0.37, h: 0.38 }, // blunt nose
-      { x:  2.22, y: 0.25, w: 0.20, h: 0.21 }, // rounded tip
-    ], 10);
-    H.add(fuse, ap.euroGreen1, 0, 0, 0);
-
-    // Bubble canopy
-    const can = new THREE.SphereGeometry(0.22, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55);
-    can.scale(2.1, 0.92, 0.84);
-    H.add(can, ap.canopy, 1.02, 0.52, 0);
-
-    // GAU-8/A 30 mm Avenger rotary cannon protruding from nose
-    H.cyl(0.055, 0.062, 0.42, ap.darkSteel, 2.24, 0.16, -0.03, 0, 0, Math.PI / 2, 8);
-    // Nose gear fairing bump on right (+Z)
-    H.cyl(0.05, 0.05, 0.36, ap.euroGrey, 1.85, 0.06, 0.09, 0, 0, Math.PI / 2, 6);
-
-    // Straight thick A-10 wing (inner flat section + outer slight dihedral + turned-down wingtips)
-    for (const sgn of [1, -1]) {
-      H.add(makeWingPanel(THREE, 0.22, 0.16, sgn * 0.24, 0.94, 0.12, 0.22, 0.16, sgn * 1.12, 0.86, 0.10), ap.euroGreen1, 0, 0, 0);
-      H.add(makeWingPanel(THREE, 0.22, 0.16, sgn * 1.12, 0.86, 0.10, 0.20, 0.26, sgn * 2.38, 0.58, 0.065), ap.euroGreen1, 0, 0, 0);
-      // Turned-down wingtip
-      H.add(makeWingPanel(THREE, 0.20, 0.26, sgn * 2.38, 0.58, 0.065, 0.18, 0.16, sgn * 2.50, 0.42, 0.04), ap.euroGreen1, 0, 0, 0);
-      // Main landing gear sponson pod under wing
-      H.cyl(0.09, 0.10, 0.72, ap.euroGrey, 0.44, 0.09, sgn * 0.86, 0, 0, Math.PI / 2, 8);
-
-      // Underwing pylons + AGM-65 Mavericks (white missiles) + Mk-82 / rocket pod
-      // Inner Maverick pair
-      H.box(0.24, 0.08, 0.04, ap.euroGrey, 0.24, 0.10, sgn * 1.24);
-      H.cyl(0.048, 0.048, 0.52, ap.ordWhite, 0.26, 0.055, sgn * 1.24, 0, 0, Math.PI / 2, 7);
-      H.cyl(0.015, 0.048, 0.09, ap.darkSteel, 0.56, 0.055, sgn * 1.24, 0, 0, Math.PI / 2, 7);
-      // Mid pylon Maverick
-      H.box(0.24, 0.09, 0.04, ap.euroGrey, 0.22, 0.12, sgn * 1.62);
-      H.cyl(0.046, 0.046, 0.50, ap.ordWhite, 0.24, 0.07, sgn * 1.62, 0, 0, Math.PI / 2, 7);
-      // Outer ALQ-119 ECM / rocket pod
-      H.box(0.20, 0.08, 0.035, ap.euroGrey, 0.20, 0.16, sgn * 2.02);
-      H.cyl(0.042, 0.042, 0.44, ap.ordOlive, 0.22, 0.11, sgn * 2.02, 0, 0, Math.PI / 2, 6);
-
-      // High-mounted rear TF34 turbofan engine nacelles on pylons
-      H.box(0.32, 0.08, 0.34, ap.euroGrey, -0.78, 0.56, sgn * 0.34, sgn * 0.45, 0, 0);
-      H.cyl(0.22, 0.20, 0.96, ap.euroGreen1, -0.82, 0.72, sgn * 0.46, 0, 0, Math.PI / 2, 10);
-      H.cyl(0.18, 0.18, 0.06, ap.darkSteel, -0.33, 0.72, sgn * 0.46, 0, 0, Math.PI / 2, 8); // intake fan face
-      H.cyl(0.14, 0.16, 0.12, ap.darkSteel, -1.32, 0.72, sgn * 0.46, 0, 0, Math.PI / 2, 8); // nozzle
-    }
-
-    // Horizontal stabilizer + twin vertical tail fins at tips
-    H.add(makeWingPanel(THREE, -1.94, 0.42, 0, 0.48, 0.055, -1.98, 0.42,  0.90, 0.42, 0.045), ap.euroGreen1, 0, 0, 0);
-    H.add(makeWingPanel(THREE, -1.94, 0.42, 0, 0.48, 0.055, -1.98, 0.42, -0.90, 0.42, 0.045), ap.euroGreen1, 0, 0, 0);
-    for (const sgn of [1, -1]) {
-      H.add(makeFin(THREE, -1.78, -2.20, 0.22, -1.96, -2.24, 1.06, 0.065), ap.euroGreen1, 0, 0, sgn * 0.88);
-    }
-
-  /* -------------------- 4. Su-25 FROGFOOT -------------------- */
-  } else if (type === 'su25') {
-    paintOpts = { mode: 'su_air', baseHex: ap.green, bellyY: 0.20, seed: 4.1 };
-    // Belly at y = 0, 70% scale (~4.35 u long, ~4.0 u wingspan)
-    const fuse = makeLoftX(THREE, [
-      { x: -2.12, y: 0.30, w: 0.22, h: 0.24 }, // tail cone
-      { x: -1.15, y: 0.28, w: 0.56, h: 0.44 }, // aft engine bay
-      { x:  0.05, y: 0.26, w: 0.62, h: 0.50 }, // center fuselage (belly y ~ 0.01)
-      { x:  1.15, y: 0.26, w: 0.46, h: 0.46 }, // cockpit section
-      { x:  1.88, y: 0.22, w: 0.28, h: 0.28 }, // sloped nose
-      { x:  2.22, y: 0.19, w: 0.10, h: 0.10 }, // laser rangefinder nose tip
-    ], 10);
-    H.add(fuse, ap.green, 0, 0, 0);
-
-    // Armored low-profile cockpit canopy
-    const can = new THREE.SphereGeometry(0.19, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55);
-    can.scale(2.0, 0.82, 0.76);
-    H.add(can, ap.canopy, 1.18, 0.46, 0);
-    // Pitot probe on nose
-    H.cyl(0.008, 0.012, 0.28, ap.steel, 2.34, 0.19, 0, 0, 0, Math.PI / 2, 5);
-
-    // Twin side-mounted engine nacelles tucked into lower fuselage
-    for (const sgn of [1, -1]) {
-      H.cyl(0.16, 0.17, 1.62, ap.green, -0.35, 0.22, sgn * 0.32, 0, 0, Math.PI / 2, 8);
-      H.cyl(0.13, 0.13, 0.08, ap.darkSteel, 0.48, 0.24, sgn * 0.32, 0, 0, Math.PI / 2, 7); // intake
-      H.cyl(0.12, 0.14, 0.16, ap.darkSteel, -1.20, 0.22, sgn * 0.32, 0, 0, Math.PI / 2, 7); // nozzle
-    }
-
-    // High shoulder-mounted swept trapezoidal wing + wingtip airbrake/ECM pods + 4 pylons/side
-    for (const sgn of [1, -1]) {
-      H.add(makeWingPanel(THREE, 0.24, 0.46, sgn * 0.24, 0.92, 0.09, -0.30, 0.40, sgn * 1.98, 0.38, 0.05), ap.green, 0, 0, 0);
-      // Iconic Su-25 wingtip pods
-      H.cyl(0.055, 0.055, 0.62, ap.darkGreen, -0.28, 0.40, sgn * 2.00, 0, 0, Math.PI / 2, 7);
-
-      // Pylon 1 (inner): FAB-500 bomb
-      H.box(0.22, 0.10, 0.035, ap.darkGreen, 0.08, 0.36, sgn * 0.68);
-      H.cyl(0.062, 0.058, 0.48, ap.ordGrey, 0.08, 0.27, sgn * 0.68, 0, 0, Math.PI / 2, 7);
-      // Pylon 2: UB-32 rocket pod
-      H.box(0.22, 0.10, 0.035, ap.darkGreen, -0.02, 0.35, sgn * 1.04);
-      H.cyl(0.065, 0.065, 0.44, ap.ordOlive, -0.02, 0.26, sgn * 1.04, 0, 0, Math.PI / 2, 8);
-      // Pylon 3: FAB-250 bomb
-      H.box(0.18, 0.09, 0.03, ap.darkGreen, -0.12, 0.34, sgn * 1.38);
-      H.cyl(0.052, 0.048, 0.40, ap.ordGrey, -0.12, 0.26, sgn * 1.38, 0, 0, Math.PI / 2, 7);
-      // Pylon 4 (outer): R-60 / small rocket pod
-      H.box(0.16, 0.08, 0.03, ap.darkGreen, -0.22, 0.33, sgn * 1.68);
-      H.cyl(0.036, 0.036, 0.36, ap.ordWhite, -0.22, 0.27, sgn * 1.68, 0, 0, Math.PI / 2, 6);
-    }
-
-    // Swept horizontal tailplanes + tall single swept vertical tail fin + red stars
-    for (const sgn of [1, -1]) {
-      H.add(makeWingPanel(THREE, -1.68, 0.32, sgn * 0.12, 0.48, 0.05, -2.06, 0.32, sgn * 0.78, 0.22, 0.035), ap.green, 0, 0, 0);
-    }
-    H.add(makeFin(THREE, -1.24, -2.06, 0.42, -1.96, -2.36, 1.32, 0.08), ap.green, 0, 0, 0);
-    addSideStar(H, -1.92, 0.90, 0.045, 0.12, ap.starRed);
-
-  /* -------------------- 5. M163 VADS (FULL SCALE) -------------------- */
-  } else if (type === 'm163') {
-    paintOpts = { mode: 'merdc', baseHex: vp.hull, lightHex: vp.light, groundAO: true, seed: 5.2 };
-    // M113 hull (exact scale & footprint from vehicles.js)
-    addTracks(H, vp, 2.55, 0.25, 0.54, 0.24, 0.30, 4);
-    addRoadWheels(H, vp, 5, 0.16, -0.95, 0.95, 0.20, 0.62, 0.14);
-    H.add(new THREE.BoxGeometry(2.15, 0.66, 1.18, 4, 2, 2), vp.hull, -0.18, 0.68, 0);
-    H.add(makeWedge(THREE, 0.72, 0.64, 1.18, 0.12, -0.30), vp.hull, 1.24, 0.67, 0);
-    // Swim vane, headlights, rear ramp, exhaust, side floats (M163 amphibious float pods)
-    H.box(0.06, 0.18, 1.12, vp.dark, 1.54, 0.62, 0, 0, 0, -0.55);
-    H.box(0.10, 0.08, 0.12, vp.light, 1.30, 0.80, 0.44);
-    H.box(0.10, 0.08, 0.12, vp.light, 1.30, 0.80, -0.44);
-    H.box(0.06, 0.54, 0.82, vp.dark, -1.27, 0.66, 0);
-    H.box(0.55, 0.04, 0.42, vp.dark, 0.52, 1.02, 0.30);
-    H.cyl(0.04, 0.04, 0.65, vp.steel, 0.25, 1.04, 0.54, 0, 0, Math.PI / 2, 6);
-    // Driver cupola
-    H.cyl(0.17, 0.19, 0.09, vp.dark, 0.52, 1.04, -0.30, 0, 0, 0, 8);
-
-    // M163 open-top circular gun turret + 6-barrel 20 mm Vulcan + AN/VPS-2 range radar on right (+Z)
-    tX = -0.22; tY = 1.02;
-    // Turret ring & open armored tub
-    Tt.cyl(0.48, 0.52, 0.16, vp.hull, 0, 0.08, 0, 0, 0, 0, 12);
-    Tt.box(0.12, 0.36, 0.74, vp.hull, 0.36, 0.28, 0); // front gun shield
-    Tt.box(0.52, 0.30, 0.08, vp.hull, 0.06, 0.26, 0.42);  // right shield wall
-    Tt.box(0.52, 0.30, 0.08, vp.hull, 0.06, 0.26, -0.42); // left shield wall
-    Tt.box(0.16, 0.24, 0.58, vp.dark, -0.34, 0.22, 0);    // rear bustle / electronics
-    // Gun breech & ammo drum
-    Tt.cyl(0.16, 0.16, 0.34, vp.dark, 0.04, 0.30, -0.14, 0, 0, Math.PI / 2, 8);
-    Tt.box(0.32, 0.20, 0.24, vp.steel, 0.22, 0.34, 0);
-    // 6-barrel M168 20 mm Vulcan cluster (elevated slightly at +0.26 rad for AA silhouette)
-    const elev = 0.28;
-    const ce = Math.cos(elev), se = Math.sin(elev);
-    const bLen = 1.05;
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * Math.PI * 2;
-      const offY = Math.cos(a) * 0.042;
-      const offZ = Math.sin(a) * 0.042;
-      const bx = 0.34 + (bLen * 0.5) * ce - offY * se;
-      const by = 0.38 + (bLen * 0.5) * se + offY * ce;
-      Tt.cyl(0.013, 0.013, bLen, vp.steel, bx, by, offZ, 0, 0, Math.PI / 2 + elev, 5);
-    }
-    // Barrel clamp rings
-    for (const d of [0.35, 0.78]) {
-      Tt.cyl(0.060, 0.060, 0.045, vp.dark, 0.34 + d * ce, 0.38 + d * se, 0, 0, 0, Math.PI / 2 + elev, 8);
-    }
-    // Small AN/VPS-2 range-only radar dish on right (+Z) side of turret
-    Tt.box(0.10, 0.20, 0.10, vp.dark, 0.14, 0.44, 0.44);
-    Tt.cyl(0.17, 0.17, 0.05, vp.radar, 0.20, 0.56, 0.48, 0, 0, Math.PI / 2 - 0.18, 10);
-    Tt.cyl(0.02, 0.04, 0.10, vp.steel, 0.26, 0.58, 0.48, 0, 0, Math.PI / 2 - 0.18, 6);
-
-  /* -------------------- 6. ZSU-23-4 SHILKA (FULL SCALE) -------------------- */
-  } else if (type === 'zsu23') {
-    paintOpts = { mode: '4bo', baseHex: vp.hull, lightHex: vp.light, groundAO: true, seed: 6.4 };
-    // GM-575 tracked chassis (full vehicle scale: ~2.96 long x 1.48 wide, 6 road wheels)
-    addTracks(H, vp, 2.94, 0.24, 0.58, 0.22, 0.30, 4);
-    addRoadWheels(H, vp, 6, 0.17, -1.12, 1.12, 0.21, 0.66, 0.14);
-    // Low wide hull with sloped front glacis
-    H.box(2.34, 0.44, 1.24, vp.hull, -0.18, 0.56, 0);
-    H.add(makeWedge(THREE, 0.84, 0.42, 1.24, 0.18, -0.33), vp.hull, 1.24, 0.54, 0);
-    // Driver hatches & front vision blocks
-    H.box(0.32, 0.06, 0.34, vp.dark, 0.92, 0.78, -0.26);
-    H.box(0.08, 0.08, 0.10, vp.light, 1.36, 0.63, 0.44);
-    H.box(0.08, 0.08, 0.10, vp.light, 1.36, 0.63, -0.44);
-    // Rear engine deck & gas-turbine exhaust grilles
-    H.box(0.76, 0.06, 1.02, vp.dark, -0.96, 0.80, 0);
-    H.box(0.08, 0.34, 0.98, vp.dark, -1.36, 0.56, 0);
-
-    // Wide flat chamfered Shilka turret
-    tX = -0.06; tY = 0.78;
-    Tt.add(makeWedge(THREE, 1.48, 0.36, 1.28, 1.18, -0.06), vp.hull, -0.06, 0.18, 0);
-    // Side bevel cheeks
-    Tt.box(1.18, 0.24, 0.10, vp.hull, -0.06, 0.16, 0.66, 0.22, 0, 0);
-    Tt.box(1.18, 0.24, 0.10, vp.hull, -0.06, 0.16, -0.66, -0.22, 0, 0);
-    // Gun mantlet housing at turret front
-    Tt.box(0.34, 0.24, 0.64, vp.dark, 0.68, 0.18, 0);
-
-    // Quad 23 mm AZP-23 water-cooled barrels (2x2 rectangular cluster, elevated at +0.30 rad)
-    const elev = 0.30;
-    const ce = Math.cos(elev), se = Math.sin(elev);
-    const bLen = 1.18;
-    for (const [oy, oz] of [[0.055, 0.12], [0.055, -0.12], [-0.055, 0.12], [-0.055, -0.12]]) {
-      const bx = 0.76 + (bLen * 0.5) * ce - oy * se;
-      const by = 0.20 + (bLen * 0.5) * se + oy * ce;
-      // Water-cooling jacket (thicker base) + slender muzzle half + flash hider
-      Tt.cyl(0.032, 0.036, bLen * 0.56, vp.dark, 0.76 + (bLen * 0.28) * ce - oy * se, 0.20 + (bLen * 0.28) * se + oy * ce, oz, 0, 0, Math.PI / 2 + elev, 6);
-      Tt.cyl(0.019, 0.022, bLen, vp.steel, bx, by, oz, 0, 0, Math.PI / 2 + elev, 6);
-      Tt.cyl(0.028, 0.020, 0.09, vp.steel, 0.76 + (bLen + 0.03) * ce - oy * se, 0.20 + (bLen + 0.03) * se + oy * ce, oz, 0, 0, Math.PI / 2 + elev, 6);
-    }
-
-    // Commander & gunner roof hatches
-    Tt.cyl(0.15, 0.16, 0.06, vp.dark, 0.16, 0.39, 0.32, 0, 0, 0, 8);
-    Tt.cyl(0.15, 0.16, 0.06, vp.dark, 0.16, 0.39, -0.32, 0, 0, 0, 8);
-
-    // Raised round RPK-2 Tobol ("Gun Dish") radar dish at back of turret
-    Tt.cyl(0.14, 0.18, 0.24, vp.dark, -0.48, 0.44, 0, 0, 0, 0, 8);
-    Tt.box(0.16, 0.26, 0.14, vp.dark, -0.48, 0.64, 0);
-    // Parabolic dish tilted slightly upward toward +x
-    const dishGeo = new THREE.SphereGeometry(0.38, 14, 6, 0, Math.PI * 2, 0, Math.PI * 0.34);
-    dishGeo.scale(1, 0.55, 1);
-    Tt.add(dishGeo, vp.radar, -0.36, 0.86, 0, 0, 0, -Math.PI / 2 + 0.22);
-    // Dish backing & feed horn
-    Tt.cyl(0.32, 0.18, 0.08, vp.dark, -0.44, 0.84, 0, 0, 0, Math.PI / 2 - 0.22, 10);
-    Tt.cyl(0.018, 0.028, 0.22, vp.steel, -0.28, 0.88, 0, 0, 0, Math.PI / 2 - 0.22, 6);
-
-    // Readable 3-digit bort number on turret sides + white air-rec stripe on hull roof
-    addBortNumber(Tt, '614', -0.06, 0.18, 0.73, vp.mark, 0.24, 0.14);
-    H.box(0.11, 0.018, 0.66, vp.mark, 0.62, 0.79, 0);
-  } else {
-    return null;
-  }
-
-  const hull = H.mesh().geometry;
-  const turret = Tt.geos.length ? Tt.mesh().geometry : null;
-  const rotor = R.geos.length ? R.mesh().geometry : null;
-  const tail = L.geos.length ? L.mesh().geometry : null;
-
-  applyAirPaintAndAO(THREE, hull, { ...paintOpts, isTurret: false });
-  if (turret) applyAirPaintAndAO(THREE, turret, { ...paintOpts, isTurret: true });
-  if (rotor) applyAirPaintAndAO(THREE, rotor, { mode: 'none', isTurret: true, seed: 0 });
-  if (tail) applyAirPaintAndAO(THREE, tail, { mode: 'none', isTurret: true, seed: 0 });
-
-  return { hull, turret, tX, tY, rotor, rX, rY, tail, lX, lY, lZ };
-}
-
-/* ==================== SPINNING ROTOR BLUR DISC ==================== */
-
-function buildRotorDisc(THREE, radius = 1.85) {
-  const geo = new THREE.CircleGeometry(radius, 28);
-  geo.rotateX(-Math.PI / 2);
-
-  let mat;
-  if (typeof document !== 'undefined') {
-    const cv = document.createElement('canvas');
-    cv.width = 256;
-    cv.height = 256;
-    const ctx = cv.getContext('2d');
-    const cx = 128, cy = 128;
-
-    // Radial faint blur disc with subtle motion streaks & yellow tip ring
-    const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, 126);
-    grad.addColorStop(0.0, 'rgba(30, 32, 28, 0.36)');
-    grad.addColorStop(0.16, 'rgba(32, 35, 30, 0.18)');
-    grad.addColorStop(0.86, 'rgba(28, 31, 26, 0.14)');
-    grad.addColorStop(0.93, 'rgba(205, 180, 70, 0.28)');
-    grad.addColorStop(0.97, 'rgba(30, 32, 28, 0.22)');
-    grad.addColorStop(1.0, 'rgba(30, 32, 28, 0.0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 126, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Subtle blade-sweep wedges so rotation is visible even at high RPM
-    ctx.fillStyle = 'rgba(18, 20, 18, 0.16)';
-    for (let k = 0; k < 2; k++) {
-      const a0 = k * Math.PI;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.arc(cx, cy, 124, a0, a0 + 0.42);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    mat = new THREE.MeshBasicMaterial({
-      map: tex,
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-  } else {
-    mat = new THREE.MeshBasicMaterial({
-      color: 0x222520,
-      transparent: true,
-      opacity: 0.22,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-  }
-
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.renderOrder = 2;
-  return mesh;
-}
-
-return { buildAirGeo, buildRotorDisc };
 })();
 const NEON_NATO_AIR = (() => {
 /* ============================================================
@@ -8885,14 +7264,13 @@ const VEH_US = {
     both((s) => { H.louvreX(-3.23, 0.8, 1.5, s > 0 ? 0.03 : -1.0, s > 0 ? 1.0 : -0.03, 10); H.fine(() => { H.box('st', -3.32, 1.15, s * 0.1, 0.04, 0.22, 0.05); for (const y of [0.95, 1.35]) H.cyl('pd', 'y', -3.28, y, s * 1.03, 0.04, 0.16, 7); }); H.grilleY(1.63, -3.1, -1.75, s > 0 ? 0.08 : -0.9, s > 0 ? 0.9 : -0.08, 11); });
     H.fine(() => { H.box('pd', -3.34, 0.66, 0, 0.2, 0.14, 0.2, 0.02); H.cyl('st', 'y', -3.42, 0.62, 0, 0.055, 0.16, 8); H.hatch(2.25, 1.52, 0, 0.32, { scopes: 3 }); H.box('p2', -3.31, 1.42, -1.17, 0.14, 0.3, 0.2, 0.02); H.cable([[-3.3, 0.78, 0.6], [-3.44, 0.58, 0.3], [-3.44, 0.58, -0.3], [-3.3, 0.78, -0.6]]); });
     const lay = (y, fx, fz, fb) => [y, sym([[2.05 * fx, 0.36 * fz], [1.2 * fx, 0.92 * fz], [0.3, 1.32 * fz], [-0.8, 1.34 * fz], [-1.75 * fb, 1.06 * fz], [-2.45 * fb, 0.72 * fz]])];
-    T.skin('p', [lay(0.02, 0.8, 0.82, 0.6), lay(0.22, 0.97, 0.98, 0.93), lay(0.45, 1, 1, 1), lay(0.68, 0.88, 0.88, 0.97), lay(0.86, 0.66, 0.66, 0.9)].map(([y, p]) => p.map(([x, z]) => [x, y + (y > 0.6 ? 0 : 0), z])), { cr: 58 }); T.cyl('pd', 'y', 0, 0.0, 0, 1.12, 0.14, 24);
+    T.skin('p', [lay(0.02, 0.8, 0.82, 0.6), lay(0.24, 0.97, 0.98, 0.93), lay(0.52, 1, 1, 1), lay(0.82, 0.88, 0.88, 0.97), lay(1.05, 0.66, 0.66, 0.9)].map(([y, p]) => p.map(([x, z]) => [x, y + (y > 0.6 ? 0 : 0), z])), { cr: 58 }); T.cyl('pd', 'y', 0, 0.0, 0, 1.12, 0.14, 24);
     T.skin('p3', [[1.6, 0.3, 0.42], [2.12, 0.28, 0.4], [2.4, 0.18, 0.22]].map(([x, h, w]) => oval(12, (a) => [x, 0.45 + Math.sin(a) * h, Math.cos(a) * w])), { cr: 50 });
     T.turn(['gun', 'gun', 'gun', 'gun', 'gun', 'gun', 'gun', 'gun', 'gun', 'blk'], 'x', [2.25, 0.45, 0], [[0, 0.16], [0.3, 0.13], [0.32, 0.1], [1.35, 0.09], [1.4, 0.135], [1.95, 0.135], [2.02, 0.085], [3.08, 0.072], [3.1, 0.088], [3.25, 0.088], [3.24, 0.054]], 16);
-    T.box('p2', 1.75, 0.98, 0, 0.42, 0.5, 0.6, 0.05); T.box('gls', 1.965, 0.98, 0, 0.02, 0.4, 0.48); T.box('p3', 1.5, 0.75, 0, 0.3, 0.12, 0.3);
-    T.turn(['p', 'p2', 'p', 'p'], 'y', [-0.25, 0.8, 0.52], [[0, 0.56], [0.2, 0.55], [0.42, 0.46], [0.58, 0.36], [0.62, 0.2]], 16, { r: null }); T.box('p2', 0.12, 1.12, 0.52, 0.5, 0.26, 0.32, 0.05); T.cyl('gun', 'x', 0.78, 1.14, 0.45, 0.03, 0.95, 7); T.fine(() => { for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28 + 0.4; T.box('gls', -0.25 + Math.cos(a) * 0.54, 1.04, 0.52 + Math.sin(a) * 0.54, 0.03, 0.09, 0.2, 0, [0, -a, 0]); } });
-    T.hatch(-0.3, 0.87, -0.5, 0.33, { scopes: 1 }); T.box('p3', 0.55, 0.93, -0.42, 0.34, 0.16, 0.3, 0.03);
-    both((s) => { T.smoke(0.95, 0.5, s * 1.12, s, 6, { rows: 2 }); T.fine(() => { T.tube('st', [[-0.1, 0.62, s * 1.22], [-0.15, 0.66, s * 1.34], [-1.2, 0.66, s * 1.26], [-1.2, 0.62, s * 1.12]], 0.016, 4); T.tube('st', [[-1.5, 0.3, s * 1.18], [-1.6, 0.3, s * 1.4], [-2.55, 0.3, s * 1.22], [-2.9, 0.3, s * 0.86]], 0.018, 4); T.tube('st', [[-1.5, 0.62, s * 1.1], [-1.6, 0.62, s * 1.4], [-2.55, 0.62, s * 1.22], [-2.9, 0.62, s * 0.86]], 0.018, 4); }); });
-    T.rack(-2.95, -2.4, 0.26, 0.66, 0.86); T.roll(-2.68, 0.44, 0.3, 0.17, 0.95, 'z', 'net'); T.fine(() => { T.roll(-2.1, 0.44, -1.18, 0.15, 0.7, 'x'); T.roll(-2.1, 0.44, 1.18, 0.15, 0.7, 'x', 'cnv2'); T.can(-2.66, 0.5, -0.5); T.aerial(-1.85, 0.86, -0.55); T.aerial(-1.85, 0.86, 0.45, 2.0); T.cyl('st', 'y', -1.5, 1.0, 0, 0.025, 0.35, 6); });
+    T.turn(['p', 'p2', 'p', 'p'], 'y', [-0.25, 0.99, 0.52], [[0, 0.56], [0.2, 0.55], [0.42, 0.46], [0.58, 0.36], [0.62, 0.2]], 16, { r: null }); T.box('p2', 0.12, 1.31, 0.52, 0.5, 0.26, 0.32, 0.05); T.cyl('gun', 'x', 0.78, 1.33, 0.45, 0.03, 0.95, 7); T.fine(() => { for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28 + 0.4; T.box('gls', -0.25 + Math.cos(a) * 0.54, 1.23, 0.52 + Math.sin(a) * 0.54, 0.03, 0.09, 0.2, 0, [0, -a, 0]); } });
+    T.hatch(-0.3, 1.06, -0.5, 0.33, { scopes: 1 }); T.box('p3', 0.55, 1.12, -0.42, 0.34, 0.16, 0.3, 0.03);
+    both((s) => { T.smoke(0.95, 0.5, s * 1.12, s, 6, { rows: 2 }); T.fine(() => { T.tube('st', [[-0.1, 0.74, s * 1.22], [-0.15, 0.8, s * 1.34], [-1.2, 0.8, s * 1.26], [-1.2, 0.76, s * 1.12]], 0.016, 4); T.tube('st', [[-1.5, 0.3, s * 1.18], [-1.6, 0.3, s * 1.4], [-2.55, 0.3, s * 1.22], [-2.9, 0.3, s * 0.86]], 0.018, 4); T.tube('st', [[-1.5, 0.74, s * 1.1], [-1.6, 0.74, s * 1.4], [-2.55, 0.74, s * 1.22], [-2.9, 0.74, s * 0.86]], 0.018, 4); }); });
+    T.rack(-2.95, -2.4, 0.28, 0.78, 0.86); T.roll(-2.68, 0.44, 0.3, 0.17, 0.95, 'z', 'net'); T.fine(() => { T.roll(-2.1, 0.44, -1.18, 0.15, 0.7, 'x'); T.roll(-2.1, 0.44, 1.18, 0.15, 0.7, 'x', 'cnv2'); T.can(-2.66, 0.5, -0.5); T.aerial(-1.85, 1.02, -0.55); T.aerial(-1.85, 1.02, 0.45, 2.0); T.cyl('st', 'y', -1.5, 1.18, 0, 0.025, 0.35, 6); });
     return { tX: 0.35, tY: 1.62, muz: [5.5, 0.45] };
   },
   /* Leopard 1A4: long, low, welded wedge turret, exhaust gratings on both flanks at the back */
@@ -8923,7 +7301,7 @@ const VEH_US = {
   bradley(H, T) {
     both((s) => {
       const z = s * 1.32; H.track(z, 0.53, [[2.62, 0.74, 0.28], [1.95, 0.34, 0.305], [-1.85, 0.34, 0.305], [-2.6, 0.62, 0.25]], [[1.1, 0.88, 0.08], [-0.6, 0.88, 0.08]], { pads: true, hide: [-2.2, 2.4] });
-      for (let i = 0; i < 6; i++) H.wheel(1.95 - i * 0.76, 0.34, z, 0.305, 0.48); H.drum(2.62, 0.74, z, 0.28, 0.48, 11); H.drum(-2.6, 0.62, z, 0.25, 0.42);
+      for (let i = 0; i < 6; i++) H.wheel(1.95 - i * 0.71 - (i > 2 ? 0.25 : 0), 0.34, z, 0.305, 0.48); H.drum(2.62, 0.74, z, 0.28, 0.48, 11); H.drum(-2.6, 0.62, z, 0.25, 0.42);
       H.prism('p', [[2.75, 1.2], [-3.1, 1.2], [-3.1, 0.98], [-2.7, 0.74], [2.2, 0.74], [2.75, 0.98]], s * 1.55, s * 1.6, 0.012); H.fine(() => { for (let i = 0; i < 6; i++) H.box('pd', 1.9 - i * 0.92, 0.97, s * 1.61, 0.03, 0.44, 0.02); });
       for (let i = 0; i < 3; i++) H.box(i % 2 ? 'p2' : 'p', 0.62 - i * 1.3, 1.6, s * 1.585, 1.24, 0.66, 0.06, 0.02); H.fine(() => { for (let i = 0; i < 3; i++) for (const a of [-0.45, 0.45]) for (const y of [1.38, 1.82]) H.cyl('pd', 'z', 0.62 - i * 1.3 + a, y, s * 1.62, 0.035, 0.03, 6); });
       H.box('p2', -3.24, 1.5, s * 1.31, 0.34, 0.86, 0.5, 0.03); H.fine(() => { H.box('pd', -3.42, 1.5, s * 1.31, 0.03, 0.7, 0.4, 0.01); H.box('st', -3.44, 1.5, s * 1.14, 0.03, 0.12, 0.04); }); H.tail(-3.44, 1.02, s * 1.35); H.hook(-3.2, 0.6, s * 0.85); H.box('rub', -3.12, 0.72, z, 0.03, 0.36, 0.5); H.lamp(2.72, 1.42, s * 1.22, 0.1);
@@ -8931,7 +7309,7 @@ const VEH_US = {
     });
     H.prism('p', [[3.1, 0.9], [2.5, 0.44], [-2.8, 0.44], [-3.08, 0.62], [-3.08, 1.2], [2.9, 1.2]], -1.03, 1.03, 0.02);
     const xs = (y, w, a, b) => [[a, y, -w], [a, y, w], [b, y, w], [b, y, -w]]; H.skin('p', [xs(1.14, 1.55, 3.02, -3.08), xs(1.24, 1.56, 2.98, -3.08), xs(1.95, 1.54, 1.42, -3.08), xs(2.0, 1.46, 1.36, -3.02)]);
-    H.box('p2', 2.62, 1.56, 0, 1.3, 0.09, 2.5, 0.03, [0, 0, -0.43]);
+    H.box('p2', 2.2, 1.635, 0, 1.35, 0.07, 2.5, 0.03, [0, 0, -0.427]);
     H.box('p', -3.16, 1.24, 0, 0.12, 1.34, 1.98, 0.04); H.box('p2', -3.235, 1.3, -0.42, 0.05, 1.04, 0.72, 0.03); H.fine(() => { H.box('gls', -3.265, 1.62, -0.42, 0.02, 0.09, 0.22); H.box('pd', -3.265, 1.62, -0.42, 0.015, 0.14, 0.28); H.box('st', -3.28, 1.26, -0.14, 0.04, 0.2, 0.05); for (const y of [0.98, 1.6]) H.cyl('st', 'y', -3.27, y, -0.8, 0.035, 0.16, 7); for (const z of [-0.8, 0.8]) H.cyl('st', 'z', -3.2, 0.58, z, 0.06, 0.24, 8); H.roll(-3.32, 1.28, 0.52, 0.13, 0.75, 'z', 'net'); H.box('p3', -3.25, 0.86, 0.5, 0.06, 0.3, 0.7, 0.02); for (const e of [-0.95, 0.95]) H.tube('st', [[-3.12, 1.86, e], [-3.2, 1.8, e], [-3.24, 1.2, e]], 0.018, 5); });
     H.grilleY(1.97, 0.4, 1.25, 0.45, 1.35, 8); H.hatch(0.9, 1.98, -0.85, 0.32, { scopes: 4 }); H.hatch(-2.2, 2.0, 0, 0.42);
     const lo = sym([[1.15, 0.45], [0.85, 0.95], [-0.8, 1.05], [-1.2, 0.8]]), up = sym([[0.72, 0.38], [0.55, 0.74], [-0.75, 0.84], [-1.12, 0.66]]);
@@ -8953,7 +7331,7 @@ const VEH_US = {
     });
     H.prism('p', [[2.25, 0.92], [1.85, 0.42], [-2.2, 0.42], [-2.42, 0.6], [-2.42, 1.1], [2.35, 1.1]], -0.93, 0.93, 0.02);
     const q = (y, w, a, b) => [[a, y, -w], [a, y, w], [b, y, w], [b, y, -w]]; H.skin('p', [q(1.02, 1.33, 2.38, -2.42), q(1.1, 1.34, 2.36, -2.42), q(1.8, 1.34, 1.5, -2.42), q(1.86, 1.28, 1.42, -2.38)]);
-    H.box('p2', 2.13, 1.36, 0, 0.9, 0.05, 2.1, 0.012, [0, 0, -0.68]); H.fine(() => { for (const z of [-0.7, 0, 0.7]) H.box('pd', 2.17, 1.39, z, 0.8, 0.03, 0.05, 0, [0, 0, -0.68]); });
+    H.box('p2', 1.96, 1.455, 0, 0.9, 0.05, 2.1, 0.012, [0, 0, -0.68]); H.fine(() => { for (const z of [-0.7, 0, 0.7]) H.box('pd', 1.98, 1.49, z, 0.8, 0.03, 0.05, 0, [0, 0, -0.68]); });
     /* the ramp: thick door frame, a small door in its left half, hinges, cables, step */
     H.box('p', -2.48, 1.16, 0, 0.11, 1.22, 1.9, 0.045); H.box('p2', -2.55, 1.2, -0.4, 0.05, 0.98, 0.72, 0.03);
     H.fine(() => { H.box('st', -2.6, 1.2, -0.12, 0.04, 0.22, 0.05); for (const y of [0.9, 1.5]) H.cyl('st', 'y', -2.58, y, -0.78, 0.035, 0.17, 7); H.box('pd', -2.58, 1.52, -0.4, 0.03, 0.12, 0.26, 0.01); H.box('gls', -2.6, 1.52, -0.4, 0.02, 0.07, 0.2); for (const z of [-0.75, 0, 0.75]) H.cyl('st', 'z', -2.52, 0.56, z, 0.055, 0.26, 8); for (const e of [-0.98, 0.98]) H.tube('st', [[-2.44, 1.78, e], [-2.54, 1.7, e], [-2.56, 1.1, e]], 0.015, 5); H.box('p3', -2.56, 1.02, 0.46, 0.05, 0.34, 0.62, 0.02); H.box('pd', -2.5, 0.52, 0, 0.16, 0.12, 0.2, 0.02); H.cyl('st', 'y', -2.58, 0.5, 0, 0.05, 0.14, 8); });
@@ -9014,6 +7392,118 @@ const VEH_US = {
     const n = H.near ? 10 : 2, R = []; for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, d = H.near && i % 2 ? 0.035 : 0; R.push([[x, y0, -w], [x, y0 + (y1 - y0) * 0.62, -w + d], [x, y1 - 0.14 - d, -w * 0.82], [x, y1 - d, -w * 0.4], [x, y1 - d, w * 0.4], [x, y1 - 0.14 - d, w * 0.82], [x, y0 + (y1 - y0) * 0.62, w - d], [x, y0, w]]); }
     H.skin(mat, R, { cr: 55 }); const e = x1 - 0.03, k = 0.86; H.skin('blk', [x1 + 0.02, e].map((x) => [[x, y0, -w * k], [x, y0 + (y1 - y0) * 0.62, -w * k], [x, y1 - 0.2, -w * 0.72], [x, y1 - 0.2, w * 0.72], [x, y0 + (y1 - y0) * 0.62, w * k], [x, y0, w * k]])); H.roll(x1 - 0.05, y1 - 0.24, 0, 0.09, w * 1.5, 'z', 'cnv2');
     H.fine(() => { both((s) => { for (let i = 1; i < 5; i++) H.tube('sand', [[x0 + (x1 - x0) * i / 5, y0 + 0.5, s * (w + 0.01)], [x0 + (x1 - x0) * i / 5, y0 - 0.1, s * (w + 0.03)]], 0.01, 4); }); });
+  },
+};
+/* ============================================================
+   AIRCRAFT (22 Dec 2026): AH-1 Cobra, Mi-24 Hind, A-10, Su-25, measured off the three-view drawings in US Army FM 44-80,
+   Visual Aircraft Recognition. Metres, x forward, y up, z right; x = 0 at the rotor mast (helicopters) or the wing (jets).
+   Same builder and near/far versions as the ground vehicles. Extra parts that spin: R = main rotor, L = tail rotor.
+   ============================================================ */
+Object.assign(VMAT, { yel: [0xb9a24a, 0], glass: [0x33454b, 0], msl: [0x5d6048, 0], star: [0xa3231b, 0], bare: [0x55544e, 0] });
+const VEH_AIR = {
+  _camo: { ah1: 4, mi24: 3, a10: 5, su25: 3 },
+  /* body made of cross-sections [x, bottom, top, half width, squareness 0 round .. 1 boxy] */
+  _body(H, mat, st, n = 14, o = {}) {
+    const N = H.near ? n : 8;
+    return H.skin(mat, st.map(([x, y0, y1, w, q = 0.2]) => oval(N, (a) => { const e = 1 - 0.62 * q, f = (v) => Math.sign(v) * Math.pow(Math.abs(v), e), c = Math.cos(a), s = Math.sin(a); return [x, (y0 + y1) / 2 + f(s) * (y1 - y0) / 2, f(c) * w]; })), { cr: 60, ...o });
+  },
+  /* wing or tail surface between sections [x of the front edge, x of the back edge, y, z, thickness] */
+  _foil(H, mat, secs, up = false) {
+    const pr = [[0, 0], [0.12, 0.42], [0.4, 0.5], [1, 0.06], [1, -0.06], [0.4, -0.4], [0.12, -0.34]];
+    return H.skin(mat, secs.map(([a, b, y, z, t]) => pr.map(([u, v]) => up ? [a + (b - a) * u, y, z + v * t] : [a + (b - a) * u, y + v * t, z])), { cr: 40 });
+  },
+  _pod(H, mat, x, y, z, r, len, holes) {      // rocket pod or bomb
+    if (holes) { H.turn([mat, mat, 'blk'], 'x', [x, y, z], [[-len / 2, r * 0.6], [-len * 0.3, r], [len / 2, r], [len / 2 - 0.03, r * 0.86]], 12); H.fine(() => { for (let i = 0; i < 7; i++) { const a = i / 6 * 6.283, k = i === 6 ? 0 : r * 0.58; H.cyl('msl', 'x', x + len / 2 - 0.01, y + Math.cos(a) * k, z + Math.sin(a) * k, r * 0.2, 0.05, 6); } }); }
+    else { H.turn(mat, 'x', [x, y, z], [[-len / 2, r * 0.3], [-len * 0.25, r], [len * 0.22, r], [len * 0.42, r * 0.6], [len / 2, r * 0.1]], 10); for (const q of [0, 1]) H.box(mat, x - len * 0.42, y, z, len * 0.14, q ? 0.02 : r * 2.4, q ? r * 2.4 : 0.02); }
+  },
+  _star(H, x, y, z, r, tilt = 0) {            // red star with a white rim, flat on a fin
+    const s = Math.sign(z); for (const [m, k, d] of [['wht', 1.2, 0], ['star', 1, 0.012]]) { const P = Array.from({ length: 10 }, (_, i) => { const a = Math.PI / 2 + i * Math.PI / 5, q = r * k * (i % 2 ? 0.42 : 1); return [x + Math.cos(a) * q, y + Math.sin(a) * q]; }); H.skin(m, [P.map((p) => [p[0], p[1], z + s * d]), P.map((p) => [p[0], p[1], z + s * (d + 0.012)])]); }
+  },
+  ah1(H, T, R, L) {
+    const B = this._body;
+    B(H, 'p', [[4.2, 0.78, 1.42, 0.24, 0.5], [3.85, 0.56, 1.56, 0.36, 0.5], [3.2, 0.46, 1.62, 0.43, 0.5], [1.4, 0.43, 1.66, 0.46, 0.5], [-1.0, 0.43, 1.75, 0.46, 0.5], [-2.3, 0.52, 1.6, 0.42, 0.4], [-2.9, 0.6, 1.5, 0.33, 0.2], [-5.4, 0.8, 1.42, 0.22, 0.1], [-7.9, 0.98, 1.36, 0.12, 0.1]]);
+    H.box('p2', 4.34, 1.2, 0, 0.42, 0.52, 0.5, 0.08); H.cyl('glass', 'x', 4.55, 1.24, 0.08, 0.15, 0.05, 12); H.cyl('glass', 'x', 4.55, 1.06, -0.12, 0.07, 0.05, 8);
+    /* flat-plate canopy: gunner in front, pilot higher behind */
+    const cs = (x, y, w, v) => [[x, 1.5, -w], [x, 1.5, w], [x, y - 0.1, v], [x, y, v * 0.72], [x, y, -v * 0.72], [x, y - 0.1, -v]], C = [cs(3.72, 1.62, 0.38, 0.3), cs(2.5, 2.28, 0.43, 0.35), cs(2.3, 2.34, 0.43, 0.35), cs(1.0, 2.42, 0.45, 0.38)]; H.skin('glass', C, { cr: 20 });
+    H.fine(() => { for (const x of [[3.7, 1.63, 0.38, 0.3], [2.42, 2.3, 0.43, 0.35], [1.72, 2.38, 0.44, 0.365], [1.02, 2.42, 0.45, 0.38]]) { const [a, y, w, v] = x, q = 0.012; H.tube('p2', [[a, 1.52, -w - q], [a, y - 0.1, -v - q], [a, y + q, -v * 0.72], [a, y + q, v * 0.72], [a, y - 0.1, v + q], [a, 1.52, w + q]], 0.026, 4); } both((s) => H.tube('p2', [[3.7, 1.55, s * 0.36], [2.42, 2.22, s * 0.36], [1.0, 2.33, s * 0.385]], 0.022, 4)); for (const [x, y] of [[2.95, 1.78], [1.55, 1.98]]) { H.turn('uni', 'y', [x, y, 0], [[-0.3, 0.2], [-0.05, 0.12], [0.0, 0.13], [0.14, 0.1]], 8); } });
+    /* gearbox housing, engine, upturned exhaust */
+    B(H, 'p', [[1.05, 1.6, 2.8, 0.2, 0.6], [0.8, 1.6, 2.88, 0.33, 0.6], [-0.9, 1.6, 2.86, 0.4, 0.6], [-1.75, 1.5, 2.42, 0.36, 0.5], [-2.2, 1.45, 2.3, 0.33, 0.3]]); H.turn(['bare', 'bare', 'blk'], 'x', [-2.3, 1.98, 0], [[0.3, 0.31], [-0.35, 0.33], [-0.55, 0.3], [-0.45, 0.24]], 14, { r: [0, 0, -0.12] }); both((s) => { H.box('blk', 0.45, 2.05, s * 0.42, 0.55, 0.42, 0.1, 0.03); H.box('p2', -0.7, 1.95, s * 0.43, 0.9, 0.5, 0.05, 0.02); }); H.cyl('red', 'y', -1.35, 2.75, 0, 0.05, 0.12, 6);
+    H.cyl('gun', 'y', 0, 3.1, 0, 0.11, 0.6, 9);
+    this._foil(H, 'p', [[-7.0, -8.0, 1.2, 0, 0.13], [-8.35, -8.95, 2.89, 0, 0.08]], true); H.box('p', -7.95, 0.85, 0, 0.5, 0.35, 0.05, 0.01, [0, 0, 0.5]); H.tube('st', [[-7.7, 0.9, 0], [-8.15, 0.62, 0]], 0.025, 4);
+    both((s) => {
+      this._foil(H, 'p', [[-5.0, -5.75, 1.12, s * 0.15, 0.09], [-5.1, -5.7, 1.12, s * 1.1, 0.05]]); this._foil(H, 'p', [[0.55, -0.65, 1.42, s * 0.4, 0.2], [0.35, -0.55, 1.36, s * 1.55, 0.13]]);
+      /* eight TOW tubes outboard, rocket pod inboard */
+      for (const a of [0, 1]) for (const b of [0, 1]) H.turn(['msl', 'msl', 'blk'], 'x', [-0.1, 0.78 + a * 0.28, s * (1.34 + b * 0.27)], [[-0.95, 0.085], [0.95, 0.085], [0.95, 0.07], [0.9, 0.06]], 9); H.box('p3', -0.1, 1.18, s * 1.47, 0.6, 0.24, 0.12, 0.02); for (const x of [-0.6, 0.5]) H.box('p3', x, 0.92, s * 1.475, 0.08, 0.5, 0.52, 0.01); H.box('p3', 0, 1.2, s * 0.95, 0.5, 0.2, 0.08); this._pod(H, 'msl', 0, 0.98, s * 0.95, 0.17, 1.5, true);
+      H.tube('p3', [[2.75, 0.14, s * 1.05], [2.5, 0.05, s * 1.05], [-1.05, 0.05, s * 1.05]], 0.05, 6); for (const x of [1.45, -0.55]) H.tube('p3', [[x, 0.52, s * 0.3], [x, 0.4, s * 0.62], [x, 0.05, s * 1.05]], 0.05, 6);
+    });
+    H.fine(() => { H.tube('st', [[3.0, 1.62, -0.42], [3.5, 1.5, -0.5]], 0.012, 4); H.box('p2', 2.0, 0.42, 0, 0.5, 0.05, 0.3, 0.01); H.box('p2', -3.6, 1.5, 0, 1.3, 0.06, 0.12, 0.02); });
+    /* chin turret with the three-barrel 20 mm gun */
+    T.turn(['p2', 'p2'], 'y', [0, 0, 0], [[-0.22, 0.17], [-0.12, 0.28], [0.12, 0.3]], 14); for (let i = 0; i < 3; i++) { const a = i / 3 * 6.283 + 0.5; T.cyl('gun', 'x', 0.95, -0.08 + Math.cos(a) * 0.05, Math.sin(a) * 0.05, 0.024, 1.4, 6); } T.cyl('gun', 'x', 0.35, -0.08, 0, 0.1, 0.4, 9); T.cyl('gun', 'x', 1.5, -0.08, 0, 0.085, 0.06, 9);
+    /* two broad blades, tail rotor on the right */
+    R.cyl('gun', 'y', 0, 0, 0, 0.16, 0.22, 10); R.box('gun', 0, 0.03, 0, 2.0, 0.1, 0.22, 0.02); for (const s of [1, -1]) { R.box('gun', s * 3.75, 0.05, 0, 5.4, 0.05, 0.7, 0.01); R.box('yel', s * 6.55, 0.05, 0, 0.3, 0.055, 0.705); }
+    L.cyl('gun', 'z', 0, 0, 0, 0.09, 0.2, 8); L.box('gun', 0, 0, 0.08, 2.5, 0.24, 0.03); for (const s of [1, -1]) L.box('yel', s * 1.2, 0, 0.08, 0.12, 0.245, 0.034);
+    return { s: 0.29, tX: 3.15, tY: 0.52, rX: 0, rY: 3.46, lX: -8.45, lY: 2.6, lZ: 0.1, disc: 6.7 };
+  },
+  mi24(H, T, R, L) {
+    const B = this._body;
+    B(H, 'p', [[5.95, 0.3, 0.75, 0.16, 0.1], [5.6, 0.12, 1.0, 0.45, 0.2], [4.8, 0.03, 1.25, 0.66, 0.3], [3.6, 0, 1.6, 0.8, 0.4], [2.4, 0, 2.3, 0.87, 0.5], [-1.8, 0, 2.35, 0.87, 0.5], [-3.2, 0.5, 2.45, 0.66, 0.4], [-4.7, 1.22, 2.5, 0.42, 0.2], [-7.0, 1.55, 2.38, 0.3, 0.1], [-9.2, 1.85, 2.24, 0.17, 0.1]], 16);
+    /* two bubble canopies, one above the other */
+    const dome = (x, y, l, h, w) => { B(H, 'glass', [[x + l, y - h * 0.1, y + h * 0.12, w * 0.3], [x + l * 0.75, y - h * 0.3, y + h * 0.55, w * 0.72], [x + l * 0.3, y - h * 0.4, y + h * 0.95, w], [x - l * 0.3, y - h * 0.4, y + h, w], [x - l * 0.85, y - h * 0.4, y + h * 0.75, w * 0.86]], 12); H.fine(() => { for (const [k, q, v] of [[0.52, 0.78, 0.88], [-0.05, 1, 1.02]]) H.tube('p2', Array.from({ length: 7 }, (_, i) => { const a = -0.1 + i / 6 * (Math.PI + 0.2); return [x + l * k, y + Math.sin(a) * h * q + 0.012, Math.cos(a) * w * v * 1.01]; }), 0.028, 4); }); };
+    dome(4.75, 1.05, 0.95, 0.62, 0.5); dome(3.25, 1.62, 1.0, 0.66, 0.56); B(H, 'p', [[3.0, 1.2, 2.2, 0.5, 0.3], [2.2, 1.2, 2.5, 0.7, 0.4], [1.4, 1.3, 2.6, 0.75, 0.4]]);
+    /* engines side by side on the roof, round dust filters in front, exhausts out to the sides */
+    B(H, 'p', [[2.55, 2.1, 2.95, 0.72, 0.4], [1.6, 2.1, 3.1, 0.82, 0.5], [-1.2, 2.1, 3.2, 0.8, 0.5], [-2.4, 2.1, 3.0, 0.55, 0.4], [-3.4, 2.2, 2.62, 0.3, 0.2]]);
+    both((s) => { H.turn(['p2', 'p3', 'blk'], 'x', [2.6, 2.62, s * 0.4], [[-0.1, 0.33], [0.32, 0.33], [0.42, 0.24], [0.36, 0.2]], 14); H.turn(['bare', 'bare', 'blk'], 'z', [-0.35, 2.75, s * 0.7], [[0, 0.27], [s * 0.34, 0.27], [s * 0.36, 0.22], [s * 0.28, 0.2]], 12); H.box('blk', 0.9, 2.75, s * 0.82, 0.4, 0.3, 0.05, 0.02); }); H.cyl('gun', 'y', 0, 3.4, 0, 0.17, 0.65, 10);
+    this._foil(H, 'p', [[-8.6, -9.7, 2.05, 0, 0.2], [-10.0, -10.75, 4.0, 0, 0.13]], true); H.prism('p', [[-8.9, 1.95], [-9.6, 1.95], [-9.75, 1.2], [-9.5, 1.2]], -0.04, 0.04);
+    both((s) => {
+      this._foil(H, 'p', [[-8.45, -9.25, 2.08, s * 0.12, 0.1], [-8.6, -9.2, 2.08, s * 1.7, 0.06]]); this._foil(H, 'p', [[-0.1, -1.95, 2.05, s * 0.75, 0.26], [-0.45, -1.6, 1.42, s * 3.2, 0.14]]);
+      H.prism('p2', [[-0.35, 1.45], [-1.65, 1.45], [-1.4, 0.8], [-0.6, 0.8]], s * 3.18, s * 3.23, 0.01); for (const e of [-0.12, 0.17]) { H.cyl('msl', 'x', -0.85, 0.8, s * (3.2 + e), 0.075, 1.8, 8); H.fine(() => H.cyl('wht', 'x', 0.02, 0.8, s * (3.2 + e), 0.055, 0.12, 8, 0.02)); }
+      for (const z of [1.55, 2.3]) { const y = 2.05 - (z - 0.75) * 0.257; H.box('p2', -1.0, y - 0.18, s * z, 0.9, 0.3, 0.07, 0.01); this._pod(H, 'p3', -0.95, y - 0.55, s * z, 0.25, 1.95, true); }
+      H.fine(() => { for (const x of [1.75, 1.1, 0.45]) { H.box('glass', x, 1.55, s * 0.868, 0.38, 0.36, 0.03, 0.01); H.box('p3', x, 1.76, s * 0.872, 0.44, 0.03, 0.03); } H.box('p2', 0.9, 0.7, s * 0.862, 2.0, 0.03, 0.03); H.tube('st', [[2.1, 0.35, s * 0.8], [0.0, 0.35, s * 0.86]], 0.02, 4); });
+      this._star(H, -9.75, 3.1, s * 0.085, 0.34); H.box('p2', -2.2, 0.35, s * 0.62, 1.1, 0.5, 0.3, 0.12);
+    });
+    H.box('p2', 4.35, -0.06, 0.32, 0.62, 0.26, 0.26, 0.06); H.box('p2', 4.35, -0.04, -0.32, 0.5, 0.24, 0.24, 0.06); H.box('p2', 4.0, 0.02, 0, 0.9, 0.12, 0.36, 0.04); H.fine(() => { H.tube('st', [[5.4, 0.95, 0.35], [6.9, 1.0, 0.35]], 0.022, 5); H.cyl('red', 'y', -4.0, 2.58, 0, 0.06, 0.14, 6); for (const x of [-5.2, -6.6]) H.tube('st', [[x, 2.4, 0], [x - 0.25, 2.85, 0]], 0.014, 4); H.digits('24', 3.0, 0.72, 0.84, 0.42); H.digits('24', 3.0, 0.72, -0.84, 0.42); });
+    T.turn(['p2', 'p2'], 'y', [0, 0, 0], [[-0.24, 0.12], [-0.12, 0.24], [0.14, 0.26]], 12); T.cyl('gun', 'x', 0.55, -0.08, 0, 0.055, 0.9, 8);
+    R.cyl('gun', 'y', 0, 0, 0, 0.3, 0.26, 12); R.cyl('gun', 'y', 0, 0.2, 0, 0.14, 0.2, 8); for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283, c = Math.cos(a), s = Math.sin(a), at = (d) => [c * d, 0.04, s * d]; const b = (m, d, l, h, w) => { const [x, y, z] = at(d); R.box(m, x, y, z, l, h, w, 0.01, [0, -a, 0]); }; b('gun', 0.8, 1.2, 0.12, 0.16); b('gun', 4.95, 7.2, 0.05, 0.56); b('yel', 8.45, 0.3, 0.056, 0.565); }
+    L.cyl('gun', 'z', 0, 0, 0, 0.13, 0.24, 8); for (let i = 0; i < 3; i++) { const a = i / 3 * 6.283; L.box('gun', Math.cos(a) * 1.0, Math.sin(a) * 1.0, -0.08, 1.8, 0.3, 0.035, 0, [0, 0, a]); L.box('yel', Math.cos(a) * 1.82, Math.sin(a) * 1.82, -0.08, 0.16, 0.305, 0.04, 0, [0, 0, a]); }
+    return { s: 0.27, tX: 5.05, tY: 0.12, rX: 0, rY: 3.8, lX: -10.4, lY: 3.86, lZ: -0.16, disc: 8.65 };
+  },
+  a10(H) {
+    const B = this._body, F = this._foil;
+    B(H, 'p', [[8.25, 0.55, 1.02, 0.2, 0.1], [7.9, 0.38, 1.25, 0.42, 0.1], [7.0, 0.3, 1.5, 0.58, 0.2], [5.6, 0.28, 1.72, 0.66, 0.3], [3.2, 0.28, 1.98, 0.68, 0.4], [0.5, 0.25, 1.86, 0.68, 0.4], [-2.2, 0.3, 1.6, 0.62, 0.3], [-4.8, 0.45, 1.2, 0.46, 0.2], [-6.4, 0.5, 1.0, 0.36, 0.1], [-8.0, 0.62, 0.86, 0.12, 0.1]], 16);
+    B(H, 'glass', [[6.45, 1.45, 1.6, 0.16], [6.0, 1.4, 2.02, 0.38], [5.3, 1.4, 2.38, 0.47], [4.4, 1.5, 2.46, 0.48], [3.5, 1.6, 2.2, 0.36], [3.0, 1.7, 1.98, 0.2]], 12); H.fine(() => { for (const [x, y, w] of [[5.72, 2.2, 0.44], [3.72, 2.28, 0.4]]) H.tube('p2', Array.from({ length: 7 }, (_, i) => { const a = i / 6 * Math.PI; return [x, 1.62 + Math.sin(a) * (y - 1.6), Math.cos(a) * w]; }), 0.03, 4); H.turn('uni', 'y', [4.6, 2.0, 0], [[-0.3, 0.2], [0.0, 0.13], [0.2, 0.1]], 8); });
+    H.cyl('gun', 'x', 8.35, 0.66, -0.08, 0.13, 0.75, 12); H.fine(() => { for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283; H.cyl('blk', 'x', 8.76, 0.66 + Math.cos(a) * 0.08, -0.08 + Math.sin(a) * 0.08, 0.024, 0.1, 5); } H.tube('st', [[7.6, 1.36, 0], [7.4, 1.52, 0]], 0.03, 4); });
+    F(H, 'p', [[1.5, -1.5, 0.45, -2.65, 0.42], [1.5, -1.5, 0.45, 2.65, 0.42]]);
+    both((s) => {
+      F(H, 'p', [[1.5, -1.5, 0.45, s * 2.6, 0.42], [0.98, -1.12, 1.06, s * 8.45, 0.2]]); F(H, 'p', [[0.98, -1.12, 1.06, s * 8.45, 0.2], [0.75, -1.05, 0.82, s * 8.85, 0.08]]);
+      H.turn('p', 'x', [0.6, 0.2, s * 2.65], [[-1.75, 0.08], [-1.0, 0.32], [0.9, 0.36], [1.5, 0.24], [1.75, 0.06]], 12); H.cyl('rub', 'z', 0.1, -0.08, s * 2.65, 0.32, 0.2, 14);
+      /* turbofans high on the rear fuselage */
+      H.turn(['p', 'p', 'p', 'p2', 'blk', 'bare'], 'x', [-3.2, 1.9, s * 1.42], [[-1.55, 0.5], [-0.9, 0.66], [0.9, 0.74], [1.5, 0.72], [1.62, 0.64], [1.3, 0.56], [1.28, 0.2]], 18, { back: 1 }); H.turn(['bare', 'blk'], 'x', [-4.95, 1.9, s * 1.42], [[0.4, 0.4], [-0.15, 0.36], [-0.12, 0.1]], 14); H.fine(() => { for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; H.box('bare', -1.88, 1.9 + Math.cos(a) * 0.36, s * 1.42 + Math.sin(a) * 0.36, 0.02, 0.36, 0.05, 0, [a, 0, 0]); } H.turn('bare', 'x', [-1.9, 1.9, s * 1.42], [[0, 0.16], [0.22, 0.03]], 9); }); H.box('p', -3.2, 1.6, s * 0.78, 1.9, 0.26, 0.6, 0.06);
+      F(H, 'p', [[-5.8, -7.65, 0.78, 0, 0.2], [-5.8, -7.65, 0.78, s * 2.9, 0.18]]); F(H, 'p', [[-5.95, -7.75, 0.1, s * 2.95, 0.12], [-5.75, -7.8, 0.8, s * 2.95, 0.2], [-6.3, -7.45, 3.0, s * 2.95, 0.12]], true);
+      /* Mavericks, bombs and a pod under the wing */
+      for (const [z, k] of [[1.35, 0], [3.6, 1], [4.7, 2], [5.9, 0]]) { const y = z < 2.65 ? 0.28 : 0.28 + (z - 2.65) * 0.105; H.box('p3', 0.05, y - 0.1, s * z, 1.3, 0.26, 0.08, 0.02); if (k === 1) for (const e of [-0.26, 0.26]) this._pod(H, 'msl', 0.2, y - 0.38, s * (z + e), 0.15, 2.3); else this._pod(H, 'msl', 0.1, y - 0.42, s * z, k ? 0.2 : 0.17, k ? 2.1 : 2.3); }
+    });
+    return { s: 0.29 };
+  },
+  su25(H) {
+    const B = this._body, F = this._foil;
+    B(H, 'p', [[6.75, 0.3, 0.72, 0.17, 0.1], [6.2, 0.12, 0.95, 0.38, 0.2], [5.4, 0.05, 1.2, 0.48, 0.3], [4.2, 0.02, 1.5, 0.52, 0.3], [2.6, 0.02, 1.88, 0.54, 0.3], [-2.5, 0.1, 1.92, 0.5, 0.3], [-3.9, 0.45, 1.92, 0.42, 0.2], [-5.8, 1.1, 1.95, 0.3, 0.1], [-7.4, 1.52, 1.95, 0.14, 0.1]], 16);
+    B(H, 'glass', [[4.95, 1.25, 1.36, 0.16], [4.3, 1.3, 1.85, 0.34], [3.7, 1.4, 2.1, 0.38], [2.9, 1.5, 2.1, 0.36]], 12, { cr: 34 }); B(H, 'p', [[2.95, 1.5, 2.12, 0.37], [1.6, 1.5, 2.08, 0.3], [-3.5, 1.5, 2.0, 0.22]]); H.fine(() => { for (const [x, y] of [[4.22, 1.88], [3.62, 2.11]]) H.tube('p2', Array.from({ length: 7 }, (_, i) => { const a = i / 6 * Math.PI; return [x, 1.45 + Math.sin(a) * (y - 1.44), Math.cos(a) * 0.38]; }), 0.028, 4); H.turn('uniS', 'y', [3.7, 1.72, 0], [[-0.3, 0.2], [0.0, 0.13], [0.18, 0.1]], 8); both((s) => H.tube('st', [[6.6, 0.55, s * 0.14], [7.9, 0.58, s * 0.14]], 0.022, 5)); H.cyl('glass', 'x', 6.77, 0.5, 0, 0.12, 0.04, 9); });
+    both((s) => {
+      /* engine nacelles hug the fuselage, half-round intakes */
+      B(H, 'p', [[2.0, 0.28, 1.5, 0.36, 0.5], [1.2, 0.1, 1.58, 0.42, 0.5], [-1.6, 0.05, 1.55, 0.42, 0.4], [-3.2, 0.2, 1.25, 0.36, 0.2], [-3.85, 0.3, 1.05, 0.3, 0.1]], 12, { at: [0, 0, s * 0.78] }); B(H, 'blk', [[2.03, 0.38, 1.4, 0.28, 0.5], [2.01, 0.38, 1.4, 0.28, 0.5]], 12, { at: [0, 0, s * 0.8] }); H.turn(['bare', 'blk'], 'x', [-3.9, 0.67, s * 0.78], [[0.1, 0.33], [-0.18, 0.3], [-0.12, 0.1]], 12);
+      F(H, 'p', [[0.95, -2.2, 1.5, s * 0.9, 0.34], [-1.15, -2.2, 1.0, s * 6.85, 0.12]]); H.turn('p2', 'x', [-1.95, 0.98, s * 7.0], [[-1.15, 0.06], [-0.7, 0.13], [0.7, 0.14], [1.1, 0.03]], 9);
+      F(H, 'p', [[-5.3, -6.95, 1.82, s * 0.1, 0.14], [-6.0, -6.9, 1.98, s * 2.4, 0.06]]); this._star(H, -5.75, 3.4, s * 0.09, 0.42);
+      for (const [z, k] of [[2.1, 1], [3.1, 0], [4.1, 1], [5.1, 0], [6.0, 2]]) { const y = 1.5 - (z - 0.9) * 0.084, x = -0.1 - (z - 0.9) * 0.2; H.box('p3', x - 0.5, y - 0.18, s * z, 1.3, 0.24, 0.07, 0.02); if (k === 1) this._pod(H, 'p3', x - 0.4, y - 0.5, s * z, 0.24, 1.9, true); else this._pod(H, 'msl', x - 0.4, y - (k ? 0.36 : 0.48), s * z, k ? 0.08 : 0.19, k ? 2.2 : 2.0); }
+      H.fine(() => H.digits('17', 1.2, 0.95, s * 1.19, 0.5));
+    });
+    F(H, 'p', [[-2.9, -6.1, 1.8, 0, 0.2], [-3.9, -6.15, 2.3, 0, 0.18], [-5.6, -6.35, 4.55, 0, 0.1]], true); H.fine(() => { H.turn('p2', 'x', [-7.4, 1.74, 0], [[-0.3, 0.05], [0.2, 0.13]], 8); });
+    return { s: 0.3 };
+  },
+  /* faint blur of a spinning rotor */
+  disc(r) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d'), q = g.createRadialGradient(64, 64, 4, 64, 64, 63); q.addColorStop(0, 'rgba(30,32,28,0.34)'); q.addColorStop(0.16, 'rgba(32,35,30,0.17)'); q.addColorStop(0.9, 'rgba(28,31,26,0.13)'); q.addColorStop(0.95, 'rgba(190,168,80,0.22)'); q.addColorStop(1, 'rgba(30,32,28,0)'); g.fillStyle = q; g.beginPath(); g.arc(64, 64, 63, 0, 7); g.fill();
+    g.fillStyle = 'rgba(18,20,18,0.14)'; for (const a of [0, Math.PI]) { g.beginPath(); g.moveTo(64, 64); g.arc(64, 64, 62, a, a + 0.42); g.fill(); }
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.CircleGeometry(r, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.renderOrder = 2; return m;
   },
 };
 /* Soviet vehicles, in metres. Same rules as nato.js. */
@@ -9191,40 +7681,107 @@ const VEH_SU = {
 };
 /* one vehicle in both versions, shrunk to map units */
 const VEH = (() => {
-  const make = (R, side, type, near) => { const su = side === 'SU', H = new MB(near, su ? 2 : 1, false), T = new MB(near, su ? 2 : 1, true), o = R[type](H, T) || {}, S = VEH_S * (o.s || 1), t = T.geo(S); return { hull: H.geo(S), turret: t, tX: (o.tX || 0) * S, tY: (o.tY || 0) * S, muz: o.muz ? [o.muz[0] * S, ((o.tY || 0) + o.muz[1]) * S] : null }; };
+  const make = (R, side, type, near) => { const air = R === VEH_AIR, camo = air ? VEH_AIR._camo[type] : side === 'SU' ? 2 : 1, mb = (up) => new MB(near, camo, up), H = mb(air), T = mb(true), Q = mb(true), L = mb(true), o = R[type](H, T, Q, L) || {}, S = air ? o.s : VEH_S * (o.s || 1), t = T.geo(S), m = { hull: H.geo(S), turret: t, tX: (o.tX || 0) * S, tY: (o.tY || 0) * S, muz: o.muz ? [o.muz[0] * S, ((o.tY || 0) + o.muz[1]) * S] : null, air };
+    if (o.disc && !near) Object.assign(m, { rotor: Q.geo(S), tail: L.geo(S), rX: o.rX * S, rY: o.rY * S, lX: o.lX * S, lY: o.lY * S, lZ: o.lZ * S, disc: o.disc * S }); return m; };
   const cache = new Map();
-  const has = (t) => t[0] === '_' ? null : VEH_US[t] || VEH_SU[t] || null, set = (type) => VEH_US[type] ? VEH_US : VEH_SU;
+  const has = (t) => t[0] === '_' ? null : VEH_US[t] || VEH_SU[t] || (t !== 'disc' && VEH_AIR[t]) || null, set = (type) => VEH_US[type] ? VEH_US : VEH_SU[type] ? VEH_SU : VEH_AIR;
   /* the far version at once; the near one is made by mkHi(), a moment later or when the camera first comes close */
   return { model(type, side) { if (!has(type)) return null; const k = type + side; if (!cache.has(k)) { const c = make(set(type), side, type, false); c.hi = null; c.mkHi = () => { if (c.hi) return; const h = make(set(type), side, type, true); finishModel(h); c.hi = h; }; VEH.queue.push(c); cache.set(k, c); } return cache.get(k); },
     queue: [], tick() { const c = this.queue.shift(); if (c) c.mkHi(); }, fresh(type, side) { const t0 = Date.now(), c = make(set(type), side, type, false); c.hi = make(set(type), side, type, true); c.ms = Date.now() - t0; return c; }, types: () => [...Object.keys(VEH_US).filter((t) => t[0] !== '_').map((t) => [t, 'US']), ...Object.keys(VEH_SU).filter((t) => t[0] !== '_').map((t) => [t, 'SU'])] };
 })();
-
 /* ============================================================
-   Aircraft and foot teams, joined and marked for the paint shader. Ground vehicles: tools/vehicles/.
+   SOLDIERS (22 Dec 2026): US Army and Soviet motor rifle infantry, autumn 1985. Metres, x forward, y up, z right.
+   One body bent at real joints (no gaps at knees or elbows), hands placed on the weapon first and the arms bent to reach them.
+   US: woodland uniform, PASGT helmet, M16A2, M60, Dragon, PRC-77 radio. Soviet: khaki uniform, SSh-68 helmet, jackboots, AK-74, PKM, RPG-7.
+   Two versions like the vehicles: near (battle camera) and far (map).
    ============================================================ */
-const NEWV = (() => {
-  function join(parts) {                       // [[geometry, camo 0|2 or null = keep its own], ...] -> one geometry
-    const gs = parts.filter((p) => p[0]).map(([g, camo]) => { const n = g.index ? g.toNonIndexed() : g; const c = camo === null && n.attributes.aCamo ? n.attributes.aCamo.array : new Float32Array(n.attributes.position.count).fill(camo || 0); return { n, c }; });
-    const out = new THREE.BufferGeometry();
-    for (const k of ['position', 'normal', 'color']) { const F = new Float32Array(gs.reduce((s, q) => s + q.n.attributes[k].array.length, 0)); let o = 0; for (const q of gs) { F.set(q.n.attributes[k].array, o); o += q.n.attributes[k].array.length; } out.setAttribute(k, new THREE.BufferAttribute(F, 3)); }
-    const C = new Float32Array(gs.reduce((s, q) => s + q.c.length, 0)); let o = 0; for (const q of gs) { C.set(q.c, o); o += q.c.length; } out.setAttribute('aCamo', new THREE.BufferAttribute(C, 1));
-    return out;
+Object.assign(VMAT, { bdu: [0xf2f2f2, 1], bdh: [0xd2d8cc, 1], alc: [0x3f4430, 0], bt: [0x1a1917, 0], khk: [0x665d3b, 0], ssh: [0x46532f, 0], lth: [0x4a3421, 0], bag: [0x4f4c31, 0], fac: [0xb88a69, 0], arm: [0x232423, 0], lam: [0x5a351a, 0], bak: [0x5e2f17, 0], olv: [0x4c5433, 0] });
+const SOLDIER = (() => {
+  const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => add(a, b, -1), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = (a) => Math.hypot(...a), unit = (a) => { const l = len(a) || 1; return a.map((v) => v / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  /* the elbow or knee between a and b for two bones of length l1 and l2, bent toward `pole`. A hand out of reach is pulled in. */
+  const joint = (a, b, l1, l2, pole) => { const v = sub(b, a), D = Math.min(len(v), (l1 + l2) * 0.995), u = unit(v), k = (l1 * l1 - l2 * l2 + D * D) / (2 * D), h = Math.sqrt(Math.max(0, l1 * l1 - k * k)), p = unit(sub(pole, u.map((q) => q * dot(pole, u)))); return [add(add(a, u, k), p, h), add(a, u, D)]; };
+  /* round limb through points with a radius at each */
+  const limb = (H, mat, pts, rad, n) => { let ref = null; return H.skin(mat, pts.map((p, i) => { const d = unit(sub(pts[Math.min(pts.length - 1, i + 1)], pts[Math.max(0, i - 1)])); let u = ref ? sub(ref, d.map((q) => q * dot(ref, d))) : Math.abs(d[2]) > 0.9 ? cross(d, [0, 1, 0]) : cross(d, [0, 0, 1]); u = unit(u); ref = u; const w = cross(d, u), r = rad[i]; return Array.from({ length: n }, (_, j) => { const a = (j + 0.5) / n * Math.PI * 2; return add(add(p, u, Math.cos(a) * r), w, Math.sin(a) * r); }); }), { cr: 75 }); };
+  /* flat-sided bar from a to b, h tall and w wide */
+  const bar = (H, mat, a, b, h, w, up = [0, 1, 0]) => { const d = unit(sub(b, a)); let s = cross(d, up); if (len(s) < 0.05) s = [0, 0, 1]; s = unit(s); const u = cross(s, d), R = (p) => [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => add(add(p, u, i * h / 2), s, j * w / 2)); return H.skin(mat, [R(a), R(b)]); };
+
+  const POSE = {
+    stand: { hip: [-0.03, 0.96, 0], sh: [0.05, 1.42, 0], head: [0.13, 1.64, 0.03], la: [0.27, 0.1, -0.15], ra: [-0.24, 0.1, 0.17], butt: [0.14, 1.43, 0.15], pitch: 0 },
+    kneel: { hip: [-0.12, 0.54, 0], sh: [0.0, 0.99, 0], head: [0.09, 1.21, 0.03], la: [0.34, 0.1, -0.14], ra: [-0.55, 0.12, 0.16], butt: [0.1, 1.0, 0.15], pitch: 0, rk: [0.05, -1, 0.1] },
+    prone: { hip: [-0.5, 0.15, 0], sh: [-0.04, 0.25, 0], head: [0.13, 0.4, 0.03], la: [-1.33, 0.09, -0.27], ra: [-1.3, 0.09, 0.3], butt: [0.09, 0.27, 0.15], pitch: 0.02, flat: 1 },
+    run: { hip: [-0.02, 0.93, 0], sh: [0.17, 1.36, 0], head: [0.31, 1.56, 0], la: [0.42, 0.16, -0.1], ra: [-0.56, 0.42, 0.11], butt: [0.2, 1.06, 0.22], pitch: 0.42, yaw: -0.75 },
+  };
+  function weapon(H, su, role, P, near, flat) {      // P(t, up, side) = a point on the weapon, t metres from the butt
+    const B = (m, a, b, h, w) => bar(H, m, P(...a), P(...b), h, w), rod = (m, a, b, r, n = 5) => limb(H, m, [P(...a), P(...b)], [r, r], n);
+    if (role === 'at' && !su) {                // M47 Dragon: tube with the wide foam-buffered tail, day tracker on the left
+      limb(H, 'olv', [P(-0.42, 0, 0), P(-0.3, 0, 0), P(-0.16, 0, 0), P(0.62, 0, 0), P(0.7, 0, 0)], [0.14, 0.14, 0.076, 0.076, 0.105], near ? 9 : 6);
+      B('arm', [0.12, 0.03, -0.15], [0.4, 0.03, -0.15], 0.15, 0.13); if (near) { rod('blk', [0.4, 0.05, -0.15], [0.43, 0.05, -0.15], 0.04, 7); }
+      return;
+    }
+    if (role === 'at') {                       // RPG-7 with the PG-7 grenade
+      rod('arm', [-0.42, 0, 0], [0.5, 0, 0], 0.024, near ? 7 : 5); limb(H, 'arm', [P(-0.58, 0, 0), P(-0.42, 0, 0)], [0.062, 0.026], near ? 8 : 5); rod('lam', [-0.22, 0, 0], [0.12, 0, 0], 0.036, near ? 7 : 5);
+      limb(H, 'olv', [P(0.48, 0, 0), P(0.6, 0, 0), P(0.7, 0, 0), P(0.86, 0, 0)], [0.02, 0.043, 0.043, 0.008], near ? 8 : 5);
+      B('lam', [0.2, -0.02, 0], [0.16, -0.14, 0], 0.05, 0.035); if (near) { B('arm', [0.34, -0.02, 0], [0.32, -0.12, 0], 0.045, 0.03); B('arm', [0.17, 0.08, -0.05], [0.31, 0.08, -0.05], 0.05, 0.035); }
+      return;
+    }
+    if (role === 'mg') {
+      if (su) { B(near ? 'lam' : 'lam', [0, -0.02, 0], [0.26, 0, 0], 0.1, 0.04); B('arm', [0.26, 0, 0], [0.58, 0, 0], 0.09, 0.05); rod('arm', [0.58, 0.01, 0], [1.13, 0.01, 0], 0.014); B('olv', [0.36, -0.13, 0.02], [0.53, -0.13, 0.02], 0.15, 0.08); }
+      else { B('arm', [0, -0.01, 0], [0.28, 0, 0], 0.1, 0.045); B('arm', [0.28, 0, 0], [0.62, 0, 0], 0.095, 0.07); B('arm', [0.62, -0.005, 0], [0.84, -0.005, 0], 0.075, 0.06); rod('arm', [0.84, 0.01, 0], [1.1, 0.01, 0], 0.016); B('olv', [0.4, -0.1, -0.08], [0.55, -0.1, -0.08], 0.14, 0.08); }
+      for (const s of [-1, 1]) rod('arm', [0.92, flat ? 0 : -0.02, s * 0.01], flat ? [0.98, -0.25, s * 0.13] : [0.66, -0.04, s * 0.025], 0.011, 3); if (near) B('arm', [0.35, -0.04, 0], [0.31, -0.14, 0], 0.04, 0.03); return;
+    }
+    if (su) {                                  // AK-74
+      B('lam', [0, -0.045, 0], [0.25, -0.005, 0], 0.1, 0.035); B('arm', [0.25, 0, 0], [0.5, 0, 0], 0.075, 0.04); B('lam', [0.5, 0.0, 0], [0.68, 0.005, 0], 0.06, 0.045); rod('arm', [0.68, 0, 0], [0.94, 0, 0], 0.013, near ? 5 : 3);
+      B('bak', [0.42, -0.03, 0], [0.47, -0.13, 0], 0.06, 0.028); if (near) { B('bak', [0.468, -0.125, 0], [0.54, -0.21, 0], 0.056, 0.028); B('lam', [0.29, -0.03, 0], [0.25, -0.13, 0], 0.035, 0.03); B('arm', [0.8, 0, 0], [0.81, 0.06, 0], 0.02, 0.012); rod('arm', [0.6, 0.035, 0], [0.76, 0.03, 0], 0.012, 4); }
+    } else {                                   // M16A2
+      B('arm', [0, -0.03, 0], [0.24, -0.005, 0], 0.095, 0.04); B('arm', [0.24, 0, 0], [0.45, 0, 0], 0.075, 0.04); rod('arm', [0.45, 0.005, 0], [0.75, 0.005, 0], 0.031, near ? 7 : 4); rod('arm', [0.75, 0.005, 0], [1.0, 0.005, 0], 0.012, near ? 5 : 3);
+      B('arm', [0.4, -0.03, 0], [0.43, -0.19, 0], 0.06, 0.025); if (near) { B('arm', [0.27, 0.07, 0], [0.43, 0.07, 0], 0.03, 0.018); B('arm', [0.28, -0.03, 0], [0.24, -0.13, 0], 0.035, 0.03); B('arm', [0.77, 0, 0], [0.76, 0.075, 0], 0.025, 0.012); }
+    }
   }
-  /* aircraft: { hull, turret, rotor, tail } groups around the belly, rotors spin in gameTick */
-  const airCache = new Map(), AIR = { ah1: 'US', mi24: 'SU', a10: 'US', su25: 'SU', m163: 'US', zsu23: 'SU' };
-  function air(type) {
-    if (!AIR[type]) return null;
-    if (!airCache.has(type)) { const c = NEON_AIR.buildAirGeo(THREE, Kit, type, AIR[type], PAL); for (const g of [c.hull, c.turret, c.rotor, c.tail]) if (g && !g.attributes.aCamo) g.setAttribute('aCamo', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); airCache.set(type, c); }
-    return airCache.get(type);
+  /* one soldier into H, feet on y = 0 */
+  function build(H, side, role, pose, seed) {
+    const su = side === 'SU', near = H.near, p = POSE[pose], rnd = (i) => hash2(seed * 1.7 + i, i * 3.1 + 5) - 0.5, U = su ? 'khk' : 'bdu', G = su ? 'bag' : 'alc', hs = 1.07;
+    const sway = rnd(1) * 0.05, hip = p.hip, sh = add(p.sh, [0, 0, sway]), head = add(p.head, [0, 0, sway]);
+    /* weapon first: the hands follow it */
+    const yaw = (p.yaw || 0) + rnd(2) * 0.08, pit = p.pitch + rnd(3) * 0.05 + (role === 'at' && pose !== 'prone' ? 0.1 : 0), d = [Math.cos(pit) * Math.cos(yaw), Math.sin(pit), Math.cos(pit) * Math.sin(yaw)], s = unit(cross(d, [0, 1, 0])), u = cross(s, d);
+    const at = role === 'at', o = at ? add(p.butt, [0.0, pose === 'prone' ? 0.17 : 0.13, 0.03]) : add(p.butt, [0, 0, sway]), P = (t, y = 0, z = 0) => add(add(add(o, d, t), u, y), s, z); weapon(H, su, role, P, near, p.flat);
+    const rh = at && !su ? P(0.24, -0.1, -0.1) : at ? P(0.17, -0.11) : P(role === 'mg' ? 0.32 : 0.26, -0.09), lh = at && !su ? P(0.4, -0.1, -0.15) : at ? P(0.33, -0.1) : role === 'mg' && pose === 'prone' ? P(0.12, -0.08, -0.04) : P(role === 'mg' ? 0.68 : 0.58, -0.05);
+    /* body: cross-sections up the spine */
+    const sp = sub(sh, hip), up = unit(sp), L = len(sp), zz = [0, 0, 1], fw = unit(cross(up, zz)), N = near ? 8 : 6, sec = (t, w, dp, off = 0) => Array.from({ length: N }, (_, i) => { const a = (i + 0.5) / N * Math.PI * 2; return add(add(add(hip, up, t * L), fw, Math.cos(a) * dp + off), zz, Math.sin(a) * w); });
+    H.skin(U, near ? [sec(-0.22, 0.12, 0.1), sec(-0.05, 0.178, 0.135), sec(0.25, 0.165, 0.125), sec(0.65, 0.195, 0.14, 0.01), sec(0.93, 0.2, 0.125), sec(1.08, 0.13, 0.085), sec(1.16, 0.07, 0.07)] : [sec(-0.2, 0.14, 0.11), sec(0.2, 0.17, 0.13), sec(0.88, 0.205, 0.13), sec(1.13, 0.08, 0.08)], { cr: 75 });
+    const on = (t, f, z) => add(add(add(hip, up, t * L), fw, f), zz, z), box = (m, t, f, z, h, l, w) => bar(H, m, on(t, f, z), add(on(t, f, z), up, h), l, w, fw);
+    /* arms */
+    for (const [k, h] of [[-1, lh], [1, rh]]) { const a = add(add(sh, up, -0.03), zz, k * 0.2), [e, w] = joint(a, h, 0.29, 0.27, pose === 'prone' ? [0.1, -1, k * 0.7] : [-0.15, -1, k * 0.75]); limb(H, U, near ? [add(a, up, 0.035), mix(a, e, 0.5), e, mix(e, w, 0.5), mix(e, w, 0.93)] : [add(a, up, 0.03), e, mix(e, w, 0.93)], near ? [0.072, 0.066, 0.055, 0.05, 0.037] : [0.074, 0.056, 0.038], near ? 5 : 4); const hd = unit(sub(w, e)); bar(H, 'fac', add(w, hd, -0.03), add(w, hd, 0.065), 0.06, 0.05); }
+    /* legs, with bloused trousers over black boots; the Soviet boot comes up to the calf */
+    for (const [k, a0] of [[-1, p.la], [1, p.ra]]) {
+      const a = add(hip, [0, p.flat ? 0 : -0.02, k * 0.095]), pole = p.flat ? [0, -0.25, k] : k > 0 && p.rk ? p.rk : [1, 0.15, k * 0.22], [kn, an] = joint(a, a0, 0.45, 0.45, pole), bt = su ? 0.42 : 0.7, top = mix(kn, an, bt);
+      limb(H, U, near ? [a, mix(a, kn, 0.45), kn, mix(kn, an, bt * 0.6), mix(kn, an, bt + 0.04)] : [a, kn, mix(kn, an, bt + 0.04)], near ? [0.1, 0.088, 0.066, 0.068, su ? 0.066 : 0.064] : [0.1, 0.07, 0.066], near ? 6 : 5);
+      limb(H, 'bt', [top, an], [0.056, 0.05], near ? 5 : 4);
+      const sn = unit(sub(an, kn)), down = p.flat || (k > 0 && (p.rk || pose === 'run')), f = down ? unit(add(sn, [0.15, -0.9, 0])) : [0.99, 0, k * 0.1], heel = down ? sn : [0, -1, 0], q = add(an, heel, 0.045);
+      if (near) H.skin('bt', [[-0.075, 0.062, 0.036], [0.06, 0.06, 0.044], [0.15, 0.035, 0.046], [0.2, 0.022, 0.034]].map(([t, hh, w]) => { const c = add(q, f, t), b = add(c, heel, 0.045); return [add(add(b, heel, -hh * 1.6), zz, -w * 0.8), add(b, zz, -w), add(b, zz, w), add(add(b, heel, -hh * 1.6), zz, w * 0.8)]; }), { cr: 45 });
+      else bar(H, 'bt', add(q, f, -0.07), add(q, f, 0.19), 0.09, 0.085, heel);
+    }
+    /* head and helmet, looking along the weapon */
+    const hy = (p.yaw ? 0 : rnd(4) * 0.5), c = Math.cos(hy), sn = Math.sin(hy), tip = p.flat ? -0.05 : 0.06, hp = (x, y, z) => { const X = x - y * tip, Y = y + x * tip * -1; return add(head, [X * c - z * sn, Y, X * sn + z * c]); };
+    limb(H, 'fac', [add(sh, up, 0.02), add(head, [-0.03, -0.04, 0])], [0.066, 0.06], near ? 6 : 4);
+    const hr = (list, m, k, k2 = 1) => H.skin(m, list.map(([y, l, w, x = 0, ear = 0]) => Array.from({ length: k }, (_, i) => { const a = (i + 0.5) / k * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a); return hp(x + ca * l * k2, y - ear * (ca < 0.55 ? Math.min(1, 0.55 - ca) : 0), sa * w * k2); })), { cr: 75 });
+    hr(near ? [[-0.13, 0.045, 0.04, 0.035], [-0.08, 0.085, 0.066, 0.012], [0.0, 0.1, 0.077], [0.06, 0.095, 0.075]] : [[-0.12, 0.06, 0.05, 0.02], [0.05, 0.1, 0.077]], 'fac', near ? 7 : 5);
+    if (near) { bar(H, 'fac', hp(0.09, 0.0, 0), hp(0.118, -0.035, 0), 0.02, 0.026); for (const z of [-0.032, 0.032]) bar(H, 'blk', hp(0.085, 0.008, z), hp(0.1, 0.008, z), 0.012, 0.022); for (const z of [-1, 1]) bar(H, su ? 'lth' : 'alc', hp(0.0, 0.0, z * 0.082), hp(0.045, -0.125, z * 0.03), 0.02, 0.006); }
+    if (su) hr(near ? [[0.0, 0.152, 0.13, 0.004, 0.05], [0.035, 0.136, 0.116, 0.0, 0.03], [0.1, 0.118, 0.1], [0.15, 0.078, 0.066], [0.17, 0.025, 0.022]] : [[0.0, 0.15, 0.128, 0, 0.05], [0.09, 0.122, 0.104], [0.165, 0.045, 0.04]], 'ssh', near ? 9 : 6, hs);
+    else { hr(near ? [[0.012, 0.158, 0.126, 0.008, 0.075], [0.04, 0.14, 0.128, 0, 0.06], [0.105, 0.124, 0.112], [0.155, 0.082, 0.074], [0.172, 0.028, 0.025]] : [[0.01, 0.152, 0.128, 0, 0.07], [0.095, 0.128, 0.114], [0.168, 0.046, 0.042]], 'bdh', near ? 9 : 6, hs); if (near) hr([[0.045, 0.1405, 0.128, 0, 0.055], [0.068, 0.1355, 0.124, 0, 0.045]], 'bt', 9, hs); }
+    /* belt and pouches */
+    if (near) H.skin(su ? 'lth' : 'alc', [sec(0.06, 0.182, 0.142), sec(0.17, 0.178, 0.138)], { cr: 75 });
+    if (!p.flat) { if (su) { box('bag', 0.0, 0.135, 0.09, 0.19, 0.065, 0.13); if (near) box('bag', -0.12, -0.02, -0.2, 0.24, 0.17, 0.09); } else for (const z of near ? [-0.1, 0.1] : [-0.1]) box('alc', 0.0, 0.14, z, 0.16, 0.07, 0.1); }
+    if (role === 'leader') { box(su ? 'olv' : 'alc', 0.3, -0.2, 0, 0.32, 0.12, 0.27); const q = on(1.0, -0.2, -0.1); limb(H, 'blk', [q, add(q, [-0.04, 0.5, 0]), add(q, [-0.12, 0.95, 0])], [0.007, 0.006, 0.004], 3); }
+    else if (su) { limb(H, 'bag', [on(0.3, -0.19, 0), on(0.6, -0.21, 0), on(0.88, -0.17, 0)], [0.1, 0.12, 0.06], near ? 8 : 5); if (near) box('ssh', -0.1, -0.05, 0.2, 0.22, 0.1, 0.03); }
+    else { box('alc', 0.02, -0.19, 0, 0.17, 0.12, 0.24); if (near) for (const z of [-0.17, 0.17]) box('alc', -0.06, -0.09, z, 0.18, 0.09, 0.07); }
+    if (near) for (const z of [-0.085, 0.085]) { limb(H, su ? 'lth' : 'alc', [on(0.15, 0.14, z), on(0.62, 0.155, z), on(0.98, 0.09, z * 1.15), on(1.02, -0.02, z * 1.25), on(0.15, -0.14, z * 0.6)], [0.014, 0.016, 0.02, 0.022, 0.014], 3); }
   }
-  /* a two-man missile team on foot: one kneels with the Dragon, one covers */
-  const teams = new Map();
-  function team(side, i) {
-    const key = side + i % 3; if (teams.has(key)) return teams.get(key);
-    const g = join([['at', 'kneel', 0.5, -0.45], ['rifle', i % 2 ? 'prone' : 'kneel', -0.35, 0.6]].map(([role, pose, x, z], k) => { const s = NEON_INF_HI.buildSoldierGeo(THREE, side, role, pose, i * 5 + k * 3 + 1), n = s.index ? s.toNonIndexed() : s; n.translate(x, 0, z); return [n, 0]; }));
-    teams.set(key, g); return g;
-  }
-  return { air, team, isAir: (t) => ['ah1', 'mi24', 'a10', 'su25'].includes(t) };
+  const S = 0.382;                             // the same metres to map units as the vehicles beside them
+  return { group(side, list, near) {          // list = [[role, pose, x, z, turn, seed], ...] in map units
+    const gs = list.map(([role, pose, x, z, turn, seed]) => { const H = new MB(near, side === 'SU' ? 0 : 6, false); build(H, side, role, pose, seed); const g = H.geo(S); g.rotateY(turn || 0); g.translate(x, 0, z); return g; }), out = new THREE.BufferGeometry();
+    for (const [k, w] of [['position', 3], ['normal', 3], ['color', 3], ['aCamo', 1]]) { const F = new Float32Array(gs.reduce((s, g) => s + g.attributes[k].array.length, 0)); let o = 0; for (const g of gs) { F.set(g.attributes[k].array, o); o += g.attributes[k].array.length; } out.setAttribute(k, new THREE.BufferAttribute(F, w)); } return out; },
+  /* far version now, near version when the camera comes close (or a moment later) */
+  make(side, list) { const c = { hull: this.group(side, list, false), turret: null, hi: null, mkHi: () => { if (!c.hi) c.hi = { hull: this.group(side, list, true), turret: null }; } }; VEH.queue.push(c); return c; } };
 })();
 
 /* ============================================================
@@ -9347,7 +7904,7 @@ function finishModel(m, far) {
         if (x >= 0 && y >= 0 && z >= 0 && x < nx && y < ny && z < nz) V[x + nx * (y + ny * z)] = 1; }
     }
   }
-  for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) for (let y = 0; y < 3; y++) V[x + nx * (y + ny * z)] = 1;      // the ground
+  if (!m.air) for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) for (let y = 0; y < 3; y++) V[x + nx * (y + ny * z)] = 1;      // the ground
   const RAYS = []; for (let i = 0; i < 22; i++) { const y = 1 - (i + 0.5) / 11, r = Math.sqrt(1 - y * y), a = i * 2.39996; RAYS.push([Math.cos(a) * r, y, Math.sin(a) * r]); }      // how much open sky and air a spot sees: feel along rays through the block model
   const seen = new Map();      // corners shared by several triangles are worked out once
   const open = (x, y, z, a, b, c) => { const key = (Math.round(x * 100) + 400) + (Math.round(y * 100) + 100) * 1024 + (Math.round(z * 100) + 200) * 1048576 + (Math.round(a * 4) + 4 + (Math.round(b * 4) + 4) * 9 + (Math.round(c * 4) + 4) * 81) * 536870912, had = seen.get(key); if (had !== undefined) return had; let s = 0, t = 0; x += a * 0.07; y += b * 0.07; z += c * 0.07;
@@ -9389,7 +7946,7 @@ function splitLong(g, L) {                    // halve long triangle sides (same
 const MODEL_CACHE = new Map();
 function buildModel(type, side, i = 0) {    // -> { hull, turret|null, rotor?, tail? }
   const key = type === 'team' ? type + side + i % 3 : type + side;
-  if (!MODEL_CACHE.has(key)) MODEL_CACHE.set(key, type === 'team' ? { hull: NEWV.team(side, i), turret: null, hi: null } : VEH.model(type, side) || NEWV.air(type));      // tools/vehicles/ makes everything on the ground, neon/air.js the aircraft
+  if (!MODEL_CACHE.has(key)) MODEL_CACHE.set(key, type === 'team' ? SOLDIER.make(side, [['at', 'kneel', 0.5, -0.45, 0, i * 5 + 1], ['rifle', i % 3 % 2 ? 'prone' : 'kneel', -0.35, 0.6, 0, i * 5 + 4]]) : VEH.model(type, side));      // tools/vehicles/ makes every vehicle and aircraft
   const c = MODEL_CACHE.get(key);
   if (c.hi === undefined) c.hi = null;
   if (type !== 'team' && !c.done) { c.done = true; finishModel(c, true); if (c.hi && !c.mkHi) { c.hi.tX = c.tX; c.hi.tY = c.tY; finishModel(c.hi); } }
@@ -9399,7 +7956,7 @@ function buildModel(type, side, i = 0) {    // -> { hull, turret|null, rotor?, t
   let rotor = null, tail = null;
   if (c.rotor) {                             // main rotor: blades plus a faint spinning disc
     rotor = new THREE.Mesh(c.rotor, UMV); rotor.castShadow = true; rotor.position.set(c.rX, c.rY, 0);
-    rotor.userData.disc = NEON_AIR.buildRotorDisc(THREE, type === 'mi24' ? 2.35 : 1.9); rotor.add(rotor.userData.disc);
+    rotor.userData.disc = VEH_AIR.disc(c.disc); rotor.add(rotor.userData.disc);
     tail = new THREE.Mesh(c.tail, UMV); tail.position.set(c.lX, c.lY, c.lZ);
   }
   return { hull, turret, rotor, tail };
@@ -9447,14 +8004,11 @@ function drawBadge(cv, u) {                  // NATO map symbol (Neon, neon/nato
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 const SQUAD_CACHE = new Map();
-/* a squad of Neon's soldiers (neon/infantry_hi.js) in a loose line in front of the carriers */
+/* a squad (tools/vehicles/soldier.js) in a loose line in front of the carriers, with a gap in the middle for the leading one */
 function squadGeo(side, pose) {
   const P = pose === 'dug' ? [['rifle', 'prone'], ['mg', 'prone'], ['rifle', 'prone'], ['at', 'kneel'], ['leader', 'kneel'], ['rifle', 'prone'], ['mg', 'prone'], ['rifle', 'prone']]
-    : [['rifle', 'kneel'], ['mg', 'prone'], ['rifle', 'stand'], ['at', 'kneel'], ['leader', 'stand'], ['rifle', 'run'], ['mg', 'kneel'], ['rifle', 'kneel']];
-  const gs = P.map(([role, ps], i) => { const g = NEON_INF_HI.buildSoldierGeo(THREE, side, role, ps, i * 7 + 3), n = g.index ? g.toNonIndexed() : g; n.rotateY((hash2(i, 5) - 0.5) * 0.7); n.translate(3.3 + (hash2(i, 9) - 0.5) * 1.5 - (role === 'leader' ? 0.9 : 0), 0, (i - 3.5) * 0.92 + (hash2(i, 3) - 0.5) * 0.4); return n; });
-  const out = new THREE.BufferGeometry();
-  for (const k of ['position', 'normal', 'color']) { const F = new Float32Array(gs.reduce((s, g) => s + g.attributes[k].array.length, 0)); let o = 0; for (const g of gs) { F.set(g.attributes[k].array, o); o += g.attributes[k].array.length; } out.setAttribute(k, new THREE.BufferAttribute(F, 3)); }
-  out.setAttribute('aCamo', new THREE.BufferAttribute(new Float32Array(out.attributes.position.count), 1)); return out;
+    : [['rifle', 'kneel'], ['mg', 'prone'], ['rifle', 'stand'], ['at', 'kneel'], ['leader', 'kneel'], ['rifle', 'run'], ['mg', 'prone'], ['rifle', 'kneel']];
+  return SOLDIER.make(side, P.map(([role, ps], i) => [role, ps, 3.65 + (hash2(i, 9) - 0.5) * 1.5 - (role === 'leader' ? 0.5 : 0), (i - 3.5) * 0.9 + (i < 4 ? -0.75 : 0.75) + (hash2(i, 3) - 0.5) * 0.36, (hash2(i, 5) - 0.5) * 0.7, i * 7 + 3]));
 }
 const vis = new Map();                       // unit id -> what is drawn
 const V = (u) => vis.get(u.id);
@@ -9536,11 +8090,11 @@ function placeVis(v) {
   }
   v.berm.visible = dug && v.group.visible && !(t && (t.kind === 'bridge' || t.kind === 'village'));      // on a bridge or between houses there is no earth to pile up; the badge still says DUG
   if (dug) digBerms(v);
-  if (v.u.ty.inf) {                                  // Neon's infantry (neon/infantry.js): out in front when the unit stands, mounted while it drives
+  if (v.u.ty.inf) {                                  // the infantry: out in front when the unit stands, mounted while it drives
     const pose = dug ? 'dug' : 'fire', key = v.u.side + pose;
     if (!SQUAD_CACHE.has(key)) SQUAD_CACHE.set(key, squadGeo(v.u.side, pose));
-    if (!v.squad) { v.squad = new THREE.Mesh(SQUAD_CACHE.get(key), UMV); v.squad.castShadow = true; v.squad.scale.setScalar(0.95); v.body.add(v.squad); }
-    v.squad.geometry = SQUAD_CACHE.get(key); v.squad.rotation.y = -v.yaw;
+    if (!v.squad) { v.squad = new THREE.Mesh(SQUAD_CACHE.get(key).hull, UMV); v.squad.castShadow = true; v.squad.scale.setScalar(0.95); v.body.add(v.squad); }
+    { const c = SQUAD_CACHE.get(key); if (v.near) c.mkHi(); v.squadC = c; v.squad.geometry = v.near ? c.hi.hull : c.hull; } v.squad.rotation.y = -v.yaw;
     v.squad.visible = v.u.alive && !v.path && !swim && !(t && t.kind === 'bridge');
   }
 }
@@ -10098,7 +8652,7 @@ async function rockets(att, tgt, res, targets, guns, cine) {
 /* an air strike: the jet comes in low over the camera, fires along the target and pulls away; guns near the target shoot back */
 let jet = null;
 function flyJet(type, side, from, tgt, broken) {
-  const c = NEWV.air(type), g = new THREE.Group(); g.rotation.order = 'YXZ'; g.scale.setScalar(1.5); const h = new THREE.Mesh(c.hull, UMV); h.castShadow = true; g.add(h); scene.add(g);
+  const c = VEH.model(type, side), g = new THREE.Group(); c.mkHi(); g.rotation.order = 'YXZ'; g.scale.setScalar(1.5); const h = new THREE.Mesh(c.hi.hull, UMV); h.castShadow = true; g.add(h); scene.add(g);
   const dx = tgt.x - from.x, dz = tgt.z - from.z, L = Math.hypot(dx, dz); jet = { g, x: from.x, z: from.z, ux: dx / L, uz: dz / L, d: 0, L, gy: standY(tgt.x, tgt.z), v: 52, broken, bank: 0 }; return jet;
 }
 function tickJet(dt) {
@@ -11166,7 +9720,7 @@ function tickAir(v, dt) {
 /* called every frame from the main loop */
 let vehT = 0;
 function gameTick(dt) {
-  if (VEH.queue.length && ++vehT % 5 === 0) VEH.tick();      // close-up models are made one by one after the first picture, so loading is short
+  if (++vehT % 5 === 0) { if (VEH.queue.length) VEH.tick(); else if (vehT % 300 === 0 && G) { if (G.strikes.US.length) VEH.model('a10', 'US'); if (G.strikes.SU.length) VEH.model('su25', 'SU'); } }      // close-up models are made one by one after the first picture, so loading is short
   camera.updateMatrixWorld();                  // so labels use this frame's camera, not last frame's
   for (const v of vis.values()) {
     const P = v.path;
@@ -11213,7 +9767,7 @@ function gameTick(dt) {
   const bw = Math.max(0.9, Math.min(4.2, cam.dist * 0.029));
   for (const v of vis.values()) {
     const lod = v.mem[0] && v.mem[0].hull.userData.lod;
-    if (lod && (lod.hi || lod.mkHi)) { const d = camera.position.distanceTo(v.group.position), near = d < (v.near ? 32 : 29); if (near !== !!v.near) { v.near = near; if (near && !lod.hi) lod.mkHi(); const s = near ? lod.hi : lod; for (const m of v.mem) { m.hull.geometry = s.hull; if (m.turret) m.turret.geometry = s.turret; } } }
+    if (lod && (lod.hi || lod.mkHi)) { const d = camera.position.distanceTo(v.group.position), near = d < (v.near ? 32 : 29); if (near !== !!v.near) { v.near = near; if (near && !lod.hi) lod.mkHi(); for (const m of v.mem) { const l = m.hull.userData.lod || lod; if (near && !l.hi) l.mkHi(); const s = near ? l.hi : l; m.hull.geometry = s.hull; if (m.turret) m.turret.geometry = s.turret; } if (v.squadC) { if (near) v.squadC.mkHi(); v.squad.geometry = near ? v.squadC.hi.hull : v.squadC.hull; } } }
     const bs = Math.min(bw, Math.max(0.5, camera.position.distanceTo(v.group.position) * 0.036));
     v.sp.scale.set(bs * 1.9, bs * 1.9 * 0.4375, 1); v.sp.position.y = (v.air ? v.fly - v.group.position.y + 1.6 : 2.0) + bs * 0.55;
     const idle = v.u.side === 'US' && S.phase === 'player' && v.u.done;
