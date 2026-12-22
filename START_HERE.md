@@ -219,7 +219,7 @@ Measured (software browser): about 720,000 triangles and 82 draw calls per frame
 - Ground rules: fence = whole move to break (breachFence, mendFences in tools/world_bridges.js), runway = fast and no cover.
 - tools/world_bridges.js also draws the strip behind the wall, rails, sleepers, ballast and goods wagons (only maps with yards), runway numbers, light aircraft. Trees between houses are thinned to garden trees and none stand in ponds, on rails or by the wall (build_bridge_page_scene.js, builtUp()).
 - Fixed for every map: windows with holes in them (whole-number codes were not rounded in the building shader), low mist that vanished below its floor and left a hard line at eye level (edits.py), craters that glowed at dusk (battle.js), objective outlines painted over house walls.
-- Campaign pictures: tools/visual/campaign_pic.cjs. Balance, computer against computer on normal (20 games each): US wins M8 75%, M9 70%, M10 80%, M11 80%, M12 75%; campaigns about 4 of 5 battles.
+- Campaign pictures: tools/visual/pictures.cjs (see "Menu screens"). Balance, computer against computer on normal (20 games each): US wins M8 75%, M9 70%, M10 80%, M11 80%, M12 75%; campaigns about 4 of 5 battles.
 
 ## Events, new units, small and big maps (live 22 Dec, backup/before-more-missions)
 
@@ -274,7 +274,7 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - References: 10 of the 23 vehicles checked against the Army's Desert Shield vehicle recognition book (1990) and FM 100-2-3; M60A3, Bradley and M113 corrected. Aircraft measured off the three-view drawings in FM 44-80. The other 13 vehicles and the soldiers' gear are from knowledge.
 - Soldiers: weapon placed first, arms and legs bent to fit (`joint`), so there are no gaps. Far about 350 triangles each, near about 900, swapped together with their carriers. aCamo 3 Soviet aircraft, 4 US helicopter, 5 A-10, 6 US woodland cloth.
 - A tree in the way now thins out by leaf clumps fixed to the tree (aaa.py, `lt_n3`), not by screen dots.
-- assets/units/*.webp are all renders of these models. assets/menu and assets/campaign still show the old ones.
+- assets/units/*.webp are all renders of these models.
 
 ## Loading screen (22 Dec)
 - tools/visual/boot.js + boot.py (last step of the page build): all files download at once, the bar counts bytes (first 60%) and then building steps (`await BOOT.step(share)` between big blocks). It goes away after the first picture is drawn. A failed download is tried twice, then "Tap to try again".
@@ -285,10 +285,29 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - Two pages. index.html is the menu (no 3D, about 275 KB, opens at once); mission-bridge.html is the battle. Both are built by `python3 tools/assemble_bridge_page.py` (it runs tools/build_home.py last). Never edit the built pages.
 - tools/menu_screens.js goes into both pages (`HOME` is true on the menu page): title, missions by battlefield, briefing, points screen, settings, how to play, credits, pause, victory and defeat. Style: tools/menu.css (the build puts `#gMenu` in front of every rule). tools/home_page.js is the frame of the menu page: links, browser Back, loading the next map ahead.
 - data/places.json: the battlefields with picture, one true line for the loading screen, and mission ids. A new mission must be added there or it does not show in the picker.
-- Pictures: assets/menu/, 780 x 1688, renders of the game. tools/visual/boot.js shows the battlefield picture while loading.
+- Pictures: assets/menu/, 780 x 1688, renders of the game. All menu, campaign and repair yard pictures are shot by `node tools/visual/pictures.cjs <out folder> [names] [scale]` from the shot list tools/visual/pictures.json (needs `python3 -m http.server 8123`); after a change to models, towns or light, run it again and shrink the results. Keep sky behind the title, Victory and Defeat words, and the subject in the upper half of the campaign pictures. tools/visual/boot.js shows the battlefield picture while loading.
 - Links: `/?brief=7`, `/?force=7&d=easy`, `/?camp=1`. The old `menu=1`, `pick=1` and `camp=1` links on mission-bridge.html, and the bare page, go to the menu page.
 - Stored in the browser: `af-best` (best medal per mission, single battles only, counted from this version on), `af-cine`, `af-fast`.
 - The pause button replaces the camera and sound buttons. "Save and quit" uses the autosave.
+
+## Platoons in the terrain (live 22 Dec, backup/before-platoons-terrain)
+- Looks only: tools/game_rules.js is untouched, so hexes, move distances, cover and hit chances are the same. Code: tools/ground_moves.js (inlined at `//@@GROUND_MOVES@@`).
+- Every vehicle drives its own route: joins the road in column, goes round houses, parked friends and wrecks (`planWay`, `planDrive`, `walkDrive`), then stops at the wood edge, in a street or on the verge (`standFor`). The place is `u.stand` (plain data on the unit, so the autosave keeps it).
+- Trees in the way fall and stay down (`crushTrees`; saved as `down`, undo stands them up again). Infantry lines walls, wood edges and ditches (`squadSpots`).
+- A vehicle behind a tree or a house gets a thin outline in its side's color (`tickOutlines`); map view only, never in the battle camera.
+- New solid things in a town: put houses in `lots`, other solid pieces in `STREET_SOLIDS` as `{x, z, r}`, and vehicles go round them.
+- Known: in tight streets a hull can touch a wall by up to 0.2 units (2.5 m on the map scale); hidden vehicles are found by a check every 10 frames.
+- Open ground (live 22 Dec, backup/before-open-ground): across fields a platoon spreads into a wedge where there is room (`WEDGE`, `roomBeside`), in column again on roads, bridges, at the border fence and between trees. It stops in a dip, behind a row of trees or a railway bank if the hex has one (`coverAt`, used by `standFor`), else in the plain wedge. The hull keeps the heading of the move, because the rules use it for side shots.
+- Not in this stage: settling in (tracks, dust, grass). Tests: project files test-tools/platoons/.
+
+## Towns (22 Dec)
+- Shapes: Neon's neon/town.js (15 kinds; test page neon/town_lab.html) and neon/town_props.js (21 street and garden pieces). tools/world_town.js decides what stands where: kind by size, distance from the town center, size of the town and side of the border (north of it = East German look). One town hall, school, station (needs a railway), fire station and inn per town.
+- Three layers: shells for every house (about 37 triangles each, as many as before), gutters and sills for the 20 houses nearest the camera (one mesh), gardens and street pieces per 24-unit cell, built one at a time when the camera first comes within 46 units.
+- Footprints that ran into each other are cut back at load in the village plan (tools/world_buildings.js); about 9 of 2,000 houses per map are dropped. `lot.area`, `mx`, `mz` keep the mapped size and place for the rules, so hexes and balance did not change.
+- Ground in towns: tools/visual/ground.glsl reads the distance to the nearest wall from the fourth channel of uGAO (bake.js): paving toward the street, lawn and beds behind, no crop rows.
+- Solid street pieces go in STREET_SOLIDS { x, z, r }; vehicles drive around them (tools/ground_moves.js).
+- Neon's colors are toned down in the building shader (GLSL_BUILDING in flushBuildings), because the game's picture is stronger in color than the test page.
+- Not certain: which kind of house stood on a lot in 1985 (chosen by rule), today's footprints, exact shelter and well shapes (UNSURE notes in Neon's files).
 
 ## Voices (22 Dec)
 - 22 voices, all words and voice descriptions in tools/voice/lines.py. The owner (22 Dec): generic lines for select, move, attack, hit, destroyed; nothing written for one mission. US units speak English, Leopards and East Germans German, Soviets Russian.

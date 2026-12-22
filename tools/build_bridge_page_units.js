@@ -24,7 +24,7 @@ const TERR = new Map();
   if (MAPJ.wall) for (const l of [MAPJ.border, MAPJ.wall]) along(l, (x, z) => mark(fenceHex, x, z));      // only where the fence is something you fight over
   for (const l of RUNWAY) along(l, (x, z) => mark(runHex, x, z));
   for (const f of MAPJ.fords) mark(fordHex, f.x, f.z);
-  for (const l of lots) { const k = at(l.x, l.z); townHex.set(k, (townHex.get(k) || 0) + (REAL ? (l.L * l.B) / 100 : 9)); }      // built-up when houses cover enough of the hex
+  for (const l of lots) { const k = at(l.mx, l.mz); townHex.set(k, (townHex.get(k) || 0) + (REAL ? l.area : 9)); }      // built-up when houses cover enough of the hex
   const ring = [[0, 0]]; for (let k = 0; k < 6; k++) ring.push([Math.cos(k * 1.0472) * 3.6, Math.sin(k * 1.0472) * 3.6]);
   for (const h of hexes) {
     const key = HXK(h.r, h.c), b = bridgeHex.get(key);
@@ -147,7 +147,6 @@ const V = (u) => vis.get(u.id);
 /* PLATOONS: every unit is 1-4 vehicles. v.mem = the running ones, each with its own place, so losses burn where they stopped.
    Standing: a loose wedge. Driving: one behind the other along the path, so they stay on roads and bridges. */
 const MEM_S = 0.62, MEM_GAP = 3.2;
-const YARD = { 1: [[0, 0]], 2: [[0, -1], [0, 1]], 3: [[1.5, 0], [-1.4, -1], [-1.4, 1]], 4: [[1.5, -1], [1.5, 1], [-1.5, -1], [-1.5, 1]] };      // closed up, for a yard between houses
 const FORM = { 1: [[0, 0]], 2: [[1.0, -2.1], [-1.0, 2.1]], 3: [[2.0, 0], [-1.3, -2.9], [-1.3, 2.9]], 4: [[2.3, -1.4], [0.9, 1.6], [-1.3, -3.5], [-2.4, 3.6]] };
 /* one vehicle of a platoon: number i of its hull and turret, not yet placed */
 function makeMem(u, i) {
@@ -170,23 +169,14 @@ function makeVis(u) {
   const v = { u, group, body, mem, hasTurret: !!(mem[0] && mem[0].turret), berm, sp, cv, tex, key: '', x: c.x, z: c.z, yaw: u.face, fYaw: u.face, tYaw: 0, tYawGoal: 0, path: null, wreck: false, shake: 0, air: !!u.ty.air, fly: standY(c.x, c.z) + 4.4, tilt: 0, bank: 0 };
   vis.set(u.id, v); return v;
 }
-/* where vehicle i of n stands when the platoon has stopped, as an offset from the middle of the hex */
-function slotAt(v, i, n) {
-  const t = terrAt(v.u.r, v.u.c);
-  if (t && t.dir !== undefined) { const rows = Math.ceil(n / 2), sg = Math.cos(v.fYaw - t.dir) < 0 ? -1 : 1, q = ((rows - 1) / 2 - (i >> 1)) * 2.55 * sg, e = n > 1 ? (i % 2 - 0.5) * 1.1 : 0; return [Math.cos(t.dir) * q - Math.sin(t.dir) * e, Math.sin(t.dir) * q + Math.cos(t.dir) * e]; }      // on the autobahn bridge: two abreast
-  if (t && (t.kind === 'bridge' || t.kind === 'river')) return [0, ((n - 1) / 2 - i) * 3.1 * (Math.sin(v.fYaw) < 0 ? -1 : 1)];      // on the bridge: nose to tail
-  const m = v.mem[i], f = t && t.yard ? YARD[n][i] : FORM[n][i], c = Math.cos(v.fYaw), s = Math.sin(v.fYaw);
-  if (t && t.yard) return [f[0] * c - f[1] * s, f[0] * s + f[1] * c];
-  let x = f[0] * c - f[1] * s + m.jx, z = f[0] * s + f[1] * c + m.jz;
-  for (let k = 0; k < 4 && (nearLot(v.x + x, v.z + z, 0.35) || riverDist(v.x + x, v.z + z) < 2.6); k++) { x *= 0.7; z *= 0.7; }              // not inside a house, not in the river
-  return [x, z];
+/* on a bridge or swimming: fixed places in the direction of the deck */
+function deckSlot(v, t, i, n) {
+  if (t.dir !== undefined) { const rows = Math.ceil(n / 2), sg = Math.cos(v.fYaw - t.dir) < 0 ? -1 : 1, q = ((rows - 1) / 2 - (i >> 1)) * 2.55 * sg, e = n > 1 ? (i % 2 - 0.5) * 1.1 : 0; return [Math.cos(t.dir) * q - Math.sin(t.dir) * e, Math.sin(t.dir) * q + Math.cos(t.dir) * e]; }      // on the autobahn bridge: two abreast
+  return [0, ((n - 1) / 2 - i) * 3.1 * (Math.sin(v.fYaw) < 0 ? -1 : 1)];      // on the bridge: nose to tail
 }
-function pathAt(P, d) {                       // point and direction d units along the drive (negative = still behind the start)
-  const pts = P.pts; let k = 0;
-  if (d <= 0) { const a = pts[0], b = pts[1] || a, L = Math.hypot(b.x - a.x, b.z - a.z) || 1; return [a.x + (b.x - a.x) / L * d, a.z + (b.z - a.z) / L * d, Math.atan2(b.z - a.z, b.x - a.x)]; }
-  for (; k < pts.length - 1; k++) { const a = pts[k], b = pts[k + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || 1e-6; if (d <= L) return [a.x + (b.x - a.x) * d / L, a.z + (b.z - a.z) * d / L, Math.atan2(b.z - a.z, b.x - a.x)]; d -= L; }
-  const a = pts[Math.max(0, pts.length - 2)], b = pts[pts.length - 1]; return [b.x, b.z, Math.atan2(b.z - a.z, b.x - a.x)];
-}
+//@@GROUND_MOVES@@
+/* where vehicle i of n stands when the platoon has stopped, as an offset from the middle of the hex (places: tools/ground_moves.js) */
+function slotAt(v, i, n) { const t = terrAt(v.u.r, v.u.c); return !t ? FORM[n][i] : onStilts(t) ? deckSlot(v, t, i, n) : standOf(v, t, v.fYaw)[i]; }
 const turnTo = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 /* helicopters: v.fly = height above the sea they are at now; gameTick eases it over the ground and up when they pop up to shoot */
 function placeAir(v) {
@@ -207,26 +197,22 @@ function placeVis(v) {
   v.group.position.set(v.x, gy, v.z);
   for (let i = 0; i < n; i++) {
     const m = v.mem[i]; let ox, oz, yaw = v.yaw;
-    if (P) {
-      const [px, pz, py] = pathAt(P, P.gone - i * MEM_GAP), a = smooth(0, 7, P.gone), b = smooth(0, 8, P.total - P.gone), e = P.last ? 1 - b : 0;     // peel off into column, close up into formation at the end
-      const s1 = [px - v.x, pz - v.z], s0 = P.from[i] || s1, se = P.last ? slotAt(v, i, n) : s1;
-      ox = s0[0] + P.pts[0].x - v.x; oz = s0[1] + P.pts[0].z - v.z;
-      ox += (s1[0] - ox) * a; oz += (s1[1] - oz) * a; ox += (se[0] - ox) * e; oz += (se[1] - oz) * e;
-      yaw = turnTo(m.yaw, turnTo(py, v.fYaw, e * 0.4), 0.25);
-    } else { [ox, oz] = v.halt ? [m.ox, m.oz] : slotAt(v, i, n); if (t && t.dir !== undefined && !v.halt) yaw = Math.cos(v.yaw - t.dir) < 0 ? t.dir + Math.PI : t.dir; }
+    if (P || v.halt) { ox = m.ox; oz = m.oz; } else { [ox, oz] = slotAt(v, i, n); m.ox = ox; m.oz = oz; }      // under way: walkDrive has placed it
+    if (P || v.easing) yaw = m.yaw; else yaw = t && t.dir !== undefined ? (Math.cos(v.yaw - t.dir) < 0 ? t.dir + Math.PI : t.dir) : standYaw(v, m, i);
     m.ox = ox; m.oz = oz; m.yaw = yaw;
     const wx = v.x + ox, wz = v.z + oz, c = Math.cos(yaw) * 0.9, s = Math.sin(yaw) * 0.9;
     const h = swim ? gy : standY(wx, wz), pit = swim ? 0 : Math.atan2(standY(wx + c, wz + s) - standY(wx - c, wz - s), 1.8), rol = swim ? 0 : Math.atan2(standY(wx + s, wz - c) - standY(wx - s, wz + c), 1.8);
     m.g.position.set(ox - Math.cos(yaw) * m.kick * 0.35, h - gy - (dug ? 0.16 : 0), oz - Math.sin(yaw) * m.kick * 0.35);
     m.g.rotation.set(rol, -yaw, pit + m.kick * 0.07, 'YXZ');
   }
+  crushTrees(v, !P);
   v.berm.visible = dug && v.group.visible;
   if (dug) digBerms(v);
   if (v.u.ty.inf) {                                  // the infantry: out in front when the unit stands, mounted while it drives
     const pose = dug ? 'dug' : 'fire', key = v.u.side + pose;
     if (!SQUAD_CACHE.has(key)) SQUAD_CACHE.set(key, squadGeo(v.u.side, pose));
     if (!v.squad) { v.squad = new THREE.Mesh(SQUAD_CACHE.get(key).hull, UMV); v.squad.castShadow = true; v.squad.scale.setScalar(0.95); v.body.add(v.squad); }
-    { const c = SQUAD_CACHE.get(key); if (v.near) c.mkHi(); v.squadC = c; v.squad.geometry = v.near ? c.hi.hull : c.hull; } v.squad.rotation.y = -v.yaw;
+    { const own = !v.path && v.u.alive && v.group.visible && !swim && placeSquad(v, t, dug), c = own ? v.ownSquad : SQUAD_CACHE.get(key); if (v.near) c.mkHi(); v.squadC = c; v.squad.geometry = v.near ? c.hi.hull : c.hull; v.squad.rotation.y = -(own ? v.ownYaw : v.yaw); }
     v.squad.visible = v.u.alive && !v.path && !swim && !(t && t.kind === 'bridge');
   }
 }
@@ -243,15 +229,15 @@ function digBerms(v) {
 }
 /* one vehicle is knocked out: it leaves the platoon and burns where it stands */
 function loseVehicle(v, m, quiet) {
-  const i = v.mem.indexOf(m); if (i < 0) return; v.mem.splice(i, 1);
-  if (v.u.ty.foot) { v.halt = true; v.body.remove(m.g); return; }      // men on foot: nothing burns
+  const i = v.mem.indexOf(m); if (i < 0) return; v.mem.splice(i, 1); loseStand(v, i);
+  if (v.u.ty.foot) { v.body.remove(m.g); return; }      // men on foot: nothing burns
   if (v.air) {                                    // a helicopter spins down and burns where it hits the ground
     scene.attach(m.g); m.g.visible = true; m.rotor.userData.disc.visible = false;
     if (quiet) { m.g.position.y = standY(m.g.position.x, m.g.position.z) + 0.1; burnOut(v, m, true); }
     else crashes.push({ v, m, vy: 1.2, vx: Math.cos(v.yaw) * 2.2, vz: Math.sin(v.yaw) * 2.2, spin: Math.random() < 0.5 ? 5 : -5 });
     return;
   }
-  v.halt = true;                                  // the others hold their places until the platoon next drives
+  if (onStilts(terrAt(v.u.r, v.u.c))) v.halt = true;                                  // the others hold their places until the platoon next drives
   scene.attach(m.g); m.g.visible = true; burnOut(v, m, quiet);
 }
 const crashes = [];
@@ -893,34 +879,15 @@ async function doSmoke(u, h) {
   await wait(500);
   S.busy = false;
 }
-/* driving through a town: from yard to yard around the houses, along the streets where there are any (cheapest way over a small grid) */
-const STREETS = new Map();
-function streetWay(a, b) {
-  const key = [a.x, a.z, b.x, b.z].join(); if (STREETS.has(key)) return STREETS.get(key);
-  const st = 0.7, x0 = Math.min(a.x, b.x) - 5, z0 = Math.min(a.z, b.z) - 5, W = Math.ceil((Math.abs(a.x - b.x) + 10) / st) + 1, H = Math.ceil((Math.abs(a.z - b.z) + 10) / st) + 1, N = W * H;
-  const at = (p) => Math.round((p.z - z0) / st) * W + Math.round((p.x - x0) / st), s = at(a), e = at(b), cost = new Float32Array(N), best = new Float32Array(N).fill(1e9), prev = new Int32Array(N).fill(-1), done = new Uint8Array(N);
-  for (let k = 0; k < N; k++) { const x = x0 + (k % W) * st, z = z0 + Math.floor(k / W) * st; cost[k] = (riverDist(x, z) < 2 && deckAt(x, z) < -50) ? 60 : nearLot(x, z, 0.25) ? 30 : nearLot(x, z, 0.8) ? 3 : roadDistAt(x, z) < 0.5 ? 0.7 : 1; }
-  best[s] = 0; const open = [s];
-  while (open.length) {
-    let m = 0; for (let i = 1; i < open.length; i++) if (best[open[i]] < best[open[m]]) m = i;
-    const k = open[m]; open[m] = open[open.length - 1]; open.pop(); if (done[k]) continue; done[k] = 1; if (k === e) break;
-    const i = k % W, j = Math.floor(k / W);
-    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { if (!di && !dj || i + di < 0 || j + dj < 0 || i + di >= W || j + dj >= H) continue; const n = k + dj * W + di, d = best[k] + (cost[k] + cost[n]) / 2 * (di && dj ? 1.414 : 1); if (d < best[n]) { best[n] = d; prev[n] = k; open.push(n); } }
-  }
-  let way = []; for (let k = e; k >= 0; k = prev[k]) way.unshift({ x: x0 + (k % W) * st, z: z0 + Math.floor(k / W) * st });
-  way[0] = a; way[way.length - 1] = b;
-  for (let r = 0; r < 3; r++) way = way.map((p, i) => (i && i < way.length - 1 ? { x: (way[i - 1].x + 2 * p.x + way[i + 1].x) / 4, z: (way[i - 1].z + 2 * p.z + way[i + 1].z) / 4 } : p));      // round the corners
-  way = way.filter((p, i) => i === way.length - 1 || i % 2 === 0); STREETS.set(key, way); return way;
-}
-function animateMove(u, path, last = true) {
+function animateMove(u, path, last = true) {      // on the ground: tools/ground_moves.js. Helicopters fly straight.
   return new Promise((done) => {
-    const v = V(u), pts = (v.air && path.length > 2 ? [path[0], path[path.length - 1]] : path).map((p) => spotOf(p.r, p.c)); v.tYawGoal = 0;
-    if (!v.air && MAPJ.yards) for (let i = path.length - 1; i > 0; i--) { const a = terrAt(path[i - 1].r, path[i - 1].c), b = terrAt(path[i].r, path[i].c); if (a && b && (a.yard || b.yard)) pts.splice(i, 0, ...streetWay(pts[i - 1], pts[i]).slice(1, -1)); }
-     v.halt = false; v.turn = null;
+    const v = V(u); v.tYawGoal = 0; v.turn = null;
+    if (!v.air) { v.fYaw = u.face; const P = path.length > 1 ? planDrive(v, path, last) : null; if (!P) { if (last) { v.halt = false; } done(); return; } v.halt = false; v.path = { ...P, done }; SND.drive(v); return; }
+    const pts = (path.length > 2 ? [path[0], path[path.length - 1]] : path).map((p) => spotOf(p.r, p.c)); v.halt = false;
     let total = 0; for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
     if (pts.length < 2 || total < 0.01) { done(); return; }
     v.fYaw = Math.atan2(pts[pts.length - 1].z - pts[pts.length - 2].z, pts[pts.length - 1].x - pts[pts.length - 2].x);
-    v.path = { pts, i: 0, seg: 0, gone: 0, total, last, from: v.mem.map((m) => [m.ox, m.oz]), done };
+    v.path = { pts, i: 0, seg: 0, gone: 0, total, last, done };
     SND.drive(v);
   });
 }
@@ -929,7 +896,7 @@ function doUndo() {
   const s = S.undo; if (!s || S.busy || S.phase !== 'player') return;
   const u = s.u; if (u.fired) { S.undo = null; hud(); return; }
   Object.assign(u, s.snap);
-  const v = V(u); v.x = s.x; v.z = s.z; v.yaw = s.yaw; v.fYaw = s.fYaw; v.halt = false; placeVis(v); refreshBadge(v);
+  const v = V(u); v.x = s.x; v.z = s.z; v.yaw = s.yaw; v.fYaw = s.fYaw; v.halt = v.easing = false; unfell(v); placeVis(v); refreshBadge(v);
   S.undo = null; refreshFog(); select(u); saveBattle();
 }
 
@@ -981,7 +948,7 @@ addEventListener('pointerup', (e) => {
 async function playerMove(u, h, path) {
   S.busy = true; S.target = null; setHighlights([]); hud();
   const v = V(u), before = new Set([...seenUS].map((e) => e.id));
-  const snap = { u, x: v.x, z: v.z, yaw: v.yaw, snap: { r: u.r, c: u.c, moved: u.moved, dug: u.dug, done: u.done, face: u.face } , fYaw: v.fYaw };
+  const snap = { u, x: v.x, z: v.z, yaw: v.yaw, snap: { r: u.r, c: u.c, moved: u.moved, dug: u.dug, done: u.done, face: u.face, stand: u.stand }, fYaw: v.fYaw }; v.felled = [];
   const end = await drive(u, path, true); if (u.alive) placeVis(v); refreshBadge(v); refreshFog();   // moving leaves the foxholes behind (the owner, 21 Dec)
   const revealed = [...seenUS].some((e) => !before.has(e.id));
   const hitBy = v.overwatched || !u.alive; v.overwatched = 0;
@@ -1082,14 +1049,14 @@ async function sideStart(side) {
   for (const u of G.resupply || []) if (shown(u)) { const v = V(u); floatText(v.x, standY(v.x, v.z) + 4, v.z, '+2 ammo', 'miss'); refreshBadge(v); }
   for (const u of G.rallied || []) if (shown(u)) { const v = V(u); floatText(v.x, standY(v.x, v.z) + 5.5, v.z, 'Rallied', 'amb'); refreshBadge(v); }
   for (const fb of R.fallBacks(side)) {
-    const u = fb.u, v = V(u);
-    if (shown(u)) {
+    const u = fb.u, v = V(u), show = shown(u); R.applyFallBack(fb);      // first the rules, so the drive knows where the platoon ends up
+    if (show) {
       if (side === 'US') SND.radio('fallback', u);
       if (side === 'US') banner(`${u.call || u.ty.short} falls back`, 'Rest it near the HQ', 1600);
       v.forceShow = true; glideTo(v.x, v.z); floatText(v.x, standY(v.x, v.z) + 4, v.z, 'Falling back', 'hit');
       await animateMove(u, fb.path); v.forceShow = false;
     } else { const e = spotOf(fb.r, fb.c); v.x = e.x; v.z = e.z; v.halt = false; }
-    R.applyFallBack(fb); placeVis(v); refreshBadge(v); refreshFog();
+    placeVis(v); refreshBadge(v); refreshFog();
   }
   for (const v of vis.values()) refreshBadge(v);
 }
@@ -1202,24 +1169,29 @@ function tickAir(v, dt) {
 /* called every frame from the main loop */
 let vehT = 0;
 function gameTick(dt) {
+  townTick();
   if (++vehT % 5 === 0) { if (VEH.queue.length) VEH.tick(); else if (vehT % 300 === 0 && G) { if (G.strikes.US.length) VEH.model('a10', 'US'); if (G.strikes.SU.length) VEH.model('su25', 'SU'); } }      // close-up models are made one by one after the first picture, so loading is short
   camera.updateMatrixWorld();                  // so labels use this frame's camera, not last frame's
   for (const v of vis.values()) {
     const P = v.path;
     if (P) {
-      const speed = (v.air ? 34 : v.u.ty.foot ? 9 : v.u.ty.fast ? 30 : 22) * spd();
-      let step = speed * dt;
-      while (step > 0 && P.i < P.pts.length - 1) {
-        const a = P.pts[P.i], b = P.pts[P.i + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || 1e-6, left = L - P.seg;
-        const want = Math.atan2(b.z - a.z, b.x - a.x);
-        let dy = want - v.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); v.yaw += dy * Math.min(1, dt * 9 * spd());
-        if (step >= left) { step -= left; P.gone += left; P.i++; P.seg = 0; } else { P.seg += step; P.gone += step; step = 0; }
+      const speed = (v.air ? 34 : v.u.ty.foot ? 9 : v.u.ty.fast ? 30 : 22) * (P.town ? 0.72 : 1) * spd(); let there = false;
+      if (!v.air) there = walkDrive(v, P, speed * dt, dt);
+      else {
+        let step = speed * dt;
+        while (step > 0 && P.i < P.pts.length - 1) {
+          const a = P.pts[P.i], b = P.pts[P.i + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || 1e-6, left = L - P.seg;
+          const want = Math.atan2(b.z - a.z, b.x - a.x);
+          let dy = want - v.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); v.yaw += dy * Math.min(1, dt * 9 * spd());
+          if (step >= left) { step -= left; P.gone += left; P.i++; P.seg = 0; } else { P.seg += step; P.gone += step; step = 0; }
+        }
+        if (P.i >= P.pts.length - 1) { const e = P.pts[P.pts.length - 1]; v.x = e.x; v.z = e.z; }
+        else { const a = P.pts[P.i], b = P.pts[P.i + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, k = P.seg / L; v.x = a.x + (b.x - a.x) * k; v.z = a.z + (b.z - a.z) * k; }
+        there = P.i >= P.pts.length - 1;
       }
-      if (P.i >= P.pts.length - 1) { const e = P.pts[P.pts.length - 1]; v.x = e.x; v.z = e.z; }
-      else { const a = P.pts[P.i], b = P.pts[P.i + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, k = P.seg / L; v.x = a.x + (b.x - a.x) * k; v.z = a.z + (b.z - a.z) * k; }
       if (Math.random() < dt * 12 * Math.min(2, spd()) && v.group.visible && !v.air && !v.u.ty.foot) NFX.dust((() => { const m = v.mem[Math.floor(Math.random() * v.mem.length)] || { ox: 0, oz: 0, yaw: v.yaw }, x = v.x + m.ox - Math.cos(m.yaw) * 1.3, z = v.z + m.oz - Math.sin(m.yaw) * 1.3; return { x, y: standY(x, z) + 0.3, z }; })(), { x: Math.cos(v.yaw), y: 0, z: Math.sin(v.yaw) }, roadDistAt(v.x, v.z) < 0.5);
       if (FENCES.length && !v.air && v.group.visible) for (const m of v.mem) { const x = v.x + m.ox, z = v.z + m.oz; if (nBord.dist(x, z) < 0.9 && breachFence(x, z)) for (let k = 0; k < 4; k++) NFX.dust({ x: x + (Math.random() - 0.5) * 1.6, y: height(x, z) + 0.3, z: z + (Math.random() - 0.5) * 1.6 }, { x: 0, y: 0, z: 1 }); }
-      if (P.i >= P.pts.length - 1) { v.path = null; if (!P.last) v.halt = true; placeVis(v); P.done(); }
+      if (there) { v.path = null; if (!P.last) v.halt = true; placeVis(v); P.done(); }
       else placeVis(v);
       if (camGoal && v.forceShow) camGoal = { x: v.x, z: v.z };
     }
@@ -1227,11 +1199,12 @@ function gameTick(dt) {
     // turret slews toward its goal; shake on firing or being hit; suppressed units smoke a little and jitter
     if (!P && !S.busy && !v.wreck && v.turn == null) {        // a standing platoon turns in place to face the threat
       const d = Math.atan2(Math.sin(v.u.face - v.yaw), Math.cos(v.u.face - v.yaw));
-      if (Math.abs(d) > 0.02) { v.yaw += d * Math.min(1, dt * 2.5 * Math.min(2, spd())); if (S.phase !== 'player') v.tYawGoal = 0; if (v.group.visible) placeVis(v); }
+      if (Math.abs(d) > 0.02) { v.yaw += d * Math.min(1, dt * 2.5 * Math.min(2, spd())); v.easing = !v.air; if (S.phase !== 'player') v.tYawGoal = 0; if (v.group.visible) placeVis(v); }
     }
+    easeStand(v, dt);
     let kick = false; for (const m of v.mem) if (m.kick > 0) { m.kick = Math.max(0, m.kick - dt * 3.2); kick = true; }
     if (kick && !P) placeVis(v);
-    if (v.hasTurret && !v.wreck) { const d = Math.atan2(Math.sin(v.tYawGoal - v.tYaw), Math.cos(v.tYawGoal - v.tYaw)); v.tYaw += d * Math.min(1, dt * 6 * Math.min(2, spd())); for (const m of v.mem) if (m.turret) m.turret.rotation.y = -v.tYaw; }
+    if (v.hasTurret && !v.wreck) { const d = Math.atan2(Math.sin(v.tYawGoal - v.tYaw), Math.cos(v.tYawGoal - v.tYaw)); v.tYaw += d * Math.min(1, dt * 6 * Math.min(2, spd())); for (const m of v.mem) if (m.turret) { m.tOff = v.air ? 0 : turnTo(m.tOff || 0, P ? 0 : m.yaw - v.yaw, Math.min(1, dt * 5 * Math.min(2, spd()))); m.turret.rotation.y = m.tOff - v.tYaw; } }      // hulls stand at different angles, the guns point the same way
     if (v.shake > 0) { v.shake = Math.max(0, v.shake - dt); v.body.position.x = (Math.random() - 0.5) * v.shake * 0.5; v.body.position.z = (Math.random() - 0.5) * v.shake * 0.5; }
     else if (v.u.alive && R.morState(v.u) !== 'steady' && v.group.visible) {
       v.body.position.x = Math.sin(U.uTime.value * 23 + v.u.id) * 0.03;
@@ -1243,7 +1216,7 @@ function gameTick(dt) {
     cam.tx += (camGoal.x - cam.tx) * k; cam.tz += (camGoal.z - cam.tz) * k;
     if (Math.hypot(camGoal.x - cam.tx, camGoal.z - cam.tz) < 0.5) camGoal = null;
   }
-  tickFx(dt); tickWrecks(); tickCrashes(dt); tickJet(dt); SND.tick(dt);
+  tickFalling(dt); tickOutlines(); tickFx(dt); tickWrecks(); tickCrashes(dt); tickJet(dt); SND.tick(dt);
   tickObjTags();
   const bw = Math.max(1.5, Math.min(5, cam.dist * 0.034));
   for (const v of vis.values()) {

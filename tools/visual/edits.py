@@ -73,7 +73,7 @@ rep("const smoke = (() => {", GRASS + "\nconst smoke = (() => {")
 rep("  updateTreeLOD(now);\n  sky.position", "  updateTreeLOD(now); tickGrass();\n  sky.position")
 
 # ---------- 7. contact shadows from the depth buffer, and a soft background in close-ups ----------
-rep("const rtA = new THREE", """rtScene.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
+rep("const rtA = new THREE", """rtScene.stencilBuffer = true; rtScene.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedInt248Type); rtScene.depthTexture.format = THREE.DepthStencilFormat;      // the stencil is for the outlines (tools/ground_moves.js)
 const rtAO = new THREE.WebGLRenderTarget(1, 1, { type: THREE.UnsignedByteType, depthBuffer: false });
 const rtA = new THREE""")
 rep("const post = new THREE.ShaderMaterial({", """const aoMat = new THREE.ShaderMaterial({
@@ -140,7 +140,7 @@ rep("Math.abs(p.y) > 1.05 || S.look)", "Math.abs(p.y) > 1.05 || S.look || FXS.ci
 rep("  tickObjTags();\n  const bw", "  tickObjTags(); hlMesh.visible = !FXS.cine;\n  const bw")
 rep("const FADE_S = 0.7;", "const FADE_S = 0.3;")
 rep("      else placeVis(v);\n", "      else placeVis(v);\n      if (v.path && v.group.visible) trackMark(v);\n")
-rep("if (!P.last) v.halt = true; placeVis(v); P.done(); }", "if (!P.last) v.halt = true; placeVis(v); trackMark(v); v.trkLast = null; P.done(); }")
+rep("if (!P.last) v.halt = true; placeVis(v); P.done(); }", "if (!P.last) v.halt = true; placeVis(v); trackMark(v); trackEnd(v); P.done(); }")
 rep("const v = V(u); v.x = s.x; v.z = s.z; v.yaw = s.yaw;", "const v = V(u); trackUndo(v); v.x = s.x; v.z = s.z; v.yaw = s.yaw;")
 
 # ---------- 12. time of day and weather ----------

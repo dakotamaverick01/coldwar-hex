@@ -6,7 +6,7 @@ window.BOOT = (() => {
   /* Menus live on their own page (index.html): old links and a refresh in the middle of a battle end up there. */
   if (!(q.has('auto') || q.has('resume') || q.has('map') || q.get('camp') === 'fight' || (q.has('m') && !q.has('menu') && !q.has('pick') && !q.has('camp')))) {
     const to = q.has('camp') ? ['camp=1'] : q.has('pick') ? [`force=${q.get('m') || 1}`, `d=${q.get('d') || 'normal'}`] : []; if (q.has('fps')) to.push('fps=' + (q.get('fps') || 1));
-    location.replace('./' + (to.length ? '?' + to.join('&') : '')); return { js() {}, sync() {}, fail() {}, step: () => new Promise(() => {}), done() {}, on: true };
+    location.replace('./index.html' + (to.length ? '?' + to.join('&') : '')); return { js() {}, sync() {}, fail() {}, step: () => new Promise(() => {}), done() {}, on: true };
   }
   const last = (() => { try { return localStorage.getItem('af-battle-m'); } catch (e) { return null; } })();      // the battle you left: its map loads with the page
   const map = q.get('map') || MAPS[q.get('m') || last] || 'saale';

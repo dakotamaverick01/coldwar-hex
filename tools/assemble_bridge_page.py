@@ -12,7 +12,7 @@ looks_post = sl(991, 1146)
 import json as _j
 world = open('tools/build_bridge_page_world.js').read().replace('//@@MAP_OF@@', _j.dumps(_j.load(open('data/maps/index.json'))))      # which mission is fought on which map
 _bk = open('tools/world_buildings.js').read().split('//@@END_PLAN@@')
-scene = open('tools/build_bridge_page_scene.js').read().replace('//@@DETAIL_TREES@@', open('tools/world_trees_detail.js').read()).replace('//@@VILLAGE_PLAN@@', _bk[0]).replace('//@@BUILDINGS@@', _bk[1]).replace('//@@BRIDGES@@', open('tools/world_bridges.js').read())
+scene = open('tools/build_bridge_page_scene.js').read().replace('//@@DETAIL_TREES@@', open('tools/world_trees_detail.js').read()).replace('//@@VILLAGE_PLAN@@', _bk[0]).replace('//@@BUILDINGS@@', _bk[1].replace('//@@TOWN@@', open('tools/world_town.js').read())).replace('//@@BRIDGES@@', open('tools/world_bridges.js').read())
 cam = open('tools/build_bridge_page_cam.js').read()
 _hx = open('tools/hex.js').read().replace('export const ', 'const ').replace('export function ', 'function ')
 hexjs = 'const HX = (() => {\n' + _hx + '\nreturn { HEX_W, ROW_DZ, BOARD, hexCenter, hexKey, pointToHex, neighbors, hexDistance, onBoard, boardHexes, hexesWithin, hexRing, line };\n})();\nObject.assign(HX.BOARD, { hx: BOARD.hx, hz: BOARD.hz });      // small and big maps\n'
@@ -30,7 +30,7 @@ neon = ('const NEON_PROPS = ' + _neon('neon/props.js', ['buildPropGeo']) + ';\n'
         + 'const NEON_HUD_CSS = ' + _json.dumps(open('neon/hud.css').read()) + ';\n')
 neon += ('const NEON_CAMP_ART = ' + _neon('neon/campaign_art.js', ['platoonArt', 'rankBadge', 'medal', 'stamp']) + ';\n'
         + 'const NEON_CAMP_TEXT = ' + _neon('neon/campaign_text.js', ['LEADERS', 'RADIO', 'CITATIONS']) + ';\n')
-units = neon + open('tools/order_of_battle.js').read() + '\n' + open('tools/commander.js').read() + '\n' + open('tools/events.js').read() + '\n' + open('tools/game_rules.js').read() + '\n' + open('tools/save_battle.js').read() + '\n' + open('tools/campaign_rules.js').read() + '\n' + open('tools/sound.js').read() + '\n' + ''.join(open('tools/vehicles/' + f + '.js').read() for f in ('kit', 'nato', 'air', 'soviet', 'soldier')) + '\n' + open('tools/build_bridge_page_units.js').read().replace('//@@EVENTS@@', open('tools/event_show.js').read()).replace('//@@MENU@@', build_home.menu_part()).replace('//@@FORCE_SCREEN@@', open('tools/force_screen.js').read()).replace('//@@CAMPAIGN@@', open('tools/campaign_screens.js').read()).replace('//@@SAVE@@', open('tools/save_page.js').read())
+units = neon + open('tools/order_of_battle.js').read() + '\n' + open('tools/commander.js').read() + '\n' + open('tools/events.js').read() + '\n' + open('tools/game_rules.js').read() + '\n' + open('tools/save_battle.js').read() + '\n' + open('tools/campaign_rules.js').read() + '\n' + open('tools/sound.js').read() + '\n' + ''.join(open('tools/vehicles/' + f + '.js').read() for f in ('kit', 'nato', 'air', 'soviet', 'soldier')) + '\n' + open('tools/build_bridge_page_units.js').read().replace('//@@GROUND_MOVES@@', open('tools/ground_moves.js').read()).replace('//@@EVENTS@@', open('tools/event_show.js').read()).replace('//@@MENU@@', build_home.menu_part()).replace('//@@FORCE_SCREEN@@', open('tools/force_screen.js').read()).replace('//@@CAMPAIGN@@', open('tools/campaign_screens.js').read()).replace('//@@SAVE@@', open('tools/save_page.js').read())
 
 # ---- render section edits ----
 render = render.replace("new THREE.PerspectiveCamera(50, 1, 0.05, 420)", "new THREE.PerspectiveCamera(35, 1, 0.2, 1400)")
@@ -88,6 +88,7 @@ render = render.replace("gl_FragColor.rgb = applyFog(gl_FragColor.rgb, vWPos);",
 render = render.replace("        ${opt.tuft ? `{\n          #ifdef USE_INSTANCING\n            vec3 ipos", "        ${opt.flutter ? `transformed += vec3(sin(uTime*5.0 + position.x*45.0 + position.y*30.0), sin(uTime*6.1 + position.z*40.0)*0.5, cos(uTime*4.3 + position.z*45.0)) * 0.004 * max(transformed.y, 0.0);` : ''}\n        ${opt.tuft ? `{\n          #ifdef USE_INSTANCING\n            vec3 ipos", 1)
 # give every patched material a cache key from its options, so different patches never share a shader by accident
 render = render.replace("  };\n  return mat;\n}\nfunction patchDepth", "  };\n  mat.customProgramCacheKey = () => 'p' + JSON.stringify(opt);\n  return mat;\n}\nfunction patchDepth", 1)
+scene = 'const NEON_TOWN = ' + _neon('neon/town.js', ['buildShell', 'buildExtras', 'PAINT']).replace('c = mix(c, wc, inW * det2);', 'c = mix(c, wc, det2 * inW); totalEmissiveRadiance += vec3(3.2, 1.6, 0.5) * uDusk * inG * inW * (1.0 - mull) * (1.0 - shutClosed) * step(0.45, wSeed) * (1.0 - 0.5 * isEast);') + ';\nconst NEON_TOWN_PROPS = ' + _neon('neon/town_props.js', ['buildTownPropGeo']) + ';\n' + scene
 scene = 'const NEON_SCENE = ' + _neon('neon/scenery.js', ['buildStoneBridge', 'buildBorderStrip', 'buildRoadSign']) + ';\n' + scene
 out = head + noise + '\n' + render + '\n' + world + '\n' + helpers + '\n' + maketrees + '\n' + roof + '\n' + scene + '\n' + lp + '\n' + cam.replace('renderer.setAnimationLoop(frame);', hexjs + units + '\nrenderer.setAnimationLoop(frame);', 1)
 open('mission-bridge.html', 'w').write(out)

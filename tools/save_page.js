@@ -10,7 +10,7 @@ const r2 = (x) => Math.round(x * 100) / 100;
 function saveBattle() {
   if (!saving || !G || G.over || S.phase !== 'player') return;
   const sv = { m: G.mission.id, diff: G.diff, turn: G.turn, maxTurn: G.maxTurn, camp: campRun ? { at: campRun.at, n: campRun.done.length } : null, game: packBattle(R),
-    fallen: fallen.map((f) => ({ ...f, p: f.p.map(r2), q: f.q.map(r2) })), seen: [...everSeen], holes: FXS.holes.slice(-CRT.quads), fence: [...BREACH], cam: { tx: r2(cam.tx), tz: r2(cam.tz), dist: r2(cam.dist), yaw: r2(cam.yaw), pitchOff: r2(cam.pitchOff) } };
+    fallen: fallen.map((f) => ({ ...f, p: f.p.map(r2), q: f.q.map(r2) })), seen: [...everSeen], holes: FXS.holes.slice(-CRT.quads), fence: [...BREACH], down: TREE_LIST.filter((r) => r.down).map((r) => r.id), cam: { tx: r2(cam.tx), tz: r2(cam.tz), dist: r2(cam.dist), yaw: r2(cam.yaw), pitchOff: r2(cam.pitchOff) } };
   try { localStorage.setItem(SAVE_KEY[campRun ? 'camp' : 'single'], JSON.stringify(sv)); localStorage.setItem(LAST_M, sv.m); }
   catch (e) { if (!saveWarned) { saveWarned = true; banner('Not saved', 'Storage is full or blocked. A refresh ends this battle.', 4000); } }
 }
@@ -41,6 +41,7 @@ function restoreScene(sv) {                   // called by startGame once the un
     const u = G.units.find((x) => x.id === f.id); if (!u) continue;
     const m = makeMem(u, f.i); m.g.position.fromArray(f.p); m.g.rotation.set(f.q[0], f.q[1], f.q[2], 'YXZ'); scene.add(m.g); fallen.push(f); charMem(m); wrecks.push({ m, t: 0 });
   }
+  for (const id of sv.down || []) { const r = TREE_LIST[id]; if (r) fellTree(r, hash2(id, 1) * 6.28, r.x, r.z, true); }
   for (const h of sv.holes) crater(...h);
   for (const k of sv.fence) breachFence(...k.split(',').map(Number));
   if (G.sky !== (G.mission.sky || 'clear')) skyTo(G.sky, 0);
