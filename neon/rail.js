@@ -122,12 +122,12 @@ function makeBuilder(THREE) {
     }
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
-      quad(p0[i], p1[i], p1[j], p0[j], hex);
+      quad(p0[i], p0[j], p1[j], p1[i], hex);
     }
     if (capEnds) {
       for (let i = 1; i < n - 1; i++) {
-        tri(p0[0], p0[i], p0[i + 1], hex);
-        tri(p1[0], p1[i + 1], p1[i], hex);
+        tri(p0[0], p0[i + 1], p0[i], hex);
+        tri(p1[0], p1[i], p1[i + 1], hex);
       }
     }
   }

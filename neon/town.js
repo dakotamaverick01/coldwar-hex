@@ -1285,6 +1285,7 @@ function dmg1RoofHole(K, L, B, H, pitchDeg, ov, rCol, gMat, gCol, tim, gFlags, r
 // Level-2 burnt-out hollow wall with thickness, inside face, uneven broken top, and real see-through black window holes
 // Budget: ~26–36 tris per long wall (with 2–3 open windows), ~18–22 tris per end wall
 function ruinWall(K, ax, az, bx, bz, y0, H, matOut, colOut, tim, sb, r, seedK, withWindows, standTall) {
+  const wf = (withWindows === 2 ? F.WIN | F.TALL : withWindows ? F.WIN : 0) | 256;      // burnt-out windows are painted where the intact house had them
   const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz) || 1;
   // Inward normal (to the left of a->b when viewed from +y, i.e., pointing inside the room)
   const inX = dz / len * 0.32, inZ = -dx / len * 0.32;
@@ -1299,57 +1300,12 @@ function ruinWall(K, ax, az, bx, bz, y0, H, matOut, colOut, tim, sb, r, seedK, w
   };
   const h0 = hAt(0), h1 = hAt(1), h2 = hAt(2), h3 = hAt(3);
 
-  if (withWindows && len >= 5.0 && H >= 3.2) {
-    // 2 or 3 real see-through window holes at ground/main storey (capped at 3 to guarantee <= 260 tris at 60m)
-    const nWin = len >= 14 ? 3 : 2;
-    const winW = clamp(len / (nWin * 3.1), 0.9, 1.5);
-    const wy0 = sb + 0.85, wy1 = Math.min(H - 0.6, wy0 + 1.35);
-    const minTop = Math.min(h0, h1, h2, h3);
-    const canCut = minTop > wy1 + 0.25;
-
-    if (canCut) {
-      // Lower solid strip (y0 .. wy0): outer + inner (4 tris)
-      K.quad([ax, y0, az], [bx, y0, bz], [bx, wy0, bz], [ax, wy0, az], [0, y0], [len, y0], [len, wy0], [0, wy0], colOut, [matOut, len, 0, sb], tim);
-      K.quad([bx + inX, y0, bz + inZ], [ax + inX, y0, az + inZ], [ax + inX, wy0, az + inZ], [bx + inX, wy0, bz + inZ], [0, y0], [len, y0], [len, wy0], [0, wy0], inCol, [M.BROKEN_BRICK, len, 0, sb], tim);
-
-      // Piers between the open window holes (nWin + 1 piers, each outer + inner = 4 tris)
-      const sp = len / (nWin + 1);
-      const intervals = [];
-      let cur = 0;
-      for (let i = 0; i < nWin; i++) {
-        const wc = sp * (i + 1);
-        const wa = clamp(wc - winW / 2, cur + 0.35, len - 0.8);
-        const wb = clamp(wc + winW / 2, wa + 0.5, len - 0.35);
-        intervals.push([cur, wa]);
-        cur = wb;
-      }
-      intervals.push([cur, len]);
-      for (const [u0, u1] of intervals) {
-        if (u1 - u0 < 0.15) continue;
-        const p0 = pt(u0 / len), p1 = pt(u1 / len);
-        K.quad([p0[0], wy0, p0[1]], [p1[0], wy0, p1[1]], [p1[0], wy1, p1[1]], [p0[0], wy1, p0[1]], [u0, wy0], [u1, wy0], [u1, wy1], [u0, wy1], colOut, [matOut, len, 0, sb], tim);
-        K.quad([p1[0] + inX, wy0, p1[1] + inZ], [p0[0] + inX, wy0, p0[1] + inZ], [p0[0] + inX, wy1, p0[1] + inZ], [p1[0] + inX, wy1, p1[1] + inZ], [u0, wy0], [u1, wy0], [u1, wy1], [u0, wy1], inCol, [M.BROKEN_BRICK, len, 0, sb], tim);
-      }
-
-      // Upper uneven broken wall strip (wy1 .. h0/h1/h2/h3): 3 segments outer + inner + top cap (18 tris)
-      const ts = [0, 0.33, 0.67, 1], hs = [h0, h1, h2, h3];
-      for (let i = 0; i < 3; i++) {
-        const p0 = pt(ts[i]), p1 = pt(ts[i + 1]), ya = hs[i], yb = hs[i + 1];
-        const u0 = ts[i] * len, u1 = ts[i + 1] * len;
-        K.quad([p0[0], wy1, p0[1]], [p1[0], wy1, p1[1]], [p1[0], yb, p1[1]], [p0[0], ya, p0[1]], [u0, wy1], [u1, wy1], [u1, yb], [u0, ya], colOut, [matOut, len, 0, sb], tim);
-        K.quad([p1[0] + inX, wy1, p1[1] + inZ], [p0[0] + inX, wy1, p0[1] + inZ], [p0[0] + inX, ya, p0[1] + inZ], [p1[0] + inX, yb, p1[1] + inZ], [u0, wy1], [u1, wy1], [u1, ya], [u0, yb], inCol, [M.BROKEN_BRICK, len, 0, sb], tim);
-        K.quad([p0[0], ya, p0[1]], [p1[0], yb, p1[1]], [p1[0] + inX, yb, p1[1] + inZ], [p0[0] + inX, ya, p0[1] + inZ], [0, 0], [u1 - u0, 0], [u1 - u0, 0.32], [0, 0.32], capCol, [M.BROKEN_BRICK, u1 - u0, 0, 0], tim);
-      }
-      return { h0, h1, h2, h3 };
-    }
-  }
-
   // Fallback / end wall: 3 jagged segments, outer + inner + top cap (18 tris)
   const ts = [0, 0.33, 0.67, 1], hs = [h0, h1, h2, h3];
   for (let i = 0; i < 3; i++) {
     const p0 = pt(ts[i]), p1 = pt(ts[i + 1]), ya = hs[i], yb = hs[i + 1];
     const u0 = ts[i] * len, u1 = ts[i + 1] * len;
-    K.quad([p0[0], y0, p0[1]], [p1[0], y0, p1[1]], [p1[0], yb, p1[1]], [p0[0], ya, p0[1]], [u0, y0], [u1, y0], [u1, yb], [u0, ya], colOut, [matOut, len, 0, sb], tim);
+    K.quad([p0[0], y0, p0[1]], [p1[0], y0, p1[1]], [p1[0], yb, p1[1]], [p0[0], ya, p0[1]], [u0, y0], [u1, y0], [u1, yb], [u0, ya], colOut, [matOut, len, wf, sb], tim);
     K.quad([p1[0] + inX, y0, p1[1] + inZ], [p0[0] + inX, y0, p0[1] + inZ], [p0[0] + inX, ya, p0[1] + inZ], [p1[0] + inX, yb, p1[1] + inZ], [u0, y0], [u1, y0], [u1, ya], [u0, yb], inCol, [M.BROKEN_BRICK, len, 0, sb], tim);
     K.quad([p0[0], ya, p0[1]], [p1[0], yb, p1[1]], [p1[0] + inX, yb, p1[1] + inZ], [p0[0] + inX, ya, p0[1] + inZ], [0, 0], [u1 - u0, 0], [u1 - u0, 0.32], [0, 0.32], capCol, [M.BROKEN_BRICK, u1 - u0, 0, 0], tim);
   }
@@ -1366,16 +1322,16 @@ function ruinBox(K, L, B, H, sb, matOut, colOut, tim, r, opts = {}) {
   const charCol = K.lin(0x211b17), rubCol = K.lin(0x52463e);
 
   // 4 thick walls with inside faces and open black window holes on long sides
-  const wf = ruinWall(K, x0, z1, x1, z1, -2, H, matOut, colOut, tim, sb, r, 81, opts.win !== false, r(85) < 0.45);
-  const wb = ruinWall(K, x1, z0, x0, z0, -2, H, matOut, colOut, tim, sb, r, 86, opts.win !== false, r(90) < 0.45);
-  const wr = ruinWall(K, x1, z1, x1, z0, -2, H, matOut, colOut, tim, sb, r, 91, false, tallSide === 'right');
-  const wl = ruinWall(K, x0, z0, x0, z1, -2, H, matOut, colOut, tim, sb, r, 95, false, tallSide === 'left');
+  const wf = ruinWall(K, x0, z1, x1, z1, -2, H, matOut, colOut, tim, sb, r, 81, opts.win ?? true, r(85) < 0.45);
+  const wb = ruinWall(K, x1, z0, x0, z0, -2, H, matOut, colOut, tim, sb, r, 86, opts.win ?? true, r(90) < 0.45);
+  const wr = ruinWall(K, x1, z1, x1, z0, -2, H, matOut, colOut, tim, sb, r, 91, opts.win ?? true, tallSide === 'right');
+  const wl = ruinWall(K, x0, z0, x0, z1, -2, H, matOut, colOut, tim, sb, r, 95, opts.win ?? true, tallSide === 'left');
 
   // Standing broken gable on one end (~60% of ruins, 2 tris outer+inner)
   if (opts.gable !== false && r(99) < 0.65) {
     const gx = tallSide === 'right' ? x1 : x0;
-    const gH = tallSide === 'right' ? Math.max(wr.h1, wr.h2) : Math.max(wl.h1, wl.h2);
-    const peak = gH + clamp(B * 0.34, 1.4, 3.8);
+    const gw = tallSide === 'right' ? wr : wl, gH = Math.min(gw.h0, gw.h1, gw.h2, gw.h3) + 0.2;
+    const peak = Math.max(gw.h1, gw.h2) + clamp(B * 0.34, 1.4, 3.8);
     const inS = tallSide === 'right' ? -0.32 : 0.32;
     if (tallSide === 'right') {
       K.tri([gx, gH - 0.3, z1 - 0.15], [gx, gH - 0.3, z0 + 0.15], [gx, peak, oz], [0, gH], [B, gH], [B / 2, peak], colOut, [matOut, B, 0, sb], tim);
@@ -1473,7 +1429,7 @@ export function buildDamaged(K, o, level) {
       charredBeam(K, [rx0, towerH - 0.3, rz0], [tx + Math.cos(a) * tw * 0.12, towerH + stubH, Math.sin(a) * tw * 0.12], 0.13, charCol, P.tim);
     }
     // Open ruined nave with inside faces, window holes, fallen charred trusses, rubble
-    ruinBox(K, naveL, B, naveH, 0.7, M.SOOT_WALL, cWall, P.tim, r, { ox: naveCx, oz: 0, chimney: false, gable: true });
+    ruinBox(K, naveL, B, naveH, 0.7, M.SOOT_WALL, cWall, P.tim, r, { ox: naveCx, oz: 0, chimney: false, gable: true, win: 2 });
     // Broken roofless apse walls (6 tris)
     const ax0 = naveCx + naveL / 2, ax1 = ax0 + apseD, aw = B * 0.36, aw2 = aw * 0.55, aH = naveH * 0.55;
     K.quad([ax0, -2, aw], [ax1, -2, aw2], [ax1, aH * 0.8, aw2], [ax0, aH, aw], [0, -2], [apseD, -2], [apseD, aH], [0, aH], cWall, [M.SOOT_WALL, apseD, 0, 0.7], P.tim);
@@ -2082,73 +2038,56 @@ export const PAINT = /* glsl */`
     // 28: Solid weathered trim, gutters, metal, stone sills, inn sign, factory glazing
     c *= 0.92 + 0.12 * nz;
   } else if (t > 31.5 && t < 32.5) {
-    // 32: Damaged plaster wall: blown-out black windows (glass gone), soot plumes above windows, broken plaster over brick
-    if (yy < 0.0) {
-      float pr = floor((w.y + 4.0) / 0.32), pb = w.x / 0.58 + 0.5 * mod(pr, 2.0);
-      c = vec3(0.18, 0.17, 0.15) * (0.8 + 0.32 * lt_hash(vec2(floor(pb), pr)));
-    } else {
-      c *= (0.82 + 0.14 * nz) * (0.88 + 0.14 * nCoarse);
-      // Exposed brick patches where plaster spalled off
-      float spall = smoothstep(0.56, 0.72, nPatch);
-      float rowB = floor((w.y + 4.0) / 0.09), bxB = w.x / 0.25 + 0.5 * mod(rowB, 2.0);
-      vec3 brkC = vec3(0.24, 0.12, 0.09) * (0.78 + 0.34 * lt_hash(vec2(floor(bxB), rowB)));
-      c = mix(c, brkC, spall * 0.85 * det2);
-      // General smoke & soot wash near top and streaks
-      c *= 1.0 - 0.32 * smoothstep(0.45, 0.88, nStreak);
+    // 32: Damaged plaster wall: windows burnt out where the intact house had them, soot above, small spalled spots down to the brick
+    float soot = 0.0;
+    float hole = smoothstep(0.70, 0.76, nPatch * 0.62 + nz * 0.42);
+    if (yy < 0.0) c = vec3(0.17, 0.16, 0.145) * (0.8 + 0.3 * nz);
+    else {
+      c = mix(vec3(dot(c, vec3(0.33))), c, 0.7) * (0.74 + 0.16 * nz) * (1.0 - 0.30 * smoothstep(0.35, 0.9, nCoarse));
+      vec3 brkC = vec3(0.17, 0.095, 0.07) * (0.8 + 0.3 * lt_hash(floor(vec2(w.x / 0.25, w.y / 0.09))));
+      c = mix(c, brkC, hole * 0.8 * det2);
+      c *= 1.0 - bHas(fl, 256.0) * (0.22 + 0.2 * nCoarse);      // burnt out: the whole wall is smoked
       if (bHas(fl, 1.0) + bHas(fl, 4.0) + bHas(fl, 8.0) > 0.5) {
-        float sh = mix(2.72, 3.02, bHas(fl, 128.0));
-        float sp = mix(2.6, 3.0, bHas(fl, 128.0));
-        float nW = max(1.0, floor((len - 1.2) / sp) + 1.0);
-        float off = (len - (nW - 1.0) * sp) * 0.5;
-        float wi = clamp(floor((w.x - off) / sp + 0.5), 0.0, nW - 1.0);
-        float dx = abs(w.x - (off + wi * sp));
-        float st = floor(yy / sh), v = yy - st * sh;
-        float hw = 0.48, wy0 = 0.84, wy1 = mix(2.04, 2.24, bHas(fl, 128.0));
+        float big = bHas(fl, 128.0), sh = mix(2.72, 3.02, big), sp = mix(2.6, 3.0, big);
+        float nW = max(1.0, floor((len - 1.2) / sp) + 1.0), off = (len - (nW - 1.0) * sp) * 0.5;
+        float wi = clamp(floor((w.x - off) / sp + 0.5), 0.0, nW - 1.0), dx = abs(w.x - (off + wi * sp));
+        float st = floor(yy / sh), v = yy - st * sh, hw = 0.48, wy0 = 0.84, wy1 = mix(2.04, 2.24, big);
         float wSeed = lt_hash(vec2(wi * 11.3 + st * 23.1, floor(vWPos.x * 0.4) + 3.7));
-        // Rising soot plume above ~65% of windows
-        float plume = step(0.35, wSeed) * (1.0 - smoothstep(0.18, hw + 0.55, dx)) * smoothstep(wy1 - 0.1, wy1 + 0.2, v) * (1.0 - smoothstep(wy1 + 0.2, sh + 0.65, v));
-        c = mix(c, vec3(0.035, 0.033, 0.032), plume * (0.58 + 0.3 * nStreak));
-        // Blown-out hollow black window opening (glass gone)
+        float up = v - wy1 < -1.2 ? v + sh - wy1 : v - wy1, sd = up == v - wy1 ? wSeed : 1.0;      // smoke licks up the wall from each window that burnt
+        soot = step(0.3, sd) * (1.0 - smoothstep(0.1, 0.42 + 0.35 * clamp(up, 0.0, 1.0), dx)) * smoothstep(-0.1, 0.05, up) * (1.0 - smoothstep(0.35, 1.25, up)) * (0.6 + 0.4 * nStreak);
+        c = mix(c, vec3(0.03, 0.028, 0.027), soot * 0.85);
         float inW = (1.0 - smoothstep(hw - aa, hw + aa, dx)) * smoothstep(wy0 - aa, wy0 + aa, v) * (1.0 - smoothstep(wy1 - aa, wy1 + aa, v));
-        c = mix(c, vec3(0.015, 0.015, 0.016), inW * det2);
+        c = mix(c, vec3(0.012), inW * det2);
       }
     }
   } else if (t > 32.5 && t < 33.5) {
-    // 33: Damaged roof: missing tile/slate patches showing dark void + scorch marks
-    float rh = 0.28, tw = 0.26;
-    float row = floor(w.y / rh), rv = fract(w.y / rh);
-    float txs = w.x / tw + 0.5 * mod(row, 2.0), tu = fract(txs);
-    float tid = lt_hash(vec2(floor(txs), row));
-    c *= 0.80 + 0.28 * tid;
-    c *= mix(1.0, 0.70 + 0.30 * smoothstep(0.0, 0.55, rv), det);
-    c *= 1.0 - 0.26 * (1.0 - smoothstep(0.0, 0.08, min(tu, 1.0 - tu))) * det;
-    // Missing individual tiles & clusters exposing dark charred battens
-    float miss = step(0.76, tid * 0.55 + nPatch * 0.65);
-    c = mix(c, vec3(0.035, 0.030, 0.028), miss * 0.92 * det2);
-    // Scorch marks
-    c *= 1.0 - 0.55 * smoothstep(0.55, 0.85, nCoarse);
+    // 33: Damaged roof: whole areas with tiles shaken loose, the rest intact; scorched toward the holes
+    float rh = 0.28, tw = 0.26, row = floor(w.y / rh), rv = fract(w.y / rh);
+    float txs = w.x / tw + 0.5 * mod(row, 2.0), tu = fract(txs), tid = lt_hash(vec2(floor(txs), row));
+    c *= mix(1.0, 0.86 + 0.22 * tid, det2);
+    c *= mix(1.0, 0.72 + 0.28 * smoothstep(0.0, 0.55, rv), det);
+    c *= 1.0 - 0.22 * (1.0 - smoothstep(0.0, 0.08, min(tu, 1.0 - tu))) * det;
+    float loose = smoothstep(0.58, 0.80, nCoarse);
+    c = mix(c, vec3(0.045, 0.036, 0.03), mix(loose * 0.45, step(1.0 - loose * 0.62, tid) * 0.9, det2));
+    c *= 0.78 - 0.35 * smoothstep(0.50, 0.85, nPatch);
   } else if (t > 33.5 && t < 34.5) {
-    // 34: Charred wood / burnt beams and rafters
-    float grain = abs(fract(w.y * 5.0 + nz * 0.4) - 0.5) * 2.0;
-    c = mix(vec3(0.03, 0.026, 0.024), vec3(0.09, 0.075, 0.065), grain * 0.55 + nCoarse * 0.35);
-    c = mix(c, vec3(0.16, 0.15, 0.14), smoothstep(0.72, 0.92, nPatch) * 0.45);
+    // 34: Charred wood
+    c = mix(vec3(0.022, 0.019, 0.018), vec3(0.075, 0.065, 0.058), nz * 0.7);
   } else if (t > 34.5 && t < 35.5) {
-    // 35: Rubble heap (broken brick, grey plaster chunks, dark ash)
-    vec2 cell = floor(w * 2.8);
-    float rid = lt_hash(cell + floor(vWPos.xz * 2.0));
-    vec3 chunk = rid < 0.35 ? vec3(0.24, 0.13, 0.10) : rid < 0.72 ? vec3(0.28, 0.26, 0.23) : vec3(0.10, 0.095, 0.09);
-    c = mix(c * 0.45, chunk, 0.75) * (0.78 + 0.36 * nz);
-    c *= 0.80 + 0.28 * nCoarse;
+    // 35: Rubble: brick, plaster lumps and ash
+    float rid = lt_hash(floor(w * 2.8) + floor(vWPos.xz * 2.0));
+    vec3 chunk = rid < 0.30 ? vec3(0.15, 0.085, 0.065) : rid < 0.60 ? vec3(0.19, 0.175, 0.155) : vec3(0.07, 0.066, 0.062);
+    c = mix(vec3(0.115, 0.10, 0.088), chunk, 0.75 * det2) * (0.7 + 0.45 * nz) * (0.75 + 0.35 * nCoarse);
   } else if (t > 35.5 && t < 36.5) {
-    // 36: Broken plaster over exposed brick / scorched interior masonry
-    float row = floor((w.y + 4.0) / 0.09), bxs = w.x / 0.25 + 0.5 * mod(row, 2.0);
-    vec3 brk = vec3(0.22, 0.11, 0.085) * (0.78 + 0.34 * lt_hash(vec2(floor(bxs), row)));
-    c = mix(c * 0.65, brk, smoothstep(0.32, 0.68, nPatch) * 0.75);
-    c *= 0.68 + 0.32 * (1.0 - smoothstep(0.45, 0.85, nStreak));
+    // 36: Inside faces and broken edges: smoke-black at the top, a little bare brick lower down
+    vec3 brk = vec3(0.13, 0.078, 0.06) * (0.8 + 0.3 * lt_hash(floor(vec2(w.x / 0.25, w.y / 0.09))));
+    c = mix(vec3(0.052, 0.046, 0.042), brk, smoothstep(0.35, 0.95, nz * 0.5 + nPatch * 0.5) * 0.55 * (1.0 - smoothstep(1.0, 5.5, w.y)));
+    c *= 0.7 + 0.45 * nStreak;
   } else if (t > 36.5 && t < 37.5) {
     // 37: Soot-blackened stone / brick / plank wall (church, works, barn, chimney)
-    c *= (0.78 + 0.16 * nz) * (0.82 + 0.18 * nCoarse);
-    c *= 1.0 - 0.52 * smoothstep(0.38, 0.84, nStreak);
+    c = mix(vec3(dot(c, vec3(0.33))), c, 0.75) * (0.66 + 0.16 * nz) * (0.80 + 0.2 * nCoarse);
+    c *= 1.0 - 0.38 * smoothstep(0.30, 0.95, nStreak * 0.5 + nCoarse * 0.5) - 0.2 * smoothstep(1.0, 9.0, w.y);
+    c *= 1.0 - bHas(fl, 256.0) * (0.22 + 0.2 * nCoarse);
     if (bHas(fl, 1.0) > 0.5 && yy > 0.0) {
       float sp = bHas(fl, 128.0) > 0.5 ? 3.5 : 2.8;
       float nW = max(1.0, floor((len - 1.4) / sp) + 1.0);
@@ -2156,8 +2095,9 @@ export const PAINT = /* glsl */`
       float wi = clamp(floor((w.x - off) / sp + 0.5), 0.0, nW - 1.0);
       float dx = abs(w.x - (off + wi * sp));
       float hw = bHas(fl, 128.0) > 0.5 ? 0.75 : 0.52;
-      float inW = (1.0 - smoothstep(hw - aa, hw + aa, dx)) * smoothstep(1.0 - aa, 1.0 + aa, mod(yy, 3.6)) * (1.0 - smoothstep(3.1 - aa, 3.1 + aa, mod(yy, 3.6)));
-      float plume = (1.0 - smoothstep(0.2, hw + 0.5, dx)) * smoothstep(2.9, 3.3, mod(yy, 3.6));
+      float big = bHas(fl, 128.0), wv = mix(mod(yy, 3.6), yy, big), wa = mix(1.0, 1.6, big), wb = mix(3.1, 5.6, big);      // church windows are one tall row
+      float inW = (1.0 - smoothstep(hw - aa, hw + aa, dx)) * smoothstep(wa - aa, wa + aa, wv) * (1.0 - smoothstep(wb - aa, wb + aa, wv));
+      float plume = (1.0 - smoothstep(0.2, hw + 0.5, dx)) * smoothstep(wb - 0.2, wb + 0.2, wv) * (1.0 - smoothstep(wb + 0.4, wb + 1.6, wv));
       c = mix(c, vec3(0.025, 0.024, 0.023), plume * 0.65);
       c = mix(c, vec3(0.014, 0.014, 0.015), inW * det2);
     }

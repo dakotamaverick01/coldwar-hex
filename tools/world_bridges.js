@@ -1,17 +1,30 @@
 /* Bridges, the border strip and signs, all placed from the map file. */
+/* Neon's border and railway pieces (neon/border.js, neon/rail.js): metres, facing +z. Colors come out stronger here than on Neon's test page, so they are greyed a little. */
+const PIECE = new Map();
+function piece(set, name) { let g = PIECE.get(name); if (!g) { g = set === 'rail' ? NEON_RAIL.buildRailGeo(THREE, name) : NEON_BORDER.buildBorderGeo(THREE, name); if (g.index) g = g.toNonIndexed(); const c = g.attributes.color.array; for (let i = 0; i < c.length; i += 3) { const m = c[i] * 0.3 + c[i + 1] * 0.55 + c[i + 2] * 0.15; for (let k = 0; k < 3; k++) c[i + k] = (m + (c[i + k] - m) * 0.72) * 0.9; } if (name === 'wall_panel' || name === 'wall_broken') for (let i = 0; i < c.length; i++) if (c[i] > 0.1) c[i] = 0.60 + (c[i] - 0.33) * 0.5;      // whitewashed, one long pale wall
+    PIECE.set(name, g); } return g; }
+function pieceSink() {      // collects pieces into one mesh: put(piece, x, y, z, yaw, size, taller, lean along x)
+  const P = [], N = [], C = [];
+  return { put(g, x, y, z, yaw, s = 1, up = 1, lean = 0) { const p = g.attributes.position.array, n = g.attributes.normal.array, c = g.attributes.color.array, cs = Math.cos(yaw), sn = Math.sin(yaw), k = s / MPU, a = P.length / 3;
+      for (let i = 0; i < p.length; i += 3) { P.push(x + (p[i] * cs + p[i + 2] * sn) * k, y + p[i + 1] * k * up + p[i] * k * lean, z + (-p[i] * sn + p[i + 2] * cs) * k); N.push(n[i] * cs + n[i + 2] * sn, n[i + 1], -n[i] * sn + n[i + 2] * cs); C.push(c[i], c[i + 1], c[i + 2]); }
+      return [a, P.length / 3]; },
+    mesh(mat) { if (!P.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; scene.add(m); return m; } };
+}
 /* Where a vehicle breaks through the border wall or fence, that stretch goes down for the rest of the battle. */
 const FENCES = [], BREACH = new Set();
 function breachFence(x, z) {      // returns true when something new came down
   const key = Math.round(x) + ',' + Math.round(z); if (BREACH.has(key)) return false; BREACH.add(key); let hit = false;
   for (const f of FENCES) {
     const p = f.m.geometry.attributes.position; if (!f.keep) f.keep = p.array.slice(); let ch = false;
+    if (f.panels) { for (const q of f.panels) if (Math.hypot(q.x - x, q.z - z) < q.r && p.getY(q.a) > -900) { for (let i = q.a; i < q.b; i++) p.setY(i, -999); f.down.push(q); ch = true; } if (ch) { if (f.fell) { scene.remove(f.fell); f.fell.geometry.dispose(); } const S = pieceSink(); for (const q of f.down) S.put(q.wreck, q.x, q.y, q.z, q.yaw, q.s, 1, q.lean); f.fell = S.mesh(f.m.material); } }      // wall panels are swapped for Neon's broken ones
+    else
     if (f.whole) { let o = 0; for (const n of f.parts) { let cx = 0, cz = 0; for (let i = o; i < o + n; i++) { cx += p.getX(i) / n; cz += p.getZ(i) / n; } if (Math.hypot(cx - x, cz - z) < 1.35 && p.getY(o) < 900) { for (let i = o; i < o + n; i++) { const h = f.keep[i * 3 + 1] - height(cx, cz), side = ((o * 7) % 5 - 2) * 0.12; p.setXYZ(i, f.keep[i * 3] + side + h * 0.7 * Math.sin(o), height(cx, cz) + 0.03 + h * 0.13, f.keep[i * 3 + 2] + h * 0.7 * Math.cos(o)); } ch = true; } o += n; } }      // whole slabs fall over
     else for (let i = 0; i < p.count; i++) { const a = p.getX(i) + f.m.position.x, b = p.getZ(i) + f.m.position.z; if (Math.hypot(a - x, b - z) < 1.5) { const g = height(a, b) - f.m.position.y, y = p.getY(i) - g; if (y > 0.08 && y < 0.45) { p.setY(i, g + 0.04); ch = true; } } }
     if (ch) { p.needsUpdate = true; hit = true; }
   }
   return hit;
 }
-function mendFences() { BREACH.clear(); for (const f of FENCES) if (f.keep) { f.m.geometry.attributes.position.array.set(f.keep); f.m.geometry.attributes.position.needsUpdate = true; } }
+function mendFences() { BREACH.clear(); for (const f of FENCES) if (f.keep) { f.m.geometry.attributes.position.array.set(f.keep); f.m.geometry.attributes.position.needsUpdate = true; if (f.fell) { scene.remove(f.fell); f.fell.geometry.dispose(); f.fell = null; } if (f.down) f.down.length = 0; } }
 {
   const ctx = { THREE, height, waterY, patch }, stone = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
   for (const b of BRIDGES) {
@@ -59,17 +72,12 @@ function mendFences() { BREACH.clear(); for (const f of FENCES) if (f.keep) { f.
   }
   // the concrete border wall through a village (3.3 m high in reality, drawn a little taller like everything else on the map)
   if (MAPJ.wall && MAPJ.wall.length) {
-    const parts = [], col = (g, c) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, a = new Float32Array(n * 3), q = lin(c); for (let i = 0; i < n; i++) { a[i * 3] = q.r; a[i * 3 + 1] = q.g; a[i * 3 + 2] = q.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(g); };
+    const S = pieceSink(), panel = piece('border', 'wall_panel'), wreck = piece('border', 'wall_broken'), panels = [];
     for (let i = 0; i + 1 < MAPJ.wall.length; i++) {
-      const [ax, az] = MAPJ.wall[i], [bx, bz] = MAPJ.wall[i + 1], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 1.0)), yaw = -Math.atan2(bz - az, bx - ax);
-      for (let k = 0; k < n; k++) {      // one slab per 12 m, with a dark joint, and a round pipe along the top so nobody could get a grip
-        const t = (k + 0.5) / n, x = mix(ax, bx, t), z = mix(az, bz, t), y = height(x, z), slab = new THREE.BoxGeometry(L / n - 0.03, 0.62, 0.07), pipe = new THREE.CylinderGeometry(0.06, 0.06, L / n, 6);
-        slab.rotateY(yaw); slab.translate(x, y + 0.27, z); col(slab, (i + k) % 3 ? 0xd9d6cb : 0xcbc8bc);
-        pipe.rotateZ(Math.PI / 2); pipe.rotateY(yaw); pipe.translate(x, y + 0.6, z); col(pipe, 0xb7b4a9);
-      }
+      const [ax, az] = MAPJ.wall[i], [bx, bz] = MAPJ.wall[i + 1], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 1.35)), yaw = -Math.atan2(bz - az, bx - ax), s = L / n / 12 * MPU;
+      for (let k = 0; k < n; k++) { const t = (k + 0.5) / n, x = mix(ax, bx, t), z = mix(az, bz, t), h0 = height(mix(ax, bx, k / n), mix(az, bz, k / n)), h1 = height(mix(ax, bx, (k + 1) / n), mix(az, bz, (k + 1) / n)), lean = (h1 - h0) / (L / n), y = (h0 + h1) / 2, [a, b] = S.put(panel, x, y, z, yaw, s, 2.2 / s, lean); panels.push({ x, y, z, yaw, s, lean, a, b, wreck, r: 0.95 }); }
     }
-    const m = new THREE.Mesh(merge(parts), stone); { const c = new Float32Array(m.geometry.attributes.position.count * 3); let o = 0; for (const q of parts) { c.set(q.attributes.color.array, o); o += q.attributes.color.array.length; } m.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
-    m.castShadow = m.receiveShadow = true; scene.add(m); FENCES.push({ m, whole: true, parts: parts.map((q) => q.attributes.position.count) });
+    const m = S.mesh(stone); FENCES.push({ m, panels, down: [] });
   }
   /* what stood behind the wall on the eastern side: raked sand, the patrol track of perforated slabs, lamps, a lighter signal fence and two watchtowers */
   if (MAPJ.wall && MAPJ.wall.length) {
@@ -81,10 +89,13 @@ function mendFences() { BREACH.clear(); for (const f of FENCES) if (f.keep) { f.
     for (let k = 0; k < 4; k++) band(0.16 + k * 0.15, 0.31 + k * 0.15, 0.05, [0x8a7352, 0x957d5a, 0x846d4e, 0x90785a][k]);
     for (const o of [1.0, 1.24]) band(o, o + 0.1, 0.06, 0x9b988e);
     const box = (w, h, d, x, y, z, c, yaw = 0) => { const g = new THREE.BoxGeometry(w, h, d); g.rotateY(yaw); g.translate(x, y, z); K(g, c); };
-    for (let i = 4; i < pts.length; i += 7) if (free(i, 0.88)) { const [x, z] = at(i, 0.88), y = height(x, z), yaw = -Math.atan2(nor[i][1], nor[i][0]); box(0.035, 0.85, 0.035, x, y + 0.42, z, 0xa9a69d); box(0.2, 0.03, 0.05, x - nor[i][0] * 0.09, y + 0.85, z - nor[i][1] * 0.09, 0x6f726e, yaw); }
-    for (let i = 0; i < pts.length; i += 3) if (free(i, 2.0)) { const [x, z] = at(i, 2.0); box(0.03, 0.3, 0.03, x, height(x, z) + 0.15, z, 0xa39f94); }
-    for (const h of [0.1, 0.18, 0.26]) band(2.0, 2.014, h, 0x5c6360);
-    let n = 0; for (const f of [0.2, 0.32, 0.72, 0.84, 0.94]) { const i = Math.floor(pts.length * f); if (n > 1 || !free(i, 1.62)) continue; n++; const [x, z] = at(i, 1.62), y = height(x, z), yaw = -Math.atan2(nor[i][1], nor[i][0]); { const g = new THREE.CylinderGeometry(0.15, 0.17, 1.0, 10); g.translate(x, y + 0.5, z); K(g, 0xb2afa5); } box(0.46, 0.13, 0.46, x, y + 1.05, z, 0xb2afa5, yaw); box(0.44, 0.13, 0.44, x, y + 1.18, z, 0x2e3d45, yaw); box(0.5, 0.06, 0.5, x, y + 1.27, z, 0x7c7a72, yaw); box(0.07, 0.1, 0.07, x, y + 1.35, z, 0x5c6360, yaw); }
+    const S = pieceSink(), Y = (i) => -Math.atan2(nor[i][1], nor[i][0]) + Math.PI / 2, put = (name, i, o, s, turn = 0) => { const j = Math.max(0, Math.min(pts.length - 1, i)); if (!free(j, o)) return false; const [x, z] = at(j, o); S.put(piece('border', name), x, height(x, z), z, Y(j) + turn, s); return true; };
+    for (let i = 4; i < pts.length; i += 9) put('lamp', i, 0.88, 1.35, Math.PI);
+    for (let i = 1; i + 2 < pts.length; i += 3) if (free(i - 1, 2) && free(i, 2) && free(i + 2, 2)) { const a = at(i - 1, 2), b = at(i + 2, 2), L = Math.hypot(b[0] - a[0], b[1] - a[1]), ha = height(a[0], a[1]), hb = height(b[0], b[1]); if (L > 0.5 && L < 3) S.put(piece('border', 'signal_fence'), (a[0] + b[0]) / 2, (ha + hb) / 2, (a[1] + b[1]) / 2, -Math.atan2(b[1] - a[1], b[0] - a[0]), L / 12 * MPU, 1.6 / (L / 12 * MPU), (hb - ha) / L); }
+    let n = 0; for (const f of [0.2, 0.32, 0.72, 0.84, 0.94]) if (n < 2 && put(n ? 'tower_square' : 'tower_round', Math.floor(pts.length * f), 1.62, 1.25)) n++;
+    for (const [name, f, o, s] of [['bunker', 0.45, 1.66, 1.3], ['dog_run', 0.55, 1.6, 1.3], ['dog_run', 0.12, 1.6, 1.3], ['guard_hut', 0.03, 0.85, 1.4], ['vehicle_stop', 0.02, 0.5, 1.5], ['vehicle_stop', 0.98, 0.5, 1.5]]) put(name, Math.floor(pts.length * f), o, s);
+    for (let i = 6; i < pts.length; i += 22) { put('border_post', i, -0.28, 1.6, Math.PI); put('sign_west', i + 3, -0.32, 1.7, Math.PI); }      // the western side: striped posts and warning boards
+    FENCES.push({ m: S.mesh(stone), whole: false });
     if (parts.length) { const m = new THREE.Mesh(merge(parts), stone), c = new Float32Array(m.geometry.attributes.position.count * 3); let o = 0; for (const q of parts) { c.set(q.attributes.color.array, o); o += q.attributes.color.array.length; } m.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); m.castShadow = m.receiveShadow = true; scene.add(m); FENCES.push({ m, whole: false }); }
   }
   // the ground as it is drawn (flat triangles), or the bridge deck: strips laid on the exact height sank into slopes
@@ -102,18 +113,22 @@ function mendFences() { BREACH.clear(); for (const f of FENCES) if (f.keep) { f.
   }
   /* goods wagons standing on the town's sidings, clear of roads, bridges and the middle of the hexes where vehicles stop */
   if (MAPJ.yards && MAPJ.rail.length) {
-    const parts = [], K = (g, c) => { g = g.index ? g.toNonIndexed() : g; if (g.attributes.uv) g.deleteAttribute('uv'); const n = g.attributes.position.count, a = new Float32Array(n * 3), q = lin(c); for (let i = 0; i < n; i++) { a[i * 3] = q.r; a[i * 3 + 1] = q.g; a[i * 3 + 2] = q.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(g); };
+    const S = pieceSink();
     const T = MAPJ.towns[0]; let count = 0;
     for (const l of MAPJ.rail) { let next = 0, s = 0; for (let i = 0; i + 1 < l.length; i++) { const [ax, az] = l[i], [bx, bz] = l[i + 1], L = Math.hypot(bx - ax, bz - az) || 1e-6, ux = (bx - ax) / L, uz = (bz - az) / L;
       while (next <= s + L) { const t = (next - s) / L, x = mix(ax, bx, t), z = mix(az, bz, t), near = Math.hypot(x - T.x, z - T.z); next += 1.24; const hr = Math.round(z / 8.660254), hz = hr * 8.660254, odd = (hr & 1) * 5, hx = Math.round((x - odd) / 10) * 10 + odd;
         if (count > 40 || near > 75 || roadDistAt(x, z) < 0.95 || nearBridge(x, z, 2) || riverDist(x, z) < 1.5 || nStr.dist(x, z) < 1 || Math.hypot(hx - x, hz - z) < 2.4 || hash2(Math.floor(near / 9), Math.round(l.length)) < 0.35) continue; count++;
-        const yaw = -Math.atan2(uz, ux), y = height(x, z) + 0.05, kind = hash2(count, 7), tilt = Math.atan2(height(x + ux * 0.5, z + uz * 0.5) - height(x - ux * 0.5, z - uz * 0.5), 1), P = (g, c) => { g.rotateZ(tilt); g.rotateY(yaw); g.translate(x, y, z); K(g, c); }, B = (w, hh, d, px, py, pz, c) => { const g = new THREE.BoxGeometry(w, hh, d); g.translate(px, py, pz); P(g, c); };
-        B(1.1, 0.04, 0.2, 0, 0.12, 0, 0x2f2c29); for (const e of [-0.36, 0.36]) for (const q of [-0.075, 0.075]) { const g = new THREE.CylinderGeometry(0.045, 0.045, 0.02, 8); g.rotateX(Math.PI / 2); g.translate(e, 0.05, q); P(g, 0x26231f); }
-        if (kind < 0.5) { B(1.02, 0.2, 0.23, 0, 0.24, 0, [0x6e4030, 0x7a4a36, 0x5f3a2e][count % 3]); B(0.22, 0.17, 0.236, 0, 0.23, 0, 0x57352a); const g = new THREE.CylinderGeometry(0.15, 0.15, 1.04, 10, 1, false, 0, Math.PI); g.rotateZ(Math.PI / 2); g.scale(1, 0.4, 0.82); g.translate(0, 0.335, 0); P(g, 0x8b8a84); }
-        else if (kind < 0.75) { const g = new THREE.CylinderGeometry(0.11, 0.11, 0.94, 12); g.rotateZ(Math.PI / 2); g.translate(0, 0.25, 0); P(g, 0x8d9290); B(0.08, 0.05, 0.08, 0, 0.375, 0, 0x5c5f5d); }
-        else { for (const q of [-0.105, 0.105]) B(1.02, 0.14, 0.02, 0, 0.21, q, 0x67564a); for (const q of [-0.5, 0.5]) B(0.02, 0.14, 0.21, q, 0.21, 0, 0x67564a); B(0.98, 0.09, 0.19, 0, 0.21, 0, 0x3a3532); } }
+        const yaw = -Math.atan2(uz, ux), y = height(x, z) + 0.05, kind = hash2(count, 7), lean = height(x + ux * 0.5, z + uz * 0.5) - height(x - ux * 0.5, z - uz * 0.5), name = count === 5 ? 'shunter' : count === 19 ? 'loco' : kind < 0.42 ? 'boxcar' : kind < 0.64 ? 'tank_car' : kind < 0.88 ? 'open_car' : 'flat_car';
+        S.put(piece('rail', name), x, y - 0.02, z, yaw, name === 'flat_car' ? 1.12 : 1.22, 1, lean); }
       s += L; } }
-    if (parts.length) { const m = new THREE.Mesh(merge(parts), stone), c = new Float32Array(m.geometry.attributes.position.count * 3); let o = 0; for (const q of parts) { c.set(q.attributes.color.array, o); o += q.attributes.color.array.length; } m.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); m.castShadow = m.receiveShadow = true; scene.add(m); window.__wagons = parts.filter((_, i) => i % 9 === 0).map((g) => [g.attributes.position.getX(0).toFixed(0), g.attributes.position.getZ(0).toFixed(0)].join()); }
+    /* what stood beside the tracks: signals along the line, a signal box, platforms at the station, a goods shed, a coal stage and a water crane near the yard */
+    const beside = (x, z, r) => !nearLot(x, z, 0) && roadDistAt(x, z) > 0.55 + r && riverDist(x, z) > 1.2 && !nearBridge(x, z, 2) && railDist(x, z) > 0.2 && !STREET_SOLIDS.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + r + 0.3) && !(MAPJ.yards || []).some((q) => Math.hypot(q[2] - x, q[3] - z) < 1.7 + r) && Math.abs(x) < 195 && Math.abs(z) < 210;
+    const spots = []; for (const l of MAPJ.rail) for (let i = 0; i + 1 < l.length; i++) { const [ax, az] = l[i], [bx, bz] = l[i + 1], L = Math.hypot(bx - ax, bz - az); for (let k = 0; k < L; k += 1) spots.push([mix(ax, bx, k / L), mix(az, bz, k / L), (bx - ax) / L, (bz - az) / L]); }
+    const side = (name, tx, tz, reach, o, s, r, max = 1) => { let n = 0; const got = []; for (const [x, z, ux, uz] of spots.map((q) => [Math.hypot(q[0] - tx, q[1] - tz), q]).filter((q) => q[0] < reach).sort((a, b) => a[0] - b[0]).map((q) => q[1])) for (const e of [1, -1]) { if (n >= max) return n; const px = x - uz * o * e, pz = z + ux * o * e; if (railDist(px, pz) < o - 0.06 || !beside(px, pz, r) || got.some((g) => Math.hypot(g[0] - px, g[1] - pz) < 1.15)) continue; const yaw = Math.atan2(uz * e, -ux * e), A = 0.45, lean = (height(px + Math.cos(yaw) * A, pz - Math.sin(yaw) * A) - height(px - Math.cos(yaw) * A, pz + Math.sin(yaw) * A)) / (2 * A); S.put(piece('rail', name), px, height(px, pz), pz, yaw, s, 1, name === 'platform' ? lean : 0); got.push([px, pz]); n++; if (r > 0.12) STREET_SOLIDS.push({ x: px, z: pz, r }); } return n; };
+    for (const l of lots) if (l.tk === 'station') side('platform', l.x, l.z, 5, 0.36, 1.15, 0.1, 3);
+    side('signal_box', T.x, T.z, 60, 0.62, 1.15, 0.36); side('goods_shed', T.x, T.z, 60, 0.72, 1.1, 0.5); side('coal_stage', T.x, T.z, 60, 0.48, 1.2, 0.3); side('water_crane', T.x, T.z, 60, 0.34, 1.3, 0.1);
+    let since = 30; for (const [x, z, ux, uz] of spots) if (++since > 38) { const px = x - uz * 0.34, pz = z + ux * 0.34; if (railDist(px, pz) > 0.28 && beside(px, pz, 0.05)) { S.put(piece('rail', 'signal'), px, height(px, pz), pz, Math.atan2(-ux, -uz), 1.3); since = 0; } }
+    S.mesh(stone);
   }
   // the airfield: asphalt with painted markings, the apron, a small tower, two hangars and a windsock
   const PLANES = [];

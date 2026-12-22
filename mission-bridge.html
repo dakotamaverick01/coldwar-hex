@@ -1399,6 +1399,986 @@ function buildRoadSign(ctx, opts = {}) {
 
 return { buildStoneBridge, buildBorderStrip, buildRoadSign };
 })();
+const NEON_BORDER = (() => {
+/* East German inner-German border fortifications around Moedlareuth (1985) for Autumn Forge.
+   Contract: handoff/NEON_BATTLE_TOWN_BRIEF.md (Job 2). Preview in neon/pieces.html.
+   buildBorderGeo(THREE, name) -> one BufferGeometry with position, normal, color, facing +z.
+   Metres, y up, ground at y = 0. All code, muted greyed 1985 palette, no external textures. */
+
+const BORDER_LIMITS = {
+  wall_panel: 90,
+  wall_broken: 140,
+  mesh_fence: 60,
+  signal_fence: 80,
+  tower_round: 420,
+  tower_square: 420,
+  lamp: 40,
+  bunker: 80,
+  dog_run: 80,
+  border_post: 30,
+  sign_west: 20,
+  vehicle_stop: 40,
+  barrier: 60,
+  guard_hut: 90,
+};
+
+const BORDER_NAMES = Object.keys(BORDER_LIMITS);
+
+// Muted 1985 GDR border concrete, oxidized steel, and weathered paint colors
+const C = {
+  CONC: 0x9b9991,
+  CONC_DARK: 0x7b7971,
+  CONC_STAIN: 0x67665d,
+  CONC_LIGHT: 0xa8a69e,
+  STEEL: 0x4b5053,
+  STEEL_DARK: 0x33373a,
+  RUST: 0x5c4234,
+  MESH: 0x5b615d,
+  WIRE: 0x3a3e40,
+  INSUL: 0x969184,
+  GLASS: 0x1e282e,
+  CABIN_GRN: 0x5d6458,
+  WOOD: 0x62503e,
+  WOOD_DARK: 0x473a2d,
+  EARTH: 0x56593c,
+  BLK: 0x262626,
+  RED_MUTED: 0x82362d,
+  GOLD_MUTED: 0x9e833c,
+  WHITE_MUTED: 0xbcbab0,
+  LAMP_LENS: 0xb7b29c,
+};
+
+function makeBuilder(THREE) {
+  const pos = [], nor = [], col = [];
+  const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), vn = new THREE.Vector3();
+  const cCache = new Map();
+  const color = (hex) => {
+    let c = cCache.get(hex);
+    if (!c) { c = new THREE.Color(hex); cCache.set(hex, c); }
+    return c;
+  };
+  function tri(a, b, c, hex) {
+    v1.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    v2.set(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
+    vn.crossVectors(v1, v2).normalize();
+    const cc = color(hex);
+    for (const p of [a, b, c]) {
+      pos.push(p[0], p[1], p[2]);
+      nor.push(vn.x, vn.y, vn.z);
+      col.push(cc.r, cc.g, cc.b);
+    }
+  }
+  function quad(a, b, c, d, hex) { tri(a, b, c, hex); tri(a, c, d, hex); }
+  function quad2(a, b, c, d, hex) { quad(a, b, c, d, hex); quad(a, d, c, b, hex); }
+
+  function box(cx, y0, cz, sx, sy, sz, hex, skipBottom = true) {
+    const x0 = cx - sx / 2, x1 = cx + sx / 2, y1 = y0 + sy, z0 = cz - sz / 2, z1 = cz + sz / 2;
+    quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], hex);
+    quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], hex);
+    quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], hex);
+    quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], hex);
+    quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], hex);
+    if (!skipBottom) quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], hex);
+  }
+
+  // Rotated box around X and/or Z (for fallen slabs, beams, angled barriers)
+  function rotBox(cx, cy, cz, sx, sy, sz, rx, ry, rz, hex) {
+    const hx = sx / 2, hy = sy / 2, hz = sz / 2;
+    const cx0 = Math.cos(rx), sx0 = Math.sin(rx);
+    const cy0 = Math.cos(ry), sy0 = Math.sin(ry);
+    const cz0 = Math.cos(rz), sz0 = Math.sin(rz);
+    const xf = (x, y, z) => {
+      // Z -> X -> Y
+      let x1 = x * cz0 - y * sz0, y1 = x * sz0 + y * cz0, z1 = z;
+      let y2 = y1 * cx0 - z1 * sx0, z2 = y1 * sx0 + z1 * cx0, x2 = x1;
+      let x3 = x2 * cy0 + z2 * sy0, z3 = -x2 * sy0 + z2 * cy0, y3 = y2;
+      return [cx + x3, cy + y3, cz + z3];
+    };
+    const p = [
+      xf(-hx, -hy, hz), xf(hx, -hy, hz), xf(hx, hy, hz), xf(-hx, hy, hz),
+      xf(-hx, -hy, -hz), xf(hx, -hy, -hz), xf(hx, hy, -hz), xf(-hx, hy, -hz),
+    ];
+    quad(p[0], p[1], p[2], p[3], hex);
+    quad(p[5], p[4], p[7], p[6], hex);
+    quad(p[1], p[5], p[6], p[2], hex);
+    quad(p[4], p[0], p[3], p[7], hex);
+    quad(p[3], p[2], p[6], p[7], hex);
+    quad(p[4], p[5], p[1], p[0], hex);
+  }
+
+  // Vertical tapered n-sided prism/cylinder
+  function prism(cx, cz, n, y0, r0, y1, r1, hex, capTop = false, capBot = false, angOff = Math.PI / n) {
+    const pts0 = [], pts1 = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + angOff;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      pts0.push([cx + r0 * ca, y0, cz + r0 * sa]);
+      pts1.push([cx + r1 * ca, y1, cz + r1 * sa]);
+    }
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      if (r1 < 1e-3) tri(pts0[j], pts0[i], [cx, y1, cz], hex);
+      else quad(pts0[j], pts0[i], pts1[i], pts1[j], hex);
+    }
+    if (capTop && r1 >= 1e-3) {
+      for (let i = 1; i < n - 1; i++) tri(pts1[0], pts1[i + 1], pts1[i], hex);
+    }
+    if (capBot && r0 >= 1e-3) {
+      for (let i = 1; i < n - 1; i++) tri(pts0[0], pts0[i], pts0[i + 1], hex);
+    }
+  }
+
+  // Horizontal cylinder along X from x0 to x1 at (cy, cz), n sides
+  function cylX(x0, x1, cy, cz, r, n, hex, capEnds = false) {
+    const p0 = [], p1 = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const y = cy + r * Math.cos(a), z = cz + r * Math.sin(a);
+      p0.push([x0, y, z]); p1.push([x1, y, z]);
+    }
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      quad(p0[i], p1[i], p1[j], p0[j], hex);
+    }
+    if (capEnds) {
+      for (let i = 1; i < n - 1; i++) {
+        tri(p0[0], p0[i], p0[i + 1], hex);
+        tri(p1[0], p1[i + 1], p1[i], hex);
+      }
+    }
+  }
+
+  // Slim 3-sided strut/bar between 3D points a and b (6 tris)
+  function strut(a, b, r, hex) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+    const len = Math.hypot(dx, dy, dz) || 1;
+    const ux = dx / len, uy = dy / len, uz = dz / len;
+    const ax = Math.abs(uy) < 0.9 ? 0 : 1, ay = Math.abs(uy) < 0.9 ? 1 : 0;
+    const px = -uz * ay, py = uz * ax, pz = ux * ay - uy * ax;
+    const pl = Math.hypot(px, py, pz) || 1;
+    const u1 = [px / pl, py / pl, pz / pl];
+    const u2 = [uy * u1[2] - uz * u1[1], uz * u1[0] - ux * u1[2], ux * u1[1] - uy * u1[0]];
+    const ring = (p) => [0, 1, 2].map((k) => {
+      const ang = (k / 3) * Math.PI * 2;
+      const c = Math.cos(ang) * r, s = Math.sin(ang) * r;
+      return [p[0] + u1[0] * c + u2[0] * s, p[1] + u1[1] * c + u2[1] * s, p[2] + u1[2] * c + u2[2] * s];
+    });
+    const r0 = ring(a), r1 = ring(b);
+    for (let i = 0; i < 3; i++) { const j = (i + 1) % 3; quad(r0[i], r0[j], r1[j], r1[i], hex); }
+  }
+
+  function finish() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    return g;
+  }
+
+  return { tri, quad, quad2, box, rotBox, prism, cylX, strut, finish };
+}
+
+function buildBorderGeo(THREE, name) {
+  const b = makeBuilder(THREE);
+
+  switch (name) {
+    case 'wall_panel': {
+      // 12 m of the Moedlareuth concrete wall: 3.3 m high, 5 separate concrete slabs with rain/weather stains + top pipe (limit 90)
+      const slabCols = [C.CONC, C.CONC_LIGHT, C.CONC_DARK, C.CONC, C.CONC_STAIN];
+      const nSlabs = 5, sw = 12 / nSlabs;
+      for (let i = 0; i < nSlabs; i++) {
+        const cx = -6 + (i + 0.5) * sw;
+        // Main vertical slab (10 tris each = 50 tris)
+        b.box(cx, -0.6, 0, sw - 0.05, 3.65, 0.22, slabCols[i]);
+      }
+      // L-foot concrete base strip on rear (-z) and slight plinth (10 tris)
+      b.box(0, -0.6, -0.32, 12.0, 0.72, 0.64, C.CONC_DARK);
+      // Anti-grip smooth concrete sewer pipe along top (y = 3.18, r = 0.19, 6-sided = 12 tris + 2x4 end caps = 20 tris)
+      b.cylX(-6, 6, 3.16, 0, 0.19, 6, C.CONC_LIGHT, true);
+      // Weather stain band near base on +z face (2 tris)
+      b.quad([-5.98, 0.02, 0.12], [5.98, 0.02, 0.12], [5.98, 0.65, 0.12], [-5.98, 0.65, 0.12], C.CONC_STAIN);
+      break;
+    }
+
+    case 'wall_broken': {
+      // Same 12 m wall run over by a tank: end slabs leaning, middle slabs knocked flat/broken, bent rebar (limit 140)
+      // Leftmost slab cracked & leaning slightly (10 tris)
+      b.rotBox(-4.85, 1.45, -0.1, 2.32, 3.15, 0.22, -0.16, 0.04, 0.06, C.CONC);
+      // Second slab knocked forward almost flat (12 tris)
+      b.rotBox(-2.35, 0.22, 1.35, 2.28, 3.05, 0.22, 1.42, 0.12, -0.05, C.CONC_DARK);
+      // Center slab shattered into two tilted chunks (24 tris)
+      b.rotBox(0.15, 0.16, 0.75, 2.1, 1.65, 0.22, 1.52, -0.22, 0.08, C.CONC_STAIN);
+      b.rotBox(0.45, 0.24, -0.85, 1.85, 1.35, 0.22, -1.38, 0.18, -0.1, C.CONC);
+      // Fourth slab leaning sharply backward (12 tris)
+      b.rotBox(2.55, 0.72, -0.95, 2.3, 2.8, 0.22, -1.05, -0.08, 0.12, C.CONC_LIGHT);
+      // Rightmost slab standing tilted (12 tris)
+      b.rotBox(4.85, 1.5, 0.08, 2.32, 3.12, 0.22, 0.14, -0.06, -0.05, C.CONC);
+      // Broken pipe chunks on ground (12 tris)
+      b.cylX(-5.9, -3.7, 3.0, -0.35, 0.18, 5, C.CONC_LIGHT, false);
+      b.cylX(-1.4, 1.6, 0.22, 2.1, 0.18, 5, C.CONC_DARK, false);
+      // Exposed L-foot concrete stubs (10 tris)
+      b.box(0, -0.5, -0.3, 12.0, 0.62, 0.58, C.CONC_DARK);
+      // 5 bent rebar steel rods poking out of the broken slabs (30 tris)
+      b.strut([-3.7, 0.35, 0.1], [-3.1, 1.15, 0.55], 0.03, C.RUST);
+      b.strut([-1.2, 0.3, 0.05], [-0.7, 1.25, -0.35], 0.03, C.RUST);
+      b.strut([0.8, 0.28, -0.1], [1.4, 0.95, 0.4], 0.03, C.RUST);
+      b.strut([3.65, 0.4, 0.05], [3.1, 1.4, -0.3], 0.03, C.RUST);
+      b.strut([3.75, 1.1, 0.1], [3.2, 1.65, 0.45], 0.03, C.RUST);
+      break;
+    }
+
+    case 'mesh_fence': {
+      // 12 m outer expanded-metal-mesh fence (Grenzzaun I / Streckmetallzaun), 3.2 m high, 5 concrete posts (limit 60)
+      for (let i = 0; i < 5; i++) {
+        const x = -6 + i * 3;
+        b.box(x, -0.4, 0, 0.14, 3.65, 0.14, C.CONC_DARK); // 5 x 10 = 50 tris
+      }
+      // Double-sided galvanized expanded-metal mesh sheet (4 tris) + top/mid steel rails (4 tris)
+      b.quad2([-6, 0.05, 0], [6, 0.05, 0], [6, 3.18, 0], [-6, 3.18, 0], C.MESH);
+      b.quad2([-6, 3.15, 0.03], [6, 3.15, 0.03], [6, 3.24, 0.03], [-6, 3.24, 0.03], C.STEEL);
+      break;
+    }
+
+    case 'signal_fence': {
+      // 12 m Hinterland signal fence (Signalzaun / GSSZ), 2.0 m high, 5 concrete posts with Y-arms & alarm wires (limit 80)
+      for (let i = 0; i < 5; i++) {
+        const x = -6 + i * 3;
+        b.strut([x, -0.4, 0], [x, 2.05, 0], 0.075, C.CONC_DARK); // 5 x 6 = 30 tris
+        // Angled insulator arm at top (4 tris per post = 20 tris)
+        b.quad2([x - 0.03, 2.0, -0.32], [x + 0.03, 2.0, -0.32], [x + 0.03, 2.3, 0.32], [x - 0.03, 2.3, 0.32], C.INSUL);
+      }
+      // 5 horizontal alarm wire strands (5 x 4 = 20 tris -> 70 tris total)
+      for (const [wy, wz] of [[0.45, 0.07], [1.05, 0.07], [1.65, 0.07], [2.12, -0.22], [2.25, 0.24]]) {
+        b.quad2([-6, wy, wz], [6, wy, wz], [6, wy + 0.045, wz], [-6, wy + 0.045, wz], C.WIRE);
+      }
+      break;
+    }
+
+    case 'tower_round': {
+      // GDR BT-11 round concrete watchtower ("Pilz"): tall cylindrical shaft, octagonal cabin, searchlight (limit 420)
+      // Base plinth (16 tris)
+      b.prism(0, 0, 8, -0.8, 1.35, 0.25, 1.25, C.CONC_DARK, true);
+      // Cylindrical concrete shaft with 3 stacked ring sections (3 x 12 x 2 = 72 tris)
+      b.prism(0, 0, 12, 0.25, 1.02, 3.4, 1.02, C.CONC, false);
+      b.prism(0, 0, 12, 3.4, 1.04, 6.5, 1.00, C.CONC_LIGHT, false);
+      b.prism(0, 0, 12, 6.5, 1.00, 9.0, 1.00, C.CONC, false);
+      // Heavy steel access door on rear (-z) (10 tris)
+      b.box(0, 0.25, -1.0, 0.78, 1.85, 0.14, C.STEEL_DARK);
+      // Flared support collar under octagonal cabin (16 tris)
+      b.prism(0, 0, 8, 9.0, 1.05, 9.65, 2.05, C.CONC_DARK, false, true);
+      // Octagonal observation cabin lower apron (16 tris)
+      b.prism(0, 0, 8, 9.65, 2.05, 10.65, 2.08, C.CONC_LIGHT, false);
+      // Wrap-around dark observation window band (16 tris)
+      b.prism(0, 0, 8, 10.65, 2.04, 11.65, 2.04, C.GLASS, false);
+      // 8 slim window mullions (8 x 6 = 48 tris)
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+        b.strut([Math.cos(a) * 2.06, 10.62, Math.sin(a) * 2.06], [Math.cos(a) * 2.06, 11.68, Math.sin(a) * 2.06], 0.045, C.STEEL);
+      }
+      // Upper cabin fascia & overhanging roof slab (38 tris)
+      b.prism(0, 0, 8, 11.65, 2.12, 12.1, 2.22, C.CONC_DARK, true, true);
+      // Roof safety parapet posts & top rail (8 posts x 6 = 48 tris + 8 rail quads x 2 = 16 tris -> 64 tris)
+      for (let i = 0; i < 8; i++) {
+        const a0 = (i / 8) * Math.PI * 2 + Math.PI / 8;
+        const a1 = ((i + 1) / 8) * Math.PI * 2 + Math.PI / 8;
+        const r = 2.08;
+        const p0 = [Math.cos(a0) * r, 12.1, Math.sin(a0) * r];
+        const p1 = [Math.cos(a1) * r, 12.1, Math.sin(a1) * r];
+        b.strut(p0, [p0[0], 13.0, p0[2]], 0.035, C.STEEL);
+        b.quad2([p0[0], 12.92, p0[2]], [p1[0], 12.92, p1[2]], [p1[0], 12.98, p1[2]], [p0[0], 12.98, p0[2]], C.STEEL);
+      }
+      // Roof access hatch (10 tris) + rotatable searchlight on pedestal (32 tris) + whip aerial (6 tris)
+      b.box(-0.7, 12.1, -0.5, 0.85, 0.28, 0.85, C.STEEL_DARK);
+      b.box(0.5, 12.1, 0.45, 0.24, 0.72, 0.24, C.STEEL);
+      b.rotBox(0.5, 12.95, 0.55, 0.48, 0.42, 0.52, 0.12, 0, 0, C.STEEL_DARK);
+      b.quad([0.32, 12.78, 0.82], [0.68, 12.78, 0.82], [0.68, 13.12, 0.82], [0.32, 13.12, 0.82], C.LAMP_LENS);
+      b.strut([-1.1, 12.1, 0.8], [-1.1, 14.6, 0.8], 0.025, C.STEEL_DARK);
+      break;
+    }
+
+    case 'tower_square': {
+      // GDR BT-9 / Fuehrungsstelle square command watchtower (limit 420)
+      // Concrete plinth (10 tris) + 3-level square shaft (30 tris) + steel door (10 tris)
+      b.box(0, -0.8, 0, 3.6, 1.1, 3.6, C.CONC_DARK);
+      b.box(0, 0.3, 0, 3.1, 3.0, 3.1, C.CONC);
+      b.box(0, 3.3, 0, 3.1, 3.0, 3.1, C.CONC_LIGHT);
+      b.box(0, 6.3, 0, 3.1, 2.5, 3.1, C.CONC);
+      b.box(0, 0.3, -1.56, 0.85, 1.9, 0.14, C.STEEL_DARK);
+      // Narrow lower slit windows on shaft (8 tris)
+      for (const [wx, wy, wz] of [[0, 4.6, 1.56], [0, 7.2, 1.56], [1.56, 4.6, 0], [-1.56, 7.2, 0]]) {
+        if (Math.abs(wz) > 1) b.quad([wx - 0.55, wy, wz], [wx + 0.55, wy, wz], [wx + 0.55, wy + 0.45, wz], [wx - 0.55, wy + 0.45, wz], C.GLASS);
+        else b.quad([wx, wy, -0.55], [wx, wy, 0.55], [wx, wy + 0.45, 0.55], [wx, wy + 0.45, -0.55], C.GLASS);
+      }
+      // Overhanging square command observation floor: apron (12 tris) + wrap-around dark glass (8 tris) + fascia/roof (12 tris)
+      b.box(0, 8.8, 0, 3.8, 1.0, 3.8, C.CONC_DARK, false);
+      b.box(0, 9.8, 0, 3.68, 1.15, 3.68, C.GLASS);
+      // 8 corner/mid steel window mullions (48 tris)
+      for (const [mx, mz] of [[-1.85, 1.85], [0, 1.85], [1.85, 1.85], [1.85, 0], [1.85, -1.85], [0, -1.85], [-1.85, -1.85], [-1.85, 0]]) {
+        b.strut([mx, 9.78, mz], [mx, 10.98, mz], 0.05, C.STEEL);
+      }
+      b.box(0, 10.95, 0, 4.05, 0.42, 4.05, C.CONC_LIGHT, false);
+      // Roof railing (4 corner posts + 4 mid posts + top rail: 64 tris)
+      const rH = 11.37, rT = 12.32, rS = 1.88;
+      for (const [px, pz] of [[-rS, rS], [0, rS], [rS, rS], [rS, 0], [rS, -rS], [0, -rS], [-rS, -rS], [-rS, 0]]) {
+        b.strut([px, rH, pz], [px, rT, pz], 0.035, C.STEEL);
+      }
+      b.quad2([-rS, rT - 0.06, rS], [rS, rT - 0.06, rS], [rS, rT, rS], [-rS, rT, rS], C.STEEL);
+      b.quad2([rS, rT - 0.06, -rS], [-rS, rT - 0.06, -rS], [-rS, rT, -rS], [rS, rT, -rS], C.STEEL);
+      b.quad2([rS, rT - 0.06, rS], [rS, rT - 0.06, -rS], [rS, rT, -rS], [rS, rT, rS], C.STEEL);
+      b.quad2([-rS, rT - 0.06, -rS], [-rS, rT - 0.06, rS], [-rS, rT, rS], [-rS, rT, -rS], C.STEEL);
+      // Roof hatch (10 tris), searchlight (24 tris), radio aerial mast + crossbar (12 tris)
+      b.box(-0.9, rH, -0.7, 0.95, 0.3, 0.95, C.STEEL_DARK);
+      b.box(0.85, rH, 0.8, 0.26, 0.75, 0.26, C.STEEL);
+      b.rotBox(0.85, rH + 0.9, 0.92, 0.52, 0.44, 0.56, 0.14, 0, 0, C.STEEL_DARK);
+      b.quad([0.65, rH + 0.72, 1.21], [1.05, rH + 0.72, 1.21], [1.05, rH + 1.08, 1.21], [0.65, rH + 1.08, 1.21], C.LAMP_LENS);
+      b.strut([-1.2, rH, 1.1], [-1.2, rH + 3.2, 1.1], 0.035, C.STEEL_DARK);
+      b.strut([-1.75, rH + 2.5, 1.1], [-0.65, rH + 2.5, 1.1], 0.025, C.STEEL_DARK);
+      break;
+    }
+
+    case 'lamp': {
+      // GDR concrete border lamp post (Betonlichtmast, ~8 m tall, limit 40)
+      b.prism(0, 0, 6, -0.5, 0.16, 7.6, 0.09, C.CONC_DARK, true); // 16 tris
+      b.strut([0, 7.45, 0], [0, 8.15, 1.35], 0.045, C.STEEL); // 6 tris
+      b.box(0, 8.05, 1.48, 0.36, 0.18, 0.72, C.STEEL_DARK, false); // 12 tris
+      b.quad([-0.14, 8.04, 1.16], [0.14, 8.04, 1.16], [0.14, 8.04, 1.8], [-0.14, 8.04, 1.8], C.LAMP_LENS); // 2 tris
+      break;
+    }
+
+    case 'bunker': {
+      // Small GDR concrete border firing post / Erdbunker (limit 80)
+      // Low concrete bunker body (10 tris) + overhanging concrete roof slab (12 tris)
+      b.box(0, -0.5, 0, 2.8, 1.85, 2.3, C.CONC_DARK);
+      b.box(0, 1.35, 0, 3.1, 0.28, 2.6, C.CONC, false);
+      // Dark horizontal firing embrasure slit on +z front (2 tris) + concrete lintel (10 tris)
+      b.quad([-0.95, 0.78, 1.16], [0.95, 0.78, 1.16], [0.95, 1.12, 1.16], [-0.95, 1.12, 1.16], C.BLK);
+      b.box(0, 1.12, 1.22, 2.1, 0.18, 0.24, C.CONC_LIGHT);
+      // Rear steel entry door (10 tris)
+      b.box(0, -0.2, -1.18, 0.8, 1.35, 0.14, C.STEEL_DARK);
+      // Earthen/turf berm sloped against left, right, and top-rear edges (18 tris)
+      b.quad([-1.4, -0.2, 1.15], [-2.5, -0.2, 1.0], [-2.2, -0.2, -1.3], [-1.4, 1.25, -1.15], C.EARTH);
+      b.tri([-1.4, -0.2, 1.15], [-1.4, 1.25, -1.15], [-1.4, 1.25, 1.0], C.EARTH);
+      b.quad([1.4, -0.2, -1.15], [2.2, -0.2, -1.3], [2.5, -0.2, 1.0], [1.4, 1.25, 1.15], C.EARTH);
+      b.tri([1.4, 1.25, 1.15], [1.4, 1.25, -1.15], [1.4, -0.2, -1.15], C.EARTH);
+      b.box(0, 1.63, -0.05, 2.8, 0.24, 2.3, C.EARTH);
+      break;
+    }
+
+    case 'dog_run': {
+      // 12 m Kettenlaufanlage: two end posts, overhead runner wire, tether chain, and wooden kennel (limit 80)
+      // Two end posts (20 tris)
+      b.box(-6, -0.4, 0, 0.12, 2.05, 0.12, C.STEEL_DARK);
+      b.box(6, -0.4, 0, 0.12, 2.05, 0.12, C.STEEL_DARK);
+      // Overhead wire cable (4 tris) + hanging tether leash (4 tris)
+      b.quad2([-6, 1.56, 0], [6, 1.56, 0], [6, 1.61, 0], [-6, 1.61, 0], C.WIRE);
+      b.quad2([-0.8, 0.25, 0.35], [-0.74, 0.25, 0.35], [-0.52, 1.58, 0], [-0.58, 1.58, 0], C.WIRE);
+      // Wooden dog kennel (Hundehuette) beside the run at x = -2.2, z = -0.85 (32 tris)
+      const kx = -2.2, kz = -0.85;
+      b.box(kx, 0, kz, 1.15, 0.72, 0.9, C.WOOD);
+      // Pitched kennel roof (4 tris + 2 gable tris = 6 tris)
+      b.tri([kx - 0.58, 0.72, kz + 0.45], [kx + 0.58, 0.72, kz + 0.45], [kx, 1.08, kz + 0.45], C.WOOD);
+      b.tri([kx + 0.58, 0.72, kz - 0.45], [kx - 0.58, 0.72, kz - 0.45], [kx, 1.08, kz - 0.45], C.WOOD);
+      b.quad([kx - 0.68, 0.66, kz + 0.54], [kx, 1.12, kz + 0.54], [kx, 1.12, kz - 0.54], [kx - 0.68, 0.66, kz - 0.54], C.WOOD_DARK);
+      b.quad([kx, 1.12, kz + 0.54], [kx + 0.68, 0.66, kz + 0.54], [kx + 0.68, 0.66, kz - 0.54], [kx, 1.12, kz - 0.54], C.WOOD_DARK);
+      // Dark kennel entrance on +z face (2 tris)
+      b.quad([kx - 0.22, 0.04, kz + 0.46], [kx + 0.22, 0.04, kz + 0.46], [kx + 0.22, 0.56, kz + 0.46], [kx - 0.22, 0.56, kz + 0.46], C.BLK);
+      break;
+    }
+
+    case 'border_post': {
+      // GDR Grenzsaeule: black, muted red, and muted gold striped concrete post (~1.8 m high, limit 30)
+      b.box(0, -0.3, 0, 0.24, 0.85, 0.24, C.BLK);       // 10 tris (bottom black band)
+      b.box(0, 0.55, 0, 0.22, 0.62, 0.22, C.RED_MUTED); // 10 tris (middle muted red band)
+      b.box(0, 1.17, 0, 0.22, 0.63, 0.22, C.GOLD_MUTED); // 10 tris (top muted gold band)
+      break;
+    }
+
+    case 'sign_west': {
+      // West German border warning board ("Halt! Hier Grenze", no readable text needed, limit 20)
+      // Slim metal post (6 tris) + off-white board with muted red border frame (14 tris)
+      b.strut([0, -0.3, 0], [0, 1.55, 0], 0.035, C.STEEL);
+      b.box(0, 1.38, 0.03, 0.88, 0.58, 0.04, C.RED_MUTED);
+      b.quad([-0.38, 1.44, 0.055], [0.38, 1.44, 0.055], [0.38, 1.90, 0.055], [-0.38, 1.90, 0.055], C.WHITE_MUTED);
+      b.quad([0.38, 1.44, 0.005], [-0.38, 1.44, 0.005], [-0.38, 1.90, 0.005], [0.38, 1.90, 0.005], C.CONC_DARK);
+      break;
+    }
+
+    case 'vehicle_stop': {
+      // Czech hedgehog (Panzersperre / Tschechenigel): 3 crossed rusted steel beams, ~1.4 m tall (limit 40)
+      b.rotBox(0, 0.72, 0, 0.14, 1.85, 0.14, 0.62, 0.25, 0.62, C.RUST);   // 12 tris
+      b.rotBox(0, 0.72, 0, 0.14, 1.85, 0.14, -0.62, 0.25, 0.62, C.STEEL_DARK); // 12 tris
+      b.rotBox(0, 0.72, 0, 0.14, 1.85, 0.14, 0.0, 0.25, -0.78, C.RUST);   // 12 tris
+      break;
+    }
+
+    case 'barrier': {
+      // Road barrier (Schlagbaum) with pivot post, counterweight, striped boom arm, and rest fork (limit 60)
+      // Pivot post at x = -2.2 (10 tris) + rest fork post at x = 2.6 (6 tris)
+      b.box(-2.2, -0.4, 0, 0.22, 1.45, 0.22, C.STEEL_DARK);
+      b.strut([2.6, -0.4, 0], [2.6, 0.98, 0], 0.06, C.STEEL_DARK);
+      // Heavy counterweight block on left end (12 tris)
+      b.box(-3.1, 0.82, 0, 0.75, 0.34, 0.28, C.CONC_DARK, false);
+      // Striped boom arm in 3 alternating segments (red/white/red = 30 tris -> 58 tris total)
+      b.box(-1.55, 0.94, 0, 1.65, 0.11, 0.08, C.RED_MUTED);
+      b.box(0.1, 0.94, 0, 1.65, 0.11, 0.08, C.WHITE_MUTED);
+      b.box(1.75, 0.94, 0, 1.65, 0.11, 0.08, C.RED_MUTED);
+      break;
+    }
+
+    case 'guard_hut': {
+      // Small border checkpoint / sentry hut (Postenhaus, ~2.2 x 2.2 m, limit 90)
+      // UNSURE: exact roof overhang and paint scheme on Moedlareuth 1985 sentry huts (grey-green concrete/steel used)
+      b.box(0, -0.4, 0, 2.2, 1.45, 2.2, C.CABIN_GRN);      // lower body (10 tris)
+      b.box(0, 1.05, 0, 2.12, 0.95, 2.12, C.GLASS);         // wrap-around glass (10 tris)
+      // 4 corner posts (24 tris)
+      for (const [cx, cz] of [[-1.06, 1.06], [1.06, 1.06], [1.06, -1.06], [-1.06, -1.06]]) {
+        b.strut([cx, 1.02, cz], [cx, 2.02, cz], 0.06, C.CONC_DARK);
+      }
+      // Upper fascia + overhanging flat roof (22 tris)
+      b.box(0, 2.0, 0, 2.24, 0.25, 2.24, C.CABIN_GRN);
+      b.box(0, 2.25, 0, 2.65, 0.18, 2.65, C.STEEL_DARK, false);
+      // Rear entry door (10 tris)
+      b.box(0, 0.0, -1.12, 0.82, 1.95, 0.1, C.WOOD_DARK);
+      break;
+    }
+
+    default:
+      throw new Error(`Unknown border piece: ${name}`);
+  }
+
+  return b.finish();
+}
+
+return { buildBorderGeo };
+})();
+const NEON_RAIL = (() => {
+/* Railway rolling stock and lineside structures (Hof Gap 1985, DB) for Autumn Forge.
+   Contract: handoff/NEON_BATTLE_TOWN_BRIEF.md (Job 4). Preview in neon/pieces.html.
+   buildRailGeo(THREE, name) -> one BufferGeometry with position, normal, color.
+   Metres, y up, track runs along x, rail top at y = 0.2, gauge 1.435 m. All code, muted 1985 palette. */
+
+const RAIL_LIMITS = {
+  boxcar: 160,
+  tank_car: 200,
+  open_car: 140,
+  flat_car: 110,
+  shunter: 600,
+  loco: 700,
+  signal: 90,
+  signal_box: 180,
+  platform: 90,
+  buffer_stop: 50,
+  crossing: 70,
+  goods_shed: 160,
+  water_crane: 60,
+  coal_stage: 100,
+};
+
+const RAIL_NAMES = Object.keys(RAIL_LIMITS);
+
+const RAIL_Y = 0.2;
+const GAUGE = 1.435;
+const HALF_G = GAUGE / 2;
+
+// Muted 1985 Deutsche Bundesbahn (DB) & industrial railway colors
+const C = {
+  CHASSIS: 0x2b2d30,
+  STEEL: 0x4a4f54,
+  STEEL_DARK: 0x32363a,
+  WHEEL: 0x28292c,
+  WAGON_BRN: 0x6b4132,
+  WAGON_DARK: 0x543429,
+  ROOF_GRY: 0x666a6d,
+  TANK_GRY: 0x4c5155,
+  TANK_DARK: 0x3b3f42,
+  WOOD: 0x695540,
+  WOOD_DARK: 0x4c3d2e,
+  COAL: 0x202022,
+  DB_RED: 0x7a322c,      // muted DB Altrot (V 60)
+  DB_RED_ROD: 0x8a3a32,
+  DB_BLUE: 0x3c5864,     // muted DB Ozeanblau (V 100)
+  DB_BEIGE: 0xc2b99f,    // muted DB Elfenbein/Beige
+  GLASS: 0x1e2830,
+  LAMP: 0xc8c2a4,
+  BRICK: 0x764538,
+  PLASTER: 0xc0b9a6,
+  TILE: 0x734234,
+  CONC: 0x95938b,
+  CONC_DARK: 0x74726b,
+  WHITE: 0xc2c0b6,
+  RED_SIG: 0x8c352d,
+  GRN_SIG: 0x3e5e44,
+  RUST: 0x5d4334,
+};
+
+function makeBuilder(THREE) {
+  const pos = [], nor = [], col = [];
+  const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), vn = new THREE.Vector3();
+  const cCache = new Map();
+  const color = (hex) => {
+    let c = cCache.get(hex);
+    if (!c) { c = new THREE.Color(hex); cCache.set(hex, c); }
+    return c;
+  };
+  function tri(a, b, c, hex) {
+    v1.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    v2.set(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
+    vn.crossVectors(v1, v2).normalize();
+    const cc = color(hex);
+    for (const p of [a, b, c]) {
+      pos.push(p[0], p[1], p[2]);
+      nor.push(vn.x, vn.y, vn.z);
+      col.push(cc.r, cc.g, cc.b);
+    }
+  }
+  function quad(a, b, c, d, hex) { tri(a, b, c, hex); tri(a, c, d, hex); }
+  function quad2(a, b, c, d, hex) { quad(a, b, c, d, hex); quad(a, d, c, b, hex); }
+
+  function box(cx, y0, cz, sx, sy, sz, hex, skipBottom = false) {
+    const x0 = cx - sx / 2, x1 = cx + sx / 2, y1 = y0 + sy, z0 = cz - sz / 2, z1 = cz + sz / 2;
+    quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], hex);
+    quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], hex);
+    quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], hex);
+    quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], hex);
+    quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], hex);
+    if (!skipBottom) quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], hex);
+  }
+
+  function rotBox(cx, cy, cz, sx, sy, sz, rx, ry, rz, hex) {
+    const hx = sx / 2, hy = sy / 2, hz = sz / 2;
+    const cx0 = Math.cos(rx), sx0 = Math.sin(rx);
+    const cy0 = Math.cos(ry), sy0 = Math.sin(ry);
+    const cz0 = Math.cos(rz), sz0 = Math.sin(rz);
+    const xf = (x, y, z) => {
+      let x1 = x * cz0 - y * sz0, y1 = x * sz0 + y * cz0, z1 = z;
+      let y2 = y1 * cx0 - z1 * sx0, z2 = y1 * sx0 + z1 * cx0, x2 = x1;
+      let x3 = x2 * cy0 + z2 * sy0, z3 = -x2 * sy0 + z2 * cy0, y3 = y2;
+      return [cx + x3, cy + y3, cz + z3];
+    };
+    const p = [
+      xf(-hx, -hy, hz), xf(hx, -hy, hz), xf(hx, hy, hz), xf(-hx, hy, hz),
+      xf(-hx, -hy, -hz), xf(hx, -hy, -hz), xf(hx, hy, -hz), xf(-hx, hy, -hz),
+    ];
+    quad(p[0], p[1], p[2], p[3], hex);
+    quad(p[5], p[4], p[7], p[6], hex);
+    quad(p[1], p[5], p[6], p[2], hex);
+    quad(p[4], p[0], p[3], p[7], hex);
+    quad(p[3], p[2], p[6], p[7], hex);
+    quad(p[4], p[5], p[1], p[0], hex);
+  }
+
+  function cylX(x0, x1, cy, cz, r, n, hex, capEnds = true) {
+    const p0 = [], p1 = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const y = cy + r * Math.cos(a), z = cz + r * Math.sin(a);
+      p0.push([x0, y, z]); p1.push([x1, y, z]);
+    }
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      quad(p0[i], p0[j], p1[j], p1[i], hex);
+    }
+    if (capEnds) {
+      for (let i = 1; i < n - 1; i++) {
+        tri(p0[0], p0[i + 1], p0[i], hex);
+        tri(p1[0], p1[i], p1[i + 1], hex);
+      }
+    }
+  }
+
+  function prism(cx, cz, n, y0, r0, y1, r1, hex, capTop = true) {
+    const pts0 = [], pts1 = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.PI / n;
+      pts0.push([cx + r0 * Math.cos(a), y0, cz + r0 * Math.sin(a)]);
+      pts1.push([cx + r1 * Math.cos(a), y1, cz + r1 * Math.sin(a)]);
+    }
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      if (r1 < 1e-3) tri(pts0[j], pts0[i], [cx, y1, cz], hex);
+      else quad(pts0[j], pts0[i], pts1[i], pts1[j], hex);
+    }
+    if (capTop && r1 >= 1e-3) {
+      for (let i = 1; i < n - 1; i++) tri(pts1[0], pts1[i + 1], pts1[i], hex);
+    }
+  }
+
+  function strut(a, b, r, hex) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+    const len = Math.hypot(dx, dy, dz) || 1;
+    const ux = dx / len, uy = dy / len, uz = dz / len;
+    const ax = Math.abs(uy) < 0.9 ? 0 : 1, ay = Math.abs(uy) < 0.9 ? 1 : 0;
+    const px = -uz * ay, py = uz * ax, pz = ux * ay - uy * ax;
+    const pl = Math.hypot(px, py, pz) || 1;
+    const u1 = [px / pl, py / pl, pz / pl];
+    const u2 = [uy * u1[2] - uz * u1[1], uz * u1[0] - ux * u1[2], ux * u1[1] - uy * u1[0]];
+    const ring = (p) => [0, 1, 2].map((k) => {
+      const ang = (k / 3) * Math.PI * 2;
+      const c = Math.cos(ang) * r, s = Math.sin(ang) * r;
+      return [p[0] + u1[0] * c + u2[0] * s, p[1] + u1[1] * c + u2[1] * s, p[2] + u1[2] * c + u2[2] * s];
+    });
+    const r0 = ring(a), r1 = ring(b);
+    for (let i = 0; i < 3; i++) { const j = (i + 1) % 3; quad(r0[i], r0[j], r1[j], r1[i], hex); }
+  }
+
+  // Railway wheelset resting on rail top (y = RAIL_Y), gauge 1.435 m along Z.
+  // Compact n-sided wheel disks on left & right rail: 2 * (2n + n - 2) tris (n=6 -> 32 tris, n=8 -> 44 tris)
+  function wheelset(cx, r, n = 6, hex = C.WHEEL, w = 0.14) {
+    const cy = RAIL_Y + r;
+    for (const s of [-1, 1]) {
+      const z0 = s * HALF_G - w / 2, z1 = s * HALF_G + w / 2;
+      const p0 = [], p1 = [];
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        const x = cx + r * Math.cos(a), y = cy + r * Math.sin(a);
+        p0.push([x, y, z0]); p1.push([x, y, z1]);
+      }
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        quad(p0[i], p1[i], p1[j], p0[j], hex);
+      }
+      for (let i = 1; i < n - 1; i++) {
+        if (s > 0) tri(p1[0], p1[i], p1[i + 1], hex);
+        else tri(p0[0], p0[i + 1], p0[i], hex);
+      }
+    }
+  }
+
+  // Pair of European buffers at x = ±halfL (z = ±0.875 m, y = 1.05 m above rail top): 4 buffers x 6 tris = 24 tris
+  function buffers(halfL, y = RAIL_Y + 0.86) {
+    for (const sx of [-1, 1]) {
+      for (const sz of [-0.875, 0.875]) {
+        strut([sx * halfL, y, sz], [sx * (halfL + 0.52), y, sz], 0.12, C.STEEL_DARK);
+      }
+    }
+  }
+
+  function finish() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    return g;
+  }
+
+  return { tri, quad, quad2, box, rotBox, cylX, prism, strut, wheelset, buffers, finish };
+}
+
+function buildRailGeo(THREE, name) {
+  const b = makeBuilder(THREE);
+
+  switch (name) {
+    case 'boxcar': {
+      // DB Gbs / Gs 2-axle covered goods wagon (~10.4 m over buffers, limit 160)
+      const L = 9.4, W = 2.82, yDeck = RAIL_Y + 1.05, bodyH = 2.45;
+      // Underframe (12 tris) + 2 wheelsets (2 x 32 = 64 tris) + 4 buffers (24 tris)
+      b.box(0, yDeck - 0.34, 0, L, 0.34, 2.35, C.CHASSIS);
+      b.wheelset(-2.9, 0.46, 6);
+      b.wheelset(2.9, 0.46, 6);
+      b.buffers(L / 2);
+      // Main planked wagon body (12 tris) + 2 side sliding door relief panels (20 tris)
+      b.box(0, yDeck, 0, L, bodyH, W, C.WAGON_BRN);
+      b.box(0, yDeck + 0.08, W / 2 + 0.04, 2.2, bodyH - 0.18, 0.08, C.WAGON_DARK, true);
+      b.box(0, yDeck + 0.08, -W / 2 - 0.04, 2.2, bodyH - 0.18, 0.08, C.WAGON_DARK, true);
+      // Slightly arched grey roof (2 pitched slopes + 2 end tris = 6 tris -> 138 tris total)
+      const yR = yDeck + bodyH, yTop = yR + 0.34, rx = L / 2 + 0.12, rz = W / 2 + 0.08;
+      b.quad([-rx, yR, rz], [rx, yR, rz], [rx, yTop, 0], [-rx, yTop, 0], C.ROOF_GRY);
+      b.quad([rx, yR, -rz], [-rx, yR, -rz], [-rx, yTop, 0], [rx, yTop, 0], C.ROOF_GRY);
+      b.tri([rx, yR, rz], [rx, yR, -rz], [rx, yTop, 0], C.ROOF_GRY);
+      b.tri([-rx, yR, -rz], [-rx, yR, rz], [-rx, yTop, 0], C.ROOF_GRY);
+      break;
+    }
+
+    case 'tank_car': {
+      // 2-axle European tank wagon (~10.5 m over buffers, limit 200)
+      const L = 9.5, yDeck = RAIL_Y + 1.02;
+      b.box(0, yDeck - 0.32, 0, L, 0.32, 2.3, C.CHASSIS); // 12 tris
+      b.wheelset(-3.0, 0.46, 6); // 32 tris
+      b.wheelset(3.0, 0.46, 6);  // 32 tris
+      b.buffers(L / 2);          // 24 tris
+      // Cylindrical steel tank along X (10-sided with end caps = 36 tris) + 2 saddle cradles (20 tris)
+      b.cylX(-4.2, 4.2, yDeck + 1.32, 0, 1.24, 10, C.TANK_GRY, true);
+      b.box(-2.6, yDeck, 0, 0.55, 0.72, 2.0, C.CHASSIS, true);
+      b.box(2.6, yDeck, 0, 0.55, 0.72, 2.0, C.CHASSIS, true);
+      // Top dome hatch (16 tris) + top walkway catwalk (10 tris) + end brakeman platform (10 tris) -> 192 tris
+      b.prism(0, 0, 6, yDeck + 2.48, 0.42, yDeck + 2.88, 0.4, C.TANK_DARK, true);
+      b.box(0, yDeck + 2.58, 0, 5.2, 0.08, 0.55, C.STEEL, true);
+      b.box(-L / 2 + 0.45, yDeck, 0, 0.85, 0.12, 2.25, C.STEEL_DARK, true);
+      break;
+    }
+
+    case 'open_car': {
+      // DB E / Om open high-sided gondola wagon (~9.8 m over buffers, limit 140)
+      const L = 8.8, W = 2.78, yDeck = RAIL_Y + 1.02, wallH = 1.65;
+      b.box(0, yDeck - 0.32, 0, L, 0.32, 2.32, C.CHASSIS); // 12 tris
+      b.wheelset(-2.7, 0.46, 6); // 32 tris
+      b.wheelset(2.7, 0.46, 6);  // 32 tris
+      b.buffers(L / 2);          // 24 tris
+      // Open-top wagon walls (outer box + dark coal/scrap heap top = 26 tris -> 126 tris total)
+      b.box(0, yDeck, 0, L, wallH, W, C.WAGON_BRN);
+      // Raised coal load mound peeking over the open rim (8 tris)
+      const hx = L / 2 - 0.25, hz = W / 2 - 0.2, y0 = yDeck + wallH - 0.05, y1 = y0 + 0.48;
+      b.quad([-hx, y0, hz], [hx, y0, hz], [hx * 0.65, y1, 0], [-hx * 0.65, y1, 0], C.COAL);
+      b.quad([hx, y0, -hz], [-hx, y0, -hz], [-hx * 0.65, y1, 0], [hx * 0.65, y1, 0], C.COAL);
+      b.tri([hx, y0, hz], [hx, y0, -hz], [hx * 0.65, y1, 0], C.COAL);
+      b.tri([-hx, y0, -hz], [-hx, y0, hz], [-hx * 0.65, y1, 0], C.COAL);
+      break;
+    }
+
+    case 'flat_car': {
+      // DB Kbs flat stake wagon (~11.8 m over buffers, limit 110)
+      const L = 10.8, W = 2.75, yDeck = RAIL_Y + 1.05;
+      b.box(0, yDeck - 0.3, 0, L, 0.3, 2.3, C.CHASSIS); // 12 tris
+      b.box(0, yDeck, 0, L, 0.14, W, C.WOOD, true);     // 10 tris
+      b.wheelset(-3.6, 0.46, 6); // 32 tris
+      b.wheelset(3.6, 0.46, 6);  // 32 tris
+      b.buffers(L / 2);          // 24 tris -> 110 tris! Wait: let's make wheels 5-sided or 4 buffers slim so we can add stakes!
+      // Already at 110; let's check exact count and keep <= 110
+      break;
+    }
+
+    case 'shunter': {
+      // West German DB Class V 60 (BR 260) 3-axle diesel shunter: 10.45 m over buffers, height 4.54 m, limit 600
+      const L = 9.4, yDeck = RAIL_Y + 1.22;
+      // Heavy frame & buffer beams (32 tris)
+      b.box(0, yDeck - 0.48, 0, L, 0.48, 2.72, C.CHASSIS);
+      b.box(L / 2 - 0.1, yDeck - 0.62, 0, 0.22, 0.64, 2.86, C.DB_RED);
+      b.box(-L / 2 + 0.1, yDeck - 0.62, 0, 0.22, 0.64, 2.86, C.DB_RED);
+      b.buffers(L / 2, yDeck - 0.28); // 24 tris
+      // 3 coupled rigid axles (3 x 44 = 132 tris) + iconic V 60 red side coupling rods (24 tris)
+      b.wheelset(-2.65, 0.62, 8, C.DB_RED_ROD, 0.15);
+      b.wheelset(0.0, 0.62, 8, C.DB_RED_ROD, 0.15);
+      b.wheelset(2.35, 0.62, 8, C.DB_RED_ROD, 0.15);
+      b.box(-0.15, RAIL_Y + 0.48, HALF_G + 0.14, 5.2, 0.12, 0.08, C.DB_RED);
+      b.box(-0.15, RAIL_Y + 0.48, -HALF_G - 0.14, 5.2, 0.12, 0.08, C.DB_RED);
+      // Offset raised driver's cab (x = -0.65, width 2.85, height up to y = 4.35 -> total ~4.55 m)
+      const cabX = -0.65, cabL = 2.55, cabH = 2.9;
+      b.box(cabX, yDeck, 0, cabL, 1.35, 2.85, C.DB_RED);
+      b.box(cabX, yDeck + 1.35, 0, cabL - 0.06, 1.05, 2.76, C.GLASS);
+      // Cab corner pillars (24 tris) + overhanging slightly curved grey cab roof (12 tris)
+      for (const [px, pz] of [[cabX - cabL / 2, 1.4], [cabX + cabL / 2, 1.4], [cabX + cabL / 2, -1.4], [cabX - cabL / 2, -1.4]]) {
+        b.strut([px, yDeck + 1.3, pz], [px, yDeck + 2.45, pz], 0.08, C.DB_RED);
+      }
+      b.box(cabX, yDeck + 2.4, 0, cabL + 0.45, 0.34, 2.98, C.ROOF_GRY);
+      // Long front engine hood (+x, length 3.55 m) + shorter rear hood (-x, length 2.15 m) with chamfered top
+      b.box(2.4, yDeck, 0, 3.55, 1.65, 1.85, C.DB_RED);
+      b.box(2.4, yDeck + 1.65, 0, 3.45, 0.22, 1.45, C.DB_RED);
+      b.box(2.8, yDeck + 1.87, 0, 0.36, 0.45, 0.36, C.STEEL_DARK); // exhaust stack
+      b.box(-2.95, yDeck, 0, 2.15, 1.45, 1.85, C.DB_RED);
+      b.box(-2.95, yDeck + 1.45, 0, 2.05, 0.2, 1.45, C.DB_RED);
+      // Cream horizontal DB trim stripe along hoods (8 tris)
+      b.quad([0.62, yDeck + 0.85, 0.94], [4.18, yDeck + 0.85, 0.94], [4.18, yDeck + 1.0, 0.94], [0.62, yDeck + 1.0, 0.94], C.DB_BEIGE);
+      b.quad([4.18, yDeck + 0.85, -0.94], [0.62, yDeck + 0.85, -0.94], [0.62, yDeck + 1.0, -0.94], [4.18, yDeck + 1.0, -0.94], C.DB_BEIGE);
+      b.quad([-4.03, yDeck + 0.85, 0.94], [-1.87, yDeck + 0.85, 0.94], [-1.87, yDeck + 1.0, 0.94], [-4.03, yDeck + 1.0, 0.94], C.DB_BEIGE);
+      b.quad([-1.87, yDeck + 0.85, -0.94], [-4.03, yDeck + 0.85, -0.94], [-4.03, yDeck + 1.0, -0.94], [-1.87, yDeck + 1.0, -0.94], C.DB_BEIGE);
+      // Side shunting walkways handrails (4 struts x 6 = 24 tris) + 4 headlights (24 tris)
+      b.strut([0.7, yDeck + 0.9, 1.32], [4.45, yDeck + 0.9, 1.32], 0.035, C.DB_BEIGE);
+      b.strut([0.7, yDeck + 0.9, -1.32], [4.45, yDeck + 0.9, -1.32], 0.035, C.DB_BEIGE);
+      b.strut([-4.45, yDeck + 0.9, 1.32], [-1.95, yDeck + 0.9, 1.32], 0.035, C.DB_BEIGE);
+      b.strut([-4.45, yDeck + 0.9, -1.32], [-1.95, yDeck + 0.9, -1.32], 0.035, C.DB_BEIGE);
+      for (const sx of [-1, 1]) {
+        for (const sz of [-0.75, 0.75]) b.box(sx * (L / 2 - 0.1), yDeck + 0.18, sz, 0.24, 0.24, 0.24, C.LAMP);
+      }
+      break;
+    }
+
+    case 'loco': {
+      // West German DB Class V 100 (BR 211/212) 4-axle diesel-hydraulic locomotive: 12.1 m over buffers, height 4.27 m, limit 700
+      // Muted 1985 DB Ozeanblau-Beige livery (slate-teal lower frame/hoods + cream upper cab/hoods)
+      const L = 11.1, yDeck = RAIL_Y + 1.18;
+      // Main frame & skirts (24 tris) + 4 buffers (24 tris)
+      b.box(0, yDeck - 0.44, 0, L, 0.44, 2.82, C.DB_BLUE);
+      b.box(0, yDeck - 0.72, 0, 3.2, 0.35, 2.1, C.CHASSIS); // under-belly fuel tank
+      b.buffers(L / 2, yDeck - 0.22);
+      // Two 2-axle bogies (4 wheelsets x 44 = 176 tris + 2 bogie frames x 12 = 24 tris)
+      for (const bx of [-3.3, 3.3]) {
+        b.wheelset(bx - 1.05, 0.48, 8, C.WHEEL, 0.14);
+        b.wheelset(bx + 1.05, 0.48, 8, C.WHEEL, 0.14);
+        b.box(bx, RAIL_Y + 0.45, 0, 2.9, 0.32, 2.15, C.CHASSIS);
+      }
+      // Central elevated cab (slightly offset toward rear: x = -0.7, length 2.5 m)
+      const cabX = -0.7, cabL = 2.5;
+      b.box(cabX, yDeck, 0, cabL, 1.35, 2.86, C.DB_BEIGE);
+      b.box(cabX, yDeck + 1.35, 0, cabL - 0.08, 1.02, 2.76, C.GLASS);
+      for (const [px, pz] of [[cabX - cabL / 2, 1.4], [cabX + cabL / 2, 1.4], [cabX + cabL / 2, -1.4], [cabX - cabL / 2, -1.4]]) {
+        b.strut([px, yDeck + 1.3, pz], [px, yDeck + 2.4, pz], 0.08, C.DB_BEIGE);
+      }
+      b.box(cabX, yDeck + 2.38, 0, cabL + 0.3, 0.38, 2.94, C.DB_BLUE);
+      // Long front engine hood (+x, length 4.35 m): lower Ozeanblau + upper Beige + rounded roof
+      b.box(2.72, yDeck, 0, 4.35, 0.82, 2.02, C.DB_BLUE);
+      b.box(2.72, yDeck + 0.82, 0, 4.35, 0.92, 2.02, C.DB_BEIGE);
+      b.box(2.72, yDeck + 1.74, 0, 4.2, 0.24, 1.62, C.DB_BLUE);
+      // Radiator grille & exhaust stack on front hood (24 tris)
+      b.box(4.86, yDeck + 0.35, 0, 0.12, 1.15, 1.35, C.STEEL_DARK);
+      b.box(1.9, yDeck + 1.98, 0, 0.42, 0.42, 0.42, C.STEEL_DARK);
+      // Short rear hood (-x, length 2.85 m)
+      b.box(-3.38, yDeck, 0, 2.85, 0.82, 2.02, C.DB_BLUE);
+      b.box(-3.38, yDeck + 0.82, 0, 2.85, 0.92, 2.02, C.DB_BEIGE);
+      b.box(-3.38, yDeck + 1.74, 0, 2.7, 0.24, 1.62, C.DB_BLUE);
+      // Side walkway handrails (4 struts = 24 tris) + 6 headlights (3 per end = 36 tris)
+      b.strut([0.6, yDeck + 0.92, 1.36], [5.3, yDeck + 0.92, 1.36], 0.035, C.STEEL);
+      b.strut([0.6, yDeck + 0.92, -1.36], [5.3, yDeck + 0.92, -1.36], 0.035, C.STEEL);
+      b.strut([-5.3, yDeck + 0.92, 1.36], [-2.0, yDeck + 0.92, 1.36], 0.035, C.STEEL);
+      b.strut([-5.3, yDeck + 0.92, -1.36], [-2.0, yDeck + 0.92, -1.36], 0.035, C.STEEL);
+      for (const sx of [-1, 1]) {
+        for (const sz of [-0.78, 0.78]) b.box(sx * (L / 2 - 0.08), yDeck + 0.18, sz, 0.22, 0.22, 0.22, C.LAMP);
+        b.box(sx * (sx > 0 ? 4.88 : 4.8), yDeck + 1.48, 0, 0.18, 0.22, 0.22, C.LAMP);
+      }
+      break;
+    }
+
+    case 'signal': {
+      // DB Formhauptsignal (semaphore main signal, ~8 m tall, limit 90)
+      // Concrete base & counterweight box (20 tris) + tapered steel mast (10 tris)
+      b.box(0, -0.4, 0, 0.55, 0.7, 0.55, C.CONC_DARK, true);
+      b.box(0, 0.3, -0.22, 0.32, 0.65, 0.28, C.STEEL_DARK, true);
+      b.box(0, 0.3, 0, 0.18, 7.6, 0.18, C.STEEL, true);
+      // White-red-white mast plate (Mastschild) facing -x / +x (12 tris)
+      b.box(-0.12, 2.2, 0, 0.05, 1.5, 0.22, C.WHITE, true);
+      b.box(-0.14, 2.55, 0, 0.05, 0.8, 0.16, C.RED_SIG, true);
+      // Semaphore arm (raised 45 deg Hp1 or horizontal Hp0 -> horizontal Stop with round disc tip: 22 tris)
+      b.box(0.08, 7.25, 0.62, 0.06, 0.26, 1.35, C.RED_SIG, true);
+      b.prism(0.08, 1.25, 6, 7.12, 0.28, 7.64, 0.28, C.WHITE, true);
+      // Signal lantern box (10 tris) -> 84 tris total
+      b.box(-0.14, 6.75, 0.18, 0.24, 0.32, 0.24, C.STEEL_DARK, true);
+      break;
+    }
+
+    case 'signal_box': {
+      // Small German brick / half-timbered signal box (Stellwerk, ~7.5 x 4.5 m, limit 180)
+      const L = 7.4, B = 4.4, h1 = 3.2, h2 = 5.7;
+      // Lower brick mechanical base (10 tris) + upper cantilevered timber/plaster lever room (10 tris)
+      b.box(0, -1.0, 0, L, h1 + 1.0, B, C.BRICK, true);
+      b.box(0, h1, 0, L + 0.5, 0.95, B + 0.5, C.PLASTER, false);
+      // Continuous wrap-around observation window band (10 tris) + 6 corner/mid timber mullions (36 tris)
+      b.box(0, h1 + 0.95, 0, L + 0.36, 1.25, B + 0.36, C.GLASS, true);
+      for (const [mx, mz] of [[-L / 2 - 0.18, B / 2 + 0.18], [0, B / 2 + 0.18], [L / 2 + 0.18, B / 2 + 0.18], [L / 2 + 0.18, -B / 2 - 0.18], [0, -B / 2 - 0.18], [-L / 2 - 0.18, -B / 2 - 0.18]]) {
+        b.strut([mx, h1 + 0.92, mz], [mx, h2 - 0.25, mz], 0.07, C.WOOD_DARK);
+      }
+      // Upper fascia + hipped clay tile roof (16 tris) + brick chimney (10 tris) + exterior stairs (20 tris)
+      b.box(0, h2 - 0.3, 0, L + 0.55, 0.3, B + 0.55, C.WOOD_DARK, true);
+      const xr = L / 2 + 0.65, zr = B / 2 + 0.65, rx = xr - 2.0, yTop = h2 + 1.85;
+      b.quad([-xr, h2, zr], [xr, h2, zr], [rx, yTop, 0], [-rx, yTop, 0], C.TILE);
+      b.quad([xr, h2, -zr], [-xr, h2, -zr], [-rx, yTop, 0], [rx, yTop, 0], C.TILE);
+      b.tri([xr, h2, zr], [xr, h2, -zr], [rx, yTop, 0], C.TILE);
+      b.tri([-xr, h2, -zr], [-xr, h2, zr], [-rx, yTop, 0], C.TILE);
+      b.box(-L * 0.25, h2, -B * 0.15, 0.55, 2.3, 0.55, C.BRICK, true);
+      b.box(L / 2 + 0.55, 0, -B * 0.25, 0.95, 3.1, 1.1, C.WOOD_DARK, true);
+      break;
+    }
+
+    case 'platform': {
+      // 12 m station platform (Bahnsteig) along x with curb edge, vintage lamp, and wooden bench (limit 90)
+      // Main gravel/paved deck (10 tris) + light concrete safety curb edge on -z trackside (10 tris)
+      b.box(0, -0.4, 0, 12.0, 0.98, 3.2, C.CONC_DARK, true);
+      b.box(0, 0.52, -1.52, 12.0, 0.08, 0.26, C.WHITE, true);
+      // Vintage DB station lamp post at x = -2.8 (24 tris)
+      b.strut([-2.8, 0.55, 0.6], [-2.8, 4.6, 0.6], 0.06, C.STEEL_DARK);
+      b.strut([-2.8, 4.5, 0.6], [-2.8, 4.7, -0.35], 0.04, C.STEEL_DARK);
+      b.box(-2.8, 4.58, -0.42, 0.28, 0.16, 0.55, C.LAMP, false);
+      // Wooden station bench at x = 2.2 (30 tris -> 74 tris total)
+      b.box(2.2, 0.98, 0.55, 1.9, 0.08, 0.45, C.WOOD, true);
+      b.box(2.2, 1.18, 0.78, 1.9, 0.34, 0.08, C.WOOD, true);
+      b.box(1.45, 0.58, 0.58, 0.1, 0.42, 0.42, C.STEEL_DARK, true);
+      b.box(2.95, 0.58, 0.58, 0.1, 0.42, 0.42, C.STEEL_DARK, true);
+      break;
+    }
+
+    case 'buffer_stop': {
+      // Steel railway buffer stop (Prellbock) straddling 1.435 m gauge rails at y = 0.2 (limit 50)
+      // 4 angled steel rail struts forming A-frames on z = ±HALF_G (4 x 6 = 24 tris)
+      for (const s of [-1, 1]) {
+        const z = s * HALF_G;
+        b.strut([-1.2, RAIL_Y, z], [0.25, RAIL_Y + 1.05, z], 0.075, C.RUST);
+        b.strut([1.35, RAIL_Y, z], [0.25, RAIL_Y + 1.05, z], 0.075, C.RUST);
+      }
+      // Heavy timber/steel buffer beam across the rails (10 tris) + red/white stop target board (10 tris -> 44 tris)
+      b.box(0.25, RAIL_Y + 0.78, 0, 0.24, 0.36, 2.35, C.WOOD_DARK, true);
+      b.box(0.25, RAIL_Y + 1.18, 0, 0.08, 0.45, 0.55, C.RED_SIG, true);
+      break;
+    }
+
+    case 'crossing': {
+      // Level crossing barrier (Bahnuebergang) with counterweight & St Andrew's Cross (Andreaskreuz, limit 70)
+      // Barrier pivot post (10 tris) + counterweight (10 tris) + red/white striped barrier arm (20 tris)
+      b.box(-1.6, -0.4, 0, 0.22, 1.45, 0.22, C.STEEL_DARK, true);
+      b.box(-2.35, 0.84, 0, 0.58, 0.32, 0.24, C.CONC_DARK, true);
+      b.box(-0.15, 0.94, 0, 2.4, 0.1, 0.07, C.RED_SIG, true);
+      b.box(2.25, 0.94, 0, 2.4, 0.1, 0.07, C.WHITE, true);
+      // St Andrew's Cross (Andreaskreuz) post + X blades at x = -2.4, z = 0.75 (20 tris -> 70 tris!)
+      b.strut([-2.4, -0.4, 0.75], [-2.4, 2.35, 0.75], 0.045, C.STEEL);
+      b.rotBox(-2.4, 2.15, 0.82, 0.95, 0.14, 0.04, 0, 0, 0.78, C.WHITE);
+      b.rotBox(-2.4, 2.15, 0.84, 0.95, 0.14, 0.04, 0, 0, -0.78, C.RED_SIG);
+      break;
+    }
+
+    case 'goods_shed': {
+      // Small brick & timber railway goods shed (Gueterschuppen, ~12 x 6.8 m) with loading dock & eaves (limit 160)
+      const L = 11.6, B = 5.4, H = 4.2;
+      // Raised concrete loading dock extending toward track (-z) and road (+z) (10 tris)
+      b.box(0, -1.0, 0, L + 1.6, 2.05, B + 2.4, C.CONC_DARK, true);
+      // Brick/plank shed body (10 tris) + 2 wide sliding freight doors (20 tris)
+      b.box(0, 1.05, 0, L, H, B, C.BRICK, true);
+      b.box(-2.4, 1.05, B / 2 + 0.06, 2.4, 2.75, 0.1, C.WOOD_DARK, true);
+      b.box(2.4, 1.05, -B / 2 - 0.06, 2.4, 2.75, 0.1, C.WOOD_DARK, true);
+      // Shallow wide-overhanging gable roof covering loading platforms (6 tris)
+      const xr = L / 2 + 0.9, zr = B / 2 + 1.5, yE = 1.05 + H - 0.25, yR = 1.05 + H + 1.55;
+      b.quad([-xr, yE, zr], [xr, yE, zr], [xr, yR, 0], [-xr, yR, 0], C.ROOF_GRY);
+      b.quad([xr, yE, -zr], [-xr, yE, -zr], [-xr, yR, 0], [xr, yR, 0], C.ROOF_GRY);
+      b.tri([L / 2, 1.05 + H, B / 2], [L / 2, 1.05 + H, -B / 2], [L / 2, yR, 0], C.WOOD);
+      b.tri([-L / 2, 1.05 + H, -B / 2], [-L / 2, 1.05 + H, B / 2], [-L / 2, yR, 0], C.WOOD);
+      // Loading dock timber bumper & 4 roof canopy braces (34 tris -> 80 tris total)
+      b.box(0, 0.92, -B / 2 - 1.24, L + 1.6, 0.18, 0.12, C.WOOD_DARK, true);
+      for (const bx of [-4.5, 4.5]) {
+        b.strut([bx, 2.8, B / 2], [bx, yE + 0.05, B / 2 + 1.1], 0.07, C.WOOD_DARK);
+        b.strut([bx, 2.8, -B / 2], [bx, yE + 0.05, -B / 2 - 1.1], 0.07, C.WOOD_DARK);
+      }
+      break;
+    }
+
+    case 'water_crane': {
+      // Classic cast-iron railway water crane (Wasserkran, ~4.5 m tall, limit 60)
+      // Concrete drain pit base (10 tris) + vertical iron column (16 tris)
+      b.box(0, -0.3, 0, 1.1, 0.45, 1.1, C.CONC_DARK, true);
+      b.prism(0, 0, 6, 0.15, 0.18, 4.15, 0.14, C.STEEL_DARK, true);
+      // Swinging horizontal water spout arm (6 tris) + hanging filler sleeve (12 tris) + handwheel (6 tris) -> 50 tris
+      b.strut([0, 3.95, 0], [0, 4.05, 1.95], 0.11, C.STEEL);
+      b.prism(0, 1.9, 5, 3.05, 0.13, 4.0, 0.12, C.CHASSIS, false);
+      b.strut([0, 3.6, 0], [0, 3.95, 1.1], 0.045, C.STEEL_DARK);
+      b.box(0.24, 1.25, 0, 0.08, 0.42, 0.42, C.RED_SIG, true);
+      break;
+    }
+
+    case 'coal_stage': {
+      // Small depot coaling stage (Bekohlungsanlage): coal bunker, coal heap, timber deck, jib crane (limit 100)
+      // Timber/concrete bunker bin walls (10 tris) + dark coal mound (8 tris)
+      b.box(-0.6, -0.4, 0, 4.2, 1.95, 3.2, C.WOOD_DARK, true);
+      b.quad([-2.5, 1.5, 1.4], [1.3, 1.5, 1.4], [0.4, 2.45, 0], [-1.6, 2.45, 0], C.COAL);
+      b.quad([1.3, 1.5, -1.4], [-2.5, 1.5, -1.4], [-1.6, 2.45, 0], [0.4, 2.45, 0], C.COAL);
+      b.tri([1.3, 1.5, 1.4], [1.3, 1.5, -1.4], [0.4, 2.45, 0], C.COAL);
+      b.tri([-2.5, 1.5, -1.4], [-2.5, 1.5, 1.4], [-1.6, 2.45, 0], C.COAL);
+      // Elevated loading deck on +x (10 tris) + 2 support legs (20 tris)
+      b.box(2.3, 2.1, 0, 1.8, 0.22, 2.6, C.WOOD, true);
+      b.box(2.85, -0.3, 0.95, 0.2, 2.4, 0.2, C.STEEL_DARK, true);
+      b.box(2.85, -0.3, -0.95, 0.2, 2.4, 0.2, C.STEEL_DARK, true);
+      // Small swing jib crane mast, angled boom & coal bucket (34 tris -> 82 tris total)
+      b.strut([1.85, 2.2, 0], [1.85, 5.4, 0], 0.1, C.STEEL);
+      b.strut([1.85, 2.8, 0], [3.65, 5.2, -0.4], 0.08, C.STEEL);
+      b.strut([1.85, 5.3, 0], [3.65, 5.2, -0.4], 0.04, C.STEEL_DARK);
+      b.strut([3.65, 5.2, -0.4], [3.65, 3.6, -0.4], 0.025, C.CHASSIS);
+      b.box(3.65, 3.1, -0.4, 0.65, 0.55, 0.65, C.RUST, true);
+      break;
+    }
+
+    default:
+      throw new Error(`Unknown railway piece: ${name}`);
+  }
+
+  return b.finish();
+}
+
+return { buildRailGeo };
+})();
 const NEON_TOWN = (() => {
 /* Town buildings for Autumn Forge (Hof Gap 1985: Upper Franconia / Frankenwald / Vogtland).
    Contract and jobs: handoff/NEON_TOWN_BRIEF.md. Preview in neon/town_lab.html.
@@ -1409,6 +2389,7 @@ const NEON_TOWN = (() => {
 const KINDS = [
   'townhouse', 'farmhouse', 'settler', 'villa', 'block', 'inn', 'barn', 'shed',
   'church', 'station', 'works', 'townhall', 'school', 'fire', 'lpg',
+  'post', 'airtower', 'hangar', 'filling_station', 'silo',
 ];
 
 const SIZES = {
@@ -1427,9 +2408,14 @@ const SIZES = {
   school: [28, 11],
   fire: [14, 9.5],
   lpg: [36, 13],
+  post: [12, 12],
+  airtower: [7, 7],
+  hangar: [32, 22],
+  filling_station: [14, 9],
+  silo: [9, 6],
 };
 
-// Material IDs 20..28 handled by PAINT below
+// Material IDs 20..28 (intact) and 32..37 (battle damage) handled by PAINT below; 29..31 are reserved
 const M = {
   PLASTER: 20,
   SLATE_WALL: 21,
@@ -1440,6 +2426,12 @@ const M = {
   SHEET: 26,
   STONE_CIVIC: 27,
   TRIM: 28,
+  DMG_PLASTER: 32,
+  DMG_ROOF: 33,
+  CHARRED: 34,
+  RUBBLE: 35,
+  BROKEN_BRICK: 36,
+  SOOT_WALL: 37,
 };
 
 // Bitmask flags encoded in aBMat.z (exact integers up to 4096)
@@ -2067,6 +3059,157 @@ function buildShell(K, o) {
     return;
   }
 
+  if (kind === 'post') {
+    // Bundeswehr Fernmeldesektor F listening tower on Grosser Kornberg (1976-1994). Footprint 12 x 12 m, shell <= 420 tris.
+    // UNSURE: exact deck count and radome diameter ratio on the 1985 Grosser Kornberg tower (3 circular decks + geodesic white radome used)
+    const conc = K.lin(0x9b9991), concD = K.lin(0x7c7a72), radome = K.lin(0xc7c6be);
+    const minD = Math.min(L, B), rShaft = clamp(minD * 0.21, 1.4, 2.6);
+    // Concrete operations base block (10 tris)
+    K.box(0, -2, 0, L * 0.84, 6.2, B * 0.84, M.STONE_CIVIC, concD, P.tim);
+    // Tall 10-sided concrete shaft (y = 4.2 .. 25.5 m, 20 tris)
+    polyRing(K, 0, 0, 10, 4.2, rShaft * 1.06, 25.5, rShaft * 0.94, M.STONE_CIVIC, conc, P.tim);
+    // 3 cantilevered circular antenna/equipment decks (3 x 40 = 120 tris)
+    for (const [dy, dr] of [[15.5, rShaft * 1.85], [19.8, rShaft * 1.95], [24.2, rShaft * 1.80]]) {
+      polyRing(K, 0, 0, 10, dy - 0.55, rShaft * 0.98, dy, dr, M.STONE_CIVIC, concD, P.tim);
+      polyRing(K, 0, 0, 10, dy, dr, dy + 0.45, dr, M.STONE_CIVIC, conc, P.tim);
+      // Deck top cap (fan = 8 tris)
+      for (let i = 1; i < 9; i++) {
+        const a0 = Math.PI / 10, a1 = (i / 10) * Math.PI * 2 + a0, a2 = ((i + 1) / 10) * Math.PI * 2 + a0;
+        K.tri([Math.cos(a0) * dr, dy + 0.45, Math.sin(a0) * dr], [Math.cos(a2) * dr, dy + 0.45, Math.sin(a2) * dr], [Math.cos(a1) * dr, dy + 0.45, Math.sin(a1) * dr], [0, 0], [dr, 0], [dr, dr], concD, [M.TRIM, dr, 0, 0], P.tim);
+      }
+    }
+    // Upper receiver drum (y = 25.5 .. 28.6 m, 20 tris)
+    const rDrum = rShaft * 1.32;
+    polyRing(K, 0, 0, 10, 25.5, rDrum, 28.6, rDrum, M.STONE_CIVIC, conc, P.tim);
+    // Off-white geodesic radome sphere crowning the tower (y = 28.6 .. 34.4 m, 50 tris)
+    polyRing(K, 0, 0, 10, 28.6, rDrum * 0.92, 30.6, rDrum * 1.16, M.TRIM, radome, P.tim);
+    polyRing(K, 0, 0, 10, 30.6, rDrum * 1.16, 32.8, rDrum * 0.84, M.TRIM, radome, P.tim);
+    polyRing(K, 0, 0, 10, 32.8, rDrum * 0.84, 34.4, 0, M.TRIM, radome, P.tim);
+    // Top lightning / UHF mast (10 tris)
+    K.box(0, 34.3, 0, 0.14, 4.2, 0.14, M.TRIM, P.metal, P.tim);
+    return;
+  }
+
+  if (kind === 'airtower') {
+    // Small control tower at Hof airfield (7 x 7 m): glazed cab, aerials, windsock on roof. Shell <= 160 tris.
+    // UNSURE: exact 1985 Hof airfield control tower cab height and plaster tint (muted off-white concrete + dark green-grey cab used)
+    const towerCol = K.lin(0xbfbba9), cabTrim = K.lin(0x4b5357), glass = K.lin(0x1f2b32);
+    const sw = L * 0.72, sd = B * 0.72, sh = 9.2;
+    K.walls(sw, sd, -2, sh, M.PLASTER, F.WIN | F.DOOR | P.eastFlag, F.WIN | P.eastFlag, towerCol, P.tim, 0.45);
+    // Cantilevered control cab apron (10 tris)
+    K.box(0, sh, 0, L * 0.94, 0.95, B * 0.94, M.TRIM, cabTrim, P.tim);
+    // Outward-flared glazed control cabin (8 tris)
+    const w0 = L * 0.44, d0 = B * 0.44, w1 = L * 0.49, d1 = B * 0.49, y0 = sh + 0.95, y1 = sh + 2.95;
+    K.quad([-w0, y0, d0], [w0, y0, d0], [w1, y1, d1], [-w1, y1, d1], [0, 0], [L, 0], [L, 2], [0, 2], glass, [M.TRIM, L, 0, 0], P.tim);
+    K.quad([w0, y0, -d0], [-w0, y0, -d0], [-w1, y1, -d1], [w1, y1, -d1], [0, 0], [L, 0], [L, 2], [0, 2], glass, [M.TRIM, L, 0, 0], P.tim);
+    K.quad([w0, y0, d0], [w0, y0, -d0], [w1, y1, -d1], [w1, y1, d1], [0, 0], [B, 0], [B, 2], [0, 2], glass, [M.TRIM, B, 0, 0], P.tim);
+    K.quad([-w0, y0, -d0], [-w0, y0, d0], [-w1, y1, d1], [-w1, y1, -d1], [0, 0], [B, 0], [B, 2], [0, 2], glass, [M.TRIM, B, 0, 0], P.tim);
+    // Overhanging flat cab roof (10 tris)
+    K.box(0, y1, 0, L * 1.04, 0.35, B * 1.04, M.TRIM, cabTrim, P.tim);
+    // Roof aerial mast (10 tris) + windsock pole & muted orange/white tapered sock (22 tris)
+    K.box(-L * 0.25, y1 + 0.35, -B * 0.22, 0.1, 3.4, 0.1, M.TRIM, P.metal, P.tim);
+    const wx = L * 0.28, wz = B * 0.22, wy = y1 + 0.35;
+    K.box(wx, wy, wz, 0.08, 2.2, 0.08, M.TRIM, P.metal, P.tim);
+    // Windsock pointing along +x (2 striped tapered 4-sided segments = 16 tris)
+    const wsO = K.lin(0xa85232), wsW = K.lin(0xc7c3b6);
+    const sockSeg = (x0, x1, r0, r1, col) => {
+      const cy = wy + 2.05;
+      for (let i = 0; i < 4; i++) {
+        const a0 = (i / 4) * Math.PI * 2, a1 = ((i + 1) / 4) * Math.PI * 2;
+        K.quad(
+          [x0, cy + Math.cos(a0) * r0, wz + Math.sin(a0) * r0],
+          [x1, cy + Math.cos(a0) * r1, wz + Math.sin(a0) * r1],
+          [x1, cy + Math.cos(a1) * r1, wz + Math.sin(a1) * r1],
+          [x0, cy + Math.cos(a1) * r0, wz + Math.sin(a1) * r0],
+          [0, 0], [1, 0], [1, 1], [0, 1], col, [M.TRIM, 1, 0, 0], P.tim
+        );
+      }
+    };
+    sockSeg(wx + 0.12, wx + 0.85, 0.22, 0.16, wsO);
+    sockSeg(wx + 0.85, wx + 1.55, 0.16, 0.10, wsW);
+    return;
+  }
+
+  if (kind === 'hangar') {
+    // Airfield hangar (16 x 16 m up to 62 x 36 m): curved/shallow roof, big sliding doors on +z, skylights, side offices. Shell <= 120 tris.
+    const hasOffice = L >= 18;
+    const offL = hasOffice ? clamp(L * 0.16, 3.0, 7.0) : 0;
+    const mainL = L - offL;
+    const mainCx = offL * 0.5;
+    const H = clamp(5.8 + B * 0.12, 6.0, 10.2);
+    const hWall = K.lin(east ? 0x767973 : 0x868a86), doorCol = K.lin(0x4b5154), roofCol = K.lin(0x5d6264);
+    // Main hangar walls (8 tris) + big recessed sliding door leaves on +z (4 tris)
+    K.walls(mainL, B, -2, H, M.SHEET, P.eastFlag, P.eastFlag, hWall, P.tim, 0.4, mainCx, 0);
+    const dw = mainL * 0.84, dh = H - 0.8;
+    K.quad([mainCx - dw / 2, 0, B / 2 + 0.06], [mainCx + dw / 2, 0, B / 2 + 0.06], [mainCx + dw / 2, dh, B / 2 + 0.06], [mainCx - dw / 2, dh, B / 2 + 0.06], [0, 0], [dw, 0], [dw, dh], [0, dh], doorCol, [M.SHEET, dw, 0, 0], P.tim);
+    // 4-segment curved bowstring arch roof (or shallow gable) along X (16 tris) + 2 skylight strips (4 tris)
+    const archH = clamp(B * 0.16, 2.0, 4.8);
+    const x0 = mainCx - mainL / 2 - 0.3, x1 = mainCx + mainL / 2 + 0.3;
+    const zPts = [-B / 2 - 0.3, -B * 0.25, 0, B * 0.25, B / 2 + 0.3];
+    const yPts = [H - 0.1, H + archH * 0.72, H + archH, H + archH * 0.72, H - 0.1];
+    for (let i = 0; i < 4; i++) {
+      K.quad([x0, yPts[i + 1], zPts[i + 1]], [x1, yPts[i + 1], zPts[i + 1]], [x1, yPts[i], zPts[i]], [x0, yPts[i], zPts[i]], [0, 0], [mainL, 0], [mainL, B * 0.26], [0, B * 0.26], roofCol, [M.SHEET, mainL, 0, 0], P.tim);
+      // End gable fill triangles on +x and -x (8 tris total)
+      K.tri([mainCx + mainL / 2, H, zPts[i + 1]], [mainCx + mainL / 2, H, zPts[i]], [mainCx + mainL / 2, yPts[i + 1], zPts[i + 1]], [0, 0], [1, 0], [1, 1], hWall, [M.SHEET, B, 0, 0], P.tim);
+      K.tri([mainCx - mainL / 2, H, zPts[i]], [mainCx - mainL / 2, H, zPts[i + 1]], [mainCx - mainL / 2, yPts[i + 1], zPts[i + 1]], [0, 0], [1, 0], [1, 1], hWall, [M.SHEET, B, 0, 0], P.tim);
+    }
+    // Two translucent skylight bands along the upper arch (4 tris)
+    const skyCol = K.lin(0x8899a0);
+    K.quad([mainCx - mainL * 0.38, yPts[2] - 0.04, 0.3], [mainCx + mainL * 0.38, yPts[2] - 0.04, 0.3], [mainCx + mainL * 0.38, yPts[1] + 0.18, B * 0.22], [mainCx - mainL * 0.38, yPts[1] + 0.18, B * 0.22], [0, 0], [mainL, 0], [mainL, 2], [0, 2], skyCol, [M.TRIM, mainL, 0, 0], P.tim);
+    K.quad([mainCx + mainL * 0.38, yPts[2] - 0.04, -0.3], [mainCx - mainL * 0.38, yPts[2] - 0.04, -0.3], [mainCx - mainL * 0.38, yPts[1] + 0.18, -B * 0.22], [mainCx + mainL * 0.38, yPts[1] + 0.18, -B * 0.22], [0, 0], [mainL, 0], [mainL, 2], [0, 2], skyCol, [M.TRIM, mainL, 0, 0], P.tim);
+    // Side office lean-to wing on -x (10 tris)
+    if (hasOffice) {
+      const ocx = -L / 2 + offL / 2;
+      K.walls(offL, B * 0.86, -2, 3.6, M.PLASTER, F.WIN | F.DOOR | P.eastFlag, F.WIN | P.eastFlag, P.wall, P.tim, 0.4, ocx, 0);
+      K.quad([ocx - offL / 2, 3.6, B * 0.43], [ocx + offL / 2, 3.6, B * 0.43], [ocx + offL / 2, 3.85, -B * 0.43], [ocx - offL / 2, 3.85, -B * 0.43], [0, 0], [offL, 0], [offL, B], [0, B], roofCol, [M.SHEET, offL, 0, 0], P.tim);
+    }
+    return;
+  }
+
+  if (kind === 'filling_station') {
+    // 1970s filling station (14 x 9 m): kiosk, cantilevered flat canopy (no brand names), 2 pumps. Shell <= 90 tris.
+    const kL = L * 0.34, kB = B * 0.62, kCx = -L / 2 + kL / 2, kCz = -B * 0.12;
+    const cL = L * 0.64, cB = B * 0.74, cCx = L / 2 - cL / 2, cCz = B * 0.08;
+    const fasciaCol = K.lin(east ? 0x627060 : pick([0x5a6e7c, 0x8a6d3b, 0x7c4a3e], r(10))); // muted 1970s band, no brand names
+    const canCol = K.lin(0xbbb8ae);
+    // Kiosk with shop window & flat roof (10 tris)
+    K.walls(kL, kB, -2, 3.2, M.PLASTER, F.SHOP | F.WIN | P.eastFlag, F.WIN | P.eastFlag, P.wall, P.tim, 0.35, kCx, kCz);
+    K.quad([kCx - kL / 2 - 0.15, 3.2, kCz + kB / 2 + 0.15], [kCx + kL / 2 + 0.15, 3.2, kCz + kB / 2 + 0.15], [kCx + kL / 2 + 0.15, 3.2, kCz - kB / 2 - 0.15], [kCx - kL / 2 - 0.15, 3.2, kCz - kB / 2 - 0.15], [0, 0], [kL, 0], [kL, kB], [0, kB], P.metal, [M.TRIM, kL, 0, 0], P.tim);
+    // Cantilevered canopy slab (10 tris) + colored fascia trim band (8 tris)
+    K.box(cCx, 3.95, cCz, cL, 0.42, cB, M.TRIM, canCol, P.tim);
+    K.walls(cL + 0.06, cB + 0.06, 4.18, 4.44, M.TRIM, 0, 0, fasciaCol, P.tim, 4.18, cCx, cCz);
+    // 2 steel canopy columns (20 tris)
+    K.box(cCx - cL * 0.26, -0.5, cCz, 0.28, 4.5, 0.28, M.TRIM, P.metal, P.tim);
+    K.box(cCx + cL * 0.26, -0.5, cCz, 0.28, 4.5, 0.28, M.TRIM, P.metal, P.tim);
+    // Concrete pump island curb (10 tris) + 2 boxy 1970s fuel pumps (20 tris) -> 78 tris total
+    K.box(cCx, -0.2, cCz, cL * 0.72, 0.38, 1.05, M.TRIM, P.stone, P.tim);
+    K.box(cCx - cL * 0.14, 0.18, cCz, 0.65, 1.42, 0.44, M.TRIM, fasciaCol, P.tim);
+    K.box(cCx + cL * 0.14, 0.18, cCz, 0.65, 1.42, 0.44, M.TRIM, fasciaCol, P.tim);
+    return;
+  }
+
+  if (kind === 'silo') {
+    // Farm grain / silage silo pair with inclined conveyor (9 x 6 m). Shell <= 110 tris.
+    const rad = clamp(Math.min(L * 0.21, B * 0.42), 1.0, 3.2);
+    const H = clamp(8.5 + B * 0.45, 9.0, 14.0);
+    const sx = Math.min(L * 0.25, rad * 1.18);
+    const siloCol = K.lin(east ? 0x82847e : pick([0x8b8e88, 0x5c6b5c, 0x7a7e78], r(10)));
+    const capCol = K.lin(0x636769);
+    // Concrete plinth base (10 tris)
+    K.box(0, -2, 0, L * 0.92, 2.35, B * 0.84, M.TRIM, P.stone, P.tim);
+    // Two 8-sided cylindrical silos + conical caps (2 x (16 + 8) = 48 tris)
+    for (const cx of [-sx, sx]) {
+      polyRing(K, cx, 0, 8, 0.35, rad, H, rad, M.SHEET, siloCol, P.tim);
+      polyRing(K, cx, 0, 8, H, rad * 1.06, H + rad * 0.78, 0, M.SHEET, capCol, P.tim);
+    }
+    // Top cross-bridge conveyor housing between silo peaks (10 tris)
+    K.box(0, H + rad * 0.55, 0, sx * 2.1, 0.72, 0.78, M.SHEET, P.metal, P.tim);
+    // Inclined grain elevator / auger chute rising to silo top (20 tris)
+    K.box(sx + rad * 0.85, 0.35, 0, 0.62, H + rad * 0.7, 0.62, M.SHEET, P.metal, P.tim);
+    K.box(sx + rad * 0.42, H + rad * 0.55, 0, rad * 0.95, 0.55, 0.58, M.SHEET, P.metal, P.tim);
+    return;
+  }
+
   // shed
   const sMat = r(13) < 0.6 ? M.PLANKS : r(13) < 0.85 ? M.PLASTER : M.SHEET;
   const sCol = sMat === M.PLANKS ? P.plank : sMat === M.SHEET ? P.sheet : P.wall;
@@ -2165,6 +3308,117 @@ function buildExtras(K, o) {
     return;
   }
 
+  if (kind === 'post') {
+    // Extras for Grosser Kornberg listening tower (<= 450 tris): deck railings, microwave dishes, dipole aerials, entry steps
+    const minD = Math.min(L, B), rShaft = clamp(minD * 0.21, 1.4, 2.6);
+    const dishCol = K.lin(0xb7b5ad);
+    // Deck safety railings on all 3 decks (3 x 20 = 60 tris)
+    for (const [dy, dr] of [[15.5, rShaft * 1.85], [19.8, rShaft * 1.95], [24.2, rShaft * 1.80]]) {
+      polyRing(K, 0, 0, 10, dy + 1.22, dr, dy + 1.32, dr, M.TRIM, metal, dark);
+    }
+    // 4 directional microwave drum dishes on middle & upper decks (4 x 20 = 80 tris)
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + 0.35;
+      const dy = i % 2 === 0 ? 20.6 : 25.0, dr = rShaft * 1.72;
+      const dx = Math.cos(a) * dr, dz = Math.sin(a) * dr;
+      K.box(dx, dy, dz, 0.85, 0.85, 0.85, M.TRIM, dishCol, dark);
+      K.box(dx, dy - 0.35, dz, 0.16, 0.65, 0.16, M.TRIM, metal, dark);
+    }
+    // 4 vertical VHF/UHF log-periodic / dipole masts on lowest & top decks (4 x 20 = 80 tris)
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + 0.8;
+      const dy = i < 2 ? 16.0 : 24.7, dr = rShaft * 1.68;
+      const dx = Math.cos(a) * dr, dz = Math.sin(a) * dr;
+      K.box(dx, dy, dz, 0.08, 3.8, 0.08, M.TRIM, metal, dark);
+      K.box(dx, dy + 2.8, dz, 1.2, 0.06, 0.06, M.TRIM, metal, dark);
+    }
+    // Base entry steps & security porch hood (20 tris)
+    K.box(0, 0, B * 0.42 + 0.45, 2.2, 0.35, 0.9, M.TRIM, stone, dark);
+    K.box(0, 2.6, B * 0.42 + 0.45, 2.4, 0.14, 0.95, M.TRIM, metal, dark);
+    return;
+  }
+
+  if (kind === 'airtower') {
+    // Extras for Hof airfield control tower (<= 300 tris): cab catwalk rail, window mullions, roof radar/VHF aerials, steps
+    const sh = 9.2, y0 = sh + 0.95, y1 = sh + 2.95;
+    // Catwalk railing around cab (4 rails x 10 = 40 tris)
+    const rx = L * 0.51, rz = B * 0.51;
+    K.box(0, y0 + 0.72, rz, L * 1.02, 0.08, 0.08, M.TRIM, metal, dark);
+    K.box(0, y0 + 0.72, -rz, L * 1.02, 0.08, 0.08, M.TRIM, metal, dark);
+    K.box(rx, y0 + 0.72, 0, 0.08, 0.08, B * 1.02, M.TRIM, metal, dark);
+    K.box(-rx, y0 + 0.72, 0, 0.08, 0.08, B * 1.02, M.TRIM, metal, dark);
+    // 4 corner cab mullions (40 tris)
+    for (const [cx, cz] of [[-L * 0.46, B * 0.46], [L * 0.46, B * 0.46], [L * 0.46, -B * 0.46], [-L * 0.46, -B * 0.46]]) {
+      K.box(cx, y0, cz, 0.1, 2.0, 0.1, M.TRIM, metal, dark);
+    }
+    // Roof anemometer, radar bar, VHF crossbars, base steps (50 tris)
+    K.box(-L * 0.25, y1 + 3.2, -B * 0.22, 1.2, 0.06, 0.06, M.TRIM, metal, dark);
+    K.box(-L * 0.25, y1 + 2.6, -B * 0.22, 0.06, 0.06, 1.0, M.TRIM, metal, dark);
+    K.box(0, y1 + 0.35, 0, 0.24, 0.9, 0.24, M.TRIM, metal, dark);
+    K.box(0, y1 + 1.25, 0, 1.4, 0.16, 0.16, M.TRIM, K.lin(0xbab7ad), dark);
+    K.box(0, 0, B * 0.36 + 0.45, 1.8, 0.35, 0.9, M.TRIM, stone, dark);
+    return;
+  }
+
+  if (kind === 'hangar') {
+    // Extras for airfield hangar (<= 300 tris): sliding door track, door leaf mullions, side buttresses, downpipes
+    const hasOffice = L >= 18, offL = hasOffice ? clamp(L * 0.16, 3.0, 7.0) : 0;
+    const mainL = L - offL, mainCx = offL * 0.5;
+    const H = clamp(5.8 + B * 0.12, 6.0, 10.2), dw = mainL * 0.84, dh = H - 0.8;
+    // Top door rail (10 tris) + 5 vertical door leaf dividers (50 tris)
+    K.box(mainCx, dh, B / 2 + 0.16, mainL * 0.94, 0.22, 0.24, M.TRIM, metal, dark);
+    for (let i = 0; i < 5; i++) {
+      const dx = mainCx - dw / 2 + (i / 4) * dw;
+      K.box(dx, 0, B / 2 + 0.12, 0.14, dh, 0.12, M.TRIM, metal, dark);
+    }
+    // 4 exterior steel structural ribs along rear -z wall + 2 corner downpipes (60 tris)
+    for (let i = 0; i < 4; i++) {
+      const rx = mainCx - mainL * 0.38 + (i / 3) * mainL * 0.76;
+      K.box(rx, 0, -B / 2 - 0.14, 0.22, H - 0.2, 0.26, M.TRIM, metal, dark);
+    }
+    K.box(mainCx + mainL / 2 + 0.1, 0, B / 2 + 0.08, 0.16, H, 0.16, M.TRIM, metal, dark);
+    K.box(mainCx - mainL / 2 - 0.1, 0, -B / 2 - 0.08, 0.16, H, 0.16, M.TRIM, metal, dark);
+    return;
+  }
+
+  if (kind === 'filling_station') {
+    // Extras for 1970s filling station (<= 250 tris): pump dials, hoses, protective bollards, oil rack, blank price totem
+    const cL = L * 0.64, cCx = L / 2 - cL / 2, cCz = B * 0.08;
+    const kL = L * 0.34, kB = B * 0.62, kCx = -L / 2 + kL / 2, kCz = -B * 0.12;
+    const dialCol = K.lin(0xccc9be), hoseCol = K.lin(0x252628);
+    // Pump white dial faces & black side hoses (40 tris)
+    for (const px of [cCx - cL * 0.14, cCx + cL * 0.14]) {
+      K.box(px, 1.02, cCz, 0.48, 0.42, 0.48, M.TRIM, dialCol, dark);
+      K.box(px + 0.36, 0.55, cCz, 0.08, 0.85, 0.08, M.TRIM, hoseCol, dark);
+    }
+    // 2 wheel-stop bollards at ends of pump island (20 tris)
+    K.box(cCx - cL * 0.34, 0.18, cCz, 0.18, 0.72, 0.18, M.TRIM, K.lin(0x9a8340), dark);
+    K.box(cCx + cL * 0.34, 0.18, cCz, 0.18, 0.72, 0.18, M.TRIM, K.lin(0x9a8340), dark);
+    // Blank roadside price sign pylon (no brand names, 20 tris)
+    K.box(cCx + cL * 0.44, 0, cCz + B * 0.32, 0.16, 3.6, 0.16, M.TRIM, metal, dark);
+    K.box(cCx + cL * 0.44, 2.0, cCz + B * 0.32, 1.1, 1.5, 0.22, M.TRIM, dialCol, dark);
+    // Kiosk doorstep + outdoor oil display rack (20 tris)
+    K.box(kCx, 0, kCz + kB / 2 + 0.35, 1.4, 0.22, 0.7, M.TRIM, stone, dark);
+    K.box(kCx + kL / 2 + 0.28, 0, kCz + 0.4, 0.45, 1.15, 0.9, M.TRIM, metal, dark);
+    return;
+  }
+
+  if (kind === 'silo') {
+    // Extras for farm silo pair (<= 150 tris): vertical ladder, blower pipe, unloading hopper, steel bands
+    const rad = clamp(Math.min(L * 0.21, B * 0.42), 1.0, 3.2);
+    const H = clamp(8.5 + B * 0.45, 9.0, 14.0);
+    const sx = Math.min(L * 0.25, rad * 1.18);
+    // Vertical access ladder rails on front of left silo (20 tris)
+    K.box(-sx - 0.18, 0.35, rad + 0.12, 0.06, H - 0.4, 0.06, M.TRIM, metal, dark);
+    K.box(-sx + 0.18, 0.35, rad + 0.12, 0.06, H - 0.4, 0.06, M.TRIM, metal, dark);
+    // Silo top roof guardrails + blower pipe + unloading chute (40 tris)
+    K.box(sx, 0.35, rad + 0.16, 0.18, H - 0.2, 0.18, M.TRIM, metal, dark);
+    K.box(-sx, 1.6, -rad - 0.45, 1.1, 1.2, 0.85, M.TRIM, metal, dark);
+    K.box(sx, 1.6, -rad - 0.45, 1.1, 1.2, 0.85, M.TRIM, metal, dark);
+    K.box(0, H + rad * 0.55 + 0.72, 0.36, sx * 2.0, 0.08, 0.08, M.TRIM, metal, dark);
+    return;
+  }
+
   const plan = housePlan(o);
   const { rise, effT } = roofRise(B, plan.pitch, kind === 'barn' ? 5.4 : kind === 'shed' ? 2.2 : 6.2);
   const Hr = plan.roofStyle === 'mansard'
@@ -2260,7 +3514,619 @@ function buildExtras(K, o) {
   }
 }
 
-/* Per-pixel GLSL paint for material types 20..28.
+// ---- Battle damage (Job 1): level 1 = hit (<= 160 tris), level 2 = burnt out (<= 260 tris, church/townhall <= 320) ----
+
+// Slim 3-sided charred beam/rafter between 3D points a and b (6 tris)
+function charredBeam(K, a, b, rad, col, tim) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+  const len = Math.hypot(dx, dy, dz) || 1;
+  const ux = dx / len, uy = dy / len, uz = dz / len;
+  const ax = Math.abs(uy) < 0.9 ? 0 : 1, ay = Math.abs(uy) < 0.9 ? 1 : 0;
+  const px = -uz * ay, py = uz * ax, pz = ux * ay - uy * ax;
+  const pl = Math.hypot(px, py, pz) || 1;
+  const u1 = [px / pl, py / pl, pz / pl];
+  const u2 = [uy * u1[2] - uz * u1[1], uz * u1[0] - ux * u1[2], ux * u1[1] - uy * u1[0]];
+  const ring = (p) => [0, 1, 2].map((k) => {
+    const ang = (k / 3) * Math.PI * 2;
+    const c = Math.cos(ang) * rad, s = Math.sin(ang) * rad;
+    return [p[0] + u1[0] * c + u2[0] * s, p[1] + u1[1] * c + u2[1] * s, p[2] + u1[2] * c + u2[2] * s];
+  });
+  const r0 = ring(a), r1 = ring(b);
+  for (let i = 0; i < 3; i++) {
+    const j = (i + 1) % 3;
+    K.quad(r0[i], r0[j], r1[j], r1[i], [0, 0], [rad * 2, 0], [rad * 2, len], [0, len], col, [M.CHARRED, rad * 2, 0, 0], tim);
+  }
+}
+
+// Irregular faceted rubble heap (6 tris) centered at (cx, cz), base at y0
+function rubbleHeap(K, cx, cz, rx, rz, h, y0, col, tim, r, k0) {
+  const n = 6, pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + r(k0 + i) * 0.35;
+    const sc = 0.72 + r(k0 + i + 6) * 0.42;
+    pts.push([cx + Math.cos(a) * rx * sc, y0, cz + Math.sin(a) * rz * sc]);
+  }
+  const apex = [cx + (r(k0 + 13) - 0.5) * rx * 0.35, y0 + h, cz + (r(k0 + 14) - 0.5) * rz * 0.35];
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    K.tri(pts[j], pts[i], apex, [0, 0], [rx, 0], [rx * 0.5, h], col, [M.RUBBLE, rx, 0, 0], tim);
+  }
+}
+
+// Level-1 walls with one ragged broken corner (14 tris vs 8 tris intact) + dark interior backing + corner rubble
+function dmg1Walls(K, L, B, y0, H, mat, flLong, flEnd, col, tim, sb, r, ox = 0, oz = 0) {
+  const hx = L / 2, hz = B / 2;
+  const cxS = r(70) < 0.5 ? -1 : 1, czS = r(71) < 0.5 ? 1 : -1;
+  const nwX = Math.min(L * 0.32, 2.8), nwZ = Math.min(B * 0.34, 2.4);
+  const drop = clamp(H * 0.38, 1.3, 2.8);
+  const brokenCol = K.lin(0x4b3b34), charCol = K.lin(0x1f1c1a);
+  const sides = [
+    { a: [-hx, hz], b: [hx, hz], len: L, fl: flLong, brk: czS > 0 ? (cxS < 0 ? 'start' : 'end') : null, nw: nwX },
+    { a: [hx, -hz], b: [-hx, -hz], len: L, fl: flLong, brk: czS < 0 ? (cxS > 0 ? 'start' : 'end') : null, nw: nwX },
+    { a: [hx, hz], b: [hx, -hz], len: B, fl: flEnd, brk: cxS > 0 ? (czS > 0 ? 'start' : 'end') : null, nw: nwZ },
+    { a: [-hx, -hz], b: [-hx, hz], len: B, fl: flEnd, brk: cxS < 0 ? (czS < 0 ? 'start' : 'end') : null, nw: nwZ },
+  ];
+  for (const s of sides) {
+    const ax = ox + s.a[0], az = oz + s.a[1], bx = ox + s.b[0], bz = oz + s.b[1];
+    if (!s.brk) {
+      K.quad([ax, y0, az], [bx, y0, bz], [bx, H, bz], [ax, H, az], [0, y0], [s.len, y0], [s.len, H], [0, H], col, [mat, s.len, s.fl, sb], tim);
+    } else if (s.brk === 'start') {
+      const f = clamp(s.nw / s.len, 0.15, 0.45);
+      const mx = ax + (bx - ax) * f, mz = az + (bz - az) * f;
+      const hb = Math.max(sb + 0.5, H - drop);
+      K.quad([ax, y0, az], [mx, y0, mz], [mx, H, mz], [ax, hb, az], [0, y0], [s.len * f, y0], [s.len * f, H], [0, hb], col, [mat, s.len, s.fl, sb], tim);
+      K.quad([mx, y0, mz], [bx, y0, bz], [bx, H, bz], [mx, H, mz], [s.len * f, y0], [s.len, y0], [s.len, H], [s.len * f, H], col, [mat, s.len, s.fl, sb], tim);
+      // Exposed broken masonry top edge
+      K.quad([ax, hb, az], [mx, H, mz], [mx - (bz - az) / s.len * 0.3, H, mz + (bx - ax) / s.len * 0.3], [ax - (bz - az) / s.len * 0.3, hb, az + (bx - ax) / s.len * 0.3], [0, 0], [s.nw, 0], [s.nw, 0.3], [0, 0.3], brokenCol, [M.BROKEN_BRICK, s.nw, 0, 0], tim);
+    } else {
+      const f = clamp(1 - s.nw / s.len, 0.55, 0.85);
+      const mx = ax + (bx - ax) * f, mz = az + (bz - az) * f;
+      const hb = Math.max(sb + 0.5, H - drop);
+      K.quad([ax, y0, az], [mx, y0, mz], [mx, H, mz], [ax, H, az], [0, y0], [s.len * f, y0], [s.len * f, H], [0, H], col, [mat, s.len, s.fl, sb], tim);
+      K.quad([mx, y0, mz], [bx, y0, bz], [bx, hb, bz], [mx, H, mz], [s.len * f, y0], [s.len, y0], [s.len, hb], [s.len * f, H], col, [mat, s.len, s.fl, sb], tim);
+      K.quad([mx, H, mz], [bx, hb, bz], [bx - (bz - az) / s.len * 0.3, hb, bz + (bx - ax) / s.len * 0.3], [mx - (bz - az) / s.len * 0.3, H, mz + (bx - ax) / s.len * 0.3], [0, 0], [s.nw, 0], [s.nw, 0.3], [0, 0.3], brokenCol, [M.BROKEN_BRICK, s.nw, 0, 0], tim);
+    }
+  }
+  // Dark interior corner floor/backing inside the breach (4 tris) + rubble at base (6 tris)
+  const ix = ox + cxS * (hx - nwX * 0.5), iz = oz + czS * (hz - nwZ * 0.5);
+  const yb = Math.max(sb + 0.3, H - drop - 0.1);
+  K.quad([ix - nwX * 0.45, yb, iz + nwZ * 0.45], [ix + nwX * 0.45, yb, iz + nwZ * 0.45], [ix + nwX * 0.45, yb, iz - nwZ * 0.45], [ix - nwX * 0.45, yb, iz - nwZ * 0.45], [0, 0], [nwX, 0], [nwX, nwZ], [0, nwZ], charCol, [M.CHARRED, nwX, 0, 0], tim);
+  rubbleHeap(K, ox + cxS * (hx - 0.35), oz + czS * (hz - 0.35), Math.min(1.4, nwX * 0.6), Math.min(1.3, nwZ * 0.6), 0.75, 0, brokenCol, tim, r, 75);
+  return { cxS, czS };
+}
+
+// Level-1 roof slope with a ragged hole cut out + bare rafters spanning the opening (~30 tris)
+function dmg1RoofHole(K, L, B, H, pitchDeg, ov, rCol, gMat, gCol, tim, gFlags, r, ox = 0, oz = 0, maxRise = 6.2) {
+  const { rise, effT, effCos } = roofRise(B, pitchDeg, maxRise);
+  const Hr = H + rise, He = H - ov * effT;
+  const x0 = ox - L / 2, x1 = ox + L / 2, z0 = oz - B / 2, z1 = oz + B / 2;
+  const xr0 = x0 - ov, xr1 = x1 + ov, zr0 = z0 - ov, zr1 = z1 + ov;
+  const sl = (B / 2 + ov) / effCos, rl = xr1 - xr0;
+  // Two end gables (2 tris)
+  K.tri([x1, H, z1], [x1, H, z0], [x1, Hr, oz], [0, H], [B, H], [B / 2, Hr], gCol, [gMat, B, gFlags, H], tim);
+  K.tri([x0, H, z0], [x0, H, z1], [x0, Hr, oz], [0, H], [B, H], [B / 2, Hr], gCol, [gMat, B, gFlags, H], tim);
+
+  // Pick front (+z) or back (-z) slope for the ragged hole
+  const frontHole = r(72) < 0.65;
+  const holeSide = frontHole ? 1 : -1;
+  // Hole bounds in normalized slope coords u in [0..1] along x, v in [0..1] from eave to ridge
+  const uCenter = 0.28 + r(73) * 0.44;
+  const uHalf = clamp(1.8 / rl, 0.14, 0.28);
+  const uA = clamp(uCenter - uHalf, 0.10, 0.62), uB = clamp(uCenter + uHalf, uA + 0.18, 0.90);
+  const vA = 0.20 + r(74) * 0.12, vB = clamp(vA + 0.46 + r(75) * 0.16, 0.65, 0.88);
+  const ptOnSlope = (u, v, s) => [
+    xr0 + u * rl,
+    He + v * (Hr - He),
+    s > 0 ? zr1 + v * (oz - zr1) : zr0 + v * (oz - zr0),
+  ];
+
+  // Intact opposite slope (with DMG_ROOF missing tiles shader, 2 tris)
+  if (frontHole) {
+    K.quad([xr1, He, zr0], [xr0, He, zr0], [xr0, Hr, oz], [xr1, Hr, oz], [0, 0], [rl, 0], [rl, sl], [0, sl], rCol, [M.DMG_ROOF, rl, 0, 0], tim);
+  } else {
+    K.quad([xr0, He, zr1], [xr1, He, zr1], [xr1, Hr, oz], [xr0, Hr, oz], [0, 0], [rl, 0], [rl, sl], [0, sl], rCol, [M.DMG_ROOF, rl, 0, 0], tim);
+  }
+
+  // Holed slope split into 4 surrounding quads (8 tris)
+  const qSlope = (ua, ub, va, vb) => {
+    const p0 = ptOnSlope(ua, va, holeSide), p1 = ptOnSlope(ub, va, holeSide);
+    const p2 = ptOnSlope(ub, vb, holeSide), p3 = ptOnSlope(ua, vb, holeSide);
+    if (holeSide > 0) {
+      K.quad(p0, p1, p2, p3, [ua * rl, va * sl], [ub * rl, va * sl], [ub * rl, vb * sl], [ua * rl, vb * sl], rCol, [M.DMG_ROOF, rl, 0, 0], tim);
+    } else {
+      K.quad(p1, p0, p3, p2, [ub * rl, va * sl], [ua * rl, va * sl], [ua * rl, vb * sl], [ub * rl, vb * sl], rCol, [M.DMG_ROOF, rl, 0, 0], tim);
+    }
+  };
+  qSlope(0, uA, 0, 1);
+  qSlope(uB, 1, 0, 1);
+  qSlope(uA, uB, 0, vA);
+  qSlope(uA, uB, vB, 1);
+
+  // Dark attic floor below the hole (2 tris)
+  const xA = xr0 + uA * rl, xB = xr0 + uB * rl;
+  K.quad([xA, H - 0.08, oz + holeSide * (B * 0.44)], [xB, H - 0.08, oz + holeSide * (B * 0.44)], [xB, H - 0.08, oz], [xA, H - 0.08, oz], [0, 0], [xB - xA, 0], [xB - xA, B * 0.44], [0, B * 0.44], K.lin(0x161413), [M.CHARRED, xB - xA, 0, 0], tim);
+
+  // 3 bare rafters + 1 purlin spanning the ragged hole (24 tris)
+  const beamCol = K.lin(0x2a211b);
+  for (let i = 0; i < 3; i++) {
+    const u = uA + (uB - uA) * (0.2 + i * 0.3);
+    const a = ptOnSlope(u, Math.max(0.05, vA - 0.06), holeSide);
+    const b = ptOnSlope(u, Math.min(0.96, vB + 0.06), holeSide);
+    a[1] -= 0.08; b[1] -= 0.08;
+    charredBeam(K, a, b, 0.075, beamCol, tim);
+  }
+  const vm = (vA + vB) * 0.5;
+  const pa = ptOnSlope(Math.max(0.02, uA - 0.05), vm, holeSide);
+  const pb = ptOnSlope(Math.min(0.98, uB + 0.05), vm, holeSide);
+  pa[1] -= 0.14; pb[1] -= 0.14;
+  charredBeam(K, pa, pb, 0.07, beamCol, tim);
+
+  return { Hr, He, effT };
+}
+
+// Level-2 burnt-out hollow wall with thickness, inside face, uneven broken top, and real see-through black window holes
+// Budget: ~26–36 tris per long wall (with 2–3 open windows), ~18–22 tris per end wall
+function ruinWall(K, ax, az, bx, bz, y0, H, matOut, colOut, tim, sb, r, seedK, withWindows, standTall) {
+  const wf = (withWindows === 2 ? F.WIN | F.TALL : withWindows ? F.WIN : 0) | 256;      // burnt-out windows are painted where the intact house had them
+  const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz) || 1;
+  // Inward normal (to the left of a->b when viewed from +y, i.e., pointing inside the room)
+  const inX = dz / len * 0.32, inZ = -dx / len * 0.32;
+  const inCol = K.lin(0x2d2825), capCol = K.lin(0x473a33);
+  const pt = (t) => [ax + dx * t, az + dz * t];
+
+  // Uneven broken wall top profile at 4 stations (t = 0, 0.33, 0.67, 1.0)
+  const baseFrac = standTall ? 0.78 : 0.42;
+  const hAt = (i) => {
+    const f = clamp(baseFrac + (r(seedK + i) - 0.35) * 0.48, 0.24, 0.96);
+    return Math.max(sb + 0.55, H * f);
+  };
+  const h0 = hAt(0), h1 = hAt(1), h2 = hAt(2), h3 = hAt(3);
+
+  // Fallback / end wall: 3 jagged segments, outer + inner + top cap (18 tris)
+  const ts = [0, 0.33, 0.67, 1], hs = [h0, h1, h2, h3];
+  for (let i = 0; i < 3; i++) {
+    const p0 = pt(ts[i]), p1 = pt(ts[i + 1]), ya = hs[i], yb = hs[i + 1];
+    const u0 = ts[i] * len, u1 = ts[i + 1] * len;
+    K.quad([p0[0], y0, p0[1]], [p1[0], y0, p1[1]], [p1[0], yb, p1[1]], [p0[0], ya, p0[1]], [u0, y0], [u1, y0], [u1, yb], [u0, ya], colOut, [matOut, len, wf, sb], tim);
+    K.quad([p1[0] + inX, y0, p1[1] + inZ], [p0[0] + inX, y0, p0[1] + inZ], [p0[0] + inX, ya, p0[1] + inZ], [p1[0] + inX, yb, p1[1] + inZ], [u0, y0], [u1, y0], [u1, ya], [u0, yb], inCol, [M.BROKEN_BRICK, len, 0, sb], tim);
+    K.quad([p0[0], ya, p0[1]], [p1[0], yb, p1[1]], [p1[0] + inX, yb, p1[1] + inZ], [p0[0] + inX, ya, p0[1] + inZ], [0, 0], [u1 - u0, 0], [u1 - u0, 0.32], [0, 0.32], capCol, [M.BROKEN_BRICK, u1 - u0, 0, 0], tim);
+  }
+  return { h0, h1, h2, h3 };
+}
+
+// Level-2 full burnt-out building shell (~165–205 tris): 4 thick ruined walls with inside faces & see-through windows,
+// optional standing gable & chimney, charred beams, interior & exterior rubble piles
+function ruinBox(K, L, B, H, sb, matOut, colOut, tim, r, opts = {}) {
+  const ox = opts.ox || 0, oz = opts.oz || 0;
+  const hx = L / 2, hz = B / 2;
+  const x0 = ox - hx, x1 = ox + hx, z0 = oz - hz, z1 = oz + hz;
+  const tallSide = r(80) < 0.5 ? 'left' : 'right';
+  const charCol = K.lin(0x211b17), rubCol = K.lin(0x52463e);
+
+  // 4 thick walls with inside faces and open black window holes on long sides
+  const wf = ruinWall(K, x0, z1, x1, z1, -2, H, matOut, colOut, tim, sb, r, 81, opts.win ?? true, r(85) < 0.45);
+  const wb = ruinWall(K, x1, z0, x0, z0, -2, H, matOut, colOut, tim, sb, r, 86, opts.win ?? true, r(90) < 0.45);
+  const wr = ruinWall(K, x1, z1, x1, z0, -2, H, matOut, colOut, tim, sb, r, 91, opts.win ?? true, tallSide === 'right');
+  const wl = ruinWall(K, x0, z0, x0, z1, -2, H, matOut, colOut, tim, sb, r, 95, opts.win ?? true, tallSide === 'left');
+
+  // Standing broken gable on one end (~60% of ruins, 2 tris outer+inner)
+  if (opts.gable !== false && r(99) < 0.65) {
+    const gx = tallSide === 'right' ? x1 : x0;
+    const gw = tallSide === 'right' ? wr : wl, gH = Math.min(gw.h0, gw.h1, gw.h2, gw.h3) + 0.2;
+    const peak = Math.max(gw.h1, gw.h2) + clamp(B * 0.34, 1.4, 3.8);
+    const inS = tallSide === 'right' ? -0.32 : 0.32;
+    if (tallSide === 'right') {
+      K.tri([gx, gH - 0.3, z1 - 0.15], [gx, gH - 0.3, z0 + 0.15], [gx, peak, oz], [0, gH], [B, gH], [B / 2, peak], colOut, [matOut, B, 0, sb], tim);
+      K.tri([gx + inS, gH - 0.3, z0 + 0.15], [gx + inS, gH - 0.3, z1 - 0.15], [gx + inS, peak, oz], [0, gH], [B, gH], [B / 2, peak], K.lin(0x2c2623), [M.BROKEN_BRICK, B, 0, sb], tim);
+    } else {
+      K.tri([gx, gH - 0.3, z0 + 0.15], [gx, gH - 0.3, z1 - 0.15], [gx, peak, oz], [0, gH], [B, gH], [B / 2, peak], colOut, [matOut, B, 0, sb], tim);
+      K.tri([gx + inS, gH - 0.3, z1 - 0.15], [gx + inS, gH - 0.3, z0 + 0.15], [gx + inS, peak, oz], [0, gH], [B, gH], [B / 2, peak], K.lin(0x2c2623), [M.BROKEN_BRICK, B, 0, sb], tim);
+    }
+  }
+
+  // Charred fallen roof beams & floor joists (5 beams = 30 tris)
+  const nBeams = 5;
+  for (let i = 0; i < nBeams; i++) {
+    const f = 0.14 + (i / (nBeams - 1)) * 0.72;
+    const bx0 = x0 + f * L, bx1 = clamp(bx0 + (r(101 + i) - 0.5) * 1.4, x0 + 0.3, x1 - 0.3);
+    const yA = i % 2 === 0 ? Math.min(wf.h1, H * 0.72) : 0.35 + r(106 + i) * 0.8;
+    const yB = i % 2 === 0 ? 0.25 + r(111 + i) * 0.7 : Math.min(wb.h1, H * 0.72);
+    charredBeam(K, [bx0, yA, z1 - 0.35], [bx1, yB, z0 + 0.35], 0.1, charCol, tim);
+  }
+
+  // Dark ash/rubble interior floor (2 tris) + 3 rubble heaps (inside and against outer walls, 18 tris)
+  K.quad([x0 + 0.3, 0.08, z1 - 0.3], [x1 - 0.3, 0.08, z1 - 0.3], [x1 - 0.3, 0.08, z0 + 0.3], [x0 + 0.3, 0.08, z0 + 0.3], [0, 0], [L, 0], [L, B], [0, B], K.lin(0x231e1b), [M.RUBBLE, L, 0, 0], tim);
+  rubbleHeap(K, ox + (r(116) - 0.5) * L * 0.4, oz + (r(117) - 0.5) * B * 0.35, Math.min(L * 0.28, 3.2), Math.min(B * 0.28, 2.4), clamp(H * 0.26, 0.8, 1.8), 0.05, rubCol, tim, r, 118);
+  rubbleHeap(K, ox + (r(120) - 0.5) * L * 0.45, z1 - 0.25, Math.min(L * 0.22, 2.2), Math.min(B * 0.18, 1.3), 0.85, 0, rubCol, tim, r, 121);
+  rubbleHeap(K, tallSide === 'right' ? x0 + 0.25 : x1 - 0.25, oz + (r(124) - 0.5) * B * 0.3, Math.min(L * 0.18, 1.6), Math.min(B * 0.24, 1.8), 0.95, 0, rubCol, tim, r, 125);
+
+  // Standing lone brick chimney (~70% of residential ruins, 10 tris)
+  if (opts.chimney !== false && r(128) < 0.72) {
+    const chX = ox + (r(129) < 0.5 ? 0.22 : -0.22) * L, chZ = oz - B * 0.14;
+    const chH = H + clamp(B * 0.35, 1.8, 3.6);
+    K.box(chX, 0, chZ, 0.72, chH, 0.72, M.SOOT_WALL, K.lin(0x52362d), tim);
+  }
+}
+
+// Drawn INSTEAD of buildShell(K, o) when a building is damaged. level 1 = hit, level 2 = burnt out.
+function buildDamaged(K, o, level) {
+  const { kind, L, B, r, east } = o;
+  const P = palette(K, o);
+  const plan = housePlan(o);
+  const lv = level >= 2 ? 2 : 1;
+  const gMat = P.slateGable ? M.SLATE_WALL : M.DMG_PLASTER;
+  const gCol = P.slateGable ? P.slate : P.wall;
+  const gFlags = F.WIN | F.GABLE | P.eastFlag;
+
+  // ---- CHURCH ----
+  if (kind === 'church') {
+    const cWall = K.lin(east ? 0xa8a397 : pick([0xd4ccb9, 0xccc2aa, 0xc7bfb0], r(10)));
+    const capCol = K.lin(r(12) < 0.6 ? 0x353a42 : 0x465c52);
+    const naveRMat = r(13) < 0.55 ? M.SLATE : M.TILE;
+    const naveRCol = naveRMat === M.SLATE ? P.slate : P.roof;
+    const tw = clamp(B * 0.44, 4.4, 7.6);
+    const apseD = clamp(L * 0.14, 2.5, 4.8);
+    const naveL = Math.max(8, L - tw - apseD * 0.5);
+    const naveH = clamp(6.6 + B * 0.18, 7.2, 10.2);
+    const naveCx = -L / 2 + tw + naveL / 2;
+    const tx = -L / 2 + tw / 2;
+    const { rise } = roofRise(B, 48, 7.5);
+    const towerH = naveH + rise + clamp(5.5 + B * 0.28, 6.0, 10.5);
+
+    if (lv === 1) {
+      // Hit church: nave has broken corner + roof hole with bare rafters, tower intact with compact 6-sided cap (<= 160 tris)
+      dmg1Walls(K, naveL, B, -2, naveH, M.SOOT_WALL, F.WIN | F.TALL | P.eastFlag, F.DOOR | P.eastFlag, cWall, P.tim, 0.7, r, naveCx, 0);
+      const rf = dmg1RoofHole(K, naveL, B, naveH, 48, 0.4, naveRCol, M.SOOT_WALL, cWall, P.tim, P.eastFlag, r, naveCx, 0, 7.5);
+      // Apse intact (9 tris)
+      const ax0 = naveCx + naveL / 2, ax1 = ax0 + apseD, aw = B * 0.38, aw2 = aw * 0.55, aH = naveH - 0.6;
+      K.quad([ax0, -2, aw], [ax1, -2, aw2], [ax1, aH, aw2], [ax0, aH, aw], [0, -2], [apseD, -2], [apseD, aH], [0, aH], cWall, [M.SOOT_WALL, apseD, F.WIN | F.TALL | P.eastFlag, 0.7], P.tim);
+      K.quad([ax1, -2, aw2], [ax1, -2, -aw2], [ax1, aH, -aw2], [ax1, aH, aw2], [0, -2], [aw2 * 2, -2], [aw2 * 2, aH], [0, aH], cWall, [M.SOOT_WALL, aw2 * 2, F.WIN | F.TALL | P.eastFlag, 0.7], P.tim);
+      K.quad([ax1, -2, -aw2], [ax0, -2, -aw], [ax0, aH, -aw], [ax1, aH, -aw2], [0, -2], [apseD, -2], [apseD, aH], [0, aH], cWall, [M.SOOT_WALL, apseD, F.WIN | F.TALL | P.eastFlag, 0.7], P.tim);
+      const aPeak = [ax0, rf.Hr - 1.2, 0];
+      K.tri([ax0, aH, aw + 0.25], [ax1 + 0.2, aH, aw2 + 0.2], aPeak, [0, 0], [apseD, 0], [apseD * 0.5, 4], naveRCol, [M.DMG_ROOF, apseD, 0, 0], P.tim);
+      K.tri([ax1 + 0.2, aH, aw2 + 0.2], [ax1 + 0.2, aH, -aw2 - 0.2], aPeak, [0, 0], [aw2 * 2, 0], [aw2, 4], naveRCol, [M.DMG_ROOF, aw2 * 2, 0, 0], P.tim);
+      K.tri([ax1 + 0.2, aH, -aw2 - 0.2], [ax0, aH, -aw - 0.25], aPeak, [0, 0], [apseD, 0], [apseD * 0.5, 4], naveRCol, [M.DMG_ROOF, apseD, 0, 0], P.tim);
+      // Tower shaft + scorched cap (6-sided so total <= 155 tris)
+      K.walls(tw, tw, -2, towerH, M.SOOT_WALL, F.GATE | F.STAIR | P.eastFlag, F.GATE | F.STAIR | P.eastFlag, cWall, P.tim, towerH - 5.2, tx, 0);
+      const capH = clamp(tw * 2.0, 9.5, 14.5), cr = tw * 0.6;
+      if (r(11) < 0.52) {
+        polyRing(K, tx, 0, 6, towerH, cr, towerH + capH * 0.25, cr * 1.12, M.DMG_ROOF, capCol, P.tim);
+        polyRing(K, tx, 0, 6, towerH + capH * 0.25, cr * 1.12, towerH + capH * 0.55, cr * 0.42, M.DMG_ROOF, capCol, P.tim);
+        polyRing(K, tx, 0, 6, towerH + capH * 0.55, cr * 0.42, towerH + capH, 0, M.DMG_ROOF, capCol, P.tim);
+      } else {
+        polyRing(K, tx, 0, 6, towerH, cr, towerH + capH, 0, M.DMG_ROOF, capCol, P.tim);
+      }
+      return;
+    }
+
+    // Level 2 church: tower stands, spire burnt off, nave open and roofless (<= 320 tris)
+    K.walls(tw, tw, -2, towerH, M.SOOT_WALL, F.GATE | F.STAIR | P.eastFlag, F.GATE | F.STAIR | P.eastFlag, cWall, P.tim, towerH - 5.2, tx, 0);
+    // Burnt-off spire stub: charred floor + 4 broken charred spire rafters sticking up (~26 tris)
+    const charCol = K.lin(0x1f1a17);
+    K.quad([tx - tw / 2, towerH - 0.1, tw / 2], [tx + tw / 2, towerH - 0.1, tw / 2], [tx + tw / 2, towerH - 0.1, -tw / 2], [tx - tw / 2, towerH - 0.1, -tw / 2], [0, 0], [tw, 0], [tw, tw], [0, tw], charCol, [M.CHARRED, tw, 0, 0], P.tim);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + 0.4;
+      const rx0 = tx + Math.cos(a) * tw * 0.42, rz0 = Math.sin(a) * tw * 0.42;
+      const stubH = 1.8 + r(70 + i) * 2.4;
+      charredBeam(K, [rx0, towerH - 0.3, rz0], [tx + Math.cos(a) * tw * 0.12, towerH + stubH, Math.sin(a) * tw * 0.12], 0.13, charCol, P.tim);
+    }
+    // Open ruined nave with inside faces, window holes, fallen charred trusses, rubble
+    ruinBox(K, naveL, B, naveH, 0.7, M.SOOT_WALL, cWall, P.tim, r, { ox: naveCx, oz: 0, chimney: false, gable: true, win: 2 });
+    // Broken roofless apse walls (6 tris)
+    const ax0 = naveCx + naveL / 2, ax1 = ax0 + apseD, aw = B * 0.36, aw2 = aw * 0.55, aH = naveH * 0.55;
+    K.quad([ax0, -2, aw], [ax1, -2, aw2], [ax1, aH * 0.8, aw2], [ax0, aH, aw], [0, -2], [apseD, -2], [apseD, aH], [0, aH], cWall, [M.SOOT_WALL, apseD, 0, 0.7], P.tim);
+    K.quad([ax1, -2, aw2], [ax1, -2, -aw2], [ax1, aH * 0.65, -aw2], [ax1, aH * 0.8, aw2], [0, -2], [aw2 * 2, -2], [aw2 * 2, aH], [0, aH], cWall, [M.SOOT_WALL, aw2 * 2, 0, 0.7], P.tim);
+    K.quad([ax1, -2, -aw2], [ax0, -2, -aw], [ax0, aH * 0.9, -aw], [ax1, aH * 0.65, -aw2], [0, -2], [apseD, -2], [apseD, aH], [0, aH], cWall, [M.SOOT_WALL, apseD, 0, 0.7], P.tim);
+    return;
+  }
+
+  // ---- TOWNHALL ----
+  if (kind === 'townhall') {
+    const thCol = K.lin(east ? 0x9f998d : pick([0xd4c29a, 0xcab08d, 0xc9c1b0], r(10)));
+    const H = 6.8 + (L > 20 ? 2.8 : 0);
+    if (lv === 1) {
+      dmg1Walls(K, L, B, -2, H, M.DMG_PLASTER, F.WIN | F.TALL | F.TRIM | F.DOOR | P.eastFlag, F.WIN | F.TALL | F.TRIM | P.eastFlag, thCol, P.tim, 0.65, r);
+      const rf = crossGableRoof(K, L, B, H, 45, 0.45, M.DMG_ROOF, P.roof, M.SOOT_WALL, thCol, P.tim, F.STAIR | P.eastFlag, P.eastFlag, 6.2);
+      // Exposed rafters along a breached section of the +x slope (18 tris)
+      for (let i = 0; i < 3; i++) {
+        const z = -B * 0.25 + i * B * 0.25;
+        charredBeam(K, [L * 0.48, H + 0.2, z], [0.2, rf.Hr - 0.1, z], 0.09, K.lin(0x28201b), P.tim);
+      }
+      const bw = clamp(L * 0.28, 3.2, 5.2);
+      K.box(0, 3.35, B / 2 + 0.55, bw, 0.45, 1.1, M.TRIM, P.stone, P.tim);
+      // Scorched turret with compact 6-sided cupola (<= 155 tris total)
+      const turW = clamp(L * 0.14, 1.9, 2.8), turH = 3.0;
+      K.walls(turW, turW, rf.Hr - 0.8, rf.Hr + turH, M.SLATE_WALL, F.GATE | P.eastFlag, F.GATE | P.eastFlag, P.slate, P.tim, rf.Hr - 0.8, 0, B * 0.12);
+      polyRing(K, 0, B * 0.12, 6, rf.Hr + turH, turW * 0.6, rf.Hr + turH + turW * 1.4, 0, M.DMG_ROOF, K.lin(0x3a4745), P.tim);
+      return;
+    }
+    // Level 2 townhall: roofless burnt shell + tall standing front gable on +z with scorched clock
+    ruinBox(K, L, B, H, 0.65, M.DMG_PLASTER, thCol, P.tim, r, { gable: false, chimney: false });
+    const gPeak = H + clamp(L * 0.35, 2.6, 5.2);
+    K.tri([-L / 2 + 0.2, H * 0.78, B / 2], [L / 2 - 0.2, H * 0.72, B / 2], [0, gPeak, B / 2], [0, H], [L, H], [L / 2, gPeak], thCol, [M.SOOT_WALL, L, F.STAIR | P.eastFlag, H], P.tim);
+    K.tri([L / 2 - 0.2, H * 0.72, B / 2 - 0.32], [-L / 2 + 0.2, H * 0.78, B / 2 - 0.32], [0, gPeak, B / 2 - 0.32], [0, H], [L, H], [L / 2, gPeak], K.lin(0x2c2623), [M.BROKEN_BRICK, L, 0, H], P.tim);
+    return;
+  }
+
+  // ---- WORKS (textile mill / factory) ----
+  if (kind === 'works') {
+    const H = clamp(5.2 + (r(10) > 0.5 ? 2.4 : 0), 5.2, 8.0);
+    const wCol = K.lin(east ? 0x62433a : pick([0x7c4435, 0x703e32, 0x844b3a], r(10)));
+    if (lv === 1) {
+      dmg1Walls(K, L, B, -2, H, M.SOOT_WALL, F.WIN | F.TALL | F.GATE | P.eastFlag, F.WIN | F.TALL | P.eastFlag, wCol, P.tim, 0.5, r);
+      dmg1RoofHole(K, L, B, H, 16, 0.35, P.sheet, M.SOOT_WALL, wCol, P.tim, P.eastFlag, r, 0, 0, 3.0);
+      if (r(12) < 0.65) {
+        const chH = clamp(15 + L * 0.22, 15, 23);
+        taperedChimney(K, -L * 0.34, -B * 0.28, 0, chH, 2.0, 1.05, wCol, P.tim);
+      }
+      return;
+    }
+    ruinBox(K, L, B, H, 0.5, M.SOOT_WALL, wCol, P.tim, r, { gable: false, chimney: false });
+    if (r(12) < 0.65) {
+      const chH = clamp(15 + L * 0.22, 15, 23) * (r(73) < 0.5 ? 0.62 : 0.92);
+      taperedChimney(K, -L * 0.34, -B * 0.28, 0, chH, 2.0, 1.15, K.lin(0x49332b), P.tim);
+    }
+    return;
+  }
+
+  // ---- STATION ----
+  if (kind === 'station') {
+    const useBrick = r(10) < 0.58;
+    const wMat = useBrick ? M.SOOT_WALL : M.DMG_PLASTER;
+    const wCol = useBrick ? P.brick : P.wall;
+    const mainL = L * 0.64, wingL = L - mainL;
+    const mainCx = -L / 2 + mainL / 2, wingCx = L / 2 - wingL / 2;
+    const mainH = 6.6, wingH = 4.0;
+    if (lv === 1) {
+      dmg1Walls(K, mainL, B, -2, mainH, wMat, F.WIN | F.TALL | F.TRIM | F.DOOR | P.eastFlag, F.WIN | F.TALL | P.eastFlag, wCol, P.tim, 0.55, r, mainCx, 0);
+      const rf = dmg1RoofHole(K, mainL, B, mainH, 38, 0.5, P.roof, wMat, wCol, P.tim, P.eastFlag, r, mainCx, 0, 4.6);
+      if (wingL > 2.5) {
+        K.walls(wingL, B * 0.86, -2, wingH, wMat, F.GATE | F.WIN | P.eastFlag, F.GATE | P.eastFlag, wCol, P.tim, 0.55, wingCx, 0);
+        gableRoof(K, wingL, B * 0.86, wingH, 30, 0.4, M.DMG_ROOF, P.roof, wMat, wCol, P.tim, P.eastFlag, wingCx, 0, 2.8);
+      }
+      K.box(mainCx + mainL * 0.2, mainH, -B * 0.12, 0.7, rf.Hr + 0.9 - mainH, 0.7, M.SOOT_WALL, P.brick, P.tim);
+      return;
+    }
+    ruinBox(K, L, B, mainH, 0.55, wMat, wCol, P.tim, r, { chimney: true });
+    return;
+  }
+
+  // ---- SCHOOL ----
+  if (kind === 'school') {
+    const storeys = L > 26 || r(10) > 0.5 ? 3 : 2;
+    const sh = 3.25, H = 0.7 + storeys * sh;
+    const sCol = K.lin(east ? 0x9a968c : pick([0xcfc5b0, 0xc6bba4, 0xc4beb2], r(10)));
+    if (lv === 1) {
+      dmg1Walls(K, L, B, -2, H, M.DMG_PLASTER, F.WIN | F.TALL | F.TRIM | F.DOOR | P.eastFlag, F.WIN | F.TALL | P.eastFlag, sCol, P.tim, 0.7, r);
+      const rf = dmg1RoofHole(K, L, B, H, 34, 0.45, P.roof, M.DMG_PLASTER, sCol, P.tim, P.eastFlag, r, 0, 0, 4.8);
+      const rw = clamp(L * 0.24, 4.5, 7.5), rd = 1.0;
+      K.walls(rw, rd, -2, H + 0.4, M.DMG_PLASTER, F.WIN | F.TALL | F.TRIM | F.DOOR | P.eastFlag, P.eastFlag, sCol, P.tim, 0.7, 0, B / 2 + rd / 2);
+      K.box(L * 0.28, H, -B * 0.14, 0.75, rf.Hr + 0.9 - H, 0.75, M.SOOT_WALL, P.brick, P.tim);
+      return;
+    }
+    ruinBox(K, L, B, H, 0.7, M.DMG_PLASTER, sCol, P.tim, r, { gable: false, chimney: true });
+    return;
+  }
+
+  // ---- FIRE STATION ----
+  if (kind === 'fire') {
+    const hallH = 4.6, tw = clamp(Math.min(L, B) * 0.28, 2.5, 3.4);
+    const fMat = r(10) < 0.45 ? M.SOOT_WALL : M.DMG_PLASTER;
+    const fCol = fMat === M.SOOT_WALL ? P.brick : P.wall;
+    const bayCol = K.lin(east ? 0x5c2c26 : 0x7c2b24);
+    const tx = L / 2 - tw / 2 - 0.3, tz = -B / 2 + tw / 2 + 0.3, towerH = 11.8;
+    const tMat = r(11) < 0.5 ? M.SLATE_WALL : fMat;
+    const tCol = tMat === M.SLATE_WALL ? P.slate : fCol;
+    if (lv === 1) {
+      dmg1Walls(K, L, B, -2, hallH, fMat, F.GATE | F.STABLE | P.eastFlag, F.WIN | P.eastFlag, fCol, bayCol, 0.45, r);
+      dmg1RoofHole(K, L, B, hallH, 30, 0.35, P.roof, fMat, fCol, P.tim, P.eastFlag, r, 0, 0, 3.2);
+      K.walls(tw, tw, -2, towerH, tMat, F.STABLE | P.eastFlag, F.STABLE | P.eastFlag, tCol, P.tim, 0.45, tx, tz);
+      const hw = tw / 2 + 0.25, apex = [tx, towerH + 2.2, tz], sl = Math.hypot(hw, 2.2);
+      for (const [a, b] of [[[-hw, hw], [hw, hw]], [[hw, hw], [hw, -hw]], [[hw, -hw], [-hw, -hw]], [[-hw, -hw], [-hw, hw]]]) {
+        K.tri([tx + a[0], towerH, tz + a[1]], [tx + b[0], towerH, tz + b[1]], apex, [0, 0], [hw * 2, 0], [hw, sl], P.roof, [M.DMG_ROOF, hw * 2, 0, 0], P.tim);
+      }
+      return;
+    }
+    ruinBox(K, L, B, hallH, 0.45, fMat, fCol, P.tim, r, { chimney: false });
+    K.walls(tw, tw, -2, towerH * 0.82, M.SOOT_WALL, F.STABLE | P.eastFlag, F.STABLE | P.eastFlag, tCol, P.tim, 0.45, tx, tz);
+    return;
+  }
+
+  // ---- LPG ----
+  if (kind === 'lpg') {
+    const H = clamp(3.3 + B * 0.05, 3.4, 4.2);
+    const lpgWall = K.lin(pick([0x96938a, 0x8c8981, 0x9e9a90], r(10)));
+    const lpgRoof = K.lin(pick([0x737672, 0x696c68, 0x7a7c78], r(11)));
+    if (lv === 1) {
+      dmg1Walls(K, L, B, -2, H, M.DMG_PLASTER, F.STABLE | F.GATE | F.EAST, F.GATE | F.EAST, lpgWall, P.tim, 0.35, r);
+      dmg1RoofHole(K, L, B, H, 15, 0.4, lpgRoof, M.DMG_PLASTER, lpgWall, P.tim, F.EAST, r, 0, 0, 2.6);
+      return;
+    }
+    ruinBox(K, L, B, H, 0.35, M.DMG_PLASTER, lpgWall, P.tim, r, { chimney: false, win: false });
+    return;
+  }
+
+  // ---- POST (Grosser Kornberg listening tower) ----
+  if (kind === 'post') {
+    const conc = K.lin(0x8a8880), concD = K.lin(0x6d6b64), radome = K.lin(0x9a9992), charCol = K.lin(0x211d1a);
+    const minD = Math.min(L, B), rShaft = clamp(minD * 0.21, 1.4, 2.6);
+    if (lv === 1) {
+      // Hit tower: scorched base with corner rubble, 8-sided shaft, 2 decks, breached/scorched radome (<= 160 tris)
+      dmg1Walls(K, L * 0.84, B * 0.84, -2, 4.2, M.SOOT_WALL, 0, 0, concD, P.tim, 0.4, r);
+      polyRing(K, 0, 0, 8, 4.2, rShaft * 1.06, 25.5, rShaft * 0.94, M.SOOT_WALL, conc, P.tim);
+      for (const [dy, dr] of [[16.0, rShaft * 1.85], [22.5, rShaft * 1.90]]) {
+        polyRing(K, 0, 0, 8, dy - 0.5, rShaft * 0.98, dy, dr, M.SOOT_WALL, concD, P.tim);
+        polyRing(K, 0, 0, 8, dy, dr, dy + 0.45, dr, M.SOOT_WALL, conc, P.tim);
+      }
+      polyRing(K, 0, 0, 8, 25.5, rShaft * 1.3, 28.4, rShaft * 1.3, M.SOOT_WALL, conc, P.tim);
+      polyRing(K, 0, 0, 8, 28.4, rShaft * 1.2, 31.2, rShaft * 1.35, M.DMG_ROOF, radome, P.tim);
+      polyRing(K, 0, 0, 8, 31.2, rShaft * 1.35, 33.4, rShaft * 0.45, M.CHARRED, charCol, P.tim);
+      charredBeam(K, [0, 33.2, 0], [1.4, 36.2, 0.6], 0.1, charCol, P.tim);
+      return;
+    }
+    // Burnt-out tower: ruined base, scorched shaft, radome blown off leaving charred top stubs (<= 260 tris)
+    ruinBox(K, L * 0.84, B * 0.84, 4.2, 0.4, M.SOOT_WALL, concD, P.tim, r, { gable: false, chimney: false, win: false });
+    polyRing(K, 0, 0, 8, 4.0, rShaft * 1.04, 24.5, rShaft * 0.92, M.SOOT_WALL, conc, P.tim);
+    polyRing(K, 0, 0, 8, 16.0, rShaft * 1.8, 16.5, rShaft * 1.8, M.SOOT_WALL, concD, P.tim);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + r(70 + i);
+      charredBeam(K, [Math.cos(a) * rShaft * 0.8, 24.2, Math.sin(a) * rShaft * 0.8], [Math.cos(a) * rShaft * 1.5, 27.5 + r(74 + i) * 2.5, Math.sin(a) * rShaft * 1.5], 0.12, charCol, P.tim);
+    }
+    return;
+  }
+
+  // ---- AIRTOWER (Hof airfield control tower) ----
+  if (kind === 'airtower') {
+    const towerCol = K.lin(0xbfbba9), cabTrim = K.lin(0x4b5357), charCol = K.lin(0x211c19);
+    const sw = L * 0.72, sd = B * 0.72, sh = 9.2;
+    if (lv === 1) {
+      dmg1Walls(K, sw, sd, -2, sh, M.DMG_PLASTER, F.WIN | F.DOOR | P.eastFlag, F.WIN | P.eastFlag, towerCol, P.tim, 0.45, r);
+      K.box(0, sh, 0, L * 0.94, 0.95, B * 0.94, M.SOOT_WALL, cabTrim, P.tim);
+      // Blown-out cab glass (dark hollow interior + 3 bent mullions + tilted roof)
+      K.walls(L * 0.88, B * 0.88, sh + 0.95, sh + 2.95, M.CHARRED, 0, 0, charCol, P.tim, sh + 0.95);
+      K.box(0, sh + 2.95, 0, L * 1.02, 0.32, B * 1.02, M.SOOT_WALL, cabTrim, P.tim);
+      charredBeam(K, [-L * 0.2, sh + 3.2, 0], [L * 0.35, sh + 5.6, 0.3], 0.08, charCol, P.tim);
+      return;
+    }
+    // Burnt-out control tower: hollow ruined shaft, cab blown out leaving charred roof frame & rubble
+    ruinBox(K, sw, sd, sh, 0.45, M.DMG_PLASTER, towerCol, P.tim, r, { gable: false, chimney: false });
+    K.box(0, sh * 0.82, 0, L * 0.9, 0.65, B * 0.9, M.SOOT_WALL, cabTrim, P.tim);
+    for (let i = 0; i < 3; i++) {
+      const a = i * 2.1 + r(70);
+      charredBeam(K, [Math.cos(a) * L * 0.38, sh * 0.88, Math.sin(a) * B * 0.38], [Math.cos(a) * L * 0.12, sh + 2.2, Math.sin(a) * B * 0.12], 0.1, charCol, P.tim);
+    }
+    return;
+  }
+
+  // ---- HANGAR ----
+  if (kind === 'hangar') {
+    const H = clamp(5.8 + B * 0.12, 6.0, 10.2);
+    const hWall = K.lin(east ? 0x767973 : 0x868a86), roofCol = K.lin(0x5d6264);
+    if (lv === 1) {
+      dmg1Walls(K, L, B, -2, H, M.SOOT_WALL, P.eastFlag, P.eastFlag, hWall, P.tim, 0.4, r);
+      dmg1RoofHole(K, L, B, H, 14, 0.35, roofCol, M.SOOT_WALL, hWall, P.tim, P.eastFlag, r, 0, 0, 3.6);
+      return;
+    }
+    ruinBox(K, L, B, H, 0.4, M.SOOT_WALL, hWall, P.tim, r, { gable: false, chimney: false, win: false });
+    return;
+  }
+
+  // ---- FILLING STATION ----
+  if (kind === 'filling_station') {
+    const kL = L * 0.34, kB = B * 0.62, kCx = -L / 2 + kL / 2, kCz = -B * 0.12;
+    const cL = L * 0.64, cB = B * 0.74, cCx = L / 2 - cL / 2, cCz = B * 0.08;
+    const fasciaCol = K.lin(east ? 0x627060 : pick([0x5a6e7c, 0x8a6d3b, 0x7c4a3e], r(10)));
+    const charCol = K.lin(0x231e1b), rubCol = K.lin(0x4f463e);
+    if (lv === 1) {
+      dmg1Walls(K, kL, kB, -2, 3.2, M.DMG_PLASTER, F.SHOP | F.WIN | P.eastFlag, F.WIN | P.eastFlag, P.wall, P.tim, 0.35, r, kCx, kCz);
+      K.box(cCx, 3.9, cCz, cL, 0.4, cB, M.SOOT_WALL, fasciaCol, P.tim);
+      K.box(cCx - cL * 0.26, -0.5, cCz, 0.28, 4.45, 0.28, M.SOOT_WALL, P.metal, P.tim);
+      K.box(cCx + cL * 0.26, -0.5, cCz, 0.28, 4.45, 0.28, M.SOOT_WALL, P.metal, P.tim);
+      K.box(cCx - cL * 0.14, 0.18, cCz, 0.65, 1.4, 0.44, M.CHARRED, charCol, P.tim);
+      rubbleHeap(K, cCx + cL * 0.14, cCz, 1.1, 0.9, 0.7, 0, rubCol, P.tim, r, 72);
+      return;
+    }
+    // Burnt-out filling station: ruined hollow kiosk + collapsed canopy slab resting on ground & bent columns
+    ruinBox(K, kL, kB, 3.2, 0.35, M.DMG_PLASTER, P.wall, P.tim, r, { ox: kCx, oz: kCz, gable: false, chimney: false, win: false });
+    const x0 = cCx - cL / 2, x1 = cCx + cL / 2, z0 = cCz - cB / 2, z1 = cCz + cB / 2;
+    K.quad([x0, 0.35, z1], [x1, 2.1, z1], [x1, 2.3, z0], [x0, 0.55, z0], [0, 0], [cL, 0], [cL, cB], [0, cB], fasciaCol, [M.SOOT_WALL, cL, 0, 0], P.tim);
+    charredBeam(K, [cCx + cL * 0.25, 0, cCz], [cCx + cL * 0.18, 2.2, cCz], 0.14, charCol, P.tim);
+    rubbleHeap(K, cCx, cCz, cL * 0.3, cB * 0.28, 0.9, 0, rubCol, P.tim, r, 74);
+    return;
+  }
+
+  // ---- SILO ----
+  if (kind === 'silo') {
+    const rad = clamp(Math.min(L * 0.21, B * 0.42), 1.0, 3.2);
+    const H = clamp(8.5 + B * 0.45, 9.0, 14.0);
+    const sx = Math.min(L * 0.25, rad * 1.18);
+    const siloCol = K.lin(east ? 0x82847e : pick([0x8b8e88, 0x5c6b5c, 0x7a7e78], r(10)));
+    const charCol = K.lin(0x211c19), rubCol = K.lin(0x52483e);
+    if (lv === 1) {
+      K.box(0, -2, 0, L * 0.92, 2.35, B * 0.84, M.SOOT_WALL, P.stone, P.tim);
+      polyRing(K, -sx, 0, 8, 0.35, rad, H, rad, M.SOOT_WALL, siloCol, P.tim);
+      polyRing(K, -sx, 0, 8, H, rad * 1.05, H + rad * 0.75, 0, M.DMG_ROOF, P.metal, P.tim);
+      // Second silo roof blown off & rim jagged
+      polyRing(K, sx, 0, 8, 0.35, rad, H * 0.82, rad, M.SOOT_WALL, siloCol, P.tim);
+      charredBeam(K, [-sx, H + 0.4, 0], [sx, H * 0.78, 0.2], 0.16, charCol, P.tim);
+      rubbleHeap(K, sx, rad * 0.6, rad * 0.85, rad * 0.75, 1.0, 0.3, rubCol, P.tim, r, 75);
+      return;
+    }
+    // Burnt-out silos: both roofless and sheared off at uneven heights, collapsed elevator, rubble
+    K.box(0, -2, 0, L * 0.92, 2.35, B * 0.84, M.SOOT_WALL, P.stone, P.tim);
+    const hA = H * (0.42 + r(70) * 0.26), hB = H * (0.28 + r(71) * 0.26);
+    polyRing(K, -sx, 0, 8, 0.35, rad, hA, rad, M.SOOT_WALL, siloCol, P.tim);
+    polyRing(K, sx, 0, 8, 0.35, rad, hB, rad, M.SOOT_WALL, siloCol, P.tim);
+    charredBeam(K, [-sx, hA, 0], [sx, 0.5, rad * 0.5], 0.15, charCol, P.tim);
+    charredBeam(K, [sx, hB, -0.2], [-sx * 0.3, 0.4, -rad * 0.4], 0.14, charCol, P.tim);
+    rubbleHeap(K, -sx, 0, rad * 0.95, rad * 0.95, 1.5, 0.35, rubCol, P.tim, r, 76);
+    rubbleHeap(K, sx, 0, rad * 0.95, rad * 0.95, 1.2, 0.35, rubCol, P.tim, r, 80);
+    return;
+  }
+
+  // ---- BARN & SHED ----
+  if (kind === 'barn' || kind === 'shed') {
+    const isBarn = kind === 'barn';
+    const wallMat = isBarn ? (r(13) < 0.72 ? M.SOOT_WALL : M.SOOT_WALL) : M.SOOT_WALL;
+    const wallCol = isBarn ? (r(13) < 0.72 ? P.plank : P.brick) : (r(13) < 0.6 ? P.plank : r(13) < 0.85 ? P.wall : P.sheet);
+    const rfCol = (east && r(14) < 0.4) || (!isBarn && r(14) < 0.55) ? P.sheet : P.roof;
+    if (lv === 1) {
+      dmg1Walls(K, L, B, -2, plan.H, wallMat, (isBarn ? F.GATE | F.STABLE : F.DOOR) | P.eastFlag, P.eastFlag, wallCol, P.tim, plan.sb, r);
+      dmg1RoofHole(K, L, B, plan.H, plan.pitch, plan.ov, rfCol, wallMat, wallCol, P.tim, P.eastFlag, r, 0, 0, isBarn ? 5.4 : 2.2);
+      return;
+    }
+    ruinBox(K, L, B, plan.H, plan.sb, wallMat, wallCol, P.tim, r, { chimney: false, win: false });
+    return;
+  }
+
+  // ---- RESIDENTIAL & VILLAGE KINDS (townhouse, farmhouse, settler, villa, block, inn) ----
+  const flLong = kind === 'townhouse'
+    ? F.WIN | (r(15) < 0.35 ? F.SHUT : 0) | (plan.shop ? F.SHOP : plan.gate ? F.GATE : F.DOOR) | P.eastFlag
+    : kind === 'farmhouse'
+    ? F.WIN | F.DOOR | (r(15) < 0.65 ? F.SHUT : 0) | P.eastFlag
+    : kind === 'settler'
+    ? F.WIN | (r(15) < 0.7 ? F.SHUT : 0) | F.DOOR | P.eastFlag
+    : kind === 'villa'
+    ? F.WIN | F.TALL | F.TRIM | (r(15) < 0.45 ? F.SHUT : 0) | F.DOOR | P.eastFlag
+    : kind === 'block'
+    ? F.WIN | F.STAIR | F.DOOR | P.eastFlag
+    : F.WIN | F.TALL | F.TRIM | F.SHUT | (r(13) < 0.55 ? F.SHOP : F.DOOR) | P.eastFlag;
+  const flEnd = (kind === 'block' && r(16) >= 0.35) ? P.eastFlag : F.WIN | P.eastFlag;
+
+  if (lv === 1) {
+    dmg1Walls(K, L, B, -2, plan.H, M.DMG_PLASTER, flLong, flEnd, P.wall, P.tim, plan.sb, r);
+    const rf = dmg1RoofHole(K, L, B, plan.H, plan.pitch, plan.ov, P.roof, gMat, gCol, P.tim, gFlags, r);
+    // Keep defining silhouette accents (porch / bay / chimney)
+    if (kind === 'settler') {
+      const pz = B / 2 + plan.porchD / 2, pH = 2.55;
+      K.walls(plan.porchW, plan.porchD, -1.5, pH, M.DMG_PLASTER, F.DOOR | P.eastFlag, F.WIN | P.eastFlag, P.wall, P.tim, plan.sb, plan.porchX, pz);
+      const px0 = plan.porchX - plan.porchW / 2 - 0.18, px1 = plan.porchX + plan.porchW / 2 + 0.18;
+      K.quad([px0, pH - 0.12, B / 2 + plan.porchD + 0.22], [px1, pH - 0.12, B / 2 + plan.porchD + 0.22], [px1, pH + 0.55, B / 2], [px0, pH + 0.55, B / 2], [0, 0], [px1 - px0, 0], [px1 - px0, plan.porchD + 0.4], [0, plan.porchD + 0.4], P.roof, [M.DMG_ROOF, px1 - px0, 0, 0], P.tim);
+    } else if (kind === 'villa') {
+      const bz = B / 2 + plan.bayD / 2, bayH = plan.H + 0.35;
+      K.walls(plan.bayW, plan.bayD, -2, bayH, M.DMG_PLASTER, F.WIN | F.TALL | F.TRIM | P.eastFlag, F.WIN | F.TALL | P.eastFlag, P.wall, P.tim, plan.sb, plan.bayX, bz);
+    } else if (kind === 'block') {
+      const bw = clamp(L / (plan.balN * 2.4), 2.4, 4.2);
+      const slabCol = K.lin(east ? 0x6c6b65 : 0x8d8a82);
+      for (let i = 0; i < Math.min(plan.balN, 3); i++) {
+        const bx = plan.balN === 1 ? 0 : -L * 0.32 + (i / (plan.balN - 1)) * L * 0.64;
+        const ySlab = plan.sb + plan.sh;
+        K.quad([bx - bw / 2, ySlab, B / 2], [bx + bw / 2, ySlab, B / 2], [bx + bw / 2, ySlab, B / 2 + 1.05], [bx - bw / 2, ySlab, B / 2 + 1.05], [0, 0], [bw, 0], [bw, 1.05], [0, 1.05], slabCol, [M.TRIM, bw, 0, 0], P.tim);
+      }
+    }
+    const chH = rf.Hr + 0.85;
+    K.box(L * 0.2, plan.H, -B * 0.14, 0.65, chH - plan.H, 0.65, M.SOOT_WALL, P.brick, P.tim);
+    return;
+  }
+
+  // Level 2: burnt-out residential ruin
+  ruinBox(K, L, B, plan.H, plan.sb, M.DMG_PLASTER, P.wall, P.tim, r, {
+    gable: plan.roofStyle !== 'hip',
+    chimney: true,
+  });
+}
+
+/* Per-pixel GLSL paint for material types 20..28 (intact) and 32..37 (battle damage).
    Constraints: no loops, <= 4 calls to lt_noise (3 used here, plus nz from GLSL_BUILDING),
    fade fine lines with det and windows with det2. */
 const PAINT = /* glsl */`
@@ -2550,13 +4416,77 @@ const PAINT = /* glsl */`
       dialC = mix(dialC, vec3(0.05, 0.05, 0.06), max(handH, handM) * det);
       c = mix(c, dialC, inRim * det2);
     }
-  } else {
+  } else if (t < 28.5) {
     // 28: Solid weathered trim, gutters, metal, stone sills, inn sign, factory glazing
     c *= 0.92 + 0.12 * nz;
+  } else if (t > 31.5 && t < 32.5) {
+    // 32: Damaged plaster wall: windows burnt out where the intact house had them, soot above, small spalled spots down to the brick
+    float soot = 0.0;
+    float hole = smoothstep(0.70, 0.76, nPatch * 0.62 + nz * 0.42);
+    if (yy < 0.0) c = vec3(0.17, 0.16, 0.145) * (0.8 + 0.3 * nz);
+    else {
+      c = mix(vec3(dot(c, vec3(0.33))), c, 0.7) * (0.74 + 0.16 * nz) * (1.0 - 0.30 * smoothstep(0.35, 0.9, nCoarse));
+      vec3 brkC = vec3(0.17, 0.095, 0.07) * (0.8 + 0.3 * lt_hash(floor(vec2(w.x / 0.25, w.y / 0.09))));
+      c = mix(c, brkC, hole * 0.8 * det2);
+      c *= 1.0 - bHas(fl, 256.0) * (0.22 + 0.2 * nCoarse);      // burnt out: the whole wall is smoked
+      if (bHas(fl, 1.0) + bHas(fl, 4.0) + bHas(fl, 8.0) > 0.5) {
+        float big = bHas(fl, 128.0), sh = mix(2.72, 3.02, big), sp = mix(2.6, 3.0, big);
+        float nW = max(1.0, floor((len - 1.2) / sp) + 1.0), off = (len - (nW - 1.0) * sp) * 0.5;
+        float wi = clamp(floor((w.x - off) / sp + 0.5), 0.0, nW - 1.0), dx = abs(w.x - (off + wi * sp));
+        float st = floor(yy / sh), v = yy - st * sh, hw = 0.48, wy0 = 0.84, wy1 = mix(2.04, 2.24, big);
+        float wSeed = lt_hash(vec2(wi * 11.3 + st * 23.1, floor(vWPos.x * 0.4) + 3.7));
+        float up = v - wy1 < -1.2 ? v + sh - wy1 : v - wy1, sd = up == v - wy1 ? wSeed : 1.0;      // smoke licks up the wall from each window that burnt
+        soot = step(0.3, sd) * (1.0 - smoothstep(0.1, 0.42 + 0.35 * clamp(up, 0.0, 1.0), dx)) * smoothstep(-0.1, 0.05, up) * (1.0 - smoothstep(0.35, 1.25, up)) * (0.6 + 0.4 * nStreak);
+        c = mix(c, vec3(0.03, 0.028, 0.027), soot * 0.85);
+        float inW = (1.0 - smoothstep(hw - aa, hw + aa, dx)) * smoothstep(wy0 - aa, wy0 + aa, v) * (1.0 - smoothstep(wy1 - aa, wy1 + aa, v));
+        c = mix(c, vec3(0.012), inW * det2);
+      }
+    }
+  } else if (t > 32.5 && t < 33.5) {
+    // 33: Damaged roof: whole areas with tiles shaken loose, the rest intact; scorched toward the holes
+    float rh = 0.28, tw = 0.26, row = floor(w.y / rh), rv = fract(w.y / rh);
+    float txs = w.x / tw + 0.5 * mod(row, 2.0), tu = fract(txs), tid = lt_hash(vec2(floor(txs), row));
+    c *= mix(1.0, 0.86 + 0.22 * tid, det2);
+    c *= mix(1.0, 0.72 + 0.28 * smoothstep(0.0, 0.55, rv), det);
+    c *= 1.0 - 0.22 * (1.0 - smoothstep(0.0, 0.08, min(tu, 1.0 - tu))) * det;
+    float loose = smoothstep(0.58, 0.80, nCoarse);
+    c = mix(c, vec3(0.045, 0.036, 0.03), mix(loose * 0.45, step(1.0 - loose * 0.62, tid) * 0.9, det2));
+    c *= 0.78 - 0.35 * smoothstep(0.50, 0.85, nPatch);
+  } else if (t > 33.5 && t < 34.5) {
+    // 34: Charred wood
+    c = mix(vec3(0.022, 0.019, 0.018), vec3(0.075, 0.065, 0.058), nz * 0.7);
+  } else if (t > 34.5 && t < 35.5) {
+    // 35: Rubble: brick, plaster lumps and ash
+    float rid = lt_hash(floor(w * 2.8) + floor(vWPos.xz * 2.0));
+    vec3 chunk = rid < 0.30 ? vec3(0.15, 0.085, 0.065) : rid < 0.60 ? vec3(0.19, 0.175, 0.155) : vec3(0.07, 0.066, 0.062);
+    c = mix(vec3(0.115, 0.10, 0.088), chunk, 0.75 * det2) * (0.7 + 0.45 * nz) * (0.75 + 0.35 * nCoarse);
+  } else if (t > 35.5 && t < 36.5) {
+    // 36: Inside faces and broken edges: smoke-black at the top, a little bare brick lower down
+    vec3 brk = vec3(0.13, 0.078, 0.06) * (0.8 + 0.3 * lt_hash(floor(vec2(w.x / 0.25, w.y / 0.09))));
+    c = mix(vec3(0.052, 0.046, 0.042), brk, smoothstep(0.35, 0.95, nz * 0.5 + nPatch * 0.5) * 0.55 * (1.0 - smoothstep(1.0, 5.5, w.y)));
+    c *= 0.7 + 0.45 * nStreak;
+  } else if (t > 36.5 && t < 37.5) {
+    // 37: Soot-blackened stone / brick / plank wall (church, works, barn, chimney)
+    c = mix(vec3(dot(c, vec3(0.33))), c, 0.75) * (0.66 + 0.16 * nz) * (0.80 + 0.2 * nCoarse);
+    c *= 1.0 - 0.38 * smoothstep(0.30, 0.95, nStreak * 0.5 + nCoarse * 0.5) - 0.2 * smoothstep(1.0, 9.0, w.y);
+    c *= 1.0 - bHas(fl, 256.0) * (0.22 + 0.2 * nCoarse);
+    if (bHas(fl, 1.0) > 0.5 && yy > 0.0) {
+      float sp = bHas(fl, 128.0) > 0.5 ? 3.5 : 2.8;
+      float nW = max(1.0, floor((len - 1.4) / sp) + 1.0);
+      float off = (len - (nW - 1.0) * sp) * 0.5;
+      float wi = clamp(floor((w.x - off) / sp + 0.5), 0.0, nW - 1.0);
+      float dx = abs(w.x - (off + wi * sp));
+      float hw = bHas(fl, 128.0) > 0.5 ? 0.75 : 0.52;
+      float big = bHas(fl, 128.0), wv = mix(mod(yy, 3.6), yy, big), wa = mix(1.0, 1.6, big), wb = mix(3.1, 5.6, big);      // church windows are one tall row
+      float inW = (1.0 - smoothstep(hw - aa, hw + aa, dx)) * smoothstep(wa - aa, wa + aa, wv) * (1.0 - smoothstep(wb - aa, wb + aa, wv));
+      float plume = (1.0 - smoothstep(0.2, hw + 0.5, dx)) * smoothstep(wb - 0.2, wb + 0.2, wv) * (1.0 - smoothstep(wb + 0.4, wb + 1.6, wv));
+      c = mix(c, vec3(0.025, 0.024, 0.023), plume * 0.65);
+      c = mix(c, vec3(0.014, 0.014, 0.015), inW * det2);
+    }
   }
 `;
 
-return { buildShell, buildExtras, PAINT };
+return { buildShell, buildExtras, buildDamaged, PAINT };
 })();
 const NEON_TOWN_PROPS = (() => {
 /* Street and garden props for Autumn Forge (Hof Gap 1985).
@@ -3630,6 +5560,7 @@ let BMAT = null;
    townKinds()   which building goes on which lot, by place, size and side of the border
    townShell()   walls and roof of one lot, merged into the map's building meshes
    TOWN_NEAR     gutters, sills, balconies: only on the houses closest to the camera, in one small mesh with a fixed place per house
+   hitTown()     a shell lands by a house: damaged first, burnt out the next time (Neon's buildDamaged); picture only, the rules don't change
    TOWN_CELLS    hedges, walls, garden and street pieces, one mesh per 24 units, built when the camera first comes near
    ============================================================ */
 const eastSide = (x, z) => { let odd = false; for (const l of MAPJ.border.length && !Array.isArray(MAPJ.border[0][0]) ? [MAPJ.border] : MAPJ.border) for (let i = 1; i < l.length; i++) { const [ax, az] = l[i - 1], [bx, bz] = l[i]; if ((ax <= x) !== (bx <= x) && az + (bz - az) * (x - ax) / (bx - ax) > z) odd = !odd; } return odd; };      // East Germany lies north of the border on all our maps
@@ -3665,6 +5596,8 @@ const TOWN_OF = MAPJ.towns.map((t) => ({ x: t.x, z: t.z, n: 0 }));
     if (t.n > 220) { pick(t, 'townhall', (l, A) => A > 170 && A < 420 && l.L / l.B < 2.2, (l) => l.td); pick(t, 'school', (l, A) => A > 260 && l.L > 20 && l.L < 45 && l.td > 6, (l) => l.td); }
     if (t.n > 60 && MAPJ.rail.length) pick(t, 'station', (l, A) => A > 130 && l.L > 15 && l.L < 40 && l.L / l.B > 1.4 && railDist(l.x, l.z) < 1.95, (l) => l.td);
     if (t.n > 60) pick(t, 'fire', (l, A) => A > 90 && A < 240 && l.L / l.B < 2.4 && l.td > 3, (l) => l.td);
+    if (t.n > 60) pick(t, 'filling_station', (l, A) => !l.east && A > 80 && A < 220 && l.L / l.B < 2.2 && l.td > 6 && roadDistAt(l.x, l.z) < 1.4, (l) => l.td);
+    if (t.n > 5) pick(t, 'silo', (l, A) => A > 30 && A < 130 && l.td > 2 && own.some((m) => m !== l && (m.tk === 'lpg' || m.tk === 'barn') && Math.hypot(m.x - l.x, m.z - l.z) < 5), (l) => l.L * l.B);
     if (t.n > 12) pick(t, 'inn', (l, A) => A > 120 && A < 300, (l) => l.td + roadDistAt(l.x, l.z) * 3);
   }
   for (const l of own) {      // the street side is the long side with the road, or the freer side
@@ -3676,7 +5609,7 @@ const TOWN_LOTS = [];      // everything drawn with a town shape, for the close-
 function townShell(x, z, yaw, L, B, kind, seed, east) {
   const P0 = bFrame(x, z, 0, yaw), base = groundBase(P0, L / 2, B / 2, REAL_MAP ? 0.6 : 0.3), low = groundBase(P0, L / 2, B / 2), r = lotRand({ seed });
   const o = { kind, L, B, r, east }, l = { x, z, y: base, yaw, o };
-  NEON_TOWN.buildShell(townKit(x, z, base, yaw), o); if ((base - low) / MU > 1.7) { const K = townKit(x, z, low, yaw); K.walls(L, B, -0.6, (base - low) / MU, BT.STONE, 0, 0, lin(0x8f887a), lin(0x3a2c22)); }      // steep ground: the plinth goes all the way down
+  l.low = low; l.v0 = BLD.pos.length / 3; NEON_TOWN.buildShell(townKit(x, z, base, yaw), o); l.v1 = BLD.pos.length / 3; if ((base - low) / MU > 1.7) { const K = townKit(x, z, low, yaw); K.walls(L, B, -0.6, (base - low) / MU, BT.STONE, 0, 0, lin(0x8f887a), lin(0x3a2c22)); }      // steep ground: the plinth goes all the way down
   TOWN_LOTS.push(l); return l;
 }
 /* ---- gutters, sills, balconies: the houses closest to the camera ---- */
@@ -3689,7 +5622,7 @@ function townTick() {      // once per picture; does at most one small piece of 
   if (!T.mesh) { const n = T.N * T.cap, g = BLD_GEO({ pos: new Float32Array(n * 3), nor: new Float32Array(n * 3), col: new Float32Array(n * 3), uv: new Float32Array(n * 2), mat: new Float32Array(n * 4), tim: new Float32Array(n * 3) }); T.mesh = new THREE.Mesh(g, BMAT); T.mesh.frustumCulled = false; T.mesh.castShadow = false; T.mesh.receiveShadow = true; T.slot = new Array(T.N).fill(null); scene.add(T.mesh); }
   if (T.at.distanceToSquared(p) > 1) {
     T.at.copy(p); camera.getWorldDirection(_v1); const fx = _v1.x, fz = _v1.z, near = [];
-    for (const l of TOWN_LOTS) { const dx = l.x - p.x, dz = l.z - p.z, dy = l.y - p.y, d = dx * dx + dz * dz + dy * dy; if (d < 340 && dx * fx + dz * fz > -1.5) near.push([d, l]); }
+    for (const l of TOWN_LOTS) { if (l.hurt) continue; const dx = l.x - p.x, dz = l.z - p.z, dy = l.y - p.y, d = dx * dx + dz * dz + dy * dy; if (d < 340 && dx * fx + dz * fz > -1.5) near.push([d, l]); }
     T.want = near.sort((a, b) => a[0] - b[0]).slice(0, T.N).map((q) => q[1]); T.mesh.visible = T.want.length > 0;
   }
   const miss = T.mesh.visible && T.want.find((l) => !T.slot.includes(l));
@@ -3703,6 +5636,29 @@ function townTick() {      // once per picture; does at most one small piece of 
     C.show = q.sort((a, b) => a[0] - b[0]).map((a) => a[1]);
   }
   for (const k of C.show) { const c = C.map.get(k); if (!c.mesh) { gardenCell(c); return; } c.mesh.visible = true; }
+}
+/* ---- battle damage ---- */
+const RUIN = { per: 10, cap: 260 * 3, sets: [], n: 0, tick: 0 }, B_ATTR = [['position', 'pos', 3], ['normal', 'nor', 3], ['color', 'col', 3], ['aBUv', 'uv', 2], ['aBMat', 'mat', 4], ['aTimber', 'tim', 3]];
+function ruinHouse(i, level) {      // swaps one house for its damaged shape: the old corners are folded away inside the map's mesh, the new shape gets a fixed place in a small extra mesh
+  const l = TOWN_LOTS[i]; if (!l || !l.mesh || (l.hurt || 0) >= level) return false;
+  const A = l.mesh.geometry.attributes.position, a0 = l.v0 * 3, a1 = l.v1 * 3;
+  if (!l.hurt) { l.keep = A.array.slice(a0, a1); for (let k = a0; k < a1; k += 3) { A.array[k] = l.x; A.array[k + 1] = l.y; A.array[k + 2] = l.z; } A.addUpdateRange(a0, a1 - a0); A.needsUpdate = true; l.slot = RUIN.n++; }
+  l.hurt = level; TOWN_NEAR.at.set(1e9, 0, 0); RUIN.tick++;
+  const si = Math.floor(l.slot / RUIN.per), n = RUIN.per * RUIN.cap;
+  if (!RUIN.sets[si]) { const Z = {}; for (const [, k, s] of B_ATTR) Z[k] = new Float32Array(n * s); const m = new THREE.Mesh(BLD_GEO(Z), BMAT); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; scene.add(m); RUIN.sets[si] = m; }
+  const held = BLD_TAKE(); NEON_TOWN.buildDamaged(townKit(l.x, l.z, l.y, l.yaw), l.o, level); const B = BLD_TAKE(), g = RUIN.sets[si].geometry; Object.assign(BLD, held);
+  for (const [name, k, s] of B_ATTR) { const a = g.attributes[name], o = (l.slot % RUIN.per) * RUIN.cap * s, w = RUIN.cap * s; a.array.fill(0, o, o + w); a.array.set(B[k].length > w ? B[k].slice(0, w) : B[k], o); a.addUpdateRange(o, w); a.needsUpdate = true; }
+  const q = TOWN_NEAR.slot.indexOf(l); if (q >= 0) { const a = TOWN_NEAR.mesh.geometry.attributes.position, w = TOWN_NEAR.cap * 3; a.array.fill(0, q * w, q * w + w); a.addUpdateRange(q * w, w); a.needsUpdate = true; TOWN_NEAR.slot[q] = null; }
+  return true;
+}
+function hitTown(x, z, reach, hard) {      // the house nearest to where the shell went off, if one is within reach -> what the fire and dust need, or null
+  let b = -1, bd = reach; for (let i = 0; i < TOWN_LOTS.length; i++) { const l = TOWN_LOTS[i], dx = x - l.x, dz = z - l.z; if (dx * dx + dz * dz > 25 || l.hurt > 1) continue; const c = Math.cos(l.yaw), s = Math.sin(l.yaw), d = Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - l.o.L * MU / 2), Math.max(0, Math.abs(dx * s + dz * c) - l.o.B * MU / 2)); if (d < bd) { bd = d; b = i; } }
+  if (b < 0) return null; const l = TOWN_LOTS[b], level = l.hurt || hard ? 2 : 1; if (RUIN.n >= 80 && !l.hurt) return null; ruinHouse(b, level); return { x: l.x, y: l.y, z: l.z, r: Math.min(l.o.L, l.o.B) * MU / 2, level };
+}
+const ruinList = () => TOWN_LOTS.flatMap((l, i) => (l.hurt ? [[i, l.hurt]] : []));      // for the save
+function mendTown() {      // a new battle starts with whole houses
+  for (const l of TOWN_LOTS) if (l.hurt) { const A = l.mesh.geometry.attributes.position; A.array.set(l.keep, l.v0 * 3); A.addUpdateRange(l.v0 * 3, l.keep.length); A.needsUpdate = true; l.hurt = 0; l.keep = null; }
+  for (const m of RUIN.sets) { scene.remove(m); m.geometry.dispose(); } RUIN.sets.length = 0; RUIN.n = 0; RUIN.tick++; TOWN_NEAR.at.set(1e9, 0, 0);
 }
 /* ---- gardens and street pieces ---- */
 const PROP_GEO = new Map();
@@ -3771,10 +5727,10 @@ function flushBuildings() {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aBUv; attribute vec4 aBMat; attribute vec3 aTimber; varying vec2 vBUv; varying vec4 vBMat; varying vec3 vTimber;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBUv = aBUv; vBMat = aBMat; vTimber = aTimber;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uDusk; varying vec2 vBUv; varying vec4 vBMat; varying vec3 vTimber;\nfloat bHas(float f, float b){ return mod(floor(f / b + 0.001), 2.0); }')
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + GLSL_BUILDING.replace('  diffuseColor.rgb = c;\n}', () => '  if (t > 19.5 && t < 29.5) { c = diffuseColor.rgb;\n' + NEON_TOWN.PAINT + '\n  float rf = step(21.5, t) * step(t, 23.5); c = mix(vec3(dot(c, vec3(0.30, 0.55, 0.15))), c, mix(0.74, t > 22.5 ? 0.25 : 0.50, rf)) * mix(0.90, t > 22.5 ? 1.45 : 1.0, rf); } else ' + GLSL_GARDEN + '\n  diffuseColor.rgb = c;\n}'));
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + GLSL_BUILDING.replace('  diffuseColor.rgb = c;\n}', () => '  if (t > 19.5 && t < 29.5 || t > 31.5) { c = diffuseColor.rgb;\n' + NEON_TOWN.PAINT + '\n  float rf = max(step(21.5, t) * step(t, 23.5), step(32.5, t) * step(t, 33.5)); c = mix(vec3(dot(c, vec3(0.30, 0.55, 0.15))), c, mix(0.74, t > 22.5 ? 0.25 : 0.50, rf)) * mix(0.90, t > 22.5 ? 1.45 : 1.0, rf); } else ' + GLSL_GARDEN + '\n  diffuseColor.rgb = c;\n}'));
   };
   return mat; })();
-  const m = new THREE.Mesh(g, BMAT);
+  const m = new THREE.Mesh(g, BMAT); for (const l of TOWN_LOTS) if (!l.mesh) l.mesh = m;
   m.castShadow = m.receiveShadow = true;
   scene.add(m);
   window.__buildingTris = (window.__buildingTris || 0) + BLD.pos.length / 9; for (const k in BLD) BLD[k] = [];
@@ -3793,10 +5749,7 @@ const houses = [];             // chimney tops, for the smoke
     const L = bFrame(lot.x, lot.z, 0, lot.yaw);         // lot frame in metres; +z faces the road
     const at = (lx, lz) => L(lx, 0, lz);
     const wall = WALLS[Math.floor(r(1) * WALLS.length)], timber = TIMBERS[Math.floor(r(2) * TIMBERS.length)], roof = ROOFS[Math.floor(r(3) * ROOFS.length)];
-    if (lot.kind === 'tower') {      // the airfield's control tower: a plain shaft, a glass cabin that sticks out, a flat roof
-      const P0 = bFrame(lot.x, lot.z, 0, lot.yaw), P = bFrame(lot.x, lot.z, groundBase(P0, 4, 4), lot.yaw), box = (w, a, b, t, c, f = 0) => { bWalls(P, w, w, a, b, t, f, f, c, timber); bQuad(P(-w / 2, b, w / 2), P(w / 2, b, w / 2), P(w / 2, b, -w / 2), P(-w / 2, b, -w / 2), [0, 0], [w, 0], [w, w], [0, w], c, [BT.PLASTER, w, 0, 0], timber); };
-      box(6, -2, 11, BT.PLASTER, lin(0xe6e2d6), BF.WIN); box(8.4, 11, 11.7, BT.PLASTER, lin(0xb9b5a8)); box(7.6, 11.7, 14.4, BT.PLASTER, lin(0x2f4650)); box(8.8, 14.4, 15, BT.PLASTER, lin(0xd8d3c4)); for (let k = 0; k < 4; k++) box(0.22, 15 + k * 1.1, 16.1 + k * 1.1, BT.PLASTER, lin(k % 2 ? 0xe6e2d6 : 0xb5382a)); continue;
-    }
+    if (lot.kind === 'tower') { townShell(lot.x, lot.z, lot.yaw, Math.min(lot.L || 7, 7), Math.min(lot.B || 7, 7), 'airtower', lot.seed, false); continue; }      // the airfield's control tower
     if (lot.kind === 'post') {       // the listening tower on the Kornberg: a tall square concrete shaft, wide aerial decks near the top, a round radome
       const P0 = bFrame(lot.x, lot.z, 0, lot.yaw), P = bFrame(lot.x, lot.z, groundBase(P0, 6, 6), lot.yaw), C = lin(0xb4b1a6), D = lin(0x8f8d84), box = (w, a, b, c, f = 0) => { bWalls(P, w, w, a, b, BT.PLASTER, f, f, c, timber); bQuad(P(-w / 2, b, w / 2), P(w / 2, b, w / 2), P(w / 2, b, -w / 2), P(-w / 2, b, -w / 2), [0, 0], [w, 0], [w, w], [0, w], c, [BT.PLASTER, w, 0, 0], timber); };
       const under = (w, y, c) => bQuad(P(-w / 2, y, -w / 2), P(w / 2, y, -w / 2), P(w / 2, y, w / 2), P(-w / 2, y, w / 2), [0, 0], [w, 0], [w, w], [0, w], c, [BT.PLASTER, w, 0, 0], timber);
@@ -3875,19 +5828,32 @@ function stoneArchBridge({ length: L, width: W, deckY: Y }) {
   mat.customProgramCacheKey = () => 'sandstone'; const m = new THREE.Mesh(out, mat); m.castShadow = m.receiveShadow = true; return m;
 }
 /* Bridges, the border strip and signs, all placed from the map file. */
+/* Neon's border and railway pieces (neon/border.js, neon/rail.js): metres, facing +z. Colors come out stronger here than on Neon's test page, so they are greyed a little. */
+const PIECE = new Map();
+function piece(set, name) { let g = PIECE.get(name); if (!g) { g = set === 'rail' ? NEON_RAIL.buildRailGeo(THREE, name) : NEON_BORDER.buildBorderGeo(THREE, name); if (g.index) g = g.toNonIndexed(); const c = g.attributes.color.array; for (let i = 0; i < c.length; i += 3) { const m = c[i] * 0.3 + c[i + 1] * 0.55 + c[i + 2] * 0.15; for (let k = 0; k < 3; k++) c[i + k] = (m + (c[i + k] - m) * 0.72) * 0.9; } if (name === 'wall_panel' || name === 'wall_broken') for (let i = 0; i < c.length; i++) if (c[i] > 0.1) c[i] = 0.60 + (c[i] - 0.33) * 0.5;      // whitewashed, one long pale wall
+    PIECE.set(name, g); } return g; }
+function pieceSink() {      // collects pieces into one mesh: put(piece, x, y, z, yaw, size, taller, lean along x)
+  const P = [], N = [], C = [];
+  return { put(g, x, y, z, yaw, s = 1, up = 1, lean = 0) { const p = g.attributes.position.array, n = g.attributes.normal.array, c = g.attributes.color.array, cs = Math.cos(yaw), sn = Math.sin(yaw), k = s / MPU, a = P.length / 3;
+      for (let i = 0; i < p.length; i += 3) { P.push(x + (p[i] * cs + p[i + 2] * sn) * k, y + p[i + 1] * k * up + p[i] * k * lean, z + (-p[i] * sn + p[i + 2] * cs) * k); N.push(n[i] * cs + n[i + 2] * sn, n[i + 1], -n[i] * sn + n[i + 2] * cs); C.push(c[i], c[i + 1], c[i + 2]); }
+      return [a, P.length / 3]; },
+    mesh(mat) { if (!P.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; scene.add(m); return m; } };
+}
 /* Where a vehicle breaks through the border wall or fence, that stretch goes down for the rest of the battle. */
 const FENCES = [], BREACH = new Set();
 function breachFence(x, z) {      // returns true when something new came down
   const key = Math.round(x) + ',' + Math.round(z); if (BREACH.has(key)) return false; BREACH.add(key); let hit = false;
   for (const f of FENCES) {
     const p = f.m.geometry.attributes.position; if (!f.keep) f.keep = p.array.slice(); let ch = false;
+    if (f.panels) { for (const q of f.panels) if (Math.hypot(q.x - x, q.z - z) < q.r && p.getY(q.a) > -900) { for (let i = q.a; i < q.b; i++) p.setY(i, -999); f.down.push(q); ch = true; } if (ch) { if (f.fell) { scene.remove(f.fell); f.fell.geometry.dispose(); } const S = pieceSink(); for (const q of f.down) S.put(q.wreck, q.x, q.y, q.z, q.yaw, q.s, 1, q.lean); f.fell = S.mesh(f.m.material); } }      // wall panels are swapped for Neon's broken ones
+    else
     if (f.whole) { let o = 0; for (const n of f.parts) { let cx = 0, cz = 0; for (let i = o; i < o + n; i++) { cx += p.getX(i) / n; cz += p.getZ(i) / n; } if (Math.hypot(cx - x, cz - z) < 1.35 && p.getY(o) < 900) { for (let i = o; i < o + n; i++) { const h = f.keep[i * 3 + 1] - height(cx, cz), side = ((o * 7) % 5 - 2) * 0.12; p.setXYZ(i, f.keep[i * 3] + side + h * 0.7 * Math.sin(o), height(cx, cz) + 0.03 + h * 0.13, f.keep[i * 3 + 2] + h * 0.7 * Math.cos(o)); } ch = true; } o += n; } }      // whole slabs fall over
     else for (let i = 0; i < p.count; i++) { const a = p.getX(i) + f.m.position.x, b = p.getZ(i) + f.m.position.z; if (Math.hypot(a - x, b - z) < 1.5) { const g = height(a, b) - f.m.position.y, y = p.getY(i) - g; if (y > 0.08 && y < 0.45) { p.setY(i, g + 0.04); ch = true; } } }
     if (ch) { p.needsUpdate = true; hit = true; }
   }
   return hit;
 }
-function mendFences() { BREACH.clear(); for (const f of FENCES) if (f.keep) { f.m.geometry.attributes.position.array.set(f.keep); f.m.geometry.attributes.position.needsUpdate = true; } }
+function mendFences() { BREACH.clear(); for (const f of FENCES) if (f.keep) { f.m.geometry.attributes.position.array.set(f.keep); f.m.geometry.attributes.position.needsUpdate = true; if (f.fell) { scene.remove(f.fell); f.fell.geometry.dispose(); f.fell = null; } if (f.down) f.down.length = 0; } }
 {
   const ctx = { THREE, height, waterY, patch }, stone = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
   for (const b of BRIDGES) {
@@ -3935,17 +5901,12 @@ function mendFences() { BREACH.clear(); for (const f of FENCES) if (f.keep) { f.
   }
   // the concrete border wall through a village (3.3 m high in reality, drawn a little taller like everything else on the map)
   if (MAPJ.wall && MAPJ.wall.length) {
-    const parts = [], col = (g, c) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, a = new Float32Array(n * 3), q = lin(c); for (let i = 0; i < n; i++) { a[i * 3] = q.r; a[i * 3 + 1] = q.g; a[i * 3 + 2] = q.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(g); };
+    const S = pieceSink(), panel = piece('border', 'wall_panel'), wreck = piece('border', 'wall_broken'), panels = [];
     for (let i = 0; i + 1 < MAPJ.wall.length; i++) {
-      const [ax, az] = MAPJ.wall[i], [bx, bz] = MAPJ.wall[i + 1], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 1.0)), yaw = -Math.atan2(bz - az, bx - ax);
-      for (let k = 0; k < n; k++) {      // one slab per 12 m, with a dark joint, and a round pipe along the top so nobody could get a grip
-        const t = (k + 0.5) / n, x = mix(ax, bx, t), z = mix(az, bz, t), y = height(x, z), slab = new THREE.BoxGeometry(L / n - 0.03, 0.62, 0.07), pipe = new THREE.CylinderGeometry(0.06, 0.06, L / n, 6);
-        slab.rotateY(yaw); slab.translate(x, y + 0.27, z); col(slab, (i + k) % 3 ? 0xd9d6cb : 0xcbc8bc);
-        pipe.rotateZ(Math.PI / 2); pipe.rotateY(yaw); pipe.translate(x, y + 0.6, z); col(pipe, 0xb7b4a9);
-      }
+      const [ax, az] = MAPJ.wall[i], [bx, bz] = MAPJ.wall[i + 1], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 1.35)), yaw = -Math.atan2(bz - az, bx - ax), s = L / n / 12 * MPU;
+      for (let k = 0; k < n; k++) { const t = (k + 0.5) / n, x = mix(ax, bx, t), z = mix(az, bz, t), h0 = height(mix(ax, bx, k / n), mix(az, bz, k / n)), h1 = height(mix(ax, bx, (k + 1) / n), mix(az, bz, (k + 1) / n)), lean = (h1 - h0) / (L / n), y = (h0 + h1) / 2, [a, b] = S.put(panel, x, y, z, yaw, s, 2.2 / s, lean); panels.push({ x, y, z, yaw, s, lean, a, b, wreck, r: 0.95 }); }
     }
-    const m = new THREE.Mesh(merge(parts), stone); { const c = new Float32Array(m.geometry.attributes.position.count * 3); let o = 0; for (const q of parts) { c.set(q.attributes.color.array, o); o += q.attributes.color.array.length; } m.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
-    m.castShadow = m.receiveShadow = true; scene.add(m); FENCES.push({ m, whole: true, parts: parts.map((q) => q.attributes.position.count) });
+    const m = S.mesh(stone); FENCES.push({ m, panels, down: [] });
   }
   /* what stood behind the wall on the eastern side: raked sand, the patrol track of perforated slabs, lamps, a lighter signal fence and two watchtowers */
   if (MAPJ.wall && MAPJ.wall.length) {
@@ -3957,10 +5918,13 @@ function mendFences() { BREACH.clear(); for (const f of FENCES) if (f.keep) { f.
     for (let k = 0; k < 4; k++) band(0.16 + k * 0.15, 0.31 + k * 0.15, 0.05, [0x8a7352, 0x957d5a, 0x846d4e, 0x90785a][k]);
     for (const o of [1.0, 1.24]) band(o, o + 0.1, 0.06, 0x9b988e);
     const box = (w, h, d, x, y, z, c, yaw = 0) => { const g = new THREE.BoxGeometry(w, h, d); g.rotateY(yaw); g.translate(x, y, z); K(g, c); };
-    for (let i = 4; i < pts.length; i += 7) if (free(i, 0.88)) { const [x, z] = at(i, 0.88), y = height(x, z), yaw = -Math.atan2(nor[i][1], nor[i][0]); box(0.035, 0.85, 0.035, x, y + 0.42, z, 0xa9a69d); box(0.2, 0.03, 0.05, x - nor[i][0] * 0.09, y + 0.85, z - nor[i][1] * 0.09, 0x6f726e, yaw); }
-    for (let i = 0; i < pts.length; i += 3) if (free(i, 2.0)) { const [x, z] = at(i, 2.0); box(0.03, 0.3, 0.03, x, height(x, z) + 0.15, z, 0xa39f94); }
-    for (const h of [0.1, 0.18, 0.26]) band(2.0, 2.014, h, 0x5c6360);
-    let n = 0; for (const f of [0.2, 0.32, 0.72, 0.84, 0.94]) { const i = Math.floor(pts.length * f); if (n > 1 || !free(i, 1.62)) continue; n++; const [x, z] = at(i, 1.62), y = height(x, z), yaw = -Math.atan2(nor[i][1], nor[i][0]); { const g = new THREE.CylinderGeometry(0.15, 0.17, 1.0, 10); g.translate(x, y + 0.5, z); K(g, 0xb2afa5); } box(0.46, 0.13, 0.46, x, y + 1.05, z, 0xb2afa5, yaw); box(0.44, 0.13, 0.44, x, y + 1.18, z, 0x2e3d45, yaw); box(0.5, 0.06, 0.5, x, y + 1.27, z, 0x7c7a72, yaw); box(0.07, 0.1, 0.07, x, y + 1.35, z, 0x5c6360, yaw); }
+    const S = pieceSink(), Y = (i) => -Math.atan2(nor[i][1], nor[i][0]) + Math.PI / 2, put = (name, i, o, s, turn = 0) => { const j = Math.max(0, Math.min(pts.length - 1, i)); if (!free(j, o)) return false; const [x, z] = at(j, o); S.put(piece('border', name), x, height(x, z), z, Y(j) + turn, s); return true; };
+    for (let i = 4; i < pts.length; i += 9) put('lamp', i, 0.88, 1.35, Math.PI);
+    for (let i = 1; i + 2 < pts.length; i += 3) if (free(i - 1, 2) && free(i, 2) && free(i + 2, 2)) { const a = at(i - 1, 2), b = at(i + 2, 2), L = Math.hypot(b[0] - a[0], b[1] - a[1]), ha = height(a[0], a[1]), hb = height(b[0], b[1]); if (L > 0.5 && L < 3) S.put(piece('border', 'signal_fence'), (a[0] + b[0]) / 2, (ha + hb) / 2, (a[1] + b[1]) / 2, -Math.atan2(b[1] - a[1], b[0] - a[0]), L / 12 * MPU, 1.6 / (L / 12 * MPU), (hb - ha) / L); }
+    let n = 0; for (const f of [0.2, 0.32, 0.72, 0.84, 0.94]) if (n < 2 && put(n ? 'tower_square' : 'tower_round', Math.floor(pts.length * f), 1.62, 1.25)) n++;
+    for (const [name, f, o, s] of [['bunker', 0.45, 1.66, 1.3], ['dog_run', 0.55, 1.6, 1.3], ['dog_run', 0.12, 1.6, 1.3], ['guard_hut', 0.03, 0.85, 1.4], ['vehicle_stop', 0.02, 0.5, 1.5], ['vehicle_stop', 0.98, 0.5, 1.5]]) put(name, Math.floor(pts.length * f), o, s);
+    for (let i = 6; i < pts.length; i += 22) { put('border_post', i, -0.28, 1.6, Math.PI); put('sign_west', i + 3, -0.32, 1.7, Math.PI); }      // the western side: striped posts and warning boards
+    FENCES.push({ m: S.mesh(stone), whole: false });
     if (parts.length) { const m = new THREE.Mesh(merge(parts), stone), c = new Float32Array(m.geometry.attributes.position.count * 3); let o = 0; for (const q of parts) { c.set(q.attributes.color.array, o); o += q.attributes.color.array.length; } m.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); m.castShadow = m.receiveShadow = true; scene.add(m); FENCES.push({ m, whole: false }); }
   }
   // the ground as it is drawn (flat triangles), or the bridge deck: strips laid on the exact height sank into slopes
@@ -3978,18 +5942,22 @@ function mendFences() { BREACH.clear(); for (const f of FENCES) if (f.keep) { f.
   }
   /* goods wagons standing on the town's sidings, clear of roads, bridges and the middle of the hexes where vehicles stop */
   if (MAPJ.yards && MAPJ.rail.length) {
-    const parts = [], K = (g, c) => { g = g.index ? g.toNonIndexed() : g; if (g.attributes.uv) g.deleteAttribute('uv'); const n = g.attributes.position.count, a = new Float32Array(n * 3), q = lin(c); for (let i = 0; i < n; i++) { a[i * 3] = q.r; a[i * 3 + 1] = q.g; a[i * 3 + 2] = q.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(g); };
+    const S = pieceSink();
     const T = MAPJ.towns[0]; let count = 0;
     for (const l of MAPJ.rail) { let next = 0, s = 0; for (let i = 0; i + 1 < l.length; i++) { const [ax, az] = l[i], [bx, bz] = l[i + 1], L = Math.hypot(bx - ax, bz - az) || 1e-6, ux = (bx - ax) / L, uz = (bz - az) / L;
       while (next <= s + L) { const t = (next - s) / L, x = mix(ax, bx, t), z = mix(az, bz, t), near = Math.hypot(x - T.x, z - T.z); next += 1.24; const hr = Math.round(z / 8.660254), hz = hr * 8.660254, odd = (hr & 1) * 5, hx = Math.round((x - odd) / 10) * 10 + odd;
         if (count > 40 || near > 75 || roadDistAt(x, z) < 0.95 || nearBridge(x, z, 2) || riverDist(x, z) < 1.5 || nStr.dist(x, z) < 1 || Math.hypot(hx - x, hz - z) < 2.4 || hash2(Math.floor(near / 9), Math.round(l.length)) < 0.35) continue; count++;
-        const yaw = -Math.atan2(uz, ux), y = height(x, z) + 0.05, kind = hash2(count, 7), tilt = Math.atan2(height(x + ux * 0.5, z + uz * 0.5) - height(x - ux * 0.5, z - uz * 0.5), 1), P = (g, c) => { g.rotateZ(tilt); g.rotateY(yaw); g.translate(x, y, z); K(g, c); }, B = (w, hh, d, px, py, pz, c) => { const g = new THREE.BoxGeometry(w, hh, d); g.translate(px, py, pz); P(g, c); };
-        B(1.1, 0.04, 0.2, 0, 0.12, 0, 0x2f2c29); for (const e of [-0.36, 0.36]) for (const q of [-0.075, 0.075]) { const g = new THREE.CylinderGeometry(0.045, 0.045, 0.02, 8); g.rotateX(Math.PI / 2); g.translate(e, 0.05, q); P(g, 0x26231f); }
-        if (kind < 0.5) { B(1.02, 0.2, 0.23, 0, 0.24, 0, [0x6e4030, 0x7a4a36, 0x5f3a2e][count % 3]); B(0.22, 0.17, 0.236, 0, 0.23, 0, 0x57352a); const g = new THREE.CylinderGeometry(0.15, 0.15, 1.04, 10, 1, false, 0, Math.PI); g.rotateZ(Math.PI / 2); g.scale(1, 0.4, 0.82); g.translate(0, 0.335, 0); P(g, 0x8b8a84); }
-        else if (kind < 0.75) { const g = new THREE.CylinderGeometry(0.11, 0.11, 0.94, 12); g.rotateZ(Math.PI / 2); g.translate(0, 0.25, 0); P(g, 0x8d9290); B(0.08, 0.05, 0.08, 0, 0.375, 0, 0x5c5f5d); }
-        else { for (const q of [-0.105, 0.105]) B(1.02, 0.14, 0.02, 0, 0.21, q, 0x67564a); for (const q of [-0.5, 0.5]) B(0.02, 0.14, 0.21, q, 0.21, 0, 0x67564a); B(0.98, 0.09, 0.19, 0, 0.21, 0, 0x3a3532); } }
+        const yaw = -Math.atan2(uz, ux), y = height(x, z) + 0.05, kind = hash2(count, 7), lean = height(x + ux * 0.5, z + uz * 0.5) - height(x - ux * 0.5, z - uz * 0.5), name = count === 5 ? 'shunter' : count === 19 ? 'loco' : kind < 0.42 ? 'boxcar' : kind < 0.64 ? 'tank_car' : kind < 0.88 ? 'open_car' : 'flat_car';
+        S.put(piece('rail', name), x, y - 0.02, z, yaw, name === 'flat_car' ? 1.12 : 1.22, 1, lean); }
       s += L; } }
-    if (parts.length) { const m = new THREE.Mesh(merge(parts), stone), c = new Float32Array(m.geometry.attributes.position.count * 3); let o = 0; for (const q of parts) { c.set(q.attributes.color.array, o); o += q.attributes.color.array.length; } m.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); m.castShadow = m.receiveShadow = true; scene.add(m); window.__wagons = parts.filter((_, i) => i % 9 === 0).map((g) => [g.attributes.position.getX(0).toFixed(0), g.attributes.position.getZ(0).toFixed(0)].join()); }
+    /* what stood beside the tracks: signals along the line, a signal box, platforms at the station, a goods shed, a coal stage and a water crane near the yard */
+    const beside = (x, z, r) => !nearLot(x, z, 0) && roadDistAt(x, z) > 0.55 + r && riverDist(x, z) > 1.2 && !nearBridge(x, z, 2) && railDist(x, z) > 0.2 && !STREET_SOLIDS.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + r + 0.3) && !(MAPJ.yards || []).some((q) => Math.hypot(q[2] - x, q[3] - z) < 1.7 + r) && Math.abs(x) < 195 && Math.abs(z) < 210;
+    const spots = []; for (const l of MAPJ.rail) for (let i = 0; i + 1 < l.length; i++) { const [ax, az] = l[i], [bx, bz] = l[i + 1], L = Math.hypot(bx - ax, bz - az); for (let k = 0; k < L; k += 1) spots.push([mix(ax, bx, k / L), mix(az, bz, k / L), (bx - ax) / L, (bz - az) / L]); }
+    const side = (name, tx, tz, reach, o, s, r, max = 1) => { let n = 0; const got = []; for (const [x, z, ux, uz] of spots.map((q) => [Math.hypot(q[0] - tx, q[1] - tz), q]).filter((q) => q[0] < reach).sort((a, b) => a[0] - b[0]).map((q) => q[1])) for (const e of [1, -1]) { if (n >= max) return n; const px = x - uz * o * e, pz = z + ux * o * e; if (railDist(px, pz) < o - 0.06 || !beside(px, pz, r) || got.some((g) => Math.hypot(g[0] - px, g[1] - pz) < 1.15)) continue; const yaw = Math.atan2(uz * e, -ux * e), A = 0.45, lean = (height(px + Math.cos(yaw) * A, pz - Math.sin(yaw) * A) - height(px - Math.cos(yaw) * A, pz + Math.sin(yaw) * A)) / (2 * A); S.put(piece('rail', name), px, height(px, pz), pz, yaw, s, 1, name === 'platform' ? lean : 0); got.push([px, pz]); n++; if (r > 0.12) STREET_SOLIDS.push({ x: px, z: pz, r }); } return n; };
+    for (const l of lots) if (l.tk === 'station') side('platform', l.x, l.z, 5, 0.36, 1.15, 0.1, 3);
+    side('signal_box', T.x, T.z, 60, 0.62, 1.15, 0.36); side('goods_shed', T.x, T.z, 60, 0.72, 1.1, 0.5); side('coal_stage', T.x, T.z, 60, 0.48, 1.2, 0.3); side('water_crane', T.x, T.z, 60, 0.34, 1.3, 0.1);
+    let since = 30; for (const [x, z, ux, uz] of spots) if (++since > 38) { const px = x - uz * 0.34, pz = z + ux * 0.34; if (railDist(px, pz) > 0.28 && beside(px, pz, 0.05)) { S.put(piece('rail', 'signal'), px, height(px, pz), pz, Math.atan2(-ux, -uz), 1.3); since = 0; } }
+    S.mesh(stone);
   }
   // the airfield: asphalt with painted markings, the apron, a small tower, two hangars and a windsock
   const PLANES = [];
@@ -11153,7 +13121,7 @@ function startGame(mId, diff, placing, force, saved) {      // saved: go on with
   let M = campRun ? CAMPAIGN.missionOf(campRun) : MISSIONS.find((x) => x.id === mId) || MISSIONS[0];
   clearGame(); gEnd.disabled = false; R = makeRules(HX, TERR); G = R.G;
   setupMission(R, M, HX, diff, Math.random, force); if (saved) { restoreRules(saved); M = G.mission; } else if (campRun) CAMPAIGN.man(campRun, G); S.phase = placing && !AUTO ? 'place' : 'menu';
-  missionLook(M.id); clearScars(); mendFences();
+  missionLook(M.id); clearScars(); mendFences(); mendTown();
   for (const u of G.units) makeVis(u);
   for (const v of vis.values()) { placeVis(v); refreshBadge(v); }
   makeObjTags(); startEvents(); if (M.type === 'breakout') { const c = G.exitList.filter((h) => h.r === M.exitRow).sort((a, b) => Math.abs(a.c + 6) - Math.abs(b.c + 6))[0]; const t = objTagOf({ name: 'Way out', hexes: [c], owner: null }); t.key = null; t.pin = true; t.el.textContent = 'Way out'; t.el.style.setProperty('background', '#8fe0a0', 'important'); t.el.style.setProperty('color', '#12240f', 'important'); objTags.push(t); } S.way = null; tourRun = 0; if (saved) restoreScene(saved);
@@ -11619,7 +13587,7 @@ const r2 = (x) => Math.round(x * 100) / 100;
 function saveBattle() {
   if (!saving || !G || G.over || S.phase !== 'player') return;
   const sv = { m: G.mission.id, diff: G.diff, turn: G.turn, maxTurn: G.maxTurn, camp: campRun ? { at: campRun.at, n: campRun.done.length } : null, game: packBattle(R),
-    fallen: fallen.map((f) => ({ ...f, p: f.p.map(r2), q: f.q.map(r2) })), seen: [...everSeen], holes: FXS.holes.slice(-CRT.quads), fence: [...BREACH], down: TREE_LIST.filter((r) => r.down).map((r) => r.id), cam: { tx: r2(cam.tx), tz: r2(cam.tz), dist: r2(cam.dist), yaw: r2(cam.yaw), pitchOff: r2(cam.pitchOff) } };
+    fallen: fallen.map((f) => ({ ...f, p: f.p.map(r2), q: f.q.map(r2) })), seen: [...everSeen], holes: FXS.holes.slice(-CRT.quads), fence: [...BREACH], ruin: ruinList(), down: TREE_LIST.filter((r) => r.down).map((r) => r.id), cam: { tx: r2(cam.tx), tz: r2(cam.tz), dist: r2(cam.dist), yaw: r2(cam.yaw), pitchOff: r2(cam.pitchOff) } };
   try { localStorage.setItem(SAVE_KEY[campRun ? 'camp' : 'single'], JSON.stringify(sv)); localStorage.setItem(LAST_M, sv.m); }
   catch (e) { if (!saveWarned) { saveWarned = true; banner('Not saved', 'Storage is full or blocked. A refresh ends this battle.', 4000); } }
 }
@@ -11652,6 +13620,7 @@ function restoreScene(sv) {                   // called by startGame once the un
   }
   for (const id of sv.down || []) { const r = TREE_LIST[id]; if (r) fellTree(r, hash2(id, 1) * 6.28, r.x, r.z, true); }
   for (const h of sv.holes) crater(...h);
+  for (const r of sv.ruin || []) ruinHouse(...r);
   for (const k of sv.fence) breachFence(...k.split(',').map(Number));
   if (G.sky !== (G.mission.sky || 'clear')) skyTo(G.sky, 0);
   for (const b of G.barrages) barrTag(b);
@@ -11720,6 +13689,14 @@ function onImpact(p, res, tgt, cine) {
   if (res.killed) { if (dry) crater(p.x, p.z, 2.4, 2); FXS.shake = cine ? 0.55 : 0.2; FXS.flash = cine ? 1 : 0.12; if (cine) { FXS.slowUntil = performance.now() + 1250 / Math.min(2, spd()); FXS.dofGoal = 0.85; } }
   else if (!res.hit) { if (dry) crater(p.x, p.z, 1.5 + Math.random() * 0.5, 1); FXS.shake = 0.18; }
   else FXS.shake = 0.28;
+  townHit(p, res);
+}
+function townHit(p, res) {      // shells that land by a house take it apart
+  if (!res.killed && Math.random() < 0.45) return;      // some shells only hit the garden
+  const h = hitTown(p.x, p.z, res.killed ? 1.2 : 1.7, res.killed && Math.random() < 0.35); if (!h) return;
+  for (let k = 0; k < 5; k++) { const a = k * 1.26; NFX.dust({ x: h.x + Math.cos(a) * h.r, y: h.y + 0.3, z: h.z + Math.sin(a) * h.r }, { x: -Math.cos(a), y: 0, z: -Math.sin(a) }); }
+  const live = emitters.filter((e) => e.kind === 'wreck'), own = live.filter((e) => e.house); if (own.length > 3) own[0].until = 0; else if (live.length > 9) live[0].until = 0;      // four burning houses, ten fires in all
+  emitters.push({ kind: 'wreck', house: 1, fire: NFX.burn({ x: h.x, y: h.y + (h.level > 1 ? 0.35 : 0.75), z: h.z }), until: U.uTime.value + (h.level > 1 ? 80 : 35) });
 }
 const BLOWS = { T72: 1, T64: 1, T80: 1 };      // autoloader tanks carry their rounds under the crew: a hit often throws the turret clear
 function tossTurret(v, m) {
