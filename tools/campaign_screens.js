@@ -67,7 +67,7 @@ function campScreen(view = 'map', arg = null, keep = false) {
       const L = C.last, show = C.p.filter((p) => p.r && (p.r.dead || p.r.up || p.r.md)).sort((a, b) => !!b.r.md - !!a.r.md || b.r.dead - a.r.dead || b.r.k - a.r.k);
       return hero(L.id, L.win ? 'Victory' : 'Defeat', titleOf(L.id), NEON_CAMP_ART.stamp(L.win ? (MISSIONS.find((m) => m.id === B[L.id].m).type === 'hold' ? 'held' : 'victory') : 'lost')) + `<div class="big"><div><b class="n">${L.kills}</b><span>enemy vehicles knocked out by your platoons</span></div><div><b class="n">${L.hit}</b><span>of yours knocked out</span></div><div><b class="n">${L.back}</b><span>${L.win ? 'towed back and repaired' : 'recovered: the ground is lost'}</span></div></div>
         <div class="pad next" style="padding-bottom:8px"><p class="radio"><b>Radio:</b> “${pick(NEON_CAMP_TEXT.RADIO[L.win ? 'battle_won' : 'battle_lost'], L.kills)}”</p><p class="dim">${L.grade} · ${L.total} points</p><h2 style="margin-top:6px">Who stood out</h2></div>
-        <div class="grow">${show.map((p) => row(p, `<span class="ctag ${p.r.dead ? 'bad' : ''}">${p.r.dead ? 'Destroyed' : p.r.md || RANK[level(p.xp)]}</span>`, p.r.dead ? `${p.who} is wounded and out` : `${p.r.k} knocked out${p.r.up ? `, now ${RANK[level(p.xp)].toLowerCase()}` : ''}`)).join('') || '<p class="pad">Nobody this time.</p>'}</div>
+        <div class="grow">${show.map((p) => row(p, `<span class="ctag ${p.r.dead ? 'bad' : ''}">${p.r.dead ? 'Destroyed' : p.r.md || RANK[level(p.xp)]}</span>`, p.r.dead ? `${p.who} is wounded and out` : `${p.r.k} knocked out${p.r.up ? `, now ${RANK[level(p.xp)].toLowerCase()}` : ''}`)).join('') || '<p class="pad">Nobody this time.</p>'}<div class="pad">${planHtml(L.plan)}</div></div>
         <div class="foot"><button class="go" data-v="${C.at ? 'yard' : 'map'}">${C.at ? `Repair yard · ${C.pts} points` : 'See how it ended'}</button></div>`;
     },
     yard() {
@@ -105,7 +105,7 @@ function campFight() {                       // puts the campaign's platoons on 
   campRun = C; startGame(CAMPAIGN.BATTLES[C.at].m, C.diff, true, CAMPAIGN.force(C));
 }
 function campFinish(score) {                 // called by finish(): the battle's losses and kills go home with the platoons
-  const C = campRun; campRun = null; const L = CAMPAIGN.settle(C, G, score, NEON_CAMP_TEXT.CITATIONS); if (!campSave(C)) banner('Not saved', 'This phone is blocking storage, so the campaign ends when you close the page', 4000);
+  const C = campRun; campRun = null; const L = CAMPAIGN.settle(C, G, score, NEON_CAMP_TEXT.CITATIONS); L.plan = enemyPlan(); if (!campSave(C)) banner('Not saved', 'This phone is blocking storage, so the campaign ends when you close the page', 4000);
   const m = modal(`<h2>${score.gradeName}</h2><p>${L.win ? 'You keep the field. Recovery vehicles are already towing.' : 'You have to give up the ground, and the wrecks on it.'}</p><button class="go">See the result</button>`);
   m.querySelector('.go').addEventListener('click', () => { m.remove(); campScreen('result'); });
 }
