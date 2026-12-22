@@ -15,7 +15,9 @@ const scarMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
         float bowl = 1.0 - smoothstep(0.10, 0.34, r), rim = smoothstep(0.24, 0.36, r) * (1.0 - smoothstep(0.36, 0.55, r));
         c = vD.x < 1.5 ? mix(vec3(0.17, 0.12, 0.07), vec3(0.035, 0.026, 0.018), bowl) + rim * vec3(0.10, 0.07, 0.04) * (0.5 + n) : vec3(0.014, 0.012, 0.010);
         a = edge * vD.y * (vD.x < 1.5 ? 0.92 : 0.86 - 0.35 * r); }
-      gl_FragColor = vec4(applyFog(c * (uSunCol * 0.5 + 0.35) * cloudShade(vWPos), vWPos), clamp(a, 0.0, 1.0)); }` });
+      vec3 gn = normalize(cross(dFdx(vWPos), dFdy(vWPos))); gn *= sign(gn.y + 1e-5);      // the lower the sun, the less light lands on the ground (else craters glow at dusk)
+      float low = clamp(dot(gn, uSunDir) / 0.5, 0.0, 1.2);
+      gl_FragColor = vec4(applyFog(c * (uSunCol * 0.5 * low + 0.35) * cloudShade(vWPos), vWPos), clamp(a, 0.0, 1.0)); }` });
 function scarPool(quads, verts, faces) {
   const g = new THREE.BufferGeometry(), mk = (n, s) => { const a = new THREE.BufferAttribute(new Float32Array(quads * verts * s), s); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a; };
   const P = mk('position', 3), T = mk('uv', 2), D = mk('aD', 4), idx = [];

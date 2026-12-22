@@ -170,6 +170,7 @@ const treeSpots = { spruce: [], broad: [] }, alleySpots = [];
     if (forestAmount(x, z) > 0.4 || nearLot(x, z, 0.3)) continue;
     treeSpots.broad.push([x, height(x, z), z]);
   }
+  if (PONDS.length) for (const k in treeSpots) treeSpots[k] = treeSpots[k].filter(([x, , z]) => !pondAt(x, z, 0.4));      // no trees standing in the ponds
 }
 /* Screen-door fade: a material drops pixels in a fine dither pattern, so two versions of a tree can
    cross-fade without sorting transparent objects. inv = true draws the complementary pixels. */
