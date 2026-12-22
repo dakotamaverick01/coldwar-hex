@@ -6,7 +6,7 @@ const WATER_FRAG = /* glsl */`
   varying vec2 vUv; varying vec3 vWPos;
   vec2 uvM(vec2 p){ return (p + vec2(200.0, 220.0)) / vec2(400.0, 440.0); }
   vec3 mirrored(vec3 o, vec3 r, vec3 sky){
-    float t = 0.25, pt = 0.0, j = 0.75 + 0.5 * lt_hash(floor(gl_FragCoord.xy));
+    float t = 0.25, pt = 0.0, j = 0.92 + 0.16 * lt_hash(floor(gl_FragCoord.xy));
     for (int i = 0; i < 18; i++) {
       vec3 p = o + r * t; vec2 u = uvM(p.xz); float g = textureLod(uLand, u, 0.0).r; vec4 c = textureLod(uCanopy, u, t * 0.025);
       if (p.y < g + c.a * 6.0) {

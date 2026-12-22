@@ -66,7 +66,7 @@ sub(r"        if \(vCamo > 0\.5\) \{\n.*?diffuseColor\.rgb \*= 0\.88 \+ 0\.24 \*
           if (vCamo > 0.5) {
             vec2 q = vec2(vOP.x * 1.05 + vOP.y * 0.8, vOP.z * 1.3 - vOP.y * 1.0) + 11.0; q += (vec2(lt_noise(q * 1.7), lt_noise(q * 1.7 + 9.0)) - 0.5) * 1.1;
             float f1 = lt_noise(q * 1.05), f2 = lt_noise(q * vec2(1.0, 1.9) + 31.0), w1 = fwidth(f1) + 0.012, w2 = fwidth(f2) + 0.012; bool su = vCamo > 1.5;
-            vec3 cm = su ? vec3(0.066, 0.076, 0.036) : vec3(0.050, 0.066, 0.038), br = su ? vec3(0.150, 0.120, 0.072) : vec3(0.098, 0.064, 0.044);      // 4BO green and sand; NATO green, brown, black
+            vec3 cm = su ? vec3(0.078, 0.090, 0.043) : vec3(0.060, 0.080, 0.046), br = su ? vec3(0.170, 0.138, 0.084) : vec3(0.118, 0.078, 0.053);      // 4BO green and sand; NATO green, brown, black
             cm = mix(cm, br, smoothstep(-w1, w1, f1 - (su ? 0.70 : 0.56))); cm = mix(cm, vec3(0.020, 0.021, 0.021), smoothstep(-w2, w2, f2 - (su ? 0.80 : 0.68)));
             diffuseColor.rgb = diffuseColor.rgb * cm * (0.86 + 0.28 * n1) * (1.0 + 0.5 * grit); }
           else diffuseColor.rgb *= 0.85 + 0.6 * (g1.a - 0.25);
@@ -77,7 +77,7 @@ sub(r"        if \(vCamo > 0\.5\) \{\n.*?diffuseColor\.rgb \*= 0\.88 \+ 0\.24 \*
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.7 + vec3(0.040, 0.038, 0.032), wear * 0.75);
           float cav = 1.0 - smoothstep(0.35, 0.85, ao); diffuseColor.rgb *= mix(1.0, 0.45, cav * 0.8);      // old oil and shade in the corners
           vec3 soil = mix(vec3(0.190, 0.150, 0.105), vec3(0.090, 0.064, 0.044), uRainy) * (0.55 + 0.9 * g1.a);
-          float dust = low * (1.0 - smoothstep(0.10, 0.72, vOP.y + (n1 - 0.5) * 0.35 + grit * 0.4)) * 0.85 + has * smoothstep(0.55, 0.95, up) * (0.07 + 0.18 * smoothstep(0.35, 0.7, n1 + grit * 0.6)) * (1.0 - 0.6 * uRainy) + 0.10 * has * cav;
+          float dust = low * (1.0 - smoothstep(0.10, 0.72, vOP.y + (n1 - 0.5) * 0.35 + grit * 0.4)) * mix(0.42, 0.85, painted) + has * smoothstep(0.55, 0.95, up) * (0.07 + 0.18 * smoothstep(0.35, 0.7, n1 + grit * 0.6)) * (1.0 - 0.6 * uRainy) + 0.10 * has * cav;
           diffuseColor.rgb = mix(diffuseColor.rgb, soil, clamp(dust, 0.0, 0.88));
           diffuseColor.rgb *= mix(0.40, 1.0, ao); uRg = clamp(dust, 0.0, 1.0) * 0.28 + 0.16 * grit - wear * 0.12 - 0.22 * uRainy * (1.0 - dust);
           if (has < 0.5) diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.92)) * 1.10; }`)
@@ -146,3 +146,13 @@ rep("${opt.ground ? 'varying vec4 vKind;", "${opt.farland ? 'uniform float uRain
 # ---------- 12. second draft, after an outside critique of the pictures: closed woods, calmer fields, cleaner light ----------
 rep("s.set(sc, sc * (0.9 + rand() * 0.25), sc)", "s.set(sc * 1.20, sc * (0.74 + rand() * 0.52), sc * 1.20)")
 rep("exposure: 2.05, sat: 1.30, contrast: 1.12, vig: 0.16", "exposure: 2.40, sat: 1.32, contrast: 1.24, vig: 0.08")
+rep("P[o + 1] = standY(wx, wz) + 0.03 + src.position.getY(i) * S0;", "P[o + 1] = standY(wx, wz) + 0.03 + src.position.getY(i) * S0 * (v.u.ty.foot ? 0.62 : 0.86 + 0.28 * vr);")
+rep("  v.mem.forEach((m, q) => { const c = Math.cos(m.yaw), s = Math.sin(m.yaw);\n    for (let i = 0; i < N; i++) { const x = src.position.getX(i) * S0, z = src.position.getZ(i) * S0,",
+    "  v.mem.forEach((m, q) => { const vr = vnoise(v.x * 3.1 + m.ox * 7, v.z * 2.7 + m.oz * 5), fl = q % 2 ? 1 : -1, y2 = m.yaw + (vr - 0.5) * 0.5, c = Math.cos(y2), s = Math.sin(y2), sx = S0 * (0.90 + 0.22 * vr), sz = fl * S0 * (1.12 - 0.20 * vr);      // no two positions alike\n    for (let i = 0; i < N; i++) { const x = src.position.getX(i) * sx, z = src.position.getZ(i) * sz,")
+rep("for (const k of ix) idx.push(q * N + k); });", "if (fl > 0) for (const k of ix) idx.push(q * N + k); else for (let k = 0; k < ix.length; k += 3) idx.push(q * N + ix[k], q * N + ix[k + 2], q * N + ix[k + 1]); });")
+rep("if (!seen.has(r) && Math.hypot(r.x - x, r.z - z) < 0.9 && height(r.x, r.z) + 1.9 > ly) { seen.add(r); s += d < 5 ? 1.6 : 1; }", "if (!seen.has(r) && Math.hypot(r.x - x, r.z - z) < 1.0 && height(r.x, r.z) + 2.9 > ly) { seen.add(r); s += d < 5 ? 1.8 : 1.1; }")
+rep("for (const up of [0, 0.2]) for (const off of offs) {", "for (const up of [0, 0.2, 0.42]) for (const off of offs) {")
+rep("s = Math.abs(off) * 0.8 + (up ? 2.5 : 0)", "s = Math.abs(off) * 0.8 + up * 12")
+rep("[0, 0.22, -0.22, 0.45, -0.45]", "[0, 0.2, -0.2, 0.4, -0.4, 0.65, -0.65]")
+rep("tx: b.x - Math.cos(cy) * 3.2, tz: b.z - Math.sin(cy) * 3.2,", "tx: b.x - Math.cos(cy) * 1.5, tz: b.z - Math.sin(cy) * 1.5,")
+rep("reeds.visible = cam.dist < 60;", "reeds.visible = cam.dist < 60; propsVis.traverse((o) => { if (o.name === 'fence') o.visible = cam.dist < 80; });")

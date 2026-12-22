@@ -15,7 +15,7 @@ const farLand = (() => {
       vec2 q = p + (vec2(lt_noise(p * 0.02), lt_noise(p * 0.02 + 9.0)) - 0.5) * 22.0; float row = floor(q.y / 26.0), xo = lt_hash(vec2(row, 3.1)) * 40.0, cx = floor((q.x + xo) / 40.0), an = (lt_hash(vec2(cx, row)) - 0.5) * 1.2; vec2 l = vec2(q.x + xo, q.y);
       float st = floor(dot(l, vec2(sin(an), cos(an))) / 6.5), h = lt_hash(vec2(st + cx * 17.0, row * 5.0)), h2 = lt_hash(vec2(st * 3.0 + 1.0, cx + row * 7.0));
       vec3 fld = h < 0.20 ? vec3(0.098, 0.068, 0.046) : h < 0.40 ? vec3(0.235, 0.185, 0.104) : h < 0.62 ? vec3(0.082, 0.128, 0.040) : vec3(0.112, 0.134, 0.048); fld *= (0.85 + 0.3 * h2) * (0.86 + 0.28 * w2);
-      vec3 wd = mix(vec3(0.026, 0.044, 0.020), vec3(0.046, 0.066, 0.026), w1), aut = mix(vec3(0.170, 0.080, 0.022), vec3(0.200, 0.135, 0.034), w2); wd = mix(wd, aut, smoothstep(0.62, 0.80, w3 * 0.55 + w1 * 0.5) * 0.85); wd *= 0.70 + 0.6 * lt_noise(p * 2.1);
+      vec3 wd = mix(vec3(0.026, 0.044, 0.020), vec3(0.046, 0.066, 0.026), w1), aut = mix(vec3(0.170, 0.080, 0.022), vec3(0.200, 0.135, 0.034), w2); wd = mix(wd, aut, smoothstep(0.60, 0.95, w3 * 0.45 + w1 * 0.5) * 0.35); wd *= 0.70 + 0.6 * lt_noise(p * 2.1);
       float m = smoothstep(0.35, 0.62, F + (w1 - 0.5) * 0.35); diffuseColor.rgb = mix(fld, wd, m); diffuseColor.rgb *= 1.0 - 0.35 * m * (1.0 - smoothstep(0.5, 1.0, F)); }`); };
   mat.customProgramCacheKey = () => 'farland'; const m = new THREE.Mesh(g, mat); m.receiveShadow = false; m.castShadow = false; scene.add(m); return m;
 })();

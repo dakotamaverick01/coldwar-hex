@@ -46,7 +46,7 @@ def over(dst, spr, x, y):
 def put_twig(dst, px, py, ang, length, shade):
     """ang: 0 = up. The twig's base sits at (px, py)."""
     t = TWIGS[int(rng.integers(len(TWIGS)))]; s = length / t.height; t = t.resize((max(2, int(t.width * s * R(0.8, 1.05))), max(2, int(length))), Image.LANCZOS)
-    a = np.array(t).astype(np.float32); a[..., :3] = 255 * (a[..., :3] / 255) ** 0.86 * shade * 1.12 * np.array([R(0.92, 1.1), 1.0, R(0.85, 1.05)]); t = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGBA')
+    a = np.array(t).astype(np.float32); a[..., :3] = 255 * (a[..., :3] / 255) ** 0.86 * shade * 1.04 * np.array([R(0.92, 1.1), 1.0, R(0.85, 1.05)]); t = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGBA')
     big = Image.new('RGBA', (int(length * 2.3),) * 2); c = big.width // 2; big.alpha_composite(t, (c - t.width // 2, c - t.height)); big = big.rotate(-math.degrees(ang), resample=Image.BICUBIC)
     over(dst, big, px - c, py - c)
 
@@ -61,7 +61,7 @@ def spruce_branch():
             for q in range(k): jobs.append((R(0, 1) + (q == k - 1) * 0.6, W / 2 + math.sin(ang) * reach * q / k, y - math.cos(ang) * reach * q / k, ang + R(-0.22, 0.22), min(180, reach / k * 1.9 + 34)))
     for i in range(20): jobs.append((1.2 + R(), W / 2 + R(-8, 8), H - 10 - i / 20 * L * 0.93, R(-0.2, 0.2), 130))
     jobs.sort(key=lambda j: j[0])
-    for j in jobs: put_twig(im, *j[1:5], 0.62 + 0.55 * min(1.3, j[0]))
+    for j in jobs: put_twig(im, *j[1:5], 0.66 + 0.40 * min(1.3, j[0]))
     return im.resize((512, 1024), Image.LANCZOS)
 
 def leaf_cluster(n, size, spread, gaps):
@@ -129,10 +129,10 @@ def spruce(h, radius, start, levels, per, droop, gap, seed):
             az += 2 * math.pi / n * (1 + R(-0.18, 0.18)) + (0.55 if j == 0 else 0)
             if R() < gap * (1 - t): continue
             ln = max(0.030 * h, prof(t)) * R(0.70, 1.18); out = np.array([math.cos(az), 0, math.sin(az)]); side = np.array([-out[2], 0, out[0]])
-            elev = (-droop * (1 - 0.7 * t) * R(0.75, 1.35) + 0.45 * t ** 4) ; hw = ln * 0.40 * (1 + 0.25 * t) * (1 - 0.45 * t ** 4); col = 0.25 * int(rng.integers(2)); flip = rng.random() < 0.5
+            elev = (-droop * (1 - 0.6 * t) * R(0.7, 1.7) + 0.45 * t ** 4) ; hw = ln * 0.40 * (1 + 0.25 * t) * (1 - 0.35 * t ** 4); col = 0.25 * int(rng.integers(2)); flip = rng.random() < 0.5
             base = axis(t); rows = []
             for s in range(4):
-                q = s / 3; e = elev + 0.34 * q * q * (1 - t); c = base + out * ln * q * math.cos(e) + UP * (ln * q * math.sin(e)); roof = 0.42 * hw * math.sin(math.pi * min(1, q * 0.8 + 0.2))
+                q = s / 3; e = elev + 0.34 * q * q * (1 - t); c = base + out * ln * q * math.cos(e) + UP * (ln * q * math.sin(e)); roof = 0.95 * hw * math.sin(math.pi * min(1, q * 0.8 + 0.2))
                 row = []
                 for w in (-1, 0, 1):
                     p = c + side * w * hw - UP * abs(w) * roof; rr = math.hypot(p[0], p[2]) / (prof(t) + 1e-6); sh = min(1, 0.32 + 0.56 * min(1.0, rr) ** 1.1) * (0.85 + 0.15 * t)
@@ -146,8 +146,8 @@ def spruce(h, radius, start, levels, per, droop, gap, seed):
     for a, b in zip(ring, ring[1:]):
         for j in range(6): L.i += [a[j], b[j], a[j + 1], a[j + 1], b[j], b[j + 1]]
     for q in range(2):      # the leader at the very top
-        o = np.array([math.cos(q * 1.57 + .4), 0, math.sin(q * 1.57 + .4)]); c = axis(0.90); w = 0.017 * h; hh = 0.110 * h
-        ids = [L.v(c + o * s * w + UP * (hh * y), nrm(UP + o * s * 0.6), (0.125 + s * 0.12, y), 1.0) for y in (0, 1) for s in (-1, 1)]; L.i += [ids[0], ids[1], ids[2], ids[1], ids[3], ids[2]]
+        o = np.array([math.cos(q * 1.57 + .4), 0, math.sin(q * 1.57 + .4)]); c = axis(0.90); w = 0.011 * h; hh = 0.105 * h
+        ids = [L.v(c + o * s * w + UP * (hh * y), nrm(UP + o * s * 0.6), (0.125 + s * 0.06, 0.45 + 0.5 * y), 0.55) for y in (0, 1) for s in (-1, 1)]; L.i += [ids[0], ids[1], ids[2], ids[1], ids[3], ids[2]]
     return B, L
 
 def broad(h, lobes, cards, size, trunk, seed, tight=1.0):

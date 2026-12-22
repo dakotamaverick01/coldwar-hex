@@ -240,7 +240,7 @@ export function createFx({ THREE, scene, camera, height, look }) {
       star({ x, y: y + 0.4, z }, 1.6, 4.6, 0.11, 6); glow(x, y + 0.5, z, 8, 0.16, 0.22); sparks(x, y + 0.4, z, 18, 4, 14, 1, 10, 0.42);
       for (let i = 0; i < 9; i++) smoke.spawn({ x: x + pm(0.4), y: y + rr(0.2, 0.7), z: z + pm(0.4), vx: pm(2.2), vy: rr(0.8, 3.2), vz: pm(2.2), life: rr(1.8, 3.4), s0: 0.6, s1: rr(2.2, 3.6), c0: 0x55504a, c1: 0x6b665e, alpha: 0.5, fadeIn: 0.05, drag: 1.5, wind: 0.8, gy, priority: 2 });
     } else {                                            // the vehicle goes up: flash, a fireball that rolls over into black smoke, wreckage, dust along the ground
-      star({ x, y: y + 0.6, z }, 2.6, 7.5, 0.12, 7); glow(x, y + 1, z, 17, 0.42, 0.26, 0xff9030); sparks(x, y + 0.7, z, 16, 4, 14, 4, 17, 0.75);
+      star({ x, y: y + 0.6, z }, 2.0, 4.2, 0.075, 7); glow(x, y + 1, z, 10, 0.24, 0.13, 0xff9030); sparks(x, y + 0.7, z, 16, 4, 14, 4, 17, 0.75);
       for (let i = 0; i < 9; i++) { const a = R() * 6.283, s = rr(0.3, 3.4); smoke.spawn({ x: x + pm(0.4), y: y + rr(0.2, 1.0), z: z + pm(0.4), vx: Math.cos(a) * s, vy: rr(2.5, 7.5), vz: Math.sin(a) * s, life: rr(1.6, 2.6), s0: 1.3, s1: rr(3.6, 5.4), c0: 0x2b2622, c1: 0x1d1a18, alpha: 0.95, fadeIn: 0.02, drag: 2.0, wind: 0.6, heat: 1, cool: rr(1.9, 3.0), gy, priority: 3 }); }
       for (let i = 0; i < 6; i++) hot.spawn({ x: x + pm(0.6), y: y + rr(0.5, 1.3), z: z + pm(0.6), vx: pm(1.4), vy: rr(1, 2.6), vz: pm(1.4), life: rr(0.3, 0.55), s0: 1.6, s1: rr(2.4, 3.4), c0: 0xffa040, c1: 0xff3c08, gain: 1.8, heat: 0.8, alpha: 0.75, fadeIn: 0.04, drag: 1.6, rot: pm(0.7), tile: T_FLAME + (i & 1), priority: 3 });
       clods(x, y + 0.6, z, 14, 8, 7, 18, 0x25211e);

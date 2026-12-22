@@ -344,7 +344,7 @@ function patch(mat, opt = {}) {
           if (vCamo > 0.5) {
             vec2 q = vec2(vOP.x * 1.05 + vOP.y * 0.8, vOP.z * 1.3 - vOP.y * 1.0) + 11.0; q += (vec2(lt_noise(q * 1.7), lt_noise(q * 1.7 + 9.0)) - 0.5) * 1.1;
             float f1 = lt_noise(q * 1.05), f2 = lt_noise(q * vec2(1.0, 1.9) + 31.0), w1 = fwidth(f1) + 0.012, w2 = fwidth(f2) + 0.012; bool su = vCamo > 1.5;
-            vec3 cm = su ? vec3(0.066, 0.076, 0.036) : vec3(0.050, 0.066, 0.038), br = su ? vec3(0.150, 0.120, 0.072) : vec3(0.098, 0.064, 0.044);      // 4BO green and sand; NATO green, brown, black
+            vec3 cm = su ? vec3(0.078, 0.090, 0.043) : vec3(0.060, 0.080, 0.046), br = su ? vec3(0.170, 0.138, 0.084) : vec3(0.118, 0.078, 0.053);      // 4BO green and sand; NATO green, brown, black
             cm = mix(cm, br, smoothstep(-w1, w1, f1 - (su ? 0.70 : 0.56))); cm = mix(cm, vec3(0.020, 0.021, 0.021), smoothstep(-w2, w2, f2 - (su ? 0.80 : 0.68)));
             diffuseColor.rgb = diffuseColor.rgb * cm * (0.86 + 0.28 * n1) * (1.0 + 0.5 * grit); }
           else diffuseColor.rgb *= 0.85 + 0.6 * (g1.a - 0.25);
@@ -355,7 +355,7 @@ function patch(mat, opt = {}) {
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.7 + vec3(0.040, 0.038, 0.032), wear * 0.75);
           float cav = 1.0 - smoothstep(0.35, 0.85, ao); diffuseColor.rgb *= mix(1.0, 0.45, cav * 0.8);      // old oil and shade in the corners
           vec3 soil = mix(vec3(0.190, 0.150, 0.105), vec3(0.090, 0.064, 0.044), uRainy) * (0.55 + 0.9 * g1.a);
-          float dust = low * (1.0 - smoothstep(0.10, 0.72, vOP.y + (n1 - 0.5) * 0.35 + grit * 0.4)) * 0.85 + has * smoothstep(0.55, 0.95, up) * (0.07 + 0.18 * smoothstep(0.35, 0.7, n1 + grit * 0.6)) * (1.0 - 0.6 * uRainy) + 0.10 * has * cav;
+          float dust = low * (1.0 - smoothstep(0.10, 0.72, vOP.y + (n1 - 0.5) * 0.35 + grit * 0.4)) * mix(0.42, 0.85, painted) + has * smoothstep(0.55, 0.95, up) * (0.07 + 0.18 * smoothstep(0.35, 0.7, n1 + grit * 0.6)) * (1.0 - 0.6 * uRainy) + 0.10 * has * cav;
           diffuseColor.rgb = mix(diffuseColor.rgb, soil, clamp(dust, 0.0, 0.88));
           diffuseColor.rgb *= mix(0.40, 1.0, ao); uRg = clamp(dust, 0.0, 1.0) * 0.28 + 0.16 * grit - wear * 0.12 - 0.22 * uRainy * (1.0 - dust);
           if (has < 0.5) diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.92)) * 1.10; }`)
@@ -1593,7 +1593,7 @@ const farLand = (() => {
       vec2 q = p + (vec2(lt_noise(p * 0.02), lt_noise(p * 0.02 + 9.0)) - 0.5) * 22.0; float row = floor(q.y / 26.0), xo = lt_hash(vec2(row, 3.1)) * 40.0, cx = floor((q.x + xo) / 40.0), an = (lt_hash(vec2(cx, row)) - 0.5) * 1.2; vec2 l = vec2(q.x + xo, q.y);
       float st = floor(dot(l, vec2(sin(an), cos(an))) / 6.5), h = lt_hash(vec2(st + cx * 17.0, row * 5.0)), h2 = lt_hash(vec2(st * 3.0 + 1.0, cx + row * 7.0));
       vec3 fld = h < 0.20 ? vec3(0.098, 0.068, 0.046) : h < 0.40 ? vec3(0.235, 0.185, 0.104) : h < 0.62 ? vec3(0.082, 0.128, 0.040) : vec3(0.112, 0.134, 0.048); fld *= (0.85 + 0.3 * h2) * (0.86 + 0.28 * w2);
-      vec3 wd = mix(vec3(0.026, 0.044, 0.020), vec3(0.046, 0.066, 0.026), w1), aut = mix(vec3(0.170, 0.080, 0.022), vec3(0.200, 0.135, 0.034), w2); wd = mix(wd, aut, smoothstep(0.62, 0.80, w3 * 0.55 + w1 * 0.5) * 0.85); wd *= 0.70 + 0.6 * lt_noise(p * 2.1);
+      vec3 wd = mix(vec3(0.026, 0.044, 0.020), vec3(0.046, 0.066, 0.026), w1), aut = mix(vec3(0.170, 0.080, 0.022), vec3(0.200, 0.135, 0.034), w2); wd = mix(wd, aut, smoothstep(0.60, 0.95, w3 * 0.45 + w1 * 0.5) * 0.35); wd *= 0.70 + 0.6 * lt_noise(p * 2.1);
       float m = smoothstep(0.35, 0.62, F + (w1 - 0.5) * 0.35); diffuseColor.rgb = mix(fld, wd, m); diffuseColor.rgb *= 1.0 - 0.35 * m * (1.0 - smoothstep(0.5, 1.0, F)); }`); };
   mat.customProgramCacheKey = () => 'farland'; const m = new THREE.Mesh(g, mat); m.receiveShadow = false; m.castShadow = false; scene.add(m); return m;
 })();
@@ -1609,7 +1609,7 @@ const WATER_FRAG = /* glsl */`
   varying vec2 vUv; varying vec3 vWPos;
   vec2 uvM(vec2 p){ return (p + vec2(200.0, 220.0)) / vec2(400.0, 440.0); }
   vec3 mirrored(vec3 o, vec3 r, vec3 sky){
-    float t = 0.25, pt = 0.0, j = 0.75 + 0.5 * lt_hash(floor(gl_FragCoord.xy));
+    float t = 0.25, pt = 0.0, j = 0.92 + 0.16 * lt_hash(floor(gl_FragCoord.xy));
     for (int i = 0; i < 18; i++) {
       vec3 p = o + r * t; vec2 u = uvM(p.xz); float g = textureLod(uLand, u, 0.0).r; vec4 c = textureLod(uCanopy, u, t * 0.025);
       if (p.y < g + c.a * 6.0) {
@@ -1715,8 +1715,8 @@ const treeSpots = { spruce: [], broad: [] }, alleySpots = [];
   for (const l of lots) {
     if (l.kind !== 'farm') continue;
     const sn = Math.sin(l.yaw), cs = Math.cos(l.yaw);
-    for (let k = 0; k < 5; k++) {
-      const lx = (rand() - 0.5) * 2.2, lz = -1.35 - rand() * 1.1;     // units, behind the yard
+    for (let k = 0; k < 4; k++) {
+      const lx = (rand() - 0.5) * 2.4, lz = -1.6 - rand() * 1.1;     // units, behind the yard
       const x = l.x + lx * cs + lz * sn, z = l.z - lx * sn + lz * cs;
       if (nearLot(x, z, 0.1) || roadDistAt(x, z) < 0.5 || riverDist(x, z) < 1.6) continue;
       treeSpots.broad.push([x, height(x, z), z]);
@@ -1726,7 +1726,7 @@ const treeSpots = { spruce: [], broad: [] }, alleySpots = [];
   for (let i = 0; i < 1100; i++) {
     const k = Math.floor(rand() * nRiv.X.length), r = rand(), a = rand() * 6.283, q = r < 0.5 ? RHALF + 0.6 + rand() * 1.4 : rand() * (REAL ? 60 : 18), x = nRiv.X[k] + Math.cos(a) * q, z = nRiv.Z[k] + Math.sin(a) * q;
     if (riverDist(x, z) < 1.4 || roadDistAt(x, z) < 0.5 || townN(x, z) < 0.43 || nearBridge(x, z, 3)) continue;
-    if (forestAmount(x, z) > 0.4 || nearLot(x, z, 0.3)) continue;
+    if (forestAmount(x, z) > 0.4 || nearLot(x, z, 0.3) || Math.hypot(x - VIL.x, z - VIL.z) < VIL.r * 0.9) continue;
     treeSpots.broad.push([x, height(x, z), z]);
   }
 }
@@ -1906,7 +1906,7 @@ function stoneArchBridge({ length: L, width: W, deckY: Y }) {
     { vec3 an = abs(vLN); vec2 p = an.y > 0.7 ? vL.xz : an.x > an.z ? vec2(vL.z, vL.y) : vec2(vL.x, vL.y); float px = length(fwidth(p)) + 1e-4, n1 = lt_noise(p * 9.0 + 3.0), n2 = lt_noise(p * 31.0), n3 = lt_noise(p * 2.1 + 8.0), joint = 0.0, id;
       float grain = texture(uGTex, vec3(p * 2.2, 3.0)).a;
       if (vM > 1.5 && vM < 2.5) { vec2 c = p / vec2(0.055, 0.045); c.x += 0.5 * mod(floor(c.y), 2.0); id = lt_hash(floor(c)); vec2 f = abs(fract(c) - 0.5); joint = smoothstep(0.36, 0.48, max(f.x, f.y)); diffuseColor.rgb = mix(vec3(0.115, 0.108, 0.098), vec3(0.185, 0.170, 0.148), id); joint *= 0.8; }
-      else { float hh = vM > 2.5 ? 0.2 : 0.118, ww = vM > 2.5 ? 0.30 : 0.27; vec2 c; if (vM > 0.5 && vM < 1.5) c = vec2(vQ.x * 15.0, 0.5); else { c = p / vec2(ww, hh); float r = floor(c.y); c.x += lt_hash(vec2(r, 4.0)) + 0.35 * sin(floor(c.x) * 2.3 + r); }
+      else { float hh = vM > 2.5 ? 0.13 : 0.078, ww = vM > 2.5 ? 0.21 : 0.18; vec2 c; if (vM > 0.5 && vM < 1.5) c = vec2(vQ.x * 15.0, 0.5); else { c = p / vec2(ww, hh); float r = floor(c.y); c.x += lt_hash(vec2(r, 4.0)) + 0.35 * sin(floor(c.x) * 2.3 + r); }
         id = lt_hash(floor(c) + 5.0); vec2 f = min(fract(c), 1.0 - fract(c)) * (vM > 0.5 && vM < 1.5 ? vec2(0.13, 1.0) : vec2(ww, hh)); float m = min(f.x, f.y); joint = (1.0 - smoothstep(0.004, 0.009 + px, m)) * min(1.0, 0.012 / px + 0.25);
         diffuseColor.rgb = mix(vec3(0.205, 0.165, 0.112), vec3(0.310, 0.262, 0.190), id * 0.75 + n1 * 0.25); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.270, 0.170, 0.112), step(0.80, lt_hash(floor(c) + 19.0)) * 0.6);
         float wet = 1.0 - smoothstep(0.55, 1.05, vL.y + (n3 - 0.5) * 0.3), streak = smoothstep(0.55, 0.9, lt_noise(vec2(p.x * 7.0, p.y * 0.9))) * smoothstep(0.0, 0.5, n3);
@@ -2110,12 +2110,13 @@ const IMP_EL = [10, 38, 66], IMP_T = 256;
           { vec4 nt = impTex(uImpN); vec3 nn = nt.rgb / max(nt.a, 0.05) * 2.0 - 1.0; vec3 iu = cross(vID, vIR * (dot(cross(vec3(0.0,1.0,0.0), vID), vIR) < 0.0 ? -1.0 : 1.0));
             normal = normalize((viewMatrix * vec4(vIR * nn.x + iu * nn.y + vID * nn.z, 0.0)).xyz); }`);
     };
+    m.shadowSide = THREE.DoubleSide;      // the card faces the sun: without this the engine draws only its back, and no tree casts a shadow
     return addFade(m, true);
   })();
   const impDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   impDepth.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_HEAD).replace('#include <begin_vertex>', VERT('uSunDir', '- vd * aImp.y * sx * 0.75'));
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_HEAD).replace('#include <begin_vertex>', VERT('uSunDir', '- vd * aImp.y * sx * 0.75 * smoothstep(-0.9, 0.1, position.y)'));
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', FRAG_HEAD).replace('#include <map_fragment>', 'if (impA(impTex(uImpC).a) < 0.42) discard;');
   };
   const byMesh = new Map();
@@ -2267,7 +2268,7 @@ const grass = (() => {
         float wv = (sin(uTime * 1.7 + xz.x * 0.55 + xz.y * 0.35) + 0.4 * sin(uTime * 3.9 + xz.x * 2.1 + aS.x * 5.0)) * uWind * 0.20 * hgt;
         vec3 w = vec3(xz.x + p.x + wv * p.y, L.r + p.y * hgt * 1.25 - 0.015, xz.y + p.z + wv * 0.5 * p.y); if (hgt < 0.035) w = vec3(0.0, -99.0, 0.0);
         vWPos = w; vU = vec2((uv.x * 0.97 + 0.015 + floor(aS.x * 2.0) + dry * 2.0) * 0.25, 1.0 - uv.y * 0.93 - 0.01); vec3 V = normalize(w - cameraPosition); float back = pow(max(dot(V, uSunDir), 0.0), 3.0);
-        c = mix(c, vec3(0.190, 0.155, 0.080), dry * 0.26) * (0.85 + 0.45 * aS.z); float sh = A.r * mix(0.45, 1.0, A.b); vec3 sn = normalize(vec3(L.r - texture2D(uLand, guv + vec2(0.0025, 0.0)).r, 1.0, L.r - texture2D(uLand, guv + vec2(0.0, 1.0 / 440.0)).r)); float slopeSun = clamp(dot(sn, uSunDir) / max(uSunDir.y, 0.15), 0.0, 1.3);
+        c = mix(c, vec3(0.190, 0.155, 0.080), dry * 0.26) * (0.85 + 0.45 * aS.z); float sh = A.r * mix(0.10, 1.0, A.b); vec3 sn = normalize(vec3(L.r - texture2D(uLand, guv + vec2(0.0025, 0.0)).r, 1.0, L.r - texture2D(uLand, guv + vec2(0.0, 1.0 / 440.0)).r)); float slopeSun = clamp(dot(sn, uSunDir) / max(uSunDir.y, 0.15), 0.0, 1.3);
         vCol = c * mix(0.50, 1.02, uv.y) * (uSunCol * (0.40 + 0.28 * uSunDir.y + 0.75 * back * uv.y) * sh * slopeSun + uAmb * (0.5 + 0.5 * A.r)) * mix(1.40, 0.95, dry);
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
     fragmentShader: `${GLSL_FOG}
@@ -2299,7 +2300,7 @@ const reeds = (() => {
   const m = new THREE.Mesh(g, mat); m.frustumCulled = false; scene.add(m); return m;
 })();
 function tickGrass() {      // only drawn when the camera is low enough to see plants
-  const gu = grass.material.uniforms, k = 0.45; grass.visible = cam.dist < 58 && !window.__noGrass; gu.uShow.value = 1 - smooth(40, 56, cam.dist); reeds.visible = cam.dist < 60;
+  const gu = grass.material.uniforms, k = 0.45; grass.visible = cam.dist < 58 && !window.__noGrass; gu.uShow.value = 1 - smooth(40, 56, cam.dist); reeds.visible = cam.dist < 60; propsVis.traverse((o) => { if (o.name === 'fence') o.visible = cam.dist < 80; });
   gu.uC.value.set(mix(cam.tx, camera.position.x, k), mix(cam.tz, camera.position.z, k)); gu.uAmb.value.set(...cur.hemiSky).multiplyScalar(cur.hemiI * 0.30);
   U.uShBox.value.set(sun.target.position.x, sun.target.position.z, sun.shadow.camera.right);
 }
@@ -6872,7 +6873,7 @@ function createFx({ THREE, scene, camera, height, look }) {
       star({ x, y: y + 0.4, z }, 1.6, 4.6, 0.11, 6); glow(x, y + 0.5, z, 8, 0.16, 0.22); sparks(x, y + 0.4, z, 18, 4, 14, 1, 10, 0.42);
       for (let i = 0; i < 9; i++) smoke.spawn({ x: x + pm(0.4), y: y + rr(0.2, 0.7), z: z + pm(0.4), vx: pm(2.2), vy: rr(0.8, 3.2), vz: pm(2.2), life: rr(1.8, 3.4), s0: 0.6, s1: rr(2.2, 3.6), c0: 0x55504a, c1: 0x6b665e, alpha: 0.5, fadeIn: 0.05, drag: 1.5, wind: 0.8, gy, priority: 2 });
     } else {                                            // the vehicle goes up: flash, a fireball that rolls over into black smoke, wreckage, dust along the ground
-      star({ x, y: y + 0.6, z }, 2.6, 7.5, 0.12, 7); glow(x, y + 1, z, 17, 0.42, 0.26, 0xff9030); sparks(x, y + 0.7, z, 16, 4, 14, 4, 17, 0.75);
+      star({ x, y: y + 0.6, z }, 2.0, 4.2, 0.075, 7); glow(x, y + 1, z, 10, 0.24, 0.13, 0xff9030); sparks(x, y + 0.7, z, 16, 4, 14, 4, 17, 0.75);
       for (let i = 0; i < 9; i++) { const a = R() * 6.283, s = rr(0.3, 3.4); smoke.spawn({ x: x + pm(0.4), y: y + rr(0.2, 1.0), z: z + pm(0.4), vx: Math.cos(a) * s, vy: rr(2.5, 7.5), vz: Math.sin(a) * s, life: rr(1.6, 2.6), s0: 1.3, s1: rr(3.6, 5.4), c0: 0x2b2622, c1: 0x1d1a18, alpha: 0.95, fadeIn: 0.02, drag: 2.0, wind: 0.6, heat: 1, cool: rr(1.9, 3.0), gy, priority: 3 }); }
       for (let i = 0; i < 6; i++) hot.spawn({ x: x + pm(0.6), y: y + rr(0.5, 1.3), z: z + pm(0.6), vx: pm(1.4), vy: rr(1, 2.6), vz: pm(1.4), life: rr(0.3, 0.55), s0: 1.6, s1: rr(2.4, 3.4), c0: 0xffa040, c1: 0xff3c08, gain: 1.8, heat: 0.8, alpha: 0.75, fadeIn: 0.04, drag: 1.6, rot: pm(0.7), tile: T_FLAME + (i & 1), priority: 3 });
       clods(x, y + 0.6, z, 14, 8, 7, 18, 0x25211e);
@@ -11305,10 +11306,10 @@ function buildModelGeo(type, side) {
 // dug-in earth berm, shared geometry
 const bermGeo = (() => {      // a fighting position scraped by a dozer: spoil banked in front and at the sides, bare trodden earth inside, open at the back. Colour: r height in the bank, g turf, b hollow; a fades the rim into the field
   const A = 40, rows = [0.0, 0.62, 1.12, 1.30, 1.46, 1.64, 1.86, 2.12, 2.42], prof = [0, 0, 0.02, 0.34, 0.86, 1.0, 0.66, 0.24, 0.0], pos = [], col = [], idx = [];
-  for (let i = 0; i <= A; i++) { const a = -Math.PI + i / A * 2 * Math.PI, side = 1 - smooth(1.55, 2.35, Math.abs(a)), lump = vnoise(a * 2.4 + 20, 3) - 0.5, lip = 1 - 0.5 * Math.exp(-a * a * 16);
+  for (let i = 0; i <= A; i++) { const a = -Math.PI + i / A * 2 * Math.PI, side = 1 - smooth(1.20, 1.95, Math.abs(a)), lump = vnoise(a * 2.4 + 20, 3) - 0.5, lip = 1 - 0.5 * Math.exp(-a * a * 16);
     rows.forEach((r0, j) => { const n = vnoise(Math.cos(a) * 3 + 40 + j, Math.sin(a) * 3 + 11) - 0.5, r = r0 * (1 + (j > 3 ? 0.16 * lump + 0.10 * n : 0.05 * n)), h = prof[j] * (0.30 + 0.13 * lump + 0.12 * n) * side * lip;
       pos.push(Math.cos(a) * r * 1.30, h - (j < 3 ? 0.005 : 0) , Math.sin(a) * r * 0.98);
-      col.push(prof[j] * side, j < 3 ? 0 : smooth(1.55, 2.2, r0) * 0.75 + 0.5 * n, j < 3 ? 1 : 0, j === 8 ? 0 : j === 7 ? 0.35 + 0.5 * side : j < 3 ? (0.55 + 0.4 * side) : 0.25 + 0.75 * side); }); }
+      col.push(prof[j] * side, j < 3 ? 0 : smooth(1.42, 2.0, r0) * 0.95 + 0.6 * n, j < 3 ? 1 : 0, j === 8 ? 0 : j === 7 ? 0.35 + 0.5 * side : j < 3 ? (0.38 + 0.5 * side) * (0.75 + 0.5 * n) : 0.25 + 0.75 * side); }); }
   const B = rows.length; for (let i = 0; i < A; i++) for (let j = 0; j < B - 1; j++) { const k = i * B + j; idx.push(k, k + B, k + 1, k + 1, k + B, k + B + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx); g.computeVertexNormals();
   if (g.attributes.normal.getY(Math.floor(A / 2) * B + 6) < 0) { for (let i = 0; i < idx.length; i += 3) { const q = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = q; } g.setIndex(idx); g.computeVertexNormals(); }
@@ -11442,10 +11443,10 @@ function placeVis(v) {
 function digBerms(v) {
   const key = v.mem.map((m) => m.ox.toFixed(1) + m.oz.toFixed(1) + m.yaw.toFixed(1)).join() + v.x + v.z; if (v.bermKey === key) return; v.bermKey = key;
   const S0 = v.u.ty.foot ? 0.52 : 0.90, src = bermGeo.attributes, N = src.position.count, P = new Float32Array(v.mem.length * N * 3), C = new Float32Array(v.mem.length * N * 4), idx = [], ix = bermGeo.index.array;
-  v.mem.forEach((m, q) => { const c = Math.cos(m.yaw), s = Math.sin(m.yaw);
-    for (let i = 0; i < N; i++) { const x = src.position.getX(i) * S0, z = src.position.getZ(i) * S0, wx = v.x + m.ox + x * c - z * s, wz = v.z + m.oz + x * s + z * c, o = (q * N + i) * 3;
-      P[o] = wx; P[o + 1] = standY(wx, wz) + 0.03 + src.position.getY(i) * S0; P[o + 2] = wz; C.set([src.color.getX(i), src.color.getY(i), src.color.getZ(i), src.color.getW(i)], (q * N + i) * 4); }
-    for (const k of ix) idx.push(q * N + k); });
+  v.mem.forEach((m, q) => { const vr = vnoise(v.x * 3.1 + m.ox * 7, v.z * 2.7 + m.oz * 5), fl = q % 2 ? 1 : -1, y2 = m.yaw + (vr - 0.5) * 0.5, c = Math.cos(y2), s = Math.sin(y2), sx = S0 * (0.90 + 0.22 * vr), sz = fl * S0 * (1.12 - 0.20 * vr);      // no two positions alike
+    for (let i = 0; i < N; i++) { const x = src.position.getX(i) * sx, z = src.position.getZ(i) * sz, wx = v.x + m.ox + x * c - z * s, wz = v.z + m.oz + x * s + z * c, o = (q * N + i) * 3;
+      P[o] = wx; P[o + 1] = standY(wx, wz) + 0.03 + src.position.getY(i) * S0 * (v.u.ty.foot ? 0.62 : 0.86 + 0.28 * vr); P[o + 2] = wz; C.set([src.color.getX(i), src.color.getY(i), src.color.getZ(i), src.color.getW(i)], (q * N + i) * 4); }
+    if (fl > 0) for (const k of ix) idx.push(q * N + k); else for (let k = 0; k < ix.length; k += 3) idx.push(q * N + ix[k], q * N + ix[k + 2], q * N + ix[k + 1]); });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 4)); g.setIndex(idx); g.computeVertexNormals();
   v.berm.geometry.dispose(); v.berm.geometry = g;
 }
@@ -11879,14 +11880,14 @@ function camOnShooter(a, b, secs = 0.8) {
   camGoal = null; FXS.cine = true; FXS.focus = a;      // stop the map camera from pulling the view back to the last unit that moved
   const save = { yaw: cam.yaw, pitchOff: cam.pitchOff, dist: cam.dist, tx: cam.tx, tz: cam.tz };
   const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / d, uz = (b.z - a.z) / d, ahead = a.air ? 1 : Math.min(9, d * 0.3);
-  flyTo({ lift: a.air ? 5 : b.air ? 1.6 : 0, tx: a.x + ux * ahead, tz: a.z + uz * ahead, dist: a.air ? 22 : 17, yaw: clearYaw(a.x, a.z, 17, battleYaw(a, b), [0, 0.22, -0.22, 0.45, -0.45]), pitchOff: clearYaw.up }, secs / Math.min(2, spd()));
+  flyTo({ lift: a.air ? 5 : b.air ? 1.6 : 0, tx: a.x + ux * ahead, tz: a.z + uz * ahead, dist: a.air ? 22 : 17, yaw: clearYaw(a.x, a.z, 17, battleYaw(a, b), [0, 0.2, -0.2, 0.4, -0.4, 0.65, -0.65]), pitchOff: clearYaw.up }, secs / Math.min(2, spd()));
   return save;
 }
 function camOnTarget(a, b, dur) {
   FXS.focus = b;
   const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / d, uz = (b.z - a.z) / d;
   const cy = clearYaw(b.x, b.z, 15, battleYaw(a, b), [0.5, -0.5, 0.15, 0.9, -0.9, 1.4, -1.4, 2.1, -2.1]);      // aim a little past the subject, so it sits low in the frame with its smoke above it
-  flyTo({ lift: b.air ? 3.2 : 0, tx: b.x - Math.cos(cy) * 3.2, tz: b.z - Math.sin(cy) * 3.2, dist: b.air ? 25 : 16, yaw: cy, pitchOff: 0.05 + clearYaw.up }, dur);
+  flyTo({ lift: b.air ? 3.2 : 0, tx: b.x - Math.cos(cy) * 1.5, tz: b.z - Math.sin(cy) * 1.5, dist: b.air ? 25 : 16, yaw: cy, pitchOff: 0.05 + clearYaw.up }, dur);
 }
 /* one side's volley: every running vehicle fires, each round lands where it lands, and each vehicle knocked out burns on its own */
 async function volley(att, tgt, react, cine) {
@@ -12673,15 +12674,15 @@ function battleCamera() { if (FXS.shake > 0.01) { const k = FXS.shake * Math.min
 function clearYaw(tx, tz, dist, base, offs) {
   const others = [...vis.values()].filter((v) => v.group.visible && Math.hypot(v.x - tx, v.z - tz) > 1.5 && Math.hypot(v.x - tx, v.z - tz) < dist + 6);
   const D = dist * cur.distMul, ph = Math.max(0.1, autoPitch(dist)), ty = standY(tx, tz) + 0.9; let best = base, bs = 1e9; clearYaw.up = 0;
-  for (const up of [0, 0.2]) for (const off of offs) {      // in thick woods look down more steeply, over the treetops
-    const y = base + off, ux = Math.cos(y), uz = Math.sin(y); let s = Math.abs(off) * 0.8 + (up ? 2.5 : 0);
+  for (const up of [0, 0.2, 0.42]) for (const off of offs) {      // in thick woods look down more steeply, over the treetops
+    const y = base + off, ux = Math.cos(y), uz = Math.sin(y); let s = Math.abs(off) * 0.8 + up * 12;
     const seen = new Set();
     for (let d = 1.6; d < D; d += 0.7) {
       const x = tx + ux * d, z = tz + uz * d, ly = ty + Math.tan(ph + up) * d; if (height(x, z) + 0.2 > ly) s += 3;
       for (const v of others) if (!seen.has(v) && Math.hypot(v.x - x, v.z - z) < 2.6 + d * 0.06 && ly < height(v.x, v.z) + 3) { seen.add(v); s += 5; }
       if (nearLot(x, z, 0.1) && ly < height(x, z) + 2.2) s += 2;
       const cx = Math.floor(x / LOD_CELL), cz = Math.floor(z / LOD_CELL);
-      for (const r of lodBuckets.get(cx + ',' + cz) || []) if (!seen.has(r) && Math.hypot(r.x - x, r.z - z) < 0.9 && height(r.x, r.z) + 1.9 > ly) { seen.add(r); s += d < 5 ? 1.6 : 1; }
+      for (const r of lodBuckets.get(cx + ',' + cz) || []) if (!seen.has(r) && Math.hypot(r.x - x, r.z - z) < 1.0 && height(r.x, r.z) + 2.9 > ly) { seen.add(r); s += d < 5 ? 1.8 : 1.1; }
     }
     if (s < bs) { bs = s; best = y; clearYaw.up = up; }
   }
@@ -12705,14 +12706,14 @@ function missionLook(id) {
   U.uCloud.value = k.cloud; U.uCover.value = k.cover; U.uDusk.value = k.dusk; U.uRainy.value = k.rain; post.uniforms.uRain.value = k.rain; U.uWAmb.value.set(...cur.hemiSky).multiplyScalar(cur.hemiI * 0.30); bakeGround();
 }
 /* Farm props from neon/props.js: hay bales on the fields, telegraph poles and wires along the main road, pasture fences,
-   hunting stands at the wood edge, carts, troughs and wayside shrines. One draw call per kind, placed the same way every time. */
+   hunting stands at the wood edge, troughs and wayside shrines. One draw call per kind, placed the same way every time. */
 const propsVis = (() => {
   let sd = 1985; const R = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
   const spots = {}, put = (n, x, z, yaw, s = 1) => (spots[n] = spots[n] || []).push([x, z, yaw, s]);
   const dryAt = (x, z) => riverDist(x, z) > 2.6 && slopeAt(x, z) < 0.16 && !nearLot(x, z, 0.4) && !nearBridge(x, z, 5);
   const clear = (x, z) => dryAt(x, z) && forestAmount(x, z) < 0.08 && roadDistAt(x, z) > 0.97 && Math.hypot(x - VIL.x, z - VIL.z) > VIL.r + 1.5;
   // bales: a dozen or two mown fields, each with a loose row of them
-  for (let i = 0, f = 0; i < 900 && f < 62; i++) { const x = (R() - 0.5) * 300, z = (R() - 0.5) * 340; if (!clear(x, z) || forestAmount(x, z) > 0.01) continue; f++;
+  for (let i = 0, f = 0; i < 900 && f < 26; i++) { const x = (R() - 0.5) * 300, z = (R() - 0.5) * 340; if (!clear(x, z) || forestAmount(x, z) > 0.01) continue; f++;
     const a = R() * Math.PI, n = 3 + Math.floor(R() * 5); for (let k = 0; k < n; k++) { const d = (k - n / 2) * 2.3 + R(), o = (k % 2 - 0.5) * 2.4 + R() * 0.8, px = x + Math.cos(a) * d - Math.sin(a) * o, pz = z + Math.sin(a) * d + Math.cos(a) * o; if (clear(px, pz)) put('bale_round', px, pz, a + (R() - 0.5) * 0.7, 0.95 + R() * 0.2); }
     if (R() < 0.45) { const px = x + 3.5 * Math.cos(a + 1.6), pz = z + 3.5 * Math.sin(a + 1.6); if (clear(px, pz)) put('bale_stack', px, pz, a); } }
   // telegraph poles with wires down one side of the main road
@@ -12724,18 +12725,18 @@ const propsVis = (() => {
     if (last && Math.hypot(px - last[0], pz - last[2]) < 16) for (const s of [-0.3, 0.3]) for (let q = 0; q < 6; q++) for (const t of [q / 6, (q + 1) / 6]) { const L = (i) => last[i] + (top[i] - last[i]) * t; wire.push(L(0) + L(3) * s, L(1) - 0.9 * t * (1 - t), L(2) + L(4) * s); }
     last = top; }
   // fenced pasture corners near the village and farms
-  for (let i = 0, f = 0; i < 300 && f < 9; i++) { const a0 = R() * 6.283, r0 = VIL.r + 4 + R() * 26, x = VIL.x + Math.cos(a0) * r0, z = VIL.z + Math.sin(a0) * r0; if (!clear(x, z)) continue; f++; const a = R() * Math.PI, nx = 3 + Math.floor(R() * 3), nz = 2 + Math.floor(R() * 2);
+  for (let i = 0, f = 0; i < 300 && f < 5; i++) { const a0 = R() * 6.283, r0 = VIL.r + 4 + R() * 26, x = VIL.x + Math.cos(a0) * r0, z = VIL.z + Math.sin(a0) * r0; if (!clear(x, z)) continue; f++; const a = R() * Math.PI, nx = 3 + Math.floor(R() * 3), nz = 2 + Math.floor(R() * 2);
     const seg = (lx, lz, y) => { const px = x + Math.cos(a) * lx - Math.sin(a) * lz, pz = z + Math.sin(a) * lx + Math.cos(a) * lz; if (clear(px, pz)) put('fence', px, pz, -(a + y)); };
     for (let k = 0; k < nx; k++) { seg(k * 2 + 1, 0, 0); if (k !== 1) seg(k * 2 + 1, nz * 2, 0); } for (let k = 0; k < nz; k++) { seg(0, k * 2 + 1, Math.PI / 2); seg(nx * 2, k * 2 + 1, Math.PI / 2); }
     { const px = x + Math.cos(a) * 1.2 - Math.sin(a) * 1.2, pz = z + Math.sin(a) * 1.2 + Math.cos(a) * 1.2; if (clear(px, pz)) put('trough', px, pz, -a); } }
   // hunting stands where wood meets field, looking out over the field
   for (let i = 0, f = 0; i < 2500 && f < 16; i++) { const x = (R() - 0.5) * 320, z = (R() - 0.5) * 360, fa = forestAmount(x, z); if (fa < 0.08 || fa > 0.3 || slopeAt(x, z) > 0.2 || riverDist(x, z) < 4 || roadDistAt(x, z) < 0.97 || nearLot(x, z, 1)) continue; f++;
     const gx = forestAmount(x + 2, z) - forestAmount(x - 2, z), gz = forestAmount(x, z + 2) - forestAmount(x, z - 2); put('raised_hide', x, z, -Math.atan2(-gz, -gx), 1.1); }
-  for (let i = 0, f = 0; i < 300 && f < 5; i++) { const a = R() * 6.283, r = VIL.r + 1.5 + R() * 9, x = VIL.x + Math.cos(a) * r, z = VIL.z + Math.sin(a) * r; if (clear(x, z)) { f++; put('cart', x, z, R() * 6.283, 0.8); } }
+  for (let i = 0, f = 0; i < 300 && f < 5; i++) { const a = R() * 6.283, r = VIL.r + 1.5 + R() * 9, x = VIL.x + Math.cos(a) * r, z = VIL.z + Math.sin(a) * r; if (clear(x, z)) { f++; R(); } }
   for (let k = 25, f = 0; k < roadA.length && f < 4; k += 60) { const [x, z] = roadA[k], [x2, z2] = roadA[Math.min(roadA.length - 1, k + 1)], d = Math.hypot(x2 - x, z2 - z) || 1, px = x + (z2 - z) / d * 1.0, pz = z - (x2 - x) / d * 1.0; if (dryAt(px, pz)) { f++; put('shrine', px, pz, -Math.atan2(z2 - z, x2 - x) + Math.PI / 2); } }
   const mat = patch(new THREE.MeshStandardMaterial({ color: 0xe0d2c0, vertexColors: true, roughness: 0.95 }), { prop: true }), group = new THREE.Group(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   let seed = 3; for (const n in spots) { const m = new THREE.InstancedMesh(NEON_PROPS.buildPropGeo(THREE, n, seed++), mat, spots[n].length);
-    spots[n].forEach(([x, z, yaw, s], i) => m.setMatrixAt(i, M.compose(P.set(x, height(x, z) - 0.03, z), Q.setFromAxisAngle(Y, yaw), S.setScalar(s)))); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; group.add(m); }
+    spots[n].forEach(([x, z, yaw, s], i) => m.setMatrixAt(i, M.compose(P.set(x, height(x, z) - 0.03, z), Q.setFromAxisAngle(Y, yaw), n === 'fence' ? S.set(s, s * 0.8, s * 0.55) : S.setScalar(s)))); const tone = { bale_round: [0.62, 0.60, 0.50], bale_stack: [0.62, 0.60, 0.50], fence: [0.62, 0.66, 0.70] }[n]; if (tone) { const C = new THREE.Color(); spots[n].forEach((q, i) => { const v = 0.85 + 0.3 * ((i * 0.618) % 1); m.setColorAt(i, C.setRGB(tone[0] * v, tone[1] * v, tone[2] * v)); }); } if (n === 'fence') m.name = 'fence'; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; group.add(m); }
   const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3));
   const wires = new THREE.LineSegments(wg, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, vertexShader: 'varying vec3 vW; void main(){ vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'varying vec3 vW; void main(){ float d = distance(vW, cameraPosition); gl_FragColor = vec4(0.02, 0.02, 0.022, 0.75 * (1.0 - smoothstep(18.0, 60.0, d))); }' })); wires.frustumCulled = false; group.add(wires);

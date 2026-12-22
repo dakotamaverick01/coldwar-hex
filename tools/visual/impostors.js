@@ -63,12 +63,13 @@ const IMP_EL = [10, 38, 66], IMP_T = 256;
           { vec4 nt = impTex(uImpN); vec3 nn = nt.rgb / max(nt.a, 0.05) * 2.0 - 1.0; vec3 iu = cross(vID, vIR * (dot(cross(vec3(0.0,1.0,0.0), vID), vIR) < 0.0 ? -1.0 : 1.0));
             normal = normalize((viewMatrix * vec4(vIR * nn.x + iu * nn.y + vID * nn.z, 0.0)).xyz); }`);
     };
+    m.shadowSide = THREE.DoubleSide;      // the card faces the sun: without this the engine draws only its back, and no tree casts a shadow
     return addFade(m, true);
   })();
   const impDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   impDepth.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_HEAD).replace('#include <begin_vertex>', VERT('uSunDir', '- vd * aImp.y * sx * 0.75'));
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_HEAD).replace('#include <begin_vertex>', VERT('uSunDir', '- vd * aImp.y * sx * 0.75 * smoothstep(-0.9, 0.1, position.y)'));
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', FRAG_HEAD).replace('#include <map_fragment>', 'if (impA(impTex(uImpC).a) < 0.42) discard;');
   };
   const byMesh = new Map();
