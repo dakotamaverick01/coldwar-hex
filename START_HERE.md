@@ -229,3 +229,8 @@ Measured (software browser): about 720,000 triangles and 82 draw calls per frame
 - New weather looks: exposure is on the AgX scale (2.4 to 3.0), about twice the old numbers.
 - Weight in a software test at the same views: start 1,290 ms before, about 1,180 now; mid zoom 1,800 and 1,660. Start-up is about 2 s longer in that test (9 to 11.5 s).
 - Rejected: a closed roof over the woods (hides units), crossed grass quads (look like stars).
+
+## Loading screen (22 Dec)
+- tools/visual/boot.js + boot.py (last step of the page build): all files download at once, the bar counts bytes (first 60%) and then building steps (`await BOOT.step(share)` between big blocks). It goes away after the first picture is drawn. A failed download is tried twice, then "Tap to try again".
+- A new file the page needs at start: add it to the list in boot.py, or it loads late and is not counted.
+- Tried without gain: preparing the graphics programs early (compileAsync).
