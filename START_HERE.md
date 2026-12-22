@@ -219,3 +219,13 @@ Measured (software browser): about 720,000 triangles and 82 draw calls per frame
 - The lit button confirms: Move turns into Go, Attack into Fire, Smoke into Fire, the A-10 into Strike. A second tap on the map still works.
 - Wording rule for new text: name the thing, give the number, stop. No instructions for what the screen already shows, no jokes, no drama, one word for one thing (objective, kill, capture, rifle platoon, HQ).
 - Hex colors are explained once, in How to play.
+
+## AAA look (22 Dec)
+- tools/visual/aaa.py runs after rich.py, same rep(old, new) rules (stops with NOT FOUND). It holds the light (sun, exposure, AgX film response), vehicle paint, water, hills beyond the map, bridge, wrecks, and section 12 = the pass after an outside critique.
+- Trees: tools/art/make_trees.py (photo-scanned CC0 twigs, own shapes) writes foliage.webp, bark.webp, trees.bin. impostors.js photographs them at start-up; far trees are one card each, cut to the tree's width. Woods are filled to about 31,000 trees on the Saale map. A tree between the battle camera and its subject steps aside (selectGhosts).
+- Ground: tools/art/make_ground.py packs five scanned soils; ground.glsl draws fields, roads, tracks; bake.js paints the map once for far views and tree shade; grass.js and reeds.js read the real shadow picture.
+- Shadows: tree cards need shadowSide DoubleSide or they cast nothing (that bug hid for days). The shadow picture is redrawn every 2nd or 3rd frame, at once when the view moves (shTick).
+- vehicle_finish.js gives every model edge wear, gap shade and dirt. water.js mirrors the banks. farland.js draws the land beyond the map. bridge.js is the stone arch bridge.
+- New weather looks: exposure is on the AgX scale (2.4 to 3.0), about twice the old numbers.
+- Weight in a software test at the same views: start 1,290 ms before, about 1,180 now; mid zoom 1,800 and 1,660. Start-up is about 2 s longer in that test (9 to 11.5 s).
+- Rejected: a closed roof over the woods (hides units), crossed grass quads (look like stars).
