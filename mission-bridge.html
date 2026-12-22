@@ -12135,7 +12135,7 @@ function tickFx(dt) {
     const f = floats[i]; f.t += dt * Math.min(2, spd());
     const p = f.p.clone(); p.y += f.t * 2.2; p.project(camera);
     f.w = f.w || f.el.offsetWidth + 8; f.h = f.h || f.el.offsetHeight + 5;
-    const x = Math.max(f.w / 2 + 6, Math.min(innerWidth - f.w / 2 - 6, (p.x * 0.5 + 0.5) * innerWidth)), y0 = Math.max(top0 + f.h, (-p.y * 0.5 + 0.5) * innerHeight); let y = y0;
+    const x = Math.max(f.w / 2 + 6, Math.min(innerWidth - f.w / 2 - 6, (p.x * 0.5 + 0.5) * innerWidth)), y0 = Math.max(top0 + f.h, Math.min(innerHeight - 84, (-p.y * 0.5 + 0.5) * innerHeight)); let y = y0;
     for (let n = 0; n < 6; n++) { const o = taken.find((q) => Math.abs(q.x - x) < (q.w + f.w) / 2 && y > q.top && y - f.h < q.y); if (!o) break; y = o.y + f.h; }      // the newest text keeps its place, older ones move down
     f.dy = f.dy === undefined ? y - y0 : f.dy + (y - y0 - f.dy) * Math.min(1, dt * 12); taken.push({ x, w: f.w, top: y - f.h, y });
     f.el.style.transform = `translate(${x}px, ${y0 + f.dy}px) translate(-50%, -100%)`;      // never cut off at the edge
@@ -12960,7 +12960,7 @@ function startGame(mId, diff, placing, force) {
 let skyLook = null, skyRun = 0;
 const SKY = {                                  // what each kind of weather adds to the mission's own look
   fog:  (k) => ({ fogDens: Math.max(k.fogDens, 0.0052), hA: Math.max(k.hA, 0.012), hB: 0.35, hH: Math.max(k.hH, 1), sunI: k.sunI * 0.35, hemiI: k.hemiI * 1.12, bloom: k.bloom * 0.6, cover: Math.max(k.cover || 0, 0.25), cloud: 0 }),
-  rain: (k) => ({ fogDens: Math.max(k.fogDens, 0.0016), hA: Math.max(k.hA, 0.003), sunI: k.sunI * 0.3, hemiI: k.hemiI * 1.15, cover: Math.max(k.cover || 0, 0.38), rain: 1, cloud: 0, wind: 1.7, fogCol: [0.50, 0.56, 0.61], horizon: [0.54, 0.59, 0.64], zenith: [0.33, 0.38, 0.45] }),
+  rain: (k) => ({ fogDens: Math.max(k.fogDens, 0.0016), hA: Math.min(Math.max(k.hA, 0.0012), 0.0016), sunI: k.sunI * 0.3, hemiI: k.hemiI * 1.15, cover: Math.max(k.cover || 0, 0.38), rain: 1, cloud: 0, wind: 1.7, fogCol: [0.50, 0.56, 0.61], horizon: [0.54, 0.59, 0.64], zenith: [0.33, 0.38, 0.45] }),
   clear: () => ({ rain: 0 }),
 };
 function skyTo(name, secs = 5) {               // the weather rolls in over a few seconds
