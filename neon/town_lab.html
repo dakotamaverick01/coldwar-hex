@@ -13,7 +13,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#b9c4c9;font:600 13px/
 <body><div id="info">Loading</div><div id="bar"></div>
 <script type="module">
 /* Town lab (Claude, 22 Dec 2026). Shows neon/town.js with the game's own building kit and paint, taken live from tools/world_buildings.js.
-   Links: ?view=row|town &d=<distance> &yaw=<radians> &old=1 (today's houses) &map=<name> &seed=<n> &kind=<one kind>  Do not change this file. */
+   Links: ?view=row|town &d=<distance> &yaw=<radians> &old=1 (today's houses) &map=<name> &seed=<n> &kind=<one kind> &dmg=1|2 (hit, burnt out)  Do not change this file. */
 import * as THREE from 'three';
 import * as TOWN from './town.js';
 const Q = new URLSearchParams(location.search), num = (k, d) => (Q.has(k) ? +Q.get(k) : d), info = document.getElementById('info');
@@ -88,17 +88,17 @@ function build(map) {
   const near = LOTS.slice().sort((a, b) => Math.hypot(a.x - S.x, a.z - S.z) - Math.hypot(b.x - S.x, b.z - S.z)).slice(0, NEAR);
   for (const l of LOTS) { const r = (k) => hash2(Math.round(l.seed * 9973) + k * 17, k * 31 + 7);
     if (S.old) { const a = n(); oldHouse(l, r); T.shell += n() - a; continue; }
-    const K = kit(l.x, l.z, l.yaw), o = { kind: l.kind, L: l.L, B: l.B, r, east: S.east || false }; let a = n(); TOWN.buildShell(K, o); let d = n() - a; T.shell += d; if (d > T.worstS) { T.worstS = d; T.kS = l.kind; }
-    if (near.includes(l) && S.extras !== false) { a = n(); TOWN.buildExtras(K, o); d = n() - a; T.extras += d; if (d > T.worstE) { T.worstE = d; T.kE = l.kind; } } }
+    const K = kit(l.x, l.z, l.yaw), o = { kind: l.kind, L: l.L, B: l.B, r, east: S.east || false }; let a = n(); if (S.dmg && TOWN.buildDamaged) TOWN.buildDamaged(K, o, S.dmg); else TOWN.buildShell(K, o); let d = n() - a; T.shell += d; if (d > T.worstS) { T.worstS = d; T.kS = l.kind; }
+    if (near.includes(l) && S.extras !== false && !S.dmg) { a = n(); TOWN.buildExtras(K, o); d = n() - a; T.extras += d; if (d > T.worstE) { T.worstE = d; T.kE = l.kind; } } }
   flush();
-  info.textContent = `${S.old ? "Today's houses" : 'neon/town.js'}: ${LOTS.length} buildings\nShells ${Math.round(T.shell / LOTS.length)} triangles on average, limit 45` + (S.old ? '' : `\nWorst shell ${T.worstS} (${T.kS}), limit 110\nExtras for the nearest ${Math.min(NEAR, LOTS.length)}: ${T.extras}, worst ${T.worstE} (${T.kE}), limit 450`);
+  info.textContent = `${S.old ? "The old houses" : 'neon/town.js' + (S.dmg ? (TOWN.buildDamaged ? ', damage ' + S.dmg : ', buildDamaged missing') : '')}: ${LOTS.length} buildings\nShells ${Math.round(T.shell / LOTS.length)} triangles on average, limit 45` + (S.old ? '' : `\nWorst shell ${T.worstS} (${T.kS}), limit ${S.dmg ? 260 : 110}\nExtras for the nearest ${Math.min(NEAR, LOTS.length)}: ${T.extras}, worst ${T.worstE} (${T.kE}), limit 450`);
 }
 const map = await (await fetch(`../data/maps/${Q.get('map') || 'oberkotzau'}.json`)).json();
 const btn = (t, f, on) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { f(); draw(true); }; document.getElementById('bar').append(b); return () => b.classList.toggle('on', on()); };
 const marks = [btn('Row', () => { S.view = 'row'; S.dist = 0; S.x = S.z = 0; }, () => S.view === 'row'), btn('Town', () => { S.view = 'town'; S.dist = 0; }, () => S.view === 'town'), btn('Today', () => { S.old = !S.old; }, () => S.old),
-  btn('East', () => { S.east = !S.east; }, () => !!S.east), btn('Extras', () => { S.extras = S.extras === false; }, () => S.extras !== false), btn('Seed', () => { S.seed++; }, () => false),
+  btn('East', () => { S.east = !S.east; }, () => !!S.east), btn('Damage', () => { S.dmg = ((S.dmg || 0) + 1) % 3; }, () => !!S.dmg), btn('Extras', () => { S.extras = S.extras === false; }, () => S.extras !== false), btn('Seed', () => { S.seed++; }, () => false),
   btn('Close', () => { S.dist = 5; S.pitch = 0.2; }, () => false), btn('Play', () => { S.dist = 16; S.pitch = 0.6; }, () => false), btn('Far', () => { S.dist = 45; S.pitch = 0.8; }, () => false)];
-if (Q.get('east') === '1') S.east = true;
+if (Q.get('east') === '1') S.east = true; S.dmg = num('dmg', 0);
 function draw(re) {
   if (re) { build(map); marks.forEach((m) => m()); }
   const W = innerWidth, H = innerHeight; ren.setPixelRatio(Math.min(2, devicePixelRatio)); ren.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix();
