@@ -56,7 +56,7 @@ VOICES = {
       dig=["Good spot. We stay here."],
       rest=["Shut down. Load up."])),
   "tank3": dict(side="US", lang="English", who="Young lieutenant, Georgia", types=["M1", "M60"],
-    how="Young Black American lieutenant from Georgia, twenty-four, clear tenor voice, adrenaline showing, speaking quickly into a headset over engine noise",
+    how="American lieutenant from Georgia, a man of twenty-four, warm Southern accent, clear tenor voice, adrenaline showing, speaking quickly into a headset over engine noise",
     lines=dict(
       ack=["Go ahead, Six.", "Ready here.", "Standing by."],
       move=["Roger, moving now.", "We're rolling.", "Taking the platoon forward."],
@@ -109,7 +109,7 @@ VOICES = {
       taken=["We have it. House is clear.", "On the objective."],
       rest=["Pass out the ammo."])),
   "inf2": dict(side="US", lang="English", who="Infantry lieutenant, New York", types=["INF", "M2", "DRAG"],
-    how="American infantry lieutenant, twenty-six, New York Puerto Rican accent, out of breath, talking fast into a field radio",
+    how="American infantry lieutenant, twenty-six, quick New York accent, out of breath, talking fast into a field radio",
     lines=dict(
       ack=["Yeah, we're here.", "Send your traffic."],
       move=["Moving out.", "Squads, follow me!", "Going forward."],

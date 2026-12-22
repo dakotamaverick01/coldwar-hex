@@ -13,6 +13,7 @@ from lines import VOICES, jobs
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 WORK = os.environ.get("VOICE_WORK", "/tmp/voice-work")
 API, MODEL = "https://generativelanguage.googleapis.com/v1beta/", "gemini-3.8-flash-tts"
+SPEAK = os.environ.get("VOICE_MODEL", MODEL)      # Google allows 100 requests a day per model on the first paid tier, so several lines go into one request; gemini-3.8-flash-lite-tts has its own 100
 CODE = {"English": "en-US", "German": "de-DE", "Russian": "ru-RU"}
 QUIET = {"six", "bn", "scout1", "tow1", "guns1", "pilot1", "hog", "ru_air", "log1"}      # voices that never shout
 HOT = {"contact", "contactTank", "lost", "hurt", "dead", "fallback", "miss", "air", "spot", "dry"}
@@ -33,7 +34,7 @@ def call(path, body):
             return json.load(urllib.request.urlopen(urllib.request.Request(API + path, json.dumps(body).encode(), h), timeout=120))
         except urllib.error.HTTPError as e:
             msg = e.read().decode()[:600]
-            if e.code in (429, 500, 502, 503) and n < 6 and "PerDay" not in msg: time.sleep(min(60, 4 * 2 ** n)); continue
+            if e.code in (429, 500, 502, 503) and n < 6 and "per day" not in msg: time.sleep(min(60, 4 * 2 ** n)); continue
             raise RuntimeError(f"{e.code} {msg}")
         except (TimeoutError, urllib.error.URLError):
             if n == 6: raise
@@ -42,12 +43,17 @@ def call(path, body):
 
 def voice_ids(only):
     p = os.path.join(WORK, "voices.json"); ids = json.load(open(p)) if os.path.exists(p) else {}
-    for v in only:
-        d = VOICES[v]; tag = hashlib.md5(d["how"].encode()).hexdigest()[:8]
-        if ids.get(v, {}).get("tag") == tag: continue
-        woman = "woman" in d["how"]
-        r = call("voices", {"store": True, "voice": {"model": MODEL, "type": "prompted", "display_name": v, "gender": "female" if woman else "male", "language_code": CODE[d["lang"]], "prompted": {"input": d["how"] + "."}}})
-        ids[v] = {"id": r.get("id") or r["voice"]["id"], "tag": tag}; json.dump(ids, open(p, "w")); print("voice", v, flush=True)
+    tag = lambda v: hashlib.md5(VOICES[v]["how"].encode()).hexdigest()[:8]
+    def design(v):
+        d = VOICES[v]
+        r = call("voices", {"store": True, "voice": {"model": MODEL, "type": "prompted", "display_name": v, "gender": "female" if "woman" in d["how"] else "male", "language_code": CODE[d["lang"]], "prompted": {"input": d["how"] + "."}}})
+        return r.get("id") or r["voice"]["id"]
+    with cf.ThreadPoolExecutor(6) as ex:
+        runs = {ex.submit(design, v): v for v in only if ids.get(v, {}).get("tag") != tag(v)}
+        for f in cf.as_completed(runs):
+            v = runs[f]
+            if f.exception(): print("NO VOICE", v, str(f.exception())[:260].replace("\n", " "), flush=True); ids.pop(v, None)
+            else: ids[v] = {"id": f.result(), "tag": tag(v)}; json.dump(ids, open(p, "w"))
     return ids
 
 
@@ -64,18 +70,55 @@ def raw(name): return os.path.join(WORK, "raw", name + ".wav")
 def record(only, again=()):
     os.makedirs(os.path.join(WORK, "raw"), exist_ok=True); ids = voice_ids(only); p = os.path.join(WORK, "said.json")
     said = json.load(open(p)) if os.path.exists(p) else {}
-    todo = [j for j in jobs() if j[1] in only and (j[0] in again or not os.path.exists(raw(j[0])) or said.get(j[0]) != [j[2], ids[j[1]]["id"]])]
-    def one(j):
-        n, v, text, key = j
-        r = call("interactions", {"model": MODEL, "input": [{"type": "user_input", "content": [{"type": "text", "text": text, "annotations": [{"type": "speech_metadata", "style": style(v, key)}]}]}],
-                                  "response_format": {"type": "audio"}, "generation_config": {"speech_config": [{"voice": ids[v]["id"]}]}})
-        open(raw(n), "wb").write(audio_of(r)); said[n] = [text, ids[v]["id"]]
-    bad = 0
+    todo = [j for j in jobs() if j[1] in only and j[1] in ids and (j[0] in again or not os.path.exists(raw(j[0])) or said.get(j[0]) != [j[2], ids[j[1]]["id"]])]
+    groups, G = {}, []
+    for j in todo: groups.setdefault((j[1], style(j[1], j[3])), []).append(j)
+    for g in groups.values(): G += [g[i:i + 8] for i in range(0, len(g), 8)]
+    def some(g):
+        r = call("interactions", {"model": SPEAK, "input": [{"type": "user_input", "content": [{"type": "text", "text": "\n<long pause>\n<long pause>\n".join(j[2] for j in g), "annotations": [{"type": "speech_metadata", "style": style(g[0][1], g[0][3])}]}]}],
+                                  "response_format": {"type": "audio"}, "generation_config": {"speech_config": [{"voice": ids[g[0][1]]["id"]}]}})
+        cut(audio_of(r), g)
+        for j in g: said[j[0]] = [j[2], ids[j[1]]["id"]]
+    bad = 0; print(len(todo), "lines in", len(G), "requests", flush=True)
     with cf.ThreadPoolExecutor(4) as ex:
-        for i, f in enumerate(cf.as_completed({ex.submit(one, j): j for j in todo})):
+        for i, f in enumerate(cf.as_completed([ex.submit(some, g) for g in G])):
             if f.exception(): bad += 1; print("FAILED", str(f.exception())[:200], flush=True)
-            if i % 40 == 39: print(i + 1, "of", len(todo), flush=True); json.dump(said, open(p, "w"))
-    json.dump(said, open(p, "w")); print("recorded", len(todo) - bad, "failed", bad)
+            json.dump(dict(said), open(p, "w"))
+            if i % 10 == 9: print(i + 1, "of", len(G), flush=True)
+    print("requests", len(G), "failed", bad)
+
+
+EARS = []
+
+
+def ears():
+    from faster_whisper import WhisperModel
+    if not EARS: EARS.append(WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=1, num_workers=4))
+    return EARS[0]
+
+
+norm = lambda s: re.sub(r"[^\w]", "", s.lower().replace("ё", "е"))
+
+
+def cut(wav, g):
+    """one recording with several lines -> one file per line. The recognizer says when each word is spoken; the cut goes in the longest pause near the end of a line"""
+    import io, numpy as np, soundfile as sf; from difflib import SequenceMatcher; from scipy.signal import resample_poly
+    x, sr = sf.read(io.BytesIO(wav), dtype="float32"); heard, when = "", []
+    s, _i = ears().transcribe(resample_poly(x, 16000, sr).astype("float32"), language=CODE[VOICES[g[0][1]]["lang"]][:2], beam_size=2, word_timestamps=True, condition_on_previous_text=False)
+    for q in s:
+        for k in q.words:
+            t = norm(k.word); heard += t; when += [k.start + (k.end - k.start) * (i + 0.5) / len(t) for i in range(len(t))]
+    want = "".join(norm(j[2]) for j in g); known = [(a + i, when[b + i]) for a, b, n in SequenceMatcher(None, want, heard, autojunk=False).get_matching_blocks() for i in range(n)]
+    if len(known) < len(want) * 0.4: raise RuntimeError(f"{g[0][0]}: words not recognized, record again")
+    at = lambda i: float(np.interp(i, [k for k, _ in known], [t for _, t in known]))
+    w = sr // 50; e = np.array([np.sqrt((x[i:i + w] ** 2).mean()) for i in range(0, len(x) - w, w)]); on = np.where(e > e.max() * 0.03)[0]
+    gaps = [((b - a) * 0.02, (a + b) * 0.01) for a, b in zip(on, on[1:]) if b - a > 4]; cuts = [0.0]; n = 0
+    for j in g[:-1]:
+        n += len(norm(j[2])); lo, hi = at(n - 1), at(n)
+        near = [(d - max(0, lo - 0.15 - t, t - hi - 0.15), t) for d, t in gaps if t > cuts[-1] + 0.15 and lo - 0.7 < t < hi + 0.7]
+        cuts.append(max(near)[1] if near else (lo + hi) / 2)
+    cuts.append(len(x) / sr)
+    for j, a, b in zip(g, cuts, cuts[1:]): sf.write(raw(j[0]), x[int(a * sr):int(b * sr)], sr)
 
 
 def trimmed(name):
@@ -87,14 +130,17 @@ def trimmed(name):
 
 def check():
     """-> names whose recording does not say the words, or is far too long"""
-    from difflib import SequenceMatcher; from faster_whisper import WhisperModel; from scipy.signal import resample_poly
-    m = WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=4); bad = []
-    norm = lambda s: re.sub(r"[^\w]", "", s.lower().replace("ё", "е"))
-    for n, v, text, key in jobs():
-        if not os.path.exists(raw(n)): bad.append(n); print("MISSING", n); continue
-        x, sr = trimmed(n); s, _i = m.transcribe(resample_poly(x, 16000, sr).astype("float32"), language=CODE[VOICES[v]["lang"]][:2], beam_size=2)
+    import numpy as np; from difflib import SequenceMatcher; from scipy.signal import resample_poly
+    m = ears(); bad = []
+    def listen(j):
+        n, v, text, _ = j
+        if not os.path.exists(raw(n)): return "MISSING"
+        x, sr = trimmed(n); s, _i = m.transcribe(np.pad(resample_poly(x, 16000, sr), 4000).astype("float32"), language=CODE[VOICES[v]["lang"]][:2], beam_size=2)
         got = " ".join(q.text for q in s).strip(); like = SequenceMatcher(None, norm(text), norm(got)).ratio(); sec = len(x) / sr
-        if like < 0.7 or sec > 1.5 + len(text) / 9: bad.append(n); print(f"{n} {like:.2f} {sec:.1f}s | {text} | {got}", flush=True)
+        return f"{like:.2f} {sec:.1f}s | {text} | {got}" if like < 0.7 or sec > 1.5 + len(text) / 9 else ""
+    with cf.ThreadPoolExecutor(4) as ex:
+        for j, r in zip(jobs(), ex.map(listen, jobs())):
+            if r: bad.append(j[0]); print(j[0], r, flush=True)
     json.dump(bad, open(os.path.join(WORK, "bad.json"), "w")); print(len(bad), "to look at")
 
 
@@ -116,7 +162,8 @@ def pack():
     def mp3(j):
         x, sr = trimmed(j[0]); y = radio(x, sr, VOICES[j[1]]["side"], int(hashlib.md5(j[0].encode()).hexdigest()[:8], 16))
         return subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "-", "-ar", "24000", "-b:a", "32k", "-map_metadata", "-1", "-write_xing", "0", "-id3v2_version", "0", "-f", "mp3", "-"], input=y.astype("float32").tobytes(), capture_output=True, check=True).stdout
-    J = [j for j in jobs() if os.path.exists(raw(j[0]))]
+    p = os.path.join(WORK, "skip.json"); skip = json.load(open(p)) if os.path.exists(p) else []      # recordings that came out garbled, until they are redone
+    J = [j for j in jobs() if os.path.exists(raw(j[0])) and j[0] not in skip]
     with cf.ThreadPoolExecutor(4) as ex:
         for (n, v, text, key), b in zip(J, ex.map(mp3, J)):
             at = [len(blobs[v]), len(b), n]; blobs[v] += b
