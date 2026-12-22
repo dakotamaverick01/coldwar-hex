@@ -101,7 +101,7 @@ function makeEvents(X) {
 }
 /* What happens in each battle. The format is at the top of this file. Places are real, the events are invented. */
 const MISSION_EVENTS = {
-  1: { tasks: [{ id: 'east', name: 'East bank wood', hexes: [[-10, 7], [-9, 7], [-9, 8]], by: 5, pts: 40, win: 'An A-10 is yours.' }],
+  1: { tasks: [{ id: 'east', name: 'North wood', hexes: [[-10, 3], [-9, 3], [-9, 4]], by: 5, pts: 40, win: 'An A-10 is yours.' }],
     events: [
       { id: 'guns', when: { turn: 3 }, from: 'Scouts', say: 'Guns firing to the north. Shells are coming down on the village.', do: [{ barrage: 'Village', by: 'SU' }] },
       { id: 'air', when: { done: 'east' }, from: 'Battalion', say: 'Good view from that wood. We are sending you an A-10.', do: [{ strike: 'A10' }] },
@@ -115,14 +115,14 @@ const MISSION_EVENTS = {
       { id: 'back', when: { taken: 'Bridge' }, from: 'Scouts', say: 'T-80s are coming from the north to take the bridge back.', do: [{ units: ['T80', 'T80', 'BMP2', 'BMP2'], side: 'SU', at: 'N' }] },
       { id: 'rain', when: { turn: 8 }, from: 'Battalion', say: 'Rain is coming in from the west. You will not see as far.', do: [{ weather: 'rain' }] },
     ] },
-  3: { tasks: [{ id: 'cork', name: 'Crossroads', hexes: [[7, -2], [8, -2], [9, -2]], by: 7, hold: true, pts: 40, win: 'An A-10 is yours.' }],
+  3: { tasks: [{ id: 'cork', name: 'South road', hexes: [[7, -2], [8, -2], [9, -2]], by: 7, hold: true, pts: 40, win: 'An A-10 is yours.' }],
     events: [
       { id: 'mines', when: { turn: 2 }, from: 'Artillery', say: 'Our guns are laid on the bridge. Shells land when you end the turn.', do: [{ barrage: 'Bridge', by: 'US' }] },
       { id: 'gun', when: { killed: 0.3 }, from: 'Scouts', say: 'The column has called for gunships.', do: [{ units: ['MI24'], side: 'SU', at: 'N' }] },
-      { id: 'air', when: { done: 'cork' }, from: 'Battalion', say: 'The crossroads held. An A-10 is on the way.', do: [{ strike: 'A10' }] },
+      { id: 'air', when: { done: 'cork' }, from: 'Battalion', say: 'The south road held. An A-10 is on the way.', do: [{ strike: 'A10' }] },
       { id: 'late', when: { lost: 0.4 }, from: 'Battalion', say: 'We are sending you a Bradley platoon.', do: [{ units: ['M2'], at: 'S' }] },
     ] },
-  4: { tasks: [{ id: 'road', name: 'Forward wood', hexes: [[-9, -10], [-8, -11], [-10, -11]], by: 5, pts: 40, win: 'Our guns fire on their column.' }],
+  4: { tasks: [{ id: 'road', name: 'Forward wood', hexes: [[-9, -11], [-9, -12], [-10, -11]], by: 5, pts: 40, win: 'Our guns fire on their column.' }],
     events: [
       { id: 'guns', when: { turn: 3 }, from: 'Scouts', say: 'Rocket launchers are firing. The south road is the target.', do: [{ barrage: 'South road', by: 'SU' }] },
       { id: 'cb', when: { done: 'road' }, from: 'Artillery', say: 'We see their column from there. Firing now.', do: [{ barrage: 'front', by: 'US', guns: 1.3 }] },
@@ -134,9 +134,9 @@ const MISSION_EVENTS = {
       { id: 'brad', when: { turn: 6 }, from: 'Battalion', say: 'Two Bradley platoons are joining you from the south.', do: [{ units: ['M2', 'M2'], at: 'S' }] },
       { id: 'dry', when: { turn: 7 }, from: 'Battalion', say: 'The rain is over. An A-10 can fly.', do: [{ weather: 'clear' }, { strike: 'A10' }] },
     ], sky: 'rain' },
-  6: { tasks: [{ id: 'cork', name: 'Crossroads', hexes: [[7, -2], [8, -2], [9, -2]], by: 6, hold: true, pts: 40, win: 'An A-10 is yours.' }],
+  6: { tasks: [{ id: 'cork', name: 'South road', hexes: [[7, -2], [8, -2], [9, -2]], by: 6, hold: true, pts: 40, win: 'An A-10 is yours.' }],
     events: [
-      { id: 'air', when: { done: 'cork' }, from: 'Battalion', say: 'The crossroads held. An A-10 is on the way.', do: [{ strike: 'A10' }] },
+      { id: 'air', when: { done: 'cork' }, from: 'Battalion', say: 'The south road held. An A-10 is on the way.', do: [{ strike: 'A10' }] },
       { id: 'para', when: { killed: 0.3 }, hard: true, from: 'Scouts', say: 'Paratroopers are landing beside the road to clear a way for the trucks.', do: [{ units: ['VDV', 'VDV'], side: 'SU', at: [4, 3], drop: true }] },
       { id: 'fog', when: { turn: 9 }, from: 'Battalion', say: 'Evening fog is coming up from the river. No air strikes in fog.', do: [{ weather: 'fog' }] },
     ] },
@@ -148,18 +148,18 @@ const MISSION_EVENTS = {
       { id: 'leo', when: { turn: 6 }, from: 'Battalion', say: 'Two West German Leopard platoons are coming up the autobahn.', do: [{ units: ['LEO', 'LEO'], at: 'S' }] },
       { id: 'guns2', when: { turn: 9 }, hard: true, from: 'Scouts', say: 'They are shelling our tanks. Move out of the red area.', do: [{ barrage: 'front', by: 'SU' }] },
     ] },
-  8: { tasks: [{ id: 'tower', name: 'Control tower', hexes: [[1, 1], [2, 1], [1, 2]], by: 4, pts: 40, win: 'An A-10 is yours.' }],
+  8: { tasks: [{ id: 'tower', name: 'Tower', hexes: [[1, 4], [1, 5], [0, 5]], by: 4, pts: 40, win: 'An A-10 is yours.' }],
     events: [
       { id: 'air', when: { done: 'tower' }, from: 'Control tower', say: 'We have our radio back. An A-10 is on the way.', do: [{ strike: 'A10' }] },
       { id: 'fire', when: { turn: 3 }, from: 'Artillery', say: 'Our guns are laid on the village of Pirk. Shells land when you end the turn.', do: [{ barrage: [0, 8], by: 'US' }] },
       { id: 'late', when: { lost: 0.3 }, from: 'Battalion', say: 'We are sending you two Bradley platoons.', do: [{ units: ['M2', 'M2'], at: [18, 4] }] },
     ] },
-  9: { tasks: [{ id: 'tower', name: 'Control tower', hexes: [[1, 1], [2, 1], [1, 2]], by: 7, hold: true, pts: 40, win: 'An A-10 is yours.' }],
+  9: { tasks: [{ id: 'tower', name: 'Tower', hexes: [[1, 4], [1, 5], [0, 5]], by: 7, hold: true, pts: 40, win: 'An A-10 is yours.' }],
     events: [
       { id: 'guns', when: { turn: 3 }, from: 'Scouts', say: 'They are shelling our tanks. Move out of the red area.', do: [{ barrage: 'front', by: 'SU' }] },
       { id: 'air', when: { done: 'tower' }, from: 'Control tower', say: 'We are still here. An A-10 is on the way.', do: [{ strike: 'A10' }] },
       { id: 'gun', when: { killed: 0.35 }, from: 'Scouts', say: 'The column has called for gunships.', do: [{ units: ['MI24'], side: 'SU', at: 'N' }] },
-      { id: 'late', when: { lost: 0.3 }, from: 'Battalion', say: 'We are sending you two Bradley platoons.', do: [{ units: ['M2', 'M2'], at: [18, 4] }] },
+      { id: 'late', when: { lost: 0.2 }, from: 'Battalion', say: 'We are sending you two Bradley platoons.', do: [{ units: ['M2', 'M2'], at: [18, 4] }] },
     ] },
   10: { tasks: [{ id: 'yard', name: 'Rail yard', hexes: [[-1, 7], [-1, 8], [0, 9]], by: 6, hold: true, pts: 50, win: 'An A-10 is yours.' }],
     events: [
