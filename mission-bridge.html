@@ -1245,7 +1245,7 @@ function buildBorderStrip(ctx, opts = {}) {
     const g = baseQ.clone().toNonIndexed();
     g.applyMatrix4(new THREE.Matrix4().compose(
       new THREE.Vector3(sx + wx * 0.012, sy, sz + wz * 0.012),
-      new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw + Math.PI / 2, 0)),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw - Math.PI / 2, 0)),
       new THREE.Vector3(1, 1, 1)
     ));
     sP.push(...g.attributes.position.array);
@@ -11482,26 +11482,26 @@ MISSIONS.push({ id: 7, map: 'rudolphstein', type: 'hold', title: 'The autobahn b
 /* The battlefields around Hof (22 Dec): Pirk airfield, Oberkotzau and Moedlareuth. The places are real, the battles are invented. */
 MISSIONS.push(
   { id: 8, map: 'pirk', type: 'destroy', title: 'Convoy at the airfield', short: 'Destroy', where: 'Hof airfield, Pirk',
-    brief: 'A Soviet supply convoy is coming out of the woods north of the airfield and heads south past Pirk. You start hidden and dug in. Knock out as many as you can before they drive off the south edge.',
-    history: 'The airfield at Pirk opened in 1968 with 720 m of asphalt, and a control tower, hangars and a longer runway followed. The runway is drawn at its present length.',
+    brief: 'A Soviet supply convoy is driving south past the airfield. Knock out as much as you can before it leaves the map.',
+    history: 'Hof airfield opened at Pirk in 1968 with a 720 m runway. The map shows today’s longer one.',
     roles: { US: 'ambush', SU: 'run' }, usBank: false, owner: 'US', track: [[-18, 0], [-13, 5], [-7, 8], [-1, 9], [5, 11], [12, 11], [20, 9]], objectives: [], us: [], su: [] },
   { id: 9, map: 'pirk', type: 'destroy', title: 'Ambush at the airfield', short: 'Destroy', where: 'Hof airfield, Pirk',
-    brief: 'A Soviet tank column has slipped past Hof and is crossing the open ground at the airfield, heading south. Cover is thin, so choose your woods well. Knock out as many as you can before they drive off the south edge.',
-    history: 'The airfield at Pirk opened in 1968 with 720 m of asphalt, and a control tower, hangars and a longer runway followed. The runway is drawn at its present length.',
+    brief: 'A Soviet tank column is crossing the open airfield, heading south. Knock out as much as you can before it leaves the map.',
+    history: 'Hof airfield opened at Pirk in 1968 with a 720 m runway. The map shows today’s longer one.',
     roles: { US: 'ambush', SU: 'run' }, usBank: false, owner: 'US', track: [[-18, 0], [-13, 5], [-7, 8], [-1, 9], [5, 11], [12, 11], [20, 9]], objectives: [], us: [], su: [] },
   { id: 10, map: 'oberkotzau', type: 'hold', title: 'The railway town', short: 'Hold', where: 'Oberkotzau',
-    brief: 'The Soviets are coming down both banks of the Saale into Oberkotzau. Hold the two bridges and the old town around the church for 12 turns. Shots are short here, and every house is cover.',
-    history: 'Oberkotzau is where the railways from Bamberg and from Weiden meet south of Hof. In 1985 it was a town of tightly packed houses on both banks of the Saale.',
+    brief: 'The Soviets are coming down both banks of the Saale. Hold the two bridges and the old town for 12 turns.',
+    history: 'The railways from Bamberg and Weiden meet at Oberkotzau, just south of Hof.',
     roles: { US: 'defend', SU: 'attack' }, usBank: false, owner: 'US', focus: [-3, 0], entry: 2, north: -7,
     objectives: [{ name: 'Main bridge', hexes: [[-3, -2], [-3, -1]], pts: 125 }, { name: 'North bridge', hexes: [[-5, -2]], pts: 75 }, { name: 'Old town', hexes: [[0, 1], [-1, 0], [1, 0], [-1, 1]], pts: 100 }], us: [], su: [] },
   { id: 11, map: 'oberkotzau', type: 'capture', title: 'Street by street', short: 'Capture', where: 'Oberkotzau',
-    brief: 'The Soviets hold Oberkotzau, the railway town south of Hof. Come in from the south and take the two bridges and the old town around the church. Their main body arrives on turn 6.',
-    history: 'Oberkotzau is where the railways from Bamberg and from Weiden meet south of Hof. In 1985 it was a town of tightly packed houses on both banks of the Saale.',
+    brief: 'Attack from the south and take the two bridges and the old town. More Soviet tanks arrive on turn 6.',
+    history: 'The railways from Bamberg and Weiden meet at Oberkotzau, just south of Hof.',
     roles: { US: 'attack', SU: 'defend' }, owner: 'SU', focus: [-3, 0], entry: 2, start: 9,
     objectives: [{ name: 'Main bridge', hexes: [[-3, -2], [-3, -1]], pts: 125 }, { name: 'North bridge', hexes: [[-5, -2]], pts: 75 }, { name: 'Old town', hexes: [[0, 1], [-1, 0], [1, 0], [-1, 1]], pts: 100 }], us: [], su: [] },
   { id: 12, map: 'moedlareuth', type: 'capture', title: 'Through the wall', short: 'Capture', where: 'Mödlareuth',
-    brief: 'The border runs through the middle of this village. Break through the wall and take Mödlareuth, Gebersreuth behind it, and Juchhöh on the old main road. Breaking through takes a whole move, so cover the units that do it. Their main body arrives on turn 6.',
-    history: 'From 1966 a concrete wall, 3.3 m high and 700 m long, cut Mödlareuth in two. American soldiers called it Little Berlin. The road crossing at Juchhöh had been closed since December 1966.',
+    brief: 'Cross the border wall and take Mödlareuth, Gebersreuth and Juchhöh. Breaking the wall takes a unit’s whole move. More Soviet tanks arrive on turn 6.',
+    history: 'From 1966 a 700 m concrete wall cut Mödlareuth in two. American soldiers called it Little Berlin.',
     roles: { US: 'attack', SU: 'defend' }, owner: 'SU', focus: [1, 1], entry: 5, start: 11,
     objectives: [{ town: 'Mödlareuth', pts: 125 }, { town: 'Gebersreuth', pts: 100, max: 5 }, { town: 'Juchhöh', pts: 75 }], us: [], su: [] },
 );
@@ -11551,12 +11551,12 @@ const MISSION_1 = MISSIONS[0];
 const CAMPAIGN = (() => {
   const BATTLES = {
     a: { place: 'Rudolphstein', foe: 0.9, m: 7, n: 1, x: 27.9, y: 14.8, when: 'Saturday, 07:40', bg: 'a', b: 'Soviet tanks are lined up on the Berlin autobahn. Hold the bridge and the villages for 12 turns.', win: 'b', lose: 'c' },
-    b: { place: 'the airfield at Pirk', m: 8, n: 2, x: 55, y: 73.9, when: 'Saturday, 17:15', bg: 'b', b: 'They went around you, west of Hof. Their fuel and ammunition are crossing the airfield at Pirk, and you get there first.', win: 'd', lose: 'd' },
-    c: { place: 'the airfield at Pirk', m: 9, n: 2, x: 55, y: 73.9, when: 'Saturday, 16:30', bg: 'c', b: 'The bridge is lost and a tank column is already past Hof. Hit it from the woods while it crosses the open airfield at Pirk.', win: 'd', lose: 'd' },
+    b: { place: 'the airfield at Pirk', m: 8, n: 2, x: 55, y: 73.9, when: 'Saturday, 17:15', bg: 'b', b: 'Their tanks went around you, west of Hof. Ambush the supply convoy that follows them.', win: 'd', lose: 'd' },
+    c: { place: 'the airfield at Pirk', m: 9, n: 2, x: 55, y: 73.9, when: 'Saturday, 16:30', bg: 'c', b: 'The bridge is lost and a tank column is past Hof. Ambush it at the airfield.', win: 'd', lose: 'd' },
     d: { place: 'the Saale crossing', m: 1, n: 3, x: 77, y: 59, when: 'Sunday, 08:30', bg: 'd', b: 'The main attack. Hold the bridge, the village and the hill road north of Hof.', win: 'e', lose: 'f' },
-    e: { place: 'Oberkotzau', m: 10, n: 4, x: 82, y: 85.6, when: 'Sunday, 11:00', bg: 'e', b: 'The crossing held, so they swing around Hof with new T-80s. Stop them in the railway town south of the city.', win: 'g', lose: 'g' },
-    f: { place: 'Oberkotzau', m: 11, n: 4, x: 82, y: 85.6, when: 'Monday, 06:40', bg: 'f', b: 'They got past Hof in the night and hold Oberkotzau, the railway town to the south. Drive them out before their main body arrives.', win: 'g', lose: 'g' },
-    g: { place: 'Mödlareuth', m: 12, n: 5, x: 64, y: 14.4, when: 'Tuesday, 07:10', bg: 'g', b: 'The last push. Everything you still have goes north, through the wall that cuts Mödlareuth in two, to throw them back over the border.' },
+    e: { place: 'Oberkotzau', m: 10, n: 4, x: 82, y: 85.6, when: 'Sunday, 11:00', bg: 'e', b: 'The crossing held, so new T-80s are going around Hof. Stop them at Oberkotzau.', win: 'g', lose: 'g' },
+    f: { place: 'Oberkotzau', m: 11, n: 4, x: 82, y: 85.6, when: 'Monday, 06:40', bg: 'f', b: 'They got past Hof in the night and hold Oberkotzau. Drive them out.', win: 'g', lose: 'g' },
+    g: { place: 'Mödlareuth', m: 12, n: 5, x: 64, y: 14.4, when: 'Tuesday, 07:10', bg: 'g', b: 'The last battle. Go north through the border wall and take Mödlareuth.' },
   };
   const FORCE = [['M1', 3], ['M60', 3], ['M3', 2], ['ITV', 2], ['INF', 3], ['DRAG', 1], ['M106', 1], ['M163', 1], ['AH1', 1]], TRUCKS = 2;
   const NAMES = typeof NEON_CAMP_TEXT !== 'undefined' ? NEON_CAMP_TEXT.LEADERS.map((l) => (l.rank === 'SFC' ? 'Sgt. ' : 'Lt. ') + l.last) : null;
