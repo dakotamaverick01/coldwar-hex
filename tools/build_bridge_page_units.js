@@ -99,7 +99,7 @@ class Kit {
 const MODEL_CACHE = new Map();
 function buildModel(type, side, i = 0) {    // -> { hull, turret|null, rotor?, tail? }
   const key = type === 'team' ? type + side + i % 3 : type + side;
-  if (!MODEL_CACHE.has(key)) MODEL_CACHE.set(key, type === 'team' ? { hull: NEWV.team(side, i), turret: null, hi: null } : NEWV.air(type) || NEWV.model(type) || NEON_VEH.buildModelGeo(THREE, Kit, type, side, PAL));   // Neon's vehicle set (neon/vehicles.js); the old buildModelGeo stays as a fallback
+  if (!MODEL_CACHE.has(key)) MODEL_CACHE.set(key, type === 'team' ? { hull: NEWV.team(side, i), turret: null, hi: null } : VEH.model(type, side) || NEWV.air(type));      // tools/vehicles/ makes everything on the ground, neon/air.js the aircraft
   const c = MODEL_CACHE.get(key);
   const hull = new THREE.Mesh(c.hull, UMV); hull.castShadow = hull.receiveShadow = true;
   let turret = null;
@@ -111,110 +111,6 @@ function buildModel(type, side, i = 0) {    // -> { hull, turret|null, rotor?, t
     tail = new THREE.Mesh(c.tail, UMV); tail.position.set(c.lX, c.lY, c.lZ);
   }
   return { hull, turret, rotor, tail };
-}
-function buildModelGeo(type, side) {
-  const p = PAL[side], H = new Kit(), Tt = new Kit();
-  let tX = 0, tY = 1;
-  const roadWheels = (n, r, x0, x1, y, z, col = p.wheel) => { for (let i = 0; i < n; i++) { const x = x0 + (x1 - x0) * i / (n - 1); H.wheel(r, col, x, y, z); H.wheel(r, col, x, y, -z); } };
-  const tracks = (len, y, z, h = 0.26, w = 0.36) => { H.box(len, h, w, p.track, 0, y, z); H.box(len, h, w, p.track, 0, y, -z); };
-  if (type === 'm1') {
-    tracks(3.2, 0.3, 0.62); roadWheels(7, 0.17, -1.25, 1.25, 0.24, 0.72);
-    H.box(2.9, 0.36, 1.12, p.hull, -0.05, 0.56, 0); H.box(0.7, 0.2, 1.12, p.hull, 1.5, 0.58, 0, 0, 0, -0.55);       // hull + glacis
-    H.box(3.0, 0.32, 0.07, p.hull, 0, 0.44, 0.82); H.box(3.0, 0.32, 0.07, p.hull, 0, 0.44, -0.82);                 // side skirts
-    H.box(0.5, 0.12, 1.0, p.dark, -1.2, 0.78, 0);                                                                     // engine deck grille
-    tX = 0.05; tY = 0.92;
-    Tt.box(1.5, 0.34, 1.16, p.hull, 0, 0, 0); Tt.box(0.55, 0.3, 1.16, p.hull, 0.86, -0.02, 0, 0, 0, -0.35);         // flat angular turret
-    Tt.box(0.55, 0.22, 1.1, p.dark, -0.98, 0.02, 0);                                                                  // bustle rack
-    Tt.barrel(0.075, 2.05, p.steel, 1.05, 0.0, 0); Tt.cyl(0.1, 0.1, 0.5, p.steel, 1.55, 0.0, 0, 0, 0, Math.PI / 2, 8);  // 105 mm gun + sleeve
-    Tt.cyl(0.16, 0.18, 0.16, p.dark, -0.2, 0.24, 0.32); Tt.barrel(0.025, 0.4, p.steel, -0.15, 0.36, 0.32);         // cupola + MG
-    Tt.box(0.24, 0.14, 0.2, p.dark, 0.25, 0.24, -0.34);                                                               // gunner's sight
-  } else if (type === 'm60') {
-    tracks(3.1, 0.3, 0.62); roadWheels(6, 0.2, -1.2, 1.2, 0.27, 0.72);
-    for (let i = 0; i < 3; i++) { H.wheel(0.07, p.wheel, -0.9 + i * 0.9, 0.5, 0.72); H.wheel(0.07, p.wheel, -0.9 + i * 0.9, 0.5, -0.72); }
-    H.box(2.8, 0.38, 1.08, p.hull, 0, 0.58, 0); H.cyl(0.54, 0.54, 0.38, p.hull, 1.35, 0.58, 0, 0, 0, 0, 12);       // rounded cast nose
-    H.box(3.0, 0.05, 1.5, p.light, 0, 0.64, 0);                                                                       // fenders
-    tX = 0.1; tY = 0.98;
-    Tt.cyl(0.62, 0.68, 0.42, p.hull, 0, 0, 0, 0, 0, 0, 10); Tt.box(0.7, 0.34, 0.9, p.hull, 0.5, -0.02, 0, 0, 0, -0.25);  // tall cast turret, pointed front
-    Tt.barrel(0.075, 1.95, p.steel, 0.85, 0.02, 0); Tt.box(0.26, 0.24, 0.3, p.dark, 0.72, 0.3, 0);                  // gun + xenon searchlight
-    Tt.cyl(0.26, 0.28, 0.24, p.dark, -0.15, 0.32, 0.25); Tt.barrel(0.03, 0.42, p.steel, 0.0, 0.36, 0.25);           // big commander's cupola
-    Tt.box(0.4, 0.16, 0.9, p.dark, -0.72, 0.0, 0);                                                                     // bustle
-  } else if (type === 't72' || type === 't64') {
-    tracks(3.0, 0.28, 0.6);
-    if (type === 't72') roadWheels(6, 0.23, -1.15, 1.15, 0.28, 0.7);
-    else { roadWheels(6, 0.15, -1.15, 1.15, 0.22, 0.7); for (let i = 0; i < 4; i++) { H.wheel(0.06, p.wheel, -1.0 + i * 0.66, 0.46, 0.72); H.wheel(0.06, p.wheel, -1.0 + i * 0.66, 0.46, -0.72); } }
-    H.box(2.7, 0.3, 1.1, p.hull, -0.05, 0.5, 0); H.box(0.7, 0.18, 1.1, p.hull, 1.45, 0.5, 0, 0, 0, -0.5);
-    H.box(0.08, 0.1, 1.0, p.dark, 1.62, 0.66, 0, 0, 0, -0.6);                                                          // splash guard
-    if (type === 't72') { H.box(2.4, 0.22, 0.05, p.dark, 0.1, 0.42, 0.8); H.box(2.4, 0.22, 0.05, p.dark, 0.1, 0.42, -0.8); }   // rubber skirts
-    else for (let i = 0; i < 4; i++) { H.box(0.45, 0.24, 0.05, p.dark, 0.9 - i * 0.55, 0.45, 0.8, 0.25, 0, 0); H.box(0.45, 0.24, 0.05, p.dark, 0.9 - i * 0.55, 0.45, -0.8, -0.25, 0, 0); }  // gill armor
-    H.cyl(0.17, 0.17, 0.62, p.dark, -1.5, 0.68, 0.3, Math.PI / 2, 0, 0); H.cyl(0.17, 0.17, 0.62, p.dark, -1.5, 0.68, -0.3, Math.PI / 2, 0, 0);   // fuel drums
-    tX = 0.1; tY = 0.66;
-    Tt.dome(0.66, 0.55, 0.95, p.hull, 0, 0, 0);                                                                         // low round turret
-    Tt.barrel(0.07, 2.3, p.steel, 0.5, 0.12, 0); Tt.cyl(0.1, 0.1, 0.3, p.steel, 1.5, 0.12, 0, 0, 0, Math.PI / 2, 8);   // 125 mm gun + fume extractor
-    Tt.box(0.22, 0.2, 0.18, p.dark, 0.45, 0.32, type === 't72' ? -0.32 : 0.32);                                          // IR searchlight
-    Tt.cyl(0.14, 0.15, 0.12, p.dark, -0.05, 0.36, 0.2); Tt.barrel(0.025, 0.45, p.steel, 0.0, 0.44, 0.2);              // cupola + AA MG
-    Tt.cyl(0.05, 0.05, 0.9, p.dark, -0.55, 0.22, 0.0, 0, 0, Math.PI / 2, 6);                                           // snorkel tube on the back
-  } else if (type === 'bradley') {
-    tracks(2.9, 0.32, 0.6); roadWheels(6, 0.18, -1.1, 1.1, 0.26, 0.7);
-    H.box(2.7, 0.62, 1.16, p.hull, -0.05, 0.74, 0); H.box(0.6, 0.38, 1.16, p.hull, 1.3, 0.7, 0, 0, 0, -0.75);
-    H.box(2.7, 0.3, 0.06, p.light, 0, 0.5, 0.82); H.box(2.7, 0.3, 0.06, p.light, 0, 0.5, -0.82);                   // skirts
-    H.box(0.08, 0.5, 0.9, p.dark, -1.42, 0.7, 0);                                                                     // rear ramp
-    tX = 0.15; tY = 1.12;
-    Tt.box(0.95, 0.3, 0.86, p.hull, 0, 0, 0.05); Tt.box(0.3, 0.26, 0.86, p.hull, 0.58, -0.02, 0.05, 0, 0, -0.5);
-    Tt.barrel(0.05, 1.25, p.steel, 0.6, 0.02, 0.05);                                                                   // 25 mm Bushmaster
-    Tt.box(0.62, 0.24, 0.26, p.dark, 0.0, 0.08, -0.56);                                                               // TOW box on the left
-    Tt.box(0.16, 0.16, 0.16, p.dark, 0.1, 0.22, 0.3);
-  } else if (type === 'itv' || type === 'm113' || type === 'm106' || type === 'm577') {
-    tracks(2.8, 0.3, 0.6); roadWheels(5, 0.18, -1.0, 1.0, 0.24, 0.7);
-    H.box(2.5, 0.72, 1.14, p.hull, -0.08, 0.78, 0); H.box(0.62, 0.6, 1.14, p.hull, 1.22, 0.7, 0, 0, 0, -0.55);
-    H.box(0.06, 0.6, 0.8, p.dark, -1.34, 0.78, 0);                                                                    // ramp
-    if (type === 'itv') {
-      tX = 0.2; tY = 1.2;
-      Tt.cyl(0.32, 0.34, 0.18, p.dark, 0, 0, 0); Tt.box(0.18, 0.5, 0.18, p.dark, 0, 0.32, 0);                       // mast
-      Tt.box(0.7, 0.3, 0.86, p.hull, 0.08, 0.62, 0); Tt.box(0.9, 0.17, 0.17, p.steel, 0.2, 0.72, 0.32); Tt.box(0.9, 0.17, 0.17, p.steel, 0.2, 0.72, -0.32);   // hammerhead + tubes
-    } else if (type === 'm113') {
-      tX = 0.1; tY = 1.2;
-      Tt.cyl(0.2, 0.22, 0.14, p.dark, 0, 0, 0); Tt.box(0.12, 0.2, 0.3, p.dark, 0.18, 0.12, 0); Tt.barrel(0.035, 0.6, p.steel, 0.2, 0.14, 0);   // .50 cal
-    } else if (type === 'm106') {
-      H.box(0.9, 0.06, 0.9, p.dark, -0.5, 1.16, 0);                                                                   // open roof hatch
-      tX = -0.5; tY = 1.05;
-      Tt.cyl(0.09, 0.1, 1.1, p.steel, 0.15, 0.45, 0, 0, 0, -0.5, 8);                                                  // 107 mm mortar tube, tilted up
-      Tt.cyl(0.12, 0.12, 0.08, p.dark, 0, 0, 0);
-    } else {
-      H.box(1.5, 0.5, 1.14, p.hull, -0.5, 1.38, 0); H.box(0.04, 0.9, 0.04, p.steel, -1.1, 2.05, 0.4); H.box(0.04, 0.9, 0.04, p.steel, -1.05, 2.05, -0.42);   // raised office + antennas
-      H.box(0.6, 0.3, 0.6, p.dark, -1.55, 0.95, 0);                                                                    // tent bundle
-    }
-  } else if (type === 'bmp') {
-    tracks(2.8, 0.26, 0.58); roadWheels(6, 0.19, -1.1, 1.1, 0.24, 0.68);
-    H.box(2.4, 0.42, 1.12, p.hull, -0.25, 0.56, 0);
-    H.box(1.0, 0.16, 1.12, p.hull, 1.2, 0.54, 0, 0, 0, -0.42);                                                       // long ribbed nose
-    for (let i = 0; i < 4; i++) H.box(0.04, 0.02, 1.05, p.dark, 0.85 + i * 0.22, 0.62 - i * 0.09, 0, 0, 0, -0.42);
-    for (let i = 0; i < 4; i++) H.cyl(0.08, 0.08, 0.05, p.dark, -0.9 + i * 0.35, 0.8, 0.3);                           // roof hatches
-    tX = 0.15; tY = 0.82;
-    Tt.cyl(0.32, 0.4, 0.24, p.hull, 0, 0, 0, 0, 0, 0, 10); Tt.barrel(0.06, 1.05, p.steel, 0.3, 0.04, 0);            // 73 mm gun
-    Tt.box(0.42, 0.06, 0.06, p.steel, 0.4, 0.22, 0); Tt.cyl(0.05, 0.05, 0.3, p.dark, 0.55, 0.28, 0, 0, 0, Math.PI / 2, 6);   // missile rail + missile
-  } else if (type === 'brdm' || type === 'brdmat') {
-    H.box(2.2, 0.46, 1.0, p.hull, -0.1, 0.66, 0); H.box(0.6, 0.3, 1.0, p.hull, 1.2, 0.58, 0, 0, 0, -0.5);         // boat hull
-    for (const x of [0.75, -0.75]) { H.wheel(0.3, p.wheel, x, 0.3, 0.52, 0.22); H.wheel(0.3, p.wheel, x, 0.3, -0.52, 0.22); }
-    H.box(0.3, 0.24, 0.16, p.dark, -1.15, 0.75, 0);                                                                   // water-jet hood
-    if (type === 'brdm') { tX = 0.1; tY = 0.96; Tt.cyl(0.22, 0.28, 0.32, p.hull, 0, 0, 0, 0, 0, 0, 8); Tt.barrel(0.04, 0.75, p.steel, 0.2, 0.05, 0); }
-    else { tX = -0.1; tY = 0.98; for (let k = -2; k <= 2; k++) { Tt.box(0.8, 0.04, 0.06, p.steel, 0, 0.0, k * 0.17); Tt.cyl(0.06, 0.06, 0.6, p.dark, 0.05, 0.08, k * 0.17, 0, 0, Math.PI / 2, 6); } }
-  } else if (type === 'm35' || type === 'ural') {     // 6x6 supply trucks (stand-ins until the new vehicle set is approved)
-    const us = type === 'm35', canvas = us ? 0x6b6a4c : 0x55603a;
-    for (const x of [1.05, -0.35, -0.95]) { H.wheel(0.27, p.wheel, x, 0.27, 0.62, 0.22); H.wheel(0.27, p.wheel, x, 0.27, -0.62, 0.22); }
-    H.box(2.9, 0.16, 0.9, p.dark, -0.05, 0.5, 0);                                                                     // chassis
-    H.box(0.75, 0.42, 1.1, p.hull, 1.12, 0.76, 0); H.box(0.62, 0.36, 1.12, p.hull, us ? 0.55 : 0.6, 1.08, 0);       // bonnet + cab
-    H.box(0.05, 0.22, 0.9, 0x2a3036, us ? 0.88 : 0.93, 1.12, 0);                                                     // windscreen
-    H.box(1.75, 0.12, 1.3, p.hull, -0.62, 0.66, 0); H.box(1.75, 0.62, 1.28, canvas, -0.62, 1.03, 0);                // bed + canvas tilt
-    for (const x of [-1.3, -0.62, 0.06]) H.box(0.05, 0.66, 1.3, p.dark, x, 1.05, 0);                                  // tilt hoops
-  } else if (type === 'gun') {
-    tracks(2.9, 0.26, 0.6); roadWheels(7, 0.15, -1.2, 1.2, 0.2, 0.7);
-    H.box(2.7, 0.42, 1.18, p.hull, 0, 0.56, 0); H.box(0.5, 0.3, 1.18, p.hull, 1.42, 0.52, 0, 0, 0, -0.6);
-    tX = -0.45; tY = 0.98;
-    Tt.box(1.25, 0.44, 1.05, p.hull, 0, 0, 0); Tt.box(0.3, 0.4, 1.05, p.hull, 0.72, -0.02, 0, 0, 0, -0.35);
-    Tt.barrel(0.08, 1.9, p.steel, 0.75, 0.0, 0); Tt.box(0.22, 0.16, 0.22, p.dark, 2.65, 0.0, 0);                      // 122 mm + muzzle brake
-  }
-  const hull = H.mesh().geometry, turret = Tt.geos.length ? Tt.mesh().geometry : null;
-  return { hull, turret, tX, tY };
 }
 // dug-in earth berm, shared geometry
 const bermGeo = (() => { const g = new THREE.TorusGeometry(1.75, 0.42, 5, 18); g.rotateX(Math.PI / 2); g.scale(1.25, 0.55, 0.95); return g; })();
@@ -253,7 +149,7 @@ const vis = new Map();                       // unit id -> what is drawn
 const V = (u) => vis.get(u.id);
 /* PLATOONS: every unit is 1-4 vehicles. v.mem = the running ones, each with its own place, so losses burn where they stopped.
    Standing: a loose wedge. Driving: one behind the other along the path, so they stay on roads and bridges. */
-const MEM_S = 0.62, MEM_GAP = 2.9;
+const MEM_S = 0.62, MEM_GAP = 3.2;
 const YARD = { 1: [[0, 0]], 2: [[0, -1], [0, 1]], 3: [[1.5, 0], [-1.4, -1], [-1.4, 1]], 4: [[1.5, -1], [1.5, 1], [-1.5, -1], [-1.5, 1]] };      // closed up, for a yard between houses
 const FORM = { 1: [[0, 0]], 2: [[1.0, -2.1], [-1.0, 2.1]], 3: [[2.0, 0], [-1.3, -2.9], [-1.3, 2.9]], 4: [[2.3, -1.4], [0.9, 1.6], [-1.3, -3.5], [-2.4, 3.6]] };
 /* one vehicle of a platoon: number i of its hull and turret, not yet placed */
@@ -280,8 +176,8 @@ function makeVis(u) {
 /* where vehicle i of n stands when the platoon has stopped, as an offset from the middle of the hex */
 function slotAt(v, i, n) {
   const t = terrAt(v.u.r, v.u.c);
-  if (t && t.dir !== undefined) { const rows = Math.ceil(n / 2), sg = Math.cos(v.fYaw - t.dir) < 0 ? -1 : 1, q = ((rows - 1) / 2 - (i >> 1)) * 2.4 * sg, e = n > 1 ? (i % 2 - 0.5) * 1.05 : 0; return [Math.cos(t.dir) * q - Math.sin(t.dir) * e, Math.sin(t.dir) * q + Math.cos(t.dir) * e]; }      // on the autobahn bridge: two abreast
-  if (t && (t.kind === 'bridge' || t.kind === 'river')) return [0, ((n - 1) / 2 - i) * 2.3 * (Math.sin(v.fYaw) < 0 ? -1 : 1)];      // on the bridge: nose to tail
+  if (t && t.dir !== undefined) { const rows = Math.ceil(n / 2), sg = Math.cos(v.fYaw - t.dir) < 0 ? -1 : 1, q = ((rows - 1) / 2 - (i >> 1)) * 2.55 * sg, e = n > 1 ? (i % 2 - 0.5) * 1.1 : 0; return [Math.cos(t.dir) * q - Math.sin(t.dir) * e, Math.sin(t.dir) * q + Math.cos(t.dir) * e]; }      // on the autobahn bridge: two abreast
+  if (t && (t.kind === 'bridge' || t.kind === 'river')) return [0, ((n - 1) / 2 - i) * 3.1 * (Math.sin(v.fYaw) < 0 ? -1 : 1)];      // on the bridge: nose to tail
   const m = v.mem[i], f = t && t.yard ? YARD[n][i] : FORM[n][i], c = Math.cos(v.fYaw), s = Math.sin(v.fYaw);
   if (t && t.yard) return [f[0] * c - f[1] * s, f[0] * s + f[1] * c];
   let x = f[0] * c - f[1] * s + m.jx, z = f[0] * s + f[1] * c + m.jz;
@@ -818,6 +714,7 @@ async function volley(att, tgt, react, cine) {
     const g = guns[i % guns.length], gx = a.x + g.ox, gz = a.z + g.oz, gy = memY(a, g) - (a.air ? 0.5 : 0);
     const m = aims[i];
     const tx = b.x + m.ox, tz = b.z + m.oz, pa = new THREE.Vector3(gx + Math.cos(face) * 2.0, gy + 0.85, gz + Math.sin(face) * 2.0), pb = new THREE.Vector3(tx, b.air ? b.fly + 0.5 : Math.max(standY(tx, tz), waterAt(tx, tz)) + 0.7, tz);
+    const mz = g.hull.userData.lod && g.hull.userData.lod.muz; if (mz && !(att.ty.inf && kind === 'missile')) { const k = g.g.scale.x, o = g.hull.userData.lod.tX * k; pa.set(gx + Math.cos(g.yaw) * o + Math.cos(face) * mz[0] * k, gy + mz[1] * k, gz + Math.sin(g.yaw) * o + Math.sin(face) * mz[0] * k); }      // the shot leaves the end of the real barrel
     if (!sh.hit) { pb.x += (Math.random() - 0.5) * 6; pb.z += (Math.random() - 0.5) * 6; pb.y = b.air ? pb.y + 1 + Math.random() * 2.5 : standY(pb.x, pb.z) + 0.2; }
     NFX.setScale(0.6);
     if (a.group.visible) {
@@ -1306,7 +1203,9 @@ function tickAir(v, dt) {
   if (!v.wreck && v.group.visible) placeAir(v);
 }
 /* called every frame from the main loop */
+let vehT = 0;
 function gameTick(dt) {
+  if (VEH.queue.length && ++vehT % 5 === 0) VEH.tick();      // close-up models are made one by one after the first picture, so loading is short
   camera.updateMatrixWorld();                  // so labels use this frame's camera, not last frame's
   for (const v of vis.values()) {
     const P = v.path;

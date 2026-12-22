@@ -38,7 +38,7 @@ rep("const bermMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, 
 
 # ---------- 5. vehicles: lifted out of the black ----------
 rep("diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.95)) * 1.05;", "diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.88)) * 1.22;")
-rep("reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.17, 0.20, 0.25) + vec3(0.50, 0.58, 0.72) * rim * 0.12; }", "reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.27, 0.30, 0.36) + mix(vec3(0.50, 0.58, 0.72), uSunCol * 0.45, 0.4) * rim * 0.20; }")
+rep("reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.17, 0.20, 0.25) + vec3(0.50, 0.58, 0.72) * rim * 0.12; }", "reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.33, 0.36, 0.42) + mix(vec3(0.50, 0.58, 0.72), uSunCol * 0.45, 0.4) * rim * 0.20; }")
 
 # ---------- 6. river: broken-up ripples instead of regular stripes ----------
 rep("        g *= 0.45 + 1.1 * slow;", """        g *= 0.28;
