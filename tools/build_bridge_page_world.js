@@ -5,7 +5,7 @@
        1 world unit = 12.5 m. -z is the enemy side, +z is yours. Every height and distance the game asks for comes from here.
    ============================================================ */
 const MAP_OF = //@@MAP_OF@@;
-const MAP_ID = (() => { const q = new URLSearchParams(location.search); return q.get('map') || MAP_OF[q.get('m')] || 'saale'; })();
+const MAP_ID = (() => { const q = new URLSearchParams(location.search); let last = null; try { last = localStorage.getItem('af-battle-m'); } catch (e) {} return q.get('map') || MAP_OF[q.get('m') || last] || 'saale'; })();
 const [MAPJ, HB, FB] = await Promise.all([fetch(`./data/maps/${MAP_ID}.json`).then((r) => r.json()),
   fetch(`./data/maps/${MAP_ID}_h.bin`).then((r) => r.arrayBuffer()).then((b) => new Uint16Array(b)), fetch(`./data/maps/${MAP_ID}_f.bin`).then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b))]);
 const GN = MAPJ.size, GS = MAPJ.spacing, GR = MAPJ.half, MPU = MAPJ.mpu, VEX = MAPJ.vex;     // VEX: hills are stretched so they read from a tabletop camera

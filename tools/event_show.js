@@ -28,9 +28,10 @@ function spotTag(kind, key, text, hexes, bg) {
 function dropTags(f) { for (let i = spotTags.length - 1; i >= 0; i--) if (f(spotTags[i])) { spotTags[i].el.remove(); const j = objTags.indexOf(spotTags[i]); if (j >= 0) objTags.splice(j, 1); spotTags.splice(i, 1); } }
 function startEvents() {                       // called by startGame, after makeObjTags
   spotTags.length = 0; skyLook = null; skyRun++; S.barr = null;
-  for (const t of G.tasks) spotTag('task', t.id, t.name, t.hexes, '#ffe08a');
+  for (const t of G.tasks) if (t.state === 'open') spotTag('task', t.id, t.name, t.hexes, '#ffe08a');
   if (G.sky !== 'clear') skyTo(G.sky, 0);
 }
+const barrTag = (b) => spotTag('barr', 0, b.by === 'US' ? 'Our artillery' : 'Incoming', [{ r: b.r + 2, c: b.c }], b.by === 'US' ? '#9fcbff' : '#ff9a8c');
 const eventHexes = () => [                     // drawn by refreshHighlights
   ...(G && G.mission && G.mission.type === 'breakout' ? G.exitList.filter((h) => h.r <= G.mission.exitRow).map((h) => ({ r: h.r, c: h.c, col: [0.25, 0.85, 0.4, 0.2], flat: 1 })) : []),      // the way out
   ...(G.tasks || []).filter((t) => t.state === 'open').flatMap((t) => t.hexes.map((h) => ({ r: h.r, c: h.c, col: [1, 0.85, 0.35, 0.9], ring: true }))),
@@ -84,7 +85,7 @@ async function playEvents(ev) {
     else if (e.kind === 'turns') { banner('More time', `The battle now runs to turn ${G.maxTurn}`, 3000); hud(); await slow(2000); }
     else if (e.kind === 'place') { const h = e.o.hexes, m = h[h.length >> 1], p = spotOf(m.r, m.c); newObjTag(e.o); refreshHighlights(); hud(); glideTo(p.x, p.z); banner('New objective', e.o.name, 3200); await slow(2600); }
     else if (e.kind === 'warn') {
-      const us = e.b.by === 'US', p = spotOf(e.b.r, e.b.c); spotTag('barr', 0, us ? 'Our artillery' : 'Incoming', [{ r: e.b.r + 2, c: e.b.c }], us ? '#9fcbff' : '#ff9a8c'); refreshHighlights();
+      const us = e.b.by === 'US', p = spotOf(e.b.r, e.b.c); barrTag(e.b); refreshHighlights();
       if (us || R.alive('US').some((u) => HX.hexDistance(u, e.b) <= 6)) glideTo(p.x, p.z); banner(us ? 'Fire mission' : 'Incoming artillery', us ? 'Our guns hit the blue area when you end the turn' : 'Shells hit the red area when you end the turn. Move out.', 4600); await slow(3200);
     } else if (e.kind === 'reinforce') {
       for (const u of e.units) { let v = vis.get(u.id); if (!v) { makeVis(u); v = V(u); } const p = spotOf(u.r, u.c); v.x = p.x; v.z = p.z; placeVis(v); refreshBadge(v); }

@@ -2,7 +2,7 @@
    BATTLE MOMENTS: slow motion on a kill, camera shake and flash, blown-off Soviet turrets,
    and scars that stay on the land for the whole mission (track marks, craters, scorch).
    ============================================================ */
-const FXS = { cine: false, ts: 1, slowUntil: 0, shake: 0, flash: 0, dof: 0, dofGoal: 0, tosses: [] };
+const FXS = { cine: false, ts: 1, slowUntil: 0, shake: 0, flash: 0, dof: 0, dofGoal: 0, tosses: [], holes: [] };
 const scarMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, uniforms: U,
   vertexShader: `attribute vec4 aD; varying vec4 vD; varying vec2 vUv; varying vec3 vWPos; void main(){ vD = aD; vUv = uv; vWPos = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `${GLSL_FOG}
@@ -27,9 +27,9 @@ function scarPool(quads, verts, faces) {
 }
 const TRK = scarPool(7000, 4, [0, 1, 2, 1, 3, 2]);
 const CG = 8, CRT = scarPool(60, CG * CG, (() => { const f = []; for (let j = 0; j < CG - 1; j++) for (let i = 0; i < CG - 1; i++) { const a = j * CG + i; f.push(a, a + CG, a + 1, a + 1, a + CG, a + CG + 1); } return f; })());
-function clearScars() { for (const p of [TRK, CRT]) { p.D.array.fill(0); p.P.array.fill(0); p.n = 0; p.D.needsUpdate = p.P.needsUpdate = true; } FXS.tosses.length = 0; FXS.ts = 1; FXS.slowUntil = 0; FXS.dofGoal = 0; }
+function clearScars() { for (const p of [TRK, CRT]) { p.D.array.fill(0); p.P.array.fill(0); p.n = 0; p.D.needsUpdate = p.P.needsUpdate = true; } FXS.tosses.length = FXS.holes.length = 0; FXS.ts = 1; FXS.slowUntil = 0; FXS.dofGoal = 0; }
 function crater(x, z, R, kind) {
-  const q = CRT.n++ % CRT.quads, s = Math.random();
+  const q = CRT.n++ % CRT.quads, s = Math.random(); FXS.holes.push([Math.round(x * 10) / 10, Math.round(z * 10) / 10, R, kind]); if (FXS.holes.length > CRT.quads) FXS.holes.shift();
   for (let j = 0; j < CG; j++) for (let i = 0; i < CG; i++) { const u = i / (CG - 1), v = j / (CG - 1), k = q * CRT.verts + j * CG + i, px = x + (u - 0.5) * 2 * R, pz = z + (v - 0.5) * 2 * R;
     CRT.P.setXYZ(k, px, height(px, pz) + 0.07, pz); CRT.T.setXY(k, u, v); CRT.D.setXYZW(k, kind, 1, s, 0); }
   CRT.touch(q);

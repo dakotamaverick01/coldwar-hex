@@ -256,15 +256,17 @@ const V = (u) => vis.get(u.id);
 const MEM_S = 0.62, MEM_GAP = 2.9;
 const YARD = { 1: [[0, 0]], 2: [[0, -1], [0, 1]], 3: [[1.5, 0], [-1.4, -1], [-1.4, 1]], 4: [[1.5, -1], [1.5, 1], [-1.5, -1], [-1.5, 1]] };      // closed up, for a yard between houses
 const FORM = { 1: [[0, 0]], 2: [[1.0, -2.1], [-1.0, 2.1]], 3: [[2.0, 0], [-1.3, -2.9], [-1.3, 2.9]], 4: [[2.3, -1.4], [0.9, 1.6], [-1.3, -3.5], [-2.4, 3.6]] };
+/* one vehicle of a platoon: number i of its hull and turret, not yet placed */
+function makeMem(u, i) {
+  const m = buildModel(u.ty.foot ? 'team' : u.ty.body, u.side, i), g = new THREE.Group(), k = u.ty.foot ? 0.95 : 1.3 * (u.ty.n === 1 ? 0.8 : u.ty.air ? 0.8 : MEM_S); g.rotation.order = 'YXZ'; g.scale.setScalar(k);
+  g.add(m.hull); for (const o of [m.turret, m.rotor, m.tail]) if (o) g.add(o);
+  return { i, g, hull: m.hull, turret: m.turret, rotor: m.rotor, tail: m.tail, ox: 0, oz: 0, yaw: 0, kick: 0, jx: (Math.random() - 0.5) * 0.7, jz: (Math.random() - 0.5) * 0.7 };
+}
 function makeVis(u) {
   const su = u.side === 'SU';
   const group = new THREE.Group(), body = new THREE.Group(), mem = [];
   group.add(body);
-  for (let i = 0; i < u.hp; i++) {
-    const m = buildModel(u.ty.foot ? 'team' : u.ty.body, u.side, i), g = new THREE.Group(), k = u.ty.foot ? 0.95 : 1.3 * (u.ty.n === 1 ? 0.8 : u.ty.air ? 0.8 : MEM_S); g.rotation.order = 'YXZ'; g.scale.setScalar(k);
-    g.add(m.hull); for (const o of [m.turret, m.rotor, m.tail]) if (o) g.add(o); body.add(g);
-    mem.push({ g, hull: m.hull, turret: m.turret, rotor: m.rotor, tail: m.tail, ox: 0, oz: 0, yaw: 0, kick: 0, jx: (Math.random() - 0.5) * 0.7, jz: (Math.random() - 0.5) * 0.7 });
-  }
+  for (let i = 0; i < u.hp; i++) { const m = makeMem(u, i); body.add(m.g); mem.push(m); }
   const berm = new THREE.Mesh(new THREE.BufferGeometry(), bermMat); berm.receiveShadow = true; berm.visible = false; berm.matrixAutoUpdate = false; scene.add(berm);
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 112;
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
@@ -369,11 +371,15 @@ function tickCrashes(dt) {
     burnOut(k.v, k.m, true);
   }
 }
-function burnOut(v, m, quiet) {
+/* where vehicles burned out, for the save (tools/save_page.js) */
+const fallen = [];
+function charMem(m) {
   m.hull.geometry = m.hull.userData.lod ? m.hull.userData.lod.hull : m.hull.geometry; if (m.turret && m.hull.userData.lod) m.turret.geometry = m.hull.userData.lod.turret;
   if (m.rotor) { m.rotor.material = UMW; m.tail.material = UMW; m.rotor.rotation.set(0.12, m.rotor.rotation.y, 0.1); m.rotor.userData.disc.visible = false; }
   m.hull.material = UMW; if (m.turret) { m.turret.material = UMW; m.turret.rotation.z = 0.12; m.turret.rotation.y += 0.5; m.turret.position.y -= 0.05; }
-  m.g.rotation.z += 0.05; m.g.rotation.x += 0.04;
+}
+function burnOut(v, m, quiet) {
+  charMem(m); m.g.rotation.z += 0.05; m.g.rotation.x += 0.04; fallen.push({ id: v.u.id, i: m.i, p: m.g.position.toArray(), q: m.g.rotation.toArray().slice(0, 3) });
   if (!quiet) tossTurret(v, m);
   const p = m.g.position, live = emitters.filter((e) => e.kind === 'wreck'); if (live.length > 9) live[0].until = 0;      // at most ten fires at once
   emitters.push({ kind: 'wreck', v, fire: NFX.burn({ x: p.x, y: p.y + 0.6, z: p.z }), until: U.uTime.value + 75 });
@@ -769,8 +775,8 @@ function command(c) {
   S.target = S.smokeAim = null;
   if (c === 'move') { S.mode = 'move'; S.reach = R.reach(u); S.aim = null; }
   else if (c === 'attack' || c === 'smoke') { S.mode = 'attack'; S.fire = c === 'smoke' ? 'smoke' : 'he'; S.aim = null; }
-  else if (c === 'dig') { if (R.digIn(u)) { S.undo = null; banner('Dug in'); refreshBadge(V(u)); dust(V(u)); select(null); return; } }
-  else if (c === 'rest') { if (R.rest(u)) { S.undo = null; banner('Rested', `Ammo ${u.ammo}/${u.ty.ammo}`); refreshBadge(V(u)); select(null); return; } }
+  else if (c === 'dig') { if (R.digIn(u)) { S.undo = null; banner('Dug in'); refreshBadge(V(u)); dust(V(u)); select(null); saveBattle(); return; } }
+  else if (c === 'rest') { if (R.rest(u)) { S.undo = null; banner('Rested', `Ammo ${u.ammo}/${u.ty.ammo}`); refreshBadge(V(u)); select(null); saveBattle(); return; } }
   refreshHighlights(); hud();
 }
 async function fireAt(u, t) { S.aim = null; S.target = null; S.undo = null; setHighlights([]); await doFire(u, t); select(null); afterAction(); }
@@ -1021,7 +1027,7 @@ function doUndo() {
   const u = s.u; if (u.fired) { S.undo = null; hud(); return; }
   Object.assign(u, s.snap);
   const v = V(u); v.x = s.x; v.z = s.z; v.yaw = s.yaw; v.fYaw = s.fYaw; v.halt = false; placeVis(v); refreshBadge(v);
-  S.undo = null; refreshFog(); select(u);
+  S.undo = null; refreshFog(); select(u); saveBattle();
 }
 
 /* ---- taps, and press-and-hold for the "what can it see" view ---- */
@@ -1138,7 +1144,7 @@ function hudStrike() {
   cBtn.attack.disabled = false; cBtn.attack.textContent = 'Strike'; cBtn.attack.classList.remove('on'); cBtn.attack.classList.add('go');
   cL3.innerHTML = o ? `<b>${t.ty.short}</b> · ${o.hi ? `kills ${span(o.lo, o.hi)} of ${t.hp}` : 'poor target'}<br>${o.flak > 0.02 ? `<span class="bad">${Math.round(o.flak * 100)}% chance ${[...new Set(o.flakBy.map((e) => e.ty.short))].join(', ')} drives it off</span>` : 'No anti-aircraft guns seen'}` : '';
 }
-function afterAction() { refreshHighlights(); hud(); if (G.over) finish(); }
+function afterAction() { refreshHighlights(); hud(); if (G.over) finish(); else saveBattle(); }
 
 /* ---- turns ---- */
 gEnd.addEventListener('click', () => { if (S.phase === 'player' && !S.busy) endPlayerTurn(); });
@@ -1163,7 +1169,7 @@ async function endPlayerTurn() {
   if (ev.some((e) => e.kind !== 'arrive' && e.kind !== 'smokeGone')) { await wait(900); await playEvents(ev); }
   await sideStart('US');
   if (G.over) return finish();
-  S.phase = 'player'; hud(); refreshHighlights();
+  S.phase = 'player'; hud(); refreshHighlights(); saveBattle();
   if (AUTO) { await wait(700); await runSide('US'); endPlayerTurn(); }
 }
 /* start of a side's turn: show automatic resupply and rallies, then broken units fall back on their own */
@@ -1230,16 +1236,18 @@ function modal(html) {
   const old = document.getElementById('gModal'); if (old) old.remove();
   return mk('div', 'gModal', `<div class="box">${html}</div>`);
 }
-function menu() {
+function menu(note) {      // note: one line at the top, e.g. why a save could not be opened
   S.phase = 'menu'; hud();
   let pickM = 1, pickD = 'normal';
   try { pickM = +(localStorage.getItem('af-m') || 1); pickD = localStorage.getItem('af-d') || 'normal'; } catch (e) {}
-  const campNow = campLoad();
+  const campNow = campLoad(), campSv = savedBattle('camp'), sv = savedBattle('single'), nameOf = (id) => MISSIONS.find((M) => M.id === id).title;
+  const resume = (kind, s, note) => s ? `<button class="mis on" data-resume="${kind}"><span>Turn ${s.turn}/${s.maxTurn}</span><b>Resume battle</b><small>${note}</small></button>` : '';
   const draw = () => {
-    const m = modal(`<h2>Autumn Forge · Hof Gap 1985</h2><button class="mis on camp"><span>${campNow ? `Battle ${campNow.at ? CAMPAIGN.BATTLES[campNow.at].n + ' of 5' : 'over'}` : 'New'}</span><b>Campaign</b><small>Five battles, one force. Losses and experience carry over.</small></button><p><b>Single missions</b></p>
+    const m = modal(`<h2>Autumn Forge · Hof Gap 1985</h2>${note ? `<p><b>${note}</b></p>` : ''}${resume('camp', campSv, campSv && `Campaign: ${nameOf(campSv.m)}`)}${resume('single', sv, sv && `${nameOf(sv.m)}. Starting another single mission replaces it.`)}<button class="mis ${campSv || sv ? '' : 'on '}camp"><span>${campNow ? `Battle ${campNow.at ? CAMPAIGN.BATTLES[campNow.at].n + ' of 5' : 'over'}` : 'New'}</span><b>Campaign</b><small>Five battles, one force. Losses and experience carry over.</small></button><p><b>Single missions</b></p>
       ${MISSIONS.map((M, i) => `${i && M.map === MISSIONS[i - 1].map ? '' : `<p class="mapName">${M.map ? M.where : 'Saale valley'}${M.size ? ` <small>${M.size} map</small>` : ''}</p>`}<button class="mis ${M.id === pickM ? 'on' : ''}" data-m="${M.id}"><span>${M.short}</span><b>${M.id}. ${M.title}</b><small>${M.brief}</small></button>`).join('')}
       <div class="seg">${['easy', 'normal', 'hard'].map((d) => `<button data-d="${d}" class="${d === pickD ? 'on' : ''}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}</div>
       <button class="go">Choose units</button><p class="credit">Map data: © OpenStreetMap contributors (ODbL), Overture Maps Foundation. Woods: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (CC BY 4.0). Heights: AWS Terrain Tiles, Copernicus EU-DEM, USGS SRTM.</p>`);
+    m.querySelectorAll('[data-resume]').forEach((b) => b.addEventListener('click', () => { m.remove(); resumeBattle(b.dataset.resume); }));
     m.querySelector('.camp').addEventListener('click', () => { m.remove(); campScreen(); });
     m.querySelectorAll('.mis[data-m]').forEach((b) => b.addEventListener('click', () => { pickM = +b.dataset.m; draw(); }));
     m.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { pickD = b.dataset.d; draw(); }));
@@ -1253,6 +1261,7 @@ function finish() {
   R.updateObjectives();
   const s = R.score();
   const why = G.over === 'Time' ? 'Out of time.' : G.over === 'US wiped out' ? 'Your force was destroyed.' : G.over === 'Soviet force destroyed' ? 'The Soviet force was destroyed.' : G.over === 'Soviet column gone' ? 'The column is gone.' : '', usGround = G.units.filter((u) => u.side === 'US' && !u.ty.air && !u.late).length;
+  dropSave(campRun ? 'camp' : 'single'); pageUrl(campRun ? { camp: 1, m: G.mission.id } : { m: G.mission.id, menu: 1 });
   if (campRun) { window.__result = { over: G.over, mission: G.mission.id, grade: s.grade }; campFinish(s); return; }
   window.__result = Object.assign({ over: G.over, turn: G.turn, mission: G.mission.id, diff: G.diff }, s);
   const line = G.mission.type === 'destroy' ? `${s.kills} of ${G.units.filter((u) => u.side === 'SU').length} destroyed, ${s.escaped} escaped.` : G.mission.type === 'breakout' ? `${s.out} of ${usGround} units got away.` : `You hold ${s.held} of ${G.objectives.length} objectives.`;
@@ -1268,19 +1277,19 @@ function finish() {
 }
 
 /* ---- start a mission ---- */
-function startGame(mId, diff, placing, force) {
-  const M = campRun ? CAMPAIGN.missionOf(campRun) : MISSIONS.find((x) => x.id === mId) || MISSIONS[0];
+function startGame(mId, diff, placing, force, saved) {      // saved: go on with that battle (tools/save_page.js)
+  let M = campRun ? CAMPAIGN.missionOf(campRun) : MISSIONS.find((x) => x.id === mId) || MISSIONS[0];
   clearGame(); gEnd.disabled = false; R = makeRules(HX, TERR); G = R.G;
-  setupMission(R, M, HX, diff, Math.random, force); if (campRun) CAMPAIGN.man(campRun, G); S.phase = placing && !AUTO ? 'place' : 'menu';
+  setupMission(R, M, HX, diff, Math.random, force); if (saved) { restoreRules(saved); M = G.mission; } else if (campRun) CAMPAIGN.man(campRun, G); S.phase = placing && !AUTO ? 'place' : 'menu';
   for (const u of G.units) makeVis(u);
   for (const v of vis.values()) { placeVis(v); refreshBadge(v); }
-  makeObjTags(); startEvents(); if (M.type === 'breakout') { const c = G.exitList.filter((h) => h.r === M.exitRow).sort((a, b) => Math.abs(a.c + 6) - Math.abs(b.c + 6))[0]; const t = objTagOf({ name: 'Way out', hexes: [c], owner: null }); t.key = null; t.pin = true; t.el.textContent = 'Way out'; t.el.style.setProperty('background', '#8fe0a0', 'important'); t.el.style.setProperty('color', '#12240f', 'important'); objTags.push(t); } S.way = null; tourRun = 0;
+  makeObjTags(); startEvents(); if (M.type === 'breakout') { const c = G.exitList.filter((h) => h.r === M.exitRow).sort((a, b) => Math.abs(a.c + 6) - Math.abs(b.c + 6))[0]; const t = objTagOf({ name: 'Way out', hexes: [c], owner: null }); t.key = null; t.pin = true; t.el.textContent = 'Way out'; t.el.style.setProperty('background', '#8fe0a0', 'important'); t.el.style.setProperty('color', '#12240f', 'important'); objTags.push(t); } S.way = null; tourRun = 0; if (saved) restoreScene(saved);
   refreshFog(); refreshHighlights();
   const focus = M.type === 'breakout' ? spotOf(M.start[0] + 4, M.start[1]) : M.type === 'capture' ? spotOf(8, -2) : M.type === 'destroy' ? spotOf(-2, 0) : spotOf(2, 0);
-  flyTo({ tx: focus.x, tz: focus.z + 20, dist: 150, yaw: 1.75, pitchOff: 0 }, 1.2);
+  flyTo({ tx: focus.x, tz: focus.z + 20, dist: 150, yaw: 1.75, pitchOff: 0, ...(saved ? saved.cam : {}) }, saved ? 0.01 : 1.2);
   Object.assign(window.__lt.game, { R, G });
   const go = () => {
-    S.phase = 'player'; banner('Turn 1'); hud(); refreshHighlights();
+    S.phase = 'player'; banner(`Turn ${G.turn}`); hud(); refreshHighlights(); pageUrl({ m: G.mission.id, menu: 1 }); if (!saved) saveBattle();
     if (AUTO) { (async () => { await wait(600); await runSide('US'); endPlayerTurn(); })(); }
   };
   if (S.phase !== 'place') { go(); return; }
@@ -1290,11 +1299,14 @@ function startGame(mId, diff, placing, force) {
 //@@EVENTS@@
 //@@FORCE_SCREEN@@
 //@@CAMPAIGN@@
+//@@SAVE@@
 window.__lt.setGrid(false);
 window.__lt.camera = camera; window.__lt.hl = hlMesh;
-window.__lt.snd = SND; window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud, playerMove, makeVis, forceScreen, placeTap, doStrike, doFire, drive };
+window.__lt.snd = SND; window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud, playerMove, makeVis, forceScreen, placeTap, doStrike, doFire, drive, saveBattle, savedBattle, resumeBattle, everSeen, fallen };
 hud();
 if (params.has('camp')) { if (params.get('camp') === 'fight') campFight(); else campScreen(); }
+else if (params.has('resume')) resumeBattle(params.get('resume') === 'camp' ? 'camp' : 'single');
+else if (params.has('menu')) menu();
 else if (params.has('m') || AUTO) { const m = +(params.get('m') || 1), d = params.get('d') || 'normal'; if (params.has('pick') && !AUTO) forceScreen(m, d); else startGame(m, d, params.has('place')); }
 else menu();
 

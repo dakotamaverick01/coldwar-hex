@@ -60,7 +60,7 @@ function forceScreen(mId, diff) {
 const zoneMesh = new THREE.Mesh(new THREE.BufferGeometry(), hlMat); zoneMesh.frustumCulled = false; zoneMesh.renderOrder = 6; zoneMesh.visible = false; scene.add(zoneMesh);
 let placing = null;
 function clearGame() {                       // take the last battle off the map
-  for (const v of vis.values()) { scene.remove(v.group); scene.remove(v.berm); } vis.clear(); for (const t of objTags) t.el.remove(); objTags = []; everSeen.clear();
+  for (const v of vis.values()) { scene.remove(v.group); scene.remove(v.berm); } vis.clear(); for (const t of objTags) t.el.remove(); objTags = []; everSeen.clear(); fallen.length = 0;
   Object.assign(S, { sel: null, target: null, aim: null, undo: null, look: null, air: false, airAim: null, reach: null, busy: false }); G = null; placing = null; zoneMesh.visible = false; setHighlights([]);
 }
 function drawZone() {                        // one bright line around your own area, nothing over the ground inside it

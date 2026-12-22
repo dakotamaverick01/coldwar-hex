@@ -40,7 +40,8 @@
    The bar slides in CSS, so it keeps moving while the page is busy. tools/visual/boot.py fills in the file sizes. */
 window.BOOT = (() => {
   const MAPS = {"7": "rudolphstein", "8": "pirk", "9": "pirk", "10": "oberkotzau", "11": "oberkotzau", "12": "moedlareuth", "13": "kornberg", "14": "kornberg", "15": "muenchberg", "16": "muenchberg", "17": "rudolphstein"}, SIZES = {"vendor/three.module.js": [662772, 131399], "vendor/three.core.js": [1458113, 288292], "assets/tex/ground.webp": [1067998, 1068346], "assets/tex/foliage.webp": [1104828, 1105181], "assets/tex/bark.webp": [175692, 175765], "assets/tex/tufts.webp": [60846, 60845], "data/trees.json": [2515, 822], "data/trees.bin": [547164, 349281], "data/maps/@.json": [16201, 6423], "data/maps/@_h.bin": [157922, 100018], "data/maps/@_f.bin": [193200, 53798]}, NET = 0.6;      // the downloads own the first 60% of the bar
-  const q = new URLSearchParams(location.search), map = q.get('map') || MAPS[q.get('m')] || 'saale';
+  const q = new URLSearchParams(location.search), last = (() => { try { return localStorage.getItem('af-battle-m'); } catch (e) { return null; } })();      // the battle you left: its map loads with the page
+  const map = q.get('map') || MAPS[q.get('m') || last] || 'saale';
   const names = Object.keys(SIZES).map((n) => n.replace('@', map)).filter((n) => !/\.js$/.test(n)), size = (n) => SIZES[n] || SIZES[n.replace(map, '@')];
   const got = {}, kept = new Map(), plain = window.fetch.bind(window), total = Object.values(SIZES).reduce((a, s) => a + s[1], 0);
   let shown = 0, on = true;
@@ -503,7 +504,7 @@ scene.add(sky);
        1 world unit = 12.5 m. -z is the enemy side, +z is yours. Every height and distance the game asks for comes from here.
    ============================================================ */
 const MAP_OF = {"7": "rudolphstein", "8": "pirk", "9": "pirk", "10": "oberkotzau", "11": "oberkotzau", "12": "moedlareuth", "13": "kornberg", "14": "kornberg", "15": "muenchberg", "16": "muenchberg", "17": "rudolphstein"};
-const MAP_ID = (() => { const q = new URLSearchParams(location.search); return q.get('map') || MAP_OF[q.get('m')] || 'saale'; })();
+const MAP_ID = (() => { const q = new URLSearchParams(location.search); let last = null; try { last = localStorage.getItem('af-battle-m'); } catch (e) {} return q.get('map') || MAP_OF[q.get('m') || last] || 'saale'; })();
 const [MAPJ, HB, FB] = await Promise.all([fetch(`./data/maps/${MAP_ID}.json`).then((r) => r.json()),
   fetch(`./data/maps/${MAP_ID}_h.bin`).then((r) => r.arrayBuffer()).then((b) => new Uint16Array(b)), fetch(`./data/maps/${MAP_ID}_f.bin`).then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b))]);
 const GN = MAPJ.size, GS = MAPJ.spacing, GR = MAPJ.half, MPU = MAPJ.mpu, VEX = MAPJ.vex;     // VEX: hills are stretched so they read from a tabletop camera
@@ -11394,6 +11395,51 @@ for (const M of MISSIONS) Object.assign(M, ROSTERS[M.id], MISSION_EVENTS[M.id]);
 const MISSION_1 = MISSIONS[0];
 
 /* ============================================================
+   SAVING A BATTLE: turns the whole game state (G in tools/game_rules.js) into plain data and back.
+   It walks everything reachable from G, so a new field on G, a unit or the Soviet plan is saved without a change here.
+   Things that point at each other still do after loading (the plan's main attack IS one of its axes, a memory points at its unit).
+   Not saved: functions (setupMission makes them again) and what belongs to the page, not the battle: the unit table and the ground.
+   Format: { v, o: [...] }, o[0] = G. Each entry is { o: fields }, { a: list }, { m: Map } or { s: Set }. Inside an entry a list is a
+   pointer: [7] = entry 7, ['y', 'M1'] = unit type, ['t', '3,-2'] = ground of that hex, ['n', 'Infinity'] = number JSON can't hold.
+   Check: node tools/save_battle.test.mjs. Raise SAVE_V when an old save could no longer be played.
+   ============================================================ */
+const SAVE_V = 1;
+function packBattle(R) {
+  const G = R.G, out = [], seen = new Map(), types = new Map(Object.entries(R.TYPES).map(([k, y]) => [y, k]));
+  const put = (x) => {
+    if (typeof x === 'number' && !Number.isFinite(x)) return ['n', String(x)];
+    if (x === null || typeof x !== 'object') return x;
+    if (types.has(x)) return ['y', types.get(x)];
+    if (x.r !== undefined && x === R.T(x.r, x.c)) return ['t', R.K(x.r, x.c)];
+    if (seen.has(x)) return [seen.get(x)];
+    const i = out.length, e = {}; out.push(e); seen.set(x, i);
+    if (Array.isArray(x)) e.a = x.map(put);
+    else if (x instanceof Map) e.m = [...x].map(([k, v]) => [put(k), put(v)]);
+    else if (x instanceof Set) e.s = [...x].map(put);
+    else { e.o = {}; for (const [k, v] of Object.entries(x)) if (typeof v !== 'function' && v !== undefined) e.o[k] = put(v); }
+    return [i];
+  };
+  put(G); return { v: SAVE_V, o: out };
+}
+/* R must already have this mission set up (setupMission); its state is then replaced by the saved one */
+function unpackBattle(R, data) {
+  if (!data || data.v !== SAVE_V) throw new Error('save from another version');
+  const G = R.G, made = data.o.map((e, i) => (i === 0 ? G : e.a ? [] : e.m ? new Map() : e.s ? new Set() : {}));
+  const get = (x) => {
+    if (!Array.isArray(x)) return x;
+    const [k, id] = x; if (typeof k === 'number') return made[k];
+    const v = k === 'y' ? R.TYPES[id] : k === 't' ? R.T(...id.split(',').map(Number)) : Number(id);
+    if (v === undefined) throw new Error(`save needs ${id}, which is gone`); return v;
+  };
+  for (const k of Object.keys(G)) if (typeof G[k] !== 'function') delete G[k];
+  data.o.forEach((e, i) => {
+    const x = made[i];
+    if (e.a) for (const v of e.a) x.push(get(v)); else if (e.m) for (const [k, v] of e.m) x.set(get(k), get(v)); else if (e.s) for (const v of e.s) x.add(get(v));
+    else for (const [k, v] of Object.entries(e.o)) x[k] = get(v);
+  });
+}
+
+/* ============================================================
    CAMPAIGN RULES (no screens here, so tools/sim_campaign.mjs can play whole campaigns): five battles, the same 17 platoons.
    A platoon p = { ty, name, unit, who, n: vehicles, xp, kills, lost, medals, log }. The owner approved the mock-up on 21 Dec.
    ============================================================ */
@@ -11964,15 +12010,17 @@ const V = (u) => vis.get(u.id);
 const MEM_S = 0.62, MEM_GAP = 2.9;
 const YARD = { 1: [[0, 0]], 2: [[0, -1], [0, 1]], 3: [[1.5, 0], [-1.4, -1], [-1.4, 1]], 4: [[1.5, -1], [1.5, 1], [-1.5, -1], [-1.5, 1]] };      // closed up, for a yard between houses
 const FORM = { 1: [[0, 0]], 2: [[1.0, -2.1], [-1.0, 2.1]], 3: [[2.0, 0], [-1.3, -2.9], [-1.3, 2.9]], 4: [[2.3, -1.4], [0.9, 1.6], [-1.3, -3.5], [-2.4, 3.6]] };
+/* one vehicle of a platoon: number i of its hull and turret, not yet placed */
+function makeMem(u, i) {
+  const m = buildModel(u.ty.foot ? 'team' : u.ty.body, u.side, i), g = new THREE.Group(), k = u.ty.foot ? 0.95 : 1.3 * (u.ty.n === 1 ? 0.8 : u.ty.air ? 0.8 : MEM_S); g.rotation.order = 'YXZ'; g.scale.setScalar(k);
+  g.add(m.hull); for (const o of [m.turret, m.rotor, m.tail]) if (o) g.add(o);
+  return { i, g, hull: m.hull, turret: m.turret, rotor: m.rotor, tail: m.tail, ox: 0, oz: 0, yaw: 0, kick: 0, jx: (Math.random() - 0.5) * 0.7, jz: (Math.random() - 0.5) * 0.7 };
+}
 function makeVis(u) {
   const su = u.side === 'SU';
   const group = new THREE.Group(), body = new THREE.Group(), mem = [];
   group.add(body);
-  for (let i = 0; i < u.hp; i++) {
-    const m = buildModel(u.ty.foot ? 'team' : u.ty.body, u.side, i), g = new THREE.Group(), k = u.ty.foot ? 0.95 : 1.3 * (u.ty.n === 1 ? 0.8 : u.ty.air ? 0.8 : MEM_S); g.rotation.order = 'YXZ'; g.scale.setScalar(k);
-    g.add(m.hull); for (const o of [m.turret, m.rotor, m.tail]) if (o) g.add(o); body.add(g);
-    mem.push({ g, hull: m.hull, turret: m.turret, rotor: m.rotor, tail: m.tail, ox: 0, oz: 0, yaw: 0, kick: 0, jx: (Math.random() - 0.5) * 0.7, jz: (Math.random() - 0.5) * 0.7 });
-  }
+  for (let i = 0; i < u.hp; i++) { const m = makeMem(u, i); body.add(m.g); mem.push(m); }
   const berm = new THREE.Mesh(new THREE.BufferGeometry(), bermMat); berm.receiveShadow = true; berm.visible = false; berm.matrixAutoUpdate = false; scene.add(berm);
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 112;
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
@@ -12077,11 +12125,15 @@ function tickCrashes(dt) {
     burnOut(k.v, k.m, true);
   }
 }
-function burnOut(v, m, quiet) {
+/* where vehicles burned out, for the save (tools/save_page.js) */
+const fallen = [];
+function charMem(m) {
   m.hull.geometry = m.hull.userData.lod ? m.hull.userData.lod.hull : m.hull.geometry; if (m.turret && m.hull.userData.lod) m.turret.geometry = m.hull.userData.lod.turret;
   if (m.rotor) { m.rotor.material = UMW; m.tail.material = UMW; m.rotor.rotation.set(0.12, m.rotor.rotation.y, 0.1); m.rotor.userData.disc.visible = false; }
   m.hull.material = UMW; if (m.turret) { m.turret.material = UMW; m.turret.rotation.z = 0.12; m.turret.rotation.y += 0.5; m.turret.position.y -= 0.05; }
-  m.g.rotation.z += 0.05; m.g.rotation.x += 0.04;
+}
+function burnOut(v, m, quiet) {
+  charMem(m); m.g.rotation.z += 0.05; m.g.rotation.x += 0.04; fallen.push({ id: v.u.id, i: m.i, p: m.g.position.toArray(), q: m.g.rotation.toArray().slice(0, 3) });
   if (!quiet) tossTurret(v, m);
   const p = m.g.position, live = emitters.filter((e) => e.kind === 'wreck'); if (live.length > 9) live[0].until = 0;      // at most ten fires at once
   emitters.push({ kind: 'wreck', v, fire: NFX.burn({ x: p.x, y: p.y + 0.6, z: p.z }), until: U.uTime.value + 75 });
@@ -12492,8 +12544,8 @@ function command(c) {
   S.target = S.smokeAim = null;
   if (c === 'move') { S.mode = 'move'; S.reach = R.reach(u); S.aim = null; }
   else if (c === 'attack' || c === 'smoke') { S.mode = 'attack'; S.fire = c === 'smoke' ? 'smoke' : 'he'; S.aim = null; }
-  else if (c === 'dig') { if (R.digIn(u)) { S.undo = null; banner('Dug in'); refreshBadge(V(u)); dust(V(u)); select(null); return; } }
-  else if (c === 'rest') { if (R.rest(u)) { S.undo = null; banner('Rested', `Ammo ${u.ammo}/${u.ty.ammo}`); refreshBadge(V(u)); select(null); return; } }
+  else if (c === 'dig') { if (R.digIn(u)) { S.undo = null; banner('Dug in'); refreshBadge(V(u)); dust(V(u)); select(null); saveBattle(); return; } }
+  else if (c === 'rest') { if (R.rest(u)) { S.undo = null; banner('Rested', `Ammo ${u.ammo}/${u.ty.ammo}`); refreshBadge(V(u)); select(null); saveBattle(); return; } }
   refreshHighlights(); hud();
 }
 async function fireAt(u, t) { S.aim = null; S.target = null; S.undo = null; setHighlights([]); await doFire(u, t); select(null); afterAction(); }
@@ -12747,7 +12799,7 @@ function doUndo() {
   const u = s.u; if (u.fired) { S.undo = null; hud(); return; }
   Object.assign(u, s.snap);
   const v = V(u); trackUndo(v); v.x = s.x; v.z = s.z; v.yaw = s.yaw; v.fYaw = s.fYaw; v.halt = false; placeVis(v); refreshBadge(v);
-  S.undo = null; refreshFog(); select(u);
+  S.undo = null; refreshFog(); select(u); saveBattle();
 }
 
 /* ---- taps, and press-and-hold for the "what can it see" view ---- */
@@ -12864,7 +12916,7 @@ function hudStrike() {
   cBtn.attack.disabled = false; cBtn.attack.textContent = 'Strike'; cBtn.attack.classList.remove('on'); cBtn.attack.classList.add('go');
   cL3.innerHTML = o ? `<b>${t.ty.short}</b> · ${o.hi ? `kills ${span(o.lo, o.hi)} of ${t.hp}` : 'poor target'}<br>${o.flak > 0.02 ? `<span class="bad">${Math.round(o.flak * 100)}% chance ${[...new Set(o.flakBy.map((e) => e.ty.short))].join(', ')} drives it off</span>` : 'No anti-aircraft guns seen'}` : '';
 }
-function afterAction() { refreshHighlights(); hud(); if (G.over) finish(); }
+function afterAction() { refreshHighlights(); hud(); if (G.over) finish(); else saveBattle(); }
 
 /* ---- turns ---- */
 gEnd.addEventListener('click', () => { if (S.phase === 'player' && !S.busy) endPlayerTurn(); });
@@ -12889,7 +12941,7 @@ async function endPlayerTurn() {
   if (ev.some((e) => e.kind !== 'arrive' && e.kind !== 'smokeGone')) { await wait(900); await playEvents(ev); }
   await sideStart('US');
   if (G.over) return finish();
-  S.phase = 'player'; hud(); refreshHighlights();
+  S.phase = 'player'; hud(); refreshHighlights(); saveBattle();
   if (AUTO) { await wait(700); await runSide('US'); endPlayerTurn(); }
 }
 /* start of a side's turn: show automatic resupply and rallies, then broken units fall back on their own */
@@ -12956,16 +13008,18 @@ function modal(html) {
   const old = document.getElementById('gModal'); if (old) old.remove();
   return mk('div', 'gModal', `<div class="box">${html}</div>`);
 }
-function menu() {
+function menu(note) {      // note: one line at the top, e.g. why a save could not be opened
   S.phase = 'menu'; hud();
   let pickM = 1, pickD = 'normal';
   try { pickM = +(localStorage.getItem('af-m') || 1); pickD = localStorage.getItem('af-d') || 'normal'; } catch (e) {}
-  const campNow = campLoad();
+  const campNow = campLoad(), campSv = savedBattle('camp'), sv = savedBattle('single'), nameOf = (id) => MISSIONS.find((M) => M.id === id).title;
+  const resume = (kind, s, note) => s ? `<button class="mis on" data-resume="${kind}"><span>Turn ${s.turn}/${s.maxTurn}</span><b>Resume battle</b><small>${note}</small></button>` : '';
   const draw = () => {
-    const m = modal(`<h2>Autumn Forge · Hof Gap 1985</h2><button class="mis on camp"><span>${campNow ? `Battle ${campNow.at ? CAMPAIGN.BATTLES[campNow.at].n + ' of 5' : 'over'}` : 'New'}</span><b>Campaign</b><small>Five battles, one force. Losses and experience carry over.</small></button><p><b>Single missions</b></p>
+    const m = modal(`<h2>Autumn Forge · Hof Gap 1985</h2>${note ? `<p><b>${note}</b></p>` : ''}${resume('camp', campSv, campSv && `Campaign: ${nameOf(campSv.m)}`)}${resume('single', sv, sv && `${nameOf(sv.m)}. Starting another single mission replaces it.`)}<button class="mis ${campSv || sv ? '' : 'on '}camp"><span>${campNow ? `Battle ${campNow.at ? CAMPAIGN.BATTLES[campNow.at].n + ' of 5' : 'over'}` : 'New'}</span><b>Campaign</b><small>Five battles, one force. Losses and experience carry over.</small></button><p><b>Single missions</b></p>
       ${MISSIONS.map((M, i) => `${i && M.map === MISSIONS[i - 1].map ? '' : `<p class="mapName">${M.map ? M.where : 'Saale valley'}${M.size ? ` <small>${M.size} map</small>` : ''}</p>`}<button class="mis ${M.id === pickM ? 'on' : ''}" data-m="${M.id}"><span>${M.short}</span><b>${M.id}. ${M.title}</b><small>${M.brief}</small></button>`).join('')}
       <div class="seg">${['easy', 'normal', 'hard'].map((d) => `<button data-d="${d}" class="${d === pickD ? 'on' : ''}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}</div>
       <button class="go">Choose units</button><p class="credit">Map data: © OpenStreetMap contributors (ODbL), Overture Maps Foundation. Woods: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (CC BY 4.0). Heights: AWS Terrain Tiles, Copernicus EU-DEM, USGS SRTM.</p>`);
+    m.querySelectorAll('[data-resume]').forEach((b) => b.addEventListener('click', () => { m.remove(); resumeBattle(b.dataset.resume); }));
     m.querySelector('.camp').addEventListener('click', () => { m.remove(); campScreen(); });
     m.querySelectorAll('.mis[data-m]').forEach((b) => b.addEventListener('click', () => { pickM = +b.dataset.m; draw(); }));
     m.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { pickD = b.dataset.d; draw(); }));
@@ -12979,6 +13033,7 @@ function finish() {
   R.updateObjectives();
   const s = R.score();
   const why = G.over === 'Time' ? 'Out of time.' : G.over === 'US wiped out' ? 'Your force was destroyed.' : G.over === 'Soviet force destroyed' ? 'The Soviet force was destroyed.' : G.over === 'Soviet column gone' ? 'The column is gone.' : '', usGround = G.units.filter((u) => u.side === 'US' && !u.ty.air && !u.late).length;
+  dropSave(campRun ? 'camp' : 'single'); pageUrl(campRun ? { camp: 1, m: G.mission.id } : { m: G.mission.id, menu: 1 });
   if (campRun) { window.__result = { over: G.over, mission: G.mission.id, grade: s.grade }; campFinish(s); return; }
   window.__result = Object.assign({ over: G.over, turn: G.turn, mission: G.mission.id, diff: G.diff }, s);
   const line = G.mission.type === 'destroy' ? `${s.kills} of ${G.units.filter((u) => u.side === 'SU').length} destroyed, ${s.escaped} escaped.` : G.mission.type === 'breakout' ? `${s.out} of ${usGround} units got away.` : `You hold ${s.held} of ${G.objectives.length} objectives.`;
@@ -12994,20 +13049,20 @@ function finish() {
 }
 
 /* ---- start a mission ---- */
-function startGame(mId, diff, placing, force) {
-  const M = campRun ? CAMPAIGN.missionOf(campRun) : MISSIONS.find((x) => x.id === mId) || MISSIONS[0];
+function startGame(mId, diff, placing, force, saved) {      // saved: go on with that battle (tools/save_page.js)
+  let M = campRun ? CAMPAIGN.missionOf(campRun) : MISSIONS.find((x) => x.id === mId) || MISSIONS[0];
   clearGame(); gEnd.disabled = false; R = makeRules(HX, TERR); G = R.G;
-  setupMission(R, M, HX, diff, Math.random, force); if (campRun) CAMPAIGN.man(campRun, G); S.phase = placing && !AUTO ? 'place' : 'menu';
+  setupMission(R, M, HX, diff, Math.random, force); if (saved) { restoreRules(saved); M = G.mission; } else if (campRun) CAMPAIGN.man(campRun, G); S.phase = placing && !AUTO ? 'place' : 'menu';
   missionLook(M.id); clearScars(); mendFences();
   for (const u of G.units) makeVis(u);
   for (const v of vis.values()) { placeVis(v); refreshBadge(v); }
-  makeObjTags(); startEvents(); if (M.type === 'breakout') { const c = G.exitList.filter((h) => h.r === M.exitRow).sort((a, b) => Math.abs(a.c + 6) - Math.abs(b.c + 6))[0]; const t = objTagOf({ name: 'Way out', hexes: [c], owner: null }); t.key = null; t.pin = true; t.el.textContent = 'Way out'; t.el.style.setProperty('background', '#8fe0a0', 'important'); t.el.style.setProperty('color', '#12240f', 'important'); objTags.push(t); } S.way = null; tourRun = 0;
+  makeObjTags(); startEvents(); if (M.type === 'breakout') { const c = G.exitList.filter((h) => h.r === M.exitRow).sort((a, b) => Math.abs(a.c + 6) - Math.abs(b.c + 6))[0]; const t = objTagOf({ name: 'Way out', hexes: [c], owner: null }); t.key = null; t.pin = true; t.el.textContent = 'Way out'; t.el.style.setProperty('background', '#8fe0a0', 'important'); t.el.style.setProperty('color', '#12240f', 'important'); objTags.push(t); } S.way = null; tourRun = 0; if (saved) restoreScene(saved);
   refreshFog(); refreshHighlights();
   const focus = M.type === 'breakout' ? spotOf(M.start[0] + 4, M.start[1]) : M.type === 'capture' ? spotOf(8, -2) : M.type === 'destroy' ? spotOf(-2, 0) : spotOf(2, 0);
-  flyTo({ tx: focus.x, tz: focus.z + 20, dist: 150, yaw: 1.75, pitchOff: 0 }, 1.2);
+  flyTo({ tx: focus.x, tz: focus.z + 20, dist: 150, yaw: 1.75, pitchOff: 0, ...(saved ? saved.cam : {}) }, saved ? 0.01 : 1.2);
   Object.assign(window.__lt.game, { R, G });
   const go = () => {
-    S.phase = 'player'; banner('Turn 1'); hud(); refreshHighlights();
+    S.phase = 'player'; banner(`Turn ${G.turn}`); hud(); refreshHighlights(); pageUrl({ m: G.mission.id, menu: 1 }); if (!saved) saveBattle();
     if (AUTO) { (async () => { await wait(600); await runSide('US'); endPlayerTurn(); })(); }
   };
   if (S.phase !== 'place') { go(); return; }
@@ -13044,9 +13099,10 @@ function spotTag(kind, key, text, hexes, bg) {
 function dropTags(f) { for (let i = spotTags.length - 1; i >= 0; i--) if (f(spotTags[i])) { spotTags[i].el.remove(); const j = objTags.indexOf(spotTags[i]); if (j >= 0) objTags.splice(j, 1); spotTags.splice(i, 1); } }
 function startEvents() {                       // called by startGame, after makeObjTags
   spotTags.length = 0; skyLook = null; skyRun++; S.barr = null;
-  for (const t of G.tasks) spotTag('task', t.id, t.name, t.hexes, '#ffe08a');
+  for (const t of G.tasks) if (t.state === 'open') spotTag('task', t.id, t.name, t.hexes, '#ffe08a');
   if (G.sky !== 'clear') skyTo(G.sky, 0);
 }
+const barrTag = (b) => spotTag('barr', 0, b.by === 'US' ? 'Our artillery' : 'Incoming', [{ r: b.r + 2, c: b.c }], b.by === 'US' ? '#9fcbff' : '#ff9a8c');
 const eventHexes = () => [                     // drawn by refreshHighlights
   ...(G && G.mission && G.mission.type === 'breakout' ? G.exitList.filter((h) => h.r <= G.mission.exitRow).map((h) => ({ r: h.r, c: h.c, col: [0.25, 0.85, 0.4, 0.2], flat: 1 })) : []),      // the way out
   ...(G.tasks || []).filter((t) => t.state === 'open').flatMap((t) => t.hexes.map((h) => ({ r: h.r, c: h.c, col: [1, 0.85, 0.35, 0.9], ring: true }))),
@@ -13100,7 +13156,7 @@ async function playEvents(ev) {
     else if (e.kind === 'turns') { banner('More time', `The battle now runs to turn ${G.maxTurn}`, 3000); hud(); await slow(2000); }
     else if (e.kind === 'place') { const h = e.o.hexes, m = h[h.length >> 1], p = spotOf(m.r, m.c); newObjTag(e.o); refreshHighlights(); hud(); glideTo(p.x, p.z); banner('New objective', e.o.name, 3200); await slow(2600); }
     else if (e.kind === 'warn') {
-      const us = e.b.by === 'US', p = spotOf(e.b.r, e.b.c); spotTag('barr', 0, us ? 'Our artillery' : 'Incoming', [{ r: e.b.r + 2, c: e.b.c }], us ? '#9fcbff' : '#ff9a8c'); refreshHighlights();
+      const us = e.b.by === 'US', p = spotOf(e.b.r, e.b.c); barrTag(e.b); refreshHighlights();
       if (us || R.alive('US').some((u) => HX.hexDistance(u, e.b) <= 6)) glideTo(p.x, p.z); banner(us ? 'Fire mission' : 'Incoming artillery', us ? 'Our guns hit the blue area when you end the turn' : 'Shells hit the red area when you end the turn. Move out.', 4600); await slow(3200);
     } else if (e.kind === 'reinforce') {
       for (const u of e.units) { let v = vis.get(u.id); if (!v) { makeVis(u); v = V(u); } const p = spotOf(u.r, u.c); v.x = p.x; v.z = p.z; placeVis(v); refreshBadge(v); }
@@ -13192,7 +13248,7 @@ function forceScreen(mId, diff) {
 const zoneMesh = new THREE.Mesh(new THREE.BufferGeometry(), hlMat); zoneMesh.frustumCulled = false; zoneMesh.renderOrder = 6; zoneMesh.visible = false; scene.add(zoneMesh);
 let placing = null;
 function clearGame() {                       // take the last battle off the map
-  for (const v of vis.values()) { scene.remove(v.group); scene.remove(v.berm); } vis.clear(); for (const t of objTags) t.el.remove(); objTags = []; everSeen.clear();
+  for (const v of vis.values()) { scene.remove(v.group); scene.remove(v.berm); } vis.clear(); for (const t of objTags) t.el.remove(); objTags = []; everSeen.clear(); fallen.length = 0;
   Object.assign(S, { sel: null, target: null, aim: null, undo: null, look: null, air: false, airAim: null, reach: null, busy: false }); G = null; placing = null; zoneMesh.visible = false; setHighlights([]);
 }
 function drawZone() {                        // one bright line around your own area, nothing over the ground inside it
@@ -13295,7 +13351,7 @@ function campScreen(view = 'map', arg = null, keep = false) {
   let C = campLoad(); if (!C) { C = CAMPAIGN.fresh(); campSave(C); }
   const { BATTLES: B, RANK, NEED, EFFECT, TY, level, full, fixCost } = CAMPAIGN, titleOf = (id) => MISSIONS.find((m) => m.id === B[id].m).title;
   S.phase = 'menu'; hud(); const old = document.getElementById('gCamp'), y0 = keep && old ? old.scrollTop : 0; if (old) old.remove();
-  const pick = (a, k) => a[Math.abs(k * 7 + C.done.length * 3) % a.length], armed = C.p.filter((p) => p.n), cur = C.at && B[C.at];
+  const pick = (a, k) => a[Math.abs(k * 7 + C.done.length * 3) % a.length], armed = C.p.filter((p) => p.n), cur = C.at && B[C.at], sv = savedBattle('camp');
   const dots = (p) => `<span class="dots" aria-label="${p.n} of ${full(p)} left">${Array.from({ length: full(p) }, (_, i) => `<i class="${i < p.n ? '' : 'x'}"></i>`).join('')}</span>`, img = (p) => `<img src="./assets/units/${p.ty}.webp" alt="">`;
   const top = (a, b) => `<header class="top"><div><div class="n">${a}</div><small>${b}</small></div><div class="pts"><div class="n">${C.pts}</div><small>supply points</small></div></header>`;
   const hero = (id, a, b, st = '') => `<div class="hero" style="background-image:url(./assets/campaign/${B[id].bg}.jpg)">${st ? `<span class="st">${st}</span>` : ''}<div><h1>${a}</h1><p>${b}</p></div></div>`;
@@ -13307,16 +13363,16 @@ function campScreen(view = 'map', arg = null, keep = false) {
       return top('Autumn Forge campaign', cur ? `Battle ${cur.n} of 5 · ${cur.when}` : 'Campaign over') + `<div class="map"><img src="./assets/campaign/map.jpg" alt="Map of the border country around Hof"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${path.length > 1 ? `<polyline points="${path.map((m) => m.x + ',' + m.y).join(' ')}" fill="none" stroke="#1f5f99" stroke-width="4" vector-effect="non-scaling-stroke"/>` : ''}${may.map((i) => `<line x1="${cur.x}" y1="${cur.y}" x2="${B[i].x}" y2="${B[i].y}" stroke="#1f5f99" stroke-width="3" stroke-dasharray="6 6" vector-effect="non-scaling-stroke"/>`).join('')}</svg>
         <span class="side" style="left:32%;top:4%;color:#a62820">East Germany</span><span class="side" style="left:4%;top:29%;color:#1f5f99">West Germany</span>${[['Hof', 68, 63.5], ['Berg', 21, 36], ['Selbitz', 15, 66], ['Hirschberg', 44, 12], ['Töpen', 72, 24], ['Naila', 7, 58], ['Pirk', 66, 77], ['Oberkotzau', 60, 90], ['Mödlareuth', 82, 14]].map((t) => `<span class="town" style="left:${t[1]}%;top:${t[2]}%">${t[0]}</span>`).join('')}
         ${Object.entries(B).filter(([i]) => i in D || i === C.at || may.includes(i)).map(([i, m]) => `<button class="pin ${i === C.at ? 'now' : i in D ? (D[i] ? 'win' : 'lose') : 'may'}" ${i === C.at ? 'data-v="brief"' : 'tabindex="-1"'} style="left:${m.x}%;top:${m.y}%" aria-label="${titleOf(i)}"><i>${m.n}</i></button>`).join('')}</div>
-        <div class="pad next grow">${cur ? `<h1>${titleOf(C.at)}</h1><p>${cur.b}</p>${C.done.length ? '' : `<div class="seg" role="group" aria-label="Difficulty">${['easy', 'normal', 'hard'].map((d) => `<button data-diff="${d}" class="${d === C.diff ? 'on' : ''}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}</div>`}`
+        <div class="pad next grow">${cur ? `<h1>${titleOf(C.at)}</h1><p>${cur.b}</p>${C.done.length || sv ? '' : `<div class="seg" role="group" aria-label="Difficulty">${['easy', 'normal', 'hard'].map((d) => `<button data-diff="${d}" class="${d === C.diff ? 'on' : ''}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}</div>`}`
           : `<h1>${wins} of 5 battles won</h1><p>${C.done[C.done.length - 1][1] ? 'The border is restored.' : 'They kept their bridgehead.'} ${armed.length} of ${C.p.length} platoons survived, ${C.p.filter((p) => p.n && level(p.xp) > 1).length} veteran or better.</p>`}</div>
-        <div class="foot"><div class="two"><button class="alt" data-v="list">Your platoons</button>${cur ? '<button class="go" data-v="brief">Briefing</button>' : '<button class="go" data-x="new">New campaign</button>'}</div><div class="${C.done.length && cur ? 'two' : ''}"><button class="txt" data-x="menu">Main menu</button>${C.done.length && cur ? '<button class="txt" data-v="over">Start over</button>' : ''}</div></div><p class="cr pad">Map: © OpenStreetMap contributors (ODbL), Overture Maps Foundation, AWS Terrain Tiles.</p>`;
+        <div class="foot"><div class="two"><button class="alt" data-v="list">Your platoons</button>${sv ? `<button class="go" data-x="resume">Resume battle<br><small>Turn ${sv.turn}/${sv.maxTurn}</small></button>` : cur ? '<button class="go" data-v="brief">Briefing</button>' : '<button class="go" data-x="new">New campaign</button>'}</div><div class="${C.done.length && cur ? 'two' : ''}"><button class="txt" data-x="menu">Main menu</button>${C.done.length && cur ? '<button class="txt" data-v="over">Start over</button>' : ''}</div></div><p class="cr pad">Map: © OpenStreetMap contributors (ODbL), Overture Maps Foundation, AWS Terrain Tiles.</p>`;
     },
     over: () => top('Start over', `Battle ${cur.n} of 5`) + `<div class="pad next grow"><h1>Erase this campaign?</h1><p>You lose all platoons, experience and medals.</p></div><div class="foot"><button class="go" data-v="map">Keep playing</button><button class="alt" data-x="new">Erase and start over</button></div>`,
     brief() {
       const M = CAMPAIGN.missionOf(C), str = CAMPAIGN.strength(C), w = cur.win && cur.win !== cur.lose, s = CAMPAIGN.SUPPLY, hist = M.history ? M.history.replace(/https?:\/\/\S+/g, '').replace(/Source:\s*$/, '').replace(/\s*Verified place names:[^.]*\./, '').trim() : '';
       return hero(C.at, M.title, `${KIND[M.type]} · ${cur.when}`) + `<div class="pad next grow"><p>${cur.b}</p><p><b>Intel:</b> ${M.intel}</p><div class="fork"><div><b style="color:#2c6e38">If you win</b><span>Half your lost vehicles are repaired.${cur.win ? ` +${s.win} supply.` : ''}${w ? ` Next: <b>${titleOf(cur.win)}</b>.` : ''}</span></div><div><b style="color:#a62820">If you lose</b><span>No lost vehicles are repaired.${cur.win ? ` +${s.lose} supply.` : ''}${w ? ` Next: <b>${titleOf(cur.lose)}</b>.` : ''}</span></div></div>
         <p class="dim">Your force: ${armed.length} platoons, ${armed.reduce((a, p) => a + p.n, 0)} vehicles, HQ, two truck sections.${str < 0.8 ? ' The Soviet force is smaller to match your losses.' : ''}</p></div>
-        <div class="foot"><button class="go" data-x="fight" ${armed.length ? '' : 'disabled'}>Place your units ▸</button><button class="txt" data-v="map">Map</button></div>`;
+        <div class="foot">${sv ? `<button class="go" data-x="resume">Resume battle, turn ${sv.turn}/${sv.maxTurn}</button><button class="alt" data-x="fight">Restart this battle</button>` : `<button class="go" data-x="fight" ${armed.length ? '' : 'disabled'}>Place your units ▸</button>`}<button class="txt" data-v="map">Map</button></div>`;
     },
     result() {
       const L = C.last, show = C.p.filter((p) => p.r && (p.r.dead || p.r.up || p.r.md)).sort((a, b) => !!b.r.md - !!a.r.md || b.r.dead - a.r.dead || b.r.k - a.r.k);
@@ -13327,7 +13383,7 @@ function campScreen(view = 'map', arg = null, keep = false) {
     },
     yard() {
       const need = C.p.filter((p) => p.n < full(p)), ok = C.p.length - need.length;
-      return top('Repair yard', C.last ? `After ${titleOf(C.last.id)}` : '') + `<img src="./assets/campaign/yard.jpg" alt="" style="display:block;width:100%;height:auto;aspect-ratio:780/345"><div class="pad"><p>New crews lower a platoon’s experience. Unspent points carry over.</p></div><div class="grow">${need.map((p) => { const i = C.p.indexOf(p), c = fixCost(p); return `<div class="pl ${p.n ? '' : 'gone'}"><button data-one="${i}" style="display:contents">${img(p)}<span><b>${p.name}</b><small>${p.n ? `${TY[p.ty].label} · ${RANK[level(p.xp)]}` : 'Destroyed. Rebuilds as green'}</small>${dots(p)}</span></button><button class="fix" data-fix="${i}" ${C.pts < c ? 'disabled' : ''}>${p.n ? 'Add 1' : 'Rebuild'}<br><small>${c} points</small></button></div>`; }).join('') || '<p class="pad"><b>All platoons at full strength.</b></p>'}${ok && need.length ? `<p class="pad dim">${ok} other${ok > 1 ? 's' : ''} at full strength.</p>` : ''}</div><div class="foot"><button class="go" data-v="map">Back to the map</button></div>`;
+      return top('Repair yard', C.last ? `After ${titleOf(C.last.id)}` : '') + `<img src="./assets/campaign/yard.jpg" alt="" style="display:block;width:100%;height:auto;aspect-ratio:780/345"><div class="pad"><p>New crews lower a platoon’s experience. Unspent points carry over.</p>${sv ? '<p><b>Closed during a battle.</b></p>' : ''}</div><div class="grow">${need.map((p) => { const i = C.p.indexOf(p), c = fixCost(p); return `<div class="pl ${p.n ? '' : 'gone'}"><button data-one="${i}" style="display:contents">${img(p)}<span><b>${p.name}</b><small>${p.n ? `${TY[p.ty].label} · ${RANK[level(p.xp)]}` : 'Destroyed. Rebuilds as green'}</small>${dots(p)}</span></button><button class="fix" data-fix="${i}" ${C.pts < c || sv ? 'disabled' : ''}>${p.n ? 'Add 1' : 'Rebuild'}<br><small>${c} points</small></button></div>`; }).join('') || '<p class="pad"><b>All platoons at full strength.</b></p>'}${ok && need.length ? `<p class="pad dim">${ok} other${ok > 1 ? 's' : ''} at full strength.</p>` : ''}</div><div class="foot"><button class="go" data-v="map">Back to the map</button></div>`;
     },
     list: () => top('Your platoons', `${armed.length} of ${C.p.length} in action`) + `<div class="grow">${C.p.map((p) => row(p, NEON_CAMP_ART.rankBadge(level(p.xp)), `${TY[p.ty].label} · ${RANK[level(p.xp)]}`)).join('')}</div><div class="foot"><div class="two"><button class="alt" data-v="yard">Repair yard</button><button class="go" data-v="map">Back to the map</button></div></div>`,
     one() {
@@ -13349,7 +13405,8 @@ function campScreen(view = 'map', arg = null, keep = false) {
     else if (d.one !== undefined) campScreen('one', { i: +d.one, from: view });
     else if (d.v) campScreen(d.v);
     else if (d.diff) { C.diff = d.diff; campSave(C); campScreen('map', null, true); }
-    else if (d.x === 'new') { campSave(CAMPAIGN.fresh(C.diff)); campScreen('map'); }
+    else if (d.x === 'new') { dropSave('camp'); campSave(CAMPAIGN.fresh(C.diff)); campScreen('map'); }
+    else if (d.x === 'resume') { close(); resumeBattle('camp'); }
     else if (d.x === 'menu') { close(); clearGame(); menu(); }
     else if (d.x === 'fight') { const m = B[C.at].m; if ((MAP_OF[m] || 'saale') !== MAP_ID) { location.href = location.pathname + `?m=${m}&camp=fight`; return; } close(); campFight(); }
   });
@@ -13366,10 +13423,61 @@ function campFinish(score) {                 // called by finish(): the battle's
 }
 
 /* ============================================================
+   AUTOSAVE AND RESUME (the owner, 22 Dec: "Autosave + Resume"). The battle is saved when it starts, after each of your moves,
+   attacks and orders, and at the start of each of your turns. One place for a single mission, one for the campaign battle.
+   Rules state: tools/save_battle.js. This file adds what only the picture knows: wrecks, craters, broken fences, the camera.
+   A refresh in the middle of a drive, a fight or the Soviet turn goes back to the last save. There is no Undo right after Resume.
+   ============================================================ */
+const SAVE_KEY = { single: 'af-battle', camp: 'af-battle-camp' }, LAST_M = 'af-battle-m';      // LAST_M: mission of the newest save, so its map loads with the page (build_bridge_page_world.js, visual/boot.js)
+const saving = !AUTO || params.has('save'); let saveWarned = false;
+const r2 = (x) => Math.round(x * 100) / 100;
+function saveBattle() {
+  if (!saving || !G || G.over || S.phase !== 'player') return;
+  const sv = { m: G.mission.id, diff: G.diff, turn: G.turn, maxTurn: G.maxTurn, camp: campRun ? { at: campRun.at, n: campRun.done.length } : null, game: packBattle(R),
+    fallen: fallen.map((f) => ({ ...f, p: f.p.map(r2), q: f.q.map(r2) })), seen: [...everSeen], holes: FXS.holes.slice(-CRT.quads), fence: [...BREACH], cam: { tx: r2(cam.tx), tz: r2(cam.tz), dist: r2(cam.dist), yaw: r2(cam.yaw), pitchOff: r2(cam.pitchOff) } };
+  try { localStorage.setItem(SAVE_KEY[campRun ? 'camp' : 'single'], JSON.stringify(sv)); localStorage.setItem(LAST_M, sv.m); }
+  catch (e) { if (!saveWarned) { saveWarned = true; banner('Not saved', 'Storage is full or blocked. A refresh ends this battle.', 4000); } }
+}
+function savedBattle(kind) {                  // -> the save, or null when there is none that can be played
+  let sv = null; try { sv = JSON.parse(localStorage.getItem(SAVE_KEY[kind])); } catch (e) {}
+  if (!sv || !sv.game || sv.game.v !== SAVE_V || !MISSIONS.some((m) => m.id === sv.m)) return null;
+  if (kind === 'camp') { const C = campLoad(); if (!C || !sv.camp || C.at !== sv.camp.at || C.done.length !== sv.camp.n) return null; }
+  return sv;
+}
+function dropSave(kind) {
+  try { const other = savedBattle(kind === 'camp' ? 'single' : 'camp'); localStorage.removeItem(SAVE_KEY[kind]); if (other) localStorage.setItem(LAST_M, other.m); else localStorage.removeItem(LAST_M); } catch (e) {}
+}
+function pageUrl(set) {                       // what a refresh opens: same map, without the steps that led here
+  if (AUTO) return; const q = new URLSearchParams(location.search);
+  for (const k of ['m', 'd', 'pick', 'place', 'camp', 'resume', 'menu']) q.delete(k); for (const [k, v] of Object.entries(set)) q.set(k, v);
+  try { history.replaceState(null, '', location.pathname + '?' + q); } catch (e) {}
+}
+function resumeBattle(kind) {
+  const sv = savedBattle(kind); if (!sv) { menu(); return; }
+  if ((MAP_OF[sv.m] || 'saale') !== MAP_ID) { location.href = location.pathname + `?m=${sv.m}&resume=${kind}`; return; }
+  try { campRun = kind === 'camp' ? campLoad() : null; startGame(sv.m, sv.diff, false, null, sv); }
+  catch (e) { console.warn('resume', e); campRun = null; dropSave(kind); clearGame(); menu('Your saved battle no longer works with this version of the game.'); }
+}
+function restoreRules(sv) { unpackBattle(R, sv.game); for (const id of sv.seen) everSeen.add(id); }      // called by startGame before anything is drawn
+function restoreScene(sv) {                   // called by startGame once the units are on the map
+  for (const v of vis.values()) if (!v.u.alive) { v.wreck = true; v.sp.visible = false; }
+  for (const f of sv.fallen) {
+    const u = G.units.find((x) => x.id === f.id); if (!u) continue;
+    const m = makeMem(u, f.i); m.g.position.fromArray(f.p); m.g.rotation.set(f.q[0], f.q[1], f.q[2], 'YXZ'); scene.add(m.g); fallen.push(f); charMem(m); wrecks.push({ m, t: 0 });
+  }
+  for (const h of sv.holes) crater(...h);
+  for (const k of sv.fence) breachFence(...k.split(',').map(Number));
+  if (G.sky !== (G.mission.sky || 'clear')) skyTo(G.sky, 0);
+  for (const b of G.barrages) barrTag(b);
+  if (G.mission.type === 'breakout') { const mine = R.alive('US').filter((u) => !u.ty.air), w = mine.length && R.wayOut(mine.find((u) => u.ty.hq) || mine[0]); S.way = w && w.path; }
+  refreshSmokeVis();
+}
+
+/* ============================================================
    BATTLE MOMENTS: slow motion on a kill, camera shake and flash, blown-off Soviet turrets,
    and scars that stay on the land for the whole mission (track marks, craters, scorch).
    ============================================================ */
-const FXS = { cine: false, ts: 1, slowUntil: 0, shake: 0, flash: 0, dof: 0, dofGoal: 0, tosses: [] };
+const FXS = { cine: false, ts: 1, slowUntil: 0, shake: 0, flash: 0, dof: 0, dofGoal: 0, tosses: [], holes: [] };
 const scarMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, uniforms: U,
   vertexShader: `attribute vec4 aD; varying vec4 vD; varying vec2 vUv; varying vec3 vWPos; void main(){ vD = aD; vUv = uv; vWPos = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `${GLSL_FOG}
@@ -13395,9 +13503,9 @@ function scarPool(quads, verts, faces) {
 }
 const TRK = scarPool(7000, 4, [0, 1, 2, 1, 3, 2]);
 const CG = 8, CRT = scarPool(60, CG * CG, (() => { const f = []; for (let j = 0; j < CG - 1; j++) for (let i = 0; i < CG - 1; i++) { const a = j * CG + i; f.push(a, a + CG, a + 1, a + 1, a + CG, a + CG + 1); } return f; })());
-function clearScars() { for (const p of [TRK, CRT]) { p.D.array.fill(0); p.P.array.fill(0); p.n = 0; p.D.needsUpdate = p.P.needsUpdate = true; } FXS.tosses.length = 0; FXS.ts = 1; FXS.slowUntil = 0; FXS.dofGoal = 0; }
+function clearScars() { for (const p of [TRK, CRT]) { p.D.array.fill(0); p.P.array.fill(0); p.n = 0; p.D.needsUpdate = p.P.needsUpdate = true; } FXS.tosses.length = FXS.holes.length = 0; FXS.ts = 1; FXS.slowUntil = 0; FXS.dofGoal = 0; }
 function crater(x, z, R, kind) {
-  const q = CRT.n++ % CRT.quads, s = Math.random();
+  const q = CRT.n++ % CRT.quads, s = Math.random(); FXS.holes.push([Math.round(x * 10) / 10, Math.round(z * 10) / 10, R, kind]); if (FXS.holes.length > CRT.quads) FXS.holes.shift();
   for (let j = 0; j < CG; j++) for (let i = 0; i < CG; i++) { const u = i / (CG - 1), v = j / (CG - 1), k = q * CRT.verts + j * CG + i, px = x + (u - 0.5) * 2 * R, pz = z + (v - 0.5) * 2 * R;
     CRT.P.setXYZ(k, px, height(px, pz) + 0.07, pz); CRT.T.setXY(k, u, v); CRT.D.setXYZW(k, kind, 1, s, 0); }
   CRT.touch(q);
@@ -13528,10 +13636,12 @@ window.__lt.props = propsVis;
 window.__lt.missionLook = missionLook; window.__lt.fxs = FXS;
 window.__lt.setGrid(false);
 window.__lt.camera = camera; window.__lt.hl = hlMesh;
-window.__lt.snd = SND; window.__lt.stage = { setPR: (v) => { pr = v; resize(); }, setLook: (n) => Object.assign(cur, JSON.parse(JSON.stringify(LOOKS[n]))), NFX, camOnShooter, camOnTarget, placeVis, aimTurret, makeWreck }; window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud, playerMove, makeVis, forceScreen, placeTap, doStrike, doFire, drive };
+window.__lt.snd = SND; window.__lt.stage = { setPR: (v) => { pr = v; resize(); }, setLook: (n) => Object.assign(cur, JSON.parse(JSON.stringify(LOOKS[n]))), NFX, camOnShooter, camOnTarget, placeVis, aimTurret, makeWreck }; window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud, playerMove, makeVis, forceScreen, placeTap, doStrike, doFire, drive, saveBattle, savedBattle, resumeBattle, everSeen, fallen };
 hud();
 await BOOT.step(0.68);
 if (params.has('camp')) { if (params.get('camp') === 'fight') campFight(); else campScreen(); }
+else if (params.has('resume')) resumeBattle(params.get('resume') === 'camp' ? 'camp' : 'single');
+else if (params.has('menu')) menu();
 else if (params.has('m') || AUTO) { const m = +(params.get('m') || 1), d = params.get('d') || 'normal'; if (params.has('pick') && !AUTO) forceScreen(m, d); else startGame(m, d, params.has('place')); }
 else menu();
 

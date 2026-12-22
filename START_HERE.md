@@ -200,7 +200,7 @@ Measured (software browser): about 720,000 triangles and 82 draw calls per frame
 - Cost of the first richer look against the version before it: 2-65% more triangles depending on the view (worst: low views near the ground), about 5-20% more draw calls. The page still lowers tree detail and sharpness by itself when a phone falls under about 53 fps.
 
 ## Campaign stage (22 Dec)
-- Five battles over three days, built from the 7 missions (order and texts: BATTLES in tools/campaign_rules.js). 17 platoons carry over with losses, experience, leaders and medals; HQ, trucks and A-10s always come. Saved in localStorage `af-campaign`. Leaving mid-battle restarts that battle from its briefing.
+- Five battles over three days, built from the 7 missions (order and texts: BATTLES in tools/campaign_rules.js). 17 platoons carry over with losses, experience, leaders and medals; HQ, trucks and A-10s always come. Saved in localStorage `af-campaign`. A battle in progress is saved too: "Autosave and Resume" below.
 - Files: tools/campaign_rules.js (rules, no screen code), tools/campaign_screens.js (map, briefing, result, repair yard, platoons), neon/campaign_art.js and neon/campaign_text.js (badges, medals, leaders, radio lines), assets/campaign/ (pictures).
 - Rules: 1 experience per battle and 1 per vehicle knocked out; ranks at 5, 14, 28 (+4% to hit each; veterans shake less, elite recover faster). A new vehicle dilutes experience. Win: half the lost vehicles come back; loss: none. 45 supply either way. The Soviet force is sized to what you have left, so a bad start does not snowball.
 - Unit names: tools/order_of_battle.js, sources in its header. The units and garrisons are real; who fought whom is invented.
@@ -242,6 +242,14 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - The lit button confirms: Move turns into Go, Attack into Fire, Smoke into Fire, the A-10 into Strike. A second tap on the map still works.
 - Wording rule for new text: name the thing, give the number, stop. No instructions for what the screen already shows, no jokes, no drama, one word for one thing (objective, kill, capture, rifle platoon, HQ).
 - Hex colors are explained once, in How to play.
+
+## Autosave and Resume (22 Dec)
+- The owner picked "Autosave + Resume" (no save slots, no save code yet). The battle is saved in the browser when it starts, after each of your moves, attacks and orders, and at the start of each of your turns. The menu and the campaign map show "Resume battle". A refresh during a drive, a fight or the Soviet turn goes back to the last save.
+- tools/save_battle.js: the whole of G to plain data and back. It walks everything reachable from G, so new rules fields are saved by themselves, but they must be plain data, Map, Set or a pointer to a unit type or a hex; functions are not saved (setupMission makes them). State kept outside G is lost: put new battle state on G. Raise SAVE_V if old saves can no longer be played.
+- tools/save_page.js: when to save, the two places (`af-battle` single mission, `af-battle-camp` campaign), and what only the picture knows (wrecks, craters, fences, camera). `af-battle-m` = mission of the newest save, so its map loads first. 12 to 56 KB, 1 to 2 ms.
+- Check after every rules change: `node tools/save_battle.test.mjs [mission]` saves in the middle of a turn, loads, plays both games to the end with the same dice and compares them.
+- Not saved: Undo, track marks, burning fires on wrecks. While a campaign battle is saved the repair yard is closed. Safari can clear a site's storage after about a week without a visit.
+- `?auto=1` does not save unless `&save=1`.
 
 ## AAA look (22 Dec)
 - tools/visual/aaa.py runs after rich.py, same rep(old, new) rules (stops with NOT FOUND). It holds the light (sun, exposure, AgX film response), vehicle paint, water, hills beyond the map, bridge, wrecks, and section 12 = the pass after an outside critique.

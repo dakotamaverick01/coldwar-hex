@@ -2,7 +2,8 @@
    The bar slides in CSS, so it keeps moving while the page is busy. tools/visual/boot.py fills in the file sizes. */
 window.BOOT = (() => {
   const MAPS = /*MAPS*/{}, SIZES = /*SIZES*/{}, NET = 0.6;      // the downloads own the first 60% of the bar
-  const q = new URLSearchParams(location.search), map = q.get('map') || MAPS[q.get('m')] || 'saale';
+  const q = new URLSearchParams(location.search), last = (() => { try { return localStorage.getItem('af-battle-m'); } catch (e) { return null; } })();      // the battle you left: its map loads with the page
+  const map = q.get('map') || MAPS[q.get('m') || last] || 'saale';
   const names = Object.keys(SIZES).map((n) => n.replace('@', map)).filter((n) => !/\.js$/.test(n)), size = (n) => SIZES[n] || SIZES[n.replace(map, '@')];
   const got = {}, kept = new Map(), plain = window.fetch.bind(window), total = Object.values(SIZES).reduce((a, s) => a + s[1], 0);
   let shown = 0, on = true;
