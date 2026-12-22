@@ -354,8 +354,8 @@ function patch(mat, opt = {}) {
           float wear = has * painted * (1.0 - smoothstep(wd - fe, wd + fe, ed)) * clamp(0.022 / (fe + 0.012), 0.0, 1.0) * (0.35 + 0.65 * smoothstep(0.35, 0.65, n2 + grit * 0.7));
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.7 + vec3(0.040, 0.038, 0.032), wear * 0.75);
           float cav = 1.0 - smoothstep(0.35, 0.85, ao); diffuseColor.rgb *= mix(1.0, 0.45, cav * 0.8);      // old oil and shade in the corners
-          vec3 soil = mix(vec3(0.190, 0.150, 0.105), vec3(0.090, 0.064, 0.044), uRainy) * (0.55 + 0.9 * g1.a);
-          float dust = low * (1.0 - smoothstep(0.10, 0.72, vOP.y + (n1 - 0.5) * 0.35 + grit * 0.4)) * mix(0.42, 0.85, painted) + has * smoothstep(0.55, 0.95, up) * (0.07 + 0.18 * smoothstep(0.35, 0.7, n1 + grit * 0.6)) * (1.0 - 0.6 * uRainy) + 0.10 * has * cav;
+          vec3 soil = mix(vec3(0.150, 0.122, 0.086), vec3(0.090, 0.064, 0.044), uRainy) * (0.55 + 0.9 * g1.a);
+          float dust = low * (1.0 - smoothstep(0.10, 0.72, vOP.y + (n1 - 0.5) * 0.35 + grit * 0.4)) * mix(0.24, 0.62, painted) + has * smoothstep(0.55, 0.95, up) * (0.07 + 0.18 * smoothstep(0.35, 0.7, n1 + grit * 0.6)) * (1.0 - 0.6 * uRainy) + 0.10 * has * cav;
           diffuseColor.rgb = mix(diffuseColor.rgb, soil, clamp(dust, 0.0, 0.88));
           diffuseColor.rgb *= mix(0.40, 1.0, ao); uRg = clamp(dust, 0.0, 1.0) * 0.28 + 0.16 * grit - wear * 0.12 - 0.22 * uRainy * (1.0 - dust);
           if (has < 0.5) diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.92)) * 1.10; }`)
@@ -415,6 +415,7 @@ sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 400 });
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.04;
+const shTick = { n: 9, x: 1e9, z: 0, h: 0 };
 scene.add(sun, sun.target);
 
 /* ============================================================
@@ -1776,7 +1777,7 @@ function chunked(geo, spots, palette, scaleRange, kind) {
   return out;
 }
 const spruces = chunked(spruceFar, treeSpots.spruce, [[0.58, 0.70, 0.86], [0.50, 0.62, 0.80], [0.64, 0.72, 0.80], [0.45, 0.57, 0.76], [0.56, 0.70, 0.92], [0.70, 0.74, 0.74]].map((c) => new THREE.Color().setRGB(...c)), [1.25, 2.7], 'spruce');
-const broads = chunked(broadFar, treeSpots.broad, [[1.42, 0.92, 0.50], [1.72, 1.30, 0.62], [1.08, 0.68, 0.44], [1.80, 1.50, 0.76], [1.04, 1.08, 0.56], [0.90, 0.98, 0.52], [0.74, 0.92, 0.50], [1.46, 0.86, 0.46], [1.22, 1.12, 0.58], [0.98, 0.78, 0.48]].map((c) => new THREE.Color().setRGB(...c)), [1.05, 1.95], 'broad');
+const broads = chunked(broadFar, treeSpots.broad, [[1.25, 0.81, 0.44], [1.51, 1.14, 0.55], [0.95, 0.6, 0.39], [1.58, 1.32, 0.67], [0.92, 0.95, 0.49], [0.79, 0.86, 0.46], [0.65, 0.81, 0.44], [1.28, 0.76, 0.4], [1.07, 0.99, 0.51], [0.86, 0.69, 0.42]].map((c) => new THREE.Color().setRGB(...c)), [1.05, 1.95], 'broad');
 spruces.concat(broads).forEach((m) => scene.add(m));
 window.__propCounts = { spruce: treeSpots.spruce.length, broad: treeSpots.broad.length };
 
@@ -1976,7 +1977,7 @@ for (const line of MAPJ.main.map((l) => spline(l))) {
     }
   }
 }
-if (alleySpots.length) chunked(broadFar, alleySpots, [[1.42, 0.92, 0.50], [1.72, 1.30, 0.62], [1.08, 0.68, 0.44], [1.80, 1.50, 0.76], [1.04, 1.08, 0.56], [0.90, 0.98, 0.52], [0.74, 0.92, 0.50], [1.46, 0.86, 0.46], [1.22, 1.12, 0.58], [0.98, 0.78, 0.48]].map((c) => new THREE.Color().setRGB(...c)), [0.75, 1.1], 'broad').forEach((m) => scene.add(m));
+if (alleySpots.length) chunked(broadFar, alleySpots, [[1.25, 0.81, 0.44], [1.51, 1.14, 0.55], [0.95, 0.6, 0.39], [1.58, 1.32, 0.67], [0.92, 0.95, 0.49], [0.79, 0.86, 0.46], [0.65, 0.81, 0.44], [1.28, 0.76, 0.4], [1.07, 0.99, 0.51], [0.86, 0.69, 0.42]].map((c) => new THREE.Color().setRGB(...c)), [0.75, 1.1], 'broad').forEach((m) => scene.add(m));
 window.__propCounts.alley = alleySpots.length;
 
 /* ============================================================
@@ -2086,14 +2087,15 @@ const IMP_EL = [10, 38, 66], IMP_T = 256;
     { mat3 im3 = mat3(instanceMatrix); vec3 ctr = (instanceMatrix * vec4(0.0, aImp.z, 0.0, 1.0)).xyz;
       float sx = length(im3[0]), sy = length(im3[1]), fl = im3[0].x < 0.0 ? -1.0 : 1.0;
       vec3 vd = ${dir}; vec3 rt = normalize(cross(vec3(0.0, 1.0, 0.0), vd)), up = cross(vd, rt);
-      vec3 off = rt * position.x * aImp.y * sx + up * position.y * aImp.y * mix(sy, sx, vd.y * vd.y) ${push};
-      transformed = inverse(im3) * (ctr + off - instanceMatrix[3].xyz);
+      float wr = fract(aImp.x) * 1.0204; vec3 off = rt * position.x * wr * aImp.y * sx + up * position.y * aImp.y * mix(sy, sx, vd.y * vd.y) ${push};
+      vec3 lp = ctr + off - instanceMatrix[3].xyz; transformed = vec3(dot(im3[0], lp) / dot(im3[0], im3[0]), dot(im3[1], lp) / dot(im3[1], im3[1]), dot(im3[2], lp) / dot(im3[2], im3[2]));      // the inverse of turn and scale, without a full matrix inverse
       float t = clamp((degrees(asin(clamp(vd.y, -1.0, 1.0))) - ${f1(IMP_EL[0])}) / 28.0, 0.0, 1.999);
-      vIT = vec2(floor(t), smoothstep(0.25, 0.75, fract(t))); vIU = vec3((position.xy * vec2(fl, 1.0)) * 0.5 + 0.5, aImp.x); vIR = rt * fl; vID = vd; }`;
+      vIT = vec2(floor(t), smoothstep(0.40, 0.60, fract(t))); vIU = vec3((position.xy * vec2(fl * wr, 1.0)) * 0.5 + 0.5, floor(aImp.x)); vIR = rt * fl; vID = vd; }`;
   const FRAG_HEAD = `#include <common>
     varying vec3 vIU; varying vec3 vIR, vID; varying vec2 vIT; uniform sampler2D uImpC, uImpN;
     vec4 impTex(sampler2D s){ vec2 g = vec2(${f1(NV)}, ${f1(IMP_EL.length)}), q = clamp(vIU.xy, 0.012, 0.988) + vec2(vIU.z, vIT.x);
       vec2 dx = dFdx(vIU.xy) / g, dy = dFdy(vIU.xy) / g;
+      if (vIT.y < 0.01) return textureGrad(s, q / g, dx, dy); if (vIT.y > 0.99) return textureGrad(s, (q + vec2(0.0, 1.0)) / g, dx, dy);
       return mix(textureGrad(s, q / g, dx, dy), textureGrad(s, (q + vec2(0.0, 1.0)) / g, dx, dy), vIT.y); }
     float impA(float a){ float px = max(length(dFdx(vIU.xy)), length(dFdy(vIU.xy))) * ${f1(IMP_T)}; return a * (1.0 + 0.22 * max(0.0, log2(max(px, 1.0)))); }`;
   const impMat = (() => {
@@ -2124,7 +2126,8 @@ const IMP_EL = [10, 38, 66], IMP_T = 256;
   const quadG = new THREE.PlaneGeometry(2, 2);
   for (const [im, refs] of byMesh) {
     const g = quadG.clone(), a = new Float32Array(im.count * 3);
-    for (const r of refs) { const k = (r.kind === 'broad' ? detailSets.spruce.length : 0) + r.v, v = vars[k]; a[r.i * 3] = k; a[r.i * 3 + 1] = v.half; a[r.i * 3 + 2] = v.cy; }
+    for (const r of refs) { const k = (r.kind === 'broad' ? detailSets.spruce.length : 0) + r.v, v = vars[k]; a[r.i * 3] = k + Math.min(0.98, v.r / v.half * 1.06 * 0.98);      // which photo, and how much of its width the tree fills: spruces are slim, so their cards are too
+      a[r.i * 3 + 1] = v.half; a[r.i * 3 + 2] = v.cy; }
     g.setAttribute('aImp', new THREE.InstancedBufferAttribute(a, 3)); g.setAttribute('aFade', im.geometry.attributes.aFade);
     im.geometry = g; im.material = impMat; im.customDepthMaterial = impDepth;
   }
@@ -2166,7 +2169,7 @@ function selectGhosts(dt) {
   const test = (x, z, r) => { for (let a = Math.floor((x - r) / LOD_CELL); a <= Math.floor((x + r) / LOD_CELL); a++) for (let b = Math.floor((z - r) / LOD_CELL); b <= Math.floor((z + r) / LOD_CELL); b++) for (const ref of lodBuckets.get(a + ',' + b) || []) {
     if (Math.hypot(ref.x - x, ref.z - z) < r && height(ref.x, ref.z) + 3.0 > mix(cy, SEG.on ? SEG.y1 : cy, SEG.on ? Math.min(1, Math.hypot(x - cx, z - cz) / SEG.len) : 0)) want.add(ref); } };
   SEG.on = false; if (cy - height(cx, cz) < 5) test(cx, cz, 3.4);
-  const f = FXS.cine && FXS.focus; if (f) { SEG.on = true; SEG.y1 = standY(f.x, f.z) + 0.6; SEG.len = Math.max(1, Math.hypot(f.x - cx, f.z - cz)); for (let d = 1.5; d < SEG.len - 0.8; d += 1) test(mix(cx, f.x, d / SEG.len), mix(cz, f.z, d / SEG.len), 1.0 + 0.5 * d / SEG.len); }
+  const f = FXS.cine && FXS.focus; if (f) { SEG.on = true; SEG.y1 = standY(f.x, f.z) + 0.6; SEG.len = Math.max(1, Math.hypot(f.x - cx, f.z - cz)); for (let d = 1.5; d < SEG.len - 0.8; d += 1) test(mix(cx, f.x, d / SEG.len), mix(cz, f.z, d / SEG.len), 1.1 + 1.3 * d / SEG.len); }
   const touched = new Set();
   for (const ref of want) if (!ghosts.has(ref)) ghosts.set(ref, 0);
   for (const [ref, g] of ghosts) { const t = want.has(ref) ? 1 : 0, n = Math.max(0, Math.min(1, g + (t ? 1 : -1) * dt / 0.35)); ref.g = n; if (n === g && n === 1) continue; if (!t && n <= 0) ghosts.delete(ref); else ghosts.set(ref, n);
@@ -2556,6 +2559,7 @@ function updateCamera(dt) {
   const sx = Math.round(cam.tx / stp) * stp, sz = Math.round(cam.tz / stp) * stp;
   Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, far: 400 });
   sun.shadow.camera.updateProjectionMatrix();
+  { const q = shTick, mv = Math.hypot(sx - q.x, sz - q.z) > half * 0.06 || Math.abs(half - q.h) > half * 0.05; renderer.shadowMap.autoUpdate = false; if (mv || ++q.n >= (half > 24 ? 3 : 2)) { q.n = 0; q.x = sx; q.z = sz; q.h = half; renderer.shadowMap.needsUpdate = true; } }
   sun.target.position.set(sx, groundY, sz);
   sun.position.copy(sunDir).multiplyScalar(160).add(sun.target.position);
 }
@@ -12740,7 +12744,7 @@ const propsVis = (() => {
   for (let k = 25, f = 0; k < roadA.length && f < 4; k += 60) { const [x, z] = roadA[k], [x2, z2] = roadA[Math.min(roadA.length - 1, k + 1)], d = Math.hypot(x2 - x, z2 - z) || 1, px = x + (z2 - z) / d * 1.0, pz = z - (x2 - x) / d * 1.0; if (dryAt(px, pz)) { f++; put('shrine', px, pz, -Math.atan2(z2 - z, x2 - x) + Math.PI / 2); } }
   const mat = patch(new THREE.MeshStandardMaterial({ color: 0xe0d2c0, vertexColors: true, roughness: 0.95 }), { prop: true }), group = new THREE.Group(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   let seed = 3; for (const n in spots) { const m = new THREE.InstancedMesh(NEON_PROPS.buildPropGeo(THREE, n, seed++), mat, spots[n].length);
-    spots[n].forEach(([x, z, yaw, s], i) => m.setMatrixAt(i, M.compose(P.set(x, height(x, z) - 0.03, z), Q.setFromAxisAngle(Y, yaw), n === 'fence' ? S.set(s, s * 0.8, s * 0.55) : S.setScalar(s)))); const tone = { bale_round: [0.62, 0.60, 0.50], bale_stack: [0.62, 0.60, 0.50], fence: [0.62, 0.66, 0.70], raised_hide: [0.50, 0.56, 0.52] }[n]; if (tone) { const C = new THREE.Color(); spots[n].forEach((q, i) => { const v = 0.85 + 0.3 * ((i * 0.618) % 1); m.setColorAt(i, C.setRGB(tone[0] * v, tone[1] * v, tone[2] * v)); }); } if (n === 'fence') m.name = 'fence'; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; group.add(m); }
+    spots[n].forEach(([x, z, yaw, s], i) => m.setMatrixAt(i, M.compose(P.set(x, height(x, z) - 0.03, z), Q.setFromAxisAngle(Y, yaw), n === 'fence' ? S.set(s, s * 0.8, s * 0.55) : S.setScalar(s)))); const tone = { bale_round: [0.40, 0.42, 0.42], bale_stack: [0.40, 0.42, 0.42], fence: [0.62, 0.66, 0.70], raised_hide: [0.50, 0.56, 0.52] }[n]; if (tone) { const C = new THREE.Color(); spots[n].forEach((q, i) => { const v = 0.85 + 0.3 * ((i * 0.618) % 1); m.setColorAt(i, C.setRGB(tone[0] * v, tone[1] * v, tone[2] * v)); }); } if (n === 'fence') m.name = 'fence'; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; group.add(m); }
   const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3));
   const wires = new THREE.LineSegments(wg, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, vertexShader: 'varying vec3 vW; void main(){ vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'varying vec3 vW; void main(){ float d = distance(vW, cameraPosition); gl_FragColor = vec4(0.02, 0.02, 0.022, 0.75 * (1.0 - smoothstep(18.0, 60.0, d))); }' })); wires.frustumCulled = false; group.add(wires);

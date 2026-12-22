@@ -78,7 +78,7 @@ def leaf_cluster(n, size, spread, gaps):
     jobs.sort()
     for z, x, y, rot in jobs:
         g, m = LEAVES[int(rng.integers(len(LEAVES)))]; v = 118 * (0.50 + 0.75 * z) * R(0.85, 1.2); hue = R()
-        tint = np.array([1.10, 0.98, 0.80]) if hue < 0.62 else np.array([0.92, 1.06, 0.80]) if hue < 0.85 else np.array([1.16, 0.80, 0.66])
+        tint = np.array([1.05, 0.99, 0.86]) if hue < 0.62 else np.array([0.98, 1.02, 0.86]) if hue < 0.85 else np.array([1.08, 0.91, 0.80])
         a = np.dstack([np.clip(g[..., None] * v * tint, 0, 255), m * 255]).astype(np.uint8); s = size * R(0.75, 1.25)
         t = Image.fromarray(a, 'RGBA').resize((max(3, int(s)), max(2, int(s * 0.54 * R(0.55, 1.0)))), Image.LANCZOS).rotate(rot, expand=True, resample=Image.BICUBIC)
         x -= t.width / 2; y -= t.height / 2

@@ -3,7 +3,7 @@
 # ---------- 1. trees: photo foliage needs neutral tints, no second darkening, and whole trees step aside instead of dissolving into dots ----------
 rep("[lin(0x35552b), lin(0x436333), lin(0x2c4a28), lin(0x55703a), lin(0x3b5a3a), lin(0x6b7a3c)], [1.1, 2.5], 'spruce'",
     "[[0.58, 0.70, 0.86], [0.50, 0.62, 0.80], [0.64, 0.72, 0.80], [0.45, 0.57, 0.76], [0.56, 0.70, 0.92], [0.70, 0.74, 0.74]].map((c) => new THREE.Color().setRGB(...c)), [1.25, 2.7], 'spruce'")
-AUT = "[[1.42, 0.92, 0.50], [1.72, 1.30, 0.62], [1.08, 0.68, 0.44], [1.80, 1.50, 0.76], [1.04, 1.08, 0.56], [0.90, 0.98, 0.52], [0.74, 0.92, 0.50], [1.46, 0.86, 0.46], [1.22, 1.12, 0.58], [0.98, 0.78, 0.48]].map((c) => new THREE.Color().setRGB(...c))"
+AUT = "[[1.25, 0.81, 0.44], [1.51, 1.14, 0.55], [0.95, 0.6, 0.39], [1.58, 1.32, 0.67], [0.92, 0.95, 0.49], [0.79, 0.86, 0.46], [0.65, 0.81, 0.44], [1.28, 0.76, 0.4], [1.07, 0.99, 0.51], [0.86, 0.69, 0.42]].map((c) => new THREE.Color().setRGB(...c))"
 rep("[lin(0xb5651d), lin(0xc98a2b), lin(0x9c3d1c), lin(0xd4a73c), lin(0x6f7a2c), lin(0x8e5a22)], [1.0, 1.7], 'broad'", AUT + ", [1.05, 1.95], 'broad'")
 rep("[lin(0x8e9a3a), lin(0xb5651d), lin(0xc98a2b), lin(0x6f7a2c)], [0.7, 0.95], 'broad'", AUT + ", [0.75, 1.1], 'broad'")
 rep("if (opt.wind && !opt.imp) sh.fragmentShader", "if (opt.wind && !opt.imp && !opt.leaf) sh.fragmentShader")
@@ -76,8 +76,8 @@ sub(r"        if \(vCamo > 0\.5\) \{\n.*?diffuseColor\.rgb \*= 0\.88 \+ 0\.24 \*
           float wear = has * painted * (1.0 - smoothstep(wd - fe, wd + fe, ed)) * clamp(0.022 / (fe + 0.012), 0.0, 1.0) * (0.35 + 0.65 * smoothstep(0.35, 0.65, n2 + grit * 0.7));
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.7 + vec3(0.040, 0.038, 0.032), wear * 0.75);
           float cav = 1.0 - smoothstep(0.35, 0.85, ao); diffuseColor.rgb *= mix(1.0, 0.45, cav * 0.8);      // old oil and shade in the corners
-          vec3 soil = mix(vec3(0.190, 0.150, 0.105), vec3(0.090, 0.064, 0.044), uRainy) * (0.55 + 0.9 * g1.a);
-          float dust = low * (1.0 - smoothstep(0.10, 0.72, vOP.y + (n1 - 0.5) * 0.35 + grit * 0.4)) * mix(0.42, 0.85, painted) + has * smoothstep(0.55, 0.95, up) * (0.07 + 0.18 * smoothstep(0.35, 0.7, n1 + grit * 0.6)) * (1.0 - 0.6 * uRainy) + 0.10 * has * cav;
+          vec3 soil = mix(vec3(0.150, 0.122, 0.086), vec3(0.090, 0.064, 0.044), uRainy) * (0.55 + 0.9 * g1.a);
+          float dust = low * (1.0 - smoothstep(0.10, 0.72, vOP.y + (n1 - 0.5) * 0.35 + grit * 0.4)) * mix(0.24, 0.62, painted) + has * smoothstep(0.55, 0.95, up) * (0.07 + 0.18 * smoothstep(0.35, 0.7, n1 + grit * 0.6)) * (1.0 - 0.6 * uRainy) + 0.10 * has * cav;
           diffuseColor.rgb = mix(diffuseColor.rgb, soil, clamp(dust, 0.0, 0.88));
           diffuseColor.rgb *= mix(0.40, 1.0, ao); uRg = clamp(dust, 0.0, 1.0) * 0.28 + 0.16 * grit - wear * 0.12 - 0.22 * uRainy * (1.0 - dust);
           if (has < 0.5) diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.92)) * 1.10; }`)
@@ -157,3 +157,6 @@ rep("[0, 0.22, -0.22, 0.45, -0.45]", "[0, 0.2, -0.2, 0.4, -0.4, 0.65, -0.65]")
 rep("tx: b.x - Math.cos(cy) * 3.2, tz: b.z - Math.sin(cy) * 3.2,", "tx: b.x - Math.cos(cy) * 1.5, tz: b.z - Math.sin(cy) * 1.5,")
 rep("reeds.visible = cam.dist < 60;", "reeds.visible = cam.dist < 60; propsVis.traverse((o) => { if (o.name === 'fence') o.visible = cam.dist < 80; });")
 rep("sunCol: [1.0, 0.86, 0.66], sunI: 7.6,", "sunCol: [1.0, 0.86, 0.64], sunI: 8.6,")
+# the shadow picture is redrawn every second or third frame (at once when the view moves): nothing on the map moves fast enough to show it
+rep("  sun.shadow.camera.updateProjectionMatrix();\n", "  sun.shadow.camera.updateProjectionMatrix();\n  { const q = shTick, mv = Math.hypot(sx - q.x, sz - q.z) > half * 0.06 || Math.abs(half - q.h) > half * 0.05; renderer.shadowMap.autoUpdate = false; if (mv || ++q.n >= (half > 24 ? 3 : 2)) { q.n = 0; q.x = sx; q.z = sz; q.h = half; renderer.shadowMap.needsUpdate = true; } }\n")
+rep("sun.shadow.normalBias = 0.04;", "sun.shadow.normalBias = 0.04;\nconst shTick = { n: 9, x: 1e9, z: 0, h: 0 };")
