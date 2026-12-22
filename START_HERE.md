@@ -207,6 +207,15 @@ Measured (software browser): about 720,000 triangles and 82 draw calls per frame
 - Balance check: `node tools/sim_campaign.mjs [runs] [difficulty] [seed]`. Test entry: `mission-bridge.html?camp=1` (screens) or `?camp=fight&m=7` (straight to a battle).
 - neon/yard.js is only used for the repair yard picture. neon/battlefields.md holds five ideas for new maps; check places and facts before building one.
 
+## Battlefields around Hof (22 Dec)
+- Three maps for the campaign: pirk (Hof airfield; missions 8 Convoy, 9 Ambush), oberkotzau (missions 10 The railway town, 11 Street by street), moedlareuth (mission 12 Through the wall). BATTLES: b=8, c=9, e=10, f=11, g=12; a and d stay on the older maps.
+- Real: places, terrain, roads, rail, the 700 m wall of 1966 (Bavarian memorial leaflet), sand strip, patrol track and BT-11 type towers. Not certain: the 1985 length of the runway (opened with 720 m in 1968, today's 1,480 m is drawn), exact tower and lamp positions, today's buildings. The battles are invented.
+- Map maker additions (tools/mapmaker/make_map.py): border fence and wall, runway, taxiways, apron, airfield buildings (kinds tower, hangar), yards = one open yard per built-up hex so vehicles never stand in houses, min_lot. Vehicles drive around houses: streetWay() in build_bridge_page_units.js.
+- Ground rules: fence = whole move to break (breachFence, mendFences in tools/world_bridges.js), runway = fast and no cover.
+- tools/world_bridges.js also draws the strip behind the wall, rails, sleepers, ballast and goods wagons (only maps with yards), runway numbers, light aircraft. Trees between houses are thinned to garden trees and none stand in ponds, on rails or by the wall (build_bridge_page_scene.js, builtUp()).
+- Fixed for every map: windows with holes in them (whole-number codes were not rounded in the building shader), low mist that vanished below its floor and left a hard line at eye level (edits.py), craters that glowed at dusk (battle.js), objective outlines painted over house walls.
+- Campaign pictures: tools/visual/campaign_pic.cjs. Balance, computer against computer on normal: see the numbers in the commit that put this live.
+
 ## Soviet commander stage (22 Dec)
 - tools/commander.js thinks once at the start of each Soviet turn (R.command('SU')) and gives every platoon a job; goalFor() in game_rules.js asks it first (CO.order). It only knows what Soviet platoons have seen. It works out crossings and approaches from the map, so a new map needs no data for it.
 - Attack: main attack plus feint, picked partly by chance; first echelon masses, then crosses; second echelon follows; the weight shifts if the attack stalls. Defend: garrison, tank reserve, counterattack. Column: tanks pin the ambush, the rest look for a way around. Easy makes one plain plan and never changes it.
