@@ -297,7 +297,8 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - A vehicle behind a tree or a house gets a thin outline in its side's color (`tickOutlines`); map view only, never in the battle camera.
 - New solid things in a town: put houses in `lots`, other solid pieces in `STREET_SOLIDS` as `{x, z, r}`, and vehicles go round them.
 - Known: in tight streets a hull can touch a wall by up to 0.2 units (2.5 m on the map scale); hidden vehicles are found by a check every 10 frames.
-- Not in this stage: open ground (wedge, dips, hedges) and settling in (tracks, dust, grass). Tests: project files test-tools/platoons/.
+- Open ground (live 22 Dec, backup/before-open-ground): across fields a platoon spreads into a wedge where there is room (`WEDGE`, `roomBeside`), in column again on roads, bridges, at the border fence and between trees. It stops in a dip, behind a row of trees or a railway bank if the hex has one (`coverAt`, used by `standFor`), else in the plain wedge. The hull keeps the heading of the move, because the rules use it for side shots.
+- Not in this stage: settling in (tracks, dust, grass). Tests: project files test-tools/platoons/.
 
 ## Towns (22 Dec)
 - Shapes: Neon's neon/town.js (15 kinds; test page neon/town_lab.html) and neon/town_props.js (21 street and garden pieces). tools/world_town.js decides what stands where: kind by size, distance from the town center, size of the town and side of the border (north of it = East German look). One town hall, school, station (needs a railway), fire station and inn per town.
