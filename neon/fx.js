@@ -220,7 +220,7 @@ export function createFx({ THREE, scene, camera, height, look }) {
   /* -------------------- TRACER / PROJECTILE -------------------- */
   function tracer(from, to, kind = 'tank', side = 'US', seconds) {
     const a = toV3(from, new THREE.Vector3()), b = toV3(to, new THREE.Vector3()), isShell = kind === 'shell' || kind === 'mortar' || kind === 'howitzer', isMissile = kind === 'missile';
-    let start = a; if (isShell) { start = b.clone(); start.y += kind === 'mortar' ? 54 : 68; start.x += (a.x - b.x) * 0.14; start.z += (a.z - b.z) * 0.14; }      // comes down steeply from high up
+    let start = a; if (isShell) { start = b.clone(); start.y += kind === 'mortar' ? 54 : 68; start.x += (a.x - b.x) * 0.34; start.z += (a.z - b.z) * 0.34; }      // comes down steeply from high up
     const dist = start.distanceTo(b); let dur = seconds;
     if (!dur || dur <= 0) dur = isMissile ? Math.max(0.95, Math.min(3.2, dist / 46)) : isShell ? 0.95 : kind === 'autocannon' ? Math.max(0.18, Math.min(0.65, dist / 220)) : Math.max(0.22, Math.min(0.72, dist / 270));
     return new Promise((resolve) => {
@@ -277,7 +277,7 @@ export function createFx({ THREE, scene, camera, height, look }) {
   function trail(pr) {                                  // the flight smoke is laid by distance, so it stays one line at any speed
     const step = pr.isMissile ? 1.3 : 2.6, d = _vB.copy(pr.pos).sub(pr.prevPos), L = d.length(); if (L < 1e-4) return; d.multiplyScalar(1 / L); pr.dir.copy(d); pr.gone += L;
     while (pr.gone >= step) { pr.gone -= step; const k = pr.gone + step * 0.5, x = pr.pos.x - d.x * k, y = pr.pos.y - d.y * k, z = pr.pos.z - d.z * k;
-      smoke.spawn({ x, y, z, vx: pm(0.12), vy: rr(0.05, 0.3), vz: pm(0.12), life: pr.isMissile ? rr(1.7, 2.4) : 0.7, s0: 0.3 / FX_SCALE.v, s1: (pr.isMissile ? rr(0.9, 1.7) : 0.7) / FX_SCALE.v, len: step * rr(2, 3.2), rawLen: true, axis: R() < 0.5 ? d : _vS.copy(d).negate(), c0: 0xe2dfd6, c1: 0xd3d0c6, alpha: pr.isMissile ? rr(0.35, 0.5) : 0.22, fadeIn: 0.03, drag: 0.8, wind: 0.3, tile: T_TRAIL, priority: 1 }); }
+      smoke.spawn({ x, y, z, vx: pm(0.12), vy: rr(0.05, 0.3), vz: pm(0.12), life: pr.isMissile ? rr(1.7, 2.4) : 0.3, s0: (pr.isMissile ? 0.3 : 0.12) / FX_SCALE.v, s1: (pr.isMissile ? rr(0.9, 1.7) : 0.22) / FX_SCALE.v, len: step * rr(2, 3.2), rawLen: true, axis: R() < 0.5 ? d : _vS.copy(d).negate(), c0: 0xe2dfd6, c1: 0xd3d0c6, alpha: pr.isMissile ? rr(0.35, 0.5) : 0.14, fadeIn: 0.03, drag: 0.8, wind: 0.3, tile: T_TRAIL, priority: 1 }); }
   }
   function update(dt) {
     const step = Math.min(Math.max(dt || 0, 0), 0.1);

@@ -15,7 +15,7 @@ const WATER_FRAG = /* glsl */`
         float up = clamp((p.y - g) / max(c.a * 6.0, 0.2), 0.0, 1.0), tree = smoothstep(0.05, 0.12, c.a);
         vec3 col = mix(b * b, c.rgb * c.rgb * (0.45 + 0.75 * up), tree), sideN = normalize(vec3(-r.x, 0.6, -r.z));
         col *= uSunCol * (0.16 + 0.55 * max(dot(sideN, uSunDir), 0.0)) + uWAmb * 0.8;
-        return mix(col, sky, smoothstep(26.0, 60.0, t)); }
+        return mix(sky, mix(col, sky, smoothstep(26.0, 60.0, t)), mix(0.50 + 0.12 * smoothstep(0.0, 6.0, t), 0.88, tree)); }
       pt = t; t += (0.22 + t * 0.21) * (i == 0 ? j : 1.0);
     }
     return sky; }
