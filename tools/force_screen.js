@@ -34,17 +34,17 @@ function forceScreen(mId, diff) {
   if (!saved) try { saved = JSON.parse(localStorage.getItem(key)); } catch (e) {}
   let c = tally(legalForce(M, saved) ? saved : suggested(M)), open = '';
   S.phase = 'menu'; hud(); const old = document.getElementById('gForce'); if (old) old.remove();
-  const ty = (id) => shopR.STRIKES[id] || shopR.TYPES[id], name = (id) => ty(id).label.replace(/ (tank )?platoon$/, '').replace('Rifle', 'Rifle platoon').replace(/^Rifle platoon, M113s$/, 'Rifle platoon');
+  const ty = (id) => shopR.STRIKES[id] || shopR.TYPES[id], name = (id) => ty(id).label;
   const hist = M.history ? M.history.replace(/https?:\/\/\S+/g, '').replace(/Source:\s*$/, '').replace(/\s*Verified place names:[^.]*\./, '').trim() : '';
-  const ids = SHOP.flatMap((g) => g[1]), wide = mk('div', 'gForce', `<header><div class="in"><h1>Pick your force</h1><p><b>${M.title}.</b> ${M.brief}</p><div class="rep"><b>Scouts report:</b> ${M.intel}</div>${hist ? `<details><summary>The history behind it</summary>${hist}</details>` : ''}</div></header>
-    <main class="in">${SHOP.map(([t, us]) => `<h2>${t}</h2>` + us.map((id) => { const y = ty(id); return `<section class="u" data-u="${id}"><div class="top"><img src="./assets/units/${id}.webp" alt="" width="96" height="60"><button class="nm" data-o="${id}"><strong>${name(id)}${NEW_UNITS.has(id) ? '<em>New</em>' : ''}</strong><span>${y.tip}</span></button><div class="ct"><i>${y.cost} points</i><button data-d="${id}" aria-label="Remove one ${name(id)}">−</button><b></b><button data-a="${id}" aria-label="Add one ${name(id)}">+</button></div></div><div class="more"><p>${shopR.STRIKES[id] ? 'Not a unit: you call it in once, on any enemy you can see.' : `${y.n} ${y.air ? 'helicopters' : y.foot ? 'two-man teams' : 'vehicles'} per unit.`}</p><p><span class="g">Strong:</span> ${y.good}</p><p><span class="w">Weak:</span> ${y.weak}</p></div></section>`; }).join('')).join('')}</main>
-    <footer><div class="in"><div class="ln"><span><b class="left"></b> of ${BUD} points left</span><span class="n"></span></div><div class="bar"><i></i></div><p class="warn" role="status"></p><div class="go3"><button data-x="back">Back</button><button data-x="sug">Suggested</button><button data-x="go" class="st">Place units ▸</button></div></div></footer>`);
+  const ids = SHOP.flatMap((g) => g[1]), wide = mk('div', 'gForce', `<header><div class="in"><h1>Pick your force</h1><p><b>${M.title}.</b> ${M.brief}</p><div class="rep"><b>Intel:</b> ${M.intel}</div>${hist ? `<details><summary>History</summary>${hist}</details>` : ''}</div></header>
+    <main class="in">${SHOP.map(([t, us]) => `<h2>${t}</h2>` + us.map((id) => { const y = ty(id); return `<section class="u" data-u="${id}"><div class="top"><img src="./assets/units/${id}.webp" alt="" width="96" height="60"><button class="nm" data-o="${id}"><strong>${name(id)}${NEW_UNITS.has(id) ? '<em>New</em>' : ''}</strong><span>${y.tip}</span></button><div class="ct"><i>${y.cost} pts</i><button data-d="${id}" aria-label="Remove one ${name(id)}">−</button><b></b><button data-a="${id}" aria-label="Add one ${name(id)}">+</button></div></div><div class="more"><p>${shopR.STRIKES[id] ? 'Call it in once, on any enemy in sight.' : `${y.n} ${y.air ? 'helicopters' : y.foot ? 'two-man teams' : 'vehicles'}`}</p><p><span class="g">Strong:</span> ${y.good}</p><p><span class="w">Weak:</span> ${y.weak}</p></div></section>`; }).join('')).join('')}</main>
+    <footer><div class="in"><div class="ln"><span><b class="left"></b> of ${BUD} pts left</span><span class="n"></span></div><div class="bar"><i></i></div><p class="warn" role="status"></p><div class="go3"><button data-x="back">Back</button><button data-x="sug">Suggested</button><button data-x="go" class="st">Place units ▸</button></div></div></footer>`);
   const q = (s) => wide.querySelector(s), list = () => ids.flatMap((t) => Array(c[t] || 0).fill(t)), foe = new Set(M.su.map((x) => x[0]));
   function draw() {
     const spent = list().reduce((s, t) => s + priceOf(shopR, t), 0), left = BUD - spent, n = list().filter((t) => !shopR.STRIKES[t]).length;
-    q('.left').textContent = left; q('.n').textContent = `${n} of ${CAP} units + HQ`; q('.bar i').style.width = 100 * spent / BUD + '%'; q('.st').disabled = !n;
+    q('.left').textContent = left; q('.n').textContent = `${n}/${CAP} units + HQ`; q('.bar i').style.width = 100 * spent / BUD + '%'; q('.st').disabled = !n;
     for (const id of ids) { const el = q(`[data-u="${id}"]`), k = c[id] || 0; el.classList.toggle('on', k > 0); el.querySelector('.ct b').textContent = k; el.querySelector('[data-d]').disabled = !k; el.querySelector('[data-a]').disabled = priceOf(shopR, id) > left || (shopR.STRIKES[id] ? k >= MAX_STRIKES : n >= CAP); el.querySelector('.more').style.display = open === id ? '' : 'none'; el.querySelector('.nm').setAttribute('aria-expanded', open === id); }
-    q('.warn').textContent = !c.INF && M.objectives.length ? 'No rifle platoon: you will not be able to capture ground.' : foe.has('MI24') && !c.M163 ? (c.INF ? 'No Vulcan: only your infantry can bother their helicopters.' : 'No Vulcan: their helicopters will roam free.') : !c.M35 ? 'No supply trucks: ammo will run out.' : !c.M3 ? 'No scouts: you will see them later than they see you.' : '';
+    q('.warn').textContent = !c.INF && M.objectives.length ? 'No rifle platoon: you cannot capture objectives.' : foe.has('MI24') && !c.M163 ? (c.INF ? 'No Vulcan: only infantry can hit their helicopters.' : 'No Vulcan or infantry: nothing can hit their helicopters.') : !c.M35 ? 'No supply trucks: less ammo.' : !c.M3 ? 'No scouts: you will spot them late.' : '';
   }
   wide.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; const { a, d, o, x } = b.dataset;
@@ -86,12 +86,12 @@ function startPlacing(M, go) {
 }
 function hudPlace() {
   gPlace.style.display = S.phase === 'place' && placing ? 'block' : 'none'; if (!placing || S.phase !== 'place') return;
-  const u = S.sel, def = placing.M.type !== 'capture';
-  gPlace.innerHTML = u ? `<b>${u.call} · ${u.ty.label}</b><p>${u.unit ? `<i>${u.unit}.</i> ` : ''}${u.ty.range && !u.ty.indirect ? 'Light hexes: it can hit these from here. Dark: hidden from it. ' : u.ty.truck ? 'Units inside the yellow ring get ammo. ' : u.ty.indirect ? 'Fires over hills, so keep it back. ' : 'Keep it close to the units it leads. '}Tap a hex inside the line to move it.</p>`
-    : `<b>Place your units</b><p>${def ? 'They are dug in and ready.' : 'They start at the southern edge.'} Tap a unit to see what it covers, then tap a hex inside the bright line to move it. Or just press Start.</p>`;
+  const u = S.sel, def = R.alive('US').some((x) => x.dug);
+  gPlace.innerHTML = u ? `<b>${u.ty.label}</b> ${u.call}<p>${u.ty.hq ? `Leads units within ${R.CMD_RANGE} hexes.` : u.ty.truck ? 'Yellow ring: supply range.' : u.ty.indirect ? 'Fires over hills. Keep it back.' : 'Light hexes: in its line of fire. Dark: hidden.'}</p>`
+    : `<b>Place your units</b><p>Tap a unit, then a hex inside the line.${def ? ' Ground units start dug in.' : ''}</p>`;
   const row = document.createElement('div'); row.className = 'row'; gPlace.appendChild(row);
   for (const [t, cls, f] of [[campRun ? 'Briefing' : 'Change force', '', () => { if (campRun) { campRun = null; clearGame(); campScreen('brief'); return; } const M = placing.M, d = G.diff; lastForce = G.units.filter((x) => x.side === 'US' && !x.ty.hq).map((x) => x.type).concat(G.strikes.US); clearGame(); forceScreen(M.id, d); }],
-    [placing.moved ? 'Suggested setup' : 'Suggested', '', () => { for (const [id, p] of placing.start) { const x = G.units.find((q) => q.id === id); x.r = p.r; x.c = p.c; settle(x); } placing.moved = false; S.sel = null; refreshHighlights(); hud(); }], ['Start', 'st', beginBattle]]) { const b = document.createElement('button'); b.textContent = t; b.className = cls; b.addEventListener('click', f); if (t === 'Suggested') b.disabled = true, b.style.opacity = 0.45; row.appendChild(b); }
+    ['Reset', '', () => { for (const [id, p] of placing.start) { const x = G.units.find((q) => q.id === id); x.r = p.r; x.c = p.c; settle(x); } placing.moved = false; S.sel = null; refreshHighlights(); hud(); }], ['Start', 'st', beginBattle]]) { const b = document.createElement('button'); b.textContent = t; b.className = cls; b.addEventListener('click', f); if (t === 'Reset' && !placing.moved) b.disabled = true, b.style.opacity = 0.45; row.appendChild(b); }
 }
 function settle(u) { const v = V(u), p = spotOf(u.r, u.c); v.x = p.x; v.z = p.z; v.halt = false; v.bermKey = ''; if (v.air) v.fly = standY(p.x, p.z) + 4.4; placeVis(v); }
 function placeTap(sx, sy) {
@@ -99,7 +99,7 @@ function placeTap(sx, sy) {
   if (hit) S.sel = hit === u ? null : hit;
   else if (u) {
     const p = pickGround(sx, sy); if (!p) return; const h = HX.pointToHex(p.x, p.z), o = R.place(u, h.r, h.c);
-    if (!o) { banner('Outside your area', 'Units start inside the bright line' + (terrAt(h.r, h.c) && terrAt(h.r, h.c).kind === 'river' ? ', and not in the river' : '')); return; }
+    if (!o) { banner('Outside your area', terrAt(h.r, h.c) && terrAt(h.r, h.c).kind === 'river' ? 'Not in the river' : ''); return; }
     settle(u); if (o !== true) settle(o); placing.moved = true;
   }
   refreshHighlights(); hud();
@@ -109,11 +109,13 @@ function beginBattle() {
 }
 function howTo() {
   try { localStorage.setItem('af-howto2', '1'); } catch (e) {}
-  const m = modal(`<h2>How it works</h2>
-    <p><b>Tap a unit</b>, then pick a command: <b>Move</b>, <b>Attack</b> (the odds are shown first), <b>Dig in</b> or <b>Rest</b>. A unit can move and then attack; missiles cannot fire after moving.</p>
-    <p><b>Each unit is a platoon.</b> Losses cost you guns. The target <b>shoots back</b>, and units that hold their fire shoot at enemies who drive into view. Hits on the <b>side or rear</b> do far more damage.</p>
-    <p><b>Infantry takes ground.</b> Only a rifle platoon (INF) can capture a place.</p>
-    <p><b>Helicopters</b> fly over anything and fire after moving, but anti-aircraft fire can hit them: watch for Shilkas. Your Vulcans and infantry can shoot down theirs. The <b>A-10</b> button calls in one air strike.</p>
-    <p><b>Press and hold</b> a unit to see what it can see.</p><button class="go">Got it</button>`);
+  const key = (c, t) => `<p><i style="display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid #181d14;background:${c};vertical-align:-2px;margin-right:7px"></i>${t}</p>`;
+  const m = modal(`<h2>How to play</h2>
+    <p>Tap a unit, then a hex or an enemy. Tap again to confirm.</p>
+    ${key('#f7f7ed', 'Move')}${key('#ff7a2a', 'Move, then fire this turn')}${key('#ffdb4d', 'Move, then fire missiles next turn')}${key('#e8452f', 'Attack')}
+    <p><b>Side and rear hits</b> do the most damage.</p>
+    <p><b>Hold fire</b> and a unit shoots at enemies that drive into view.</p>
+    <p><b>Only rifle platoons (INF)</b> capture objectives.</p>
+    <p><b>Press and hold</b> a unit to see its view.</p><button class="go">Start</button>`);
   m.querySelector('.go').addEventListener('click', () => m.remove());
 }
