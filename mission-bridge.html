@@ -1655,11 +1655,11 @@ const treeSpots = { spruce: [], broad: [] }, alleySpots = [];
     if (rand() > f * (REAL ? Math.abs(jx) > 168 || Math.abs(jz) > 185 ? 0.34 : 0.78 : 0.95) || nearLot(jx, jz, 0.25) || MAPJ.fords.some((q) => Math.hypot(q.x - jx, q.z - jz) < 8.5)) continue;
     const h = height(jx, jz);
     const lowness = 1 - smooth(1.5, 7.0, h - waterY(jx, jz));
-    const broad = rand() < 0.05 + 0.2 * lowness + 0.45 * smooth(0.60, 0.80, vnoise(jx * 0.07 + 31, jz * 0.07));      // stands of beech among the spruce
+    const broad = rand() < 0.05 + 0.2 * lowness + 0.26 * smooth(0.60, 0.80, vnoise(jx * 0.07 + 31, jz * 0.07));      // stands of beech among the spruce
     if (borderDist(jx, jz) < 4) continue;                // the border strip is kept clear of trees (Schutzstreifen)
     (broad ? treeSpots.broad : treeSpots.spruce).push([jx, h, jz]);
   }
-  for (let n = 0; n < 9000; n++) {      // sparse, larger trees outside the playing area, thinning out into the haze
+  for (let n = 0; n < 5000; n++) {      // sparse, larger trees outside the playing area, thinning out into the haze
     const x = (rand() - 0.5) * 760, z = (rand() - 0.5) * 760; if (Math.abs(x) < 190 && Math.abs(z) < 210) continue;
     const e = Math.max(Math.abs(x) - 190, Math.abs(z) - 210); if (rand() > forestAmount(x, z) * (1.15 - e / 260)) continue;
     const qx = Math.max(-GR + 1, Math.min(GR - 1, x)), qz = Math.max(-GR + 1, Math.min(GR - 1, z)); treeSpots.spruce.push([x, height(qx, qz), z]);
@@ -1721,7 +1721,7 @@ const broadFar = merge([
 const lodRefs = { spruce: [], broad: [] };    // every simple tree, so close ones can swap to detailed shapes
 function chunked(geo, spots, palette, scaleRange, kind) {
   const CH = 60, cells = new Map();
-  for (const s of spots) { const key = Math.floor(s[0] / CH) + ',' + Math.floor(s[2] / CH); (cells.get(key) || cells.set(key, []).get(key)).push(s); }
+  for (const s of spots) { const out1 = Math.abs(s[0]) > 190 || Math.abs(s[2]) > 210, key = out1 ? 'far' + Math.sign(s[0]) + ',' + Math.sign(s[2]) : Math.floor(s[0] / CH) + ',' + Math.floor(s[2] / CH); (cells.get(key) || cells.set(key, []).get(key)).push(s); }
   const out = [];
   for (const list of cells.values()) { const im = makeTrees(geo.clone(), list, palette, scaleRange);
     im.geometry.setAttribute('aFade', new THREE.InstancedBufferAttribute(new Float32Array(list.length).fill(1), 1));
@@ -2164,16 +2164,16 @@ const LANDTEX = (() => {      // height, field, forest, road distance on a 1-uni
   const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 })();
 const grass = (() => {
-  const N = 34000, BL = 7, pos = [], idx = [];
+  const N = 18000, BL = 7, pos = [], idx = [];
   for (let b = 0; b < BL; b++) { const a = b / BL * 6.283 + 0.4, r = 0.05 + 0.10 * ((b * 5) % 7) / 6, w = 0.013, cx = Math.cos(a), cz = Math.sin(a), o = pos.length / 3;
     pos.push(cx * r - cz * w, 0, cz * r + cx * w, cx * r + cz * w, 0, cz * r - cx * w, cx * (r + 0.12), 0.75 + 0.25 * ((b * 7) % 5) / 4 * 1.0, cz * (r + 0.12)); idx.push(o, o + 1, o + 2); }
   const g = new THREE.InstancedBufferGeometry(); g.instanceCount = N;
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
   const s = new Float32Array(N * 4); for (let i = 0; i < N * 4; i++) s[i] = rand(); g.setAttribute('aS', new THREE.InstancedBufferAttribute(s, 4));
   U.uLand.value = LANDTEX;
-  const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: Object.assign({ uC: { value: new THREE.Vector2() }, uW: { value: 40 }, uAmb: { value: new THREE.Vector3(0.34, 0.42, 0.52) } }, U),
+  const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: Object.assign({ uC: { value: new THREE.Vector2() }, uW: { value: 42 }, uShow: { value: 1 }, uAmb: { value: new THREE.Vector3(0.34, 0.42, 0.52) } }, U),
     vertexShader: `${GLSL_FOG}
-      uniform float uWind; uniform vec3 uAmb; uniform sampler2D uLand; uniform vec2 uC; uniform float uW; attribute vec4 aS; varying vec3 vCol; varying vec3 vWPos;
+      uniform float uWind; uniform vec3 uAmb; uniform sampler2D uLand; uniform vec2 uC; uniform float uW, uShow; attribute vec4 aS; varying vec3 vCol; varying vec3 vWPos;
       void main(){
         vec2 xz = uC + (fract(aS.xy - uC / uW + 0.5) - 0.5) * uW;
         // ---- same field pattern as the ground shader ----
@@ -2196,7 +2196,7 @@ const grass = (() => {
         else { hgt = 0.42; c = vec3(0.27, 0.21, 0.10); }
         if (field && h1 < 0.58) { float al = dot(wq, dir), t = (floor(al * 4.77 + 0.5) / 4.77 - al); xz += dir * t * 0.9; }   // sow in rows
         hgt *= (0.65 + 0.7 * aS.w) * (1.0 - smoothstep(0.35, 0.6, L.z)) * smoothstep(0.32, 0.55, L.w);
-        float d = distance(cameraPosition.xz, xz), e = length(xz - uC) / (uW * 0.5); hgt *= 1.0 - smoothstep(0.72, 0.98, e);
+        float d = distance(cameraPosition.xz, xz), e = length(xz - uC) / (uW * 0.5); hgt *= (1.0 - smoothstep(0.72, 0.98, e)) * uShow;
         float a = aS.w * 6.283; vec3 p = position; p.xz = mat2(cos(a), sin(a), -sin(a), cos(a)) * p.xz;
         float wv = (sin(uTime*1.9 + xz.x*0.7 + xz.y*0.4) + 0.5*sin(uTime*3.7 + xz.x*1.9)) * uWind * 0.09;
         vec3 w = vec3(xz.x + p.x + wv * p.y * hgt * 3.0, texture2D(uLand, (xz + vec2(200.0, 220.0)) / vec2(400.0, 440.0)).r + p.y * hgt - 0.02, xz.y + p.z);
@@ -2209,8 +2209,8 @@ const grass = (() => {
   const m = new THREE.Mesh(g, mat); m.frustumCulled = false; scene.add(m); return m;
 })();
 function tickGrass() {      // only drawn when the camera is low enough to see plants
-  grass.visible = cam.dist < 72 && !window.__noGrass; const cx = camera.position.x, cz = camera.position.z, k = 0.45;
-  grass.material.uniforms.uW.value = 34 + Math.min(44, cam.dist * 0.95);
+  grass.visible = cam.dist < 60 && !window.__noGrass; const cx = camera.position.x, cz = camera.position.z, k = 0.45;
+  grass.material.uniforms.uShow.value = 1 - smooth(44, 58, cam.dist);      // sinks into the ground when you zoom out
   grass.material.uniforms.uC.value.set(mix(cam.tx, cx, k), mix(cam.tz, cz, k));
 }
 
@@ -2375,8 +2375,8 @@ const post = new THREE.ShaderMaterial({
       }
       vec3 c = texture2D(tScene, uv).rgb;
       vec3 b = texture2D(tBlur, uv).rgb;
-      { vec2 e = 1.0 / uRes; vec3 s = texture2D(tScene, uv + vec2(e.x, 0.0)).rgb + texture2D(tScene, uv - vec2(e.x, 0.0)).rgb + texture2D(tScene, uv + vec2(0.0, e.y)).rgb + texture2D(tScene, uv - vec2(0.0, e.y)).rgb;
-        vec3 q = c / (1.0 + c), m = s * 0.25; m = m / (1.0 + m); q = clamp(q + clamp((q - m) * 0.55, -0.05, 0.05), 0.0, 0.985); c = q / (1.0 - q); }
+      { vec2 e = 1.0 / uRes; vec3 s = texture2D(tScene, uv + e * vec2(0.75, 0.75)).rgb + texture2D(tScene, uv - e * vec2(0.75, 0.75)).rgb;      // two blended reads instead of four: half the cost
+        vec3 q = c / (1.0 + c), m = s * 0.5; m = m / (1.0 + m); q = clamp(q + clamp((q - m) * 0.55, -0.05, 0.05), 0.0, 0.985); c = q / (1.0 - q); }
       { vec2 e = 1.6 / uRes; float ao = (texture2D(tAO, uv + e*vec2(1,1)).r + texture2D(tAO, uv + e*vec2(-1,1)).r + texture2D(tAO, uv + e*vec2(1,-1)).r + texture2D(tAO, uv + e*vec2(-1,-1)).r) * 0.25;
         c *= mix(vec3(0.62, 0.66, 0.80) * ao, vec3(1.0), ao); }
       if (uDof > 0.01) { float zn = texture2D(tD, uv).r * 2.0 - 1.0, z = 2.0*0.2*1400.0 / (1400.2 - zn*1399.8);

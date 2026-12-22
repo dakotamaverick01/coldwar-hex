@@ -37,9 +37,11 @@ rep("const bermMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, 
   return m; })();""")
 
 # ---------- 4. more grass, further out, with flowers and seed heads ----------
-rep("const N = 18000, BL = 7,", "const N = 34000, BL = 7,")
-rep("grass.visible = cam.dist < 60 &&", "grass.visible = cam.dist < 72 &&")
-rep("uW.value = 26 + Math.min(34, cam.dist * 0.8);", "uW.value = 34 + Math.min(44, cam.dist * 0.95);")
+# The patch has ONE fixed size (uW): every plant keeps its place on the ground. It used to grow with the zoom, which slid all the plants (John, 21 Dec).
+rep("uW: { value: 40 },", "uW: { value: 42 }, uShow: { value: 1 },")
+rep("uniform float uW; attribute vec4 aS;", "uniform float uW, uShow; attribute vec4 aS;")
+rep("hgt *= 1.0 - smoothstep(0.72, 0.98, e);", "hgt *= (1.0 - smoothstep(0.72, 0.98, e)) * uShow;")
+rep("  grass.material.uniforms.uW.value = 26 + Math.min(34, cam.dist * 0.8);\n", "  grass.material.uniforms.uShow.value = 1 - smooth(44, 58, cam.dist);      // sinks into the ground when you zoom out\n")
 rep("if (aS.z > 0.8) { c = vec3(0.26, 0.20, 0.09); hgt = 0.34; } }", "float pat = lt_noise(xz * 0.35 + 11.0); if (aS.z > 1.0 - 0.45 * pat) { c = vec3(0.28, 0.215, 0.10); hgt = 0.36; } c *= 0.8 + 0.45 * lt_noise(xz * 0.9); }")
 
 # ---------- 5. vehicles: lifted out of the black ----------
@@ -54,18 +56,18 @@ rep("        g *= 0.45 + 1.1 * slow;", """        g *= 0.28;
         g *= 0.45 + 1.1 * slow;""")
 
 # ---------- 7. land beyond the board: woods to the horizon instead of a bare plain ----------
-rep("  // orchards behind the farms", """  for (let n = 0; n < 9000; n++) {      // sparse, larger trees outside the playing area, thinning out into the haze
+rep("  // orchards behind the farms", """  for (let n = 0; n < 5000; n++) {      // sparse, larger trees outside the playing area, thinning out into the haze
     const x = (rand() - 0.5) * 760, z = (rand() - 0.5) * 760; if (Math.abs(x) < 190 && Math.abs(z) < 210) continue;
     const e = Math.max(Math.abs(x) - 190, Math.abs(z) - 210); if (rand() > forestAmount(x, z) * (1.15 - e / 260)) continue;
     const qx = Math.max(-GR + 1, Math.min(GR - 1, x)), qz = Math.max(-GR + 1, Math.min(GR - 1, z)); treeSpots.spruce.push([x, height(qx, qz), z]);
   }
   // orchards behind the farms""")
-rep("const broad = rand() < 0.06 + 0.2 * lowness;", "const broad = rand() < 0.05 + 0.2 * lowness + 0.45 * smooth(0.60, 0.80, vnoise(jx * 0.07 + 31, jz * 0.07));      // stands of beech among the spruce")
+rep("const broad = rand() < 0.06 + 0.2 * lowness;", "const broad = rand() < 0.05 + 0.2 * lowness + 0.26 * smooth(0.60, 0.80, vnoise(jx * 0.07 + 31, jz * 0.07));      // stands of beech among the spruce")
 
 # ---------- 8. final picture: a little crisper ----------
 rep("      vec3 b = texture2D(tBlur, uv).rgb;", """      vec3 b = texture2D(tBlur, uv).rgb;
-      { vec2 e = 1.0 / uRes; vec3 s = texture2D(tScene, uv + vec2(e.x, 0.0)).rgb + texture2D(tScene, uv - vec2(e.x, 0.0)).rgb + texture2D(tScene, uv + vec2(0.0, e.y)).rgb + texture2D(tScene, uv - vec2(0.0, e.y)).rgb;
-        vec3 q = c / (1.0 + c), m = s * 0.25; m = m / (1.0 + m); q = clamp(q + clamp((q - m) * 0.55, -0.05, 0.05), 0.0, 0.985); c = q / (1.0 - q); }""")
+      { vec2 e = 1.0 / uRes; vec3 s = texture2D(tScene, uv + e * vec2(0.75, 0.75)).rgb + texture2D(tScene, uv - e * vec2(0.75, 0.75)).rgb;      // two blended reads instead of four: half the cost
+        vec3 q = c / (1.0 + c), m = s * 0.5; m = m / (1.0 + m); q = clamp(q + clamp((q - m) * 0.55, -0.05, 0.05), 0.0, 0.985); c = q / (1.0 - q); }""")
 
 # ---------- 9. sky: deeper blue behind sunlit clouds, so there is something to look at above the hills ----------
 rep("horizon: [0.62, 0.74, 0.90]", "horizon: [0.40, 0.56, 0.80]")
@@ -82,3 +84,6 @@ rep("horizon: [0.98, 0.52, 0.34]", "horizon: [0.80, 0.38, 0.26]")
 
 # ---------- 10. ?fps=1 in the link shows speed, sharpness and tree detail, for tests on a phone ----------
 rep("const stats = document.getElementById('stats');", "const stats = document.getElementById('stats');\nif (new URLSearchParams(location.search).has('fps')) stats.style.cssText = 'display:block !important; position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom) + 76px) !important; top:auto !important; right:auto; height:auto !important; transform:translateX(-50%); z-index:99; padding:5px 10px; border-radius:4px; background:rgba(18,24,20,.8); color:#f3ead0; font:600 13px/1.2 system-ui; white-space:nowrap; opacity:1; pointer-events:none;';")
+
+# ---------- 11. trees outside the playing area are drawn in a few big groups ----------
+rep("const key = Math.floor(s[0] / CH) + ',' + Math.floor(s[2] / CH);", "const out1 = Math.abs(s[0]) > 190 || Math.abs(s[2]) > 210, key = out1 ? 'far' + Math.sign(s[0]) + ',' + Math.sign(s[2]) : Math.floor(s[0] / CH) + ',' + Math.floor(s[2] / CH);")
