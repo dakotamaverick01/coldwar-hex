@@ -32,6 +32,7 @@ function startEvents() {                       // called by startGame, after mak
   if (G.sky !== 'clear') skyTo(G.sky, 0);
 }
 const eventHexes = () => [                     // drawn by refreshHighlights
+  ...(G && G.mission && G.mission.type === 'breakout' ? G.exitList.filter((h) => h.r <= G.mission.exitRow).map((h) => ({ r: h.r, c: h.c, col: [0.25, 0.85, 0.4, 0.2], flat: 1 })) : []),      // the way out
   ...(G.tasks || []).filter((t) => t.state === 'open').flatMap((t) => t.hexes.map((h) => ({ r: h.r, c: h.c, col: [1, 0.85, 0.35, 0.9], ring: true }))),
   ...(G.barrages || []).filter((b) => b.by === 'SU').flatMap((b) => b.hexes.map((h) => ({ r: h.r, c: h.c, col: [1, 0.12, 0.05, 0.27] }))),
   ...(G.barrages || []).filter((b) => b.by === 'US').flatMap((b) => b.hexes.map((h) => ({ r: h.r, c: h.c, col: [0.35, 0.65, 1, 0.26] }))),

@@ -656,6 +656,9 @@ function hud() {
   if (G.mission.type === 'destroy') {
     const s = R.score(), tot = G.units.filter((u) => u.side === 'SU').length;
     gObj.innerHTML = `<div>Destroyed ${s.kills}/${tot}</div><div>Escaped ${G.escaped}</div>`;
+  } else if (G.mission.type === 'breakout') {
+    const us = G.units.filter((u) => u.side === 'US' && !u.ty.air);
+    gObj.innerHTML = `<div>Out ${us.filter((u) => u.escaped).length}/${us.length}</div><div>Lost ${us.filter((u) => !u.alive).length}</div>`;
   } else gObj.innerHTML = G.objectives.map((o) => `<div><i style="background:${o.owner === 'US' ? '#5fa6ff' : '#ff5a4d'}"></i>${o.name} · ${o.pts}</div>`).join('');
   gObj.innerHTML += taskHud();
   gEnd.disabled = S.phase !== 'player' || S.busy;
@@ -1059,12 +1062,12 @@ async function playerMove(u, h, path) {
   const end = await drive(u, path, true); if (u.alive) placeVis(v); refreshBadge(v); refreshFog();   // moving leaves the foxholes behind (the owner, 21 Dec)
   const revealed = [...seenUS].some((e) => !before.has(e.id));
   const hitBy = v.overwatched || !u.alive; v.overwatched = 0;
-  S.undo = revealed || hitBy ? null : snap;
+  S.undo = revealed || hitBy || u.escaped ? null : snap; if (u.escaped) floatText(v.x, standY(v.x, v.z) + 5, v.z, 'Out', 'amb');
   if (hitBy) { /* the firefight itself told the story */ }
   else if (revealed) banner('Enemy spotted', 'This move stands');
   else if (!u.ty.inf && !u.ty.air) { const o = G.objectives.find((o) => o.owner !== 'US' && o.hexes.some((x) => x.r === h.r && x.c === h.c)); if (o) banner(`${o.name}: not taken`, 'Only infantry (INF, M2) can capture', 2200); }
   S.busy = false; S.reach = null;
-  select(u.done || !u.alive ? null : u); if (S.sel) S.mode = 'attack';
+  select(u.done || !u.alive || u.offboard ? null : u); if (S.sel) S.mode = 'attack';
   afterAction();
 }
 async function onTap(sx, sy) {
@@ -1234,10 +1237,10 @@ function finish() {
   S.phase = 'over'; select(null); hud(); gFast.style.display = 'none'; gEnd.disabled = true; gUndo.style.display = 'none';
   R.updateObjectives();
   const s = R.score();
-  const why = G.over === 'Time' ? 'Out of time.' : G.over === 'US wiped out' ? 'Your force was destroyed.' : G.over === 'Soviet force destroyed' ? 'The Soviet force was destroyed.' : G.over === 'Soviet column gone' ? 'The column is gone.' : '';
+  const why = G.over === 'Time' ? 'Out of time.' : G.over === 'US wiped out' ? 'Your force was destroyed.' : G.over === 'Soviet force destroyed' ? 'The Soviet force was destroyed.' : G.over === 'Soviet column gone' ? 'The column is gone.' : '', usGround = G.units.filter((u) => u.side === 'US' && !u.ty.air).length;
   if (campRun) { window.__result = { over: G.over, mission: G.mission.id, grade: s.grade }; campFinish(s); return; }
   window.__result = Object.assign({ over: G.over, turn: G.turn, mission: G.mission.id, diff: G.diff }, s);
-  const line = G.mission.type === 'destroy' ? `${s.kills} of ${G.units.filter((u) => u.side === 'SU').length} destroyed, ${s.escaped} escaped.` : `You hold ${s.held} of ${G.objectives.length} objectives.`;
+  const line = G.mission.type === 'destroy' ? `${s.kills} of ${G.units.filter((u) => u.side === 'SU').length} destroyed, ${s.escaped} escaped.` : G.mission.type === 'breakout' ? `${s.out} of ${usGround} units got away.` : `You hold ${s.held} of ${G.objectives.length} objectives.`;
   const m = modal(`<h2>${s.gradeName}</h2><p>${why} ${line}</p>
     <table>${G.objectives.length ? `<tr><td>Objectives</td><td>+${s.objPts}</td></tr>` : ''}${s.taskPts ? `<tr><td>Side objectives</td><td>+${s.taskPts}</td></tr>` : ''}<tr><td>Units destroyed (${s.kills})</td><td>+${s.killPts}</td></tr>
     <tr><td>Units surviving</td><td>+${s.alivePts}</td></tr><tr><td>Units lost (${s.lost})</td><td>−${s.lostPts}</td></tr>
@@ -1256,9 +1259,9 @@ function startGame(mId, diff, placing, force) {
   setupMission(R, M, HX, diff, Math.random, force); if (campRun) CAMPAIGN.man(campRun, G); S.phase = placing && !AUTO ? 'place' : 'menu';
   for (const u of G.units) makeVis(u);
   for (const v of vis.values()) { placeVis(v); refreshBadge(v); }
-  makeObjTags(); startEvents();
+  makeObjTags(); startEvents(); if (M.type === 'breakout') { const c = G.exitList.filter((h) => h.r === M.exitRow).sort((a, b) => Math.abs(a.c + 6) - Math.abs(b.c + 6))[0]; newObjTag({ name: 'Way out', hexes: [c], owner: 'US' }); }
   refreshFog(); refreshHighlights();
-  const focus = M.type === 'capture' ? spotOf(8, -2) : M.type === 'destroy' ? spotOf(-2, 0) : spotOf(2, 0);
+  const focus = M.type === 'breakout' ? spotOf(M.start[0] + 4, M.start[1]) : M.type === 'capture' ? spotOf(8, -2) : M.type === 'destroy' ? spotOf(-2, 0) : spotOf(2, 0);
   flyTo({ tx: focus.x, tz: focus.z + 20, dist: 150, yaw: 1.75, pitchOff: 0 }, 1.2);
   Object.assign(window.__lt.game, { R, G });
   const go = () => {

@@ -146,7 +146,7 @@ function makeRules(HX, TERR, opts = {}) {
 
   /* ---- the game state ---- */
   const G = { turn: 1, maxTurn: 12, side: 'US', units: [], log: [], mem: { US: new Map(), SU: new Map() }, over: null, nextId: 0,
-    objectives: [], strikes: { US: [], SU: [] }, struck: {}, smoke: new Map(), diff: 'normal', mission: null, role: { US: 'defend', SU: 'attack' }, exit: null, escaped: 0 };
+    objectives: [], strikes: { US: [], SU: [] }, struck: {}, smoke: new Map(), diff: 'normal', mission: null, role: { US: 'defend', SU: 'attack' }, exit: null, exitSide: 'SU', escaped: 0 };
   function addUnit(type, side, r, c, extra = {}) {
     const ty = TYPES[type];
     const u = Object.assign({ id: G.nextId++, type, ty, side, r, c, hp: ty.n, face: side === 'SU' ? Math.PI / 2 : -Math.PI / 2, react: 0, rested: false, ammo: ty.ammo, loads: ty.loads || 0, smokeLeft: ty.smoke || 0, supp: 0, mor: MOR_MAX, dug: false, moved: false, fired: false, done: false, firedTurn: 0, alive: true }, extra);
@@ -456,7 +456,7 @@ function makeRules(HX, TERR, opts = {}) {
     if (u.r !== r || u.c !== c) u.face = angleTo(u, { r, c });
     u.r = r; u.c = c; u.moved = true; u.dug = false;
     if (!canAttack(u)) u.done = true;
-    if (G.exit && u.side === 'SU' && G.exit.has(K(r, c))) { u.offboard = true; u.escaped = true; u.done = true; G.escaped++; checkOver(); }
+    if (G.exit && u.side === G.exitSide && G.exit.has(K(r, c))) { u.offboard = true; u.escaped = true; u.done = true; if (u.side === 'SU') G.escaped++; checkOver(); }
   }
   function canDig(u) { return u.alive && !u.ty.air && !u.done && !u.moved && !u.fired && !u.dug && T(u.r, u.c).kind !== 'river'; }
   function digIn(u) { if (!canDig(u)) return false; u.dug = true; u.done = true; return true; }
@@ -497,7 +497,7 @@ function makeRules(HX, TERR, opts = {}) {
     const killPts = kills.reduce((s, u) => s + u.ty.value, 0);
     const usAll = G.units.filter((u) => u.side === 'US');
     const lost = usAll.filter((u) => !u.alive);
-    const lostPts = lost.reduce((s, u) => s + u.ty.value, 0), alivePts = Math.round(alive('US').reduce((s, u) => s + u.ty.value, 0) / 2);
+    const lostPts = lost.reduce((s, u) => s + u.ty.value, 0), out = usAll.filter((u) => u.escaped && !u.ty.air), alivePts = Math.round(alive('US').concat(usAll.filter((u) => u.escaped)).reduce((s, u) => s + u.ty.value, 0) / 2);
     const held = G.objectives.filter((o) => o.owner === 'US');
     const objPts = held.reduce((s, o) => s + o.pts, 0);
     const escPts = G.escaped * 15;
@@ -508,17 +508,20 @@ function makeRules(HX, TERR, opts = {}) {
       const suAll = G.units.filter((u) => u.side === 'SU').length, f = kills.length / suAll;
       grade = f >= 0.75 ? 3 : f >= 0.5 ? 2 : f >= 0.3 ? 1 : 0;
       if (G.escaped >= suAll * 0.4) grade = Math.min(grade, 1);
+    } else if (G.mission && G.mission.type === 'breakout') {      // how many of your ground units got away
+      const f = out.length / (usAll.filter((u) => !u.ty.air).length || 1); grade = f >= 0.8 ? 3 : f >= 0.65 ? 2 : f >= 0.5 ? 1 : 0;
     } else {
       const f = G.objectives.length ? held.length / G.objectives.length : 0;
       grade = f >= 1 ? 3 : f >= 0.5 ? 2 : f > 0 ? 1 : 0;
     }
-    if (alive('US').length === 0) grade = 0;
+    if (alive('US').length === 0 && !out.length) grade = 0;
     if (grade > 0 && lost.length > usAll.length / 2) grade--;
-    return { total, taskPts, objPts, killPts, alivePts, lostPts, escPts, escaped: G.escaped, held: held.length, kills: kills.length, lost: lost.length, grade, gradeName: GRADES[grade] };
+    return { out: out.length, total, taskPts, objPts, killPts, alivePts, lostPts, escPts, escaped: G.escaped, held: held.length, kills: kills.length, lost: lost.length, grade, gradeName: GRADES[grade] };
   }
   function checkOver() {
     if (G.over) return;
-    if (alive('US').length === 0) G.over = 'US wiped out';
+    if (!alive('US').some((u) => !u.ty.air) && G.units.some((u) => u.side === 'US' && u.escaped)) G.over = 'US out';
+    else if (alive('US').length === 0) G.over = 'US wiped out';
     else if (alive('SU').length === 0 && !G.units.some((u) => u.side === 'SU' && u.offboard && !u.escaped)) G.over = G.escaped ? 'Soviet column gone' : 'Soviet force destroyed';
   }
 
@@ -724,7 +727,7 @@ function makeRules(HX, TERR, opts = {}) {
         for (const e of spotted(u.side)) { const ev = expDamage(u, e, h) * (u.side === 'US' ? 1 : CO.focus(e)); if (ev > 0 && (!shot || ev > shot.v)) shot = { t: e, v: ev }; }
         if (shot) { v += shot.v * 10; acts = acts.concat([{ kind: 'fire', t: shot.t }]); }
       }
-      if (exits && u.side === 'SU') { if (u.ty.air) continue; v += 60; }
+      if (exits && u.side === G.exitSide) { if (u.ty.air) continue; v += 60; }
       opts.push({ v, acts });
     }
     const quiet = !nearEnemy(u, 2), role = G.role[u.side];
@@ -838,7 +841,7 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
   let ei = 0;
   const edgeNext = () => edge[ei++ % edge.length];
 
-  G.zone = M.type === 'hold' ? ownBank : M.type === 'capture' ? (t) => t.r >= (M.start ?? 13) && (!M.map || t.bank === 'US') : (t) => t.r >= -6 && t.r <= 14;
+  G.zone = M.type === 'breakout' ? (t) => t.r >= M.start[0] - 1 && t.r <= M.start[0] + 6 && Math.abs(t.c - M.start[1]) <= 6 : M.type === 'hold' ? ownBank : M.type === 'capture' ? (t) => t.r >= (M.start ?? 13) && (!M.map || t.bank === 'US') : (t) => t.r >= -6 && t.r <= 14;
   if (M.type === 'hold') {
     const D = M.base || 0, homes = G.objectives, hold = (t) => { const o = homes.map((o) => [Math.min(...o.hexes.map((h) => R.dist(h, t))), o]).sort((a, b) => a[0] - b[0])[0][1]; return 4 * o.hexes.filter((h) => used.has(h.r + ',' + h.c)).length; };      // infantry is shared out over the objectives
     for (const [type, call] of US) {
@@ -874,6 +877,13 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
         : pick(own, (t) => near(t, 6, B.c) + (R.covered(t) ? 1 : 0) + j());
       R.addUnit(type, 'SU', t.r, t.c, { call: R.TYPES[type].short, dug: cls !== 'scout' && cls !== 'heli' });
     }
+  } else if (M.type === 'breakout') {      // cut off in the north: get to the south edge, the enemy is right behind you
+    G.exitSide = 'US'; G.exitList = hexes.filter((t) => t.r >= (M.exitRow || bottom - 1) && t.kind !== 'river' && t.bank === 'US').map((t) => ({ r: t.r, c: t.c })); G.exit = new Set(G.exitList.map((t) => t.r + ',' + t.c));
+    for (const [type, call] of US) {
+      const cls = R.TYPES[type].cls, back = cls === 'tank' || cls === 'at' ? 0 : cls === 'scout' || cls === 'inf' ? 2 : 4;
+      const t = pick(G.zone, (t) => near(t, M.start[0] + back, M.start[1]) + (R.covered(t) ? 0.7 : 0) + j() * 3); R.addUnit(type, 'US', t.r, t.c, { call });
+    }
+    for (const [type, wave] of su) { const t = edgeNext(); used.add(t.r + ',' + t.c); R.addUnit(type, 'SU', t.r, t.c, wave > 1 ? { offboard: true, arrive: wave, call: R.TYPES[type].short } : { call: R.TYPES[type].short }); }
   } else if (M.type === 'destroy') {
     const exitList = hexes.filter((t) => t.r >= bottom - 1);
     G.exitList = exitList.map((t) => ({ r: t.r, c: t.c }));
@@ -959,6 +969,12 @@ MISSIONS.push(
     roles: { US: 'attack', SU: 'defend' }, owner: 'SU', focus: [0, 0], entry: -2, start: 16,
     objectives: [{ town: 'Münchberg', pts: 150, max: 9 }, { town: 'Schlegel', pts: 75, max: 7 }, { name: 'Autobahn exit', hexes: [[-7, -7], [-8, -7], [-7, -6]], pts: 100 }], us: [], su: [] },
 );
+/* Getting away: your force starts deep in the north and has to leave over the south edge. */
+MISSIONS.push({ id: 17, map: 'rudolphstein', type: 'breakout', turns: 10, title: 'Back over the Saale', short: 'Escape', where: 'Rudolphstein',
+  brief: 'You are cut off north of the river. Get your units over the Saale and out past the green line in the south within 10 turns. The Soviets are right behind you.',
+  history: 'The bridge was built in 1936, blown up in 1945 and reopened in December 1966. In 1985 it carried the main road between Bavaria and Berlin.',
+  roles: { US: 'run', SU: 'attack' }, usBank: false, owner: 'US', focus: [-3, 3], entry: 9, start: [-13, 6], exitRow: 14,
+  objectives: [{ name: 'Autobahn bridge', hexes: [[-4, 3], [-3, 2], [-2, 1], [-2, 2]], pts: 75 }], us: [], su: [] });
 /* Rosters for the pick-your-force stage: us = the suggested force, intel = the scouts' report, suStrikes = Soviet planes.
    Kept in one place for all six missions so the balance run only touches this table. */
 const L = (o) => Object.entries(o).flatMap(([k, n]) => { const [t, w] = k.split('@'); return Array.from({ length: n }, () => (w === undefined ? [t] : [t, +w])); });
@@ -1004,6 +1020,9 @@ const ROSTERS = {
   16: { intel: 'Infantry in every town, tanks between them, and rocket launchers behind. T-64s are on their way.',
     us: L({ M577: 1, M1: 6, M60: 5, M3: 3, ITV: 2, INF: 5, M2: 3, M106: 2, M163: 1, AH1: 1, A10: 2, M35: 3 }), suStrikes: ['SU25'],
     su: L({ 'T72@0': 5, 'T55@0': 4, 'BMP@0': 8, 'BMP2@0': 2, 'ATGM@0': 3, 'BRDM@0': 2, 'S2S1@0': 1, 'BM21@0': 1, 'ZSU@0': 2, 'URAL@0': 1, 'T64@6': 5, 'BMP@6': 5, 'URAL@6': 1, 'T80@10': 3, 'BMP2@10': 3 }), easyDrop: 6, hardAdd: L({ 'T80@10': 3, 'BMP2@10': 2 }) },
+  17: { intel: 'A tank regiment is coming down the autobahn behind you. The bridge is open, for now. There are two fords.',
+    us: L({ M577: 1, M1: 3, M60: 3, M3: 3, ITV: 2, INF: 3, M106: 1, M163: 1, A10: 1, M35: 3 }), suStrikes: [],
+    su: L({ 'BRDM@1': 3, 'T72@1': 7, 'BMP@1': 5, 'BMPK@1': 1, 'ZSU@1': 1, 'T80@2': 6, 'BMP2@2': 4, 'MI24@3': 2, 'S2S1@2': 1, 'T72@4': 4, 'BMP@4': 3 }), easyDrop: 4, hardAdd: L({ 'T80@3': 2, 'BMP2@3': 1 }) },
 };
 for (const M of MISSIONS) Object.assign(M, ROSTERS[M.id], MISSION_EVENTS[M.id]);      // events and side objectives: tools/events.js
 const MISSION_1 = MISSIONS[0];

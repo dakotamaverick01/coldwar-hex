@@ -215,4 +215,11 @@ const MISSION_EVENTS = {
       { id: 'air', when: { taken: 'Autobahn exit' }, from: 'Battalion', say: 'You have the exit. An A-10 is on the way.', do: [{ strike: 'A10' }] },
       { id: 'para', when: { turn: 10 }, hard: true, from: 'Trains', say: 'Paratroopers are landing south of Münchberg.', do: [{ units: ['VDV', 'VDV', 'VDV'], side: 'SU', at: [15, 4], drop: true }] },
     ] },
+  17: { tasks: [{ id: 'moos', name: 'Moos', town: 'Moos', by: 5, pts: 40, win: 'Leopards come to meet you.' }],
+    events: [
+      { id: 'para', when: { turn: 3 }, hard: true, from: 'Scouts', say: 'Paratroopers are landing at the south end of the bridge.', do: [{ units: ['VDV', 'VDV', 'VDV'], side: 'SU', at: [2, 2], drop: true }] },
+      { id: 'cover', when: { turn: 4 }, from: 'Artillery', say: 'We are covering you. Shells land behind you when you end the turn.', do: [{ barrage: 'front', by: 'US' }] },
+      { id: 'leo', when: { done: 'moos' }, from: 'Battalion', say: 'Two West German Leopard platoons are holding the way out for you.', do: [{ units: ['LEO', 'LEO'], at: [8, -1] }] },
+      { id: 'guns', when: { turn: 6 }, from: 'Scouts', say: 'They are shelling the bridge. Get off it.', do: [{ barrage: 'Autobahn bridge', by: 'SU' }] },
+    ] },
 };
