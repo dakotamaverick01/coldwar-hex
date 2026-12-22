@@ -167,7 +167,7 @@ rep("P[o + 1] = standY(wx, wz) + 0.03 + src.position.getY(i) * S0;", "P[o + 1] =
 rep("  v.mem.forEach((m, q) => { const c = Math.cos(m.yaw), s = Math.sin(m.yaw);\n    for (let i = 0; i < N; i++) { const x = src.position.getX(i) * S0, z = src.position.getZ(i) * S0,",
     "  v.mem.forEach((m, q) => { const vr = vnoise(v.x * 3.1 + m.ox * 7, v.z * 2.7 + m.oz * 5), fl = q % 2 ? 1 : -1, y2 = m.yaw + (vr - 0.5) * 0.5, c = Math.cos(y2), s = Math.sin(y2), sx = S0 * (0.90 + 0.22 * vr), sz = fl * S0 * (1.12 - 0.20 * vr);      // no two positions alike\n    for (let i = 0; i < N; i++) { const x = src.position.getX(i) * sx, z = src.position.getZ(i) * sz,")
 rep("for (const k of ix) idx.push(q * N + k); });", "if (fl > 0) for (const k of ix) idx.push(q * N + k); else for (let k = 0; k < ix.length; k += 3) idx.push(q * N + ix[k], q * N + ix[k + 2], q * N + ix[k + 1]); });")
-rep("if (!seen.has(r) && Math.hypot(r.x - x, r.z - z) < 0.9 && height(r.x, r.z) + 1.9 > ly) { seen.add(r); s += d < 5 ? 1.6 : 1; }", "if (!seen.has(r) && Math.hypot(r.x - x, r.z - z) < 1.0 && height(r.x, r.z) + 2.9 > ly) { seen.add(r); s += d < 5 ? 1.8 : 1.1; }")
+rep("if (!seen.has(r) && Math.hypot(r.x - x, r.z - z) < 0.9 && height(r.x, r.z) + 1.9 > ly) { seen.add(r); s += d < 5 ? 1.6 : 1; }", "if (!r.down && !seen.has(r) && Math.hypot(r.x - x, r.z - z) < 1.0 && height(r.x, r.z) + 2.9 > ly) { seen.add(r); s += d < 5 ? 1.8 : 1.1; }")
 rep("for (const up of [0, 0.2]) for (const off of offs) {", "for (const up of [0, 0.2, 0.42]) for (const off of offs) {")
 rep("s = Math.abs(off) * 0.8 + (up ? 2.5 : 0)", "s = Math.abs(off) * 0.8 + up * 12")
 rep("[0, 0.22, -0.22, 0.45, -0.45]", "[0, 0.2, -0.2, 0.4, -0.4, 0.65, -0.65]")
