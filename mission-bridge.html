@@ -350,7 +350,7 @@ function patch(mat, opt = {}) {
           diffuseColor.rgb *= 1.0 - 0.28*vWet;`)
         .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * (1.0 - 0.42*vWet);`);
     }
-    if (opt.wind && !opt.imp) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    if (opt.wind && !opt.imp && !opt.leaf) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         diffuseColor.rgb *= mix(0.42, 1.22, smoothstep(0.1, 1.05, vTH)) * (0.72 + 0.56 * lt_noise(vWPos.xz * 7.0 + vWPos.y * 11.0));`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       { vec3 Lv = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz), Vv = normalize(vViewPosition);
         float back = pow(max(dot(-Vv, Lv), 0.0), 3.0), wrap = 0.5 + 0.5 * dot(normal, Lv);
@@ -1695,8 +1695,7 @@ function addFade(mat, inv = false) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFade; uniform vec4 uCut;\nfloat lt_ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }')
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + (inv ? 'if (lt_ign(gl_FragCoord.xy) < 1.0 - vFade) discard;' : 'if (lt_ign(gl_FragCoord.xy) > vFade) discard;') + `
       #ifndef DEPTH_PACKING
-        if (lt_ign(gl_FragCoord.xy + 5.0) > smoothstep(1.5, 5.0, 1.0 / gl_FragCoord.w)) discard;      // never fill the screen with one branch
-        if (uCut.w > 1.0 && 1.0 / gl_FragCoord.w < uCut.z) { vec2 cd = (gl_FragCoord.xy - uCut.xy) / uCut.w; cd.y *= cd.y < 0.0 ? 0.36 : 1.2; if (lt_ign(gl_FragCoord.xy + 17.0) > smoothstep(0.75, 1.5, length(cd))) discard; }
+        if (1.0 / gl_FragCoord.w < 0.9) discard;
       #endif`);
   };
   const prevKey = mat.customProgramCacheKey && mat.hasOwnProperty('customProgramCacheKey') ? mat.customProgramCacheKey.bind(mat) : () => (prev ? prev.toString() : '');
@@ -1729,8 +1728,8 @@ function chunked(geo, spots, palette, scaleRange, kind) {
     if (kind) list.forEach((sp, i) => lodRefs[kind].push({ x: sp[0], z: sp[2], im, i, f: 0 })); }
   return out;
 }
-const spruces = chunked(spruceFar, treeSpots.spruce, [lin(0x35552b), lin(0x436333), lin(0x2c4a28), lin(0x55703a), lin(0x3b5a3a), lin(0x6b7a3c)], [1.1, 2.5], 'spruce');
-const broads = chunked(broadFar, treeSpots.broad, [lin(0xb5651d), lin(0xc98a2b), lin(0x9c3d1c), lin(0xd4a73c), lin(0x6f7a2c), lin(0x8e5a22)], [1.0, 1.7], 'broad');
+const spruces = chunked(spruceFar, treeSpots.spruce, [[0.66, 0.74, 0.86], [0.56, 0.66, 0.80], [0.76, 0.80, 0.80], [0.50, 0.60, 0.76], [0.64, 0.74, 0.92], [0.86, 0.84, 0.72]].map((c) => new THREE.Color().setRGB(...c)), [1.2, 2.6], 'spruce');
+const broads = chunked(broadFar, treeSpots.broad, [[2.10, 1.10, 0.42], [2.45, 1.55, 0.50], [1.60, 0.78, 0.36], [2.70, 2.00, 0.72], [1.25, 1.25, 0.50], [1.70, 0.98, 0.42], [0.92, 1.10, 0.48], [2.30, 1.18, 0.38]].map((c) => new THREE.Color().setRGB(...c)), [1.05, 1.95], 'broad');
 spruces.concat(broads).forEach((m) => scene.add(m));
 window.__propCounts = { spruce: treeSpots.spruce.length, broad: treeSpots.broad.length };
 
@@ -1891,81 +1890,38 @@ for (const line of MAPJ.main.map((l) => spline(l))) {
     }
   }
 }
-if (alleySpots.length) chunked(broadFar, alleySpots, [lin(0x8e9a3a), lin(0xb5651d), lin(0xc98a2b), lin(0x6f7a2c)], [0.7, 0.95], 'broad').forEach((m) => scene.add(m));
+if (alleySpots.length) chunked(broadFar, alleySpots, [[2.10, 1.10, 0.42], [2.45, 1.55, 0.50], [1.60, 0.78, 0.36], [2.70, 2.00, 0.72], [1.25, 1.25, 0.50], [1.70, 0.98, 0.42], [0.92, 1.10, 0.48], [2.30, 1.18, 0.38]].map((c) => new THREE.Color().setRGB(...c)), [0.75, 1.1], 'broad').forEach((m) => scene.add(m));
 window.__propCounts.alley = alleySpots.length;
 
 /* ============================================================
    7b. DETAILED TREES NEAR THE CAMERA
-       Shapes made with EZ-Tree (MIT, at build time: tools/make_trees.mjs -> data/trees.*).
-       Leaf and bark textures are drawn here in code. Close trees swap from the simple shapes to these,
+       Shapes and pictures come from tools/art/make_trees.py (data/trees.*, assets/tex/foliage.webp, bark.webp). Close trees swap from the simple shapes to these,
        far trees stay simple so the phone keeps its frame rate. Works on any map that uses chunked().
    ============================================================ */
 const TREEJ = await (await fetch('./data/trees.json')).json();
 const TREEB = await (await fetch('./data/trees.bin')).arrayBuffer();
 const tf32 = ([o, n]) => new Float32Array(TREEB, o, n), tu16 = ([o, n]) => new Uint16Array(TREEB, o, n);
 
-const leafTex = (() => {      // left half: spruce sprigs, right half: broad-leaf cluster
-  const W = 512, H = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const g = cv.getContext('2d');
-  let sd = 12345; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  g.lineCap = 'round';
-  for (let k = 0; k < 9; k++) {               // sprigs fanning up from the bottom
-    const x0 = 128 + (r() - 0.5) * 40, ang = (r() - 0.5) * 1.3, len = 150 + r() * 90;
-    let x = x0, y = 255, a = -Math.PI / 2 + ang;
-    const steps = 22;
-    for (let s = 0; s < steps; s++) {
-      const nx = x + Math.cos(a) * len / steps, ny = y + Math.sin(a) * len / steps;
-      const v = 110 + r() * 60; g.strokeStyle = `rgb(${v * 0.82},${v},${v * 0.7})`; g.lineWidth = 3.2 - s * 0.1;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke();
-      const nl = 26 * (1 - s / steps * 0.6);
-      for (const sideA of [-1, 1]) for (let m = 0; m < 3; m++) {
-        const na = a + sideA * (0.8 + r() * 0.4), px = x + (nx - x) * m / 3, py = y + (ny - y) * m / 3;
-        const vv = 130 + r() * 80; g.strokeStyle = `rgb(${vv * 0.85},${vv},${vv * 0.72})`; g.lineWidth = 1.6 + r();
-        g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(na) * nl * (0.7 + r() * 0.5), py + Math.sin(na) * nl * (0.7 + r() * 0.5)); g.stroke();
-      }
-      x = nx; y = ny; a += (r() - 0.5) * 0.12;
-    }
-  }
-  for (let k = 0; k < 46; k++) {              // broad leaves: ovals with a midrib, clustered
-    const rr = Math.sqrt(r()) * 105, t = r() * Math.PI * 2;
-    const cx = 384 + Math.cos(t) * rr, cy = 120 + Math.sin(t) * rr * 0.95;
-    const L = 22 + r() * 22, Wd = L * (0.45 + r() * 0.2), rot = r() * Math.PI * 2;
-    const v = 185 + r() * 70;
-    g.save(); g.translate(cx, cy); g.rotate(rot);
-    g.fillStyle = `rgb(${v},${v * 0.97},${v * 0.86})`;
-    g.beginPath(); g.ellipse(0, 0, L / 2, Wd / 2, 0, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = `rgba(90,80,60,0.55)`; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-L / 2, 0); g.lineTo(L / 2, 0); g.stroke();
-    g.restore();
-  }
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  return tex;
-})();
-const barkTex = (() => {
-  const W = 64, H = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const g = cv.getContext('2d'), img = g.createImageData(W, H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const f = 0.5 + 0.5 * Math.sin(x * 0.6 + Math.sin(y * 0.05 + x * 0.3) * 2.0) * (0.6 + 0.4 * vnoise(x * 0.3, y * 0.05));
-    const v = 120 + 110 * f * (0.8 + 0.2 * vnoise(x * 0.9, y * 0.9));
-    const k = (y * W + x) * 4; img.data[k] = v; img.data[k + 1] = v * 0.95; img.data[k + 2] = v * 0.88; img.data[k + 3] = 255;
-  }
-  g.putImageData(img, 0, 0);
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  return tex;
-})();
+const loadTex = async (url, wrap) => {      // pictures made by tools/art/make_trees.py from photo-scanned CC0 foliage
+  const img = await createImageBitmap(await (await fetch(url)).blob(), { premultiplyAlpha: 'none', imageOrientation: 'flipY' }), t = new THREE.Texture(img);
+  t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t; };
+const [leafTex, barkTex] = await Promise.all([loadTex('./assets/tex/foliage.webp'), loadTex('./assets/tex/bark.webp', true)]);
 function leafMaterial() {
-  const m = patch(new THREE.MeshLambertMaterial({ map: leafTex, alphaTest: 0.42, side: THREE.DoubleSide, alphaToCoverage: true }), { wind: true, flutter: true });
+  const m = patch(new THREE.MeshLambertMaterial({ map: leafTex, vertexColors: true, alphaTest: 0.35, side: THREE.DoubleSide, alphaToCoverage: true }), { wind: true, flutter: true, leaf: true });
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (sh, rr) => {     // keep the soft crown lighting on both sides of each leaf card
     prev(sh, rr);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);')
+      .replace('#include <alphatest_fragment>', `{ vec2 tp = vMapUv * vec2(2048.0, 1024.0); float ml = 0.5 * log2(max(max(dot(dFdx(tp), dFdx(tp)), dot(dFdy(tp), dFdy(tp))), 1.0)); diffuseColor.a *= 1.0 + 0.28 * ml;      // small pictures of twigs lose their needles; give the cover back
+        if (diffuseColor.a < 0.35) discard; diffuseColor.a = clamp((diffuseColor.a - 0.5) / max(fwidth(diffuseColor.a), 0.02) + 0.5, 0.0, 1.0); }`);
   };
   return m;
 }
 const detailSets = { spruce: [], broad: [] };
-const DETAIL_CAP = { spruce: 42, broad: 30 };   // per shape variant
+const DETAIL_CAP = { spruce: 40, broad: 24 };   // per shape variant
 {
-  const barkMatS = patch(new THREE.MeshLambertMaterial({ map: barkTex, vertexColors: true, color: 0x8a6e58 }), { wind: true });
-  const barkMatB = patch(new THREE.MeshLambertMaterial({ map: barkTex, vertexColors: true, color: 0x8f8678 }), { wind: true });
+  const barkMatS = patch(new THREE.MeshLambertMaterial({ map: barkTex, vertexColors: true, color: 0x7d6a58 }), { wind: true });
+  const barkMatB = patch(new THREE.MeshLambertMaterial({ map: barkTex, vertexColors: true, color: 0x877f72 }), { wind: true });
   const leafMat = leafMaterial();
   const leafDepth = addFade(patchDepth(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: leafTex, alphaTest: 0.42 })));
   const barkDepth = addFade(patchDepth(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })));
@@ -1982,9 +1938,8 @@ const DETAIL_CAP = { spruce: 42, broad: 30 };   // per shape variant
     const lg = new THREE.BufferGeometry();
     lg.setAttribute('position', new THREE.BufferAttribute(tf32(v.leaves.pos), 3));
     lg.setAttribute('normal', new THREE.BufferAttribute(tf32(v.leaves.nor), 3));
-    const uv = new Float32Array(tf32(v.leaves.uv));
-    for (let i = 0; i < uv.length; i += 2) uv[i] = uv[i] * 0.5 + (v.kind === 'broad' ? 0.5 : 0);
-    lg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    lg.setAttribute('uv', new THREE.BufferAttribute(tf32(v.leaves.uv), 2));
+    { const q = tf32(v.leaves.shade), a = new Float32Array(q.length * 3); for (let i = 0; i < q.length; i++) a[i * 3] = a[i * 3 + 1] = a[i * 3 + 2] = q[i]; lg.setAttribute('color', new THREE.BufferAttribute(a, 3)); }
     lg.setIndex(new THREE.BufferAttribute(tu16(v.leaves.idx), 1));
     const cap = DETAIL_CAP[v.kind];
     const bark = new THREE.InstancedMesh(bg, v.kind === 'spruce' ? barkMatS : barkMatB, cap);
@@ -2015,11 +1970,10 @@ const IMP_EL = [10, 38, 66], IMP_T = 256;
   const rtCol = new THREE.WebGLRenderTarget(W, H, opt), rtNor = new THREE.WebGLRenderTarget(W, H, opt);
   const bakeMat = (bark) => new THREE.ShaderMaterial({ side: THREE.DoubleSide,
     uniforms: { tMap: { value: bark ? barkTex : leafTex }, uN: { value: 0 }, uR: { value: 1 }, uTop: { value: 1 } },
-    vertexShader: 'varying vec2 vU; varying vec3 vN, vP; void main(){ vU = uv; vP = position; vN = normalize(mat3(viewMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform sampler2D tMap; uniform float uN, uR, uTop; varying vec2 vU; varying vec3 vN, vP;
-      void main(){ vec4 t = texture2D(tMap, vU); ${bark ? 't.rgb *= 0.28;' : 'if (t.a < 0.42) discard;'}
-        float ao = (0.42 + 0.58 * smoothstep(0.05, 0.75, length(vP.xz) / uR)) * mix(0.62, 1.12, clamp(vP.y / uTop, 0.0, 1.0));
-        gl_FragColor = uN > 0.5 ? vec4(normalize(vN) * 0.5 + 0.5, 1.0) : vec4(sqrt(clamp(t.rgb * ao, 0.0, 1.0)), 1.0); }` });
+    vertexShader: 'attribute vec3 color; varying float vS; varying vec2 vU; varying vec3 vN, vP; void main(){ vU = uv; vS = color.r; vP = position; vN = normalize(mat3(viewMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D tMap; uniform float uN, uR, uTop; varying float vS; varying vec2 vU; varying vec3 vN, vP;
+      void main(){ vec4 t = texture2D(tMap, vU); ${bark ? 't.rgb *= vS * vec3(0.24, 0.20, 0.17);' : 'if (t.a < 0.33) discard; t.rgb *= vS;'}
+        gl_FragColor = uN > 0.5 ? vec4(normalize(vN) * 0.5 + 0.5, 1.0) : vec4(sqrt(clamp(t.rgb, 0.0, 1.0)), 1.0); }` });
   const mL = bakeMat(false), mB = bakeMat(true), sc = new THREE.Scene(), oc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20);
   const keepC = renderer.getClearColor(new THREE.Color()).clone(), keepA = renderer.getClearAlpha(), keepAuto = renderer.autoClear;
   for (const v of vars) {
@@ -2064,7 +2018,7 @@ const IMP_EL = [10, 38, 66], IMP_T = 256;
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', FRAG_HEAD)
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec4 ic = impTex(uImpC); float ia = impA(ic.a); if (ia < 0.30) discard;
-          vec3 irgb = ic.rgb / max(ic.a, 0.05); diffuseColor.rgb *= irgb * irgb * (vIU.z < 2.5 ? 2.3 : 1.5);
+          vec3 irgb = ic.rgb / max(ic.a, 0.05); diffuseColor.rgb *= irgb * irgb;
           diffuseColor.a = clamp((ia - 0.48) / max(fwidth(ia), 0.02) + 0.5, 0.0, 1.0);`)
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
           { vec4 nt = impTex(uImpN); vec3 nn = nt.rgb / max(nt.a, 0.05) * 2.0 - 1.0; vec3 iu = cross(vID, vIR * (dot(cross(vec3(0.0,1.0,0.0), vID), vIR) < 0.0 ? -1.0 : 1.0));
@@ -2118,8 +2072,22 @@ function selectTrees(now) {
   }
   for (const ref of lodWant) lodActive.add(ref);
 }
+/* A tree that stands right in front of the lens, or between the battle camera and what it films, steps aside as a whole. */
+const ghosts = new Map(), SEG = { x0: 0, z0: 0, x1: 0, z1: 0, on: false };
+function selectGhosts(dt) {
+  const cx = camera.position.x, cz = camera.position.z, cy = camera.position.y, want = new Set();
+  const test = (x, z, r) => { for (let a = Math.floor((x - r) / LOD_CELL); a <= Math.floor((x + r) / LOD_CELL); a++) for (let b = Math.floor((z - r) / LOD_CELL); b <= Math.floor((z + r) / LOD_CELL); b++) for (const ref of lodBuckets.get(a + ',' + b) || []) {
+    if (Math.hypot(ref.x - x, ref.z - z) < r && height(ref.x, ref.z) + 3.0 > mix(cy, SEG.on ? SEG.y1 : cy, SEG.on ? Math.min(1, Math.hypot(x - cx, z - cz) / SEG.len) : 0)) want.add(ref); } };
+  SEG.on = false; if (cy - height(cx, cz) < 5) test(cx, cz, 3.4);
+  const f = FXS.cine && FXS.focus; if (f) { SEG.on = true; SEG.y1 = standY(f.x, f.z) + 0.6; SEG.len = Math.max(1, Math.hypot(f.x - cx, f.z - cz)); for (let d = 1.5; d < SEG.len - 0.8; d += 1) test(mix(cx, f.x, d / SEG.len), mix(cz, f.z, d / SEG.len), 1.0 + 0.5 * d / SEG.len); }
+  const touched = new Set();
+  for (const ref of want) if (!ghosts.has(ref)) ghosts.set(ref, 0);
+  for (const [ref, g] of ghosts) { const t = want.has(ref) ? 1 : 0, n = Math.max(0, Math.min(1, g + (t ? 1 : -1) * dt / 0.35)); ref.g = n; if (n === g && n === 1) continue; if (!t && n <= 0) ghosts.delete(ref); else ghosts.set(ref, n);
+    const a = ref.im.geometry.attributes.aFade; a.array[ref.i] = (1 - ref.f) * (1 - n); touched.add(a); }
+  for (const a of touched) a.needsUpdate = true;
+}
 function updateTreeLOD(now) {
-  selectTrees(now);
+  selectTrees(now); selectGhosts(Math.min(0.1, (now - lodPrevT) / 1000));
   const dt = Math.min(0.1, (now - lodPrevT) / 1000); lodPrevT = now;
   const counts = { spruce: detailSets.spruce.map(() => 0), broad: detailSets.broad.map(() => 0) };
   const col = new THREE.Color(), touched = new Set(), gone = [];
@@ -2128,13 +2096,13 @@ function updateTreeLOD(now) {
     ref.f = Math.max(0, Math.min(1, ref.f + (target ? 1 : -1) * dt / FADE_S));
     if (!ref.saved) { ref.saved = new THREE.Matrix4(); ref.im.getMatrixAt(ref.i, ref.saved); }
     const lowFade = ref.im.geometry.attributes.aFade;
-    if (lowFade.array[ref.i] !== 1 - ref.f) { lowFade.array[ref.i] = 1 - ref.f; touched.add(lowFade); }
+    const vis1 = 1 - (ref.g || 0), low = (1 - ref.f) * vis1; if (Math.abs(lowFade.array[ref.i] - low) > 1e-4) { lowFade.array[ref.i] = low; touched.add(lowFade); }
     if (ref.f <= 0 && !target) { gone.push(ref); continue; }
     const set = detailSets[ref.kind][ref.v], k = counts[ref.kind][ref.v];
     if (k >= set.cap) continue;
     set.bark.setMatrixAt(k, ref.saved); set.leaves.setMatrixAt(k, ref.saved);
-    ref.im.getColorAt(ref.i, col); set.leaves.setColorAt(k, col.multiplyScalar(ref.kind === 'spruce' ? 1.15 : 1.3));
-    set.bark.geometry.attributes.aFade.array[k] = ref.f; set.leaves.geometry.attributes.aFade.array[k] = ref.f;
+    ref.im.getColorAt(ref.i, col); set.leaves.setColorAt(k, col);
+    set.bark.geometry.attributes.aFade.array[k] = ref.f * vis1; set.leaves.geometry.attributes.aFade.array[k] = ref.f * vis1;
     counts[ref.kind][ref.v] = k + 1;
   }
   for (const ref of gone) lodActive.delete(ref);
@@ -2268,7 +2236,7 @@ const LOOKS = {
     hemiSky: [0.46, 0.60, 0.86], hemiGnd: [0.42, 0.35, 0.22], hemiI: 1.55,
     fogCol: [0.60, 0.70, 0.84], fogDens: 0.0003, hA: 0.0003, hB: 2.2, hH: 0.5, patchy: 0.4, mist: 0,
     zenith: [0.10, 0.25, 0.58], horizon: [0.40, 0.56, 0.80], shadowR: 2,
-    exposure: 0.90, sat: 1.12, contrast: 1.12, vig: 0.22, bloom: 0.16, bloomThr: 0.9, tilt: 0, soft: 0, paint: 0, grain: 0.006,
+    exposure: 1.35, sat: 1.24, contrast: 1.0, vig: 0.20, bloom: 0.16, bloomThr: 0.9, tilt: 0, soft: 0, paint: 0, grain: 0.006,
     lift: [0.006, 0.010, 0.020], gain: [1.03, 1.0, 0.95], wind: 0.8,
     sandy: 1, fov: 35, distMul: 1.45, pitchMax: 1.11,
   },
@@ -2362,7 +2330,13 @@ const post = new THREE.ShaderMaterial({
   fragmentShader: `uniform sampler2D tScene; uniform sampler2D tBlur; uniform sampler2D tAO; uniform highp sampler2D tD; uniform float uFocus, uDof, uRain; uniform vec2 uRes; uniform float uTime;
     uniform float uExposure, uSat, uContrast, uVig, uBloom, uBloomThr, uTilt, uTiltCenter, uSoft, uPaint, uGrain;
     uniform vec3 uLift, uGain; varying vec2 vUv;
-    vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
+    vec3 agx(vec3 c){
+      const mat3 A = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336, 0.0792237451477643, 0.0791661274605434, 0.879142973793104);
+      const mat3 B = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
+      c = clamp((log2(max(A * c, 1e-10)) + 12.47393) / 16.5, 0.0, 1.0); vec3 x2 = c * c, x4 = x2 * x2;
+      c = 15.5 * x4 * x2 - 40.14 * x4 * c + 31.96 * x4 - 6.868 * x2 * c + 0.4298 * x2 + 0.1191 * c - 0.00232;
+      c = pow(max(c, 0.0), vec3(1.0 + 0.32 * uContrast)); float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, uSat);      // the look: a little more punch and colour
+      return pow(max(B * c, 0.0), vec3(2.2)); }
     vec3 toSRGB(vec3 c){ return mix(c*12.92, 1.055*pow(c, vec3(1.0/2.4)) - 0.055, step(0.0031308, c)); }
     float h21(vec2 p){ p = fract(p*vec2(233.34, 851.73)); p += dot(p, p+23.45); return fract(p.x*p.y); }
     float vn(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.0-2.0*f);
@@ -2386,12 +2360,9 @@ const post = new THREE.ShaderMaterial({
       c = mix(c, b, uSoft);
       vec3 bl = max(b - uBloomThr, 0.0);
       c += bl * uBloom;
-      c = aces(c * uExposure);
+      c = agx(c * uExposure);
       c = c * uGain + uLift * (1.0 - c);
-      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      c = mix(vec3(l), c, uSat);
       c = toSRGB(clamp(c, 0.0, 1.0));
-      c = clamp((c - 0.5) * uContrast + 0.5, 0.0, 1.0);
       if (uPaint > 0.01) {
         vec3 q = floor(c * 9.0 + 0.5) / 9.0;
         c = mix(c, q, 0.28 * uPaint);

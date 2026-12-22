@@ -9,11 +9,10 @@ const IMP_EL = [10, 38, 66], IMP_T = 256;
   const rtCol = new THREE.WebGLRenderTarget(W, H, opt), rtNor = new THREE.WebGLRenderTarget(W, H, opt);
   const bakeMat = (bark) => new THREE.ShaderMaterial({ side: THREE.DoubleSide,
     uniforms: { tMap: { value: bark ? barkTex : leafTex }, uN: { value: 0 }, uR: { value: 1 }, uTop: { value: 1 } },
-    vertexShader: 'varying vec2 vU; varying vec3 vN, vP; void main(){ vU = uv; vP = position; vN = normalize(mat3(viewMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform sampler2D tMap; uniform float uN, uR, uTop; varying vec2 vU; varying vec3 vN, vP;
-      void main(){ vec4 t = texture2D(tMap, vU); ${bark ? 't.rgb *= 0.28;' : 'if (t.a < 0.42) discard;'}
-        float ao = (0.42 + 0.58 * smoothstep(0.05, 0.75, length(vP.xz) / uR)) * mix(0.62, 1.12, clamp(vP.y / uTop, 0.0, 1.0));
-        gl_FragColor = uN > 0.5 ? vec4(normalize(vN) * 0.5 + 0.5, 1.0) : vec4(sqrt(clamp(t.rgb * ao, 0.0, 1.0)), 1.0); }` });
+    vertexShader: 'attribute vec3 color; varying float vS; varying vec2 vU; varying vec3 vN, vP; void main(){ vU = uv; vS = color.r; vP = position; vN = normalize(mat3(viewMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D tMap; uniform float uN, uR, uTop; varying float vS; varying vec2 vU; varying vec3 vN, vP;
+      void main(){ vec4 t = texture2D(tMap, vU); ${bark ? 't.rgb *= vS * vec3(0.24, 0.20, 0.17);' : 'if (t.a < 0.33) discard; t.rgb *= vS;'}
+        gl_FragColor = uN > 0.5 ? vec4(normalize(vN) * 0.5 + 0.5, 1.0) : vec4(sqrt(clamp(t.rgb, 0.0, 1.0)), 1.0); }` });
   const mL = bakeMat(false), mB = bakeMat(true), sc = new THREE.Scene(), oc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20);
   const keepC = renderer.getClearColor(new THREE.Color()).clone(), keepA = renderer.getClearAlpha(), keepAuto = renderer.autoClear;
   for (const v of vars) {
@@ -58,7 +57,7 @@ const IMP_EL = [10, 38, 66], IMP_T = 256;
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', FRAG_HEAD)
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec4 ic = impTex(uImpC); float ia = impA(ic.a); if (ia < 0.30) discard;
-          vec3 irgb = ic.rgb / max(ic.a, 0.05); diffuseColor.rgb *= irgb * irgb * (vIU.z < 2.5 ? 2.3 : 1.5);
+          vec3 irgb = ic.rgb / max(ic.a, 0.05); diffuseColor.rgb *= irgb * irgb;
           diffuseColor.a = clamp((ia - 0.48) / max(fwidth(ia), 0.02) + 0.5, 0.0, 1.0);`)
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
           { vec4 nt = impTex(uImpN); vec3 nn = nt.rgb / max(nt.a, 0.05) * 2.0 - 1.0; vec3 iu = cross(vID, vIR * (dot(cross(vec3(0.0,1.0,0.0), vID), vIR) < 0.0 ? -1.0 : 1.0));
