@@ -73,7 +73,7 @@ rep("const smoke = (() => {", GRASS + "\nconst smoke = (() => {")
 rep("  updateTreeLOD(now);\n  sky.position", "  updateTreeLOD(now); tickGrass();\n  sky.position")
 
 # ---------- 7. contact shadows from the depth buffer, and a soft background in close-ups ----------
-rep("const rtA = new THREE", """rtScene.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
+rep("const rtA = new THREE", """rtScene.stencilBuffer = true; rtScene.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedInt248Type); rtScene.depthTexture.format = THREE.DepthStencilFormat;      // the stencil is for the outlines (tools/ground_moves.js)
 const rtAO = new THREE.WebGLRenderTarget(1, 1, { type: THREE.UnsignedByteType, depthBuffer: false });
 const rtA = new THREE""")
 rep("const post = new THREE.ShaderMaterial({", """const aoMat = new THREE.ShaderMaterial({
@@ -140,7 +140,7 @@ rep("Math.abs(p.y) > 1.05 || S.look)", "Math.abs(p.y) > 1.05 || S.look || FXS.ci
 rep("  tickObjTags();\n  const bw", "  tickObjTags(); hlMesh.visible = !FXS.cine;\n  const bw")
 rep("const FADE_S = 0.7;", "const FADE_S = 0.3;")
 rep("      else placeVis(v);\n", "      else placeVis(v);\n      if (v.path && v.group.visible) trackMark(v);\n")
-rep("if (!P.last) v.halt = true; placeVis(v); P.done(); }", "if (!P.last) v.halt = true; placeVis(v); trackMark(v); v.trkLast = null; P.done(); }")
+rep("if (!P.last) v.halt = true; placeVis(v); P.done(); }", "if (!P.last) v.halt = true; placeVis(v); trackMark(v); trackEnd(v); P.done(); }")
 rep("const v = V(u); v.x = s.x; v.z = s.z; v.yaw = s.yaw;", "const v = V(u); trackUndo(v); v.x = s.x; v.z = s.z; v.yaw = s.yaw;")
 
 # ---------- 12. time of day and weather ----------
@@ -172,7 +172,7 @@ rep("  const c = MODEL_CACHE.get(key);\n  const hull = new THREE.Mesh(c.hull, UM
   if (c.hi === undefined) c.hi = null;
   const hull = new THREE.Mesh(c.hull, UMV); hull.userData.lod = c;""")
 rep("    v.sp.scale.set(bw * 1.9,", """    const lod = v.mem[0] && v.mem[0].hull.userData.lod;
-    if (lod && (lod.hi || lod.mkHi)) { const d = camera.position.distanceTo(v.group.position), near = d < (v.near ? 32 : 29); if (near !== !!v.near) { v.near = near; if (near && !lod.hi) lod.mkHi(); const s = near ? lod.hi : lod; for (const m of v.mem) { m.hull.geometry = s.hull; if (m.turret) m.turret.geometry = s.turret; } } }
+    if (lod && (lod.hi || lod.mkHi)) { const d = camera.position.distanceTo(v.group.position), near = d < (v.near ? 32 : 29); if (near !== !!v.near) { v.near = near; if (near && !lod.hi) lod.mkHi(); for (const m of v.mem) { const l = m.hull.userData.lod || lod; if (near && !l.hi) l.mkHi(); const s = near ? l.hi : l; m.hull.geometry = s.hull; if (m.turret) m.turret.geometry = s.turret; } if (v.squadC) { if (near) v.squadC.mkHi(); v.squad.geometry = near ? v.squadC.hi.hull : v.squadC.hull; } } }
     v.sp.scale.set(bw * 1.9,""")
 
 # ---------- 15. burnt-out wrecks: soot, rust and ash instead of flat black ----------

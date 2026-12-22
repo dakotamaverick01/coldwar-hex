@@ -34,22 +34,24 @@ function crater(x, z, R, kind) {
     CRT.P.setXYZ(k, px, height(px, pz) + 0.07, pz); CRT.T.setXY(k, u, v); CRT.D.setXYZW(k, kind, 1, s, 0); }
   CRT.touch(q);
 }
-function trackMark(v) {          // two strips behind a moving vehicle
-  if (v.air || v.u.ty.foot) return;
-  const L = v.trkLast, x = v.x, z = v.z;
-  if (!L) { v.trkLast = { x, z, yaw: v.yaw, l: 0 }; v.trkFrom = TRK.n; return; }
-  const d = Math.hypot(x - L.x, z - L.z); if (d < 0.8) return;
-  if (d > 6) { v.trkLast = { x, z, yaw: v.yaw, l: 0 }; return; }
-  if (riverDist(x, z) > 1.5) {
-    const onRoad = roadDistAt(x, z) < 0.5, half = 0.44, w = 0.13, str = onRoad ? 0.25 : v.u.ty.truck ? 0.45 : 0.85;
-    for (const s of [-1, 1]) { const q = TRK.n++ % TRK.quads; let k = q * 4;
-      for (const [px, pz, yaw, l] of [[L.x, L.z, L.yaw, L.l], [x, z, v.yaw, L.l + d]]) for (const e of [-1, 1]) { const o = s * half + e * w, ax = px - Math.sin(yaw) * o, az = pz + Math.cos(yaw) * o;
-        TRK.P.setXYZ(k, ax, height(ax, az) + 0.07, az); TRK.T.setXY(k, e * 0.5 + 0.5, l); TRK.D.setXYZW(k, 0, str, 0, 0); k++; }
-      TRK.touch(q); }
+function trackMark(v) {          // two strips behind each moving vehicle; in column only the first one draws, the rest drive in its tracks
+  if (v.air || v.u.ty.foot) return; if (!v.trkOn) { v.trkOn = true; v.trkFrom = TRK.n; }
+  for (const m of v.mem) {
+    const L = m.trk, x = v.x + m.ox, z = v.z + m.oz; if (!m.own) { m.trk = null; continue; }
+    if (!L) { m.trk = { x, z, yaw: m.yaw, l: 0 }; continue; }
+    const d = Math.hypot(x - L.x, z - L.z); if (d < 0.8) continue;
+    if (d < 6 && riverDist(x, z) > 1.5) {
+      const onRoad = roadDistAt(x, z) < 0.5, half = 0.44, w = 0.13, str = onRoad ? 0.25 : v.u.ty.truck ? 0.45 : 0.85;
+      for (const s of [-1, 1]) { const q = TRK.n++ % TRK.quads; let k = q * 4;
+        for (const [px, pz, yaw, l] of [[L.x, L.z, L.yaw, L.l], [x, z, m.yaw, L.l + d]]) for (const e of [-1, 1]) { const o = s * half + e * w, ax = px - Math.sin(yaw) * o, az = pz + Math.cos(yaw) * o;
+          TRK.P.setXYZ(k, ax, height(ax, az) + 0.07, az); TRK.T.setXY(k, e * 0.5 + 0.5, l); TRK.D.setXYZW(k, 0, str, 0, 0); k++; }
+        TRK.touch(q); }
+    }
+    m.trk = { x, z, yaw: m.yaw, l: L.l + d };
   }
-  v.trkLast = { x, z, yaw: v.yaw, l: L.l + d };
 }
-function trackUndo(v) { if (v.trkFrom === undefined) return; for (let n = v.trkFrom; n < TRK.n; n++) { const q = n % TRK.quads; for (let k = q * 4; k < q * 4 + 4; k++) TRK.D.setXYZW(k, 0, 0, 0, 0); TRK.touch(q); } TRK.n = v.trkFrom; v.trkLast = null; }
+function trackEnd(v) { v.trkOn = false; for (const m of v.mem) m.trk = null; }
+function trackUndo(v) { if (v.trkFrom === undefined) return; for (let n = v.trkFrom; n < TRK.n; n++) { const q = n % TRK.quads; for (let k = q * 4; k < q * 4 + 4; k++) TRK.D.setXYZW(k, 0, 0, 0, 0); TRK.touch(q); } TRK.n = v.trkFrom; trackEnd(v); }
 function onImpact(p, res, tgt, cine) {
   U.uGnd.value.set(p.x, height(p.x, p.z), p.z);
   const dry = riverDist(p.x, p.z) > 1.6;

@@ -7,7 +7,7 @@
 const zoneMesh = new THREE.Mesh(new THREE.BufferGeometry(), hlMat); zoneMesh.frustumCulled = false; zoneMesh.renderOrder = 6; zoneMesh.visible = false; scene.add(zoneMesh);
 let placing = null;
 function clearGame() {                       // take the last battle off the map
-  for (const v of vis.values()) { scene.remove(v.group); scene.remove(v.berm); } vis.clear(); for (const t of objTags) t.el.remove(); objTags = []; everSeen.clear(); fallen.length = 0;
+  for (const v of vis.values()) { scene.remove(v.group); scene.remove(v.berm); } vis.clear(); raiseAll(); for (const t of objTags) t.el.remove(); objTags = []; everSeen.clear(); fallen.length = 0;
   Object.assign(S, { sel: null, target: null, aim: null, undo: null, look: null, air: false, airAim: null, reach: null, busy: false }); G = null; placing = null; zoneMesh.visible = false; setHighlights([]);
 }
 function drawZone() {                        // one bright line around your own area, nothing over the ground inside it
@@ -40,7 +40,7 @@ function hudPlace() {
   for (const [t, cls, f] of [[campRun ? 'Briefing' : 'Change force', '', () => { if (campRun) { campRun = null; clearGame(); campScreen('brief'); return; } const M = placing.M, d = G.diff; toHome(`force=${M.id}&d=${d}`); }],
     ['Reset', '', () => { for (const [id, p] of placing.start) { const x = G.units.find((q) => q.id === id); x.r = p.r; x.c = p.c; settle(x); } placing.moved = false; S.sel = null; refreshHighlights(); hud(); }], ['Start', 'st', beginBattle]]) { const b = document.createElement('button'); b.textContent = t; b.className = cls; b.addEventListener('click', f); if (t === 'Reset' && !placing.moved) b.disabled = true, b.style.opacity = 0.45; row.appendChild(b); }
 }
-function settle(u) { const v = V(u), p = spotOf(u.r, u.c); v.x = p.x; v.z = p.z; v.halt = false; v.bermKey = ''; if (v.air) v.fly = standY(p.x, p.z) + 4.4; placeVis(v); }
+function settle(u) { const v = V(u), p = spotOf(u.r, u.c); v.x = p.x; v.z = p.z; v.halt = v.easing = false; v.bermKey = ''; unfell(v); if (v.air) v.fly = standY(p.x, p.z) + 4.4; placeVis(v); }
 function placeTap(sx, sy) {
   const hit = unitAtScreen(sx, sy, false), u = S.sel;
   if (hit) S.sel = hit === u ? null : hit;

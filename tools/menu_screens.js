@@ -9,7 +9,7 @@ const menuCss = document.createElement('style'); menuCss.textContent = MENU_CSS;
 const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, drop(k) { try { localStorage.removeItem(k); } catch (e) {} } };
 const extra = () => (params.has('fps') ? '&fps=' + (params.get('fps') || 1) : '');      // ?fps=1 stays on from page to page
 const toGame = (q) => { location.href = './mission-bridge.html?' + q + extra(); };
-const toHome = (q = '') => { const s = (q + extra()).replace(/^&/, ''); location.href = './' + (s ? '?' + s : ''); };
+const toHome = (q = '') => { const s = (q + extra()).replace(/^&/, ''); location.href = './index.html' + (s ? '?' + s : ''); };
 const missionOfId = (id) => MISSIONS.find((m) => m.id === id) || MISSIONS[0], placeOf = (id) => PLACES.find((p) => p.ids.includes(id)) || PLACES[0];
 const turnsOf = (M) => `${M.turns || 12} turns`;
 const GRADE = ['Defeat', 'Marginal victory', 'Tactical victory', 'Decisive victory'];
