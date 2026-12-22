@@ -197,11 +197,7 @@ rep("'if (lt_ign(gl_FragCoord.xy) > vFade) discard;'));", """'if (lt_ign(gl_Frag
 rep("    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\\nattribute float aFade;", "    sh.uniforms.uCut = U.uCut;\n    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\\nattribute float aFade;")
 rep("function camOnTarget(a, b, dur) {\n", "function camOnTarget(a, b, dur) {\n  FXS.focus = b;\n")
 
-# ---------- 17. battle camera always cuts to the target; fireballs melt into the ground instead of being sliced by it ----------
-rep("      varying float vAlpha;\n      void main() {\n        float sz = aParams.x;", "      varying float vAlpha; varying vec4 vWS;\n      void main() {\n        float sz = aParams.x;")
-rep("        gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);\n        // Atlas", "        vWS = vec4(worldPos, sz); gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);\n        // Atlas")
-rep("      varying float vAlpha;\n      void main() {\n        vec4 tex = texture2D(uMap, vUv);\n        float a = tex.a * vAlpha;", "      varying float vAlpha; varying vec4 vWS; uniform vec3 uGnd;\n      void main() {\n        vec4 tex = texture2D(uMap, vUv);\n        float a = tex.a * vAlpha;\n        if (vWS.w > 1.6 && distance(vWS.xz, uGnd.xz) < 14.0) a *= smoothstep(-0.1, 1.3, vWS.y - uGnd.y);")
-rep("      uMap: { value: atlas },", "      uMap: { value: atlas }, uGnd: U.uGnd,")
+# ---------- 17. battle camera always cuts to the target (the melt into the ground now lives in neon/fx.js) ----------
 
 # ---------- 18. highlights are see-through in the middle with a firm edge; badges near the camera stay a normal size ----------
 rep("h.col[3] * (0.55 + 0.45 * edge)", "h.col[3] * (0.34 + 0.86 * Math.pow(edge, 4))")

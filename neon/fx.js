@@ -1,11 +1,11 @@
 /* ============================================================
-   Neon Visual Job 1: Battle Effects Module (Autumn Forge 1985)
-   Drop-in pooled particle & projectile FX for Three.js.
-
-   Budget:
-     - <= 4 draw calls total (uses 3: normal particles, additive particles, projectiles)
-     - <= 600 live particles total (420 normal + 180 additive)
-     - Single procedural 256x256 2x2 texture atlas, zero external assets, zero real-time lights.
+   Battle effects: pooled particles and projectiles for Three.js.
+   Same interface and budget as the first version (Neon job 1), rebuilt picture sheet and shading:
+     - smoke is a lumpy puff with a baked surface direction, so the sun lights one side and the underside stays dark;
+       it dissolves from its thin edges instead of fading like a disc, and fire glows inside young smoke
+     - sparks, flashes, tracers and missile trails are streaks along their direction of travel
+     - smoke thins out right in front of the lens and where it meets the ground (no white-out, no hard cut)
+   Budget: 3 draw calls, 420 normal + 180 additive particles, one 1024x768 picture sheet made at start-up, no lights.
    ============================================================ */
 
 const MAX_NORMAL = 420;
@@ -16,1005 +16,305 @@ const MAX_PROJ = 24;
 const WIND_X = 1.6;
 const WIND_Z = 0.7;
 
+// Picture sheet, 4 columns x 3 rows. Smoke tiles hold surface direction (red, green), hollow shading (blue), thickness (alpha).
+const TILE = 256, COLS = 4, ROWS = 3;
+const T_SMOKE = 0, T_FLAME = 4, T_TONGUE = 6, T_STAR = 7, T_CLOD = 8, T_STREAK = 9, T_GLOW = 10, T_TRAIL = 11;
+
 function buildAtlasTexture(THREE) {
-  const size = 256;
-  const half = 128;
-  const cv = document.createElement('canvas');
-  cv.width = size;
-  cv.height = size;
-  const ctx = cv.getContext('2d');
-  ctx.clearRect(0, 0, size, size);
+  const W = TILE * COLS, H = TILE * ROWS, data = new Uint8Array(W * H * 4);
+  let seed = 1985; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const G = 64, lat = new Float32Array(G * G); for (let i = 0; i < lat.length; i++) lat[i] = rnd();
+  const noise = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), a = (i, j) => lat[((yi + j) & 63) * G + ((xi + i) & 63)]; return (a(0, 0) * (1 - u) + a(1, 0) * u) * (1 - v) + (a(0, 1) * (1 - u) + a(1, 1) * u) * v; };
+  const fbm = (x, y, o) => { let s = 0, w = 0.5, n = 0; for (let i = 0; i < o; i++) { s += noise(x, y) * w; n += w; x = x * 2.03 + 11.3; y = y * 2.03 + 7.7; w *= 0.52; } return s / n; };
+  const sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  // tile t: f(u, v) in -1..1 (v up) gives [r, g, b, a] in 0..1
+  const put = (t, x, y, c) => { const o = ((ROWS - 1 - Math.floor(t / COLS)) * TILE + y) * W * 4 + ((t % COLS) * TILE + x) * 4; for (let k = 0; k < 4; k++) data[o + k] = Math.max(0, Math.min(255, c[k] * 255)); };
+  const paint = (t, f) => { for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) { const u = (x + 0.5) / TILE * 2 - 1, v = (y + 0.5) / TILE * 2 - 1; put(t, x, y, f(u, v)); } };
 
-  // Tile 0 (top-left: 0,0 -> UV y 0.5..1): Billowy layered smoke/dust puff
-  {
-    const cx = 64, cy = 64;
-    const blobs = [
-      [0, 0, 44, 0.55],
-      [-18, -10, 32, 0.45],
-      [20, -8, 30, 0.45],
-      [-12, 16, 32, 0.42],
-      [16, 14, 28, 0.42],
-      [2, -20, 26, 0.38],
-      [-22, 6, 24, 0.32],
-      [24, 4, 22, 0.32],
-    ];
-    for (const [ox, oy, r, a] of blobs) {
-      const g = ctx.createRadialGradient(cx + ox - r * 0.15, cy + oy - r * 0.15, r * 0.1, cx + ox, cy + oy, r);
-      g.addColorStop(0, `rgba(255,255,255,${a})`);
-      g.addColorStop(0.55, `rgba(232,232,232,${a * 0.72})`);
-      g.addColorStop(1, 'rgba(200,200,200,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(cx + ox, cy + oy, r, 0, Math.PI * 2);
-      ctx.fill();
+  // smoke: a heap of overlapping balls gives the cauliflower lumps, noise breaks up the rim
+  for (let t = 0; t < 4; t++) {
+    const balls = []; for (let i = 0; i < 34; i++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * 0.56; balls.push([Math.cos(a) * d, Math.sin(a) * d * 0.94, 0.15 + rnd() * 0.24 * (1.15 - d), (0.56 - d) * 0.75 + rnd() * 0.16]); }
+    const h = new Float32Array(TILE * TILE), ox = t * 13.7;
+    for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) {
+      const u = (x + 0.5) / TILE * 2 - 1, v = (y + 0.5) / TILE * 2 - 1, wu = u + (fbm(u * 3 + ox, v * 3 + 3, 3) - 0.5) * 0.34, wv = v + (fbm(u * 3 + 9, v * 3 + ox, 3) - 0.5) * 0.34; let s = 0, n = 0;
+      for (const [bx, by, r, z] of balls) { const q = r * r * 1.7 - (wu - bx) ** 2 - (wv - by) ** 2; if (q > 0) { const e = Math.sqrt(q) + z, k = Math.exp(e * 15); s += e * k; n += k; } }
+      h[y * TILE + x] = (n ? s / (n + 1) : 0) + (fbm(u * 7 + ox, v * 7, 4) - 0.5) * 0.10;
+    }
+    const at = (x, y) => h[Math.min(TILE - 1, Math.max(0, y)) * TILE + Math.min(TILE - 1, Math.max(0, x))];
+    for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) {
+      const u = (x + 0.5) / TILE * 2 - 1, v = (y + 0.5) / TILE * 2 - 1, r = Math.hypot(u, v), hh = at(x, y);
+      let nx = -(at(x + 3, y) - at(x - 3, y)) * TILE / 12 * 0.55 + u * 0.75, ny = -(at(x, y + 3) - at(x, y - 3)) * TILE / 12 * 0.55 + v * 0.75; const l = Math.hypot(nx, ny, 1); nx /= l; ny /= l;
+      const avg = (at(x + 9, y) + at(x - 9, y) + at(x, y + 9) + at(x, y - 9)) / 4, hollow = Math.max(0, Math.min(1, 0.72 + (hh - avg) * 5));
+      put(t, x, y, [nx * 0.5 + 0.5, ny * 0.5 + 0.5, hollow, sm(0.03, 0.8, hh) * (1 - sm(0.45, 0.96, r + (fbm(u * 4 + 5, v * 4 + ox, 4) - 0.5) * 0.35))]);
     }
   }
+  // flames: tongues that narrow and tear toward the top
+  for (let t = 0; t < 2; t++) paint(T_FLAME + t, (u, v) => {
+    const y = v * 0.5 + 0.5, n = fbm(u * 2.4 + t * 17, y * 2.6 - t * 5, 4) - 0.5, w = (0.62 - 0.55 * y) * (1 + (fbm(u * 5 + t * 3, y * 4.5 + 20, 3) - 0.5) * 1.3), x = Math.abs(u + n * 0.95 * y + (t ? 0.10 : -0.08) * Math.sin(y * 5)) / Math.max(0.02, w);
+    const a = (1 - sm(0.25, 1.0, x)) * sm(0.0, 0.16, y) * (1 - sm(0.66, 0.97, y + n * 0.5)) * (0.55 + 0.9 * fbm(u * 6 + t * 9, y * 5, 3)); return [1, 1, 1, a];
+  });
+  // a gun flash seen from the side: base at the left, ragged point at the right
+  paint(T_TONGUE, (u, v) => { const x = u * 0.5 + 0.5, w = 1.15 * Math.sqrt(Math.max(0, x * 1.5)) * (1 - x) * (0.45 + 1.1 * fbm(x * 8, v * 5, 4)) + 0.02, a = (1 - sm(0.2, 1.0, Math.abs(v) / w)) * sm(0, 0.05, x) * (1 - sm(0.7, 0.98, x)); return [1, 1, 1, a]; });
+  // the same flash from the front, or a hit on armour: uneven rays
+  const ray = []; for (let i = 0; i < 40; i++) ray.push(0.25 + rnd() * rnd() * 0.75);
+  paint(T_STAR, (u, v) => { const r = Math.hypot(u, v), a = (Math.atan2(v, u) / 6.2832 + 0.5) * 40, i = Math.floor(a), f = a - i, k = f * f * (3 - 2 * f), L = (ray[i % 40] * (1 - k) + ray[(i + 1) % 40] * k) * 0.92; return [1, 1, 1, Math.min(1, (1 - sm(L * 0.15, L, r)) * 0.9 + (1 - sm(0.04, 0.24, r)))]; });
+  // clods of earth and bits of metal
+  { const ch = []; for (let i = 0; i < 9; i++) ch.push([(rnd() - 0.5) * 1.2, (rnd() - 0.5) * 1.2, i ? 0.07 + rnd() * 0.14 : 0.34, rnd() * 6.28]); ch[0][0] = ch[0][1] = 0;
+    paint(T_CLOD, (u, v) => { let a = 0, b = 0.6; for (const [x, y, r, p] of ch) { const dx = u - x, dy = v - y, an = Math.atan2(dy, dx), q = r * (0.78 + 0.22 * Math.sin(an * 3 + p) + 0.13 * Math.sin(an * 7 + p * 3)), m = 1 - sm(q * 0.86, q, Math.hypot(dx, dy)); if (m > a) { a = m; b = 0.5 + 0.5 * (dy / r * 0.5 + 0.5); } } return [0.5, 0.5, b, a]; }); }
+  paint(T_STREAK, (u, v) => { const x = u * 0.5 + 0.5, a = Math.exp(-v * v * 9) * (1 - sm(0.75, 1, Math.abs(v))) * Math.pow(x, 1.3) * (1 - sm(0.88, 0.99, x)); return [1, 1, 1, a]; });
+  paint(T_GLOW, (u, v) => { const r = Math.hypot(u, v), a = Math.max(0, Math.exp(-r * r * 5) - 0.0075) * (1 - sm(0.85, 1, r)); return [1, 1, 1, a]; });
+  // a stretch of missile smoke: soft at both ends so that stretches run into each other
+  paint(T_TRAIL, (u, v) => { const n = fbm(u * 5 + 3, v * 3 + 40, 4) - 0.5, y = v + n * 0.5, a = (1 - sm(0.15, 0.8, Math.abs(y))) * (1 - sm(0.45, 0.98, Math.abs(u))) * (0.8 + n); return [0.5, y * 0.42 + 0.5, 0.8 + n * 0.6, a]; });
 
-  // Tile 1 (top-right: 128,0 -> UV y 0.5..1): Sharp starburst flash (muzzle / sparks / fireball core)
-  {
-    const cx = half + 64, cy = 64;
-    ctx.save();
-    ctx.translate(cx, cy);
-    // Spiky radial blast rays
-    const rays = 10;
-    for (let i = 0; i < rays; i++) {
-      const ang = (i / rays) * Math.PI * 2 + (i % 2) * 0.14;
-      const len = i % 2 === 0 ? 58 : 42;
-      const w = i % 2 === 0 ? 11 : 7;
-      ctx.save();
-      ctx.rotate(ang);
-      const g = ctx.createLinearGradient(0, 0, len, 0);
-      g.addColorStop(0, 'rgba(255,255,255,0.95)');
-      g.addColorStop(0.45, 'rgba(255,235,190,0.45)');
-      g.addColorStop(1, 'rgba(255,180,80,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.moveTo(0, -w * 0.5);
-      ctx.lineTo(len, 0);
-      ctx.lineTo(0, w * 0.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-    // Hot circular center
-    const core = ctx.createRadialGradient(0, 0, 2, 0, 0, 34);
-    core.addColorStop(0, 'rgba(255,255,255,1)');
-    core.addColorStop(0.4, 'rgba(255,250,225,0.9)');
-    core.addColorStop(0.8, 'rgba(255,205,120,0.3)');
-    core.addColorStop(1, 'rgba(255,150,60,0)');
-    ctx.fillStyle = core;
-    ctx.beginPath();
-    ctx.arc(0, 0, 34, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  // Tile 2 (bottom-left: 0,128 -> UV y 0..0.5): Angular dirt clod / debris cluster
-  {
-    const cx = 64, cy = half + 64;
-    ctx.save();
-    ctx.translate(cx, cy);
-    const drawChunk = (x, y, r, sides, rot, alpha) => {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(rot);
-      ctx.fillStyle = `rgba(245,245,245,${alpha})`;
-      ctx.beginPath();
-      for (let i = 0; i < sides; i++) {
-        const a = (i / sides) * Math.PI * 2;
-        const rr = r * (0.72 + ((i * 37) % 10) * 0.04);
-        const px = Math.cos(a) * rr, py = Math.sin(a) * rr;
-        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    };
-    drawChunk(-6, 2, 24, 7, 0.3, 0.96);
-    drawChunk(22, -14, 14, 6, 1.1, 0.9);
-    drawChunk(-24, -20, 12, 5, 2.2, 0.85);
-    drawChunk(16, 22, 13, 6, 0.8, 0.88);
-    drawChunk(-20, 24, 10, 5, 1.7, 0.8);
-    ctx.restore();
-  }
-
-  // Tile 3 (bottom-right: 128,128 -> UV y 0..0.5): Soft radial glow / wisp
-  {
-    const cx = half + 64, cy = half + 64;
-    const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, 58);
-    g.addColorStop(0, 'rgba(255,255,255,1)');
-    g.addColorStop(0.35, 'rgba(255,255,255,0.62)');
-    g.addColorStop(0.72, 'rgba(255,255,255,0.16)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 58, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  const tex = new THREE.CanvasTexture(cv);
-  tex.generateMipmaps = true;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.magFilter = THREE.LinearFilter;
-  tex.needsUpdate = true;
-  return tex;
+  const tex = new THREE.DataTexture(data, W, H, THREE.RGBAFormat); tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true; return tex;
 }
 
-function createParticleLayer(THREE, capacity, atlas, additive) {
-  const baseQuad = new THREE.PlaneGeometry(1, 1);
-  const geo = new THREE.InstancedBufferGeometry();
-  geo.index = baseQuad.index;
-  geo.attributes.position = baseQuad.attributes.position;
-  geo.attributes.uv = baseQuad.attributes.uv;
+const FALLBACK_LOOK = {            // test page: fixed sun, no fog
+  glsl: 'uniform vec3 uSunCol, uSunDir; float cloudShade(vec3 p){ return 1.0; } vec3 applyFog(vec3 c, vec3 p){ return c; }',
+  uniforms: (THREE) => ({ uSunCol: { value: new THREE.Color(2.6, 2.3, 2.0) }, uSunDir: { value: new THREE.Vector3(0.5, 0.6, 0.35).normalize() } }),
+};
 
-  const aPos = new Float32Array(capacity * 3);
-  const aColor = new Float32Array(capacity * 3);
-  const aParams = new Float32Array(capacity * 4); // size, rot, alpha, tile
+const lin = (h) => Math.pow(h / 255, 2.2);
 
-  const posAttr = new THREE.InstancedBufferAttribute(aPos, 3);
-  const colAttr = new THREE.InstancedBufferAttribute(aColor, 3);
-  const parAttr = new THREE.InstancedBufferAttribute(aParams, 4);
-  posAttr.setUsage(THREE.DynamicDrawUsage);
-  colAttr.setUsage(THREE.DynamicDrawUsage);
-  parAttr.setUsage(THREE.DynamicDrawUsage);
-
-  geo.setAttribute('aPos', posAttr);
-  geo.setAttribute('aColor', colAttr);
-  geo.setAttribute('aParams', parAttr);
+function createParticleLayer(THREE, capacity, extra, atlas, additive, look, camera) {
+  const total = capacity + extra, baseQuad = new THREE.PlaneGeometry(1, 1), geo = new THREE.InstancedBufferGeometry();
+  geo.index = baseQuad.index; geo.attributes.position = baseQuad.attributes.position; geo.attributes.uv = baseQuad.attributes.uv;
+  const mk = (name) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(total * 4), 4); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(name, a); return a; };
+  const posA = mk('aPos'), colA = mk('aColor'), parA = mk('aParams'), axA = mk('aAxis');       // place + ground height; colour + heat (below 0: extra soft); width, turn, strength, tile + age; direction + length (0 = faces the camera)
   geo.instanceCount = 0;
 
   const mat = new THREE.ShaderMaterial({
-    uniforms: {
-      uMap: { value: atlas },
-    },
-    vertexShader: /* glsl */`
-      attribute vec3 aPos;
-      attribute vec3 aColor;
-      attribute vec4 aParams;
-      varying vec2 vUv;
-      varying vec3 vColor;
-      varying float vAlpha;
+    uniforms: Object.assign({ uMap: { value: atlas } }, look.uniforms),
+    vertexShader: /* glsl */`${look.glsl}
+      attribute vec4 aPos, aColor, aParams, aAxis;
+      varying vec2 vUv; varying vec4 vColor; varying vec2 vAE; varying vec3 vL, vU, vF0, vF1, vSun; varying float vGnd;
       void main() {
-        float sz = aParams.x;
-        float rot = aParams.y;
-        vAlpha = aParams.z;
-        float tile = floor(aParams.w + 0.5);
-        float c = cos(rot), s = sin(rot);
-        vec2 offset = vec2(position.x * c - position.y * s, position.x * s + position.y * c) * sz;
-        vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
-        vec3 camUp    = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-        vec3 worldPos = aPos + camRight * offset.x + camUp * offset.y;
-        gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
-        // Atlas 2x2: tile 0=TL, 1=TR, 2=BL, 3=BR
-        float col = mod(tile, 2.0);
-        float row = 1.0 - floor(tile * 0.5);
-        vUv = (uv + vec2(col, row)) * 0.5;
-        vColor = aColor;
-      }
-    `,
-    fragmentShader: /* glsl */`
-      uniform sampler2D uMap;
-      varying vec2 vUv;
-      varying vec3 vColor;
-      varying float vAlpha;
+        float sz = aParams.x, rot = aParams.y, tile = floor(aParams.w + 0.001), age = fract(aParams.w + 0.001);
+        vec3 c = aPos.xyz, R = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), Up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), toCam = cameraPosition - c, X, Y; float len = sz, dist = length(toCam);
+        if (aAxis.w > 0.0) { X = aAxis.xyz; Y = cross(toCam, X); float yl = length(Y); Y = yl > 1e-3 * dist ? Y / yl : Up; len = aAxis.w; }
+        else { float cs = cos(rot), sn = sin(rot); X = R * cs + Up * sn; Y = Up * cs - R * sn; }
+        vec3 w = c + X * position.x * len + Y * position.y * sz;
+        gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+        vUv = (uv + vec2(mod(tile, ${COLS}.0), ${ROWS - 1}.0 - floor(tile / ${COLS}.0))) / vec2(${COLS}.0, ${ROWS}.0);
+        vColor = aColor; vec3 N = normalize(cross(X, Y)); if (dot(N, toCam) < 0.0) N = -N;
+        vL = vec3(dot(uSunDir, X), dot(uSunDir, Y), dot(uSunDir, N)); vU = vec3(X.y, Y.y, N.y);
+        ${additive ? 'vSun = vec3(1.0);' : 'float back = pow(max(dot(-toCam / dist, uSunDir), 0.0), 6.0); vSun = uSunCol * cloudShade(c) * (1.0 + 0.8 * back);'}
+        vF0 = applyFog(vec3(0.0), c); vF1 = applyFog(vec3(1.0), c) - vF0;
+        vAE = vec2(aParams.z * ${additive ? 'smoothstep(0.4, 1.6, dist)' : 'smoothstep(0.9, 3.4 + 0.35 * sz, dist)'}, age);
+        vGnd = (w.y - aPos.w) / max(0.12, 0.22 * sz);
+      }`,
+    fragmentShader: additive ? /* glsl */`
+      uniform sampler2D uMap; varying vec2 vUv; varying vec4 vColor; varying vec2 vAE; varying vec3 vL, vU, vF0, vF1, vSun; varying float vGnd;
       void main() {
-        vec4 tex = texture2D(uMap, vUv);
-        float a = tex.a * vAlpha;
-        if (a < 0.01) discard;
-        gl_FragColor = vec4(tex.rgb * vColor, a);
-      }
-    `,
-    transparent: true,
-    depthWrite: false,
-    blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-    toneMapped: !additive,
+        float d = texture2D(uMap, vUv).a, a = smoothstep(vAE.y * 0.75, vAE.y * 0.75 + 0.5, d) * d * vAE.x * clamp(vGnd + 0.6, 0.0, 1.0);
+        if (a < 0.004) discard;
+        vec3 c = mix(vColor.rgb, vec3(1.0, 0.86, 0.60) * max(vColor.r, 0.2), smoothstep(0.55, 1.0, a) * vColor.a);      // hotter where it is thicker
+        gl_FragColor = vec4(c * a * (1.0 + vColor.a) * vF1, 1.0);
+      }` : /* glsl */`
+      uniform sampler2D uMap; varying vec2 vUv; varying vec4 vColor; varying vec2 vAE; varying vec3 vL, vU, vF0, vF1, vSun; varying float vGnd;
+      void main() {
+        vec4 t = texture2D(uMap, vUv); float old = max(smoothstep(0.05, 0.6, vAE.y), -vColor.a), a = smoothstep(vAE.y * 0.42, vAE.y * 0.42 + 0.40 + 0.30 * old, t.a) * vAE.x * clamp(vGnd + 0.25, 0.0, 1.0);
+        if (a < 0.006) discard;
+        vec2 q = (t.rg * 2.0 - 1.0) * (1.0 - 0.55 * old); vec3 n = vec3(q, sqrt(max(0.0, 1.0 - dot(q, q))));
+        float s = clamp(dot(n, vL) * 0.62 + 0.38, 0.0, 1.0), up = dot(n, vU) * 0.5 + 0.5; s *= s; float thin = 1.0 - t.a;
+        vec3 lit = vSun * (0.62 * s + 0.10 * thin) + vec3(0.30, 0.36, 0.46) * (0.35 + 0.95 * up);
+        vec3 c = vColor.rgb * lit * mix(0.45 + 0.35 * old, 1.0, t.b);
+        float h = max(vColor.a, 0.0) * smoothstep(0.15, 0.95, t.a * (0.55 + 0.6 * t.b) + (vColor.a - 0.5) * 0.35);                // fire inside young smoke
+        c = mix(c, vec3(3.0, 0.62, 0.075) * h + vec3(1.6, 1.3, 0.55) * h * h * h, min(1.0, h * 1.5));
+        gl_FragColor = vec4(c * vF1 + vF0, a);
+      }`,
+    transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
   });
+  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = additive ? 10 : 8; mesh.visible = false;
 
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.frustumCulled = false;
-  mesh.renderOrder = additive ? 10 : 8;
-  mesh.visible = false;
-
-  // Pre-allocated particle pool (zero per-frame allocations)
-  const pool = [];
-  for (let i = 0; i < capacity; i++) {
-    pool.push({
-      alive: false,
-      x: 0, y: 0, z: 0,
-      vx: 0, vy: 0, vz: 0,
-      age: 0, life: 1,
-      s0: 1, s1: 2,
-      r0: 1, g0: 1, b0: 1,
-      r1: 1, g1: 1, b1: 1,
-      alpha: 1, fadeIn: 0.1,
-      rot: 0, vrot: 0,
-      drag: 0.5, grav: 0, wind: 0,
-      tile: 0,
-      priority: 0,
-    });
-  }
-
-  let cursor = 0;
+  // Pre-allocated particle pool (no memory is claimed while playing)
+  const pool = []; for (let i = 0; i < capacity; i++) pool.push({ alive: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, life: 1, s0: 1, s1: 2, r0: 1, g0: 1, b0: 1, r1: 1, g1: 1, b1: 1, alpha: 1, fadeIn: 0.1, rot: 0, vrot: 0, drag: 0.5, grav: 0, wind: 0, tile: 0, priority: 0, heat: 0, cool: 1, gy: -99, ax: 0, ay: 0, az: 0, len: 0, streak: 0, depth: 0 });
+  const order = pool.slice(); let cursor = 0, liveCount = 0;
 
   function spawn(o) {
-    // Find dead slot first, else recycle lowest-priority / oldest slot
-    let slot = null;
-    for (let i = 0; i < capacity; i++) {
-      const idx = (cursor + i) % capacity;
-      if (!pool[idx].alive) {
-        slot = pool[idx];
-        cursor = (idx + 1) % capacity;
-        break;
-      }
-    }
-    if (!slot) {
-      const prio = o.priority ?? 0;
-      let bestIdx = -1, bestScore = -1e9;
-      for (let i = 0; i < capacity; i++) {
-        const p = pool[i];
-        if (p.priority > prio) continue;
-        const score = (p.age / p.life) - p.priority * 2;
-        if (score > bestScore) { bestScore = score; bestIdx = i; }
-      }
-      if (bestIdx < 0) return;
-      slot = pool[bestIdx];
-    }
-
-    slot.alive = true;
-    slot.x = o.x; slot.y = o.y; slot.z = o.z;
-    slot.vx = o.vx || 0; slot.vy = o.vy || 0; slot.vz = o.vz || 0;
-    slot.age = 0;
-    slot.life = Math.max(0.03, o.life || 1);
-    slot.s0 = (o.s0 ?? 1) * FX_SCALE.v;
-    slot.s1 = (o.s1 ?? (o.s0 ?? 1) * 2) * FX_SCALE.v;
-    const c0 = o.c0 ?? 0xffffff;
-    const c1 = o.c1 ?? c0;
-    slot.r0 = ((c0 >> 16) & 255) / 255;
-    slot.g0 = ((c0 >> 8) & 255) / 255;
-    slot.b0 = (c0 & 255) / 255;
-    slot.r1 = ((c1 >> 16) & 255) / 255;
-    slot.g1 = ((c1 >> 8) & 255) / 255;
-    slot.b1 = (c1 & 255) / 255;
-    slot.alpha = o.alpha ?? 0.85;
-    slot.fadeIn = o.fadeIn ?? 0.1;
-    slot.rot = o.rot ?? Math.random() * Math.PI * 2;
-    slot.vrot = o.vrot ?? (Math.random() - 0.5) * 1.0;
-    slot.drag = o.drag ?? 0.5;
-    slot.grav = o.grav ?? 0;
-    slot.wind = o.wind ?? 0;
-    slot.tile = o.tile ?? 0;
-    slot.priority = o.priority ?? 0;
+    let slot = null;                                   // a free slot, or else the least important and oldest one
+    for (let i = 0; i < capacity; i++) { const idx = (cursor + i) % capacity; if (!pool[idx].alive) { slot = pool[idx]; cursor = (idx + 1) % capacity; break; } }
+    if (!slot) { const prio = o.priority ?? 0; let best = -1e9; for (const p of pool) { if (p.priority > prio) continue; const score = p.age / p.life - p.priority * 2; if (score > best) { best = score; slot = p; } } if (!slot) return; }
+    const k = FX_SCALE.v, vk = 0.35 + 0.65 * k, c0 = o.c0 ?? 0xffffff, c1 = o.c1 ?? c0;
+    slot.alive = true; slot.x = o.x; slot.y = o.y; slot.z = o.z; slot.vx = (o.vx || 0) * vk; slot.vy = (o.vy || 0) * vk; slot.vz = (o.vz || 0) * vk; slot.age = 0; slot.life = Math.max(0.03, o.life || 1);
+    slot.s0 = (o.s0 ?? 1) * k; slot.s1 = (o.s1 ?? (o.s0 ?? 1) * 2) * k; const g = o.gain ?? 1;
+    slot.r0 = lin((c0 >> 16) & 255) * g; slot.g0 = lin((c0 >> 8) & 255) * g; slot.b0 = lin(c0 & 255) * g; slot.r1 = lin((c1 >> 16) & 255) * g; slot.g1 = lin((c1 >> 8) & 255) * g; slot.b1 = lin(c1 & 255) * g;
+    slot.alpha = o.alpha ?? 0.85; slot.fadeIn = o.fadeIn ?? 0.1; slot.rot = o.rot ?? Math.random() * Math.PI * 2; slot.vrot = o.vrot ?? (Math.random() - 0.5) * 0.7; slot.drag = o.drag ?? 0.5; slot.grav = (o.grav ?? 0) * vk; slot.wind = o.wind ?? 0;
+    slot.tile = o.tile ?? (Math.random() * 4 | 0); slot.priority = o.priority ?? 0; slot.heat = o.heat ?? 0; slot.cool = o.cool ?? 1; slot.gy = o.gy ?? -99; slot.streak = o.streak ?? 0; slot.len = (o.len ?? 0) * (o.rawLen ? 1 : k);
+    if (o.axis) { slot.ax = o.axis.x; slot.ay = o.axis.y; slot.az = o.axis.z; }
   }
 
-  let liveCount = 0;
-
-  function update(dt) {
-    let n = 0;
-    for (let i = 0; i < capacity; i++) {
-      const p = pool[i];
-      if (!p.alive) continue;
-      p.age += dt;
-      if (p.age >= p.life) {
-        p.alive = false;
-        continue;
-      }
-      const k = p.age / p.life;
-      const damp = Math.exp(-p.drag * dt);
-      p.vx *= damp;
-      p.vy = p.vy * damp - p.grav * dt;
-      p.vz *= damp;
-
-      p.x += (p.vx + WIND_X * p.wind * (0.4 + k * 0.9)) * dt;
-      p.y += p.vy * dt;
-      p.z += (p.vz + WIND_Z * p.wind * (0.4 + k * 0.9)) * dt;
-      p.rot += p.vrot * dt;
-
-      // Smooth fade in & out
-      let a = p.alpha;
-      if (p.fadeIn > 0 && k < p.fadeIn) a *= k / p.fadeIn;
-      const out = 1 - k;
-      a *= out * (0.5 + 0.5 * out);
-
-      const sz = p.s0 + (p.s1 - p.s0) * Math.pow(k, 0.72);
-      const i3 = n * 3, i4 = n * 4;
-      aPos[i3] = p.x; aPos[i3 + 1] = p.y; aPos[i3 + 2] = p.z;
-      aColor[i3] = p.r0 + (p.r1 - p.r0) * k;
-      aColor[i3 + 1] = p.g0 + (p.g1 - p.g0) * k;
-      aColor[i3 + 2] = p.b0 + (p.b1 - p.b0) * k;
-      aParams[i4] = sz;
-      aParams[i4 + 1] = p.rot;
-      aParams[i4 + 2] = a;
-      aParams[i4 + 3] = p.tile;
-      n++;
-    }
-    liveCount = n;
-    geo.instanceCount = n;
-    mesh.visible = n > 0;
-    if (n > 0) {
-      posAttr.needsUpdate = true;
-      colAttr.needsUpdate = true;
-      parAttr.needsUpdate = true;
-    }
-    return n;
+  let n = 0;
+  function put(x, y, z, gy, r, g, b, heat, size, rot, alpha, tile, age, ax, ay, az, len) {
+    if (n >= total) return; const i = n++ * 4, P = posA.array, C = colA.array, Q = parA.array, A = axA.array;
+    P[i] = x; P[i + 1] = y; P[i + 2] = z; P[i + 3] = gy; C[i] = r; C[i + 1] = g; C[i + 2] = b; C[i + 3] = heat; Q[i] = size; Q[i + 1] = rot; Q[i + 2] = alpha; Q[i + 3] = tile + Math.min(0.99, age); A[i] = ax; A[i + 1] = ay; A[i + 2] = az; A[i + 3] = len;
   }
-
-  return { mesh, spawn, update, get count() { return liveCount; } };
+  function step(dt) {
+    n = 0; liveCount = 0; const e = camera.matrixWorld.elements, dx = -e[8], dy = -e[9], dz = -e[10];
+    for (const p of pool) {
+      if (!p.alive) { p.depth = -1e9; continue; }
+      p.age += dt; if (p.age >= p.life) { p.alive = false; p.depth = -1e9; continue; }
+      const k = p.age / p.life, damp = Math.exp(-p.drag * dt); p.vx *= damp; p.vy = p.vy * damp - p.grav * dt; p.vz *= damp;
+      p.x += (p.vx + WIND_X * p.wind * (0.4 + k * 0.9)) * dt; p.y += p.vy * dt; p.z += (p.vz + WIND_Z * p.wind * (0.4 + k * 0.9)) * dt; p.rot += p.vrot * dt;
+      p.depth = p.x * dx + p.y * dy + p.z * dz; liveCount++;
+    }
+    if (!additive) for (let i = 1; i < capacity; i++) { const p = order[i]; let j = i - 1; while (j >= 0 && order[j].depth < p.depth) { order[j + 1] = order[j]; j--; } order[j + 1] = p; }      // far to near, so near smoke covers far smoke
+    for (const p of order) {
+      if (!p.alive) continue; const k = p.age / p.life; let a = p.alpha; if (p.fadeIn > 0 && k < p.fadeIn) a *= k / p.fadeIn; a *= Math.min(1, (1 - k) * 1.6);
+      const sz = p.s0 + (p.s1 - p.s0) * Math.pow(k, 0.62); let ax = p.ax, ay = p.ay, az = p.az, len = p.len;
+      if (p.streak) { const v = Math.hypot(p.vx, p.vy, p.vz) || 1; ax = p.vx / v; ay = p.vy / v; az = p.vz / v; len = Math.max(sz * 1.2, v * p.streak); }
+      put(p.x, p.y, p.z, p.gy, p.r0 + (p.r1 - p.r0) * k, p.g0 + (p.g1 - p.g0) * k, p.b0 + (p.b1 - p.b0) * k, additive || p.heat < 0 ? p.heat : p.heat * Math.max(0, 1 - k * p.cool), sz, p.rot, a, p.tile, k, ax, ay, az, len);
+    }
+  }
+  function flush() { geo.instanceCount = n; mesh.visible = n > 0; if (n) for (const a of [posA, colA, parA, axA]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; } }
+  return { mesh, spawn, step, put, flush, get count() { return liveCount; } };
 }
 
-function createProjectileLayer(THREE) {
-  // Elongated diamond bolt oriented along +Z (for Matrix4.lookAt)
-  const geo = new THREE.CylinderGeometry(0.03, 0.07, 1.0, 5);   // Claude: halved, read too fat in the close battle cam
-  geo.rotateX(Math.PI / 2);
-  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
-  const mesh = new THREE.InstancedMesh(geo, mat, MAX_PROJ);
-  mesh.frustumCulled = false;
-  mesh.renderOrder = 11;
-  mesh.count = 0;
-  mesh.visible = false;
-  // Initialize instanceColor buffer
-  const c = new THREE.Color(0xffffff);
-  for (let i = 0; i < MAX_PROJ; i++) mesh.setColorAt(i, c);
-  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  return mesh;
+function createProjectileLayer(THREE) {                // missile and shell bodies; tracers are streaks in the additive layer
+  const geo = new THREE.CylinderGeometry(0.02, 0.07, 1.0, 7); geo.rotateX(Math.PI / 2);
+  const mesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0x23241f }), MAX_PROJ); mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; return mesh;
 }
 
-const FX_SCALE = { v: 1 };      // Claude: 0.6 for one vehicle of a platoon, 1 for big moments
-export function createFx({ THREE, scene, camera, height }) {
-  const getH = typeof height === 'function' ? height : () => 0;
+const FX_SCALE = { v: 1 };      // 0.6 for one vehicle of a platoon, 1 for big moments
+export function createFx({ THREE, scene, camera, height, look }) {
+  const getH = typeof height === 'function' ? height : () => 0, L = look || { glsl: FALLBACK_LOOK.glsl, uniforms: FALLBACK_LOOK.uniforms(THREE) };
   const atlas = buildAtlasTexture(THREE);
-  const normalLayer = createParticleLayer(THREE, MAX_NORMAL, atlas, false);
-  const addLayer = createParticleLayer(THREE, MAX_ADD, atlas, true);
-  const projMesh = createProjectileLayer(THREE);
-
-  scene.add(normalLayer.mesh);
-  scene.add(addLayer.mesh);
-  scene.add(projMesh);
-
-  const projectiles = [];
-  const emitters = [];
-
-  // Reusable scratch math objects
-  const _vA = new THREE.Vector3();
-  const _vB = new THREE.Vector3();
-  const _vRight = new THREE.Vector3();
-  const _vUp = new THREE.Vector3(0, 1, 0);
-  const _vScale = new THREE.Vector3();
-  const _mat = new THREE.Matrix4();
-  const _quat = new THREE.Quaternion();
-  const _col = new THREE.Color();
-
-  const toV3 = (p, out) => {
-    if (!p) return out.set(0, 0, 0);
-    return out.set(p.x || 0, p.y || 0, p.z || 0);
-  };
-
-  const normDir = (d, out) => {
-    toV3(d, out);
-    if (out.lengthSq() < 1e-6) out.set(1, 0, 0);
-    else out.normalize();
-    return out;
-  };
+  const smoke = createParticleLayer(THREE, MAX_NORMAL, 0, atlas, false, L, camera), hot = createParticleLayer(THREE, MAX_ADD, MAX_PROJ * 3, atlas, true, L, camera), projMesh = createProjectileLayer(THREE);
+  scene.add(smoke.mesh, hot.mesh, projMesh);
+  const projectiles = [], emitters = [];
+  const _vA = new THREE.Vector3(), _vB = new THREE.Vector3(), _vRight = new THREE.Vector3(), _vUp = new THREE.Vector3(0, 1, 0), _vS = new THREE.Vector3(), _mat = new THREE.Matrix4(), _quat = new THREE.Quaternion();
+  const R = Math.random, pm = (a) => (R() - 0.5) * 2 * a, rr = (a, b) => a + R() * (b - a);
+  const toV3 = (p, out) => (p ? out.set(p.x || 0, p.y || 0, p.z || 0) : out.set(0, 0, 0));
+  const normDir = (d, out) => { toV3(d, out); return out.lengthSq() < 1e-6 ? out.set(1, 0, 0) : out.normalize(); };
+  const flash = (p, d, len, wid, life, gain = 5) => { const k = FX_SCALE.v; hot.spawn({ x: p.x + d.x * len * k * 0.47, y: p.y + d.y * len * k * 0.47, z: p.z + d.z * len * k * 0.47, life, s0: wid * 0.8, s1: wid, len, axis: d, c0: 0xffc070, c1: 0xff7a24, gain, heat: 1, alpha: 1, fadeIn: 0, tile: T_TONGUE, priority: 3 }); };
+  const glow = (x, y, z, size, life, alpha, c = 0xffa040) => hot.spawn({ x, y, z, life, s0: size, s1: size * 1.15, c0: c, c1: 0xff5a18, alpha, fadeIn: 0, tile: T_GLOW, priority: 2 });
+  const star = (p, s0, s1, life, gain) => hot.spawn({ x: p.x, y: p.y, z: p.z, life, s0, s1, c0: 0xffd08a, c1: 0xff7420, gain, heat: 1, alpha: 1, fadeIn: 0, tile: T_STAR, vrot: 0, priority: 3 });
+  const sparks = (x, y, z, n, v0, v1, up0, up1, life) => { for (let i = 0; i < n; i++) { const a = R() * 6.283, s = rr(v0, v1); hot.spawn({ x, y, z, vx: Math.cos(a) * s, vy: rr(up0, up1), vz: Math.sin(a) * s, life: life * rr(0.6, 1.4), s0: rr(0.07, 0.13), s1: 0.04, c0: 0xffcf80, c1: 0xff5512, gain: 4, heat: 1, alpha: 1, fadeIn: 0, drag: 0.7, grav: 14, tile: T_STREAK, streak: 0.045, priority: 2 }); } };
+  const clods = (x, y, z, n, v, up0, up1, col) => { for (let i = 0; i < n; i++) { const a = R() * 6.283, s = v * rr(0.2, 1); smoke.spawn({ x: x + pm(0.4), y, z: z + pm(0.4), vx: Math.cos(a) * s, vy: rr(up0, up1), vz: Math.sin(a) * s, life: rr(0.8, 1.5), s0: rr(0.2, 0.6), s1: 0.45, c0: col, alpha: 1, fadeIn: 0, drag: 0.25, grav: 16, vrot: pm(7), tile: T_CLOD, priority: 1 }); } };
 
   /* -------------------- MUZZLE -------------------- */
   function muzzle(pos, dir, kind = 'tank') {
-    const p = toV3(pos, _vA);
-    const d = normDir(dir, _vB);
-    _vRight.crossVectors(d, _vUp);
-    if (_vRight.lengthSq() < 1e-4) _vRight.set(0, 0, 1);
-    else _vRight.normalize();
-    const gy = getH(p.x, p.z);
-
+    const p = toV3(pos, _vA).clone(), d = normDir(dir, _vB).clone(), gy = getH(p.x, p.z);
+    _vRight.crossVectors(d, _vUp); if (_vRight.lengthSq() < 1e-4) _vRight.set(0, 0, 1); else _vRight.normalize();
+    const jet = (n, v0, v1, s0, s1, life, alpha, c0 = 0xcfc9be, c1 = 0xaaa498, side = 2) => { for (let i = 0; i < n; i++) { const v = rr(v0, v1); smoke.spawn({ x: p.x + d.x * i * 0.22, y: p.y + d.y * i * 0.22 + pm(0.1), z: p.z + d.z * i * 0.22, vx: d.x * v + pm(side), vy: d.y * v + rr(0.2, 1.1), vz: d.z * v + pm(side), life: life * rr(0.75, 1.3), s0, s1: s1 * rr(0.8, 1.25), c0, c1, alpha, fadeIn: 0.05, drag: 2.6, wind: 0.6, gy, priority: 1, heat: i < 2 ? 0.7 : 0, cool: 9 }); } };
+    const ring = (n, cx, cz, r, v, s0, s1, life, alpha) => { for (let i = 0; i < n; i++) { const a = (i + pm(0.4)) / n * 6.283, x = Math.cos(a), z = Math.sin(a), px = cx + x * r * rr(0.8, 1.3), pz = cz + z * r * rr(0.8, 1.3), g = getH(px, pz); smoke.spawn({ x: px, y: g + 0.25, z: pz, vx: x * v * rr(0.7, 1.3), vy: rr(0.3, 0.9), vz: z * v * rr(0.7, 1.3), life: life * rr(0.8, 1.3), s0, s1: s1 * rr(0.8, 1.3), c0: 0xa89373, c1: 0x9a8a70, alpha, fadeIn: 0.12, drag: 1.9, wind: 0.5, gy: g, priority: 1 }); } };
     if (kind === 'tank') {
-      // Sharp yellow-white flash + fake glow
-      addLayer.spawn({
-        x: p.x + d.x * 0.4, y: p.y + d.y * 0.4, z: p.z + d.z * 0.4,
-        vx: d.x * 4, vy: d.y * 4, vz: d.z * 4,
-        life: 0.14, s0: 2.2, s1: 5.4, c0: 0xffffe8, c1: 0xff9a28,
-        alpha: 1.0, fadeIn: 0.05, tile: 1, drag: 6, priority: 3,
-      });
-      addLayer.spawn({
-        x: p.x + d.x * 1.4, y: p.y + d.y * 1.4, z: p.z + d.z * 1.4,
-        vx: d.x * 12, vy: d.y * 12, vz: d.z * 12,
-        life: 0.12, s0: 1.5, s1: 3.2, c0: 0xfff5cc, c1: 0xff6e18,
-        alpha: 0.95, fadeIn: 0.05, tile: 1, drag: 5, priority: 3,
-      });
-      // Fake additive ground/turret glow
-      addLayer.spawn({
-        x: p.x + d.x * 0.8, y: Math.max(gy + 0.6, p.y - 0.2), z: p.z + d.z * 0.8,
-        life: 0.18, s0: 6.5, s1: 9.0, c0: 0xffc864, c1: 0xff6818,
-        alpha: 0.45, fadeIn: 0.05, tile: 3, drag: 2, priority: 2,
-      });
-      // Propellant gunsmoke forward
-      for (let i = 0; i < 6; i++) {
-        const sp = 6 + Math.random() * 10;
-        normalLayer.spawn({
-          x: p.x + d.x * (0.6 + i * 0.35), y: p.y + (Math.random() - 0.5) * 0.3, z: p.z + d.z * (0.6 + i * 0.35),
-          vx: d.x * sp + (Math.random() - 0.5) * 2.5,
-          vy: 0.6 + Math.random() * 1.4,
-          vz: d.z * sp + (Math.random() - 0.5) * 2.5,
-          life: 1.5 + Math.random() * 1.0, s0: 1.2, s1: 4.5 + Math.random() * 2,
-          c0: 0xcfc9be, c1: 0x9b9589, alpha: 0.58, fadeIn: 0.08, drag: 2.2, wind: 0.6, tile: 0, priority: 1,
-        });
-      }
-      // Ring of dust kicked up around the firing tank
-      const ringCount = 12;
-      const cx = p.x - d.x * 1.6, cz = p.z - d.z * 1.6;
-      for (let i = 0; i < ringCount; i++) {
-        const ang = (i / ringCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
-        const rx = Math.cos(ang), rz = Math.sin(ang);
-        const rad = 2.2 + Math.random() * 1.2;
-        const px = cx + rx * rad, pz = cz + rz * rad;
-        normalLayer.spawn({
-          x: px, y: getH(px, pz) + 0.45, z: pz,
-          vx: rx * (4.5 + Math.random() * 2.5), vy: 0.7 + Math.random() * 0.8, vz: rz * (4.5 + Math.random() * 2.5),
-          life: 2.1 + Math.random() * 1.1, s0: 1.8, s1: 5.2 + Math.random() * 1.8,
-          c0: 0xb6a384, c1: 0x9b8c72, alpha: 0.52, fadeIn: 0.12, drag: 1.7, wind: 0.5, tile: 0, priority: 1,
-        });
-      }
+      flash(p, d, 4.6, 2.6, 0.13, 5); flash(p, d, 2.2, 3.2, 0.09, 4); star(p, 1.4, 2.6, 0.08, 3);
+      glow(p.x + d.x * 0.8, p.y, p.z + d.z * 0.8, 9, 0.16, 0.22);
+      jet(6, 5, 17, 0.7, 3.6, 1.8, 0.42, 0xa8a298, 0x98928a); ring(12, p.x - d.x * 1.2, p.z - d.z * 1.2, 1.6, 5, 1.0, 3.6, 2.1, 0.34);
     } else if (kind === 'autocannon') {
-      addLayer.spawn({
-        x: p.x + d.x * 0.3, y: p.y + d.y * 0.3, z: p.z + d.z * 0.3,
-        vx: d.x * 3, vy: d.y * 3, vz: d.z * 3,
-        life: 0.09, s0: 1.2, s1: 2.5, c0: 0xfff5c0, c1: 0xff8020,
-        alpha: 0.95, fadeIn: 0.05, tile: 1, drag: 6, priority: 2,
-      });
-      for (let i = 0; i < 2; i++) {
-        normalLayer.spawn({
-          x: p.x + d.x * 0.5, y: p.y, z: p.z + d.z * 0.5,
-          vx: d.x * (4 + Math.random() * 4) + (Math.random() - 0.5),
-          vy: 0.5 + Math.random() * 0.8,
-          vz: d.z * (4 + Math.random() * 4) + (Math.random() - 0.5),
-          life: 0.8 + Math.random() * 0.5, s0: 0.7, s1: 2.1,
-          c0: 0xd5d0c4, c1: 0xa6a198, alpha: 0.42, fadeIn: 0.1, drag: 2.4, wind: 0.5, tile: 0,
-        });
-      }
+      flash(p, d, 2.4, 0.9, 0.07, 5); star(p, 0.6, 1.1, 0.05, 3); jet(2, 3, 8, 0.4, 1.7, 0.9, 0.34, 0xd5d0c4, 0xb6b1a8, 0.8);
     } else if (kind === 'missile') {
-      // Launch igniter flash + heavy white-grey backblast puff
-      addLayer.spawn({
-        x: p.x, y: p.y, z: p.z,
-        life: 0.16, s0: 1.8, s1: 3.4, c0: 0xfff0c0, c1: 0xff7a20,
-        alpha: 0.9, fadeIn: 0.05, tile: 3, drag: 3, priority: 2,
-      });
-      for (let i = 0; i < 7; i++) {
-        const back = -(2.5 + Math.random() * 6);
-        normalLayer.spawn({
-          x: p.x - d.x * (0.4 + Math.random() * 0.6), y: p.y + (Math.random() - 0.5) * 0.3, z: p.z - d.z * (0.4 + Math.random() * 0.6),
-          vx: d.x * back + (Math.random() - 0.5) * 2.2,
-          vy: 0.6 + Math.random() * 1.4,
-          vz: d.z * back + (Math.random() - 0.5) * 2.2,
-          life: 2.0 + Math.random() * 1.2, s0: 1.1, s1: 4.4,
-          c0: 0xe6e4dc, c1: 0xbcbab0, alpha: 0.68, fadeIn: 0.08, drag: 1.8, wind: 0.7, tile: 0, priority: 1,
-        });
-      }
+      const b = d.clone().negate(); flash(p, b, 2.6, 1.0, 0.12, 4); glow(p.x, p.y, p.z, 5, 0.18, 0.22);
+      for (let i = 0; i < 7; i++) { const v = rr(3, 11); smoke.spawn({ x: p.x + b.x * 0.5, y: p.y + pm(0.15), z: p.z + b.z * 0.5, vx: b.x * v + pm(1.4), vy: b.y * v + rr(0.2, 1), vz: b.z * v + pm(1.4), life: rr(1.6, 2.8), s0: 0.6, s1: rr(2.6, 3.9), c0: 0xe0ddd4, c1: 0xcfccc2, alpha: 0.55, fadeIn: 0.06, drag: 2.2, wind: 0.7, gy, priority: 1 }); }
     } else if (kind === 'mortar') {
-      addLayer.spawn({
-        x: p.x, y: p.y + 0.5, z: p.z,
-        vy: 6, life: 0.14, s0: 1.6, s1: 3.8, c0: 0xfff2c0, c1: 0xff8c28,
-        alpha: 0.95, fadeIn: 0.05, tile: 1, drag: 4, priority: 2,
-      });
-      for (let i = 0; i < 7; i++) {
-        const ang = (i / 7) * Math.PI * 2;
-        normalLayer.spawn({
-          x: p.x + Math.cos(ang) * 0.5, y: p.y + 0.4, z: p.z + Math.sin(ang) * 0.5,
-          vx: Math.cos(ang) * 2.4, vy: 3.5 + Math.random() * 2.5, vz: Math.sin(ang) * 2.4,
-          life: 1.8 + Math.random() * 0.9, s0: 1.0, s1: 3.8,
-          c0: 0xdad7cf, c1: 0xa8a49c, alpha: 0.58, fadeIn: 0.1, drag: 1.9, wind: 0.6, tile: 0,
-        });
-      }
-    } else {
-      // 'howitzer': huge flash, side muzzle-brake jets, heavy dust ring
-      addLayer.spawn({
-        x: p.x + d.x * 0.6, y: p.y + d.y * 0.6, z: p.z + d.z * 0.6,
-        vx: d.x * 5, vy: d.y * 5, vz: d.z * 5,
-        life: 0.2, s0: 3.0, s1: 7.4, c0: 0xffffe8, c1: 0xff7018,
-        alpha: 1.0, fadeIn: 0.05, tile: 1, drag: 5, priority: 3,
-      });
-      // Side muzzle-brake blasts
-      for (const sgn of [-1, 1]) {
-        addLayer.spawn({
-          x: p.x + _vRight.x * sgn * 0.8, y: p.y, z: p.z + _vRight.z * sgn * 0.8,
-          vx: _vRight.x * sgn * 10, vy: 0.5, vz: _vRight.z * sgn * 10,
-          life: 0.14, s0: 1.8, s1: 4.2, c0: 0xffefc0, c1: 0xff6e18,
-          alpha: 0.9, fadeIn: 0.05, tile: 1, drag: 5, priority: 3,
-        });
-        for (let i = 0; i < 4; i++) {
-          normalLayer.spawn({
-            x: p.x + _vRight.x * sgn * 1.0, y: p.y, z: p.z + _vRight.z * sgn * 1.0,
-            vx: _vRight.x * sgn * (7 + Math.random() * 6) + d.x * 2,
-            vy: 0.8 + Math.random() * 1.5,
-            vz: _vRight.z * sgn * (7 + Math.random() * 6) + d.z * 2,
-            life: 2.2 + Math.random() * 1.2, s0: 1.6, s1: 5.8,
-            c0: 0xd0cac0, c1: 0x999286, alpha: 0.6, fadeIn: 0.08, drag: 2.0, wind: 0.6, tile: 0, priority: 1,
-          });
-        }
-      }
-      // Heavy ground dust ring
-      const ringCount = 14;
-      for (let i = 0; i < ringCount; i++) {
-        const ang = (i / ringCount) * Math.PI * 2;
-        const rx = Math.cos(ang), rz = Math.sin(ang);
-        const px = p.x + rx * 2.8, pz = p.z + rz * 2.8;
-        normalLayer.spawn({
-          x: px, y: getH(px, pz) + 0.5, z: pz,
-          vx: rx * 6.5, vy: 1.0 + Math.random() * 0.9, vz: rz * 6.5,
-          life: 2.5 + Math.random() * 1.2, s0: 2.2, s1: 6.8,
-          c0: 0xb6a180, c1: 0x98886e, alpha: 0.56, fadeIn: 0.12, drag: 1.6, wind: 0.5, tile: 0, priority: 1,
-        });
-      }
+      flash(p, _vUp, 2.6, 1.3, 0.1, 5); glow(p.x, p.y, p.z, 5, 0.14, 0.22);
+      for (let i = 0; i < 7; i++) { const a = R() * 6.283; smoke.spawn({ x: p.x, y: p.y + 0.2, z: p.z, vx: Math.cos(a) * 1.6, vy: rr(2, 7), vz: Math.sin(a) * 1.6, life: rr(1.5, 2.6), s0: 0.6, s1: rr(2.4, 3.6), c0: 0xdad7cf, c1: 0xb8b4ac, alpha: 0.5, fadeIn: 0.06, drag: 2.1, wind: 0.6, gy, priority: 1 }); }
+    } else {                                            // howitzer: long flash, two side jets from the muzzle brake, heavy dust
+      flash(p, d, 6.4, 2.6, 0.16, 6); star(p, 1.8, 3.4, 0.1, 4); glow(p.x + d.x, p.y, p.z + d.z, 12, 0.2, 0.25); jet(4, 6, 20, 0.9, 4.2, 2.2, 0.5);
+      for (const sgn of [-1, 1]) { const s = _vRight.clone().multiplyScalar(sgn); flash(p, s, 2.8, 1.3, 0.12, 5); for (let i = 0; i < 3; i++) { const v = rr(4, 12); smoke.spawn({ x: p.x + s.x * 0.5, y: p.y, z: p.z + s.z * 0.5, vx: s.x * v, vy: rr(0.4, 1.4), vz: s.z * v, life: rr(1.8, 3), s0: 0.9, s1: rr(3.6, 5), c0: 0xd0cac0, c1: 0xada79b, alpha: 0.5, fadeIn: 0.06, drag: 2.3, wind: 0.6, gy, priority: 1 }); } }
+      ring(14, p.x, p.z, 2.2, 6, 1.3, 4.6, 2.5, 0.4);
     }
   }
 
   /* -------------------- TRACER / PROJECTILE -------------------- */
   function tracer(from, to, kind = 'tank', side = 'US', seconds) {
-    const a = toV3(from, new THREE.Vector3());
-    const b = toV3(to, new THREE.Vector3());
-    const isShell = kind === 'shell' || kind === 'mortar' || kind === 'howitzer';
-    const isMissile = kind === 'missile';
-
-    let start = a;
-    if (isShell) {
-      // Drop steeply from high altitude onto target
-      start = b.clone();
-      start.y += kind === 'mortar' ? 54 : 68;
-      start.x += (a.x - b.x) * 0.14;
-      start.z += (a.z - b.z) * 0.14;
-    }
-
-    const dist = start.distanceTo(b);
-    let dur = seconds;
-    if (!dur || dur <= 0) {
-      if (isMissile) dur = Math.max(0.95, Math.min(3.2, dist / 46));
-      else if (isShell) dur = 0.95;
-      else if (kind === 'autocannon') dur = Math.max(0.18, Math.min(0.65, dist / 220));
-      else dur = Math.max(0.22, Math.min(0.72, dist / 270));
-    }
-
+    const a = toV3(from, new THREE.Vector3()), b = toV3(to, new THREE.Vector3()), isShell = kind === 'shell' || kind === 'mortar' || kind === 'howitzer', isMissile = kind === 'missile';
+    let start = a; if (isShell) { start = b.clone(); start.y += kind === 'mortar' ? 54 : 68; start.x += (a.x - b.x) * 0.14; start.z += (a.z - b.z) * 0.14; }      // comes down steeply from high up
+    const dist = start.distanceTo(b); let dur = seconds;
+    if (!dur || dur <= 0) dur = isMissile ? Math.max(0.95, Math.min(3.2, dist / 46)) : isShell ? 0.95 : kind === 'autocannon' ? Math.max(0.18, Math.min(0.65, dist / 220)) : Math.max(0.22, Math.min(0.72, dist / 270));
     return new Promise((resolve) => {
-      const dir = b.clone().sub(start).normalize();
-      const right = new THREE.Vector3().crossVectors(dir, _vUp);
-      if (right.lengthSq() < 1e-4) right.set(1, 0, 0);
-      else right.normalize();
-
-      const color = isMissile
-        ? 0x454a3e
-        : isShell
-          ? 0xffe29a
-          : (side === 'SU' ? 0xff5a22 : 0xff7b29);
-
-      const scale = isMissile
-        ? new THREE.Vector3(1.1, 1.1, 1.35)
-        : isShell
-          ? new THREE.Vector3(1.1, 1.1, 3.2)
-          : kind === 'autocannon'
-            ? new THREE.Vector3(0.75, 0.75, Math.min(5.2, dist * 0.22))
-            : new THREE.Vector3(1.05, 1.05, Math.min(8.5, dist * 0.28));
-
-      projectiles.push({
-        start,
-        end: b,
-        right,
-        kind,
-        isMissile,
-        isShell,
-        color,
-        scale,
-        age: 0,
-        dur,
-        arc: isMissile ? 1.4 : isShell ? 0 : Math.min(1.8, dist * 0.012),
-        wobblePhase: Math.random() * Math.PI * 2,
-        trailAcc: 0,
-        prevPos: start.clone(),
-        pos: start.clone(),
-        resolve,
-      });
+      const dir = b.clone().sub(start).normalize(), right = new THREE.Vector3().crossVectors(dir, _vUp); if (right.lengthSq() < 1e-4) right.set(1, 0, 0); else right.normalize();
+      projectiles.push({ start, end: b, right, kind, isMissile, isShell, su: side === 'SU', age: 0, dur, arc: isMissile ? 1.0 : isShell ? 0 : Math.min(1.2, dist * 0.01), wob: R() * 6.283, gone: 0, prevPos: start.clone(), pos: start.clone(), dir, resolve, puffs: 0 });
     });
   }
 
   /* -------------------- IMPACT -------------------- */
   function impact(pos, result = 'miss') {
-    const p = toV3(pos, _vA);
-    const gy = getH(p.x, p.z);
-    const iy = Math.max(gy + 0.15, p.y);
-
-    if (result === 'miss') {
-      // Brief ground flash + dirt spray fountain + billowing tan dust
-      addLayer.spawn({
-        x: p.x, y: iy + 0.4, z: p.z,
-        life: 0.14, s0: 2.0, s1: 4.0, c0: 0xffe8b0, c1: 0xd98a3c,
-        alpha: 0.8, fadeIn: 0.05, tile: 1, drag: 3, priority: 2,
-      });
-      // Dirt clods arcing upward with gravity
-      for (let i = 0; i < 14; i++) {
-        const ang = Math.random() * Math.PI * 2;
-        const spd = 2.0 + Math.random() * 5.2;
-        normalLayer.spawn({
-          x: p.x + (Math.random() - 0.5) * 0.8, y: iy + 0.3, z: p.z + (Math.random() - 0.5) * 0.8,
-          vx: Math.cos(ang) * spd, vy: 6.5 + Math.random() * 8.5, vz: Math.sin(ang) * spd,
-          life: 1.0 + Math.random() * 0.65, s0: 0.55 + Math.random() * 0.45, s1: 0.9,
-          c0: 0x5c4732, c1: 0x463626, alpha: 0.92, fadeIn: 0.04, drag: 0.35, grav: 16, tile: 2, priority: 1,
-        });
-      }
-      // Tan earth dust plume
-      for (let i = 0; i < 10; i++) {
-        const ang = Math.random() * Math.PI * 2;
-        const r = Math.random() * 1.4;
-        normalLayer.spawn({
-          x: p.x + Math.cos(ang) * r, y: iy + 0.5 + i * 0.25, z: p.z + Math.sin(ang) * r,
-          vx: Math.cos(ang) * (1.2 + Math.random() * 2.4),
-          vy: 2.2 + Math.random() * 3.8,
-          vz: Math.sin(ang) * (1.2 + Math.random() * 2.4),
-          life: 2.4 + Math.random() * 1.4, s0: 1.6, s1: 5.8 + Math.random() * 2.2,
-          c0: 0xa68e6c, c1: 0x8d7b60, alpha: 0.66, fadeIn: 0.08, drag: 1.3, wind: 0.6, tile: 0, priority: 1,
-        });
-      }
-    } else if (result === 'hit') {
-      // Armor-piercing hit: hot flash + bright metal sparks + dark smoke
-      addLayer.spawn({
-        x: p.x, y: iy + 0.6, z: p.z,
-        life: 0.22, s0: 2.6, s1: 6.4, c0: 0xffffe0, c1: 0xff6a14,
-        alpha: 1.0, fadeIn: 0.05, tile: 1, drag: 4, priority: 3,
-      });
-      addLayer.spawn({
-        x: p.x, y: iy + 0.6, z: p.z,
-        life: 0.28, s0: 5.5, s1: 9.0, c0: 0xffb850, c1: 0xff4808,
-        alpha: 0.55, fadeIn: 0.05, tile: 3, drag: 2, priority: 2,
-      });
-      // Shower of hot sparks
-      for (let i = 0; i < 18; i++) {
-        const ang = Math.random() * Math.PI * 2;
-        const spd = 5.0 + Math.random() * 11.0;
-        addLayer.spawn({
-          x: p.x, y: iy + 0.6, z: p.z,
-          vx: Math.cos(ang) * spd, vy: 3.5 + Math.random() * 8.0, vz: Math.sin(ang) * spd,
-          life: 0.4 + Math.random() * 0.45, s0: 0.45 + Math.random() * 0.3, s1: 0.18,
-          c0: 0xfff2b0, c1: 0xff5a12, alpha: 1.0, fadeIn: 0.03, drag: 0.6, grav: 15, tile: 1, priority: 2,
-        });
-      }
-      // Dark impact smoke
-      for (let i = 0; i < 9; i++) {
-        normalLayer.spawn({
-          x: p.x + (Math.random() - 0.5) * 1.4, y: iy + 0.6 + Math.random() * 0.8, z: p.z + (Math.random() - 0.5) * 1.4,
-          vx: (Math.random() - 0.5) * 2.6, vy: 2.0 + Math.random() * 2.8, vz: (Math.random() - 0.5) * 2.6,
-          life: 2.8 + Math.random() * 1.4, s0: 1.4, s1: 5.4,
-          c0: 0x3b3835, c1: 0x262422, alpha: 0.78, fadeIn: 0.08, drag: 1.1, wind: 0.7, tile: 0, priority: 2,
-        });
-      }
-    } else {
-      // 'kill': short orange fireball, flying debris, dust ring, rising black smoke column
-      addLayer.spawn({
-        x: p.x, y: iy + 1.0, z: p.z,
-        vy: 1.8, life: 0.48, s0: 3.2, s1: 9.8, c0: 0xffffd8, c1: 0xff4c08,
-        alpha: 1.0, fadeIn: 0.05, tile: 1, drag: 2.2, priority: 3,
-      });
-      for (let i = 0; i < 5; i++) {
-        addLayer.spawn({
-          x: p.x + (Math.random() - 0.5) * 1.8, y: iy + 0.8 + Math.random() * 1.4, z: p.z + (Math.random() - 0.5) * 1.8,
-          vx: (Math.random() - 0.5) * 3.5, vy: 2.5 + Math.random() * 3.8, vz: (Math.random() - 0.5) * 3.5,
-          life: 0.55 + Math.random() * 0.45, s0: 2.2, s1: 6.4, c0: 0xffc850, c1: 0xc82800,
-          alpha: 0.92, fadeIn: 0.06, tile: 0, drag: 1.8, priority: 3,
-        });
-      }
-      // Fake additive illumination halo
-      addLayer.spawn({
-        x: p.x, y: iy + 1.2, z: p.z,
-        life: 0.55, s0: 10.0, s1: 15.0, c0: 0xff9a30, c1: 0xb82200,
-        alpha: 0.55, fadeIn: 0.05, tile: 3, drag: 1.5, priority: 2,
-      });
-      // Hot sparks & embers
-      for (let i = 0; i < 16; i++) {
-        const ang = Math.random() * Math.PI * 2;
-        const spd = 4.5 + Math.random() * 10.5;
-        addLayer.spawn({
-          x: p.x, y: iy + 1.0, z: p.z,
-          vx: Math.cos(ang) * spd, vy: 5.5 + Math.random() * 9.5, vz: Math.sin(ang) * spd,
-          life: 0.6 + Math.random() * 0.65, s0: 0.55, s1: 0.2,
-          c0: 0xffea9a, c1: 0xff4008, alpha: 1.0, fadeIn: 0.04, drag: 0.5, grav: 14, tile: 1, priority: 2,
-        });
-      }
-      // Flying dark debris chunks
-      for (let i = 0; i < 14; i++) {
-        const ang = Math.random() * Math.PI * 2;
-        const spd = 3.2 + Math.random() * 7.8;
-        normalLayer.spawn({
-          x: p.x + (Math.random() - 0.5) * 1.2, y: iy + 0.9, z: p.z + (Math.random() - 0.5) * 1.2,
-          vx: Math.cos(ang) * spd, vy: 7.5 + Math.random() * 10.0, vz: Math.sin(ang) * spd,
-          life: 1.2 + Math.random() * 0.8, s0: 0.55 + Math.random() * 0.5, s1: 0.65,
-          c0: 0x262422, c1: 0x181716, alpha: 0.96, fadeIn: 0.03, drag: 0.25, grav: 16, vrot: (Math.random() - 0.5) * 8, tile: 2, priority: 2,
-        });
-      }
-      // Thick black rising smoke column
-      for (let i = 0; i < 14; i++) {
-        normalLayer.spawn({
-          x: p.x + (Math.random() - 0.5) * 1.8, y: iy + 0.8 + i * 0.45, z: p.z + (Math.random() - 0.5) * 1.8,
-          vx: (Math.random() - 0.5) * 1.8, vy: 2.8 + Math.random() * 2.4, vz: (Math.random() - 0.5) * 1.8,
-          life: 4.5 + Math.random() * 2.5, s0: 2.2, s1: 8.6 + Math.random() * 3.0,
-          c0: 0x22201e, c1: 0x141312, alpha: 0.88, fadeIn: 0.08, drag: 0.7, wind: 0.95, tile: 0, priority: 2,
-        });
-      }
+    const p = toV3(pos, _vA), x = p.x, z = p.z, gy = getH(x, z), y = Math.max(gy + 0.15, p.y), air = y > gy + 3, q = FX_SCALE.v;
+    if (result === 'miss') {                            // a round in the earth: short flash, a dark fountain of soil, dust that hangs
+      star({ x, y: y + 0.2, z }, 1.2, 2.4, 0.08, 2.5); glow(x, y + 0.4, z, 5, 0.1, 0.14); clods(x, y + 0.1, z, 14, 5, 5, 15, 0x4a3826);
+      for (let i = 0; i < 5; i++) { const a = R() * 6.283, s = rr(0.2, 1.5); smoke.spawn({ x: x + pm(0.2), y: y + 0.2, z: z + pm(0.2), vx: Math.cos(a) * s, vy: rr(5, 12), vz: Math.sin(a) * s, life: rr(1.1, 1.7), s0: 0.7, s1: rr(2.0, 3.0), c0: 0x57432e, c1: 0x7a664c, alpha: 0.9, fadeIn: 0.03, drag: 1.6, grav: 7, wind: 0.3, gy, priority: 1 }); }
+      for (let i = 0; i < 5; i++) { const a = R() * 6.283, s = rr(1, 3.4); smoke.spawn({ x, y: y + 0.3, z, vx: Math.cos(a) * s, vy: rr(0.6, 2), vz: Math.sin(a) * s, life: rr(2.2, 3.6), s0: 1.0, s1: rr(3.4, 5.4), c0: 0x9c8462, c1: 0x9a876a, alpha: 0.42, fadeIn: 0.08, drag: 1.7, wind: 0.6, gy, priority: 1 }); }
+    } else if (result === 'hit') {                      // a round on armour: hard white flash, a spray of sparks, a little smoke
+      star({ x, y: y + 0.4, z }, 1.6, 4.6, 0.11, 6); glow(x, y + 0.5, z, 8, 0.16, 0.22); sparks(x, y + 0.4, z, 18, 4, 14, 1, 10, 0.42);
+      for (let i = 0; i < 9; i++) smoke.spawn({ x: x + pm(0.4), y: y + rr(0.2, 0.7), z: z + pm(0.4), vx: pm(2.2), vy: rr(0.8, 3.2), vz: pm(2.2), life: rr(1.8, 3.4), s0: 0.6, s1: rr(2.2, 3.6), c0: 0x55504a, c1: 0x6b665e, alpha: 0.5, fadeIn: 0.05, drag: 1.5, wind: 0.8, gy, priority: 2 });
+    } else {                                            // the vehicle goes up: flash, a fireball that rolls over into black smoke, wreckage, dust along the ground
+      star({ x, y: y + 0.6, z }, 2.6, 7.5, 0.12, 7); glow(x, y + 1, z, 17, 0.42, 0.26, 0xff9030); sparks(x, y + 0.7, z, 16, 4, 14, 4, 17, 0.75);
+      for (let i = 0; i < 9; i++) { const a = R() * 6.283, s = rr(0.3, 3.4); smoke.spawn({ x: x + pm(0.4), y: y + rr(0.2, 1.0), z: z + pm(0.4), vx: Math.cos(a) * s, vy: rr(2.5, 7.5), vz: Math.sin(a) * s, life: rr(1.6, 2.6), s0: 1.3, s1: rr(3.6, 5.4), c0: 0x2b2622, c1: 0x1d1a18, alpha: 0.95, fadeIn: 0.02, drag: 2.0, wind: 0.6, heat: 1, cool: rr(1.9, 3.0), gy, priority: 3 }); }
+      for (let i = 0; i < 6; i++) hot.spawn({ x: x + pm(0.6), y: y + rr(0.5, 1.3), z: z + pm(0.6), vx: pm(1.6), vy: rr(2, 5), vz: pm(1.6), life: rr(0.4, 0.8), s0: 1.8, s1: rr(3, 4.4), c0: 0xffa040, c1: 0xff3c08, gain: 1.8, heat: 0.8, alpha: 0.75, fadeIn: 0.04, drag: 1.6, rot: pm(0.7), tile: T_FLAME + (i & 1), priority: 3 });
+      clods(x, y + 0.6, z, 14, 8, 7, 18, 0x25211e);
+      if (!air) for (let i = 0; i < 6; i++) { const a = (i + R()) / 6 * 6.283; smoke.spawn({ x: x + Math.cos(a), y: gy + 0.3, z: z + Math.sin(a), vx: Math.cos(a) * rr(5, 9), vy: rr(0.2, 0.8), vz: Math.sin(a) * rr(5, 9), life: rr(1.8, 3), s0: 1.0, s1: rr(3.4, 5), c0: 0x9a8260, c1: 0x988468, alpha: 0.4, fadeIn: 0.06, drag: 2.4, wind: 0.4, gy, priority: 1 }); }
+      for (let i = 0; i < 8; i++) smoke.spawn({ x: x + pm(0.6), y: y + 0.8 + i * 0.3 * q, z: z + pm(0.6), vx: pm(0.8), vy: rr(1.8, 4.6), vz: pm(0.8), life: rr(4, 6.5), s0: 1.4, s1: rr(5.5, 8.5), c0: 0x322d29, c1: 0x403b36, alpha: 0.8, fadeIn: 0.1, drag: 0.8, wind: 1.0, gy, priority: 2 });
     }
   }
 
   /* -------------------- BURN (WRECK FIRE + SMOKE) -------------------- */
-  function burn(pos) {
-    const p = toV3(pos, new THREE.Vector3());
-    const em = {
-      kind: 'burn',
-      x: p.x,
-      y: Math.max(getH(p.x, p.z) + 0.5, p.y),
-      z: p.z,
-      active: true,
-      smokeAcc: 0.3,
-      fireAcc: 0.1,
-    };
-    emitters.push(em);
-    return {
-      stop() { em.active = false; },
-    };
-  }
+  function burn(pos) { const p = toV3(pos, new THREE.Vector3()), g = getH(p.x, p.z), em = { kind: 'burn', x: p.x, y: Math.max(g + 0.5, p.y), gy: g, z: p.z, active: true, smokeAcc: 0.3, fireAcc: 0.1, t: R() * 9 }; emitters.push(em); return { stop() { em.active = false; } }; }
 
   /* -------------------- DUST (MOVING VEHICLE) -------------------- */
   function dust(pos, dir, onRoad = false) {
-    // Almost none on roads, light billowing trail on fields
-    if (onRoad === true || onRoad === 'road') {
-      if (Math.random() > 0.16) return;
-      const p = toV3(pos, _vA);
-      const d = normDir(dir, _vB);
-      normalLayer.spawn({
-        x: p.x - d.x * 1.2 + (Math.random() - 0.5) * 0.6,
-        y: getH(p.x, p.z) + 0.35,
-        z: p.z - d.z * 1.2 + (Math.random() - 0.5) * 0.6,
-        vx: -d.x * 0.8, vy: 0.35, vz: -d.z * 0.8,
-        life: 0.9 + Math.random() * 0.4, s0: 0.7, s1: 1.9,
-        c0: 0xb0a99c, c1: 0x9c968a, alpha: 0.22, fadeIn: 0.15, drag: 1.5, wind: 0.35, tile: 0,
-      });
-      return;
-    }
-
-    const p = toV3(pos, _vA);
-    const d = normDir(dir, _vB);
-    _vRight.crossVectors(d, _vUp);
-    if (_vRight.lengthSq() < 1e-4) _vRight.set(0, 0, 1);
-    else _vRight.normalize();
-
-    // Two light track-wake puffs
-    for (const sgn of [-0.65, 0.65]) {
-      const px = p.x - d.x * 1.3 + _vRight.x * sgn + (Math.random() - 0.5) * 0.35;
-      const pz = p.z - d.z * 1.3 + _vRight.z * sgn + (Math.random() - 0.5) * 0.35;
-      normalLayer.spawn({
-        x: px, y: getH(px, pz) + 0.4, z: pz,
-        vx: -d.x * (0.9 + Math.random() * 0.8) + (Math.random() - 0.5) * 0.6,
-        vy: 0.45 + Math.random() * 0.55,
-        vz: -d.z * (0.9 + Math.random() * 0.8) + (Math.random() - 0.5) * 0.6,
-        life: 1.8 + Math.random() * 1.0, s0: 1.0, s1: 3.6 + Math.random() * 1.2,
-        c0: 0xb9a482, c1: 0x9f8f74, alpha: 0.42, fadeIn: 0.14, drag: 1.3, wind: 0.45, tile: 0,
-      });
-    }
+    const road = onRoad === true || onRoad === 'road'; if (road && R() > 0.16) return;
+    const p = toV3(pos, _vA), d = normDir(dir, _vB); _vRight.crossVectors(d, _vUp); if (_vRight.lengthSq() < 1e-4) _vRight.set(0, 0, 1); else _vRight.normalize();
+    for (const sgn of road ? [0] : [-0.5, 0.5]) { const x = p.x - d.x * 1.1 + _vRight.x * sgn + pm(0.15), z = p.z - d.z * 1.1 + _vRight.z * sgn + pm(0.15), g = getH(x, z);
+      smoke.spawn({ x, y: g + 0.2, z, vx: -d.x * rr(0.5, 1.4) + pm(0.4), vy: rr(0.25, 0.8), vz: -d.z * rr(0.5, 1.4) + pm(0.4), life: road ? rr(0.8, 1.2) : rr(1.5, 2.6), s0: 0.5, s1: road ? 1.5 : rr(2.4, 3.8), c0: 0xa8946f, c1: 0xa39272, alpha: road ? 0.16 : 0.3, fadeIn: 0.15, drag: 1.4, wind: 0.45, gy: g }); }
   }
 
   /* -------------------- SMOKE SCREEN -------------------- */
+  const bank = (em, x, z, burst) => { const g = getH(x, z); smoke.spawn({ x, y: g + rr(0.2, 1.1), z, heat: -1, vx: pm(burst ? 1.2 : 0.4), vy: rr(0.3, burst ? 1.6 : 0.8), vz: pm(burst ? 1.2 : 0.4), life: rr(6, 8.5), s0: 3.6, s1: rr(7, 11), c0: 0xe4e4de, c1: 0xdadbd6, alpha: 0.7 * (em.strength ?? 1), fadeIn: 0.16, drag: 0.8, wind: 0.36, gy: g, priority: 1 }); };
   function smokeScreen(pos, radius = 9) {
-    const p = toV3(pos, new THREE.Vector3());
-    const r = Math.max(3, radius || 9);
-    const em = {
-      kind: 'smokeScreen',
-      x: p.x,
-      z: p.z,
-      radius: r,
-      age: 0,
-      hold: 20.0,
-      fade: 6.0,
-      acc: 0,
-      active: true,
-    };
-    emitters.push(em);
+    const p = toV3(pos, new THREE.Vector3()), r = Math.max(3, radius || 9), em = { kind: 'smokeScreen', x: p.x, z: p.z, radius: r, age: 0, hold: 20.0, fade: 6.0, acc: 0, active: true }; emitters.push(em);
+    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + pm(0.2), q = Math.sqrt(R()) * r * 0.85; bank(em, p.x + Math.cos(a) * q, p.z + Math.sin(a) * q, true); }
+  }
 
-    // Initial white-grey mortar burst so screen blooms quickly
-    for (let i = 0; i < 12; i++) {
-      const ang = (i / 12) * Math.PI * 2 + Math.random() * 0.4;
-      const rr = Math.sqrt(Math.random()) * r * 0.85;
-      const px = p.x + Math.cos(ang) * rr;
-      const pz = p.z + Math.sin(ang) * rr;
-      normalLayer.spawn({
-        x: px, y: getH(px, pz) + 1.0 + Math.random() * 1.2, z: pz,
-        vx: Math.cos(ang) * 1.4, vy: 1.0 + Math.random() * 1.0, vz: Math.sin(ang) * 1.4,
-        life: 5.5 + Math.random() * 2.5, s0: 2.8, s1: 9.2 + Math.random() * 2.5,
-        c0: 0xe8e8e2, c1: 0xd0d2cc, alpha: 0.72, fadeIn: 0.14, drag: 1.1, wind: 0.35, tile: 0, priority: 1,
-      });
-    }
+  /* -------------------- PUFF (one free puff or glow, for the page's own small effects) -------------------- */
+  function puff(x, y, z, o = {}) {
+    const k = FX_SCALE.v; FX_SCALE.v = 1; const s = o.size || 2, c = { x, y, z, vy: o.rise ?? 1.2, life: o.life || 2, s0: s * 0.8, s1: s * (1 + (o.grow ?? 1.5)), c0: o.color ?? 0x9a958c, alpha: (o.op ?? 0.8), drag: 0.2, wind: 0.5, priority: o.must ? 2 : 0 };
+    if (o.add) hot.spawn({ ...c, s0: s * 1.5, wind: 0, tile: T_GLOW, fadeIn: 0 }); else smoke.spawn({ ...c, gy: getH(x, z) }); FX_SCALE.v = k;
   }
 
   /* -------------------- UPDATE LOOP -------------------- */
+  function trail(pr) {                                  // the flight smoke is laid by distance, so it stays one line at any speed
+    const step = pr.isMissile ? 1.3 : 2.6, d = _vB.copy(pr.pos).sub(pr.prevPos), L = d.length(); if (L < 1e-4) return; d.multiplyScalar(1 / L); pr.dir.copy(d); pr.gone += L;
+    while (pr.gone >= step) { pr.gone -= step; const k = pr.gone + step * 0.5, x = pr.pos.x - d.x * k, y = pr.pos.y - d.y * k, z = pr.pos.z - d.z * k;
+      smoke.spawn({ x, y, z, vx: pm(0.12), vy: rr(0.05, 0.3), vz: pm(0.12), life: pr.isMissile ? rr(1.7, 2.4) : 0.7, s0: 0.3 / FX_SCALE.v, s1: (pr.isMissile ? rr(0.9, 1.7) : 0.7) / FX_SCALE.v, len: step * rr(2, 3.2), rawLen: true, axis: R() < 0.5 ? d : _vS.copy(d).negate(), c0: 0xe2dfd6, c1: 0xd3d0c6, alpha: pr.isMissile ? rr(0.35, 0.5) : 0.22, fadeIn: 0.03, drag: 0.8, wind: 0.3, tile: T_TRAIL, priority: 1 }); }
+  }
   function update(dt) {
     const step = Math.min(Math.max(dt || 0, 0), 0.1);
-
-    // 1. Update active projectiles
-    let projCount = 0;
     for (let i = projectiles.length - 1; i >= 0; i--) {
-      const pr = projectiles[i];
-      pr.age += step;
-      const k = Math.min(1, pr.age / pr.dur);
-      pr.prevPos.copy(pr.pos);
-      pr.pos.lerpVectors(pr.start, pr.end, k);
-
-      if (pr.arc) {
-        pr.pos.y += Math.sin(k * Math.PI) * pr.arc;
-      }
-      if (pr.isMissile) {
-        // Subtle wire-guided ATGM wobble (damped at launch & terminal approach)
-        const env = Math.sin(k * Math.PI);
-        const w1 = Math.sin(pr.age * 13.0 + pr.wobblePhase) * 0.48 * env;
-        const w2 = Math.cos(pr.age * 9.5 + pr.wobblePhase * 1.7) * 0.28 * env;
-        pr.pos.addScaledVector(pr.right, w1);
-        pr.pos.y += w2;
-
-        // Thin smoke trail + bright rocket exhaust glow
-        pr.trailAcc += step;
-        while (pr.trailAcc >= 0.025) {
-          pr.trailAcc -= 0.025;
-          normalLayer.spawn({
-            x: pr.pos.x, y: pr.pos.y, z: pr.pos.z,
-            vx: (Math.random() - 0.5) * 0.4, vy: 0.25 + Math.random() * 0.3, vz: (Math.random() - 0.5) * 0.4,
-            life: 1.6 + Math.random() * 0.7, s0: 0.42, s1: 1.85,
-            c0: 0xe6e4dc, c1: 0xc2c0b8, alpha: 0.54, fadeIn: 0.08, drag: 0.8, wind: 0.4, tile: 0, priority: 1,
-          });
-          addLayer.spawn({
-            x: pr.pos.x, y: pr.pos.y, z: pr.pos.z,
-            life: 0.08, s0: 1.05, s1: 0.4, c0: 0xfff0b0, c1: 0xff6e18,
-            alpha: 0.95, fadeIn: 0.05, tile: 3, drag: 2, priority: 2,
-          });
-        }
-      } else if (!pr.isShell) {
-        // Fast tracer subtle warm glow wake
-        pr.trailAcc += step;
-        if (pr.trailAcc >= 0.025) {
-          pr.trailAcc = 0;
-          addLayer.spawn({
-            x: pr.pos.x, y: pr.pos.y, z: pr.pos.z,
-            life: 0.09, s0: 0.95, s1: 0.35, c0: pr.color, c1: 0xff4510,
-            alpha: 0.65, fadeIn: 0.05, tile: 3, drag: 2,
-          });
-        }
-      } else {
-        // Falling shell faint streak wisp
-        pr.trailAcc += step;
-        if (pr.trailAcc >= 0.04) {
-          pr.trailAcc = 0;
-          normalLayer.spawn({
-            x: pr.pos.x, y: pr.pos.y, z: pr.pos.z,
-            life: 0.7, s0: 0.45, s1: 1.4, c0: 0xd8d5cd, c1: 0xb0ada5,
-            alpha: 0.35, fadeIn: 0.1, drag: 0.8, wind: 0.3, tile: 0,
-          });
-        }
-      }
-
-      if (k >= 1) {
-        projectiles.splice(i, 1);
-        pr.resolve();
-        continue;
-      }
-
-      if (projCount < MAX_PROJ) {
-        // Orient bolt along instantaneous travel direction
-        const look = _vA.copy(pr.pos).sub(pr.prevPos);
-        if (look.lengthSq() < 1e-6) look.copy(pr.end).sub(pr.start);
-        look.normalize();
-        _mat.lookAt(pr.pos, _vB.copy(pr.pos).sub(look), _vUp);
-        _quat.setFromRotationMatrix(_mat);
-        _vScale.copy(pr.scale);
-        _mat.compose(pr.pos, _quat, _vScale);
-        projMesh.setMatrixAt(projCount, _mat);
-        _col.setHex(pr.color);
-        projMesh.setColorAt(projCount, _col);
-        projCount++;
-      }
+      const pr = projectiles[i]; pr.age += step; const k = Math.min(1, pr.age / pr.dur); pr.prevPos.copy(pr.pos); pr.pos.lerpVectors(pr.start, pr.end, k); if (pr.arc) pr.pos.y += Math.sin(k * Math.PI) * pr.arc;
+      if (pr.isMissile) { const env = Math.sin(k * Math.PI); pr.pos.addScaledVector(pr.right, Math.sin(pr.age * 9 + pr.wob) * 0.22 * env); pr.pos.y += Math.cos(pr.age * 7 + pr.wob * 1.7) * 0.14 * env; }      // wire-guided wander
+      if (pr.isMissile || pr.isShell) trail(pr); else if (pr.pos.distanceToSquared(pr.prevPos) > 1e-6) pr.dir.copy(pr.pos).sub(pr.prevPos).normalize();
+      if (k >= 1) { projectiles.splice(i, 1); pr.resolve(); }
     }
-    projMesh.count = projCount;
-    projMesh.visible = projCount > 0;
-    if (projCount > 0) {
-      projMesh.instanceMatrix.needsUpdate = true;
-      if (projMesh.instanceColor) projMesh.instanceColor.needsUpdate = true;
-    }
-
-    // 2. Update long-lived emitters (wreck burns & mortar smoke screens)
     for (let i = emitters.length - 1; i >= 0; i--) {
-      const em = emitters[i];
-      if (!em.active) {
-        emitters.splice(i, 1);
-        continue;
-      }
+      const em = emitters[i]; if (!em.active) { emitters.splice(i, 1); continue; }
       if (em.kind === 'burn') {
-        em.smokeAcc += step;
-        em.fireAcc += step;
-        if (em.smokeAcc >= 0.24) {
-          em.smokeAcc -= 0.24;
-          // Thick black smoke column leaning with wind
-          normalLayer.spawn({
-            x: em.x + (Math.random() - 0.5) * 0.9,
-            y: em.y + 0.5,
-            z: em.z + (Math.random() - 0.5) * 0.9,
-            vx: (Math.random() - 0.5) * 0.4,
-            vy: 2.3 + Math.random() * 1.1,
-            vz: (Math.random() - 0.5) * 0.4,
-            life: 5.5 + Math.random() * 2.2,
-            s0: 1.5, s1: 7.4 + Math.random() * 2.4,
-            c0: 0x1e1c1a, c1: 0x101010,
-            alpha: 0.84, fadeIn: 0.1, drag: 0.35, wind: 1.15, tile: 0, priority: 1,
-          });
-        }
-        if (em.fireAcc >= 0.11) {
-          em.fireAcc -= 0.11;
-          addLayer.spawn({
-            x: em.x + (Math.random() - 0.5) * 0.75,
-            y: em.y + 0.35 + Math.random() * 0.35,
-            z: em.z + (Math.random() - 0.5) * 0.75,
-            vx: (Math.random() - 0.5) * 0.6,
-            vy: 1.8 + Math.random() * 1.8,
-            vz: (Math.random() - 0.5) * 0.6,
-            life: 0.35 + Math.random() * 0.3,
-            s0: 1.3 + Math.random() * 0.7, s1: 2.6,
-            c0: 0xffd260, c1: 0xd93608,
-            alpha: 0.85, fadeIn: 0.1, drag: 0.8, wind: 0.3, tile: 0, priority: 1,
-          });
-        }
-      } else if (em.kind === 'smokeScreen') {
-        em.age += step;
-        const total = em.hold + em.fade;
-        if (em.age >= total) {
-          em.active = false;
-          emitters.splice(i, 1);
-          continue;
-        }
-        const strength = em.age < em.hold ? 1.0 : Math.max(0, 1 - (em.age - em.hold) / em.fade);
-        em.acc += step * (0.4 + 0.6 * strength);
-        const interval = 0.28;
-        if (em.acc >= interval) {
-          em.acc -= interval;
-          const ang = Math.random() * Math.PI * 2;
-          const rr = Math.sqrt(Math.random()) * em.radius * 0.85;
-          const px = em.x + Math.cos(ang) * rr;
-          const pz = em.z + Math.sin(ang) * rr;
-          normalLayer.spawn({
-            x: px, y: getH(px, pz) + 0.8 + Math.random() * 1.4, z: pz,
-            vx: (Math.random() - 0.5) * 0.7,
-            vy: 0.65 + Math.random() * 0.55,
-            vz: (Math.random() - 0.5) * 0.7,
-            life: 6.2 + Math.random() * 2.5,
-            s0: 3.2, s1: 9.8 + Math.random() * 2.6,
-            c0: 0xe6e7e0, c1: 0xc8cbc5,
-            alpha: 0.68 * strength, fadeIn: 0.18, drag: 0.6, wind: 0.38, tile: 0, priority: 1,
-          });
-        }
+        em.smokeAcc += step; em.fireAcc += step; em.t += step;
+        if (em.smokeAcc >= 0.24) { em.smokeAcc -= 0.24; smoke.spawn({ x: em.x + pm(0.3), y: em.y + 0.35, z: em.z + pm(0.3), vx: pm(0.25), vy: rr(1.9, 3.1), vz: pm(0.25), life: rr(5, 7.4), s0: 0.9, s1: rr(5, 7.6), c0: 0x2e2925, c1: 0x453f39, alpha: 0.78, fadeIn: 0.05, drag: 0.3, wind: 1.1, heat: 0.55, cool: 14, gy: em.gy, priority: 1 }); }
+        if (em.fireAcc >= 0.11) { em.fireAcc -= 0.11; const s = 0.75 + 0.35 * Math.sin(em.t * 2.3) * Math.sin(em.t * 0.9); hot.spawn({ x: em.x + pm(0.4), y: em.y + 0.35, z: em.z + pm(0.4), vx: pm(0.2), vy: rr(0.9, 1.9), vz: pm(0.2), life: rr(0.35, 0.65), s0: rr(1.0, 1.6) * s, s1: rr(1.7, 2.5) * s, c0: 0xff9a38, c1: 0xff4a0c, gain: 1.5, heat: 0.7, alpha: 0.8, fadeIn: 0.15, drag: 0.6, wind: 0.5, rot: pm(0.35), vrot: pm(0.5), tile: T_FLAME + (R() < 0.5 ? 0 : 1), priority: 1 }); }
+      } else {
+        em.age += step; if (em.age >= em.hold + em.fade) { em.active = false; emitters.splice(i, 1); continue; }
+        em.strength = em.age < em.hold ? 1 : Math.max(0, 1 - (em.age - em.hold) / em.fade); em.acc += step * (0.4 + 0.6 * em.strength);
+        if (em.acc >= 0.28) { em.acc -= 0.28; const a = R() * 6.283, q = Math.sqrt(R()) * em.radius * 0.85; bank(em, em.x + Math.cos(a) * q, em.z + Math.sin(a) * q, false); }
       }
     }
+    smoke.step(step); hot.step(step);
 
-    // 3. Update particle pools
-    normalLayer.update(step);
-    addLayer.update(step);
+    // rounds in flight: a hot streak with a small glow, never thinner than a line on the screen and never a bar in front of the lens
+    let n = 0; const cp = _vS.setFromMatrixPosition(camera.matrixWorld), px = Math.tan(((camera.fov || 35) * Math.PI) / 360) * 0.0032;
+    for (const pr of projectiles) {
+      const p = pr.pos, d = pr.dir, dist = p.distanceTo(cp), fl = 0.9 + 0.2 * R();
+      if (pr.isMissile || pr.isShell) { if (n < MAX_PROJ) { _mat.lookAt(p, _vB.copy(p).sub(d), _vUp); _quat.setFromRotationMatrix(_mat); _mat.compose(p, _quat, pr.isMissile ? _vRight.set(1, 1, 0.75) : _vRight.set(1, 1, 0.5)); projMesh.setMatrixAt(n++, _mat); } }
+      if (pr.isMissile) { const o = 0.75; hot.put(p.x - d.x * o, p.y - d.y * o, p.z - d.z * o, -99, 4.5, 1.9, 0.5, 1, 0.34 * fl, 0, 1, T_TONGUE, 0, -d.x, -d.y, -d.z, 1.1 * fl); hot.put(p.x - d.x * 0.5, p.y - d.y * 0.5, p.z - d.z * 0.5, -99, 1.5, 0.6, 0.15, 0, Math.max(1.5, dist * px * 9), 0, 0.3 * fl, T_GLOW, 0, 0, 0, 0, 0); }
+      else if (!pr.isShell) { const ac = pr.kind === 'autocannon', L = Math.min(ac ? 2.6 : 3.8, 0.4 + p.distanceTo(pr.start)), w = Math.min(Math.max(ac ? 0.13 : 0.2, dist * px * 1.7), dist * 0.02), o = L * 0.5; const g = pr.su ? 0.55 : 0.8;
+        hot.put(p.x - d.x * o, p.y - d.y * o, p.z - d.z * o, -99, 5.5, g * 2.6, 0.45, 1, w, 0, 1, T_STREAK, 0, d.x, d.y, d.z, L); hot.put(p.x, p.y, p.z, -99, 1.6, g * 0.7, 0.12, 0, Math.min((ac ? 0.7 : 1.1) + dist * px * 5, dist * 0.09), 0, 0.3, T_GLOW, 0, 0, 0, 0, 0); }
+    }
+    projMesh.count = n; projMesh.visible = n > 0; if (n) projMesh.instanceMatrix.needsUpdate = true;
+    smoke.flush(); hot.flush();
   }
 
-  function stats() {
-    const live = normalLayer.count + addLayer.count;
-    const drawCalls = (normalLayer.mesh.visible ? 1 : 0) + (addLayer.mesh.visible ? 1 : 0) + (projMesh.visible ? 1 : 0);
-    return {
-      live,
-      max: MAX_NORMAL + MAX_ADD,
-      normal: normalLayer.count,
-      additive: addLayer.count,
-      projectiles: projMesh.count,
-      drawCalls,
-      maxDrawCalls: 3,
-    };
-  }
+  function stats() { return { live: smoke.count + hot.count, max: MAX_NORMAL + MAX_ADD, normal: smoke.count, additive: hot.count, projectiles: projMesh.count, drawCalls: (smoke.mesh.visible ? 1 : 0) + (hot.mesh.visible ? 1 : 0) + (projMesh.visible ? 1 : 0), maxDrawCalls: 3 }; }
 
-  return {
-    muzzle,
-    tracer,
-    impact,
-    burn,
-    dust,
-    smokeScreen,
-    update,
-    stats,
-    setScale(k) { FX_SCALE.v = k; },
-  };
+  return { muzzle, tracer, impact, burn, dust, smokeScreen, puff, update, stats, atlas, setScale(k) { FX_SCALE.v = k; } };
 }

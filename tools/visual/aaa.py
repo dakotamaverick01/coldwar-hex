@@ -92,3 +92,19 @@ rep("terrain.material = km; par.add(terrain); first = false; }", "terrain.materi
 rep("post.uniforms.uRain.value = k.rain; bakeGround();", "post.uniforms.uRain.value = k.rain; U.uWAmb.value.set(...cur.hemiSky).multiplyScalar(cur.hemiI * 0.30); bakeGround();")
 rep("function tickGrass() {", open('tools/visual/reeds.js').read() + "function tickGrass() {")
 rep("gu.uShow.value = 1 - smooth(40, 56, cam.dist);", "gu.uShow.value = 1 - smooth(40, 56, cam.dist); reeds.visible = cam.dist < 60;")
+
+# ---------- 8. the country beyond the map edge: hills, fields and closed woods instead of an empty grey plain (farland.js) ----------
+rep("const xs = axis(172, 640, 1.5), zs = axis(189, 640, 1.5);", "const xs = axis(172, 199, 1.5), zs = axis(189, 216, 1.5);")
+rep("const far = smooth(172, 215, Math.max(Math.abs(x) * 1.1, Math.abs(z)));\n    c.lerp(COL.forest, far * 0.7);", "const far = 0;")
+rep("* (1 - smooth(180, 200, Math.max(Math.abs(x), Math.abs(z))));\n    wet[k] = 0;", ";\n    wet[k] = 0;")
+rep("scene.add(terrain);\n", "scene.add(terrain);\n" + open('tools/visual/farland.js').read())
+rep("if (rand() > forestAmount(x, z) * (1.15 - e / 260)) continue;\n", "const rr = rand(); if (e > 34 ? rr > 0.0 : rr > (e < 12 ? forestAmount(x, z) * 1.15 : farWood(x, z) * 1.2)) continue;\n")
+rep("treeSpots.spruce.push([x, height(qx, qz), z]);", "treeSpots.spruce.push([x, e > 10 ? farHeight(x, z) : height(qx, qz), z]);")
+
+# ---------- 9. light: brighter sun against cooler shade, cleaner air ----------
+rep("sunEl: 27, sunAz: -22, sunCol: [1.0, 0.83, 0.60], sunI: 6.6,", "sunEl: 29, sunAz: -22, sunCol: [1.0, 0.86, 0.66], sunI: 7.6,")
+rep("hemiGnd: [0.42, 0.35, 0.22], hemiI: 1.55,", "hemiGnd: [0.42, 0.35, 0.22], hemiI: 1.40,")
+rep("fogCol: [0.60, 0.70, 0.84], fogDens: 0.0003", "fogCol: [0.66, 0.76, 0.90], fogDens: 0.0003")
+rep("exposure: 1.85, sat: 1.30, contrast: 1.15", "exposure: 2.05, sat: 1.30, contrast: 1.12")
+rep("c = mix(c, vec3(0.215, 0.170, 0.088), dry * 0.55)", "hgt *= 1.0 - 0.85 * smoothstep(0.50, 0.85, (cameraPosition.y - L.r) / distance(cameraPosition, vec3(xz.x, L.r, xz.y))) * step(hgt, 0.45); c = mix(c, vec3(0.215, 0.170, 0.088), dry * 0.45)")
+
