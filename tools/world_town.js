@@ -3,6 +3,7 @@
    townKinds()   which building goes on which lot, by place, size and side of the border
    townShell()   walls and roof of one lot, merged into the map's building meshes
    TOWN_NEAR     gutters, sills, balconies: only on the houses closest to the camera, in one small mesh with a fixed place per house
+   hitTown()     a shell lands by a house: damaged first, burnt out the next time (Neon's buildDamaged); picture only, the rules don't change
    TOWN_CELLS    hedges, walls, garden and street pieces, one mesh per 24 units, built when the camera first comes near
    ============================================================ */
 const eastSide = (x, z) => { let odd = false; for (const l of MAPJ.border.length && !Array.isArray(MAPJ.border[0][0]) ? [MAPJ.border] : MAPJ.border) for (let i = 1; i < l.length; i++) { const [ax, az] = l[i - 1], [bx, bz] = l[i]; if ((ax <= x) !== (bx <= x) && az + (bz - az) * (x - ax) / (bx - ax) > z) odd = !odd; } return odd; };      // East Germany lies north of the border on all our maps
@@ -38,6 +39,8 @@ const TOWN_OF = MAPJ.towns.map((t) => ({ x: t.x, z: t.z, n: 0 }));
     if (t.n > 220) { pick(t, 'townhall', (l, A) => A > 170 && A < 420 && l.L / l.B < 2.2, (l) => l.td); pick(t, 'school', (l, A) => A > 260 && l.L > 20 && l.L < 45 && l.td > 6, (l) => l.td); }
     if (t.n > 60 && MAPJ.rail.length) pick(t, 'station', (l, A) => A > 130 && l.L > 15 && l.L < 40 && l.L / l.B > 1.4 && railDist(l.x, l.z) < 1.95, (l) => l.td);
     if (t.n > 60) pick(t, 'fire', (l, A) => A > 90 && A < 240 && l.L / l.B < 2.4 && l.td > 3, (l) => l.td);
+    if (t.n > 60) pick(t, 'filling_station', (l, A) => !l.east && A > 80 && A < 220 && l.L / l.B < 2.2 && l.td > 6 && roadDistAt(l.x, l.z) < 1.4, (l) => l.td);
+    if (t.n > 5) pick(t, 'silo', (l, A) => A > 30 && A < 130 && l.td > 2 && own.some((m) => m !== l && (m.tk === 'lpg' || m.tk === 'barn') && Math.hypot(m.x - l.x, m.z - l.z) < 5), (l) => l.L * l.B);
     if (t.n > 12) pick(t, 'inn', (l, A) => A > 120 && A < 300, (l) => l.td + roadDistAt(l.x, l.z) * 3);
   }
   for (const l of own) {      // the street side is the long side with the road, or the freer side
@@ -49,7 +52,7 @@ const TOWN_LOTS = [];      // everything drawn with a town shape, for the close-
 function townShell(x, z, yaw, L, B, kind, seed, east) {
   const P0 = bFrame(x, z, 0, yaw), base = groundBase(P0, L / 2, B / 2, REAL_MAP ? 0.6 : 0.3), low = groundBase(P0, L / 2, B / 2), r = lotRand({ seed });
   const o = { kind, L, B, r, east }, l = { x, z, y: base, yaw, o };
-  NEON_TOWN.buildShell(townKit(x, z, base, yaw), o); if ((base - low) / MU > 1.7) { const K = townKit(x, z, low, yaw); K.walls(L, B, -0.6, (base - low) / MU, BT.STONE, 0, 0, lin(0x8f887a), lin(0x3a2c22)); }      // steep ground: the plinth goes all the way down
+  l.low = low; l.v0 = BLD.pos.length / 3; NEON_TOWN.buildShell(townKit(x, z, base, yaw), o); l.v1 = BLD.pos.length / 3; if ((base - low) / MU > 1.7) { const K = townKit(x, z, low, yaw); K.walls(L, B, -0.6, (base - low) / MU, BT.STONE, 0, 0, lin(0x8f887a), lin(0x3a2c22)); }      // steep ground: the plinth goes all the way down
   TOWN_LOTS.push(l); return l;
 }
 /* ---- gutters, sills, balconies: the houses closest to the camera ---- */
@@ -62,7 +65,7 @@ function townTick() {      // once per picture; does at most one small piece of 
   if (!T.mesh) { const n = T.N * T.cap, g = BLD_GEO({ pos: new Float32Array(n * 3), nor: new Float32Array(n * 3), col: new Float32Array(n * 3), uv: new Float32Array(n * 2), mat: new Float32Array(n * 4), tim: new Float32Array(n * 3) }); T.mesh = new THREE.Mesh(g, BMAT); T.mesh.frustumCulled = false; T.mesh.castShadow = false; T.mesh.receiveShadow = true; T.slot = new Array(T.N).fill(null); scene.add(T.mesh); }
   if (T.at.distanceToSquared(p) > 1) {
     T.at.copy(p); camera.getWorldDirection(_v1); const fx = _v1.x, fz = _v1.z, near = [];
-    for (const l of TOWN_LOTS) { const dx = l.x - p.x, dz = l.z - p.z, dy = l.y - p.y, d = dx * dx + dz * dz + dy * dy; if (d < 340 && dx * fx + dz * fz > -1.5) near.push([d, l]); }
+    for (const l of TOWN_LOTS) { if (l.hurt) continue; const dx = l.x - p.x, dz = l.z - p.z, dy = l.y - p.y, d = dx * dx + dz * dz + dy * dy; if (d < 340 && dx * fx + dz * fz > -1.5) near.push([d, l]); }
     T.want = near.sort((a, b) => a[0] - b[0]).slice(0, T.N).map((q) => q[1]); T.mesh.visible = T.want.length > 0;
   }
   const miss = T.mesh.visible && T.want.find((l) => !T.slot.includes(l));
@@ -76,6 +79,29 @@ function townTick() {      // once per picture; does at most one small piece of 
     C.show = q.sort((a, b) => a[0] - b[0]).map((a) => a[1]);
   }
   for (const k of C.show) { const c = C.map.get(k); if (!c.mesh) { gardenCell(c); return; } c.mesh.visible = true; }
+}
+/* ---- battle damage ---- */
+const RUIN = { per: 10, cap: 260 * 3, sets: [], n: 0, tick: 0 }, B_ATTR = [['position', 'pos', 3], ['normal', 'nor', 3], ['color', 'col', 3], ['aBUv', 'uv', 2], ['aBMat', 'mat', 4], ['aTimber', 'tim', 3]];
+function ruinHouse(i, level) {      // swaps one house for its damaged shape: the old corners are folded away inside the map's mesh, the new shape gets a fixed place in a small extra mesh
+  const l = TOWN_LOTS[i]; if (!l || !l.mesh || (l.hurt || 0) >= level) return false;
+  const A = l.mesh.geometry.attributes.position, a0 = l.v0 * 3, a1 = l.v1 * 3;
+  if (!l.hurt) { l.keep = A.array.slice(a0, a1); for (let k = a0; k < a1; k += 3) { A.array[k] = l.x; A.array[k + 1] = l.y; A.array[k + 2] = l.z; } A.addUpdateRange(a0, a1 - a0); A.needsUpdate = true; l.slot = RUIN.n++; }
+  l.hurt = level; TOWN_NEAR.at.set(1e9, 0, 0); RUIN.tick++;
+  const si = Math.floor(l.slot / RUIN.per), n = RUIN.per * RUIN.cap;
+  if (!RUIN.sets[si]) { const Z = {}; for (const [, k, s] of B_ATTR) Z[k] = new Float32Array(n * s); const m = new THREE.Mesh(BLD_GEO(Z), BMAT); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; scene.add(m); RUIN.sets[si] = m; }
+  const held = BLD_TAKE(); NEON_TOWN.buildDamaged(townKit(l.x, l.z, l.y, l.yaw), l.o, level); const B = BLD_TAKE(), g = RUIN.sets[si].geometry; Object.assign(BLD, held);
+  for (const [name, k, s] of B_ATTR) { const a = g.attributes[name], o = (l.slot % RUIN.per) * RUIN.cap * s, w = RUIN.cap * s; a.array.fill(0, o, o + w); a.array.set(B[k].length > w ? B[k].slice(0, w) : B[k], o); a.addUpdateRange(o, w); a.needsUpdate = true; }
+  const q = TOWN_NEAR.slot.indexOf(l); if (q >= 0) { const a = TOWN_NEAR.mesh.geometry.attributes.position, w = TOWN_NEAR.cap * 3; a.array.fill(0, q * w, q * w + w); a.addUpdateRange(q * w, w); a.needsUpdate = true; TOWN_NEAR.slot[q] = null; }
+  return true;
+}
+function hitTown(x, z, reach, hard) {      // the house nearest to where the shell went off, if one is within reach -> what the fire and dust need, or null
+  let b = -1, bd = reach; for (let i = 0; i < TOWN_LOTS.length; i++) { const l = TOWN_LOTS[i], dx = x - l.x, dz = z - l.z; if (dx * dx + dz * dz > 25 || l.hurt > 1) continue; const c = Math.cos(l.yaw), s = Math.sin(l.yaw), d = Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - l.o.L * MU / 2), Math.max(0, Math.abs(dx * s + dz * c) - l.o.B * MU / 2)); if (d < bd) { bd = d; b = i; } }
+  if (b < 0) return null; const l = TOWN_LOTS[b], level = l.hurt || hard ? 2 : 1; if (RUIN.n >= 80 && !l.hurt) return null; ruinHouse(b, level); return { x: l.x, y: l.y, z: l.z, r: Math.min(l.o.L, l.o.B) * MU / 2, level };
+}
+const ruinList = () => TOWN_LOTS.flatMap((l, i) => (l.hurt ? [[i, l.hurt]] : []));      // for the save
+function mendTown() {      // a new battle starts with whole houses
+  for (const l of TOWN_LOTS) if (l.hurt) { const A = l.mesh.geometry.attributes.position; A.array.set(l.keep, l.v0 * 3); A.addUpdateRange(l.v0 * 3, l.keep.length); A.needsUpdate = true; l.hurt = 0; l.keep = null; }
+  for (const m of RUIN.sets) { scene.remove(m); m.geometry.dispose(); } RUIN.sets.length = 0; RUIN.n = 0; RUIN.tick++; TOWN_NEAR.at.set(1e9, 0, 0);
 }
 /* ---- gardens and street pieces ---- */
 const PROP_GEO = new Map();

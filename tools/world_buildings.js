@@ -239,10 +239,10 @@ function flushBuildings() {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aBUv; attribute vec4 aBMat; attribute vec3 aTimber; varying vec2 vBUv; varying vec4 vBMat; varying vec3 vTimber;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBUv = aBUv; vBMat = aBMat; vTimber = aTimber;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vBUv; varying vec4 vBMat; varying vec3 vTimber;\nfloat bHas(float f, float b){ return mod(floor(f / b + 0.001), 2.0); }')
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + GLSL_BUILDING.replace('  diffuseColor.rgb = c;\n}', () => '  if (t > 19.5 && t < 29.5) { c = diffuseColor.rgb;\n' + NEON_TOWN.PAINT + '\n  float rf = step(21.5, t) * step(t, 23.5); c = mix(vec3(dot(c, vec3(0.30, 0.55, 0.15))), c, mix(0.74, t > 22.5 ? 0.25 : 0.50, rf)) * mix(0.90, t > 22.5 ? 1.45 : 1.0, rf); } else ' + GLSL_GARDEN + '\n  diffuseColor.rgb = c;\n}'));
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + GLSL_BUILDING.replace('  diffuseColor.rgb = c;\n}', () => '  if (t > 19.5 && t < 29.5 || t > 31.5) { c = diffuseColor.rgb;\n' + NEON_TOWN.PAINT + '\n  float rf = max(step(21.5, t) * step(t, 23.5), step(32.5, t) * step(t, 33.5)); c = mix(vec3(dot(c, vec3(0.30, 0.55, 0.15))), c, mix(0.74, t > 22.5 ? 0.25 : 0.50, rf)) * mix(0.90, t > 22.5 ? 1.45 : 1.0, rf); } else ' + GLSL_GARDEN + '\n  diffuseColor.rgb = c;\n}'));
   };
   return mat; })();
-  const m = new THREE.Mesh(g, BMAT);
+  const m = new THREE.Mesh(g, BMAT); for (const l of TOWN_LOTS) if (!l.mesh) l.mesh = m;
   m.castShadow = m.receiveShadow = true;
   scene.add(m);
   window.__buildingTris = (window.__buildingTris || 0) + BLD.pos.length / 9; for (const k in BLD) BLD[k] = [];
@@ -261,10 +261,7 @@ const houses = [];             // chimney tops, for the smoke
     const L = bFrame(lot.x, lot.z, 0, lot.yaw);         // lot frame in metres; +z faces the road
     const at = (lx, lz) => L(lx, 0, lz);
     const wall = WALLS[Math.floor(r(1) * WALLS.length)], timber = TIMBERS[Math.floor(r(2) * TIMBERS.length)], roof = ROOFS[Math.floor(r(3) * ROOFS.length)];
-    if (lot.kind === 'tower') {      // the airfield's control tower: a plain shaft, a glass cabin that sticks out, a flat roof
-      const P0 = bFrame(lot.x, lot.z, 0, lot.yaw), P = bFrame(lot.x, lot.z, groundBase(P0, 4, 4), lot.yaw), box = (w, a, b, t, c, f = 0) => { bWalls(P, w, w, a, b, t, f, f, c, timber); bQuad(P(-w / 2, b, w / 2), P(w / 2, b, w / 2), P(w / 2, b, -w / 2), P(-w / 2, b, -w / 2), [0, 0], [w, 0], [w, w], [0, w], c, [BT.PLASTER, w, 0, 0], timber); };
-      box(6, -2, 11, BT.PLASTER, lin(0xe6e2d6), BF.WIN); box(8.4, 11, 11.7, BT.PLASTER, lin(0xb9b5a8)); box(7.6, 11.7, 14.4, BT.PLASTER, lin(0x2f4650)); box(8.8, 14.4, 15, BT.PLASTER, lin(0xd8d3c4)); for (let k = 0; k < 4; k++) box(0.22, 15 + k * 1.1, 16.1 + k * 1.1, BT.PLASTER, lin(k % 2 ? 0xe6e2d6 : 0xb5382a)); continue;
-    }
+    if (lot.kind === 'tower') { townShell(lot.x, lot.z, lot.yaw, Math.min(lot.L || 7, 7), Math.min(lot.B || 7, 7), 'airtower', lot.seed, false); continue; }      // the airfield's control tower
     if (lot.kind === 'post') {       // the listening tower on the Kornberg: a tall square concrete shaft, wide aerial decks near the top, a round radome
       const P0 = bFrame(lot.x, lot.z, 0, lot.yaw), P = bFrame(lot.x, lot.z, groundBase(P0, 6, 6), lot.yaw), C = lin(0xb4b1a6), D = lin(0x8f8d84), box = (w, a, b, c, f = 0) => { bWalls(P, w, w, a, b, BT.PLASTER, f, f, c, timber); bQuad(P(-w / 2, b, w / 2), P(w / 2, b, w / 2), P(w / 2, b, -w / 2), P(-w / 2, b, -w / 2), [0, 0], [w, 0], [w, w], [0, w], c, [BT.PLASTER, w, 0, 0], timber); };
       const under = (w, y, c) => bQuad(P(-w / 2, y, -w / 2), P(w / 2, y, -w / 2), P(w / 2, y, w / 2), P(-w / 2, y, w / 2), [0, 0], [w, 0], [w, w], [0, w], c, [BT.PLASTER, w, 0, 0], timber);

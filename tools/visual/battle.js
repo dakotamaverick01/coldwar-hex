@@ -58,6 +58,14 @@ function onImpact(p, res, tgt, cine) {
   if (res.killed) { if (dry) crater(p.x, p.z, 2.4, 2); FXS.shake = cine ? 0.55 : 0.2; FXS.flash = cine ? 1 : 0.12; if (cine) { FXS.slowUntil = performance.now() + 1250 / Math.min(2, spd()); FXS.dofGoal = 0.85; } }
   else if (!res.hit) { if (dry) crater(p.x, p.z, 1.5 + Math.random() * 0.5, 1); FXS.shake = 0.18; }
   else FXS.shake = 0.28;
+  townHit(p, res);
+}
+function townHit(p, res) {      // shells that land by a house take it apart
+  if (!res.killed && Math.random() < 0.45) return;      // some shells only hit the garden
+  const h = hitTown(p.x, p.z, res.killed ? 1.2 : 1.7, res.killed && Math.random() < 0.35); if (!h) return;
+  for (let k = 0; k < 5; k++) { const a = k * 1.26; NFX.dust({ x: h.x + Math.cos(a) * h.r, y: h.y + 0.3, z: h.z + Math.sin(a) * h.r }, { x: -Math.cos(a), y: 0, z: -Math.sin(a) }); }
+  const live = emitters.filter((e) => e.kind === 'wreck'), own = live.filter((e) => e.house); if (own.length > 3) own[0].until = 0; else if (live.length > 9) live[0].until = 0;      // four burning houses, ten fires in all
+  emitters.push({ kind: 'wreck', house: 1, fire: NFX.burn({ x: h.x, y: h.y + (h.level > 1 ? 0.35 : 0.75), z: h.z }), until: U.uTime.value + (h.level > 1 ? 80 : 35) });
 }
 const BLOWS = { T72: 1, T64: 1, T80: 1 };      // autoloader tanks carry their rounds under the crew: a hit often throws the turret clear
 function tossTurret(v, m) {
