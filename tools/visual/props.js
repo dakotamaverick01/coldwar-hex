@@ -3,7 +3,7 @@
 const propsVis = (() => {
   let sd = 1985; const R = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
   const spots = {}, put = (n, x, z, yaw, s = 1) => (spots[n] = spots[n] || []).push([x, z, yaw, s]);
-  const dryAt = (x, z) => riverDist(x, z) > 2.6 && slopeAt(x, z) < 0.16 && !nearLot(x, z, 0.4) && !nearBridge(x, z, 5);
+  const dryAt = (x, z) => !airfield(x, z, 2) && riverDist(x, z) > 2.6 && slopeAt(x, z) < 0.16 && !nearLot(x, z, 0.4) && !nearBridge(x, z, 5);
   const clear = (x, z) => dryAt(x, z) && forestAmount(x, z) < 0.08 && roadDistAt(x, z) > 0.97 && Math.hypot(x - VIL.x, z - VIL.z) > VIL.r + 1.5;
   // bales: a dozen or two mown fields, each with a loose row of them
   for (let i = 0, f = 0; i < 900 && f < 62; i++) { const x = (R() - 0.5) * 300, z = (R() - 0.5) * 340; if (!clear(x, z) || forestAmount(x, z) > 0.01) continue; f++;

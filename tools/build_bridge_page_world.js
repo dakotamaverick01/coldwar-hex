@@ -48,6 +48,8 @@ function nearLines(lines, step = 1) {
 const RIVERS = MAPJ.rivers, RHALF = RIVERS.length ? RIVERS[0].half : 1, W0 = RHALF - 1;      // W0: how much wider than a 2-unit river
 const nRiv = nearLines(RIVERS.map((r) => r.pts)), nStr = nearLines(MAPJ.streams), nAuto = nearLines(MAPJ.autobahn), nRail = nearLines(MAPJ.rail), nBord = nearLines(MAPJ.border.length ? [MAPJ.border] : []), RUNWAY = MAPJ.runway || [], nRun = nearLines(RUNWAY);
 const riverDist = (x, z) => Math.max(0, nRiv.dist(x, z) - W0), streamDist = nStr.dist, autoDist = nAuto.dist, railDist = nRail.dist, borderDist = nBord.dist;     // riverDist is measured as if every river were 2 units wide
+const airfield = (x, z, pad = 0) => RUNWAY.length && (nRun.dist(x, z) < 6.5 + pad || (MAPJ.apron || []).some((P) => inPoly(P, x, z)) || nTaxi.dist(x, z) < 2.5 + pad);      // mown grass and asphalt: no crops, bales or fences
+const nTaxi = nearLines(MAPJ.taxi || []);
 const inPoly = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
 const PONDS = MAPJ.ponds.map((P) => { const xs = P.map((p) => p[0]), zs = P.map((p) => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2; return { P, cx, cz, r: Math.max(...P.map((p) => Math.hypot(p[0] - cx, p[1] - cz))), y: Math.min(...P.map((p) => Yraw(p[0], p[1]))) - 0.05 }; });
 const pondAt = (x, z, pad = 0) => PONDS.find((p) => Math.hypot(x - p.cx, z - p.cz) < p.r + pad && (inPoly(p.P, x, z) || pad && p.P.some((q) => Math.hypot(q[0] - x, q[1] - z) < pad)));

@@ -120,10 +120,10 @@ function bFrame(x, z, y, yaw) {
   const cs = Math.cos(yaw), sn = Math.sin(yaw);
   return (lx, ly, lz) => new THREE.Vector3(x + (lx * cs + lz * sn) * MU, y + ly * MU, z + (-lx * sn + lz * cs) * MU);
 }
-function groundBase(P, hx, hz) {       // lowest ground under the four corners
-  let m = 1e9;
-  for (const [a, b] of [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz], [0, 0]]) { const p = P(a, 0, b); m = Math.min(m, height(p.x, p.z)); }
-  return m;
+function groundBase(P, hx, hz, up = 0) {       // lowest ground under the four corners; up = how far to lift toward the highest one, so a long building on a slope is not half buried
+  let m = 1e9, M = -1e9;
+  for (const [a, b] of [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz], [0, 0]]) { const p = P(a, 0, b); const h = height(p.x, p.z); m = Math.min(m, h); M = Math.max(M, h); }
+  return m + (M - m) * up;
 }
 // walls of a box between heights y0 and y1 (metres); four sides, uv in metres
 function bWalls(P, L, B, y0, y1, type, flagsLong, flagsEnd, col, tim, sb = y0) {
@@ -136,13 +136,14 @@ function bWalls(P, L, B, y0, y1, type, flagsLong, flagsEnd, col, tim, sb = y0) {
     bQuad(P(ax, y0, az), P(bx, y0, bz), P(bx, y1, bz), P(ax, y1, az), [0, y0], [len, y0], [len, y1], [0, y1], col, [type, len, fl, sb], tim);
   }
 }
+const REAL_MAP = !!MAPJ.centre;
 /* A gable-roofed building. Ridge runs along local x. storeys: [{h, type, flagsLong, flagsEnd}] from the plinth up. */
 function gableBuilding(o) {
   const P0 = bFrame(o.x, o.z, 0, o.yaw);
-  const base = groundBase(P0, o.L / 2, o.B / 2);
+  const base = groundBase(P0, o.L / 2, o.B / 2, REAL_MAP ? 0.6 : 0), low = groundBase(P0, o.L / 2, o.B / 2);
   const P = bFrame(o.x, o.z, base, o.yaw);
   const tim = o.timber || lin(0x4a2e1e), col = o.wall || lin(0xe6e0d0), roofCol = o.roof || lin(0x8a3a24);
-  bWalls(P, o.L, o.B, -2.0, 0.35, BT.STONE, 0, 0, lin(0x8f887a), tim);                   // stone plinth, runs into the ground
+  bWalls(P, o.L, o.B, -2.0 - (base - low) / MU, 0.35, BT.STONE, 0, 0, lin(0x8f887a), tim);                   // stone plinth, runs into the ground
   let y = 0.35;
   for (const s of o.storeys) { bWalls(P, o.L, o.B, y, y + s.h, s.type, s.flagsLong || 0, s.flagsEnd || 0, s.col || col, tim, y); y += s.h; }
   const H = y, pitch = THREE.MathUtils.degToRad(o.pitch || 50), ov = o.over ?? 0.45, t = Math.tan(pitch);
@@ -229,6 +230,20 @@ const houses = [];             // chimney tops, for the smoke
     const L = bFrame(lot.x, lot.z, 0, lot.yaw);         // lot frame in metres; +z faces the road
     const at = (lx, lz) => L(lx, 0, lz);
     const wall = WALLS[Math.floor(r(1) * WALLS.length)], timber = TIMBERS[Math.floor(r(2) * TIMBERS.length)], roof = ROOFS[Math.floor(r(3) * ROOFS.length)];
+    if (lot.kind === 'tower') {      // the airfield's control tower: a plain shaft, a glass cabin that sticks out, a flat roof
+      const P0 = bFrame(lot.x, lot.z, 0, lot.yaw), P = bFrame(lot.x, lot.z, groundBase(P0, 4, 4), lot.yaw), box = (w, a, b, t, c, f = 0) => { bWalls(P, w, w, a, b, t, f, f, c, timber); bQuad(P(-w / 2, b, w / 2), P(w / 2, b, w / 2), P(w / 2, b, -w / 2), P(-w / 2, b, -w / 2), [0, 0], [w, 0], [w, w], [0, w], c, [BT.PLASTER, w, 0, 0], timber); };
+      box(6, -2, 11, BT.PLASTER, lin(0xe6e2d6), BF.WIN); box(8.4, 11, 11.7, BT.PLASTER, lin(0xb9b5a8)); box(7.6, 11.7, 14.4, BT.PLASTER, lin(0x2f4650)); box(8.8, 14.4, 15, BT.PLASTER, lin(0xd8d3c4)); for (let k = 0; k < 4; k++) box(0.22, 15 + k * 1.1, 16.1 + k * 1.1, BT.PLASTER, lin(k % 2 ? 0xe6e2d6 : 0xb5382a)); continue;
+    }
+    if (lot.kind === 'hangar') {     // sheet-metal hall with a shallow roof
+      const metal = lin(r(4) < 0.5 ? 0xaeb8b6 : 0xc4c0b0), dcol = lin(r(6) < 0.5 ? 0x5f7f86 : 0x7d8a72), pale = lin(0xd9d6ca);
+      gableBuilding({ x: lot.x, z: lot.z, yaw: lot.yaw, L: lot.L, B: lot.B, pitch: 11, over: 0.3, wall: metal, timber, roof: lin(0x7f8885), roofType: BT.PLANKS, storeys: [{ h: 7.5, type: BT.PLANKS, flagsLong: 0, flagsEnd: 0 }] });
+      const P0 = bFrame(lot.x, lot.z, 0, lot.yaw), base = groundBase(P0, lot.L / 2, lot.B / 2, REAL_MAP ? 0.6 : 0), P = bFrame(lot.x, lot.z, base, lot.yaw), A = (MAPJ.apron || [])[0] || [[0, 0]], ax = A.reduce((q, p) => q + p[0], 0) / A.length, az = A.reduce((q, p) => q + p[1], 0) / A.length;
+      const near = (q) => Math.hypot(q[0] - ax, q[2] - az), a1 = P(0, 0, lot.B / 2), a2 = P(0, 0, -lot.B / 2), v3 = (q) => (Array.isArray(q) ? q : [q.x, q.y, q.z]), side = near(v3(a1)) < near(v3(a2)) ? 1 : -1, n = 6, wd = Math.min(lot.L * 0.72, 30) / n;
+      const pane = (x0, x1, y0, y1, out, c, t) => { const z = side * (lot.B / 2 + out), [p, q] = side > 0 ? [x0, x1] : [x1, x0]; bQuad(P(p, y0, z), P(q, y0, z), P(q, y1, z), P(p, y1, z), [0, 0.5], [x1 - x0, 0.5], [x1 - x0, 0.5 + y1 - y0], [0, 0.5 + y1 - y0], c, [t, x1 - x0, 0, 0], timber); };
+      pane(-n * wd / 2 - 0.5, n * wd / 2 + 0.5, 6.1, 6.7, 0.42, pale, BT.PLASTER);      // the rail the sliding doors hang from
+      for (let k = 0; k < n; k++) { const x = (k - n / 2) * wd, o = k % 2 ? 0.14 : 0.3; pane(x + 0.04, x + wd - 0.04, 0.1, 6.1, o, dcol, BT.PLANKS); pane(x + wd * 0.2, x + wd * 0.8, 3.7, 4.9, o + 0.05, lin(0x27343b), BT.PLASTER); }
+      continue;
+    }
     if (lot.L && lot.kind !== 'church') {              // a real building from the map: its own size and direction
       const big = lot.kind === 'barn', shed = lot.kind === 'shed', half = r(5) < 0.3;
       const h = gableBuilding({ x: lot.x, z: lot.z, yaw: lot.yaw, L: lot.L, B: lot.B, pitch: big ? 34 : shed ? 30 : 46 + r(10) * 8, over: shed ? 0.2 : 0.45, wall, timber, roof, chimney: !big && !shed,

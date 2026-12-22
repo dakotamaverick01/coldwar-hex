@@ -504,6 +504,8 @@ function nearLines(lines, step = 1) {
 const RIVERS = MAPJ.rivers, RHALF = RIVERS.length ? RIVERS[0].half : 1, W0 = RHALF - 1;      // W0: how much wider than a 2-unit river
 const nRiv = nearLines(RIVERS.map((r) => r.pts)), nStr = nearLines(MAPJ.streams), nAuto = nearLines(MAPJ.autobahn), nRail = nearLines(MAPJ.rail), nBord = nearLines(MAPJ.border.length ? [MAPJ.border] : []), RUNWAY = MAPJ.runway || [], nRun = nearLines(RUNWAY);
 const riverDist = (x, z) => Math.max(0, nRiv.dist(x, z) - W0), streamDist = nStr.dist, autoDist = nAuto.dist, railDist = nRail.dist, borderDist = nBord.dist;     // riverDist is measured as if every river were 2 units wide
+const airfield = (x, z, pad = 0) => RUNWAY.length && (nRun.dist(x, z) < 6.5 + pad || (MAPJ.apron || []).some((P) => inPoly(P, x, z)) || nTaxi.dist(x, z) < 2.5 + pad);      // mown grass and asphalt: no crops, bales or fences
+const nTaxi = nearLines(MAPJ.taxi || []);
 const inPoly = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
 const PONDS = MAPJ.ponds.map((P) => { const xs = P.map((p) => p[0]), zs = P.map((p) => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2; return { P, cx, cz, r: Math.max(...P.map((p) => Math.hypot(p[0] - cx, p[1] - cz))), y: Math.min(...P.map((p) => Yraw(p[0], p[1]))) - 0.05 }; });
 const pondAt = (x, z, pad = 0) => PONDS.find((p) => Math.hypot(x - p.cx, z - p.cz) < p.r + pad && (inPoly(p.P, x, z) || pad && p.P.some((q) => Math.hypot(q[0] - x, q[1] - z) < pad)));
@@ -1121,13 +1123,25 @@ function buildBorderStrip(ctx, opts = {}) {
     return [x, heightAt(x, z), z];
   };
 
-  // 1. Ploughed control strip (Kontrollstreifen) on East side (lateral = -0.45)
-  const stripSteps = Math.max(1, Math.min(48, Math.ceil(totalLen / 5)));
+  // 1. Ploughed control strip (Kontrollstreifen) on the East side: a band of bare earth that follows the ground
+  const stripSteps = Math.max(1, Math.min(400, Math.ceil(totalLen / 0.8)));
   const segLen = totalLen / stripSteps;
-  for (let i = 0; i < stripSteps; i++) {
-    const sm = (i + 0.5) * segLen;
-    const [x, y, z] = pt(sm, -0.48);
-    K.box(0.55, 0.03, segLen + 0.04, sand, x, y + 0.015, z, 0, yaw, 0);
+  const ribbon = (at, col) => {      // at(s) gives the two edges of the band at distance s
+    const v = [];
+    for (let i = 0; i < stripSteps; i++) {
+      const [a, b] = at(i * segLen), [c, d] = at((i + 1) * segLen);
+      v.push(...a, ...b, ...d, ...a, ...d, ...c);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3));
+    g.computeVertexNormals();
+    K.add(g, col);
+  };
+  const lift = (p, h) => [p[0], p[1] + h, p[2]];
+  const furrow = [0x7d6446, 0x8c7250, 0x755d41, 0x876d4c];
+  for (let k = 0; k < 4; k++) {      // four plough passes, slightly different browns
+    const o0 = -0.24 - k * 0.16, o1 = o0 - 0.16;
+    ribbon((d) => [lift(pt(d, o1), 0.05), lift(pt(d, o0), 0.05)], furrow[k]);
   }
 
   // 2. East German metal mesh fence posts & rails (lateral = -0.15)
@@ -1137,16 +1151,14 @@ function buildBorderStrip(ctx, opts = {}) {
     const [x, y, z] = pt(sc, -0.15);
     K.box(0.045, 0.34, 0.045, concrete, x, y + 0.17, z, 0, yaw, 0);
   }
-  // Top & bottom fence rails
-  for (let i = 0; i < stripSteps; i++) {
-    const sm = (i + 0.5) * segLen;
-    const [x, y, z] = pt(sm, -0.15);
-    K.box(0.025, 0.025, segLen, steel, x, y + 0.31, z, 0, yaw, 0);
-    K.box(0.025, 0.025, segLen, steel, x, y + 0.16, z, 0, yaw, 0);
+  // Top & bottom fence rails, both faces
+  for (const h of [0.3, 0.15]) {
+    ribbon((d) => { const p = pt(d, -0.15); return [lift(p, h), lift(p, h + 0.025)]; }, steel);
+    ribbon((d) => { const p = pt(d, -0.15); return [lift(p, h + 0.025), lift(p, h)]; }, steel);
   }
 
   // 3. BT-11 Watchtowers (11m tall -> ~0.88 units; octagonal shaft + wider observation cabin)
-  const towerCount = Math.max(1, Math.min(6, Math.floor(totalLen / 38) + 1));
+  const towerCount = opts.towers !== undefined ? opts.towers : Math.max(1, Math.min(6, Math.floor(totalLen / 38) + 1));
   for (let i = 0; i < towerCount; i++) {
     const s = totalLen * ((i + 0.5) / towerCount);
     const [x, y, z] = pt(s, -0.95);
@@ -1433,10 +1445,10 @@ function bFrame(x, z, y, yaw) {
   const cs = Math.cos(yaw), sn = Math.sin(yaw);
   return (lx, ly, lz) => new THREE.Vector3(x + (lx * cs + lz * sn) * MU, y + ly * MU, z + (-lx * sn + lz * cs) * MU);
 }
-function groundBase(P, hx, hz) {       // lowest ground under the four corners
-  let m = 1e9;
-  for (const [a, b] of [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz], [0, 0]]) { const p = P(a, 0, b); m = Math.min(m, height(p.x, p.z)); }
-  return m;
+function groundBase(P, hx, hz, up = 0) {       // lowest ground under the four corners; up = how far to lift toward the highest one, so a long building on a slope is not half buried
+  let m = 1e9, M = -1e9;
+  for (const [a, b] of [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz], [0, 0]]) { const p = P(a, 0, b); const h = height(p.x, p.z); m = Math.min(m, h); M = Math.max(M, h); }
+  return m + (M - m) * up;
 }
 // walls of a box between heights y0 and y1 (metres); four sides, uv in metres
 function bWalls(P, L, B, y0, y1, type, flagsLong, flagsEnd, col, tim, sb = y0) {
@@ -1449,13 +1461,14 @@ function bWalls(P, L, B, y0, y1, type, flagsLong, flagsEnd, col, tim, sb = y0) {
     bQuad(P(ax, y0, az), P(bx, y0, bz), P(bx, y1, bz), P(ax, y1, az), [0, y0], [len, y0], [len, y1], [0, y1], col, [type, len, fl, sb], tim);
   }
 }
+const REAL_MAP = !!MAPJ.centre;
 /* A gable-roofed building. Ridge runs along local x. storeys: [{h, type, flagsLong, flagsEnd}] from the plinth up. */
 function gableBuilding(o) {
   const P0 = bFrame(o.x, o.z, 0, o.yaw);
-  const base = groundBase(P0, o.L / 2, o.B / 2);
+  const base = groundBase(P0, o.L / 2, o.B / 2, REAL_MAP ? 0.6 : 0), low = groundBase(P0, o.L / 2, o.B / 2);
   const P = bFrame(o.x, o.z, base, o.yaw);
   const tim = o.timber || lin(0x4a2e1e), col = o.wall || lin(0xe6e0d0), roofCol = o.roof || lin(0x8a3a24);
-  bWalls(P, o.L, o.B, -2.0, 0.35, BT.STONE, 0, 0, lin(0x8f887a), tim);                   // stone plinth, runs into the ground
+  bWalls(P, o.L, o.B, -2.0 - (base - low) / MU, 0.35, BT.STONE, 0, 0, lin(0x8f887a), tim);                   // stone plinth, runs into the ground
   let y = 0.35;
   for (const s of o.storeys) { bWalls(P, o.L, o.B, y, y + s.h, s.type, s.flagsLong || 0, s.flagsEnd || 0, s.col || col, tim, y); y += s.h; }
   const H = y, pitch = THREE.MathUtils.degToRad(o.pitch || 50), ov = o.over ?? 0.45, t = Math.tan(pitch);
@@ -1538,7 +1551,7 @@ const terrain = (() => {
     c.copy(COL.meadow).lerp(COL.ridge, smooth(RIDGE[0], RIDGE[1], h - F));
     // field patchwork on the flat valley floor
     const lotA = lotAmount(x, z);
-    const fieldZone = (1 - lotA) * smooth(2.2, 3.2, d) * (1 - smooth(0.11, 0.2, slope)) * (1 - smooth(0.25, 0.5, fa)) * smooth(0.7, 1.1, townN(x, z)) * (PONDS.length && pondAt(x, z, 1) || marshAt(x, z) ? 0 : 1) * (1 - smooth(180, 200, Math.max(Math.abs(x), Math.abs(z))));
+    const fieldZone = (airfield(x, z) ? 0 : 1) * (1 - lotA) * smooth(2.2, 3.2, d) * (1 - smooth(0.11, 0.2, slope)) * (1 - smooth(0.25, 0.5, fa)) * smooth(0.7, 1.1, townN(x, z)) * (PONDS.length && pondAt(x, z, 1) || marshAt(x, z) ? 0 : 1) * (1 - smooth(180, 200, Math.max(Math.abs(x), Math.abs(z))));
     wet[k] = 0;
     if (fieldZone > 0) wet[k] = 0.3 * fieldZone;          // field colours are drawn per pixel in the ground shader
     wet[k] = Math.max(wet[k], 1 - smooth(0.8, 2.2, d));
@@ -1780,6 +1793,20 @@ const houses = [];             // chimney tops, for the smoke
     const L = bFrame(lot.x, lot.z, 0, lot.yaw);         // lot frame in metres; +z faces the road
     const at = (lx, lz) => L(lx, 0, lz);
     const wall = WALLS[Math.floor(r(1) * WALLS.length)], timber = TIMBERS[Math.floor(r(2) * TIMBERS.length)], roof = ROOFS[Math.floor(r(3) * ROOFS.length)];
+    if (lot.kind === 'tower') {      // the airfield's control tower: a plain shaft, a glass cabin that sticks out, a flat roof
+      const P0 = bFrame(lot.x, lot.z, 0, lot.yaw), P = bFrame(lot.x, lot.z, groundBase(P0, 4, 4), lot.yaw), box = (w, a, b, t, c, f = 0) => { bWalls(P, w, w, a, b, t, f, f, c, timber); bQuad(P(-w / 2, b, w / 2), P(w / 2, b, w / 2), P(w / 2, b, -w / 2), P(-w / 2, b, -w / 2), [0, 0], [w, 0], [w, w], [0, w], c, [BT.PLASTER, w, 0, 0], timber); };
+      box(6, -2, 11, BT.PLASTER, lin(0xe6e2d6), BF.WIN); box(8.4, 11, 11.7, BT.PLASTER, lin(0xb9b5a8)); box(7.6, 11.7, 14.4, BT.PLASTER, lin(0x2f4650)); box(8.8, 14.4, 15, BT.PLASTER, lin(0xd8d3c4)); for (let k = 0; k < 4; k++) box(0.22, 15 + k * 1.1, 16.1 + k * 1.1, BT.PLASTER, lin(k % 2 ? 0xe6e2d6 : 0xb5382a)); continue;
+    }
+    if (lot.kind === 'hangar') {     // sheet-metal hall with a shallow roof
+      const metal = lin(r(4) < 0.5 ? 0xaeb8b6 : 0xc4c0b0), dcol = lin(r(6) < 0.5 ? 0x5f7f86 : 0x7d8a72), pale = lin(0xd9d6ca);
+      gableBuilding({ x: lot.x, z: lot.z, yaw: lot.yaw, L: lot.L, B: lot.B, pitch: 11, over: 0.3, wall: metal, timber, roof: lin(0x7f8885), roofType: BT.PLANKS, storeys: [{ h: 7.5, type: BT.PLANKS, flagsLong: 0, flagsEnd: 0 }] });
+      const P0 = bFrame(lot.x, lot.z, 0, lot.yaw), base = groundBase(P0, lot.L / 2, lot.B / 2, REAL_MAP ? 0.6 : 0), P = bFrame(lot.x, lot.z, base, lot.yaw), A = (MAPJ.apron || [])[0] || [[0, 0]], ax = A.reduce((q, p) => q + p[0], 0) / A.length, az = A.reduce((q, p) => q + p[1], 0) / A.length;
+      const near = (q) => Math.hypot(q[0] - ax, q[2] - az), a1 = P(0, 0, lot.B / 2), a2 = P(0, 0, -lot.B / 2), v3 = (q) => (Array.isArray(q) ? q : [q.x, q.y, q.z]), side = near(v3(a1)) < near(v3(a2)) ? 1 : -1, n = 6, wd = Math.min(lot.L * 0.72, 30) / n;
+      const pane = (x0, x1, y0, y1, out, c, t) => { const z = side * (lot.B / 2 + out), [p, q] = side > 0 ? [x0, x1] : [x1, x0]; bQuad(P(p, y0, z), P(q, y0, z), P(q, y1, z), P(p, y1, z), [0, 0.5], [x1 - x0, 0.5], [x1 - x0, 0.5 + y1 - y0], [0, 0.5 + y1 - y0], c, [t, x1 - x0, 0, 0], timber); };
+      pane(-n * wd / 2 - 0.5, n * wd / 2 + 0.5, 6.1, 6.7, 0.42, pale, BT.PLASTER);      // the rail the sliding doors hang from
+      for (let k = 0; k < n; k++) { const x = (k - n / 2) * wd, o = k % 2 ? 0.14 : 0.3; pane(x + 0.04, x + wd - 0.04, 0.1, 6.1, o, dcol, BT.PLANKS); pane(x + wd * 0.2, x + wd * 0.8, 3.7, 4.9, o + 0.05, lin(0x27343b), BT.PLASTER); }
+      continue;
+    }
     if (lot.L && lot.kind !== 'church') {              // a real building from the map: its own size and direction
       const big = lot.kind === 'barn', shed = lot.kind === 'shed', half = r(5) < 0.3;
       const h = gableBuilding({ x: lot.x, z: lot.z, yaw: lot.yaw, L: lot.L, B: lot.B, pitch: big ? 34 : shed ? 30 : 46 + r(10) * 8, over: shed ? 0.2 : 0.45, wall, timber, roof, chimney: !big && !shed,
@@ -1884,8 +1911,8 @@ function mendFences() { BREACH.clear(); for (const f of FENCES) if (f.keep) { f.
   const B = MAPJ.border, strip = (o) => { const g = NEON_SCENE.buildBorderStrip(ctx, o); scene.add(g); if (MAPJ.wall) g.traverse((m) => { if (m.isMesh) FENCES.push({ m, whole: false }); }); };
   for (let i = 0; i + 1 < B.length; i++) {
     const [ax, az] = B[i], [bx, bz] = B[i + 1], L = Math.hypot(bx - ax, bz - az), N = Math.max(1, Math.round(L / 2)); let from = null;
-    const flush = (k) => { if (from !== null && (k - from) * L / N > 7) strip({ from: [mix(ax, bx, from / N), mix(az, bz, from / N)], to: [mix(ax, bx, k / N), mix(az, bz, k / N)] }); from = null; };
-    for (let k = 0; k <= N; k++) { const x = mix(ax, bx, k / N), z = mix(az, bz, k / N), ok = Math.abs(x) < 201 && Math.abs(z) < 215 && MAPJ.main.every((l) => !l.some((p) => Math.hypot(p[0] - x, p[1] - z) < 3.2)) && nAuto.dist(x, z) > 4 && riverDist(x, z) > 3 && !nearLot(x, z, 0.6);
+    const flush = (k) => { if (from !== null && (k - from) * L / N > (MAPJ.wall ? 2 : 7)) strip({ from: [mix(ax, bx, from / N), mix(az, bz, from / N)], to: [mix(ax, bx, k / N), mix(az, bz, k / N)], ...(MAPJ.wall ? { towers: (from === 0 && L > 14 || i % 4 === 0) ? 1 : 0 } : {}) }); from = null; };
+    for (let k = 0; k <= N; k++) { const x = mix(ax, bx, k / N), z = mix(az, bz, k / N), ok = Math.abs(x) < 201 && Math.abs(z) < 215 && MAPJ.main.every((l) => !l.some((p) => Math.hypot(p[0] - x, p[1] - z) < 3.2)) && nAuto.dist(x, z) > 4 && !(MAPJ.wall && MAPJ.wall.some((p) => Math.hypot(p[0] - x, p[1] - z) < 1.6)) && riverDist(x, z) > 3 && !nearLot(x, z, 0.6);
       if (ok) { if (from === null) from = k; } else flush(k - 1); }
     flush(N);
   }
@@ -1904,6 +1931,7 @@ function mendFences() { BREACH.clear(); for (const f of FENCES) if (f.keep) { f.
     m.castShadow = m.receiveShadow = true; scene.add(m); FENCES.push({ m, whole: true, parts: parts.map((q) => q.attributes.position.count) });
   }
   // the airfield: asphalt with painted markings, the apron, a small tower, two hangars and a windsock
+  const PLANES = [];
   for (const l of RUNWAY) {
     const parts = [], col = (g, c) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, a = new Float32Array(n * 3), q = lin(c); for (let i = 0; i < n; i++) { a[i * 3] = q.r; a[i * 3 + 1] = q.g; a[i * 3 + 2] = q.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.computeVertexNormals(); parts.push(g); };
     const A = l[0], Z = l[l.length - 1], len = Math.hypot(Z[0] - A[0], Z[1] - A[1]), ux = (Z[0] - A[0]) / len, uz = (Z[1] - A[1]) / len, at = (s, o) => [A[0] + ux * s - uz * o, A[1] + uz * s + ux * o];
@@ -1912,6 +1940,24 @@ function mendFences() { BREACH.clear(); for (const f of FENCES) if (f.keep) { f.
     const W = 1.5; flat(0, len, -W, W, 0.07, 0x5d5d5a); flat(0, len, -W, -W + 0.07, 0.085, 0xdedbd0); flat(0, len, W - 0.07, W, 0.085, 0xdedbd0);
     for (let s = 6; s < len - 6; s += 4.6) flat(s, s + 2.4, -0.05, 0.05, 0.085, 0xdedbd0);
     for (const e of [1, len - 3.2]) for (let k = 0; k < 6; k++) flat(e, e + 2.2, -1.2 + k * 0.42, -1.0 + k * 0.42, 0.085, 0xdedbd0);
+    for (let s = 0; s <= len; s += 4.8) for (const o of [-W - 0.25, W + 0.25]) { const [x, z] = at(s, o), q = new THREE.BoxGeometry(0.07, 0.12, 0.07); q.translate(x, height(x, z) + 0.06, z); col(q, 0xf3efdf); }      // edge lights
+    for (const T of MAPJ.taxi || []) for (let i = 0; i + 1 < T.length; i++) { const [ax, az] = T[i], [bx, bz] = T[i + 1], L = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / L * 0.55, nz = (bx - ax) / L * 0.55, ex = (bx - ax) / L * 0.2, ez = (bz - az) / L * 0.2, c = [[ax - ex + nx, az - ez + nz], [bx + ex + nx, bz + ez + nz], [bx + ex - nx, bz + ez - nz], [ax - ex - nx, az - ez - nz]], v = []; for (const k of [0, 1, 2, 0, 2, 3]) v.push(c[k][0], height(c[k][0], c[k][1]) + 0.065, c[k][1]); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3)); col(g, 0x62615d); }
+    { const [x, z] = at(len - 14, 4.4), y = height(x, z), pole = new THREE.CylinderGeometry(0.03, 0.04, 1.1, 6), sock = new THREE.ConeGeometry(0.14, 0.75, 8, 1, true); pole.translate(x, y + 0.55, z); col(pole, 0xe8e4d8); sock.rotateZ(-Math.PI / 2 - 0.25); sock.translate(x + 0.4, y + 1.0, z); col(sock, 0xe0632a); }      // windsock
+    for (const P of MAPJ.apron || []) { const xs = P.map((p) => p[0]), zs = P.map((p) => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;      // three parked light aircraft
+      let n = 0; for (let k = 0; k < 60 && n < 3; k++) { const x = cx + ((k * 7) % 11 - 5) * 1.6, z = cz + ((k * 5) % 9 - 4) * 1.9; if (!inPoly(P, x, z) || nearLot(x, z, 1.2) || (n && [...Array(n)].some((_, i) => Math.hypot(x - PLANES[i][0], z - PLANES[i][1]) < 2.4))) continue; PLANES[n++] = [x, z]; const y = height(x, z) + 0.09, yaw = 0.6 + n * 0.25, red = n === 2 ? 0x2f5f9e : 0xb63a2c;
+        const put = (g, c) => { g.rotateY(yaw); g.translate(x, y, z); col(g, c); };
+        const loft = (R, c, n = 8, wing) => { const v = [], pt = ([px, py, h, w], i) => { const t = (i + 0.5) / n * Math.PI * 2, q = Math.cos(t), r = Math.sin(t); return wing ? [px + q * h, py + r * w * 0.5, 0] : [px, py + r * h, q * w]; };      // a skin stretched over cross-sections: body (x, y, half height, half width) or wing (chord, thickness, at z)
+          for (let k = 0; k + 1 < R.length; k++) for (let i = 0; i < n; i++) { const p = [pt(R[k], i), pt(R[k], i + 1), pt(R[k + 1], i + 1), pt(R[k + 1], i)]; if (wing) { p[0][2] = p[1][2] = R[k][4]; p[2][2] = p[3][2] = R[k + 1][4]; } for (const j of wing ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) v.push(...p[j]); }
+          for (const [K, o] of [[R[0], 1], [R[R.length - 1], 0]]) for (let i = 1; i + 1 < n; i++) { const p = [pt(K, 0), pt(K, i), pt(K, i + 1)]; if (wing) for (const q of p) q[2] = K[4]; for (const j of (o ? !wing : !!wing) ? [0, 1, 2] : [0, 2, 1]) v.push(...p[j]); }
+          const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3)); put(g, c); };
+        const box = (w, h, d, px, py, pz, c, tilt = 0) => { const g = new THREE.BoxGeometry(w, h, d); if (tilt) g.rotateX(tilt); g.translate(px, py, pz); put(g, c); }, white = 0xeeece4;
+        loft([[-0.52, 0.27, 0.02, 0.012], [-0.3, 0.245, 0.045, 0.03], [-0.08, 0.22, 0.075, 0.062], [0.14, 0.215, 0.08, 0.066], [0.33, 0.21, 0.062, 0.056], [0.4, 0.205, 0.035, 0.034]], white); loft([[-0.515, 0.262, 0.012, 0.0135], [-0.3, 0.232, 0.013, 0.033], [-0.08, 0.205, 0.013, 0.066], [0.14, 0.2, 0.013, 0.07], [0.34, 0.2, 0.013, 0.058]], red);
+        loft([[-0.12, 0.27, 0.025, 0.03], [-0.03, 0.315, 0.04, 0.056], [0.1, 0.315, 0.04, 0.056], [0.19, 0.275, 0.02, 0.05]], 0x2d3b42);      // cabin glass under the high wing
+        loft([[0.05, 0.372, 0.07, 0.016, -0.68], [0.05, 0.36, 0.1, 0.026, -0.3], [0.05, 0.36, 0.1, 0.026, 0.3], [0.05, 0.372, 0.07, 0.016, 0.68]], white, 8, 1); for (const e of [-1, 1]) loft([[0.05, 0.372, 0.071, 0.02, e * 0.64 - 0.045], [0.05, 0.372, 0.071, 0.02, e * 0.64 + 0.045]], red, 8, 1);
+        loft([[-0.47, 0.285, 0.045, 0.012, -0.22], [-0.45, 0.285, 0.065, 0.016, 0], [-0.47, 0.285, 0.045, 0.012, 0.22]], white, 8, 1);
+        { const g = new THREE.ExtrudeGeometry(new THREE.Shape([[-0.36, 0.27], [-0.47, 0.46], [-0.54, 0.46], [-0.52, 0.27]].map(([a, b]) => new THREE.Vector2(a, b))), { depth: 0.014, bevelEnabled: false }); g.translate(0, 0, -0.007); put(g, red); }
+        for (const e of [-1, 1]) { box(0.02, 0.24, 0.012, 0.06, 0.265, e * 0.19, white, e * 1.02); box(0.025, 0.012, 0.13, 0.0, 0.115, e * 0.1, 0xd6d2c6, e * 0.55); const t = new THREE.CylinderGeometry(0.038, 0.038, 0.025, 10); t.rotateX(Math.PI / 2); t.translate(0, 0.038, e * 0.165); put(t, 0x26262a); }
+        { const t = new THREE.CylinderGeometry(0.032, 0.032, 0.022, 10); t.rotateX(Math.PI / 2); t.translate(0.3, 0.032, 0); put(t, 0x26262a); } box(0.015, 0.13, 0.015, 0.3, 0.1, 0, 0x8a8a88); box(0.01, 0.26, 0.022, 0.415, 0.205, 0, 0x2c2c2a, 0.5); box(0.03, 0.03, 0.03, 0.42, 0.205, 0, red); } }
     for (const P of MAPJ.apron || []) { const g0 = new THREE.ShapeGeometry(new THREE.Shape(P.map((p) => new THREE.Vector2(p[0], -p[1])))); g0.rotateX(-Math.PI / 2); const p = g0.attributes.position; let top = -99; for (let i = 0; i < p.count; i++) top = Math.max(top, height(p.getX(i), p.getZ(i))); for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i)) + 0.09); col(g0.index ? g0.toNonIndexed() : g0, 0x6c6b66); }
     const m = new THREE.Mesh(merge(parts), stone); { const c = new Float32Array(m.geometry.attributes.position.count * 3); let o = 0; for (const q of parts) { c.set(q.attributes.color.array, o); o += q.attributes.color.array.length; } m.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
     m.receiveShadow = true; scene.add(m);
@@ -2199,8 +2245,8 @@ const LANDTEX = (() => {      // height, field, forest, road distance on a 1-uni
   const W = 400, H = 440, d = new Uint16Array(W * H * 4), hf = THREE.DataUtils.toHalfFloat;
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const x = -200 + i + 0.5, z = -220 + j + 0.5, k = (j * W + i) * 4, fa = forestAmount(x, z), rd = riverDist(x, z), F = 0;
-    const fz = (1 - lotAmount(x, z)) * smooth(2.2, 3.2, rd) * (1 - smooth(0.11, 0.2, slopeAt(x, z))) * (1 - smooth(0.25, 0.5, fa)) * smooth(0.7, 1.1, townN(x, z));
-    d[k] = hf(height(x, z)); d[k + 1] = hf(fz); d[k + 2] = hf(Math.max(fa, lotAmount(x, z), 1 - smooth(1.3, 1.8, rd))); d[k + 3] = hf(roadDistAt(x, z));
+    const fz = (airfield(x, z) ? 0 : 1) * (1 - lotAmount(x, z)) * smooth(2.2, 3.2, rd) * (1 - smooth(0.11, 0.2, slopeAt(x, z))) * (1 - smooth(0.25, 0.5, fa)) * smooth(0.7, 1.1, townN(x, z));
+    d[k] = hf(height(x, z)); d[k + 1] = hf(fz); d[k + 2] = hf(Math.max(fa, lotAmount(x, z), 1 - smooth(1.3, 1.8, rd))); d[k + 3] = hf(airfield(x, z, -4.2) ? 0 : roadDistAt(x, z));
   }
   const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 })();
@@ -13401,7 +13447,7 @@ function missionLook(id) {
 const propsVis = (() => {
   let sd = 1985; const R = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
   const spots = {}, put = (n, x, z, yaw, s = 1) => (spots[n] = spots[n] || []).push([x, z, yaw, s]);
-  const dryAt = (x, z) => riverDist(x, z) > 2.6 && slopeAt(x, z) < 0.16 && !nearLot(x, z, 0.4) && !nearBridge(x, z, 5);
+  const dryAt = (x, z) => !airfield(x, z, 2) && riverDist(x, z) > 2.6 && slopeAt(x, z) < 0.16 && !nearLot(x, z, 0.4) && !nearBridge(x, z, 5);
   const clear = (x, z) => dryAt(x, z) && forestAmount(x, z) < 0.08 && roadDistAt(x, z) > 0.97 && Math.hypot(x - VIL.x, z - VIL.z) > VIL.r + 1.5;
   // bales: a dozen or two mown fields, each with a loose row of them
   for (let i = 0, f = 0; i < 900 && f < 62; i++) { const x = (R() - 0.5) * 300, z = (R() - 0.5) * 340; if (!clear(x, z) || forestAmount(x, z) > 0.01) continue; f++;
