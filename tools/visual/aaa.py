@@ -83,3 +83,12 @@ sub(r"        if \(vCamo > 0\.5\) \{\n.*?diffuseColor\.rgb \*= 0\.88 \+ 0\.24 \*
           if (has < 0.5) diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.92)) * 1.10; }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(roughness + uRg, 0.25, 1.0);')
       .replace('uniform mediump sampler2DArray uGTex;', 'uniform mediump sampler2DArray uGTex; uniform float uRainy;')""")
+
+# ---------- 7. water: mirrors the real banks, trees and houses (water.js), reeds along the edge (reeds.js) ----------
+rep("  uGBake:    { value: null },", "  uGBake:    { value: null },\n  uCanopy:   { value: null },\n  uWAmb:     { value: new THREE.Vector3(0.2, 0.25, 0.3) },")
+rep("const river = (() => {      // rivers and streams", open('tools/visual/water.js').read() + "const river = (() => {      // rivers and streams")
+sub(r"fragmentShader: `\$\{GLSL_FOG\}\n      uniform vec3 uZenith; uniform vec3 uHorizon;\n      varying vec2 vUv; varying vec3 vWPos;.*?\n      \}`,", "fragmentShader: GLSL_FOG + WATER_FRAG,")
+rep("terrain.material = km; par.add(terrain); first = false; }", "terrain.material = km; par.add(terrain); bakeCanopy(oc); first = false; }")
+rep("post.uniforms.uRain.value = k.rain; bakeGround();", "post.uniforms.uRain.value = k.rain; U.uWAmb.value.set(...cur.hemiSky).multiplyScalar(cur.hemiI * 0.30); bakeGround();")
+rep("function tickGrass() {", open('tools/visual/reeds.js').read() + "function tickGrass() {")
+rep("gu.uShow.value = 1 - smooth(40, 56, cam.dist);", "gu.uShow.value = 1 - smooth(40, 56, cam.dist); reeds.visible = cam.dist < 60;")
