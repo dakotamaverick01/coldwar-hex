@@ -1062,7 +1062,7 @@ async function playerMove(u, h, path) {
   S.undo = revealed || hitBy ? null : snap;
   if (hitBy) { /* the firefight itself told the story */ }
   else if (revealed) banner('Enemy spotted', 'This move stands');
-  else if (!u.ty.inf && !u.ty.air) { const o = G.objectives.find((o) => o.owner !== 'US' && o.hexes.some((x) => x.r === h.r && x.c === h.c)); if (o) banner(`${o.name}: not taken`, 'Only a rifle platoon can capture', 2200); }
+  else if (!u.ty.inf && !u.ty.air) { const o = G.objectives.find((o) => o.owner !== 'US' && o.hexes.some((x) => x.r === h.r && x.c === h.c)); if (o) banner(`${o.name}: not taken`, 'Only infantry (INF, M2) can capture', 2200); }
   S.busy = false; S.reach = null;
   select(u.done || !u.alive ? null : u); if (S.sel) S.mode = 'attack';
   afterAction();
@@ -1219,7 +1219,7 @@ function menu() {
   const campNow = campLoad();
   const draw = () => {
     const m = modal(`<h2>Autumn Forge · Hof Gap 1985</h2><button class="mis on camp"><span>${campNow ? `Battle ${campNow.at ? CAMPAIGN.BATTLES[campNow.at].n + ' of 5' : 'over'}` : 'New'}</span><b>Campaign</b><small>Five battles, one force. Losses and experience carry over.</small></button><p><b>Single missions</b></p>
-      ${MISSIONS.map((M, i) => `${i && M.map === MISSIONS[i - 1].map ? '' : `<p class="mapName">${M.map ? M.where : 'Saale valley'}</p>`}<button class="mis ${M.id === pickM ? 'on' : ''}" data-m="${M.id}"><span>${M.short}</span><b>${M.id}. ${M.title}</b><small>${M.brief}</small></button>`).join('')}
+      ${MISSIONS.map((M, i) => `${i && M.map === MISSIONS[i - 1].map ? '' : `<p class="mapName">${M.map ? M.where : 'Saale valley'}${M.size ? ` <small>${M.size} map</small>` : ''}</p>`}<button class="mis ${M.id === pickM ? 'on' : ''}" data-m="${M.id}"><span>${M.short}</span><b>${M.id}. ${M.title}</b><small>${M.brief}</small></button>`).join('')}
       <div class="seg">${['easy', 'normal', 'hard'].map((d) => `<button data-d="${d}" class="${d === pickD ? 'on' : ''}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}</div>
       <button class="go">Choose units</button><p class="credit">Map data: © OpenStreetMap contributors (ODbL), Overture Maps Foundation. Woods: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (CC BY 4.0). Heights: AWS Terrain Tiles, Copernicus EU-DEM, USGS SRTM.</p>`);
     m.querySelector('.camp').addEventListener('click', () => { m.remove(); campScreen(); });

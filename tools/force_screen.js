@@ -4,7 +4,7 @@
    Only your own area is outlined; the Soviet setup stays hidden until the mission starts.
    ============================================================ */
 const SHOP = [['Tanks', ['M1', 'M60', 'LEO']], ['Scouts and missiles', ['M3', 'ITV']], ['Infantry', ['INF', 'M2', 'DRAG']], ['Support', ['M106', 'M163', 'M35']], ['Air', ['AH1', 'A10']]];
-const NEW_UNITS = new Set(['M2', 'LEO']), CAP = 22, MAX_STRIKES = 2, shopR = makeRules(HX, TERR);
+const NEW_UNITS = new Set(['M2', 'LEO']), capOf = (M) => Math.max(M.size === 'Small' ? 14 : 22, M.us.filter(([t]) => !shopR.STRIKES[t]).length + 1), MAX_STRIKES = 2, shopR = makeRules(HX, TERR);
 const forceCss = document.createElement('style');
 forceCss.textContent = `
 #gForce { position:fixed; inset:0; z-index:60; overflow-y:auto; -webkit-overflow-scrolling:touch; background:#d3c69f; color:#181d14; font:15px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; touch-action:pan-y; }
@@ -27,7 +27,7 @@ forceCss.textContent = `
 document.head.appendChild(forceCss);
 const suggested = (M) => M.us.map((x) => x[0]).filter((t) => t !== 'M577');
 const tally = (list) => list.reduce((o, t) => ((o[t] = (o[t] || 0) + 1), o), {});
-const legalForce = (M, list) => Array.isArray(list) && list.length > 0 && list.every((t) => SHOP.some((g) => g[1].includes(t))) && list.reduce((s, t) => s + priceOf(shopR, t), 0) <= budgetOf(shopR, M) && list.filter((t) => !shopR.STRIKES[t]).length <= CAP && list.filter((t) => shopR.STRIKES[t]).length <= MAX_STRIKES && list.some((t) => !shopR.STRIKES[t]);
+const legalForce = (M, list) => Array.isArray(list) && list.length > 0 && list.every((t) => SHOP.some((g) => g[1].includes(t))) && list.reduce((s, t) => s + priceOf(shopR, t), 0) <= budgetOf(shopR, M) && list.filter((t) => !shopR.STRIKES[t]).length <= capOf(M) && list.filter((t) => shopR.STRIKES[t]).length <= MAX_STRIKES && list.some((t) => !shopR.STRIKES[t]);
 let lastForce = null;
 function forceScreen(mId, diff) {
   const M = MISSIONS.find((m) => m.id === mId) || MISSIONS[0], BUD = budgetOf(shopR, M), key = 'af-force2-' + M.id; let saved = lastForce; lastForce = null;
@@ -42,9 +42,9 @@ function forceScreen(mId, diff) {
   const q = (s) => wide.querySelector(s), list = () => ids.flatMap((t) => Array(c[t] || 0).fill(t)), foe = new Set(M.su.map((x) => x[0]));
   function draw() {
     const spent = list().reduce((s, t) => s + priceOf(shopR, t), 0), left = BUD - spent, n = list().filter((t) => !shopR.STRIKES[t]).length;
-    q('.left').textContent = left; q('.n').textContent = `${n}/${CAP} units + HQ`; q('.bar i').style.width = 100 * spent / BUD + '%'; q('.st').disabled = !n;
-    for (const id of ids) { const el = q(`[data-u="${id}"]`), k = c[id] || 0; el.classList.toggle('on', k > 0); el.querySelector('.ct b').textContent = k; el.querySelector('[data-d]').disabled = !k; el.querySelector('[data-a]').disabled = priceOf(shopR, id) > left || (shopR.STRIKES[id] ? k >= MAX_STRIKES : n >= CAP); el.querySelector('.more').style.display = open === id ? '' : 'none'; el.querySelector('.nm').setAttribute('aria-expanded', open === id); }
-    q('.warn').textContent = !c.INF && !c.M2 && M.objectives.length ? 'No rifle platoon: you cannot capture objectives.' : foe.has('MI24') && !c.M163 ? (c.INF || c.M2 ? 'No Vulcan: only infantry can hit their helicopters.' : 'No Vulcan or infantry: nothing can hit their helicopters.') : !c.M35 ? 'No supply trucks: less ammo.' : !c.M3 ? 'No scouts: you will spot them late.' : '';
+    q('.left').textContent = left; q('.n').textContent = `${n}/${capOf(M)} units + HQ`; q('.bar i').style.width = 100 * spent / BUD + '%'; q('.st').disabled = !n;
+    for (const id of ids) { const el = q(`[data-u="${id}"]`), k = c[id] || 0; el.classList.toggle('on', k > 0); el.querySelector('.ct b').textContent = k; el.querySelector('[data-d]').disabled = !k; el.querySelector('[data-a]').disabled = priceOf(shopR, id) > left || (shopR.STRIKES[id] ? k >= MAX_STRIKES : n >= capOf(M)); el.querySelector('.more').style.display = open === id ? '' : 'none'; el.querySelector('.nm').setAttribute('aria-expanded', open === id); }
+    q('.warn').textContent = !c.INF && !c.M2 && M.objectives.length ? 'No infantry: you cannot capture objectives.' : foe.has('MI24') && !c.M163 ? (c.INF || c.M2 ? 'No Vulcan: only infantry can hit their helicopters.' : 'No Vulcan or infantry: nothing can hit their helicopters.') : !c.M35 ? 'No supply trucks: less ammo.' : !c.M3 ? 'No scouts: you will spot them late.' : '';
   }
   wide.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; const { a, d, o, x } = b.dataset;
@@ -115,7 +115,8 @@ function howTo() {
     ${key('#f7f7ed', 'Move')}${key('#ff7a2a', 'Move, then fire this turn')}${key('#ffdb4d', 'Move, then fire missiles next turn')}${key('#e8452f', 'Attack')}
     <p><b>Side and rear hits</b> do the most damage.</p>
     <p><b>Hold fire</b> and a unit shoots at enemies that drive into view.</p>
-    <p><b>Only rifle platoons (INF)</b> capture objectives.</p>
+    <p><b>Only infantry (INF, M2)</b> captures objectives.</p>
+    <p><b>Yellow side objectives</b> bring extra help. Any ground unit counts.</p>
     <p><b>Press and hold</b> a unit to see its view.</p><button class="go">Start</button>`);
   m.querySelector('.go').addEventListener('click', () => m.remove());
 }
