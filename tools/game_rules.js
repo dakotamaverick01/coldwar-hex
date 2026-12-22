@@ -621,6 +621,22 @@ function makeRules(HX, TERR, opts = {}) {
     }
     return objs.reduce((b, o) => (dist(u, o.hexes[0]) - o.pts / 30 < dist(u, b.hexes[0]) - b.pts / 30 ? o : b), objs[0]);
   }
+  /* the quickest way off the map for one unit, turn by turn at its real speed (other units are ignored): how many turns, and the hexes */
+  function wayOut(u) {
+    if (!G.exit || u.side !== G.exitSide) return null;
+    const best = new Map([[K(u.r, u.c), u.moved ? MOVE : 0]]), prev = new Map(), q = [[u.moved ? MOVE : 0, u.r, u.c]];      // cost counts whole turns of MOVE
+    while (q.length) {
+      let bi = 0; for (let i = 1; i < q.length; i++) if (q[i][0] < q[bi][0]) bi = i;
+      const [d, r, c] = q.splice(bi, 1)[0], k0 = K(r, c), from = T(r, c); if (d > best.get(k0) + 1e-9) continue;
+      if (G.exit.has(k0)) { const path = [{ r, c }]; let k = k0; while (prev.has(k)) { const p = prev.get(k); path.unshift({ r: p[0], c: p[1] }); k = K(p[0], p[1]); } return { turns: Math.max(0, Math.ceil(d / MOVE - 1e-6) - (u.moved ? 1 : 0)), path }; }
+      for (const n of HX.neighbors(r, c)) {
+        const s = stepCost(u, from, T(n.r, n.c)); if (s === Infinity) continue;
+        const turn = Math.floor(d / MOVE + 1e-6), used = d - turn * MOVE, nd = used + s > MOVE + 1e-6 ? (turn + 1) * MOVE + s : d + s, k = K(n.r, n.c);      // no room left this turn: start the step next turn
+        if (!best.has(k) || nd < best.get(k) - 1e-9) { best.set(k, nd); prev.set(k, [r, c]); q.push([nd, n.r, n.c]); }
+      }
+    }
+    return null;
+  }
   /* how far it really is to drive to the goal, around rivers and over bridges, in hexes. Maps with more than one way across
      need this: in a straight line a tank would sit at the river bank for ever. Worked out once per goal and kind of vehicle. */
   const roadField = new Map();
@@ -766,7 +782,7 @@ function makeRules(HX, TERR, opts = {}) {
     }
   }
 
-  return { G, EV, WEATHER, CLASSES, TYPES, STRIKES, strikeOdds, strike, strikePlan, reachOf, weapon, losU, popped, freeNear, inZone, place, begin, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
+  return { G, EV, WEATHER, CLASSES, TYPES, STRIKES, strikeOdds, strike, strikePlan, reachOf, weapon, losU, popped, freeNear, inZone, place, begin, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, wayOut, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
     canSmoke, smokeTargetsOk, fireSmoke, addUnit, alive, unitAt, updateObjectives, score, startSide, endSide, planUnit, command, aiUnits, aiTurnHeadless, enemyOf, covered,
     groundLos, setRandom: (f) => { rnd = f; } };
 }
@@ -971,7 +987,7 @@ MISSIONS.push(
 );
 /* Getting away: your force starts deep in the north and has to leave over the south edge. */
 MISSIONS.push({ id: 17, map: 'rudolphstein', type: 'breakout', turns: 10, title: 'Back over the Saale', short: 'Escape', where: 'Rudolphstein',
-  brief: 'You are cut off north of the river. Get your units over the Saale and out past the green line in the south within 10 turns. The Soviets are right behind you.',
+  brief: 'You are cut off north of the river. Drive south over the Saale to the green area within 10 turns. Half your units out wins. The Soviets are right behind you.',
   history: 'The bridge was built in 1936, blown up in 1945 and reopened in December 1966. In 1985 it carried the main road between Bavaria and Berlin.',
   roles: { US: 'run', SU: 'attack' }, usBank: false, owner: 'US', focus: [-3, 3], entry: 9, start: [-13, 6], exitRow: 14,
   objectives: [{ name: 'Autobahn bridge', hexes: [[-4, 3], [-3, 2], [-2, 1], [-2, 2]], pts: 75 }], us: [], su: [] });

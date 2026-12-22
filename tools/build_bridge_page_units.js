@@ -545,6 +545,7 @@ function refreshHighlights() {
   const u = S.sel;
   if (S.air) for (const e of seenUS) if (R.strikeOdds('US', e)) list.push({ r: e.r, c: e.c, col: S.airAim === e ? [1, 0.25, 0.15, 0.9] : [1, 0.55, 0.1, 0.6] });
   if (S.phase === 'place') { if (u) list.push(...coverView(u), { r: u.r, c: u.c, col: [0.9, 0.55, 0.05, 0.75] }); setHighlights(list); return; }
+  if (G.mission.type === 'breakout' && S.phase === 'player' && !S.target && !(u && (u.ty.air || u.side !== 'US'))) list.push(...wayHexes(u));
   if (u && S.phase === 'player') {
     if (S.mode === 'move' && S.reach) {
       const lof = lineOfFire(u);
@@ -659,7 +660,7 @@ function hud() {
     gObj.innerHTML = `<div>Destroyed ${s.kills}/${tot}</div><div>Escaped ${G.escaped}</div>`;
   } else if (G.mission.type === 'breakout') {
     const us = G.units.filter((u) => u.side === 'US' && !u.ty.air && !u.late);
-    gObj.innerHTML = `<div>Out ${us.filter((u) => u.escaped).length}/${us.length}</div><div>Lost ${us.filter((u) => !u.alive).length}</div>`;
+    gObj.innerHTML = `<div>Out ${us.filter((u) => u.escaped).length} · need ${outNeed()}</div><div>Lost ${us.filter((u) => !u.alive).length}</div>`;
   } else gObj.innerHTML = G.objectives.map((o) => `<div><i style="background:${o.owner === 'US' ? '#5fa6ff' : '#ff5a4d'}"></i>${o.name} · ${o.pts}</div>`).join('');
   gObj.innerHTML += taskHud();
   gEnd.disabled = S.phase !== 'player' || S.busy;
@@ -702,6 +703,7 @@ function hud() {
     l3 = GROUND(R.T(S.target.r, S.target.c)) + (best.length ? `Shots: ${best.slice(0, 3).map((x) => `${x.e.ty.short} ${Math.round(x.o.p * 100)}%${x.o.side !== 'front' ? ` (${x.o.side})` : ''}`).join(', ')}` : sh.length ? `${sh.length} in sight, ${u.ty.still ? 'can fire next turn' : 'no shot this turn'}` : 'No enemy in sight from there');
     confirm('move', 'Go');
   }
+  if (mine && !l3) l3 = wayText(u);
   cL3.innerHTML = l3;
 }
 const span = (lo, hi) => (lo === hi ? `${lo}` : `${lo} to ${hi}`);
@@ -727,10 +729,22 @@ function objTagOf(o) {
     x /= o.hexes.length; z /= o.hexes.length;
     return { o, el, p: new THREE.Vector3(x, standY(x, z) + 1, z), key: '' };
 }
+/* the way out stays on screen: when it is out of the picture, its sign sits at the edge with an arrow towards it */
+function pinTag(t, p) {
+  const W = innerWidth, H = innerHeight, back = p.z > 1 ? -1 : 1, x = (p.x * back * 0.5 + 0.5) * W, y = (-p.y * back * 0.5 + 0.5) * H;
+  const top = gObj.getBoundingClientRect().bottom + 22, low = (gCard.style.display !== 'none' ? gCard.getBoundingClientRect().top : gEnd.getBoundingClientRect().top) - 40, side = 58;
+  const off = (S.phase === 'player' || S.phase === 'enemy') && !S.look && !FXS.cine && (back < 0 || x < 0 || x > W || y < top || y > low);
+  if (!off) { if (t.arrow) { t.arrow = false; t.el.textContent = t.o.name; } if (S.phase === 'player' || S.phase === 'enemy' || S.phase === 'place') return false; t.el.style.display = 'none'; return true; }
+  const cx = W / 2, cy = (top + low) / 2; let dx = x - cx, dy = y - cy; const k = Math.min((W / 2 - side) / Math.max(1e-3, Math.abs(dx)), (low - top) / 2 / Math.max(1e-3, Math.abs(dy)), 1);
+  if (!t.arrow) { t.arrow = true; t.el.innerHTML = `${t.o.name} <svg width="12" height="12" viewBox="0 0 12 12" style="display:inline-block;vertical-align:-2px;margin-left:3px"><path d="M6 11.5V2M2 6L6 1.5L10 6" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>`; }
+  t.el.lastChild.style.transform = `rotate(${Math.round(Math.atan2(dx, -dy) * 57.3)}deg)`; t.el.style.display = 'block';
+  t.el.style.transform = `translate(${cx + dx * k}px, ${cy + dy * k}px) translate(-50%, -50%)`; return true;
+}
 function tickObjTags() {
   for (const t of objTags) {
     const k = t.o.owner; if (k !== t.key) { t.key = k; t.el.textContent = `${t.o.name} · ${k === 'US' ? 'yours' : 'Soviet'}`; t.el.style.background = k === 'US' ? '#9fcbff' : '#ff9a8c'; }
     const p = t.p.clone().project(camera);
+    if (t.pin && pinTag(t, p)) continue;
     if (p.z > 1 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05 || S.look) { t.el.style.display = 'none'; continue; }
     t.el.style.display = 'block';
     t.el.style.transform = `translate(${(p.x * 0.5 + 0.5) * innerWidth}px, ${(-p.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, 40%)`;
@@ -1145,7 +1159,7 @@ async function endPlayerTurn() {
   gFast.style.display = 'none';
   const arrivals = ev.filter((e) => e.kind === 'arrive' && e.u.side === 'SU').length;
   if (arrivals) SND.radio('wave'); else if (G.turn % 3 === 0) SND.radio('turn');
-  banner(`Turn ${G.turn}`, arrivals ? 'Soviet reinforcements reported' : '');
+  banner(`Turn ${G.turn}`, G.mission.type === 'breakout' ? `${outUnits().filter((u) => u.escaped).length} out, need ${outNeed()}` : arrivals ? 'Soviet reinforcements reported' : '', G.mission.type === 'breakout' ? 2200 : 1400);
   if (ev.some((e) => e.kind !== 'arrive' && e.kind !== 'smokeGone')) { await wait(900); await playEvents(ev); }
   await sideStart('US');
   if (G.over) return finish();
@@ -1260,7 +1274,7 @@ function startGame(mId, diff, placing, force) {
   setupMission(R, M, HX, diff, Math.random, force); if (campRun) CAMPAIGN.man(campRun, G); S.phase = placing && !AUTO ? 'place' : 'menu';
   for (const u of G.units) makeVis(u);
   for (const v of vis.values()) { placeVis(v); refreshBadge(v); }
-  makeObjTags(); startEvents(); if (M.type === 'breakout') { const c = G.exitList.filter((h) => h.r === M.exitRow).sort((a, b) => Math.abs(a.c + 6) - Math.abs(b.c + 6))[0]; newObjTag({ name: 'Way out', hexes: [c], owner: 'US' }); }
+  makeObjTags(); startEvents(); if (M.type === 'breakout') { const c = G.exitList.filter((h) => h.r === M.exitRow).sort((a, b) => Math.abs(a.c + 6) - Math.abs(b.c + 6))[0]; const t = objTagOf({ name: 'Way out', hexes: [c], owner: null }); t.key = null; t.pin = true; t.el.textContent = 'Way out'; t.el.style.setProperty('background', '#8fe0a0', 'important'); t.el.style.setProperty('color', '#12240f', 'important'); objTags.push(t); } S.way = null; tourRun = 0;
   refreshFog(); refreshHighlights();
   const focus = M.type === 'breakout' ? spotOf(M.start[0] + 4, M.start[1]) : M.type === 'capture' ? spotOf(8, -2) : M.type === 'destroy' ? spotOf(-2, 0) : spotOf(2, 0);
   flyTo({ tx: focus.x, tz: focus.z + 20, dist: 150, yaw: 1.75, pitchOff: 0 }, 1.2);

@@ -37,6 +37,40 @@ const eventHexes = () => [                     // drawn by refreshHighlights
   ...(G.barrages || []).filter((b) => b.by === 'SU').flatMap((b) => b.hexes.map((h) => ({ r: h.r, c: h.c, col: [1, 0.12, 0.05, 0.27] }))),
   ...(G.barrages || []).filter((b) => b.by === 'US').flatMap((b) => b.hexes.map((h) => ({ r: h.r, c: h.c, col: [0.35, 0.65, 1, 0.26] }))),
 ];
+/* Escape missions: how many must get out, the orders before turn 1, and a short look at the way */
+const outUnits = () => G.units.filter((u) => u.side === 'US' && !u.ty.air && !u.late), outNeed = () => Math.ceil(outUnits().length / 2);
+let tourRun = 0;
+canvas.addEventListener('pointerdown', () => { if (tourRun) { tourRun = 0; gBanner.style.opacity = 0; } });      // a touch ends the look around
+async function showWay() {
+  const run = tourRun = performance.now(), mine = R.alive('US').filter((u) => !u.ty.air), gate = objTags.find((t) => t.pin), at = (l) => { let x = 0, z = 0; for (const h of l) { const p = spotOf(h.r, h.c); x += p.x; z += p.z; } return [x / l.length, z / l.length]; };
+  const stop = async (x, z, dist, t, sub) => { if (run !== tourRun) return; flyTo({ tx: x, tz: z, dist, yaw: 1.62, pitchOff: 0.06 }, 1.5); while (camAnim && run === tourRun) await wait(80); if (run !== tourRun) return; banner(t, sub, 2300); await wait(2700); };
+  const o = G.objectives[0], [mx, mz] = at(mine), [bx, bz] = at(o.hexes);
+  await stop(mx, mz + 10, 125, 'You are here', 'Follow the green trail south');
+  await stop(bx, bz, 95, o.name, 'Fast. The two fords take a whole move.');
+  await stop(gate.p.x, gate.p.z - 14, 110, 'The way out', 'Drive onto the green area and the unit is safe');
+  if (run === tourRun) { flyTo({ tx: mx, tz: mz + 10, dist: 125, yaw: 1.62, pitchOff: 0.06 }, 1.5); tourRun = 0; }
+}
+function orders() {                            // shown when an escape starts
+  if (G.mission.type !== 'breakout' || AUTO) return;
+  const mine = R.alive('US').filter((u) => !u.ty.air), w = R.wayOut(mine.find((u) => u.ty.hq) || mine[0]); S.way = w && w.path; refreshHighlights();
+  const t = G.tasks.find((x) => x.state === 'open');
+  const m = modal(`<h2>Get out</h2>
+    <p><b>1.</b> Drive south down the autobahn.</p>
+    <p><b>2.</b> Cross the Saale by the bridge or a ford.</p>
+    <p><b>3.</b> Drive onto the green area. That unit is out and safe.</p>
+    <p><b>To win:</b> ${outNeed()} of ${outUnits().length} units out by turn ${G.maxTurn}.</p>
+    ${t ? `<p><b>${t.name}</b> (yellow) by turn ${t.by}: ${t.win}</p>` : ''}<button class="go">Show me the way</button><button class="go alt">Start</button>`);
+  m.querySelector('.go').addEventListener('click', () => { m.remove(); showWay(); }); m.querySelector('.alt').addEventListener('click', () => m.remove());
+}
+function wayText(u) {                          // on the unit card
+  if (!G.mission || G.mission.type !== 'breakout' || u.side !== 'US' || u.ty.air) return '';
+  const w = R.wayOut(u), left = G.maxTurn - G.turn + (u.moved ? 0 : 1); if (!w) return '';
+  return w.turns > left ? `<span class="bad">Way out: ${w.turns} turns, ${left} left</span>` : `Way out: ${w.turns} turn${w.turns === 1 ? '' : 's'}`;
+}
+const wayHexes = (u) => {                    // the trail: from where this unit's move ends to the green area
+  let p = (u ? (R.wayOut(u) || {}).path : S.way) || []; if (u && S.reach) p = p.slice(1 + p.reduce((m, h, i) => (S.reach.best.has(h.r + ',' + h.c) ? i : m), 0));
+  return p.filter((h) => !G.exit.has(h.r + ',' + h.c)).map((h) => ({ r: h.r, c: h.c, col: [0.25, 0.85, 0.4, 0.12], flat: 1 }));
+};
 const taskHud = () => (G.tasks || []).filter((t) => t.state === 'open').map((t) => `<div><i style="background:#ffe08a"></i>${t.name} · ${t.hold ? 'hold to' : 'by'} turn ${t.by}</div>`).join('');
 async function playEvents(ev) {
   const slow = (ms) => wait(AUTO ? Math.min(ms, 1200) : ms);

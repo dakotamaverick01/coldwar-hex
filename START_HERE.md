@@ -216,7 +216,9 @@ Measured (software browser): about 720,000 triangles and 82 draw calls per frame
 - Fixed for every map: windows with holes in them (whole-number codes were not rounded in the building shader), low mist that vanished below its floor and left a hard line at eye level (edits.py), craters that glowed at dusk (battle.js), objective outlines painted over house walls.
 - Campaign pictures: tools/visual/campaign_pic.cjs. Balance, computer against computer on normal (20 games each): US wins M8 75%, M9 70%, M10 80%, M11 80%, M12 75%; campaigns about 4 of 5 battles.
 
-## Events, new units, small and big maps (22 Dec, on the branch until the owner says go)
+## Events, new units, small and big maps (live 22 Dec, backup/before-more-missions)
+
+Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instruction, so escape missions now open with orders (`orders` in tools/event_show.js), a look along the route (`showWay`), a green trail (`wayHexes`), a "Way out" sign that stays on screen with an arrow (`pinTag`), "Way out: N turns" on the unit card (`R.wayOut`) and "Out N, need N" at the top right.
 - tools/events.js: event engine (makeEvents) and all event data (MISSION_EVENTS, by mission id). Format is at the top of that file: reinforcements, barrages (warned at the start of your turn, land when you end it), weather (fog 55% sight and no strikes, rain 80%), extra strikes, ammo, longer battle, new objective. `tasks` = side objectives with points and a reward event (`when: { done: id }`). tools/event_show.js draws them (red area, radio line, arrivals, sky). `hard: true` = not on easy.
 - New units: M2 Bradley infantry, LEO West German Leopards (you can buy both), VDV Soviet paratroopers (events only). Guesses: 1-15 Infantry with M2s already in 1985, and which Leopard type Panzerbataillon 104 had.
 - Board size: `board=(hx, hz)` in tools/mapmaker/make_map.py goes into the map json (default 160, 177). The page, tests, shader and mission setup read it. kornberg = small (595 hexes), muenchberg = big (1,837 hexes, default is 1,291).

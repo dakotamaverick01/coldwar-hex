@@ -10971,6 +10971,22 @@ function makeRules(HX, TERR, opts = {}) {
     }
     return objs.reduce((b, o) => (dist(u, o.hexes[0]) - o.pts / 30 < dist(u, b.hexes[0]) - b.pts / 30 ? o : b), objs[0]);
   }
+  /* the quickest way off the map for one unit, turn by turn at its real speed (other units are ignored): how many turns, and the hexes */
+  function wayOut(u) {
+    if (!G.exit || u.side !== G.exitSide) return null;
+    const best = new Map([[K(u.r, u.c), u.moved ? MOVE : 0]]), prev = new Map(), q = [[u.moved ? MOVE : 0, u.r, u.c]];      // cost counts whole turns of MOVE
+    while (q.length) {
+      let bi = 0; for (let i = 1; i < q.length; i++) if (q[i][0] < q[bi][0]) bi = i;
+      const [d, r, c] = q.splice(bi, 1)[0], k0 = K(r, c), from = T(r, c); if (d > best.get(k0) + 1e-9) continue;
+      if (G.exit.has(k0)) { const path = [{ r, c }]; let k = k0; while (prev.has(k)) { const p = prev.get(k); path.unshift({ r: p[0], c: p[1] }); k = K(p[0], p[1]); } return { turns: Math.max(0, Math.ceil(d / MOVE - 1e-6) - (u.moved ? 1 : 0)), path }; }
+      for (const n of HX.neighbors(r, c)) {
+        const s = stepCost(u, from, T(n.r, n.c)); if (s === Infinity) continue;
+        const turn = Math.floor(d / MOVE + 1e-6), used = d - turn * MOVE, nd = used + s > MOVE + 1e-6 ? (turn + 1) * MOVE + s : d + s, k = K(n.r, n.c);      // no room left this turn: start the step next turn
+        if (!best.has(k) || nd < best.get(k) - 1e-9) { best.set(k, nd); prev.set(k, [r, c]); q.push([nd, n.r, n.c]); }
+      }
+    }
+    return null;
+  }
   /* how far it really is to drive to the goal, around rivers and over bridges, in hexes. Maps with more than one way across
      need this: in a straight line a tank would sit at the river bank for ever. Worked out once per goal and kind of vehicle. */
   const roadField = new Map();
@@ -11116,7 +11132,7 @@ function makeRules(HX, TERR, opts = {}) {
     }
   }
 
-  return { G, EV, WEATHER, CLASSES, TYPES, STRIKES, strikeOdds, strike, strikePlan, reachOf, weapon, losU, popped, freeNear, inZone, place, begin, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
+  return { G, EV, WEATHER, CLASSES, TYPES, STRIKES, strikeOdds, strike, strikePlan, reachOf, weapon, losU, popped, freeNear, inZone, place, begin, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, wayOut, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
     canSmoke, smokeTargetsOk, fireSmoke, addUnit, alive, unitAt, updateObjectives, score, startSide, endSide, planUnit, command, aiUnits, aiTurnHeadless, enemyOf, covered,
     groundLos, setRandom: (f) => { rnd = f; } };
 }
@@ -11321,7 +11337,7 @@ MISSIONS.push(
 );
 /* Getting away: your force starts deep in the north and has to leave over the south edge. */
 MISSIONS.push({ id: 17, map: 'rudolphstein', type: 'breakout', turns: 10, title: 'Back over the Saale', short: 'Escape', where: 'Rudolphstein',
-  brief: 'You are cut off north of the river. Get your units over the Saale and out past the green line in the south within 10 turns. The Soviets are right behind you.',
+  brief: 'You are cut off north of the river. Drive south over the Saale to the green area within 10 turns. Half your units out wins. The Soviets are right behind you.',
   history: 'The bridge was built in 1936, blown up in 1945 and reopened in December 1966. In 1985 it carried the main road between Bavaria and Berlin.',
   roles: { US: 'run', SU: 'attack' }, usBank: false, owner: 'US', focus: [-3, 3], entry: 9, start: [-13, 6], exitRow: 14,
   objectives: [{ name: 'Autobahn bridge', hexes: [[-4, 3], [-3, 2], [-2, 1], [-2, 2]], pts: 75 }], us: [], su: [] });
@@ -12252,6 +12268,7 @@ function refreshHighlights() {
   const u = S.sel;
   if (S.air) for (const e of seenUS) if (R.strikeOdds('US', e)) list.push({ r: e.r, c: e.c, col: S.airAim === e ? [1, 0.25, 0.15, 0.9] : [1, 0.55, 0.1, 0.6] });
   if (S.phase === 'place') { if (u) list.push(...coverView(u), { r: u.r, c: u.c, col: [0.9, 0.55, 0.05, 0.75] }); setHighlights(list); return; }
+  if (G.mission.type === 'breakout' && S.phase === 'player' && !S.target && !(u && (u.ty.air || u.side !== 'US'))) list.push(...wayHexes(u));
   if (u && S.phase === 'player') {
     if (S.mode === 'move' && S.reach) {
       const lof = lineOfFire(u);
@@ -12366,7 +12383,7 @@ function hud() {
     gObj.innerHTML = `<div>Destroyed ${s.kills}/${tot}</div><div>Escaped ${G.escaped}</div>`;
   } else if (G.mission.type === 'breakout') {
     const us = G.units.filter((u) => u.side === 'US' && !u.ty.air && !u.late);
-    gObj.innerHTML = `<div>Out ${us.filter((u) => u.escaped).length}/${us.length}</div><div>Lost ${us.filter((u) => !u.alive).length}</div>`;
+    gObj.innerHTML = `<div>Out ${us.filter((u) => u.escaped).length} · need ${outNeed()}</div><div>Lost ${us.filter((u) => !u.alive).length}</div>`;
   } else gObj.innerHTML = G.objectives.map((o) => `<div><i style="background:${o.owner === 'US' ? '#5fa6ff' : '#ff5a4d'}"></i>${o.name} · ${o.pts}</div>`).join('');
   gObj.innerHTML += taskHud();
   gEnd.disabled = S.phase !== 'player' || S.busy;
@@ -12409,6 +12426,7 @@ function hud() {
     l3 = GROUND(R.T(S.target.r, S.target.c)) + (best.length ? `Shots: ${best.slice(0, 3).map((x) => `${x.e.ty.short} ${Math.round(x.o.p * 100)}%${x.o.side !== 'front' ? ` (${x.o.side})` : ''}`).join(', ')}` : sh.length ? `${sh.length} in sight, ${u.ty.still ? 'can fire next turn' : 'no shot this turn'}` : 'No enemy in sight from there');
     confirm('move', 'Go');
   }
+  if (mine && !l3) l3 = wayText(u);
   cL3.innerHTML = l3;
 }
 const span = (lo, hi) => (lo === hi ? `${lo}` : `${lo} to ${hi}`);
@@ -12434,10 +12452,22 @@ function objTagOf(o) {
     x /= o.hexes.length; z /= o.hexes.length;
     return { o, el, p: new THREE.Vector3(x, standY(x, z) + 1, z), key: '' };
 }
+/* the way out stays on screen: when it is out of the picture, its sign sits at the edge with an arrow towards it */
+function pinTag(t, p) {
+  const W = innerWidth, H = innerHeight, back = p.z > 1 ? -1 : 1, x = (p.x * back * 0.5 + 0.5) * W, y = (-p.y * back * 0.5 + 0.5) * H;
+  const top = gObj.getBoundingClientRect().bottom + 22, low = (gCard.style.display !== 'none' ? gCard.getBoundingClientRect().top : gEnd.getBoundingClientRect().top) - 40, side = 58;
+  const off = (S.phase === 'player' || S.phase === 'enemy') && !S.look && !FXS.cine && (back < 0 || x < 0 || x > W || y < top || y > low);
+  if (!off) { if (t.arrow) { t.arrow = false; t.el.textContent = t.o.name; } if (S.phase === 'player' || S.phase === 'enemy' || S.phase === 'place') return false; t.el.style.display = 'none'; return true; }
+  const cx = W / 2, cy = (top + low) / 2; let dx = x - cx, dy = y - cy; const k = Math.min((W / 2 - side) / Math.max(1e-3, Math.abs(dx)), (low - top) / 2 / Math.max(1e-3, Math.abs(dy)), 1);
+  if (!t.arrow) { t.arrow = true; t.el.innerHTML = `${t.o.name} <svg width="12" height="12" viewBox="0 0 12 12" style="display:inline-block;vertical-align:-2px;margin-left:3px"><path d="M6 11.5V2M2 6L6 1.5L10 6" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>`; }
+  t.el.lastChild.style.transform = `rotate(${Math.round(Math.atan2(dx, -dy) * 57.3)}deg)`; t.el.style.display = 'block';
+  t.el.style.transform = `translate(${cx + dx * k}px, ${cy + dy * k}px) translate(-50%, -50%)`; return true;
+}
 function tickObjTags() {
   for (const t of objTags) {
     const k = t.o.owner; if (k !== t.key) { t.key = k; t.el.textContent = t.o.name; t.el.style.setProperty('--oc', k === 'US' ? '#6fb1ff' : '#ff6a55'); t.el.style.background = k === 'US' ? '#9fcbff' : '#ff9a8c'; }
     const p = t.p.clone().project(camera);
+    if (t.pin && pinTag(t, p)) continue;
     if (p.z > 1 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05 || S.look || FXS.cine) { t.el.style.display = 'none'; continue; }
     t.el.style.display = 'block';
     t.el.style.transform = `translate(${(p.x * 0.5 + 0.5) * innerWidth}px, ${(-p.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, 40%)`;
@@ -12855,7 +12885,7 @@ async function endPlayerTurn() {
   gFast.style.display = 'none';
   const arrivals = ev.filter((e) => e.kind === 'arrive' && e.u.side === 'SU').length;
   if (arrivals) SND.radio('wave'); else if (G.turn % 3 === 0) SND.radio('turn');
-  banner(`Turn ${G.turn}`, arrivals ? 'Soviet reinforcements reported' : '');
+  banner(`Turn ${G.turn}`, G.mission.type === 'breakout' ? `${outUnits().filter((u) => u.escaped).length} out, need ${outNeed()}` : arrivals ? 'Soviet reinforcements reported' : '', G.mission.type === 'breakout' ? 2200 : 1400);
   if (ev.some((e) => e.kind !== 'arrive' && e.kind !== 'smokeGone')) { await wait(900); await playEvents(ev); }
   await sideStart('US');
   if (G.over) return finish();
@@ -12971,7 +13001,7 @@ function startGame(mId, diff, placing, force) {
   missionLook(M.id); clearScars(); mendFences();
   for (const u of G.units) makeVis(u);
   for (const v of vis.values()) { placeVis(v); refreshBadge(v); }
-  makeObjTags(); startEvents(); if (M.type === 'breakout') { const c = G.exitList.filter((h) => h.r === M.exitRow).sort((a, b) => Math.abs(a.c + 6) - Math.abs(b.c + 6))[0]; newObjTag({ name: 'Way out', hexes: [c], owner: 'US' }); }
+  makeObjTags(); startEvents(); if (M.type === 'breakout') { const c = G.exitList.filter((h) => h.r === M.exitRow).sort((a, b) => Math.abs(a.c + 6) - Math.abs(b.c + 6))[0]; const t = objTagOf({ name: 'Way out', hexes: [c], owner: null }); t.key = null; t.pin = true; t.el.textContent = 'Way out'; t.el.style.setProperty('background', '#8fe0a0', 'important'); t.el.style.setProperty('color', '#12240f', 'important'); objTags.push(t); } S.way = null; tourRun = 0;
   refreshFog(); refreshHighlights();
   const focus = M.type === 'breakout' ? spotOf(M.start[0] + 4, M.start[1]) : M.type === 'capture' ? spotOf(8, -2) : M.type === 'destroy' ? spotOf(-2, 0) : spotOf(2, 0);
   flyTo({ tx: focus.x, tz: focus.z + 20, dist: 150, yaw: 1.75, pitchOff: 0 }, 1.2);
@@ -13023,6 +13053,40 @@ const eventHexes = () => [                     // drawn by refreshHighlights
   ...(G.barrages || []).filter((b) => b.by === 'SU').flatMap((b) => b.hexes.map((h) => ({ r: h.r, c: h.c, col: [1, 0.12, 0.05, 0.27] }))),
   ...(G.barrages || []).filter((b) => b.by === 'US').flatMap((b) => b.hexes.map((h) => ({ r: h.r, c: h.c, col: [0.35, 0.65, 1, 0.26] }))),
 ];
+/* Escape missions: how many must get out, the orders before turn 1, and a short look at the way */
+const outUnits = () => G.units.filter((u) => u.side === 'US' && !u.ty.air && !u.late), outNeed = () => Math.ceil(outUnits().length / 2);
+let tourRun = 0;
+canvas.addEventListener('pointerdown', () => { if (tourRun) { tourRun = 0; gBanner.style.opacity = 0; } });      // a touch ends the look around
+async function showWay() {
+  const run = tourRun = performance.now(), mine = R.alive('US').filter((u) => !u.ty.air), gate = objTags.find((t) => t.pin), at = (l) => { let x = 0, z = 0; for (const h of l) { const p = spotOf(h.r, h.c); x += p.x; z += p.z; } return [x / l.length, z / l.length]; };
+  const stop = async (x, z, dist, t, sub) => { if (run !== tourRun) return; flyTo({ tx: x, tz: z, dist, yaw: 1.62, pitchOff: 0.06 }, 1.5); while (camAnim && run === tourRun) await wait(80); if (run !== tourRun) return; banner(t, sub, 2300); await wait(2700); };
+  const o = G.objectives[0], [mx, mz] = at(mine), [bx, bz] = at(o.hexes);
+  await stop(mx, mz + 10, 125, 'You are here', 'Follow the green trail south');
+  await stop(bx, bz, 95, o.name, 'Fast. The two fords take a whole move.');
+  await stop(gate.p.x, gate.p.z - 14, 110, 'The way out', 'Drive onto the green area and the unit is safe');
+  if (run === tourRun) { flyTo({ tx: mx, tz: mz + 10, dist: 125, yaw: 1.62, pitchOff: 0.06 }, 1.5); tourRun = 0; }
+}
+function orders() {                            // shown when an escape starts
+  if (G.mission.type !== 'breakout' || AUTO) return;
+  const mine = R.alive('US').filter((u) => !u.ty.air), w = R.wayOut(mine.find((u) => u.ty.hq) || mine[0]); S.way = w && w.path; refreshHighlights();
+  const t = G.tasks.find((x) => x.state === 'open');
+  const m = modal(`<h2>Get out</h2>
+    <p><b>1.</b> Drive south down the autobahn.</p>
+    <p><b>2.</b> Cross the Saale by the bridge or a ford.</p>
+    <p><b>3.</b> Drive onto the green area. That unit is out and safe.</p>
+    <p><b>To win:</b> ${outNeed()} of ${outUnits().length} units out by turn ${G.maxTurn}.</p>
+    ${t ? `<p><b>${t.name}</b> (yellow) by turn ${t.by}: ${t.win}</p>` : ''}<button class="go">Show me the way</button><button class="go alt">Start</button>`);
+  m.querySelector('.go').addEventListener('click', () => { m.remove(); showWay(); }); m.querySelector('.alt').addEventListener('click', () => m.remove());
+}
+function wayText(u) {                          // on the unit card
+  if (!G.mission || G.mission.type !== 'breakout' || u.side !== 'US' || u.ty.air) return '';
+  const w = R.wayOut(u), left = G.maxTurn - G.turn + (u.moved ? 0 : 1); if (!w) return '';
+  return w.turns > left ? `<span class="bad">Way out: ${w.turns} turns, ${left} left</span>` : `Way out: ${w.turns} turn${w.turns === 1 ? '' : 's'}`;
+}
+const wayHexes = (u) => {                    // the trail: from where this unit's move ends to the green area
+  let p = (u ? (R.wayOut(u) || {}).path : S.way) || []; if (u && S.reach) p = p.slice(1 + p.reduce((m, h, i) => (S.reach.best.has(h.r + ',' + h.c) ? i : m), 0));
+  return p.filter((h) => !G.exit.has(h.r + ',' + h.c)).map((h) => ({ r: h.r, c: h.c, col: [0.25, 0.85, 0.4, 0.12], flat: 1 }));
+};
 const taskHud = () => (G.tasks || []).filter((t) => t.state === 'open').map((t) => `<div><i style="background:#ffe08a"></i>${t.name} · ${t.hold ? 'hold to' : 'by'} turn ${t.by}</div>`).join('');
 async function playEvents(ev) {
   const slow = (ms) => wait(AUTO ? Math.min(ms, 1200) : ms);
@@ -13173,9 +13237,9 @@ function placeTap(sx, sy) {
   refreshHighlights(); hud();
 }
 function beginBattle() {
-  const go = placing.go; S.sel = null; zoneMesh.visible = false; S.phase = 'player'; placing = null; R.begin(); refreshFog(); for (const v of vis.values()) refreshBadge(v); go(); if (!localStorage.getItem('af-howto2')) howTo();
+  const go = placing.go; S.sel = null; zoneMesh.visible = false; S.phase = 'player'; placing = null; R.begin(); refreshFog(); for (const v of vis.values()) refreshBadge(v); go(); if (!localStorage.getItem('af-howto2')) howTo(orders); else orders();
 }
-function howTo() {
+function howTo(then) {
   try { localStorage.setItem('af-howto2', '1'); } catch (e) {}
   const key = (c, t) => `<p><i style="display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid #181d14;background:${c};vertical-align:-2px;margin-right:7px"></i>${t}</p>`;
   const m = modal(`<h2>How to play</h2>
@@ -13186,7 +13250,7 @@ function howTo() {
     <p><b>Only infantry (INF, M2)</b> captures objectives.</p>
     <p><b>Yellow side objectives</b> bring extra help. Any ground unit counts.</p>
     <p><b>Press and hold</b> a unit to see its view.</p><button class="go">Start</button>`);
-  m.querySelector('.go').addEventListener('click', () => m.remove());
+  m.querySelector('.go').addEventListener('click', () => { m.remove(); if (then) then(); });
 }
 
 /* ============================================================

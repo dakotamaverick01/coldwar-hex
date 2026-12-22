@@ -105,9 +105,9 @@ function placeTap(sx, sy) {
   refreshHighlights(); hud();
 }
 function beginBattle() {
-  const go = placing.go; S.sel = null; zoneMesh.visible = false; S.phase = 'player'; placing = null; R.begin(); refreshFog(); for (const v of vis.values()) refreshBadge(v); go(); if (!localStorage.getItem('af-howto2')) howTo();
+  const go = placing.go; S.sel = null; zoneMesh.visible = false; S.phase = 'player'; placing = null; R.begin(); refreshFog(); for (const v of vis.values()) refreshBadge(v); go(); if (!localStorage.getItem('af-howto2')) howTo(orders); else orders();
 }
-function howTo() {
+function howTo(then) {
   try { localStorage.setItem('af-howto2', '1'); } catch (e) {}
   const key = (c, t) => `<p><i style="display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid #181d14;background:${c};vertical-align:-2px;margin-right:7px"></i>${t}</p>`;
   const m = modal(`<h2>How to play</h2>
@@ -118,5 +118,5 @@ function howTo() {
     <p><b>Only infantry (INF, M2)</b> captures objectives.</p>
     <p><b>Yellow side objectives</b> bring extra help. Any ground unit counts.</p>
     <p><b>Press and hold</b> a unit to see its view.</p><button class="go">Start</button>`);
-  m.querySelector('.go').addEventListener('click', () => m.remove());
+  m.querySelector('.go').addEventListener('click', () => { m.remove(); if (then) then(); });
 }
