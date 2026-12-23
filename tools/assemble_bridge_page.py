@@ -93,6 +93,7 @@ scene = scene.replace('const NEON_TOWN_PROPS = ', '''const NEON_HOF = ''' + _neo
 for (const f of ['buildShell', 'buildExtras', 'buildDamaged']) { const own = NEON_TOWN[f]; NEON_TOWN[f] = (K, o, a) => (NEON_HOF.KINDS.includes(o.kind) ? NEON_HOF[f](K, o, a) : own(K, o, a)); }      // city buildings come from their own file
 const NEON_TOWN_PROPS = ''', 1)
 scene = 'const NEON_COAST = ' + _neon('neon/coast.js', ['buildCoastGeo']) + ';\n' + scene      # the Baltic coast and its ships
+scene = 'const NEON_WARSHIPS = ' + _neon('neon/warships.js', ['WARSHIP_LIMITS', 'buildWarshipGeo']) + ';\n' + scene      # Soviet and Polish warships
 scene = 'const NEON_FIELD = ' + _neon('neon/field.js', ['buildFieldGeo']) + ';\n' + scene
 scene = 'const NEON_BORDER = ' + _neon('neon/border.js', ['buildBorderGeo']) + ';\nconst NEON_RAIL = ' + _neon('neon/rail.js', ['buildRailGeo']) + ';\n' + scene
 scene = 'const NEON_WINTER = ' + _neon('neon/winter.js', ['SNOW_GLSL', 'WHITEWASH_GLSL', 'buildWinterTreeGeo', 'buildWinterGeo']) + ';\nconst NEON_NORWAY = ' + _neon('neon/norway.js', ['buildNorwayGeo']) + ';\n' + scene      # the snow and Arctic Norway
