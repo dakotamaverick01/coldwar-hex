@@ -326,12 +326,13 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - Left out: both railway viaducts and the Neuhof mill (outside the board), the gasworks tower (spot not known), the Freiheitshalle (rebuilt 2009 to 2012, its 1985 look is not known). The engine shed's 1985 shape is a guess. Houses are today's footprints.
 - Known weak: a platoon ordered straight across the main station drives through the building. Balance is only roughly set; the owner wants the balance pass after the visuals pass.
 
-## Field camps and civilians (23 Dec, on the branch, not live yet)
+## Field camps, civilians and obstacles (23 Dec, live)
 - tools/world_camps.js places Neon's pieces from neon/field.js once per map: a camp for each side, an engineer park for each side near the map edge (bridge layer, engineer tank, pontoon trucks, mine layer; drawn as large as the platoons' vehicles), and two columns of civilian vehicles on the verge of a main road, all pointing south. The places come from the ground alone, so a camp gives away nothing about platoons. Hof has no room for the Soviet engineer park.
 - Scenery only: the owner chose looks first. Bridging, mines and roadblocks as rules come with the balance pass.
 - Up to five meshes per map. Solid pieces are in STREET_SOLIDS. `CAMPS` lists the places.
 - roadDistAt only knows about one unit beside a road; use roadIn in this file for wider gaps.
-- Not used yet: laid bridges, pontoon bridges, mines, craters, barriers (Neon Redo 4 comes first).
+- Obstacles, same file: three roadblocks beside main roads (steel posts, or felled trees next to woods; the lane stays open), three marked minefields with wire, two dug-in positions per map. Vehicles drive around them; no road or hex rule changes. About 1% more triangles. Kornberg has room for one roadblock only.
+- Not used yet: laid bridges, pontoon bridges, road craters (they need the engineer rules, they would close a road), the large camouflage net (looks like a folded sheet up close), the warming barrel (neon/winter.js).
 
 ## Living battlefield (23 Dec)
 - Picked by the owner from a mock-up ("All four, exactly as pictured"). Code and shaders: tools/visual/living.js; tools/visual/living.py patches them in after aaa.py. Markings are listed in tools/vehicles/marks.js, drawn into one 1024 x 1024 picture at start.
