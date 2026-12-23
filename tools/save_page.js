@@ -4,7 +4,7 @@
    Rules state: tools/save_battle.js. This file adds what only the picture knows: wrecks, craters, broken fences, the camera.
    A refresh in the middle of a drive, a fight or the Soviet turn goes back to the last save. There is no Undo right after Resume.
    ============================================================ */
-const SAVE_KEY = { single: 'af-battle', camp: 'af-battle-camp' }, LAST_M = 'af-battle-m';      // LAST_M: mission of the newest save, so its map loads with the page (build_bridge_page_world.js, visual/boot.js)
+const SAVE_KEY = { single: 'af-battle', get camp() { return campCh() === 'hof' ? 'af-battle-camp' : 'af-battle-' + campCh(); } }, LAST_M = 'af-battle-m';      // LAST_M: mission of the newest save, so its map loads with the page (build_bridge_page_world.js, visual/boot.js)
 const saving = !AUTO || params.has('save'); let saveWarned = false;
 const r2 = (x) => Math.round(x * 100) / 100;
 function saveBattle() {

@@ -1416,6 +1416,7 @@ const OOB = (() => {
     ITV: three(['E Company'], RIFLE),
     M2: three(['A Company', 'B Company', 'C Company'], '1st Battalion, 15th Infantry, 3rd Infantry Division'),
     LEO: (i) => [`${i % 3 + 1}. Zug, ${2 + Math.floor(i / 3)}. Kompanie`, 'West German Panzerbataillon 104, Pfreimd'],
+    DDR: (i) => [`${th(i + 1)} Plt, Wendt`, 'Colonel Wendt’s East German regiment'],
     DRAG: (i) => [`Dragons, ${['A', 'B', 'C', 'D'][i % 4]} Company`, RIFLE],
     M163: (i) => [`${th(i + 1)} Vulcan Section`, '2nd Armored Cavalry Regiment'],
     AH1: (i) => [`${th(i + 1)} Cobra Section`, '4th Squadron, 2nd Armored Cavalry'],
@@ -1458,7 +1459,7 @@ const OOB = (() => {
   };
   const ARC = { BRDM: co(1, D131), T55N: co(1, D131), MTLB: co(1, D131), BMPK: () => ['Regiment HQ', D131], S2S1: sec('Howitzer Plt', D131), ZSU: sec('Shilka Section', D131), T72: co(1, '338th Guards Tank Regiment, ' + D54), BMP: co(1, '221st Guards Motor Rifle Regiment, ' + D54), MI24: sec('Hind Section', '88th Helicopter Squadron, Apatity') };
   let home = '';
-  function name(type, side, i) { const own = home === 'DK' ? (side === 'US' ? DK : SEA)[type] : home === 'NO' ? (side === 'US' ? NO : ARC)[type] : null, f = own || (side === 'US' ? US : SU)[type]; return f ? f(i) : [type, '']; }
+  function name(type, side, i, nation) { const at = nation || home, own = at === 'DK' ? (side === 'US' ? DK : SEA)[type] : at === 'NO' ? (side === 'US' ? NO : ARC)[type] : null, f = own || (side === 'US' ? US : SU)[type]; return f ? f(i) : [type, '']; }
   function nameAll(units, nation) { home = nation; const n = {}; for (const u of units) { const k = u.side + u.type, i = n[k] = (n[k] ?? -1) + 1; [u.call, u.unit] = name(u.type, u.side, i); } }
   /* platoons that arrive during a battle carry on the numbering */
   function nameLate(all, late) { for (const u of late) { const i = all.filter((q) => q.side === u.side && q.type === u.type && q !== u && !late.includes(q)).length + late.filter((q) => q.type === u.type).indexOf(u); [u.call, u.unit] = name(u.type, u.side, i); } }
@@ -1475,7 +1476,7 @@ const OOB = (() => {
    Steel obstacles hold a ship in front of the beach for one turn. When a ship sinks, everyone aboard is lost with it.
    ferry = { obj, dock, land, load, cost, first, every }: first = the Soviet turn the first one unloads, every = turns between ferries (2); a car ferry (type FERRY) that needs the harbor. While the Soviets hold obj and the quay stands, one comes
      into sight, unloads at the quay a turn later and sails; the next one follows. If they lose the harbor it turns back. The player may blow up the
-     quay while a platoon of theirs stands in the harbor: no ferry any more, but obj is worth cost points less.
+     quay (cut: true = it is gone from the start) while a platoon of theirs stands in the harbor: no ferry any more, but obj is worth cost points less.
    ashore = [row, col]: the Soviets already hold a beachhead there; platoons with wave 1 start around it, on land.
    wrecks = [columns]: burnt-out landing ships from the day before, scenery only.
    Whoever has just come ashore (from a ship, or swimming) is wet: until its own next turn it cannot shoot and no ground covers it.
@@ -1494,6 +1495,7 @@ function makeLanding(X) {
     const B = M.landing.beaches.map((b) => ({ ...b })), pick = B.filter((b) => !b.minor), main = pick[Math.floor(rnd() * pick.length)], side = pick.filter((b) => b !== main).sort((p, q) => dist({ r: q.at[0], c: q.at[1] }, { r: main.at[0], c: main.at[1] }) - dist({ r: p.at[0], c: p.at[1] }, { r: main.at[0], c: main.at[1] }))[0];
     G.landing = { beaches: B, main: main.name, side: side.name };
     if (M.landing.ferry) G.landing.ferry = { ...M.landing.ferry, cut: false, next: (M.landing.ferry.first || 1) - 1 };
+    if (M.landing.ferry && M.landing.ferry.cut) { G.landing.ferry.cut = true; harbor().pts -= G.landing.ferry.cost; }      // the campaign: the quay was blown up in the battle before
     const n = new Map();
     for (const w of M.landing.waves) {
       if (w.skip === diff || (w.only && w.only !== diff)) continue;
@@ -2302,6 +2304,8 @@ function makeRules(HX, TERR, opts = {}) {
     T72:   { side: 'SU', cls: 'tank',  label: 'T-72 tanks', n: 3, short: 'T-72', body: 't72', fast: true, arm: 2.5, at: 5, sa: 3, range: 12, acc: 0.72, fall: 0.47, sight: 10, ammo: 6, value: 11,
              good: 'Strong gun.', weak: 'Inaccurate at long range.' },
     T55:   { side: 'SU', cls: 'tank',  label: 'East German T-55s', n: 4, short: 'T-55', body: 't55', fast: false, arm: 1.5, at: 3.5, sa: 3, range: 10, acc: 0.64, fall: 0.5, sight: 9, ammo: 6, value: 7,
+             good: 'Four tanks to a platoon.', weak: 'Thin armor, weak gun, poor sights.' },
+    DDR:   { side: 'US', cls: 'tank',  label: 'Wendt’s T-55s', n: 4, short: 'T-55', body: 't55', cost: 7, fast: false, arm: 1.5, at: 3.5, sa: 3, range: 10, acc: 0.64, fall: 0.5, sight: 9, ammo: 6, value: 7,
              good: 'Four tanks to a platoon.', weak: 'Thin armor, weak gun, poor sights.' },
     T55N:  { side: 'SU', cls: 'tank',  label: 'T-55 tanks', n: 3, short: 'T-55', body: 't55', fast: false, arm: 1.5, at: 3.5, sa: 3, range: 10, acc: 0.66, fall: 0.5, sight: 9, ammo: 6, value: 8,
              good: 'The naval infantry’s own tanks.', weak: 'Thin armor, weak gun, poor sights.' },
@@ -3441,36 +3445,54 @@ function unpackBattle(R, data) {
 /* ============================================================
    CAMPAIGN RULES (no screens here, so tools/sim_campaign.mjs can play whole campaigns): eight battles in a week, the same 17 platoons.
    A win leads to one battle, a loss to another. Ids are kept in saved campaigns: never rename or reuse one.
+   Two chapters: Hof (battles a to m) and the Baltic coast (ba to bd). Each has its own force, map and saved campaign (CHAPTERS); C.ch says which one, a save without it is Hof.
+   What the Baltic chapter carries over is in C.sea: { sunk: [numbers of the landing ships sunk], boats: missile boats left } from battle ba, quay: true when no ferry can use the harbor any more.
    A platoon p = { ty, name, unit, who, n: vehicles, xp, kills, lost, medals, log }. The owner approved the mock-up on 21 Dec.
    ============================================================ */
 const CAMPAIGN = (() => {
   const BATTLES = {                           // x, y: percent of assets/campaign/map.jpg (tools/campaign_map.py prints them)
-    a: { place: 'Rudolphstein', foe: 0.9, m: 7, n: 1, x: 32.1, y: 13, when: 'Saturday, 07:40', bg: 'a', b: 'Soviet tanks are lined up on the Berlin autobahn. Hold the bridge and the villages for 12 turns.', win: 'b', lose: 'h' },
-    b: { place: 'the airfield at Pirk', m: 8, n: 2, x: 49.2, y: 51, when: 'Saturday, 17:15', bg: 'b', b: 'Their tanks went around you, west of Hof. Ambush the supply convoy that follows them.', win: 'i', lose: 'c' },
+    a: { place: 'Rudolphstein', foe: 0.9, m: 7, n: 1, x: 32.1, y: 13, when: 'Saturday, 07:40', bg: 'a', b: 'The 48 hours are up, and the last refugees are still on the road behind you. Hold the bridge and the villages for 12 turns.', win: 'b', lose: 'h' },
+    b: { place: 'the airfield at Pirk', m: 8, n: 2, x: 49.2, y: 51, when: 'Saturday, 17:15', bg: 'b', b: 'The bridge held, so their tanks went around you, west of Hof. Ambush the supply convoy that follows them.', win: 'i', lose: 'c' },
     h: { place: 'Rudolphstein', m: 17, n: 2, x: 34.5, y: 23, when: 'Saturday, 17:15', bg: 'h', b: 'The bridge is lost and you are cut off north of the river. Get half your units back over the Saale.', win: 'i', lose: 'c' },
-    i: { place: 'the Saale crossing', foe: 1.1, m: 2, n: 3, x: 53, y: 37, when: 'Sunday, 06:40', bg: 'i', b: 'A Soviet advance guard took the bridge and the village north of Hof in the night. Take them back.', win: 'd', lose: 'd' },
-    c: { place: 'the airfield at Pirk', m: 9, n: 3, x: 41, y: 55, when: 'Sunday, 16:30', bg: 'c', b: 'A tank column is past Hof. Ambush it at the airfield.', win: 'd', lose: 'd' },
-    d: { place: 'the Saale crossing', m: 1, n: 4, x: 63.1, y: 41.3, when: 'Monday, 08:30', bg: 'd', b: 'The main attack. Hold the bridge, the village and the hill road north of Hof.', win: 'e', lose: 'f' },
-    e: { place: 'Oberkotzau', m: 10, n: 5, x: 66.2, y: 58.4, when: 'Monday, 11:00', bg: 'e', b: 'The crossing held, so new T-80s are going around Hof. Stop them at Oberkotzau.', win: 'j', lose: 'k' },
-    f: { place: 'Oberkotzau', m: 11, n: 5, x: 66.2, y: 58.4, when: 'Tuesday, 06:40', bg: 'f', b: 'They got past Hof in the night and hold Oberkotzau. Drive them out.', win: 'j', lose: 'k' },
-    j: { place: 'the Kornberg', foe: 1.1, m: 13, n: 6, x: 87.2, y: 83.5, when: 'Wednesday, 06:40', bg: 'j', b: 'Now they are trying the hills in the south-east. Hold the listening post and the ski lift for 8 turns in the fog.', win: 'l', lose: 'm' },
-    k: { place: 'the Kornberg', foe: 1.1, m: 14, n: 6, x: 87.2, y: 83.5, when: 'Wednesday, 16:30', bg: 'k', b: 'While you fought for Oberkotzau they took the listening post. Take it back.', win: 'l', lose: 'm' },
-    l: { place: 'Münchberg', foe: 1.15, m: 15, n: 7, x: 33.6, y: 78.5, when: 'Thursday, 11:00', bg: 'l', b: 'A fresh regiment is coming down the autobahn. Hold Münchberg for 16 turns.', win: 'g', lose: 'g' },
-    m: { place: 'Münchberg', foe: 1.05, m: 16, n: 7, x: 33.6, y: 78.5, when: 'Thursday, 08:30', bg: 'm', b: 'They have reached Münchberg on the autobahn. Attack from the south and take it back.', win: 'g', lose: 'g' },
-    g: { place: 'Mödlareuth', foe: 1.1, m: 12, n: 8, x: 55.1, y: 11.6, when: 'Friday, 07:10', bg: 'g', b: 'The last battle. Go north through the border wall and take Mödlareuth.' },
-  }, LAST = 8;
-  const FORCE = [['M1', 3], ['M60', 3], ['M3', 2], ['ITV', 2], ['INF', 3], ['DRAG', 1], ['M106', 1], ['M163', 1], ['AH1', 1]], TRUCKS = 2;
+    i: { place: 'the Saale crossing', foe: 1.1, m: 2, n: 3, x: 53, y: 37, when: 'Sunday, 06:40', bg: 'i', b: 'They took the crossing north of Hof in the night, and the hospital is still being emptied. Take the bridge and the village back.', win: 'd', lose: 'd' },
+    c: { place: 'the airfield at Pirk', m: 9, n: 3, x: 41, y: 55, when: 'Sunday, 16:30', bg: 'c', b: 'A tank column is past Hof and heading for the refugee camps. Ambush it at the airfield.', win: 'd', lose: 'd' },
+    d: { place: 'the Saale crossing', m: 1, n: 4, x: 63.1, y: 41.3, when: 'Monday, 08:30', bg: 'd', b: 'Wendt offered to give himself up. Moscow sent its main attack instead. Hold the bridge, the village and the hill road.', win: 'e', lose: 'f' },
+    e: { place: 'Oberkotzau', m: 10, n: 5, x: 66.2, y: 58.4, when: 'Monday, 11:00', bg: 'e', b: 'The crossing held. The last trains out of Hof run through Oberkotzau, and new T-80s are coming for the line. Keep it open.', win: 'j', lose: 'k' },
+    f: { place: 'Oberkotzau', m: 11, n: 5, x: 66.2, y: 58.4, when: 'Tuesday, 06:40', bg: 'f', b: 'They got past Hof in the night and cut the railway. Two trains are stuck in the city. Drive them out of Oberkotzau.', win: 'j', lose: 'k' },
+    j: { place: 'the Kornberg', foe: 1.1, m: 13, n: 6, x: 87.2, y: 83.5, when: 'Wednesday, 06:40', bg: 'j', b: 'The listening post on the Kornberg has picked up something big. Hold it and the ski lift for 8 turns, until the message is out.', win: 'l', lose: 'm' },
+    k: { place: 'the Kornberg', foe: 1.1, m: 14, n: 6, x: 87.2, y: 83.5, when: 'Wednesday, 16:30', bg: 'k', b: 'They have the listening post, and the tapes are still inside. Take the tower back.', win: 'l', lose: 'm' },
+    l: { place: 'Münchberg', foe: 1.15, m: 15, n: 7, x: 33.6, y: 78.5, when: 'Thursday, 11:00', bg: 'l', b: 'A fresh regiment is coming down the autobahn. Behind you there is nothing but road. Hold Münchberg for 16 turns.', win: 'g', lose: 'g' },
+    m: { place: 'Münchberg', foe: 1.05, m: 16, n: 7, x: 33.6, y: 78.5, when: 'Thursday, 08:30', bg: 'm', b: 'They have reached Münchberg, and the camps have to move again. Attack from the south and take the town back.', win: 'g', lose: 'g' },
+    g: { place: 'Mödlareuth', foe: 1.1, m: 12, n: 8, x: 55.1, y: 11.6, when: 'Friday, 07:10', bg: 'g', b: 'People are trapped behind the wall at Mödlareuth, and Wendt knows the way in. Go through the wall and take the village.' },
+    /* the Baltic coast: always all four battles, but what you did decides how strong the next one is */
+    ba: { ch: 'baltic', place: 'Faxe Bay', m: 23, n: 1, x: 66.9, y: 51.8, when: 'Saturday, 05:10', bg: 'ba', b: 'Nine landing ships are on their way to Faxe. Your six missile boats wait under the cliffs. Every ship you sink stays away from the beach tomorrow.', win: 'bb', lose: 'bb' },
+    bb: { ch: 'baltic', place: 'the beach at Faxe', foe: 1.3, m: 20, n: 2, x: 44.2, y: 65.7, when: 'Sunday, 06:50', bg: 'bb', b: 'The rest of the fleet lands at dawn. Hold the harbor, the beach houses and the station for 12 turns.', win: 'bc', lose: 'bc' },
+    bc: { ch: 'baltic', place: 'the harbor at Faxe', foe: 1.25, m: 21, n: 3, x: 27.3, y: 76.2, when: 'Sunday, 15:40', bg: 'bc', b: 'They have a foothold in the west and want the harbor for their ferries. Hold the harbor, the station and the town for 12 turns.', win: 'bd', lose: 'bd' },
+    bd: { ch: 'baltic', place: 'Faxe', foe: 1.2, m: 22, n: 4, x: 20.4, y: 59.4, when: 'Monday, 09:10', bg: 'bd', b: 'They took the harbor and the town in the night. Your brigade is here. Drive them back into the sea before the next fleet arrives.' },
+  };
+  const CHAPTERS = {                          // first battle, number of battles, id of the closing scene (tools/story.js), the platoons, truck sections per battle (0 = as many as the mission has), leaders
+    hof: { no: 1, name: 'Hof', title: 'Autumn Forge campaign', first: 'a', last: 8, end: 'end', force: [['M1', 3], ['M60', 3], ['M3', 2], ['ITV', 2], ['INF', 3], ['DRAG', 1], ['M106', 1], ['M163', 1], ['AH1', 1]], trucks: 2 },
+    baltic: { no: 2, name: 'Baltic coast', title: 'The Baltic coast', first: 'ba', last: 4, end: 'bend', nation: 'DK', force: [['CENT', 3], ['M41', 1], ['TOW', 2], ['INF', 5], ['M106', 2]], trucks: 0,
+      more: { bc: [['CENT', 1], ['INF', 1]], bd: [['CENT', 3], ['M41', 1]] },      // fresh platoons that join before a battle
+      leaders: ['Madsen', 'Kjær', 'Lund', 'Østergaard', 'Bech', 'Winther', 'Krogh', 'Skov', 'Mikkelsen', 'Juhl', 'Friis', 'Toft', 'Bruun', 'Dahl', 'Nygaard', 'Holst', 'Riis', 'Kofoed', 'Lauridsen', 'Vestergaard', 'Berg', 'Thygesen', 'Buch', 'Damgaard'] },
+  };
+  const chapter = (C) => CHAPTERS[C.ch] || CHAPTERS.hof;
   const NAMES = typeof NEON_CAMP_TEXT !== 'undefined' ? NEON_CAMP_TEXT.LEADERS.map((l) => (l.rank === 'SFC' ? 'Sgt. ' : 'Lt. ') + l.last) : null;
+  const DK_LEADERS = CHAPTERS.baltic.leaders.map((n, i) => (i % 3 === 2 ? 'Sgt. ' : 'Lt. ') + n), leadersOf = (C) => (C.ch === 'baltic' ? DK_LEADERS : LEADERS);
   const LEADERS = NAMES || ['Reyes', 'Lindqvist', 'Okafor', 'Brandt', 'Hollis', 'Pruitt', 'Tanaka', 'Delgado', 'Whitcomb', 'Marsh', 'Kowalski', 'Boone', 'Ferrante', 'Yates', 'Sorensen', 'Gaines', 'McCray', 'Aldridge', 'Castellano', 'Hobbs', 'Varga', 'Strand', 'Pickett', 'Romero', 'Eklund', 'Dunn', 'Abbott', 'Ruiz', 'Fairchild', 'Lonergan'];
   const RANK = ['Green', 'Seasoned', 'Veteran', 'Elite'], NEED = [0, 5, 14, 28];      // experience: 1 for a battle, 1 for each vehicle knocked out
   const EFFECT = ['No bonus.', '+4% to hit.', '+8% to hit. Harder to shake.', '+12% to hit. Hard to shake, recovers faster.'];
   const SUPPLY = { start: 30, win: 45, lose: 45 }, FOE = { floor: 0.45, edge: 1.0, top: 1.3 };      // foe in BATTLES: later battles are harder, because by then your platoons are veterans
   const level = (xp) => (xp >= NEED[3] ? 3 : xp >= NEED[2] ? 2 : xp >= NEED[1] ? 1 : 0);
   const TY = makeRules(HX, new Map()).TYPES, full = (p) => TY[p.ty].n, unitCost = (p) => Math.max(1, Math.round(TY[p.ty].cost / TY[p.ty].n));
-  function fresh(diff = 'normal') {
-    let k = 0; const p = FORCE.flatMap(([ty, n]) => Array.from({ length: n }, (_, i) => { const [name, unit] = OOB.name(ty, 'US', i); return { ty, name, unit, who: LEADERS[k++ % LEADERS.length], n: TY[ty].n, xp: 0, kills: 0, lost: 0, medals: [], log: [], r: null }; }));
-    return { v: 1, diff, at: 'a', done: [], pts: SUPPLY.start, p, next: k, last: null };
+  function recruit(C, list) {                 // new platoons at full strength, numbered on from the ones already there
+    for (const [ty, n] of list) for (let j = 0; j < n; j++) { const [name, unit] = OOB.name(ty, 'US', C.p.filter((p) => p.ty === ty).length, chapter(C).nation || 'US'), L = leadersOf(C); C.p.push({ ty, name, unit, who: L[C.next++ % L.length], n: TY[ty].n, xp: 0, kills: 0, lost: 0, medals: [], log: [], r: null }); }
   }
+  function fresh(diff = 'normal', ch = 'hof') {
+    const C = { v: 1, diff, at: CHAPTERS[ch].first, done: [], pts: SUPPLY.start, p: [], next: 0, last: null }; if (ch !== 'hof') { C.ch = ch; C.sea = { sunk: [], boats: 6, quay: false }; }
+    recruit(C, CHAPTERS[ch].force); return C;
+  }
+  const atSea = (C) => !!C.at && base(C).type === 'naval';
   const base = (C) => MISSIONS.find((m) => m.id === BATTLES[C.at].m);
   /* The small map has room for 12 platoons and two truck sections: the player picks who goes (C.pick), the rest sit it out. */
   const room = (C) => (base(C).size === 'Small' ? 12 : 99);
@@ -3482,15 +3504,33 @@ const CAMPAIGN = (() => {
   }
   /* The missions are balanced for a full force. The Soviets are cut to match what you have left (experience not counted), so losses hurt but one bad battle does not end the campaign. */
   const worth = (list) => list.reduce((s, t) => s + (TY[t] ? TY[t].cost : 14), 0);
-  const strength = (C) => { const M = base(C); return (picked(C).reduce((s, i) => s + TY[C.p[i].ty].cost * C.p[i].n / full(C.p[i]), 0) + worth(M.us.map((x) => x[0]).filter((t) => t === 'M35' || t === 'A10'))) / worth(M.us.map((x) => x[0])); };
+  const strength = (C) => { const M = base(C); return (picked(C).reduce((s, i) => s + TY[C.p[i].ty].cost * C.p[i].n / full(C.p[i]), 0) + worth(M.us.map((x) => x[0]).filter((t) => t === 'M35' || t === 'A10' || t === 'BOAT'))) / worth(M.us.map((x) => x[0])); };
   const fit = (C) => C.p.reduce((s, p) => s + p.n, 0) / C.p.reduce((s, p) => s + full(p), 0);      // share of your vehicles still running
   function missionOf(C) {
-    const M = base(C), keep = Math.max(FOE.floor, Math.min(FOE.top, strength(C) * FOE.edge * (BATTLES[C.at].foe || 1))), su = []; let acc = 0;
+    if (atSea(C)) return base(C);
+    const M = C.ch === 'baltic' ? coastal(C) : base(C), keep = Math.max(FOE.floor, Math.min(FOE.top, strength(C) * FOE.edge * (BATTLES[C.at].foe || 1))), su = []; let acc = 0;
     for (const x of M.su) { if (TY[x[0]].hq || TY[x[0]].truck) { su.push(x); continue; } const was = Math.floor(acc + 1e-6); acc += keep; for (let i = was; i < Math.floor(acc + 1e-6); i++) su.push(x); }
     return { ...M, su, easyDrop: Math.round((M.easyDrop || 0) * keep) };
   }
+  /* the Faxe missions as the battles before have left them */
+  const strikes = (C) => (C.sea.boats > 3 ? 2 : C.sea.boats > 0 ? 1 : 0);
+  function coastal(C) {
+    const M = base(C), L = { ...M.landing }, lost = C.done.length > 1 && !C.done[C.done.length - 1][1];
+    if (C.at === 'bb') L.waves = FLEET.map((s, i) => ({ ...s, no: i })).filter((s) => s.no > 8 || !C.sea.sunk.includes(s.no)).sort((a, b) => a.turn - b.turn);
+    if (C.at === 'bc' && lost) L.waves = L.waves.concat({ turn: 3, beach: 'West beach', ship: 'LST', load: ['T72', 'BTR'] });      // the beach is theirs: one more ship gets through
+    if (C.at === 'bd' && C.sea.quay) L.ferry = { ...L.ferry, cut: true };
+    const intel = C.at === 'bd' && C.sea.quay ? 'Naval infantry in the houses, T-55s and T-72s behind them.' : M.intel, events = M.events.map((e) => (e.id === 'boat' ? { ...e, say: e.say.replace('Sehested', 'Norby') } : e));      // a boat that was not in the bay
+    return { ...M, intel, events, boats: (C.sea.names || []).slice(0, strikes(C)).concat('Norby'), landing: L, us: M.us.filter((x) => x[0] !== 'BOAT').concat(Array(strikes(C)).fill(['BOAT', ''])) };
+  }
+  /* the nine landing ships of the sea battle, in the order they sail there, and what each of them brings to the beach (missions 23 and 20). Then three hovercraft, which the boats never met */
+  const FLEET = [
+    { turn: 2, beach: 'main', ship: 'LST', load: ['T55N', 'T55N'] }, { turn: 2, beach: 'side', ship: 'LST', load: ['T55N', 'BTR'] }, { turn: 4, beach: 'main', ship: 'LST', load: ['T72', 'BTR'] },
+    { turn: 4, beach: 'side', ship: 'LST', load: ['T55N', 'T55N'] }, { turn: 6, beach: 'main', ship: 'LST', load: ['T72', 'T72'] }, { turn: 6, beach: 'side', ship: 'LST', load: ['T72', 'BMP'] },
+    { turn: 8, beach: 'main', ship: 'LST', load: ['T72', 'BMP'] }, { turn: 8, beach: 'side', ship: 'LST', load: ['T72', 'BMP'] }, { turn: 8, beach: 'main', ship: 'LST', load: ['T72', 'T72'] },
+    { turn: 3, beach: 'main', ship: 'HOV', load: ['BTR', 'BTR'] }, { turn: 5, beach: 'West road', ship: 'HOV', load: ['BTR', 'BTR'], skip: 'easy' }, { turn: 6, beach: 'side', ship: 'HOV', load: ['BTR', 'BTR'] },
+  ];
   /* what goes on the map: every platoon with vehicles left, two truck sections, and the mission's air strikes. HQ is added by setupMission */
-  const force = (C) => picked(C).map((i) => C.p[i].ty).concat(Array(TRUCKS).fill('M35'), missionOf(C).us.map((x) => x[0]).filter((t) => t === 'A10'));
+  const force = (C) => picked(C).map((i) => C.p[i].ty).concat(Array(chapter(C).trucks || base(C).us.filter((x) => x[0] === 'M35').length).fill('M35'), missionOf(C).us.map((x) => x[0]).filter((t) => t === 'A10' || t === 'BOAT'));
   function man(C, G) {                        // hands each unit on the map to its platoon. Call right after setupMission
     const left = picked(C).map((i) => ({ p: C.p[i], i }));
     for (const u of G.units) {
@@ -3498,7 +3538,14 @@ const CAMPAIGN = (() => {
       const { p, i } = left.splice(k, 1)[0]; Object.assign(u, { pid: i, hp: p.n, hp0: p.n, vet: level(p.xp), call: p.name, unit: p.unit, who: p.who });
     }
   }
+  function next(C, win) { C.at = BATTLES[C.at][win ? 'win' : 'lose'] || null; join(C); }
+  function settleSea(C, G, score) {           // after the battle in the bay: the ships that will be missing tomorrow, and the boats that come home
+    const id = C.at, win = score.grade > 0, ships = G.units.filter((u) => u.type === 'LS'), gain = win ? SUPPLY.win : SUPPLY.lose; for (const p of C.p) p.r = null;
+    C.sea.sunk = ships.map((u, i) => (u.alive ? -1 : i)).filter((i) => i >= 0); C.sea.boats = G.units.filter((u) => u.side === 'US' && u.alive).length; C.sea.names = G.units.filter((u) => u.side === 'US' && u.alive).map((u) => u.call);
+    C.pts += gain; C.done.push([id, win, score.gradeName]); C.last = { id, win, grade: score.gradeName, total: score.total, sea: true, sunk: C.sea.sunk.length, left: ships.length - C.sea.sunk.length, boats: C.sea.boats, gain }; next(C, win); return C.last;
+  }
   function settle(C, G, score, cites) {              // after the battle: losses, repairs, experience, one medal, supply, next battle
+    if (atSea(C)) return settleSea(C, G, score);
     const id = C.at, B = BATTLES[id], M = base(C), win = score.grade > 0; let kills = 0, hit = 0, back = 0;
     for (const p of C.p) p.r = null;
     for (const u of G.units) {
@@ -3508,20 +3555,148 @@ const CAMPAIGN = (() => {
       p.log.push([M.title, (k ? `${k} kill${k > 1 ? 's' : ''}` : 'No kills') + (ko ? `, ${ko} lost` : ', no losses') + (b ? `, ${b} repaired` : '')]);
     }
     const best = C.p.filter((p) => p.r && p.n && p.r.k >= 4).sort((x, y) => y.r.k - x.r.k)[0];
-    if (best) { const t = best.r.md = best.r.k >= 14 ? 'Silver Star' : 'Bronze Star', L = cites ? cites[t === 'Silver Star' ? 'silver_star' : 'bronze_star'].filter((x) => M.type === 'hold' || !/defen[sd]|held|holding|halt|blunt/i.test(x)) : ['']; best.medals.push({ t, who: best.who, text: L[(best.r.k + C.done.length) % L.length].replace(/\{leader\}/g, best.who).replace(/\{platoon\}/g, best.name).replace(/\{place\}/g, B.place).replace(/\{kills\}/g, best.r.k) }); best.log[best.log.length - 1][1] += `. ${best.r.md} for ${best.who}`; }
+    if (best) { const dk = C.ch === 'baltic', t = best.r.md = dk ? 'Medal for bravery' : best.r.k >= 14 ? 'Silver Star' : 'Bronze Star', L = cites ? cites[dk ? 'army_commendation' : t === 'Silver Star' ? 'silver_star' : 'bronze_star'].filter((x) => M.type === 'hold' || !/defen[sd]|held|holding|halt|blunt/i.test(x)) : ['']; best.medals.push({ t, who: best.who, text: L[(best.r.k + C.done.length) % L.length].replace(/\{leader\}/g, best.who).replace(/\{platoon\}/g, best.name).replace(/\{place\}/g, B.place).replace(/\{kills\}/g, best.r.k) }); best.log[best.log.length - 1][1] += `. ${best.r.md} for ${best.who}`; }
+    if (id === 'bc' && (win || (G.landing && G.landing.ferry.cut))) C.sea.quay = true;      // held: the quay is blown up when you leave it in the night
     const gain = win ? SUPPLY.win : SUPPLY.lose; C.pts += gain; C.done.push([id, win, score.gradeName]);
-    C.last = { id, win, grade: score.gradeName, total: score.total, kills: score.vehicles ?? kills, hit, back, gain }; C.at = B[win ? 'win' : 'lose'] || null;
+    C.last = { id, win, grade: score.gradeName, total: score.total, kills: score.vehicles ?? kills, hit, back, gain }; next(C, win);
     return C.last;
+  }
+  /* Colonel Wendt's East German T-55s join after the main attack (battle d), once. The story says so: tools/story.js */
+  function join(C) {
+    const more = chapter(C).more; if (more) { if (more[C.at]) recruit(C, more[C.at]); return; }
+    if (!C.at || !C.done.some((d) => d[0] === 'd') || C.p.some((p) => p.ty === 'DDR')) return; const [name, unit] = OOB.name('DDR', 'US', 0);
+    C.p.push({ ty: 'DDR', name, unit, who: 'Capt. Albrecht', n: TY.DDR.n, xp: NEED[1], kills: 0, lost: 0, medals: [], log: [], r: null });
   }
   const fixCost = (p) => (p.n ? unitCost(p) : TY[p.ty].cost);
   function fix(C, i) {                        // one new vehicle with a new crew thins out the experience; a destroyed platoon starts again as green
     const p = C.p[i], c = fixCost(p); if (p.n >= full(p) || C.pts < c) return false; C.pts -= c;
     if (p.n) { p.xp = Math.round(p.xp * p.n / (p.n + 1)); p.n++; }
-    else { p.n = full(p); p.xp = 0; p.medals = []; p.who = LEADERS[C.next++ % LEADERS.length]; p.log.push(['Repair yard', `Rebuilt with new crews under ${p.who}`]); }
+    else { p.n = full(p); p.xp = 0; p.medals = []; p.who = p.ty === 'DDR' ? 'Lt. Brandt' : leadersOf(C)[C.next++ % leadersOf(C).length]; p.log.push(['Repair yard', `Rebuilt with new crews under ${p.who}`]); }
     return true;
   }
-  return { BATTLES, LAST, room, picked, RANK, NEED, EFFECT, SUPPLY, TY, level, full, fresh, missionOf, strength, fit, force, man, settle, fix, fixCost };
+  return { BATTLES, CHAPTERS, FLEET, chapter, atSea, strikes, room, picked, RANK, NEED, EFFECT, SUPPLY, TY, level, full, fresh, missionOf, strength, fit, force, man, settle, fix, fixCost };
 })();
+
+/* ============================================================
+   THE STORY AT HOF: a short scene before each campaign battle and one at the end (the owner, 23 Dec 2026: "Build it as shown").
+   Key = battle id in BATTLES (tools/campaign_rules.js), "end" after the last one. Most battles are reached only after a win or only
+   after a loss, so their lines can say what happened. Where both roads meet (g, end) `win` / `lose` hold the lines for each.
+   One line: [picture in neon/portraits, words, how it is spoken]. At most 110 characters. All people are invented.
+   Recordings: assets/snd/story/<id>_<part><number>.mp3, made by tools/voice/make_story.py from this file.
+   A scene shows once (C.seen in the saved campaign); the briefing has a button to play it again.
+   ============================================================ */
+const STORY = {
+  a: { lines: [['wendt_firm', 'I was ordered to fire on Plauen, Captain. My daughter was standing in that crowd.'],
+      ['whitlow_calm', 'You brought nine thousand people to my bridge, Colonel. Nobody asked me either.'],
+      ['whitlow_hard', 'It is 07:40. Moscow has stopped talking. Load up.']] },
+  b: { lines: [['sorokin_sure', 'American commander at the bridge. My name is Sorokin. You fought well this morning.'],
+      ['sorokin_sure', 'But you are guarding a door, Captain. I have already walked around the house.'],
+      ['whitlow_calm', 'He is on our frequency. Find out how. And get me somebody at the airfield.']] },
+  h: { lines: [['sorokin_sure', 'American commander at the bridge. My name is Sorokin. You held longer than I expected.'],
+      ['sorokin_sure', 'Some of your men are on my side of the river. Give me Colonel Wendt, and they go home.'],
+      ['whitlow_hard', 'Nobody gets traded. Tell our people up north we are coming out, all of us.']] },
+  i: { lines: [['katrin_work', 'We have sixty beds left to move, and the road north of Hof is full of Soviet tanks.'],
+      ['whitlow_tired', 'How long do you need?'],
+      ['katrin_work', 'Longer than you have. Please go anyway.']] },
+  c: { lines: [['wendt_firm', 'He will use the airfield. It is flat, it is fast, and it is what I would do.'],
+      ['whitlow_tired', 'What is behind it?'],
+      ['wendt_firm', 'The camps, Captain. Everyone who crossed your bridge.']] },
+  d: { lines: [['wendt_grief', 'I offered them my life for a ceasefire. They did not even answer.'],
+      ['sorokin_doubt', 'I passed your colonel’s offer on to Moscow, Captain. I was told to attack.'],
+      ['whitlow_hard', 'Then this was never about him.']] },
+  e: { lines: [['katrin_work', 'The last three trains leave at noon. I am on the third.'],
+      ['whitlow_calm', 'Then the line stays open until the third one is through.'],
+      ['wendt_firm', 'My tanks are old, Captain, but they are here. Tell us where to stand.']] },
+  f: { lines: [['katrin_afraid', 'The train has stopped. There are soldiers on the platform, and they are not yours.'],
+      ['whitlow_hard', 'Stay with your patients. We are coming up the line.'],
+      ['wendt_firm', 'My daughter is on that train. My tanks go in with yours.']] },
+  j: { lines: [['whitlow_tired', 'The tower has six hours of Soviet radio on tape. None of it is about Hof.'],
+      ['wendt_firm', 'Ships. Airfields. These orders were written in the spring. Long before Plauen.'],
+      ['whitlow_hard', 'They only needed an excuse. Hold that hill until the whole world has heard it.']] },
+  k: { lines: [['whitlow_tired', 'The crew got out. The tapes did not. Six hours of Soviet radio, and none of it is about Hof.'],
+      ['wendt_firm', 'Ships and airfields, they said. Then this was planned long before Plauen.'],
+      ['whitlow_hard', 'I want those tapes. Go up and get them.']] },
+  l: { lines: [['sorokin_doubt', 'You have heard the tapes, Captain. So have I, now. I was told a different story.'],
+      ['whitlow_calm', 'Then turn around, General.'],
+      ['sorokin_doubt', 'You know that I cannot. I am sorry about tomorrow.']] },
+  m: { lines: [['katrin_afraid', 'We are moving the camp again. The third time this week. Some of them will not survive a fourth.'],
+      ['sorokin_doubt', 'You have heard the tapes, Captain. So have I, now. I was told a different story.'],
+      ['whitlow_hard', 'He can tell it to somebody else. We go in at 08:30.']] },
+  g: { win: [['whitlow_calm', 'They are pulling back. First time all week I have seen the backs of their tanks.']],
+    lose: [['whitlow_tired', 'We are out of road and nearly out of tanks. They think we are finished.']],
+    lines: [['wendt_firm', 'There are four hundred people in the cellars at Mödlareuth. I know where the wall is weak.'],
+      ['whitlow_hard', 'For forty years nobody drove a tank through that wall. Friday is a good day to start.']] },
+  end: {
+    win: [['katrin_work', 'They are walking through the gap you made. Some of them are carrying their front doors.'],
+      ['wendt_grief', 'Plauen is twenty kilometers further. I left people there.'],
+      ['whitlow_tired', 'We have orders to stop here, Colonel. There are landings on the coast. It is not over.']],
+    lose: [['wendt_grief', 'I can see the roofs of Mödlareuth from here. I cannot reach it.'],
+      ['sorokin_doubt', 'Bury your dead, Captain. I will do the same. Nobody will shoot before morning.'],
+      ['whitlow_tired', 'There are landings on the coast now. This is only the beginning.']] },
+};
+const STORY_WHO = { sorokin: ['Sorokin', 'Soviet general, on your radio'], whitlow: ['Whitlow', 'Captain, US cavalry'], wendt: ['Wendt', 'Colonel, East German army'], katrin: ['Katrin Wendt', 'Nurse, Hof hospital'] };
+const storyLines = (id, won) => { const s = STORY[id], part = (k) => (s[k] || []).map((l, i) => ({ pic: l[0], text: l[1], snd: `${id}_${k}${i + 1}` })); return s ? part(won ? 'win' : 'lose').concat(part('lines')) : []; };
+const storyCss = document.createElement('style');
+storyCss.textContent = `
+#gStory { position:fixed; inset:0; z-index:80; background:#171c12; color:#f4eedd; font:17px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; -webkit-tap-highlight-color:transparent; touch-action:manipulation; } #gStory * { box-sizing:border-box; min-width:0; }
+#gStory .in { position:relative; max-width:480px; height:100%; margin:auto; overflow:hidden; } #gStory .pic { position:absolute; inset:0 0 27%; background:50% 0/cover; animation:stIn .35s ease-out; } #gStory .pic:after { content:""; position:absolute; inset:0; background:linear-gradient(transparent 62%,#171c12); }
+@keyframes stIn { from { opacity:.1; transform:scale(1.025); } }
+#gStory button { font:inherit; color:inherit; background:none; border:0; min-height:44px; } #gStory .top { position:absolute; inset:calc(env(safe-area-inset-top,0px) + 6px) 14px auto; display:flex; justify-content:space-between; align-items:center; z-index:2; font-size:15px; font-weight:600; text-shadow:0 1px 6px #171c12; } #gStory .top button { padding:0 6px; font-weight:700; }
+#gStory .say { position:absolute; inset:auto 0 0; width:100%; min-height:37%; text-align:left; padding:0 20px calc(env(safe-area-inset-bottom,0px) + 20px); display:flex; flex-direction:column; } #gStory .n { font:700 32px/1.02 "Barlow Condensed","Arial Narrow",sans-serif; } #gStory .dim { color:#cfcab6; font-size:15px; } #gStory .w { font-size:21px; line-height:1.36; margin:12px 0 10px; }
+#gStory .row { display:flex; align-items:center; } #gStory .ft { margin-top:auto; display:flex; justify-content:space-between; align-items:center; } #gStory .d { display:flex; gap:6px; } #gStory .d i { width:9px; height:9px; border-radius:50%; background:rgba(244,238,221,.32); } #gStory .d .x { background:#f4eedd; }
+#gStory .sig { display:none; gap:3px; align-items:flex-end; height:18px; margin-left:12px; } #gStory .on .sig { display:flex; } #gStory .sig i { width:4px; height:5px; background:#e0b04a; border-radius:1px; animation:stSig .5s ease-in-out infinite alternate; } #gStory .sig i:nth-child(2) { animation-delay:-.2s; } #gStory .sig i:nth-child(3) { animation-delay:-.37s; } #gStory .sig i:nth-child(4) { animation-delay:-.1s; } @keyframes stSig { to { height:18px; } }
+@media (prefers-reduced-motion:reduce) { #gStory * { animation:none !important; } }`;
+document.head.appendChild(storyCss);
+let storySnd = null;                          // one player for all lines: iPhones only let a player that a tap started go on
+function storyScene(id, won, when, then) {    // shows the scene, then calls `then`. Call it from a tap, or the first line stays silent
+  const L = storyLines(id, won); if (!L.length) { then(); return; }
+  const el = mk('div', 'gStory', ''); let n = 0, on = true; try { on = localStorage.getItem('af-snd') !== '0'; } catch (e) {}
+  const snd = storySnd || (storySnd = new Audio()); for (const l of L) new Image().src = `./neon/portraits/${l.pic}.webp`;
+  const end = () => { snd.pause(); snd.onended = snd.onerror = null; el.remove(); then(); };
+  const show = () => {
+    const l = L[n], who = STORY_WHO[l.pic.split('_')[0]];
+    el.innerHTML = `<div class="in"><div class="pic" style="background-image:url(./neon/portraits/${l.pic}.webp)"></div><div class="top"><span>${when}</span><button data-skip>Skip</button></div><button class="say ${on ? 'on' : ''}"><span class="row"><b class="n">${who[0]}</b><span class="sig"><i></i><i></i><i></i><i></i></span></span><span class="dim">${who[1]}</span><span class="w">${l.text}</span><span class="ft"><span class="d">${L.map((_, i) => `<i class="${i === n ? 'x' : ''}"></i>`).join('')}</span><b>${n < L.length - 1 ? 'Next' : id.endsWith('end') ? 'Close' : 'Briefing'} ▸</b></span></button></div>`;
+    const quiet = () => { const s = el.querySelector('.say'); if (s) s.classList.remove('on'); }; snd.pause(); if (!on) return;
+    const at = n; snd.onended = snd.onerror = quiet; snd.src = `./assets/snd/story/${l.snd}.mp3`; snd.play().catch(() => { if (n === at) quiet(); });
+  };
+  el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.skip !== undefined || ++n >= L.length) end(); else show(); });
+  show();
+}
+
+/* ============================================================
+   THE STORY ON THE BALTIC COAST: the scenes of chapter 2, battles ba to bd and the closing scene bend. Same form as tools/story.js, which shows them.
+   Captain Holm, Danish army, grew up in Faxe. How it starts and ends fits the story of Hof: the tapes from the listening post, then Norway.
+   Bornholm first, then Faxe Bay: both stood in the real Polish plans of the 1970s. The people and the war are invented.
+   ============================================================ */
+Object.assign(STORY, {
+  ba: { lines: [['whitlow_calm', 'Captain Holm? Whitlow, at Hof. We have their orders on tape. Your beach is on the first page.'],
+      ['holm_calm', 'They took Bornholm yesterday, so I believe you. My mother in Faxe will ask what time they are coming.'],
+      ['holm_calm', 'Our boats are under the cliffs. Every ship they sink is one I never have to meet.']] },
+  bb: { win: [['holm_calm', 'The navy did its part. I counted the masts this morning. There are fewer than they planned for.']],
+    lose: [['holm_calm', 'Most of them got through. I can count them from my mother’s kitchen. She is making coffee.']],
+    lines: [['holm_calm', 'I learned to swim off this beach. In October nobody goes in. Somebody should have told them.'],
+      ['holm_calm', 'Hold the harbor, the beach houses and the station. The rest of Denmark is behind you.']] },
+  bc: { win: [['holm_calm', 'They have a corner of the west beach, and that is all they have. My compliments to the tank crews.']],
+    lose: [['holm_calm', 'They have the beach. We pushed them out of the harbor again, but only just.']],
+    lines: [['holm_calm', 'Now they want the harbor. There is a ferry full of tanks out there, waiting for somebody to tie it up.'],
+      ['holm_calm', 'My father loaded limestone on that quay for thirty years. I would blow it up myself before they get it.']] },
+  bd: { win: [['holm_calm', 'We held it all day. In the night they came again, and we left. The quay did not survive us.']],
+    lose: [['holm_calm', 'They have the harbor, and my mother’s house too. She left them a note on the kitchen table.']],
+    lines: [['wendt_firm', 'They are waiting for a second fleet, Captain. I know the plan. You have today. Not more.'],
+      ['holm_calm', 'The brigade is here, with tanks older than the boys who drive them. It is ten past nine. We go in.']] },
+  bend: { win: [['holm_calm', 'The harbor is ours again, what is left of it. My mother is back. She has complained about the window.'],
+      ['holm_calm', 'The second fleet turned around when it saw the smoke. Tell your colonel he knew the plan well.']],
+    lose: [['holm_calm', 'Faxe is theirs. The road to Copenhagen is not. We are digging in at the next village.'],
+      ['holm_calm', 'Their big ships are going past us now, out to the open sea. I stopped counting at twenty.']],
+    lines: [['whitlow_tired', 'The tapes have a second page, Captain Holm. It is all about Norway.']] },
+});
+STORY_WHO.holm = ['Holm', 'Captain, Danish army'];
+/* what the radio says on the result screen of the Danish battles */
+const RADIO_DK = {
+  sea_won: ['Boats are coming home. The fleet is smaller than it was.', 'Oil and wreckage all over the bay. Good shooting.'], sea_lost: ['They got through. We could not stop enough of them.', 'The bay is full of ships, and none of them are ours.'],
+  battle_won: ['They are falling back to the water. Count your men and dig in.', 'Still here. Send ammunition, and coffee if there is any.', 'Quiet on the beach now. We are bringing in the wounded.'],
+  battle_lost: ['We are out of the town. Meet at the farm on the Faxe road.', 'Too many of them. Pull back and keep the road open.', 'We have lost the beach road. Everybody back to the church.'],
+};
 
 /* ============================================================
    AUTOSAVE AND RESUME (the owner, 22 Dec: "Autosave + Resume"). The battle is saved when it starts, after each of your moves,
@@ -3529,7 +3704,7 @@ const CAMPAIGN = (() => {
    Rules state: tools/save_battle.js. This file adds what only the picture knows: wrecks, craters, broken fences, the camera.
    A refresh in the middle of a drive, a fight or the Soviet turn goes back to the last save. There is no Undo right after Resume.
    ============================================================ */
-const SAVE_KEY = { single: 'af-battle', camp: 'af-battle-camp' }, LAST_M = 'af-battle-m';      // LAST_M: mission of the newest save, so its map loads with the page (build_bridge_page_world.js, visual/boot.js)
+const SAVE_KEY = { single: 'af-battle', get camp() { return campCh() === 'hof' ? 'af-battle-camp' : 'af-battle-' + campCh(); } }, LAST_M = 'af-battle-m';      // LAST_M: mission of the newest save, so its map loads with the page (build_bridge_page_world.js, visual/boot.js)
 const saving = !AUTO || params.has('save'); let saveWarned = false;
 const r2 = (x) => Math.round(x * 100) / 100;
 function saveBattle() {
@@ -3583,9 +3758,14 @@ function restoreScene(sv) {                   // called by startGame once the un
    battlefield reloads it with ?camp=fight. While a screen is up the 3D view underneath stands still to save battery.
    ============================================================ */
 let campRun = null;                          // the campaign whose battle is on the map now
-const CAMP_KEY = 'af-campaign';
-const campLoad = () => { try { const c = JSON.parse(localStorage.getItem(CAMP_KEY)); return c && c.v === 1 && c.p.length ? c : null; } catch (e) { return null; } };
-const campSave = (C) => { try { localStorage.setItem(CAMP_KEY, JSON.stringify(C)); return true; } catch (e) { return false; } };
+/* two chapters, each with its own saved campaign. The one you looked at last is the one the menu goes on with */
+function campCh() { let k = null; try { k = localStorage.getItem('af-chapter'); } catch (e) {} return CAMPAIGN.CHAPTERS[k] ? k : 'hof'; }
+const campSet = (k) => { try { localStorage.setItem('af-chapter', k); } catch (e) {} };
+const campKey = (ch = 'hof') => (ch === 'hof' ? 'af-campaign' : 'af-campaign-' + ch);
+function campErase() { const was = campCh(); for (const k of Object.keys(CAMPAIGN.CHAPTERS)) { campSet(k); dropSave('camp'); try { localStorage.removeItem(campKey(k)); } catch (e) {} } campSet(was === 'hof' ? was : 'hof'); }
+const campAny = () => Object.keys(CAMPAIGN.CHAPTERS).some((k) => { try { return !!localStorage.getItem(campKey(k)); } catch (e) { return false; } });
+const campLoad = () => { try { const c = JSON.parse(localStorage.getItem(campKey(campCh()))); return c && c.v === 1 && c.p.length ? c : null; } catch (e) { return null; } };
+const campSave = (C) => { try { localStorage.setItem(campKey(C.ch), JSON.stringify(C)); return true; } catch (e) { return false; } };
 const campCss = document.createElement('style');
 campCss.textContent = `
 @font-face { font-family:"Barlow Condensed"; font-weight:700; font-display:swap; src:url(./assets/fonts/BarlowCondensed-Bold.woff2) format("woff2"); }
@@ -3612,11 +3792,29 @@ campCss.textContent = `
 #gCamp .stat { display:flex; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid #d7cca8; } #gCamp .stat b { text-align:right; } #gCamp .log { list-style:none; margin:0; padding:0; } #gCamp .log li { padding:9px 0; border-bottom:1px solid #d7cca8; }
 #gCamp .bar { height:12px; background:#d7cca8; border-radius:3px; overflow:hidden; margin-top:6px; } #gCamp .bar i { display:block; height:100%; background:#2c6e38; }
 #gCamp .medal { display:grid; grid-template-columns:42px minmax(0,1fr); gap:12px; padding:10px 0; border-bottom:1px solid #d7cca8; font-size:15px; } #gCamp .medal svg { width:42px; height:70px; } #gCamp .radio { background:#242c1b; color:#f7f2e4; border-radius:4px; padding:10px 12px; font-size:15px; } #gCamp .radio b { color:#e0b04a; }
-#gCamp .seg { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; } #gCamp .seg button { text-align:center; background:#f7f2e4; border:2px solid #3a462c; border-radius:4px; font-size:15px; } #gCamp .seg button.on { background:#3a462c; color:#f7f2e4; } #gCamp .cr { font-size:11px; line-height:1.35; color:#5f5a42; }`;
+#gCamp .seg { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; } #gCamp .seg button { text-align:center; background:#f7f2e4; border:2px solid #3a462c; border-radius:4px; font-size:15px; } #gCamp .chs { display:flex; gap:8px; margin-bottom:5px; } #gCamp .chs button { min-height:44px; padding:0 11px; border:2px solid #6d7a55; border-radius:4px; color:#f7f2e4; font-size:16px; white-space:nowrap; } #gCamp .chs button.on { background:#f7f2e4; border-color:#f7f2e4; color:#181d14; } #gCamp .cy { background:#ddd3b6; border-radius:4px; padding:9px 12px; font-size:15px; }
+#gCamp .seg button.on { background:#3a462c; color:#f7f2e4; } #gCamp .cr { font-size:11px; line-height:1.35; color:#5f5a42; }`;
 document.head.appendChild(campCss);
+/* what earlier battles of the chapter mean for the next one, for the briefing */
+function campCarry(C) {
+  if (C.ch !== 'baltic' || !C.done.length || !C.at) return []; const s = C.sea, n = CAMPAIGN.strikes(C), out = [], lost = !C.done[C.done.length - 1][1], q = s.sunk.length;
+  if (C.at === 'bb') out.push(q ? `<b>You sank ${q} ship${q > 1 ? 's' : ''} in the bay:</b> ${9 - q} landing ships reach the beach instead of 9.` : '<b>No ship was sunk in the bay:</b> all 9 landing ships reach the beach.');
+  if (C.at === 'bc') out.push(lost ? '<b>You lost the beach:</b> one more landing ship gets ashore.' : '<b>You held the beach:</b> they start with less.');
+  if (C.at === 'bd') out.push(s.quay ? '<b>The quay is gone:</b> no ferry can bring them tanks. The harbor is worth fewer points.' : '<b>They took the quay in one piece:</b> a ferry brings 3 tank platoons every four turns.');
+  out.push(`<b>Missile boats left: ${s.boats}.</b> ${n ? `${n} strike${n > 1 ? 's' : ''} on a ship in sight.` : 'No strikes on ships.'}`);
+  const more = CAMPAIGN.chapter(C).more[C.at]; if (more) out.push(`<b>New:</b> ${more.map(([t, k]) => `${k} platoon${k > 1 ? 's' : ''} of ${CAMPAIGN.TY[t].label}`).join(', ')}.`); return out;
+}
+const BALTIC_TOWNS = [['Faxe', 20.6, 21], ['Faxe Ladeplads', 45, 33.5], ['Rødvig', 59.8, 25.2], ['Stevns', 63, 9.8], ['Præstø', 9.2, 50.5], ['Stege', 57, 81.5], ['Møn', 73, 86.8]];      // tools/campaign_map_baltic.py prints most of them
+const DK_MEDAL = '<svg viewBox="0 0 48 80" aria-hidden="true"><rect x="13" y="2" width="22" height="38" fill="#b3202a"/><rect x="22" y="2" width="4" height="38" fill="#f7f2e4"/><circle cx="24" cy="57" r="15" fill="#c9ced1" stroke="#5d6468" stroke-width="1.6"/><circle cx="24" cy="57" r="11" fill="none" stroke="#7d858a" stroke-width="1"/><path d="M21.5 48.5h5v6h6v5h-6v6h-5v-6h-6v-5h6z" fill="#eef0f1" stroke="#7d858a" stroke-width=".8"/></svg>';
 const MEDAL_ID = { 'Silver Star': 'silver_star', 'Bronze Star': 'bronze_star' };
 function campScreen(view = 'map', arg = null, keep = false) {
-  let C = campLoad(); if (!C) { C = CAMPAIGN.fresh(); campSave(C); }
+  let C = campLoad(); if (!C) { C = CAMPAIGN.fresh('normal', campCh()); campSave(C); }
+  /* the story: a scene before the first look at each briefing, and one after the last battle */
+  const sid = view === 'brief' && C.at ? C.at : view === 'ending' && !C.at && C.last ? CAMPAIGN.chapter(C).end : '', seen = C.seen || (C.seen = []);
+  if (view === 'ending' || (sid && !seen.includes(sid) && !savedBattle('camp'))) {
+    const next = view === 'ending' ? 'map' : 'brief', won = !!(C.last && C.last.win); if (!sid) { campScreen('map'); return; }
+    if (!seen.includes(sid)) seen.push(sid); campSave(C); storyScene(sid, won, sid === CAMPAIGN.chapter(C).end ? CAMPAIGN.BATTLES[C.last.id].when.split(',')[0] : CAMPAIGN.BATTLES[sid].when, () => campScreen(next)); return;
+  }
   const { BATTLES: B, RANK, NEED, EFFECT, TY, level, full, fixCost } = CAMPAIGN, titleOf = (id) => MISSIONS.find((m) => m.id === B[id].m).title;
   S.phase = 'menu'; hud(); const old = document.getElementById('gCamp'), y0 = keep && old ? old.scrollTop : 0; if (old) old.remove();
   const pick = (a, k) => a[Math.abs(k * 7 + C.done.length * 3) % a.length], armed = C.p.filter((p) => p.n), cur = C.at && B[C.at], sv = savedBattle('camp');
@@ -3624,24 +3822,29 @@ function campScreen(view = 'map', arg = null, keep = false) {
   const top = (a, b) => `<header class="top"><div><div class="n">${a}</div><small>${b}</small></div><div class="pts"><div class="n">${C.pts}</div><small>supply points</small></div></header>`;
   const hero = (id, a, b, st = '') => `<div class="hero" style="background-image:url(./assets/campaign/${B[id].bg}.jpg)">${st ? `<span class="st">${st}</span>` : ''}<div><h1>${a}</h1><p>${b}</p></div></div>`;
   const row = (p, right, sub) => `<button class="pl ${p.n ? '' : 'gone'}" data-one="${C.p.indexOf(p)}">${img(p)}<span><b>${p.name}</b><small>${sub}</small>${dots(p)}</span><span class="rk">${right}</span></button>`;
-  const TOWNS = [['Hof', 57.5, 46.5], ['Berg', 46, 27], ['Töpen', 60, 21], ['Naila', 11, 41], ['Hof airfield', 51, 57.5], ['Oberkotzau', 83, 58], ['Rehau', 90, 64], ['Schwarzenbach', 71, 71.5], ['Münchberg', 35, 85], ['Kornberg', 85, 90], ['Mödlareuth', 73, 11.6], ['Rudolphstein', 14, 14.5]];
-  const KIND = { hold: 'Hold', capture: 'Capture', destroy: 'Destroy', breakout: 'Escape' };
+  const chap = CAMPAIGN.chapter(C), chId = C.ch || 'hof', sea = CAMPAIGN.atSea(C), radio = C.ch === 'baltic' ? RADIO_DK : NEON_CAMP_TEXT.RADIO;
+  const tabs = () => `<div class="chs" role="group" aria-label="Chapter">${Object.entries(CAMPAIGN.CHAPTERS).map(([k, c]) => `<button data-ch="${k}" class="${k === chId ? 'on' : ''}" aria-pressed="${k === chId}" aria-label="Chapter ${c.no}, ${c.name}">${c.no}. ${c.name}</button>`).join('')}</div>`;
+  const MAPS = {
+    hof: { img: 'map', alt: 'Map of the border country around Hof', sides: [['East Germany', 4, 5, '#a62820'], ['West Germany', 4, 24, '#1f5f99']], won: 'The wall at Mödlareuth is open.', lost: 'The wall at Mödlareuth still stands.', towns: [['Hof', 57.5, 46.5], ['Berg', 46, 27], ['Töpen', 60, 21], ['Naila', 11, 41], ['Hof airfield', 51, 57.5], ['Oberkotzau', 83, 58], ['Rehau', 90, 64], ['Schwarzenbach', 71, 71.5], ['Münchberg', 35, 85], ['Kornberg', 85, 90], ['Mödlareuth', 73, 11.6], ['Rudolphstein', 14, 14.5]] },
+    baltic: { img: 'map_baltic', alt: 'Map of Faxe Bay, with the town of Faxe Ladeplads enlarged', sides: [['Denmark', 4, 5, '#1f5f99'], ['Faxe Bay', 62, 40, '#f7f2e4;text-shadow:none']], won: 'Faxe is free.', lost: 'Faxe is still theirs.', towns: BALTIC_TOWNS },
+  }, MP = MAPS[chId];
+  const KIND = { hold: 'Hold', capture: 'Capture', destroy: 'Destroy', breakout: 'Escape', naval: 'Sea battle' };
   const V = {
     map() {
       const D = Object.fromEntries(C.done.map((d) => [d[0], d[1]])), may = cur ? [...new Set([cur.win, cur.lose])].filter(Boolean) : [], path = C.done.map((d) => B[d[0]]).concat(cur ? [cur] : []), wins = C.done.filter((d) => d[1]).length;
-      return top('Autumn Forge campaign', cur ? `Battle ${cur.n} of ${CAMPAIGN.LAST} · ${cur.when}` : 'Campaign over') + `<div class="map"><img src="./assets/campaign/map.jpg" alt="Map of the border country around Hof"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${path.length > 1 ? `<polyline points="${path.map((m) => m.x + ',' + m.y).join(' ')}" fill="none" stroke="#1f5f99" stroke-width="4" vector-effect="non-scaling-stroke"/>` : ''}${may.map((i) => `<line x1="${cur.x}" y1="${cur.y}" x2="${B[i].x}" y2="${B[i].y}" stroke="#1f5f99" stroke-width="3" stroke-dasharray="6 6" vector-effect="non-scaling-stroke"/>`).join('')}</svg>
-        <span class="side" style="left:4%;top:5%;color:#a62820">East Germany</span><span class="side" style="left:4%;top:24%;color:#1f5f99">West Germany</span>${TOWNS.map((t) => `<span class="town" style="left:${t[1]}%;top:${t[2]}%">${t[0]}</span>`).join('')}
+      return top(tabs(), cur ? `Battle ${cur.n} of ${chap.last} · ${cur.when}` : 'Chapter over') + `<div class="map"><img src="./assets/campaign/${MP.img}.jpg" alt="${MP.alt}"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${path.length > 1 ? `<polyline points="${path.map((m) => m.x + ',' + m.y).join(' ')}" fill="none" stroke="#1f5f99" stroke-width="4" vector-effect="non-scaling-stroke"/>` : ''}${may.map((i) => `<line x1="${cur.x}" y1="${cur.y}" x2="${B[i].x}" y2="${B[i].y}" stroke="#1f5f99" stroke-width="3" stroke-dasharray="6 6" vector-effect="non-scaling-stroke"/>`).join('')}</svg>
+        ${MP.sides.map((t) => `<span class="side" style="left:${t[1]}%;top:${t[2]}%;color:${t[3]}">${t[0]}</span>`).join('')}${MP.towns.map((t) => `<span class="town" style="left:${t[1]}%;top:${t[2]}%">${t[0]}</span>`).join('')}
         ${Object.entries(B).filter(([i]) => i in D || i === C.at || may.includes(i)).map(([i, m]) => `<button class="pin ${i === C.at ? 'now' : i in D ? (D[i] ? 'win' : 'lose') : 'may'}" ${i === C.at ? 'data-v="brief"' : 'tabindex="-1"'} style="left:${m.x}%;top:${m.y}%" aria-label="${titleOf(i)}"><i>${m.n}</i></button>`).join('')}</div>
-        <div class="pad next grow">${cur ? `<h1>${titleOf(C.at)}</h1><p>${cur.b}</p>${C.done.length || sv ? '' : `<div class="seg" role="group" aria-label="Difficulty">${['easy', 'normal', 'hard'].map((d) => `<button data-diff="${d}" class="${d === C.diff ? 'on' : ''}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}</div>`}`
-          : `<h1>${wins} of ${C.done.length} battles won</h1><p>${C.done[C.done.length - 1][1] ? 'The border is restored.' : 'They kept their bridgehead.'} ${armed.length} of ${C.p.length} platoons survived, ${C.p.filter((p) => p.n && level(p.xp) > 1).length} veteran or better.</p>`}</div>
-        <div class="foot"><div class="two"><button class="alt" data-v="list">Your platoons</button>${sv ? `<button class="go" data-x="resume">Resume battle<br><small>Turn ${sv.turn}/${sv.maxTurn}</small></button>` : cur ? '<button class="go" data-v="brief">Briefing</button>' : '<button class="go" data-x="new">New campaign</button>'}</div><div class="${C.done.length && cur ? 'two' : ''}"><button class="txt" data-x="menu">Main menu</button>${C.done.length && cur ? '<button class="txt" data-v="over">Start over</button>' : ''}</div></div><p class="cr pad">Map: © OpenStreetMap contributors (ODbL), Overture Maps Foundation, AWS Terrain Tiles.</p>`;
+        <div class="pad next grow">${cur ? `<h1>${titleOf(C.at)}</h1>${C.done.length || sv ? '' : `<div class="seg" role="group" aria-label="Difficulty">${['easy', 'normal', 'hard'].map((d) => `<button data-diff="${d}" class="${d === C.diff ? 'on' : ''}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}</div>`}<p>${cur.b}</p>`
+          : `<h1>${wins} of ${C.done.length} battles won</h1><p>${C.done[C.done.length - 1][1] ? MP.won : MP.lost} ${armed.length} of ${C.p.length} platoons survived, ${C.p.filter((p) => p.n && level(p.xp) > 1).length} veteran or better.</p>`}</div>
+        <div class="foot"><div class="two"><button class="alt" data-v="list">Your platoons</button>${sv ? `<button class="go" data-x="resume">Resume battle<br><small>Turn ${sv.turn}/${sv.maxTurn}</small></button>` : cur ? '<button class="go" data-v="brief">Briefing</button>' : `<button class="go" ${chId === 'hof' ? 'data-ch="baltic">Chapter 2' : 'data-ch="hof">Chapter 1'}</button>`}</div><div class="${C.done.length ? 'two' : ''}"><button class="txt" data-x="menu">Main menu</button>${C.done.length ? '<button class="txt" data-v="over">Start over</button>' : ''}</div></div><p class="cr pad">Map: © OpenStreetMap contributors (ODbL), Overture Maps Foundation, AWS Terrain Tiles.</p>`;
     },
-    over: () => top('Start over', `Battle ${cur.n} of ${CAMPAIGN.LAST}`) + `<div class="pad next grow"><h1>Erase this campaign?</h1><p>You lose all platoons, experience and medals.</p></div><div class="foot"><button class="go" data-v="map">Keep playing</button><button class="alt" data-x="new">Erase and start over</button></div>`,
+    over: () => top('Start over', cur ? `Battle ${cur.n} of ${chap.last}` : chap.name) + `<div class="pad next grow"><h1>Start this chapter over?</h1><p>You lose its platoons, experience and medals. The other chapter stays as it is.</p></div><div class="foot"><button class="go" data-v="map">Keep playing</button><button class="alt" data-x="new">Erase and start over</button></div>`,
     brief() {
       const M = CAMPAIGN.missionOf(C), w = cur.win && cur.win !== cur.lose, s = CAMPAIGN.SUPPLY, hist = M.history ? M.history.replace(/https?:\/\/\S+/g, '').replace(/Source:\s*$/, '').replace(/\s*Verified place names:[^.]*\./, '').trim() : '';
-      return hero(C.at, M.title, `${KIND[M.type]} · ${cur.when}`) + `<div class="pad next grow"><p>${cur.b}</p><p><b>Intel:</b> ${M.intel}</p><div class="fork"><div><b style="color:#2c6e38">If you win</b><span>Half your lost vehicles are repaired.${cur.win ? ` +${s.win} supply.` : ''}${w ? ` Next: <b>${titleOf(cur.win)}</b>.` : ''}</span></div><div><b style="color:#a62820">If you lose</b><span>No lost vehicles are repaired.${cur.win ? ` +${s.lose} supply.` : ''}${w ? ` Next: <b>${titleOf(cur.lose)}</b>.` : ''}</span></div></div>
-        <p class="dim">${armed.length > CAMPAIGN.room(C) ? `The hill only has room for ${CAMPAIGN.room(C)} of your ${armed.length} platoons.` : `Your force: ${armed.length} platoons, ${armed.reduce((a, p) => a + p.n, 0)} vehicles, HQ, two truck sections.`}${CAMPAIGN.fit(C) < 0.8 ? ' The Soviet force is smaller to match your losses.' : ''}</p></div>
-        <div class="foot">${sv ? `<button class="go" data-x="resume">Resume battle, turn ${sv.turn}/${sv.maxTurn}</button><button class="alt" data-x="fight">Restart this battle</button>` : `<button class="go" ${armed.length > CAMPAIGN.room(C) ? 'data-v="pick">Pick your platoons' : `data-x="fight" ${armed.length ? '' : 'disabled'}>Place your units`} ▸</button>`}<button class="txt" data-v="map">Map</button></div>`;
+      return hero(C.at, M.title, `${KIND[M.type]} · ${cur.when}`) + `<div class="pad next grow"><p>${cur.b}</p><p><b>Intel:</b> ${M.intel}</p>${campCarry(C).map((t) => `<p class="cy">${t}</p>`).join('')}<div class="fork">${sea ? `<div><b style="color:#2c6e38">Each ship sunk</b><span>It is missing at the beach tomorrow.</span></div><div><b style="color:#1f5f99">Each boat left</b><span>4 or more boats give you 2 missile strikes at the beach, 1 to 3 boats give you one.</span></div></div>` : `<div><b style="color:#2c6e38">If you win</b><span>Half your lost vehicles are repaired.${cur.win ? ` +${s.win} supply.` : ''}${w ? ` Next: <b>${titleOf(cur.win)}</b>.` : ''}</span></div><div><b style="color:#a62820">If you lose</b><span>No lost vehicles are repaired.${cur.win ? ` +${s.lose} supply.` : ''}${w ? ` Next: <b>${titleOf(cur.lose)}</b>.` : ''}</span></div></div>`}
+        <p class="dim">${sea ? 'Your force: six missile boats and one Tornado strike.' : armed.length > CAMPAIGN.room(C) ? `The hill only has room for ${CAMPAIGN.room(C)} of your ${armed.length} platoons.` : `Your force: ${armed.length} platoons, ${armed.reduce((a, p) => a + p.n, 0)} vehicles, HQ, ${chId === 'hof' ? 'two truck sections' : 'trucks'}.`}${!sea && CAMPAIGN.fit(C) < 0.8 ? ' The Soviet force is smaller to match your losses.' : ''}</p></div>
+        <div class="foot">${sv ? `<button class="go" data-x="resume">Resume battle, turn ${sv.turn}/${sv.maxTurn}</button><button class="alt" data-x="fight">Restart this battle</button>` : `<button class="go" ${armed.length > CAMPAIGN.room(C) ? 'data-v="pick">Pick your platoons' : `data-x="fight" ${armed.length ? '' : 'disabled'}>${sea ? 'To sea' : 'Place your units'}`} ▸</button>`}<div class="two"><button class="txt" data-v="map">Map</button><button class="txt" data-x="scene">Play the scene again</button></div></div>`;
     },
     pick() {                                 // small battlefields: who goes
       const on = CAMPAIGN.picked(C), max = CAMPAIGN.room(C), rifles = on.filter((i) => C.p[i].ty === 'INF').length;
@@ -3649,11 +3852,17 @@ function campScreen(view = 'map', arg = null, keep = false) {
         <div class="foot">${rifles ? '' : '<p><b>No rifle platoon picked. Only rifle platoons take objectives.</b></p>'}<button class="go" data-x="fight" ${on.length ? '' : 'disabled'}>Place your units ▸</button><button class="txt" data-v="brief">Briefing</button></div>`;
     },
     result() {
+      if (C.last.sea) {
+        const L = C.last, n = CAMPAIGN.strikes(C);
+        return hero(L.id, L.win ? 'Victory' : 'Defeat', titleOf(L.id), NEON_CAMP_ART.stamp(L.win ? 'victory' : 'lost')) + `<div class="big"><div><b class="n">${L.sunk}</b><span>landing ships sunk</span></div><div><b class="n">${L.left}</b><span>on their way to Faxe</span></div><div><b class="n">${L.boats}</b><span>of your 6 boats left</span></div></div>
+        <div class="pad next grow"><p class="radio"><b>Radio:</b> “${pick(radio[L.win ? 'sea_won' : 'sea_lost'], L.sunk)}”</p><p class="dim">${L.grade} · ${L.total} points</p><h2 style="margin-top:6px">At the beach tomorrow</h2><p>${L.left} landing ships instead of 9.</p><p>${n ? `${n} missile boat strike${n > 1 ? 's' : ''} for you.` : 'No missile boats to help you.'}</p></div>
+        <div class="foot"><button class="go" data-v="map">Back to the map</button></div>`;
+      }
       const L = C.last, show = C.p.filter((p) => p.r && (p.r.dead || p.r.up || p.r.md)).sort((a, b) => !!b.r.md - !!a.r.md || b.r.dead - a.r.dead || b.r.k - a.r.k);
       return hero(L.id, L.win ? 'Victory' : 'Defeat', titleOf(L.id), NEON_CAMP_ART.stamp(L.win ? (MISSIONS.find((m) => m.id === B[L.id].m).type === 'hold' ? 'held' : 'victory') : 'lost')) + `<div class="big"><div><b class="n">${L.kills}</b><span>enemy vehicles destroyed</span></div><div><b class="n">${L.hit}</b><span>of yours lost</span></div><div><b class="n">${L.back}</b><span>repaired</span></div></div>
-        <div class="pad next" style="padding-bottom:8px"><p class="radio"><b>Radio:</b> “${pick(NEON_CAMP_TEXT.RADIO[L.win ? 'battle_won' : 'battle_lost'], L.kills)}”</p><p class="dim">${L.grade} · ${L.total} points</p><h2 style="margin-top:6px">Notable platoons</h2></div>
+        <div class="pad next" style="padding-bottom:8px"><p class="radio"><b>Radio:</b> “${pick(radio[L.win ? 'battle_won' : 'battle_lost'], L.kills)}”</p><p class="dim">${L.grade} · ${L.total} points</p><h2 style="margin-top:6px">Notable platoons</h2></div>
         <div class="grow">${show.map((p) => row(p, `<span class="ctag ${p.r.dead ? 'bad' : ''}">${p.r.dead ? 'Destroyed' : p.r.md || RANK[level(p.xp)]}</span>`, p.r.dead ? `${p.who} wounded` : `${p.r.k} kills${p.r.up ? `, now ${RANK[level(p.xp)].toLowerCase()}` : ''}`)).join('') || '<p class="pad">None.</p>'}<div class="pad">${planHtml(L.plan)}</div></div>
-        <div class="foot"><button class="go" data-v="${C.at ? 'yard' : 'map'}">${C.at ? `Repair yard · ${C.pts} points` : 'Campaign result'}</button></div>`;
+        <div class="foot"><button class="go" data-v="${C.at ? 'yard' : 'ending'}">${C.at ? `Repair yard · ${C.pts} points` : 'Chapter result'}</button></div>`;
     },
     yard() {
       const need = C.p.filter((p) => p.n < full(p)), ok = C.p.length - need.length;
@@ -3665,11 +3874,11 @@ function campScreen(view = 'map', arg = null, keep = false) {
       return `<div style="background:#d3c69f;padding-top:env(safe-area-inset-top,0px)"><img src="./assets/units/${p.ty}.webp" alt="" style="display:block;width:100%;max-width:340px;height:auto;margin:auto"></div><div class="top" style="padding-top:10px"><div><h1 style="font-size:29px">${p.name}</h1><small style="font-size:15px">${p.unit}</small><small style="font-size:15px">${TY[p.ty].label} · ${p.who}</small></div><div class="rk" style="background:#f7f2e4;border-radius:4px;padding:5px;flex:none">${NEON_CAMP_ART.rankBadge(l).replace('<svg', '<svg width="40" height="40"')}</div></div>
         <div class="pad grow"><h2>${RANK[l]}</h2><p>${EFFECT[l]}</p><div class="bar"><i style="width:${nx ? Math.min(100, (p.xp - NEED[l]) / (nx - NEED[l]) * 100) : 100}%"></i></div><p class="dim" style="font-size:14px;margin:4px 0 8px">${nx ? `${nx - p.xp} XP to ${RANK[l + 1].toLowerCase()}. 1 per battle, 1 per kill.` : 'Top rank.'}</p>
         <div class="stat"><span>Vehicles</span><b>${p.n} of ${full(p)}</b></div><div class="stat"><span>Kills</span><b>${p.kills}</b></div><div class="stat"><span>Lost</span><b>${p.lost}</b></div>
-        ${p.medals.map((m) => `<div class="medal">${NEON_CAMP_ART.medal(MEDAL_ID[m.t])}<span><b>${m.t}, ${m.who}</b><br>${m.text}</span></div>`).join('')}
+        ${p.medals.map((m) => `<div class="medal">${MEDAL_ID[m.t] ? NEON_CAMP_ART.medal(MEDAL_ID[m.t]) : DK_MEDAL}<span><b>${m.t}, ${m.who}</b><br>${m.text}</span></div>`).join('')}
         <h2 style="margin-top:18px">Battle record</h2><ul class="log">${p.log.map((x) => `<li><b>${x[0]}</b><br>${x[1]}</li>`).join('') || '<li>No battles yet.</li>'}</ul></div><div class="foot"><button class="go" data-v="${arg.from}">Back</button></div>`;
     },
   };
-  if (!V[view] || ((view === 'brief' || view === 'over' || view === 'pick') && !cur) || (view === 'result' && !C.last)) view = 'map';
+  if (!V[view] || ((view === 'brief' || view === 'pick') && !cur) || (view === 'result' && !C.last)) view = 'map';
   const el = mk('div', 'gCamp', `<div class="in">${V[view]()}</div>`); el.scrollTop = y0;
   setTimeout(() => { if (document.getElementById('gCamp') && window.__lt.pause) window.__lt.pause(); }, 50);
   const close = () => { el.remove(); window.__lt.resume && window.__lt.resume(); };
@@ -3684,7 +3893,9 @@ function campScreen(view = 'map', arg = null, keep = false) {
     else if (d.one !== undefined) campScreen('one', { i: +d.one, from: view });
     else if (d.v) campScreen(d.v);
     else if (d.diff) { C.diff = d.diff; campSave(C); campScreen('map', null, true); }
-    else if (d.x === 'new') { dropSave('camp'); campSave(CAMPAIGN.fresh(C.diff)); campScreen('map'); }
+    else if (d.x === 'new') { dropSave('camp'); campSave(CAMPAIGN.fresh(C.diff, chId)); campScreen('map'); }
+    else if (d.ch) { if (d.ch !== chId) { campSet(d.ch); campScreen('map'); } }
+    else if (d.x === 'scene') storyScene(C.at, !!(C.last && C.last.win), cur.when, () => {});
     else if (d.x === 'resume') { close(); resumeBattle('camp'); }
     else if (d.x === 'menu') { close(); clearGame(); menu(); }
     else if (d.x === 'fight') { const m = B[C.at].m; if ((MAP_OF[m] || 'saale') !== MAP_ID) { toGame(`m=${m}&camp=fight`); return; } close(); campFight(); }
@@ -3693,10 +3904,11 @@ function campScreen(view = 'map', arg = null, keep = false) {
 function campFight() {                       // puts the campaign's platoons on the map and starts the placing step
   const C = campLoad(); if (!C || !C.at) { campScreen(); return; }
   try { history.replaceState(null, '', location.pathname + '?camp=1&m=' + CAMPAIGN.BATTLES[C.at].m); } catch (e) {}
-  campRun = C; startGame(CAMPAIGN.BATTLES[C.at].m, C.diff, true, CAMPAIGN.force(C));
+  campRun = C; const sea = CAMPAIGN.atSea(C); startGame(CAMPAIGN.BATTLES[C.at].m, C.diff, !sea, sea ? null : CAMPAIGN.force(C));
 }
 function campFinish(score) {                 // called by finish(): the battle's losses and kills go home with the platoons
-  const C = campRun; campRun = null; const L = CAMPAIGN.settle(C, G, score, NEON_CAMP_TEXT.CITATIONS); L.plan = enemyPlan(); if (!campSave(C)) banner('Not saved', 'Storage is blocked. Closing the page ends the campaign.', 4000);
+  const C = campRun; campRun = null; const L = CAMPAIGN.settle(C, G, score, NEON_CAMP_TEXT.CITATIONS); L.plan = L.sea ? [] : enemyPlan(); if (!campSave(C)) banner('Not saved', 'Storage is blocked. Closing the page ends the campaign.', 4000);
+  if (L.sea) { endScreen({ sea: true, win: L.win, sub: L.win ? score.gradeName : G.mission.title, text: `${L.sunk} landing ship${L.sunk === 1 ? '' : 's'} sunk. The other ${L.left} will be at the beach tomorrow.`, then: () => campScreen('result') }); return; }
   const esc = G.mission.type === 'breakout';
   endScreen({ win: L.win, sub: L.win ? score.gradeName : G.mission.title, text: L.win ? (esc ? 'You are back over the Saale.' : 'You hold the field.') + ' Half your lost vehicles will be repaired.' : 'You lost the field and every wreck on it.', then: () => campScreen('result') });
 }
@@ -3750,7 +3962,7 @@ const MENU = {
   title() {
     const C = campLoad(), sv = { camp: savedBattle('camp'), single: savedBattle('single') }, last = +store.get('af-battle-m');
     const kind = sv.camp && sv.single ? (sv.single.m === last && sv.camp.m !== last ? 'single' : 'camp') : sv.camp ? 'camp' : sv.single ? 'single' : '', s = sv[kind];
-    const campTxt = !C ? 'New' : C.at ? `Battle ${CAMPAIGN.BATTLES[C.at].n} of ${CAMPAIGN.LAST}` : 'Over';
+    const campTxt = !C ? 'New' : C.at ? `${CAMPAIGN.chapter(C).name}<br>Battle ${CAMPAIGN.BATTLES[C.at].n} of ${CAMPAIGN.chapter(C).last}` : `${CAMPAIGN.chapter(C).name}<br>Finished`;
     return `<div class="s">${mnBg('title', 'push')}<div class="logo"><p>Hof Gap, 1985</p><h1>Autumn<br>Forge</h1></div><div class="low wide">
       ${MN.note ? `<p>${MN.note}</p>` : ''}${s ? `<button class="go" data-resume="${kind}">Resume battle<small>${missionOfId(s.m).title}<br>Turn ${s.turn} of ${s.maxTurn}</small></button>` : ''}
       <button class="${s ? 'alt' : 'go'}" data-camp="1">Campaign<small>${campTxt}</small></button><button class="alt" data-go="missions">Single missions<small>${MISSIONS.length} missions</small></button>
@@ -3776,8 +3988,8 @@ const MENU = {
     return `<div class="s">${mnHead('Choose units', 'brief')}<div class="list wide">${shopOf(M).map(([t, us]) => `<h2>${t}</h2>${us.map(row).join('')}`).join('')}</div>
       <div class="foot"><div class="wide" style="display:grid;gap:8px"><div class="pts"><span class="d">${left} point${left === 1 ? '' : 's'} left</span><span>${n} of ${capOf(M)} units</span></div><p class="warn" role="status">${warn}</p><div class="two"><button class="alt c" data-sug="1">Suggested</button><button class="go c" data-place="1" ${n ? '' : 'disabled'}>Place units</button></div></div></div></div>`;
   },
-  settings: () => `<div class="s">${mnBg('auto', 'flat')}${mnHead('Settings', 'title')}<div class="list wide">${Object.keys(OPTS).map(mnSwitch).join('')}${campLoad() ? '<h2 style="margin-top:30px">Saved games</h2><button class="row" data-go="erase">Erase campaign<span>›</span></button>' : ''}</div></div>`,
-  erase: () => `<div class="s">${mnBg('auto', 'flat')}<div class="sheet wide"><h1>Erase this campaign?</h1><p>You lose all platoons, experience and medals.</p><button class="go c" data-go="settings">Keep it</button><button class="alt c" data-erase="1">Erase</button></div></div>`,
+  settings: () => `<div class="s">${mnBg('auto', 'flat')}${mnHead('Settings', 'title')}<div class="list wide">${Object.keys(OPTS).map(mnSwitch).join('')}${campAny() ? '<h2 style="margin-top:30px">Saved games</h2><button class="row" data-go="erase">Erase campaign<span>›</span></button>' : ''}</div></div>`,
+  erase: () => `<div class="s">${mnBg('auto', 'flat')}<div class="sheet wide"><h1>Erase the campaign?</h1><p>You lose all platoons, experience and medals of both chapters.</p><button class="go c" data-go="settings">Keep it</button><button class="alt c" data-erase="1">Erase</button></div></div>`,
   how: () => `<div class="s">${mnBg('saale', 'flat')}${MN.then ? '<header class="hd" style="padding-left:18px"><h2>How to play</h2></header>' : mnHead('How to play', MN.back)}<div class="list tx wide">${!HOME && naval() ? navHow() : `<p>Tap a unit, then a hex or an enemy. Tap again to confirm.</p><h2>Hex colors</h2>${[['#f7f7ed', 'Move'], ['#ff7a2a', 'Move, then fire this turn'], ['#ffdb4d', 'Move, then fire missiles next turn'], ['#e8452f', 'Attack']].map((k) => `<div class="key"><i style="background:${k[0]}"></i>${k[1]}</div>`).join('')}<h2>In battle</h2><p><b>Side and rear hits</b> do the most damage.</p><p><b>Hold fire</b> and a unit shoots at enemies that drive into view.</p><p><b>Only infantry</b> captures objectives.</p><p><b>Yellow side objectives</b> bring extra help. Any ground unit counts.</p><p><b>Press and hold</b> a unit to see its view.</p>`}</div>${MN.then ? '<div class="foot"><button class="go c wide" data-then="1">Start</button></div>' : ''}</div>`,
   credits: () => `<div class="s">${mnBg('korn', 'flat')}${mnHead('Credits', 'title')}<div class="list tx wide"><p>Map data: © OpenStreetMap contributors (ODbL), Overture Maps Foundation.</p><p>Woods: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (CC BY 4.0).</p><p>Heights: AWS Terrain Tiles, Copernicus EU-DEM, USGS SRTM. Norway: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.</p><p>The places and units are real. The battles are invented.</p></div></div>`,
 
@@ -3826,7 +4038,7 @@ function mnClick(e) {
   else if (d.sail) toGame(`m=${MN.m}&d=${MN.diff}`);
   else if (d.resume) { const s = savedBattle(d.resume); if (s) toGame(`m=${s.m}&resume=${d.resume}`); else mnShow('title'); }
   else if (d.camp) { mnRoot().remove(); MN.v = ''; campScreen(); try { history.pushState({ v: 'camp' }, ''); } catch (err) {} }
-  else if (d.erase) { dropSave('camp'); store.drop(CAMP_KEY); mnGo('title'); }
+  else if (d.erase) { campErase(); mnGo('title'); }
   else if (d.close) mnClose();
   else if (d.quit) { saveBattle(); toHome(); }
   else if (d.again) { if (campRun) toGame(`m=${G.mission.id}&camp=fight`); else toGame(`m=${G.mission.id}&d=${G.diff}${G.mission.type === 'naval' ? '' : '&place=1'}`); }

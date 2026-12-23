@@ -26,6 +26,7 @@ const ROLE = {
   T80:  'armour',
   T55:  'armour',
   LEO:  'armour',
+  DDR:  'armour',
   CENT: 'armour',
   T55N: 'armour',
   M41:  'cav_arm',

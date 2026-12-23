@@ -86,6 +86,8 @@ function makeRules(HX, TERR, opts = {}) {
              good: 'Strong gun.', weak: 'Inaccurate at long range.' },
     T55:   { side: 'SU', cls: 'tank',  label: 'East German T-55s', n: 4, short: 'T-55', body: 't55', fast: false, arm: 1.5, at: 3.5, sa: 3, range: 10, acc: 0.64, fall: 0.5, sight: 9, ammo: 6, value: 7,
              good: 'Four tanks to a platoon.', weak: 'Thin armor, weak gun, poor sights.' },
+    DDR:   { side: 'US', cls: 'tank',  label: 'Wendt’s T-55s', n: 4, short: 'T-55', body: 't55', cost: 7, fast: false, arm: 1.5, at: 3.5, sa: 3, range: 10, acc: 0.64, fall: 0.5, sight: 9, ammo: 6, value: 7,
+             good: 'Four tanks to a platoon.', weak: 'Thin armor, weak gun, poor sights.' },
     T55N:  { side: 'SU', cls: 'tank',  label: 'T-55 tanks', n: 3, short: 'T-55', body: 't55', fast: false, arm: 1.5, at: 3.5, sa: 3, range: 10, acc: 0.66, fall: 0.5, sight: 9, ammo: 6, value: 8,
              good: 'The naval infantry’s own tanks.', weak: 'Thin armor, weak gun, poor sights.' },
     LST:   { side: 'SU', cls: 'ship',  label: 'Landing ship', n: 5, short: 'SHIP', body: 'landing_ship', ship: true, fast: false, arm: 1, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 10, ammo: 0, value: 8,

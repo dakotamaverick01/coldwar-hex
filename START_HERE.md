@@ -269,7 +269,7 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 ## New vehicles (22 Dec)
 - tools/vehicles/ holds all 23 ground vehicles: kit.js (the shape builder, 0.45 map units per metre before platoon scale), nato.js, soviet.js, plus air.js (AH-1, Mi-24, A-10, Su-25) and soldier.js (all infantry and Dragon teams). tools/new_vehicles.js is gone; neon/vehicles*.js, neon/air.js and neon/infantry*.js are no longer in the page.
 - Each type has a far model, built at start, and a near one (c.mkHi) built later from a queue (VEH.tick) or the moment the camera gets close. That took about 1 s off loading in the software test.
-- Weight: far 800 to 2,100 triangles, near 8,000 to 13,600. Keep to that; John's phone is at its limit. Same views old and new measured equal.
+- Weight: far 800 to 2,100 triangles, near 8,000 to 13,600. Keep to that; the owner's phone is at its limit. Same views old and new measured equal.
 - On the autobahn bridge two tanks stand abreast 1.1 apart. Wider, and the tilt probe misses the deck and the tanks lean over.
 - References: 10 of the 23 vehicles checked against the Army's Desert Shield vehicle recognition book (1990) and FM 100-2-3; M60A3, Bradley and M113 corrected. Aircraft measured off the three-view drawings in FM 44-80. The other 13 vehicles and the soldiers' gear are from knowledge.
 - Soldiers: weapon placed first, arms and legs bent to fit (`joint`), so there are no gaps. Far about 350 triangles each, near about 900, swapped together with their carriers. aCamo 3 Soviet aircraft, 4 US helicopter, 5 A-10, 6 US woodland cloth.
@@ -342,6 +342,13 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - Vehicles: the third number in VMAT (tools/vehicles/kit.js) marks bare steel, gun steel and glass; aCamo below 0 carries it to the shader, -4 = painted marking (MB.mark, close-up version only). US codes follow the order of battle, vehicle numbers are ours; all vehicles of a type carry the same number. No V marks: those are from 1991.
 - Cost in the software browser against the page before it: dry missions about 5%, a wet town street that fills the lower half of the picture about 23%, nearly all of it the mirror. Not measured on an iPhone.
 
+## The story at Hof (23 Dec, live)
+- The owner (23 Dec): a full war storyline over several places; the war starts with "the regiment that refused"; missions keep their rules, only the plot around them changes; "Build it as shown" for the scenes. Whole plot, later chapters and people: the story doc linked in the project memory (story.md).
+- tools/story.js: the words (STORY, by battle id), who speaks, and the scene screen (portrait, two or three spoken lines, Skip). It goes into both pages. campaign_screens.js shows a scene before the first look at a briefing and after the last battle; C.seen in the saved campaign remembers which. Older saved campaigns work and get the scenes from their next battle on.
+- Portraits: neon/portraits/ (Neon, `<name>_<mood>.webp`). Recordings: assets/snd/story/, made by tools/voice/make_story.py from story.js. A missing recording only means silence.
+- New unit DDR, Colonel Wendt's East German T-55s: one platoon joins after battle d (join() in campaign_rules.js), with rebuilt crews under German names. It has the T-55's model and values, on your side, and the German voice "ddr". Not sold in single missions.
+- The briefing texts are b in BATTLES (campaign_rules.js).
+
 ## The beach at Faxe (missions 20, 21 and 22, single missions only; 21 live 23 Dec, backup/before-harbor, phone test passed; 20 live 23 Dec, backup/before-faxe, phone test passed the same evening)
 - The first coast battle. Faxe Ladeplads on Zealand, Danish army against Soviet naval infantry. The owner agreed the rules from a mock-up; the harbor battle is mission 21, the counterattack is mission 22. Later wish: a mission where the player commands ships.
 - Rules (tools/landing.js, the ships' part of a Soviet turn is LAND.sail): only the enemy uses the sea. A ship shows its beach and turn, carries two platoons (hovercraft one) and takes them down when it sinks. Steel obstacles hold a landing ship one turn, not a hovercraft. A platoon just ashore cannot shoot and has no cover until its next turn. Waves and beaches: `landing` in mission 20 (tools/game_rules.js), events in tools/events.js. The west road beach belongs to the turn 5 wave alone.
@@ -377,7 +384,18 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - Private test copy of one battle: `python3 tools/make_testpage.py 24 <folder> "<title>" "<line>"`, then publish the folder as a private claude.ai page.
 - Open: frame time on an iPhone; deep snow does not slow anybody down yet; Norwegian voices. Next places proposed: Bardufoss airfield, Evenes airfield, Nordkjosbotn and the Oteren valley, Setermoen.
 
-## Bug hunt (night of 23 Dec, branch claude/project-thread-g8q1eo, not live)
+## The Baltic campaign, chapter 2 (23 Dec, live)
+
+Phone test before going live: `python3 tools/test_copy.py <new folder> camp=1 baltic` makes a copy of the whole game that runs as a private claude.ai page (publish every file in that folder).
+- The campaign has two chapters: Hof (battles a to m) and the Baltic coast (ba, bb, bc, bd = missions 23, 20, 21, 22). CHAPTERS in tools/campaign_rules.js holds first battle, force, fresh platoons, leaders. Each chapter has its own save (`af-campaign`, `af-campaign-baltic`) and its own battle in progress (`af-battle-camp`, `af-battle-baltic`); `af-chapter` = the one looked at last. Old Hof saves are untouched: a save without `ch` is Hof.
+- Always all four battles. What carries over is in C.sea: `sunk` (each of the nine landing ships is one ship of FLEET at the beach, so a sunk one is missing there with its load), `boats` and `names` (4 or more boats left = 2 missile strikes in each Faxe battle, 1 to 3 = one, none = none), `quay` (held or blown up in bc: no ferry in bd, landing.ferry.cut). Losing the beach brings one more landing ship in bc. The 13 Danish platoons keep losses, experience and leaders; 2 join before bc, 4 before bd.
+- The variants are made in coastal() (campaign_rules.js); the single missions 20 to 23 are unchanged.
+- Scenes: tools/story_baltic.js (Captain Holm), recorded by tools/voice/make_story.py like the Hof scenes. The briefing shows what earlier battles mean (campCarry in campaign_screens.js).
+- Map: tools/campaign_map_baltic.py. Pictures ba to bd: tools/visual/pictures.json.
+- Balance: `node tools/sim_campaign.mjs 10 normal 5000 baltic`; `SEA=3:5` skips the sea battle with 3 ships sunk and 5 boats left; `FOE=bb=1.2` tries another strength. 23 Dec, normal, 9 to 10 campaigns each, with foe 1.3 in all three land battles: beach won 6 of 9 with no ship sunk, 9 of 10 with three, 10 of 10 with five. The harbor and the counterattack were set a little easier after that (1.25, 1.2).
+- One battle on screen: `node tools/visual/playthrough.cjs <out> 20 9 2500 bb '{"sea":{"sunk":[0,1],"boats":3,"names":["Bille"]}}'`.
+
+## Bug hunt (night of 23 Dec, live)
 All missions were played start to end by the computer with automatic checks (vehicles in walls, in water, on top of each other, camera in a house, texts covering each other) plus a "restless player" that taps everything.
 - Rules (`game_rules.js`): `fallBacks()` hands out one broken platoon at a time, so two can't pick the same hex. Artillery stops at zero shells.
 - Where platoons stand (`build_bridge_page_units.js`, terrain table): a hex whose middle is inside a house gets its spot moved to the most open point. On a short bridge the platoon stands nose to tail on the road (`t.line`, `bridgeLine()` in `ground_moves.js`); before, the column always pointed north and stood in the river wherever the road ran another way.

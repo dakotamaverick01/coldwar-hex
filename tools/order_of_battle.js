@@ -28,6 +28,7 @@ const OOB = (() => {
     ITV: three(['E Company'], RIFLE),
     M2: three(['A Company', 'B Company', 'C Company'], '1st Battalion, 15th Infantry, 3rd Infantry Division'),
     LEO: (i) => [`${i % 3 + 1}. Zug, ${2 + Math.floor(i / 3)}. Kompanie`, 'West German Panzerbataillon 104, Pfreimd'],
+    DDR: (i) => [`${th(i + 1)} Plt, Wendt`, 'Colonel Wendt’s East German regiment'],
     DRAG: (i) => [`Dragons, ${['A', 'B', 'C', 'D'][i % 4]} Company`, RIFLE],
     M163: (i) => [`${th(i + 1)} Vulcan Section`, '2nd Armored Cavalry Regiment'],
     AH1: (i) => [`${th(i + 1)} Cobra Section`, '4th Squadron, 2nd Armored Cavalry'],
@@ -70,7 +71,7 @@ const OOB = (() => {
   };
   const ARC = { BRDM: co(1, D131), T55N: co(1, D131), MTLB: co(1, D131), BMPK: () => ['Regiment HQ', D131], S2S1: sec('Howitzer Plt', D131), ZSU: sec('Shilka Section', D131), T72: co(1, '338th Guards Tank Regiment, ' + D54), BMP: co(1, '221st Guards Motor Rifle Regiment, ' + D54), MI24: sec('Hind Section', '88th Helicopter Squadron, Apatity') };
   let home = '';
-  function name(type, side, i) { const own = home === 'DK' ? (side === 'US' ? DK : SEA)[type] : home === 'NO' ? (side === 'US' ? NO : ARC)[type] : null, f = own || (side === 'US' ? US : SU)[type]; return f ? f(i) : [type, '']; }
+  function name(type, side, i, nation) { const at = nation || home, own = at === 'DK' ? (side === 'US' ? DK : SEA)[type] : at === 'NO' ? (side === 'US' ? NO : ARC)[type] : null, f = own || (side === 'US' ? US : SU)[type]; return f ? f(i) : [type, '']; }
   function nameAll(units, nation) { home = nation; const n = {}; for (const u of units) { const k = u.side + u.type, i = n[k] = (n[k] ?? -1) + 1; [u.call, u.unit] = name(u.type, u.side, i); } }
   /* platoons that arrive during a battle carry on the numbering */
   function nameLate(all, late) { for (const u of late) { const i = all.filter((q) => q.side === u.side && q.type === u.type && q !== u && !late.includes(q)).length + late.filter((q) => q.type === u.type).indexOf(u); [u.call, u.unit] = name(u.type, u.side, i); } }

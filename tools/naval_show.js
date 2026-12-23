@@ -94,7 +94,7 @@ function navButtons(has, can, on, go) { let any = false; for (const [c, b] of Ob
 function navHud() {
   const s = R.sunk(), mine = R.alive('US'), u = S.sel, ready = mine.filter((x) => !x.done).length;
   gTurn.innerHTML = `Turn ${Math.min(G.turn, G.maxTurn)}/${G.maxTurn}<small>${clock()}${S.phase === 'enemy' ? ' · Soviet turn' : ''}</small>`;
-  gObj.innerHTML = `<div>Sunk ${s} of ${s + R.left() + G.landed} · ${s < NAVAL.win ? `need ${NAVAL.win}` : 'landing stopped'}</div><div>Your boats ${mine.length}</div>`; updateBeaches();
+  gObj.innerHTML = `<div>Sunk ${s} of ${s + R.left() + G.landed} · ${s < NAVAL.win ? `need ${NAVAL.win}` : campRun ? 'battle won' : 'landing stopped'}</div><div>Your boats ${mine.length}</div>`; updateBeaches();
   gEnd.disabled = S.phase !== 'player' || S.busy; gUndo.style.display = S.undo && S.phase === 'player' && !S.busy ? 'block' : 'none';
   gNext.style.display = S.phase === 'player' ? 'block' : 'none'; gNext.textContent = ready ? `Next ▸ ${ready}` : 'All done';
   gAir.style.display = S.phase === 'player' && G.strikes.US.length ? 'block' : 'none'; gAir.classList.toggle('on', !!S.air); gAir.disabled = S.busy; gAir.textContent = S.air ? 'Cancel Tornado' : 'Tornado';
@@ -191,7 +191,7 @@ async function navFire(u, t, n) {
 }
 async function navNews(t, res) {
   if (!res.killed) return; const s = R.sunk();
-  if (t.side === 'US') { banner(`${t.call} is lost`, '', 2200); await wait(900); } else if (t.type === 'LS') { banner(`Landing ship sunk: ${s}`, s === NAVAL.win ? 'The landing can no longer succeed. Five make them turn back.' : s < NAVAL.win ? `${NAVAL.win - s} more to stop the landing` : '', s === NAVAL.win ? 3600 : 2200); await wait(s === NAVAL.win ? 1600 : 700); }
+  if (t.side === 'US') { banner(`${t.call} is lost`, '', 2200); await wait(900); } else if (t.type === 'LS') { banner(`Landing ship sunk: ${s}`, s === NAVAL.win ? (campRun ? 'Enough to win. Every further one is missing at the beach too.' : 'The landing can no longer succeed. Five make them turn back.') : s < NAVAL.win ? `${NAVAL.win - s} more to ${campRun ? 'win' : 'stop the landing'}` : '', s === NAVAL.win ? 3600 : 2200); await wait(s === NAVAL.win ? 1600 : 700); }
 }
 async function navGuns(u, t) {                // the frigate's guns
   const a = V(u), b = V(t); S.busy = true; a.forceShow = b.forceShow = true; const res = R.gunfire(u, t); refreshFog(); glideTo(b.x, b.z); await wait(500);
@@ -234,7 +234,8 @@ async function navEndTurn() {
 }
 function navFinish() {
   const s = R.score(), why = { Time: 'The rest of the fleet has landed', 'US wiped out': 'All your boats are lost', 'No missiles': 'No missiles left', 'Fleet turns back': 'The fleet turns back' }[G.over] || '';
-  dropSave('single'); pageUrl({ m: G.mission.id, menu: 1 }); window.__result = Object.assign({ over: G.over, turn: G.turn, mission: G.mission.id, diff: G.diff }, s); noteBest(G.mission.id, s.grade); SND.radio(s.grade > 0 ? 'win' : 'lose', 'bn');
+  dropSave(campRun ? 'camp' : 'single'); pageUrl(campRun ? { camp: 1, m: G.mission.id } : { m: G.mission.id, menu: 1 }); if (campRun) { SND.radio(s.grade > 0 ? 'win' : 'lose', 'bn'); window.__result = { over: G.over, mission: G.mission.id, grade: s.grade }; campFinish(s); return; }
+  window.__result = Object.assign({ over: G.over, turn: G.turn, mission: G.mission.id, diff: G.diff }, s); noteBest(G.mission.id, s.grade); SND.radio(s.grade > 0 ? 'win' : 'lose', 'bn');
   const rows = [[`Landing ships sunk (${s.sunk})`, '+' + s.landPts], ['Warships sunk', '+' + s.escPts], ['Boats surviving', '+' + s.alivePts], [`Boats lost (${s.lost})`, '−' + s.lostPts]];
   endScreen({ sea: true, win: s.grade > 0, sub: s.grade > 0 ? s.gradeName : why, text: s.grade > 0 ? (G.over === 'Fleet turns back' ? 'The fleet turns back.' : 'Too few ships are left. The landing fails.') : 'The landing goes ahead.', nums: [[s.sunk, 'landing ships sunk'], [s.lost, 'of your boats lost'], [s.landed, G.over === 'Fleet turns back' ? 'turned back' : 'landing ships got through']], rows, total: String(s.total).replace('-', '−'), plan: [] });
 }
@@ -243,7 +244,7 @@ function navStart(saved) {                     // called by startGame once the s
 }
 function navOrders() {
   if (AUTO) return; const m = modal(`<h2>Stop the landing fleet</h2>
-    <p><b>1.</b> Sink 3 of the 9 landing ships in 12 turns. Sink 5 and the fleet turns back.</p>
+    <p><b>1.</b> ${campRun ? 'Sink 3 of the 9 landing ships in 12 turns to win. Each ship you sink is missing at the beach tomorrow, and boats that survive help you there. After 5 the fleet breaks off.' : 'Sink 3 of the 9 landing ships in 12 turns. Sink 5 and the fleet turns back.'}</p>
     <p><b>2.</b> Turn on the radar of one boat to find them. Hammer is closest. All your boats can then fire, but the fleet sees that boat.</p>
     <p><b>3.</b> Fire several boats at the same ship in one turn. It shoots down the first missiles, then the rest get through.</p>
     <p><b>4.</b> A boat that has fired is seen. Move it beside the coast (green): missiles hit it half as often there.</p><button class="go">Start</button>`);
