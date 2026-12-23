@@ -639,7 +639,7 @@ export const WINTER_LIMITS = {
   plough_truck: 600,
   sledge: 50,
   hay_rack_snow: 90,
-  warming_barrel: 40,
+  warming_barrel: 60,
   snow_hide: 80,
 };
 
@@ -836,11 +836,53 @@ function buildHayRackSnow(b) {
   b.box(0, 0.58, 0, 2.05, 0.14, 1.05, WC.WOOD, true);
 }
 
-// Steel oil drum warming barrel with dark fire vent holes near base, no flame (<= 40 tris)
+// Steel oil drum warming barrel with rolled rim, hollow charred top and dark fire vent holes near base, no flame (<= 60 tris)
 function buildWarmingBarrel(b) {
-  // 8-sided rusted steel drum (8*2 + 8 = 24 tris) + dark ash top + 2 vent cutouts? Use 8-sided drum (24) + charred interior (6) = 30 <= 40!
-  b.cylY(0, 0, 0, 0.30, 0.30, 0.90, 8, WC.RUST, false, false);
-  b.cylY(0, 0.78, 0, 0.27, 0.27, 0.04, 6, WC.STEEL_DARK, true, false);
+  const n = 7;
+  const rOut = 0.30, rRim = 0.32, rIn = 0.275, h = 0.90, yAsh = 0.60;
+  const step = Math.PI * 2 / n;
+  const CHAR = 0x171412;
+  const ASH = 0x2c2824;
+  for (let i = 0; i < n; i++) {
+    const a0 = i * step, a1 = (i + 1) * step;
+    const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+    // Outer rusted drum wall (14 tris)
+    const o00 = [rOut * c0, 0, rOut * s0];
+    const o10 = [rOut * c1, 0, rOut * s1];
+    const o11 = [rRim * c1, h, rRim * s1];
+    const o01 = [rRim * c0, h, rRim * s0];
+    b.quad(o10, o00, o01, o11, i % 2 ? WC.RUST : WC.STEEL_DARK);
+    // Rolled top rim ring (14 tris)
+    const i01 = [rIn * c0, h, rIn * s0];
+    const i11 = [rIn * c1, h, rIn * s1];
+    b.quad(o01, i01, i11, o11, WC.STEEL_DARK);
+    // Inner charred upper drum wall facing inward (14 tris)
+    const i00 = [rIn * c0, yAsh, rIn * s0];
+    const i10 = [rIn * c1, yAsh, rIn * s1];
+    b.quad(i00, i10, i11, i01, CHAR);
+    // Dark ash bed inside open top (5 tris fan)
+    if (i >= 1 && i < n - 1) {
+      const aA = 0, aB = i * step, aC = (i + 1) * step;
+      b.tri(
+        [rIn * Math.cos(aA), yAsh, rIn * Math.sin(aA)],
+        [rIn * Math.cos(aC), yAsh, rIn * Math.sin(aC)],
+        [rIn * Math.cos(aB), yAsh, rIn * Math.sin(aB)],
+        ASH
+      );
+    }
+    // 5 punched dark fire-air vent holes near base (10 tris -> total 14+14+14+5+10 = 57 <= 60)
+    if (i < 5) {
+      const am = a0 + step * 0.5;
+      const cm = Math.cos(am), sm = Math.sin(am);
+      const tx = -sm, tz = cm;
+      const hw = 0.065, y0 = 0.14, y1 = 0.34, rv = rOut + 0.008;
+      const h00 = [rv * cm - tx * hw, y0, rv * sm - tz * hw];
+      const h10 = [rv * cm + tx * hw, y0, rv * sm + tz * hw];
+      const h11 = [rv * cm + tx * hw, y1, rv * sm + tz * hw];
+      const h01 = [rv * cm - tx * hw, y1, rv * sm - tz * hw];
+      b.quad(h10, h00, h01, h11, CHAR);
+    }
+  }
 }
 
 // Snow-camouflaged fighting foxhole with a white sheet stretched over a low timber frame (<= 80 tris)
