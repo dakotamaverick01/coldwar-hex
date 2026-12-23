@@ -327,7 +327,8 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - Known weak: a platoon ordered straight across the main station drives through the building. Balance is only roughly set; the owner wants the balance pass after the visuals pass.
 
 ## Field camps and civilians (23 Dec, on the branch, not live yet)
-- tools/world_camps.js places Neon's pieces from neon/field.js once per map: one US and one Soviet camp about three quarters of the way to each edge, and two columns of civilian vehicles on the verge of a main road, all pointing south. The places come from the ground alone, so a camp gives away nothing about platoons.
-- Three meshes per map. Solid pieces are in STREET_SOLIDS. `CAMPS` lists the places.
+- tools/world_camps.js places Neon's pieces from neon/field.js once per map: a camp for each side, an engineer park for each side near the map edge (bridge layer, engineer tank, pontoon trucks, mine layer; drawn as large as the platoons' vehicles), and two columns of civilian vehicles on the verge of a main road, all pointing south. The places come from the ground alone, so a camp gives away nothing about platoons. Hof has no room for the Soviet engineer park.
+- Scenery only: the owner chose looks first. Bridging, mines and roadblocks as rules come with the balance pass.
+- Up to five meshes per map. Solid pieces are in STREET_SOLIDS. `CAMPS` lists the places.
 - roadDistAt only knows about one unit beside a road; use roadIn in this file for wider gaps.
-- Not used yet: bridge layers, pontoon bridges, mines, craters, barriers and engineer vehicles.
+- Not used yet: laid bridges, pontoon bridges, mines, craters, barriers (Neon Redo 4 comes first).

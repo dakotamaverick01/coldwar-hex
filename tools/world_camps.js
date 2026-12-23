@@ -15,20 +15,23 @@ const CAMPS = [];      // { side, x, z }: for the pictures and the checks
   /* one camp: name, metres to the right, metres forward, turn, room it needs in metres (0 = can be driven over) */
   const US = [['command_tent', 0, 0, 0, 5], ['gp_tent', -17, 1, 0.1, 5], ['aid_station', 18, 2, -0.1, 5], ['ambulance_us', 27, 5, 0.5, 4], ['antenna_mast', -7, -11, 0, 1.5], ['fuel_point', 16, -20, 0.2, 5], ['ammo_point', -18, -20, -0.15, 5], ['water_trailer', -1, -21, 1.2, 2.5]];
   const SU = [['staff_tent', 0, 0, 0, 5], ['staff_tent', -17, 1, 0.1, 5], ['radio_van', 16, 2, -0.25, 4], ['antenna_mast_su', 7, -11, 0, 1.5], ['field_kitchen', -15, -18, 0.6, 3.5], ['fuel_truck_su', 17, -19, 1.35, 4], ['ammo_stack_su', 0, -21, 0.1, 3], ['latrine', -29, -14, 0.8, 1.5]];
-  const SC = 1.9, K = SC / MPU;
-  const camp = (list, side) => {      // side +1 = your rear (south edge), -1 = theirs (north edge)
+  /* engineer parks: vehicles drawn as large as the platoons' own (about 3.6 times life size), a folded bridge rides on its carrier */
+  const USE = [['cev', 9, 0, 0.12, 4.2], ['avlb', 0, 0, 0, 4.6], ['avlb_folded', 0, 0, 0, 0], ['pontoon_truck_us', -10, -1, -0.08, 4.4], ['pontoon_truck_us', -10, -13, -0.02, 4.4], ['line_charge', 8, -11, 0.5, 2.2]];
+  const SUE = [['imr', 9, 0, 0.12, 4.2], ['mtu20', 0, 0, 0, 5], ['mtu20_folded', 0, 0, 0, 0], ['minelayer_su', 9, -13, 0.05, 4.4], ['pontoon_truck_su', -10, -1, -0.08, 4.4], ['pontoon_truck_su', -10, -13, 0.04, 4.4]];
+  const camp = (list, side, SC, want, kind = '') => {      // side +1 = your rear (south edge), -1 = theirs (north edge); want: how far out, 1 = the edge
+    const K = SC / MPU;
     let best = null; const face = side > 0 ? Math.PI : 0, cs = Math.cos(face), sn = Math.sin(face);
-    for (let z = BOARD.hz - 8; z > BOARD.hz * 0.62; z -= 2.5) for (let x = -BOARD.hx + 12; x < BOARD.hx - 12; x += 2.5) {
+    for (let z = BOARD.hz - 8; z > BOARD.hz * 0.52; z -= 2.5) for (let x = -BOARD.hx + 12; x < BOARD.hx - 12; x += 2.5) {
       const Z = z * side; if (slopeAt(x, Z) > 0.22) continue;
-      const cost = Math.abs(x) * 0.05 + Math.abs(z - BOARD.hz * 0.78) * 0.05 + (roadIn(x, Z, 7) ? 0 : 2); if (best && cost >= best.cost) continue;
+      const cost = Math.abs(x) * 0.05 + Math.abs(z - BOARD.hz * want) * 0.05 + (roadIn(x, Z, 7) ? 0 : 2); if (best && cost >= best.cost) continue;
       const put = list.map(([name, a, b, turn, room]) => ({ name, x: x + (a * cs + b * sn) * K, z: Z + (-a * sn + b * cs) * K, yaw: face + turn, r: room * K }));
-      if (put.every((p) => free(p.x, p.z, p.r))) best = { cost, x, z: Z, put };
+      if (put.every((p) => !p.r || free(p.x, p.z, p.r)) && !CAMPS.some((q) => Math.hypot(q.x - x, q.z - Z) < 9)) best = { cost, x, z: Z, put };
     }
     if (!best) return; const S = pieceSink();
-    for (const p of best.put) { S.put(field(p.name), p.x, height(p.x, p.z), p.z, p.yaw, SC); STREET_SOLIDS.push({ x: p.x, z: p.z, r: p.r * 0.85 }); }
-    S.mesh(mat); CAMPS.push({ side: side > 0 ? 'US' : 'SU', x: best.x, z: best.z });
+    for (const p of best.put) { S.put(field(p.name), p.x, height(p.x, p.z), p.z, p.yaw, SC); if (p.r) STREET_SOLIDS.push({ x: p.x, z: p.z, r: p.r * 0.85 }); }
+    S.mesh(mat); CAMPS.push({ side: (side > 0 ? 'US' : 'SU') + kind, x: best.x, z: best.z });
   };
-  camp(US, 1); camp(SU, -1);
+  camp(US, 1, 2.4, 0.78); camp(SU, -1, 2.4, 0.78); camp(USE, 1, 3.6, 0.95, 'eng'); camp(SUE, -1, 3.6, 0.95, 'eng');
   /* civilians: short columns pulled over on the right-hand verge of a main road, all pointing south, away from the border */
   const S = pieceSink(), COL = [['police_van', 'loaded_car', 'coach', 'loaded_car', 'loaded_van', 'cart', 'loaded_car'], ['fire_engine', 'loaded_van', 'loaded_car', 'tractor_trailer', 'loaded_car', 'suitcases']], used = []; const LEN = { coach: 1.35, fire_engine: 1.15, tractor_trailer: 1.3, cart: 0.5, suitcases: 0.35 };
   for (const names of COL) {

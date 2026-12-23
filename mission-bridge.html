@@ -2391,10 +2391,10 @@ const NEON_FIELD = (() => {
 
 const FIELD_LIMITS = {
   // Part 1: Bridges and crossing gear
-  avlb: 900,
+  avlb: 1600,
   avlb_folded: 260,
   avlb_span: 300,
-  mtu20: 850,
+  mtu20: 1600,
   mtu20_folded: 220,
   mtu20_span: 260,
   ribbon_bay: 140,
@@ -2402,8 +2402,8 @@ const FIELD_LIMITS = {
   pmp_bay: 140,
   pmp_ramp: 140,
   bridge_boat: 220,
-  pontoon_truck_us: 600,
-  pontoon_truck_su: 650,
+  pontoon_truck_us: 900,
+  pontoon_truck_su: 900,
   // Part 2: Obstacles and engineer vehicles
   mine_patch: 120,
   mine_sign: 60,
@@ -2415,9 +2415,9 @@ const FIELD_LIMITS = {
   dragon_steel: 60,
   shaft_cover: 24,
   beam_barrier: 90,
-  cev: 1000,
-  imr: 1000,
-  minelayer_su: 900,
+  cev: 1600,
+  imr: 1600,
+  minelayer_su: 1400,
   line_charge: 260,
   // Part 3: Field camps
   command_tent: 180,
@@ -2431,7 +2431,7 @@ const FIELD_LIMITS = {
   staff_tent: 160,
   field_kitchen: 260,
   radio_van: 600,
-  fuel_truck_su: 600,
+  fuel_truck_su: 900,
   ammo_stack_su: 160,
   antenna_mast_su: 90,
   latrine: 40,
@@ -2621,10 +2621,141 @@ function makeBuilder(THREE) {
     }
   }
 
+  // Outward-wound cylinder along Z (gun barrels, round fuel tanks, exhausts, headlights)
+  function cylZ(cx, cy, cz, r0, r1, len, n, hex, capFront = true, capBack = true) {
+    const z0 = cz - len / 2, z1 = cz + len / 2;
+    const step = Math.PI * 2 / n;
+    for (let i = 0; i < n; i++) {
+      const a0 = i * step, a1 = (i + 1) * step;
+      const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+      const p00 = [cx + r0 * c0, cy + r0 * s0, z0];
+      const p10 = [cx + r0 * c1, cy + r0 * s1, z0];
+      const p11 = [cx + r1 * c1, cy + r1 * s1, z1];
+      const p01 = [cx + r1 * c0, cy + r1 * s0, z1];
+      quad(p00, p10, p11, p01, hex);
+      if (capFront && r1 > 1e-4) tri([cx, cy, z1], p01, p11, hex);
+      if (capBack && r0 > 1e-4) tri([cx, cy, z0], p10, p00, hex);
+    }
+  }
+
+  // Outward-wound 2D (x, y) profile extruded along Z
+  function extrudeZ(cz, sz, xyPts, hex) {
+    const z0 = cz - sz / 2, z1 = cz + sz / 2;
+    const n = xyPts.length;
+    let area = 0;
+    for (let i = 0; i < n; i++) {
+      const a = xyPts[i], b = xyPts[(i + 1) % n];
+      area += a[0] * b[1] - b[0] * a[1];
+    }
+    const pts = area >= 0 ? xyPts : xyPts.slice().reverse();
+    for (let i = 0; i < n; i++) {
+      const a = pts[i], b = pts[(i + 1) % n];
+      quad([a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1], hex);
+    }
+    for (let i = 1; i < n - 1; i++) {
+      const p0 = pts[0], p1 = pts[i], p2 = pts[i + 1];
+      tri([p0[0], p0[1], z1], [p1[0], p1[1], z1], [p2[0], p2[1], z1], hex);
+      tri([p0[0], p0[1], z0], [p2[0], p2[1], z0], [p1[0], p1[1], z0], hex);
+    }
+  }
+
+  // Outward-wound lofted solid across rings ordered from smaller Z to larger Z.
+  // Each ring is { z, pts: [[x, y], ...] } with identical vertex count in CCW (x, y) order.
+  function loftZ(rings, hex, capBack = true, capFront = true) {
+    const m = rings[0].pts.length;
+    // Normalize first ring to CCW in (x, y)
+    let area = 0;
+    for (let i = 0; i < m; i++) {
+      const a = rings[0].pts[i], b = rings[0].pts[(i + 1) % m];
+      area += a[0] * b[1] - b[0] * a[1];
+    }
+    const norm = rings.map((r) => ({ z: r.z, pts: area >= 0 ? r.pts : r.pts.slice().reverse() }));
+    for (let s = 0; s < norm.length - 1; s++) {
+      const r0 = norm[s], r1 = norm[s + 1];
+      for (let i = 0; i < m; i++) {
+        const j = (i + 1) % m;
+        quad(
+          [r0.pts[i][0], r0.pts[i][1], r0.z],
+          [r0.pts[j][0], r0.pts[j][1], r0.z],
+          [r1.pts[j][0], r1.pts[j][1], r1.z],
+          [r1.pts[i][0], r1.pts[i][1], r1.z],
+          hex
+        );
+      }
+    }
+    if (capBack) {
+      const r0 = norm[0];
+      for (let i = 1; i < m - 1; i++) {
+        tri([r0.pts[0][0], r0.pts[0][1], r0.z], [r0.pts[i + 1][0], r0.pts[i + 1][1], r0.z], [r0.pts[i][0], r0.pts[i][1], r0.z], hex);
+      }
+    }
+    if (capFront) {
+      const rN = norm[norm.length - 1];
+      for (let i = 1; i < m - 1; i++) {
+        tri([rN.pts[0][0], rN.pts[0][1], rN.z], [rN.pts[i][0], rN.pts[i][1], rN.z], [rN.pts[i + 1][0], rN.pts[i + 1][1], rN.z], hex);
+      }
+    }
+  }
+
+  // Tapered 3D tube from pA to pB (outward-wound, optional caps)
+  function tube(pA, pB, rA, rB, n, hex, capA = false, capB = false) {
+    const dx = pB[0] - pA[0], dy = pB[1] - pA[1], dz = pB[2] - pA[2];
+    const len = Math.hypot(dx, dy, dz);
+    if (len < 1e-4) return;
+    const ux = dx / len, uy = dy / len, uz = dz / len;
+    let rx = 0, ry = 1, rz = 0;
+    if (Math.abs(uy) > 0.9) { rx = 1; ry = 0; rz = 0; }
+    let tx = uy * rz - uz * ry, ty = uz * rx - ux * rz, tz = ux * ry - uy * rx;
+    const tl = Math.hypot(tx, ty, tz); tx /= tl; ty /= tl; tz /= tl;
+    const bx = uy * tz - uz * ty, by = uz * tx - ux * tz, bz = ux * ty - uy * tx;
+    const step = Math.PI * 2 / n;
+    for (let i = 0; i < n; i++) {
+      const a0 = i * step, a1 = (i + 1) * step;
+      const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+      const nx0 = tx * c0 + bx * s0, ny0 = ty * c0 + by * s0, nz0 = tz * c0 + bz * s0;
+      const nx1 = tx * c1 + bx * s1, ny1 = ty * c1 + by * s1, nz1 = tz * c1 + bz * s1;
+      const q00 = [pA[0] + nx0 * rA, pA[1] + ny0 * rA, pA[2] + nz0 * rA];
+      const q10 = [pA[0] + nx1 * rA, pA[1] + ny1 * rA, pA[2] + nz1 * rA];
+      const q11 = [pB[0] + nx1 * rB, pB[1] + ny1 * rB, pB[2] + nz1 * rB];
+      const q01 = [pB[0] + nx0 * rB, pB[1] + ny0 * rB, pB[2] + nz0 * rB];
+      quad(q00, q10, q11, q01, hex);
+      if (capA && rA > 1e-4) tri(pA, q10, q00, hex);
+      if (capB && rB > 1e-4) tri(pB, q01, q11, hex);
+    }
+  }
+
   // Outward-wound wheel helper (tire + recessed hub)
   function wheel(cx, cy, cz, r, w, n = 8, tireHex = C.RUBBER, hubHex = C.HUB) {
     cylX(cx, cy, cz, r, w, n, tireHex);
     cylX(cx, cy, cz, r * 0.52, w + 0.04, n, hubHex);
+  }
+
+  // Compact armored road wheel: outer rubber tire + outer hub disc (3*n + n = 4*n tris, or 2*n+n+n = 4*n)
+  function roadWheel(cx, cy, cz, r, w, sideSign, n = 8, tireHex = C.RUBBER, hubHex = C.HUB) {
+    const x0 = cx - w / 2, x1 = cx + w / 2;
+    const xOut = sideSign > 0 ? x1 : x0;
+    const xHub = xOut + sideSign * 0.03;
+    const rHub = r * 0.62;
+    const step = Math.PI * 2 / n;
+    for (let i = 0; i < n; i++) {
+      const a0 = i * step, a1 = (i + 1) * step;
+      const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+      const p00 = [x0, cy + r * c0, cz + r * s0];
+      const p01 = [x0, cy + r * c1, cz + r * s1];
+      const p11 = [x1, cy + r * c1, cz + r * s1];
+      const p10 = [x1, cy + r * c0, cz + r * s0];
+      quad(p00, p01, p11, p10, tireHex);
+      // Outer tire face + recessed hub disc
+      const h0 = [xHub, cy + rHub * c0, cz + rHub * s0];
+      const h1 = [xHub, cy + rHub * c1, cz + rHub * s1];
+      if (sideSign > 0) {
+        tri([x1, cy, cz], p10, p11, tireHex);
+        tri([xHub, cy, cz], h0, h1, hubHex);
+      } else {
+        tri([x0, cy, cz], p01, p00, tireHex);
+        tri([xHub, cy, cz], h1, h0, hubHex);
+      }
+    }
   }
 
   function finish() {
@@ -2635,48 +2766,121 @@ function makeBuilder(THREE) {
     return g;
   }
 
-  return { tri, quad, box, rotBox, extrudeX, cylX, cylY, wheel, finish };
+  return { tri, quad, box, rotBox, extrudeX, extrudeZ, loftZ, cylX, cylY, cylZ, tube, wheel, roadWheel, finish };
 }
 
 // ---------------- Part 1: Bridges and crossing gear ----------------
 
+// ---------------- Shared detailed hulls (M60A1 and T-54/55) ----------------
+
+// Real M60A1 hull: rounded cast bow, sloped lower/upper sides, 6 road wheels, 3 return rollers,
+// rear drive sprocket, front idler, side fenders with stowage boxes, rear engine deck & exhausts (~940 tris)
+function buildM60Hull(b) {
+  // Cast hull with rounded elliptical bow & sloped lower hull sides (4-ring 8-point loftZ)
+  b.loftZ([
+    { z: -3.45, pts: [[-1.02, 0.56], [1.02, 0.56], [1.22, 1.06], [1.18, 1.56], [0.96, 1.72], [-0.96, 1.72], [-1.18, 1.56], [-1.22, 1.06]] },
+    { z:  2.05, pts: [[-1.06, 0.54], [1.06, 0.54], [1.24, 1.06], [1.20, 1.58], [1.02, 1.72], [-1.02, 1.72], [-1.20, 1.58], [-1.24, 1.06]] },
+    { z:  2.98, pts: [[-0.86, 0.72], [0.86, 0.72], [1.06, 1.04], [0.98, 1.38], [0.76, 1.50], [-0.76, 1.50], [-0.98, 1.38], [-1.06, 1.04]] },
+    { z:  3.52, pts: [[-0.50, 0.96], [0.50, 0.96], [0.64, 1.08], [0.58, 1.22], [0.42, 1.26], [-0.42, 1.26], [-0.58, 1.22], [-0.64, 1.08]] },
+  ], C.US_OD);
+
+  // Rear raised engine deck louvres, air cleaner boxes, and rear grille
+  b.box(0, 1.72, -2.35, 2.04, 0.14, 1.95, C.US_OD_DARK, true);
+  b.box(0, 1.86, -2.55, 1.72, 0.06, 1.15, C.STEEL_DARK, true);
+  b.box(0, 1.06, -3.48, 1.78, 0.42, 0.10, C.STEEL_DARK); // rear exhaust grille
+  // Driver's periscope brow & hatch on glacis (+z)
+  b.box(0, 1.58, 2.38, 0.64, 0.18, 0.52, C.US_OD_DARK, true);
+
+  for (const s of [-1, 1]) {
+    // Full-length M60 sheet-metal side fenders + front angled mudguards + fender stowage bins
+    b.box(s * 1.50, 1.24, -0.05, 0.64, 0.10, 6.65, C.US_OD);
+    b.rotBox(s * 1.50, 1.12, 3.32, 0.64, 0.08, 0.44, 0.48, 0, 0, C.US_OD_DARK); // front mudguard
+    b.box(s * 1.54, 1.34, -1.85, 0.48, 0.34, 1.85, C.US_OD_DARK, true); // rear air cleaner / stowage bin
+    b.box(s * 1.54, 1.34,  0.45, 0.44, 0.28, 1.75, C.US_OD_DARK, true); // mid fender stowage box
+    // Headlight brush guard + lens (+z)
+    b.cylZ(s * 1.48, 1.44, 3.12, 0.11, 0.11, 0.22, 6, C.STEEL_DARK);
+
+    // Track loop (open sides around road wheels)
+    b.extrudeX(s * 1.48, 0.56, [
+      [-2.85, 0.0], [2.72, 0.0], [3.26, 0.72], [3.12, 1.20], [-3.12, 1.20], [-3.26, 0.72],
+    ], C.TRACK);
+
+    // 6 dual-rim M60 road wheels per side (8-sided tire + recessed hub disc)
+    for (let i = 0; i < 6; i++) {
+      b.roadWheel(s * 1.51, 0.36, -2.35 + i * 0.94, 0.34, 0.52, s, 8, C.RUBBER, C.HUB);
+    }
+    // 3 return rollers per side (characteristic M60 upper track support, clearly visible below fender)
+    for (const rz of [-1.62, 0.0, 1.62]) {
+      b.roadWheel(s * 1.54, 1.00, rz, 0.14, 0.48, s, 6, C.STEEL_DARK, C.HUB);
+    }
+    // Rear drive sprocket & front idler
+    b.roadWheel(s * 1.51, 0.80, -2.96, 0.33, 0.54, s, 8, C.STEEL_DARK, C.STEEL);
+    b.roadWheel(s * 1.51, 0.82,  2.96, 0.30, 0.54, s, 8, C.STEEL_DARK, C.HUB);
+  }
+}
+
+// Real T-54/55 hull: low sloped 60-deg glacis, beveled hull sides, 5 large starfish road wheels
+// with the distinctive gap after the 1st wheel, NO return rollers, fender fuel tanks (~760 tris)
+function buildT55Hull(b) {
+  // Low sloped T-55 hull (4-ring loftZ: flat rear, low main hull, steep glacis nose)
+  b.loftZ([
+    { z: -2.98, pts: [[-0.98, 0.48], [0.98, 0.48], [1.08, 0.92], [1.04, 1.46], [-1.04, 1.46], [-1.08, 0.92]] },
+    { z:  1.92, pts: [[-1.00, 0.46], [1.00, 0.46], [1.10, 0.92], [1.06, 1.48], [-1.06, 1.48], [-1.10, 0.92]] },
+    { z:  2.76, pts: [[-0.96, 0.62], [0.96, 0.62], [1.06, 0.96], [0.96, 1.14], [-0.96, 1.14], [-1.06, 0.96]] },
+    { z:  3.06, pts: [[-0.90, 0.88], [0.90, 0.88], [0.96, 0.98], [0.90, 1.04], [-0.90, 1.04], [-0.96, 0.98]] },
+  ], C.SU_GRN);
+
+  // Rear engine deck cooling grilles & twin external 200L rear fuel drums
+  b.box(0, 1.48, -1.78, 1.72, 0.08, 1.42, C.STEEL_DARK, true);
+  b.cylX(-0.56, 1.38, -3.18, 0.24, 0.86, 8, C.SU_GRN_DARK);
+  b.cylX( 0.56, 1.38, -3.18, 0.24, 0.86, 8, C.SU_GRN_DARK);
+  // Front splash vane on upper glacis
+  b.rotBox(0, 1.30, 2.38, 1.92, 0.06, 0.16, 0.52, 0, 0, C.SU_GRN_DARK);
+
+  for (const s of [-1, 1]) {
+    // Low T-55 fenders + external flat fender fuel tanks & stowage boxes
+    b.box(s * 1.34, 1.08, -0.04, 0.58, 0.08, 5.92, C.SU_GRN);
+    b.box(s * 1.36, 1.16, -0.95, 0.44, 0.24, 2.55, C.SU_GRN_DARK, true); // fender fuel tanks
+    b.box(s * 1.36, 1.16,  1.25, 0.42, 0.22, 1.15, C.SU_GRN_DARK, true); // front stowage bin
+
+    // Dead-track run envelope (NO return rollers: upper run sits directly atop the 5 road wheels)
+    b.extrudeX(s * 1.33, 0.54, [
+      [-2.48, 0.0], [2.36, 0.0], [2.88, 0.64], [2.74, 1.04], [-2.76, 1.04], [-2.90, 0.64],
+    ], C.TRACK);
+
+    // 5 large T-55 road wheels per side with the iconic gap after the 1st (front) wheel (+1.82 vs +0.52)
+    for (const wz of [-2.08, -1.21, -0.34, 0.52, 1.82]) {
+      b.roadWheel(s * 1.36, 0.40, wz, 0.39, 0.50, s, 8, C.RUBBER, C.HUB);
+    }
+    // Rear toothed drive sprocket & front idler
+    b.roadWheel(s * 1.36, 0.72, -2.68, 0.30, 0.52, s, 8, C.STEEL_DARK, C.STEEL);
+    b.roadWheel(s * 1.36, 0.70,  2.66, 0.28, 0.52, s, 8, C.STEEL_DARK, C.HUB);
+  }
+}
+
 // M60A1 AVLB (Armored Vehicle Launched Bridge) carrier without its bridge (~6.95 m x 3.63 m)
 // Pivot point for avlb_folded: [0, 1.45, 3.25] (front launching outrigger trunnion)
 function buildAvlb(b) {
-  // Lower hull + sloped glacis (M60 cast nose profile)
-  b.extrudeX(0, 2.38, [
-    [-3.35, 0.55], [2.45, 0.55], [3.42, 1.18], [2.85, 1.72], [-3.25, 1.72], [-3.48, 1.15],
+  buildM60Hull(b);
+  // Sloped turretless crew casemate deck fairing (replaces turret ring)
+  b.loftZ([
+    { z: -1.85, pts: [[-1.08, 1.72], [1.08, 1.72], [0.92, 2.08], [-0.92, 2.08]] },
+    { z:  1.85, pts: [[-1.08, 1.72], [1.08, 1.72], [0.92, 2.08], [-0.92, 2.08]] },
+    { z:  2.35, pts: [[-0.92, 1.66], [0.92, 1.66], [0.76, 1.90], [-0.76, 1.90]] },
   ], C.US_OD);
-  // Sponsons / track fenders
+  // Driver & commander cupolas
+  b.cylY(-0.56, 2.08, 0.92, 0.34, 0.31, 0.24, 8, C.US_OD_DARK);
+  b.cylY( 0.56, 2.08, 0.58, 0.38, 0.35, 0.28, 8, C.US_OD_DARK);
+  // Front hydraulic launching boom, trunnion brackets, hydraulic lift cylinders & stabilizing blade (+z)
   for (const s of [-1, 1]) {
-    b.box(s * 1.48, 1.28, -0.05, 0.66, 0.36, 6.72, C.US_OD_DARK);
-    // Track run envelope (low-poly outward-wound loop)
-    b.extrudeX(s * 1.48, 0.58, [
-      [-2.85, 0.0], [2.72, 0.0], [3.28, 0.72], [3.12, 1.26], [-3.12, 1.26], [-3.28, 0.72],
-    ], C.TRACK);
-    // 6 road wheels + drive sprocket + idler (6-sided for tight tri budget)
-    for (let i = 0; i < 6; i++) {
-      const wz = -2.35 + i * 0.94;
-      b.cylX(s * 1.52, 0.36, wz, 0.34, 0.54, 6, C.HUB);
-    }
-    b.cylX(s * 1.52, 0.82, -2.95, 0.32, 0.56, 6, C.STEEL_DARK);
-    b.cylX(s * 1.52, 0.82, 2.95, 0.30, 0.56, 6, C.STEEL_DARK);
-  }
-  // Turretless deck fairing, driver & commander hatches
-  b.box(0, 1.72, -0.25, 2.2, 0.34, 3.8, C.US_OD);
-  b.cylY(-0.55, 2.06, 0.85, 0.36, 0.34, 0.24, 6, C.US_OD_DARK);
-  b.cylY(0.55, 2.06, 0.55, 0.38, 0.36, 0.26, 6, C.US_OD_DARK);
-  // Rear engine louvres & exhaust grille
-  b.box(0, 1.74, -2.65, 2.1, 0.14, 1.2, C.STEEL_DARK);
-  // Front hydraulic launching boom, trunnion arms & stabilizing outrigger blade (+z)
-  for (const s of [-1, 1]) {
-    b.box(s * 1.02, 1.05, 3.35, 0.34, 0.95, 0.88, C.US_OD_DARK);
-    b.rotBox(s * 1.02, 1.75, 2.35, 0.26, 0.28, 2.1, -0.35, 0, 0, C.STEEL);
+    b.box(s * 1.04, 1.08, 3.35, 0.32, 0.96, 0.86, C.US_OD_DARK);
+    b.tube([s * 1.04, 1.48, 3.35], [s * 1.04, 2.10, 1.45], 0.12, 0.12, 6, C.STEEL, true, true);
+    b.tube([s * 0.72, 1.66, 2.65], [s * 0.72, 1.15, 3.55], 0.08, 0.08, 6, C.STEEL_DARK, true, true);
     // Rear bridge support cradle
-    b.box(s * 1.15, 1.72, -2.95, 0.32, 0.62, 0.55, C.STEEL);
+    b.box(s * 1.16, 1.72, -2.92, 0.30, 0.64, 0.52, C.STEEL);
   }
-  // Hydraulic outrigger crossbeam
-  b.box(0, 0.72, 3.65, 2.48, 0.42, 0.36, C.US_OD_DARK);
+  // Hydraulic front stabilizing spade crossbeam
+  b.extrudeX(0, 2.52, [[3.52, 0.66], [3.86, 0.66], [3.92, 1.08], [3.58, 1.16]], C.US_OD_DARK);
 }
 
 // AVLB scissors bridge folded on top of carrier: 9.75 m long, 3.99 m wide, two 1.75 m treadways
@@ -2727,36 +2931,26 @@ function buildAvlbSpan(b) {
   b.cylX(0, -0.25, 0, 0.24, 3.96, 6, C.STEEL);
 }
 
-// Soviet MTU-20 bridge layer on T-55 hull (~6.04 m x 3.27 m)
+// Soviet MTU-20 bridge layer on T-54/55 hull (~6.04 m x 3.27 m)
 // Pivot point for mtu20_folded: [0, 1.38, 2.85] (front launching boom pivot)
 function buildMtu20(b) {
-  // T-55 low hull profile
-  b.extrudeX(0, 2.12, [
-    [-2.95, 0.48], [2.15, 0.48], [3.02, 1.02], [2.18, 1.48], [-2.95, 1.48],
+  buildT55Hull(b);
+  // Sloped low armored crew casemate & twin commander/driver hatches
+  b.loftZ([
+    { z: -0.95, pts: [[-0.96, 1.48], [0.96, 1.48], [0.80, 1.88], [-0.80, 1.88]] },
+    { z:  1.65, pts: [[-0.96, 1.48], [0.96, 1.48], [0.80, 1.88], [-0.80, 1.88]] },
+    { z:  2.05, pts: [[-0.86, 1.42], [0.86, 1.42], [0.72, 1.68], [-0.72, 1.68]] },
   ], C.SU_GRN);
+  b.cylY(-0.46, 1.88, 0.72, 0.34, 0.31, 0.22, 8, C.SU_GRN_DARK);
+  b.cylY( 0.46, 1.88, 0.32, 0.34, 0.31, 0.22, 8, C.SU_GRN_DARK);
+  // Front hydraulic cantilever bridge launching frame, lift rams & rear support brackets
   for (const s of [-1, 1]) {
-    b.box(s * 1.32, 1.08, -0.05, 0.58, 0.28, 5.95, C.SU_GRN_DARK);
-    b.extrudeX(s * 1.32, 0.56, [
-      [-2.52, 0.0], [2.42, 0.0], [2.95, 0.65], [2.80, 1.08], [-2.82, 1.08], [-2.95, 0.65],
-    ], C.TRACK);
-    // T-55 5 road wheels with distinctive gap between wheel 1 and wheel 2
-    for (const wz of [-2.12, -1.25, -0.38, 0.49, 1.72]) {
-      b.cylX(s * 1.35, 0.38, wz, 0.37, 0.52, 6, C.HUB);
-    }
-    b.cylX(s * 1.35, 0.72, -2.65, 0.28, 0.54, 6, C.STEEL_DARK);
-    b.cylX(s * 1.35, 0.72, 2.65, 0.28, 0.54, 6, C.STEEL_DARK);
+    b.box(s * 0.98, 1.00, 2.94, 0.28, 0.80, 0.72, C.SU_GRN_DARK);
+    b.tube([s * 0.98, 1.40, 2.92], [s * 0.98, 1.92, 1.15], 0.11, 0.11, 6, C.STEEL, true, true);
+    b.tube([s * 0.68, 1.50, 2.15], [s * 0.68, 1.12, 3.12], 0.08, 0.08, 6, C.STEEL_DARK, true, true);
+    b.box(s * 1.04, 1.48, -2.62, 0.26, 0.56, 0.44, C.STEEL);
   }
-  // Low armored crew compartment + hatches
-  b.box(0, 1.48, 0.35, 1.92, 0.38, 2.6, C.SU_GRN);
-  b.cylY(-0.48, 1.86, 0.72, 0.34, 0.32, 0.22, 6, C.SU_GRN_DARK);
-  b.cylY(0.48, 1.86, 0.35, 0.34, 0.32, 0.22, 6, C.SU_GRN_DARK);
-  // Front hydraulic cantilever bridge launching frame & rear support brackets
-  for (const s of [-1, 1]) {
-    b.box(s * 0.96, 1.0, 2.95, 0.3, 0.78, 0.75, C.SU_GRN_DARK);
-    b.rotBox(s * 0.96, 1.62, 1.9, 0.22, 0.24, 1.95, -0.32, 0, 0, C.STEEL);
-    b.box(s * 1.04, 1.48, -2.65, 0.28, 0.56, 0.45, C.STEEL);
-  }
-  b.box(0, 0.82, 3.22, 2.18, 0.34, 0.32, C.SU_GRN_DARK);
+  b.extrudeX(0, 2.20, [[3.08, 0.78], [3.38, 0.78], [3.42, 1.12], [3.12, 1.18]], C.SU_GRN_DARK);
 }
 
 // MTU-20 bridge folded on top of carrier (~11.6 m long with tucked end ramps)
@@ -2897,55 +3091,103 @@ function buildBridgeBoat(b) {
   }
 }
 
-// US M812A1 5-ton 6x6 bridge transporter truck carrying a folded Ribbon Bridge bay
+// US M812A1 5-ton 6x6 bridge transporter truck: open bed, boom gantry, folded Ribbon Bridge section standing on bed
 function buildPontoonTruckUs(b) {
-  // Chassis frame rails (9.4 m long)
-  b.box(0, 0.78, -0.1, 1.15, 0.34, 9.2, C.US_OD_DARK);
-  b.box(0, 0.74, 4.58, 2.38, 0.36, 0.26, C.STEEL_DARK); // front bumper
-  // 6x6 wheels (1 front axle + 2 tandem rear axles)
+  // Long 5-ton M809/M812 chassis rails & front bumper with tow hooks (+z)
+  b.box(-0.46, 0.76, -0.05, 0.16, 0.30, 9.20, C.STEEL_DARK);
+  b.box( 0.46, 0.76, -0.05, 0.16, 0.30, 9.20, C.STEEL_DARK);
+  b.box(0, 0.72, 4.62, 2.38, 0.34, 0.24, C.STEEL_DARK); // heavy bumper
+  // 6x6 wheels: single front tires, wider dual tandem rear tires (8-sided tire + outer hub)
   for (const s of [-1, 1]) {
-    b.wheel(s * 1.06, 0.55, 3.15, 0.55, 0.36, 8);
-    b.wheel(s * 1.06, 0.55, -1.75, 0.55, 0.44, 8);
-    b.wheel(s * 1.06, 0.55, -3.15, 0.55, 0.44, 8);
+    b.roadWheel(s * 1.05, 0.54,  3.22, 0.54, 0.34, s, 8, C.RUBBER, C.HUB);
+    b.roadWheel(s * 1.04, 0.54, -1.75, 0.54, 0.52, s, 8, C.RUBBER, C.HUB);
+    b.roadWheel(s * 1.04, 0.54, -3.12, 0.54, 0.52, s, 8, C.RUBBER, C.HUB);
+    // Saddle fuel tank & battery box mounted between axles
+    b.box(s * 0.92, 0.68, 0.42, 0.44, 0.46, 1.35, C.US_OD_DARK);
   }
-  // M809/M812 long hood, fenders & cab (+z)
-  b.box(0, 1.12, 3.25, 1.55, 0.96, 2.25, C.US_OD);
-  for (const s of [-1, 1]) b.box(s * 1.02, 1.24, 3.25, 0.52, 0.22, 1.85, C.US_OD_DARK);
-  b.box(0, 1.12, 1.48, 2.22, 1.62, 1.55, C.US_OD);
-  b.box(0, 1.98, 2.27, 1.92, 0.58, 0.08, C.GLASS); // windshield
-  b.box(0, 2.74, 1.48, 2.26, 0.12, 1.62, C.US_OD_DARK); // cab canvas roof
-  // Hydraulic boom cradle & folded Ribbon Bridge bay on rear bed
-  b.box(0, 1.12, -1.45, 2.36, 0.24, 6.2, C.STEEL_DARK);
-  // Folded 4-pontoon block (compact folded profile ~6.7 m long x 2.85 m wide x 1.85 m tall)
-  b.box(0, 1.38, -1.45, 2.82, 1.72, 6.45, C.US_OD);
-  b.box(0, 3.10, -1.45, 2.55, 0.18, 6.2, C.US_ALUM);
+  // M809/M812 angular flat-topped butterfly hood, vertical louvered radiator grille & sloped mudguards
+  b.loftZ([
+    { z: 2.24, pts: [[-0.82, 1.08], [0.82, 1.08], [0.82, 1.98], [0.68, 2.12], [-0.68, 2.12], [-0.82, 1.98]] },
+    { z: 4.38, pts: [[-0.74, 1.08], [0.74, 1.08], [0.74, 1.92], [0.62, 2.04], [-0.62, 2.04], [-0.74, 1.92]] },
+  ], C.US_OD);
+  b.box(0, 1.22, 4.42, 1.26, 0.72, 0.08, C.STEEL_DARK); // radiator grille
   for (const s of [-1, 1]) {
-    b.box(s * 1.44, 1.52, -1.45, 0.12, 1.38, 6.1, C.US_OD_DARK);
+    // Classic M809 flat-top sloped-front fenders + headlights in brush guards
+    b.extrudeX(s * 1.02, 0.48, [[2.32, 1.16], [4.18, 1.16], [4.38, 0.96], [4.38, 1.12], [4.10, 1.34], [2.32, 1.34]], C.US_OD_DARK);
+    b.cylZ(s * 1.02, 1.44, 4.18, 0.10, 0.10, 0.18, 6, C.STEEL_DARK);
+  }
+  // Upright US 5-ton cab with split windshield, canvas roof bow & vertical exhaust stack
+  b.box(0, 1.08, 1.48, 2.22, 1.56, 1.52, C.US_OD);
+  b.box(-0.50, 1.98, 2.26, 0.86, 0.54, 0.06, C.GLASS, true); // split windshield L
+  b.box( 0.50, 1.98, 2.26, 0.86, 0.54, 0.06, C.GLASS, true); // split windshield R
+  b.box(0, 2.64, 1.48, 2.26, 0.14, 1.58, C.US_OD_DARK, true); // canvas cab roof
+  b.cylY(1.16, 1.18, 0.66, 0.06, 0.05, 1.95, 6, C.STEEL_DARK); // exhaust stack
+  // Open rear transporter flatbed with visible side rails, rear launching roller & hydraulic boom gantry
+  b.box(0, 1.08, -1.55, 2.38, 0.16, 6.25, C.US_OD_DARK); // open flatbed floor
+  for (const s of [-1, 1]) {
+    b.box(s * 1.16, 1.24, -1.55, 0.10, 0.22, 6.20, C.STEEL_DARK, true); // flatbed side rails
+    // Hydraulic boom gantry behind cab
+    b.tube([s * 1.02, 1.24, 0.42], [s * 0.86, 3.12, -0.15], 0.09, 0.09, 6, C.STEEL, true, true);
+  }
+  b.box(0, 3.06, -0.15, 1.88, 0.16, 0.18, C.STEEL); // gantry crossbar
+  b.cylX(0, 1.12, -4.68, 0.16, 2.20, 6, C.STEEL); // rear launch roller
+  // Folded US Ribbon Bridge section STANDING upright on the open bed (4-pontoon clamshell fold, narrower than bed edges)
+  b.extrudeZ(-1.85, 5.45, [
+    [-1.02, 1.24], [1.02, 1.24], [1.14, 2.15], [0.96, 3.35], [-0.96, 3.35], [-1.14, 2.15],
+  ], C.US_OD);
+  // Central aluminum roadway deck fold seam & folded outer chine ribs
+  b.box(0, 3.35, -1.85, 1.42, 0.14, 5.35, C.US_ALUM, true);
+  for (const s of [-1, 1]) {
+    b.box(s * 1.14, 2.08, -1.85, 0.08, 0.24, 5.30, C.US_ALUM, true);
   }
 }
 
-// Soviet KrAZ-255B 6x6 bridge transporter carrying a folded PMP pontoon bay
+// Soviet KrAZ-255B 6x6 bridge transporter: rounded tapered bonnet, large single balloon tyres, folded PMP section
 function buildPontoonTruckSu(b) {
-  // Heavy KrAZ chassis frame
-  b.box(0, 0.84, -0.05, 1.2, 0.36, 8.5, C.SU_GRN_DARK);
-  b.box(0, 0.82, 4.25, 2.55, 0.38, 0.28, C.STEEL_DARK);
-  // Iconic KrAZ-255B wide balloon tires (6x6)
+  // Heavy KrAZ-255B ladder frame & wide steel bumper (+z)
+  b.box(-0.50, 0.88, -0.10, 0.18, 0.30, 8.55, C.STEEL_DARK);
+  b.box( 0.50, 0.88, -0.10, 0.18, 0.30, 8.55, C.STEEL_DARK);
+  b.box(0, 0.84, 4.26, 2.66, 0.36, 0.26, C.STEEL_DARK);
+  // Iconic KrAZ-255B LARGE SINGLE wide balloon tyres (VI-3 1300x530, r=0.65, w=0.54, 10-sided)
   for (const s of [-1, 1]) {
-    b.wheel(s * 1.14, 0.62, 2.85, 0.62, 0.48, 8);
-    b.wheel(s * 1.14, 0.62, -1.55, 0.62, 0.50, 8);
-    b.wheel(s * 1.14, 0.62, -3.02, 0.62, 0.50, 8);
+    b.roadWheel(s * 1.16, 0.65,  2.85, 0.65, 0.54, s, 10, C.RUBBER, C.HUB);
+    b.roadWheel(s * 1.16, 0.65, -1.52, 0.65, 0.54, s, 10, C.RUBBER, C.HUB);
+    b.roadWheel(s * 1.16, 0.65, -3.02, 0.65, 0.54, s, 10, C.RUBBER, C.HUB);
+    // Cylindrical/boxy under-cab saddle fuel tanks
+    b.box(s * 0.96, 0.78, 0.28, 0.48, 0.44, 1.20, C.SU_GRN_DARK);
   }
-  // KrAZ boxy long hood + wide square fenders + wooden/steel cab
-  b.box(0, 1.2, 2.95, 1.56, 1.05, 2.18, C.SU_GRN);
-  for (const s of [-1, 1]) b.box(s * 1.08, 1.38, 2.95, 0.62, 0.22, 1.9, C.SU_GRN_DARK);
-  b.box(0, 1.2, 1.15, 2.38, 1.65, 1.55, C.SU_GRN);
-  b.box(0, 2.05, 1.94, 2.05, 0.58, 0.08, C.GLASS);
-  // Folded PMP steel pontoon block riding on rear launch rails
-  b.box(0, 1.22, -1.55, 2.52, 0.24, 5.75, C.STEEL_DARK);
-  b.box(0, 1.48, -1.55, 2.76, 1.78, 6.25, C.SU_GRN);
-  b.box(0, 3.26, -1.55, 2.48, 0.16, 6.0, C.SU_DECK);
+  // KrAZ-255B distinctive ROUNDED tapered alligator bonnet (loftZ: wide at firewall, rounded crown tapering to nose)
+  b.loftZ([
+    { z: 1.90, pts: [[-0.84, 1.24], [0.84, 1.24], [0.84, 2.02], [0.58, 2.26], [0.0, 2.34], [-0.58, 2.26], [-0.84, 2.02]] },
+    { z: 3.45, pts: [[-0.72, 1.24], [0.72, 1.24], [0.72, 1.98], [0.48, 2.20], [0.0, 2.26], [-0.48, 2.20], [-0.72, 1.98]] },
+    { z: 4.10, pts: [[-0.60, 1.28], [0.60, 1.28], [0.60, 1.88], [0.38, 2.08], [0.0, 2.14], [-0.38, 2.08], [-0.60, 1.88]] },
+  ], C.SU_GRN);
+  b.box(0, 1.38, 4.14, 1.04, 0.64, 0.08, C.STEEL_DARK); // vertical KrAZ grille
   for (const s of [-1, 1]) {
-    b.box(s * 1.42, 1.62, -1.55, 0.12, 1.42, 5.9, C.SU_GRN_DARK);
+    // Wide boxy KrAZ flat-top fenders over large single front tyres + round headlight buckets atop fenders
+    b.box(s * 1.16, 1.44, 2.95, 0.64, 0.16, 1.95, C.SU_GRN_DARK);
+    b.box(s * 1.16, 1.28, 3.88, 0.64, 0.24, 0.18, C.SU_GRN_DARK); // front fender apron
+    b.cylZ(s * 1.16, 1.70, 3.72, 0.12, 0.12, 0.24, 6, C.STEEL_DARK); // big fender-top headlight bucket
+  }
+  // Wide KrAZ timber/steel cab with raked split windshield & roof overhang
+  b.box(0, 1.22, 1.15, 2.46, 1.62, 1.52, C.SU_GRN);
+  b.box(-0.54, 2.12, 1.93, 0.92, 0.54, 0.06, C.GLASS, true);
+  b.box( 0.54, 2.12, 1.93, 0.92, 0.54, 0.06, C.GLASS, true);
+  b.box(0, 2.84, 1.22, 2.52, 0.12, 1.68, C.SU_GRN_DARK, true);
+  // Spare balloon tyre standing in rack behind cab
+  b.cylZ(0, 1.88, 0.12, 0.58, 0.58, 0.42, 8, C.RUBBER);
+  // Rear PMP steel slide launch rails + folded Soviet PMP trapezoidal 4-pontoon section
+  for (const s of [-1, 1]) {
+    b.box(s * 0.96, 1.20, -1.75, 0.22, 0.22, 5.45, C.STEEL_DARK);
+  }
+  b.cylX(0, 1.22, -4.45, 0.16, 2.10, 6, C.STEEL); // rear launch roller
+  // Folded PMP section: distinctive angled outer bow chines + ribbed steel center deck
+  b.extrudeZ(-1.82, 5.75, [
+    [-1.24, 1.42], [1.24, 1.42], [1.38, 2.15], [1.10, 3.24], [-1.10, 3.24], [-1.38, 2.15],
+  ], C.SU_GRN);
+  b.box(0, 3.24, -1.82, 1.92, 0.14, 5.55, C.SU_DECK, true);
+  for (const s of [-1, 1]) {
+    b.box(s * 1.38, 2.10, -1.82, 0.10, 0.26, 5.50, C.SU_GRN_DARK, true); // hinge latch bar
   }
 }
 
@@ -3100,101 +3342,131 @@ function buildBeamBarrier(b) {
   b.rotBox(0, 1.18, 0.08, 4.2, 0.18, 0.14, 0.18, 0, 0, C.YELLOW_M);
 }
 
-// US M728 Combat Engineer Vehicle (M60A1 hull + turret, 165 mm short demolition gun, dozer blade, A-frame boom)
+// US M728 Combat Engineer Vehicle (M60A1 hull + cast M60 turret, short fat 165 mm M135 gun, M9 dozer blade, folded A-frame boom)
 function buildCev(b) {
-  // M60 hull + tracks + 6 road wheels per side
-  b.extrudeX(0, 2.38, [
-    [-3.35, 0.55], [2.45, 0.55], [3.42, 1.18], [2.85, 1.72], [-3.25, 1.72], [-3.48, 1.15],
-  ], C.US_OD);
-  for (const s of [-1, 1]) {
-    b.box(s * 1.48, 1.28, -0.05, 0.66, 0.36, 6.72, C.US_OD_DARK);
-    b.extrudeX(s * 1.48, 0.58, [
-      [-2.85, 0.0], [2.72, 0.0], [3.28, 0.72], [3.12, 1.26], [-3.12, 1.26], [-3.28, 0.72],
-    ], C.TRACK);
-    for (let i = 0; i < 6; i++) {
-      b.cylX(s * 1.52, 0.36, -2.35 + i * 0.94, 0.34, 0.54, 6, C.HUB);
-    }
-    b.cylX(s * 1.52, 0.82, -2.95, 0.32, 0.56, 6, C.STEEL_DARK);
-    b.cylX(s * 1.52, 0.82, 2.95, 0.30, 0.56, 6, C.STEEL_DARK);
-  }
-  // M9 front hydraulic dozer blade (+z)
-  b.extrudeX(0, 3.72, [
-    [3.88, 0.04], [4.18, 0.08], [4.02, 0.62], [4.14, 1.26], [3.86, 1.26], [3.72, 0.62],
+  buildM60Hull(b);
+
+  // M9 front hydraulic dozer blade (+z): curved concave steel moldboard, vertical gusset ribs, push arms & lift rams
+  b.extrudeX(0, 3.74, [
+    [3.86, 0.04], [4.18, 0.08], [4.02, 0.58], [4.14, 1.24], [3.88, 1.26], [3.74, 0.58],
   ], C.US_OD_DARK);
   for (const s of [-1, 1]) {
-    b.box(s * 1.22, 0.42, 3.45, 0.24, 0.26, 0.92, C.STEEL_DARK);
+    b.box(s * 1.26, 0.34, 3.42, 0.22, 0.26, 0.96, C.STEEL_DARK); // push arm
+    b.tube([s * 1.10, 1.18, 3.82], [s * 0.96, 1.48, 3.05], 0.08, 0.08, 6, C.STEEL, true, true); // hydraulic lift ram
+    b.box(s * 1.62, 0.14, 3.88, 0.12, 1.06, 0.32, C.US_OD); // end cheek plate
   }
-  // M60 cast turret + commander cupola + short stubby M135 165 mm demolition gun
-  b.extrudeX(0, 2.36, [
-    [-1.65, 1.74], [1.45, 1.74], [1.72, 2.15], [1.05, 2.66], [-1.45, 2.66], [-1.85, 2.25],
+
+  // M60 cast egg-shaped turret via loftZ (narrow rounded mantlet front, curved cast cheeks, overhanging bustle)
+  b.loftZ([
+    { z: -2.02, pts: [[-0.64, 1.98], [0.64, 1.98], [0.82, 2.28], [0.64, 2.64], [-0.64, 2.64], [-0.82, 2.28]] },
+    { z: -1.15, pts: [[-1.08, 1.76], [1.08, 1.76], [1.24, 2.18], [0.98, 2.68], [-0.98, 2.68], [-1.24, 2.18]] },
+    { z:  0.65, pts: [[-1.12, 1.76], [1.12, 1.76], [1.26, 2.18], [0.98, 2.68], [-0.98, 2.68], [-1.26, 2.18]] },
+    { z:  1.42, pts: [[-0.78, 1.84], [0.78, 1.84], [0.88, 2.16], [0.68, 2.52], [-0.68, 2.52], [-0.88, 2.16]] },
   ], C.US_OD);
-  b.cylY(0.45, 2.66, -0.35, 0.44, 0.42, 0.48, 6, C.US_OD_DARK);
-  // Short thick 165 mm barrel (characteristic stubby CEV silhouette)
-  b.box(0, 2.02, 1.65, 0.72, 0.56, 0.48, C.US_OD_DARK); // mantlet
-  b.rotBox(0, 2.28, 2.55, 0.28, 0.28, 1.55, 0, 0, 0, C.STEEL_DARK);
-  // Stowed A-frame crane boom folding back over turret sides
+  // M19 commander's cupola with vision ring + loader's hatch + rear turret bustle rack
+  b.cylY( 0.44, 2.66, -0.22, 0.44, 0.40, 0.46, 8, C.US_OD_DARK);
+  b.cylY(-0.52, 2.66, -0.32, 0.32, 0.30, 0.14, 6, C.US_OD_DARK);
+  b.box(0, 2.14, -2.28, 1.48, 0.34, 0.44, C.STEEL_DARK); // turret rear winch & bustle rack
+
+  // Cast armored mantlet + short fat 165 mm M135 demolition gun barrel (+z)
+  b.box(0, 1.96, 1.54, 0.82, 0.56, 0.44, C.US_OD_DARK);
+  b.cylZ(0, 2.24, 2.02, 0.22, 0.20, 0.56, 8, C.US_OD_DARK); // heavy recoil shroud
+  b.cylZ(0, 2.24, 2.68, 0.16, 0.15, 0.96, 8, C.STEEL_DARK); // short fat 165 mm tube
+
+  // Characteristic CEV A-frame crane boom folded back over the turret to rear apex & hook pulley
   for (const s of [-1, 1]) {
-    b.rotBox(s * 1.26, 2.38, -0.55, 0.16, 0.18, 3.6, 0.18, 0, 0, C.US_OD_DARK);
+    b.tube([s * 1.24, 2.02, 0.72], [s * 0.28, 3.04, -2.35], 0.10, 0.08, 6, C.US_OD_DARK, true, true);
+    b.box(s * 1.24, 1.92, 0.72, 0.22, 0.26, 0.32, C.STEEL); // turret side boom trunnion
   }
-  b.box(0, 2.86, -2.25, 2.6, 0.22, 0.26, C.STEEL);
+  b.box(0, 2.94, -2.35, 0.86, 0.24, 0.26, C.STEEL); // A-frame apex head & pulley block
 }
 
-// Soviet IMR (IMR-1 on T-55 hull, in standard Soviet service 1985) engineer vehicle with V-blade & telescopic crane
+// Soviet IMR (IMR-1 on T-54/55 hull, entered service 1969, standard Soviet engineer vehicle in 1985)
+// Features: T-55 hull, armored operator cab in place of turret, rear-folded telescopic crane arm with grab, V-blade
 function buildImr(b) {
-  // T-55 hull & 5 road wheels per side
-  b.extrudeX(0, 2.12, [
-    [-2.95, 0.48], [2.15, 0.48], [3.02, 1.02], [2.18, 1.48], [-2.95, 1.48],
+  buildT55Hull(b);
+
+  // Universal front V-blade (+z): two angled concave wings meeting at a sharp central prow + push frames & rams
+  for (const s of [-1, 1]) {
+    b.rotBox(s * 0.94, 0.62, 3.66, 1.96, 1.12, 0.20, 0.12, -s * 0.28, 0, C.SU_GRN_DARK);
+    b.rotBox(s * 0.94, 0.12, 3.74, 1.96, 0.16, 0.22, 0.12, -s * 0.28, 0, C.STEEL_DARK); // cutting edge
+    b.box(s * 1.06, 0.42, 3.08, 0.20, 0.24, 0.92, C.STEEL_DARK); // push arm
+    b.tube([s * 0.86, 1.12, 3.55], [s * 0.86, 1.44, 2.75], 0.08, 0.08, 6, C.STEEL, true, true); // hydraulic ram
+  }
+  b.box(0, 0.12, 3.98, 0.24, 1.06, 0.24, C.STEEL_DARK); // V-blade central nose wedge
+
+  // Sloped armored operator cab in place of turret (faceted loftZ + armored vision visors + roof hatch)
+  b.loftZ([
+    { z: -1.18, pts: [[-0.96, 1.48], [0.96, 1.48], [0.88, 2.18], [-0.88, 2.18]] },
+    { z:  0.88, pts: [[-0.96, 1.48], [0.96, 1.48], [0.88, 2.18], [-0.88, 2.18]] },
+    { z:  1.38, pts: [[-0.84, 1.48], [0.84, 1.48], [0.70, 2.02], [-0.70, 2.02]] },
   ], C.SU_GRN);
-  for (const s of [-1, 1]) {
-    b.box(s * 1.32, 1.08, -0.05, 0.58, 0.28, 5.95, C.SU_GRN_DARK);
-    b.extrudeX(s * 1.32, 0.56, [
-      [-2.52, 0.0], [2.42, 0.0], [2.95, 0.65], [2.80, 1.08], [-2.82, 1.08], [-2.95, 0.65],
-    ], C.TRACK);
-    for (const wz of [-2.12, -1.25, -0.38, 0.49, 1.72]) {
-      b.cylX(s * 1.35, 0.38, wz, 0.37, 0.52, 6, C.HUB);
-    }
-    b.cylX(s * 1.35, 0.72, -2.65, 0.28, 0.54, 6, C.STEEL_DARK);
-    b.cylX(s * 1.35, 0.72, 2.65, 0.28, 0.54, 6, C.STEEL_DARK);
-  }
-  // Front V-shaped universal dozer blade (+z)
-  for (const s of [-1, 1]) {
-    b.rotBox(s * 0.92, 0.62, 3.68, 1.95, 1.15, 0.22, 0, -s * 0.24, 0, C.SU_GRN_DARK);
-    b.box(s * 1.05, 0.45, 3.12, 0.22, 0.24, 0.85, C.STEEL_DARK);
-  }
-  // Armored operator turret/cab (offset) + heavy telescopic crane boom folded forward/up
-  b.box(0, 1.48, -0.15, 1.85, 0.68, 2.35, C.SU_GRN);
-  b.cylY(-0.55, 2.16, 0.25, 0.46, 0.44, 0.52, 6, C.SU_GRN_DARK); // operator cupola
-  // Crane turret base + telescopic boom + grapple head
-  b.cylY(0.35, 2.16, -0.45, 0.52, 0.48, 0.42, 6, C.STEEL_DARK);
-  b.rotBox(0.35, 2.75, 0.85, 0.38, 0.42, 4.4, -0.18, 0, 0, C.SU_GRN_DARK);
-  b.box(0.35, 2.95, 3.15, 0.52, 0.45, 0.55, C.STEEL); // grapple jaws
+  b.box(0, 1.76, 1.32, 0.86, 0.22, 0.10, C.GLASS); // armored vision block visor
+  b.cylY(-0.46, 2.18, 0.22, 0.40, 0.36, 0.42, 8, C.SU_GRN_DARK); // operator cupola
+
+  // Heavy telescopic crane turret pedestal & boom FOLDED TO THE REAR (-z) with folded pincer grab
+  b.cylY(0.32, 2.18, -0.35, 0.46, 0.42, 0.38, 8, C.STEEL_DARK); // slewing turret base
+  b.tube([0.32, 2.48, -0.35], [0.32, 2.82, -2.55], 0.22, 0.16, 6, C.SU_GRN_DARK, true, true); // main boom folded back
+  b.tube([0.32, 2.18, -0.78], [0.32, 2.66, -1.75], 0.09, 0.09, 6, C.STEEL, true, true); // elevation hydraulic cylinder
+  // Folded articulated stick & distinctive 2-jaw timber/obstacle grab at rear (-z)
+  b.tube([0.32, 2.82, -2.55], [0.32, 2.18, -3.28], 0.13, 0.11, 6, C.STEEL, true, true);
+  b.rotBox(0.32, 1.92, -3.55, 0.56, 0.14, 0.52,  0.48, 0, 0, C.STEEL_DARK); // upper grab jaw
+  b.rotBox(0.32, 1.72, -3.45, 0.56, 0.14, 0.48, -0.45, 0, 0, C.STEEL_DARK); // lower grab jaw
 }
 
-// Soviet GMZ-2 tracked armored minelayer (entered service 1970, standard in Soviet divisions in 1985;
-// GMZ-3 began fielding 1984-85, same hull family with rear plow/chute)
+// Soviet GMZ-2 (Gusenichnyy Minnyy Zagraditel-2, Object 118-2, entered service 1970; standard GSFG
+// tracked armored minelayer in 1985, with GMZ-3 (1984) entering service on the same 7-road-wheel hull).
+// 7 road wheels per side, sloped armored front cab, rear mine magazine bay, rear mine chute with plough.
 function buildMinelayerSu(b) {
-  // GMZ-2 tracked chassis (~8.5 m long, 3.25 m wide, 6 road wheels per side, rear mine-laying plow)
-  b.extrudeX(0, 2.28, [
-    [-3.75, 0.48], [3.15, 0.48], [3.85, 1.05], [3.35, 1.82], [-3.75, 1.82],
+  // Object 118 / GMZ-2 long 7-wheel tracked hull (~8.6 m long, 3.25 m wide)
+  b.loftZ([
+    { z: -3.85, pts: [[-1.08, 0.50], [1.08, 0.50], [1.18, 1.08], [1.12, 1.76], [-1.12, 1.76], [-1.18, 1.08]] },
+    { z:  3.05, pts: [[-1.08, 0.50], [1.08, 0.50], [1.18, 1.08], [1.12, 1.76], [-1.12, 1.76], [-1.18, 1.08]] },
+    { z:  3.78, pts: [[-1.02, 0.72], [1.02, 0.72], [1.10, 1.12], [1.02, 1.56], [-1.02, 1.56], [-1.10, 1.12]] },
+    { z:  4.06, pts: [[-0.92, 0.96], [0.92, 0.96], [0.96, 1.14], [0.90, 1.24], [-0.90, 1.24], [-0.96, 1.14]] },
   ], C.SU_GRN);
+
   for (const s of [-1, 1]) {
-    b.box(s * 1.38, 1.12, -0.05, 0.54, 0.28, 7.2, C.SU_GRN_DARK);
-    b.extrudeX(s * 1.38, 0.52, [
-      [-3.25, 0.0], [3.05, 0.0], [3.62, 0.62], [3.48, 1.12], [-3.48, 1.12], [-3.62, 0.62],
+    // Long side fenders & track run
+    b.box(s * 1.40, 1.10, -0.05, 0.52, 0.08, 7.55, C.SU_GRN);
+    b.box(s * 1.42, 1.18,  0.35, 0.40, 0.24, 3.20, C.SU_GRN_DARK, true); // side stowage boxes
+    b.extrudeX(s * 1.38, 0.50, [
+      [-3.40, 0.0], [3.32, 0.0], [3.80, 0.62], [3.65, 1.08], [-3.65, 1.08], [-3.80, 0.62],
     ], C.TRACK);
-    for (let i = 0; i < 6; i++) {
-      b.cylX(s * 1.40, 0.34, -2.65 + i * 1.04, 0.32, 0.48, 6, C.HUB);
+    // 7 road wheels per side (exact Object 118 / GMZ-2 running gear)
+    for (let i = 0; i < 7; i++) {
+      b.roadWheel(s * 1.40, 0.34, -2.85 + i * 0.95, 0.31, 0.46, s, 8, C.RUBBER, C.HUB);
     }
+    // Front drive sprocket (+z) & rear idler (-z)
+    b.roadWheel(s * 1.40, 0.68,  3.56, 0.28, 0.48, s, 6, C.STEEL_DARK, C.STEEL);
+    b.roadWheel(s * 1.40, 0.68, -3.56, 0.28, 0.48, s, 6, C.STEEL_DARK, C.HUB);
   }
-  // Boxy front crew cab & armored mine magazine deck + commander cupola
-  b.box(0, 1.82, 1.85, 2.22, 0.72, 2.45, C.SU_GRN);
-  b.box(0, 2.02, 3.08, 1.65, 0.36, 0.08, C.GLASS); // armored vision shutters/windscreen
-  b.cylY(0.55, 2.54, 1.65, 0.38, 0.36, 0.32, 6, C.SU_GRN_DARK);
-  // Long rear mine cassette bay with angled conveyor hatch
-  b.box(0, 1.82, -1.45, 2.15, 0.56, 4.1, C.SU_GRN_DARK);
-  // Rear minelaying plow & chute assembly (-z)
-  b.rotBox(0, 1.25, -4.15, 1.15, 0.42, 1.35, 0.42, 0, 0, C.STEEL_DARK);
-  b.box(0, 0.32, -4.45, 0.85, 0.62, 0.48, C.STEEL);
+
+  // Sloped front armored crew cab with twin armored windscreen shutters & commander cupola
+  b.loftZ([
+    { z: 0.72, pts: [[-1.10, 1.76], [1.10, 1.76], [1.00, 2.50], [-1.00, 2.50]] },
+    { z: 2.85, pts: [[-1.10, 1.76], [1.10, 1.76], [1.00, 2.50], [-1.00, 2.50]] },
+    { z: 3.35, pts: [[-1.04, 1.68], [1.04, 1.68], [0.92, 2.32], [-0.92, 2.32]] },
+  ], C.SU_GRN);
+  b.box(-0.46, 1.98, 3.24, 0.72, 0.32, 0.12, C.GLASS); // armored vision shutter L
+  b.box( 0.46, 1.98, 3.24, 0.72, 0.32, 0.12, C.GLASS); // armored vision shutter R
+  b.cylY(0.54, 2.50, 1.78, 0.38, 0.35, 0.32, 8, C.SU_GRN_DARK); // commander cupola
+
+  // Long armored rear mine cassette magazine bay with sloped top loading doors
+  b.loftZ([
+    { z: -3.72, pts: [[-1.08, 1.76], [1.08, 1.76], [0.92, 2.36], [-0.92, 2.36]] },
+    { z:  0.65, pts: [[-1.08, 1.76], [1.08, 1.76], [0.92, 2.36], [-0.92, 2.36]] },
+  ], C.SU_GRN_DARK);
+
+  // Rear mine delivery chute & soil-trenching plough (-z)
+  b.rotBox(0, 1.18, -4.38, 0.92, 0.28, 1.62, 0.56, 0, 0, C.STEEL_DARK); // angled mine-laying chute
+  for (const s of [-1, 1]) {
+    b.rotBox(s * 0.48, 1.32, -4.34, 0.10, 0.32, 1.56, 0.56, 0, 0, C.STEEL); // chute guide side walls
+    // V-shaped soil-opening ploughshares flanking the chute exit
+    b.rotBox(s * 0.52, 0.34, -4.68, 0.16, 0.64, 0.96, 0.10, s * 0.36, 0, C.STEEL);
+    // Hydraulic plough lifting arms
+    b.tube([s * 0.78, 1.72, -3.78], [s * 0.58, 0.72, -4.72], 0.08, 0.07, 6, C.STEEL_DARK, true, true);
+  }
 }
 
 // US M58 MICLIC (Mine Clearing Line Charge) trailer on M353 2-wheel chassis
@@ -3445,26 +3717,50 @@ function buildRadioVan(b) {
   b.cylY(0, 3.08, -2.95, 0.06, 0.04, 1.65, 4, C.STEEL_DARK, true, false);
 }
 
-// Soviet Ural-375D / ATZ-5-375 6x6 fuel tanker truck
+// Soviet Ural-375D / ATZ-5-375 6x6 fuel tanker truck with round cylindrical tank, domed heads & hose tubes
 function buildFuelTruckSu(b) {
-  b.box(0, 0.78, 0, 1.14, 0.34, 7.15, C.SU_GRN_DARK);
-  b.box(0, 0.74, 3.65, 2.36, 0.34, 0.24, C.STEEL_DARK);
+  // Ladder frame rails & front bumper (+z)
+  b.box(-0.44, 0.78, -0.05, 0.16, 0.28, 7.25, C.STEEL_DARK);
+  b.box( 0.44, 0.78, -0.05, 0.16, 0.28, 7.25, C.STEEL_DARK);
+  b.box(0, 0.74, 3.66, 2.36, 0.32, 0.24, C.STEEL_DARK);
+  // 6x6 large single off-road tires (8-sided tire + recessed hub)
   for (const s of [-1, 1]) {
-    b.wheel(s * 1.04, 0.54, 2.35, 0.54, 0.38, 8);
-    b.wheel(s * 1.04, 0.54, -1.25, 0.54, 0.40, 8);
-    b.wheel(s * 1.04, 0.54, -2.55, 0.54, 0.40, 8);
+    b.roadWheel(s * 1.04, 0.56,  2.38, 0.56, 0.40, s, 8, C.RUBBER, C.HUB);
+    b.roadWheel(s * 1.04, 0.56, -1.25, 0.56, 0.42, s, 8, C.RUBBER, C.HUB);
+    b.roadWheel(s * 1.04, 0.56, -2.58, 0.56, 0.42, s, 8, C.RUBBER, C.HUB);
   }
-  // Ural-375D long flat hood + cab (+z)
-  b.box(0, 1.12, 2.52, 1.46, 0.92, 1.85, C.SU_GRN);
-  for (const s of [-1, 1]) b.box(s * 0.98, 1.24, 2.48, 0.48, 0.22, 1.45, C.SU_GRN_DARK, true);
-  b.box(0, 1.12, 0.98, 2.22, 1.48, 1.42, C.SU_GRN);
-  b.box(0, 1.90, 1.71, 1.92, 0.52, 0.08, C.GLASS, true);
-  // Oval steel fuel tank body (-z, extruded along X? No, along Z using stacked chamfered profile!)
-  b.box(0, 1.26, -1.68, 2.24, 1.12, 4.05, C.SU_GRN);
-  b.box(0, 2.38, -1.68, 1.75, 0.28, 3.92, C.SU_GRN_DARK, true);
-  // Top fill hatch + rear pump compartment box
-  b.cylY(0, 2.66, -1.65, 0.28, 0.26, 0.18, 6, C.STEEL, true, false);
-  b.box(0, 1.12, -3.82, 1.85, 0.95, 0.55, C.SU_GRN_DARK, true);
+  // Ural-375D sloped rounded bonnet (loftZ), wide fenders & rounded-roof cab (+z)
+  b.loftZ([
+    { z: 1.66, pts: [[-0.74, 1.12], [0.74, 1.12], [0.74, 1.90], [0.54, 2.08], [-0.54, 2.08], [-0.74, 1.90]] },
+    { z: 3.46, pts: [[-0.68, 1.12], [0.68, 1.12], [0.68, 1.82], [0.48, 1.98], [-0.48, 1.98], [-0.68, 1.82]] },
+  ], C.SU_GRN);
+  b.box(0, 1.24, 3.50, 1.18, 0.60, 0.08, C.STEEL_DARK); // radiator grille
+  for (const s of [-1, 1]) {
+    b.extrudeX(s * 1.00, 0.48, [[1.72, 1.20], [3.26, 1.20], [3.46, 0.98], [3.46, 1.12], [3.20, 1.36], [1.72, 1.36]], C.SU_GRN_DARK);
+    b.cylZ(s * 0.98, 1.46, 3.28, 0.10, 0.10, 0.18, 6, C.STEEL_DARK); // headlight
+  }
+  // Classic Ural cab with rounded upper roof & split windshield
+  b.box(0, 1.10, 0.96, 2.22, 1.44, 1.42, C.SU_GRN);
+  b.box(0, 2.54, 0.96, 1.96, 0.16, 1.34, C.SU_GRN, true); // rounded roof crown
+  b.box(-0.48, 1.90, 1.69, 0.84, 0.48, 0.06, C.GLASS, true);
+  b.box( 0.48, 1.90, 1.69, 0.84, 0.48, 0.06, C.GLASS, true);
+
+  // Round cylindrical fuel tank body (12-sided cylZ + domed front/rear tank heads + steel saddle cradles)
+  for (const sz of [-0.45, -1.68, -2.92]) {
+    b.box(0, 1.06, sz, 1.56, 0.36, 0.24, C.STEEL_DARK, true); // tank saddle cradle
+  }
+  b.cylZ(0, 2.08, -1.68, 0.94, 0.94, 3.72, 12, C.SU_GRN, false, false); // round cylinder barrel
+  b.cylZ(0, 2.08,  0.30, 0.94, 0.68, 0.24, 12, C.SU_GRN_DARK, true, false); // front domed head
+  b.cylZ(0, 2.08, -3.66, 0.68, 0.94, 0.24, 12, C.SU_GRN_DARK, false, true); // rear domed head
+  // Top steel catwalk, twin manway filler domes & side fuel-hose storage tubes
+  b.box(0, 2.98, -1.68, 0.64, 0.08, 3.45, C.STEEL_DARK, true);
+  b.cylY(0, 3.04, -0.95, 0.26, 0.24, 0.22, 8, C.STEEL, true, false);
+  b.cylY(0, 3.04, -2.42, 0.26, 0.24, 0.22, 8, C.STEEL, true, false);
+  for (const s of [-1, 1]) {
+    b.cylZ(s * 1.04, 1.48, -1.68, 0.11, 0.11, 3.55, 6, C.STEEL_DARK); // side hose tube
+  }
+  // Rear pump & valve cabinet (-z)
+  b.box(0, 1.06, -3.96, 1.72, 0.88, 0.52, C.SU_GRN_DARK, true);
 }
 
 // Soviet stacked wooden ammo crates & artillery boxes on dunnage planks
@@ -14966,20 +15262,23 @@ const CAMPS = [];      // { side, x, z }: for the pictures and the checks
   /* one camp: name, metres to the right, metres forward, turn, room it needs in metres (0 = can be driven over) */
   const US = [['command_tent', 0, 0, 0, 5], ['gp_tent', -17, 1, 0.1, 5], ['aid_station', 18, 2, -0.1, 5], ['ambulance_us', 27, 5, 0.5, 4], ['antenna_mast', -7, -11, 0, 1.5], ['fuel_point', 16, -20, 0.2, 5], ['ammo_point', -18, -20, -0.15, 5], ['water_trailer', -1, -21, 1.2, 2.5]];
   const SU = [['staff_tent', 0, 0, 0, 5], ['staff_tent', -17, 1, 0.1, 5], ['radio_van', 16, 2, -0.25, 4], ['antenna_mast_su', 7, -11, 0, 1.5], ['field_kitchen', -15, -18, 0.6, 3.5], ['fuel_truck_su', 17, -19, 1.35, 4], ['ammo_stack_su', 0, -21, 0.1, 3], ['latrine', -29, -14, 0.8, 1.5]];
-  const SC = 1.9, K = SC / MPU;
-  const camp = (list, side) => {      // side +1 = your rear (south edge), -1 = theirs (north edge)
+  /* engineer parks: vehicles drawn as large as the platoons' own (about 3.6 times life size), a folded bridge rides on its carrier */
+  const USE = [['cev', 9, 0, 0.12, 4.2], ['avlb', 0, 0, 0, 4.6], ['avlb_folded', 0, 0, 0, 0], ['pontoon_truck_us', -10, -1, -0.08, 4.4], ['pontoon_truck_us', -10, -13, -0.02, 4.4], ['line_charge', 8, -11, 0.5, 2.2]];
+  const SUE = [['imr', 9, 0, 0.12, 4.2], ['mtu20', 0, 0, 0, 5], ['mtu20_folded', 0, 0, 0, 0], ['minelayer_su', 9, -13, 0.05, 4.4], ['pontoon_truck_su', -10, -1, -0.08, 4.4], ['pontoon_truck_su', -10, -13, 0.04, 4.4]];
+  const camp = (list, side, SC, want, kind = '') => {      // side +1 = your rear (south edge), -1 = theirs (north edge); want: how far out, 1 = the edge
+    const K = SC / MPU;
     let best = null; const face = side > 0 ? Math.PI : 0, cs = Math.cos(face), sn = Math.sin(face);
-    for (let z = BOARD.hz - 8; z > BOARD.hz * 0.62; z -= 2.5) for (let x = -BOARD.hx + 12; x < BOARD.hx - 12; x += 2.5) {
+    for (let z = BOARD.hz - 8; z > BOARD.hz * 0.52; z -= 2.5) for (let x = -BOARD.hx + 12; x < BOARD.hx - 12; x += 2.5) {
       const Z = z * side; if (slopeAt(x, Z) > 0.22) continue;
-      const cost = Math.abs(x) * 0.05 + Math.abs(z - BOARD.hz * 0.78) * 0.05 + (roadIn(x, Z, 7) ? 0 : 2); if (best && cost >= best.cost) continue;
+      const cost = Math.abs(x) * 0.05 + Math.abs(z - BOARD.hz * want) * 0.05 + (roadIn(x, Z, 7) ? 0 : 2); if (best && cost >= best.cost) continue;
       const put = list.map(([name, a, b, turn, room]) => ({ name, x: x + (a * cs + b * sn) * K, z: Z + (-a * sn + b * cs) * K, yaw: face + turn, r: room * K }));
-      if (put.every((p) => free(p.x, p.z, p.r))) best = { cost, x, z: Z, put };
+      if (put.every((p) => !p.r || free(p.x, p.z, p.r)) && !CAMPS.some((q) => Math.hypot(q.x - x, q.z - Z) < 9)) best = { cost, x, z: Z, put };
     }
     if (!best) return; const S = pieceSink();
-    for (const p of best.put) { S.put(field(p.name), p.x, height(p.x, p.z), p.z, p.yaw, SC); STREET_SOLIDS.push({ x: p.x, z: p.z, r: p.r * 0.85 }); }
-    S.mesh(mat); CAMPS.push({ side: side > 0 ? 'US' : 'SU', x: best.x, z: best.z });
+    for (const p of best.put) { S.put(field(p.name), p.x, height(p.x, p.z), p.z, p.yaw, SC); if (p.r) STREET_SOLIDS.push({ x: p.x, z: p.z, r: p.r * 0.85 }); }
+    S.mesh(mat); CAMPS.push({ side: (side > 0 ? 'US' : 'SU') + kind, x: best.x, z: best.z });
   };
-  camp(US, 1); camp(SU, -1);
+  camp(US, 1, 2.4, 0.78); camp(SU, -1, 2.4, 0.78); camp(USE, 1, 3.6, 0.95, 'eng'); camp(SUE, -1, 3.6, 0.95, 'eng');
   /* civilians: short columns pulled over on the right-hand verge of a main road, all pointing south, away from the border */
   const S = pieceSink(), COL = [['police_van', 'loaded_car', 'coach', 'loaded_car', 'loaded_van', 'cart', 'loaded_car'], ['fire_engine', 'loaded_van', 'loaded_car', 'tractor_trailer', 'loaded_car', 'suitcases']], used = []; const LEN = { coach: 1.35, fire_engine: 1.15, tractor_trailer: 1.3, cart: 0.5, suitcases: 0.35 };
   for (const names of COL) {
