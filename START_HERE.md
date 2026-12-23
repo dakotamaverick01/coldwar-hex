@@ -371,3 +371,12 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - Map: tools/mapmaker/make_bay_map.py (faxebay, `bay: true`): Stevns left, Møn right, the enemy comes from the east. The scale is squeezed, ships are drawn far too large. Models: neon/coast.js (osa, frigate_su, tornado).
 - Tests 23 Dec: missions 1 to 22 give the same result as before for the same seed (one game each); full playthrough without errors; save and resume the same.
 - Open: frame time on an iPhone; no naval voice lines; ships sunk here do not yet weaken the landing in mission 20.
+
+## The Baltic campaign, chapter 2 (23 Dec, on the branch, not live yet)
+- The campaign has two chapters: Hof (battles a to m) and the Baltic coast (ba, bb, bc, bd = missions 23, 20, 21, 22). CHAPTERS in tools/campaign_rules.js holds first battle, force, fresh platoons, leaders. Each chapter has its own save (`af-campaign`, `af-campaign-baltic`) and its own battle in progress (`af-battle-camp`, `af-battle-baltic`); `af-chapter` = the one looked at last. Old Hof saves are untouched: a save without `ch` is Hof.
+- Always all four battles. What carries over is in C.sea: `sunk` (each of the nine landing ships is one ship of FLEET at the beach, so a sunk one is missing there with its load), `boats` and `names` (4 or more boats left = 2 missile strikes in each Faxe battle, 1 to 3 = one, none = none), `quay` (held or blown up in bc: no ferry in bd, landing.ferry.cut). Losing the beach brings one more landing ship in bc. The 13 Danish platoons keep losses, experience and leaders; 2 join before bc, 4 before bd.
+- The variants are made in coastal() (campaign_rules.js); the single missions 20 to 23 are unchanged.
+- Scenes: tools/story_baltic.js (Captain Holm), recorded by tools/voice/make_story.py like the Hof scenes. The briefing shows what earlier battles mean (campCarry in campaign_screens.js).
+- Map: tools/campaign_map_baltic.py. Pictures ba to bd: tools/visual/pictures.json.
+- Balance: `node tools/sim_campaign.mjs 10 normal 5000 baltic`; `SEA=3:5` skips the sea battle with 3 ships sunk and 5 boats left; `FOE=bb=1.2` tries another strength. 23 Dec, normal, 9 to 10 campaigns each, with foe 1.3 in all three land battles: beach won 6 of 9 with no ship sunk, 9 of 10 with three, 10 of 10 with five. The harbor and the counterattack were set a little easier after that (1.25, 1.2).
+- One battle on screen: `node tools/visual/playthrough.cjs <out> 20 9 2500 bb '{"sea":{"sunk":[0,1],"boats":3,"names":["Bille"]}}'`.

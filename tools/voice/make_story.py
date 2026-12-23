@@ -1,4 +1,4 @@
-"""Records the story scenes of tools/story.js: one Google request per line, then assets/snd/story/<name>.mp3.
+"""Records the story scenes of tools/story.js and tools/story_baltic.js: one Google request per line, then assets/snd/story/<name>.mp3.
 
   python3 tools/voice/make_story.py [name,name]     only what is missing or whose words or voice changed; names force those lines again
   python3 tools/voice/make_story.py check           a speech recognizer reads every recording back
@@ -13,6 +13,7 @@ VOICES = {
   "sorokin": "Soviet army general in his mid fifties speaking fluent English with a clear Russian accent, low calm educated voice, courteous, unhurried, faintly amused, never raises his voice",
   "whitlow": "American cavalry captain in his early thirties, dry tired baritone, Pennsylvania accent, understated, speaking quietly to the people in the room",
   "wendt": "East German army colonel in his early fifties speaking good English with a clear Saxon German accent, a man, heavy slow bass voice, grave, exhausted, plain spoken",
+  "holm": "Danish army captain of thirty-eight speaking good English with a clear Danish accent, soft light baritone, slow and dry, friendly, a countryman who is never in a hurry",
   "katrin": "Young East German woman, a nurse of twenty-four, speaking good English with a light German accent, warm clear voice, tired, brave, close to the telephone",
 }
 HOW = {"calm": "dry, quiet, a hint of humor", "tired": "weary, low", "hard": "low, controlled anger, brisk", "sure": "polite, calm, certain", "doubt": "slower, quiet, troubled", "refuses": "quiet, decided",
@@ -23,6 +24,7 @@ ROOM = "highpass=f=90"
 
 def lines():
     src = open(os.path.join(m.ROOT, "tools", "story.js"), encoding="utf-8").read(); src = src[src.index("const STORY ="):src.index("const STORY_WHO")]
+    more = open(os.path.join(m.ROOT, "tools", "story_baltic.js"), encoding="utf-8").read(); src += more[more.index("Object.assign(STORY"):more.index("STORY_WHO.holm")]
     js = src + ";const o=[];for(const id in STORY)for(const k of ['win','lose','lines'])(STORY[id][k]||[]).forEach((l,i)=>o.push([`${id}_${k}${i+1}`,l[0],l[1]]));console.log(JSON.stringify(o))"
     return json.loads(subprocess.check_output(["node", "-e", js]))
 
