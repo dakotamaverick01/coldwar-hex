@@ -76,7 +76,7 @@ function storyScene(id, won, when, then) {    // shows the scene, then calls `th
   const end = () => { snd.pause(); snd.onended = snd.onerror = null; el.remove(); then(); };
   const show = () => {
     const l = L[n], who = STORY_WHO[l.pic.split('_')[0]];
-    el.innerHTML = `<div class="in"><div class="pic" style="background-image:url(./neon/portraits/${l.pic}.webp)"></div><div class="top"><span>${when}</span><button data-skip>Skip</button></div><button class="say ${on ? 'on' : ''}"><span class="row"><b class="n">${who[0]}</b><span class="sig"><i></i><i></i><i></i><i></i></span></span><span class="dim">${who[1]}</span><span class="w">${l.text}</span><span class="ft"><span class="d">${L.map((_, i) => `<i class="${i === n ? 'x' : ''}"></i>`).join('')}</span><b>${n < L.length - 1 ? 'Next' : id === 'end' ? 'Close' : 'Briefing'} ▸</b></span></button></div>`;
+    el.innerHTML = `<div class="in"><div class="pic" style="background-image:url(./neon/portraits/${l.pic}.webp)"></div><div class="top"><span>${when}</span><button data-skip>Skip</button></div><button class="say ${on ? 'on' : ''}"><span class="row"><b class="n">${who[0]}</b><span class="sig"><i></i><i></i><i></i><i></i></span></span><span class="dim">${who[1]}</span><span class="w">${l.text}</span><span class="ft"><span class="d">${L.map((_, i) => `<i class="${i === n ? 'x' : ''}"></i>`).join('')}</span><b>${n < L.length - 1 ? 'Next' : id.endsWith('end') ? 'Close' : 'Briefing'} ▸</b></span></button></div>`;
     const quiet = () => { const s = el.querySelector('.say'); if (s) s.classList.remove('on'); }; snd.pause(); if (!on) return;
     const at = n; snd.onended = snd.onerror = quiet; snd.src = `./assets/snd/story/${l.snd}.mp3`; snd.play().catch(() => { if (n === at) quiet(); });
   };

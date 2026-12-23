@@ -45,7 +45,7 @@ const MENU = {
   title() {
     const C = campLoad(), sv = { camp: savedBattle('camp'), single: savedBattle('single') }, last = +store.get('af-battle-m');
     const kind = sv.camp && sv.single ? (sv.single.m === last && sv.camp.m !== last ? 'single' : 'camp') : sv.camp ? 'camp' : sv.single ? 'single' : '', s = sv[kind];
-    const campTxt = !C ? 'New' : C.at ? `Battle ${CAMPAIGN.BATTLES[C.at].n} of ${CAMPAIGN.LAST}` : 'Over';
+    const campTxt = !C ? 'New' : C.at ? `${CAMPAIGN.chapter(C).name}<br>Battle ${CAMPAIGN.BATTLES[C.at].n} of ${CAMPAIGN.chapter(C).last}` : `${CAMPAIGN.chapter(C).name}<br>Finished`;
     return `<div class="s">${mnBg('title', 'push')}<div class="logo"><p>Hof Gap, 1985</p><h1>Autumn<br>Forge</h1></div><div class="low wide">
       ${MN.note ? `<p>${MN.note}</p>` : ''}${s ? `<button class="go" data-resume="${kind}">Resume battle<small>${missionOfId(s.m).title}<br>Turn ${s.turn} of ${s.maxTurn}</small></button>` : ''}
       <button class="${s ? 'alt' : 'go'}" data-camp="1">Campaign<small>${campTxt}</small></button><button class="alt" data-go="missions">Single missions<small>${MISSIONS.length} missions</small></button>
@@ -71,8 +71,8 @@ const MENU = {
     return `<div class="s">${mnHead('Choose units', 'brief')}<div class="list wide">${shopOf(M).map(([t, us]) => `<h2>${t}</h2>${us.map(row).join('')}`).join('')}</div>
       <div class="foot"><div class="wide" style="display:grid;gap:8px"><div class="pts"><span class="d">${left} point${left === 1 ? '' : 's'} left</span><span>${n} of ${capOf(M)} units</span></div><p class="warn" role="status">${warn}</p><div class="two"><button class="alt c" data-sug="1">Suggested</button><button class="go c" data-place="1" ${n ? '' : 'disabled'}>Place units</button></div></div></div></div>`;
   },
-  settings: () => `<div class="s">${mnBg('auto', 'flat')}${mnHead('Settings', 'title')}<div class="list wide">${Object.keys(OPTS).map(mnSwitch).join('')}${campLoad() ? '<h2 style="margin-top:30px">Saved games</h2><button class="row" data-go="erase">Erase campaign<span>›</span></button>' : ''}</div></div>`,
-  erase: () => `<div class="s">${mnBg('auto', 'flat')}<div class="sheet wide"><h1>Erase this campaign?</h1><p>You lose all platoons, experience and medals.</p><button class="go c" data-go="settings">Keep it</button><button class="alt c" data-erase="1">Erase</button></div></div>`,
+  settings: () => `<div class="s">${mnBg('auto', 'flat')}${mnHead('Settings', 'title')}<div class="list wide">${Object.keys(OPTS).map(mnSwitch).join('')}${campAny() ? '<h2 style="margin-top:30px">Saved games</h2><button class="row" data-go="erase">Erase campaign<span>›</span></button>' : ''}</div></div>`,
+  erase: () => `<div class="s">${mnBg('auto', 'flat')}<div class="sheet wide"><h1>Erase the campaign?</h1><p>You lose all platoons, experience and medals of both chapters.</p><button class="go c" data-go="settings">Keep it</button><button class="alt c" data-erase="1">Erase</button></div></div>`,
   how: () => `<div class="s">${mnBg('saale', 'flat')}${MN.then ? '<header class="hd" style="padding-left:18px"><h2>How to play</h2></header>' : mnHead('How to play', MN.back)}<div class="list tx wide">${!HOME && naval() ? navHow() : `<p>Tap a unit, then a hex or an enemy. Tap again to confirm.</p><h2>Hex colors</h2>${[['#f7f7ed', 'Move'], ['#ff7a2a', 'Move, then fire this turn'], ['#ffdb4d', 'Move, then fire missiles next turn'], ['#e8452f', 'Attack']].map((k) => `<div class="key"><i style="background:${k[0]}"></i>${k[1]}</div>`).join('')}<h2>In battle</h2><p><b>Side and rear hits</b> do the most damage.</p><p><b>Hold fire</b> and a unit shoots at enemies that drive into view.</p><p><b>Only infantry</b> captures objectives.</p><p><b>Yellow side objectives</b> bring extra help. Any ground unit counts.</p><p><b>Press and hold</b> a unit to see its view.</p>`}</div>${MN.then ? '<div class="foot"><button class="go c wide" data-then="1">Start</button></div>' : ''}</div>`,
   credits: () => `<div class="s">${mnBg('korn', 'flat')}${mnHead('Credits', 'title')}<div class="list tx wide"><p>Map data: © OpenStreetMap contributors (ODbL), Overture Maps Foundation.</p><p>Woods: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (CC BY 4.0).</p><p>Heights: AWS Terrain Tiles, Copernicus EU-DEM, USGS SRTM.</p><p>The places and units are real. The battles are invented.</p></div></div>`,
 
@@ -121,7 +121,7 @@ function mnClick(e) {
   else if (d.sail) toGame(`m=${MN.m}&d=${MN.diff}`);
   else if (d.resume) { const s = savedBattle(d.resume); if (s) toGame(`m=${s.m}&resume=${d.resume}`); else mnShow('title'); }
   else if (d.camp) { mnRoot().remove(); MN.v = ''; campScreen(); try { history.pushState({ v: 'camp' }, ''); } catch (err) {} }
-  else if (d.erase) { dropSave('camp'); store.drop(CAMP_KEY); mnGo('title'); }
+  else if (d.erase) { campErase(); mnGo('title'); }
   else if (d.close) mnClose();
   else if (d.quit) { saveBattle(); toHome(); }
   else if (d.again) { if (campRun) toGame(`m=${G.mission.id}&camp=fight`); else toGame(`m=${G.mission.id}&d=${G.diff}${G.mission.type === 'naval' ? '' : '&place=1'}`); }

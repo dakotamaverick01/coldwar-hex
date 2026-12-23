@@ -21,10 +21,10 @@ const CAMPAIGN = (() => {
     m: { place: 'Münchberg', foe: 1.05, m: 16, n: 7, x: 33.6, y: 78.5, when: 'Thursday, 08:30', bg: 'm', b: 'They have reached Münchberg, and the camps have to move again. Attack from the south and take the town back.', win: 'g', lose: 'g' },
     g: { place: 'Mödlareuth', foe: 1.1, m: 12, n: 8, x: 55.1, y: 11.6, when: 'Friday, 07:10', bg: 'g', b: 'People are trapped behind the wall at Mödlareuth, and Wendt knows the way in. Go through the wall and take the village.' },
     /* the Baltic coast: always all four battles, but what you did decides how strong the next one is */
-    ba: { ch: 'baltic', place: 'Faxe Bay', m: 23, n: 1, x: 0, y: 0, when: 'Saturday, 05:10', bg: 'ba', b: 'Nine landing ships are on their way to Faxe. Your six missile boats wait under the cliffs. Every ship you sink stays away from the beach tomorrow.', win: 'bb', lose: 'bb' },
-    bb: { ch: 'baltic', place: 'the beach at Faxe', foe: 1.3, m: 20, n: 2, x: 0, y: 0, when: 'Sunday, 06:50', bg: 'bb', b: 'The rest of the fleet lands at dawn. Hold the harbor, the beach houses and the station for 12 turns.', win: 'bc', lose: 'bc' },
-    bc: { ch: 'baltic', place: 'the harbor at Faxe', foe: 1.25, m: 21, n: 3, x: 0, y: 0, when: 'Sunday, 15:40', bg: 'bc', b: 'They have a foothold in the west and want the harbor for their ferries. Hold the harbor, the station and the town for 12 turns.', win: 'bd', lose: 'bd' },
-    bd: { ch: 'baltic', place: 'Faxe', foe: 1.2, m: 22, n: 4, x: 0, y: 0, when: 'Monday, 09:10', bg: 'bd', b: 'They took the harbor and the town in the night. Your brigade is here. Drive them back into the sea before the next fleet arrives.' },
+    ba: { ch: 'baltic', place: 'Faxe Bay', m: 23, n: 1, x: 66.9, y: 51.8, when: 'Saturday, 05:10', bg: 'ba', b: 'Nine landing ships are on their way to Faxe. Your six missile boats wait under the cliffs. Every ship you sink stays away from the beach tomorrow.', win: 'bb', lose: 'bb' },
+    bb: { ch: 'baltic', place: 'the beach at Faxe', foe: 1.3, m: 20, n: 2, x: 44.2, y: 65.7, when: 'Sunday, 06:50', bg: 'bb', b: 'The rest of the fleet lands at dawn. Hold the harbor, the beach houses and the station for 12 turns.', win: 'bc', lose: 'bc' },
+    bc: { ch: 'baltic', place: 'the harbor at Faxe', foe: 1.25, m: 21, n: 3, x: 27.3, y: 76.2, when: 'Sunday, 15:40', bg: 'bc', b: 'They have a foothold in the west and want the harbor for their ferries. Hold the harbor, the station and the town for 12 turns.', win: 'bd', lose: 'bd' },
+    bd: { ch: 'baltic', place: 'Faxe', foe: 1.2, m: 22, n: 4, x: 20.4, y: 59.4, when: 'Monday, 09:10', bg: 'bd', b: 'They took the harbor and the town in the night. Your brigade is here. Drive them back into the sea before the next fleet arrives.' },
   };
   const CHAPTERS = {                          // first battle, number of battles, id of the closing scene (tools/story.js), the platoons, truck sections per battle (0 = as many as the mission has), leaders
     hof: { no: 1, name: 'Hof', title: 'Autumn Forge campaign', first: 'a', last: 8, end: 'end', force: [['M1', 3], ['M60', 3], ['M3', 2], ['ITV', 2], ['INF', 3], ['DRAG', 1], ['M106', 1], ['M163', 1], ['AH1', 1]], trucks: 2 },
@@ -75,7 +75,8 @@ const CAMPAIGN = (() => {
     if (C.at === 'bb') L.waves = FLEET.map((s, i) => ({ ...s, no: i })).filter((s) => s.no > 8 || !C.sea.sunk.includes(s.no)).sort((a, b) => a.turn - b.turn);
     if (C.at === 'bc' && lost) L.waves = L.waves.concat({ turn: 3, beach: 'West beach', ship: 'LST', load: ['T72', 'BTR'] });      // the beach is theirs: one more ship gets through
     if (C.at === 'bd' && C.sea.quay) L.ferry = { ...L.ferry, cut: true };
-    return { ...M, landing: L, us: M.us.filter((x) => x[0] !== 'BOAT').concat(Array(strikes(C)).fill(['BOAT', ''])) };
+    const intel = C.at === 'bd' && C.sea.quay ? 'Naval infantry in the houses, T-55s and T-72s behind them.' : M.intel, events = M.events.map((e) => (e.id === 'boat' ? { ...e, say: e.say.replace('Sehested', 'Norby') } : e));      // a boat that was not in the bay
+    return { ...M, intel, events, boats: (C.sea.names || []).slice(0, strikes(C)).concat('Norby'), landing: L, us: M.us.filter((x) => x[0] !== 'BOAT').concat(Array(strikes(C)).fill(['BOAT', ''])) };
   }
   /* the nine landing ships of the sea battle, in the order they sail there, and what each of them brings to the beach (missions 23 and 20). Then three hovercraft, which the boats never met */
   const FLEET = [
@@ -96,7 +97,7 @@ const CAMPAIGN = (() => {
   function next(C, win) { C.at = BATTLES[C.at][win ? 'win' : 'lose'] || null; join(C); }
   function settleSea(C, G, score) {           // after the battle in the bay: the ships that will be missing tomorrow, and the boats that come home
     const id = C.at, win = score.grade > 0, ships = G.units.filter((u) => u.type === 'LS'), gain = win ? SUPPLY.win : SUPPLY.lose; for (const p of C.p) p.r = null;
-    C.sea.sunk = ships.map((u, i) => (u.alive ? -1 : i)).filter((i) => i >= 0); C.sea.boats = G.units.filter((u) => u.side === 'US' && u.alive).length;
+    C.sea.sunk = ships.map((u, i) => (u.alive ? -1 : i)).filter((i) => i >= 0); C.sea.boats = G.units.filter((u) => u.side === 'US' && u.alive).length; C.sea.names = G.units.filter((u) => u.side === 'US' && u.alive).map((u) => u.call);
     C.pts += gain; C.done.push([id, win, score.gradeName]); C.last = { id, win, grade: score.gradeName, total: score.total, sea: true, sunk: C.sea.sunk.length, left: ships.length - C.sea.sunk.length, boats: C.sea.boats, gain }; next(C, win); return C.last;
   }
   function settle(C, G, score, cites) {              // after the battle: losses, repairs, experience, one medal, supply, next battle
