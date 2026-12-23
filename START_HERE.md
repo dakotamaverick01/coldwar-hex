@@ -398,7 +398,7 @@ All missions were played start to end by the computer with automatic checks (veh
 
 ## Neon's night work (23 Dec, on branch claude/project-thread-jt8uv3, not live)
 Four parts on neon/design, all inside the triangle limits, no inside-out faces.
-- In the game: Osa, Krivak and Polnocny with their burnt wrecks in the Faxe Bay battle, instead of the plain first versions (removed from neon/coast.js). Claude repaired the hull numbers and made the masts thicker. Rules unchanged.
+- In the game: Osa, Krivak and Polnocny with their burnt wrecks in the Faxe Bay battle, instead of the plain first versions (removed from neon/coast.js). Claude repaired the hull numbers, made the masts thicker, and after comparing with photos (Osa, Nanuchka) gave the Osa its pole mast, all ships a raked bow (rakeBow) and grey roofs. Sizes agree with Wikipedia. Krivak and Polnocny were compared by size only, their photos could not be loaded. Rules unchanged.
 - In the game: neon/portraits/holm_hard.webp (Neon hit its picture limit, Claude made it with Google's image model from holm_calm) on two of Holm's lines, bc and bd. The recordings are still the calm ones; make_story.py would record those two again in the harder tone.
 - Kept for later: aamodt_hard (no Aamodt scene exists yet), nanuchka and minesweeper_su (no such unit in the rules), all `_far` versions, neon/atlantic.js (convoy chapter), neon/plauen.js (Plauen chapter).
 - To mend before Plauen is built: the arch of stone_arch_bridge spans 76 m, the real Friedensbruecke 90 m (structurae.net); heights of the church and town hall towers are not checked against a source.
