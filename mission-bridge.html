@@ -18903,7 +18903,7 @@ const beachTags = [];
 function startBeaches() {                      // called by startGame
   beachTags.length = 0; for (const s of sinking) { if (s.fire) s.fire.stop(); scene.remove(s.g); } sinking.length = 0; if (boat) { scene.remove(boat); boat = null; } if (berth) { scene.remove(berth.ok, berth.bad); berth = null; } if (!G.landing) return;
   if (G.landing.ferry) { berth = berthMeshes(); scene.add(berth.ok, berth.bad); showBerth(); spotTag('beach', 'ferry', 'Ferry', [{ r: G.landing.ferry.land[0], c: G.landing.ferry.land[1] }], '#e8e2d0'); const t = spotTags[spotTags.length - 1]; t.p.set(FERRY_AT.x, 1.2, FERRY_AT.z); beachTags.push({ t, ferry: true }); }
-  for (const b of G.landing.beaches) { spotTag('beach', b.name, b.name, [{ r: b.at[0], c: b.at[1] }], '#e8e2d0'); const t = spotTags[spotTags.length - 1]; t.p.y = 0.6; beachTags.push({ t, b }); }
+  for (const b of G.landing.beaches) { spotTag('beach', b.name, b.name, [{ r: b.at[0], c: b.at[1] }], '#e8e2d0'); const t = spotTags[spotTags.length - 1]; t.p.y = 0.6; if (beachTags.length % 2) t.el.style.marginTop = '-27px'; beachTags.push({ t, b }); }
   if (G.strikes.US.includes('BOAT') || (G.mission.events || []).some((e) => (e.do || []).some((a) => a.strike === 'BOAT'))) { boat = shipMesh('patrol_boat', 2.2); if (G.landing.ferry) { boat.position.set(99, 0, -20); boat.rotation.y = 2.7; } else { boat.position.set(84, 0, -41); boat.rotation.y = 2.2; } scene.add(boat); }
   updateBeaches();
 }
@@ -18915,7 +18915,7 @@ function updateBeaches() {                     // called by hud()
   gQuay.style.display = S.phase === 'player' && R.LAND.canBlow() ? 'block' : 'none'; gQuay.disabled = S.busy; gQuay.style.top = `calc(env(safe-area-inset-top,0px) + ${G.strikes.US.length ? 164 : 112}px)`;
   for (const { t, b, ferry } of beachTags) {
     if (ferry) {
-      const f = G.units.find((u) => u.ty.ferry && u.alive && !u.escaped && u.state !== 'empty'), k = f ? f.due - G.turn : R.LAND.quayOpen() ? G.landing.ferry.next + 1 - G.turn : -1; t.el.style.visibility = f || k >= 0 ? 'visible' : 'hidden';
+      const f = G.units.find((u) => u.ty.ferry && u.alive && !u.escaped && u.state !== 'empty'), k = f ? f.due - G.turn : R.LAND.quayOpen() ? G.landing.ferry.next + 1 - G.turn : -1; t.el.style.visibility = f || (k >= 0 && G.turn + k <= G.maxTurn) ? 'visible' : 'hidden';
       t.el.textContent = `Ferry: 3 tank platoons ${k <= 0 ? 'this turn' : k === 1 ? 'next turn' : `in ${k} turns`}`; t.el.style.setProperty('--oc', k <= 0 ? '#ff4a33' : '#ffb04a'); continue;
     }
     const x = beachNext(b), k = x ? x.due - G.turn : 0; t.el.style.visibility = x ? 'visible' : 'hidden'; if (!x) continue;
