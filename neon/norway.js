@@ -39,6 +39,15 @@ export const NORWAY_LIMITS = {
   fuel_tank_buried: 90,
   power_mast: 90,
   ski_lift_no: 140,
+  // Part 4: Boats and snow vehicles (hulls extend 2 m below y = 0)
+  ferry_fjord: 800,
+  coastal_steamer: 1100,
+  trawler: 700,
+  bv206: 800,
+  snowmobile: 160,
+  snow_blower_truck: 700,
+  birch_low: 200,
+  birch_low_far: 30,
 };
 
 export const NORWAY_NAMES = Object.keys(NORWAY_LIMITS);
@@ -87,6 +96,16 @@ const C = {
   EARTH_D: 0x5b5548,
   ORANGE_MUTE: 0xa85532,
   AMBER_L: 0xb58a42,
+  HULL_BLK: 0x24282c,
+  HULL_BLU: 0x2e3f4d,
+  HULL_RED: 0x6d352c,
+  DECK_GRN: 0x4b5c50,
+  LIFEBOAT: 0x9c5333,
+  ARMY_OD: 0x4b543f,
+  ARMY_OD_D: 0x373f2f,
+  BIRCH_BARK: 0xb4b0a5,
+  BIRCH_DARK: 0x69645a,
+  BIRCH_TWIG: 0x4b423a,
   RUBBER: 0x252728,
   ASPHALT: 0x424548,
 };
@@ -409,6 +428,57 @@ function makeBuilder(THREE) {
     }
   }
 
+  function cylX(cx, cy, cz, r, len, n, hex) {
+    const x0 = cx - len / 2, x1 = cx + len / 2;
+    const step = Math.PI * 2 / n;
+    for (let i = 0; i < n; i++) {
+      const a0 = i * step, a1 = (i + 1) * step;
+      const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+      const p00 = [x0, cy + r * c0, cz + r * s0];
+      const p01 = [x0, cy + r * c1, cz + r * s1];
+      const p11 = [x1, cy + r * c1, cz + r * s1];
+      const p10 = [x1, cy + r * c0, cz + r * s0];
+      quad(p00, p01, p11, p10, hex);
+      tri([x1, cy, cz], p10, p11, hex);
+      tri([x0, cy, cz], p01, p00, hex);
+    }
+  }
+
+  function loftZ(rings, hex, capBack = true, capFront = true) {
+    const m = rings[0].pts.length;
+    let area = 0;
+    for (let i = 0; i < m; i++) {
+      const a = rings[0].pts[i], b = rings[0].pts[(i + 1) % m];
+      area += a[0] * b[1] - b[0] * a[1];
+    }
+    const norm = rings.map((r) => ({ z: r.z, pts: area >= 0 ? r.pts : r.pts.slice().reverse() }));
+    for (let s = 0; s < norm.length - 1; s++) {
+      const r0 = norm[s], r1 = norm[s + 1];
+      for (let i = 0; i < m; i++) {
+        const j = (i + 1) % m;
+        quad(
+          [r0.pts[i][0], r0.pts[i][1], r0.z],
+          [r0.pts[j][0], r0.pts[j][1], r0.z],
+          [r1.pts[j][0], r1.pts[j][1], r1.z],
+          [r1.pts[i][0], r1.pts[i][1], r1.z],
+          hex
+        );
+      }
+    }
+    if (capBack) {
+      const r0 = norm[0];
+      for (let i = 1; i < m - 1; i++) {
+        tri([r0.pts[0][0], r0.pts[0][1], r0.z], [r0.pts[i + 1][0], r0.pts[i + 1][1], r0.z], [r0.pts[i][0], r0.pts[i][1], r0.z], hex);
+      }
+    }
+    if (capFront) {
+      const rN = norm[norm.length - 1];
+      for (let i = 1; i < m - 1; i++) {
+        tri([rN.pts[0][0], rN.pts[0][1], rN.z], [rN.pts[i][0], rN.pts[i][1], rN.z], [rN.pts[i + 1][0], rN.pts[i + 1][1], rN.z], hex);
+      }
+    }
+  }
+
   function finish() {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -417,7 +487,7 @@ function makeBuilder(THREE) {
     return geo;
   }
 
-  return { tri, quad, box, rotBox, cylY, extrudeX, extrudeZ, tube, winZ, winX, gableRoofX, gableRoofZ, cornerTrims, roofThinX, roofThinZ, rockBlock, boulder, dome, finish };
+  return { tri, quad, box, rotBox, cylX, cylY, extrudeX, extrudeZ, loftZ, tube, winZ, winX, gableRoofX, gableRoofZ, cornerTrims, roofThinX, roofThinZ, rockBlock, boulder, dome, finish };
 }
 
 // ---------------- Part 2: Villages ----------------
@@ -1296,6 +1366,467 @@ function buildSkiLiftNo(b) {
   b.box(0, 8.15, -0.55, 1.35, 0.14, 0.85, C.STEEL_L, true);
 }
 
+// ---------------- Part 4: Boats and snow vehicles ----------------
+
+// Small ~1970 Norwegian fjord car ferry with bow visor (~50 m long, 10.6 m beam, hull to y = -2.0) (<= 800 tris)
+function buildFerryFjord(b) {
+  const hullRing = (z, hw, yTop) => ({
+    z,
+    pts: [
+      [-hw * 0.72, -2.0], [hw * 0.72, -2.0], [hw * 0.96, 0.25], [hw, yTop], [-hw, yTop], [-hw * 0.96, 0.25],
+    ],
+  });
+  // Main dark steel hull lofted from stern (-24) to bow visor seam (+19)
+  b.loftZ([
+    hullRing(-24.0, 4.4, 2.3),
+    hullRing(-19.0, 5.1, 2.35),
+    hullRing(-6.0, 5.3, 2.4),
+    hullRing(10.0, 5.3, 2.4),
+    hullRing(19.0, 4.7, 2.55),
+  ], C.HULL_BLU, true, true);
+  // Anti-fouling red boot-top band at waterline (y = -0.35..0.35)
+  b.box(0, -0.35, -2.5, 10.72, 0.65, 36.0, C.HULL_RED, true);
+  // Hinged rounded bow visor at +z (+19.0..+25.4) with hydraulic seam accent
+  b.loftZ([
+    { z: 19.05, pts: [[-4.72, 0.3], [4.72, 0.3], [4.78, 4.5], [-4.78, 4.5]] },
+    { z: 22.8, pts: [[-3.3, 0.45], [3.3, 0.45], [3.6, 4.65], [-3.6, 4.65]] },
+    { z: 25.4, pts: [[-1.1, 0.7], [1.1, 0.7], [1.5, 4.75], [-1.5, 4.75]] },
+  ], C.WHITE_WALL, true, true);
+  // Lower bow stem below visor down to y = -2.0
+  b.loftZ([
+    { z: 19.0, pts: [[-3.4, -2.0], [3.4, -2.0], [4.6, 0.35], [-4.6, 0.35]] },
+    { z: 23.0, pts: [[-1.8, -2.0], [1.8, -2.0], [3.1, 0.45], [-3.1, 0.45]] },
+    { z: 25.2, pts: [[-0.35, -2.0], [0.35, -2.0], [1.0, 0.7], [-1.0, 0.7]] },
+  ], C.HULL_BLU, true, true);
+  // Dark seam band separating bow visor from hull + stern vehicle ramp gate
+  b.box(0, 2.45, 19.05, 9.64, 0.16, 0.24, C.STEEL_D, true);
+  b.box(0, 2.4, -23.9, 6.2, 1.8, 0.35, C.STEEL, true);
+  // Open/semi-enclosed asphalt car deck (y = 2.42) + side vehicle-deck bulwarks
+  b.box(0, 2.38, -2.0, 9.2, 0.14, 41.5, C.ASPHALT, true);
+  for (const sx of [-1, 1]) {
+    b.box(sx * 5.05, 2.4, -2.0, 0.42, 2.4, 39.5, C.WHITE_WALL, true);
+    // Side car-deck ventilation openings
+    for (const wz of [-15, -9, -3, 3, 9, 15]) {
+      b.winX(sx * 5.26, 3.65, wz, 3.2, 0.9, sx, C.WHITE_D, C.TUNNEL_DARK);
+    }
+  }
+  // Upper passenger saloon deck spanning midships (z = -15..+11, y = 4.8..7.3)
+  b.box(0, 4.8, -2.0, 9.8, 2.4, 26.0, C.WHITE_WALL, true);
+  b.box(0, 7.2, -2.0, 10.1, 0.22, 26.6, C.DECK_GRN, true);
+  // Passenger saloon windows along both sides
+  for (const sx of [-1, 1]) {
+    for (const wz of [-12, -8, -4, 0, 4, 8]) {
+      b.winX(sx * 4.9, 6.05, wz, 2.5, 1.05, sx, C.STEEL_D, C.GLASS);
+    }
+  }
+  b.winZ(-2.5, 6.05, 11.0, 2.6, 1.0, 1, C.STEEL_D, C.GLASS);
+  b.winZ(2.5, 6.05, 11.0, 2.6, 1.0, 1, C.STEEL_D, C.GLASS);
+  // Elevated central wheelhouse / bridge (y = 7.4..10.0) with projecting bridge wings
+  b.box(0, 7.4, 1.0, 7.2, 2.5, 8.6, C.WHITE_WALL, true);
+  b.box(0, 7.4, 1.8, 10.6, 1.15, 2.8, C.WHITE_WALL, true);
+  b.box(0, 9.9, 1.0, 7.7, 0.24, 9.2, C.ROOF_TIN_D, true);
+  // Wrap-around bridge windows (front, back, sides)
+  b.winZ(0, 8.85, 5.3, 6.2, 1.05, 1, C.STEEL_D, C.GLASS);
+  b.winZ(0, 8.85, -3.3, 5.6, 1.05, -1, C.STEEL_D, C.GLASS);
+  for (const sx of [-1, 1]) {
+    b.winX(sx * 3.6, 8.85, 1.0, 6.6, 1.05, sx, C.STEEL_D, C.GLASS);
+  }
+  // Funnel / exhaust casing behind bridge + radar mast
+  b.extrudeX(0, 1.6, [
+    [-7.8, 7.4], [-4.4, 7.4], [-5.2, 11.4], [-7.4, 11.4],
+  ], C.HULL_RED);
+  b.box(0, 11.35, -6.3, 1.65, 0.55, 2.25, C.HULL_BLK, true);
+  b.cylY(0, 10.1, 2.2, 0.20, 0.12, 4.8, 5, C.WHITE_D, true, false);
+  b.box(0, 13.6, 2.2, 2.4, 0.16, 0.22, C.STEEL_D, true);
+  // Two lifeboats on boat deck + davits + life-raft canisters + railings + bow visor rams
+  for (const sx of [-1, 1]) {
+    b.loftZ([
+      { z: -10.8, pts: [[sx * 4.2 - 0.15, 7.85], [sx * 4.2 + 0.15, 7.85], [sx * 4.2 + 0.25, 8.55], [sx * 4.2 - 0.25, 8.55]] },
+      { z: -9.5, pts: [[sx * 4.2 - 0.52, 7.60], [sx * 4.2 + 0.52, 7.60], [sx * 4.2 + 0.68, 8.55], [sx * 4.2 - 0.68, 8.55]] },
+      { z: -7.5, pts: [[sx * 4.2 - 0.52, 7.60], [sx * 4.2 + 0.52, 7.60], [sx * 4.2 + 0.68, 8.55], [sx * 4.2 - 0.68, 8.55]] },
+      { z: -6.2, pts: [[sx * 4.2 - 0.15, 7.85], [sx * 4.2 + 0.15, 7.85], [sx * 4.2 + 0.25, 8.55], [sx * 4.2 - 0.25, 8.55]] },
+    ], C.LIFEBOAT, true, true);
+    b.box(sx * 4.2, 7.42, -10.5, 0.22, 1.35, 0.22, C.WHITE_D, true);
+    b.box(sx * 4.2, 7.42, -6.5, 0.22, 1.35, 0.22, C.WHITE_D, true);
+    // Boat-deck guard rails & life-raft canisters
+    b.box(sx * 4.95, 8.15, -2.0, 0.08, 0.10, 25.8, C.WHITE_TRIM, true);
+    b.cylX(sx * 4.65, 7.65, -2.5, 0.32, 1.15, 6, C.WHITE_TRIM);
+    // Bow visor hydraulic hinge brackets & mooring bollards
+    b.box(sx * 4.78, 3.65, 19.1, 0.34, 0.85, 0.95, C.STEEL, true);
+    b.cylY(sx * 4.4, 2.48, -22.2, 0.22, 0.20, 0.65, 5, C.STEEL_D, true, false);
+    b.cylY(sx * 4.2, 2.52, 17.5, 0.22, 0.20, 0.65, 5, C.STEEL_D, true, false);
+  }
+  // Funnel exhaust pipes & radar scanner
+  for (const ez of [-6.8, -5.8]) {
+    b.cylY(0, 11.88, ez, 0.22, 0.22, 0.72, 5, C.STEEL_D, true, false);
+  }
+  b.box(0, 14.9, 2.2, 1.8, 0.18, 0.26, C.WHITE_TRIM, true);
+}
+
+// 1960s Norwegian coastal steamer (Hurtigruten MS Lofoten 1964 type, 87 m long, 13.2 m beam, no names/company marks, hull to y = -2.0) (<= 1100 tris)
+function buildCoastalSteamer(b) {
+  const hullRing = (z, hw, yDeck, keelW = hw * 0.65) => ({
+    z,
+    pts: [
+      [-keelW, -2.0], [keelW, -2.0], [hw * 0.92, 0.4], [hw, yDeck], [-hw, yDeck], [-hw * 0.92, 0.4],
+    ],
+  });
+  // Sleek classic 1960s black hull (z = -43.5..+43.5 = 87 m, beam 13.2 m)
+  b.loftZ([
+    hullRing(-43.5, 2.6, 4.8, 0.9),
+    hullRing(-37.0, 5.5, 4.5, 2.8),
+    hullRing(-24.0, 6.55, 4.2, 4.6),
+    hullRing(0.0, 6.6, 4.2, 4.8),
+    hullRing(18.0, 6.2, 4.6, 4.0),
+    hullRing(31.0, 4.3, 5.4, 2.0),
+    hullRing(39.0, 2.1, 6.1, 0.7),
+    hullRing(43.5, 0.25, 6.6, 0.15),
+  ], C.HULL_BLK, true, true);
+  // Subtle red waterline boot-top band
+  b.box(0, -0.45, -2.0, 13.3, 0.75, 58.0, C.HULL_RED, true);
+  // Hull porthole row along both sides
+  for (const sx of [-1, 1]) {
+    for (let i = 0; i < 8; i++) {
+      const pz = -26 + i * 6.4;
+      b.winX(sx * 6.52, 2.85, pz, 0.65, 0.55, sx, C.WHITE_D, C.GLASS);
+    }
+  }
+  // Main weather deck surface (foredeck + aft poop deck) + foredeck anchor windlass & bollards
+  b.box(0, 4.25, 25.0, 9.4, 0.16, 20.0, C.WOOD, true);
+  b.box(0, 4.25, -35.5, 9.6, 0.16, 12.0, C.WOOD, true);
+  b.cylX(0, 5.4, 34.5, 0.52, 2.6, 6, C.STEEL_D);
+  // Forward cargo hold hatch coaming + 1960s cargo crane/derrick mast + twin booms on foredeck (+z)
+  b.box(0, 4.4, 26.5, 4.6, 0.95, 5.2, C.STEEL, true);
+  b.cylY(0, 4.4, 20.2, 0.36, 0.22, 12.5, 6, C.WHITE_D, true, false);
+  b.tube([-0.3, 7.2, 20.4], [-1.2, 11.2, 28.5], 0.14, 0.10, 4, C.WHITE_D, false, true);
+  b.tube([0.3, 7.2, 20.4], [1.2, 11.2, 28.5], 0.14, 0.10, 4, C.WHITE_D, false, true);
+  b.tube([0, 15.2, 20.2], [-1.2, 11.2, 28.4], 0.04, 0.04, 3, C.STEEL_D);
+  b.tube([0, 15.2, 20.2], [1.2, 11.2, 28.4], 0.04, 0.04, 3, C.STEEL_D);
+  // Lower white promenade / saloon deckhouse (z = -31..+16, y = 4.2..7.2)
+  b.box(0, 4.2, -7.5, 11.6, 3.0, 47.0, C.WHITE_WALL, true);
+  b.box(0, 7.2, -7.5, 12.0, 0.24, 47.8, C.WOOD, true);
+  for (const sx of [-1, 1]) {
+    for (let i = 0; i < 8; i++) {
+      const wz = -27 + i * 5.6;
+      b.winX(sx * 5.8, 5.85, wz, 3.2, 1.15, sx, C.WHITE_TRIM, C.GLASS);
+    }
+    b.box(sx * 5.9, 8.2, -7.5, 0.09, 0.10, 47.0, C.WHITE_TRIM, true);
+  }
+  b.winZ(-3.2, 5.85, 16.0, 3.0, 1.1, 1, C.WHITE_TRIM, C.GLASS);
+  b.winZ(3.2, 5.85, 16.0, 3.0, 1.1, 1, C.WHITE_TRIM, C.GLASS);
+  // Boat deck superstructure (z = -24..+13, y = 7.4..10.2)
+  b.box(0, 7.4, -5.5, 9.6, 2.8, 37.0, C.WHITE_WALL, true);
+  b.box(0, 10.2, -5.5, 10.2, 0.24, 38.0, C.DECK_GRN, true);
+  for (const sx of [-1, 1]) {
+    for (let i = 0; i < 6; i++) {
+      const wz = -20 + i * 6.0;
+      b.winX(sx * 4.8, 8.95, wz, 3.0, 1.05, sx, C.WHITE_TRIM, C.GLASS);
+    }
+    b.box(sx * 5.0, 11.1, -5.5, 0.09, 0.10, 37.2, C.WHITE_TRIM, true);
+  }
+  // Bridge / wheelhouse deck forward (z = +2..+12.5, y = 10.4..13.2) + bridge wings
+  b.box(0, 10.4, 7.2, 8.6, 2.7, 10.5, C.WHITE_WALL, true);
+  b.box(0, 10.4, 9.8, 12.8, 1.25, 2.6, C.WHITE_WALL, true);
+  b.box(0, 13.1, 7.2, 9.1, 0.24, 11.0, C.ROOF_TIN_D, true);
+  b.winZ(0, 11.95, 12.45, 7.2, 1.1, 1, C.STEEL_D, C.GLASS);
+  for (const sx of [-1, 1]) {
+    b.winX(sx * 4.3, 11.95, 7.4, 7.6, 1.05, sx, C.STEEL_D, C.GLASS);
+  }
+  // Classic raked 1960s coastal steamer funnel (no names or company emblems) + exhaust cowl
+  b.extrudeX(0, 2.6, [
+    [-7.5, 10.4], [-1.5, 10.4], [-3.2, 17.6], [-8.0, 17.6],
+  ], C.HULL_BLK);
+  b.extrudeX(0, 2.66, [
+    [-7.65, 12.6], [-2.1, 12.6], [-2.75, 15.2], [-7.85, 15.2],
+  ], C.HULL_RED);
+  b.cylY(0, 17.6, -5.6, 0.55, 0.52, 0.85, 6, C.STEEL_D, true, false);
+  // Radar & signal mast atop wheelhouse + aft radio mast
+  b.cylY(0, 13.3, 8.8, 0.24, 0.14, 7.2, 5, C.WHITE_D, true, false);
+  b.box(0, 18.2, 8.8, 3.6, 0.18, 0.22, C.STEEL_D, true);
+  b.box(0, 16.4, 9.3, 1.6, 0.22, 0.9, C.WHITE_D, true);
+  b.cylY(0, 12.6, -21.0, 0.18, 0.10, 6.4, 5, C.WHITE_D, true, false);
+  // 4 shaped lifeboats in davits (2 per side on boat deck)
+  for (const sx of [-1, 1]) {
+    for (const lz of [-15.5, -6.0]) {
+      const lx = sx * 5.25;
+      b.loftZ([
+        { z: lz - 3.1, pts: [[lx - 0.18, 8.45], [lx + 0.18, 8.45], [lx + 0.28, 9.3], [lx - 0.28, 9.3]] },
+        { z: lz - 1.6, pts: [[lx - 0.62, 8.15], [lx + 0.62, 8.15], [lx + 0.78, 9.3], [lx - 0.78, 9.3]] },
+        { z: lz + 1.6, pts: [[lx - 0.62, 8.15], [lx + 0.62, 8.15], [lx + 0.78, 9.3], [lx - 0.78, 9.3]] },
+        { z: lz + 3.1, pts: [[lx - 0.18, 8.45], [lx + 0.18, 8.45], [lx + 0.28, 9.3], [lx - 0.28, 9.3]] },
+      ], C.WHITE_TRIM, true, true);
+      b.box(lx, 9.3, lz, 1.25, 0.22, 5.2, C.LIFEBOAT, true);
+      b.box(lx, 7.45, lz - 2.6, 0.20, 2.0, 0.20, C.WHITE_D, true);
+      b.box(lx, 7.45, lz + 2.6, 0.20, 2.0, 0.20, C.WHITE_D, true);
+    }
+  }
+  // Aft panoramic lounge deckhouse (z = -24..-13, y = 10.4..12.4)
+  b.box(0, 10.4, -18.5, 7.8, 2.0, 10.5, C.WHITE_WALL, true);
+  b.box(0, 12.4, -18.5, 8.2, 0.20, 10.9, C.ROOF_TIN_D, true);
+  b.winZ(0, 11.45, -23.75, 6.4, 0.95, -1, C.STEEL_D, C.GLASS);
+}
+
+// 1970s-80s Northern Norwegian Arctic stern trawler (~36 m long, 8.2 m beam, hull to y = -2.0) (<= 700 tris)
+function buildTrawler(b) {
+  const hullRing = (z, hw, yTop, keelW = hw * 0.62) => ({
+    z,
+    pts: [
+      [-keelW, -2.0], [keelW, -2.0], [hw * 0.92, 0.2], [hw, yTop], [-hw, yTop], [-hw * 0.92, 0.2],
+    ],
+  });
+  // Flared trawler steel hull with raised bow forecastle and transom stern ramp (-18..+18 m)
+  b.loftZ([
+    hullRing(-18.0, 3.5, 2.2, 2.2),
+    hullRing(-10.0, 4.05, 2.3, 2.7),
+    hullRing(2.0, 4.1, 2.6, 2.7),
+    hullRing(10.0, 3.5, 3.4, 1.9),
+    hullRing(15.5, 1.9, 4.1, 0.8),
+    hullRing(18.2, 0.25, 4.5, 0.15),
+  ], C.HULL_BLU, true, true);
+  // Red anti-fouling boot-top band
+  b.box(0, -0.45, -1.5, 8.3, 0.65, 24.0, C.HULL_RED, true);
+  // Working aft trawl deck + side bulwarks (-17.8..+2.0) + foredeck anchor windlass
+  b.box(0, 2.25, -8.0, 7.2, 0.14, 19.2, C.DECK_GRN, true);
+  b.cylX(0, 4.0, 13.5, 0.42, 1.8, 6, C.STEEL_D);
+  for (const sx of [-1, 1]) {
+    b.box(sx * 3.75, 2.3, -8.0, 0.26, 1.05, 19.2, C.WHITE_D, true);
+    // Stowed steel trawl otter boards (tråldører) against aft bulwarks
+    b.box(sx * 3.42, 2.4, -15.8, 0.22, 1.55, 2.4, C.ROOF_RUST, true);
+  }
+  // Inclined stern trawl ramp cutout visual at -z
+  b.rotBox(0, 1.35, -16.8, 3.2, 0.22, 3.6, 0.48, 0, 0, C.STEEL_D);
+  // Forward two-tier deckhouse & wheelhouse (z = +0.5..+11.0)
+  b.box(0, 2.6, 5.8, 6.8, 2.6, 9.6, C.WHITE_WALL, true);
+  b.box(0, 5.2, 5.8, 7.1, 0.22, 10.0, C.ROOF_TIN_D, true);
+  // Wheelhouse cab atop forward superstructure + bridge wings
+  b.box(0, 5.4, 6.2, 5.4, 2.35, 5.8, C.WHITE_WALL, true);
+  b.box(0, 5.4, 7.4, 7.4, 1.05, 1.8, C.WHITE_WALL, true);
+  b.box(0, 7.75, 6.2, 5.9, 0.22, 6.3, C.ROOF_TIN_D, true);
+  // Wrap-around wheelhouse windows + lower cabin porthole strips
+  b.winZ(0, 6.75, 9.1, 4.6, 0.95, 1, C.STEEL_D, C.GLASS);
+  b.winZ(0, 6.75, 3.3, 4.4, 0.95, -1, C.STEEL_D, C.GLASS);
+  for (const sx of [-1, 1]) {
+    b.winX(sx * 2.7, 6.75, 6.2, 4.4, 0.95, sx, C.STEEL_D, C.GLASS);
+    b.winX(sx * 3.4, 4.0, 5.8, 5.8, 0.85, sx, C.STEEL_D, C.GLASS);
+    b.cylX(sx * 3.05, 5.75, 4.2, 0.28, 1.0, 6, C.WHITE_TRIM); // life-raft canister
+  }
+  // Twin side exhaust funnels behind wheelhouse
+  for (const sx of [-1, 1]) {
+    b.box(sx * 2.35, 5.4, 1.8, 0.95, 3.6, 1.3, C.ORANGE_MUTE, true);
+    b.box(sx * 2.35, 8.95, 1.8, 1.0, 0.45, 1.35, C.HULL_BLK, true);
+  }
+  // Heavy A-frame stern trawl gantry (-14.5) + mid-deck net gantry
+  for (const sx of [-1, 1]) {
+    b.tube([sx * 3.5, 2.4, -15.4], [sx * 2.8, 8.6, -13.8], 0.22, 0.18, 5, C.WHITE_D, false, true);
+    b.tube([sx * 3.5, 2.4, -12.0], [sx * 2.8, 8.6, -13.8], 0.18, 0.16, 4, C.WHITE_D, false, false);
+    b.tube([sx * 3.4, 2.4, -7.8], [sx * 2.9, 6.8, -7.8], 0.15, 0.13, 4, C.WHITE_D, false, true);
+  }
+  b.box(0, 8.35, -13.8, 6.4, 0.48, 0.52, C.WHITE_D, true);
+  b.box(0, 6.65, -7.8, 6.1, 0.34, 0.36, C.WHITE_D, true);
+  // Midships trawl winch & net drum on aft deck + aft net reel
+  b.cylX(0, 3.1, -3.2, 0.72, 3.4, 8, C.STEEL_D);
+  b.cylX(0, 3.0, -10.8, 0.62, 3.0, 8, C.WOOD_D);
+  for (const sx of [-1, 1]) {
+    b.box(sx * 1.9, 2.35, -3.2, 0.32, 1.45, 1.4, C.STEEL, true);
+    b.box(sx * 1.7, 2.35, -10.8, 0.28, 1.30, 1.1, C.STEEL, true);
+  }
+  // Forward tripod radar mast atop wheelhouse + scanner bar
+  b.cylY(0, 7.95, 6.8, 0.20, 0.11, 5.4, 5, C.WHITE_D, true, false);
+  b.box(0, 12.2, 6.8, 2.2, 0.16, 0.20, C.STEEL_D, true);
+  b.box(0, 13.35, 6.8, 1.5, 0.18, 0.22, C.WHITE_TRIM, true);
+  b.tube([-1.1, 7.95, 5.4], [0, 11.4, 6.8], 0.08, 0.06, 4, C.WHITE_D);
+  b.tube([1.1, 7.95, 5.4], [0, 11.4, 6.8], 0.08, 0.06, 4, C.WHITE_D);
+}
+
+// Hägglunds Bandvagn 206 (Bv 206) tracked articulated all-terrain carrier (in Norwegian Army service from 1981; 6.9 m x 1.87 m x 2.4 m) (<= 800 tris)
+function buildBv206(b) {
+  // Helper for one rubber track pod (0.62 m wide, ~2.35 m long, 5 roadwheels)
+  const trackPod = (cx, cz, len) => {
+    const h = 0.56, r = 0.26;
+    // Outer rubber track belt profile extruded along X (6-point rounded track loop)
+    const hl = len / 2;
+    b.extrudeX(cx, 0.62, [
+      [cz - hl + 0.22, 0.0],
+      [cz + hl - 0.22, 0.0],
+      [cz + hl, 0.28],
+      [cz + hl - 0.18, h],
+      [cz - hl + 0.18, h],
+      [cz - hl, 0.28],
+    ], C.RUBBER);
+    // Drive sprocket + roadwheels visible along outer side
+    for (const wz of [-hl + 0.30, -hl * 0.34, hl * 0.34, hl - 0.30]) {
+      b.cylX(cx, 0.26, cz + wz, r * 0.78, 0.66, 6, C.ARMY_OD_D);
+    }
+  };
+
+  // Front car tracked chassis (z = +0.55..+3.35) & Rear car tracked chassis (z = -3.35..-0.55)
+  for (const sx of [-1, 1]) {
+    trackPod(sx * 0.62, 1.95, 2.75);
+    trackPod(sx * 0.62, -1.95, 2.75);
+  }
+  // Underbody steel beams & central articulated hydraulic steering hitch linking front and rear units
+  b.box(0, 0.36, 1.95, 0.72, 0.34, 2.45, C.STEEL_D, true);
+  b.box(0, 0.36, -1.95, 0.72, 0.34, 2.45, C.STEEL_D, true);
+  b.box(0, 0.52, 0.0, 0.56, 0.36, 1.45, C.STEEL_D, true);
+  for (const sx of [-1, 1]) {
+    b.tube([sx * 0.42, 0.72, 0.62], [sx * 0.42, 0.72, -0.62], 0.07, 0.07, 4, C.STEEL, false, false);
+  }
+
+  // Front cab (fiberglass olive-drab body, sloped nose & windshield, z = +0.55..+3.45, y = 0.68..2.32)
+  b.extrudeX(0, 1.84, [
+    [0.55, 0.68],
+    [3.42, 0.68],
+    [3.45, 1.38],
+    [3.12, 1.56],
+    [2.78, 2.30],
+    [0.55, 2.30],
+  ], C.ARMY_OD);
+  // Front cab roof hatch + roof rack rail + headlights + bumper
+  b.box(0, 2.30, 1.65, 1.15, 0.10, 1.35, C.ARMY_OD_D, true);
+  b.box(0, 0.72, 3.46, 1.82, 0.18, 0.12, C.STEEL_D, true);
+  for (const sx of [-1, 1]) {
+    b.box(sx * 0.68, 1.12, 3.45, 0.22, 0.16, 0.08, C.AMBER_L, true);
+  }
+  // Front windshield (angled quad matching cab slope) + side cab windows + rear cab window
+  b.quad([-0.76, 1.60, 3.12], [0.76, 1.60, 3.12], [0.74, 2.22, 2.83], [-0.74, 2.22, 2.83], C.GLASS);
+  for (const sx of [-1, 1]) {
+    b.winX(sx * 0.92, 1.88, 2.15, 0.92, 0.56, sx, C.ARMY_OD_D, C.GLASS);
+    b.winX(sx * 0.92, 1.88, 1.12, 0.72, 0.56, sx, C.ARMY_OD_D, C.GLASS);
+  }
+
+  // Rear troop/cargo cab (slightly taller box, z = -3.45..-0.55, y = 0.68..2.42)
+  b.box(0, 0.68, -2.0, 1.86, 1.74, 2.90, C.ARMY_OD, true);
+  // Slight canvas/fiberglass roof bevel cap + stowage rack
+  b.box(0, 2.42, -2.0, 1.72, 0.09, 2.75, C.ARMY_OD_D, true);
+  // Rear cab side windows + rear double door + jerrycan/spare stowage
+  for (const sx of [-1, 1]) {
+    b.winX(sx * 0.93, 1.90, -1.25, 0.78, 0.52, sx, C.ARMY_OD_D, C.GLASS);
+    b.winX(sx * 0.93, 1.90, -2.55, 0.78, 0.52, sx, C.ARMY_OD_D, C.GLASS);
+  }
+  b.winZ(0, 1.90, -3.45, 0.72, 0.52, -1, C.ARMY_OD_D, C.GLASS);
+  b.box(0, 0.76, -3.48, 0.92, 1.56, 0.06, C.ARMY_OD_D, true);
+  // Whip radio antenna on rear left corner
+  b.cylY(-0.78, 2.42, -3.25, 0.025, 0.015, 1.65, 3, C.STEEL_D, false, false);
+}
+
+// 1980s Nordic utility snowmobile (e.g., Lynx / Aktiv / Ski-Doo utility sled, ~2.8 m long) (<= 160 tris)
+function buildSnowmobile(b) {
+  // Rear rubber track & track tunnel (z = -1.25..+0.25)
+  b.box(0, 0.0, -0.52, 0.50, 0.34, 1.55, C.RUBBER, true);
+  b.box(0, 0.34, -0.45, 0.58, 0.14, 1.72, C.STEEL_D, true);
+  // Long padded black seat + rear utility cargo rack
+  b.box(0, 0.48, -0.48, 0.48, 0.32, 1.15, C.HULL_BLK, true);
+  b.box(0, 0.48, -1.22, 0.54, 0.18, 0.32, C.STEEL, true);
+  // Tapered nose cowl / engine hood (+z: 0.1..1.25, muted dark red)
+  b.extrudeX(0, 0.68, [
+    [0.10, 0.34], [1.25, 0.36], [1.32, 0.62], [0.85, 0.88], [0.10, 0.90],
+  ], C.RED_WALL);
+  // Smoked windscreen angled back + handlebars
+  b.rotBox(0, 1.06, 0.35, 0.62, 0.44, 0.05, -0.42, 0, 0, C.GLASS);
+  b.box(0, 0.96, 0.18, 0.78, 0.06, 0.06, C.STEEL_D, true);
+  // Twin curved front skis + vertical telescopic suspension struts
+  for (const sx of [-1, 1]) {
+    b.box(sx * 0.44, 0.0, 0.92, 0.15, 0.06, 1.15, C.STEEL_D, true);
+    b.rotBox(sx * 0.44, 0.10, 1.56, 0.15, 0.06, 0.28, -0.52, 0, 0, C.STEEL_D);
+    b.cylY(sx * 0.44, 0.06, 0.86, 0.045, 0.045, 0.36, 4, C.STEEL, false, false);
+  }
+}
+
+// 1970s-80s Norwegian rotary snow-blower truck (Scania/Mercedes 4x4 + Øveraasen front rotary blower head, ~8.2 m long) (<= 700 tris)
+function buildSnowBlowerTruck(b) {
+  // 4 large deep-tread 4x4 tires (x = +/-1.08, z = -2.1 and +1.55, r = 0.58)
+  for (const sx of [-1, 1]) {
+    for (const wz of [-2.1, 1.55]) {
+      b.cylX(sx * 1.08, 0.58, wz, 0.58, 0.42, 8, C.RUBBER);
+      b.cylX(sx * 1.12, 0.58, wz, 0.28, 0.38, 6, C.STEEL_L);
+    }
+  }
+  // Heavy steel ladder chassis frame & axles
+  b.box(0, 0.64, -0.3, 1.45, 0.32, 6.2, C.STEEL_D, true);
+  b.box(0, 0.50, 1.55, 2.0, 0.20, 0.22, C.STEEL_D, true);
+  b.box(0, 0.50, -2.1, 2.0, 0.20, 0.22, C.STEEL_D, true);
+  // Forward cab-over-engine truck cab (z = +0.4..+2.65, y = 0.96..2.98, muted highway orange-ochre)
+  b.extrudeX(0, 2.38, [
+    [0.40, 0.96], [2.62, 0.96], [2.68, 1.98], [2.46, 2.98], [0.40, 2.98],
+  ], C.ORANGE_MUTE);
+  // Cab front windshield + side windows + headlights + side mirrors + roof sunvisor + amber beacon
+  b.quad([-1.02, 2.06, 2.68], [1.02, 2.06, 2.68], [1.00, 2.86, 2.50], [-1.00, 2.86, 2.50], C.GLASS);
+  b.box(0, 2.92, 2.62, 2.34, 0.14, 0.36, C.STEEL_D, true);
+  for (const sx of [-1, 1]) {
+    b.winX(sx * 1.19, 2.42, 1.55, 1.45, 0.72, sx, C.STEEL_D, C.GLASS);
+    b.box(sx * 0.95, 1.38, 2.68, 0.28, 0.20, 0.08, C.AMBER_L, true);
+    b.box(sx * 1.34, 2.32, 2.35, 0.12, 0.38, 0.16, C.STEEL_D, true);
+    b.box(sx * 1.12, 1.24, -2.1, 0.48, 0.10, 1.45, C.STEEL_D, true); // rear wheel mudguard
+  }
+  b.box(0, 1.25, 2.66, 1.45, 0.52, 0.08, C.STEEL_D, true); // radiator grille
+  b.cylY(0, 2.98, 1.85, 0.14, 0.12, 0.26, 6, C.AMBER_L, true, false);
+  // Rear auxiliary diesel engine housing (powers rotary blower, z = -3.5..+0.15)
+  b.box(0, 0.96, -1.7, 2.32, 1.58, 3.65, C.ORANGE_MUTE, true);
+  b.box(0, 2.54, -1.7, 2.15, 0.16, 3.45, C.STEEL, true);
+  for (const sx of [-1, 1]) {
+    b.winX(sx * 1.16, 1.82, -1.7, 2.4, 0.78, sx, C.STEEL, C.STEEL_D);
+  }
+  b.cylY(-0.88, 2.54, -0.35, 0.10, 0.10, 1.35, 6, C.STEEL_D, true, false);
+  b.box(0, 0.92, -3.56, 2.25, 0.24, 0.16, C.STEEL_D, true);
+
+  // Front rotary snow-blower cutter head (snøfreser, z = +3.0..+4.35, 2.65 m wide)
+  for (const sx of [-1, 1]) {
+    b.box(sx * 0.65, 0.65, 2.88, 0.22, 0.36, 0.85, C.STEEL_D, true);
+  }
+  b.box(0, 0.12, 3.25, 2.68, 1.38, 0.38, C.ORANGE_MUTE, true);
+  b.box(0, 1.38, 3.72, 2.68, 0.14, 1.02, C.ORANGE_MUTE, true);
+  for (const sx of [-1, 1]) {
+    b.box(sx * 1.30, 0.12, 3.72, 0.12, 1.36, 1.02, C.STEEL_D, true);
+  }
+  // Twin horizontal rotary cutting augers + radial cutter paddles inside blower head
+  b.cylX(0, 0.52, 3.84, 0.30, 2.48, 8, C.STEEL_L);
+  b.cylX(0, 1.04, 3.78, 0.24, 2.48, 6, C.STEEL);
+  for (const ax of [-0.95, -0.32, 0.32, 0.95]) {
+    b.rotBox(ax, 0.52, 3.84, 0.14, 0.76, 0.08, 0.55, 0, 0, C.STEEL_D);
+  }
+  // Tall curved snow-discharge chute rising from blower head (+z, y = 1.45..3.75)
+  b.box(0.25, 1.48, 3.42, 0.62, 1.55, 0.58, C.ORANGE_MUTE, true);
+  b.rotBox(0.45, 3.28, 3.42, 0.58, 0.85, 0.54, 0, 0, -0.62, C.ORANGE_MUTE);
+  b.rotBox(0.88, 3.55, 3.42, 0.54, 0.52, 0.50, 0, 0, -1.18, C.STEEL_D);
+}
+
+// Short crooked bare mountain birch (fjellbjørk, ~4.0 m tall, November bare limbs) (<= 200 tris)
+function buildBirchLow(b) {
+  // Helper for crooked multi-segment branch
+  const seg = (pts, r0, r1, n, hex) => {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const t0 = i / (pts.length - 1), t1 = (i + 1) / (pts.length - 1);
+      const ra = r0 * (1 - t0) + r1 * t0;
+      const rb = r0 * (1 - t1) + r1 * t1;
+      b.tube(pts[i], pts[i + 1], ra, rb, n, hex, false, i === pts.length - 2);
+    }
+  };
+  // Root flare base
+  b.cylY(0, 0, 0, 0.30, 0.18, 0.38, 5, C.BIRCH_DARK, false, false);
+  // Main crooked leaning pale-bark trunk (splits low like subarctic fjellbjørk)
+  seg([[0, 0.30, 0], [0.22, 1.15, 0.18], [-0.14, 2.15, 0.36], [0.28, 3.10, 0.12], [0.12, 3.85, 0.26]], 0.13, 0.032, 4, C.BIRCH_BARK);
+  // Secondary leaning sister trunk from low fork
+  seg([[0.05, 0.35, -0.04], [-0.36, 1.05, -0.24], [-0.62, 1.95, -0.10], [-0.42, 2.85, -0.34], [-0.75, 3.45, -0.18]], 0.10, 0.028, 4, C.BIRCH_BARK);
+  // Low wind-bent third stem
+  seg([[-0.06, 0.32, 0.06], [0.46, 0.88, -0.28], [0.92, 1.65, -0.45], [1.18, 2.38, -0.22]], 0.08, 0.025, 3, C.BIRCH_BARK);
+  // Bare crooked upper branches & twigs (dark reddish-brown birch twigs)
+  seg([[0.22, 1.15, 0.18], [0.78, 1.72, 0.56], [1.24, 2.28, 0.78]], 0.055, 0.018, 3, C.BIRCH_TWIG);
+  seg([[-0.14, 2.15, 0.36], [-0.68, 2.68, 0.72], [-1.05, 3.22, 0.92]], 0.048, 0.016, 3, C.BIRCH_TWIG);
+  seg([[0.28, 3.10, 0.12], [0.82, 3.55, -0.24], [1.12, 4.02, -0.42]], 0.042, 0.015, 3, C.BIRCH_TWIG);
+  seg([[-0.62, 1.95, -0.10], [-1.18, 2.45, 0.18], [-1.48, 2.92, 0.05]], 0.045, 0.016, 3, C.BIRCH_TWIG);
+  seg([[-0.42, 2.85, -0.34], [-0.12, 3.42, -0.78]], 0.038, 0.015, 3, C.BIRCH_TWIG);
+  seg([[0.92, 1.65, -0.45], [1.42, 2.02, -0.82]], 0.038, 0.015, 3, C.BIRCH_TWIG);
+}
+
+// Simplified far LOD for low crooked bare mountain birch (<= 30 tris)
+function buildBirchLowFar(b) {
+  // 4 three-sided crooked trunk/limb tubes (4 * 6 = 24 tris)
+  b.tube([0, 0, 0], [0.18, 1.75, 0.22], 0.16, 0.07, 3, C.BIRCH_BARK, false, false);
+  b.tube([0.18, 1.75, 0.22], [0.24, 3.75, 0.14], 0.07, 0.025, 3, C.BIRCH_BARK, false, false);
+  b.tube([0, 0.25, 0], [-0.65, 2.45, -0.22], 0.11, 0.03, 3, C.BIRCH_BARK, false, false);
+  b.tube([0.12, 1.35, 0.16], [1.15, 2.45, -0.38], 0.06, 0.02, 3, C.BIRCH_TWIG, false, false);
+}
+
 const BUILDERS = {
   // Part 2: Villages
   house_no_a: buildHouseNoA,
@@ -1331,6 +1862,15 @@ const BUILDERS = {
   fuel_tank_buried: buildFuelTankBuried,
   power_mast: buildPowerMast,
   ski_lift_no: buildSkiLiftNo,
+  // Part 4: Boats and snow vehicles
+  ferry_fjord: buildFerryFjord,
+  coastal_steamer: buildCoastalSteamer,
+  trawler: buildTrawler,
+  bv206: buildBv206,
+  snowmobile: buildSnowmobile,
+  snow_blower_truck: buildSnowBlowerTruck,
+  birch_low: buildBirchLow,
+  birch_low_far: buildBirchLowFar,
 };
 
 export function buildNorwayGeo(THREE, name) {
