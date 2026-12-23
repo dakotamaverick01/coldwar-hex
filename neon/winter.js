@@ -348,4 +348,265 @@ export function buildWinterTreeGeo(THREE, name) {
   return b.finish();
 }
 
+// ---------------- Part 4: Winter pieces ----------------
+
+export const WINTER_LIMITS = {
+  drift_long: 40,
+  drift_corner: 40,
+  plough_bank: 40,
+  snow_car: 160,
+  snow_woodpile: 90,
+  icicles: 40,
+  ice_edge: 60,
+  ice_floe_a: 24,
+  ice_floe_b: 24,
+  snow_fence: 90,
+  snow_pole: 12,
+  plough_truck: 600,
+  sledge: 50,
+  hay_rack_snow: 90,
+  warming_barrel: 40,
+  snow_hide: 80,
+};
+
+// 12 m wind-sculpted snow drift leaning against a wall or fence at z = -0.9 (<= 40 tris)
+function buildDriftLong(b) {
+  const segs = 4;
+  const xPts = [-6.0, -3.0, 0.0, 3.0, 6.0];
+  const hPts = [0.18, 0.95, 1.15, 0.82, 0.16];
+  const zBack = -0.85, zFront = 1.45;
+  for (let i = 0; i < segs; i++) {
+    const x0 = xPts[i], x1 = xPts[i + 1];
+    const h0 = hPts[i], h1 = hPts[i + 1];
+    const zMid0 = zBack + 0.35, zMid1 = zBack + 0.35;
+    // Back steep face against wall + crest + front wind-swept slope (3 quads = 6 tris/seg -> 24 tris)
+    b.quad([x1, 0, zBack], [x0, 0, zBack], [x0, h0, zMid0], [x1, h1, zMid1], WC.SNOW_SHADE);
+    b.quad([x0, h0, zMid0], [x0, 0, zFront], [x1, 0, zFront], [x1, h1, zMid1], WC.SNOW);
+  }
+  // End caps (2 tris)
+  b.tri([xPts[0], 0, zBack], [xPts[0], 0, zFront], [xPts[0], hPts[0], zBack + 0.35], WC.SNOW_SHADE);
+  b.tri([xPts[4], 0, zFront], [xPts[4], 0, zBack], [xPts[4], hPts[4], zBack + 0.35], WC.SNOW_SHADE);
+}
+
+// Corner snow drift nestled in an L-corner (<= 40 tris)
+function buildDriftCorner(b) {
+  const apex = [-1.4, 1.15, -1.4];
+  const rim = [
+    [-2.4, 0, -2.4], [2.2, 0, -2.2], [2.4, 0, -0.4],
+    [0.8, 0, 1.6], [-0.8, 0, 2.2], [-2.2, 0, 2.0],
+  ];
+  for (let i = 0; i < rim.length; i++) {
+    const p0 = rim[i], p1 = rim[(i + 1) % rim.length];
+    b.tri(p1, p0, apex, i < 2 ? WC.SNOW_SHADE : WC.SNOW);
+  }
+}
+
+// 12 m snowplough bank along a cleared road edge (steep road-side cut on +z, rounded back on -z)
+function buildPloughBank(b) {
+  const xPts = [-6.0, -3.0, 0.0, 3.0, 6.0];
+  const hPts = [0.65, 0.92, 0.85, 0.98, 0.62];
+  for (let i = 0; i < 4; i++) {
+    const x0 = xPts[i], x1 = xPts[i + 1], h0 = hPts[i], h1 = hPts[i + 1];
+    // Steep ploughed face (+z), rounded top, gentle outer slope (-z)
+    b.quad([x0, 0, 0.55], [x1, 0, 0.55], [x1, h1, 0.25], [x0, h0, 0.25], WC.SNOW_SHADE);
+    b.quad([x0, h0, 0.25], [x1, h1, 0.25], [x1, h1 * 0.92, -0.35], [x0, h0 * 0.92, -0.35], WC.SNOW);
+    b.quad([x1, 0, -1.15], [x0, 0, -1.15], [x0, h0 * 0.92, -0.35], [x1, h1 * 0.92, -0.35], WC.SNOW);
+  }
+  // End caps (4 tris -> total 28 <= 40)
+  b.quad([xPts[0], 0, -1.15], [xPts[0], 0, 0.55], [xPts[0], hPts[0], 0.25], [xPts[0], hPts[0] * 0.92, -0.35], WC.SNOW_SHADE);
+  b.quad([xPts[4], 0, 0.55], [xPts[4], 0, -1.15], [xPts[4], hPts[4] * 0.92, -0.35], [xPts[4], hPts[4], 0.25], WC.SNOW_SHADE);
+}
+
+// Parked West German car buried under a thick snow blanket (<= 160 tris)
+function buildSnowCar(b) {
+  // Lower dark body & wheel wells peeking beneath snowdrifts
+  b.box(0, 0.24, 0, 1.66, 0.58, 4.25, WC.CAR_BODY, true);
+  // 4 partially snow-banked tires (5-sided = 20 tris * 4 = 80 tris -> total ~140 <= 160!)
+  for (const s of [-1, 1]) {
+    b.cylX(s * 0.80, 0.30, 1.28, 0.30, 0.18, 5, WC.RUBBER);
+    b.cylX(s * 0.80, 0.30, -1.24, 0.30, 0.18, 5, WC.RUBBER);
+  }
+  // Thick snow pillow covering hood, cabin roof & trunk
+  b.box(0, 0.82, 0.0, 1.72, 0.24, 4.32, WC.SNOW, true);
+  b.box(0, 1.06, -0.18, 1.48, 0.44, 2.05, WC.GLASS, true);
+  b.box(0, 1.50, -0.18, 1.56, 0.28, 2.15, WC.SNOW, true);
+  // Snow drift banked along lower sills
+  b.box(0, 0.0, 0, 1.98, 0.28, 4.48, WC.SNOW_SHADE, true);
+}
+
+// Stacked firewood pile under a thick snow cap (<= 90 tris)
+function buildSnowWoodpile(b) {
+  // Stacked split-log wall (3 tiers + 2 side posts + snow blanket)
+  b.box(0, 0, 0, 3.2, 0.48, 0.92, WC.WOOD_DARK, true);
+  b.box(0, 0.48, 0, 3.15, 0.48, 0.88, WC.WOOD, true);
+  b.box(0, 0.96, 0, 3.05, 0.44, 0.84, WC.WOOD_DARK, true);
+  // End retaining stakes
+  b.box(-1.66, 0, 0, 0.12, 1.52, 0.12, WC.WOOD_DARK, true);
+  b.box(1.66, 0, 0, 0.12, 1.52, 0.12, WC.WOOD_DARK, true);
+  // Thick overhanging snow cap on top
+  b.box(0, 1.40, 0, 3.35, 0.28, 1.04, WC.SNOW, true);
+  b.box(0, 1.68, 0, 2.95, 0.16, 0.78, WC.SNOW_SHADE, true);
+}
+
+// 3 m row of hanging icicles for a roof eave (hangs downward from y = 0, <= 40 tris)
+function buildIcicles(b) {
+  // 10 downward-pointing 3-sided icicle spikes (10 * 3 = 30 tris <= 40!)
+  const lens = [0.42, 0.65, 0.34, 0.72, 0.48, 0.58, 0.32, 0.68, 0.44, 0.52];
+  for (let i = 0; i < 10; i++) {
+    const x = -1.35 + i * 0.30;
+    const h = lens[i];
+    const r = 0.045 + (i % 3) * 0.012;
+    const tip = [x, -h, 0];
+    const p0 = [x + r, 0, 0], p1 = [x - r * 0.5, 0, r * 0.86], p2 = [x - r * 0.5, 0, -r * 0.86];
+    b.tri(p0, p1, tip, WC.ICE);
+    b.tri(p1, p2, tip, WC.ICE_DARK);
+    b.tri(p2, p0, tip, WC.SNOW);
+  }
+}
+
+// 12 m of broken jagged shore ice along a river bank (<= 60 tris)
+function buildIceEdge(b) {
+  // 5 jagged interlocking flat ice slabs along x (5 * 10 = 50 tris <= 60!)
+  const slabs = [
+    [-4.6, 0.1, 2.6, 1.8, 0.08],
+    [-2.2, -0.25, 2.5, 2.1, -0.12],
+    [0.1, 0.15, 2.7, 1.9, 0.06],
+    [2.5, -0.2, 2.4, 2.2, -0.09],
+    [4.8, 0.12, 2.5, 1.7, 0.11],
+  ];
+  for (let i = 0; i < slabs.length; i++) {
+    const [x, z, sx, sz, ry] = slabs[i];
+    b.rotBox(x, 0.08, z, sx, 0.16, sz, 0, ry, 0, i % 2 ? WC.ICE : WC.SNOW);
+  }
+}
+
+// Floating river ice floe A (<= 24 tris)
+function buildIceFloeA(b) {
+  // 6-sided irregular flat ice plate (6*2 + 6 = 18 tris <= 24!)
+  b.cylY(0, 0.0, 0, 1.65, 1.55, 0.16, 6, WC.ICE, true, false, 0.2);
+}
+
+// Floating river ice floe B (<= 24 tris)
+function buildIceFloeB(b) {
+  // 5-sided snow-dusted ice floe (5*2 + 5 = 15 tris <= 24!)
+  b.cylY(0, 0.0, 0, 1.25, 1.15, 0.14, 5, WC.SNOW, true, false, 0.9);
+}
+
+// 12 m slatted wooden roadside snow fence (Schneezaun) on 5 posts (<= 90 tris)
+function buildSnowFence(b) {
+  // 5 vertical wooden posts (5 * 10 = 50 tris) + 3 horizontal slatted rails (3 * 10 = 30 -> 80 tris <= 90!)
+  for (let i = 0; i < 5; i++) {
+    const px = -5.8 + i * 2.9;
+    b.box(px, 0, 0, 0.10, 1.42, 0.10, WC.WOOD_DARK, true);
+  }
+  for (const ry of [0.32, 0.72, 1.12]) {
+    b.box(0, ry, 0.08, 11.8, 0.18, 0.05, WC.WOOD, true);
+  }
+}
+
+// Roadside winter snow marker pole (Schneestange, <= 12 tris)
+function buildSnowPole(b) {
+  // Slender 2.2 m orange marker pole (4-sided with top cap = 12 tris exact!)
+  b.cylY(0, 0, 0, 0.045, 0.038, 2.2, 4, WC.ORANGE, true, false);
+}
+
+// West German orange road-service truck (Winterdienst, Unimog/MB style) with front snow plough & rear grit spreader
+function buildPloughTruck(b) {
+  // Chassis & 4 heavy truck wheels (8-sided)
+  b.box(0, 0.68, -0.1, 1.35, 0.28, 6.0, WC.STEEL_DARK);
+  for (const s of [-1, 1]) {
+    b.cylX(s * 0.98, 0.50, 1.75, 0.50, 0.34, 8, WC.RUBBER);
+    b.cylX(s * 0.98, 0.50, -1.65, 0.50, 0.38, 8, WC.RUBBER);
+  }
+  // Orange cab (+z) with windshield & roof beacon
+  b.box(0, 0.96, 1.78, 2.24, 1.58, 1.95, WC.ORANGE);
+  b.box(0, 1.76, 2.78, 1.96, 0.58, 0.08, WC.GLASS, true);
+  b.box(0, 1.76, 1.78, 2.28, 0.54, 1.25, WC.GLASS, true);
+  b.cylY(0, 2.54, 2.05, 0.14, 0.12, 0.22, 6, WC.ORANGE, true, false);
+  // Flatbed dump body & rear salt/grit spreader hopper (-z)
+  b.box(0, 0.96, -1.25, 2.32, 0.72, 3.65, WC.ORANGE);
+  b.box(0, 1.68, -1.35, 1.85, 0.85, 2.65, WC.STEEL, true); // salt hopper
+  b.box(0, 0.58, -3.22, 0.95, 0.55, 0.48, WC.STEEL_DARK, true); // spinner chute
+  // Heavy angled front snow plough blade (+z, swept to right)
+  b.box(0, 0.62, 3.02, 1.2, 0.42, 0.52, WC.STEEL_DARK, true); // plough mount frame
+  b.rotBox(0, 0.56, 3.55, 3.25, 1.05, 0.22, -0.12, 0.26, 0, WC.ORANGE);
+  b.rotBox(0, 0.12, 3.62, 3.25, 0.18, 0.24, -0.12, 0.26, 0, WC.STEEL_DARK); // steel scraper edge
+}
+
+// Wooden sledge / sled (Handschlitten, <= 50 tris)
+function buildSledge(b) {
+  // 2 runners + 2 cross struts + slatted wooden seat (5 boxes * 10 = 50 tris exact!)
+  b.box(-0.24, 0, 0, 0.06, 0.24, 1.15, WC.WOOD_DARK, true);
+  b.box(0.24, 0, 0, 0.06, 0.24, 1.15, WC.WOOD_DARK, true);
+  b.box(0, 0.22, 0.34, 0.56, 0.05, 0.07, WC.WOOD_DARK, true);
+  b.box(0, 0.22, -0.34, 0.56, 0.05, 0.07, WC.WOOD_DARK, true);
+  b.box(0, 0.27, -0.04, 0.52, 0.05, 0.96, WC.WOOD, true);
+}
+
+// Franconian forest deer hay rack (Futterraufe) with snow-covered gable roof (<= 90 tris)
+function buildHayRackSnow(b) {
+  // 4 corner timber legs (40 tris) + V-shaped hay trough (10) + snow-laden gable roof (16) -> 66 <= 90!
+  for (const sx of [-0.95, 0.95]) {
+    for (const sz of [-0.48, 0.48]) {
+      b.box(sx, 0, sz, 0.12, 1.75, 0.12, WC.WOOD_DARK, true);
+    }
+  }
+  b.box(0, 0.72, 0, 1.95, 0.72, 0.85, WC.HAY, true);
+  // Gable roof with thick snow cover
+  const yE = 1.72, yR = 2.45;
+  b.quad([-1.25, yE, 0.82], [1.25, yE, 0.82], [1.25, yR, 0], [-1.25, yR, 0], WC.SNOW);
+  b.quad([1.25, yE, -0.82], [-1.25, yE, -0.82], [-1.25, yR, 0], [1.25, yR, 0], WC.SNOW);
+  b.tri([1.25, yE, 0.82], [1.25, yE, -0.82], [1.25, yR, 0], WC.WOOD);
+  b.tri([-1.25, yE, -0.82], [-1.25, yE, 0.82], [-1.25, yR, 0], WC.WOOD);
+  // Base feed tray
+  b.box(0, 0.58, 0, 2.05, 0.14, 1.05, WC.WOOD, true);
+}
+
+// Steel oil drum warming barrel with dark fire vent holes near base, no flame (<= 40 tris)
+function buildWarmingBarrel(b) {
+  // 8-sided rusted steel drum (8*2 + 8 = 24 tris) + dark ash top + 2 vent cutouts? Use 8-sided drum (24) + charred interior (6) = 30 <= 40!
+  b.cylY(0, 0, 0, 0.30, 0.30, 0.90, 8, WC.RUST, false, false);
+  b.cylY(0, 0.78, 0, 0.27, 0.27, 0.04, 6, WC.STEEL_DARK, true, false);
+}
+
+// Snow-camouflaged fighting foxhole with a white sheet stretched over a low timber frame (<= 80 tris)
+function buildSnowHide(b) {
+  // Snow-covered parapet rim around foxhole (3 banks = 30 tris) + 2 low stakes (20) + draped white camo sheet (20) = 70 <= 80!
+  b.box(-1.15, 0, 0, 0.48, 0.55, 1.95, WC.SNOW_SHADE, true);
+  b.box(1.15, 0, 0, 0.48, 0.55, 1.95, WC.SNOW_SHADE, true);
+  b.box(0, 0, 0.85, 2.25, 0.58, 0.45, WC.SNOW, true);
+  b.box(-0.95, 0, -0.85, 0.08, 0.95, 0.08, WC.WOOD_DARK, true);
+  b.box(0.95, 0, -0.85, 0.08, 0.95, 0.08, WC.WOOD_DARK, true);
+  // Sloped white camouflage sheet stretched over the top
+  b.rotBox(0, 0.76, 0.0, 2.45, 0.08, 2.05, 0.16, 0, 0, WC.SNOW);
+}
+
+const WINTER_BUILDERS = {
+  drift_long: buildDriftLong,
+  drift_corner: buildDriftCorner,
+  plough_bank: buildPloughBank,
+  snow_car: buildSnowCar,
+  snow_woodpile: buildSnowWoodpile,
+  icicles: buildIcicles,
+  ice_edge: buildIceEdge,
+  ice_floe_a: buildIceFloeA,
+  ice_floe_b: buildIceFloeB,
+  snow_fence: buildSnowFence,
+  snow_pole: buildSnowPole,
+  plough_truck: buildPloughTruck,
+  sledge: buildSledge,
+  hay_rack_snow: buildHayRackSnow,
+  warming_barrel: buildWarmingBarrel,
+  snow_hide: buildSnowHide,
+};
+
+export function buildWinterGeo(THREE, name) {
+  const fn = WINTER_BUILDERS[name];
+  if (!fn) throw new Error(`Unknown winter piece: ${name}`);
+  const b = makeBuilder(THREE);
+  fn(b);
+  return b.finish();
+}
+
+
 
