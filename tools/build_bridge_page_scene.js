@@ -36,7 +36,7 @@ const terrain = (() => {
     c.copy(COL.meadow).lerp(COL.ridge, smooth(RIDGE[0], RIDGE[1], h - F));
     // field patchwork on the flat valley floor
     const lotA = lotAmount(x, z);
-    const fieldZone = (airfield(x, z) ? 0 : 1) * (1 - lotA) * smooth(2.2, 3.2, d) * (1 - smooth(0.11, 0.2, slope)) * (1 - smooth(0.25, 0.5, fa)) * smooth(0.7, 1.1, townN(x, z)) * (PONDS.length && pondAt(x, z, 1) || marshAt(x, z) ? 0 : 1) * (1 - smooth(180, 200, Math.max(Math.abs(x), Math.abs(z))));
+    const fieldZone = (airfield(x, z) ? 0 : 1) * (1 - lotA) * smooth(2.2, 3.2, d) * (1 - smooth(0.11, 0.2, slope)) * (1 - smooth(0.25, 0.5, fa)) * smooth(0.7, 1.1, townN(x, z)) * (PONDS.length && pondAt(x, z, 1) || marshAt(x, z) ? 0 : 1) * (SEA ? smooth(0.3, 0.75, h) * (MAPJ.front.some((l) => Math.hypot(l[0] - x, l[1] - z) < 9) ? 0 : 1) : 1) * (1 - smooth(180, 200, Math.max(Math.abs(x), Math.abs(z))));
     wet[k] = 0;
     if (fieldZone > 0) wet[k] = 0.3 * fieldZone;          // field colours are drawn per pixel in the ground shader
     wet[k] = Math.max(wet[k], 1 - smooth(0.8, 2.2, d));
@@ -48,10 +48,13 @@ const terrain = (() => {
     if (marshAt(x, z)) { c.lerp(COL.mud, 0.55); wet[k] = 0.9; }
     const far = smooth(172, 215, Math.max(Math.abs(x) * 1.1, Math.abs(z)));
     c.lerp(COL.forest, far * 0.7);
+    const sd = SEA ? Math.max(sandAt(cxm, czm), h < 0.05 ? 1 : 0) : 0; if (sd) { c.lerp(new THREE.Color(0.47, 0.385, 0.262), sd); wet[k] = mix(wet[k], 0, sd); }
     kind[k * 4] = (1 - fieldZone) * (1 - fa) * smooth(1.4, 2.0, d) * (1 - smooth(0.25, 0.5, slope)) * smooth(0.36, 1, vd) * (1 - far);
     kind[k * 4 + 1] = Math.max(0, fieldZone) * (1 - fa);
     kind[k * 4 + 2] = fa * (1 - far * 0.5);
     if (CITY && Math.abs(x) < 190 && Math.abs(z) < 210) kind[k * 4 + 3] = cityAt(x, z) * (1 - fa) * smooth(1.5, 2.3, d);      // paved ground between the houses
+    if (sd) for (let q = 0; q < 4; q++) kind[k * 4 + q] *= 1 - sd;
+    if (SEA) { const pv = smooth(42, 46, x) * smooth(76, 72, x) * smooth(-6, -9, z) * smooth(-44, -40, z) * (1 - fa); if (pv > 0) { for (let q = 0; q < 3; q++) kind[k * 4 + q] *= 1 - pv; kind[k * 4 + 3] = Math.max(kind[k * 4 + 3], pv); c.lerp(new THREE.Color(0.30, 0.29, 0.27), pv); } }
     // baked ambient occlusion and ridge light: hollows a little darker, crests a little brighter
     if (cxm === x && czm === z && Math.abs(x) < 200 && Math.abs(z) < 220) {
       let r1 = 0, r2 = 0;
@@ -85,6 +88,7 @@ scene.add(terrain);
 /* ============================================================
    6. RIVER: a ribbon that follows the traced river line
    ============================================================ */
+if (!nRiv.X.length) { nRiv.X.push(0); nRiv.Z.push(999); nRiv.Y.push(0); nRiv.end.push(1); }
 const river = (() => {      // rivers and streams as ribbons, ponds as flat sheets, all in one mesh
   const pos = [], uv = [], idx = [];
   const ribbon = (n, half, yOf) => {

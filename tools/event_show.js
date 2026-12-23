@@ -51,7 +51,8 @@ async function showWay() {
   await stop(gate.p.x, gate.p.z - 14, 110, 'The way out', 'Drive onto the green area and the unit is safe');
   if (run === tourRun) { flyTo({ tx: mx, tz: mz + 10, dist: 125, yaw: 1.62, pitchOff: 0.06 }, 1.5); tourRun = 0; }
 }
-function orders() {                            // shown when an escape starts
+function orders() {                            // shown when an escape or a landing starts
+  if (G.landing && !AUTO) { landingOrders(); return; }
   if (G.mission.type !== 'breakout' || AUTO) return;
   const mine = R.alive('US').filter((u) => !u.ty.air), w = R.wayOut(mine.find((u) => u.ty.hq) || mine[0]); S.way = w && w.path; refreshHighlights();
   const t = G.tasks.find((x) => x.state === 'open');
@@ -80,7 +81,7 @@ async function playEvents(ev) {
     if (e.kind === 'radio') { SND.radio('note', e.from === 'Scouts' ? 'scout1' : 'bn'); banner(e.from || 'Radio', e.text, 5200); await slow(3400); }
     else if (e.kind === 'task') { dropTags((t) => t.kind === 'task' && t.id === e.t.id); refreshHighlights(); banner(e.t.state === 'done' ? `${e.t.name}: done` : `${e.t.name}: failed`, e.t.state === 'done' ? e.t.win || '' : e.t.lose || '', 3000); if (e.t.state === 'done') SND.radio('taken'); await slow(2200); }
     else if (e.kind === 'weather') { skyTo(e.to); refreshFog(); banner({ fog: 'Fog', rain: 'Rain', clear: 'The weather clears' }[e.to], { fog: 'Everyone sees half as far. No air strikes.', rain: 'Everyone sees a little less.', clear: 'Sight is back to normal' }[e.to], 3200); await slow(2600); }
-    else if (e.kind === 'strikes') { banner('A-10 ready', 'One more air strike', 2400); hud(); await slow(1600); }
+    else if (e.kind === 'strikes') { const y = R.STRIKES[G.strikes.US[0]] || R.STRIKES.A10; banner(`${y.short} ready`, y.ship ? 'One more strike on a ship' : 'One more air strike', 2400); hud(); await slow(1600); }
     else if (e.kind === 'ammo') { for (const v of vis.values()) refreshBadge(v); banner('Ammo delivered', 'All units resupplied', 2400); await slow(1600); }
     else if (e.kind === 'turns') { banner('More time', `The battle now runs to turn ${G.maxTurn}`, 3000); hud(); await slow(2000); }
     else if (e.kind === 'place') { const h = e.o.hexes, m = h[h.length >> 1], p = spotOf(m.r, m.c); newObjTag(e.o); refreshHighlights(); hud(); glideTo(p.x, p.z); banner('New objective', e.o.name, 3200); await slow(2600); }

@@ -21,6 +21,7 @@ function makeRules(HX, TERR, opts = {}) {
     hq:    { name: 'HQ', good: 'Units within 4 hexes shoot better and steady faster', weak: 'Light armor' },
     heli:  { name: 'Helicopter', good: 'Flies over anything and fires after moving', weak: 'Anti-aircraft guns. Cannot hold ground' },
     aa:    { name: 'Anti-aircraft', good: 'Shoots down helicopters and drives off air strikes', weak: 'Tanks' },
+    ship:  { name: 'Ship', good: 'Brings troops ashore', weak: 'Any gun that can see it' },
     supply: { name: 'Supply', good: 'Refills ammo for units within 2 hexes', weak: 'No armor, no weapons' },
   };
   /* Every unit has a character (the owner, 21 Dec: "a lot more unit diversity"). good/weak = the lines the player reads.
@@ -56,6 +57,13 @@ function makeRules(HX, TERR, opts = {}) {
              tip: 'Refills ammo', good: 'Units within 2 hexes get 2 ammo a turn.', weak: 'No armor, no weapons.' },
     M577:  { side: 'US', cls: 'hq',    label: 'Command post', n: 1, short: 'HQ', body: 'm577', cost: 0, fast: false, arm: 1, at: 0, sa: 1, range: 3, acc: 0.40, fall: 0.5, sight: 12, ammo: 4, value: 15, hq: true,
              good: 'Units within 4 hexes shoot better and recover morale faster.', weak: 'Light armor. Losing it hurts morale everywhere.' },
+    // Danish: the army on Zealand in 1985 had Centurions with the 105 mm gun, M41 light tanks for its scouts, and TOW missiles
+    CENT:  { side: 'US', cls: 'tank',  label: 'Centurion tanks', n: 3, short: 'CENT', body: 'cent', cost: 11, fast: false, arm: 2, at: 4.5, sa: 3, range: 13, acc: 0.82, fall: 0.40, sight: 12, ammo: 6, value: 10,
+             tip: 'Good gun, slow', good: 'The same gun as the M60. Thick front armor for its age.', weak: 'Slow. Three tanks to a platoon.' },
+    M41:   { side: 'US', cls: 'scout', label: 'M41 light tanks', n: 3, short: 'M41', body: 'm41', cost: 8, fast: true, arm: 0.8, at: 3, sa: 3, range: 10, acc: 0.76, fall: 0.45, sight: 15, ammo: 6, value: 8,
+             tip: 'Sees far, moves fast', good: 'Longest sight of the Danish units. Fast.', weak: 'Thin armor. Its gun is weak against new tanks.' },
+    TOW:   { side: 'US', cls: 'at',    label: 'TOW teams', n: 2, short: 'TOW', body: 'm113', cost: 8, fast: false, arm: 0, at: 5.5, sa: 1, range: 20, min: 2, acc: 0.76, fall: 0.0, sight: 12, ammo: 4, value: 7, still: true, missile: true, foot: true, stealth: 0.7,
+             tip: 'Hits ships and tanks far away', good: 'Hits tanks and ships at 20 hexes. Hard to spot in cover.', weak: 'On foot. Cannot fire after moving.' },
     // Soviet
     T80:   { side: 'SU', cls: 'tank',  label: 'T-80 tanks', n: 3, short: 'T-80', body: 't80', fast: true, arm: 3.5, at: 5, sa: 3, range: 12, acc: 0.78, fall: 0.42, stab: 0.85, sight: 11, ammo: 6, value: 16, gm: { range: 18, acc: 0.6, at: 5 },
              good: 'Fast, heavy armor, fires missiles from its gun.', weak: 'TOW missiles. Side shots.' },
@@ -65,6 +73,12 @@ function makeRules(HX, TERR, opts = {}) {
              good: 'Strong gun.', weak: 'Inaccurate at long range.' },
     T55:   { side: 'SU', cls: 'tank',  label: 'East German T-55s', n: 4, short: 'T-55', body: 't55', fast: false, arm: 1.5, at: 3.5, sa: 3, range: 10, acc: 0.64, fall: 0.5, sight: 9, ammo: 6, value: 7,
              good: 'Four tanks to a platoon.', weak: 'Thin armor, weak gun, poor sights.' },
+    T55N:  { side: 'SU', cls: 'tank',  label: 'T-55 tanks', n: 3, short: 'T-55', body: 't55', fast: false, arm: 1.5, at: 3.5, sa: 3, range: 10, acc: 0.66, fall: 0.5, sight: 9, ammo: 6, value: 8,
+             good: 'The naval infantry’s own tanks.', weak: 'Thin armor, weak gun, poor sights.' },
+    LST:   { side: 'SU', cls: 'ship',  label: 'Landing ship', n: 5, short: 'SHIP', body: 'landing_ship', ship: true, fast: false, arm: 1, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 10, ammo: 0, value: 8,
+             good: 'Carries two platoons.', weak: 'Slow and large. If it sinks, both platoons are lost.' },
+    HOV:   { side: 'SU', cls: 'ship',  label: 'Hovercraft', n: 3, short: 'HOVER', body: 'hovercraft_su', ship: true, fast: true, arm: 0.5, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 10, ammo: 0, value: 6,
+             good: 'Passes over steel obstacles.', weak: 'Thin skin. If it sinks, its platoon is lost.' },
     BRDM:  { side: 'SU', cls: 'scout', label: 'BRDM-2 scouts', n: 3, short: 'BRDM', body: 'brdm', fast: true, arm: 0, at: 1, sa: 2, range: 6, acc: 0.65, fall: 0.5, sight: 14, ammo: 6, value: 6, swim: true,
              good: 'Fast. Swims rivers.', weak: 'No real armor.' },
     ATGM:  { side: 'SU', cls: 'at',    label: '9P148 missile carriers', n: 3, short: 'ATGM', body: 'brdmat', fast: true, arm: 0, at: 5, sa: 1, range: 16, min: 2, acc: 0.66, fall: 0.0, sight: 10, ammo: 4, value: 9, still: true, swim: true, missile: true,
@@ -94,6 +108,8 @@ function makeRules(HX, TERR, opts = {}) {
   const STRIKES = {
     A10:  { side: 'US', label: 'A-10 air strike', short: 'A-10', body: 'a10', cost: 14, runs: 6, acc: 0.62, power: 4,
             tip: 'One air strike', good: 'Can destroy a platoon in the open.', weak: 'Shilkas can drive it off. Cannot hit helicopters.' },
+    BOAT: { side: 'US', label: 'Missile boat strike', short: 'Missile boat', body: 'patrol_boat', cost: 12, runs: 2, acc: 0.8, power: 9, ship: true,
+            tip: 'One strike on a ship', good: 'Two Harpoon missiles. Usually sinks a landing ship.', weak: 'Ships only.' },
     SU25: { side: 'SU', label: 'Su-25 air strike', short: 'Su-25', body: 'su25', runs: 5, acc: 0.5, power: 3.5 },
   };
   /* PLATOONS (the owner, 21 Dec): each unit is 2-4 vehicles (n) in one hex. hp = vehicles still running, and every one of them fires.
@@ -139,7 +155,7 @@ function makeRules(HX, TERR, opts = {}) {
   const los = (a, b) => groundLos(a, b) && !smokeBlocks(a, b);
   const popped = (u) => !!u.ty.air && u.firedTurn === G.turn;
   function losU(viewer, from, tgt, at) {     // can this unit, standing at `from`, see that unit (standing at `at`)?
-    const la = viewer.ty.air ? LIFT : 0, lb = tgt.ty.air && popped(tgt) ? LIFT : 0;
+    const la = viewer.ty.air ? LIFT : 0, lb = tgt.ty.air && popped(tgt) ? LIFT : tgt.ty.ship ? 1 : 0;      // a ship stands 12 m out of the water
     return groundLos(from, at || tgt, la, lb) && (viewer.ty.thermal || !smokeBlocks(from, at || tgt));
   }
   const dist = (a, b) => HX.hexDistance(a, b);
@@ -159,7 +175,7 @@ function makeRules(HX, TERR, opts = {}) {
   /* ---- morale (Stage 2, replaces suppression): 10 = fresh. Steady 6+, Shaken 3-5 (shoots worse, moves half), Broken 0-2
      (falls back on its own at the start of its turn and cannot attack). Nothing to command: it all happens by itself. ---- */
   function morState(u) { return u.mor >= 6 ? 'steady' : u.mor >= 3 ? 'shaken' : 'broken'; }
-  function shake(u, n) { if (u.vet >= 2 && n > 0) n *= 0.7; if (u.alive) u.mor = Math.max(0, Math.min(MOR_MAX, u.mor - n)); }
+  function shake(u, n) { if (u.ty.ship) return; if (u.vet >= 2 && n > 0) n *= 0.7; if (u.alive) u.mor = Math.max(0, Math.min(MOR_MAX, u.mor - n)); }
   /* ---- HQ command range and supply reach ---- */
   function inCommand(u) { return alive(u.side).some((h) => h.ty.hq && h !== u && dist(h, u) <= CMD_RANGE); }
   function supplyFor(u) {                    // the nearest truck of u's side, with loads left, within reach (or null)
@@ -173,7 +189,7 @@ function makeRules(HX, TERR, opts = {}) {
   function spotRange(viewer, tgt) {
     const t = T(tgt.r, tgt.c);
     let s = viewer.ty.sight * EV.see();
-    if (covered(t) && !tgt.ty.air) s *= viewer.ty.thermal ? 0.6 : 0.45;
+    if (covered(t) && !tgt.ty.air && !tgt.wet) s *= viewer.ty.thermal ? 0.6 : 0.45;
     if (tgt.dug) s *= 0.6;
     if (tgt.ty.stealth) s *= tgt.ty.stealth;
     if (tgt.firedTurn === G.turn) s = Math.max(s, viewer.ty.sight * 0.8);   // muzzle flash gives you away
@@ -259,14 +275,14 @@ function makeRules(HX, TERR, opts = {}) {
     const kn = known(side);
     for (const u of alive(side)) {
       let b = null; for (const k of kn) if (!k.u.ty.truck && (!b || dist(k, u) < dist(b, u))) b = k;
-      if (b && dist(b, u) > 0 && dist(b, u) <= 20) u.face = angleTo(u, b);
+      if (b && !u.ty.ship && dist(b, u) > 0 && dist(b, u) <= 20) u.face = angleTo(u, b);
     }
   }
 
   /* ---- combat: the odds you see are the odds that are rolled ---- */
   function hqBoost(u) { return inCommand(u) ? 1.1 : 1; }
   function canAttack(u) {
-    if (!u.alive || u.done || u.fired || u.ammo <= 0 || u.ty.truck || morState(u) === 'broken') return false;
+    if (!u.alive || u.done || u.fired || u.wet || u.ammo <= 0 || u.ty.truck || morState(u) === 'broken') return false;
     if (u.ty.still && u.moved) return false;
     if (T(u.r, u.c).kind === 'river' && !u.ty.air) return false;
     return u.ty.at > 0 || u.ty.sa > 0;
@@ -295,10 +311,11 @@ function makeRules(HX, TERR, opts = {}) {
     let p = w.aa ? w.acc * (1 - w.fall * d / att.ty.aaRange) : w.acc * (1 - w.fall);
     why.push(`base ${Math.round(p * 100)}% at ${d} hexes`);
     if (w.gm) why.push('missile through the gun');
-    const t = tgt.ty.air ? { kind: 'air' } : T(tgt.r, tgt.c);
+    const t = tgt.ty.air ? { kind: 'air' } : tgt.wet ? { kind: 'open' } : T(tgt.r, tgt.c);
+    if (tgt.wet) why.push('target still coming ashore: no cover');
     if (t.kind === 'woods') { p *= tgt.ty.inf ? 0.55 : 0.7; why.push('target in woods'); }
     if (t.kind === 'village') { p *= tgt.ty.inf ? 0.5 : 0.65; why.push('target in village'); }
-    if (t.kind === 'river') { p *= 1.2; why.push('target swimming'); }
+    if (t.kind === 'river') { p *= 1.2; why.push(tgt.ty.ship ? 'large target' : 'target swimming'); }
     if (t.kind === 'ford') { p *= 1.2; why.push('target in the ford'); }
     if (screen(t)) { p *= tgt.ty.inf ? 0.75 : 0.85; why.push('target ' + screen(t)); }
     if (tgt.dug) { p *= 0.7; why.push('target dug in'); }
@@ -316,7 +333,7 @@ function makeRules(HX, TERR, opts = {}) {
     let power = w.power;
     const closeAT = !fromHex && !!att.ty.inf && dismounted(att) && tgt.ty.arm >= 1 && d <= 2;     // Dragon / RPG-7 teams up close
     if (closeAT) { power += 1; p = Math.min(0.95, p * 1.15); why.push(att.side === 'US' ? 'Dragon at close range' : 'RPG at close range'); }
-    const side = att.ty.indirect || tgt.ty.arm < 1 || tgt.ty.air || att.ty.air ? 'front' : aspect(tgt, a);
+    const side = att.ty.indirect || tgt.ty.arm < 1 || tgt.ty.air || tgt.ty.ship || att.ty.air ? 'front' : aspect(tgt, a);
     if (side === 'side') { power += 1; why.push('side armor'); } else if (side === 'rear') { power += 2; why.push('rear armor'); }
     if (att.ty.air && tgt.ty.arm >= 1) { power += 0.5; why.push('from above'); }
     const k = Math.min(0.9, kpAt(power - tgt.ty.arm) * (w.missile ? KP_MISSILE : 1)), n = att.hp;
@@ -356,7 +373,7 @@ function makeRules(HX, TERR, opts = {}) {
     tgt.hp -= kills;
     const killed = tgt.hp <= 0;
     if (killed) {
-      tgt.alive = false; tgt.hp = 0;
+      tgt.alive = false; tgt.hp = 0; if (tgt.ty.ship) LAND.sink(tgt);
       for (const f of alive(tgt.side)) if (dist(f, tgt) <= 2) shake(f, 2);       // watching a neighbour brew up
       if (tgt.ty.truck && tgt.side === 'US' && !G.units.some((x) => x.side === 'US' && x.ty.truck && x.alive)) {      // battalion sends up new trucks three turns later
         addUnit('M35', 'US', 22, 0, { offboard: true, arrive: G.turn + 3, call: 'New trucks', unit: 'Support Squadron, 2nd Armored Cavalry' }); G.log.push({ turn: G.turn, kind: 'newTrucks' });
@@ -367,27 +384,27 @@ function makeRules(HX, TERR, opts = {}) {
   }
   /* ---- air strikes: one-use planes. Anti-aircraft guns and shoulder-fired missiles near the target may drive them off ---- */
   function strikeOdds(side, tgt) {
-    const id = G.strikes[side][0]; if (!id || G.struck[side] === G.turn || G.over || G.sky === 'fog') return null;
+    const id = G.strikes[side].find((s) => (tgt.ty.ship ? STRIKES[s].ship : !STRIKES[s].ship)) || (tgt.ty.ship && G.strikes[side][0]); if (!id || G.struck[side] === G.turn || G.over || G.sky === 'fog') return null;
     if (!tgt.alive || tgt.offboard || tgt.ty.air || !spotted(side).has(tgt)) return null;
     const y = STRIKES[id], t = T(tgt.r, tgt.c), why = [];
     let safe = 1; const flakBy = [];
-    for (const e of alive(tgt.side)) if (e.ty.aa && dist(e, tgt) <= e.ty.aaRange * 0.7) { safe *= 1 - (e.ty.cls === 'aa' ? 0.24 : 0.05) * e.hp / e.ty.n * (e.ty.cls === 'aa' ? 2 : 1); flakBy.push(e); }
+    if (!y.ship) for (const e of alive(tgt.side)) if (e.ty.aa && dist(e, tgt) <= e.ty.aaRange * 0.7) { safe *= 1 - (e.ty.cls === 'aa' ? 0.24 : 0.05) * e.hp / e.ty.n * (e.ty.cls === 'aa' ? 2 : 1); flakBy.push(e); }
     let p = y.acc;
     if (covered(t)) { p *= 0.6; why.push('target in ' + t.kind); }
     if (tgt.dug) { p *= 0.75; why.push('target dug in'); }
     if (G.smoke.has(K(tgt.r, tgt.c))) { p *= 0.6; why.push('smoke'); }
     if (side === 'SU') p *= DIFF[G.diff].su;
-    const k = Math.min(0.9, kpAt(y.power - tgt.ty.arm * 0.5) * 1.1), mean = y.runs * p * k, sd = Math.sqrt(y.runs * p * k * (1 - p * k));
+    const k = Math.min(0.9, kpAt(y.power - tgt.ty.arm * 0.5) * 1.1), each = y.ship ? 3 : 1, mean = y.runs * p * k * each, sd = Math.sqrt(y.runs * p * k * (1 - p * k)) * each;
     return { id, y, p, k, flak: Math.min(0.85, 1 - safe), flakBy, why, ev: Math.min(tgt.hp, mean), lo: Math.max(0, Math.min(tgt.hp, Math.round(mean - sd * 0.8))), hi: Math.min(tgt.hp, Math.round(mean + sd * 0.8)) };
   }
   function strike(side, tgt) {
     const o = strikeOdds(side, tgt); if (!o) return null;
-    G.strikes[side].shift(); G.struck[side] = G.turn;
+    G.strikes[side].splice(G.strikes[side].indexOf(o.id), 1); G.struck[side] = G.turn;
     const big = o.flakBy.slice().sort((a, b) => b.ty.aa - a.ty.aa)[0], aborted = rnd() < o.flak;
     for (const e of o.flakBy) if (e.ty.cls === 'aa') e.firedTurn = G.turn;
     const res = { strike: o.id, side, tgt, flakBy: big || null, aborted, dmg: 0, hits: 0, killed: false, shots: [] };
     if (!aborted) {
-      for (let i = 0; i < o.y.runs; i++) { const hit = rnd() < o.p, kill = hit && res.dmg < tgt.hp && rnd() < o.k; if (hit) res.hits++; if (kill) res.dmg++; res.shots.push({ hit, kill }); }
+      for (let i = 0; i < o.y.runs; i++) { const hit = rnd() < o.p, kill = hit && res.dmg < tgt.hp && rnd() < o.k; if (hit) res.hits++; if (kill) res.dmg = Math.min(tgt.hp, res.dmg + (o.y.ship ? 3 : 1)); res.shots.push({ hit, kill }); }
       res.killed = takeLoss(tgt, res.dmg, true); shake(tgt, 2);
       for (const f of alive(tgt.side)) if (f !== tgt && dist(f, tgt) <= 1) shake(f, 1);
     }
@@ -402,7 +419,7 @@ function makeRules(HX, TERR, opts = {}) {
   }
   /* ---- return fire and overwatch: happen by themselves, nothing to command ---- */
   function canReact(u) {
-    return u.alive && !u.offboard && !u.ty.truck && !u.ty.indirect && u.ammo > 0 && (u.ty.at > 0 || u.ty.sa > 1) && u.react < (u.ty.missile ? 1 : REACTS)
+    return u.alive && !u.offboard && !u.wet && !u.ty.truck && !u.ty.indirect && u.ammo > 0 && (u.ty.at > 0 || u.ty.sa > 1) && u.react < (u.ty.missile ? 1 : REACTS)
       && morState(u) !== 'broken' && (T(u.r, u.c).kind !== 'river' || u.ty.air) && !G.over;
   }
   function canReturn(tgt, att) {               // a surviving target that can see its attacker shoots back
@@ -453,12 +470,13 @@ function makeRules(HX, TERR, opts = {}) {
     return hexes;
   }
   function moveUnit(u, r, c) {
+    if (u.ty.swim && T(u.r, u.c).sea && !T(r, c).sea) u.wet = true;      // out of the sea and onto the beach
     if (u.r !== r || u.c !== c) u.face = angleTo(u, { r, c });
     u.r = r; u.c = c; u.moved = true; u.dug = false;
     if (!canAttack(u)) u.done = true;
     if (G.exit && u.side === G.exitSide && G.exit.has(K(r, c))) { u.offboard = true; u.escaped = true; u.done = true; if (u.side === 'SU') G.escaped++; checkOver(); }
   }
-  function canDig(u) { return u.alive && !u.ty.air && !u.done && !u.moved && !u.fired && !u.dug && T(u.r, u.c).kind !== 'river'; }
+  function canDig(u) { return u.alive && !u.ty.air && !u.done && !u.moved && !u.fired && !u.dug && !u.wet && T(u.r, u.c).kind !== 'river'; }
   function digIn(u) { if (!canDig(u)) return false; u.dug = true; u.done = true; return true; }
   function nearEnemy(u, n) { return alive(enemyOf(u.side)).some((e) => dist(e, u) <= n && G.mem[u.side].has(e.id)); }
   // Rest: steadies the unit (+4 morale) and refills 3 ammo from a truck in reach, or 2 from what the crews carry (the owner, 21 Dec: losing the truck starved everyone)
@@ -532,7 +550,7 @@ function makeRules(HX, TERR, opts = {}) {
     G.resupply = []; G.rallied = [];
     const kn = known(side);
     for (const u of alive(side)) {
-      u.moved = false; u.fired = false; u.done = false; u.rested = false;
+      u.moved = false; u.fired = false; u.done = !!u.ty.ship; u.rested = false; u.wet = false;
       const was = morState(u);
       let up = 1 + (inCommand(u) ? 1 : 0) + (u.dug ? 1 : 0) + (kn.some((k) => dist(k, u) <= 3) ? 0 : 1) + (u.vet === 3 ? 1 : 0);
       u.mor = Math.min(MOR_MAX, u.mor + up);
@@ -554,7 +572,7 @@ function makeRules(HX, TERR, opts = {}) {
       for (const [k, until] of G.smoke) if (until < G.turn) { G.smoke.delete(k); ev.push({ kind: 'smokeGone', k }); }
       if (G.turn > G.maxTurn) G.over = G.over || 'Time';
       for (const u of G.units) if (u.offboard && !u.escaped && u.arrive <= G.turn) {     // reinforcements enter at their edge hex (or the nearest free one)
-        const spot = freeNear(u.r, u.c); if (spot) { u.r = spot.r; u.c = spot.c; u.offboard = false; ev.push({ kind: 'arrive', u }); }
+        const spot = u.ty.air ? (unitAt(u.r, u.c) ? null : { r: u.r, c: u.c }) || freeNear(u.r, u.c) : freeNear(u.r, u.c); if (spot) { u.r = spot.r; u.c = spot.c; u.offboard = false; ev.push({ kind: 'arrive', u }); }
       }
       if (!G.over) EV.turn(ev);
       startSide('US');
@@ -564,7 +582,7 @@ function makeRules(HX, TERR, opts = {}) {
   }
   /* broken units fall back by themselves: away from known enemies, toward their own side of the map */
   function fallBackPlan(u) {
-    if (!u.alive || u.offboard || morState(u) !== 'broken' || u.done) return null;
+    if (!u.alive || u.offboard || u.ty.ship || morState(u) !== 'broken' || u.done) return null;
     const kn = known(u.side), home = u.side === 'US' ? 1 : -1, rc = reach(u);
     let best = null;
     for (const [k] of rc.best) {
@@ -590,7 +608,7 @@ function makeRules(HX, TERR, opts = {}) {
   function expDamage(att, tgt, fromHex) {
     const o = odds(att, tgt, fromHex); if (!o) return 0;
     const ev = o.ev * 3 / tgt.ty.n;                             // on the old 3-point scale, so the weights below still fit
-    const prize = tgt.ty.truck || tgt.ty.hq ? 1.5 : 1;          // trucks and command posts are worth going after
+    const prize = tgt.ty.ship ? 1.7 : tgt.ty.truck || tgt.ty.hq ? 1.5 : 1;          // trucks and command posts are worth going after
     return (ev + (o.ev >= tgt.hp * 0.6 ? Math.min(1, o.ev / tgt.hp) * o.p * tgt.ty.value * 0.15 * AIW.kill : 0) + o.p * 0.3) * prize;
   }
   function threatAt(u, h, kn) {               // how much the known enemies could hurt u standing at h
@@ -722,7 +740,7 @@ function makeRules(HX, TERR, opts = {}) {
     return best;
   }
   function planUnit(u) {                       // -> list of actions [{kind:'move', path}, {kind:'fire', t}] or [{kind:'dig'}]...
-    if (u.done || morState(u) === 'broken') return [];     // broken units only fall back (fallBacks), nothing else
+    if (u.done || u.ty.ship || morState(u) === 'broken') return [];     // broken units only fall back (fallBacks), nothing else
     const kn = known(u.side), goal = goalFor(u);
     if (u.ty.indirect) {
       const s = bestShot(u), sm = smokePlan(u);
@@ -753,17 +771,18 @@ function makeRules(HX, TERR, opts = {}) {
     opts.sort((a, b) => b.v - a.v);
     return opts[0].acts;
   }
-  const AI_ORDER = { scout: 0, arty: 1, heli: 1.5, tank: 2, inf: 3, at: 4, aa: 4.5, hq: 5, supply: 6 };
+  const AI_ORDER = { scout: 0, arty: 1, heli: 1.5, tank: 2, inf: 3, at: 4, aa: 4.5, hq: 5, supply: 6, ship: 7 };
   function aiUnits(side) { return alive(side).sort((a, b) => AI_ORDER[a.ty.cls] - AI_ORDER[b.ty.cls]); }
 
   /* run one AI side-turn headless (for the node test); the page runs the same plan step by step with animation */
   function fallBacks(side) { return aiUnits(side).map(fallBackPlan).filter(Boolean); }
   function applyFallBack(fb) { moveUnit(fb.u, fb.r, fb.c); fb.u.done = true; fb.u.dug = false; }
   const EV = makeEvents({ G, T, K, HX, dist, alive, known, addUnit, freeNear, takeLoss, shake, covered, checkOver, unitAt, all: () => TERR.values(), rnd: () => rnd() });
+  const LAND = makeLanding({ G, T, HX, dist, addUnit, unitAt, checkOver, rnd: () => rnd() });
   const CO = makeCommander({ G, T, K, HX, dist, alive, known, goalDist, covered, rnd: () => rnd() });
   function command(side) { return side === 'SU' && !G.noPlan ? CO.think() : []; }     // the page calls this before the Soviet platoons move
   function aiTurnHeadless(side) {
-    command(side); for (const fb of fallBacks(side)) applyFallBack(fb);
+    if (side === 'SU') LAND.sail(); command(side); for (const fb of fallBacks(side)) applyFallBack(fb);
     remember(side); { const st = strikePlan(side); if (st) { strike(side, st); remember(side); } }
     for (const u of aiUnits(side)) {
       if (!u.alive || u.offboard || G.over) continue;
@@ -782,7 +801,7 @@ function makeRules(HX, TERR, opts = {}) {
     }
   }
 
-  return { G, EV, WEATHER, CLASSES, TYPES, STRIKES, strikeOdds, strike, strikePlan, reachOf, weapon, losU, popped, freeNear, inZone, place, begin, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, wayOut, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
+  return { G, EV, LAND, WEATHER, CLASSES, TYPES, STRIKES, strikeOdds, strike, strikePlan, reachOf, weapon, losU, popped, freeNear, inZone, place, begin, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, wayOut, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
     canSmoke, smokeTargetsOk, fireSmoke, addUnit, alive, unitAt, updateObjectives, score, startSide, endSide, planUnit, command, aiUnits, aiTurnHeadless, enemyOf, covered,
     groundLos, setRandom: (f) => { rnd = f; } };
 }
@@ -857,6 +876,12 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
   let ei = 0;
   const edgeNext = () => edge[ei++ % edge.length];
 
+  let nSwim = 0;
+  const seaStart = (type, wave) => {           // landing missions: helicopters come in over the water, the first swimmers are already close to the beach
+    const L = G.landing, air = R.TYPES[type].air, b = L.beaches.find((x) => x.name === (nSwim % 3 === 2 ? L.side : L.main)), r0 = air ? top : b.at[0] - 2; if (!air) nSwim++;
+    const t = hexes.filter((t) => t.kind === 'river' && !R.unitAt(t.r, t.c) && !used.has(t.r + ',' + t.c)).sort((p, q) => R.dist(p, { r: r0, c: b.at[1] }) - R.dist(q, { r: r0, c: b.at[1] }))[0]; used.add(t.r + ',' + t.c);
+    R.addUnit(type, 'SU', t.r, t.c, wave > 1 ? { offboard: true, arrive: wave } : {});
+  };
   G.zone = M.type === 'breakout' ? (t) => t.r >= M.start[0] - 1 && t.r <= M.start[0] + 6 && Math.abs(t.c - M.start[1]) <= 6 : M.type === 'hold' ? ownBank : M.type === 'capture' ? (t) => t.r >= (M.start ?? 13) && (!M.map || t.bank === 'US') : (t) => t.r >= -6 && t.r <= 14;
   if (M.type === 'hold') {
     const D = M.base || 0, homes = G.objectives, hold = (t) => { const o = homes.map((o) => [Math.min(...o.hexes.map((h) => R.dist(h, t))), o]).sort((a, b) => a[0] - b[0])[0][1]; return 4 * o.hexes.filter((h) => used.has(h.r + ',' + h.c)).length; };      // infantry is shared out over the objectives
@@ -871,7 +896,9 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
         : pick(own, (t) => near(t, 10 + D, B.c) + (t.kind === 'woods' ? 2 : 0));
       R.addUnit(type, 'US', t.r, t.c, { call, dug: !R.TYPES[type].air && !R.TYPES[type].truck });      // defenders have had time to dig in
     }
+    if (M.landing) R.LAND.setup(M, diff);
     for (const [type, wave] of su) {
+      if (M.landing) { seaStart(type, wave); continue; }
       const t = edgeNext(); used.add(t.r + ',' + t.c);
       R.addUnit(type, 'SU', t.r, t.c, wave > 1 ? { offboard: true, arrive: wave, call: R.TYPES[type].short } : { call: R.TYPES[type].short });
     }
@@ -925,7 +952,7 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
       R.addUnit(type, 'SU', t.r, t.c, { call: R.TYPES[type].short });
     }
   }
-  OOB.nameAll(G.units);                      // real 1985 units: tools/order_of_battle.js
+  OOB.nameAll(G.units, M.nation);                      // real 1985 units: tools/order_of_battle.js
   R.startSide('US');
 }
 function R_TERR_VALUES(R) { const out = []; for (let r = -25; r <= 25; r++) for (let c = -20; c <= 20; c++) { const t = R.T(r, c); if (t) out.push(t); } return out; }
@@ -1004,6 +1031,21 @@ MISSIONS.push(
     roles: { US: 'attack', SU: 'defend' }, owner: 'SU', focus: [0, -1], entry: -3, start: 9,
     objectives: [{ name: 'Main station', hexes: [[8, 1], [8, 2], [7, 0]], pts: 100 }, { name: 'St. Mary’s Church', hexes: [[0, -3], [0, -4], [-1, -4]], pts: 100 }, { name: 'Town hall', hexes: [[-6, -2], [-6, -1], [-5, -2]], pts: 125 }], us: [], su: [] },
 );
+/* The Baltic coast (23 Dec): the first map with the sea on it, the first battle against ships. The place and the plan to land here are real, the battle is invented.
+   nation: 'DK' = Danish units in the shop (menu_screens.js), Danish names (order_of_battle.js). landing: see tools/landing.js. */
+MISSIONS.push({ id: 20, map: 'faxe', type: 'hold', turns: 12, nation: 'DK', title: 'The beach at Faxe', short: 'Hold', where: 'Faxe Ladeplads',
+  brief: 'Soviet landing ships are coming in at dawn. You lead the Danes on the beach. Hold the harbor, the beach houses and the station for 12 turns.',
+  history: 'Warsaw Pact plans from the 1970s put a landing in Faxe Bay, on the way to Copenhagen.',
+  roles: { US: 'defend', SU: 'attack' }, usBank: false, owner: 'US', focus: [-1, 0], base: -4, north: -5,
+  objectives: [{ name: 'Harbor', hexes: [[-2, 6], [-1, 5], [-3, 5]], pts: 125 }, { name: 'Beach houses', hexes: [[-2, -4], [-2, -5], [-1, -4]], pts: 75 }, { name: 'Station', hexes: [[2, 5], [3, 4], [2, 4]], pts: 100 }],
+  landing: {
+    beaches: [{ name: 'West road', at: [-7, -8], land: [-6, -8], minor: true }, { name: 'West beach', at: [-6, -5], land: [-5, -5], steel: true }, { name: 'Town beach', at: [-5, -1], land: [-4, -1], steel: true }, { name: 'Harbor beach', at: [-5, 2], land: [-4, 1] }],
+    waves: [
+      { turn: 2, beach: 'main', ship: 'LST', load: ['T55N', 'BTR'] }, { turn: 2, beach: 'side', ship: 'LST', load: ['BTR', 'BTR'] }, { turn: 3, beach: 'main', ship: 'HOV', load: ['BTR', 'BTR'] },
+      { turn: 4, beach: 'main', ship: 'LST', load: ['T55N', 'T55N'] }, { turn: 4, beach: 'side', ship: 'LST', load: ['T55N', 'BTR'] }, { turn: 5, beach: 'West road', ship: 'HOV', load: ['BTR', 'BTR'], skip: 'easy' },
+      { turn: 6, beach: 'main', ship: 'LST', load: ['T72', 'T72'] }, { turn: 6, beach: 'side', ship: 'HOV', load: ['BTR', 'BTR'] },
+      { turn: 8, beach: 'main', ship: 'LST', load: ['T72', 'BMP'] }, { turn: 8, beach: 'side', ship: 'LST', load: ['BMP', 'BMP'], skip: 'easy' }, { turn: 8, beach: 'main', ship: 'LST', load: ['T72', 'T72'], only: 'hard' },
+    ] }, us: [], su: [] });
 /* Rosters for the pick-your-force stage: us = the suggested force, intel = the scouts' report, suStrikes = Soviet planes.
    Kept in one place for all six missions so the balance run only touches this table. */
 const L = (o) => Object.entries(o).flatMap(([k, n]) => { const [t, w] = k.split('@'); return Array.from({ length: n }, () => (w === undefined ? [t] : [t, +w])); });
@@ -1058,6 +1100,9 @@ const ROSTERS = {
   19: { intel: 'Infantry with missiles in the houses and tanks at the crossings. More are on the way from the north.',
     us: L({ M577: 1, M1: 4, M60: 3, M3: 2, INF: 5, M2: 1, M106: 2, M163: 1, A10: 1, M35: 1 }), suStrikes: [],
     su: L({ 'BMP@0': 5, 'BTR@0': 2, 'T72@0': 3, 'T55@0': 2, 'ATGM@0': 1, 'BRDM@0': 1, 'ZSU@0': 1, 'URAL@0': 1, 'T64@5': 2, 'BMP@5': 2 }), easyDrop: 5, hardAdd: L({ 'T64@5': 2, 'BMP2@5': 2 }) },
+  20: { intel: 'Landing ships with T-55s, hovercraft, and infantry in BTRs that swim ashore. T-72s are on the later ships. A sign over each beach shows where and when.',
+    us: L({ M577: 1, CENT: 3, M41: 1, TOW: 2, INF: 5, M106: 2, M35: 1, BOAT: 1 }), suStrikes: [],
+    su: L({ 'BTR@1': 3, 'MI24@3': 1, 'MI24@6': 1 }), easyDrop: 1, hardAdd: L({ 'BTR@1': 2 }) },
 };
 for (const M of MISSIONS) Object.assign(M, ROSTERS[M.id], MISSION_EVENTS[M.id]);      // events and side objectives: tools/events.js
 const MISSION_1 = MISSIONS[0];

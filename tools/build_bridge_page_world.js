@@ -47,14 +47,16 @@ function nearLines(lines, step = 1) {
 }
 const RIVERS = MAPJ.rivers, RHALF = RIVERS.length ? RIVERS[0].half : 1, W0 = RHALF - 1;      // W0: how much wider than a 2-unit river
 const nRiv = nearLines(RIVERS.map((r) => r.pts)), nStr = nearLines(MAPJ.streams), nAuto = nearLines(MAPJ.autobahn), nRail = nearLines(MAPJ.rail), nBord = nearLines(MAPJ.border.length ? [MAPJ.border] : []), RUNWAY = MAPJ.runway || [], nRun = nearLines(RUNWAY);
-const riverDist = (x, z) => Math.max(0, nRiv.dist(x, z) - W0), streamDist = nStr.dist, autoDist = nAuto.dist, railDist = nRail.dist, borderDist = nBord.dist;     // riverDist is measured as if every river were 2 units wide
+const SEA = MAPJ.sea !== undefined, SEAY = 0, SANDB = SEA ? new Uint8Array(await fetch(`./data/maps/${MAP_ID}_s.bin`).then((r) => r.arrayBuffer())) : null;
+const sandAt = (x, z) => { if (!SEA) return 0; const a = Math.max(0, Math.min(418, x + 209.5)), b = Math.max(0, Math.min(458, z + 229.5)), i = Math.floor(a), j = Math.floor(b), u = a - i, v = b - j, q = (p, r) => SANDB[(j + r) * 420 + i + p] / 255; return mix(mix(q(0, 0), q(1, 0), u), mix(q(0, 1), q(1, 1), u), v); };
+const riverDist = (x, z) => SEA ? (Yraw(Math.max(-GR + 1, Math.min(GR - 1, x)), Math.max(-GR + 1, Math.min(GR - 1, z))) < 0 ? 0 : 99) : Math.max(0, nRiv.dist(x, z) - W0), streamDist = nStr.dist, autoDist = nAuto.dist, railDist = nRail.dist, borderDist = nBord.dist;     // riverDist is measured as if every river were 2 units wide
 const airfield = (x, z, pad = 0) => RUNWAY.length && (nRun.dist(x, z) < 6.5 + pad || (MAPJ.apron || []).some((P) => inPoly(P, x, z)) || nTaxi.dist(x, z) < 2.5 + pad);      // mown grass and asphalt: no crops, bales or fences
 const nTaxi = nearLines(MAPJ.taxi || []);
 const inPoly = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
 const PONDS = MAPJ.ponds.map((P) => { const xs = P.map((p) => p[0]), zs = P.map((p) => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2; return { P, cx, cz, r: Math.max(...P.map((p) => Math.hypot(p[0] - cx, p[1] - cz))), y: Math.min(...P.map((p) => Yraw(p[0], p[1]))) - 0.05 }; });
 const pondAt = (x, z, pad = 0) => PONDS.find((p) => Math.hypot(x - p.cx, z - p.cz) < p.r + pad && (inPoly(p.P, x, z) || pad && p.P.some((q) => Math.hypot(q[0] - x, q[1] - z) < pad)));
 const MARSH = MAPJ.marsh || [], marshAt = (x, z) => MARSH.some((P) => inPoly(P, x, z));
-const waterY = (x, z) => (RIVERS.length ? nRiv.y(x, z) - 0.2 : -99);       // level of the nearest river, wherever you ask
+const waterY = (x, z) => SEA ? SEAY : (RIVERS.length ? nRiv.y(x, z) - 0.2 : -99);       // level of the nearest river, wherever you ask
 const waterAt = (x, z) => { const p = PONDS.length && pondAt(x, z); return p ? p.y : riverDist(x, z) < 1.8 ? waterY(x, z) : -99; };     // water surface right here, or nothing
 
 /* bridges: a straight deck from a to b. deckAt tells whether a point is on one, and how high it is. */
@@ -155,7 +157,7 @@ const forestGrid = new Float32Array(FG_W * FG_H), REAL = !!MAPJ.centre;
   }
 }
 function forestAmount(x, z) {
-  const i = Math.floor(x - FG_X0), j = Math.floor(z - FG_Z0);
+  const i = Math.floor(x - FG_X0), j = Math.floor(z - FG_Z0); if (SEA && riverDist(x, z) < 1) return 0;
   if (i < 0 || j < 0 || i >= FG_W || j >= FG_H) return smooth(0.3, 0.5, vnoise(x * 0.05, z * 0.05)) * 0.9;   // far land: mostly wooded
   return forestGrid[j * FG_W + i];
 }

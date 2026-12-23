@@ -51,7 +51,8 @@ const SND = (() => {
   const VDIR = './assets/snd/voices/';
   async function openBook() { try { book = await (await fetch('./data/voices.json')).json(); } catch (e) { return; } for (const v of cast()) pack(v); }
   const pack = (v) => packs[v] || (packs[v] = fetch(VDIR + book.voices[v].file).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(() => { delete packs[v]; return null; }));
-  const voicesFor = (u) => Object.keys(book.voices).filter((v) => { const q = book.voices[v]; return q.side === u.side && (q.types || []).includes(u.type); });
+  const AS = { CENT: 'M60', M41: 'M3', TOW: 'ITV', T55N: 'T55' };      // units without voices of their own borrow these
+  const voicesFor = (u) => Object.keys(book.voices).filter((v) => { const q = book.voices[v]; return q.side === u.side && (q.types || []).includes(AS[u.type] || u.type); });
   const voiceOf = (u) => { if (u.ty.hq && u.side === 'US') return 'six'; const l = voicesFor(u); return l.length ? l[u.id % l.length] : ''; };
   const net = () => (typeof G !== 'undefined' && G && !R.alive('US').some((u) => u.ty.hq) ? 'bn' : 'six');       // battalion takes over when your HQ is gone
   const cast = () => { const s = new Set(['six', 'bn', 'scout1']); if (typeof G !== 'undefined' && G) for (const u of G.units) { const v = voiceOf(u); if (v) s.add(v); } return s; };      // fetched early; the others when they first speak

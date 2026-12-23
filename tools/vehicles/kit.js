@@ -68,7 +68,7 @@ class MB {
   }
   fine(f) { if (this.near) f(); return this; }
   /* a painted marking from marks.js, close-up version only: middle, direction the text runs, direction that is up, width, height */
-  mark(name, c, r, u, w, h = w) {
+  mark(name, c, r, u, w, h = w) { if (MAPJ.nation === 'DK') return this;      /* US and West German markings do not belong on Danish vehicles */
     if (!this.near) return this; const [x, y, W, H] = LV_MARKS[name], q = (a, b) => [0, 1, 2].map((i) => c[i] + r[i] * a * w / 2 + u[i] * b * h / 2), n = [r[1] * u[2] - r[2] * u[1], r[2] * u[0] - r[0] * u[2], r[0] * u[1] - r[1] * u[0]];
     for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { this.P.push(...q(a, b)); this.N.push(...n); this.C.push((x + (a + 1) / 2 * W) / 1024, (y + (1 - b) / 2 * H) / 1024, 0); this.K.push(-4 + this.up); }
     return this;

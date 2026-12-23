@@ -52,8 +52,17 @@ const OOB = (() => {
     URAL: sec('Truck Section', '116th Supply Brigade'),
     BMPK: () => ['Battalion HQ', `247th Guards Motor Rifle Regiment, ${G79}`],
   };
-  function name(type, side, i) { const f = (side === 'US' ? US : SU)[type]; return f ? f(i) : [type, '']; }
-  function nameAll(units) { const n = {}; for (const u of units) { const k = u.side + u.type, i = n[k] = (n[k] ?? -1) + 1; [u.call, u.unit] = name(u.type, u.side, i); } }
+  /* Denmark: the army on Zealand in 1989 (en.wikipedia.org, Structure of the Danish Armed Forces in 1989): 2nd Zealand Brigade and the scouts of the Guard Hussars.
+     Soviet side: 336th Guards Naval Infantry Brigade, Baltiysk (en.wikipedia.org). Its battalion numbers in 1985 are not known to us, so they are left out. */
+  const ZLR = '2nd Battalion, Zealand Life Regiment', DLR = '1st Battalion, Danish Life Regiment', NAV = '336th Guards Naval Infantry Brigade, Baltiysk';
+  const DK = {
+    M577: () => ['Battalion HQ', ZLR], CENT: three(['1st Squadron', '2nd Squadron', '3rd Squadron'], ZLR), INF: three(['1st Company', '2nd Company', '3rd Company'], DLR),
+    M41: (i) => [plt(i % 3 + 1, 'Recon Squadron'), '3rd Battalion, Guard Hussar Regiment'], TOW: (i) => [`${th(i + 1)} TOW Section`, '2nd Zealand Brigade'], M106: (i) => [`${th(i + 1)} Mortar Section`, DLR], M35: (i) => [`${th(i + 1)} Truck Section`, '2nd Zealand Brigade'],
+  };
+  const SEA = { T55N: co(1, NAV), BTR: co(1, NAV), LST: (i) => [`Ship ${i + 1}`, 'Baltic Fleet'], HOV: (i) => [`Hovercraft ${i + 1}`, 'Baltic Fleet'], S2S1: sec('Howitzer Plt', NAV), BMPK: () => ['Battalion HQ', NAV], URAL: sec('Truck Section', NAV), BRDM: co(1, NAV), ZSU: sec('Shilka Section', NAV), ATGM: sec('Missile Plt', NAV) };
+  let danish = false;
+  function name(type, side, i) { const own = danish && (side === 'US' ? DK : SEA)[type], f = own || (side === 'US' ? US : SU)[type]; return f ? f(i) : [type, '']; }
+  function nameAll(units, nation) { danish = nation === 'DK'; const n = {}; for (const u of units) { const k = u.side + u.type, i = n[k] = (n[k] ?? -1) + 1; [u.call, u.unit] = name(u.type, u.side, i); } }
   /* platoons that arrive during a battle carry on the numbering */
   function nameLate(all, late) { for (const u of late) { const i = all.filter((q) => q.side === u.side && q.type === u.type && q !== u && !late.includes(q)).length + late.filter((q) => q.type === u.type).indexOf(u); [u.call, u.unit] = name(u.type, u.side, i); } }
   return { name, nameAll, nameLate };
