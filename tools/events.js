@@ -10,13 +10,13 @@
      { units: ['M1', ...], side, at: 'N' | 'S' | 'E' | 'W' | 'Place' | [row, col], drop }     reinforcements (drop = by helicopter, lands in the open)
      { barrage: 'Place' | [row, col] | 'front', by: 'SU' | 'US', guns, wide }      warned now, lands when your turn ends. Drive out of it.
                                                                       'front' = wherever the other side stands thickest in known places
-     { weather: 'fog' | 'rain' | 'snow' | 'clear' }                          changes how far everyone sees; no air strikes in fog
+     { weather: 'fog' | 'rain' | 'snow' | 'clear' }                          changes how far everyone sees; no air strikes in fog or snow (`grounded`)
      { strike: 'A10' }   { ammo: 'US' }   { turns: n }                one more air strike, full ammo for everyone, a longer battle
      { place: objective, owner }                                      a new objective
    task = { id, name, hexes | town, by: turn, hold, pts, tip }        side objective: reach it by that turn (any ground unit, no enemy on it),
                                                                       or with hold: still be its owner when that turn starts
    ============================================================ */
-const WEATHER = { snow: { see: 0.65, name: 'Snow' }, fog: { see: 0.55, name: 'Fog' }, rain: { see: 0.8, name: 'Rain' }, clear: { see: 1, name: 'Clear' } };
+const WEATHER = { snow: { see: 0.65, name: 'Snow', grounded: 'the snow' }, fog: { see: 0.55, name: 'Fog', grounded: 'the fog' }, rain: { see: 0.8, name: 'Rain' }, clear: { see: 1, name: 'Clear' } };
 function makeEvents(X) {
   const { G, T, K, HX, dist, alive, addUnit, freeNear, takeLoss, shake, covered, checkOver, rnd } = X;
   const M = () => G.mission || {}, other = (s) => (s === 'US' ? 'SU' : 'US');

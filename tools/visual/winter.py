@@ -72,15 +72,10 @@ rep("          diffuseColor.rgb *= mix(0.40, 1.0, ao); uRg =", """          #ifd
           diffuseColor.rgb *= mix(0.40, 1.0, ao); uRg =""")
 
 
-# ---------- falling snow, drawn over the picture like the rain; far flakes are small, slow and many ----------
+# ---------- falling snow: flakes that hang in the scene (snowfall.js); uSnow holds how much falls, set by the weather ----------
 rep("uRain: { value: 0 }, uFocus", "uSnow: { value: 0 }, uRain: { value: 0 }, uFocus")
-rep("uniform float uFocus, uDof, uRain;", "uniform float uSnow; uniform float uFocus, uDof, uRain;")
-rep("      if (uRain > 0.01) { float s = 0.0;", """      if (uSnow > 0.01) { float s = 0.0; vec2 a = vec2(uRes.x / uRes.y, 1.0);
-        for (int i = 0; i < 4; i++) { float f = float(i), k = 9.0 + f * 7.0; vec2 g = vUv * a * k + vec2(uTime * (0.55 + 0.12 * f) + 0.35 * sin(uTime * 0.7 + f * 2.1 + vUv.y * 5.0), uTime * (1.9 + 0.35 * f)), id = floor(g);
-          float h = fract(sin(dot(id + f * 19.0, vec2(12.9898, 78.233))) * 43758.5453), h2 = fract(h * 91.7); vec2 o = vec2(0.2 + 0.6 * h, 0.2 + 0.6 * h2);
-          s += step(1.0 - 0.62 * uSnow, fract(h * 37.3)) * (1.0 - smoothstep(0.03, 0.10 + 0.03 * f, length((fract(g) - o) * vec2(1.0, 0.8)))) * (0.55 - 0.08 * f); }
-        c = mix(c, vec3(0.86, 0.89, 0.93), clamp(s, 0.0, 0.85) * 0.8); }
-      if (uRain > 0.01) { float s = 0.0;""")
+rep("function updateCamera(dt) {", open('tools/visual/snowfall.js').read() + "function updateCamera(dt) {")
+rep("  sky.position.copy(camera.position);", "  sky.position.copy(camera.position); if (snowfall) snowfall.tick();")
 
 # ---------- brooks are frozen and snowed over: only their shallow groove in the ground is left ----------
 rep("  ribbon(nStr, 0.42,", "  if (!WINTER) ribbon(nStr, 0.42,")

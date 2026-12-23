@@ -1034,6 +1034,7 @@ async function onTap(sx, sy) {
 gAir.addEventListener('click', () => {
   if (S.phase !== 'player' || S.busy) return; S.airAim = null;
   if (S.air) { S.air = false; refreshHighlights(); hud(); return; }
+  { const w = R.WEATHER[G.sky], y = R.STRIKES[G.strikes.US[0]]; if (w && w.grounded) { banner(y.ship ? 'No strike now' : 'Planes cannot fly now', `They cannot find a target in ${w.grounded}. Try again when it clears.`, 2800); return; } }
   if (![...seenUS].some((e) => R.strikeOdds('US', e))) { banner(R.STRIKES[G.strikes.US[0]].ship ? 'No ship in sight' : 'No target in sight'); return; }
   select(null); S.air = true; refreshHighlights(); hud();
   if (R.STRIKES[G.strikes.US[0]].ship) { const s = [...seenUS].filter((e) => R.strikeOdds('US', e)).map((e) => V(e)).sort((a, b) => Math.hypot(a.x - cam.tx, a.z - cam.tz) - Math.hypot(b.x - cam.tx, b.z - cam.tz))[0]; glideTo(s.x, s.z + 14); }      // show the ships
@@ -1186,7 +1187,7 @@ function startGame(mId, diff, placing, force, saved) {      // saved: go on with
 //@@NAVAL@@
 window.__lt.setGrid(false);
 window.__lt.camera = camera; window.__lt.hl = hlMesh;
-window.__lt.snd = SND; window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud, playerMove, makeVis, placeTap, pauseMenu, doStrike, doFire, playFleet, beachTags, drive, saveBattle, savedBattle, resumeBattle, everSeen, fallen };
+window.__lt.snd = SND; window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud, playerMove, makeVis, placeTap, pauseMenu, doStrike, doFire, playFleet, beachTags, drive, skyTo, playEvents, saveBattle, savedBattle, resumeBattle, everSeen, fallen };
 hud();
 if (params.has('camp')) { if (params.get('camp') === 'fight') campFight(); else campScreen(); }
 else if (params.has('resume')) resumeBattle(params.get('resume') === 'camp' ? 'camp' : 'single');

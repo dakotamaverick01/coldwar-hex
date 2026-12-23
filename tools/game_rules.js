@@ -401,7 +401,7 @@ function makeRules(HX, TERR, opts = {}) {
   }
   /* ---- air strikes: one-use planes. Anti-aircraft guns and shoulder-fired missiles near the target may drive them off ---- */
   function strikeOdds(side, tgt) {
-    const id = G.strikes[side].find((s) => (tgt.ty.ship ? STRIKES[s].ship : !STRIKES[s].ship)) || (tgt.ty.ship && G.strikes[side][0]); if (!id || G.struck[side] === G.turn || G.over || G.sky === 'fog') return null;
+    const id = G.strikes[side].find((s) => (tgt.ty.ship ? STRIKES[s].ship : !STRIKES[s].ship)) || (tgt.ty.ship && G.strikes[side][0]); if (!id || G.struck[side] === G.turn || G.over || (WEATHER[G.sky] || {}).grounded) return null;
     if (!tgt.alive || tgt.offboard || tgt.ty.air || !spotted(side).has(tgt)) return null;
     const y = STRIKES[id], t = T(tgt.r, tgt.c), why = [];
     let safe = 1; const flakBy = [];
