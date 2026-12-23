@@ -94,6 +94,14 @@ function roadDir(p) {                         // which way the road runs at this
 
 /* ---- 2. where a platoon stops ---- */
 function HXIN(dx, dz) { return Math.max(Math.abs(dx), Math.abs(dx) / 2 + Math.abs(dz) * 0.866); }      // 5 = the edge of the hex
+/* the road over a short bridge and 9 units beyond each end, a point every 0.25 */
+function bridgeLine(b) {
+  if (b.line) return b.line; const out = [], n = Math.round(b.len / 0.25);
+  const go = (x, z, y) => { const o = []; for (let i = 0; i < 36; i++) { let by = y, bs = 1e9; for (const d of [0, 0.1, -0.1, 0.2, -0.2, 0.35, -0.35]) { const c = Math.cos(y + d), s = Math.sin(y + d), q = roadDistAt(x + c * 0.6, z + s * 0.6) + roadDistAt(x + c * 1.2, z + s * 1.2) + Math.abs(d) * 0.15; if (q < bs) { bs = q; by = y + d; } } if (i > 3) y = by; x += Math.cos(y) * 0.25; z += Math.sin(y) * 0.25; o.push([x, z]); } return o; };
+  const y = Math.atan2(b.uz, b.ux); out.push(...go(b.a[0], b.a[1], y + Math.PI).reverse()); for (let i = 0; i <= n; i++) out.push([mix(b.a[0], b.b[0], i / n), mix(b.a[1], b.b[1], i / n)]); out.push(...go(b.b[0], b.b[1], y)); return b.line = out;
+}
+function nearOnLine(l, x, z) { let b = 0, bd = 1e9; l.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - z); if (d < bd) { bd = d; b = i; } }); return b; }
+function lineYaw(l, i) { const a = l[Math.max(0, i - 2)], b = l[Math.min(l.length - 1, i + 2)]; return Math.atan2(b[1] - a[1], b[0] - a[0]); }
 const onStilts = (t) => t && (t.dir !== undefined || t.kind === 'bridge' || t.kind === 'river');
 function groundKind(t) { return !t ? 'open' : t.village || t.yard ? 'town' : t.woods ? 'wood' : t.road && !t.run ? 'road' : 'open'; }
 function frontOf(u, t) {                      // where the enemy is, as far as this side can tell
@@ -160,6 +168,10 @@ function standOf(v, t, face) {                // the places this platoon keeps w
 }
 function loseStand(v, i) { if (v.u.stand && v.u.stand.s.length > i) v.u.stand.s.splice(i, 1); }
 /* heading of vehicle i while the platoon stands. The turrets make up the difference (gameTick). */
+function parkYaw(v, t, m, i) {                // heading of a parked vehicle: along the deck on a bridge, otherwise its own
+  const d = !t ? undefined : t.dir !== undefined ? t.dir : t.line ? lineYaw(t.line, nearOnLine(t.line, v.x + m.ox, v.z + m.oz)) : undefined;
+  return d === undefined ? standYaw(v, m, i) : Math.cos(v.yaw - d) < 0 ? d + Math.PI : d;
+}
 function standYaw(v, m, i) { const s = v.u.stand && v.u.stand.s[i]; return fitYaw(v.x + m.ox, v.z + m.oz, v.yaw + (s ? s[2] : 0)); }
 
 /* ---- 3. the drive ---- */
@@ -238,7 +250,7 @@ function walkDrive(v, P, step, dt) {          // step = units to go this frame. 
 /* a standing vehicle turns to its place's heading by and by instead of jumping */
 function easeStand(v, dt) {
   if (!v.easing || v.path || v.air) return; let more = false;
-  v.mem.forEach((m, i) => { const t = terrAt(v.u.r, v.u.c), y = t && t.dir !== undefined ? (Math.cos(v.yaw - t.dir) < 0 ? t.dir + Math.PI : t.dir) : standYaw(v, m, i), d = Math.atan2(Math.sin(y - m.yaw), Math.cos(y - m.yaw)); if (Math.abs(d) > 0.015) { m.yaw += Math.sign(d) * Math.min(Math.abs(d), dt * (v.quick ? 6 : 1.9) * Math.min(3, Math.max(1, spd()))); more = true; } });
+  v.mem.forEach((m, i) => { const t = terrAt(v.u.r, v.u.c), y = parkYaw(v, t, m, i), d = Math.atan2(Math.sin(y - m.yaw), Math.cos(y - m.yaw)); if (Math.abs(d) > 0.015) { m.yaw += Math.sign(d) * Math.min(Math.abs(d), dt * (v.quick ? 6 : 1.9) * Math.min(3, Math.max(1, spd()))); more = true; } });
   if (v.group.visible || !more) placeVis(v); if (!more) v.easing = v.quick = false;
 }
 

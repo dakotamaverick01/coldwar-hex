@@ -10,7 +10,7 @@ function autoPitch(dist) { const t = smooth(0, 1, (dist - DMIN) / (240 - DMIN));
 function clearPitch(tx, tz, ty, yaw, dist, pitch) {
   for (let it = 0; it < 40; it++) {
     const cp = Math.cos(pitch), px = tx + Math.cos(yaw) * cp * dist, pz = tz + Math.sin(yaw) * cp * dist, py = ty + Math.sin(pitch) * dist;
-    let clear = py > height(px, pz) + 0.6 + 1.8 * forestAmount(px, pz);
+    let clear = py > height(px, pz) + 0.6 + 1.8 * forestAmount(px, pz) && py > houseTop(px, pz, 0.5) + 0.4;      // not in the ground, the treetops or a house
     for (let f = 0.25; clear && f < 0.95; f += 0.25) clear = mix(py, ty, f) > height(mix(px, tx, f), mix(pz, tz, f)) + 0.3;
     if (clear || pitch > 1.3) break;
     pitch += 0.03;
