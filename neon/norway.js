@@ -23,6 +23,22 @@ export const NORWAY_LIMITS = {
   church_no_far: 40,
   school_no: 260,
   shop_no: 200,
+  // Part 3: Fjord road and airfield
+  road_tunnel: 260,
+  snow_shed_12: 160,
+  guard_stones_12: 60,
+  road_marker: 12,
+  bridge_fjord_12: 140,
+  rock_wall_a: 260,
+  rock_wall_b: 260,
+  boulder_group: 120,
+  aircraft_shelter_no: 300,
+  field_tower: 260,
+  runway_light: 16,
+  radar_dome: 160,
+  fuel_tank_buried: 90,
+  power_mast: 90,
+  ski_lift_no: 140,
 };
 
 export const NORWAY_NAMES = Object.keys(NORWAY_LIMITS);
@@ -34,6 +50,10 @@ const C = {
   STONE_L: 0x7e8280,
   CONCRETE: 0x868985,
   CONCRETE_D: 0x656865,
+  ROCK_A: 0x565b5e,
+  ROCK_B: 0x454a4d,
+  ROCK_C: 0x666a6b,
+  TUNNEL_DARK: 0x16191c,
   WHITE_WALL: 0xc2c0b6,
   WHITE_TRIM: 0xc9c7be,
   WHITE_D: 0xa2a096,
@@ -56,10 +76,17 @@ const C = {
   BRICK: 0x744338,
   STEEL: 0x4b5156,
   STEEL_D: 0x2f3438,
+  STEEL_L: 0x7a8084,
   GLASS: 0x233039,
   DOOR_D: 0x3b352f,
   DOOR_BLU: 0x3c4d57,
   DOOR_GRN: 0x3c4d41,
+  BLAST_DOOR: 0x495148,
+  RADOME: 0xbdbcb3,
+  RADOME_D: 0xa2a29a,
+  EARTH_D: 0x5b5548,
+  ORANGE_MUTE: 0xa85532,
+  AMBER_L: 0xb58a42,
   RUBBER: 0x252728,
   ASPHALT: 0x424548,
 };
@@ -309,6 +336,79 @@ function makeBuilder(THREE) {
     quad([cx - hx, y0, z0], [cx - hx, y0, z1], [cx, y1, z1], [cx, y1, z0], hex);
   }
 
+  // Faceted irregular tapered rock prism (outward-wound, closed top, skipBottom)
+  function rockBlock(cx, y0, cz, rx, h, rz, n, seed, hex, topScale = 0.62) {
+    const bot = [], top = [];
+    const step = Math.PI * 2 / n;
+    for (let i = 0; i < n; i++) {
+      const a = i * step + 0.18 * Math.sin(seed * 3.1 + i * 2.3);
+      const jB = 0.82 + 0.34 * Math.sin(seed * 1.7 + i * 4.1);
+      const jT = 0.78 + 0.36 * Math.cos(seed * 2.9 + i * 3.7);
+      const c = Math.cos(a), s = Math.sin(a);
+      bot.push([cx + c * rx * jB, y0, cz + s * rz * jB]);
+      top.push([cx + c * rx * topScale * jT, y0 + h * (0.88 + 0.18 * Math.sin(seed + i * 2.7)), cz + s * rz * topScale * jT]);
+    }
+    const peak = [cx + rx * 0.12 * Math.sin(seed), y0 + h * 1.08, cz + rz * 0.12 * Math.cos(seed)];
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      quad(bot[j], bot[i], top[i], top[j], hex);
+      tri(peak, top[j], top[i], hex);
+    }
+  }
+
+  // Faceted angular boulder sitting on y0 (2*n + n = 3*n tris, or 2-ring = 2*n + 2*n = 4*n tris)
+  function boulder(cx, y0, cz, rx, ry, rz, n, seed, hex) {
+    const mid = [], top = [];
+    const step = Math.PI * 2 / n;
+    for (let i = 0; i < n; i++) {
+      const a = i * step + 0.2 * Math.sin(seed + i * 1.9);
+      const j1 = 0.82 + 0.32 * Math.sin(seed * 2.3 + i * 3.1);
+      const j2 = 0.50 + 0.22 * Math.cos(seed * 1.3 + i * 2.7);
+      const c = Math.cos(a), s = Math.sin(a);
+      mid.push([cx + c * rx * j1, y0 + ry * (0.38 + 0.14 * Math.sin(seed + i * 2.1)), cz + s * rz * j1]);
+      top.push([cx + c * rx * j2, y0 + ry * (0.86 + 0.14 * Math.cos(seed + i * 3.3)), cz + s * rz * j2]);
+    }
+    const base = [cx, y0, cz];
+    const peak = [cx + rx * 0.08 * Math.sin(seed), y0 + ry * 1.02, cz + rz * 0.08 * Math.cos(seed)];
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      tri(base, mid[i], mid[j], hex);
+      quad(mid[j], mid[i], top[i], top[j], hex);
+      tri(peak, top[j], top[i], hex);
+    }
+  }
+
+  // Spherical dome/radome (outward-wound latitude/longitude bands)
+  function dome(cx, cy, cz, r, segs, rings, startLat, hexA, hexB = hexA) {
+    const latStep = (Math.PI / 2 - startLat) / rings;
+    const lonStep = Math.PI * 2 / segs;
+    const ringPts = (lat) => {
+      const y = cy + Math.sin(lat) * r;
+      const rr = Math.cos(lat) * r;
+      const pts = [];
+      for (let i = 0; i < segs; i++) {
+        const a = i * lonStep;
+        pts.push([cx + Math.cos(a) * rr, y, cz + Math.sin(a) * rr]);
+      }
+      return pts;
+    };
+    let prev = ringPts(startLat);
+    for (let k = 1; k < rings; k++) {
+      const cur = ringPts(startLat + k * latStep);
+      const h = (k % 2 === 0) ? hexA : hexB;
+      for (let i = 0; i < segs; i++) {
+        const j = (i + 1) % segs;
+        quad(prev[j], prev[i], cur[i], cur[j], h);
+      }
+      prev = cur;
+    }
+    const apex = [cx, cy + r, cz];
+    for (let i = 0; i < segs; i++) {
+      const j = (i + 1) % segs;
+      tri(apex, prev[j], prev[i], hexA);
+    }
+  }
+
   function finish() {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -317,7 +417,7 @@ function makeBuilder(THREE) {
     return geo;
   }
 
-  return { tri, quad, box, rotBox, cylY, extrudeX, extrudeZ, tube, winZ, winX, gableRoofX, gableRoofZ, cornerTrims, roofThinX, roofThinZ, finish };
+  return { tri, quad, box, rotBox, cylY, extrudeX, extrudeZ, tube, winZ, winX, gableRoofX, gableRoofZ, cornerTrims, roofThinX, roofThinZ, rockBlock, boulder, dome, finish };
 }
 
 // ---------------- Part 2: Villages ----------------
@@ -852,6 +952,350 @@ function buildShopNo(b) {
   b.box(-2.4, hBase + hWall + 0.9, -0.8, 0.78, 2.4, 0.78, C.BRICK, true);
 }
 
+// ---------------- Part 3: Fjord road and airfield ----------------
+
+// Rough rock tunnel portal with concrete frame and dark interior barrel (<= 260 tris)
+function buildRoadTunnel(b) {
+  const openW = 8.4, openH = 5.4, depth = 7.5;
+  // Dark interior tunnel barrel (outward-wound inward-facing walls + dark back wall + dark road floor)
+  const hx = openW / 2, zF = 3.2, zB = zF - depth;
+  const archPts = [
+    [-hx, 0], [-hx, 3.6], [-hx * 0.72, 4.9], [0, openH], [hx * 0.72, 4.9], [hx, 3.6], [hx, 0],
+  ];
+  // Interior tunnel lining facing inward toward the road so it's dark from front +z
+  for (let i = 0; i < archPts.length - 1; i++) {
+    const p0 = archPts[i], p1 = archPts[i + 1];
+    b.quad([p0[0], p0[1], zF], [p0[0], p0[1], zB], [p1[0], p1[1], zB], [p1[0], p1[1], zF], C.TUNNEL_DARK);
+  }
+  // Dark back wall closing the tunnel interior (facing +z)
+  for (let i = 1; i < archPts.length - 1; i++) {
+    b.tri([0, 0, zB], [archPts[i + 1][0], archPts[i + 1][1], zB], [archPts[i][0], archPts[i][1], zB], C.TUNNEL_DARK);
+  }
+  // Dark asphalt roadbed through portal
+  b.quad([-hx, 0.03, zF + 1.4], [hx, 0.03, zF + 1.4], [hx, 0.03, zB], [-hx, 0.03, zB], C.ASPHALT);
+
+  // Concrete horseshoe portal collar around the opening (front face + outer rim)
+  const thick = 0.85, zColF = zF + 0.55, zColB = zF - 0.15;
+  const outPts = [
+    [-hx - thick, 0], [-hx - thick, 3.8], [-hx * 0.78 - thick * 0.6, 5.5], [0, openH + thick * 1.1],
+    [hx * 0.78 + thick * 0.6, 5.5], [hx + thick, 3.8], [hx + thick, 0],
+  ];
+  for (let i = 0; i < archPts.length - 1; i++) {
+    const a0 = archPts[i], a1 = archPts[i + 1];
+    const o0 = outPts[i], o1 = outPts[i + 1];
+    // Front concrete ring face (+z)
+    b.quad([o0[0], o0[1], zColF], [a0[0], a0[1], zColF], [a1[0], a1[1], zColF], [o1[0], o1[1], zColF], C.CONCRETE);
+    // Outer concrete collar depth
+    b.quad([o0[0], o0[1], zColB], [o0[0], o0[1], zColF], [o1[0], o1[1], zColF], [o1[0], o1[1], zColB], C.CONCRETE_D);
+    // Inner reveal from zColF to zF
+    b.quad([a0[0], a0[1], zColF], [a0[0], a0[1], zF], [a1[0], a1[1], zF], [a1[0], a1[1], zColF], C.CONCRETE_D);
+  }
+  // Flared concrete retaining wing walls at base of portal
+  for (const sx of [-1, 1]) {
+    b.box(sx * (hx + thick + 1.1), 0, zColF + 0.55, 2.2, 2.6, 0.8, C.CONCRETE_D, true);
+  }
+  // Rough faceted granite rock mountain mass wrapping left, right, top and back of portal
+  b.rockBlock(-hx - 3.6, 0, -0.4, 3.6, 9.2, 4.8, 6, 1.2, C.ROCK_A, 0.72);
+  b.rockBlock(hx + 3.6, 0, -0.4, 3.6, 9.6, 4.8, 6, 2.7, C.ROCK_B, 0.70);
+  b.rockBlock(0, 5.9, -0.8, 7.6, 4.8, 5.2, 6, 4.1, C.ROCK_C, 0.65);
+  b.rockBlock(-2.8, 5.6, -1.6, 4.8, 5.6, 4.4, 5, 5.5, C.ROCK_A, 0.60);
+  b.rockBlock(3.2, 5.8, -1.8, 4.8, 5.2, 4.2, 5, 6.9, C.ROCK_B, 0.62);
+  b.rockBlock(-hx - 6.0, 0, -2.0, 3.2, 6.6, 4.0, 5, 8.1, C.ROCK_C, 0.58);
+  b.rockBlock(hx + 6.0, 0, -2.0, 3.2, 6.2, 4.0, 5, 9.3, C.ROCK_A, 0.58);
+  b.boulder(-hx - 4.2, 0, 4.4, 1.4, 1.0, 1.2, 4, 2.1, C.STONE_D);
+  b.boulder(hx + 4.4, 0, 4.2, 1.3, 0.9, 1.1, 4, 3.7, C.STONE);
+  // Solid rock backing behind tunnel barrel so back view (-z) is a solid mountain cliff
+  b.box(0, 0, zB - 1.2, 15.2, 8.8, 2.8, C.ROCK_B, true);
+}
+
+// 12 m concrete avalanche gallery (skredoverbygg) along X (-6..+6, joins without gap) (<= 160 tris)
+function buildSnowShed12(b) {
+  const L = 12.0, roadW = 8.4, hBack = 6.9, hFront = 5.1;
+  // Roadway asphalt surface + curbs (exact -6..+6 so adjacent sections join flush)
+  b.box(0, 0, 0, L, 0.14, roadW, C.ASPHALT, true);
+  // Uphill (-z) heavy solid concrete retaining wall
+  b.box(0, 0, -roadW / 2 - 0.35, L, hBack, 0.75, C.CONCRETE_D, true);
+  // Downhill (+z) low concrete crash parapet curb
+  b.box(0, 0, roadW / 2 + 0.25, L, 0.95, 0.55, C.CONCRETE, true);
+  // 4 heavy concrete columns along downhill (+z) edge (spaced every 3 m so repeats seamlessly across 12 m joints)
+  for (const cx of [-4.5, -1.5, 1.5, 4.5]) {
+    b.box(cx, 0.95, roadW / 2 + 0.22, 0.68, hFront - 0.95, 0.68, C.CONCRETE, true);
+  }
+  // Longitudinal concrete edge beam tying column tops
+  b.box(0, hFront - 0.65, roadW / 2 + 0.22, L, 0.65, 0.76, C.CONCRETE_D, true);
+  // Thick sloped concrete avalanche roof slab overhanging downhill side (+z)
+  b.extrudeX(0, L, [
+    [-roadW / 2 - 0.85, hBack - 0.2],
+    [roadW / 2 + 1.35, hFront - 0.25],
+    [roadW / 2 + 1.35, hFront + 0.45],
+    [-roadW / 2 - 0.85, hBack + 0.65],
+  ], C.CONCRETE);
+  // Roof concrete ribs/counterforts on top to catch/guide rockfall
+  for (const rx of [-4.5, -1.5, 1.5, 4.5]) {
+    b.extrudeX(rx, 0.45, [
+      [-roadW / 2 - 0.75, hBack + 0.6],
+      [roadW / 2 + 1.1, hFront + 0.4],
+      [roadW / 2 + 1.1, hFront + 0.78],
+      [-roadW / 2 - 0.75, hBack + 0.98],
+    ], C.CONCRETE_D);
+  }
+}
+
+// 12 m row of traditional Norwegian granite guard stones (stabbesteiner) along X (-6..+6) (<= 60 tris)
+function buildGuardStones12(b) {
+  // 6 rough-hewn granite posts every 2 m (x = -5, -3, -1, +1, +3, +5), 10 tris each = 60 tris
+  const xs = [-5, -3, -1, 1, 3, 5];
+  xs.forEach((x, i) => {
+    const h = 0.88 + 0.08 * Math.sin(i * 2.1);
+    const w = 0.40 + 0.04 * Math.cos(i * 1.7);
+    const d = 0.34;
+    const hex = i % 2 === 0 ? C.STONE : C.STONE_L;
+    b.box(x, 0, 0, w, h, d, hex, true);
+  });
+}
+
+// Tall Norwegian winter snow pole (brøytestikke) (<= 12 tris)
+function buildRoadMarker(b) {
+  // 3-sided slender pole (y = 0..2.4, 6 tris) + 3-sided muted orange-red reflective collar band (y = 2.4..2.85, 6 tris) = 12 tris
+  b.cylY(0, 0, 0, 0.045, 0.038, 2.4, 3, C.WOOD_GREY, false, false);
+  b.cylY(0, 2.4, 0, 0.044, 0.040, 0.45, 3, C.ORANGE_MUTE, false, false);
+}
+
+// 12 m concrete fjord road bridge section along X (-6..+6, joins without gap; piers go 20 m below y = 0) (<= 140 tris)
+function buildBridgeFjord12(b) {
+  const L = 12.0, deckW = 9.2;
+  // Asphalt road surface slightly proud of y = 0 (+0.04 m) to avoid z-fighting against y = 0 planes
+  b.box(0, -0.55, 0, L, 0.59, deckW, C.ASPHALT, true);
+  // Concrete box-girder spine underneath (y = -1.75 to -0.55, tapered sides via extrudeX)
+  b.extrudeX(0, L, [
+    [-deckW / 2, -0.55], [deckW / 2, -0.55], [deckW / 2 - 0.8, -1.75], [-deckW / 2 + 0.8, -1.75],
+  ], C.CONCRETE);
+  // Raised concrete sidewalks + steel guardrails along +/-z edges (exact -6..+6 for seamless joins)
+  for (const sz of [-1, 1]) {
+    b.box(0, 0.04, sz * (deckW / 2 - 0.42), L, 0.26, 0.84, C.CONCRETE, true);
+    b.box(0, 0.90, sz * (deckW / 2 - 0.14), L, 0.14, 0.14, C.STEEL_L, true);
+    for (const px of [-3.0, 3.0]) {
+      b.cylY(px, 0.30, sz * (deckW / 2 - 0.14), 0.08, 0.08, 0.62, 3, C.STEEL_D, false, false);
+    }
+  }
+  // Twin tall concrete pier columns centered at x = 0 extending down to y = -20.0 + crosshead cap beam
+  b.box(0, -2.55, 0, 1.75, 0.95, deckW - 1.4, C.CONCRETE_D, true);
+  for (const sz of [-1, 1]) {
+    b.box(0, -20.0, sz * 2.6, 1.35, 17.5, 1.35, C.CONCRETE_D, true);
+  }
+  // Mid-height pier strut tie beam at y = -11.0
+  b.box(0, -11.0, 0, 0.95, 0.95, 5.2, C.CONCRETE_D, true);
+}
+
+// Steep broken Norwegian fjord rock face A (~25 m wide, ~15 m high) (<= 260 tris)
+function buildRockWallA(b) {
+  b.rockBlock(0, 0, -0.5, 6.4, 14.5, 4.8, 7, 1.1, C.ROCK_A, 0.56);
+  b.rockBlock(-7.4, 0, 0.4, 5.6, 12.2, 4.4, 6, 2.4, C.ROCK_B, 0.58);
+  b.rockBlock(7.6, 0, 0.2, 5.5, 11.4, 4.3, 6, 3.8, C.ROCK_C, 0.60);
+  b.rockBlock(-11.0, 0, 1.2, 3.0, 7.6, 3.2, 5, 4.9, C.ROCK_A, 0.55);
+  b.rockBlock(11.2, 0, 1.0, 2.9, 6.8, 3.0, 5, 6.2, C.ROCK_B, 0.55);
+  // Secondary upper & flank crag outcrops
+  b.rockBlock(-4.2, 0, -2.4, 4.6, 13.4, 3.8, 6, 10.2, C.ROCK_C, 0.54);
+  b.rockBlock(4.5, 0, -2.2, 4.4, 12.8, 3.6, 6, 11.7, C.ROCK_A, 0.52);
+  // Broken forward ledges & scree blocks along base (+z)
+  b.rockBlock(-3.5, 0, 3.2, 3.4, 5.8, 2.6, 5, 7.3, C.ROCK_C, 0.62);
+  b.rockBlock(3.8, 0, 3.4, 3.2, 4.6, 2.5, 5, 8.5, C.ROCK_A, 0.58);
+  b.boulder(-8.5, 0, 4.0, 1.9, 1.5, 1.6, 5, 1.4, C.STONE_D);
+  b.boulder(1.2, 0, 4.6, 2.1, 1.4, 1.7, 5, 2.9, C.ROCK_B);
+  b.boulder(8.8, 0, 3.8, 1.7, 1.3, 1.5, 5, 4.3, C.STONE);
+}
+
+// Steep broken Norwegian fjord rock face B (~25 m wide, ~15 m high, asymmetric right buttress) (<= 260 tris)
+function buildRockWallB(b) {
+  b.rockBlock(5.2, 0, -0.4, 6.6, 14.8, 4.8, 7, 2.2, C.ROCK_B, 0.58);
+  b.rockBlock(-2.6, 0, -0.8, 5.8, 13.0, 4.6, 6, 3.5, C.ROCK_A, 0.55);
+  b.rockBlock(-9.2, 0, 0.3, 4.8, 9.8, 3.9, 6, 4.7, C.ROCK_C, 0.56);
+  b.rockBlock(10.8, 0, 0.8, 3.4, 8.6, 3.4, 5, 5.9, C.ROCK_A, 0.60);
+  b.rockBlock(-11.4, 0, 1.4, 2.6, 5.8, 2.8, 5, 7.1, C.ROCK_B, 0.54);
+  // Secondary upper & flank crags
+  b.rockBlock(1.2, 0, -2.4, 4.8, 13.8, 3.8, 6, 12.1, C.ROCK_A, 0.54);
+  b.rockBlock(-6.4, 0, -2.0, 4.2, 11.0, 3.5, 6, 13.4, C.ROCK_B, 0.56);
+  // Forward stepped cliff shoulder + scree
+  b.rockBlock(1.4, 0, 3.2, 3.6, 6.2, 2.7, 5, 8.2, C.ROCK_C, 0.64);
+  b.rockBlock(-6.2, 0, 3.0, 3.1, 4.4, 2.4, 5, 9.4, C.ROCK_B, 0.58);
+  b.boulder(-4.2, 0, 4.5, 2.0, 1.4, 1.6, 5, 3.1, C.STONE);
+  b.boulder(6.4, 0, 4.2, 2.2, 1.6, 1.8, 5, 5.6, C.ROCK_A);
+  b.boulder(10.5, 0, 3.6, 1.5, 1.1, 1.4, 5, 6.8, C.STONE_D);
+}
+
+// Cluster of angular Norwegian granite boulders (<= 120 tris)
+function buildBoulderGroup(b) {
+  // 5 varied faceted boulders (5 * 20 tris = 100 tris) + 1 small rock (16 tris) = 116 tris
+  b.boulder(-1.2, 0, -0.4, 2.1, 1.65, 1.8, 5, 1.3, C.ROCK_A);
+  b.boulder(1.6, 0, 0.5, 1.65, 1.25, 1.45, 5, 2.7, C.ROCK_B);
+  b.boulder(0.3, 0, -1.6, 1.4, 1.05, 1.3, 5, 4.1, C.ROCK_C);
+  b.boulder(-2.3, 0, 1.4, 1.15, 0.85, 1.0, 5, 5.4, C.STONE_D);
+  b.boulder(0.6, 0, 1.9, 0.95, 0.72, 0.88, 5, 6.8, C.STONE);
+  b.boulder(-0.6, 0, 1.2, 0.68, 0.52, 0.62, 4, 8.1, C.ROCK_B);
+}
+
+// Norwegian Cold War mountain cavern aircraft hangar (fjellhangar, e.g. Bardufoss/Bodø 1985) (<= 300 tris)
+// UNSURE: exact Bardufoss 1985 blast-door opening width/height; built to ~16.5 m clear width x 6.4 m height for F-16/F-5 fighters.
+function buildAircraftShelterNo(b) {
+  const doorW = 16.5, doorH = 6.4, zFront = 4.2;
+  // Concrete taxiway apron slab at y = 0..0.14
+  b.box(0, 0, zFront + 2.8, 22.0, 0.14, 6.4, C.CONCRETE, true);
+  // Heavy concrete blast portal surround (left pier, right pier, massive top lintel)
+  b.box(-doorW / 2 - 1.4, 0, zFront - 0.6, 2.8, doorH + 2.6, 3.6, C.CONCRETE, true);
+  b.box(doorW / 2 + 1.4, 0, zFront - 0.6, 2.8, doorH + 2.6, 3.6, C.CONCRETE, true);
+  b.box(0, doorH, zFront - 0.5, doorW + 5.6, 2.6, 3.8, C.CONCRETE, true);
+  // Angled concrete blast-deflector wing walls on +/-x
+  for (const sx of [-1, 1]) {
+    b.rotBox(sx * (doorW / 2 + 3.4), 3.0, zFront + 1.4, 3.2, 6.0, 1.1, 0, sx * -0.45, 0, C.CONCRETE_D);
+  }
+  // Recessed massive sliding steel/concrete corrugated blast doors (2 halves with vertical ribs)
+  b.box(-doorW / 4 - 0.05, 0.14, zFront - 1.35, doorW / 2 - 0.12, doorH - 0.14, 0.55, C.BLAST_DOOR, true);
+  b.box(doorW / 4 + 0.05, 0.14, zFront - 1.35, doorW / 2 - 0.12, doorH - 0.14, 0.55, C.BLAST_DOOR, true);
+  for (const rx of [-6.4, -3.2, 3.2, 6.4]) {
+    b.box(rx, 0.14, zFront - 1.02, 0.32, doorH - 0.14, 0.20, C.STEEL_D, true);
+  }
+  // Overhead steel door guide track beam + exhaust/vent concrete hood above lintel
+  b.box(0, doorH - 0.25, zFront - 0.9, doorW + 2.4, 0.38, 0.45, C.STEEL_D, true);
+  b.box(0, doorH + 2.6, zFront - 1.2, 6.2, 1.5, 2.6, C.CONCRETE_D, true);
+  b.winZ(0, doorH + 3.35, zFront + 0.1, 4.6, 0.85, 1, C.STEEL, C.TUNNEL_DARK);
+  // Jagged mountain granite rock face wrapping the sides, top and back of the cavern hangar
+  b.rockBlock(-doorW / 2 - 4.4, 0, -1.6, 4.6, 13.8, 6.2, 6, 1.4, C.ROCK_A, 0.62);
+  b.rockBlock(doorW / 2 + 4.4, 0, -1.6, 4.6, 14.2, 6.2, 6, 2.8, C.ROCK_B, 0.60);
+  b.rockBlock(0, doorH + 2.4, -2.4, 11.2, 6.8, 6.4, 6, 4.2, C.ROCK_C, 0.58);
+  b.rockBlock(-6.2, doorH + 2.0, -3.2, 6.8, 7.2, 5.2, 5, 5.6, C.ROCK_A, 0.56);
+  b.rockBlock(6.4, doorH + 2.2, -3.0, 6.6, 6.6, 5.2, 5, 6.9, C.ROCK_B, 0.56);
+  // Solid rock mountain backing behind blast doors
+  b.box(0, 0, -5.0, 26.0, 12.2, 6.6, C.ROCK_B, true);
+}
+
+// 1960s-1985 northern Norwegian airfield control tower (<= 260 tris)
+function buildFieldTower(b) {
+  // Base operations building (y = 0..3.6)
+  b.box(0, 0, -0.6, 8.2, 3.6, 6.8, C.CONCRETE, true);
+  b.box(0, 3.6, -0.6, 8.5, 0.24, 7.1, C.ROOF_TIN_D, true);
+  // Entry door + base windows
+  b.quad([-0.65, 0.05, 2.84], [0.65, 0.05, 2.84], [0.65, 2.25, 2.84], [-0.65, 2.25, 2.84], C.DOOR_BLU);
+  b.winZ(-2.5, 1.9, 2.8, 1.5, 1.15, 1, C.STEEL, C.GLASS);
+  b.winZ(2.5, 1.9, 2.8, 1.5, 1.15, 1, C.STEEL, C.GLASS);
+  b.winZ(-2.2, 1.9, -4.0, 1.8, 1.15, -1, C.STEEL, C.GLASS);
+  b.winZ(2.2, 1.9, -4.0, 1.8, 1.15, -1, C.STEEL, C.GLASS);
+  // Concrete tower shaft rising from y = 3.6 to y = 10.2
+  b.box(0, 3.6, 0.4, 4.2, 6.6, 4.2, C.WHITE_D, true);
+  // Stairwell strip windows on tower shaft
+  for (const wy of [5.4, 7.2, 9.0]) {
+    b.winZ(0, wy, 2.5, 1.4, 0.9, 1, C.STEEL, C.GLASS);
+    b.winZ(0, wy, -1.7, 1.4, 0.9, -1, C.STEEL, C.GLASS);
+  }
+  // Cantilevered catwalk deck + safety railing frame at y = 10.2
+  b.box(0, 10.1, 0.4, 6.2, 0.32, 6.2, C.CONCRETE_D, true);
+  for (const sx of [-1, 1]) {
+    b.box(sx * 3.0, 11.15, 0.4, 0.08, 0.08, 6.0, C.STEEL, true);
+    b.box(0, 11.15, 0.4 + sx * 3.0, 6.0, 0.08, 0.08, C.STEEL, true);
+  }
+  // Flared 8-sided glass control cab (outward-angled anti-glare glass, y = 10.42..13.2)
+  b.cylY(0, 10.42, 0.4, 2.35, 2.65, 0.65, 8, C.WHITE_D, false, false);
+  b.cylY(0, 11.07, 0.4, 2.65, 3.05, 1.85, 8, C.GLASS, false, false);
+  // Overhanging flat cab roof
+  b.cylY(0, 12.92, 0.4, 3.35, 3.30, 0.36, 8, C.ROOF_TIN_D, true, true);
+  // Roof comms masts + rotating airfield radar bar
+  b.cylY(0, 13.28, 0.4, 0.22, 0.16, 1.35, 6, C.STEEL, true, false);
+  b.box(0, 14.62, 0.4, 2.3, 0.26, 0.34, C.ORANGE_MUTE, true);
+  b.cylY(-1.8, 13.28, -0.8, 0.06, 0.04, 2.8, 4, C.STEEL_L, true, false);
+  b.cylY(1.8, 13.28, -0.8, 0.06, 0.04, 2.2, 4, C.STEEL_L, true, false);
+}
+
+// Low-profile airfield runway edge light (<= 16 tris)
+function buildRunwayLight(b) {
+  // 3-sided concrete base (6 tris) + 3-sided stem (6 tris) + 3-sided tapered amber lens cone (3 tris) = 15 tris
+  b.cylY(0, 0, 0, 0.26, 0.18, 0.14, 3, C.CONCRETE_D, false, false);
+  b.cylY(0, 0.14, 0, 0.06, 0.06, 0.22, 3, C.STEEL_D, false, false);
+  b.cylY(0, 0.36, 0, 0.12, 0.0, 0.22, 3, C.AMBER_L, false, false);
+}
+
+// Norwegian Arctic NATO radar dome (e.g. Sørreisa / Senja 1985) (<= 160 tris)
+function buildRadarDome(b) {
+  // Octagonal concrete bunker pedestal (y = 0..3.4, 16 side + 8 top = 24 tris)
+  b.cylY(0, 0, 0, 4.4, 4.2, 3.4, 8, C.CONCRETE, true, false);
+  // Access entrance porch on +z
+  b.box(0, 0, 4.35, 1.9, 2.4, 1.1, C.CONCRETE_D, true);
+  b.quad([-0.55, 0.05, 4.92], [0.55, 0.05, 4.92], [0.55, 2.15, 4.92], [-0.55, 2.15, 4.92], C.DOOR_D);
+  // Steel equipment ring collar
+  b.cylY(0, 3.4, 0, 4.55, 4.55, 0.28, 8, C.STEEL, true, false);
+  // Geodesic spherical radome (10 segs x 4 rings = 30 quads + 10 top tris = 70 tris)
+  b.dome(0, 6.2, 0, 4.55, 10, 4, -0.58, C.RADOME, C.RADOME_D);
+  // Lightning rod mast at apex (8 tris)
+  b.cylY(0, 10.7, 0, 0.07, 0.03, 1.5, 4, C.STEEL_D, false, false);
+}
+
+// Half-buried hardened airfield POL fuel storage bunker (<= 90 tris)
+function buildFuelTankBuried(b) {
+  const W = 12.6, D = 8.4, H = 3.1;
+  // Earth-bermed trapezoidal mound (extrudeZ: 6 sides + 4 caps = 20 tris)
+  b.extrudeZ(-0.4, D, [
+    [-W / 2, 0], [W / 2, 0], [W / 2 - 2.2, H], [-W / 2 + 2.2, H],
+  ], C.EARTH_D);
+  // Concrete headwall facing +z
+  b.box(0, 0, D / 2 - 0.35, 6.4, H - 0.15, 0.55, C.CONCRETE, true);
+  // Heavy steel access door + fuel manifold box
+  b.quad([-1.8, 0.05, D / 2 - 0.05], [-0.4, 0.05, D / 2 - 0.05], [-0.4, 2.25, D / 2 - 0.05], [-1.8, 2.25, D / 2 - 0.05], C.STEEL_D);
+  b.box(1.5, 0.35, D / 2 + 0.18, 1.6, 1.2, 0.55, C.STEEL, true);
+  // Two steel breather/vent pipes sticking out of the top of the mound
+  for (const vx of [-2.4, 2.4]) {
+    b.cylY(vx, H - 0.05, -0.4, 0.16, 0.16, 1.35, 5, C.STEEL, true, false);
+    b.box(vx, H + 1.25, -0.22, 0.32, 0.24, 0.45, C.STEEL_D, true);
+  }
+}
+
+// Norwegian high-voltage steel lattice transmission pylon (~18 m tall) (<= 90 tris)
+function buildPowerMast(b) {
+  // 4 concrete corner footing pads
+  const bw = 2.2, tw = 0.65, h = 17.8;
+  // 4 inclined corner legs (3-sided tubes = 6 tris each -> 24 tris)
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      b.tube([sx * bw, 0, sz * bw], [sx * tw, h, sz * tw], 0.13, 0.07, 3, C.STEEL, false, false);
+    }
+  }
+  // Horizontal brace rings at 3 heights (each a slim square collar box = 10 tris -> 30 tris)
+  b.box(0, 5.2, 0, 3.6, 0.22, 3.6, C.STEEL_D, true);
+  b.box(0, 10.2, 0, 2.7, 0.22, 2.7, C.STEEL_D, true);
+  // Two horizontal cross-arms (lower wide arm at y = 13.6, upper arm at y = 16.4)
+  b.box(0, 13.6, 0, 11.2, 0.34, 0.48, C.STEEL, true);
+  b.box(0, 16.4, 0, 8.2, 0.30, 0.44, C.STEEL, true);
+  // Hanging insulator strings at arm tips (4 slender 3-sided pendants = 24 tris -> wait: 24+20+20+24 = 88 tris!)
+  for (const ix of [-5.2, 5.2]) {
+    b.cylY(ix, 12.1, 0, 0.11, 0.11, 1.5, 3, C.WHITE_D, false, false);
+  }
+  for (const ix of [-3.8, 3.8]) {
+    b.cylY(ix, 15.1, 0, 0.11, 0.11, 1.3, 3, C.WHITE_D, false, false);
+  }
+}
+
+// Norwegian T-bar ski-lift pylon (skitrekk) (~9.6 m tall) (<= 140 tris)
+function buildSkiLiftNo(b) {
+  // Concrete footing pad
+  b.box(0, 0, 0, 1.8, 0.65, 1.8, C.CONCRETE_D, true);
+  // Tapered tubular steel mast (6-sided, y = 0.65..9.2)
+  b.cylY(0, 0.65, 0, 0.34, 0.22, 8.55, 6, C.STEEL, true, false);
+  // Maintenance ladder rail along -z side of mast
+  b.box(0, 0.8, -0.36, 0.44, 8.1, 0.12, C.STEEL_D, true);
+  // Horizontal T-head cross-beam at y = 9.0 + diagonal knee braces
+  b.box(0, 8.95, 0, 5.4, 0.36, 0.36, C.STEEL, true);
+  b.tube([-0.22, 7.6, 0], [-1.8, 8.95, 0], 0.09, 0.08, 4, C.STEEL_D);
+  b.tube([0.22, 7.6, 0], [1.8, 8.95, 0], 0.09, 0.08, 4, C.STEEL_D);
+  // Two sheave-wheel battery beams (uphill/downhill cable rollers along Z at x = -2.4 and +2.4)
+  for (const sx of [-1, 1]) {
+    const wx = sx * 2.45;
+    b.box(wx, 8.45, 0, 0.22, 0.28, 2.2, C.ORANGE_MUTE, true);
+    // Two sheave wheels per side (6-sided discs oriented along X? Use slim boxes/cyls for crisp silhouette)
+    for (const wz of [-0.8, 0.8]) {
+      b.box(wx, 8.15, wz, 0.16, 0.62, 0.62, C.STEEL_D, true);
+    }
+  }
+  // Small maintenance platform under T-head
+  b.box(0, 8.15, -0.55, 1.35, 0.14, 0.85, C.STEEL_L, true);
+}
+
 const BUILDERS = {
   // Part 2: Villages
   house_no_a: buildHouseNoA,
@@ -871,6 +1315,22 @@ const BUILDERS = {
   church_no_far: buildChurchNoFar,
   school_no: buildSchoolNo,
   shop_no: buildShopNo,
+  // Part 3: Fjord road and airfield
+  road_tunnel: buildRoadTunnel,
+  snow_shed_12: buildSnowShed12,
+  guard_stones_12: buildGuardStones12,
+  road_marker: buildRoadMarker,
+  bridge_fjord_12: buildBridgeFjord12,
+  rock_wall_a: buildRockWallA,
+  rock_wall_b: buildRockWallB,
+  boulder_group: buildBoulderGroup,
+  aircraft_shelter_no: buildAircraftShelterNo,
+  field_tower: buildFieldTower,
+  runway_light: buildRunwayLight,
+  radar_dome: buildRadarDome,
+  fuel_tank_buried: buildFuelTankBuried,
+  power_mast: buildPowerMast,
+  ski_lift_no: buildSkiLiftNo,
 };
 
 export function buildNorwayGeo(THREE, name) {
