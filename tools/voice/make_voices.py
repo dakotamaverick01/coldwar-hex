@@ -79,6 +79,7 @@ def record(only, again=()):
                                   "response_format": {"type": "audio"}, "generation_config": {"speech_config": [{"voice": ids[g[0][1]]["id"]}]}})
         cut(audio_of(r), g)
         for j in g: said[j[0]] = [j[2], ids[j[1]]["id"]]
+    if G: ears()      # load it once, before the threads need it
     bad = 0; print(len(todo), "lines in", len(G), "requests", flush=True)
     with cf.ThreadPoolExecutor(4) as ex:
         for i, f in enumerate(cf.as_completed([ex.submit(some, g) for g in G])):

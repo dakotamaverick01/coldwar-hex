@@ -101,7 +101,8 @@ function selectGhosts(dt) {
   const test = (x, z, r) => { for (let a = Math.floor((x - r) / LOD_CELL); a <= Math.floor((x + r) / LOD_CELL); a++) for (let b = Math.floor((z - r) / LOD_CELL); b <= Math.floor((z + r) / LOD_CELL); b++) for (const ref of lodBuckets.get(a + ',' + b) || []) {
     if (Math.hypot(ref.x - x, ref.z - z) < r && height(ref.x, ref.z) + 3.0 > mix(cy, SEG.on ? SEG.y1 : cy, SEG.on ? Math.min(1, Math.hypot(x - cx, z - cz) / SEG.len) : 0)) want.add(ref); } };
   SEG.on = false; if (cy - height(cx, cz) < 5) test(cx, cz, 3.4);
-  const f = FXS.cine && FXS.focus; if (f) { SEG.on = true; SEG.y1 = standY(f.x, f.z) + 0.6; SEG.len = Math.max(1, Math.hypot(f.x - cx, f.z - cz)); for (let d = 1.5; d < SEG.len - 0.8; d += 1) test(mix(cx, f.x, d / SEG.len), mix(cz, f.z, d / SEG.len), 1.1 + 1.3 * d / SEG.len); }
+  const f = FXS.cine && FXS.focus; if (f) { SEG.on = true; SEG.y1 = standY(f.x, f.z) + 0.6; SEG.len = Math.max(1, Math.hypot(f.x - cx, f.z - cz)); for (let d = 1.5; d < SEG.len - 0.8; d += 1) test(mix(cx, f.x, d / SEG.len), mix(cz, f.z, d / SEG.len), 1.1 + 1.3 * d / SEG.len); 
+    if (f.mem && f.mem.length > 1 && !f.air) for (const m of f.mem) { const mx = f.x + m.ox, mz = f.z + m.oz; SEG.y1 = standY(mx, mz) + 0.5; SEG.len = Math.max(1, Math.hypot(mx - cx, mz - cz)); for (let d = 1.5; d < SEG.len - 0.6; d += 0.8) test(mix(cx, mx, d / SEG.len), mix(cz, mz, d / SEG.len), 0.9); } }      // and in front of each of its vehicles
   const touched = new Set();
   for (const ref of want) if (!ghosts.has(ref)) ghosts.set(ref, 0);
   for (const [ref, g] of ghosts) { const t = want.has(ref) ? 1 : 0, n = Math.max(0, Math.min(1, g + (t ? 1 : -1) * dt / 0.35)); ref.g = n; if (n === g && n === 1) continue; if (!t && n <= 0) ghosts.delete(ref); else ghosts.set(ref, n);

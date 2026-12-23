@@ -6,6 +6,17 @@ const cam = { yaw: 1.75, pitchOff: 0, dist: 120, tx: 0, tz: 4, lift: 0 };      /
 let camAnim = null;
 const DMIN = 4, DMAX = MAPJ.bay ? 400 : 240;      // over open water you may stand further back
 function autoPitch(dist) { const t = smooth(0, 1, (dist - DMIN) / (240 - DMIN)); return mix(0.1, cur.pitchMax, Math.pow(t, 0.7)); }
+/* the pitch at which the camera stands clear of hills and woods: the wanted one, or steeper */
+function clearPitch(tx, tz, ty, yaw, dist, pitch) {
+  for (let it = 0; it < 40; it++) {
+    const cp = Math.cos(pitch), px = tx + Math.cos(yaw) * cp * dist, pz = tz + Math.sin(yaw) * cp * dist, py = ty + Math.sin(pitch) * dist;
+    let clear = py > height(px, pz) + 0.6 + 1.8 * forestAmount(px, pz) && py > houseTop(px, pz, 0.5) + 0.4;      // not in the ground, the treetops or a house
+    for (let f = 0.25; clear && f < 0.95; f += 0.25) clear = mix(py, ty, f) > height(mix(px, tx, f), mix(pz, tz, f)) + 0.3;
+    if (clear || pitch > 1.3) break;
+    pitch += 0.03;
+  }
+  return pitch;
+}
 let groundY = standY(cam.tx, cam.tz), camPitchUsed = 0.5;
 function updateCamera(dt) {
   twoFingerStep();
@@ -18,23 +29,11 @@ function updateCamera(dt) {
   }
   cam.tx = Math.max(-BOARD.hx, Math.min(BOARD.hx, cam.tx)); cam.tz = Math.max(-BOARD.hz, Math.min(BOARD.hz, cam.tz));
   cam.dist = Math.max(DMIN, Math.min(DMAX, cam.dist));
-  let pitch = Math.max(0.04, Math.min(1.35, autoPitch(cam.dist) + cam.pitchOff));
   groundY += (standY(cam.tx, cam.tz) - groundY) * Math.min(1, dt * 4);
   const ty = groundY + 0.3 + cam.lift;
   const dist = cam.dist * cur.distMul;
+  const pitch = clearPitch(cam.tx, cam.tz, ty, cam.yaw, dist, Math.max(0.04, Math.min(1.35, autoPitch(cam.dist) + cam.pitchOff)));
   let px, py, pz;
-  for (let it = 0; it < 40; it++) {
-    const cp = Math.cos(pitch);
-    px = cam.tx + Math.cos(cam.yaw) * cp * dist; pz = cam.tz + Math.sin(cam.yaw) * cp * dist;
-    py = ty + Math.sin(pitch) * dist;
-    let clear = py > height(px, pz) + 0.6 + 1.8 * forestAmount(px, pz);
-    for (let f = 0.25; clear && f < 0.95; f += 0.25) {
-      const sx = mix(px, cam.tx, f), sz = mix(pz, cam.tz, f);
-      clear = mix(py, ty, f) > height(sx, sz) + 0.3;
-    }
-    if (clear || pitch > 1.3) break;
-    pitch += 0.03;
-  }
   camPitchUsed += (pitch - camPitchUsed) * Math.min(1, dt * 5);
   { const cp = Math.cos(camPitchUsed);
     px = cam.tx + Math.cos(cam.yaw) * cp * dist; pz = cam.tz + Math.sin(cam.yaw) * cp * dist;

@@ -170,8 +170,6 @@ rep("for (const k of ix) idx.push(q * N + k); });", "if (fl > 0) for (const k of
 rep("if (!seen.has(r) && Math.hypot(r.x - x, r.z - z) < 0.9 && height(r.x, r.z) + 1.9 > ly) { seen.add(r); s += d < 5 ? 1.6 : 1; }", "if (!r.down && !seen.has(r) && Math.hypot(r.x - x, r.z - z) < 1.0 && height(r.x, r.z) + 2.9 > ly) { seen.add(r); s += d < 5 ? 1.8 : 1.1; }")
 rep("for (const up of [0, 0.2]) for (const off of offs) {", "for (const up of [0, 0.2, 0.42]) for (const off of offs) {")
 rep("s = Math.abs(off) * 0.8 + (up ? 2.5 : 0)", "s = Math.abs(off) * 0.8 + up * 12")
-rep("[0, 0.22, -0.22, 0.45, -0.45]", "[0, 0.2, -0.2, 0.4, -0.4, 0.65, -0.65]")
-rep("tx: b.x - Math.cos(cy) * 3.2, tz: b.z - Math.sin(cy) * 3.2,", "tx: b.x - Math.cos(cy) * 1.5, tz: b.z - Math.sin(cy) * 1.5,")
 rep("reeds.visible = cam.dist < 60;", "reeds.visible = cam.dist < 60; propsVis.traverse((o) => { if (o.name === 'fence') o.visible = cam.dist < 80; });")
 rep("sunCol: [1.0, 0.86, 0.66], sunI: 7.6,", "sunCol: [1.0, 0.86, 0.64], sunI: 8.6,")
 # the shadow picture is redrawn every second or third frame (at once when the view moves): nothing on the map moves fast enough to show it

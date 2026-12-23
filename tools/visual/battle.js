@@ -88,6 +88,39 @@ function battleCut(rawDt) {        // where the battle camera's subject sits on 
 }
 function battleCamera() { if (FXS.shake > 0.01) { const k = FXS.shake * Math.min(0.5, cam.dist * 0.012), t = performance.now() * 0.001; camera.position.x += Math.sin(t * 71) * k; camera.position.y += Math.sin(t * 83 + 1) * k * 0.7; camera.position.z += Math.sin(t * 67 + 2) * k; } battleCut(0.016); }
 
+/* The battle camera tries a couple of dozen places and takes the one from which most of the platoon is really on the picture:
+   between the film bars, not behind a house or a hill, not in a smoke screen, with few trees and friends in the way.
+   o: offs = turns off the straight view, ahead = how far past the subject to look (along o.along, or straight away from the camera), dist, lift, pitch. -> what flyTo() needs */
+function houseTop(x, z, pad = 0) { let t = -1e9; for (const l of lotsAt(x, z)) { if (l.top === undefined) continue; const dx = x - l.x, dz = z - l.z; if (!l.L || !l.B) { if (Math.hypot(dx, dz) < l.r * 0.8 + pad) t = Math.max(t, l.top); continue; } const c = Math.cos(l.yaw), s = Math.sin(l.yaw); if (Math.abs(dx * c - dz * s) < l.L / 2 / MPU + pad && Math.abs(dx * s + dz * c) < l.B / 2 / MPU + pad) t = Math.max(t, l.top); } return t; }
+const inSmoke = (x, y, z) => { if (!G || !G.smoke.size || y > height(x, z) + 7) return false; const h = HX.pointToHex(x, z); return G.smoke.has(HXK(h.r, h.c)); };
+function bestView(v, base, o) {
+  const D = o.dist * cur.distMul, tanY = Math.tan(cur.fov * Math.PI / 360), tanX = tanY * innerWidth / innerHeight, pts = v.mem && v.mem.length && !v.air && !v.ship ? v.mem.map((m) => [v.x + m.ox, floatY(v.x + m.ox, v.z + m.oz) + 0.45, v.z + m.oz]) : [[v.x, v.air ? v.fly + 0.4 : floatY(v.x, v.z) + 1, v.z]];
+  const others = [...vis.values()].filter((w) => w !== v && w !== v.of && w.group.visible && w.u.alive && !w.air && Math.hypot(w.x - v.x, w.z - v.z) < o.dist + 8);
+  let best = null, bs = -1e9;
+  for (const up of [0, 0.2, 0.42, 0.7]) for (const off of o.offs) for (const ah of o.ahead) {
+    const yaw = base + off, cy = Math.cos(yaw), sy = Math.sin(yaw), [ax, az] = o.along || [-cy, -sy], tx = v.x + ax * ah, tz = v.z + az * ah, ty = standY(tx, tz) + 0.3 + (o.lift || 0), pitchOff = (o.pitch || 0) + up;
+    const pt = clearPitch(tx, tz, ty, yaw, D, Math.max(0.04, Math.min(1.35, autoPitch(o.dist) + pitchOff))), cp = Math.cos(pt), sp = Math.sin(pt), px = tx + cy * cp * D, pz = tz + sy * cp * D, py = Math.max(ty + sp * D, height(px, pz) + 0.5);
+    let s = -Math.abs(off) * 0.8 - pt * 2.6 - ah * -0.05; if (houseTop(px, pz, 0.5) > py - 0.4) s -= 8; if (inSmoke(px, py, pz)) s -= 4;
+    if (s + 10 <= bs) continue;             // even a perfect view from here could not win
+    const seen = new Set(); let trees = 0, crowd = 0, fog = 0, got = 0, side = 0;
+    for (let n = 0; n < pts.length; n++) {
+      const [x, y, z] = pts[n]; if (n && s + 3 + 7 * (got + pts.length - n) / pts.length - Math.min(3.5, trees * 0.35) - Math.min(4, crowd * 1.5) <= bs) { got = -9; break; }
+      const dx = x - px, dy = y - py, dz = z - pz, w = -(dx * cy + dz * sy) * cp - dy * sp, X = (dx * sy - dz * cy) / (w * tanX), Y = (dy * cp - (dx * cy + dz * sy) * sp) / (w * tanY); if (w < 1.5) continue; side += X / pts.length;
+      let k = Math.abs(X) < 0.76 && Y > -0.62 && Y < 0.7 ? 1 : Math.abs(X) < 1 && Y > -0.74 && Y < 0.8 ? 0.35 : 0; if (!k) continue; const L = Math.hypot(dx, dy, dz);
+      for (let d = 1; d < L - 0.9 && k; d += 0.6) {
+        const f = d / L, qx = px + dx * f, qy = py + dy * f, qz = pz + dz * f; if (height(qx, qz) > qy || houseTop(qx, qz) > qy + 0.15) { k = 0; break; }
+        if (inSmoke(qx, qy, qz)) fog += 0.6 / L;
+        for (const r of lodBuckets.get(Math.floor(qx / LOD_CELL) + ',' + Math.floor(qz / LOD_CELL)) || []) if (!r.down && !seen.has(r) && Math.hypot(r.x - qx, r.z - qz) < 0.8 && height(r.x, r.z) + 2.9 > qy) { seen.add(r); trees++; }
+        for (const w2 of others) if (!seen.has(w2) && Math.hypot(w2.x - qx, w2.z - qz) < 2.2 && height(w2.x, w2.z) + 1.8 > qy) { seen.add(w2); crowd++; }
+      }
+      got += k;
+    }
+    if (got < 0) continue;
+    s += (got ? 3 : 0) + 7 * got / pts.length - Math.min(3.5, trees * 0.35) - Math.min(4, crowd * 1.5) - fog * 3 / pts.length - Math.max(0, Math.abs(side) - 0.3) * 4;      // and not pressed against the edge of the picture
+    if (s > bs) { bs = s; best = { tx, tz, dist: o.dist, lift: o.lift || 0, yaw, pitchOff }; }
+  }
+  return best;
+}
 /* pick the side with the clearest view: fewest trees, houses and hills between the camera and the subject */
 function clearYaw(tx, tz, dist, base, offs) {
   const others = [...vis.values()].filter((v) => v.group.visible && Math.hypot(v.x - tx, v.z - tz) > 1.5 && Math.hypot(v.x - tx, v.z - tz) < dist + 6);

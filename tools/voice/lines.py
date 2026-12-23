@@ -81,7 +81,7 @@ VOICES = {
       missile=["TOW away!", "Missile's off. Hold still."],
       foot=["Dismounts down."],
       air=["Helicopter's hit! He's going in!"],
-      dry=["Launcher's empty."],
+      dry=["We're out of missiles."],
       kill=["He's burning. No one got out.", "Good kill. Watching for more."],
       miss=["No good. Displacing."],
       contact=["Contact. Vehicles, coming our way.", "They don't see us. Fire."],
@@ -93,7 +93,7 @@ VOICES = {
   "inf1": dict(side="US", lang="English", who="Rifle platoon sergeant, Alabama", types=["INF", "DRAG"],
     how="American infantry platoon sergeant, late thirties, deep powerful Alabama voice, hoarse from shouting orders outdoors",
     lines=dict(
-      ack=["Rifles, go ahead.", "Infantry here."],
+      ack=["Rifles, go ahead.", "Rifle platoon here."],
       move=["On your feet! Move!", "Mount up. Let's go.", "Moving to the next cover."],
       missile=["Dragon! Clear the backblast!"],
       fire=["Open fire!", "Gunners, now!"],
