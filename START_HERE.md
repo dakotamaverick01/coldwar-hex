@@ -364,3 +364,14 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - Map: tools/mapmaker/make_bay_map.py (faxebay, `bay: true`): Stevns left, Møn right, the enemy comes from the east. The scale is squeezed, ships are drawn far too large. Models: neon/coast.js (osa, frigate_su, tornado).
 - Tests 23 Dec: missions 1 to 22 give the same result as before for the same seed (one game each); full playthrough without errors; save and resume the same.
 - Open: frame time on an iPhone; no naval voice lines; ships sunk here do not yet weaken the landing in mission 20.
+
+## Bug hunt (night of 23 Dec, branch claude/project-thread-g8q1eo, not live)
+All missions were played start to end by the computer with automatic checks (vehicles in walls, in water, on top of each other, camera in a house, texts covering each other) plus a "restless player" that taps everything.
+- Rules (`game_rules.js`): `fallBacks()` hands out one broken platoon at a time, so two can't pick the same hex. Artillery stops at zero shells.
+- Where platoons stand (`build_bridge_page_units.js`, terrain table): a hex whose middle is inside a house gets its spot moved to the most open point. On a short bridge the platoon stands nose to tail on the road (`t.line`, `bridgeLine()` in `ground_moves.js`); before, the column always pointed north and stood in the river wherever the road ran another way.
+- Driving (`ground_moves.js`): routes look further out when no gap fits (`planWay`), slide off walls (`offWalls`), and never leave a high bridge sideways.
+- Battle camera (`visual/battle.js`, `bestView`): tries about 100 places and takes the one with most of the platoon really in the picture. `clearPitch` keeps the camera out of houses. Smoke in front of the subject thins out (`neon/fx.js`).
+- Place signs (`tickObjTags`) never cover each other, hide under panels or run off the side.
+- Water (`visual/water.js`): the sun's mirror spreads out with distance, else ponds went pure white.
+- Known and left: a few alleys in Hof are narrower than a tank, so a hull corner can brush a wall.
+- Tools: project files test-tools/bughunt (hunt.cjs, monkey.cjs, frame.cjs, scan.cjs, fall.cjs).
