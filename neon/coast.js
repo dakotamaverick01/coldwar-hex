@@ -35,6 +35,14 @@ export const COAST_LIMITS = {
   holiday_flat_far: 40,
   church_coast: 420,
   church_coast_far: 40,
+  // Part 4: Ships and landing craft (hulls extend 2 m below y = 0)
+  landing_ship: 1100,
+  landing_ship_door: 160,
+  hovercraft_su: 700,
+  ferry: 1000,
+  patrol_boat: 800,
+  barge: 160,
+  landing_ship_wreck: 700,
 };
 
 export const COAST_NAMES = Object.keys(COAST_LIMITS);
@@ -85,6 +93,15 @@ const C = {
   DUNE_GR: 0x5e6848,
   NET_D: 0x3a372f,
   COPPER: 0x4f6d61,
+  NAVY_SU: 0x657075,
+  NAVY_SU_D: 0x4a5358,
+  DECK_SU: 0x6c4338,
+  NAVY_NATO: 0x70787e,
+  NAVY_NATO_D: 0x525a60,
+  FERRY_HULL: 0x32404d,
+  LIFEBOAT: 0x9e5332,
+  CHAR: 0x242220,
+  SCORCH: 0x3d3530,
 };
 
 function makeBuilder(THREE) {
@@ -1124,6 +1141,339 @@ function buildChurchCoastFar(b) {
   b.cylY(0, 19.0, 9.2, 4.2, 0.4, 4.4, 4, C.ROOF_RED, false, false);
 }
 
+// ---------------- Part 4: Ships and landing craft (hulls extend >= 2 m below y = 0) ----------------
+
+// Project 771 Polnocny-B medium landing ship (built Stocznia Polnocna Gdansk, in Soviet/Polish Baltic service by 1985;
+// confirmed 75.15 m long, ~9.2 m beam; hull down to y = -2.2 m, <= 1100 tris)
+function buildLandingShip(b) {
+  // Lofted flat-sided flared-bow landing ship hull (z = -37.5..+37.6, y = -2.2..+4.2 bow sheer)
+  const hullRings = [
+    { z: -37.5, pts: [[-3.1, -2.2], [3.1, -2.2], [4.1, 0.2], [4.2, 3.1], [-4.2, 3.1], [-4.1, 0.2]] },
+    { z: -26.0, pts: [[-4.1, -2.2], [4.1, -2.2], [4.6, 0.2], [4.65, 3.2], [-4.65, 3.2], [-4.6, 0.2]] },
+    { z:   4.0, pts: [[-4.2, -2.2], [4.2, -2.2], [4.6, 0.2], [4.65, 3.3], [-4.65, 3.3], [-4.6, 0.2]] },
+    { z:  24.0, pts: [[-3.8, -2.2], [3.8, -2.2], [4.4, 0.3], [4.55, 3.7], [-4.55, 3.7], [-4.4, 0.3]] },
+    { z:  34.2, pts: [[-2.6, -2.2], [2.6, -2.2], [3.4, 0.5], [3.75, 4.3], [-3.75, 4.3], [-3.4, 0.5]] },
+    { z:  37.6, pts: [[-2.0, -2.2], [2.0, -2.2], [2.4, 0.6], [2.65, 4.5], [-2.65, 4.5], [-2.4, 0.6]] },
+  ];
+  b.loftZ(hullRings, C.NAVY_SU, true, true);
+  // Classic Soviet brick-red weather deck & raised tank-deck side bulwarks
+  b.box(0, 3.22, 6.0, 7.6, 0.14, 52.0, C.DECK_SU, true);
+  for (const s of [-1, 1]) {
+    b.box(s * 4.35, 3.25, 4.0, 0.42, 0.85, 44.0, C.NAVY_SU_D, true);
+  }
+  // Bow clamshell door vertical center seam & reinforced bow frame (+z = 37.6)
+  b.box(0, 0.6, 37.68, 0.22, 3.85, 0.14, C.NAVY_SU_D, true);
+  // Tank-deck ventilation trunks & cargo hatch coamings along foredeck
+  b.box(0, 3.36, 16.5, 5.2, 0.35, 22.0, C.NAVY_SU_D, true);
+  for (const sz of [6.0, 14.0, 22.0]) {
+    for (const s of [-1, 1]) {
+      b.box(s * 3.75, 3.36, sz, 0.65, 0.85, 1.35, C.NAVY_SU, true);
+    }
+  }
+  // Twin 140 mm WM-18 multiple rocket launchers on elevated sponsons forward of bridge
+  for (const s of [-1, 1]) {
+    b.box(s * 3.45, 3.85, 1.5, 1.25, 0.75, 1.45, C.NAVY_SU_D, true);
+    b.rotBox(s * 3.45, 4.85, 1.75, 0.95, 0.65, 1.65, -0.35, 0, 0, C.STEEL_D);
+  }
+  // Iconic Polnocny-B stepped aft deckhouse & bridge superstructure (z = -27..-6)
+  b.box(0, 3.20, -17.0, 7.6, 2.75, 20.5, C.NAVY_SU, true);
+  b.box(0, 5.95, -14.2, 6.4, 2.55, 13.5, C.NAVY_SU, true);
+  // Overhanging bridge wings & enclosed pilothouse with dark bridge windows (z = -8.5)
+  b.box(0, 8.50, -10.8, 7.8, 1.85, 5.2, C.NAVY_SU, true);
+  b.box(0, 10.35, -10.8, 8.1, 0.18, 5.5, C.NAVY_SU_D, true);
+  b.quad([-3.4, 9.25, -8.15], [3.4, 9.25, -8.15], [3.4, 10.0, -8.15], [-3.4, 10.0, -8.15], C.GLASS);
+  for (const s of [-1, 1]) {
+    const sx = s * 3.94;
+    if (s > 0) b.quad([sx, 9.25, -8.4], [sx, 9.25, -12.6], [sx, 10.0, -12.6], [sx, 10.0, -8.4], C.GLASS);
+    else b.quad([sx, 9.25, -12.6], [sx, 9.25, -8.4], [sx, 10.0, -8.4], [sx, 10.0, -12.6], C.GLASS);
+  }
+  // Forward AK-230 30 mm twin turret on bridge fore-step (z = -5.4) + aft AK-230 turret (z = -24.5)
+  for (const [tz, ty] of [[-5.4, 5.95], [-24.5, 5.95]]) {
+    b.cylY(0, ty, tz, 1.15, 0.95, 1.05, 8, C.NAVY_SU_D, true, false);
+    b.cylY(0, ty + 1.05, tz, 0.92, 0.45, 0.55, 8, C.NAVY_SU, true, false);
+    b.cylZ(-0.18, ty + 0.72, tz + (tz > -10 ? 1.4 : -1.4), 0.06, 0.05, 1.85, 4, C.STEEL_D);
+    b.cylZ( 0.18, ty + 0.72, tz + (tz > -10 ? 1.4 : -1.4), 0.06, 0.05, 1.85, 4, C.STEEL_D);
+  }
+  // Twin raked side-by-side exhaust funnels behind bridge (z = -17.2)
+  for (const s of [-1, 1]) {
+    b.rotBox(s * 1.65, 10.4, -17.2, 1.25, 3.8, 2.35, -0.18, 0, 0, C.NAVY_SU_D);
+    b.rotBox(s * 1.65, 12.2, -17.55, 1.28, 0.55, 2.38, -0.18, 0, 0, C.CHAR);
+  }
+  // Tall angled tripod mainmast atop bridge with Drum Tilt fire-control radar dome & yardarms
+  b.tube([0, 10.5, -10.5], [0, 21.8, -12.4], 0.32, 0.14, 5, C.NAVY_SU_D, false, true);
+  for (const s of [-1, 1]) {
+    b.tube([s * 1.45, 10.5, -12.6], [0, 18.2, -11.9], 0.18, 0.12, 4, C.NAVY_SU_D, false, false);
+  }
+  b.box(0, 17.5, -11.8, 5.6, 0.22, 0.22, C.STEEL_D, true); // main yardarm
+  b.box(0, 20.2, -12.2, 2.8, 0.18, 0.18, C.STEEL_D, true); // radar bar
+  // MR-104 Drum Tilt radar dome aft of bridge
+  b.cylY(0, 8.5, -14.8, 0.75, 0.65, 1.35, 6, C.NAVY_SU_D, true, false);
+  b.cylZ(0, 10.2, -14.8, 0.78, 0.72, 1.15, 6, C.WHITE_D, true, true);
+  // Aft anchor winch, bollards & white life-raft canisters along superstructure
+  for (const s of [-1, 1]) {
+    for (const lz of [-11.5, -14.5, -18.5]) {
+      b.cylZ(s * 3.95, 5.4, lz, 0.34, 0.34, 1.15, 5, C.WHITE, true, true);
+    }
+  }
+  b.box(0, 3.2, -32.5, 2.2, 0.95, 1.8, C.STEEL_D, true); // stern anchor windlass
+}
+
+// Separate Polnocny-B bow doors swung open & heavy tank ramp lowered to beach (pivot at ship bow z = +37.6, <= 160 tris)
+function buildLandingShipDoor(b) {
+  // Two heavy armored clamshell bow doors swung wide open (port & starboard, pivot at z = 37.6, x = ±2.5)
+  for (const s of [-1, 1]) {
+    b.rotBox(s * 3.15, 2.45, 39.6, 0.42, 4.15, 4.25, 0, s * 0.34, 0, C.NAVY_SU);
+    b.rotBox(s * 3.05, 2.45, 39.6, 0.18, 3.65, 3.85, 0, s * 0.34, 0, C.NAVY_SU_D);
+  }
+  // Lowered ribbed steel bow vehicle ramp sloping from tank deck (z = 37.0, y = 1.65) down to beach (z = 44.8, y = 0.05)
+  b.extrudeX(0, 4.6, [
+    [37.0, 1.35], [44.8, 0.0], [44.8, 0.24], [37.0, 1.72],
+  ], C.STEEL);
+  // Ramp side guide curbs (2 * 12 = 24 tris)
+  for (const s of [-1, 1]) {
+    b.rotBox(s * 2.22, 1.05, 40.9, 0.22, 0.36, 7.85, 0.20, 0, 0, C.NAVY_SU_D);
+  }
+  // 4 traction cleat bars across ramp surface + twin lifting chains (4 * 10 + 2 * 6 = 52 tris -> total ~136 <= 160)
+  for (const f of [0.2, 0.45, 0.7, 0.9]) {
+    const rz = 37.2 + 7.4 * f;
+    const ry = 1.68 - 1.52 * f;
+    b.box(0, ry, rz, 4.1, 0.10, 0.18, C.STEEL_D, true);
+  }
+  for (const s of [-1, 1]) {
+    b.tube([s * 2.15, 4.1, 37.6], [s * 2.15, 0.45, 43.8], 0.06, 0.06, 3, C.STEEL_D, false, false);
+  }
+}
+
+// Soviet Project 1232.1 Dzheyran (NATO: Aist-class) assault hovercraft (Baltic Fleet from 1970;
+// UNSURE: exact height/shroud spacing; ~47.3 m long, 17.8 m wide; skirt extends to y = -2.0 m, <= 700 tris)
+function buildHovercraftSu(b) {
+  // Massive black rubber air-cushion skirt extending 2 m below waterline to y = +1.45 (tapered octagonal plan)
+  const skirtRings = [
+    { z: -23.5, pts: [[-6.8, -2.0], [6.8, -2.0], [8.2, 0.2], [7.8, 1.45], [-7.8, 1.45], [-8.2, 0.2]] },
+    { z: -15.0, pts: [[-7.6, -2.0], [7.6, -2.0], [8.9, 0.2], [8.5, 1.50], [-8.5, 1.50], [-8.9, 0.2]] },
+    { z:  14.0, pts: [[-7.6, -2.0], [7.6, -2.0], [8.9, 0.2], [8.5, 1.50], [-8.5, 1.50], [-8.9, 0.2]] },
+    { z:  21.0, pts: [[-6.2, -2.0], [6.2, -2.0], [7.4, 0.2], [6.9, 1.50], [-6.9, 1.50], [-7.4, 0.2]] },
+    { z:  23.8, pts: [[-4.2, -2.0], [4.2, -2.0], [4.8, 0.3], [4.5, 1.55], [-4.5, 1.55], [-4.8, 0.3]] },
+  ];
+  b.loftZ(skirtRings, C.RUBBER, true, true);
+  // Broad flat armored hull buoyancy platform above skirt (y = 1.45..3.15)
+  b.box(0, 1.45, -0.5, 16.2, 1.70, 42.5, C.NAVY_SU, true);
+  // Sloped bow vehicle ramp at +z (z = +20.8..+23.8)
+  b.extrudeX(0, 6.6, [
+    [20.6, 1.50], [23.9, 1.50], [23.3, 3.85], [20.6, 3.85],
+  ], C.NAVY_SU_D);
+  // Twin side superstructures flanking the central covered vehicle deck (port & starboard)
+  for (const s of [-1, 1]) {
+    b.box(s * 6.0, 3.15, -2.0, 4.0, 3.25, 34.0, C.NAVY_SU, true);
+    // Angled gas-turbine air intake louvres along outer flanks
+    b.box(s * 8.05, 4.15, -6.0, 0.22, 1.65, 14.0, C.NAVY_SU_D, true);
+  }
+  // Central covered vehicle bay roof & forward brow
+  b.box(0, 5.45, -1.5, 8.4, 0.95, 32.5, C.NAVY_SU_D, true);
+  // Elevated command bridge deckhouse on port-forward superstructure (+z = +8.5, x = -4.2) + starboard observation pod
+  b.box(-4.2, 6.40, 8.5, 4.6, 2.35, 7.2, C.NAVY_SU, true);
+  b.quad([-6.2, 7.35, 12.14], [-2.2, 7.35, 12.14], [-2.2, 8.30, 12.14], [-6.2, 8.30, 12.14], C.GLASS);
+  b.box(4.6, 6.40, 9.2, 3.4, 1.75, 5.2, C.NAVY_SU, true);
+  b.quad([3.1, 7.05, 11.84], [6.1, 7.05, 11.84], [6.1, 7.85, 11.84], [3.1, 7.85, 11.84], C.GLASS);
+  // 2 forward AK-230 30 mm twin turrets mounted on bow corners (port & starboard, z = +16.5)
+  for (const s of [-1, 1]) {
+    b.cylY(s * 5.2, 6.40, 16.2, 1.05, 0.78, 1.25, 6, C.NAVY_SU_D, true, false);
+    b.cylZ(s * 5.2, 7.05, 17.5, 0.09, 0.08, 1.75, 4, C.STEEL_D);
+  }
+  // Iconic Aist-class propulsion: 4 huge shrouded/ducted air propellers mounted aft in 2 twin pairs (z = -17.5)
+  for (const s of [-1, 1]) {
+    // Support pylon for twin shrouded prop pod
+    b.box(s * 5.2, 6.35, -16.8, 2.2, 1.85, 4.2, C.NAVY_SU_D, true);
+    // Shrouded fan ring (8-sided hollow-looking outer shroud + inner dark intake hub + twin rudder fins behind)
+    b.cylZ(s * 5.2, 9.85, -16.8, 2.85, 2.75, 2.65, 8, C.NAVY_SU, false, false);
+    b.cylZ(s * 5.2, 9.85, -16.8, 2.35, 2.35, 1.95, 8, C.STEEL_D, true, true);
+    // Twin vertical aerodynamic steering rudders behind each ducted prop
+    b.box(s * 4.2, 7.2, -19.8, 0.24, 5.1, 1.85, C.NAVY_SU_D, true);
+    b.box(s * 6.2, 7.2, -19.8, 0.24, 5.1, 1.85, C.NAVY_SU_D, true);
+  }
+  // Central radar mast & Drum Tilt fire-control dome amidships
+  b.tube([0, 6.4, 2.5], [0, 14.2, 1.2], 0.28, 0.14, 4, C.NAVY_SU_D, false, true);
+  b.box(0, 12.6, 1.5, 3.8, 0.22, 0.22, C.STEEL_D, true);
+  b.cylY(0, 6.4, -3.5, 0.85, 0.75, 1.55, 6, C.WHITE_D, true, false);
+}
+
+// 1970s Baltic car & passenger ferry (~118 m long, 18.6 m beam, UNSURE: composite Baltic Ro-Ro ferry proportions,
+// hull extends 2 m below y = 0, <= 1000 tris)
+function buildFerry(b) {
+  // Lower dark blue-grey hull with flared bow visor (+z) and flat Ro-Ro stern (-z), y = -2.2..+6.8
+  const hullRings = [
+    { z: -58.5, pts: [[-7.2, -2.2], [7.2, -2.2], [9.1, 0.6], [9.3, 6.8], [-9.3, 6.8], [-9.1, 0.6]] },
+    { z: -42.0, pts: [[-8.2, -2.2], [8.2, -2.2], [9.3, 0.6], [9.4, 6.8], [-9.4, 6.8], [-9.3, 0.6]] },
+    { z:  28.0, pts: [[-8.2, -2.2], [8.2, -2.2], [9.3, 0.6], [9.4, 6.8], [-9.4, 6.8], [-9.3, 0.6]] },
+    { z:  46.0, pts: [[-5.2, -2.2], [5.2, -2.2], [6.8, 0.8], [7.8, 7.4], [-7.8, 7.4], [-6.8, 0.8]] },
+    { z:  56.5, pts: [[-1.6, -2.2], [1.6, -2.2], [2.4, 1.2], [3.4, 8.2], [-3.4, 8.2], [-2.4, 1.2]] },
+    { z:  59.5, pts: [[-0.2, -1.8], [0.2, -1.8], [0.4, 2.0], [0.5, 8.6], [-0.5, 8.6], [-0.4, 2.0]] },
+  ];
+  b.loftZ(hullRings, C.FERRY_HULL, true, true);
+  // Stern Ro-Ro vehicle loading door outline (-z = -58.5)
+  b.quad([4.6, 0.8, -58.56], [-4.6, 0.8, -58.56], [-4.6, 5.8, -58.56], [4.6, 5.8, -58.56], C.STEEL_D);
+  // White/cream passenger superstructure decks (3 stepped tiers: car deck roof, salon deck, boat deck)
+  b.box(0, 6.8, -4.0, 18.2, 3.6, 94.0, C.WHITE, true);
+  b.box(0, 10.4, -3.0, 17.6, 3.4, 84.0, C.WHITE_D, true);
+  b.box(0, 13.8, -1.0, 15.8, 3.0, 66.0, C.WHITE, true);
+  // Continuous dark passenger-deck window strips along port & starboard (+x and -x)
+  for (const [wy, wz0, wz1] of [[8.0, -48, 39], [11.5, -42, 35], [14.8, -31, 29]]) {
+    const sx = wy > 13 ? 7.94 : (wy > 10 ? 8.84 : 9.14);
+    b.quad([ sx, wy, wz1], [ sx, wy, wz0], [ sx, wy + 1.35, wz0], [ sx, wy + 1.35, wz1], C.GLASS);
+    b.quad([-sx, wy, wz0], [-sx, wy, wz1], [-sx, wy + 1.35, wz1], [-sx, wy + 1.35, wz0], C.GLASS);
+  }
+  // Forward panoramic navigation bridge with wide overhanging bridge wings (z = +32)
+  b.box(0, 16.8, 25.5, 16.4, 2.9, 14.5, C.WHITE, true);
+  b.box(0, 17.4, 30.8, 22.8, 2.2, 4.2, C.WHITE, true); // overhanging bridge wings
+  b.box(0, 19.7, 26.8, 16.8, 0.25, 15.2, C.NAVY_NATO_D, true);
+  b.quad([-10.8, 18.0, 32.94], [10.8, 18.0, 32.94], [10.8, 19.25, 32.94], [-10.8, 19.25, 32.94], C.GLASS);
+  // Prominent raked 1970s Baltic ferry funnel amidships (muted blue-grey + ochre band + dark exhaust cap)
+  b.rotBox(0, 21.4, -2.0, 4.4, 7.6, 8.8, -0.22, 0, 0, C.FERRY_HULL);
+  b.rotBox(0, 22.2, -2.2, 4.5, 1.8, 8.9, -0.22, 0, 0, C.OCHRE);
+  b.rotBox(0, 25.2, -2.85, 4.5, 1.2, 8.9, -0.22, 0, 0, C.CHAR);
+  // Forward radar mast atop bridge + aft mast
+  b.tube([0, 19.8, 29.0], [0, 30.2, 26.5], 0.45, 0.20, 5, C.WHITE_D, false, true);
+  b.box(0, 26.5, 27.4, 6.2, 0.25, 0.25, C.WHITE_D, true);
+  b.tube([0, 16.8, -28.0], [0, 24.5, -29.2], 0.32, 0.16, 4, C.WHITE_D, false, true);
+  // 6 orange-rust lifeboats slung along port & starboard boat deck (3 per side, 6 * 20 = 120 tris)
+  for (const s of [-1, 1]) {
+    for (const lz of [-20.0, -7.0, 6.0]) {
+      b.extrudeX(s * 8.65, 2.1, [
+        [lz - 4.2, 14.3], [lz + 4.2, 14.3], [lz + 3.2, 15.6], [lz - 3.2, 15.6],
+      ], C.LIFEBOAT);
+    }
+  }
+  // Aft stepped sun-deck & life-raft racks (-z)
+  b.box(0, 10.4, -49.0, 16.8, 0.25, 10.0, C.DECK_SU, true);
+  b.box(0, 13.8, -39.0, 15.4, 0.25, 12.0, C.DECK_SU, true);
+}
+
+// West German Type 148 Tiger-class fast attack missile boat (Schnellboot Klasse 148, Bundesmarine 1972-2002;
+// confirmed 47.0 m long, 7.0 m beam; hull extends 2 m below y = 0, <= 800 tris)
+function buildPatrolBoat(b) {
+  // Sleek sharp-prowed fast attack craft hull (z = -23.5..+23.5, beam 7.0 m, y = -2.0..+2.8 bow sheer)
+  const hullRings = [
+    { z: -23.5, pts: [[-2.4, -2.0], [2.4, -2.0], [3.1, 0.1], [3.2, 2.05], [-3.2, 2.05], [-3.1, 0.1]] },
+    { z: -12.0, pts: [[-2.8, -2.0], [2.8, -2.0], [3.4, 0.1], [3.5, 2.15], [-3.5, 2.15], [-3.4, 0.1]] },
+    { z:   4.0, pts: [[-2.7, -2.0], [2.7, -2.0], [3.4, 0.1], [3.5, 2.35], [-3.5, 2.35], [-3.4, 0.1]] },
+    { z:  15.0, pts: [[-1.6, -2.0], [1.6, -2.0], [2.2, 0.2], [2.5, 2.70], [-2.5, 2.70], [-2.2, 0.2]] },
+    { z:  21.5, pts: [[-0.4, -2.0], [0.4, -2.0], [0.7, 0.4], [1.0, 3.05], [-1.0, 3.05], [-0.7, 0.4]] },
+    { z:  23.6, pts: [[-0.08, -1.6], [0.08, -1.6], [0.14, 0.6], [0.18, 3.25], [-0.18, 3.25], [-0.14, 0.6]] },
+  ];
+  b.loftZ(hullRings, C.NAVY_NATO, true, true);
+  // Dark grey non-skid weather deck
+  b.box(0, 2.18, -2.0, 6.2, 0.12, 37.0, C.NAVY_NATO_D, true);
+  // Low raked Type 148 bridge superstructure (z = -6.5..+7.5)
+  b.box(0, 2.28, 0.2, 4.6, 2.15, 13.8, C.NAVY_NATO, true);
+  b.extrudeX(0, 4.4, [
+    [-2.5, 4.4], [6.2, 4.4], [5.2, 6.1], [-1.8, 6.1],
+  ], C.NAVY_NATO);
+  // Bridge windows (+z and flanks)
+  b.quad([-1.9, 4.85, 5.85], [1.9, 4.85, 5.85], [1.9, 5.65, 5.52], [-1.9, 5.65, 5.52], C.GLASS);
+  // Prominent Signaal WM28 fire-control radome egg/sphere atop forward bridge (iconic Type 148 feature!)
+  b.cylY(0, 6.1, 3.2, 0.85, 1.05, 0.95, 8, C.WHITE, false, false);
+  b.cylY(0, 7.05, 3.2, 1.05, 0.85, 0.95, 8, C.WHITE, false, false);
+  b.cylY(0, 8.00, 3.2, 0.85, 0.15, 0.55, 8, C.WHITE_D, true, false);
+  // Aft raked lattice mast behind radome with navigation radar scanner
+  b.tube([0, 6.1, -0.4], [0, 14.2, -2.6], 0.22, 0.10, 4, C.NAVY_NATO_D, false, true);
+  for (const s of [-1, 1]) {
+    b.tube([s * 1.15, 6.1, -1.8], [0, 11.8, -2.0], 0.12, 0.08, 3, C.NAVY_NATO_D, false, false);
+  }
+  b.box(0, 12.2, -2.0, 3.2, 0.16, 0.18, C.STEEL_D, true);
+  b.box(0, 14.0, -2.5, 1.85, 0.28, 0.32, C.WHITE_D, true); // radar scanner bar
+  // Foredeck OTO Melara 76 mm compact gun turret (z = +13.2)
+  b.cylY(0, 2.45, 13.2, 1.25, 1.05, 0.95, 8, C.NAVY_NATO_D, false, false);
+  b.cylY(0, 3.40, 13.2, 1.05, 0.45, 0.55, 8, C.NAVY_NATO, true, false);
+  b.tube([0, 3.22, 14.1], [0, 3.45, 18.4], 0.11, 0.07, 5, C.STEEL_D, false, true);
+  // 4 angled MM38 Exocet anti-ship missile box launchers amidships (2 pairs firing diagonally port & starboard, z = -9..-13.5)
+  const exo = [
+    [-1.4, -9.2,  0.48], [ 1.4, -10.8, -0.48],
+    [-1.4, -12.4, 0.48], [ 1.4, -14.0, -0.48],
+  ];
+  for (const [ex, ez, ry] of exo) {
+    b.rotBox(ex, 3.35, ez, 0.85, 0.88, 5.2, -0.22, ry, 0, C.NAVY_NATO_D);
+  }
+  // Stern Bofors 40 mm AA gun mount (z = -19.2)
+  b.cylY(0, 2.25, -19.2, 0.95, 0.85, 1.05, 6, C.NAVY_NATO_D, true, false);
+  b.tube([0, 3.15, -19.8], [0, 3.55, -22.5], 0.09, 0.06, 4, C.STEEL_D, false, true);
+  // Compact white life-raft canisters on bridge flanks
+  for (const s of [-1, 1]) {
+    b.cylZ(s * 2.45, 3.8, -3.8, 0.30, 0.30, 1.05, 5, C.WHITE, true, true);
+  }
+}
+
+// Baltic coastal steel cargo barge (~36 m long, 8.6 m beam, open bulk hold, hull extends 2 m below y = 0, <= 160 tris)
+function buildBarge(b) {
+  // Raked-end flat-bottomed steel barge hull (y = -2.0..+1.85, z = -18..+18, 12 tris)
+  b.extrudeX(0, 8.6, [
+    [-16.2, -2.0], [16.2, -2.0], [18.2, 0.35], [18.2, 1.85], [-18.2, 1.85], [-18.2, 0.35],
+  ], C.STEEL_D);
+  // Raised steel cargo hold coaming walls around open hold (4 boxes = 40 tris)
+  b.box(-3.85, 1.85, 1.2, 0.48, 1.25, 25.0, C.RUST, true);
+  b.box( 3.85, 1.85, 1.2, 0.48, 1.25, 25.0, C.RUST, true);
+  b.box(0, 1.85,  13.45, 7.6, 1.25, 0.48, C.RUST, true);
+  b.box(0, 1.85, -11.05, 7.6, 1.25, 0.48, C.RUST, true);
+  // Mounded muted gravel/aggregate bulk cargo inside the hold (12 tris)
+  b.extrudeX(0, 7.1, [
+    [-10.6, 1.85], [13.0, 1.85], [10.5, 3.25], [1.5, 3.65], [-8.0, 3.15],
+  ], C.STONE);
+  // Small aft steering/crew cabin & exhaust pipe (-z = -14.2, 32 tris)
+  b.box(0, 1.85, -14.4, 4.6, 2.25, 3.6, C.STEEL, true);
+  b.box(0, 4.10, -14.4, 4.8, 0.16, 3.8, C.STEEL_D, true);
+  b.quad([-1.8, 2.95, -12.56], [1.8, 2.95, -12.56], [1.8, 3.75, -12.56], [-1.8, 3.75, -12.56], C.GLASS);
+  b.cylY(1.6, 4.25, -15.4, 0.14, 0.12, 1.65, 4, C.CHAR, true, false);
+  // 4 corner mooring bollards (4 * 9? Use 3-sided capTop = 9 -> 36 tris -> total ~136 <= 160)
+  for (const sx of [-3.6, 3.6]) {
+    for (const sz of [-16.8, 16.4]) {
+      b.cylY(sx, 1.85, sz, 0.18, 0.20, 0.55, 3, C.STEEL_D, true, false);
+    }
+  }
+}
+
+// Burnt-out Project 771 Polnocny-B landing ship wreck, lying aground and tilted (tilted in buildCoastGeo, <= 700 tris)
+function buildLandingShipWreck(b) {
+  // Deeper hull down to y = -3.4 so even tilted 14 deg to starboard & pitched bow-up no gap shows at waterline!
+  const hullRings = [
+    { z: -37.5, pts: [[-3.1, -3.4], [3.1, -3.4], [4.1, 0.2], [4.2, 3.1], [-4.2, 3.1], [-4.1, 0.2]] },
+    { z: -26.0, pts: [[-4.1, -3.4], [4.1, -3.4], [4.6, 0.2], [4.65, 3.2], [-4.65, 3.2], [-4.6, 0.2]] },
+    { z:   4.0, pts: [[-4.2, -3.4], [4.2, -3.4], [4.6, 0.2], [4.65, 3.3], [-4.65, 3.3], [-4.6, 0.2]] },
+    { z:  24.0, pts: [[-3.8, -3.4], [3.8, -3.4], [4.4, 0.3], [4.55, 3.7], [-4.55, 3.7], [-4.4, 0.3]] },
+    { z:  34.2, pts: [[-2.6, -3.4], [2.6, -3.4], [3.4, 0.5], [3.75, 4.3], [-3.75, 4.3], [-3.4, 0.5]] },
+    { z:  37.6, pts: [[-2.0, -3.4], [2.0, -3.4], [2.4, 0.6], [2.65, 4.5], [-2.65, 4.5], [-2.4, 0.6]] },
+  ];
+  b.loftZ(hullRings, C.SCORCH, true, true);
+  // Scorched/charred deck & rust-burned midships blast patches
+  b.box(0, 3.22, 6.0, 7.6, 0.14, 52.0, C.CHAR, true);
+  b.box(0, 3.36, 12.0, 5.4, 0.38, 18.0, C.RUST, true);
+  for (const s of [-1, 1]) {
+    b.box(s * 4.35, 3.25, 4.0, 0.42, 0.78, 42.0, C.SCORCH, true);
+  }
+  // Blown-open crooked bow doors & twisted collapsed tank ramp at +z
+  b.rotBox(-3.1, 2.35, 39.4, 0.40, 4.0, 4.1, 0.12, -0.45, -0.18, C.CHAR);
+  b.rotBox( 3.2, 2.05, 39.2, 0.40, 3.9, 4.1, -0.15, 0.62,  0.22, C.RUST);
+  b.rotBox(0.3, 0.85, 40.8, 4.5, 0.28, 7.4, 0.24, 0.08, -0.10, C.CHAR);
+  // Burnt-out blackened aft superstructure & collapsed bridge
+  b.box(0, 3.20, -17.0, 7.6, 2.75, 20.5, C.SCORCH, true);
+  b.box(0, 5.95, -14.2, 6.4, 2.50, 13.5, C.CHAR, true);
+  // Caved-in scorched bridge roof & blown-out dark window cavity
+  b.rotBox(0.2, 9.25, -10.8, 7.6, 1.75, 5.0, 0.06, 0, -0.09, C.CHAR);
+  b.box(-1.6, 8.6, -15.5, 2.8, 1.4, 4.2, C.RUST, true);
+  // Scorched AK-230 turret shells (forward & aft)
+  for (const [tz, ty] of [[-5.4, 5.95], [-24.5, 5.95]]) {
+    b.cylY(0, ty, tz, 1.10, 0.85, 1.15, 6, C.CHAR, true, false);
+  }
+  // Twin burnt-out raked funnels (one bent/collapsed)
+  b.rotBox(-1.65, 10.2, -17.2, 1.25, 3.6, 2.35, -0.18, 0, -0.12, C.CHAR);
+  b.rotBox( 1.95,  9.5, -17.4, 1.25, 2.9, 2.35, -0.32, 0, -0.42, C.RUST);
+  // Snapped & bent mainmast hanging crazily to starboard
+  b.tube([0, 10.2, -10.5], [1.4, 15.8, -11.6], 0.30, 0.20, 4, C.CHAR, false, false);
+  b.tube([1.4, 15.8, -11.6], [5.8, 12.2, -13.4], 0.18, 0.10, 4, C.RUST, false, true);
+  b.rotBox(3.4, 13.8, -12.5, 4.6, 0.20, 0.20, 0.2, 0.3, -0.65, C.CHAR);
+  // Twisted debris plates on tank deck
+  b.rotBox(-1.4, 3.85, 18.5, 2.8, 0.18, 3.6, 0.25, 0.4, 0.18, C.RUST);
+  b.rotBox( 1.6, 3.75,  6.5, 2.4, 0.18, 3.2, -0.18, -0.3, -0.22, C.CHAR);
+}
+
 const COAST_BUILDERS = {
   quay_12: buildQuay12,
   quay_corner: buildQuayCorner,
@@ -1154,6 +1504,13 @@ const COAST_BUILDERS = {
   holiday_flat_far: buildHolidayFlatFar,
   church_coast: buildChurchCoast,
   church_coast_far: buildChurchCoastFar,
+  landing_ship: buildLandingShip,
+  landing_ship_door: buildLandingShipDoor,
+  hovercraft_su: buildHovercraftSu,
+  ferry: buildFerry,
+  patrol_boat: buildPatrolBoat,
+  barge: buildBarge,
+  landing_ship_wreck: buildLandingShipWreck,
 };
 
 export function buildCoastGeo(THREE, name) {
@@ -1161,5 +1518,13 @@ export function buildCoastGeo(THREE, name) {
   if (!fn) throw new Error(`Unknown coast piece: ${name}`);
   const b = makeBuilder(THREE);
   fn(b);
-  return b.finish();
+  const geo = b.finish();
+  if (name === 'landing_ship_wreck') {
+    // Lying aground and tilted: 14 deg starboard roll, 4 deg bow-up pitch, settled into shoal
+    geo.rotateZ(-0.24);
+    geo.rotateX(-0.07);
+    geo.translate(0, -0.35, 0);
+  }
+  return geo;
 }
+
