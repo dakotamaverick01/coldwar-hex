@@ -28,6 +28,7 @@ const OOB = (() => {
     ITV: three(['E Company'], RIFLE),
     M2: three(['A Company', 'B Company', 'C Company'], '1st Battalion, 15th Infantry, 3rd Infantry Division'),
     LEO: (i) => [`${i % 3 + 1}. Zug, ${2 + Math.floor(i / 3)}. Kompanie`, 'West German Panzerbataillon 104, Pfreimd'],
+    DDR: (i) => [`${th(i + 1)} Plt, Wendt`, 'Colonel Wendt’s East German regiment'],
     DRAG: (i) => [`Dragons, ${['A', 'B', 'C', 'D'][i % 4]} Company`, RIFLE],
     M163: (i) => [`${th(i + 1)} Vulcan Section`, '2nd Armored Cavalry Regiment'],
     AH1: (i) => [`${th(i + 1)} Cobra Section`, '4th Squadron, 2nd Armored Cavalry'],

@@ -3,13 +3,13 @@
    Models are written in real metres (x forward, y up, z right, ground = 0), so sizes match the real thing, and are
    shrunk to map units at the end. One recipe makes both versions of a vehicle: near (battle camera) and far (map).
    Result per vehicle: { hull, turret, tX, tY, muz: [forward of the turret ring, height] } with position, normal, color and aCamo per corner.
-   aCamo: 1 = NATO paint, 2 = Soviet paint, +0.25 = on the turret (no road dirt), 0 / 0.25 = plain colour.
+   aCamo: 1 = NATO paint, 2 = Soviet paint, +0.25 = on the turret (no road dirt), 0 / 0.25 = plain colour, below 0 = bare surface, -4 = painted marking.
    ============================================================ */
 const VEH_S = 0.45;                            // map units per metre
-const VMAT = {                                 // [colour, takes camouflage paint]
+const VMAT = {                                 // [colour, takes camouflage paint, kind of bare surface: -1 gun steel, -2 glass, -3 bare steel (see LV_UNIT in tools/visual/living.js)]
   p: [0xededed, 1], p2: [0xd6d6d6, 1], p3: [0xbcbcbc, 1], pd: [0x969696, 1],
-  trk: [0x35322c, 0], rub: [0x1d1e1b, 0], st: [0x3a3c37, 0], blk: [0x0d0e0c, 0], grl: [0x23251f, 0], gun: [0x34372f, 0],
-  gls: [0x2b383b, 0], lens: [0xc9c4a6, 0], red: [0x6e1712, 0], cnv: [0x5f5b3f, 0], cnv2: [0x4c4a35, 0], wood: [0x6f5233, 0], bark: [0x4d3b28, 0], wht: [0xe4e2d6, 0],
+  trk: [0x35322c, 0, -3], rub: [0x1d1e1b, 0], st: [0x3a3c37, 0, -3], blk: [0x0d0e0c, 0], grl: [0x23251f, 0], gun: [0x34372f, 0, -1],
+  gls: [0x2b383b, 0, -2], lens: [0xc9c4a6, 0], red: [0x6e1712, 0], cnv: [0x5f5b3f, 0], cnv2: [0x4c4a35, 0], wood: [0x6f5233, 0], bark: [0x4d3b28, 0], wht: [0xe4e2d6, 0],
   net: [0x465030, 0], uni: [0x474f33, 0], uniS: [0x2b2d28, 0], skin: [0xb98c6c, 0], drum: [0xcfcfcf, 1], sand: [0x8c7b57, 0],
 };
 class MB {
@@ -28,7 +28,7 @@ class MB {
     for (let i = 0; i < n; i++) { if (L[i] < 1e-9) continue;
       for (let c = 0; c < 3; c++) { let x = 0, y = 0, z = 0; for (const f of at.get(keys[i * 3 + c])) { const d = (F[f * 3] * F[i * 3] + F[f * 3 + 1] * F[i * 3 + 1] + F[f * 3 + 2] * F[i * 3 + 2]) / (L[f] * L[i]); if (d > cos) { x += F[f * 3]; y += F[f * 3 + 1]; z += F[f * 3 + 2]; } }
         const l = Math.hypot(x, y, z) || 1, q = i * 9 + c * 3; N.push(x / l, y / l, z / l); this.P.push(t[q], t[q + 1], t[q + 2]); }
-      const m = o.mats ? o.mats[i] : mat, c = this.col[m] || (this.col[m] = new THREE.Color(VMAT[m][0])), k = (VMAT[m][1] ? this.camo : 0) + this.up; for (let q = 0; q < 3; q++) { this.C.push(c.r, c.g, c.b); this.K.push(k); } }
+      const m = o.mats ? o.mats[i] : mat, c = this.col[m] || (this.col[m] = new THREE.Color(VMAT[m][0])), k = (VMAT[m][1] ? this.camo : VMAT[m][2] || 0) + this.up; for (let q = 0; q < 3; q++) { this.C.push(c.r, c.g, c.b); this.K.push(k); } }
     return this;
   }
   /* rings of points joined into a closed body; every ring has the same number of points */
@@ -67,6 +67,15 @@ class MB {
     return this.skin(mat, R, { cr: 75 });
   }
   fine(f) { if (this.near) f(); return this; }
+  /* a painted marking from marks.js, close-up version only: middle, direction the text runs, direction that is up, width, height */
+  mark(name, c, r, u, w, h = w) {
+    if (!this.near) return this; const [x, y, W, H] = LV_MARKS[name], q = (a, b) => [0, 1, 2].map((i) => c[i] + r[i] * a * w / 2 + u[i] * b * h / 2), n = [r[1] * u[2] - r[2] * u[1], r[2] * u[0] - r[0] * u[2], r[0] * u[1] - r[1] * u[0]];
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { this.P.push(...q(a, b)); this.N.push(...n); this.C.push((x + (a + 1) / 2 * W) / 1024, (y + (1 - b) / 2 * H) / 1024, 0); this.K.push(-4 + this.up); }
+    return this;
+  }
+  /* the usual pair on a plate that leans back by angle a and faces forward: unit on the vehicle's right, number on its left */
+  codes(l, n, x, y, z, a, w, h) { const u = [-Math.sin(a), Math.cos(a), 0]; this.mark(l, [x, y, z], [0, 0, -1], u, w, h); return this.mark(n, [x, y, -z], [0, 0, -1], u, w * 0.78, h); }
+  codesBack(l, n, x, y, z, w, h) { this.mark(l, [x, y, -z], [0, 0, 1], [0, 1, 0], w, h); return this.mark(n, [x, y, z], [0, 0, 1], [0, 1, 0], w * 0.78, h); }
   geo(S) {
     if (!this.P.length) return null; const g = new THREE.BufferGeometry(), P = new Float32Array(this.P); for (let i = 0; i < P.length; i++) P[i] *= S;
     g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(this.N), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.C), 3)); g.setAttribute('aCamo', new THREE.BufferAttribute(new Float32Array(this.K), 1)); return g;

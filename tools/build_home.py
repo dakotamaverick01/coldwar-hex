@@ -21,7 +21,7 @@ def titles():         # mission id -> title, for the loading screen
     return out
 
 def build(neon, hexjs, warm):
-    rules = ''.join(read(f'tools/{f}.js') + '\n' for f in ('order_of_battle', 'commander', 'events', 'game_rules', 'save_battle', 'campaign_rules'))
+    rules = ''.join(read(f'tools/{f}.js') + '\n' for f in ('order_of_battle', 'commander', 'events', 'game_rules', 'save_battle', 'campaign_rules', 'story'))
     parts = neon + hexjs + rules + read('tools/save_page.js') + '\n' + read('tools/campaign_screens.js') + '\n' + menu_part() + '\nconst planHtml = ' + re.search(r'const planHtml = (.*)', read('tools/build_bridge_page_units.js')).group(1) + '\nconst WARM = ' + json.dumps(warm) + ';\nconst MAP_OF = ' + json.dumps(json.load(open('data/maps/index.json'))) + ';\n'
     html = f"""<!doctype html>
 <html lang="en">
