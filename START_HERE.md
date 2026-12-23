@@ -375,4 +375,5 @@ All missions were played start to end by the computer with automatic checks (veh
 - Water (`visual/water.js`): the sun's mirror spreads out with distance, else ponds went pure white.
 - Ponds: round shore with a muddy bank (`pondEdge()` in `build_bridge_page_world.js`); before, flat sheets with straight sides stood above the grass.
 - Known and left: a few alleys in Hof are narrower than a tank, so a hull corner can brush a wall.
-- Tools: project files test-tools/bughunt (hunt.cjs, monkey.cjs, frame.cjs, scan.cjs, fall.cjs).
+- Tested on the final version: missions 1 to 23 and one campaign battle to the end without errors, restless player on seven battles, save_battle.test on 12 missions, resume in the page (missions 7, 10, 23), campaign and naval simulations.
+- Tools: project files test-tools/bughunt (hunt.cjs, occ.cjs, monkey.cjs, frame.cjs, scan.cjs, fall.cjs).
