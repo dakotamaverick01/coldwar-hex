@@ -81,6 +81,8 @@ function makeRules(HX, TERR, opts = {}) {
              good: 'Carries two platoons.', weak: 'Slow and large. If it sinks, both platoons are lost.' },
     HOV:   { side: 'SU', cls: 'ship',  label: 'Hovercraft', n: 3, short: 'HOVER', body: 'hovercraft_su', ship: true, fast: true, arm: 0.5, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 10, ammo: 0, value: 6,
              good: 'Passes over steel obstacles.', weak: 'Thin skin. If it sinks, its platoon is lost.' },
+    FERRY: { side: 'SU', cls: 'ship',  label: 'Car ferry', n: 5, short: 'FERRY', body: 'ferry', ship: true, ferry: true, fast: false, arm: 0.5, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 10, ammo: 0, value: 8,
+             good: 'Carries a company of tanks.', weak: 'No armor. It needs the quay in the harbor.' },
     BRDM:  { side: 'SU', cls: 'scout', label: 'BRDM-2 scouts', n: 3, short: 'BRDM', body: 'brdm', fast: true, arm: 0, at: 1, sa: 2, range: 6, acc: 0.65, fall: 0.5, sight: 14, ammo: 6, value: 6, swim: true,
              good: 'Fast. Swims rivers.', weak: 'No real armor.' },
     ATGM:  { side: 'SU', cls: 'at',    label: '9P148 missile carriers', n: 3, short: 'ATGM', body: 'brdmat', fast: true, arm: 0, at: 5, sa: 1, range: 16, min: 2, acc: 0.66, fall: 0.0, sight: 10, ammo: 4, value: 9, still: true, swim: true, missile: true,
@@ -784,7 +786,7 @@ function makeRules(HX, TERR, opts = {}) {
   const CO = makeCommander({ G, T, K, HX, dist, alive, known, goalDist, covered, rnd: () => rnd() });
   function command(side) { return side === 'SU' && !G.noPlan ? CO.think() : []; }     // the page calls this before the Soviet platoons move
   function aiTurnHeadless(side) {
-    if (side === 'SU') LAND.sail(); command(side); for (const fb of fallBacks(side)) applyFallBack(fb);
+    if (side === 'SU') LAND.sail(); else if (G.landing && !G.noBlow && LAND.blowPlan()) LAND.blow(); command(side); for (const fb of fallBacks(side)) applyFallBack(fb);
     remember(side); { const st = strikePlan(side); if (st) { strike(side, st); remember(side); } }
     for (const u of aiUnits(side)) {
       if (!u.alive || u.offboard || G.over) continue;
@@ -870,7 +872,7 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
   };
   const near = (t, r0, c0) => -Math.hypot(t.r - r0, t.c - c0);
   const j = () => rand() * 0.3;
-  const B = M.focus ? { r: M.focus[0], c: M.focus[1] } : mid, ownBank = (t) => (M.map ? t.bank === 'US' && t.r >= (M.north ?? -99) && t.r <= bottom - 5 : t.r >= 2 && t.r <= 16);
+  const B = M.focus ? { r: M.focus[0], c: M.focus[1] } : mid, ownBank = (t) => (M.map ? t.bank === 'US' && t.r >= (M.north ?? -99) && t.c >= (M.west ?? -99) && t.r <= bottom - 5 : t.r >= 2 && t.r <= 16);
   let su = M.su.slice();
   if (diff === 'easy') su = su.slice(0, su.length - (M.easyDrop || 0));
   if (diff === 'hard') su = su.concat(M.hardAdd || []);
@@ -900,6 +902,7 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
     }
     if (M.landing) R.LAND.setup(M, diff);
     for (const [type, wave] of su) {
+      if (M.landing && M.landing.ashore && wave <= 1 && !R.TYPES[type].air) { const A = M.landing.ashore, t = pick((t) => t.c <= A[1] + 3, (t) => near(t, A[0], A[1]) + (R.covered(t) ? 0.8 : 0) + j() * 3); R.addUnit(type, 'SU', t.r, t.c); continue; }
       if (M.landing) { seaStart(type, wave); continue; }
       const t = edgeNext(); used.add(t.r + ',' + t.c);
       R.addUnit(type, 'SU', t.r, t.c, wave > 1 ? { offboard: true, arrive: wave, call: R.TYPES[type].short } : { call: R.TYPES[type].short });
@@ -910,9 +913,10 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
       const t = pick(own, (t) => near(t, bottom - (cls === 'arty' || cls === 'heli' ? 1 : cls === 'hq' || cls === 'aa' ? 3 : 6), B.c - 2) + (R.covered(t) ? 0.5 : 0) + j() * 6);
       R.addUnit(type, 'US', t.r, t.c, { call });
     }
-    let gi = 0;
+    let gi = 0; if (M.landing) R.LAND.setup(M, diff);
     // the detachment: infantry in the village and on the bridge, tanks and missiles watching the southern approach
     for (const [type, wave] of su) {
+      if (wave > 1 && M.landing) { seaStart(type, wave); continue; }
       if (wave > 1) { const e = edgeNext(); R.addUnit(type, 'SU', e.r, e.c, { offboard: true, arrive: wave, call: R.TYPES[type].short }); continue; }
       const cls = R.TYPES[type].cls, own = M.map ? (t) => t.r >= B.r - 5 && t.r <= B.r + 3 && Math.abs(t.c - B.c) <= 7 && !t.fence : (t) => t.r >= 0 && t.r <= 7 && Math.abs(t.c - B.c) <= 7;
       const go = M.map && cls === 'inf' && G.objectives[gi++ % G.objectives.length];      // on the new maps every objective gets its own infantry
@@ -1048,6 +1052,26 @@ MISSIONS.push({ id: 20, map: 'faxe', type: 'hold', turns: 12, nation: 'DK', titl
       { turn: 6, beach: 'main', ship: 'LST', load: ['T72', 'T72'] }, { turn: 6, beach: 'side', ship: 'HOV', load: ['BTR', 'BTR'] },
       { turn: 8, beach: 'main', ship: 'LST', load: ['T72', 'BMP'] }, { turn: 8, beach: 'side', ship: 'LST', load: ['BMP', 'BMP'], skip: 'easy' }, { turn: 8, beach: 'main', ship: 'LST', load: ['T72', 'T72'], only: 'hard' },
     ] }, us: [], su: [] });
+MISSIONS.push({ id: 21, map: 'faxe', type: 'hold', turns: 12, nation: 'DK', title: 'The harbor at Faxe', short: 'Hold', where: 'Faxe Ladeplads',
+  brief: 'The Soviets hold the west beach and want the harbor. If they take it, ferries bring a company of tanks every two turns. Hold the harbor, the station and the town for 12 turns.',
+  history: 'Faxe Ladeplads was built as a port for the limestone from the quarry at Faxe.',
+  roles: { US: 'defend', SU: 'attack' }, usBank: false, owner: 'US', focus: [-1, 4], base: -4, north: -4, west: 0,
+  objectives: [{ name: 'Harbor', hexes: [[-2, 6], [-1, 5], [-3, 5]], pts: 150 }, { name: 'Station', hexes: [[2, 5], [3, 4], [2, 4]], pts: 100 }, { name: 'Town', hexes: [[0, 1], [0, 2], [-1, 1]], pts: 75 }],
+  landing: {
+    ashore: [-3, -6], ferry: { obj: 'Harbor', dock: [-3, 7], land: [-3, 6], load: ['T72', 'T72', 'T72'], cost: 75 },
+    beaches: [{ name: 'West beach', at: [-6, -5], land: [-5, -5] }, { name: 'Town beach', at: [-5, -1], land: [-4, -1] }],
+    waves: [{ turn: 2, beach: 'West beach', ship: 'LST', load: ['T55N', 'T55N'] }, { turn: 4, beach: 'Town beach', ship: 'LST', load: ['T72', 'BMP'] }, { turn: 6, beach: 'Town beach', ship: 'HOV', load: ['BTR', 'BTR'] }, { turn: 7, beach: 'West beach', ship: 'LST', load: ['BMP', 'BMP'], skip: 'easy' }, { turn: 8, beach: 'Town beach', ship: 'LST', load: ['T72', 'T72'], only: 'hard' }],
+  }, us: [], su: [] });
+MISSIONS.push({ id: 22, map: 'faxe', type: 'capture', turns: 14, nation: 'DK', title: 'The counterattack at Faxe', short: 'Capture', where: 'Faxe Ladeplads',
+  brief: 'The Soviets hold the harbor and the town, and a ferry brings tanks every four turns. Your brigade attacks from the south. Take the harbor, the town and the beach houses within 14 turns.',
+  history: 'In 1985 the two Zealand brigades were kept ready to push a landing back into the sea.',
+  roles: { US: 'attack', SU: 'defend' }, owner: 'SU', focus: [0, 1], start: 9,
+  objectives: [{ name: 'Harbor', hexes: [[-2, 6], [-1, 5], [-3, 5]], pts: 150 }, { name: 'Town', hexes: [[0, 1], [0, 2], [-1, 1]], pts: 75 }, { name: 'Beach houses', hexes: [[-2, -4], [-2, -5], [-1, -4]], pts: 100 }],
+  landing: {
+    ferry: { obj: 'Harbor', dock: [-3, 7], land: [-3, 6], load: ['T72', 'T72', 'T72'], cost: 75, first: 3, every: 4 },
+    beaches: [{ name: 'West beach', at: [-6, -5], land: [-5, -5] }, { name: 'Town beach', at: [-5, -1], land: [-4, -1] }], wrecks: [-8, 2],
+    waves: [{ turn: 5, beach: 'main', ship: 'LST', load: ['T55N', 'BTR'] }, { turn: 7, beach: 'side', ship: 'HOV', load: ['BTR', 'BTR'], skip: 'easy' }, { turn: 9, beach: 'main', ship: 'LST', load: ['T72', 'T72'], only: 'hard' }],
+  }, us: [], su: [] });
 /* Rosters for the pick-your-force stage: us = the suggested force, intel = the scouts' report, suStrikes = Soviet planes.
    Kept in one place for all six missions so the balance run only touches this table. */
 const L = (o) => Object.entries(o).flatMap(([k, n]) => { const [t, w] = k.split('@'); return Array.from({ length: n }, () => (w === undefined ? [t] : [t, +w])); });
@@ -1105,6 +1129,28 @@ const ROSTERS = {
   20: { intel: 'Landing ships with T-55s, hovercraft, and infantry in BTRs that swim ashore. T-72s are on the later ships. A sign over each beach shows where and when.',
     us: L({ M577: 1, CENT: 3, M41: 1, TOW: 2, INF: 5, M106: 2, M35: 1, BOAT: 1 }), suStrikes: [],
     su: L({ 'BTR@1': 3, 'MI24@3': 1, 'MI24@6': 1 }), easyDrop: 1, hardAdd: L({ 'BTR@1': 2 }) },
+  21: { intel: 'Naval infantry with T-55s in the houses to the west. T-72s are on the ships behind them. A ferry full of tanks is waiting for the harbor.',
+    us: L({ M577: 1, CENT: 4, M41: 1, TOW: 2, INF: 7, M106: 2, M35: 1, BOAT: 1 }), suStrikes: [],
+    su: L({ 'T55N@1': 2, 'BTR@1': 5, 'BRDM@1': 1, 'BMPK@1': 1, 'S2S1@1': 1, 'MI24@3': 1, 'ZSU@1': 1, 'MI24@6': 1 }), easyDrop: 2, hardAdd: L({ 'BTR@1': 2, 'T55N@1': 1 }) },
+  22: { intel: 'Naval infantry in the houses, T-55s and T-72s behind them. A ferry with more tanks is on its way to the harbor.',
+    us: L({ M577: 1, CENT: 7, M41: 2, TOW: 1, INF: 6, M106: 2, M35: 2, BOAT: 1 }), suStrikes: [],
+    su: L({ 'BTR@0': 6, 'T55N@0': 3, 'T72@0': 2, 'BMPK@0': 1, 'S2S1@0': 1, 'ZSU@0': 1, 'BRDM@0': 1, 'ATGM@0': 1, 'MI24@4': 1, 'BMP@0': 1 }), easyDrop: 2, hardAdd: L({ 'BTR@0': 2, 'T72@0': 1 }) },
 };
 for (const M of MISSIONS) Object.assign(M, ROSTERS[M.id], MISSION_EVENTS[M.id]);      // events and side objectives: tools/events.js
 const MISSION_1 = MISSIONS[0];
+/* The sea battle in the hours before "The beach at Faxe" (23 Dec). Its rules are not in this file but in tools/naval_rules.js: 1 hex = 2 km, 1 turn = 10 minutes.
+   boats: [row, column, name, number]. hunt: the coast each half of their missile boats searches. */
+MISSIONS.push({ id: 23, map: 'faxebay', type: 'naval', turns: 12, nation: 'DK', title: 'The battle in Faxe Bay', short: 'Sea battle', where: 'Faxe Bay',
+  brief: 'A Soviet landing fleet is on its way to Faxe. You command six Danish missile boats, hidden under the cliffs of Stevns and Møn. Sink three of the nine landing ships and the landing fails.',
+  intel: 'Nine landing ships, with frigates and missile boats around them.', objectives: [], us: [], su: [],
+  naval: {
+    beach: [12, -5],
+    boats: [[-2, 7, 'Hammer', 'P542'], [0, 5, 'Suenson', 'P548'], [3, 5, 'Willemoes', 'P549'], [2, -8, 'Bille', 'P540'], [4, -7, 'Bredal', 'P541'], [6, -6, 'Sehested', 'P547']],
+    ships: [[-12, -3], [-12, 0], [-12, 3], [-13, -2], [-13, 1], [-13, 4], [-14, -3], [-14, 0], [-14, 3]],
+    fleet: {
+      easy: { skill: 1.05, frigates: [[-12, 1]], osas: [[-10, -3], [-10, 3]] },
+      normal: { skill: 1.2, frigates: [[-12, -1], [-13, 2]], osas: [[-10, -4], [-10, 4], [-11, -1], [-11, 2]] },
+      hard: { skill: 1.3, frigates: [[-12, -1], [-12, 2], [-13, 0]], osas: [[-10, -4], [-10, 4], [-11, -1], [-11, 2], [-10, 0]] },
+    },
+    hunt: [[[-4, -9], [0, -9], [2, -7], [4, -6], [7, -5]], [[-5, 8], [-2, 6], [0, 4], [3, 4], [6, 4]]],
+  } });

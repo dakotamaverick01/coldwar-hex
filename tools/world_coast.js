@@ -1,8 +1,10 @@
 /* ============================================================
    THE COAST: sea, surf, harbor and beach of a map with a "sea" (data/maps/faxe.json, made by tools/mapmaker/make_coast_map.py).
+   "bay" in the json = the map of the sea battle (data/maps/faxebay.json): only cliffs and open water, none of the harbor of Faxe.
    Pieces and ships: neon/coast.js. Maps without a sea skip all of this. shipMesh and wakeMesh also serve tools/ship_show.js.
    ============================================================ */
 const SEA_FRAG = WATER_FRAG.slice(0, WATER_FRAG.indexOf('  void main(){')) + `
+  uniform float uCover;
   void main(){
     vec2 p = vWPos.xz; float t = uTime, fw = length(fwidth(p)), dist = distance(cameraPosition, vWPos); vec2 u = uvM(p);
     float inB = step(0.0, u.x) * step(u.x, 1.0) * step(0.0, u.y) * step(u.y, 1.0), land = inB > 0.5 ? texture2D(uLand, u).r : -1.4, dep = clamp(vWPos.y - land, 0.0, 3.0);
@@ -17,7 +19,7 @@ const SEA_FRAG = WATER_FRAG.slice(0, WATER_FRAG.indexOf('  void main(){')) + `
     vec3 light = uSunCol * (0.30 + 0.45 * max(uSunDir.y, 0.0)) + uWAmb; float m = lt_noise(p * 0.035 + 4.0);
     vec3 body = mix(vec3(0.115, 0.118, 0.074), mix(vec3(0.034, 0.060, 0.056), vec3(0.018, 0.036, 0.042), smoothstep(0.4, 1.3, dep)), smoothstep(0.03, 0.42, dep)) * (0.85 + 0.3 * m) * light;
     vec3 c = body * (1.0 - fres) + mir * fres;
-    float sp = max(dot(r, uSunDir), 0.0); c += uSunCol * (pow(sp, 300.0) * 2.0 + pow(sp, 30.0) * 0.05);
+    float sp = max(dot(r, uSunDir), 0.0); c += uSunCol * (pow(sp, 300.0) * 2.0 + pow(sp, 30.0) * 0.05) * (1.0 - 0.92 * smoothstep(0.15, 0.40, uCover));      // no glitter under a closed sky
     // surf: lines of foam that run in over the shallows, and a ragged edge on the sand
     float n = lt_noise(p * 0.55 + t * 0.05), n2 = lt_noise(p * 2.6 + vec2(t * 0.2, -t * 0.15)), n3 = lt_noise(p * 7.0 + t * 0.3);
     float ph = fract(dep * 6.0 + t * 0.10 + n * 0.55), line = smoothstep(0.72, 0.95, ph) * (1.0 - smoothstep(0.95, 1.0, ph)) * smoothstep(0.22, 0.05, dep) * smoothstep(0.30, 0.6, n);
@@ -30,7 +32,7 @@ const SEA_FRAG = WATER_FRAG.slice(0, WATER_FRAG.indexOf('  void main(){')) + `
 let coastGeo = null, coastMat = null;
 const shoreZ = (x) => { let z = -70; while (z < 20 && height(x, z) < 0.03) z += 0.25; return z; };
 if (SEA) {
-  const g = new THREE.CircleGeometry(880, 96).rotateX(-Math.PI / 2), mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: Object.assign({}, U), vertexShader: 'varying vec2 vUv; varying vec3 vWPos; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vWPos = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: GLSL_FOG + SEA_FRAG });
+  const g = new THREE.CircleGeometry(880, 96).rotateX(-Math.PI / 2), mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: Object.assign({}, U), vertexShader: 'varying vec2 vUv; varying vec3 vWPos; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vWPos = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: GLSL_FOG + (MAPJ.bay ? SEA_FRAG.replace('dep < 1.2', 'dep < -1.0').replace('foam *= 1.0 - 0.85 * hb;', '') : SEA_FRAG) });      // the bay is mostly open water: no mirror image of the shore, which would cost a lot there
   const sea = new THREE.Mesh(g, mat); sea.position.y = SEAY; sea.renderOrder = 0.5; scene.add(sea);
   const CK = new Map(); coastGeo = (name) => { let q = CK.get(name); if (!q) { q = NEON_COAST.buildCoastGeo(THREE, name); if (q.index) q = q.toNonIndexed(); const c = q.attributes.color.array; for (let i = 0; i < c.length; i += 3) { const m = c[i] * 0.3 + c[i + 1] * 0.55 + c[i + 2] * 0.15; for (let k = 0; k < 3; k++) c[i + k] = (m + (c[i + k] - m) * 0.8) * 0.8; } CK.set(name, q); } return q; };
   const cmat = coastMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }));
@@ -44,14 +46,25 @@ if (SEA) {
   for (const l of MAPJ.coast) along(l, U12, (x, z, ux, uz) => { if (Math.abs(x) > 199 || z < -199 || z > 199 || sandAt(x, z) > 0.25) return; let nx = -uz, nz = ux; if (!seaAt(x + nx * 2.5, z + nz * 2.5)) { nx = -nx; nz = -nz; } if (!seaAt(x + nx * 2.5, z + nz * 2.5)) return; const inner = x > 58 && x < 100; S.put(coastGeo(inner ? 'quay_12' : 'breakwater_12'), x, inner ? 0.02 : 0, z, Math.atan2(nx, nz), 1.06); });
   for (const [k, ls] of MAPJ.harbor) for (const l of ls) along(l, U12, (x, z, ux, uz) => { if (Math.abs(x) > 199) return; S.put(coastGeo(k === 'pier' ? 'pier_12' : 'breakwater_12'), x, 0, z, Math.atan2(ux, uz) + (k === 'pier' ? 0 : Math.PI / 2), 1.06); });
   const put = (name, x, z, yaw, s = 1, y) => S.put(coastGeo(name), x, y === undefined ? Math.max(0, height(x, z)) : y, z, yaw, s);
-  {
+  if (!MAPJ.bay) {
     for (let x = -96; x < 34; x += 1.9) { if (hash2(Math.round(x * 9), 3) < 0.22) continue; const z = shoreZ(x) - 1.5 + (hash2(Math.round(x * 5), 8) - 0.5) * 0.7; put('beach_steel', x, z, (hash2(Math.round(x * 3), 5) - 0.5) * 0.5, 1.9, Math.max(-0.12, height(x, z))); }
     for (const x of [-72, -38, -12, 18]) { const z = shoreZ(x) + 5.6; put('beach_bunker', x, z, Math.PI, 1.9, height(x, z) - 0.02); }
     for (const x of [-88, 8, 27]) for (let k = 0; k < 4; k++) put('groyne_12', x, shoreZ(x) + 0.3 - k * 0.96, 0, 1, -0.05);
     const H = (n, x, z, yaw, s = 1.5) => put(n, x, z, yaw, s, Math.max(0.15, height(x, z)));
     for (const q of [['harbor_crane', 58.6, -17.5, 1.57], ['harbor_crane', 57.4, -13.6, 1.57], ['warehouse', 54.6, -16, 1.57], ['warehouse', 52.4, -21, 1.57], ['grain_silo', 50.4, -14.5, 0], ['grain_silo', 50.4, -11.6, 0], ['fish_hall', 66, 3.6, 0], ['warehouse', 49.5, -25.5, 1.57], ['warehouse', 58.4, -22.6, 1.57], ['lighthouse', 67.4, -34.5, 0], ['harbor_light', 62.4, -20.6, 0]]) H(...q);
+    for (const [n, x, z, yaw, r] of [['lime_shed', 57.4, -30.6, 0.5, 0], ['lime_heap', 58.4, -5.2, 0.3, 0.7], ['lime_heap', 60.2, -6.1, 1.7, 0.7], ['lime_heap', 61, -4.4, 2.6, 0.7], ['lime_loader', 62.2, -7.2, 2.52, 0], ['harbor_office', 53.4, -12.9, 1.57, 0.7], ['fuel_tank', 62.2, -30.9, 0, 0.5], ['fuel_tank', 63.3, -31.6, 0.8, 0.5], ['quay_clutter', 63.2, -21.8, 0.9, 0], ['quay_clutter', 56.4, -19.6, 1.6, 0], ['quay_clutter', 60, -12.9, 2.2, 0], ['quay_clutter', 60.4, -25.4, 0.2, 0]]) { H(n, x, z, yaw); if (r) STREET_SOLIDS.push({ x, z, r }); }      // the limestone harbor, set between the middles of the hexes
+    put('coaster', 63.9, -9.4, 0.95, 1.9, 0);
     for (const [n, x, z, y] of [['boat_fishing_a', 71, -6.5, 0.4], ['boat_fishing_b', 73.4, -5.2, 0.5], ['boat_fishing_a', 79, -3.5, 1.9], ['boat_row', 76, -3.4, 1.2], ['net_rack', 69.2, 1.6, 0.4], ['net_rack', 71, 2.2, 0.2]]) if (n === 'net_rack' || n === 'barge') H(n, x, z, y); else put(n, x, z, y, 1.5, 0); }
-  const M = S.mesh(cmat); M.name = 'coast';
+  const M = S.mesh(cmat); if (M) M.name = 'coast';
+}
+/* the ferry berth on the outer quay: FERRY_AT = foot of the ramp, out = the way to the water. Drawn by tools/ship_show.js, because it can be blown up */
+const FERRY_AT = { x: 68.6, z: -26.6, ox: 0.81, oz: 0.58 };
+function berthMeshes() {
+  const { x, z, ox, oz } = FERRY_AT, yaw = Math.atan2(ox, oz), at = (o, s) => [x + ox * o + oz * s, z + oz * o - ox * s], ok = [], bad = [];
+  for (const s of [-0.62, 0, 0.62]) for (const o of [0.1, 1.3]) { const [a, b] = at(o, s); ok.push(['pier_12', a, b, yaw + Math.PI / 2, 2, 0.02]); }
+  for (const s of [-1.3, 1.3]) { const [a, b] = at(1.9, s); ok.push(['harbor_light', a, b, 0, 1, 0.1]); }
+  for (const [o, s, y, w, n] of [[0.2, -0.7, -0.10, 0.4, 'pier_12'], [1.2, 0.5, -0.16, -0.5, 'pier_12'], [2.0, -0.9, -0.22, 1.1, 'pier_12'], [-0.2, 0.2, 0, 1.2, 'breakwater_12'], [-0.4, -1.4, 0.02, 0.2, 'breakwater_12'], [0.5, 1.2, -0.04, 2.1, 'breakwater_12'], [0.9, -0.2, -0.1, 0.9, 'breakwater_12']]) { const [a, b] = at(o, s); bad.push([n, a, b, yaw + w, n === 'pier_12' ? 1.5 : 1.25, y]); }
+  const A = coastMesh(ok), B = coastMesh(bad); A.name = 'berth'; B.name = 'berth broken'; B.visible = false; return { ok: A, bad: B };
 }
 /* one mesh for one or more pieces, standing at the origin: list of [name, x, z, yaw, size, y] */
 const coastMesh = (list) => { const T = pieceSink(); for (const [n, x, z, yaw, s, y] of list) T.put(coastGeo(n), x, y || 0, z, yaw, s); return T.mesh(coastMat); };

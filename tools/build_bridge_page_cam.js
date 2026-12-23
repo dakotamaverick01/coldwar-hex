@@ -4,8 +4,8 @@
    ============================================================ */
 const cam = { yaw: 1.75, pitchOff: 0, dist: 120, tx: 0, tz: 4, lift: 0 };      // lift: look this far above the ground (aircraft)
 let camAnim = null;
-const DMIN = 4, DMAX = 240;
-function autoPitch(dist) { const t = smooth(0, 1, (dist - DMIN) / (DMAX - DMIN)); return mix(0.1, cur.pitchMax, Math.pow(t, 0.7)); }
+const DMIN = 4, DMAX = MAPJ.bay ? 400 : 240;      // over open water you may stand further back
+function autoPitch(dist) { const t = smooth(0, 1, (dist - DMIN) / (240 - DMIN)); return mix(0.1, cur.pitchMax, Math.pow(t, 0.7)); }
 let groundY = standY(cam.tx, cam.tz), camPitchUsed = 0.5;
 function updateCamera(dt) {
   twoFingerStep();

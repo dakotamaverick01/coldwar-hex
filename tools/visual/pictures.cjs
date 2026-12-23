@@ -31,7 +31,7 @@ const [, , out, want = 'all', scale = '1', file] = process.argv, S = +scale, ALL
             for (const q of v.mem) { const l = q.hull.userData.lod; if (l && l.mkHi && v.near) { l.mkHi(); q.hull.geometry = l.hi.hull; if (q.turret) q.turret.geometry = l.hi.turret; } } }
           const cam = __c; cam.position.set(...e); cam.fov = F; cam.lookAt(...k); cam.rotateX(-(c.tilt || 0) * Math.PI / 180); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); };
         const d = Math.hypot(k[0] - e[0], k[2] - e[2]), near = Math.min(c.focus || d, 60), tx = e[0] + (k[0] - e[0]) / d * near, tz = e[2] + (k[2] - e[2]) / d * near;
-        L.flyTo({ tx, tz, dist: Math.max(8, near), yaw: Math.atan2(e[2] - k[2], e[0] - k[0]), pitchOff: 0 }, 0.01); await __step(24); if (c.wreck) { for (const q of set.splice(-c.wreck)) L.stage.makeWreck(q[0], true); await __step(c.burn || 8); } }, c);      // burn = frames of smoke: more, and it covers the sky
+        L.flyTo({ tx, tz, dist: Math.max(8, near), yaw: Math.atan2(e[2] - k[2], e[0] - k[0]), pitchOff: 0 }, 0.01); await __step(24); if (c.wreck) { for (const q of set.splice(-c.wreck)) L.stage.makeWreck(q[0], !c.loud); await __step(c.burn || 8); } }, c);      // burn = frames of smoke: more, and it covers the sky. loud: a ship that is going down, not one already gone
       await p.setViewportSize({ width: Math.round(c.w * S), height: Math.round(c.h * S) }); await p.evaluate(() => __step(2));
       await p.screenshot({ path: path.join(out, n + '.png'), timeout: 60000 }); console.log(n); await p.evaluate(() => { window.__cam = null; }); }
     await p.close(); }

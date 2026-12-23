@@ -30,7 +30,7 @@ function halfTurn(R) {
     else if (a.kind === 'fire' && a.t.alive) R.attack(u, a.t); else if (a.kind === 'smoke') R.fireSmoke(u, a); else if (a.kind === 'dig') R.digIn(u); else if (a.kind === 'rest') R.rest(u);
   }
 }
-for (const M of MISSIONS.filter((m) => which === 'all' || String(m.id) === which)) for (const [diff, stop] of [['normal', 3], ['hard', 7]]) {
+for (const M of MISSIONS.filter((m) => m.type !== 'naval').filter((m) => which === 'all' || String(m.id) === which)) for (const [diff, stop] of [['normal', 3], ['hard', 7]]) {
   seed = 4000 + M.id * 31 + stop; const A = rulesFor(M); setupMission(A, M, HX, diff, rand);
   while (!A.G.over && A.G.turn < stop) round(A);
   if (A.G.over) continue;

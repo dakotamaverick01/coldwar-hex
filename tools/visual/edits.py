@@ -107,9 +107,9 @@ rep("  downMat.uniforms.tSrc.value = rtScene.texture; fsPass(downMat, rtA);", ""
 rep("</style>\n</head>", "  #stats { display:none !important; }\n  .objTag { background:rgba(18,24,20,.62) !important; color:#f3ead0 !important; font-size:10px !important; padding:5px 8px 5px 7px !important; border-radius:3px !important; border-left:3px solid var(--oc,#6fb1ff); box-shadow:none !important; }\n</style>\n</head>")
 rep("t.el.textContent = `${t.o.name} · ${k === 'US' ? 'yours' : 'Soviet'}`;", "t.el.textContent = t.o.name; t.el.style.setProperty('--oc', k === 'US' ? '#6fb1ff' : '#ff6a55');")
 rep("x.fillStyle = 'rgba(15,20,24,0.88)'; x.beginPath(); x.roundRect(146, 22, 106, 68, 12); x.fill();", "x.shadowColor = '#000'; x.shadowBlur = 5; x.fillStyle = '#fff';")
-rep("x.textAlign = 'center'; x.textBaseline = 'middle';\n    x.fillText(u.ty.short, 199, 46);", "x.textAlign = 'left'; x.textBaseline = 'middle';\n    x.lineWidth = 7; x.lineJoin = 'round'; x.strokeStyle = 'rgba(12,18,22,.85)'; x.strokeText(u.ty.short, 134, 50); x.fillText(u.ty.short, 134, 50); x.shadowBlur = 0;")
+rep("x.textAlign = 'center'; x.textBaseline = 'middle';\n    x.fillText(u.ty.short, 199, 46);", "x.textAlign = 'left'; x.textBaseline = 'middle';\n    x.lineWidth = 7; x.lineJoin = 'round'; x.strokeStyle = 'rgba(12,18,22,.85)'; { const sn = u.ty.naval && u.side === 'US' ? u.call : u.ty.short, mw = u.ty.naval ? 118 : 999; x.strokeText(sn, 134, 50, mw); x.fillText(sn, 134, 50, mw); } x.shadowBlur = 0;")
 rep("x.fillText(st.trim(), 199, 74);", "x.textAlign = 'left'; x.fillText(st.trim(), 134, 78);")
-rep("const bw = Math.max(1.5, Math.min(5, cam.dist * 0.034));", "const bw = Math.max(0.9, Math.min(4.2, cam.dist * 0.029));")
+rep("const bw = Math.max(1.5, Math.min(5, cam.dist * 0.034));", "const bw = G && naval() ? Math.max(1.2, Math.min(7.5, cam.dist * 0.03)) : Math.max(0.9, Math.min(4.2, cam.dist * 0.029));")
 # ---------- 9. camouflage painted per pixel with crisp edges, dust on the lower hull ----------
 rep("${opt.tuft ? 'uniform float uTuftFar;' : ''}`)", "${opt.tuft ? 'uniform float uTuftFar;' : ''}\n        ${opt.unit ? 'attribute float aCamo; varying float vCamo; varying vec3 vOP;' : ''}`)")
 rep("${opt.ground ? 'vKind = aKind;' : ''}", "${opt.ground ? 'vKind = aKind;' : ''}\n        ${opt.unit ? 'vCamo = aCamo; vOP = position;' : ''}")
@@ -145,7 +145,7 @@ rep("const v = V(u); v.x = s.x; v.z = s.z; v.yaw = s.yaw;", "const v = V(u); tra
 
 # ---------- 12. time of day and weather ----------
 rep("  for (const u of G.units) makeVis(u);", "  missionLook(M.id); clearScars(); mendFences(); mendTown();\n  for (const u of G.units) makeVis(u);")
-rep("const m = 6 * 60 + (G.turn - 1) * 3", "const m = (MISSION_LOOK[G.mission ? G.mission.id : S.mId] || MISSION_LOOK[1]).t + (G.turn - 1) * 3")
+rep("const m = 6 * 60 + (G.turn - 1) * 3", "const m = (MISSION_LOOK[G.mission ? G.mission.id : S.mId] || MISSION_LOOK[1]).t + (G.turn - 1) * (naval() ? 10 : 3)")
 rep("  uGQ:       { value: 1 },", "  uGQ:       { value: 1 },\n  uGBake:    { value: null },\n  uGAO:      { value: null },\n  uShBox:    { value: new THREE.Vector3(0, 0, 80) },\n  uCover:    { value: 0 },\n  uDusk:     { value: 0 },\n  uRainy:    { value: 0 },")
 rep("float d = smoothstep(0.42, 0.62, f)", "float d = smoothstep(0.42 - uCover, 0.62 - uCover * 0.6, f)")
 rep("uniform vec3 uZenith; uniform vec3 uHorizon; varying vec3 vDir;", "uniform vec3 uZenith; uniform vec3 uHorizon; uniform float uCover, uRainy; varying vec3 vDir;")
