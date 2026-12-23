@@ -13701,7 +13701,7 @@ function createParticleLayer(THREE, capacity, extra, atlas, additive, look, came
       if (!p.alive) continue; const k = p.age / p.life; let a = p.alpha; if (p.fadeIn > 0 && k < p.fadeIn) a *= k / p.fadeIn; a *= Math.min(1, (1 - k) * 1.6);
       const sz = p.s0 + (p.s1 - p.s0) * Math.pow(k, 0.62); if (!additive) { const q = Math.min(1, Math.max(0, (sz / Math.max(0.1, Math.hypot(p.x - cx, p.y - cy, p.z - cz)) - 0.26) / 0.6)); a *= 1 - q * q * (3 - 2 * q); if (FOCUS.k > 0) {      // smoke between the camera and what it looks at thins out too
           const fx = FOCUS.x - cx, fy = FOCUS.y - cy, fz = FOCUS.z - cz, L2 = fx * fx + fy * fy + fz * fz || 1, qx = p.x - cx, qy = p.y - cy, qz = p.z - cz, t = Math.max(0, Math.min(1, (qx * fx + qy * fy + qz * fz) / L2)), off = Math.hypot(qx - fx * t, qy - fy * t, qz - fz * t);
-          a *= 1 - 0.82 * FOCUS.k * Math.min(1, Math.max(0, (1.04 - t) / 0.12)) * Math.min(1, Math.max(0, 1.8 - off / (sz * 0.55 + 1.6)));
+          a *= 1 - 0.965 * FOCUS.k * Math.min(1, Math.max(0, (1.04 - t) / 0.12)) * Math.min(1, Math.max(0, 2.1 - off / (sz * 0.55 + 1.6)));
         } if (a < 0.004) continue; }      // a puff right in front of the camera thins out, so the camera never sits inside a white wall
       let ax = p.ax, ay = p.ay, az = p.az, len = p.len;
       if (p.streak) { const v = Math.hypot(p.vx, p.vy, p.vz) || 1; ax = p.vx / v; ay = p.vy / v; az = p.vz / v; len = Math.max(sz * 1.2, v * p.streak); }
