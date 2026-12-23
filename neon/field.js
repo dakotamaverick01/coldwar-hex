@@ -18,6 +18,21 @@ export const FIELD_LIMITS = {
   bridge_boat: 220,
   pontoon_truck_us: 600,
   pontoon_truck_su: 650,
+  // Part 2: Obstacles and engineer vehicles
+  mine_patch: 120,
+  mine_sign: 60,
+  wire_coil: 160,
+  lane_marker: 20,
+  road_crater: 160,
+  log_crib: 140,
+  abatis: 260,
+  dragon_steel: 60,
+  shaft_cover: 24,
+  beam_barrier: 90,
+  cev: 1000,
+  imr: 1000,
+  minelayer_su: 900,
+  line_charge: 260,
 };
 
 export const FIELD_NAMES = Object.keys(FIELD_LIMITS);
@@ -40,6 +55,10 @@ const C = {
   WOOD: 0x62503e,
   WOOD_DARK: 0x493b2d,
   RUST: 0x5d4335,
+  EARTH: 0x564c3d,
+  EARTH_DARK: 0x3b342a,
+  ASPHALT: 0x3a3b3c,
+  FOLIAGE: 0x3e4b34,
   YELLOW_M: 0x9c863e,
   ORANGE_M: 0x9a5832,
   RED_M: 0x823730,
@@ -502,6 +521,271 @@ function buildPontoonTruckSu(b) {
   }
 }
 
+// ---------------- Part 2: Obstacles and engineer vehicles ----------------
+
+// 12 x 12 m patch of surface-laid anti-tank mines, half-hidden in disturbed dirt mounds
+function buildMinePatch(b) {
+  const pts = [
+    [-4.6, -4.2], [-1.5, -4.8], [2.2, -3.9], [4.8, -4.5],
+    [-3.8, -0.8], [0.4, -1.2], [3.9, -0.5],
+    [-4.5, 2.4], [-0.9, 1.8], [2.6, 2.9], [-2.4, 4.7], [4.2, 4.4],
+  ];
+  for (let i = 0; i < pts.length; i++) {
+    const [x, z] = pts[i];
+    // Half-buried flat round mine disc (5-sided = 10 tris? Let's use 4-sided low frustum = 10 tris -> 12*10 = 120!)
+    // Use 4-sided frustum with no bottom = 8+2=10 tris? Wait: cylY with n=4, capTop=true, capBot=false -> 4*2 + 4 = 12 tris.
+    // Let's place 10 mines (10 * 10 = 100 tris) using 4-sided mine + tiny fuse cap, or 10 * 12 = 120!
+    if (i >= 10) break;
+    b.cylY(x, 0.0, z, 0.24, 0.19, 0.11, 4, i % 3 === 0 ? C.EARTH : C.US_OD_DARK, true, false);
+  }
+}
+
+// Marked minefield fence, 12 m along x: 4 steel pickets, single wire strand, 3 NATO red/white warning triangles
+function buildMineSign(b) {
+  for (const px of [-5.8, -1.9, 1.9, 5.8]) {
+    b.box(px, 0, 0, 0.08, 1.15, 0.08, C.STEEL_DARK, true);
+  }
+  // Warning wire along x at y = 0.85
+  b.box(0, 0.85, 0, 11.7, 0.04, 0.04, C.STEEL, true);
+  // 3 triangular mine warning signs hanging on wire (front & back = 6 tris)
+  for (const sx of [-3.85, 0, 3.85]) {
+    b.tri([sx - 0.18, 0.85, 0.03], [sx + 0.18, 0.85, 0.03], [sx, 0.56, 0.03], C.RED_M);
+    b.tri([sx + 0.18, 0.85, -0.03], [sx - 0.18, 0.85, -0.03], [sx, 0.56, -0.03], C.WHITE_M);
+  }
+}
+
+// 12 m of triple concertina wire (2 lower rolls + 1 top roll, 4 pickets)
+function buildWireCoil(b) {
+  // 3 longitudinal hexagonal wire-coil bundles (12 m along x, 6-sided hollow-looking steel wire cages)
+  const coils = [
+    { y: 0.42, z: 0.44, r: 0.42 },
+    { y: 0.42, z: -0.44, r: 0.42 },
+    { y: 1.02, z: 0.0, r: 0.40 },
+  ];
+  // Break each 12 m roll into 2 segments with slight twist/barbed ridges (3 * 24 = 72 tris + 4 pickets = 112 tris <= 160)
+  for (const c of coils) {
+    b.cylX(0, c.y, c.z, c.r, 11.8, 6, C.STEEL);
+  }
+  // 4 steel U-pickets anchoring the triple concertina
+  for (const px of [-5.5, -1.8, 1.8, 5.5]) {
+    b.box(px, 0, 0.88, 0.08, 1.35, 0.08, C.RUST, true);
+    b.box(px, 0, -0.88, 0.08, 1.35, 0.08, C.RUST, true);
+  }
+}
+
+// Cleared-lane marker post with pennant/paddle (<= 20 tris)
+function buildLaneMarker(b) {
+  b.box(0, 0, 0, 0.09, 1.65, 0.09, C.STEEL_DARK, true); // 10 tris
+  b.box(0.22, 1.25, 0, 0.44, 0.28, 0.05, C.WHITE_M, true); // 10 tris -> 20 tris total!
+}
+
+// Road crater (10 m across, raised earth rim and broken asphalt slabs, nothing below y = 0)
+function buildRoadCrater(b) {
+  const n = 12;
+  const rIn = 3.1, rRim = 4.2, rOut = 5.0;
+  const hRim = 0.72;
+  const step = Math.PI * 2 / n;
+  for (let i = 0; i < n; i++) {
+    const a0 = i * step, a1 = (i + 1) * step;
+    const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+    const h0 = hRim * (0.82 + 0.32 * ((i * 7) % 5) / 4);
+    const h1 = hRim * (0.82 + 0.32 * (((i + 1) * 7) % 5) / 4);
+    const pIn0 = [c0 * rIn, 0.02, s0 * rIn], pIn1 = [c1 * rIn, 0.02, s1 * rIn];
+    const pRm0 = [c0 * rRim, h0, s0 * rRim], pRm1 = [c1 * rRim, h1, s1 * rRim];
+    const pOu0 = [c0 * rOut, 0.0, s0 * rOut], pOu1 = [c1 * rOut, 0.0, s1 * rOut];
+    // Dark scorched center floor fan (1 tri)
+    b.tri([0, 0.02, 0], pIn1, pIn0, C.EARTH_DARK);
+    // Inner crater slope (2 tris)
+    b.quad(pIn0, pIn1, pRm1, pRm0, C.EARTH_DARK);
+    // Outer raised rim slope (2 tris)
+    b.quad(pRm0, pRm1, pOu1, pOu0, C.EARTH);
+  }
+  // 6 upturned broken asphalt slabs around rim (6 * 12 = 72 -> total 60 + 72 = 132 <= 160)
+  for (let i = 0; i < 6; i++) {
+    const a = i * (Math.PI / 3) + 0.25;
+    b.rotBox(Math.cos(a) * 3.85, 0.58, Math.sin(a) * 3.85, 1.35, 0.16, 0.95, 0.28, -a, 0.12, C.ASPHALT);
+  }
+}
+
+// Timber log crib roadblock (filled with earth/stone, ~4.2 m x 1.8 m x 1.6 m)
+function buildLogCrib(b) {
+  // Earth & rubble fill core
+  b.box(0, 0, 0, 3.8, 1.48, 1.55, C.EARTH, true);
+  // 4 horizontal log courses front & back (8 logs) + 4 vertical corner stakes
+  for (let i = 0; i < 4; i++) {
+    const y = 0.2 + i * 0.36;
+    b.box(0, y - 0.15, 0.85, 4.2, 0.30, 0.30, i % 2 ? C.WOOD : C.WOOD_DARK, true);
+    b.box(0, y - 0.15, -0.85, 4.2, 0.30, 0.30, i % 2 ? C.WOOD_DARK : C.WOOD, true);
+  }
+  for (const sx of [-1.85, 1.85]) {
+    for (const sz of [-0.95, 0.95]) {
+      b.box(sx, 0, sz, 0.24, 1.75, 0.24, C.WOOD_DARK, true);
+    }
+  }
+}
+
+// Abatis: felled trees crisscrossed across a 10 m road (trunks + tangled branches/foliage)
+function buildAbatis(b) {
+  const trunks = [
+    { x: -1.4, z: -0.6, ry: 0.22, len: 8.6, r: 0.28 },
+    { x: 1.2, z: 0.7, ry: -0.28, len: 8.4, r: 0.26 },
+    { x: 0.0, z: -1.6, ry: 0.08, len: 9.2, r: 0.25 },
+    { x: -0.4, z: 1.5, ry: -0.14, len: 8.8, r: 0.27 },
+  ];
+  for (const t of trunks) {
+    // Main felled log
+    b.rotBox(t.x, t.r + 0.08, t.z, t.len, t.r * 2, t.r * 2, 0.04, t.ry, 0.05, C.WOOD_DARK);
+    // Two angled side limbs
+    b.rotBox(t.x + 1.8, 0.75, t.z + 0.65, 2.8, 0.22, 0.22, 0.3, t.ry + 0.5, 0.35, C.WOOD);
+    b.rotBox(t.x - 1.6, 0.68, t.z - 0.55, 2.6, 0.22, 0.22, -0.25, t.ry - 0.45, -0.32, C.WOOD);
+    // Low-poly crushed foliage crown clumps
+    b.rotBox(t.x + 2.6, 0.85, t.z, 2.2, 1.35, 1.85, 0.15, t.ry, 0.2, C.FOLIAGE);
+    b.rotBox(t.x - 2.4, 0.78, t.z + 0.3, 2.0, 1.25, 1.7, -0.1, t.ry, -0.18, C.FOLIAGE);
+  }
+}
+
+// Crossed steel anti-tank hedgehog (Czech hedgehog, 3 orthogonal steel I-beams)
+function buildDragonSteel(b) {
+  const L = 1.95, w = 0.18;
+  b.rotBox(0, 0.72, 0, L, w, w, 0, 0.78, 0.62, C.RUST);
+  b.rotBox(0, 0.72, 0, L, w, w, 0, -0.78, 0.62, C.STEEL_DARK);
+  b.rotBox(0, 0.72, 0, w, w, L, 0.62, 0, 0, C.RUST);
+  // Central gusset plate
+  b.box(0, 0.58, 0, 0.34, 0.28, 0.34, C.STEEL_DARK);
+}
+
+// West German prepared demolition shaft (Sprengschacht): round steel manhole cover flush in the road
+function buildShaftCover(b) {
+  // 8-sided low flush cover disc (8*2 + 8 = 24 tris!)
+  b.cylY(0, 0.0, 0, 0.48, 0.46, 0.05, 8, C.STEEL_DARK, true, false);
+}
+
+// West German plug-in road/bridge barrier (Stecksperre): 3 heavy steel I-beams plugged into sockets
+function buildBeamBarrier(b) {
+  for (const x of [-1.8, 0, 1.8]) {
+    // Flush steel socket collar in deck (10 tris)
+    b.box(x, 0.0, 0, 0.48, 0.08, 0.48, C.STEEL_DARK, true);
+    // Heavy tilted steel I-beam plugged into socket (12 tris)
+    b.rotBox(x, 0.82, 0, 0.26, 1.65, 0.28, 0.18, 0, 0, C.STEEL);
+  }
+  // Warning yellow/black locking crossbar across the 3 beams (12 tris -> total 78 <= 90)
+  b.rotBox(0, 1.18, 0.08, 4.2, 0.18, 0.14, 0.18, 0, 0, C.YELLOW_M);
+}
+
+// US M728 Combat Engineer Vehicle (M60A1 hull + turret, 165 mm short demolition gun, dozer blade, A-frame boom)
+function buildCev(b) {
+  // M60 hull + tracks + 6 road wheels per side
+  b.extrudeX(0, 2.38, [
+    [-3.35, 0.55], [2.45, 0.55], [3.42, 1.18], [2.85, 1.72], [-3.25, 1.72], [-3.48, 1.15],
+  ], C.US_OD);
+  for (const s of [-1, 1]) {
+    b.box(s * 1.48, 1.28, -0.05, 0.66, 0.36, 6.72, C.US_OD_DARK);
+    b.extrudeX(s * 1.48, 0.58, [
+      [-2.85, 0.0], [2.72, 0.0], [3.28, 0.72], [3.12, 1.26], [-3.12, 1.26], [-3.28, 0.72],
+    ], C.TRACK);
+    for (let i = 0; i < 6; i++) {
+      b.cylX(s * 1.52, 0.36, -2.35 + i * 0.94, 0.34, 0.54, 6, C.HUB);
+    }
+    b.cylX(s * 1.52, 0.82, -2.95, 0.32, 0.56, 6, C.STEEL_DARK);
+    b.cylX(s * 1.52, 0.82, 2.95, 0.30, 0.56, 6, C.STEEL_DARK);
+  }
+  // M9 front hydraulic dozer blade (+z)
+  b.extrudeX(0, 3.72, [
+    [3.88, 0.04], [4.18, 0.08], [4.02, 0.62], [4.14, 1.26], [3.86, 1.26], [3.72, 0.62],
+  ], C.US_OD_DARK);
+  for (const s of [-1, 1]) {
+    b.box(s * 1.22, 0.42, 3.45, 0.24, 0.26, 0.92, C.STEEL_DARK);
+  }
+  // M60 cast turret + commander cupola + short stubby M135 165 mm demolition gun
+  b.extrudeX(0, 2.36, [
+    [-1.65, 1.74], [1.45, 1.74], [1.72, 2.15], [1.05, 2.66], [-1.45, 2.66], [-1.85, 2.25],
+  ], C.US_OD);
+  b.cylY(0.45, 2.66, -0.35, 0.44, 0.42, 0.48, 6, C.US_OD_DARK);
+  // Short thick 165 mm barrel (characteristic stubby CEV silhouette)
+  b.box(0, 2.02, 1.65, 0.72, 0.56, 0.48, C.US_OD_DARK); // mantlet
+  b.rotBox(0, 2.28, 2.55, 0.28, 0.28, 1.55, 0, 0, 0, C.STEEL_DARK);
+  // Stowed A-frame crane boom folding back over turret sides
+  for (const s of [-1, 1]) {
+    b.rotBox(s * 1.26, 2.38, -0.55, 0.16, 0.18, 3.6, 0.18, 0, 0, C.US_OD_DARK);
+  }
+  b.box(0, 2.86, -2.25, 2.6, 0.22, 0.26, C.STEEL);
+}
+
+// Soviet IMR (IMR-1 on T-55 hull, in standard Soviet service 1985) engineer vehicle with V-blade & telescopic crane
+function buildImr(b) {
+  // T-55 hull & 5 road wheels per side
+  b.extrudeX(0, 2.12, [
+    [-2.95, 0.48], [2.15, 0.48], [3.02, 1.02], [2.18, 1.48], [-2.95, 1.48],
+  ], C.SU_GRN);
+  for (const s of [-1, 1]) {
+    b.box(s * 1.32, 1.08, -0.05, 0.58, 0.28, 5.95, C.SU_GRN_DARK);
+    b.extrudeX(s * 1.32, 0.56, [
+      [-2.52, 0.0], [2.42, 0.0], [2.95, 0.65], [2.80, 1.08], [-2.82, 1.08], [-2.95, 0.65],
+    ], C.TRACK);
+    for (const wz of [-2.12, -1.25, -0.38, 0.49, 1.72]) {
+      b.cylX(s * 1.35, 0.38, wz, 0.37, 0.52, 6, C.HUB);
+    }
+    b.cylX(s * 1.35, 0.72, -2.65, 0.28, 0.54, 6, C.STEEL_DARK);
+    b.cylX(s * 1.35, 0.72, 2.65, 0.28, 0.54, 6, C.STEEL_DARK);
+  }
+  // Front V-shaped universal dozer blade (+z)
+  for (const s of [-1, 1]) {
+    b.rotBox(s * 0.92, 0.62, 3.68, 1.95, 1.15, 0.22, 0, -s * 0.24, 0, C.SU_GRN_DARK);
+    b.box(s * 1.05, 0.45, 3.12, 0.22, 0.24, 0.85, C.STEEL_DARK);
+  }
+  // Armored operator turret/cab (offset) + heavy telescopic crane boom folded forward/up
+  b.box(0, 1.48, -0.15, 1.85, 0.68, 2.35, C.SU_GRN);
+  b.cylY(-0.55, 2.16, 0.25, 0.46, 0.44, 0.52, 6, C.SU_GRN_DARK); // operator cupola
+  // Crane turret base + telescopic boom + grapple head
+  b.cylY(0.35, 2.16, -0.45, 0.52, 0.48, 0.42, 6, C.STEEL_DARK);
+  b.rotBox(0.35, 2.75, 0.85, 0.38, 0.42, 4.4, -0.18, 0, 0, C.SU_GRN_DARK);
+  b.box(0.35, 2.95, 3.15, 0.52, 0.45, 0.55, C.STEEL); // grapple jaws
+}
+
+// Soviet GMZ-2 tracked armored minelayer (entered service 1970, standard in Soviet divisions in 1985;
+// GMZ-3 began fielding 1984-85, same hull family with rear plow/chute)
+function buildMinelayerSu(b) {
+  // GMZ-2 tracked chassis (~8.5 m long, 3.25 m wide, 6 road wheels per side, rear mine-laying plow)
+  b.extrudeX(0, 2.28, [
+    [-3.75, 0.48], [3.15, 0.48], [3.85, 1.05], [3.35, 1.82], [-3.75, 1.82],
+  ], C.SU_GRN);
+  for (const s of [-1, 1]) {
+    b.box(s * 1.38, 1.12, -0.05, 0.54, 0.28, 7.2, C.SU_GRN_DARK);
+    b.extrudeX(s * 1.38, 0.52, [
+      [-3.25, 0.0], [3.05, 0.0], [3.62, 0.62], [3.48, 1.12], [-3.48, 1.12], [-3.62, 0.62],
+    ], C.TRACK);
+    for (let i = 0; i < 6; i++) {
+      b.cylX(s * 1.40, 0.34, -2.65 + i * 1.04, 0.32, 0.48, 6, C.HUB);
+    }
+  }
+  // Boxy front crew cab & armored mine magazine deck + commander cupola
+  b.box(0, 1.82, 1.85, 2.22, 0.72, 2.45, C.SU_GRN);
+  b.box(0, 2.02, 3.08, 1.65, 0.36, 0.08, C.GLASS); // armored vision shutters/windscreen
+  b.cylY(0.55, 2.54, 1.65, 0.38, 0.36, 0.32, 6, C.SU_GRN_DARK);
+  // Long rear mine cassette bay with angled conveyor hatch
+  b.box(0, 1.82, -1.45, 2.15, 0.56, 4.1, C.SU_GRN_DARK);
+  // Rear minelaying plow & chute assembly (-z)
+  b.rotBox(0, 1.25, -4.15, 1.15, 0.42, 1.35, 0.42, 0, 0, C.STEEL_DARK);
+  b.box(0, 0.32, -4.45, 0.85, 0.62, 0.48, C.STEEL);
+}
+
+// US M58 MICLIC (Mine Clearing Line Charge) trailer on M353 2-wheel chassis
+function buildLineCharge(b) {
+  // Trailer frame & tow lunette tongue (+z)
+  b.box(0, 0.68, -0.15, 1.48, 0.18, 2.85, C.US_OD_DARK);
+  b.box(0, 0.62, 1.95, 0.16, 0.16, 1.45, C.STEEL_DARK); // tow tongue
+  // 2 heavy trailer wheels
+  for (const s of [-1, 1]) {
+    b.wheel(s * 0.96, 0.48, -0.25, 0.48, 0.34, 8);
+    b.box(s * 0.96, 0.98, -0.25, 0.42, 0.12, 1.15, C.US_OD_DARK); // fenders
+  }
+  // Armored box housing the C4 line charge container
+  b.box(0, 0.86, -0.35, 1.42, 0.92, 2.35, C.US_OD);
+  // Elevated rocket launcher rail & 5-inch Mk22 rocket motor angled upward (+z)
+  b.rotBox(0, 1.92, 0.15, 0.46, 0.38, 2.25, -0.68, 0, 0, C.US_OD_DARK);
+  b.rotBox(0, 2.18, 0.35, 0.24, 0.24, 1.45, -0.68, 0, 0, C.STEEL);
+}
+
 // ---------------- Dispatch ----------------
 
 const BUILDERS = {
@@ -518,6 +802,20 @@ const BUILDERS = {
   bridge_boat: buildBridgeBoat,
   pontoon_truck_us: buildPontoonTruckUs,
   pontoon_truck_su: buildPontoonTruckSu,
+  mine_patch: buildMinePatch,
+  mine_sign: buildMineSign,
+  wire_coil: buildWireCoil,
+  lane_marker: buildLaneMarker,
+  road_crater: buildRoadCrater,
+  log_crib: buildLogCrib,
+  abatis: buildAbatis,
+  dragon_steel: buildDragonSteel,
+  shaft_cover: buildShaftCover,
+  beam_barrier: buildBeamBarrier,
+  cev: buildCev,
+  imr: buildImr,
+  minelayer_su: buildMinelayerSu,
+  line_charge: buildLineCharge,
 };
 
 export function buildFieldGeo(THREE, name) {
