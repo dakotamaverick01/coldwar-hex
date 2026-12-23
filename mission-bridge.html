@@ -18734,7 +18734,7 @@ const nearFord = (x, z) => MAPJ.fords.some((f) => Math.hypot(f.x - x, f.z - z) <
 function costAt(k) {
   if (wayCost[k]) return wayCost[k];
   const x = ((k % WW) + 0.5) * WC - WX, z = (Math.floor(k / WW) + 0.5) * WC - WZ; let c;
-  if (onDeck(x, z)) { c = 0.6; for (const b of BRIDGES) { const [s, o] = alongBridge(b, x, z); if (s > -0.5 && s < b.len + 0.5 && Math.abs(o) < b.width / 2 + 0.6 && Math.abs(o) > Math.max(0.35, b.width / 2 - 0.9)) c = 8; } }
+  if (onDeck(x, z)) { c = 0.6; for (const b of BRIDGES) { const [s, o] = alongBridge(b, x, z); if (s > -0.5 && s < b.len + 0.5 && Math.abs(o) < b.width / 2 + 0.6 && Math.abs(o) > Math.max(0.35, b.width / 2 - 0.9)) c = deckAt(x, z) - height(x, z) > 0.7 ? 400 : 8; } }      // nobody drives over the side of a high bridge, not even around a wreck
   else if (wet(x, z)) c = nearFord(x, z) ? 1.6 : 60;
   else {
     const g = lotGap(x, z), rd = roadDistAt(x, z);
