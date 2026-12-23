@@ -269,7 +269,7 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 ## New vehicles (22 Dec)
 - tools/vehicles/ holds all 23 ground vehicles: kit.js (the shape builder, 0.45 map units per metre before platoon scale), nato.js, soviet.js, plus air.js (AH-1, Mi-24, A-10, Su-25) and soldier.js (all infantry and Dragon teams). tools/new_vehicles.js is gone; neon/vehicles*.js, neon/air.js and neon/infantry*.js are no longer in the page.
 - Each type has a far model, built at start, and a near one (c.mkHi) built later from a queue (VEH.tick) or the moment the camera gets close. That took about 1 s off loading in the software test.
-- Weight: far 800 to 2,100 triangles, near 8,000 to 13,600. Keep to that; John's phone is at its limit. Same views old and new measured equal.
+- Weight: far 800 to 2,100 triangles, near 8,000 to 13,600. Keep to that; the owner's phone is at its limit. Same views old and new measured equal.
 - On the autobahn bridge two tanks stand abreast 1.1 apart. Wider, and the tilt probe misses the deck and the tanks lean over.
 - References: 10 of the 23 vehicles checked against the Army's Desert Shield vehicle recognition book (1990) and FM 100-2-3; M60A3, Bradley and M113 corrected. Aircraft measured off the three-view drawings in FM 44-80. The other 13 vehicles and the soldiers' gear are from knowledge.
 - Soldiers: weapon placed first, arms and legs bent to fit (`joint`), so there are no gaps. Far about 350 triangles each, near about 900, swapped together with their carriers. aCamo 3 Soviet aircraft, 4 US helicopter, 5 A-10, 6 US woodland cloth.
