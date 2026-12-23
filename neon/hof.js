@@ -7,6 +7,7 @@ export const KINDS = [
   'michaelis', 'rathaus', 'marien', 'lorenz', 'hospital',
   'hbf', 'platform_roof', 'engine_shed', 'turntable',
   'spinnerei', 'gas_tower', 'boiler_house', 'brewery',
+  'cityrow', 'cornerhouse', 'flats60s', 'store70s',
 ];
 
 export const SIZES = {
@@ -23,6 +24,10 @@ export const SIZES = {
   gas_tower: [14, 14],
   boiler_house: [26, 16],
   brewery: [37, 21],
+  cityrow: [70, 13],
+  cornerhouse: [16, 16],
+  flats60s: [50, 11],
+  store70s: [45, 35],
 };
 
 // Reuse town.js material IDs (20..28 intact, 32..37 damage) + Hof-specific 40..41
@@ -1159,6 +1164,243 @@ function breweryExtras(K, o) {
   K.box(kilnOx, 23.6, 0, 0.16, 1.8, 0.16, M.TRIM, C.iron, C.tim);
 }
 
+// ---------------- Part 4: City Streets ----------------
+
+const ROW_WALLS = [0xc9c0ad, 0xc3b297, 0xbab4a4, 0xc5b29e, 0xb6b8ac, 0xc2b9a7, 0xbca993, 0xb4afa2];
+const ROW_ROOFS = [0x393e45, 0x42474e, 0x764232, 0x693b2e, 0x34383f];
+
+function cityrowPlan(o) {
+  const { L, B, r } = o;
+  // One house per 9 to 13 m; cap at 6 houses for 70 m so shell stays <= 84 <= 100 tris (14 tris/house <= 16)
+  const n = clamp(Math.round(L / 11.5), 2, Math.max(2, Math.floor(L / 9.2)));
+  const widths = [];
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const w = 0.86 + 0.28 * r(10 + i);
+    widths.push(w);
+    sum += w;
+  }
+  const houses = [];
+  let cx = -L / 2;
+  for (let i = 0; i < n; i++) {
+    const w = (widths[i] / sum) * L;
+    const ox = cx + w / 2;
+    cx += w;
+    const storeys = r(30 + i) < 0.52 ? 3 : 4;
+    const h = storeys === 3 ? 9.0 + r(50 + i) * 1.1 : 11.6 + r(50 + i) * 1.2;
+    const rise = 3.2 + r(70 + i) * 1.4;
+    const wallHex = ROW_WALLS[Math.floor(r(90 + i) * ROW_WALLS.length) % ROW_WALLS.length];
+    const roofIdx = Math.floor(r(110 + i) * ROW_ROOFS.length) % ROW_ROOFS.length;
+    const useTile = roofIdx === 2 || roofIdx === 3;
+    const b = B * (0.92 + 0.08 * r(130 + i));
+    houses.push({ ox, w, b, h, rise, wallHex, roofHex: ROW_ROOFS[roofIdx], useTile, i });
+  }
+  return houses;
+}
+
+// 14. City row (20 x 11 up to 70 x 13 m): closed row of 3- and 4-storey town houses,
+//     <= 16 tris per house in shell (14 tris/house, <= 100 for 70 m).
+function cityrowShell(K, o, dmg = 0) {
+  const C = colors(K, o);
+  const { r } = o;
+  const houses = cityrowPlan(o);
+  for (const h of houses) {
+    const isHit = dmg === 1 && (h.i === Math.floor(houses.length / 2) || r(150 + h.i) < 0.35);
+    const wCol = dmg === 2 || isHit ? C.soot : K.lin(h.wallHex);
+    const wMat = dmg === 2 || isHit ? M.DMG_PLASTER : M.PLASTER;
+    const rMat = isHit ? M.DMG_ROOF : (h.useTile ? M.TILE : M.SLATE);
+    const rCol = isHit ? C.soot : K.lin(h.roofHex);
+    const flags = F.WIN | F.SHOP | F.TRIM | C.eastFlag;
+    if (dmg === 2) {
+      burntShellBox(K, h.w, h.b, h.h, M.DMG_PLASTER, wCol, C.tim, flags, F.WIN, 0.4, h.ox, 0, r);
+    } else {
+      K.walls(h.w, h.b, -2, h.h, wMat, flags, F.WIN, wCol, C.tim, 0.4, h.ox, 0);
+      gableRoof(K, h.w, h.b, h.h, h.rise, 0.3, rMat, rCol, wMat, wCol, C.tim, 0, h.ox, 0);
+    }
+  }
+  if (dmg === 1) {
+    rubbleMound(K, 0, o.B * 0.28, 3.6, 1.8, 1.6, C.rubble, C.tim);
+  }
+}
+
+function cityrowExtras(K, o) {
+  const C = colors(K, o);
+  const houses = cityrowPlan(o);
+  for (const h of houses) {
+    const wCol = K.lin(h.wallHex);
+    const rCol = K.lin(h.roofHex);
+    const rMat = h.useTile ? M.TILE : M.SLATE;
+    // 2 dormers on the street (+z) roof slope
+    const dOff = h.w * 0.24;
+    for (const dx of [h.ox - dOff, h.ox + dOff]) {
+      K.box(dx, h.h + 0.4, h.b * 0.32, 1.4, 1.6, 1.4, M.PLASTER, wCol, C.tim);
+      gableRoof(K, 1.55, 1.55, h.h + 2.0, 0.85, 0.1, rMat, rCol, M.PLASTER, wCol, C.tim, 0, dx, h.b * 0.32);
+    }
+    // Chimney stack near ridge
+    K.box(h.ox + h.w * 0.18, h.h + h.rise * 0.55, -h.b * 0.12, 0.75, h.rise * 0.55 + 1.1, 0.75, M.BRICK, C.sandDark, C.tim);
+    // Ground-floor shop awning on +z
+    K.box(h.ox, 2.55, h.b / 2 + 0.22, h.w * 0.78, 0.22, 0.48, M.TRIM, C.tim, C.tim);
+  }
+}
+
+// 15. Corner house (16 x 16 m): 4-storey Wilhelminian/Gründerzeit corner building with a cut-off
+//     or turreted corner at (+x, +z). Shell <= 70, extras <= 350.
+function cornerhouseShell(K, o, dmg = 0) {
+  const C = colors(K, o);
+  const { L, B, r } = o;
+  const H = 12.6;
+  const rise = 4.2;
+  const wallHex = ROW_WALLS[Math.floor(r(1) * ROW_WALLS.length) % ROW_WALLS.length];
+  const wCol = dmg ? C.soot : K.lin(wallHex);
+  const wMat = dmg ? M.DMG_PLASTER : M.PLASTER;
+  const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
+  const turreted = r(2) < 0.6;
+  const mainL = L - 1.2, mainB = B - 1.2;
+
+  if (dmg === 2) {
+    burntShellBox(K, mainL, mainB, H, M.DMG_PLASTER, wCol, C.tim, F.WIN | F.SHOP | F.TRIM, F.WIN | F.SHOP | F.TRIM, 0.5, 0, 0, r);
+  } else {
+    K.walls(mainL, mainB, -2, H, wMat, F.WIN | F.SHOP | F.TRIM, F.WIN | F.SHOP | F.TRIM, wCol, C.tim, 0.5, 0, 0);
+    hipRoof(K, mainL, mainB, H, rise, 0.4, rMat, C.slate, C.tim, 0, 0, 0.32);
+  }
+
+  // Corner turret / oriel (Eckerker) at (+x, +z) corner, staying strictly within L x B
+  const tx = mainL / 2 - 1.35;
+  const tz = mainB / 2 - 1.35;
+  const tRad = 1.85;
+  const tTop = dmg === 2 ? H + 0.4 : (turreted ? H + 2.2 : H + 0.6);
+  polyPrism(K, tx, tz, turreted ? 3.2 : -2, tTop, tRad, tRad, 6, wMat, wCol, C.tim, F.WIN, 3.2, dmg === 2);
+  if (dmg < 2) {
+    polyCone(K, tx, tz, tTop, tTop + (turreted ? 5.2 : 2.6), tRad + 0.15, 6, rMat, C.slateDark, C.tim);
+  }
+  if (dmg === 1) {
+    rubbleMound(K, -L * 0.15, mainB * 0.35, 2.8, 1.8, 1.5, C.rubble, C.tim);
+  }
+}
+
+function cornerhouseExtras(K, o) {
+  const C = colors(K, o);
+  const { L, B, r } = o;
+  const H = 12.6;
+  const mainL = L - 1.2, mainB = B - 1.2;
+  const wallHex = ROW_WALLS[Math.floor(r(1) * ROW_WALLS.length) % ROW_WALLS.length];
+  const wCol = K.lin(wallHex);
+  // Roof dormers on both street faces (+z and +x)
+  for (const dx of [-mainL * 0.22, mainL * 0.08]) {
+    K.box(dx, H + 0.5, mainB * 0.34, 1.5, 1.7, 1.4, M.PLASTER, wCol, C.tim);
+    gableRoof(K, 1.65, 1.55, H + 2.2, 0.9, 0.1, M.SLATE, C.slate, M.PLASTER, wCol, C.tim, 0, dx, mainB * 0.34);
+  }
+  for (const dz of [-mainB * 0.22, mainB * 0.08]) {
+    K.box(mainL * 0.34, H + 0.5, dz, 1.4, 1.7, 1.5, M.PLASTER, wCol, C.tim);
+    gableRoof(K, 1.55, 1.65, H + 2.2, 0.9, 0.1, M.SLATE, C.slate, M.PLASTER, wCol, C.tim, 0, mainL * 0.34, dz);
+  }
+  // Chimneys + corner turret finial + cornice ledges
+  K.box(-mainL * 0.2, H + 2.8, -mainB * 0.2, 0.85, 2.8, 0.85, M.BRICK, C.sandDark, C.tim);
+  K.box(mainL / 2 - 1.35, H + (r(2) < 0.6 ? 7.4 : 3.2), mainB / 2 - 1.35, 0.14, 1.8, 0.14, M.TRIM, C.iron, C.tim);
+  K.box(0, 3.2, mainB / 2 + 0.1, mainL * 0.75, 0.32, 0.25, M.TRIM, C.sandDark, C.tim);
+}
+
+// 16. 1960s flats (50 x 11 m): plain 5-storey West German apartment slab with balconies, flat roof.
+//     Shell <= 40, extras <= 400, damage <= 260.
+function flats60sShell(K, o, dmg = 0) {
+  const C = colors(K, o);
+  const { L, B, r } = o;
+  const H = 14.5;
+  const slabB = B - 2.2; // leave room for +z balconies and -z entrance canopies within L x B
+  const oz = -0.25;
+  const wallHex = [0xc5c2b8, 0xbab9b0, 0xc9c1b2, 0xb5b7b0][Math.floor(r(1) * 4)];
+  const wCol = dmg ? C.soot : K.lin(wallHex);
+  const wMat = dmg ? M.DMG_PLASTER : M.PLASTER;
+
+  if (dmg === 2) {
+    burntShellBox(K, L, slabB, H, M.DMG_PLASTER, wCol, C.tim, F.WIN | F.STAIR, F.WIN, 0.5, 0, oz, r);
+  } else {
+    // Main 5-storey box (8 tris walls + 2 tris flat roof = 10 tris)
+    K.walls(L, slabB, -2, H, wMat, F.WIN | F.STAIR | F.DOOR, F.WIN, wCol, C.tim, 0.5, 0, oz);
+    K.quad([-L / 2, H, oz + slabB / 2], [L / 2, H, oz + slabB / 2], [L / 2, H, oz - slabB / 2], [-L / 2, H, oz - slabB / 2],
+      [0, 0], [L, 0], [L, slabB], [0, slabB], dmg === 1 ? C.soot : C.slateDark, [dmg === 1 ? M.DMG_ROOF : M.SHEET, L, 0, 0], C.tim);
+    // Two rooftop lift/stair bulkheads (2 * 10 = 20 tris -> total 30 <= 40!)
+    K.box(-L * 0.24, H, oz, 4.2, 2.2, 3.6, wMat, wCol, C.tim);
+    K.box(L * 0.24, H, oz, 4.2, 2.2, 3.6, wMat, wCol, C.tim);
+  }
+  if (dmg === 1) {
+    rubbleMound(K, L * 0.12, oz + slabB / 2 + 0.1, 3.5, 1.2, 1.6, C.rubble, C.tim);
+  }
+}
+
+function flats60sExtras(K, o) {
+  const C = colors(K, o);
+  const { L, B } = o;
+  const slabB = B - 2.2;
+  const oz = -0.25;
+  const frontZ = oz + slabB / 2;
+  const balCol = K.lin(0xaeaba2);
+  // 4 upper floors of projecting concrete balconies (4 bays x 4 floors = 16 balcony boxes = 160 tris)
+  const nBays = 4;
+  for (let i = 0; i < nBays; i++) {
+    const bx = -L * 0.36 + (i / (nBays - 1)) * L * 0.72;
+    for (let fl = 1; fl <= 4; fl++) {
+      const y = 0.5 + fl * 2.8;
+      K.box(bx, y, frontZ + 0.6, 5.2, 1.05, 1.2, M.PLASTER, balCol, C.tim);
+    }
+  }
+  // 2 entrance canopies on -z side + rooftop parapet coping
+  for (const ex of [-L * 0.24, L * 0.24]) {
+    K.box(ex, 2.45, oz - slabB / 2 - 0.35, 3.2, 0.25, 0.75, M.TRIM, C.sandDark, C.tim);
+  }
+  K.box(0, 14.5, frontZ - 0.15, L, 0.45, 0.3, M.TRIM, C.sandDark, C.tim);
+  K.box(0, 14.5, oz - slabB / 2 + 0.15, L, 0.45, 0.3, M.TRIM, C.sandDark, C.tim);
+}
+
+// 17. 1970s department store (45 x 35 m): concrete Kaufhaus of the 1970s, glazed ground floor,
+//     overhanging windowless precast concrete upper storeys, flat roof. Shell <= 50, extras <= 300.
+function store70sShell(K, o, dmg = 0) {
+  const C = colors(K, o);
+  const { L, B, r } = o;
+  const gfH = 4.2;
+  const topH = 13.8;
+  const concCol = dmg ? C.soot : K.lin(0xb2afa6);
+  const darkCol = dmg ? C.soot : K.lin(0x7c7a74);
+
+  if (dmg === 2) {
+    burntShellBox(K, L - 1.6, B - 1.6, topH, M.DMG_PLASTER, concCol, C.tim, F.SHOP, F.SHOP, 0.2, 0, 0, r);
+  } else {
+    // Slightly recessed glazed ground floor with shop windows (8 tris)
+    K.walls(L - 2.6, B - 2.6, -2, gfH, dmg ? M.DMG_PLASTER : M.PLASTER, F.SHOP, F.SHOP, darkCol, C.tim, 0.2, 0, 0);
+    // Overhanging windowless concrete upper block (8 tris walls + 2 tris flat roof = 10 tris)
+    K.walls(L, B, gfH, topH, dmg ? M.SOOT_WALL : M.STONE_CIVIC, 0, 0, concCol, C.tim, gfH, 0, 0);
+    K.quad([-L / 2, topH, B / 2], [L / 2, topH, B / 2], [L / 2, topH, -B / 2], [-L / 2, topH, -B / 2],
+      [0, 0], [L, 0], [L, B], [0, B], dmg === 1 ? C.soot : C.slateDark, [dmg === 1 ? M.DMG_ROOF : M.SHEET, L, 0, 0], C.tim);
+    // Rooftop HVAC / escalator mechanical penthouse (10 tris)
+    K.box(-L * 0.12, topH, -B * 0.1, 14.0, 3.2, 10.0, M.SHEET, C.slate, C.tim);
+  }
+  if (dmg === 1) {
+    rubbleMound(K, L * 0.18, B / 2 - 2.2, 4.2, 2.0, 2.0, C.rubble, C.tim);
+  }
+}
+
+function store70sExtras(K, o) {
+  const C = colors(K, o);
+  const { L, B } = o;
+  const gfH = 4.2, topH = 13.8;
+  const finCol = K.lin(0x9a978e);
+  // Precast vertical concrete facade fins along +z and -z (8 per side = 160 tris)
+  for (let i = 0; i < 8; i++) {
+    const fx = -L * 0.42 + (i / 7) * L * 0.84;
+    for (const s of [-1, 1]) {
+      K.box(fx, gfH, s * (B / 2 - 0.15), 0.75, topH - gfH, 0.55, M.TRIM, finCol, C.tim);
+    }
+  }
+  // Ground-floor arcade columns at corners + rooftop HVAC units
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      K.box(sx * (L / 2 - 0.6), -0.5, sz * (B / 2 - 0.6), 0.7, gfH + 0.5, 0.7, M.TRIM, C.sandDark, C.tim);
+    }
+  }
+  K.box(L * 0.2, topH, B * 0.15, 5.5, 1.8, 3.8, M.SHEET, C.iron, C.tim);
+  K.box(L * 0.2, topH, -B * 0.18, 4.0, 1.5, 3.2, M.SHEET, C.iron, C.tim);
+}
+
 // ---------------- Dispatch ----------------
 
 export function buildShell(K, o) {
@@ -1176,6 +1418,10 @@ export function buildShell(K, o) {
     case 'gas_tower': return gasTowerShell(K, o, 0);
     case 'boiler_house': return boilerHouseShell(K, o, 0);
     case 'brewery': return breweryShell(K, o, 0);
+    case 'cityrow': return cityrowShell(K, o, 0);
+    case 'cornerhouse': return cornerhouseShell(K, o, 0);
+    case 'flats60s': return flats60sShell(K, o, 0);
+    case 'store70s': return store70sShell(K, o, 0);
   }
 }
 
@@ -1194,6 +1440,10 @@ export function buildExtras(K, o) {
     case 'gas_tower': return gasTowerExtras(K, o);
     case 'boiler_house': return boilerHouseExtras(K, o);
     case 'brewery': return breweryExtras(K, o);
+    case 'cityrow': return cityrowExtras(K, o);
+    case 'cornerhouse': return cornerhouseExtras(K, o);
+    case 'flats60s': return flats60sExtras(K, o);
+    case 'store70s': return store70sExtras(K, o);
   }
 }
 
@@ -1213,6 +1463,10 @@ export function buildDamaged(K, o, level = 1) {
     case 'gas_tower': return gasTowerShell(K, o, dmg);
     case 'boiler_house': return boilerHouseShell(K, o, dmg);
     case 'brewery': return breweryShell(K, o, dmg);
+    case 'cityrow': return cityrowShell(K, o, dmg);
+    case 'cornerhouse': return cornerhouseShell(K, o, dmg);
+    case 'flats60s': return flats60sShell(K, o, dmg);
+    case 'store70s': return store70sShell(K, o, dmg);
   }
 }
 
