@@ -59,7 +59,7 @@ const OOB = (() => {
     M577: () => ['Battalion HQ', ZLR], CENT: three(['1st Squadron', '2nd Squadron', '3rd Squadron'], ZLR), INF: three(['1st Company', '2nd Company', '3rd Company'], DLR),
     M41: (i) => [plt(i % 3 + 1, 'Recon Squadron'), '3rd Battalion, Guard Hussar Regiment'], TOW: (i) => [`${th(i + 1)} TOW Section`, '2nd Zealand Brigade'], M106: (i) => [`${th(i + 1)} Mortar Section`, DLR], M35: (i) => [`${th(i + 1)} Truck Section`, '2nd Zealand Brigade'],
   };
-  const SEA = { T55N: co(1, NAV), BTR: co(1, NAV), LST: (i) => [`Ship ${i + 1}`, 'Baltic Fleet'], HOV: (i) => [`Hovercraft ${i + 1}`, 'Baltic Fleet'], S2S1: sec('Howitzer Plt', NAV), BMPK: () => ['Battalion HQ', NAV], URAL: sec('Truck Section', NAV), BRDM: co(1, NAV), ZSU: sec('Shilka Section', NAV), ATGM: sec('Missile Plt', NAV) };
+  const SEA = { T55N: co(1, NAV), BTR: co(1, NAV), LST: (i) => [`Ship ${i + 1}`, 'Baltic Fleet'], HOV: (i) => [`Hovercraft ${i + 1}`, 'Baltic Fleet'], FERRY: (i) => [`Ferry ${i + 1}`, 'Taken over by the Baltic Fleet'], S2S1: sec('Howitzer Plt', NAV), BMPK: () => ['Battalion HQ', NAV], URAL: sec('Truck Section', NAV), BRDM: co(1, NAV), ZSU: sec('Shilka Section', NAV), ATGM: sec('Missile Plt', NAV) };
   let danish = false;
   function name(type, side, i) { const own = danish && (side === 'US' ? DK : SEA)[type], f = own || (side === 'US' ? US : SU)[type]; return f ? f(i) : [type, '']; }
   function nameAll(units, nation) { danish = nation === 'DK'; const n = {}; for (const u of units) { const k = u.side + u.type, i = n[k] = (n[k] ?? -1) + 1; [u.call, u.unit] = name(u.type, u.side, i); } }

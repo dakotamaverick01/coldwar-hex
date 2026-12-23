@@ -23,8 +23,10 @@ for (const M of MISSIONS.filter((m) => which === 'all' || String(m.id) === which
     nSU = R.G.units.filter((u) => u.side === 'SU').length;
     R.G.noPlan = !!process.env.NOPLAN;      // NOPLAN=1: the enemy without its commander, to compare
     if (process.env.MAIN) R.G.testMain = process.env.MAIN;      // MAIN=west|center|east: force the main attack there
+    if (process.env.NOBLOW) R.G.noBlow = true;      // NOBLOW=1: the computer never blows up the quay (mission 21)
     let guard = 0;
     while (!R.G.over && guard++ < 40) { R.aiTurnHeadless('US'); R.endSide(); if (R.G.over) break; R.aiTurnHeadless('SU'); R.endSide(); }
+    if (process.env.QUAY) { const L = R.G.log.filter((e) => e.kind === 'quay'); console.log(`game ${g}: harbor ${R.G.objectives[0].owner}, quay blown ${L.length ? 'turn ' + L[0].turn : 'no'}, ferries ${R.G.units.filter((u) => u.ty.ferry).map((u) => (u.alive ? 'landed' : 'sunk') + ' ' + u.due).join(', ') || 'none'}`); }
     const s = R.score(); if (process.env.PLANS) console.log(`game ${g}: ${s.gradeName}, held ${s.held}\n` + R.G.plan.log.map((e) => `   turn ${e.turn} ${e.kind}: ${e.text}`).join('\n'));
     tally[s.gradeName] = (tally[s.gradeName] || 0) + 1; scores.push(s.total); usLost.push(s.lost); suLost.push(s.kills); esc.push(s.escaped);
   }

@@ -53,8 +53,8 @@ body.lvc > *:not(canvas):not(#app):not(#lvT):not(#lvB):not(.flt):not(#gBanner) {
 /* Loading screen. Starts every download at once (they used to wait for each other) and counts the bytes; the page then reports each building step with `await BOOT.step(share)`.
    The bar slides in CSS, so it keeps moving while the page is busy. tools/visual/boot.py fills in the file sizes. */
 window.BOOT = (() => {
-  const MAPS = {"7": "rudolphstein", "8": "pirk", "9": "pirk", "10": "oberkotzau", "11": "oberkotzau", "12": "moedlareuth", "13": "kornberg", "14": "kornberg", "15": "muenchberg", "16": "muenchberg", "17": "rudolphstein", "18": "hof", "19": "hof", "20": "faxe"}, SIZES = {"vendor/three.module.js": [662772, 131399], "vendor/three.core.js": [1458113, 288292], "assets/tex/ground.webp": [1067998, 1068346], "assets/tex/foliage.webp": [1104828, 1105181], "assets/tex/bark.webp": [175692, 175765], "assets/tex/tufts.webp": [60846, 60845], "data/trees.json": [2515, 822], "data/trees.bin": [547164, 349281], "data/maps/@.json": [16201, 6423], "data/maps/@_h.bin": [157922, 100018], "data/maps/@_f.bin": [193200, 53798]}, NET = 0.6;      // the downloads own the first 60% of the bar
-  const q = new URLSearchParams(location.search), PLACES = [{"map": "saale", "pic": "saale", "name": "Saale valley", "line": "North of Hof", "fact": "Camp Hof was the border camp of the 2nd Armored Cavalry Regiment.", "ids": [1, 2, 3, 4, 5, 6]}, {"map": "rudolphstein", "pic": "auto", "name": "Rudolphstein", "line": "Autobahn bridge over the border river", "fact": "The bridge was built in 1936, blown up in 1945 and reopened in 1966.", "ids": [7, 17]}, {"map": "pirk", "pic": "pirk", "name": "Pirk", "line": "Hof airfield", "fact": "Hof airfield opened at Pirk in 1968 with a 720 m runway.", "ids": [8, 9]}, {"map": "oberkotzau", "pic": "ober", "name": "Oberkotzau", "line": "Railway town south of Hof", "fact": "The railways from Bamberg and Weiden meet at Oberkotzau.", "ids": [10, 11]}, {"map": "moedlareuth", "pic": "wall", "name": "Mödlareuth", "line": "The village split by the wall", "fact": "From 1966 a 700 m concrete wall cut Mödlareuth in two. American soldiers called it Little Berlin.", "ids": [12]}, {"map": "kornberg", "pic": "korn", "name": "Großer Kornberg", "line": "Listening post, small map", "fact": "From 1976 to 1994 the West German army listened to Eastern radio from this hill.", "ids": [13, 14]}, {"map": "muenchberg", "pic": "muen", "name": "Münchberg", "line": "Autobahn to Nuremberg, big map", "fact": "Münchberg lies on the autobahn from Berlin to Nuremberg, 15 km south-west of Hof.", "ids": [15, 16]}, {"map": "hof", "pic": "hof", "name": "Hof", "line": "The city on the Saale, street fighting", "fact": "The border between the Bavarian and Saxon railways ran through the middle of Hof's main station.", "ids": [18, 19]}, {"map": "faxe", "pic": "faxe", "name": "Baltic coast", "line": "Faxe Ladeplads, Denmark", "fact": "Warsaw Pact plans from the 1970s put a landing in Faxe Bay, on the way to Copenhagen.", "ids": [20]}], TITLES = {"1": "Hold the Saale crossing", "2": "Retake the village", "3": "Ambush on the Hof road", "7": "The autobahn bridge", "8": "Convoy at the airfield", "9": "Ambush at the airfield", "10": "The railway town", "11": "Street by street", "12": "Through the wall", "13": "The listening post", "14": "Retake the tower", "15": "The road to Nuremberg", "16": "Counterattack at Münchberg", "17": "Back over the Saale", "18": "The city of Hof", "19": "House by house", "20": "The beach at Faxe", "4": "Screen at the Saale bend", "5": "Clear the Töpen bridgehead", "6": "Cut the B2 supply column"};
+  const MAPS = {"7": "rudolphstein", "8": "pirk", "9": "pirk", "10": "oberkotzau", "11": "oberkotzau", "12": "moedlareuth", "13": "kornberg", "14": "kornberg", "15": "muenchberg", "16": "muenchberg", "17": "rudolphstein", "18": "hof", "19": "hof", "20": "faxe", "21": "faxe"}, SIZES = {"vendor/three.module.js": [662772, 131399], "vendor/three.core.js": [1458113, 288292], "assets/tex/ground.webp": [1067998, 1068346], "assets/tex/foliage.webp": [1104828, 1105181], "assets/tex/bark.webp": [175692, 175765], "assets/tex/tufts.webp": [60846, 60845], "data/trees.json": [2515, 822], "data/trees.bin": [547164, 349281], "data/maps/@.json": [16201, 6423], "data/maps/@_h.bin": [157922, 100018], "data/maps/@_f.bin": [193200, 53798]}, NET = 0.6;      // the downloads own the first 60% of the bar
+  const q = new URLSearchParams(location.search), PLACES = [{"map": "saale", "pic": "saale", "name": "Saale valley", "line": "North of Hof", "fact": "Camp Hof was the border camp of the 2nd Armored Cavalry Regiment.", "ids": [1, 2, 3, 4, 5, 6]}, {"map": "rudolphstein", "pic": "auto", "name": "Rudolphstein", "line": "Autobahn bridge over the border river", "fact": "The bridge was built in 1936, blown up in 1945 and reopened in 1966.", "ids": [7, 17]}, {"map": "pirk", "pic": "pirk", "name": "Pirk", "line": "Hof airfield", "fact": "Hof airfield opened at Pirk in 1968 with a 720 m runway.", "ids": [8, 9]}, {"map": "oberkotzau", "pic": "ober", "name": "Oberkotzau", "line": "Railway town south of Hof", "fact": "The railways from Bamberg and Weiden meet at Oberkotzau.", "ids": [10, 11]}, {"map": "moedlareuth", "pic": "wall", "name": "Mödlareuth", "line": "The village split by the wall", "fact": "From 1966 a 700 m concrete wall cut Mödlareuth in two. American soldiers called it Little Berlin.", "ids": [12]}, {"map": "kornberg", "pic": "korn", "name": "Großer Kornberg", "line": "Listening post, small map", "fact": "From 1976 to 1994 the West German army listened to Eastern radio from this hill.", "ids": [13, 14]}, {"map": "muenchberg", "pic": "muen", "name": "Münchberg", "line": "Autobahn to Nuremberg, big map", "fact": "Münchberg lies on the autobahn from Berlin to Nuremberg, 15 km south-west of Hof.", "ids": [15, 16]}, {"map": "hof", "pic": "hof", "name": "Hof", "line": "The city on the Saale, street fighting", "fact": "The border between the Bavarian and Saxon railways ran through the middle of Hof's main station.", "ids": [18, 19]}, {"map": "faxe", "pic": "faxe", "name": "Baltic coast", "line": "Faxe Ladeplads, Denmark", "fact": "Warsaw Pact plans from the 1970s put a landing in Faxe Bay, on the way to Copenhagen.", "ids": [20, 21]}], TITLES = {"1": "Hold the Saale crossing", "2": "Retake the village", "3": "Ambush on the Hof road", "7": "The autobahn bridge", "8": "Convoy at the airfield", "9": "Ambush at the airfield", "10": "The railway town", "11": "Street by street", "12": "Through the wall", "13": "The listening post", "14": "Retake the tower", "15": "The road to Nuremberg", "16": "Counterattack at Münchberg", "17": "Back over the Saale", "18": "The city of Hof", "19": "House by house", "20": "The beach at Faxe", "21": "The harbor at Faxe", "4": "Screen at the Saale bend", "5": "Clear the Töpen bridgehead", "6": "Cut the B2 supply column"};
   /* Menus live on their own page (index.html): old links and a refresh in the middle of a battle end up there. */
   if (!(q.has('auto') || q.has('resume') || q.has('map') || q.get('camp') === 'fight' || (q.has('m') && !q.has('menu') && !q.has('pick') && !q.has('camp')))) {
     const to = q.has('camp') ? ['camp=1'] : q.has('pick') ? [`force=${q.get('m') || 1}`, `d=${q.get('d') || 'normal'}`] : []; if (q.has('fps')) to.push('fps=' + (q.get('fps') || 1));
@@ -345,7 +345,7 @@ function livingTick() {
   }
 }
 /* ---- battle camera: film bars and a caption; the buttons come back when the camera lets go ---- */
-const LV_GUN = { M1: ['M1 Abrams', '105 mm'], M60: ['M60A3', '105 mm'], LEO: ['Leopard 1', '105 mm'], CENT: ['Centurion', '105 mm'], M41: ['M41 Walker Bulldog', '76 mm'], TOW: ['TOW team', 'TOW', 'TOW'], T55N: ['T-55', '100 mm'], LST: ['Landing ship', ''], HOV: ['Hovercraft', ''], M3: ['M3 Bradley', '25 mm', 'TOW'], M2: ['M2 Bradley', '25 mm', 'TOW'], ITV: ['M901', 'TOW', 'TOW'], INF: ['Rifle platoon', '.50 cal'], DRAG: ['Dragon team', 'Dragon', 'Dragon'], M106: ['M106', '107 mm mortar'], M163: ['M163 Vulcan', '20 mm'], AH1: ['AH-1 Cobra', '20 mm', 'TOW'], M35: ['M35 truck', ''], M577: ['M577', ''],
+const LV_GUN = { M1: ['M1 Abrams', '105 mm'], M60: ['M60A3', '105 mm'], LEO: ['Leopard 1', '105 mm'], CENT: ['Centurion', '105 mm'], M41: ['M41 Walker Bulldog', '76 mm'], TOW: ['TOW team', 'TOW', 'TOW'], T55N: ['T-55', '100 mm'], LST: ['Landing ship', ''], HOV: ['Hovercraft', ''], FERRY: ['Ferry', ''], M3: ['M3 Bradley', '25 mm', 'TOW'], M2: ['M2 Bradley', '25 mm', 'TOW'], ITV: ['M901', 'TOW', 'TOW'], INF: ['Rifle platoon', '.50 cal'], DRAG: ['Dragon team', 'Dragon', 'Dragon'], M106: ['M106', '107 mm mortar'], M163: ['M163 Vulcan', '20 mm'], AH1: ['AH-1 Cobra', '20 mm', 'TOW'], M35: ['M35 truck', ''], M577: ['M577', ''],
   T80: ['T-80', '125 mm'], T64: ['T-64', '125 mm'], T72: ['T-72', '125 mm'], T55: ['T-55', '100 mm'], BMP: ['BMP-1', '73 mm'], BMP2: ['BMP-2', '30 mm', 'Missile'], BTR: ['BTR-60', '14.5 mm'], BRDM: ['BRDM-2', '14.5 mm'], ATGM: ['9P148', 'Missile', 'Missile'], VDV: ['Paratroopers', 'RPG-7'], S2S1: ['2S1', '122 mm'], BM21: ['BM-21', '122 mm rockets'], ZSU: ['ZSU-23-4', '23 mm'], MI24: ['Mi-24 Hind', 'Rockets', 'Missile'], URAL: ['Ural-375', ''], BMPK: ['Command BMP', '73 mm'] };
 const lvTop = document.createElement('div'), lvBar = document.createElement('div'); lvTop.id = 'lvT'; lvBar.id = 'lvB'; document.body.append(lvTop, lvBar);
 function lvSay(name, line) { const b = document.createElement('b'), i = document.createElement('i'); b.textContent = name; i.textContent = line; lvBar.replaceChildren(b, i); document.body.classList.add('lvc'); }
@@ -701,7 +701,7 @@ scene.add(sky);
        The page builds whichever map the mission names; the files come from tools/mapmaker/make_map.py.
        1 world unit = 12.5 m. -z is the enemy side, +z is yours. Every height and distance the game asks for comes from here.
    ============================================================ */
-const MAP_OF = {"7": "rudolphstein", "8": "pirk", "9": "pirk", "10": "oberkotzau", "11": "oberkotzau", "12": "moedlareuth", "13": "kornberg", "14": "kornberg", "15": "muenchberg", "16": "muenchberg", "17": "rudolphstein", "18": "hof", "19": "hof", "20": "faxe"};
+const MAP_OF = {"7": "rudolphstein", "8": "pirk", "9": "pirk", "10": "oberkotzau", "11": "oberkotzau", "12": "moedlareuth", "13": "kornberg", "14": "kornberg", "15": "muenchberg", "16": "muenchberg", "17": "rudolphstein", "18": "hof", "19": "hof", "20": "faxe", "21": "faxe"};
 const MAP_ID = (() => { const q = new URLSearchParams(location.search); let last = null; try { last = localStorage.getItem('af-battle-m'); } catch (e) {} return q.get('map') || MAP_OF[q.get('m') || last] || 'saale'; })();
 const [MAPJ, HB, FB] = await Promise.all([fetch(`./data/maps/${MAP_ID}.json`).then((r) => r.json()),
   fetch(`./data/maps/${MAP_ID}_h.bin`).then((r) => r.arrayBuffer()).then((b) => new Uint16Array(b)), fetch(`./data/maps/${MAP_ID}_f.bin`).then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b))]);
@@ -4418,7 +4418,7 @@ const COAST_LIMITS = {
   pier_12: 110,
   breakwater_12: 160,
   harbor_crane: 420,
-  warehouse: 220,
+  warehouse: 300,
   fish_hall: 260,
   grain_silo: 260,
   harbor_light: 80,
@@ -4451,6 +4451,14 @@ const COAST_LIMITS = {
   patrol_boat: 1300,
   barge: 160,
   landing_ship_wreck: 1100,
+  // Working harbor (Faxe Ladeplads limestone port, October 1985)
+  lime_loader: 420,
+  lime_heap: 60,
+  lime_shed: 260,
+  quay_clutter: 200,
+  harbor_office: 200,
+  fuel_tank: 160,
+  coaster: 900,
 };
 
 const COAST_NAMES = Object.keys(COAST_LIMITS);
@@ -4947,12 +4955,15 @@ function buildHarborCrane(b) {
   b.box(0, 10.8, 13.4, 0.42, 0.72, 0.32, C.OCHRE);
 }
 
-// North German / Baltic brick harbor warehouse (Speicher, ~18 x 11 m, loading dock, pitched roof, <= 220 tris)
+// North German / Baltic brick harbor warehouse (Speicher, ~18 x 11 m, loading doors, concrete ramp, roof lights, <= 300 tris)
 function buildWarehouse(b) {
-  // Main 2.5-story brick hull (18 x 10.5 m, eaves y = 6.8, ridge y = 10.2)
+  // Main 2.5-story brick hull (18 x 10.5 m, eaves y = 6.8, ridge y = 10.2) + stone plinth
   b.box(0, 0, -0.35, 18.0, 6.8, 10.5, C.BRICK, true);
-  // Stone plinth foundation band
-  b.box(0, 0, -0.35, 18.18, 0.85, 10.68, C.STONE_D, true);
+  b.box(0, 0, -0.35, 18.20, 0.90, 10.70, C.STONE_D, true);
+  // Brick wall pilasters breaking up the front loading facade
+  for (const px of [-8.85, -2.95, 2.95, 8.85]) {
+    b.box(px, 0.90, 4.94, 0.42, 5.90, 0.16, C.BRICK_D, true);
+  }
   // Gable pitched dark-slate roof with slight overhang
   b.extrudeX(0, 18.6, [
     [-5.95, 6.65], [5.25, 6.65], [-0.35, 10.35],
@@ -4962,22 +4973,38 @@ function buildWarehouse(b) {
     if (sx > 0) b.tri([sx, 6.8, 4.9], [sx, 6.8, -5.6], [sx, 10.2, -0.35], C.BRICK);
     else b.tri([sx, 6.8, -5.6], [sx, 6.8, 4.9], [sx, 10.2, -0.35], C.BRICK);
   }
-  // Raised concrete loading dock platform on +z with overhanging corrugated canopy
-  b.box(0, 0, 5.65, 17.6, 1.15, 1.65, C.CONCRETE, true);
-  b.rotBox(0, 3.85, 5.75, 17.6, 0.14, 1.95, 0.22, 0, 0, C.ROOF_TIN);
-  // 3 sliding warehouse cargo doors on +z loading dock (3 * 2 = 6 tris)
-  for (const dx of [-5.4, 0.0, 5.4]) {
-    b.quad([dx - 1.3, 1.15, 4.94], [dx + 1.3, 1.15, 4.94], [dx + 1.3, 3.45, 4.94], [dx - 1.3, 3.45, 4.94], C.WOOD_D);
+  // Glazed industrial roof lights (skylight frames + glass panels on both roof slopes)
+  for (const rx of [-5.2, 5.2]) {
+    b.rotBox(rx, 8.45,  2.42, 5.4, 0.14, 1.85,  0.58, 0, 0, C.STEEL_D);
+    b.quad([rx - 2.45, 8.08,  3.10], [rx + 2.45, 8.08,  3.10], [rx + 2.45, 9.00,  1.80], [rx - 2.45, 9.00,  1.80], C.GLASS);
+    b.rotBox(rx, 8.45, -3.12, 5.4, 0.14, 1.85, -0.58, 0, 0, C.STEEL_D);
+    b.quad([rx + 2.45, 8.08, -3.80], [rx - 2.45, 8.08, -3.80], [rx - 2.45, 9.00, -2.50], [rx + 2.45, 9.00, -2.50], C.GLASS);
   }
-  // Upper-story industrial window row on +z and -z (10 * 2 = 20 tris)
-  for (const wx of [-6.4, -3.2, 0.0, 3.2, 6.4]) {
-    b.quad([wx - 0.75, 4.55, 4.94], [wx + 0.75, 4.55, 4.94], [wx + 0.75, 5.95, 4.94], [wx - 0.75, 5.95, 4.94], C.GLASS);
-    b.quad([wx + 0.75, 4.55, -5.64], [wx - 0.75, 4.55, -5.64], [wx - 0.75, 5.95, -5.64], [wx + 0.75, 5.95, -5.64], C.GLASS);
+  // Raised concrete loading dock platform on +z + sloped concrete truck/forklift ramp on +x end
+  b.box(0, 0, 5.75, 17.6, 1.15, 1.85, C.CONCRETE, true);
+  b.extrudeZ(5.75, 1.75, [[8.8, 0.0], [12.4, 0.0], [8.8, 1.15]], C.CONCRETE_D); // concrete loading ramp
+  b.box(10.6, 0.0, 6.65, 3.6, 0.30, 0.14, C.STONE_D, true); // ramp edge curb
+  // Overhanging corrugated loading canopy + 4 steel support brackets
+  b.rotBox(0, 4.05, 5.85, 17.8, 0.14, 2.05, 0.20, 0, 0, C.ROOF_TIN);
+  for (const bx of [-7.5, -2.5, 2.5, 7.5]) {
+    b.tube([bx, 3.15, 4.95], [bx, 3.95, 6.45], 0.06, 0.06, 3, C.STEEL_D, false, false);
+  }
+  // 3 framed sliding warehouse loading doors on +z with overhead rails
+  for (const dx of [-5.8, 0.0, 5.8]) {
+    b.quad([dx - 1.55, 1.15, 4.93], [dx + 1.55, 1.15, 4.93], [dx + 1.55, 3.55, 4.93], [dx - 1.55, 3.55, 4.93], C.STEEL_D);
+    b.quad([dx - 1.38, 1.18, 4.96], [dx + 1.38, 1.18, 4.96], [dx + 1.38, 3.42, 4.96], [dx - 1.38, 3.42, 4.96], C.WOOD_D);
+    b.box(dx, 3.58, 5.02, 3.6, 0.14, 0.12, C.STEEL, true);
+  }
+  // Upper-story framed industrial windows on +z and -z
+  for (const wx of [-5.8, 0.0, 5.8]) {
+    b.quad([wx - 0.90, 4.65, 4.94], [wx + 0.90, 4.65, 4.94], [wx + 0.90, 6.05, 4.94], [wx - 0.90, 6.05, 4.94], C.WHITE_D);
+    b.quad([wx - 0.78, 4.75, 4.97], [wx + 0.78, 4.75, 4.97], [wx + 0.78, 5.95, 4.97], [wx - 0.78, 5.95, 4.97], C.GLASS);
+    b.quad([wx + 0.85, 4.65, -5.64], [wx - 0.85, 4.65, -5.64], [wx - 0.85, 6.05, -5.64], [wx + 0.85, 6.05, -5.64], C.GLASS);
   }
   // Central roof hoist dormer (Speicherluke) facing +z with hoist beam
   b.box(0, 6.9, 3.85, 2.8, 2.85, 2.4, C.BRICK_D, true);
   b.extrudeZ(3.95, 2.75, [[-1.55, 9.65], [1.55, 9.65], [0, 10.65]], C.ROOF_SLATE);
-  b.box(0, 9.95, 5.45, 0.22, 0.22, 1.35, C.STEEL_D, true);
+  b.box(0, 9.95, 5.45, 0.22, 0.22, 1.45, C.STEEL_D, true);
   // Brick chimney stack
   b.box(-6.8, 8.2, -2.5, 0.85, 2.9, 0.85, C.BRICK_D, true);
 }
@@ -6501,6 +6528,324 @@ function buildLandingShipWreck(b) {
   b.rotBox(-3.92, 2.25, 32.8, 0.18, 1.15, 0.64, 0.18, 0.2, 0.28, C.RUST);
 }
 
+// ---------------- Working harbor (Faxe Ladeplads limestone port, October 1985) ----------------
+
+// Limestone ship-loading conveyor bridge on steel portal legs (Faxe Ladeplads style, no brand names;
+// UNSURE: exact gantry height and chute reach at Faxe Ladeplads in 1985; <= 420 tris)
+function buildLimeLoader(b) {
+  // 4 concrete quay footings + 4 steel portal tower legs rising to y = 8.4 m (open underneath for quay road)
+  const legPos = [[-2.4, -2.4], [2.4, -2.4], [-2.4, 2.2], [2.4, 2.2]];
+  for (const [lx, lz] of legPos) {
+    b.box(lx, 0, lz, 0.95, 0.55, 0.95, C.CONCRETE_D, true);
+    b.tube([lx, 0.50, lz], [lx * 0.72, 8.45, lz * 0.72], 0.24, 0.18, 4, C.STEEL, false, false);
+  }
+  // Portal X-bracing struts & horizontal cross-girders
+  b.tube([-2.3, 1.2, -2.3], [ 2.0, 5.4, -2.0], 0.08, 0.08, 3, C.STEEL_D, false, false);
+  b.tube([ 2.3, 1.2, -2.3], [-2.0, 5.4, -2.0], 0.08, 0.08, 3, C.STEEL_D, false, false);
+  b.tube([-2.3, 1.2,  2.1], [ 2.0, 5.4,  1.8], 0.08, 0.08, 3, C.STEEL_D, false, false);
+  b.tube([ 2.3, 1.2,  2.1], [-2.0, 5.4,  1.8], 0.08, 0.08, 3, C.STEEL_D, false, false);
+  b.box(0, 8.20, 0, 3.8, 0.45, 3.8, C.STEEL_D, true);
+
+  // Rear feed hopper & short support trestle (-z = -10.5) with pale limestone pile inside
+  b.box(0, 0, -10.5, 3.8, 0.45, 3.8, C.CONCRETE, true);
+  b.cylY(0, 0.45, -10.5, 1.35, 2.15, 2.55, 4, C.STEEL, false, false);
+  b.cylY(0, 2.85, -10.5, 1.90, 0.25, 0.85, 5, C.LIME, false, false);
+  for (const s of [-1, 1]) {
+    b.tube([s * 1.4, 0.0, -6.2], [s * 1.2, 5.2, -6.2], 0.14, 0.12, 3, C.STEEL_D, false, false);
+  }
+
+  // Inclined enclosed corrugated conveyor gallery rising from feed hopper (-10.5, y=2.6) to tower (0, y=8.8)
+  b.rotBox(0, 5.75, -5.2, 1.85, 1.65, 12.2, -0.50, 0, 0, C.ROOF_TIN);
+  b.rotBox(0, 6.62, -5.2, 1.98, 0.14, 12.3, -0.50, 0, 0, C.LIME_D); // lime-dusted gallery roof
+  // Transfer motor house atop steel portal tower (z = 0, y = 8.65..11.45)
+  b.box(0, 8.65, 0, 3.6, 2.75, 3.8, C.ROOF_TIN, true);
+  b.box(0, 11.40, 0, 3.8, 0.22, 4.0, C.ROOF_SLATE, true);
+  b.quad([-1.1, 9.6, 1.94], [1.1, 9.6, 1.94], [1.1, 10.6, 1.94], [-1.1, 10.6, 1.94], C.GLASS);
+
+  // Cantilevered ship-loading conveyor boom extending seaward (+z = +1.8..+12.2) with truss struts & walkway
+  b.rotBox(0, 9.95, 7.0, 1.55, 1.35, 11.0, -0.14, 0, 0, C.CRANE_BLU);
+  b.rotBox(0, 10.68, 7.0, 1.68, 0.12, 11.1, -0.14, 0, 0, C.LIME); // lime-dusted top cover
+  // Suspension tie-rods from A-frame atop motor house to boom tip
+  for (const s of [-1, 1]) {
+    b.tube([s * 1.2, 11.5, -0.6], [s * 0.75, 14.4, 0.4], 0.12, 0.10, 3, C.CRANE_D, false, false);
+    b.tube([s * 0.75, 14.4, 0.4], [s * 0.80, 10.8, 11.4], 0.07, 0.07, 3, C.STEEL_D, false, false);
+  }
+  b.box(0, 14.3, 0.4, 1.8, 0.22, 0.22, C.STEEL_D, true);
+  // Telescoping dust-hood loading chute joined solidly into boom underside at +z = +11.6
+  b.cylY(0, 8.2, 11.6, 0.65, 0.78, 2.45, 6, C.STEEL_D, true, false);
+  b.cylY(0, 5.2, 11.6, 0.52, 0.62, 3.05, 6, C.LIME_D, false, false);
+  b.cylY(0, 4.4, 11.6, 0.78, 0.52, 0.85, 6, C.LIME, false, false); // dust skirt bell
+
+  // Inspection walkway railing along boom & access ladder on tower leg
+  railing(b, [1.05, 9.45, 2.0], [1.05, 10.75, 11.6], 0.95, 5, 1, C.STEEL_L);
+  ladder(b, [2.35, 0.5, 2.25], [1.80, 8.5, 1.75], 0.44, 6, 'x', C.STEEL_D);
+}
+
+// White-grey crushed limestone stockpile heap (~12 m across, <= 60 tris)
+function buildLimeHeap(b) {
+  // Main irregular 8-sided ridged limestone mound (~12 m x 9.6 m, 4.1 m high -> 16 side + 8 ridge = 24 tris)
+  const base = [
+    [-6.0, 0, -0.6], [-4.3, 0, -3.6], [ 0.2, 0, -4.8], [ 4.5, 0, -3.5],
+    [ 6.1, 0,  0.4], [ 4.2, 0,  3.8], [-0.4, 0,  4.7], [-4.6, 0,  3.4],
+  ];
+  const mid = [
+    [-3.6, 2.1, -0.3], [-2.5, 2.3, -2.0], [ 0.1, 2.4, -2.6], [ 2.6, 2.2, -1.9],
+    [ 3.7, 2.0,  0.2], [ 2.4, 2.2,  2.1], [-0.2, 2.3,  2.5], [-2.7, 2.1,  1.9],
+  ];
+  const peak = [0.2, 4.15, -0.1];
+  for (let i = 0; i < 8; i++) {
+    const j = (i + 1) % 8;
+    const cLow = i % 2 ? C.LIME_D : C.PLASTER;
+    const cHi = i % 2 ? C.LIME : C.WHITE;
+    b.quad(base[j], base[i], mid[i], mid[j], cLow); // 8 * 2 = 16 tris
+    b.tri(mid[j], mid[i], peak, cHi); // 8 tris -> 24 tris
+  }
+  // Two smaller limestone spill mounds at toe (2 * 16 = 32 -> total 56 <= 60 tris!)
+  const spill = (cx, cz, rx, rz, h) => {
+    const pts = [];
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3;
+      pts.push([cx + Math.cos(a) * rx, 0, cz + Math.sin(a) * rz]);
+    }
+    const top = [cx, h, cz];
+    for (let i = 0; i < 6; i++) {
+      b.tri(pts[(i + 1) % 6], pts[i], top, i % 2 ? C.LIME : C.LIME_D);
+    }
+  };
+  spill(-4.2, 2.8, 2.4, 2.0, 1.55);
+  spill( 4.1, -2.6, 2.3, 1.9, 1.45);
+  spill( 3.8,  2.5, 2.1, 1.8, 1.35);
+  spill(-3.9, -2.5, 2.0, 1.8, 1.25);
+  // 24 + 4*6 = 48? Let's add 1 more spill = 54 tris (90% of 60!)
+  spill( 0.0,  3.8, 2.2, 1.6, 1.30);
+}
+
+// Long open-sided bulk limestone storage shed with corrugated tin roof (~24 m x 11 m, <= 260 tris)
+// UNSURE: exact bay count of Faxe Ladeplads lime storage sheds in 1985
+function buildLimeShed(b) {
+  // Concrete slab floor + concrete push-walls along rear (-z) and both ends (±x), open along front (+z)
+  b.box(0, 0, 0, 24.4, 0.24, 11.4, C.CONCRETE_D, true);
+  b.box(0, 0.24, -5.35, 24.0, 2.65, 0.45, C.CONCRETE, true);
+  b.box(-11.8, 0.24, -0.5, 0.45, 2.65, 9.8, C.CONCRETE, true);
+  b.box( 11.8, 0.24, -0.5, 0.45, 2.65, 9.8, C.CONCRETE, true);
+  // Upper corrugated cladding wall on rear (-z) and end gables (open on +z for front-end loaders)
+  b.box(0, 2.89, -5.38, 24.0, 3.65, 0.18, C.ROOF_TIN, true);
+  for (const s of [-1, 1]) {
+    b.box(s * 11.82, 2.89, -0.5, 0.18, 3.65, 9.8, C.ROOF_TIN, true);
+    if (s > 0) b.tri([11.92, 6.50, 5.2], [11.92, 6.50, -5.4], [11.92, 9.15, -0.1], C.ROOF_TIN);
+    else b.tri([-11.92, 6.50, -5.4], [-11.92, 6.50, 5.2], [-11.92, 9.15, -0.1], C.ROOF_TIN);
+  }
+  // 4 front steel portal columns along open +z side + knee braces
+  for (const px of [-11.6, -3.9, 3.9, 11.6]) {
+    b.box(px, 0.24, 5.15, 0.34, 6.30, 0.34, C.STEEL_D, true);
+    b.tube([px, 5.15, 5.15], [px, 6.45, 3.65], 0.09, 0.09, 3, C.STEEL, false, false);
+  }
+  // Front steel eaves girder beam
+  b.box(0, 6.25, 5.15, 23.8, 0.42, 0.34, C.STEEL_D, true);
+  // Pitched corrugated tin roof + raised ridge cap & corrugation rib strips
+  b.extrudeX(0, 24.8, [
+    [-5.85, 6.42], [5.65, 6.42], [-0.10, 9.25],
+  ], C.ROOF_TIN);
+  b.box(0, 9.18, -0.10, 24.9, 0.18, 0.42, C.LIME_D, true);
+  for (const rx of [-7.5, 0.0, 7.5]) {
+    b.rotBox(rx, 7.88,  2.78, 0.22, 0.12, 6.2,  0.46, 0, 0, C.STEEL_L);
+    b.rotBox(rx, 7.88, -2.98, 0.22, 0.12, 6.2, -0.46, 0, 0, C.STEEL_L);
+  }
+  // Long low pale-limestone bulk pile stored inside the open shed
+  b.extrudeX(0, 21.4, [
+    [-4.9, 0.24], [3.6, 0.24], [1.6, 2.35], [-1.8, 3.05], [-4.5, 2.45],
+  ], C.LIME);
+}
+
+// Working quay clutter cluster (~8 m across: crates, rope coils, fish boxes, oil drums, <= 200 tris)
+function buildQuayClutter(b) {
+  // Wooden shipping pallet + stacked timber crates (-x side)
+  b.box(-2.4, 0, 0.2, 2.6, 0.16, 1.8, C.WOOD_D, true);
+  b.box(-2.9, 0.16, 0.3, 1.35, 1.15, 1.25, C.WOOD, true);
+  b.box(-1.7, 0.16, 0.1, 1.05, 0.95, 1.15, C.WOOD_PALE, true);
+  b.rotBox(-2.5, 1.62, 0.25, 1.05, 0.82, 0.98, 0, 0.22, 0, C.WOOD_PALE);
+  // 4 steel 200 L oil drums (3 upright, 1 resting on side, muted blue/rust/dark steel)
+  b.cylY(0.15, 0, -1.05, 0.30, 0.30, 0.92, 5, C.BLU_HULL, true, false);
+  b.cylY(0.85, 0, -0.90, 0.30, 0.30, 0.92, 5, C.RUST, true, false);
+  b.cylY(0.45, 0, -0.30, 0.30, 0.30, 0.92, 5, C.STEEL_D, true, false);
+  b.cylX(1.35, 0.30, -0.25, 0.30, 0.92, 5, C.CRANE_BLU);
+  // Stacked slatted wooden/blue fish boxes (+x side)
+  b.box(2.55, 0.00, 0.85, 1.05, 0.42, 0.68, C.WOOD_PALE, true);
+  b.box(2.55, 0.42, 0.85, 1.05, 0.42, 0.68, C.CANVAS_B, true);
+  b.box(3.55, 0.00, 0.35, 0.95, 0.42, 0.68, C.WOOD, true);
+  b.box(3.55, 0.42, 0.35, 0.95, 0.42, 0.68, C.WOOD_PALE, true);
+  // 2 coiled mooring hawsers / coils of rope on quay apron (flat hexagonal coils)
+  b.cylY(-0.55, 0.0, 1.45, 0.72, 0.66, 0.24, 6, C.WICKER, true, false);
+  b.cylY(-0.55, 0.24, 1.45, 0.38, 0.34, 0.10, 4, C.THATCH_D, true, false);
+  b.cylY( 0.95, 0.0, 1.35, 0.62, 0.58, 0.22, 6, C.THATCH, true, false);
+}
+
+// Small Danish brick harbor master's office with gable clock (~9.5 x 6.5 m, <= 200 tris)
+function buildHarborOffice(b) {
+  // Stone plinth + red-brick walls (9.4 x 6.4 m, eaves y = 3.55)
+  b.box(0, 0, 0, 9.6, 0.48, 6.6, C.STONE_D, true);
+  b.box(0, 0.48, 0, 9.4, 3.08, 6.4, C.BRICK, true);
+  b.box(0, 3.48, 0, 9.6, 0.18, 6.6, C.WHITE, true);
+  // Steep red clay tile gable roof along Z (gable faces harbor +z for the clock!)
+  b.extrudeZ(0, 6.8, [
+    [-5.05, 3.50], [5.05, 3.50], [0, 6.85],
+  ], C.ROOF_RED);
+  // Brick gable end triangles placed just proud of roof ends (+z and -z)
+  b.tri([-4.6, 3.55,  3.43], [ 4.6, 3.55,  3.43], [0, 6.65,  3.43], C.BRICK);
+  b.tri([ 4.6, 3.55, -3.43], [-4.6, 3.55, -3.43], [0, 6.65, -3.43], C.BRICK);
+  // Front harbor entrance door (+z), stone doorstep & small pitched porch canopy with timber posts
+  b.box(0, 0, 3.65, 1.85, 0.22, 0.85, C.STONE, true);
+  b.quad([-0.55, 0.22, 3.24], [0.55, 0.22, 3.24], [0.55, 2.35, 3.24], [-0.55, 2.35, 3.24], C.BLU_HULL);
+  b.rotBox(0, 2.65, 3.72, 2.15, 0.12, 1.05, 0.22, 0, 0, C.ROOF_SLATE);
+  b.cylY(-0.85, 0.22, 3.98, 0.06, 0.06, 2.35, 3, C.WHITE_D, false, false);
+  b.cylY( 0.85, 0.22, 3.98, 0.06, 0.06, 2.35, 3, C.WHITE_D, false, false);
+  // Prominent circular harbor clock mounted proud on the +z front gable (z = 3.52..3.64)!
+  b.cylZ(0, 4.95, 3.52, 0.78, 0.78, 0.14, 8, C.STEEL_D, true, false);
+  b.cylZ(0, 4.95, 3.58, 0.64, 0.64, 0.08, 8, C.WHITE, true, false);
+  b.quad([-0.05, 4.95, 3.65], [0.05, 4.95, 3.65], [0.05, 5.48, 3.65], [-0.05, 5.48, 3.65], C.CHAR);
+  b.quad([0.0, 4.90, 3.65], [0.40, 4.90, 3.65], [0.40, 5.00, 3.65], [0.0, 5.00, 3.65], C.CHAR);
+  // White-framed windows on all 4 walls
+  for (const wx of [-2.8, 2.8]) {
+    winZ(b, wx, 1.85,  3.2, 1.05, 1.20,  1);
+    winZ(b, wx, 1.85, -3.2, 1.05, 1.20, -1);
+  }
+  winZ(b, 0.0, 1.85, -3.2, 1.05, 1.20, -1);
+  for (const wz of [-1.4, 1.4]) {
+    winX(b,  4.7, 1.85, wz, 0.95, 1.15,  1);
+    winX(b, -4.7, 1.85, wz, 0.95, 1.15, -1);
+  }
+  // Brick chimney with stone cap & small harbor roof mast/wind vane
+  b.box(-2.2, 5.2, -1.2, 0.78, 2.35, 0.78, C.BRICK_D, true);
+  b.box(-2.2, 7.55, -1.2, 0.92, 0.14, 0.92, C.STONE_D, true);
+  b.cylY(0, 6.75, 2.6, 0.05, 0.03, 1.85, 3, C.STEEL_D, false, false);
+}
+
+// Upright harbor marine diesel fuel tank (~8 m tall, concrete bund, vertical ladder, pipes, <= 160 tris)
+function buildFuelTank(b) {
+  // Concrete containment bund base pad (8-sided)
+  b.cylY(0, 0, 0, 3.25, 3.15, 0.65, 8, C.CONCRETE_D, true, false);
+  // Upright cylindrical steel tank (8 m tall total: darker lower rust/shadow band + pale grey upper shell + conical roof)
+  b.cylY(0, 0.65, 0, 2.55, 2.55, 1.85, 8, C.STEEL, false, false);
+  b.cylY(0, 2.50, 0, 2.55, 2.55, 4.75, 8, C.WHITE_D, false, false);
+  b.cylY(0, 7.25, 0, 2.62, 0.15, 0.85, 8, C.STEEL_L, false, false);
+  // Rooftop inspection hatch
+  b.cylY(0.85, 7.55, 0.85, 0.36, 0.36, 0.35, 5, C.STEEL_D, true, false);
+  // Vertical steel access ladder up +x flank
+  ladder(b, [2.72, 0.60, 0.0], [2.72, 7.55, 0.0], 0.45, 4, 'z', C.STEEL_D);
+  // Vertical fill/vent standpipe on -x flank + horizontal delivery manifold pipe toward +z with support pier
+  b.tube([-2.72, 0.65, 0.0], [-2.72, 7.45, 0.0], 0.11, 0.11, 3, C.RUST, false, true);
+  b.tube([-2.72, 7.45, 0.0], [-1.85, 7.45, 0.0], 0.10, 0.10, 3, C.RUST, false, false);
+  b.tube([0.0, 1.15, 2.45], [0.0, 1.15, 4.25], 0.13, 0.13, 3, C.STEEL_D, false, true);
+  b.box(0.0, 0.0, 3.65, 0.45, 1.15, 0.45, C.CONCRETE, true);
+}
+
+// Small 1965 Baltic coastal cargo ship (Küstenmotorschiff / coaster, 50 m long, 8.6 m beam,
+// hull extends 2 m below y = 0, bow toward +z, <= 900 tris)
+// UNSURE: composite 1965 German/Danish 499-GRT Kümo proportions
+function buildCoaster(b) {
+  // Classic 1965 coaster hull with raised forecastle bow (+z), low cargo waist, raised aft poop (-z)
+  const makeRing = (z, xKeel, xWl, xDeck, yDeck) => ({
+    z,
+    pts: [
+      [-xKeel, -2.0], [xKeel, -2.0],
+      [xWl, -0.35], [xWl + 0.10, 0.45], [xDeck - 0.05, yDeck - 0.55], [xDeck, yDeck],
+      [-xDeck, yDeck], [-(xDeck - 0.05), yDeck - 0.55], [-(xWl + 0.10), 0.45], [-xWl, -0.35],
+    ],
+  });
+  const hullRings = [
+    makeRing(-25.0, 2.5, 3.65, 3.80, 3.35),
+    makeRing(-18.5, 3.5, 4.20, 4.30, 3.25),
+    makeRing(-10.5, 3.7, 4.25, 4.32, 2.75),
+    makeRing(  0.0, 3.7, 4.25, 4.32, 2.75),
+    makeRing( 12.5, 3.5, 4.15, 4.25, 2.90),
+    makeRing( 19.5, 2.3, 3.10, 3.45, 3.75),
+    makeRing( 23.2, 0.8, 1.35, 1.80, 4.15),
+    makeRing( 25.0, 0.10, 0.18, 0.25, 4.35),
+  ];
+  b.loftZBands(hullRings, (s, e) => {
+    if (e === 0 || e === 1 || e === 9) return C.HULL_RED;
+    if (e === 2 || e === 8) return C.WATERLINE;
+    if (e === 4 || e === 6) return C.FERRY_HULL_L;
+    if (e === 5) return s % 2 ? C.DECK_SU : C.DECK_SU_D;
+    return s % 2 ? C.FERRY_HULL : C.FERRY_HULL_M;
+  }, C.FERRY_HULL_M, C.FERRY_HULL_M);
+
+  // Bow anchors, rust streaks under anchors & scuppers
+  for (const s of [-1, 1]) {
+    b.box(s * 2.45, 3.15, 21.8, 0.24, 0.48, 0.48, C.STEEL_D);
+    if (s > 0) b.quad([2.38, 0.45, 22.1], [2.38, 0.45, 21.5], [2.38, 3.15, 21.6], [2.38, 3.15, 22.0], C.RUST);
+    else b.quad([-2.38, 0.45, 21.5], [-2.38, 0.45, 22.1], [-2.38, 3.15, 22.0], [-2.38, 3.15, 21.6], C.RUST);
+    for (const rz of [-14.0, -3.5, 6.5]) {
+      const rx = s * 4.34;
+      if (s > 0) b.quad([rx, 0.45, rz + 0.25], [rx, 0.45, rz - 0.25], [rx, 2.25, rz - 0.16], [rx, 2.25, rz + 0.16], C.RUST);
+      else b.quad([rx, 0.45, rz - 0.25], [rx, 0.45, rz + 0.25], [rx, 2.25, rz + 0.16], [rx, 2.25, rz - 0.16], C.RUST);
+    }
+  }
+
+  // Long central cargo hold with raised coaming & ribbed folding MacGregor steel hatch covers (z = -7..+14)
+  b.box(0, 2.75, 3.2, 6.2, 1.05, 20.4, C.FERRY_HULL_L, true);
+  for (const hz of [-4.2, 0.6, 5.4, 10.2]) {
+    b.box(0, 3.80, hz, 6.0, 0.22, 4.4, C.RUST, true);
+    b.quad([-2.95, 4.03, hz + 0.18], [2.95, 4.03, hz + 0.18], [2.95, 4.03, hz - 0.18], [-2.95, 4.03, hz - 0.18], C.LIME_D);
+  }
+  // Low cargo waist bulwarks with white cap rail
+  for (const s of [-1, 1]) {
+    b.box(s * 4.18, 2.75, 2.5, 0.24, 0.92, 23.0, C.FERRY_HULL, true);
+    b.box(s * 4.18, 3.67, 2.5, 0.28, 0.10, 23.0, C.WHITE_D, true);
+  }
+
+  // Two classic 1965 cargo derrick masts & angled cargo booms (fore mast z = +15.4, aft mast z = -8.4)
+  for (const [mz, dir] of [[15.4, -1], [-8.4, 1]]) {
+    b.box(0, 2.95, mz, 2.8, 0.95, 1.8, C.STEEL_D, true);
+    b.cylY(0, 3.90, mz, 0.24, 0.14, 10.6, 5, C.OCHRE, true, false);
+    b.box(0, 12.2, mz, 3.2, 0.18, 0.18, C.OCHRE, true);
+    for (const s of [-1, 1]) {
+      b.tube([s * 0.45, 4.6, mz + dir * 0.3], [s * 1.15, 9.8, mz + dir * 7.8], 0.11, 0.08, 4, C.CREAM, false, true);
+      b.tube([s * 0.65, 12.2, mz], [s * 1.15, 9.8, mz + dir * 7.8], 0.03, 0.03, 3, C.STEEL_D, false, false);
+    }
+  }
+
+  // Aft 2-story white/cream crew deckhouse & wheelhouse (z = -22.2..-11.2)
+  b.box(0, 3.25, -16.8, 7.2, 2.65, 10.6, C.WHITE, true);
+  b.box(0, 5.90, -16.8, 7.4, 0.16, 10.8, C.WHITE_D, true);
+  b.box(0, 6.06, -15.6, 5.8, 2.25, 6.2, C.CREAM, true);
+  b.box(0, 8.31, -15.6, 6.1, 0.16, 6.5, C.WOOD_D, true);
+  // Bridge windows (+z & flanks), portholes, doors & external access ladder
+  for (const wx of [-1.8, -0.6, 0.6, 1.8]) {
+    b.quad([wx - 0.48, 6.85, -12.46], [wx + 0.48, 6.85, -12.46], [wx + 0.48, 7.80, -12.46], [wx - 0.48, 7.80, -12.46], C.GLASS);
+  }
+  for (const s of [-1, 1]) {
+    const sx = s * 2.94;
+    if (s > 0) b.quad([sx, 6.85, -13.0], [sx, 6.85, -16.2], [sx, 7.80, -16.2], [sx, 7.80, -13.0], C.GLASS);
+    else b.quad([sx, 6.85, -16.2], [sx, 6.85, -13.0], [sx, 7.80, -13.0], [sx, 7.80, -16.2], C.GLASS);
+    for (const pz of [-13.2, -16.2, -19.2]) {
+      portholeX(b, s * 3.60, 4.55, pz, 0.22, s, C.STEEL_D, C.GLASS);
+    }
+    doorX(b, s * 3.60, 3.35, -20.8, 0.78, 1.75, s, C.WHITE_D, C.WOOD_D);
+  }
+  ladder(b, [3.75, 3.25, -12.2], [3.75, 6.06, -12.2], 0.46, 3, 'z', C.STEEL_D);
+  // Raked coaster funnel with plain red/ochre band & soot top + radar mast on bridge roof
+  b.rotBox(0, 9.95, -18.2, 1.55, 3.4, 2.45, -0.18, 0, 0, C.OCHRE);
+  b.rotBox(0, 10.15, -18.25, 1.62, 0.85, 2.52, -0.18, 0, 0, C.RED_SIG);
+  b.rotBox(0, 11.45, -18.50, 1.60, 0.55, 2.50, -0.18, 0, 0, C.CHAR);
+  b.tube([0, 8.45, -14.2], [0, 13.8, -14.8], 0.14, 0.07, 4, C.WHITE_D, false, true);
+  b.box(0, 12.2, -14.6, 2.2, 0.14, 0.14, C.STEEL_D, true);
+
+  // Orange lifeboat on starboard poop davits + railings on forecastle, bridge & stern + bow/stern bollards
+  b.extrudeX(3.15, 1.45, [[-21.4, 6.15], [-17.4, 6.15], [-18.0, 7.05], [-20.8, 7.05]], C.LIFEBOAT);
+  for (const dz of [-20.8, -18.0]) {
+    b.tube([2.55, 6.06, dz], [3.45, 7.65, dz], 0.08, 0.07, 3, C.WHITE_D, false, false);
+  }
+  for (const s of [-1, 1]) {
+    railing(b, [s * 3.40, 3.78, 19.6], [s * 1.75, 4.18, 23.4], 0.90, 3, 2, C.WHITE);
+    railing(b, [s * 3.55, 6.06, -12.0], [s * 3.55, 6.06, -21.8], 0.90, 4, 2, C.WHITE);
+    railing(b, [s * 3.85, 3.30, -22.2], [s * 3.65, 3.35, -24.8], 0.90, 2, 2, C.WHITE);
+    b.cylY(s * 2.4, 3.35, -24.2, 0.15, 0.16, 0.42, 4, C.STEEL_D, true, false);
+  }
+  railing(b, [-3.65, 3.35, -24.8], [3.65, 3.35, -24.8], 0.90, 4, 2, C.WHITE);
+  b.box(0, 3.85, 21.2, 1.85, 0.72, 1.25, C.STEEL_D, true);
+}
+
 const COAST_BUILDERS = {
   quay_12: buildQuay12,
   quay_corner: buildQuayCorner,
@@ -6538,6 +6883,13 @@ const COAST_BUILDERS = {
   patrol_boat: buildPatrolBoat,
   barge: buildBarge,
   landing_ship_wreck: buildLandingShipWreck,
+  lime_loader: buildLimeLoader,
+  lime_heap: buildLimeHeap,
+  lime_shed: buildLimeShed,
+  quay_clutter: buildQuayClutter,
+  harbor_office: buildHarborOffice,
+  fuel_tank: buildFuelTank,
+  coaster: buildCoaster,
 };
 
 function buildCoastGeo(THREE, name) {
@@ -15060,7 +15412,7 @@ const OOB = (() => {
     M577: () => ['Battalion HQ', ZLR], CENT: three(['1st Squadron', '2nd Squadron', '3rd Squadron'], ZLR), INF: three(['1st Company', '2nd Company', '3rd Company'], DLR),
     M41: (i) => [plt(i % 3 + 1, 'Recon Squadron'), '3rd Battalion, Guard Hussar Regiment'], TOW: (i) => [`${th(i + 1)} TOW Section`, '2nd Zealand Brigade'], M106: (i) => [`${th(i + 1)} Mortar Section`, DLR], M35: (i) => [`${th(i + 1)} Truck Section`, '2nd Zealand Brigade'],
   };
-  const SEA = { T55N: co(1, NAV), BTR: co(1, NAV), LST: (i) => [`Ship ${i + 1}`, 'Baltic Fleet'], HOV: (i) => [`Hovercraft ${i + 1}`, 'Baltic Fleet'], S2S1: sec('Howitzer Plt', NAV), BMPK: () => ['Battalion HQ', NAV], URAL: sec('Truck Section', NAV), BRDM: co(1, NAV), ZSU: sec('Shilka Section', NAV), ATGM: sec('Missile Plt', NAV) };
+  const SEA = { T55N: co(1, NAV), BTR: co(1, NAV), LST: (i) => [`Ship ${i + 1}`, 'Baltic Fleet'], HOV: (i) => [`Hovercraft ${i + 1}`, 'Baltic Fleet'], FERRY: (i) => [`Ferry ${i + 1}`, 'Taken over by the Baltic Fleet'], S2S1: sec('Howitzer Plt', NAV), BMPK: () => ['Battalion HQ', NAV], URAL: sec('Truck Section', NAV), BRDM: co(1, NAV), ZSU: sec('Shilka Section', NAV), ATGM: sec('Missile Plt', NAV) };
   let danish = false;
   function name(type, side, i) { const own = danish && (side === 'US' ? DK : SEA)[type], f = own || (side === 'US' ? US : SU)[type]; return f ? f(i) : [type, '']; }
   function nameAll(units, nation) { danish = nation === 'DK'; const n = {}; for (const u of units) { const k = u.side + u.type, i = n[k] = (n[k] ?? -1) + 1; [u.call, u.unit] = name(u.type, u.side, i); } }
@@ -15077,6 +15429,10 @@ const OOB = (() => {
    Which beach is the main one changes from battle to battle; a beach marked minor is never main or side, only waves that name it land there. A ship is a unit (type LST or HOV) and its load is units with aboard = ship id.
    Ships sail SAIL rows a turn at the start of the Soviet turn. turn = the Soviet turn in which the load goes ashore.
    Steel obstacles hold a ship in front of the beach for one turn. When a ship sinks, everyone aboard is lost with it.
+   ferry = { obj, dock, land, load, cost }: a car ferry (type FERRY) that needs the harbor. While the Soviets hold obj and the quay stands, one comes
+     into sight, unloads at the quay a turn later and sails; the next one follows. If they lose the harbor it turns back. The player may blow up the
+     quay while a platoon of theirs stands in the harbor: no ferry any more, but obj is worth cost points less.
+   ashore = [row, col]: the Soviets already hold a beachhead there; platoons with wave 1 start around it, on land.
    Whoever has just come ashore (from a ship, or swimming) is wet: until its own next turn it cannot shoot and no ground covers it.
    ============================================================ */
 function makeLanding(X) {
@@ -15084,7 +15440,7 @@ function makeLanding(X) {
   const seaAt = (r, c) => { const t = T(r, c); return !!t && t.kind === 'river'; };
   const load = (s) => G.units.filter((u) => u.aboard === s.id && u.alive);
   const ships = () => G.units.filter((u) => u.ty.ship && u.alive && !u.offboard);
-  const beachOf = (s) => G.landing.beaches.find((b) => b.name === s.beach);
+  const beachOf = (s) => (s.beach === 'Harbor quay' ? { name: s.beach, at: G.landing.ferry.dock, land: G.landing.ferry.land } : G.landing.beaches.find((b) => b.name === s.beach));
   /* free water at or next to a place, never behind the ship's beach */
   function water(r, c, me) { for (let n = 0; n < 5; n++) for (const h of HX.hexesWithin(r, c, n)) { const o = unitAt(h.r, h.c); if (seaAt(h.r, h.c) && (!o || o === me)) return { r: h.r, c: h.c }; } return null; }
   /* where a ship is when it still has k turns to sail */
@@ -15092,6 +15448,7 @@ function makeLanding(X) {
   function setup(M, diff) {
     const B = M.landing.beaches.map((b) => ({ ...b })), pick = B.filter((b) => !b.minor), main = pick[Math.floor(rnd() * pick.length)], side = pick.filter((b) => b !== main).sort((p, q) => dist({ r: q.at[0], c: q.at[1] }, { r: main.at[0], c: main.at[1] }) - dist({ r: p.at[0], c: p.at[1] }, { r: main.at[0], c: main.at[1] }))[0];
     G.landing = { beaches: B, main: main.name, side: side.name };
+    if (M.landing.ferry) G.landing.ferry = { ...M.landing.ferry, cut: false, next: 0 };
     const n = new Map();
     for (const w of M.landing.waves) {
       if (w.skip === diff || (w.only && w.only !== diff)) continue;
@@ -15112,6 +15469,7 @@ function makeLanding(X) {
   function sail() {
     const ev = []; if (!G.landing) return ev; const top = Math.min(...HX.boardHexes().map((q) => q.r));
     for (const s of G.units.filter((u) => u.ty.ship && u.alive && !u.escaped)) {
+      if (s.state === 'sea' && s.ty.ferry && !quayOpen()) { s.offboard = s.escaped = true; for (const u of load(s)) u.escaped = true; G.landing.ferry.next = G.turn + 1; ev.push({ kind: 'leave', u: s, back: true }); continue; }
       if (s.state === 'empty') { s.offboard = s.escaped = true; ev.push({ kind: 'leave', u: s }); continue; }
       const k = s.due - s.hold - G.turn;       // sailing turns left after this one
       if (k > 0) {
@@ -15123,15 +15481,30 @@ function makeLanding(X) {
       const out = []; for (const u of load(s)) { const h = shore(s); if (!h) break; Object.assign(u, { r: h.r, c: h.c, offboard: false, aboard: undefined, wet: true, done: true, moved: true, fired: true, face: Math.PI / 2 }); out.push(u); }
       if (out.length) ev.push({ kind: 'land', u: s, units: out }); if (!load(s).length) s.state = 'empty'; else ev.push({ kind: 'wait', u: s });
     }
-    return ev;
+    ferry(ev); return ev;
   }
+  /* ---- the harbor: a ferry with a tank company, as long as they hold it and the quay stands ---- */
+  const harbor = () => G.objectives.find((o) => o.name === G.landing.ferry.obj);
+  const quayOpen = () => { const F = G.landing && G.landing.ferry; return !!F && !F.cut && harbor().owner === 'SU'; };
+  function ferry(ev) {
+    const F = G.landing.ferry; if (!F || !quayOpen() || G.turn < F.next || G.turn >= G.maxTurn || G.units.some((u) => u.ty.ferry && u.alive && !u.escaped)) return;
+    const at = lane({ at: F.dock }, 1), w = water(at.r, at.c); if (!w) return;
+    const s = addUnit('FERRY', 'SU', w.r, w.c, { beach: 'Harbor quay', slot: F.dock.slice(), due: G.turn + 1, hold: 0, state: 'sea', late: true }), on = F.load.map((t) => addUnit(t, 'SU', w.r, w.c, { offboard: true, aboard: s.id, late: true }));
+    if (typeof OOB !== 'undefined') OOB.nameLate(G.units, [s, ...on]);
+    F.next = G.turn + 2; ev.push({ kind: 'sail', u: s, from: { r: w.r - 2, c: w.c }, fresh: true, ferry: true });
+  }
+  /* your platoons standing in the harbor: any of them can set off the charges */
+  const canBlow = () => { const F = G.landing && G.landing.ferry; return !!F && !F.cut && !G.over && harbor().hexes.some((h) => { const u = unitAt(h.r, h.c); return u && u.side === 'US' && !u.ty.air; }); };
+  function blow() { if (!canBlow()) return false; const F = G.landing.ferry, o = harbor(); F.cut = true; o.pts -= F.cost; G.log.push({ turn: G.turn, kind: 'quay' }); return true; }
+  /* the computer in your place: blows the quay when more of them than of yours stand close to the harbor */
+  function blowPlan() { if (!canBlow()) return false; const near = (side) => G.units.filter((u) => u.alive && !u.offboard && u.side === side && !u.ty.air && !u.ty.truck && !u.ty.ship && harbor().hexes.some((h) => dist(u, h) <= 3)).reduce((s, u) => s + u.ty.value * u.hp / u.ty.n, 0); return near('SU') > near('US') * 1.1; }
   /* the nearest free land to a ship's ramp: at most two hexes away, so a beach that is full of your units keeps the ship waiting */
   function shore(s) {
     const b = beachOf(s), out = HX.hexesWithin(s.r, s.c, 2).filter((h) => { const t = T(h.r, h.c); return t && t.kind !== 'river' && !unitAt(h.r, h.c); });
     out.sort((p, q) => dist(p, s) - dist(q, s) || dist(p, { r: b.land[0], c: b.land[1] }) - dist(q, { r: b.land[0], c: b.land[1] })); return out[0] || null;
   }
   function sink(s) { const lost = load(s); for (const u of lost) { u.alive = false; u.hp = 0; } s.drowned = lost.length; checkOver(); return lost; }
-  return { setup, sail, sink, load, eta, ships, beachOf, seaAt };
+  return { setup, sail, sink, load, quayOpen, canBlow, blow, blowPlan, eta, ships, beachOf, seaAt };
 }
 
 /* ============================================================
@@ -15572,6 +15945,14 @@ const MISSION_EVENTS = {
       { id: 'boat', when: { done: 'west' }, from: 'Navy', say: 'You kept the west road. Missile boat Sehested is ready to fire for you.', do: [{ strike: 'BOAT' }] },
       { id: 'para', when: { turn: 7 }, hard: true, from: 'Trains', say: 'Helicopters behind us. Paratroopers are landing south of the station.', do: [{ units: ['VDV', 'VDV'], side: 'SU', at: [7, 6], drop: true }] },
     ] },
+  21: { tasks: [{ id: 'road', name: 'Beach road', hexes: [[-3, 1], [-2, 1], [-2, 2]], by: 5, hold: true, pts: 50, win: 'A rifle platoon and a TOW team join you.' }],
+    events: [
+      { id: 'guns', when: { turn: 3 }, from: 'Scouts', say: 'Their guns are ranging on the harbor. Get out of the red area.', do: [{ barrage: 'Harbor', by: 'SU' }] },
+      { id: 'point', when: { turn: 4 }, hard: true, from: 'Harbor office', say: 'Helicopters over the lighthouse. Paratroopers are landing behind the harbor.', do: [{ units: ['VDV', 'VDV'], side: 'SU', at: [-4, 6], drop: true }] },
+      { id: 'help', when: { done: 'road' }, from: 'Brigade', say: 'The beach road is ours. A rifle platoon and a TOW team are with you.', do: [{ units: ['INF', 'TOW'], at: 'S' }] },
+      { id: 'mortar', when: { turn: 6 }, from: 'Artillery', say: 'Our howitzers have the range. They fire where they stand thickest.', do: [{ barrage: 'front', by: 'US' }] },
+      { id: 'cent', when: { turn: 8 }, from: 'Brigade', say: 'Two Centurion platoons are coming up from the south.', do: [{ units: ['CENT', 'CENT'], at: 'S' }] },
+    ] },
 };
 
 /* ============================================================
@@ -15655,6 +16036,8 @@ function makeRules(HX, TERR, opts = {}) {
              good: 'Carries two platoons.', weak: 'Slow and large. If it sinks, both platoons are lost.' },
     HOV:   { side: 'SU', cls: 'ship',  label: 'Hovercraft', n: 3, short: 'HOVER', body: 'hovercraft_su', ship: true, fast: true, arm: 0.5, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 10, ammo: 0, value: 6,
              good: 'Passes over steel obstacles.', weak: 'Thin skin. If it sinks, its platoon is lost.' },
+    FERRY: { side: 'SU', cls: 'ship',  label: 'Car ferry', n: 5, short: 'FERRY', body: 'ferry', ship: true, ferry: true, fast: false, arm: 0.5, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 10, ammo: 0, value: 8,
+             good: 'Carries a company of tanks.', weak: 'No armor. It needs the quay in the harbor.' },
     BRDM:  { side: 'SU', cls: 'scout', label: 'BRDM-2 scouts', n: 3, short: 'BRDM', body: 'brdm', fast: true, arm: 0, at: 1, sa: 2, range: 6, acc: 0.65, fall: 0.5, sight: 14, ammo: 6, value: 6, swim: true,
              good: 'Fast. Swims rivers.', weak: 'No real armor.' },
     ATGM:  { side: 'SU', cls: 'at',    label: '9P148 missile carriers', n: 3, short: 'ATGM', body: 'brdmat', fast: true, arm: 0, at: 5, sa: 1, range: 16, min: 2, acc: 0.66, fall: 0.0, sight: 10, ammo: 4, value: 9, still: true, swim: true, missile: true,
@@ -16358,7 +16741,7 @@ function makeRules(HX, TERR, opts = {}) {
   const CO = makeCommander({ G, T, K, HX, dist, alive, known, goalDist, covered, rnd: () => rnd() });
   function command(side) { return side === 'SU' && !G.noPlan ? CO.think() : []; }     // the page calls this before the Soviet platoons move
   function aiTurnHeadless(side) {
-    if (side === 'SU') LAND.sail(); command(side); for (const fb of fallBacks(side)) applyFallBack(fb);
+    if (side === 'SU') LAND.sail(); else if (G.landing && !G.noBlow && LAND.blowPlan()) LAND.blow(); command(side); for (const fb of fallBacks(side)) applyFallBack(fb);
     remember(side); { const st = strikePlan(side); if (st) { strike(side, st); remember(side); } }
     for (const u of aiUnits(side)) {
       if (!u.alive || u.offboard || G.over) continue;
@@ -16444,7 +16827,7 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
   };
   const near = (t, r0, c0) => -Math.hypot(t.r - r0, t.c - c0);
   const j = () => rand() * 0.3;
-  const B = M.focus ? { r: M.focus[0], c: M.focus[1] } : mid, ownBank = (t) => (M.map ? t.bank === 'US' && t.r >= (M.north ?? -99) && t.r <= bottom - 5 : t.r >= 2 && t.r <= 16);
+  const B = M.focus ? { r: M.focus[0], c: M.focus[1] } : mid, ownBank = (t) => (M.map ? t.bank === 'US' && t.r >= (M.north ?? -99) && t.c >= (M.west ?? -99) && t.r <= bottom - 5 : t.r >= 2 && t.r <= 16);
   let su = M.su.slice();
   if (diff === 'easy') su = su.slice(0, su.length - (M.easyDrop || 0));
   if (diff === 'hard') su = su.concat(M.hardAdd || []);
@@ -16474,6 +16857,7 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
     }
     if (M.landing) R.LAND.setup(M, diff);
     for (const [type, wave] of su) {
+      if (M.landing && M.landing.ashore && wave <= 1 && !R.TYPES[type].air) { const A = M.landing.ashore, t = pick((t) => t.c <= A[1] + 3, (t) => near(t, A[0], A[1]) + (R.covered(t) ? 0.8 : 0) + j() * 3); R.addUnit(type, 'SU', t.r, t.c); continue; }
       if (M.landing) { seaStart(type, wave); continue; }
       const t = edgeNext(); used.add(t.r + ',' + t.c);
       R.addUnit(type, 'SU', t.r, t.c, wave > 1 ? { offboard: true, arrive: wave, call: R.TYPES[type].short } : { call: R.TYPES[type].short });
@@ -16622,6 +17006,16 @@ MISSIONS.push({ id: 20, map: 'faxe', type: 'hold', turns: 12, nation: 'DK', titl
       { turn: 6, beach: 'main', ship: 'LST', load: ['T72', 'T72'] }, { turn: 6, beach: 'side', ship: 'HOV', load: ['BTR', 'BTR'] },
       { turn: 8, beach: 'main', ship: 'LST', load: ['T72', 'BMP'] }, { turn: 8, beach: 'side', ship: 'LST', load: ['BMP', 'BMP'], skip: 'easy' }, { turn: 8, beach: 'main', ship: 'LST', load: ['T72', 'T72'], only: 'hard' },
     ] }, us: [], su: [] });
+MISSIONS.push({ id: 21, map: 'faxe', type: 'hold', turns: 12, nation: 'DK', title: 'The harbor at Faxe', short: 'Hold', where: 'Faxe Ladeplads',
+  brief: 'The Soviets hold the west beach and want the harbor. If they take it, ferries bring a company of tanks every two turns. Hold the harbor, the station and the town for 12 turns.',
+  history: 'Faxe Ladeplads was built as a port for the limestone from the quarry at Faxe.',
+  roles: { US: 'defend', SU: 'attack' }, usBank: false, owner: 'US', focus: [-1, 4], base: -4, north: -4, west: 0,
+  objectives: [{ name: 'Harbor', hexes: [[-2, 6], [-1, 5], [-3, 5]], pts: 150 }, { name: 'Station', hexes: [[2, 5], [3, 4], [2, 4]], pts: 100 }, { name: 'Town', hexes: [[0, 1], [0, 2], [-1, 1]], pts: 75 }],
+  landing: {
+    ashore: [-3, -6], ferry: { obj: 'Harbor', dock: [-3, 7], land: [-3, 6], load: ['T72', 'T72', 'T72'], cost: 75 },
+    beaches: [{ name: 'West beach', at: [-6, -5], land: [-5, -5] }, { name: 'Town beach', at: [-5, -1], land: [-4, -1] }],
+    waves: [{ turn: 2, beach: 'West beach', ship: 'LST', load: ['T55N', 'T55N'] }, { turn: 4, beach: 'Town beach', ship: 'LST', load: ['T72', 'BMP'] }, { turn: 6, beach: 'Town beach', ship: 'HOV', load: ['BTR', 'BTR'] }, { turn: 7, beach: 'West beach', ship: 'LST', load: ['BMP', 'BMP'], skip: 'easy' }, { turn: 8, beach: 'Town beach', ship: 'LST', load: ['T72', 'T72'], only: 'hard' }],
+  }, us: [], su: [] });
 /* Rosters for the pick-your-force stage: us = the suggested force, intel = the scouts' report, suStrikes = Soviet planes.
    Kept in one place for all six missions so the balance run only touches this table. */
 const L = (o) => Object.entries(o).flatMap(([k, n]) => { const [t, w] = k.split('@'); return Array.from({ length: n }, () => (w === undefined ? [t] : [t, +w])); });
@@ -16679,6 +17073,9 @@ const ROSTERS = {
   20: { intel: 'Landing ships with T-55s, hovercraft, and infantry in BTRs that swim ashore. T-72s are on the later ships. A sign over each beach shows where and when.',
     us: L({ M577: 1, CENT: 3, M41: 1, TOW: 2, INF: 5, M106: 2, M35: 1, BOAT: 1 }), suStrikes: [],
     su: L({ 'BTR@1': 3, 'MI24@3': 1, 'MI24@6': 1 }), easyDrop: 1, hardAdd: L({ 'BTR@1': 2 }) },
+  21: { intel: 'Naval infantry with T-55s in the houses to the west. T-72s are on the ships behind them. A ferry full of tanks is waiting for the harbor.',
+    us: L({ M577: 1, CENT: 4, M41: 1, TOW: 2, INF: 7, M106: 2, M35: 1, BOAT: 1 }), suStrikes: [],
+    su: L({ 'T55N@1': 2, 'BTR@1': 5, 'BRDM@1': 1, 'BMPK@1': 1, 'S2S1@1': 1, 'MI24@3': 1, 'ZSU@1': 1, 'MI24@6': 1 }), easyDrop: 2, hardAdd: L({ 'BTR@1': 2, 'T55N@1': 1 }) },
 };
 for (const M of MISSIONS) Object.assign(M, ROSTERS[M.id], MISSION_EVENTS[M.id]);      // events and side objectives: tools/events.js
 const MISSION_1 = MISSIONS[0];
@@ -18336,6 +18733,7 @@ function tickOutlines() {                     // map view only: the battle camer
 const SHIPS = {      // size: drawn larger than life like the houses. half: from the middle to the bow, in map units. up: where a round hits, and how high the badge floats
   LST: { hull: 'landing_ship', size: 2.5, half: 7.4, wake: [17, 2.2], up: 1.5, tall: 5.6 },
   HOV: { hull: 'hovercraft_su', size: 2.6, half: 3.2, wake: [11, 3], up: 1.1, tall: 3.8 },
+  FERRY: { hull: 'ferry', size: 1.9, half: 9, wake: [20, 3.2], up: 2, tall: 7 },
 };
 const SHIP_ICON = '<path d="M23.5 24.5H44.5L41 30H27Z M31 24V18H37V24" fill="none" stroke="#121614" stroke-width="2.2" stroke-linejoin="round"/>';
 const shipGeo = new Map(); let shipChar = null;
@@ -18343,6 +18741,7 @@ function shipMesh(name, size) {
   const k = name + size; if (!shipGeo.has(k)) { const m = coastMesh([[name, 0, 0, 0, size, 0]]); scene.remove(m); shipGeo.set(k, m.geometry); }
   const m = new THREE.Mesh(shipGeo.get(k), coastMat); m.castShadow = m.receiveShadow = true; return m;
 }
+const bow = (v, d) => (v.u.ty.ferry ? { x: v.x + Math.cos(v.yaw) * d, z: v.z + Math.sin(v.yaw) * d } : { x: v.x, z: v.z + d });      // a point on the ship, d in front of its middle
 /* called by makeVis: v.mem gets one stand-in per hull point, so rounds have places to land */
 function makeShip(v) {
   const s = SHIPS[v.u.type]; v.body.rotation.order = 'YXZ'; v.ship = { s, hull: shipMesh(s.hull, s.size), door: null, wake: wakeMesh(...s.wake), move: null, sink: 0, bob: v.u.id * 1.7 };
@@ -18351,24 +18750,24 @@ function makeShip(v) {
 }
 /* where a ship lies: in the middle of its hex, or with the bow on the sand */
 function shipSpot(u) {
-  const c = spotOf(u.r, u.c); if (u.state === 'sea') return { x: c.x, z: c.z };
+  const c = spotOf(u.r, u.c); if (u.state === 'sea') return { x: c.x, z: c.z }; if (u.ty.ferry) return { x: FERRY_AT.x + FERRY_AT.ox * 11.4, z: FERRY_AT.z + FERRY_AT.oz * 11.4 };
   const s = SHIPS[u.type]; let x = c.x; for (const v of vis.values()) if (v.ship && v.wreck && !v.ship.gone && v.u !== u && Math.abs(v.x - x) < 5) x += v.x > x ? -5.5 : 5.5;      // beside a wreck, not through it
   const z = shoreZ(x) - s.half - (u.due > G.turn && u.state === 'beach' && S.phase !== 'player' ? 4 : u.due > G.turn ? 4 : 0); return { x, z: Math.max(c.z - 9, Math.min(c.z + 9, z)) };
 }
 function placeShip(v) {
-  const q = v.ship, u = v.u, tm = U.uTime.value; v.group.position.set(v.x, 0, v.z); v.berm.visible = false;
+  const q = v.ship, u = v.u, tm = U.uTime.value; if (u.ty.ferry) { if (!q.move) v.yaw = u.state === 'sea' ? Math.PI / 2 : Math.atan2(FERRY_AT.oz, FERRY_AT.ox); v.mem.forEach((m) => { const p = bow(v, ((m.i + 0.5) / u.ty.n - 0.5) * q.s.half * 1.3); m.ox = p.x - v.x; m.oz = p.z - v.z; }); } v.group.position.set(v.x, 0, v.z); v.berm.visible = false;
   const sea = u.state === 'sea' || !!q.move, run = q.move ? 1 : u.state === 'sea' ? 0.55 : 0, sw = v.wreck ? 0 : sea ? 1 : 0.25;
   v.body.position.set(0, Math.sin(tm * 0.9 + q.bob) * 0.05 * sw - q.sink * 2.4, 0); v.body.rotation.set(Math.sin(tm * 0.7 + q.bob) * 0.012 * sw - q.sink * 0.22, Math.PI / 2 - v.yaw, Math.sin(tm * 0.55 + q.bob * 2) * 0.03 * sw + q.sink * 0.35);
   q.wake.visible = !v.wreck && run > 0; if (q.move && q.move.back) q.wake.visible = false;
   const open = !v.wreck && !q.move && (u.state === 'empty' || (u.state === 'beach' && u.due <= G.turn)) && u.type === 'LST'; if (open && !q.door) { q.door = shipMesh('landing_ship_door', q.s.size); v.body.add(q.door); } if (q.door) q.door.visible = open;
 }
-function shipTo(v, x, z, secs, back) { return new Promise((done) => { v.ship.move = { x0: v.x, z0: v.z, x, z, t: 0, secs, back, done }; }); }
+function shipTo(v, x, z, secs, back, yaw) { return new Promise((done) => { v.ship.move = { x0: v.x, z0: v.z, x, z, t: 0, secs, back, done, y0: v.yaw, yaw }; }); }
 function tickShips(dt) {
   tickSinking(dt);
   for (const v of vis.values()) {
     if (!v.ship) continue; const q = v.ship, m = q.move;
     if (m) {
-      m.t = Math.min(1, m.t + dt * spd() / m.secs); const k = m.back ? m.t * m.t : m.t * (2 - m.t); v.x = m.x0 + (m.x - m.x0) * k; v.z = m.z0 + (m.z - m.z0) * k;
+      m.t = Math.min(1, m.t + dt * spd() / m.secs); const k = m.back ? m.t * m.t : m.t * (2 - m.t); v.x = m.x0 + (m.x - m.x0) * k; v.z = m.z0 + (m.z - m.z0) * k; if (m.yaw !== undefined) v.yaw = m.y0 + (m.yaw - m.y0) * Math.min(1, Math.max(0, k * 1.6 - 0.6));
       if (m.t >= 1) { q.move = null; m.done(); }
     }
     if (v.wreck && !q.gone && q.at !== undefined && v.u.state === 'sea') { const t = U.uTime.value - q.at; if (t > 9) q.sink = Math.min(1, (t - 9) / 14); if (q.sink >= 1) { q.gone = true; q.hull.visible = false; } }      // out at sea a wreck goes under, on the beach it stays
@@ -18395,7 +18794,7 @@ function sinkShip(v, quiet) {
   const q = v.ship; v.wreck = true; v.sp.visible = false; q.wake.visible = false; if (q.door) q.door.visible = false; if (q.move) { q.move.done(); q.move = null; }
   while (v.mem.length) shipHurt(v, v.mem[0], true);
   if (quiet && v.u.state === 'sea') { q.gone = true; q.hull.visible = false; return; }
-  if (!quiet && v.group.visible) for (const f of [-0.5, 0.05, 0.55]) { const p = { x: v.x, y: q.s.up, z: v.z + f * q.s.half }; NFX.setScale(1); NFX.impact(p, 'kill'); emitters.push({ kind: 'wreck', v, fire: NFX.burn(p), until: U.uTime.value + (v.u.state === 'sea' ? 13 : 60) }); }
+  if (!quiet && v.group.visible) for (const f of [-0.5, 0.05, 0.55]) { const p = { y: q.s.up, ...bow(v, f * q.s.half) }; NFX.setScale(1); NFX.impact(p, 'kill'); emitters.push({ kind: 'wreck', v, fire: NFX.burn(p), until: U.uTime.value + (v.u.state === 'sea' ? 13 : 60) }); }
   if (v.u.type === 'LST') { v.body.remove(q.hull); q.hull = shipMesh('landing_ship_wreck', q.s.size); v.body.add(q.hull); }
   else { if (!shipChar) { shipChar = coastMat.clone(); shipChar.onBeforeCompile = coastMat.onBeforeCompile; shipChar.color.set(0x37322d); } q.hull.material = shipChar; q.sink = 0.12; }
   q.at = U.uTime.value; placeShip(v);
@@ -18407,16 +18806,23 @@ const shipText = (u) => u.state === 'empty' ? 'Empty. It leaves on their next tu
 /* ---- signs over the beaches: how many ships, and when ---- */
 const beachTags = [];
 function startBeaches() {                      // called by startGame
-  beachTags.length = 0; for (const s of sinking) { if (s.fire) s.fire.stop(); scene.remove(s.g); } sinking.length = 0; if (boat) { scene.remove(boat); boat = null; } if (!G.landing) return;
-  for (const b of G.landing.beaches) { spotTag('beach', b.name, b.name, [{ r: b.at[0], c: b.at[1] }], '#e8e2d0'); const t = spotTags[spotTags.length - 1]; t.p.y = 0.6; beachTags.push({ t, b }); }
-  if (G.strikes.US.includes('BOAT') || (G.mission.events || []).some((e) => (e.do || []).some((a) => a.strike === 'BOAT'))) { boat = shipMesh('patrol_boat', 2.2); boat.position.set(84, 0, -41); boat.rotation.y = 2.2; scene.add(boat); }
+  beachTags.length = 0; for (const s of sinking) { if (s.fire) s.fire.stop(); scene.remove(s.g); } sinking.length = 0; if (boat) { scene.remove(boat); boat = null; } if (berth) { scene.remove(berth.ok, berth.bad); berth = null; } if (!G.landing) return;
+  if (G.landing.ferry) { berth = berthMeshes(); scene.add(berth.ok, berth.bad); showBerth(); spotTag('beach', 'ferry', 'Ferry', [{ r: G.landing.ferry.land[0], c: G.landing.ferry.land[1] }], '#e8e2d0'); const t = spotTags[spotTags.length - 1]; t.p.set(FERRY_AT.x, 1.2, FERRY_AT.z); beachTags.push({ t, ferry: true }); }
+  for (const b of G.landing.beaches) { spotTag('beach', b.name, b.name, [{ r: b.at[0], c: b.at[1] }], '#e8e2d0'); const t = spotTags[spotTags.length - 1]; t.p.y = 0.6; if (beachTags.length % 2) t.el.style.marginTop = '-27px'; beachTags.push({ t, b }); }
+  if (G.strikes.US.includes('BOAT') || (G.mission.events || []).some((e) => (e.do || []).some((a) => a.strike === 'BOAT'))) { boat = shipMesh('patrol_boat', 2.2); if (G.landing.ferry) { boat.position.set(99, 0, -20); boat.rotation.y = 2.7; } else { boat.position.set(84, 0, -41); boat.rotation.y = 2.2; } scene.add(boat); }
   updateBeaches();
 }
-let boat = null;
+let boat = null, berth = null;
+function showBerth() { const cut = G.landing.ferry.cut; berth.ok.visible = !cut; berth.bad.visible = cut; }
 const beachNext = (b) => { const l = G.units.filter((u) => u.ty.ship && u.alive && !u.escaped && u.state !== 'empty' && u.beach === b.name && u.due >= G.turn), due = Math.min(...l.map((u) => u.due)); return l.length ? { due, n: l.filter((u) => u.due === due).length } : null; };
 function updateBeaches() {                     // called by hud()
-  if (!G || !G.landing) return;
-  for (const { t, b } of beachTags) {
+  gQuay.style.display = 'none'; if (!G || !G.landing) return;
+  gQuay.style.display = S.phase === 'player' && R.LAND.canBlow() ? 'block' : 'none'; gQuay.disabled = S.busy; gQuay.style.top = `calc(env(safe-area-inset-top,0px) + ${G.strikes.US.length ? 164 : 112}px)`;
+  for (const { t, b, ferry } of beachTags) {
+    if (ferry) {
+      const f = G.units.find((u) => u.ty.ferry && u.alive && !u.escaped && u.state !== 'empty'), k = f ? f.due - G.turn : R.LAND.quayOpen() ? G.landing.ferry.next + 1 - G.turn : -1; t.el.style.visibility = f || (k >= 0 && G.turn + k <= G.maxTurn) ? 'visible' : 'hidden';
+      t.el.textContent = `Ferry: 3 tank platoons ${k <= 0 ? 'this turn' : k === 1 ? 'next turn' : `in ${k} turns`}`; t.el.style.setProperty('--oc', k <= 0 ? '#ff4a33' : '#ffb04a'); continue;
+    }
     const x = beachNext(b), k = x ? x.due - G.turn : 0; t.el.style.visibility = x ? 'visible' : 'hidden'; if (!x) continue;
     t.el.textContent = `${b.name}: ${x.n} ship${x.n > 1 ? 's' : ''} ${k <= 0 ? 'this turn' : k === 1 ? 'next turn' : `in ${k} turns`}`; t.el.style.setProperty('--oc', k <= 0 ? '#ff4a33' : k === 1 ? '#ffb04a' : '#e8e2d0');
   }
@@ -18425,24 +18831,24 @@ const beachHexes = () => (G && G.landing ? G.landing.beaches.filter((b) => { con
 
 /* ---- the fleet's part of the Soviet turn ---- */
 async function playFleet() {
-  if (!G.landing) return; const old = new Map(G.units.filter((u) => u.ty.ship).map((u) => [u.id, { x: V(u).x, z: V(u).z }])), ev = R.LAND.sail(); for (const e of ev) if (e.kind === 'land') for (const u of e.units) V(u).below = true; refreshFog(); if (!ev.length) return;
-  const go = [], seen = []; let near = null;
+  if (!G.landing) return; const old = new Map(G.units.filter((u) => u.ty.ship).map((u) => [u.id, { x: V(u).x, z: V(u).z }])), ev = R.LAND.sail(); for (const u of G.units) if (!vis.has(u.id)) makeVis(u); for (const e of ev) if (e.kind === 'land') for (const u of e.units) V(u).below = true; refreshFog(); if (!ev.length) return;
+  const go = [], seen = []; let near = null, ferry = false, turned = false;
   for (const e of ev) {
-    const v = V(e.u); if (e.kind === 'leave') { v.group.visible = old.has(e.u.id) && everSeen.has(e.u.id); if (v.group.visible) go.push(shipTo(v, v.x, v.z - 46, 3.4, true).then(() => { v.group.visible = false; })); continue; }
+    const v = V(e.u); if (e.kind === 'leave') { v.group.visible = old.has(e.u.id) && everSeen.has(e.u.id); if (e.back && v.group.visible) { floatText(v.x, 6, v.z, 'Turning back', 'amb'); turned = true; } if (v.group.visible) go.push((e.u.ty.ferry ? shipTo(v, v.x + 34, v.z - 34, 4, false, -0.8) : shipTo(v, v.x, v.z - 46, 3.4, true)).then(() => { v.group.visible = false; })); continue; }
     if (e.kind !== 'sail' && e.kind !== 'beach') continue;
     const to = shipSpot(e.u), was = e.fresh || e.from.r < -13 ? { x: to.x, z: to.z - 26 } : old.get(e.u.id); v.x = was.x; v.z = was.z; v.wreck || placeShip(v);
-    if (!v.group.visible) { v.x = to.x; v.z = to.z; continue; } everSeen.add(e.u.id); seen.push([v, to]); if (e.kind === 'beach' || !near) near = to;
-    go.push(shipTo(v, to.x, to.z, e.kind === 'beach' ? 2.6 : 3));
+    if (!v.group.visible) { v.x = to.x; v.z = to.z; continue; } everSeen.add(e.u.id); seen.push([v, to]); if (e.u.ty.ferry && e.fresh) { ferry = true; near = to; } if (!ferry && (e.kind === 'beach' || !near)) near = to;
+    go.push(shipTo(v, to.x, to.z, e.u.ty.ferry && e.kind === 'beach' ? 3.8 : e.kind === 'beach' ? 2.6 : 3, false, e.u.ty.ferry && e.kind === 'beach' ? Math.atan2(FERRY_AT.oz, FERRY_AT.ox) : undefined));
   }
-  if (near) { glideTo(near.x, near.z - 3); if (seen.length) banner('Landing ships', `${seen.length} in sight`, 2200); SND.gun('jet', near.x, near.z, 0.25); }
-  if (go.length) await Promise.race([Promise.all(go), wait(4200)]);
+  if (near) { glideTo(near.x, near.z - 3); if (ferry) { banner('Ferry', 'It brings 3 tank platoons to the harbor next turn', 3200); } else if (seen.length) banner('Landing ships', `${seen.length} in sight`, 2200); SND.gun('jet', near.x, near.z, 0.25); }
+  if (go.length) await Promise.race([Promise.all(go), wait(4200)]); if (ferry || turned) await wait(900);
   for (const v of vis.values()) if (v.ship && !v.wreck && !v.u.offboard) { if (v.ship.move) { v.ship.move.done(); v.ship.move = null; } const p = shipSpot(v.u); v.x = p.x; v.z = p.z; placeShip(v); }
   for (const e of ev) if (e.kind === 'beach' && e.held && V(e.u).group.visible) { const v = V(e.u); floatText(v.x, 4, v.z, 'Held by the obstacles', 'amb'); }
   for (const e of ev.filter((e) => e.kind === 'land')) {
     const s = V(e.u), b = e.u.beach; refreshFog(); const show = e.units.some((u) => seenUS.has(u)) || s.group.visible;
-    if (show) { glideTo(s.x, s.z - 2); banner(`Landing: ${b}`, countOf(e.units), 2400); }
+    if (show) { glideTo(s.x, s.z - 2); banner(e.u.ty.ferry ? 'The ferry unloads' : `Landing: ${b}`, countOf(e.units), 2400); }
     await Promise.all(e.units.map(async (u, i) => {
-      const v = V(u); if (i && show) await wait(1500); v.below = false; v.x = s.x + (i - 0.5) * 0.5; v.z = s.z + s.ship.s.half + 0.3; v.yaw = v.fYaw = u.face = Math.PI / 2; v.halt = true; v.mem.forEach((m, k) => { m.ox = 0; m.oz = -k * 1.6; m.yaw = Math.PI / 2; }); v.bermKey = '';
+      const v = V(u); if (i && show) await wait(1500); v.below = false; const fy = e.u.ty.ferry, dx = fy ? -FERRY_AT.ox : 0, dz = fy ? -FERRY_AT.oz : 1; if (fy) { v.x = FERRY_AT.x + FERRY_AT.ox * 1.9; v.z = FERRY_AT.z + FERRY_AT.oz * 1.9; } else { v.x = s.x + (i - 0.5) * 0.5; v.z = s.z + s.ship.s.half + 0.3; } v.yaw = v.fYaw = u.face = Math.atan2(dz, dx); v.halt = true; v.mem.forEach((m, k) => { m.ox = -dx * k * 1.6; m.oz = -dz * k * 1.6; m.yaw = v.yaw; }); v.bermKey = '';
       if (!show) { v.halt = false; const p = spotOf(u.r, u.c); v.x = p.x; v.z = p.z; placeVis(v); refreshBadge(v); return; }
       v.group.visible = v.forceShow = true; placeVis(v); await animateMove(u, [{ r: e.u.r, c: e.u.c }, { r: u.r, c: u.c }]); v.forceShow = false; if (V(u) === v) refreshBadge(v);
     }));
@@ -18468,8 +18874,32 @@ async function doBoatStrike(side, tgt) {
   S.busy = false; return res;
 }
 const shipWord = (u, res) => res.killed ? `Sunk${u.drowned ? `, ${u.drowned} platoon${u.drowned > 1 ? 's' : ''} lost` : ''}` : res.dmg ? `Hit, hull ${u.hp} of ${u.ty.n}` : res.hit || res.hits ? 'Hit, still afloat' : 'Missed';
+/* ---- blowing up the quay ---- */
+const gQuay = document.createElement('button'); gQuay.id = 'gQuay'; gQuay.textContent = 'Blow up the quay'; document.body.append(gQuay);
+{ const s = document.createElement('style'); s.textContent = '#gQuay { z-index:2; position:fixed; left:12px; min-height:44px; padding:0 14px; border-radius:3px; border:2px solid var(--af-olive-dk); background:var(--af-paper-hi); color:var(--af-ink); font:800 14px/1 -apple-system,system-ui,sans-serif; display:none; } #gQuay:disabled { opacity:.55; } body.lvc #gQuay { visibility:hidden; }'; document.head.append(s); }
+gQuay.addEventListener('click', () => {
+  if (S.phase !== 'player' || S.busy || !R.LAND.canBlow()) return; const F = G.landing.ferry, o = G.objectives.find((x) => x.name === F.obj);
+  const m = modal(`<h2>Blow up the quay?</h2><p>No ferry can land after this, even if they take the harbor.</p><p>The harbor is then worth <b>${o.pts - F.cost} points</b> instead of ${o.pts}.</p><p>You cannot undo it.</p><button class="go">Blow it up</button><button class="go alt">Keep the quay</button>`);
+  m.querySelector('.alt').addEventListener('click', () => m.remove()); m.querySelector('.go').addEventListener('click', () => { m.remove(); doBlow(); });
+});
+async function doBlow() {
+  if (!R.LAND.blow()) return; S.busy = true; S.undo = null; select(null); hud(); const A = FERRY_AT, at = (o, s) => ({ x: A.x + A.ox * o + A.oz * s, z: A.z + A.oz * o - A.ox * s });
+  camGoal = null; flyTo({ tx: A.x, tz: A.z, dist: 34, yaw: 0.9, pitchOff: 0.1 }, 1.1); await wait(1500);
+  for (const [i, [o, s]] of [[1.6, 0.4], [0.2, -1], [-1.2, 1.2], [0.8, 0]].entries()) { const p = at(o, s); NFX.setScale(1.5); NFX.impact(new THREE.Vector3(p.x, 0.4, p.z), 'kill'); NFX.setScale(1); SND.boom('kill', p.x, p.z); if (i === 1 || i === 2) { const q = at(-1.6 - i * 0.6, s * 1.4); crater(q.x, q.z, 2.2, 2); } if (i === 1) showBerth(); FXS.shake = 0.5; await wait(260); }
+  const p = at(0, 0); emitters.push({ kind: 'wreck', fire: NFX.burn(new THREE.Vector3(p.x, 0.3, p.z)), until: U.uTime.value + 45 });
+  for (const v of vis.values()) refreshBadge(v); banner('The quay is gone', 'No ferry can land here now', 3000); hud(); await wait(2200); S.busy = false; hud(); saveBattle();
+}
 /* the battle camera and the orders before turn 1 */
 function landingOrders() {
+  if (G.landing.ferry) {
+    const F = G.landing.ferry, t = G.tasks.find((x) => x.state === 'open'), o = G.objectives.find((x) => x.name === F.obj), m = modal(`<h2>They want the harbor</h2>
+    <p><b>1.</b> If they take the harbor, a ferry brings 3 tank platoons every two turns.</p>
+    <p><b>2.</b> You see each ferry one turn before it lands. Sink it, or take the harbor back and it turns away.</p>
+    <p><b>3.</b> With a platoon in the harbor you can blow up the quay. Then no ferry can land, but the harbor is worth ${o.pts - F.cost} points instead of ${o.pts}.</p>
+    <p><b>4.</b> The missile boat strikes one ship in sight.</p>
+    ${t ? `<p><b>${t.name}</b> (yellow), hold to turn ${t.by}: ${t.win}</p>` : ''}<button class="go">Start</button>`);
+    m.querySelector('.go').addEventListener('click', () => m.remove()); return;
+  }
   const t = G.tasks.find((x) => x.state === 'open'), m = modal(`<h2>They come by sea</h2>
     <p><b>1.</b> A sign over each beach shows how many ships land, and when.</p>
     <p><b>2.</b> Sink a ship and everyone aboard is lost with it. Tanks and TOW teams do it best.</p>
@@ -19392,7 +19822,7 @@ async function sideStart(side) {
   for (const v of vis.values()) refreshBadge(v);
 }
 async function runSide(side) {               // the computer plays one side, one unit at a time, with animation
-  if (side === 'SU') { await sideStart('SU'); await playFleet(); }
+  if (side === 'SU') { await sideStart('SU'); await playFleet(); } else if (G.landing && R.LAND.blowPlan()) await doBlow();
   for (const e of R.command(side)) {         // the Soviet commander thinks (tools/commander.js); your HQ's radio operators catch some of it
     if (typeof FILM !== 'undefined' && FILM.note) FILM.note(e);
     if (e.heard && R.alive('US').some((u) => u.ty.hq)) { SND.radio('order', 'ru_hq', [e.kind]); banner('Radio intercept', e.heard, 4200); await wait(2600); }
@@ -19463,7 +19893,7 @@ function startGame(mId, diff, placing, force, saved) {      // saved: go on with
   for (const v of vis.values()) { placeVis(v); refreshBadge(v); }
   makeObjTags(); startEvents(); startBeaches(); if (M.type === 'breakout') { const c = G.exitList.filter((h) => h.r === M.exitRow).sort((a, b) => Math.abs(a.c + 6) - Math.abs(b.c + 6))[0]; const t = objTagOf({ name: 'Way out', hexes: [c], owner: null }); t.key = null; t.pin = true; t.el.textContent = 'Way out'; t.el.style.setProperty('background', '#8fe0a0', 'important'); t.el.style.setProperty('color', '#12240f', 'important'); objTags.push(t); } S.way = null; tourRun = 0; if (saved) restoreScene(saved);
   refreshFog(); refreshHighlights();
-  const focus = M.type === 'breakout' ? spotOf(M.start[0] + 4, M.start[1]) : M.type === 'capture' ? spotOf(8, -2) : M.type === 'destroy' ? spotOf(-2, 0) : M.landing ? spotOf(-5, -1) : spotOf(2, 0);
+  const focus = M.type === 'breakout' ? spotOf(M.start[0] + 4, M.start[1]) : M.type === 'capture' ? spotOf(8, -2) : M.type === 'destroy' ? spotOf(-2, 0) : M.landing ? M.landing.ferry ? spotOf(-2, 3) : spotOf(-5, -1) : spotOf(2, 0);
   flyTo({ tx: focus.x, tz: focus.z + 20, dist: 150, yaw: 1.75, pitchOff: 0, ...(saved ? saved.cam : {}) }, saved ? 0.01 : 1.2);
   Object.assign(window.__lt.game, { R, G });
   const go = () => {
@@ -19593,7 +20023,7 @@ async function showBarrage(e) {
 }
 
 const MENU_CSS = "\n:root{--mn-sb:env(safe-area-inset-bottom,0px);--mn-st:env(safe-area-inset-top,0px)}\n#gMenu{--ink:#20261a;--dk:#171c12;--paper:#f4eedd;--dim:#cfcab6;--go:#b84a1f;--line:rgba(244,238,221,.24);--sb:var(--mn-sb);--st:var(--mn-st);position:fixed;inset:0;z-index:70;overflow:hidden;background:var(--dk);font:16px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--paper);-webkit-tap-highlight-color:transparent}\n#gMenu.clear{background:none}#gMenu *{box-sizing:border-box;min-width:0}#gMenu button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;min-height:44px}#gMenu button:focus-visible{outline:3px solid #ffd98a;outline-offset:2px}#gMenu h1,#gMenu h2,#gMenu .d{font-family:\"Barlow Condensed\",\"Arial Narrow\",sans-serif;font-weight:700;line-height:1;margin:0}#gMenu p{margin:0}#gMenu .s{position:absolute;inset:0;display:flex;flex-direction:column;animation:mnIn .28s ease-out}\n@keyframes mnIn{from{opacity:0}}#gMenu .bg{position:absolute;inset:0;background:50% 25%/cover;z-index:-1}#gMenu .s{z-index:0}#gMenu .push{animation:mnPush 24s ease-out both}@keyframes mnPush{from{transform:scale(1.001)}to{transform:scale(1.09)}}#gMenu .bg:after{content:\"\";position:absolute;inset:0;background:linear-gradient(transparent 38%,rgba(18,22,13,.82) 66%,rgba(18,22,13,.97))}#gMenu .bg.flat:after{background:rgba(18,22,13,.8)}#gMenu .bg.none:after{background:none}#gMenu .low{margin-top:auto;padding:0 18px calc(var(--sb) + 18px);display:grid;gap:10px}#gMenu .logo{color:var(--ink);padding:calc(var(--st) + 26px) 20px 0;text-align:right}#gMenu .logo h1{font-size:clamp(58px,19vw,84px);line-height:.84;text-transform:uppercase}#gMenu .logo p{font:700 23px/1 \"Barlow Condensed\",\"Arial Narrow\",sans-serif;margin-bottom:9px}#gMenu .logo button{text-align:inherit}#gMenu .go,#gMenu .alt{width:100%;min-height:58px;border-radius:5px;padding:9px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700;font-size:18px;line-height:1.2}#gMenu .go{background:var(--go);color:#fff}#gMenu .alt{background:rgba(32,38,26,.72);border:1px solid var(--line)}#gMenu .go small,#gMenu .alt small{font-weight:500;font-size:14px;text-align:right;color:inherit;opacity:.88}#gMenu .go.c,#gMenu .alt.c{justify-content:center;text-align:center}#gMenu .go:active,#gMenu .alt:active{filter:brightness(1.15)}#gMenu .tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#gMenu .tri button{text-align:center;font-weight:600;font-size:15px;color:var(--dim)}#gMenu .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:10px}#gMenu .hd{display:flex;align-items:center;padding:calc(var(--st) + 4px) 8px 4px;gap:4px}#gMenu .hd button{width:48px;min-height:48px;display:grid;place-items:center}#gMenu .hd svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}#gMenu .hd h2{font-size:25px}#gMenu .car{position:absolute;inset:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}#gMenu .car::-webkit-scrollbar{display:none}#gMenu .car>section{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;position:relative;display:flex;flex-direction:column;overflow:hidden;z-index:0}#gMenu .car .bg:after{background:linear-gradient(rgba(18,22,13,.62),transparent 22%,transparent 34%,rgba(18,22,13,.86) 62%,rgba(18,22,13,.97))}#gMenu .over{position:absolute;inset:0 0 auto;z-index:2}#gMenu .place{text-shadow:0 1px 8px rgba(18,22,13,.6)}#gMenu .place h1{font-size:44px}#gMenu .place p{color:var(--dim);margin-top:4px}#gMenu .ms{overflow-y:auto;max-height:49vh;border-top:1px solid var(--line)}#gMenu .m{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;width:100%;padding:9px 0;border-bottom:1px solid var(--line);min-height:56px}#gMenu .m b{font-size:17px;line-height:1.2}#gMenu .m small{font-size:14px;color:var(--dim)}#gMenu .m span{font-size:14px;color:var(--dim);text-align:right;grid-row:1/3;grid-column:2}#gMenu .m .w{color:#a9d59a;font-weight:600}#gMenu .m .l{color:#f0a58a;font-weight:600}#gMenu .dots{display:flex;justify-content:center;gap:0}#gMenu .dots button{width:30px;min-height:44px;display:grid;place-items:center}#gMenu .dots i{width:9px;height:9px;border-radius:50%;background:rgba(244,238,221,.38)}#gMenu .dots .on i{background:var(--paper);width:22px;border-radius:5px}#gMenu .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:5px;overflow:hidden;background:rgba(32,38,26,.72)}#gMenu .seg button{text-align:center;font-weight:600;font-size:16px}#gMenu .seg .on{background:var(--paper);color:var(--ink)}#gMenu .list{flex:1;overflow-y:auto;padding:0 18px}#gMenu .list h2{font-size:21px;margin:18px 0 4px}#gMenu .u{display:grid;grid-template-columns:86px minmax(0,1fr) 122px;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}#gMenu .u img{width:86px;height:54px;object-fit:contain;background:#cfc6a6;border-radius:4px}#gMenu .u.z img{opacity:.55}#gMenu .u b{display:block;font-size:16px;line-height:1.2}#gMenu .u small{font-size:13px;color:var(--dim);line-height:1.25;display:block;margin-top:2px}#gMenu .u div{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center}#gMenu .u div button{text-align:center;font-size:25px;line-height:1;border:1px solid var(--line);border-radius:5px}#gMenu .u div button:disabled{opacity:.28}#gMenu .u div b{font-size:19px}#gMenu .foot{padding:12px 18px calc(var(--sb) + 16px);display:grid;gap:10px;background:var(--dk);border-top:1px solid var(--line)}#gMenu .pts{display:flex;justify-content:space-between;align-items:baseline}#gMenu .pts .d{font-size:26px}#gMenu .sheet{margin-top:auto;background:rgba(23,28,18,.96);border-radius:14px 14px 0 0;padding:20px 18px calc(var(--sb) + 18px);display:grid;gap:10px;animation:mnUp .25s ease-out;max-height:92%;overflow-y:auto}@keyframes mnUp{from{transform:translateY(40%)}}#gMenu .sheet h1{font-size:34px}#gMenu .shade{position:absolute;inset:0;background:rgba(13,16,10,.5);z-index:-1}#gMenu .ob{border-block:1px solid var(--line);padding:4px 0}#gMenu .ob p{display:flex;justify-content:space-between;padding:6px 0}#gMenu .ob b{color:#9cc9ee}#gMenu .ob .r{color:#f0a58a}#gMenu .row{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;min-height:56px;border-bottom:1px solid var(--line);font-size:17px}#gMenu .sw{flex:none;width:52px;height:31px;border-radius:16px;background:#59604c;position:relative;transition:background .15s}#gMenu .sw:after{content:\"\";position:absolute;left:3px;top:3px;width:25px;height:25px;border-radius:50%;background:#fff;transition:transform .15s}#gMenu .on>.sw{background:#5d9a4c}#gMenu .on>.sw:after{transform:translateX(21px)}#gMenu .end h1{font-size:clamp(76px,25vw,112px);text-transform:uppercase}#gMenu .end .logo p{font-size:25px}#gMenu .lose .logo{color:var(--ink)}#gMenu .n3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}#gMenu .n3 b{font:700 50px/1 \"Barlow Condensed\",\"Arial Narrow\",sans-serif;display:block}#gMenu .n3 span{font-size:14px;line-height:1.25;color:var(--dim);display:block}#gMenu details{border-block:1px solid var(--line)}#gMenu summary{min-height:46px;display:flex;align-items:center;justify-content:space-between;font-weight:600;cursor:pointer;list-style:none}#gMenu summary::-webkit-details-marker{display:none}#gMenu summary:after{content:\"+\";font-size:23px;font-weight:400}#gMenu details[open] summary:after{content:\"\u2212\"}#gMenu details p{display:flex;justify-content:space-between;padding:4px 0;font-size:15px;color:var(--dim)}#gMenu details p:last-child{padding-bottom:12px}#gMenu .key{display:flex;gap:12px;align-items:center;padding:7px 0}#gMenu .key i{width:22px;height:22px;border-radius:4px;flex:none}#gMenu .tx p{padding:9px 0;border-bottom:1px solid var(--line)}#gMenu .u .nm{display:block;min-height:54px;padding:4px 0}#gMenu .u em{font-style:normal;font-size:11px;font-weight:700;background:var(--go);color:#fff;border-radius:3px;padding:1px 5px;margin-left:5px;vertical-align:2px}#gMenu .u .more{grid-column:1/4;font-size:14px;color:var(--dim);padding:0 0 8px;display:grid;gap:3px}#gMenu .u .more b{display:inline;font-size:14px;color:var(--paper)}#gMenu .warn{font-size:14px;line-height:1.3;color:#ffc9a8;min-height:18px}#gMenu .go:disabled{opacity:.4}#gMenu .note{font-size:14px;color:var(--dim)}#gMenu .car,#gMenu .ms,#gMenu .list,#gMenu .sheet{touch-action:auto;overscroll-behavior:contain}#gMenu .wide{max-width:480px;margin-inline:auto;width:100%}\n@media(prefers-reduced-motion:reduce){#gMenu *,#gMenu *:after{animation-duration:.01s!important;transition:none!important}}\n@media(max-height:640px){#gMenu .logo{padding-top:calc(var(--st) + 12px)}#gMenu .logo h1{font-size:54px}#gMenu .end h1{font-size:72px}#gMenu .low{gap:7px}#gMenu .go,#gMenu .alt{min-height:50px}}\n";
-const PLACES = [{"map": "saale", "pic": "saale", "name": "Saale valley", "line": "North of Hof", "fact": "Camp Hof was the border camp of the 2nd Armored Cavalry Regiment.", "ids": [1, 2, 3, 4, 5, 6]}, {"map": "rudolphstein", "pic": "auto", "name": "Rudolphstein", "line": "Autobahn bridge over the border river", "fact": "The bridge was built in 1936, blown up in 1945 and reopened in 1966.", "ids": [7, 17]}, {"map": "pirk", "pic": "pirk", "name": "Pirk", "line": "Hof airfield", "fact": "Hof airfield opened at Pirk in 1968 with a 720 m runway.", "ids": [8, 9]}, {"map": "oberkotzau", "pic": "ober", "name": "Oberkotzau", "line": "Railway town south of Hof", "fact": "The railways from Bamberg and Weiden meet at Oberkotzau.", "ids": [10, 11]}, {"map": "moedlareuth", "pic": "wall", "name": "Mödlareuth", "line": "The village split by the wall", "fact": "From 1966 a 700 m concrete wall cut Mödlareuth in two. American soldiers called it Little Berlin.", "ids": [12]}, {"map": "kornberg", "pic": "korn", "name": "Großer Kornberg", "line": "Listening post, small map", "fact": "From 1976 to 1994 the West German army listened to Eastern radio from this hill.", "ids": [13, 14]}, {"map": "muenchberg", "pic": "muen", "name": "Münchberg", "line": "Autobahn to Nuremberg, big map", "fact": "Münchberg lies on the autobahn from Berlin to Nuremberg, 15 km south-west of Hof.", "ids": [15, 16]}, {"map": "hof", "pic": "hof", "name": "Hof", "line": "The city on the Saale, street fighting", "fact": "The border between the Bavarian and Saxon railways ran through the middle of Hof's main station.", "ids": [18, 19]}, {"map": "faxe", "pic": "faxe", "name": "Baltic coast", "line": "Faxe Ladeplads, Denmark", "fact": "Warsaw Pact plans from the 1970s put a landing in Faxe Bay, on the way to Copenhagen.", "ids": [20]}];
+const PLACES = [{"map": "saale", "pic": "saale", "name": "Saale valley", "line": "North of Hof", "fact": "Camp Hof was the border camp of the 2nd Armored Cavalry Regiment.", "ids": [1, 2, 3, 4, 5, 6]}, {"map": "rudolphstein", "pic": "auto", "name": "Rudolphstein", "line": "Autobahn bridge over the border river", "fact": "The bridge was built in 1936, blown up in 1945 and reopened in 1966.", "ids": [7, 17]}, {"map": "pirk", "pic": "pirk", "name": "Pirk", "line": "Hof airfield", "fact": "Hof airfield opened at Pirk in 1968 with a 720 m runway.", "ids": [8, 9]}, {"map": "oberkotzau", "pic": "ober", "name": "Oberkotzau", "line": "Railway town south of Hof", "fact": "The railways from Bamberg and Weiden meet at Oberkotzau.", "ids": [10, 11]}, {"map": "moedlareuth", "pic": "wall", "name": "Mödlareuth", "line": "The village split by the wall", "fact": "From 1966 a 700 m concrete wall cut Mödlareuth in two. American soldiers called it Little Berlin.", "ids": [12]}, {"map": "kornberg", "pic": "korn", "name": "Großer Kornberg", "line": "Listening post, small map", "fact": "From 1976 to 1994 the West German army listened to Eastern radio from this hill.", "ids": [13, 14]}, {"map": "muenchberg", "pic": "muen", "name": "Münchberg", "line": "Autobahn to Nuremberg, big map", "fact": "Münchberg lies on the autobahn from Berlin to Nuremberg, 15 km south-west of Hof.", "ids": [15, 16]}, {"map": "hof", "pic": "hof", "name": "Hof", "line": "The city on the Saale, street fighting", "fact": "The border between the Bavarian and Saxon railways ran through the middle of Hof's main station.", "ids": [18, 19]}, {"map": "faxe", "pic": "faxe", "name": "Baltic coast", "line": "Faxe Ladeplads, Denmark", "fact": "Warsaw Pact plans from the 1970s put a landing in Faxe Bay, on the way to Copenhagen.", "ids": [20, 21]}];
 /* ============================================================
    MENU SCREENS (the owner approved the mock-up on 22 Dec: "Build it as shown").
    Title, missions, briefing, choose units, settings, how to play; pause, victory and defeat in the battle.
@@ -19786,7 +20216,7 @@ function placeTap(sx, sy) {
   refreshHighlights(); hud();
 }
 function beginBattle() {
-  const go = placing.go; S.sel = null; zoneMesh.visible = false; S.phase = 'player'; placing = null; R.begin(); refreshFog(); for (const v of vis.values()) refreshBadge(v); go(); if (!localStorage.getItem('af-howto2')) howTo(orders); else orders(); if (G.landing) { const b = spotOf(-5, -1); glideTo(b.x, b.z); }
+  const go = placing.go; S.sel = null; zoneMesh.visible = false; S.phase = 'player'; placing = null; R.begin(); refreshFog(); for (const v of vis.values()) refreshBadge(v); go(); if (!localStorage.getItem('af-howto2')) howTo(orders); else orders(); if (G.landing) { const b = G.landing.ferry ? spotOf(-2, 3) : spotOf(-5, -1); glideTo(b.x, b.z); }
 }
 
 /* ============================================================
@@ -20094,6 +20524,7 @@ MISSION_LOOK[11].fogDens = 0.0007; MISSION_LOOK[11].hA = 0.006;      // thinner 
 for (const [a, b] of [[13, 2], [14, 3], [15, 4], [16, 1], [17, 6]]) MISSION_LOOK[a] = { ...(MISSION_LOOK[b] || {}) };
 MISSION_LOOK[17].hemiSky = [0.44, 0.45, 0.62]; MISSION_LOOK[17].hemiI = 2.6; MISSION_LOOK[13].fogDens = 0.0009; MISSION_LOOK[13].hA = 0.004;
 MISSION_LOOK[20] = { t: 6 * 60 + 50, sunEl: 8, sunAz: -62, sunCol: [1.0, 0.66, 0.40], sunI: 5.6, hemiSky: [0.46, 0.55, 0.76], hemiGnd: [0.40, 0.33, 0.27], hemiI: 1.9, fogCol: [0.70, 0.66, 0.66], fogDens: 0.00045, hA: 0.0016, hB: 0.8, hH: 0.8, patchy: 0.8, contrast: 1.16, zenith: [0.17, 0.29, 0.52], horizon: [0.96, 0.74, 0.58], exposure: 2.6, bloom: 0.2, cover: 0.12, cloud: 0.2 };      // dawn over the Baltic
+MISSION_LOOK[21] = { ...MISSION_LOOK[3], t: 15 * 60 + 40, sunEl: 15, sunAz: 62, sunCol: [1.0, 0.76, 0.50], sunI: 5.8, fogDens: 0.0005, contrast: 1.12, cover: 0.08, cloud: 0.35, exposure: 2.6 };      // the afternoon of the same day
 function missionLook(id) {
   const k = { ...LOOK_BASE, cloud: 0.46, cover: 0, rain: 0, dusk: 0, ...(MISSION_LOOK[id] || {}) };
   Object.assign(cur, JSON.parse(JSON.stringify(k)));
@@ -20189,8 +20620,19 @@ if (SEA) {
     for (const x of [-88, 8, 27]) for (let k = 0; k < 4; k++) put('groyne_12', x, shoreZ(x) + 0.3 - k * 0.96, 0, 1, -0.05);
     const H = (n, x, z, yaw, s = 1.5) => put(n, x, z, yaw, s, Math.max(0.15, height(x, z)));
     for (const q of [['harbor_crane', 58.6, -17.5, 1.57], ['harbor_crane', 57.4, -13.6, 1.57], ['warehouse', 54.6, -16, 1.57], ['warehouse', 52.4, -21, 1.57], ['grain_silo', 50.4, -14.5, 0], ['grain_silo', 50.4, -11.6, 0], ['fish_hall', 66, 3.6, 0], ['warehouse', 49.5, -25.5, 1.57], ['warehouse', 58.4, -22.6, 1.57], ['lighthouse', 67.4, -34.5, 0], ['harbor_light', 62.4, -20.6, 0]]) H(...q);
+    for (const [n, x, z, yaw, r] of [['lime_shed', 57.4, -30.6, 0.5, 0], ['lime_heap', 58.4, -5.2, 0.3, 0.7], ['lime_heap', 60.2, -6.1, 1.7, 0.7], ['lime_heap', 61, -4.4, 2.6, 0.7], ['lime_loader', 62.2, -7.2, 2.52, 0], ['harbor_office', 53.4, -12.9, 1.57, 0.7], ['fuel_tank', 62.2, -30.9, 0, 0.5], ['fuel_tank', 63.3, -31.6, 0.8, 0.5], ['quay_clutter', 63.2, -21.8, 0.9, 0], ['quay_clutter', 56.4, -19.6, 1.6, 0], ['quay_clutter', 60, -12.9, 2.2, 0], ['quay_clutter', 60.4, -25.4, 0.2, 0]]) { H(n, x, z, yaw); if (r) STREET_SOLIDS.push({ x, z, r }); }      // the limestone harbor, set between the middles of the hexes
+    put('coaster', 63.9, -9.4, 0.95, 1.9, 0);
     for (const [n, x, z, y] of [['boat_fishing_a', 71, -6.5, 0.4], ['boat_fishing_b', 73.4, -5.2, 0.5], ['boat_fishing_a', 79, -3.5, 1.9], ['boat_row', 76, -3.4, 1.2], ['net_rack', 69.2, 1.6, 0.4], ['net_rack', 71, 2.2, 0.2]]) if (n === 'net_rack' || n === 'barge') H(n, x, z, y); else put(n, x, z, y, 1.5, 0); }
   const M = S.mesh(cmat); M.name = 'coast';
+}
+/* the ferry berth on the outer quay: FERRY_AT = foot of the ramp, out = the way to the water. Drawn by tools/ship_show.js, because it can be blown up */
+const FERRY_AT = { x: 68.6, z: -26.6, ox: 0.81, oz: 0.58 };
+function berthMeshes() {
+  const { x, z, ox, oz } = FERRY_AT, yaw = Math.atan2(ox, oz), at = (o, s) => [x + ox * o + oz * s, z + oz * o - ox * s], ok = [], bad = [];
+  for (const s of [-0.62, 0, 0.62]) for (const o of [0.1, 1.3]) { const [a, b] = at(o, s); ok.push(['pier_12', a, b, yaw + Math.PI / 2, 2, 0.02]); }
+  for (const s of [-1.3, 1.3]) { const [a, b] = at(1.9, s); ok.push(['harbor_light', a, b, 0, 1, 0.1]); }
+  for (const [o, s, y, w, n] of [[0.2, -0.7, -0.10, 0.4, 'pier_12'], [1.2, 0.5, -0.16, -0.5, 'pier_12'], [2.0, -0.9, -0.22, 1.1, 'pier_12'], [-0.2, 0.2, 0, 1.2, 'breakwater_12'], [-0.4, -1.4, 0.02, 0.2, 'breakwater_12'], [0.5, 1.2, -0.04, 2.1, 'breakwater_12'], [0.9, -0.2, -0.1, 0.9, 'breakwater_12']]) { const [a, b] = at(o, s); bad.push([n, a, b, yaw + w, n === 'pier_12' ? 1.5 : 1.25, y]); }
+  const A = coastMesh(ok), B = coastMesh(bad); A.name = 'berth'; B.name = 'berth broken'; B.visible = false; return { ok: A, bad: B };
 }
 /* one mesh for one or more pieces, standing at the origin: list of [name, x, z, yaw, size, y] */
 const coastMesh = (list) => { const T = pieceSink(); for (const [n, x, z, yaw, s, y] of list) T.put(coastGeo(n), x, y || 0, z, yaw, s); return T.mesh(coastMat); };

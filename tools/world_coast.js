@@ -50,8 +50,19 @@ if (SEA) {
     for (const x of [-88, 8, 27]) for (let k = 0; k < 4; k++) put('groyne_12', x, shoreZ(x) + 0.3 - k * 0.96, 0, 1, -0.05);
     const H = (n, x, z, yaw, s = 1.5) => put(n, x, z, yaw, s, Math.max(0.15, height(x, z)));
     for (const q of [['harbor_crane', 58.6, -17.5, 1.57], ['harbor_crane', 57.4, -13.6, 1.57], ['warehouse', 54.6, -16, 1.57], ['warehouse', 52.4, -21, 1.57], ['grain_silo', 50.4, -14.5, 0], ['grain_silo', 50.4, -11.6, 0], ['fish_hall', 66, 3.6, 0], ['warehouse', 49.5, -25.5, 1.57], ['warehouse', 58.4, -22.6, 1.57], ['lighthouse', 67.4, -34.5, 0], ['harbor_light', 62.4, -20.6, 0]]) H(...q);
+    for (const [n, x, z, yaw, r] of [['lime_shed', 57.4, -30.6, 0.5, 0], ['lime_heap', 58.4, -5.2, 0.3, 0.7], ['lime_heap', 60.2, -6.1, 1.7, 0.7], ['lime_heap', 61, -4.4, 2.6, 0.7], ['lime_loader', 62.2, -7.2, 2.52, 0], ['harbor_office', 53.4, -12.9, 1.57, 0.7], ['fuel_tank', 62.2, -30.9, 0, 0.5], ['fuel_tank', 63.3, -31.6, 0.8, 0.5], ['quay_clutter', 63.2, -21.8, 0.9, 0], ['quay_clutter', 56.4, -19.6, 1.6, 0], ['quay_clutter', 60, -12.9, 2.2, 0], ['quay_clutter', 60.4, -25.4, 0.2, 0]]) { H(n, x, z, yaw); if (r) STREET_SOLIDS.push({ x, z, r }); }      // the limestone harbor, set between the middles of the hexes
+    put('coaster', 63.9, -9.4, 0.95, 1.9, 0);
     for (const [n, x, z, y] of [['boat_fishing_a', 71, -6.5, 0.4], ['boat_fishing_b', 73.4, -5.2, 0.5], ['boat_fishing_a', 79, -3.5, 1.9], ['boat_row', 76, -3.4, 1.2], ['net_rack', 69.2, 1.6, 0.4], ['net_rack', 71, 2.2, 0.2]]) if (n === 'net_rack' || n === 'barge') H(n, x, z, y); else put(n, x, z, y, 1.5, 0); }
   const M = S.mesh(cmat); M.name = 'coast';
+}
+/* the ferry berth on the outer quay: FERRY_AT = foot of the ramp, out = the way to the water. Drawn by tools/ship_show.js, because it can be blown up */
+const FERRY_AT = { x: 68.6, z: -26.6, ox: 0.81, oz: 0.58 };
+function berthMeshes() {
+  const { x, z, ox, oz } = FERRY_AT, yaw = Math.atan2(ox, oz), at = (o, s) => [x + ox * o + oz * s, z + oz * o - ox * s], ok = [], bad = [];
+  for (const s of [-0.62, 0, 0.62]) for (const o of [0.1, 1.3]) { const [a, b] = at(o, s); ok.push(['pier_12', a, b, yaw + Math.PI / 2, 2, 0.02]); }
+  for (const s of [-1.3, 1.3]) { const [a, b] = at(1.9, s); ok.push(['harbor_light', a, b, 0, 1, 0.1]); }
+  for (const [o, s, y, w, n] of [[0.2, -0.7, -0.10, 0.4, 'pier_12'], [1.2, 0.5, -0.16, -0.5, 'pier_12'], [2.0, -0.9, -0.22, 1.1, 'pier_12'], [-0.2, 0.2, 0, 1.2, 'breakwater_12'], [-0.4, -1.4, 0.02, 0.2, 'breakwater_12'], [0.5, 1.2, -0.04, 2.1, 'breakwater_12'], [0.9, -0.2, -0.1, 0.9, 'breakwater_12']]) { const [a, b] = at(o, s); bad.push([n, a, b, yaw + w, n === 'pier_12' ? 1.5 : 1.25, y]); }
+  const A = coastMesh(ok), B = coastMesh(bad); A.name = 'berth'; B.name = 'berth broken'; B.visible = false; return { ok: A, bad: B };
 }
 /* one mesh for one or more pieces, standing at the origin: list of [name, x, z, yaw, size, y] */
 const coastMesh = (list) => { const T = pieceSink(); for (const [n, x, z, yaw, s, y] of list) T.put(coastGeo(n), x, y || 0, z, yaw, s); return T.mesh(coastMat); };
