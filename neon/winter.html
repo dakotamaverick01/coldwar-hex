@@ -160,7 +160,9 @@ function rebuild() {
       const gHi = WIN.buildWinterTreeGeo(THREE, n);
       const gLo = WIN.buildWinterTreeGeo(THREE, n + '_far');
       const tHi = gHi.attributes.position.count / 3, tLo = gLo.attributes.position.count / 3;
-      lines.push(`${n.padEnd(16)} hi:${String(tHi).padStart(3)}  far:${String(tLo).padStart(2)}/40`);
+      const limHi = n.startsWith('spruce') ? 420 : 380;
+      const ok = tHi <= limHi && tLo <= 40 ? 'OK' : 'OVER';
+      lines.push(`${n.padEnd(16)} hi:${String(tHi).padStart(3)}/${limHi}  far:${String(tLo).padStart(2)}/40 ${ok}`);
       const x = (i - 3) * 10;
       const mHi = new THREE.Mesh(gHi, plainVtxMat); mHi.position.set(x, 0, -5); mHi.castShadow = true; root.add(mHi);
       const mLo = new THREE.Mesh(gLo, plainVtxMat); mLo.position.set(x, 0, 8); mLo.castShadow = true; root.add(mLo);

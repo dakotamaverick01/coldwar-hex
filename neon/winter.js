@@ -205,6 +205,26 @@ function makeBuilder(THREE) {
       quad(q00, q10, q11, q01, hex);
     }
   }
+  // 3D tapered twig cone from pA (radius rA) to tip pB (n sides, n tris, outward-wound)
+  function coneBetween(pA, pB, rA, n, hex) {
+    const dx = pB[0] - pA[0], dy = pB[1] - pA[1], dz = pB[2] - pA[2];
+    const len = Math.hypot(dx, dy, dz);
+    if (len < 1e-4) return;
+    const ux = dx / len, uy = dy / len, uz = dz / len;
+    let rx = 0, ry = 1, rz = 0;
+    if (Math.abs(uy) > 0.9) { rx = 1; ry = 0; rz = 0; }
+    let tx = uy * rz - uz * ry, ty = uz * rx - ux * rz, tz = ux * ry - uy * rx;
+    const tl = Math.hypot(tx, ty, tz); tx /= tl; ty /= tl; tz /= tl;
+    const bx = uy * tz - uz * ty, by = uz * tx - ux * tz, bz = ux * ty - uy * tx;
+    const step = Math.PI * 2 / n;
+    for (let i = 0; i < n; i++) {
+      const a0 = i * step, a1 = (i + 1) * step;
+      const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+      const q0 = [pA[0] + (tx * c0 + bx * s0) * rA, pA[1] + (ty * c0 + by * s0) * rA, pA[2] + (tz * c0 + bz * s0) * rA];
+      const q1 = [pA[0] + (tx * c1 + bx * s1) * rA, pA[1] + (ty * c1 + by * s1) * rA, pA[2] + (tz * c1 + bz * s1) * rA];
+      tri(q0, q1, pB, hex);
+    }
+  }
   function finish() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -212,122 +232,360 @@ function makeBuilder(THREE) {
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     return g;
   }
-  return { tri, quad, box, rotBox, cylY, coneY, cylX, branch, finish };
+  return { tri, quad, box, rotBox, cylY, coneY, cylX, branch, coneBetween, finish };
 }
 
-// ---------------- Part 3: Winter trees (high + _far <= 40 tris) ----------------
-
-function buildSnowSpruce(b, H, baseR, tiers, far, seed) {
-  if (far) {
-    // <= 40 tris: 4-sided trunk (8) + 4 snow-capped dark-underlayered cones (4 * 8 = 32 -> 40 tris? Keep <= 38!)
-    b.cylY(0, 0, 0, baseR * 0.14, baseR * 0.05, H * 0.35, 4, WC.BARK_DARK, false, false);
-    const nT = 3;
-    for (let i = 0; i < nT; i++) {
-      const f = i / nT;
-      const y0 = H * (0.14 + f * 0.56);
-      const r = baseR * (1 - f * 0.62);
-      const ch = H * (0.34 - f * 0.05);
-      // Dark foliage lower ring (4 tris) + snow cap cone (4 tris) = 8 tris per tier -> 24 + 8 = 32 tris <= 40!
-      b.coneY(0, y0, 0, r, ch * 0.72, 4, WC.SPRUCE_DARK, false, i * 0.4 + seed);
-      b.coneY(0, y0 + ch * 0.22, 0, r * 0.94, ch * 0.88, 4, WC.SNOW, false, i * 0.4 + seed);
-    }
-    return;
-  }
-  // High-detail snow-laden Franconian spruce (<= 420 tris): trunk + tiered dark spruce & layered snow caps
-  b.cylY(0, 0, 0, baseR * 0.13, baseR * 0.03, H * 0.86, 6, WC.BARK_DARK, false, false);
-  for (let i = 0; i < tiers; i++) {
-    const f = i / (tiers - 1);
-    const y0 = H * (0.12 + f * 0.72);
-    const r = baseR * (1.0 - f * 0.76) * (0.94 + 0.12 * Math.sin(i * 2.3 + seed));
-    const hDark = H * (0.16 - f * 0.05);
-    const hSnow = H * (0.19 - f * 0.06);
-    const rot = i * 0.55 + seed;
-    // Dark shadowed spruce bough underside with bottom cap (dark gap between snow layers)
-    b.coneY(0, y0, 0, r, hDark, 7, i % 2 ? WC.SPRUCE_DARK : WC.SPRUCE_MID, true, rot);
-    // Thick snow layer resting on top of the boughs (slightly narrower, higher)
-    b.coneY(0, y0 + hDark * 0.34, 0, r * 0.92, hSnow, 7, i % 3 === 0 ? WC.SNOW_SHADE : WC.SNOW, false, rot + 0.15);
-  }
-  // Snow-capped leader tip
-  b.coneY(0, H * 0.86, 0, baseR * 0.24, H * 0.14, 6, WC.SNOW, false, seed);
+// Deterministic pseudo-random helper for organic tree variation
+function tHash(n) {
+  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return s - Math.floor(s);
 }
 
-// Leafless winter deciduous tree (beech, oak, birch, fruit) with tapered boughs & thin flat twig triangles
-function buildBareDeciduous(b, cfg, far) {
-  const { H, rTrunk, spread, barkCol, twigCol, boughs, seed } = cfg;
-  const forkY = H * cfg.forkFrac;
+// ---------------- Part 3: Winter trees (near <= 420 spruce / <= 380 bare, _far <= 40 tris) ----------------
+
+function buildSnowSpruce(b, cfg, far) {
+  const { H, baseR, startFrac, tiers, leanX, leanZ, asym, snowBias, seed } = cfg;
 
   if (far) {
-    // <= 40 tris: 4-sided trunk (8) + 5 flat radiating branch/twig fan triangles (2-sided = 10? Use 1-sided outward-angled radial fins = 24 tris -> 32 <= 40!)
-    b.cylY(0, 0, 0, rTrunk, rTrunk * 0.52, forkY, 4, barkCol, false, false);
-    for (let i = 0; i < 6; i++) {
-      const a = i * (Math.PI / 3) + seed;
-      const c = Math.cos(a), s = Math.sin(a);
-      const rOut = spread * (0.85 + 0.2 * (i % 2));
-      const yTop = H * (0.86 + 0.14 * ((i + 1) % 2));
-      const p0 = [c * rTrunk * 0.3, forkY * 0.9, s * rTrunk * 0.3];
-      const p1 = [c * rOut, forkY + (yTop - forkY) * 0.55, s * rOut];
-      const p2 = [c * rOut * 0.45, yTop, s * rOut * 0.45];
-      // Two opposing triangles so the bare crown silhouette reads from every angle (2 tris per fin * 6 = 12 tris)
-      b.tri(p0, p1, p2, twigCol);
-      b.tri(p0, p2, p1, barkCol);
-      // Secondary lower twig fin
-      const p3 = [c * rOut * 0.85, forkY + (yTop - forkY) * 0.2, s * rOut * 0.85];
-      b.tri(p0, p3, p1, twigCol);
-    }
-    return;
-  }
-
-  // High-detail bare deciduous tree (<= 380 tris): trunk + forked primary boughs + fine flat twig triangles
-  b.cylY(0, 0, 0, rTrunk, rTrunk * 0.58, forkY, 6, barkCol, false, false);
-  // Birch dark bark bands
-  if (cfg.birchBands) {
-    for (const by of [H * 0.12, H * 0.26, H * 0.38]) {
-      b.cylY(0, by, 0, rTrunk * 0.92, rTrunk * 0.88, 0.32, 6, WC.BIRCH_MARK, false, false);
-    }
-  }
-  const crownBase = [0, forkY * 0.96, 0];
-  for (let i = 0; i < boughs; i++) {
-    const a = (i / boughs) * Math.PI * 2 + seed;
-    const elev = 0.55 + 0.35 * ((i * 3) % 4) / 3;
-    const len = spread * (0.72 + 0.28 * ((i * 5) % 3) / 2);
-    const pMid = [
-      Math.cos(a) * len * 0.52,
-      forkY + (H - forkY) * elev * 0.56,
-      Math.sin(a) * len * 0.52,
-    ];
-    const pTip = [
-      Math.cos(a + 0.12) * len,
-      Math.min(H, forkY + (H - forkY) * elev),
-      Math.sin(a + 0.12) * len,
-    ];
-    // Primary bough (4-sided = 8 tris) + upper fork (4-sided = 8 tris)
-    b.branch(crownBase, pMid, rTrunk * 0.42, rTrunk * 0.22, 4, barkCol);
-    b.branch(pMid, pTip, rTrunk * 0.22, rTrunk * 0.08, 4, barkCol);
-    // Secondary fork off pMid
-    const a2 = a - 0.42;
-    const pTip2 = [
-      pMid[0] + Math.cos(a2) * len * 0.46,
-      Math.min(H, pMid[1] + (H - forkY) * 0.38),
-      pMid[2] + Math.sin(a2) * len * 0.46,
-    ];
-    b.branch(pMid, pTip2, rTrunk * 0.18, rTrunk * 0.06, 3, barkCol);
-    // Fine twigs as thin flat triangles fanning from both tips (6 thin tris per bough)
-    for (const tip of [pTip, pTip2]) {
-      for (let k = 0; k < 3; k++) {
-        const ta = a + (k - 1) * 0.65;
-        const tLen = len * (0.28 + 0.12 * (k % 2));
-        const tx = tip[0] + Math.cos(ta) * tLen;
-        const ty = Math.min(H + 0.2, tip[1] + tLen * (0.35 + 0.25 * (k === 1 ? 1 : 0)));
-        const tz = tip[2] + Math.sin(ta) * tLen;
-        const w = 0.08;
-        b.tri(
-          [tip[0] - Math.sin(ta) * w, tip[1], tip[2] + Math.cos(ta) * w],
-          [tip[0] + Math.sin(ta) * w, tip[1], tip[2] - Math.cos(ta) * w],
-          [tx, ty, tz],
-          twigCol
-        );
+    // <= 40 tris: 3-sided trunk (6) + 3 unequal tilted dark-green ragged cones (15)
+    // + 3 offset partial snow caps (12) + leader tip (3) = 36 tris <= 40
+    const topX = leanX * H * 0.65, topZ = leanZ * H * 0.65;
+    b.branch([0, 0, 0], [topX, H * 0.72, topZ], baseR * 0.13, baseR * 0.04, 3, WC.BARK_DARK);
+    const tierFracs = [startFrac, startFrac + (0.76 - startFrac) * 0.44, startFrac + (0.76 - startFrac) * 0.84];
+    for (let i = 0; i < 3; i++) {
+      const f = i / 3;
+      const y0 = H * tierFracs[i];
+      const cx = leanX * y0 + (tHash(seed + i * 7.1) - 0.5) * baseR * 0.14;
+      const cz = leanZ * y0 + (tHash(seed + i * 11.3) - 0.5) * baseR * 0.14;
+      const r = baseR * (1.0 - f * 0.58) * (0.9 + 0.18 * tHash(seed + i * 3.7));
+      const ch = H * (0.36 - f * 0.07);
+      const rot = seed + i * 1.15;
+      const apex = [cx + leanX * ch * 0.5, y0 + ch, cz + leanZ * ch * 0.5];
+      // 5-sided irregular dark-green bough cone (5 tris)
+      const nG = 5;
+      const pts = [];
+      for (let k = 0; k < nG; k++) {
+        const a = rot + (k / nG) * Math.PI * 2;
+        const rk = r * (0.76 + 0.36 * tHash(seed + i * 19 + k * 5.3)) * (1 + asym * Math.cos(a - seed));
+        const dy = (tHash(seed + i * 23 + k * 3.1) - 0.5) * ch * 0.24;
+        pts.push([cx + Math.cos(a) * rk, y0 + dy, cz + Math.sin(a) * rk]);
+      }
+      for (let k = 0; k < nG; k++) {
+        b.tri(pts[(k + 1) % nG], pts[k], apex, k % 2 ? WC.SPRUCE_DARK : WC.SPRUCE_MID);
+      }
+      // Partial offset snow cap seated snugly on the upper-windward slope of the cone (4 tris)
+      const sApex = [apex[0] + snowBias * 0.08, apex[1] + ch * 0.04, apex[2] + 0.04];
+      const sPts = [];
+      for (let k = 0; k < 4; k++) {
+        const a = rot + 0.3 + (k / 4) * Math.PI * 2;
+        const frac = 0.44 + 0.22 * tHash(seed + i * 31 + k * 7.7);
+        const rk = r * frac;
+        const dy = ch * (1.0 - frac) + ch * 0.04;
+        sPts.push([cx + snowBias * r * 0.08 + Math.cos(a) * rk, y0 + dy, cz + Math.sin(a) * rk]);
+      }
+      for (let k = 0; k < 4; k++) {
+        b.tri(sPts[(k + 1) % 4], sPts[k], sApex, k % 2 ? WC.SNOW : WC.SNOW_SHADE);
       }
     }
+    // Dark-and-snow spire tip (3 tris)
+    const tipBase = [leanX * H * 0.80, H * 0.80, leanZ * H * 0.80];
+    b.coneBetween(tipBase, [leanX * H, H, leanZ * H], baseR * 0.22, 3, WC.SPRUCE_DARK);
+    return;
+  }
+
+  // High-detail snow-laden spruce (<= 420 tris):
+  // Dark green ragged uneven boughs with tilted layers and partial snow pillows on top of individual branches
+  const trunkTop = [leanX * H * 0.86, H * 0.86, leanZ * H * 0.86];
+  b.branch([0, 0, 0], trunkTop, baseR * 0.13, baseR * 0.025, 5, WC.BARK_DARK); // 10 tris
+
+  const span = 0.86 - startFrac;
+  for (let i = 0; i < tiers; i++) {
+    const f = i / (tiers - 1);
+    // Unequal vertical spacing with slight jitter
+    const jitter = (tHash(seed + i * 5.7) - 0.5) * (span / tiers) * 0.42;
+    const yFrac = Math.min(0.87, Math.max(startFrac, startFrac + f * span + jitter));
+    const y0 = H * yFrac;
+    const cx = leanX * y0;
+    const cz = leanZ * y0;
+
+    // Overall tier radius with organic variation and occasional shorter/broken tier
+    const tierScale = (0.82 + 0.34 * tHash(seed + i * 13.3)) * (i === cfg.gapTier ? 0.68 : 1.0);
+    const rTier = baseR * Math.pow(1.0 - f * 0.78, 0.92) * tierScale;
+    const hTier = H * (0.145 - f * 0.055) * (0.85 + 0.30 * tHash(seed + i * 9.1));
+
+    // Slight layer tilt so tiers are never flat horizontal pancakes
+    const tiltX = (tHash(seed + i * 17.1) - 0.5) * 0.28 + leanX * 0.6;
+    const tiltZ = (tHash(seed + i * 21.7) - 0.5) * 0.28 + leanZ * 0.6;
+
+    const lobes = i < 4 ? 6 : 5;
+    const rot = seed * 2.1 + i * 1.618;
+    const rim = [];
+    const boughTips = [];
+
+    for (let k = 0; k < lobes; k++) {
+      // Ragged protruding bough tip
+      const aTip = rot + (k / lobes) * Math.PI * 2 + (tHash(seed + i * 41 + k * 3.1) - 0.5) * 0.26;
+      const tipLen = rTier * (0.72 + 0.46 * tHash(seed + i * 29 + k * 7.3)) * (1.0 + asym * Math.cos(aTip - seed));
+      const droop = -hTier * (0.18 + 0.34 * tHash(seed + i * 37 + k * 5.9));
+      const tx = cx + Math.cos(aTip) * tipLen;
+      const tz = cz + Math.sin(aTip) * tipLen;
+      const ty = y0 + droop + (tx - cx) * tiltX + (tz - cz) * tiltZ;
+      const pTip = [tx, ty, tz];
+      rim.push(pTip);
+      boughTips.push({ pTip, aTip, tipLen, ty });
+
+      // Deep recessed notch between boughs (ragged edge!)
+      const aNotch = aTip + (Math.PI / lobes) * (0.85 + 0.30 * tHash(seed + i * 53 + k * 2.3));
+      const notchLen = rTier * (0.34 + 0.20 * tHash(seed + i * 61 + k * 4.7));
+      const nx = cx + Math.cos(aNotch) * notchLen;
+      const nz = cz + Math.sin(aNotch) * notchLen;
+      const ny = y0 + hTier * 0.24 + (nx - cx) * tiltX + (nz - cz) * tiltZ;
+      rim.push([nx, ny, nz]);
+    }
+
+    const apex = [cx + leanX * hTier * 0.35, y0 + hTier, cz + leanZ * hTier * 0.35];
+    const botCenter = [cx, y0 - hTier * 0.14, cz];
+    const m = rim.length;
+    for (let k = 0; k < m; k++) {
+      const p0 = rim[k], p1 = rim[(k + 1) % m];
+      const gCol = ((k + i) % 3 === 0) ? WC.SPRUCE_MID : WC.SPRUCE_DARK;
+      // Upper ragged dark-green bough surface
+      b.tri(p1, p0, apex, gCol);
+      // Dark shadowed underside so boughs have real thickness and deep green shows from side/below
+      b.tri(botCenter, p0, p1, WC.SPRUCE_DARK);
+    }
+
+    // Uneven patchy snow on top of ONLY part of selected boughs (~half of side view stays dark green)
+    for (let k = 0; k < lobes; k++) {
+      const bt = boughTips[k];
+      // Windward bias + randomness: skip ~30-35% of boughs so dark green breaks up the snow
+      const snowScore = tHash(seed + i * 73 + k * 11.7) + snowBias * Math.cos(bt.aTip - 0.6) * 0.25;
+      if (snowScore < 0.32) continue;
+
+      // Snow sits on the upper-middle part of the bough (0.14..0.82 of its length), leaving tip & underside dark green
+      const innerF = 0.14 + 0.10 * tHash(seed + i * 83 + k);
+      const outerF = 0.60 + 0.24 * tHash(seed + i * 89 + k);
+      const halfW = bt.tipLen * (0.20 + 0.10 * tHash(seed + i * 97 + k));
+      const perpX = -Math.sin(bt.aTip), perpZ = Math.cos(bt.aTip);
+
+      const pIn = [
+        cx + (bt.pTip[0] - cx) * innerF,
+        apex[1] * (1 - innerF) + bt.ty * innerF + hTier * 0.24,
+        cz + (bt.pTip[2] - cz) * innerF,
+      ];
+      const pOut = [
+        cx + (bt.pTip[0] - cx) * outerF,
+        apex[1] * (1 - outerF) + bt.ty * outerF + hTier * 0.14,
+        cz + (bt.pTip[2] - cz) * outerF,
+      ];
+      const midF = (innerF + outerF) * 0.52;
+      const mx = cx + (bt.pTip[0] - cx) * midF;
+      const mz = cz + (bt.pTip[2] - cz) * midF;
+      const my = apex[1] * (1 - midF) + bt.ty * midF + hTier * 0.22;
+      const pL = [mx + perpX * halfW, my - hTier * 0.08, mz + perpZ * halfW];
+      const pR = [mx - perpX * halfW, my - hTier * 0.08, mz - perpZ * halfW];
+      const pTop = [mx, my + hTier * 0.16, mz];
+
+      // 4-tri rounded snow drift pillow sitting on top of the bough
+      const sCol = (k + i) % 3 === 0 ? WC.SNOW_SHADE : WC.SNOW;
+      b.tri(pIn, pL, pTop, sCol);
+      b.tri(pL, pOut, pTop, sCol);
+      b.tri(pOut, pR, pTop, WC.SNOW_SHADE);
+      b.tri(pR, pIn, pTop, WC.SNOW_SHADE);
+    }
+  }
+
+  // Ragged leader crown tip (dark green + small crooked snow cap)
+  const tipY = H * 0.86;
+  const tipBase = [leanX * tipY, tipY, leanZ * tipY];
+  const tipApex = [leanX * H, H, leanZ * H];
+  b.coneBetween(tipBase, tipApex, baseR * 0.22, 5, WC.SPRUCE_DARK); // 5 tris
+  b.coneBetween([tipBase[0] + snowBias * 0.08, tipY + H * 0.04, tipBase[2]], [tipApex[0] + snowBias * 0.05, H + 0.08, tipApex[2]], baseR * 0.15, 4, WC.SNOW); // 4 tris
+}
+
+// Leafless winter deciduous tree (beech, oak, birch, fruit)
+// Trunk continues to ~70% height; side limbs leave at staggered heights/angles, split twice,
+// fine 3D twigs fill a species-shaped rounded crown with no crow's-feet.
+function buildBareDeciduous(b, cfg, far) {
+  const { H, rTrunk, spread, barkCol, twigCol, style, seed } = cfg;
+
+  // Compute curved/crooked trunk spine from y = 0 to y = trunkTopFrac * H (~70%)
+  const trunkTopFrac = style === 'beech' ? 0.74 : style === 'birch' ? 0.72 : style === 'oak' ? 0.68 : 0.64;
+  const crook = style === 'oak' ? spread * 0.12 : style === 'fruit' ? spread * 0.08 : style === 'beech' ? spread * 0.03 : spread * 0.04;
+  const spineFracs = [0.0, 0.22, 0.42, 0.58, trunkTopFrac];
+  const spine = spineFracs.map((fr, idx) => {
+    if (idx === 0) return [0, 0, 0];
+    const ox = (tHash(seed + idx * 13.7) - 0.5) * 2 * crook * fr;
+    const oz = (tHash(seed + idx * 29.3) - 0.5) * 2 * crook * fr;
+    return [ox, H * fr, oz];
+  });
+  const spinePoint = (fr) => {
+    for (let i = 0; i < spineFracs.length - 1; i++) {
+      if (fr <= spineFracs[i + 1] || i === spineFracs.length - 2) {
+        const t = Math.max(0, Math.min(1, (fr - spineFracs[i]) / (spineFracs[i + 1] - spineFracs[i])));
+        return [
+          spine[i][0] + (spine[i + 1][0] - spine[i][0]) * t,
+          spine[i][1] + (spine[i + 1][1] - spine[i][1]) * t,
+          spine[i][2] + (spine[i + 1][2] - spine[i][2]) * t,
+        ];
+      }
+    }
+    return spine[spine.length - 1];
+  };
+
+  if (far) {
+    // <= 40 tris: tapered 3-sided trunk (6 tris) + 11 separate thin 3-sided branch/twig slivers (33 tris) = 39 tris <= 40!
+    // Open sky shows between the slivers and the outline matches the near tree.
+    b.branch(spine[0], spine[4], rTrunk, rTrunk * 0.28, 3, barkCol); // 6 tris
+    const nSlivers = 11;
+    const minF = style === 'oak' ? 0.28 : style === 'fruit' ? 0.30 : style === 'beech' ? 0.34 : 0.32;
+    for (let i = 0; i < nSlivers; i++) {
+      const f = i / (nSlivers - 1);
+      const startF = minF + f * (trunkTopFrac - minF);
+      const p0 = spinePoint(startF);
+      const a = seed + i * 2.39996; // golden angle
+      // Species crown envelope
+      let rOut, yEnd;
+      if (style === 'oak') {
+        const env = Math.sin((0.18 + f * 0.78) * Math.PI);
+        rOut = spread * (0.55 + 0.50 * env);
+        yEnd = Math.min(H, p0[1] + H * (0.18 + 0.14 * (1 - f)));
+      } else if (style === 'beech') {
+        const env = Math.sin((0.15 + f * 0.80) * Math.PI);
+        rOut = spread * (0.35 + 0.62 * env);
+        yEnd = Math.min(H, p0[1] + H * (0.24 + 0.14 * (1 - f * 0.5)));
+      } else if (style === 'birch') {
+        const env = Math.sin((0.15 + f * 0.82) * Math.PI);
+        rOut = spread * (0.32 + 0.62 * env);
+        yEnd = Math.min(H, p0[1] + H * (0.14 + 0.14 * f) - (i % 2 === 0 ? H * 0.06 : 0));
+      } else {
+        const env = Math.sin((0.20 + f * 0.75) * Math.PI);
+        rOut = spread * (0.45 + 0.55 * env);
+        yEnd = Math.min(H, p0[1] + H * (0.22 + 0.14 * (1 - f)));
+      }
+      const p1 = [p0[0] + Math.cos(a) * rOut, yEnd, p0[2] + Math.sin(a) * rOut];
+      const rSliv = Math.max(0.06, rTrunk * (0.36 - f * 0.14));
+      b.coneBetween(p0, p1, rSliv, 3, i % 2 ? twigCol : barkCol); // 3 tris each
+    }
+    return;
+  }
+
+  // High-detail bare deciduous tree (<= 380 tris):
+  // 1. Multi-segment curved trunk up to ~70% height (4 segments: 5, 5, 4, 4 sides = 36 tris)
+  const radii = [rTrunk, rTrunk * 0.78, rTrunk * 0.58, rTrunk * 0.40, rTrunk * 0.24];
+  const sides = [5, 5, 4, 4];
+  for (let i = 0; i < 4; i++) {
+    const segCol = (cfg.birchBands && i === 0) ? WC.BIRCH_MARK : barkCol;
+    b.branch(spine[i], spine[i + 1], radii[i], radii[i + 1], sides[i], segCol);
+  }
+  // Birch dark bark lenticel rings seated flush on white trunk (2 rings * 4 sides = 16 tris)
+  if (cfg.birchBands) {
+    for (const [bf, rMul] of [[0.28, 0.72], [0.46, 0.55]]) {
+      const pA = spinePoint(bf), pB = spinePoint(bf + 0.022);
+      b.branch(pA, pB, rTrunk * rMul, rTrunk * (rMul - 0.02), 4, WC.BIRCH_MARK);
+    }
+  }
+
+  // 2. Staggered side branches leaving trunk at different heights & angles, each splitting twice
+  // Plus 2 upper leader forks at the top of the trunk to complete the rounded crown.
+  const limbCount = cfg.birchBands ? 8 : 9;
+  const minF = style === 'oak' ? 0.26 : style === 'fruit' ? 0.28 : style === 'beech' ? 0.34 : 0.30;
+
+  for (let i = 0; i < limbCount; i++) {
+    const isLeader = i >= limbCount - 2;
+    const f = isLeader ? 1.0 : i / (limbCount - 3);
+    const startF = isLeader ? trunkTopFrac : (minF + f * (trunkTopFrac - minF) * 0.96);
+    const p0 = spinePoint(startF);
+    const a = seed + i * 2.39996 + (tHash(seed + i * 5.1) - 0.5) * 0.28;
+
+    // Species-specific primary limb reach, rise, and crook
+    let reach, rise, crookAmt, droopEnd;
+    if (style === 'oak') {
+      const env = Math.sin((0.18 + f * 0.74) * Math.PI);
+      reach = isLeader ? spread * 0.44 : spread * (0.50 + 0.50 * env);
+      rise = isLeader ? H * 0.24 : H * (0.12 + 0.14 * (1 - f * 0.40));
+      crookAmt = reach * 0.24;
+      droopEnd = 0;
+    } else if (style === 'beech') {
+      const env = Math.sin((0.15 + f * 0.78) * Math.PI);
+      reach = isLeader ? spread * 0.28 : spread * (0.34 + 0.56 * env);
+      rise = isLeader ? H * 0.24 : H * (0.18 + 0.15 * (1 - f * 0.45));
+      crookAmt = reach * 0.08;
+      droopEnd = 0;
+    } else if (style === 'birch') {
+      const env = Math.sin((0.15 + f * 0.80) * Math.PI);
+      reach = isLeader ? spread * 0.34 : spread * (0.30 + 0.58 * env);
+      rise = isLeader ? H * 0.26 : H * (0.18 + 0.14 * (1 - f * 0.3));
+      crookAmt = reach * 0.06;
+      droopEnd = H * 0.11; // hanging twig ends
+    } else {
+      const env = Math.sin((0.20 + f * 0.74) * Math.PI);
+      reach = isLeader ? spread * 0.40 : spread * (0.42 + 0.52 * env);
+      rise = isLeader ? H * 0.28 : H * (0.18 + 0.14 * (1 - f * 0.35));
+      crookAmt = reach * 0.16;
+      droopEnd = 0;
+    }
+
+    const rBase = rTrunk * (isLeader ? 0.24 : (0.38 - f * 0.15));
+    const rMid = rBase * 0.56;
+    const rSub = rBase * 0.32;
+    const c = Math.cos(a), s = Math.sin(a);
+    const perpC = -s, perpS = c;
+    const bendSign = (i % 2 === 0 ? 1 : -1);
+
+    // Primary limb segment: p0 -> p1 (first split point, ~52% of reach)
+    const p1 = [
+      p0[0] + c * reach * 0.52 + perpC * crookAmt * bendSign,
+      Math.min(H * 0.90, p0[1] + rise * 0.55 + (style === 'oak' ? -rise * 0.10 * bendSign : 0)),
+      p0[2] + s * reach * 0.52 + perpS * crookAmt * bendSign,
+    ];
+    b.branch(p0, p1, rBase, rMid, 4, barkCol); // 8 tris
+
+    // First split: main continuation (p1 -> p2A) and lateral sub-branch (p1 -> p2B)
+    const aA = a + bendSign * (0.24 + 0.16 * tHash(seed + i * 11.3));
+    const aB = a - bendSign * (0.45 + 0.22 * tHash(seed + i * 17.7));
+    const outerRise = style === 'oak' ? 0.34 : style === 'beech' ? 0.38 : 0.42;
+    const p2A = [
+      p1[0] + Math.cos(aA) * reach * 0.42,
+      Math.min(H * 0.95, p1[1] + rise * outerRise),
+      p1[2] + Math.sin(aA) * reach * 0.42,
+    ];
+    const p2B = [
+      p1[0] + Math.cos(aB) * reach * 0.36,
+      Math.min(H * 0.93, p1[1] + rise * (outerRise - 0.06) + (i % 3 === 0 ? rise * 0.10 : -rise * 0.04)),
+      p1[2] + Math.sin(aB) * reach * 0.36,
+    ];
+    b.branch(p1, p2A, rMid, rSub, 3, barkCol); // 6 tris
+    b.branch(p1, p2B, rMid * 0.85, rSub * 0.85, 3, barkCol); // 6 tris
+
+    // Second split: staggered natural twigs off p2A and p2B (no crow's-feet)
+    const addTwigPair = (pStart, pEnd, dirA, rTw, salt) => {
+      const qMid = [
+        pStart[0] + (pEnd[0] - pStart[0]) * 0.58,
+        pStart[1] + (pEnd[1] - pStart[1]) * 0.58,
+        pStart[2] + (pEnd[2] - pStart[2]) * 0.58,
+      ];
+      const tLen1 = reach * (0.26 + 0.12 * tHash(salt + 1.3));
+      const ta1 = dirA + (salt % 2 === 0 ? 0.52 : -0.52);
+      const tip1 = [
+        qMid[0] + Math.cos(ta1) * tLen1,
+        Math.min(H, qMid[1] + (droopEnd > 0 ? -droopEnd * 0.85 : tLen1 * (style === 'oak' ? 0.24 : 0.36))),
+        qMid[2] + Math.sin(ta1) * tLen1,
+      ];
+      b.coneBetween(qMid, tip1, rTw * 0.82, 3, twigCol); // 3 tris
+
+      const tLen2 = reach * (0.28 + 0.14 * tHash(salt + 3.7));
+      const ta2 = dirA + (tHash(salt + 5.1) - 0.5) * 0.48;
+      const tip2 = [
+        pEnd[0] + Math.cos(ta2) * tLen2,
+        Math.min(H + 0.15, pEnd[1] + (droopEnd > 0 ? -droopEnd : tLen2 * (style === 'oak' ? 0.16 : 0.24) + tLen2 * 0.18 * tHash(salt + 7.9))),
+        pEnd[2] + Math.sin(ta2) * tLen2,
+      ];
+      b.coneBetween(pEnd, tip2, rTw, 3, twigCol); // 3 tris
+    };
+
+    addTwigPair(p1, p2A, aA, Math.max(0.028, rSub), seed + i * 31 + 1);
+    addTwigPair(p1, p2B, aB, Math.max(0.024, rSub * 0.88), seed + i * 31 + 17);
   }
 }
 
@@ -336,13 +594,27 @@ export function buildWinterTreeGeo(THREE, name) {
   const base = far ? name.slice(0, -4) : name;
   const b = makeBuilder(THREE);
   switch (base) {
-    case 'spruce_snow_a': buildSnowSpruce(b, 19.0, 3.2, 7, far, 0.2); break;
-    case 'spruce_snow_b': buildSnowSpruce(b, 22.0, 3.6, 8, far, 1.4); break;
-    case 'spruce_snow_c': buildSnowSpruce(b, 24.0, 3.9, 8, far, 2.7); break;
-    case 'beech_bare': buildBareDeciduous(b, { H: 18.5, rTrunk: 0.42, spread: 5.8, forkFrac: 0.34, barkCol: 0x625f58, twigCol: WC.TWIG, boughs: 6, seed: 0.3 }, far); break;
-    case 'oak_bare': buildBareDeciduous(b, { H: 17.0, rTrunk: 0.54, spread: 6.8, forkFrac: 0.28, barkCol: WC.BARK_DARK, twigCol: WC.BARK, boughs: 6, seed: 1.1 }, far); break;
-    case 'birch_bare': buildBareDeciduous(b, { H: 14.0, rTrunk: 0.24, spread: 3.4, forkFrac: 0.38, barkCol: WC.BIRCH, twigCol: WC.TWIG, boughs: 6, birchBands: true, seed: 2.0 }, far); break;
-    case 'fruit_bare': buildBareDeciduous(b, { H: 5.0, rTrunk: 0.16, spread: 2.4, forkFrac: 0.32, barkCol: WC.BARK, twigCol: WC.TWIG, boughs: 5, seed: 0.7 }, far); break;
+    case 'spruce_snow_a':
+      buildSnowSpruce(b, { H: 17.5, baseR: 3.8, startFrac: 0.10, tiers: 8, leanX: 0.024, leanZ: 0.012, asym: 0.14, snowBias: 0.8, gapTier: -1, seed: 0.4 }, far);
+      break;
+    case 'spruce_snow_b':
+      buildSnowSpruce(b, { H: 24.5, baseR: 2.5, startFrac: 0.25, tiers: 9, leanX: -0.018, leanZ: 0.022, asym: 0.10, snowBias: -0.5, gapTier: 4, seed: 1.7 }, far);
+      break;
+    case 'spruce_snow_c':
+      buildSnowSpruce(b, { H: 20.5, baseR: 4.3, startFrac: 0.13, tiers: 7, leanX: 0.036, leanZ: -0.028, asym: 0.26, snowBias: 0.3, gapTier: 2, seed: 3.1 }, far);
+      break;
+    case 'beech_bare':
+      buildBareDeciduous(b, { H: 19.0, rTrunk: 0.44, spread: 5.4, barkCol: 0x625f58, twigCol: WC.TWIG, style: 'beech', seed: 0.3 }, far);
+      break;
+    case 'oak_bare':
+      buildBareDeciduous(b, { H: 17.0, rTrunk: 0.56, spread: 7.4, barkCol: WC.BARK_DARK, twigCol: WC.BARK, style: 'oak', seed: 1.1 }, far);
+      break;
+    case 'birch_bare':
+      buildBareDeciduous(b, { H: 14.5, rTrunk: 0.25, spread: 3.2, barkCol: WC.BIRCH, twigCol: WC.TWIG, style: 'birch', birchBands: true, seed: 2.0 }, far);
+      break;
+    case 'fruit_bare':
+      buildBareDeciduous(b, { H: 5.2, rTrunk: 0.17, spread: 2.6, barkCol: WC.BARK, twigCol: WC.TWIG, style: 'fruit', seed: 0.7 }, far);
+      break;
     default: throw new Error(`Unknown winter tree: ${name}`);
   }
   return b.finish();
