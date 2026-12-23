@@ -21,14 +21,14 @@ export const FIELD_LIMITS = {
   // Part 2: Obstacles and engineer vehicles
   mine_patch: 120,
   mine_sign: 60,
-  wire_coil: 160,
+  wire_coil: 240,
   lane_marker: 20,
   road_crater: 160,
   log_crib: 140,
-  abatis: 260,
+  abatis: 420,
   dragon_steel: 60,
   shaft_cover: 24,
-  beam_barrier: 90,
+  beam_barrier: 120,
   cev: 1600,
   imr: 1600,
   minelayer_su: 1400,
@@ -49,9 +49,9 @@ export const FIELD_LIMITS = {
   ammo_stack_su: 160,
   antenna_mast_su: 90,
   latrine: 40,
-  sandbag_arc: 140,
-  foxhole_cover: 70,
-  net_large: 160,
+  sandbag_arc: 220,
+  foxhole_cover: 120,
+  net_large: 200,
   // Part 4: Civilians leaving
   loaded_car: 260,
   loaded_van: 260,
@@ -838,22 +838,42 @@ function buildMineSign(b) {
   }
 }
 
-// 12 m of triple concertina wire (2 lower rolls + 1 top roll, 4 pickets)
+// 12 m of triple concertina wire: 2 lower open spiral coils + 1 top open spiral coil from thin strips + 4 pickets (<= 240 tris)
 function buildWireCoil(b) {
-  // 3 longitudinal hexagonal wire-coil bundles (12 m along x, 6-sided hollow-looking steel wire cages)
   const coils = [
-    { y: 0.42, z: 0.44, r: 0.42 },
-    { y: 0.42, z: -0.44, r: 0.42 },
-    { y: 1.02, z: 0.0, r: 0.40 },
+    { y: 0.48, z: 0.48, r: 0.47, phase: 0.0, col: C.STEEL },
+    { y: 0.48, z: -0.48, r: 0.47, phase: 2.1, col: C.STEEL_DARK },
+    { y: 1.06, z: 0.0, r: 0.44, phase: 1.05, col: C.STEEL },
   ];
-  // Break each 12 m roll into 2 segments with slight twist/barbed ridges (3 * 24 = 72 tris + 4 pickets = 112 tris <= 160)
+  const segs = 18; // 5.25 tight open loops per 11.6 m roll -> 18 * 4 = 72 tris per coil (216 tris total)
+  const xStart = -5.8, xEnd = 5.8;
+  const turns = 5.25;
+  const stripW = 0.082; // thin radial+axial strip you can see right through
   for (const c of coils) {
-    b.cylX(0, c.y, c.z, c.r, 11.8, 6, C.STEEL);
+    const rOut = c.r;
+    const rIn = c.r - stripW;
+    for (let i = 0; i < segs; i++) {
+      const t0 = i / segs, t1 = (i + 1) / segs;
+      const x0 = xStart + (xEnd - xStart) * t0;
+      const x1 = xStart + (xEnd - xStart) * t1;
+      const a0 = c.phase + t0 * turns * Math.PI * 2;
+      const a1 = c.phase + t1 * turns * Math.PI * 2;
+      const c0 = Math.cos(a0), s0 = Math.sin(a0);
+      const c1 = Math.cos(a1), s1 = Math.sin(a1);
+      // Slightly canted thin ribbon so it reads both head-on and side-on
+      const p0Out = [x0 + 0.03, c.y + rOut * c0, c.z + rOut * s0];
+      const p0In  = [x0 - 0.03, c.y + rIn  * c0, c.z + rIn  * s0];
+      const p1Out = [x1 + 0.03, c.y + rOut * c1, c.z + rOut * s1];
+      const p1In  = [x1 - 0.03, c.y + rIn  * c1, c.z + rIn  * s1];
+      // Front and back faces so open wire strips stay visible on FrontSide from every direction
+      b.quad(p0Out, p1Out, p1In, p0In, c.col);
+      b.quad(p0In, p1In, p1Out, p0Out, C.STEEL_DARK);
+    }
   }
-  // 4 steel U-pickets anchoring the triple concertina
-  for (const px of [-5.5, -1.8, 1.8, 5.5]) {
-    b.box(px, 0, 0.88, 0.08, 1.35, 0.08, C.RUST, true);
-    b.box(px, 0, -0.88, 0.08, 1.35, 0.08, C.RUST, true);
+  // 4 slim rusted steel U-pickets anchoring the triple concertina (4 * 6 = 24 tris -> 240 tris exact)
+  const pickets = [[-5.5, 0.88], [-1.85, -0.88], [1.85, 0.88], [5.5, -0.88]];
+  for (const [px, pz] of pickets) {
+    b.cylY(px, 0, pz, 0.045, 0.042, 1.38, 3, C.RUST, false, false);
   }
 }
 
@@ -908,23 +928,70 @@ function buildLogCrib(b) {
   }
 }
 
-// Abatis: felled trees crisscrossed across a 10 m road (trunks + tangled branches/foliage)
+// Abatis: 6 felled trees with visible trunks lying crosswise, crowns toward enemy (+z), jagged branches, cut stumps at roadside (<= 420 tris)
 function buildAbatis(b) {
-  const trunks = [
-    { x: -1.4, z: -0.6, ry: 0.22, len: 8.6, r: 0.28 },
-    { x: 1.2, z: 0.7, ry: -0.28, len: 8.4, r: 0.26 },
-    { x: 0.0, z: -1.6, ry: 0.08, len: 9.2, r: 0.25 },
-    { x: -0.4, z: 1.5, ry: -0.14, len: 8.8, r: 0.27 },
+  const CUT_WOOD = 0xa08b68;
+  const BARK = C.WOOD_DARK;
+  const LIMB = C.WOOD;
+  const BOUGH = C.FOLIAGE;
+  // 6 felled trees from left (-x) and right (+x) roadsides, falling crosswise with crowns pointing toward +z
+  const trees = [
+    { sx: -4.6, sz: -1.8, tx:  1.4, tz:  1.5, hS: 0.68, r: 0.25 },
+    { sx:  4.6, sz: -1.4, tx: -1.2, tz:  1.9, hS: 0.62, r: 0.24 },
+    { sx: -4.4, sz: -0.2, tx:  2.2, tz:  2.8, hS: 0.58, r: 0.23 },
+    { sx:  4.5, sz:  0.1, tx: -2.0, tz:  3.1, hS: 0.70, r: 0.25 },
+    { sx: -4.7, sz:  1.2, tx:  0.8, tz:  3.9, hS: 0.54, r: 0.22 },
+    { sx:  4.4, sz:  1.5, tx: -0.9, tz:  4.2, hS: 0.60, r: 0.22 },
   ];
-  for (const t of trunks) {
-    // Main felled log
-    b.rotBox(t.x, t.r + 0.08, t.z, t.len, t.r * 2, t.r * 2, 0.04, t.ry, 0.05, C.WOOD_DARK);
-    // Two angled side limbs
-    b.rotBox(t.x + 1.8, 0.75, t.z + 0.65, 2.8, 0.22, 0.22, 0.3, t.ry + 0.5, 0.35, C.WOOD);
-    b.rotBox(t.x - 1.6, 0.68, t.z - 0.55, 2.6, 0.22, 0.22, -0.25, t.ry - 0.45, -0.32, C.WOOD);
-    // Low-poly crushed foliage crown clumps
-    b.rotBox(t.x + 2.6, 0.85, t.z, 2.2, 1.35, 1.85, 0.15, t.ry, 0.2, C.FOLIAGE);
-    b.rotBox(t.x - 2.4, 0.78, t.z + 0.3, 2.0, 1.25, 1.7, -0.1, t.ry, -0.18, C.FOLIAGE);
+  for (let i = 0; i < trees.length; i++) {
+    const t = trees[i];
+    const dirX = t.tx - t.sx, dirZ = t.tz - t.sz;
+    const len = Math.hypot(dirX, dirZ);
+    const ux = dirX / len, uz = dirZ / len;
+    const px = -uz, pz = ux; // perpendicular in XZ
+
+    // Cut stump at roadside (4-sided bark + pale fresh-cut slanted top = 10 tris)
+    b.cylY(t.sx, 0, t.sz, t.r * 1.15, t.r * 0.95, t.hS, 4, BARK, false, false);
+    const rr = t.r * 0.95;
+    b.quad(
+      [t.sx - rr, t.hS, t.sz + rr],
+      [t.sx + rr, t.hS + 0.05, t.sz + rr],
+      [t.sx + rr, t.hS + 0.05, t.sz - rr],
+      [t.sx - rr, t.hS, t.sz - rr],
+      CUT_WOOD
+    );
+
+    // Felled trunk lying crosswise, butt near stump, crown toward +z (4-sided tapered tube = 12 tris)
+    const butt = [t.sx + ux * 0.45, t.r + 0.10, t.sz + uz * 0.45];
+    const tip  = [t.tx, 0.42 + (i % 3) * 0.14, t.tz];
+    b.tube(butt, tip, t.r * 0.92, 0.06, 4, BARK, true, false);
+
+    // 5 jagged stripped/sharpened branches angling forward toward +z and upward (5 * 6 = 30 tris)
+    const branches = [
+      { f: 0.42, s:  1, dy: 0.95, fwd: 1.45, lat: 0.85, r0: 0.09 },
+      { f: 0.55, s: -1, dy: 0.78, fwd: 1.55, lat: 0.95, r0: 0.085 },
+      { f: 0.68, s:  1, dy: 1.10, fwd: 1.60, lat: 0.70, r0: 0.08 },
+      { f: 0.78, s: -1, dy: 0.62, fwd: 1.45, lat: 0.80, r0: 0.075 },
+      { f: 0.88, s:  0, dy: 0.85, fwd: 1.35, lat: 0.25, r0: 0.065 },
+    ];
+    for (const br of branches) {
+      const bx = butt[0] + (tip[0] - butt[0]) * br.f;
+      const by = butt[1] + (tip[1] - butt[1]) * br.f;
+      const bz = butt[2] + (tip[2] - butt[2]) * br.f;
+      const ex = bx + ux * br.fwd * 0.65 + px * br.s * br.lat;
+      const ey = by + br.dy;
+      const ez = bz + uz * br.fwd + Math.abs(br.fwd) * 0.45; // bias sharply toward enemy (+z)
+      b.tube([bx, by, bz], [ex, ey, ez], br.r0, 0.015, 3, LIMB, false, false);
+    }
+
+    // 2 sparse ragged bough tufts at crown end (3-sided tapered cones = 12 tris, no boxy clumps)
+    for (let k = 0; k < 2; k++) {
+      const f = 0.74 + k * 0.18;
+      const cx = butt[0] + (tip[0] - butt[0]) * f + (k ? 0.35 : -0.35) * px;
+      const cy = butt[1] + (tip[1] - butt[1]) * f + 0.18;
+      const cz = butt[2] + (tip[2] - butt[2]) * f + 0.25;
+      b.tube([cx, cy, cz], [cx + ux * 1.15, cy + 0.55 + k * 0.2, cz + 1.05], 0.48, 0.04, 3, BOUGH, false, false);
+    }
   }
 }
 
@@ -944,16 +1011,25 @@ function buildShaftCover(b) {
   b.cylY(0, 0.0, 0, 0.48, 0.46, 0.05, 8, C.STEEL_DARK, true, false);
 }
 
-// West German plug-in road/bridge barrier (Stecksperre): 3 heavy steel I-beams plugged into sockets
+// West German plug-in road/bridge barrier (Stecksperre): upright heavy steel beams in two staggered rows, no wooden rail (<= 120 tris)
 function buildBeamBarrier(b) {
-  for (const x of [-1.8, 0, 1.8]) {
-    // Flush steel socket collar in deck (10 tris)
-    b.box(x, 0.0, 0, 0.48, 0.08, 0.48, C.STEEL_DARK, true);
-    // Heavy tilted steel I-beam plugged into socket (12 tris)
-    b.rotBox(x, 0.82, 0, 0.26, 1.65, 0.28, 0.18, 0, 0, C.STEEL);
+  const posts = [
+    [-2.2,  0.75, 1.58],
+    [ 0.0,  0.75, 1.62],
+    [ 2.2,  0.75, 1.58],
+    [-1.1, -0.75, 1.60],
+    [ 1.1, -0.75, 1.60],
+  ];
+  for (let i = 0; i < posts.length; i++) {
+    const [x, z, h] = posts[i];
+    // Flush steel socket plate in road surface (2 tris)
+    const r = 0.26;
+    b.quad([x - r, 0.025, z + r], [x + r, 0.025, z + r], [x + r, 0.025, z - r], [x - r, 0.025, z - r], C.STEEL_DARK);
+    // Upright steel H/I-beam (2 crossed vertical steel plates = 20 tris -> 5 * 22 = 110 tris <= 120)
+    const col = i % 2 ? C.STEEL : C.RUST;
+    b.box(x, 0.0, z, 0.28, h, 0.075, col, true);
+    b.box(x, 0.0, z, 0.075, h, 0.28, C.STEEL_DARK, true);
   }
-  // Warning yellow/black locking crossbar across the 3 beams (12 tris -> total 78 <= 90)
-  b.rotBox(0, 1.18, 0.08, 4.2, 0.18, 0.14, 0.18, 0, 0, C.YELLOW_M);
 }
 
 // US M728 Combat Engineer Vehicle (M60A1 hull + cast M60 turret, short fat 165 mm M135 gun, M9 dozer blade, folded A-frame boom)
@@ -1415,51 +1491,135 @@ function buildLatrine(b) {
   b.box(0, 1.95, 0, 1.56, 0.10, 1.52, C.WOOD, true);
 }
 
-// Curved crescent sandbag firing parapet (~4.2 m wide, 1.1 m high)
+// Rounded plump sandbag with hipped pinched ends (14 tris, outward-wound, rests on y0)
+function addSandbag(b, cx, y0, cz, len, w, h, yaw, hex) {
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const xf = (x, y, z) => [cx + x * cy + z * sy, y0 + y, cz - x * sy + z * cy];
+  const hl = len * 0.5, hw = w * 0.5;
+  const p1 = len * 0.11, p2 = len * 0.17; // hipped pillow pinch at ends
+  const profL = [
+    [-hl,      0,        -hw],
+    [-hl + p1, h * 0.66, -hw * 0.86],
+    [-hl + p2, h,         0],
+    [-hl + p1, h * 0.66,  hw * 0.86],
+    [-hl,      0,         hw],
+  ].map((p) => xf(p[0], p[1], p[2]));
+  const profR = [
+    [hl,      0,        -hw],
+    [hl - p1, h * 0.66, -hw * 0.86],
+    [hl - p2, h,         0],
+    [hl - p1, h * 0.66,  hw * 0.86],
+    [hl,      0,         hw],
+  ].map((p) => xf(p[0], p[1], p[2]));
+  for (let k = 0; k < 4; k++) {
+    b.quad(profR[k], profL[k], profL[k + 1], profR[k + 1], hex);
+  }
+  // -x and +x pinched end caps
+  b.tri(profL[0], profL[2], profL[1], hex);
+  b.tri(profL[0], profL[3], profL[2], hex);
+  b.tri(profL[0], profL[4], profL[3], hex);
+  b.tri(profR[0], profR[1], profR[2], hex);
+  b.tri(profR[0], profR[2], profR[3], hex);
+  b.tri(profR[0], profR[3], profR[4], hex);
+}
+
+// Curved crescent sandbag firing parapet: 15 rounded sandbags in 3 staggered courses (<= 220 tris)
 function buildSandbagArc(b) {
-  // 5-segment arc in (x, z), 2 courses high (10 boxes * 10 = 100 tris <= 140)
-  const segs = 5, R = 1.95;
-  for (let i = 0; i < segs; i++) {
-    const a = -0.95 + (i / (segs - 1)) * 1.90; // arc facing +z
-    const cx = Math.sin(a) * R;
-    const cz = Math.cos(a) * R - R * 0.55;
-    b.rotBox(cx, 0.28, cz, 0.92, 0.56, 0.62, 0, a, 0, C.SANDBAG);
-    b.rotBox(cx, 0.80, cz, 0.86, 0.48, 0.54, 0, a, 0, i % 2 ? C.SANDBAG_D : C.SANDBAG);
+  const SB_L = 0x978b6f;
+  const cols = [C.SANDBAG, C.SANDBAG_D, SB_L];
+  const rows = [
+    { n: 6, y: 0.00, r: 1.98, a0: -0.98, a1: 0.98, len: 0.88, w: 0.56, h: 0.34 },
+    { n: 5, y: 0.30, r: 1.94, a0: -0.80, a1: 0.80, len: 0.88, w: 0.54, h: 0.33 },
+    { n: 4, y: 0.59, r: 1.90, a0: -0.60, a1: 0.60, len: 0.86, w: 0.50, h: 0.31 },
+  ];
+  let idx = 0;
+  for (const row of rows) {
+    for (let i = 0; i < row.n; i++) {
+      const a = row.a0 + (i / (row.n - 1)) * (row.a1 - row.a0);
+      const cx = Math.sin(a) * row.r;
+      const cz = Math.cos(a) * row.r - 1.08;
+      // Tangent along arc: yaw = +a aligns local +X tangent to circle
+      addSandbag(b, cx, row.y, cz, row.len, row.w, row.h, a, cols[(idx++) % cols.length]);
+    }
   }
 }
 
-// Overhead timber-and-earth log cover over a fighting foxhole (~2.8 x 2.0 m)
+// Overhead timber-and-earth cover over a fighting foxhole with staggered rounded sandbag parapet (<= 120 tris)
 function buildFoxholeCover(b) {
-  // Side earth parapet banks + 4 timber roof logs + overhead dirt mound
-  b.box(-1.15, 0, 0, 0.55, 0.72, 2.05, C.EARTH, true);
-  b.box(1.15, 0, 0, 0.55, 0.72, 2.05, C.EARTH, true);
-  b.box(0, 0, 0.85, 2.2, 0.72, 0.45, C.EARTH_DARK, true);
-  // Roof logs spanning across x
-  b.box(0, 0.72, 0, 2.85, 0.24, 1.95, C.WOOD_DARK, true);
-  // Camouflaged earth/turf cap on top of logs
-  b.extrudeX(0, 2.75, [
-    [-1.05, 0.96], [1.05, 0.96], [0.68, 1.38], [-0.68, 1.38],
+  const SB_L = 0x978b6f;
+  // 5 staggered rounded sandbags forming front & corner parapet (5 * 14 = 70 tris)
+  addSandbag(b, -0.82, 0.00,  0.86, 0.86, 0.52, 0.34,  0.14, C.SANDBAG);
+  addSandbag(b,  0.00, 0.00,  0.92, 0.86, 0.52, 0.34,  0.00, C.SANDBAG_D);
+  addSandbag(b,  0.82, 0.00,  0.86, 0.86, 0.52, 0.34, -0.14, SB_L);
+  addSandbag(b, -0.44, 0.31,  0.88, 0.84, 0.50, 0.33,  0.06, C.SANDBAG_D);
+  addSandbag(b,  0.44, 0.31,  0.88, 0.84, 0.50, 0.33, -0.06, C.SANDBAG);
+  // Side earth banks supporting timber roof (2 * 10 = 20 tris)
+  b.box(-1.12, 0, -0.08, 0.50, 0.72, 1.75, C.EARTH, true);
+  b.box( 1.12, 0, -0.08, 0.50, 0.72, 1.75, C.EARTH, true);
+  // Overhead timber log deck (10 tris) + sloped earth/turf cap (12 tris) -> 70 + 20 + 10 + 12 = 112 <= 120
+  b.box(0, 0.72, -0.05, 2.75, 0.22, 1.85, C.WOOD_DARK, true);
+  b.extrudeX(0, 2.65, [
+    [-0.98, 0.94], [0.92, 0.94], [0.60, 1.34], [-0.66, 1.34],
   ], C.EARTH);
 }
 
-// 12 x 9 m draped camouflage net on 6 spreader poles, open underneath for hiding vehicles
+// 12 x 9 m draped camouflage net on 6 poles: sagging between poles, uneven scalloped edges, no flat box (<= 200 tris)
 function buildNetLarge(b) {
-  // 6 vertical support poles (6 * 10 = 60 tris)
-  for (const sx of [-5.2, 0, 5.2]) {
-    for (const sz of [-3.6, 3.6]) {
-      b.box(sx, 0, sz, 0.12, 3.4, 0.12, C.STEEL_DARK, true);
+  // 6 slender support poles (3-sided = 6 tris each -> 36 tris)
+  const poles = [
+    [-4.8, -3.1, 3.35], [0.0, -3.1, 3.65], [4.8, -3.1, 3.35],
+    [-4.8,  3.1, 3.35], [0.0,  3.1, 3.65], [4.8,  3.1, 3.35],
+  ];
+  for (const [px, pz, ph] of poles) {
+    b.cylY(px, 0, pz, 0.065, 0.055, ph, 3, C.STEEL_DARK, false, false);
+  }
+  // 8 x 5 sagging catenary net grid (40 quads * 4 tris double-sided = 160 tris -> 36 + 160 = 196 <= 200)
+  const nx = 8, nz = 5;
+  const xs = [-6.0, -4.8, -3.2, -1.6, 0.0, 1.6, 3.2, 4.8, 6.0];
+  const zs = [-4.5, -3.1, -1.0, 1.0, 3.1, 4.5];
+  const pts = [];
+  for (let iz = 0; iz <= nz; iz++) {
+    const row = [];
+    for (let ix = 0; ix <= nx; ix++) {
+      let x = xs[ix], z = zs[iz];
+      const edgeX = ix === 0 || ix === nx;
+      const edgeZ = iz === 0 || iz === nz;
+      // Deterministic organic wave for uneven edges and slight fabric ripple
+      const wave = Math.sin(ix * 2.1 + iz * 1.7) * 0.24 + Math.cos(ix * 1.3 - iz * 2.4) * 0.16;
+      let y;
+      if (edgeX || edgeZ) {
+        // Uneven ragged draped outer skirt edges leaving open vehicle bay underneath
+        y = (edgeX && edgeZ ? 2.15 : 1.75) + wave * 0.95;
+        if (edgeX) x += (ix === 0 ? -1 : 1) * (0.24 + wave * 0.45);
+        if (edgeZ) z += (iz === 0 ? -1 : 1) * (0.24 + wave * 0.45);
+      } else {
+        // Interior canopy: high at the 6 poles, catenary sag between poles!
+        let minD2 = 99;
+        let poleH = 3.45;
+        for (const [px, pz, ph] of poles) {
+          const d2 = (x - px) * (x - px) + (z - pz) * (z - pz);
+          if (d2 < minD2) { minD2 = d2; poleH = ph; }
+        }
+        const sag = Math.min(0.75, Math.sqrt(minD2) * 0.26);
+        y = poleH - sag + wave * 0.12;
+      }
+      row.push([x, y, z]);
+    }
+    pts.push(row);
+  }
+  const NET_D = 0x36402c;
+  const NET_K = 0x555c42;
+  for (let iz = 0; iz < nz; iz++) {
+    for (let ix = 0; ix < nx; ix++) {
+      const p00 = pts[iz][ix];
+      const p10 = pts[iz][ix + 1];
+      const p11 = pts[iz + 1][ix + 1];
+      const p01 = pts[iz + 1][ix];
+      const topCol = (ix + iz) % 3 === 0 ? NET_K : ((ix * 2 + iz) % 2 === 0 ? C.NET_CAMO : NET_D);
+      b.quad(p00, p01, p11, p10, topCol); // top (+y)
+      b.quad(p00, p10, p11, p01, C.US_OD_DARK); // underside (-y)
     }
   }
-  // Gently crowned overhead camouflage net canopy (12 x 9 m, pitched slightly to center ridge)
-  const hX = 6.0, hZ = 4.5, yE = 3.35, yR = 3.85;
-  // Top & underside of net canopy (8 tris) + 4 sloped draped side skirts (8 boxes? Use 4 tilted thin boxes = 48 tris -> total 60 + 56 = 116 <= 160!)
-  b.box(0, yE, 0, 12.0, 0.12, 9.0, C.NET_CAMO);
-  b.rotBox(0, 2.05, 4.95, 11.8, 2.75, 0.08, -0.34, 0, 0, C.NET_CAMO);
-  b.rotBox(0, 2.05, -4.95, 11.8, 2.75, 0.08, 0.34, 0, 0, C.NET_CAMO);
-  b.rotBox(6.4, 2.05, 0, 0.08, 2.75, 8.8, 0, 0, 0.34, C.NET_CAMO);
-  b.rotBox(-6.4, 2.05, 0, 0.08, 2.75, 8.8, 0, 0, -0.34, C.NET_CAMO);
-  // Central peak cap
-  b.box(0, yE + 0.12, 0, 5.2, 0.32, 3.2, C.US_OD_DARK, true);
 }
 
 // ---------------- Part 4: Civilians leaving (no people, no brand badges, no readable plates) ----------------
