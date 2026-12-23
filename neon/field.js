@@ -33,6 +33,25 @@ export const FIELD_LIMITS = {
   imr: 1000,
   minelayer_su: 900,
   line_charge: 260,
+  // Part 3: Field camps
+  command_tent: 180,
+  gp_tent: 120,
+  aid_station: 200,
+  ambulance_us: 600,
+  fuel_point: 220,
+  ammo_point: 260,
+  antenna_mast: 90,
+  water_trailer: 180,
+  staff_tent: 160,
+  field_kitchen: 260,
+  radio_van: 600,
+  fuel_truck_su: 600,
+  ammo_stack_su: 160,
+  antenna_mast_su: 90,
+  latrine: 40,
+  sandbag_arc: 140,
+  foxhole_cover: 70,
+  net_large: 160,
 };
 
 export const FIELD_NAMES = Object.keys(FIELD_LIMITS);
@@ -46,6 +65,12 @@ const C = {
   SU_GRN: 0x45523b,
   SU_GRN_DARK: 0x333e2b,
   SU_DECK: 0x3e4439,
+  TENT_US: 0x565d46,
+  TENT_SU: 0x5c5b43,
+  SANDBAG: 0x8a7e63,
+  SANDBAG_D: 0x736850,
+  NET_CAMO: 0x455039,
+  BLADDER: 0x333732,
   STEEL: 0x4a4f52,
   STEEL_DARK: 0x303437,
   TRACK: 0x262624,
@@ -786,6 +811,344 @@ function buildLineCharge(b) {
   b.rotBox(0, 2.18, 0.35, 0.24, 0.24, 1.45, -0.68, 0, 0, C.STEEL);
 }
 
+// ---------------- Part 3: Field camps ----------------
+
+// Helper: pitched canvas tent (walls + sloped roof, ridge along z)
+function pitchedTent(b, w, L, eaveH, ridgeH, colBody, colRoof) {
+  b.box(0, 0, 0, w, eaveH, L, colBody, true);
+  // Roof prism extruded along z? Let's build outward-wound gable roof along z directly (6 tris)
+  const hw = w / 2, hL = L / 2;
+  const ov = 0.14;
+  // +x slope
+  b.quad([hw + ov, eaveH - 0.08, hL + ov], [hw + ov, eaveH - 0.08, -hL - ov], [0, ridgeH, -hL - ov], [0, ridgeH, hL + ov], colRoof);
+  // -x slope
+  b.quad([-hw - ov, eaveH - 0.08, -hL - ov], [-hw - ov, eaveH - 0.08, hL + ov], [0, ridgeH, hL + ov], [0, ridgeH, -hL - ov], colRoof);
+  // +z & -z gable triangles
+  b.tri([-hw, eaveH, hL], [hw, eaveH, hL], [0, ridgeH, hL], colBody);
+  b.tri([hw, eaveH, -hL], [-hw, eaveH, -hL], [0, ridgeH, -hL], colBody);
+}
+
+// US M577 command post tent extension (mates to rear of M577 at z = +2.1, ~3.8 x 4.2 m)
+function buildCommandTent(b) {
+  // Main square-framed canvas extension (2.5 m tall to match M577 high roof)
+  pitchedTent(b, 3.6, 4.0, 2.15, 2.75, C.TENT_US, C.US_OD);
+  // Front canvas boot collar (+z) that straps onto M577 rear hull
+  b.box(0, 0.35, 2.22, 2.45, 2.05, 0.45, C.US_OD_DARK, true);
+  // 4 corner tent frame poles + guy pegs + rear rolled entrance flap
+  for (const sx of [-1.85, 1.85]) {
+    for (const sz of [-2.05, 1.95]) {
+      b.box(sx, 0, sz, 0.09, 2.2, 0.09, C.STEEL_DARK, true);
+    }
+  }
+  b.box(0, 0.0, -2.04, 1.15, 1.85, 0.08, C.US_OD_DARK, true);
+  // Folding map table & field radio box visible at side? Keep exterior clean: stovepipe & blackout vent
+  b.cylY(1.1, 2.35, -0.8, 0.09, 0.09, 0.95, 6, C.STEEL_DARK, true, false);
+}
+
+// US GP Medium tent (~9.6 x 4.9 m, olive drab canvas, pitched roof, side poles, stovepipe)
+function buildGpTent(b) {
+  pitchedTent(b, 4.9, 9.6, 1.75, 3.25, C.TENT_US, C.US_OD);
+  // Door vestibule flaps on +z and -z ends
+  b.box(0, 0, 4.86, 1.35, 1.85, 0.14, C.US_OD_DARK, true);
+  b.box(0, 0, -4.86, 1.35, 1.85, 0.14, C.US_OD_DARK, true);
+  // Stovepipe chimney & 4 guy-line stakes
+  b.cylY(1.2, 2.45, 1.4, 0.09, 0.09, 1.15, 6, C.STEEL_DARK, true, false);
+  for (const sx of [-3.1, 3.1]) {
+    for (const sz of [-3.2, 3.2]) {
+      b.box(sx, 0, sz, 0.12, 0.35, 0.12, C.WOOD_DARK, true);
+    }
+  }
+}
+
+// US field aid station tent with muted red cross on white square on both roof slopes & front
+function buildAidStation(b) {
+  pitchedTent(b, 5.2, 8.8, 1.85, 3.35, C.TENT_US, C.US_OD);
+  // White square + red cross on +x and -x side walls
+  for (const s of [-1, 1]) {
+    const x = s * 2.63;
+    b.box(x, 0.45, 0, 0.06, 1.15, 1.15, C.WHITE_M, true);
+    b.box(x + s * 0.02, 0.58, 0, 0.04, 0.88, 0.28, C.RED_M, true);
+    b.box(x + s * 0.02, 0.88, 0, 0.04, 0.28, 0.88, C.RED_M, true);
+  }
+  // White square + red cross on +z roof slope & front gable
+  b.box(0, 2.05, 4.44, 1.1, 0.95, 0.06, C.WHITE_M, true);
+  b.box(0, 2.15, 4.48, 0.24, 0.72, 0.04, C.RED_M, true);
+  b.box(0, 2.39, 4.48, 0.72, 0.24, 0.04, C.RED_M, true);
+  // Front entrance awning
+  b.box(0, 1.95, 5.0, 2.2, 0.1, 1.2, C.US_OD_DARK, true);
+  b.box(-1.05, 0, 5.5, 0.08, 2.0, 0.08, C.STEEL_DARK, true);
+  b.box(1.05, 0, 5.5, 0.08, 2.0, 0.08, C.STEEL_DARK, true);
+}
+
+// US 1985 M886 / M1010 CUCV 4x4 box-body field ambulance with red cross on white square
+function buildAmbulanceUs(b) {
+  // Chassis + bumpers
+  b.box(0, 0.55, 0, 1.75, 0.28, 5.1, C.US_OD_DARK);
+  b.box(0, 0.52, 2.62, 2.02, 0.26, 0.18, C.STEEL_DARK);
+  // 4x4 wheels
+  for (const s of [-1, 1]) {
+    b.wheel(s * 0.88, 0.42, 1.55, 0.42, 0.28, 8);
+    b.wheel(s * 0.88, 0.42, -1.45, 0.42, 0.30, 8);
+  }
+  // Pickup front hood + cab (+z)
+  b.box(0, 0.82, 1.72, 1.92, 0.76, 1.65, C.US_OD);
+  b.box(0, 0.82, 0.45, 1.92, 1.38, 1.12, C.US_OD);
+  b.box(0, 1.55, 1.03, 1.68, 0.52, 0.08, C.GLASS);
+  // Tall boxy insulated ambulance shelter (-z)
+  b.box(0, 0.84, -1.32, 2.16, 1.72, 2.62, C.US_OD);
+  // White squares + red crosses on both sides and roof
+  for (const s of [-1, 1]) {
+    const x = s * 1.09;
+    b.box(x, 1.18, -1.32, 0.05, 1.05, 1.05, C.WHITE_M, true);
+    b.box(x + s * 0.02, 1.30, -1.32, 0.04, 0.80, 0.24, C.RED_M, true);
+    b.box(x + s * 0.02, 1.58, -1.32, 0.04, 0.24, 0.80, C.RED_M, true);
+  }
+  b.box(0, 2.57, -1.32, 1.15, 0.05, 1.15, C.WHITE_M, true);
+  b.box(0, 2.61, -1.32, 0.26, 0.04, 0.86, C.RED_M, true);
+  b.box(0, 2.61, -1.32, 0.86, 0.04, 0.26, C.RED_M, true);
+}
+
+// US forward fuel point: 2 collapsed rubber fuel bladders (pillow tanks), pump skid, hoses
+function buildFuelPoint(b) {
+  // Low earth berm ring? Keep clean: 2 pillow-shaped rubber fuel bladders side by side
+  for (const sx of [-2.4, 2.4]) {
+    b.extrudeX(sx, 3.8, [
+      [-2.8, 0.0], [2.8, 0.0], [2.4, 0.88], [-2.4, 0.88],
+    ], C.BLADDER);
+    // Top fill hatch flange
+    b.cylY(sx, 0.88, 0, 0.28, 0.26, 0.14, 6, C.STEEL, true, false);
+  }
+  // Transfer pump & filter skid between/in front of bladders (+z)
+  b.box(0, 0.0, 3.65, 1.65, 0.85, 1.1, C.US_OD_DARK, true);
+  b.cylX(0, 0.92, 3.65, 0.24, 1.1, 6, C.STEEL);
+  // Rubber fuel hoses connecting bladders to pump
+  b.rotBox(-1.25, 0.14, 3.1, 0.14, 0.14, 2.1, 0, -0.58, 0, C.RUBBER);
+  b.rotBox(1.25, 0.14, 3.1, 0.14, 0.14, 2.1, 0, 0.58, 0, C.RUBBER);
+  b.box(0, 0.08, 4.8, 0.14, 0.14, 1.8, C.RUBBER, true);
+}
+
+// US field ammo point: stacked wooden pallets & green ammo crates under a camouflage net on poles
+function buildAmmoPoint(b) {
+  // 4 pallet stacks of ammo boxes
+  const stacks = [
+    [-1.4, -1.1, 1.45, 1.15, 1.25],
+    [1.3, -1.0, 1.55, 1.35, 1.35],
+    [-1.2, 1.1, 1.35, 0.95, 1.2],
+    [1.4, 1.0, 1.4, 1.1, 1.15],
+  ];
+  for (const [x, z, sx, sy, sz] of stacks) {
+    b.box(x, 0, z, sx + 0.12, 0.16, sz + 0.12, C.WOOD, true); // wooden pallet
+    b.box(x, 0.16, z, sx, sy, sz, C.US_OD, true); // stacked ammo boxes
+  }
+  // 4 corner spreader poles + sloped overhead camo net canopy
+  for (const sx of [-2.8, 2.8]) {
+    for (const sz of [-2.4, 2.4]) {
+      b.box(sx, 0, sz, 0.09, 2.45, 0.09, C.STEEL_DARK, true);
+    }
+  }
+  b.box(0, 2.42, 0, 5.9, 0.12, 5.1, C.NET_CAMO);
+  // Draped camo net side skirts
+  b.rotBox(0, 1.65, 2.75, 5.8, 1.65, 0.08, -0.32, 0, 0, C.NET_CAMO);
+  b.rotBox(0, 1.65, -2.75, 5.8, 1.65, 0.08, 0.32, 0, 0, C.NET_CAMO);
+}
+
+// US OE-254 / RC-292 guyed 15 m radio antenna mast
+function buildAntennaMast(b) {
+  // 15 m slender aluminum mast (4-sided = 12 tris) + 3 top radials + 3 guy wires (6*12 = 72 -> 84 <= 90)
+  b.cylY(0, 0.0, 0, 0.09, 0.04, 15.0, 4, C.US_ALUM, true, false);
+  for (let i = 0; i < 3; i++) {
+    const a = i * (Math.PI * 2 / 3);
+    b.rotBox(Math.cos(a) * 0.75, 14.3, Math.sin(a) * 0.75, 1.5, 0.04, 0.04, 0, -a, -0.35, C.US_ALUM);
+    b.rotBox(Math.cos(a) * 2.1, 5.5, Math.sin(a) * 2.1, 0.03, 11.7, 0.03, 0, -a, 0.36, C.STEEL_DARK);
+  }
+}
+
+// US M149 400-gallon "Water Buffalo" 2-wheel water tank trailer
+function buildWaterTrailer(b) {
+  // Frame & tow tongue (+z)
+  b.box(0, 0.62, 0.15, 1.32, 0.18, 2.85, C.US_OD_DARK, true);
+  b.box(0, 0.58, 2.1, 0.14, 0.14, 1.25, C.STEEL_DARK, true);
+  // 2 trailer wheels (6-sided for tight 180-tri budget)
+  for (const s of [-1, 1]) {
+    b.wheel(s * 0.88, 0.45, -0.15, 0.45, 0.30, 6);
+  }
+  // Rounded horizontal 400-gallon stainless/OD tank
+  b.extrudeX(0, 1.38, [
+    [-1.45, 0.85], [1.25, 0.85], [1.42, 1.28], [1.25, 1.72], [-1.45, 1.72], [-1.62, 1.28],
+  ], C.US_OD);
+  // Top manhole fill hatch & rear faucet manifold box (-z)
+  b.cylY(0, 1.72, -0.1, 0.26, 0.24, 0.16, 6, C.STEEL, true, false);
+  b.box(0, 0.82, -1.68, 0.95, 0.38, 0.28, C.STEEL_DARK, true);
+}
+
+// Soviet USB-56 / UST-56 canvas staff tent (~7.6 x 4.8 m, khaki-olive, low pitched roof, stovepipe)
+function buildStaffTent(b) {
+  pitchedTent(b, 4.8, 7.6, 1.65, 2.95, C.TENT_SU, C.SU_GRN);
+  // Side canvas window patches (2 per side)
+  for (const s of [-1, 1]) {
+    for (const sz of [-1.6, 1.6]) {
+      b.box(s * 2.42, 0.95, sz, 0.06, 0.52, 0.68, C.GLASS, true);
+    }
+  }
+  // Entrance vestibule on +z + stovepipe chimney
+  b.box(0, 0, 4.05, 1.55, 1.75, 0.55, C.SU_GRN_DARK, true);
+  b.cylY(-1.0, 2.35, -1.4, 0.09, 0.09, 1.15, 6, C.STEEL_DARK, true, false);
+}
+
+// Soviet KP-125 / KP-130 2-wheel field kitchen trailer with boiler kettles & tall chimney
+function buildFieldKitchen(b) {
+  // Trailer chassis & tow bar (+z)
+  b.box(0, 0.58, 0, 1.48, 0.18, 2.45, C.SU_GRN_DARK);
+  b.box(0, 0.54, 1.85, 0.14, 0.14, 1.35, C.STEEL_DARK);
+  for (const s of [-1, 1]) {
+    b.wheel(s * 0.92, 0.42, -0.15, 0.42, 0.28, 8);
+  }
+  // Insulated firebox & stove body
+  b.box(0, 0.76, -0.15, 1.44, 0.88, 2.15, C.SU_GRN);
+  // 3 cylindrical boiler kettles protruding from stove top
+  b.cylY(-0.36, 1.64, -0.45, 0.28, 0.28, 0.24, 6, C.STEEL, true, false);
+  b.cylY(0.36, 1.64, -0.45, 0.28, 0.28, 0.24, 6, C.STEEL, true, false);
+  b.cylY(0.0, 1.64, 0.35, 0.32, 0.32, 0.26, 6, C.STEEL, true, false);
+  // Iconic tall vertical field-kitchen smoke chimney at rear (-z)
+  b.cylY(0, 1.52, -1.12, 0.11, 0.09, 2.15, 6, C.STEEL_DARK, true, false);
+  // Side wooden prep shelf
+  b.box(0.95, 1.25, -0.15, 0.45, 0.08, 1.55, C.WOOD, true);
+}
+
+// Soviet ZIL-131 / GAZ-66 KUNG box-body radio van (6x6 ZIL-131 with rounded-top KUNG shelter + roof whip/loop)
+function buildRadioVan(b) {
+  // ZIL-131 chassis & front bumper
+  b.box(0, 0.76, 0, 1.12, 0.32, 6.75, C.SU_GRN_DARK);
+  b.box(0, 0.72, 3.45, 2.32, 0.32, 0.22, C.STEEL_DARK);
+  // 6x6 wheels
+  for (const s of [-1, 1]) {
+    b.wheel(s * 1.02, 0.52, 2.18, 0.52, 0.36, 8);
+    b.wheel(s * 1.02, 0.52, -1.15, 0.52, 0.38, 8);
+    b.wheel(s * 1.02, 0.52, -2.42, 0.52, 0.38, 8);
+  }
+  // ZIL-131 rounded nose hood + cab (+z)
+  b.box(0, 1.08, 2.38, 1.48, 0.88, 1.65, C.SU_GRN);
+  for (const s of [-1, 1]) b.box(s * 0.96, 1.18, 2.32, 0.46, 0.22, 1.35, C.SU_GRN_DARK, true);
+  b.box(0, 1.08, 0.92, 2.18, 1.45, 1.38, C.SU_GRN);
+  b.box(0, 1.85, 1.63, 1.88, 0.52, 0.08, C.GLASS, true);
+  // Insulated KUNG box-body shelter with chamfered roof corners (-z)
+  b.box(0, 1.12, -1.65, 2.36, 1.72, 3.72, C.SU_GRN);
+  b.box(0, 2.84, -1.65, 2.02, 0.24, 3.64, C.SU_GRN_DARK, true);
+  // Side KUNG windows + rear roof-mounted radio loop/mast base
+  for (const s of [-1, 1]) {
+    b.box(s * 1.19, 2.02, -1.1, 0.05, 0.44, 0.65, C.GLASS, true);
+    b.box(s * 1.19, 2.02, -2.25, 0.05, 0.44, 0.65, C.GLASS, true);
+  }
+  b.cylY(0, 3.08, -2.95, 0.06, 0.04, 1.65, 4, C.STEEL_DARK, true, false);
+}
+
+// Soviet Ural-375D / ATZ-5-375 6x6 fuel tanker truck
+function buildFuelTruckSu(b) {
+  b.box(0, 0.78, 0, 1.14, 0.34, 7.15, C.SU_GRN_DARK);
+  b.box(0, 0.74, 3.65, 2.36, 0.34, 0.24, C.STEEL_DARK);
+  for (const s of [-1, 1]) {
+    b.wheel(s * 1.04, 0.54, 2.35, 0.54, 0.38, 8);
+    b.wheel(s * 1.04, 0.54, -1.25, 0.54, 0.40, 8);
+    b.wheel(s * 1.04, 0.54, -2.55, 0.54, 0.40, 8);
+  }
+  // Ural-375D long flat hood + cab (+z)
+  b.box(0, 1.12, 2.52, 1.46, 0.92, 1.85, C.SU_GRN);
+  for (const s of [-1, 1]) b.box(s * 0.98, 1.24, 2.48, 0.48, 0.22, 1.45, C.SU_GRN_DARK, true);
+  b.box(0, 1.12, 0.98, 2.22, 1.48, 1.42, C.SU_GRN);
+  b.box(0, 1.90, 1.71, 1.92, 0.52, 0.08, C.GLASS, true);
+  // Oval steel fuel tank body (-z, extruded along X? No, along Z using stacked chamfered profile!)
+  b.box(0, 1.26, -1.68, 2.24, 1.12, 4.05, C.SU_GRN);
+  b.box(0, 2.38, -1.68, 1.75, 0.28, 3.92, C.SU_GRN_DARK, true);
+  // Top fill hatch + rear pump compartment box
+  b.cylY(0, 2.66, -1.65, 0.28, 0.26, 0.18, 6, C.STEEL, true, false);
+  b.box(0, 1.12, -3.82, 1.85, 0.95, 0.55, C.SU_GRN_DARK, true);
+}
+
+// Soviet stacked wooden ammo crates & artillery boxes on dunnage planks
+function buildAmmoStackSu(b) {
+  // Timber dunnage skids on ground
+  b.box(0, 0, -0.75, 3.4, 0.14, 0.22, C.WOOD_DARK, true);
+  b.box(0, 0, 0.75, 3.4, 0.14, 0.22, C.WOOD_DARK, true);
+  // Layered green wooden Soviet ammo crates (varied sizes, slightly staggered)
+  b.box(-0.95, 0.14, -0.35, 1.35, 0.62, 0.85, C.SU_GRN, true);
+  b.box(0.75, 0.14, -0.32, 1.45, 0.62, 0.88, C.SU_GRN_DARK, true);
+  b.box(-0.88, 0.14, 0.58, 1.42, 0.56, 0.78, C.WOOD, true);
+  b.box(0.82, 0.14, 0.55, 1.32, 0.56, 0.82, C.SU_GRN, true);
+  // Upper tier crates
+  b.box(-0.55, 0.76, -0.15, 1.25, 0.52, 0.76, C.SU_GRN_DARK, true);
+  b.box(0.78, 0.76, 0.05, 1.18, 0.48, 0.74, C.WOOD, true);
+  b.box(0.05, 1.28, -0.1, 1.05, 0.42, 0.68, C.SU_GRN, true);
+}
+
+// Soviet 15 m telescopic guyed radio antenna mast (e.g. R-140 / R-142 telescopic mast)
+function buildAntennaMastSu(b) {
+  b.box(0, 0, 0, 0.55, 0.14, 0.55, C.SU_GRN_DARK, true);
+  b.cylY(0, 0.14, 0, 0.10, 0.04, 14.86, 4, C.SU_GRN, true, false);
+  // Top horizontal dipole / crossbars + 3 guy wires
+  b.box(0, 14.55, 0, 2.2, 0.05, 0.05, C.STEEL, true);
+  b.box(0, 14.15, 0, 0.05, 0.05, 1.8, C.STEEL, true);
+  for (let i = 0; i < 3; i++) {
+    const a = i * (Math.PI * 2 / 3) + 0.5;
+    b.rotBox(Math.cos(a) * 2.0, 5.5, Math.sin(a) * 2.0, 0.03, 11.7, 0.03, 0, -a, 0.35, C.STEEL_DARK);
+  }
+}
+
+// Wooden field latrine enclosure (<= 40 tris)
+function buildLatrine(b) {
+  // 3-sided wooden privacy screen + sloped shed roof (4 boxes * 10 = 40 tris!)
+  b.box(0, 0, -0.65, 1.4, 1.95, 0.09, C.WOOD, true);
+  b.box(-0.68, 0, 0, 0.09, 1.95, 1.35, C.WOOD_DARK, true);
+  b.box(0.68, 0, 0, 0.09, 1.95, 1.35, C.WOOD_DARK, true);
+  b.box(0, 1.95, 0, 1.56, 0.10, 1.52, C.WOOD, true);
+}
+
+// Curved crescent sandbag firing parapet (~4.2 m wide, 1.1 m high)
+function buildSandbagArc(b) {
+  // 5-segment arc in (x, z), 2 courses high (10 boxes * 10 = 100 tris <= 140)
+  const segs = 5, R = 1.95;
+  for (let i = 0; i < segs; i++) {
+    const a = -0.95 + (i / (segs - 1)) * 1.90; // arc facing +z
+    const cx = Math.sin(a) * R;
+    const cz = Math.cos(a) * R - R * 0.55;
+    b.rotBox(cx, 0.28, cz, 0.92, 0.56, 0.62, 0, a, 0, C.SANDBAG);
+    b.rotBox(cx, 0.80, cz, 0.86, 0.48, 0.54, 0, a, 0, i % 2 ? C.SANDBAG_D : C.SANDBAG);
+  }
+}
+
+// Overhead timber-and-earth log cover over a fighting foxhole (~2.8 x 2.0 m)
+function buildFoxholeCover(b) {
+  // Side earth parapet banks + 4 timber roof logs + overhead dirt mound
+  b.box(-1.15, 0, 0, 0.55, 0.72, 2.05, C.EARTH, true);
+  b.box(1.15, 0, 0, 0.55, 0.72, 2.05, C.EARTH, true);
+  b.box(0, 0, 0.85, 2.2, 0.72, 0.45, C.EARTH_DARK, true);
+  // Roof logs spanning across x
+  b.box(0, 0.72, 0, 2.85, 0.24, 1.95, C.WOOD_DARK, true);
+  // Camouflaged earth/turf cap on top of logs
+  b.extrudeX(0, 2.75, [
+    [-1.05, 0.96], [1.05, 0.96], [0.68, 1.38], [-0.68, 1.38],
+  ], C.EARTH);
+}
+
+// 12 x 9 m draped camouflage net on 6 spreader poles, open underneath for hiding vehicles
+function buildNetLarge(b) {
+  // 6 vertical support poles (6 * 10 = 60 tris)
+  for (const sx of [-5.2, 0, 5.2]) {
+    for (const sz of [-3.6, 3.6]) {
+      b.box(sx, 0, sz, 0.12, 3.4, 0.12, C.STEEL_DARK, true);
+    }
+  }
+  // Gently crowned overhead camouflage net canopy (12 x 9 m, pitched slightly to center ridge)
+  const hX = 6.0, hZ = 4.5, yE = 3.35, yR = 3.85;
+  // Top & underside of net canopy (8 tris) + 4 sloped draped side skirts (8 boxes? Use 4 tilted thin boxes = 48 tris -> total 60 + 56 = 116 <= 160!)
+  b.box(0, yE, 0, 12.0, 0.12, 9.0, C.NET_CAMO);
+  b.rotBox(0, 2.05, 4.95, 11.8, 2.75, 0.08, -0.34, 0, 0, C.NET_CAMO);
+  b.rotBox(0, 2.05, -4.95, 11.8, 2.75, 0.08, 0.34, 0, 0, C.NET_CAMO);
+  b.rotBox(6.4, 2.05, 0, 0.08, 2.75, 8.8, 0, 0, 0.34, C.NET_CAMO);
+  b.rotBox(-6.4, 2.05, 0, 0.08, 2.75, 8.8, 0, 0, -0.34, C.NET_CAMO);
+  // Central peak cap
+  b.box(0, yE + 0.12, 0, 5.2, 0.32, 3.2, C.US_OD_DARK, true);
+}
+
 // ---------------- Dispatch ----------------
 
 const BUILDERS = {
@@ -816,6 +1179,24 @@ const BUILDERS = {
   imr: buildImr,
   minelayer_su: buildMinelayerSu,
   line_charge: buildLineCharge,
+  command_tent: buildCommandTent,
+  gp_tent: buildGpTent,
+  aid_station: buildAidStation,
+  ambulance_us: buildAmbulanceUs,
+  fuel_point: buildFuelPoint,
+  ammo_point: buildAmmoPoint,
+  antenna_mast: buildAntennaMast,
+  water_trailer: buildWaterTrailer,
+  staff_tent: buildStaffTent,
+  field_kitchen: buildFieldKitchen,
+  radio_van: buildRadioVan,
+  fuel_truck_su: buildFuelTruckSu,
+  ammo_stack_su: buildAmmoStackSu,
+  antenna_mast_su: buildAntennaMastSu,
+  latrine: buildLatrine,
+  sandbag_arc: buildSandbagArc,
+  foxhole_cover: buildFoxholeCover,
+  net_large: buildNetLarge,
 };
 
 export function buildFieldGeo(THREE, name) {
