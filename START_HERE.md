@@ -373,5 +373,6 @@ All missions were played start to end by the computer with automatic checks (veh
 - Battle camera (`visual/battle.js`, `bestView`): tries about 100 places and takes the one with most of the platoon really in the picture. `clearPitch` keeps the camera out of houses. Smoke in front of the subject thins out (`neon/fx.js`).
 - Place signs (`tickObjTags`) never cover each other, hide under panels or run off the side.
 - Water (`visual/water.js`): the sun's mirror spreads out with distance, else ponds went pure white.
+- Ponds: round shore with a muddy bank (`pondEdge()` in `build_bridge_page_world.js`); before, flat sheets with straight sides stood above the grass.
 - Known and left: a few alleys in Hof are narrower than a tank, so a hull corner can brush a wall.
 - Tools: project files test-tools/bughunt (hunt.cjs, monkey.cjs, frame.cjs, scan.cjs, fall.cjs).
