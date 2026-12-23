@@ -10,7 +10,7 @@ export const COAST_LIMITS = {
   pier_12: 110,
   breakwater_12: 160,
   harbor_crane: 420,
-  warehouse: 220,
+  warehouse: 300,
   fish_hall: 260,
   grain_silo: 260,
   harbor_light: 80,
@@ -43,6 +43,14 @@ export const COAST_LIMITS = {
   patrol_boat: 1300,
   barge: 160,
   landing_ship_wreck: 1100,
+  // Working harbor (Faxe Ladeplads limestone port, October 1985)
+  lime_loader: 420,
+  lime_heap: 60,
+  lime_shed: 260,
+  quay_clutter: 200,
+  harbor_office: 200,
+  fuel_tank: 160,
+  coaster: 900,
 };
 
 export const COAST_NAMES = Object.keys(COAST_LIMITS);
@@ -539,12 +547,15 @@ function buildHarborCrane(b) {
   b.box(0, 10.8, 13.4, 0.42, 0.72, 0.32, C.OCHRE);
 }
 
-// North German / Baltic brick harbor warehouse (Speicher, ~18 x 11 m, loading dock, pitched roof, <= 220 tris)
+// North German / Baltic brick harbor warehouse (Speicher, ~18 x 11 m, loading doors, concrete ramp, roof lights, <= 300 tris)
 function buildWarehouse(b) {
-  // Main 2.5-story brick hull (18 x 10.5 m, eaves y = 6.8, ridge y = 10.2)
+  // Main 2.5-story brick hull (18 x 10.5 m, eaves y = 6.8, ridge y = 10.2) + stone plinth
   b.box(0, 0, -0.35, 18.0, 6.8, 10.5, C.BRICK, true);
-  // Stone plinth foundation band
-  b.box(0, 0, -0.35, 18.18, 0.85, 10.68, C.STONE_D, true);
+  b.box(0, 0, -0.35, 18.20, 0.90, 10.70, C.STONE_D, true);
+  // Brick wall pilasters breaking up the front loading facade
+  for (const px of [-8.85, -2.95, 2.95, 8.85]) {
+    b.box(px, 0.90, 4.94, 0.42, 5.90, 0.16, C.BRICK_D, true);
+  }
   // Gable pitched dark-slate roof with slight overhang
   b.extrudeX(0, 18.6, [
     [-5.95, 6.65], [5.25, 6.65], [-0.35, 10.35],
@@ -554,22 +565,38 @@ function buildWarehouse(b) {
     if (sx > 0) b.tri([sx, 6.8, 4.9], [sx, 6.8, -5.6], [sx, 10.2, -0.35], C.BRICK);
     else b.tri([sx, 6.8, -5.6], [sx, 6.8, 4.9], [sx, 10.2, -0.35], C.BRICK);
   }
-  // Raised concrete loading dock platform on +z with overhanging corrugated canopy
-  b.box(0, 0, 5.65, 17.6, 1.15, 1.65, C.CONCRETE, true);
-  b.rotBox(0, 3.85, 5.75, 17.6, 0.14, 1.95, 0.22, 0, 0, C.ROOF_TIN);
-  // 3 sliding warehouse cargo doors on +z loading dock (3 * 2 = 6 tris)
-  for (const dx of [-5.4, 0.0, 5.4]) {
-    b.quad([dx - 1.3, 1.15, 4.94], [dx + 1.3, 1.15, 4.94], [dx + 1.3, 3.45, 4.94], [dx - 1.3, 3.45, 4.94], C.WOOD_D);
+  // Glazed industrial roof lights (skylight frames + glass panels on both roof slopes)
+  for (const rx of [-5.2, 5.2]) {
+    b.rotBox(rx, 8.45,  2.42, 5.4, 0.14, 1.85,  0.58, 0, 0, C.STEEL_D);
+    b.quad([rx - 2.45, 8.08,  3.10], [rx + 2.45, 8.08,  3.10], [rx + 2.45, 9.00,  1.80], [rx - 2.45, 9.00,  1.80], C.GLASS);
+    b.rotBox(rx, 8.45, -3.12, 5.4, 0.14, 1.85, -0.58, 0, 0, C.STEEL_D);
+    b.quad([rx + 2.45, 8.08, -3.80], [rx - 2.45, 8.08, -3.80], [rx - 2.45, 9.00, -2.50], [rx + 2.45, 9.00, -2.50], C.GLASS);
   }
-  // Upper-story industrial window row on +z and -z (10 * 2 = 20 tris)
-  for (const wx of [-6.4, -3.2, 0.0, 3.2, 6.4]) {
-    b.quad([wx - 0.75, 4.55, 4.94], [wx + 0.75, 4.55, 4.94], [wx + 0.75, 5.95, 4.94], [wx - 0.75, 5.95, 4.94], C.GLASS);
-    b.quad([wx + 0.75, 4.55, -5.64], [wx - 0.75, 4.55, -5.64], [wx - 0.75, 5.95, -5.64], [wx + 0.75, 5.95, -5.64], C.GLASS);
+  // Raised concrete loading dock platform on +z + sloped concrete truck/forklift ramp on +x end
+  b.box(0, 0, 5.75, 17.6, 1.15, 1.85, C.CONCRETE, true);
+  b.extrudeZ(5.75, 1.75, [[8.8, 0.0], [12.4, 0.0], [8.8, 1.15]], C.CONCRETE_D); // concrete loading ramp
+  b.box(10.6, 0.0, 6.65, 3.6, 0.30, 0.14, C.STONE_D, true); // ramp edge curb
+  // Overhanging corrugated loading canopy + 4 steel support brackets
+  b.rotBox(0, 4.05, 5.85, 17.8, 0.14, 2.05, 0.20, 0, 0, C.ROOF_TIN);
+  for (const bx of [-7.5, -2.5, 2.5, 7.5]) {
+    b.tube([bx, 3.15, 4.95], [bx, 3.95, 6.45], 0.06, 0.06, 3, C.STEEL_D, false, false);
+  }
+  // 3 framed sliding warehouse loading doors on +z with overhead rails
+  for (const dx of [-5.8, 0.0, 5.8]) {
+    b.quad([dx - 1.55, 1.15, 4.93], [dx + 1.55, 1.15, 4.93], [dx + 1.55, 3.55, 4.93], [dx - 1.55, 3.55, 4.93], C.STEEL_D);
+    b.quad([dx - 1.38, 1.18, 4.96], [dx + 1.38, 1.18, 4.96], [dx + 1.38, 3.42, 4.96], [dx - 1.38, 3.42, 4.96], C.WOOD_D);
+    b.box(dx, 3.58, 5.02, 3.6, 0.14, 0.12, C.STEEL, true);
+  }
+  // Upper-story framed industrial windows on +z and -z
+  for (const wx of [-5.8, 0.0, 5.8]) {
+    b.quad([wx - 0.90, 4.65, 4.94], [wx + 0.90, 4.65, 4.94], [wx + 0.90, 6.05, 4.94], [wx - 0.90, 6.05, 4.94], C.WHITE_D);
+    b.quad([wx - 0.78, 4.75, 4.97], [wx + 0.78, 4.75, 4.97], [wx + 0.78, 5.95, 4.97], [wx - 0.78, 5.95, 4.97], C.GLASS);
+    b.quad([wx + 0.85, 4.65, -5.64], [wx - 0.85, 4.65, -5.64], [wx - 0.85, 6.05, -5.64], [wx + 0.85, 6.05, -5.64], C.GLASS);
   }
   // Central roof hoist dormer (Speicherluke) facing +z with hoist beam
   b.box(0, 6.9, 3.85, 2.8, 2.85, 2.4, C.BRICK_D, true);
   b.extrudeZ(3.95, 2.75, [[-1.55, 9.65], [1.55, 9.65], [0, 10.65]], C.ROOF_SLATE);
-  b.box(0, 9.95, 5.45, 0.22, 0.22, 1.35, C.STEEL_D, true);
+  b.box(0, 9.95, 5.45, 0.22, 0.22, 1.45, C.STEEL_D, true);
   // Brick chimney stack
   b.box(-6.8, 8.2, -2.5, 0.85, 2.9, 0.85, C.BRICK_D, true);
 }
@@ -2093,6 +2120,324 @@ function buildLandingShipWreck(b) {
   b.rotBox(-3.92, 2.25, 32.8, 0.18, 1.15, 0.64, 0.18, 0.2, 0.28, C.RUST);
 }
 
+// ---------------- Working harbor (Faxe Ladeplads limestone port, October 1985) ----------------
+
+// Limestone ship-loading conveyor bridge on steel portal legs (Faxe Ladeplads style, no brand names;
+// UNSURE: exact gantry height and chute reach at Faxe Ladeplads in 1985; <= 420 tris)
+function buildLimeLoader(b) {
+  // 4 concrete quay footings + 4 steel portal tower legs rising to y = 8.4 m (open underneath for quay road)
+  const legPos = [[-2.4, -2.4], [2.4, -2.4], [-2.4, 2.2], [2.4, 2.2]];
+  for (const [lx, lz] of legPos) {
+    b.box(lx, 0, lz, 0.95, 0.55, 0.95, C.CONCRETE_D, true);
+    b.tube([lx, 0.50, lz], [lx * 0.72, 8.45, lz * 0.72], 0.24, 0.18, 4, C.STEEL, false, false);
+  }
+  // Portal X-bracing struts & horizontal cross-girders
+  b.tube([-2.3, 1.2, -2.3], [ 2.0, 5.4, -2.0], 0.08, 0.08, 3, C.STEEL_D, false, false);
+  b.tube([ 2.3, 1.2, -2.3], [-2.0, 5.4, -2.0], 0.08, 0.08, 3, C.STEEL_D, false, false);
+  b.tube([-2.3, 1.2,  2.1], [ 2.0, 5.4,  1.8], 0.08, 0.08, 3, C.STEEL_D, false, false);
+  b.tube([ 2.3, 1.2,  2.1], [-2.0, 5.4,  1.8], 0.08, 0.08, 3, C.STEEL_D, false, false);
+  b.box(0, 8.20, 0, 3.8, 0.45, 3.8, C.STEEL_D, true);
+
+  // Rear feed hopper & short support trestle (-z = -10.5) with pale limestone pile inside
+  b.box(0, 0, -10.5, 3.8, 0.45, 3.8, C.CONCRETE, true);
+  b.cylY(0, 0.45, -10.5, 1.35, 2.15, 2.55, 4, C.STEEL, false, false);
+  b.cylY(0, 2.85, -10.5, 1.90, 0.25, 0.85, 5, C.LIME, false, false);
+  for (const s of [-1, 1]) {
+    b.tube([s * 1.4, 0.0, -6.2], [s * 1.2, 5.2, -6.2], 0.14, 0.12, 3, C.STEEL_D, false, false);
+  }
+
+  // Inclined enclosed corrugated conveyor gallery rising from feed hopper (-10.5, y=2.6) to tower (0, y=8.8)
+  b.rotBox(0, 5.75, -5.2, 1.85, 1.65, 12.2, -0.50, 0, 0, C.ROOF_TIN);
+  b.rotBox(0, 6.62, -5.2, 1.98, 0.14, 12.3, -0.50, 0, 0, C.LIME_D); // lime-dusted gallery roof
+  // Transfer motor house atop steel portal tower (z = 0, y = 8.65..11.45)
+  b.box(0, 8.65, 0, 3.6, 2.75, 3.8, C.ROOF_TIN, true);
+  b.box(0, 11.40, 0, 3.8, 0.22, 4.0, C.ROOF_SLATE, true);
+  b.quad([-1.1, 9.6, 1.94], [1.1, 9.6, 1.94], [1.1, 10.6, 1.94], [-1.1, 10.6, 1.94], C.GLASS);
+
+  // Cantilevered ship-loading conveyor boom extending seaward (+z = +1.8..+12.2) with truss struts & walkway
+  b.rotBox(0, 9.95, 7.0, 1.55, 1.35, 11.0, -0.14, 0, 0, C.CRANE_BLU);
+  b.rotBox(0, 10.68, 7.0, 1.68, 0.12, 11.1, -0.14, 0, 0, C.LIME); // lime-dusted top cover
+  // Suspension tie-rods from A-frame atop motor house to boom tip
+  for (const s of [-1, 1]) {
+    b.tube([s * 1.2, 11.5, -0.6], [s * 0.75, 14.4, 0.4], 0.12, 0.10, 3, C.CRANE_D, false, false);
+    b.tube([s * 0.75, 14.4, 0.4], [s * 0.80, 10.8, 11.4], 0.07, 0.07, 3, C.STEEL_D, false, false);
+  }
+  b.box(0, 14.3, 0.4, 1.8, 0.22, 0.22, C.STEEL_D, true);
+  // Telescoping dust-hood loading chute joined solidly into boom underside at +z = +11.6
+  b.cylY(0, 8.2, 11.6, 0.65, 0.78, 2.45, 6, C.STEEL_D, true, false);
+  b.cylY(0, 5.2, 11.6, 0.52, 0.62, 3.05, 6, C.LIME_D, false, false);
+  b.cylY(0, 4.4, 11.6, 0.78, 0.52, 0.85, 6, C.LIME, false, false); // dust skirt bell
+
+  // Inspection walkway railing along boom & access ladder on tower leg
+  railing(b, [1.05, 9.45, 2.0], [1.05, 10.75, 11.6], 0.95, 5, 1, C.STEEL_L);
+  ladder(b, [2.35, 0.5, 2.25], [1.80, 8.5, 1.75], 0.44, 6, 'x', C.STEEL_D);
+}
+
+// White-grey crushed limestone stockpile heap (~12 m across, <= 60 tris)
+function buildLimeHeap(b) {
+  // Main irregular 8-sided ridged limestone mound (~12 m x 9.6 m, 4.1 m high -> 16 side + 8 ridge = 24 tris)
+  const base = [
+    [-6.0, 0, -0.6], [-4.3, 0, -3.6], [ 0.2, 0, -4.8], [ 4.5, 0, -3.5],
+    [ 6.1, 0,  0.4], [ 4.2, 0,  3.8], [-0.4, 0,  4.7], [-4.6, 0,  3.4],
+  ];
+  const mid = [
+    [-3.6, 2.1, -0.3], [-2.5, 2.3, -2.0], [ 0.1, 2.4, -2.6], [ 2.6, 2.2, -1.9],
+    [ 3.7, 2.0,  0.2], [ 2.4, 2.2,  2.1], [-0.2, 2.3,  2.5], [-2.7, 2.1,  1.9],
+  ];
+  const peak = [0.2, 4.15, -0.1];
+  for (let i = 0; i < 8; i++) {
+    const j = (i + 1) % 8;
+    const cLow = i % 2 ? C.LIME_D : C.PLASTER;
+    const cHi = i % 2 ? C.LIME : C.WHITE;
+    b.quad(base[j], base[i], mid[i], mid[j], cLow); // 8 * 2 = 16 tris
+    b.tri(mid[j], mid[i], peak, cHi); // 8 tris -> 24 tris
+  }
+  // Two smaller limestone spill mounds at toe (2 * 16 = 32 -> total 56 <= 60 tris!)
+  const spill = (cx, cz, rx, rz, h) => {
+    const pts = [];
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3;
+      pts.push([cx + Math.cos(a) * rx, 0, cz + Math.sin(a) * rz]);
+    }
+    const top = [cx, h, cz];
+    for (let i = 0; i < 6; i++) {
+      b.tri(pts[(i + 1) % 6], pts[i], top, i % 2 ? C.LIME : C.LIME_D);
+    }
+  };
+  spill(-4.2, 2.8, 2.4, 2.0, 1.55);
+  spill( 4.1, -2.6, 2.3, 1.9, 1.45);
+  spill( 3.8,  2.5, 2.1, 1.8, 1.35);
+  spill(-3.9, -2.5, 2.0, 1.8, 1.25);
+  // 24 + 4*6 = 48? Let's add 1 more spill = 54 tris (90% of 60!)
+  spill( 0.0,  3.8, 2.2, 1.6, 1.30);
+}
+
+// Long open-sided bulk limestone storage shed with corrugated tin roof (~24 m x 11 m, <= 260 tris)
+// UNSURE: exact bay count of Faxe Ladeplads lime storage sheds in 1985
+function buildLimeShed(b) {
+  // Concrete slab floor + concrete push-walls along rear (-z) and both ends (±x), open along front (+z)
+  b.box(0, 0, 0, 24.4, 0.24, 11.4, C.CONCRETE_D, true);
+  b.box(0, 0.24, -5.35, 24.0, 2.65, 0.45, C.CONCRETE, true);
+  b.box(-11.8, 0.24, -0.5, 0.45, 2.65, 9.8, C.CONCRETE, true);
+  b.box( 11.8, 0.24, -0.5, 0.45, 2.65, 9.8, C.CONCRETE, true);
+  // Upper corrugated cladding wall on rear (-z) and end gables (open on +z for front-end loaders)
+  b.box(0, 2.89, -5.38, 24.0, 3.65, 0.18, C.ROOF_TIN, true);
+  for (const s of [-1, 1]) {
+    b.box(s * 11.82, 2.89, -0.5, 0.18, 3.65, 9.8, C.ROOF_TIN, true);
+    if (s > 0) b.tri([11.92, 6.50, 5.2], [11.92, 6.50, -5.4], [11.92, 9.15, -0.1], C.ROOF_TIN);
+    else b.tri([-11.92, 6.50, -5.4], [-11.92, 6.50, 5.2], [-11.92, 9.15, -0.1], C.ROOF_TIN);
+  }
+  // 4 front steel portal columns along open +z side + knee braces
+  for (const px of [-11.6, -3.9, 3.9, 11.6]) {
+    b.box(px, 0.24, 5.15, 0.34, 6.30, 0.34, C.STEEL_D, true);
+    b.tube([px, 5.15, 5.15], [px, 6.45, 3.65], 0.09, 0.09, 3, C.STEEL, false, false);
+  }
+  // Front steel eaves girder beam
+  b.box(0, 6.25, 5.15, 23.8, 0.42, 0.34, C.STEEL_D, true);
+  // Pitched corrugated tin roof + raised ridge cap & corrugation rib strips
+  b.extrudeX(0, 24.8, [
+    [-5.85, 6.42], [5.65, 6.42], [-0.10, 9.25],
+  ], C.ROOF_TIN);
+  b.box(0, 9.18, -0.10, 24.9, 0.18, 0.42, C.LIME_D, true);
+  for (const rx of [-7.5, 0.0, 7.5]) {
+    b.rotBox(rx, 7.88,  2.78, 0.22, 0.12, 6.2,  0.46, 0, 0, C.STEEL_L);
+    b.rotBox(rx, 7.88, -2.98, 0.22, 0.12, 6.2, -0.46, 0, 0, C.STEEL_L);
+  }
+  // Long low pale-limestone bulk pile stored inside the open shed
+  b.extrudeX(0, 21.4, [
+    [-4.9, 0.24], [3.6, 0.24], [1.6, 2.35], [-1.8, 3.05], [-4.5, 2.45],
+  ], C.LIME);
+}
+
+// Working quay clutter cluster (~8 m across: crates, rope coils, fish boxes, oil drums, <= 200 tris)
+function buildQuayClutter(b) {
+  // Wooden shipping pallet + stacked timber crates (-x side)
+  b.box(-2.4, 0, 0.2, 2.6, 0.16, 1.8, C.WOOD_D, true);
+  b.box(-2.9, 0.16, 0.3, 1.35, 1.15, 1.25, C.WOOD, true);
+  b.box(-1.7, 0.16, 0.1, 1.05, 0.95, 1.15, C.WOOD_PALE, true);
+  b.rotBox(-2.5, 1.62, 0.25, 1.05, 0.82, 0.98, 0, 0.22, 0, C.WOOD_PALE);
+  // 4 steel 200 L oil drums (3 upright, 1 resting on side, muted blue/rust/dark steel)
+  b.cylY(0.15, 0, -1.05, 0.30, 0.30, 0.92, 5, C.BLU_HULL, true, false);
+  b.cylY(0.85, 0, -0.90, 0.30, 0.30, 0.92, 5, C.RUST, true, false);
+  b.cylY(0.45, 0, -0.30, 0.30, 0.30, 0.92, 5, C.STEEL_D, true, false);
+  b.cylX(1.35, 0.30, -0.25, 0.30, 0.92, 5, C.CRANE_BLU);
+  // Stacked slatted wooden/blue fish boxes (+x side)
+  b.box(2.55, 0.00, 0.85, 1.05, 0.42, 0.68, C.WOOD_PALE, true);
+  b.box(2.55, 0.42, 0.85, 1.05, 0.42, 0.68, C.CANVAS_B, true);
+  b.box(3.55, 0.00, 0.35, 0.95, 0.42, 0.68, C.WOOD, true);
+  b.box(3.55, 0.42, 0.35, 0.95, 0.42, 0.68, C.WOOD_PALE, true);
+  // 2 coiled mooring hawsers / coils of rope on quay apron (flat hexagonal coils)
+  b.cylY(-0.55, 0.0, 1.45, 0.72, 0.66, 0.24, 6, C.WICKER, true, false);
+  b.cylY(-0.55, 0.24, 1.45, 0.38, 0.34, 0.10, 4, C.THATCH_D, true, false);
+  b.cylY( 0.95, 0.0, 1.35, 0.62, 0.58, 0.22, 6, C.THATCH, true, false);
+}
+
+// Small Danish brick harbor master's office with gable clock (~9.5 x 6.5 m, <= 200 tris)
+function buildHarborOffice(b) {
+  // Stone plinth + red-brick walls (9.4 x 6.4 m, eaves y = 3.55)
+  b.box(0, 0, 0, 9.6, 0.48, 6.6, C.STONE_D, true);
+  b.box(0, 0.48, 0, 9.4, 3.08, 6.4, C.BRICK, true);
+  b.box(0, 3.48, 0, 9.6, 0.18, 6.6, C.WHITE, true);
+  // Steep red clay tile gable roof along Z (gable faces harbor +z for the clock!)
+  b.extrudeZ(0, 6.8, [
+    [-5.05, 3.50], [5.05, 3.50], [0, 6.85],
+  ], C.ROOF_RED);
+  // Brick gable end triangles placed just proud of roof ends (+z and -z)
+  b.tri([-4.6, 3.55,  3.43], [ 4.6, 3.55,  3.43], [0, 6.65,  3.43], C.BRICK);
+  b.tri([ 4.6, 3.55, -3.43], [-4.6, 3.55, -3.43], [0, 6.65, -3.43], C.BRICK);
+  // Front harbor entrance door (+z), stone doorstep & small pitched porch canopy with timber posts
+  b.box(0, 0, 3.65, 1.85, 0.22, 0.85, C.STONE, true);
+  b.quad([-0.55, 0.22, 3.24], [0.55, 0.22, 3.24], [0.55, 2.35, 3.24], [-0.55, 2.35, 3.24], C.BLU_HULL);
+  b.rotBox(0, 2.65, 3.72, 2.15, 0.12, 1.05, 0.22, 0, 0, C.ROOF_SLATE);
+  b.cylY(-0.85, 0.22, 3.98, 0.06, 0.06, 2.35, 3, C.WHITE_D, false, false);
+  b.cylY( 0.85, 0.22, 3.98, 0.06, 0.06, 2.35, 3, C.WHITE_D, false, false);
+  // Prominent circular harbor clock mounted proud on the +z front gable (z = 3.52..3.64)!
+  b.cylZ(0, 4.95, 3.52, 0.78, 0.78, 0.14, 8, C.STEEL_D, true, false);
+  b.cylZ(0, 4.95, 3.58, 0.64, 0.64, 0.08, 8, C.WHITE, true, false);
+  b.quad([-0.05, 4.95, 3.65], [0.05, 4.95, 3.65], [0.05, 5.48, 3.65], [-0.05, 5.48, 3.65], C.CHAR);
+  b.quad([0.0, 4.90, 3.65], [0.40, 4.90, 3.65], [0.40, 5.00, 3.65], [0.0, 5.00, 3.65], C.CHAR);
+  // White-framed windows on all 4 walls
+  for (const wx of [-2.8, 2.8]) {
+    winZ(b, wx, 1.85,  3.2, 1.05, 1.20,  1);
+    winZ(b, wx, 1.85, -3.2, 1.05, 1.20, -1);
+  }
+  winZ(b, 0.0, 1.85, -3.2, 1.05, 1.20, -1);
+  for (const wz of [-1.4, 1.4]) {
+    winX(b,  4.7, 1.85, wz, 0.95, 1.15,  1);
+    winX(b, -4.7, 1.85, wz, 0.95, 1.15, -1);
+  }
+  // Brick chimney with stone cap & small harbor roof mast/wind vane
+  b.box(-2.2, 5.2, -1.2, 0.78, 2.35, 0.78, C.BRICK_D, true);
+  b.box(-2.2, 7.55, -1.2, 0.92, 0.14, 0.92, C.STONE_D, true);
+  b.cylY(0, 6.75, 2.6, 0.05, 0.03, 1.85, 3, C.STEEL_D, false, false);
+}
+
+// Upright harbor marine diesel fuel tank (~8 m tall, concrete bund, vertical ladder, pipes, <= 160 tris)
+function buildFuelTank(b) {
+  // Concrete containment bund base pad (8-sided)
+  b.cylY(0, 0, 0, 3.25, 3.15, 0.65, 8, C.CONCRETE_D, true, false);
+  // Upright cylindrical steel tank (8 m tall total: darker lower rust/shadow band + pale grey upper shell + conical roof)
+  b.cylY(0, 0.65, 0, 2.55, 2.55, 1.85, 8, C.STEEL, false, false);
+  b.cylY(0, 2.50, 0, 2.55, 2.55, 4.75, 8, C.WHITE_D, false, false);
+  b.cylY(0, 7.25, 0, 2.62, 0.15, 0.85, 8, C.STEEL_L, false, false);
+  // Rooftop inspection hatch
+  b.cylY(0.85, 7.55, 0.85, 0.36, 0.36, 0.35, 5, C.STEEL_D, true, false);
+  // Vertical steel access ladder up +x flank
+  ladder(b, [2.72, 0.60, 0.0], [2.72, 7.55, 0.0], 0.45, 4, 'z', C.STEEL_D);
+  // Vertical fill/vent standpipe on -x flank + horizontal delivery manifold pipe toward +z with support pier
+  b.tube([-2.72, 0.65, 0.0], [-2.72, 7.45, 0.0], 0.11, 0.11, 3, C.RUST, false, true);
+  b.tube([-2.72, 7.45, 0.0], [-1.85, 7.45, 0.0], 0.10, 0.10, 3, C.RUST, false, false);
+  b.tube([0.0, 1.15, 2.45], [0.0, 1.15, 4.25], 0.13, 0.13, 3, C.STEEL_D, false, true);
+  b.box(0.0, 0.0, 3.65, 0.45, 1.15, 0.45, C.CONCRETE, true);
+}
+
+// Small 1965 Baltic coastal cargo ship (Küstenmotorschiff / coaster, 50 m long, 8.6 m beam,
+// hull extends 2 m below y = 0, bow toward +z, <= 900 tris)
+// UNSURE: composite 1965 German/Danish 499-GRT Kümo proportions
+function buildCoaster(b) {
+  // Classic 1965 coaster hull with raised forecastle bow (+z), low cargo waist, raised aft poop (-z)
+  const makeRing = (z, xKeel, xWl, xDeck, yDeck) => ({
+    z,
+    pts: [
+      [-xKeel, -2.0], [xKeel, -2.0],
+      [xWl, -0.35], [xWl + 0.10, 0.45], [xDeck - 0.05, yDeck - 0.55], [xDeck, yDeck],
+      [-xDeck, yDeck], [-(xDeck - 0.05), yDeck - 0.55], [-(xWl + 0.10), 0.45], [-xWl, -0.35],
+    ],
+  });
+  const hullRings = [
+    makeRing(-25.0, 2.5, 3.65, 3.80, 3.35),
+    makeRing(-18.5, 3.5, 4.20, 4.30, 3.25),
+    makeRing(-10.5, 3.7, 4.25, 4.32, 2.75),
+    makeRing(  0.0, 3.7, 4.25, 4.32, 2.75),
+    makeRing( 12.5, 3.5, 4.15, 4.25, 2.90),
+    makeRing( 19.5, 2.3, 3.10, 3.45, 3.75),
+    makeRing( 23.2, 0.8, 1.35, 1.80, 4.15),
+    makeRing( 25.0, 0.10, 0.18, 0.25, 4.35),
+  ];
+  b.loftZBands(hullRings, (s, e) => {
+    if (e === 0 || e === 1 || e === 9) return C.HULL_RED;
+    if (e === 2 || e === 8) return C.WATERLINE;
+    if (e === 4 || e === 6) return C.FERRY_HULL_L;
+    if (e === 5) return s % 2 ? C.DECK_SU : C.DECK_SU_D;
+    return s % 2 ? C.FERRY_HULL : C.FERRY_HULL_M;
+  }, C.FERRY_HULL_M, C.FERRY_HULL_M);
+
+  // Bow anchors, rust streaks under anchors & scuppers
+  for (const s of [-1, 1]) {
+    b.box(s * 2.45, 3.15, 21.8, 0.24, 0.48, 0.48, C.STEEL_D);
+    if (s > 0) b.quad([2.38, 0.45, 22.1], [2.38, 0.45, 21.5], [2.38, 3.15, 21.6], [2.38, 3.15, 22.0], C.RUST);
+    else b.quad([-2.38, 0.45, 21.5], [-2.38, 0.45, 22.1], [-2.38, 3.15, 22.0], [-2.38, 3.15, 21.6], C.RUST);
+    for (const rz of [-14.0, -3.5, 6.5]) {
+      const rx = s * 4.34;
+      if (s > 0) b.quad([rx, 0.45, rz + 0.25], [rx, 0.45, rz - 0.25], [rx, 2.25, rz - 0.16], [rx, 2.25, rz + 0.16], C.RUST);
+      else b.quad([rx, 0.45, rz - 0.25], [rx, 0.45, rz + 0.25], [rx, 2.25, rz + 0.16], [rx, 2.25, rz - 0.16], C.RUST);
+    }
+  }
+
+  // Long central cargo hold with raised coaming & ribbed folding MacGregor steel hatch covers (z = -7..+14)
+  b.box(0, 2.75, 3.2, 6.2, 1.05, 20.4, C.FERRY_HULL_L, true);
+  for (const hz of [-4.2, 0.6, 5.4, 10.2]) {
+    b.box(0, 3.80, hz, 6.0, 0.22, 4.4, C.RUST, true);
+    b.quad([-2.95, 4.03, hz + 0.18], [2.95, 4.03, hz + 0.18], [2.95, 4.03, hz - 0.18], [-2.95, 4.03, hz - 0.18], C.LIME_D);
+  }
+  // Low cargo waist bulwarks with white cap rail
+  for (const s of [-1, 1]) {
+    b.box(s * 4.18, 2.75, 2.5, 0.24, 0.92, 23.0, C.FERRY_HULL, true);
+    b.box(s * 4.18, 3.67, 2.5, 0.28, 0.10, 23.0, C.WHITE_D, true);
+  }
+
+  // Two classic 1965 cargo derrick masts & angled cargo booms (fore mast z = +15.4, aft mast z = -8.4)
+  for (const [mz, dir] of [[15.4, -1], [-8.4, 1]]) {
+    b.box(0, 2.95, mz, 2.8, 0.95, 1.8, C.STEEL_D, true);
+    b.cylY(0, 3.90, mz, 0.24, 0.14, 10.6, 5, C.OCHRE, true, false);
+    b.box(0, 12.2, mz, 3.2, 0.18, 0.18, C.OCHRE, true);
+    for (const s of [-1, 1]) {
+      b.tube([s * 0.45, 4.6, mz + dir * 0.3], [s * 1.15, 9.8, mz + dir * 7.8], 0.11, 0.08, 4, C.CREAM, false, true);
+      b.tube([s * 0.65, 12.2, mz], [s * 1.15, 9.8, mz + dir * 7.8], 0.03, 0.03, 3, C.STEEL_D, false, false);
+    }
+  }
+
+  // Aft 2-story white/cream crew deckhouse & wheelhouse (z = -22.2..-11.2)
+  b.box(0, 3.25, -16.8, 7.2, 2.65, 10.6, C.WHITE, true);
+  b.box(0, 5.90, -16.8, 7.4, 0.16, 10.8, C.WHITE_D, true);
+  b.box(0, 6.06, -15.6, 5.8, 2.25, 6.2, C.CREAM, true);
+  b.box(0, 8.31, -15.6, 6.1, 0.16, 6.5, C.WOOD_D, true);
+  // Bridge windows (+z & flanks), portholes, doors & external access ladder
+  for (const wx of [-1.8, -0.6, 0.6, 1.8]) {
+    b.quad([wx - 0.48, 6.85, -12.46], [wx + 0.48, 6.85, -12.46], [wx + 0.48, 7.80, -12.46], [wx - 0.48, 7.80, -12.46], C.GLASS);
+  }
+  for (const s of [-1, 1]) {
+    const sx = s * 2.94;
+    if (s > 0) b.quad([sx, 6.85, -13.0], [sx, 6.85, -16.2], [sx, 7.80, -16.2], [sx, 7.80, -13.0], C.GLASS);
+    else b.quad([sx, 6.85, -16.2], [sx, 6.85, -13.0], [sx, 7.80, -13.0], [sx, 7.80, -16.2], C.GLASS);
+    for (const pz of [-13.2, -16.2, -19.2]) {
+      portholeX(b, s * 3.60, 4.55, pz, 0.22, s, C.STEEL_D, C.GLASS);
+    }
+    doorX(b, s * 3.60, 3.35, -20.8, 0.78, 1.75, s, C.WHITE_D, C.WOOD_D);
+  }
+  ladder(b, [3.75, 3.25, -12.2], [3.75, 6.06, -12.2], 0.46, 3, 'z', C.STEEL_D);
+  // Raked coaster funnel with plain red/ochre band & soot top + radar mast on bridge roof
+  b.rotBox(0, 9.95, -18.2, 1.55, 3.4, 2.45, -0.18, 0, 0, C.OCHRE);
+  b.rotBox(0, 10.15, -18.25, 1.62, 0.85, 2.52, -0.18, 0, 0, C.RED_SIG);
+  b.rotBox(0, 11.45, -18.50, 1.60, 0.55, 2.50, -0.18, 0, 0, C.CHAR);
+  b.tube([0, 8.45, -14.2], [0, 13.8, -14.8], 0.14, 0.07, 4, C.WHITE_D, false, true);
+  b.box(0, 12.2, -14.6, 2.2, 0.14, 0.14, C.STEEL_D, true);
+
+  // Orange lifeboat on starboard poop davits + railings on forecastle, bridge & stern + bow/stern bollards
+  b.extrudeX(3.15, 1.45, [[-21.4, 6.15], [-17.4, 6.15], [-18.0, 7.05], [-20.8, 7.05]], C.LIFEBOAT);
+  for (const dz of [-20.8, -18.0]) {
+    b.tube([2.55, 6.06, dz], [3.45, 7.65, dz], 0.08, 0.07, 3, C.WHITE_D, false, false);
+  }
+  for (const s of [-1, 1]) {
+    railing(b, [s * 3.40, 3.78, 19.6], [s * 1.75, 4.18, 23.4], 0.90, 3, 2, C.WHITE);
+    railing(b, [s * 3.55, 6.06, -12.0], [s * 3.55, 6.06, -21.8], 0.90, 4, 2, C.WHITE);
+    railing(b, [s * 3.85, 3.30, -22.2], [s * 3.65, 3.35, -24.8], 0.90, 2, 2, C.WHITE);
+    b.cylY(s * 2.4, 3.35, -24.2, 0.15, 0.16, 0.42, 4, C.STEEL_D, true, false);
+  }
+  railing(b, [-3.65, 3.35, -24.8], [3.65, 3.35, -24.8], 0.90, 4, 2, C.WHITE);
+  b.box(0, 3.85, 21.2, 1.85, 0.72, 1.25, C.STEEL_D, true);
+}
+
 const COAST_BUILDERS = {
   quay_12: buildQuay12,
   quay_corner: buildQuayCorner,
@@ -2130,6 +2475,13 @@ const COAST_BUILDERS = {
   patrol_boat: buildPatrolBoat,
   barge: buildBarge,
   landing_ship_wreck: buildLandingShipWreck,
+  lime_loader: buildLimeLoader,
+  lime_heap: buildLimeHeap,
+  lime_shed: buildLimeShed,
+  quay_clutter: buildQuayClutter,
+  harbor_office: buildHarborOffice,
+  fuel_tank: buildFuelTank,
+  coaster: buildCoaster,
 };
 
 export function buildCoastGeo(THREE, name) {
