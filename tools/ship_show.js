@@ -16,7 +16,7 @@ function shipMesh(name, size) {
 const bow = (v, d) => (v.u.ty.ferry || v.u.ty.naval ? { x: v.x + Math.cos(v.yaw) * d, z: v.z + Math.sin(v.yaw) * d } : { x: v.x, z: v.z + d });      // a point on the ship, d in front of its middle
 /* called by makeVis: v.mem gets one stand-in per hull point, so rounds have places to land */
 function makeShip(v) {
-  const s = SHIPS[v.u.type]; v.body.rotation.order = 'YXZ'; v.ship = { s, hull: shipMesh(s.hull, s.size), door: null, wake: wakeMesh(...s.wake), move: null, sink: 0, bob: v.u.id * 1.7 };
+  const s = SHIPS[v.u.type]; v.body.rotation.order = 'YXZ'; v.ship = { s, hull: shipMesh(s.other && v.u.id % 2 ? s.other : s.hull, s.size), door: null, wake: wakeMesh(...s.wake), move: null, sink: 0, bob: v.u.id * 1.7 };
   v.body.add(v.ship.hull, v.ship.wake);
   for (let i = 0; i < v.u.hp; i++) v.mem.push({ i, g: new THREE.Group(), hull: { userData: {} }, turret: null, ox: 0, oz: ((i + 0.5) / v.u.ty.n - 0.5) * s.half * 1.3, yaw: Math.PI / 2, kick: 0, jx: 0, jz: 0 });
 }
@@ -69,7 +69,8 @@ function sinkShip(v, quiet) {
   while (v.mem.length) shipHurt(v, v.mem[0], true);
   if (quiet && v.u.state === 'sea') { q.gone = true; q.hull.visible = false; return; }
   if (!quiet && v.group.visible) for (const f of [-0.5, 0.05, 0.55]) { const p = { y: q.s.up, ...bow(v, f * q.s.half) }; NFX.setScale(1); NFX.impact(p, 'kill'); emitters.push({ kind: 'wreck', v, fire: NFX.burn(p), until: U.uTime.value + (v.u.state === 'sea' ? 13 : 60) }); }
-  if (v.u.type === 'LST') { v.body.remove(q.hull); q.hull = shipMesh('landing_ship_wreck', q.s.size); v.body.add(q.hull); }
+  const wreck = v.u.type === 'LST' ? 'landing_ship_wreck' : q.s.wreck;
+  if (wreck) { v.body.remove(q.hull); q.hull = shipMesh(wreck, q.s.size); v.body.add(q.hull); if (q.s.wreck) q.sink = 0.05; }
   else { if (!shipChar) { shipChar = coastMat.clone(); shipChar.onBeforeCompile = coastMat.onBeforeCompile; shipChar.color.set(0x37322d); } q.hull.material = shipChar; q.sink = 0.12; }
   q.at = U.uTime.value; placeShip(v);
 }

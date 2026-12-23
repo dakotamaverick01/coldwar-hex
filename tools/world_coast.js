@@ -1,7 +1,7 @@
 /* ============================================================
    THE COAST: sea, surf, harbor and beach of a map with a "sea" (data/maps/faxe.json, made by tools/mapmaker/make_coast_map.py).
    "bay" in the json = the map of the sea battle (data/maps/faxebay.json): only cliffs and open water, none of the harbor of Faxe.
-   Pieces and ships: neon/coast.js. Maps without a sea skip all of this. shipMesh and wakeMesh also serve tools/ship_show.js.
+   Pieces and ships: neon/coast.js, Soviet and Polish warships: neon/warships.js. Maps without a sea skip all of this. shipMesh and wakeMesh also serve tools/ship_show.js.
    ============================================================ */
 const SEA_FRAG = WATER_FRAG.slice(0, WATER_FRAG.indexOf('  void main(){')) + `
   uniform float uCover;
@@ -34,7 +34,7 @@ const shoreZ = (x) => { let z = -70; while (z < 20 && height(x, z) < 0.03) z += 
 if (SEA) {
   const g = new THREE.CircleGeometry(880, 96).rotateX(-Math.PI / 2), mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: Object.assign({}, U), vertexShader: 'varying vec2 vUv; varying vec3 vWPos; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vWPos = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: GLSL_FOG + (MAPJ.bay ? SEA_FRAG.replace('dep < 1.2', 'dep < -1.0').replace('foam *= 1.0 - 0.85 * hb;', '') : SEA_FRAG) });      // the bay is mostly open water: no mirror image of the shore, which would cost a lot there
   const sea = new THREE.Mesh(g, mat); sea.position.y = SEAY; sea.renderOrder = 0.5; scene.add(sea);
-  const CK = new Map(); coastGeo = (name) => { let q = CK.get(name); if (!q) { q = NEON_COAST.buildCoastGeo(THREE, name); if (q.index) q = q.toNonIndexed(); const c = q.attributes.color.array; for (let i = 0; i < c.length; i += 3) { const m = c[i] * 0.3 + c[i + 1] * 0.55 + c[i + 2] * 0.15; for (let k = 0; k < 3; k++) c[i + k] = (m + (c[i + k] - m) * 0.8) * 0.8; } CK.set(name, q); } return q; };
+  const CK = new Map(); coastGeo = (name) => { let q = CK.get(name); if (!q) { q = NEON_WARSHIPS.WARSHIP_LIMITS[name] ? NEON_WARSHIPS.buildWarshipGeo(THREE, name) : NEON_COAST.buildCoastGeo(THREE, name); if (q.index) q = q.toNonIndexed(); const c = q.attributes.color.array; for (let i = 0; i < c.length; i += 3) { const m = c[i] * 0.3 + c[i + 1] * 0.55 + c[i + 2] * 0.15; for (let k = 0; k < 3; k++) c[i + k] = (m + (c[i + k] - m) * 0.8) * 0.8; } CK.set(name, q); } return q; };
   const cmat = coastMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }));
   const S = pieceSink(), H1 = 1.45, seaAt = (x, z) => height(x, z) < 0.02;
   // toward the water: the direction in which the land falls

@@ -1,14 +1,14 @@
 /* ============================================================
    THE SEA BATTLE ON SCREEN (mission 23). The rules are in tools/naval_rules.js. The page's own functions (hud, onTap, command ...) hand over to
    the nav... functions here when G.mission.type is 'naval'; the map, camera, unit signs, effects, menus and autosave are the ones every battle uses.
-   Ships: neon/coast.js through shipMesh and makeShip (tools/ship_show.js), drawn far larger than life: a boat fills its 2 km hex.
+   Ships: neon/warships.js (Soviet and Polish) and neon/coast.js through shipMesh and makeShip (tools/ship_show.js), drawn far larger than life: a boat fills its 2 km hex.
    ============================================================ */
 const naval = () => !!(G && G.mission && G.mission.type === 'naval');
 Object.assign(SHIPS, {
   MB: { hull: 'patrol_boat', size: 2.4, half: 4.4, wake: [7.2, 1.15], up: 1.1, tall: 3.4, beam: 0.75, deep: 1.7 },
-  LS: { hull: 'landing_ship', size: 1.6, half: 4.7, wake: [8.4, 1.3], up: 1.1, tall: 3.7, beam: 0.8, deep: 2.2 },
-  FRG: { hull: 'frigate_su', size: 1.05, half: 5.1, wake: [8.6, 1.1], up: 1.0, tall: 3.8, beam: 0.6, deep: 2.6 },
-  OSA: { hull: 'osa', size: 2.5, half: 3.9, wake: [6.6, 1.15], up: 1.0, tall: 3.6, beam: 0.7, deep: 2.2 },
+  LS: { hull: 'landing_ship', other: 'polnocny', wreck: 'polnocny_wreck', size: 1.6, half: 4.7, wake: [8.4, 1.3], up: 1.1, tall: 3.7, beam: 0.8, deep: 2.2 },
+  FRG: { hull: 'krivak', wreck: 'krivak_wreck', size: 1.05, half: 5.1, wake: [8.6, 1.1], up: 1.0, tall: 3.8, beam: 0.6, deep: 2.6 },
+  OSA: { hull: 'osa_boat', wreck: 'osa_boat_wreck', size: 2.5, half: 3.9, wake: [6.6, 1.15], up: 1.0, tall: 3.6, beam: 0.7, deep: 2.2 },
 });
 const navFar = (a, b) => `${R.dist(a, b) * 2} km`;
 const navName = (u) => (u.side === 'US' ? u.call : u.ty.label);

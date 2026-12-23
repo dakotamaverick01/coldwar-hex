@@ -41,8 +41,6 @@ export const COAST_LIMITS = {
   hovercraft_su: 900,
   ferry: 1500,
   patrol_boat: 1300,
-  osa: 1100,
-  frigate_su: 1500,
   tornado: 400,
   barge: 160,
   landing_ship_wreck: 1100,
@@ -2441,33 +2439,7 @@ function buildCoaster(b) {
   b.box(0, 3.85, 21.2, 1.85, 0.72, 1.25, C.STEEL_D, true);
 }
 
-/* ---- the sea battle in Faxe Bay (Claude): Osa missile boat, Krivak frigate, German Navy Tornado ---- */
-function hullSU(b, L, B, D, sheer) {
-  const R = (z, k, w, d, y) => ({ z, pts: [[-k, -1.6], [k, -1.6], [w, -0.3], [w + 0.06, 0.4], [d - 0.03, y - 0.4], [d, y], [-d, y], [-(d - 0.03), y - 0.4], [-(w + 0.06), 0.4], [-w, -0.3]] });
-  const h = L / 2, w = B / 2;
-  b.loftZBands([R(-h, w * 0.7, w * 0.9, w * 0.92, D), R(-h * 0.5, w * 0.85, w * 0.98, w, D), R(0, w * 0.85, w * 0.97, w, D * 1.02), R(h * 0.45, w * 0.55, w * 0.74, w * 0.9, D + sheer * 0.3), R(h * 0.8, w * 0.2, w * 0.33, w * 0.5, D + sheer * 0.7), R(h, 0.05, 0.1, 0.16, D + sheer)],
-    (s, e) => e <= 1 || e === 9 ? C.HULL_RED : e === 2 || e === 8 ? C.WATERLINE : e === 5 ? C.DECK_SU_D : C.NAVY_SU, C.NAVY_SU_D, C.NAVY_SU_D);
-}
-function buildOsa(b) {
-  hullSU(b, 38.6, 7.6, 2.0, 0.9);
-  b.extrudeX(0, 3.6, [[-7, 2], [8.5, 2], [7.4, 4.4], [4.6, 5.4], [-6, 4.4]], C.NAVY_SU_L);
-  b.box(0, 5.2, 3.2, 2.6, 1.1, 3.0, C.NAVY_SU_L); for (const x of [-0.8, 0, 0.8]) b.box(x, 5.55, 4.72, 0.55, 0.5, 0.06, C.GLASS);
-  for (const s of [-1, 1]) for (const z of [2.2, -9.5]) { b.rotBox(s * 2.55, 3.35, z, 1.75, 1.9, 7.2, -0.22, s * 0.06, 0, C.NAVY_SU_M); b.rotBox(s * 2.55, 4.2, z + 3.62, 1.5, 1.6, 0.12, -0.22, 0, 0, C.NAVY_SU_D); }
-  for (const z of [13.2, -15.6]) { const y = z > 0 ? 2.6 : 2.0; b.cylY(0, y, z, 1.05, 0.95, 0.6, 9, C.NAVY_SU_D); b.cylY(0, y + 0.6, z, 0.95, 0.4, 0.55, 9, C.NAVY_SU_L); for (const x of [-0.25, 0.25]) b.tube([x, y + 0.75, z], [x, y + 1.1, z + (z > 0 ? 2.4 : -2.4)], 0.07, 0.05, 4, C.STEEL_D); }
-  b.tube([0, 6.2, 2.4], [0, 11.6, 1.6], 0.22, 0.1, 5, C.NAVY_SU_D); b.box(0, 9.6, 2.0, 2.6, 0.7, 0.35, C.NAVY_SU_L); b.box(0, 8.0, 2.1, 1.6, 0.1, 0.1, C.STEEL_D);
-  b.cylY(0, 4.4, -4.6, 0.35, 0.3, 1.5, 6, C.NAVY_SU_D); b.cylY(0, 5.9, -4.6, 0.75, 0.75, 0.9, 8, C.NAVY_SU_L);
-}
-function buildFrigateSu(b) {
-  hullSU(b, 123, 14, 4.6, 2.6);
-  for (let i = 0; i < 4; i++) b.tube([(i - 1.5) * 1.9, 6.6, 34], [(i - 1.5) * 1.9, 8.2, 43.5], 0.95, 0.95, 8, C.NAVY_SU_M, true, true);
-  b.box(0, 4.6, 2, 11, 3.4, 48, C.NAVY_SU); b.box(0, 8, 14, 9.6, 3.0, 17, C.NAVY_SU_L); b.box(0, 11, 16, 8.4, 2.2, 10, C.NAVY_SU_L); b.box(0, 11.7, 21.05, 7.6, 0.8, 0.1, C.GLASS);
-  b.box(0, 8, -14, 6, 4.6, 8, C.NAVY_SU); b.box(0, 12.6, -14, 5.6, 1.2, 7, C.CHAR);
-  b.tube([0, 13, 12], [0, 28, 10], 1.1, 0.4, 5, C.NAVY_SU_D); for (const s of [-1, 1]) b.tube([s * 2.6, 13, 8], [0, 24, 10], 0.3, 0.2, 4, C.NAVY_SU_D);
-  b.box(0, 24, 10.4, 7, 2.4, 0.6, C.NAVY_SU_L); b.box(0, 18, 10.4, 8, 0.3, 0.3, C.STEEL_D); b.box(0, 13.2, 20, 3.4, 2.6, 0.7, C.NAVY_SU_L);
-  b.tube([0, 11, -4], [0, 21, -4], 0.6, 0.3, 5, C.NAVY_SU_D); b.box(0, 20, -4, 5, 1.8, 0.5, C.NAVY_SU_L);
-  for (const z of [-36, -46]) { b.box(0, 4.6, z, 4.6, 2.2, 5, C.NAVY_SU_L); for (const x of [-0.8, 0.8]) b.tube([x, 6.0, z - 2.4], [x, 7.0, z - 7], 0.2, 0.15, 4, C.STEEL_D); }
-  b.cylY(0, 5.6, 27, 2.0, 2.0, 1.2, 9, C.NAVY_SU_M); for (const s of [-1, 1]) { b.box(s * 5.2, 8, -4, 1.6, 1.4, 7, C.LIFEBOAT); b.rotBox(s * 5.6, 5.4, -22, 1.4, 1.4, 8, 0, s * 0.25, 0, C.NAVY_SU_D); railing(b, [s * 6.6, 4.8, -28], [s * 6.2, 4.7, -59], 1.0, 6, 2, C.NAVY_SU_L); }
-}
+/* ---- the sea battle in Faxe Bay (Claude): German Navy Tornado. Its Soviet ships are in neon/warships.js ---- */
 function buildTornado(b) {                    // nose +z, wings half swept, y = 0 through the middle of the body
   const R = (z, w, lo, hi) => ({ z, pts: [[-w * 0.75, lo], [w * 0.75, lo], [w, (lo + hi) / 2], [w * 0.6, hi], [-w * 0.6, hi], [-w, (lo + hi) / 2]] }), G = C.NAVY_NATO_D, L = C.NAVY_NATO_L;
   b.loftZBands([R(-7.2, 1.0, -0.7, 0.5), R(-3, 1.35, -0.95, 0.8), R(1.5, 1.35, -0.95, 0.85), R(3.4, 0.95, -0.8, 0.85), R(6.6, 0.5, -0.5, 0.35), R(8.6, 0.06, -0.12, 0.0)], (s, e) => (e === 0 ? L : s === 4 ? C.CHAR : G), C.CHAR, G);
@@ -2482,8 +2454,6 @@ function buildTornado(b) {                    // nose +z, wings half swept, y = 
 }
 const COAST_BUILDERS = {
   tornado: buildTornado,
-  osa: buildOsa,
-  frigate_su: buildFrigateSu,
   quay_12: buildQuay12,
   quay_corner: buildQuayCorner,
   pier_12: buildPier12,

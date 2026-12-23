@@ -388,15 +388,22 @@ function makeBuilder(THREE) {
   }
 
   // Flat white tactical hull number strips on both bow sides (3-digit Soviet style, no flags)
-  function hullNumber(xBow, yCenter, zCenter, scale = 1.0) {
-    const h = 0.95 * scale, t = 0.18 * scale;
-    for (const s of [-1, 1]) {
-      const f = s > 0 ? '+x' : '-x', x = s * xBow;
-      faceQuad(x, yCenter - h * 0.5, zCenter + 0.9 * scale, t, h, f, C.WHITE);
-      faceQuad(x, yCenter - h * 0.5, zCenter, t, h, f, C.WHITE);
-      faceQuad(x, yCenter + h * 0.32, zCenter - 0.85 * scale, 0.55 * scale, t, f, C.WHITE);
-      faceQuad(x, yCenter - h * 0.5, zCenter - 0.85 * scale, t, h * 0.82, f, C.WHITE);
-    }
+  // White hull number on both bows, laid on the plating (hull = the stations of the hull function). Four strokes a side at most: only the digits 1, 4 and 7
+  function hullNumber(str, hull, yBot, zMid, h) {
+    const w = h * 0.55, th = h * 0.17, step = h * 0.8, wl = 0.38;
+    const D = { 1: [[w * 0.4, 0, w * 0.4 + th, h]], 4: [[0, h * 0.4, th, h], [0, h * 0.3, w, h * 0.3 + th], [w - th, 0, w, h]], 7: [[0, h - th, w, h], [w - th, 0, w, h - th]] };
+    const at = (y, z) => {
+      let i = 0; while (i < hull.length - 2 && hull[i + 1].z < z) i++;
+      const a = hull[i], c = hull[i + 1], k = (z - a.z) / (c.z - a.z), mix = (f) => f(a) + (f(c) - f(a)) * k;
+      const yM = mix((q) => wl + (q.yDeck - wl) * 0.56), wM = mix((q) => q.wWl + (q.wDeck - q.wWl) * 0.55), wW = mix((q) => q.wWl), wD = mix((q) => q.wDeck), yD = mix((q) => q.yDeck);
+      return (y < yM ? wW + (wM - wW) * (y - wl) / (yM - wl) : wM + (wD - wM) * (y - yM) / (yD - yM)) + 0.09;
+    };
+    for (const s of [-1, 1]) [...str].forEach((ch, n) => {
+      for (const [u0, v0, u1, v1] of D[ch]) {      // read from outside: left is the bow on the +x side, the stern on the other
+        const z = (u) => zMid - s * (n * step + u - (str.length * step - step + w) / 2), P = (u, v) => [s * at(yBot + v, z(u)), yBot + v, z(u)];
+        quad(P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1), C.WHITE);
+      }
+    });
   }
 
   // Ship's boat / motor launch on davits
@@ -450,7 +457,7 @@ function makeBuilder(THREE) {
 // ---------------------------------------------------------------------------
 function buildOsa(b) {
   // Hull: 38.6 m long (-19.3 to +19.3), 7.64 m beam (half-width 3.82 m)
-  b.warshipHull([
+  const HULL = [
     { z: -19.3, wBot: 2.35, wWl: 3.05, wDeck: 3.15, yDeck: 2.05 },
     { z: -12.5, wBot: 2.85, wWl: 3.55, wDeck: 3.72, yDeck: 2.15 },
     { z: -3.5,  wBot: 3.05, wWl: 3.72, wDeck: 3.82, yDeck: 2.30 },
@@ -458,7 +465,8 @@ function buildOsa(b) {
     { z: 12.8,  wBot: 1.65, wWl: 2.30, wDeck: 2.70, yDeck: 2.85 },
     { z: 17.6,  wBot: 0.45, wWl: 0.85, wDeck: 1.25, yDeck: 3.15 },
     { z: 19.3,  wBot: 0.08, wWl: 0.14, wDeck: 0.22, yDeck: 3.28 },
-  ]);
+  ];
+  b.warshipHull(HULL);
 
   // Low, broad forward-raked bridge deckhouse (z: +0.5 to +8.5)
   b.superBlock(0, 2.35, 4.6, 4.1, 2.05, 6.8, C.SUPER_D, C.SUPER, C.SUPER_L, C.DECK_D);
@@ -522,7 +530,7 @@ function buildOsa(b) {
   b.cylY(0, 2.95, 14.5, 0.32, 0.32, 0.6, 6, C.STEEL_D);
   b.bowAnchor(2.0, 2.55, 14.6, 1);
   b.bowAnchor(-2.0, 2.55, 14.6, -1);
-  b.hullNumber(2.65, 1.75, 12.2, 0.85);
+  b.hullNumber('41', HULL, 1.22, 12.2, 1.06);
   b.portholeRow(3.72, 1.65, -10, 6, 6, 1, 0.2);
   b.portholeRow(-3.72, 1.65, -10, 6, 6, -1, 0.2);
   b.door(2.05, 2.4, 3.4, '+x', 0.65, 1.5);
@@ -641,7 +649,7 @@ function buildOsaWreck(b) {
 // ---------------------------------------------------------------------------
 function buildNanuchka(b) {
   // Broad, beamy hull: 59.3 m (-29.65 to +29.65), beam 12.6 m (half-width 6.3 m)
-  b.warshipHull([
+  const HULL = [
     { z: -29.65, wBot: 3.4,  wWl: 4.5,  wDeck: 4.7,  yDeck: 3.1 },
     { z: -20.0,  wBot: 4.5,  wWl: 5.7,  wDeck: 5.95, yDeck: 3.25 },
     { z: -6.0,   wBot: 4.9,  wWl: 6.1,  wDeck: 6.3,  yDeck: 3.45 },
@@ -649,7 +657,8 @@ function buildNanuchka(b) {
     { z: 18.0,   wBot: 3.1,  wWl: 4.2,  wDeck: 4.9,  yDeck: 4.2 },
     { z: 25.8,   wBot: 1.0,  wWl: 1.75, wDeck: 2.5,  yDeck: 4.65 },
     { z: 29.65,  wBot: 0.12, wWl: 0.2,  wDeck: 0.3,  yDeck: 4.95 },
-  ]);
+  ];
+  b.warshipHull(HULL);
 
   // Main central deckhouse (2-tier boxy block)
   b.superBlock(0, 3.45, -1.5, 7.6, 2.75, 22.5, C.SUPER_D, C.SUPER, C.SUPER_L, C.DECK_D);
@@ -726,7 +735,7 @@ function buildNanuchka(b) {
     b.railing([s * 5.5, 3.25, -14.0], [s * 4.5, 3.1, -28.8], 1.0, 4);
   }
   b.railing([-4.5, 3.1, -28.9], [4.5, 3.1, -28.9], 1.0, 4);
-  b.hullNumber(4.5, 2.9, 19.2, 1.05);
+  b.hullNumber('471', HULL, 2.25, 19.2, 1.31);
   // Foredeck capstan & breakwater
   b.cylY(0, 4.45, 23.2, 0.45, 0.42, 0.8, 6, C.STEEL_D);
   b.rotBox(0, 4.75, 24.8, 3.2, 0.65, 0.18, 0, 0.35, 0, C.SUPER_L);
@@ -757,7 +766,7 @@ function buildNanuchkaFar(b) {
 // ---------------------------------------------------------------------------
 function buildKrivak(b) {
   // Long, sleek frigate hull: 123.5 m (-61.75 to +61.75), beam 14.1 m (half-width 7.05 m)
-  b.warshipHull([
+  const HULL = [
     { z: -61.75, wBot: 2.8,  wWl: 4.2,  wDeck: 4.5,  yDeck: 3.6 },
     { z: -48.0,  wBot: 4.3,  wWl: 5.7,  wDeck: 6.0,  yDeck: 3.85 },
     { z: -26.0,  wBot: 5.2,  wWl: 6.65, wDeck: 6.95, yDeck: 4.1 },
@@ -766,7 +775,8 @@ function buildKrivak(b) {
     { z: 42.0,   wBot: 3.0,  wWl: 4.2,  wDeck: 4.85, yDeck: 5.35 },
     { z: 54.5,   wBot: 1.0,  wWl: 1.75, wDeck: 2.4,  yDeck: 6.1 },
     { z: 61.75,  wBot: 0.12, wWl: 0.22, wDeck: 0.32, yDeck: 6.65 },
-  ]);
+  ];
+  b.warshipHull(HULL);
 
   // Transom VDS (Variable Depth Sonar) door recess at stern
   b.box(0, 0.8, -61.85, 3.2, 2.4, 0.3, C.STEEL_D, true);
@@ -842,7 +852,7 @@ function buildKrivak(b) {
   b.sovietGun(0, 3.75, -50.2, -1, true, 1.08);
 
   // Details: bow anchors, hull number, portholes, doors, life rafts, rust streaks, railings
-  b.hullNumber(4.55, 3.6, 44.5, 1.25);
+  b.hullNumber('711', HULL, 2.82, 44.5, 1.56);
   for (const s of [-1, 1]) {
     b.bowAnchor(s * 3.2, 4.8, 50.5, s);
     b.portholeRow(s * 6.85, 3.2, -32, 30, 10, s, 0.24);
@@ -966,7 +976,7 @@ function buildKrivakWreck(b) {
 // ---------------------------------------------------------------------------
 function buildPolnocny(b) {
   // 73.0 m long (-36.5 to +36.5), 9.6 m beam (half-width 4.8 m), blunt beaching bow
-  b.warshipHull([
+  const HULL = [
     { z: -36.5, wBot: 2.9, wWl: 3.7, wDeck: 3.9, yDeck: 2.85 },
     { z: -26.0, wBot: 3.8, wWl: 4.5, wDeck: 4.7, yDeck: 3.0 },
     { z: -10.0, wBot: 4.1, wWl: 4.7, wDeck: 4.8, yDeck: 3.15 },
@@ -974,7 +984,8 @@ function buildPolnocny(b) {
     { z: 25.0,  wBot: 3.6, wWl: 4.3, wDeck: 4.55, yDeck: 3.55 },
     { z: 33.5,  wBot: 2.5, wWl: 3.1, wDeck: 3.55, yDeck: 4.05 },
     { z: 36.5,  wBot: 2.0, wWl: 2.35, wDeck: 2.6, yDeck: 4.25 }, // blunt bow doors
-  ]);
+  ];
+  b.warshipHull(HULL);
 
   // Closed clam-shell bow doors with vertical seam, hinges, and reinforced ribs
   b.box(0, 0.4, 36.6, 4.4, 3.85, 0.22, C.HULL_M, true, C.HULL_L);
@@ -1044,7 +1055,7 @@ function buildPolnocny(b) {
   b.ak230(0, 2.95, -32.2, -1);
 
   // Details: bow anchors, hull number, portholes, doors, life rafts, dual ship boats, winches, railings
-  b.hullNumber(4.1, 2.65, 27.5, 1.05);
+  b.hullNumber('114', HULL, 1.99, 27.5, 1.31);
   for (const s of [-1, 1]) {
     b.bowAnchor(s * 3.7, 3.45, 31.2, s);
     b.portholeRow(s * 4.72, 2.35, -26, 20, 8, s, 0.22);
@@ -1169,7 +1180,7 @@ function buildPolnocnyWreck(b) {
 // ---------------------------------------------------------------------------
 function buildMinesweeperSu(b) {
   // 61.0 m long (-30.5 to +30.5), 10.2 m beam (half-width 5.1 m), low aft working deck
-  b.warshipHull([
+  const HULL = [
     { z: -30.5, wBot: 2.9,  wWl: 3.9,  wDeck: 4.1,  yDeck: 2.45 }, // low sweep deck
     { z: -18.5, wBot: 3.9,  wWl: 4.75, wDeck: 4.95, yDeck: 2.6 },
     { z: -6.0,  wBot: 4.2,  wWl: 4.95, wDeck: 5.1,  yDeck: 3.35 }, // raised forecastle step
@@ -1177,7 +1188,8 @@ function buildMinesweeperSu(b) {
     { z: 21.0,  wBot: 2.5,  wWl: 3.4,  wDeck: 4.0,  yDeck: 4.15 },
     { z: 27.5,  wBot: 0.85, wWl: 1.45, wDeck: 2.05, yDeck: 4.55 },
     { z: 30.5,  wBot: 0.1,  wWl: 0.18, wDeck: 0.26, yDeck: 4.75 },
-  ]);
+  ];
+  b.warshipHull(HULL);
 
   // Compact 2-level bridge & central deckhouse (z: -12.0 to +11.5)
   b.superBlock(0, 3.4, 0.5, 6.8, 2.65, 22.5, C.SUPER_D, C.SUPER, C.SUPER_L, C.DECK_D);
@@ -1229,7 +1241,7 @@ function buildMinesweeperSu(b) {
   b.box(0, 2.45, -30.3, 3.6, 0.42, 0.5, C.STEEL_D, true);
 
   // Details: bow anchors, hull number, portholes, doors, life rafts, ship boat, rust, railings
-  b.hullNumber(3.75, 2.85, 21.8, 0.95);
+  b.hullNumber('417', HULL, 2.25, 21.8, 1.19);
   for (const s of [-1, 1]) {
     b.bowAnchor(s * 2.85, 3.65, 25.2, s);
     b.portholeRow(s * 4.95, 2.5, -14, 14, 7, s, 0.22);
