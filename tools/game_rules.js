@@ -991,6 +991,19 @@ MISSIONS.push({ id: 17, map: 'rudolphstein', type: 'breakout', turns: 10, title:
   history: 'The bridge was built in 1936, blown up in 1945 and reopened in December 1966. In 1985 it carried the main road between Bavaria and Berlin.',
   roles: { US: 'run', SU: 'attack' }, usBank: false, owner: 'US', focus: [-3, 3], entry: 9, start: [-13, 6], exitRow: 14,
   objectives: [{ name: 'Autobahn bridge', hexes: [[-4, 3], [-3, 2], [-2, 1], [-2, 2]], pts: 75 }], us: [], su: [] });
+/* The city of Hof (23 Dec): the first map with a whole city on it. Real streets, river and landmarks; the battles are invented. */
+MISSIONS.push(
+  { id: 18, map: 'hof', type: 'hold', turns: 12, title: 'The city of Hof', short: 'Hold', where: 'Hof',
+    brief: 'Soviet tanks are entering Hof from the north. Hold the town hall, St. Mary’s Church and the main station for 12 turns.',
+    history: 'Hof lies on the Saale, close to the old border. Its town hall was built from 1563 to 1566.',
+    roles: { US: 'defend', SU: 'attack' }, usBank: false, owner: 'US', focus: [-3, -2], entry: -3, north: -8, base: -4,
+    objectives: [{ name: 'Town hall', hexes: [[-6, -2], [-6, -1], [-5, -2]], pts: 125 }, { name: 'St. Mary’s Church', hexes: [[0, -3], [0, -4], [-1, -4]], pts: 100 }, { name: 'Main station', hexes: [[8, 1], [8, 2], [7, 0]], pts: 100 }], us: [], su: [] },
+  { id: 19, map: 'hof', type: 'capture', turns: 14, title: 'House by house', short: 'Capture', where: 'Hof',
+    brief: 'Attack from the south. Take the main station, St. Mary’s Church and the town hall within 14 turns.',
+    history: 'The main station opened in 1880. The border between the Bavarian and the Saxon railways ran through the middle of the building.',
+    roles: { US: 'attack', SU: 'defend' }, owner: 'SU', focus: [0, -1], entry: -3, start: 9,
+    objectives: [{ name: 'Main station', hexes: [[8, 1], [8, 2], [7, 0]], pts: 100 }, { name: 'St. Mary’s Church', hexes: [[0, -3], [0, -4], [-1, -4]], pts: 100 }, { name: 'Town hall', hexes: [[-6, -2], [-6, -1], [-5, -2]], pts: 125 }], us: [], su: [] },
+);
 /* Rosters for the pick-your-force stage: us = the suggested force, intel = the scouts' report, suStrikes = Soviet planes.
    Kept in one place for all six missions so the balance run only touches this table. */
 const L = (o) => Object.entries(o).flatMap(([k, n]) => { const [t, w] = k.split('@'); return Array.from({ length: n }, () => (w === undefined ? [t] : [t, +w])); });
@@ -1039,6 +1052,12 @@ const ROSTERS = {
   17: { intel: 'A tank regiment is coming down the autobahn behind you. The bridge is open, for now. There are two fords.',
     us: L({ M577: 1, M1: 3, M60: 3, M3: 3, ITV: 2, INF: 3, M106: 1, M163: 1, A10: 1, M35: 3 }), suStrikes: [],
     su: L({ 'BRDM@1': 3, 'T72@1': 7, 'BMP@1': 5, 'BMPK@1': 1, 'ZSU@1': 1, 'T80@2': 6, 'BMP2@2': 4, 'MI24@3': 2, 'S2S1@2': 1, 'T72@4': 4, 'BMP@4': 3 }), easyDrop: 4, hardAdd: L({ 'T80@3': 2, 'BMP2@3': 1 }) },
+  18: { intel: 'T-72s with a lot of infantry, on both sides of the river. In the streets they will be on you before you see them.',
+    us: L({ M577: 1, M1: 2, M60: 2, M3: 1, INF: 6, DRAG: 1, M106: 1, M163: 1, M35: 1 }), suStrikes: [],
+    su: L({ 'BRDM@1': 2, 'BMP@1': 7, 'T72@1': 7, 'BMPK@1': 1, 'S2S1@1': 2, 'BTR@2': 5, 'T72@2': 3, 'BMP2@2': 4, 'ZSU@2': 1, 'T64@4': 4, 'BMP@4': 4 }), easyDrop: 4, hardAdd: L({ 'T80@6': 2, 'BMP2@6': 2 }) },
+  19: { intel: 'Infantry with missiles in the houses and tanks at the crossings. More are on the way from the north.',
+    us: L({ M577: 1, M1: 4, M60: 3, M3: 2, INF: 5, M2: 1, M106: 2, M163: 1, A10: 1, M35: 1 }), suStrikes: [],
+    su: L({ 'BMP@0': 5, 'BTR@0': 2, 'T72@0': 3, 'T55@0': 2, 'ATGM@0': 1, 'BRDM@0': 1, 'ZSU@0': 1, 'URAL@0': 1, 'T64@5': 2, 'BMP@5': 2 }), easyDrop: 5, hardAdd: L({ 'T64@5': 2, 'BMP2@5': 2 }) },
 };
 for (const M of MISSIONS) Object.assign(M, ROSTERS[M.id], MISSION_EVENTS[M.id]);      // events and side objectives: tools/events.js
 const MISSION_1 = MISSIONS[0];

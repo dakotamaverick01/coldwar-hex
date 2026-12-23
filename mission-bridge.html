@@ -45,7 +45,7 @@
    The bar slides in CSS, so it keeps moving while the page is busy. tools/visual/boot.py fills in the file sizes. */
 window.BOOT = (() => {
   const MAPS = {"7": "rudolphstein", "8": "pirk", "9": "pirk", "10": "oberkotzau", "11": "oberkotzau", "12": "moedlareuth", "13": "kornberg", "14": "kornberg", "15": "muenchberg", "16": "muenchberg", "17": "rudolphstein", "18": "hof", "19": "hof"}, SIZES = {"vendor/three.module.js": [662772, 131399], "vendor/three.core.js": [1458113, 288292], "assets/tex/ground.webp": [1067998, 1068346], "assets/tex/foliage.webp": [1104828, 1105181], "assets/tex/bark.webp": [175692, 175765], "assets/tex/tufts.webp": [60846, 60845], "data/trees.json": [2515, 822], "data/trees.bin": [547164, 349281], "data/maps/@.json": [16201, 6423], "data/maps/@_h.bin": [157922, 100018], "data/maps/@_f.bin": [193200, 53798]}, NET = 0.6;      // the downloads own the first 60% of the bar
-  const q = new URLSearchParams(location.search), PLACES = [{"map": "saale", "pic": "saale", "name": "Saale valley", "line": "North of Hof", "fact": "Camp Hof was the border camp of the 2nd Armored Cavalry Regiment.", "ids": [1, 2, 3, 4, 5, 6]}, {"map": "rudolphstein", "pic": "auto", "name": "Rudolphstein", "line": "Autobahn bridge over the border river", "fact": "The bridge was built in 1936, blown up in 1945 and reopened in 1966.", "ids": [7, 17]}, {"map": "pirk", "pic": "pirk", "name": "Pirk", "line": "Hof airfield", "fact": "Hof airfield opened at Pirk in 1968 with a 720 m runway.", "ids": [8, 9]}, {"map": "oberkotzau", "pic": "ober", "name": "Oberkotzau", "line": "Railway town south of Hof", "fact": "The railways from Bamberg and Weiden meet at Oberkotzau.", "ids": [10, 11]}, {"map": "moedlareuth", "pic": "wall", "name": "Mödlareuth", "line": "The village split by the wall", "fact": "From 1966 a 700 m concrete wall cut Mödlareuth in two. American soldiers called it Little Berlin.", "ids": [12]}, {"map": "kornberg", "pic": "korn", "name": "Großer Kornberg", "line": "Listening post, small map", "fact": "From 1976 to 1994 the West German army listened to Eastern radio from this hill.", "ids": [13, 14]}, {"map": "muenchberg", "pic": "muen", "name": "Münchberg", "line": "Autobahn to Nuremberg, big map", "fact": "Münchberg lies on the autobahn from Berlin to Nuremberg, 15 km south-west of Hof.", "ids": [15, 16]}], TITLES = {"1": "Hold the Saale crossing", "2": "Retake the village", "3": "Ambush on the Hof road", "7": "The autobahn bridge", "8": "Convoy at the airfield", "9": "Ambush at the airfield", "10": "The railway town", "11": "Street by street", "12": "Through the wall", "13": "The listening post", "14": "Retake the tower", "15": "The road to Nuremberg", "16": "Counterattack at Münchberg", "17": "Back over the Saale", "4": "Screen at the Saale bend", "5": "Clear the Töpen bridgehead", "6": "Cut the B2 supply column"};
+  const q = new URLSearchParams(location.search), PLACES = [{"map": "saale", "pic": "saale", "name": "Saale valley", "line": "North of Hof", "fact": "Camp Hof was the border camp of the 2nd Armored Cavalry Regiment.", "ids": [1, 2, 3, 4, 5, 6]}, {"map": "rudolphstein", "pic": "auto", "name": "Rudolphstein", "line": "Autobahn bridge over the border river", "fact": "The bridge was built in 1936, blown up in 1945 and reopened in 1966.", "ids": [7, 17]}, {"map": "pirk", "pic": "pirk", "name": "Pirk", "line": "Hof airfield", "fact": "Hof airfield opened at Pirk in 1968 with a 720 m runway.", "ids": [8, 9]}, {"map": "oberkotzau", "pic": "ober", "name": "Oberkotzau", "line": "Railway town south of Hof", "fact": "The railways from Bamberg and Weiden meet at Oberkotzau.", "ids": [10, 11]}, {"map": "moedlareuth", "pic": "wall", "name": "Mödlareuth", "line": "The village split by the wall", "fact": "From 1966 a 700 m concrete wall cut Mödlareuth in two. American soldiers called it Little Berlin.", "ids": [12]}, {"map": "kornberg", "pic": "korn", "name": "Großer Kornberg", "line": "Listening post, small map", "fact": "From 1976 to 1994 the West German army listened to Eastern radio from this hill.", "ids": [13, 14]}, {"map": "muenchberg", "pic": "muen", "name": "Münchberg", "line": "Autobahn to Nuremberg, big map", "fact": "Münchberg lies on the autobahn from Berlin to Nuremberg, 15 km south-west of Hof.", "ids": [15, 16]}, {"map": "hof", "pic": "hof", "name": "Hof", "line": "The city on the Saale, street fighting", "fact": "The border between the Bavarian and Saxon railways ran through the middle of Hof's main station.", "ids": [18, 19]}], TITLES = {"1": "Hold the Saale crossing", "2": "Retake the village", "3": "Ambush on the Hof road", "7": "The autobahn bridge", "8": "Convoy at the airfield", "9": "Ambush at the airfield", "10": "The railway town", "11": "Street by street", "12": "Through the wall", "13": "The listening post", "14": "Retake the tower", "15": "The road to Nuremberg", "16": "Counterattack at Münchberg", "17": "Back over the Saale", "18": "The city of Hof", "19": "House by house", "4": "Screen at the Saale bend", "5": "Clear the Töpen bridgehead", "6": "Cut the B2 supply column"};
   /* Menus live on their own page (index.html): old links and a refresh in the middle of a battle end up there. */
   if (!(q.has('auto') || q.has('resume') || q.has('map') || q.get('camp') === 'fight' || (q.has('m') && !q.has('menu') && !q.has('pick') && !q.has('camp')))) {
     const to = q.has('camp') ? ['camp=1'] : q.has('pick') ? [`force=${q.get('m') || 1}`, `d=${q.get('d') || 'normal'}`] : []; if (q.has('fps')) to.push('fps=' + (q.get('fps') || 1));
@@ -662,7 +662,7 @@ const [farmX, farmZ] = MAPJ.farm || [VIL.x, VIL.z];
 
 const LOTC = new Map(); for (const l of MAPJ.lots) { const k = Math.floor(l[0] / 3) * 1000 + Math.floor(l[1] / 3); LOTC.set(k, (LOTC.get(k) || 0) + (l[8] === 'cityrow' ? l[3] / 14 : l[8] ? 3 : 1)); }
 const CITY = MAPJ.lots.some((l) => l[8]);      // a city map: closed rows and landmarks from neon/hof.js, named in the map file
-const cityAt = (x, z) => { let m = 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) m += builtUp(x + a * 3, z + b * 3); return smooth(1.6, 6.5, m / 9); };      // 0 = green, 1 = paved from wall to wall
+const cityAt = (x, z) => { let m = 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) m += builtUp(x + a * 3, z + b * 3); for (const l of MAPJ.lots) if (l[8] === 'hbf') { const dx = x - l[0], dz = z - l[1], c = Math.cos(l[2]), s = Math.sin(l[2]), a = Math.abs(dx * c - dz * s), b = -(dx * s + dz * c); if (a < 15 && b > -2 && b < 14.5) return smooth(15, 12, a) * smooth(14.5, 13, b); }      /* the station's tracks lie on gravel */ return smooth(1.6, 6.5, m / 9); };      // 0 = green, 1 = paved from wall to wall
 const builtUp = (x, z) => { let n = 0; const i = Math.floor(x / 3), j = Math.floor(z / 3); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) n += LOTC.get((i + a) * 1000 + j + b) || 0; return n; };      // houses within about 50 m
 const roadTex = (() => {      // distances to: main road, track (within 1 unit), autobahn, railway (within 2 units)
   const data = new Uint8Array(RTW * RTH * 4).fill(255);
@@ -4563,6 +4563,8 @@ const F = {
   STABLE: 1024,
 };
 
+// damaged walls keep their own color; the damage paint darkens them, and burnt-out ones go halfway to soot
+const burnt = (K, c, d) => (d === 2 ? new K.THREE.Color().copy(c).lerp(K.lin(0x58534c), 0.45) : c);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 function colors(K, o) {
@@ -4747,7 +4749,7 @@ function michaelisShell(K, o, dmg = 0) {
   const roofRise = 10.5;
   const wMat = dmg ? M.SOOT_WALL : M.STONE_CIVIC;
   const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
-  const wCol = dmg ? C.soot : C.sandstone;
+  const wCol = burnt(K, C.sandstone, dmg);
 
   // Nave + choir apse
   if (dmg === 2) {
@@ -4842,7 +4844,7 @@ function rathausShell(K, o, dmg = 0) {
   const oz = -B * 0.08;
   const wMat = dmg ? M.DMG_PLASTER : M.PLASTER;
   const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
-  const wCol = dmg ? C.soot : C.ochreWall;
+  const wCol = burnt(K, C.ochreWall, dmg);
 
   if (dmg === 2) {
     burntShellBox(K, mainL, mainB, mainH, wMat, wCol, C.tim, F.WIN | F.TRIM | F.TALL, F.WIN | F.TRIM, 0.6, 0, oz, r);
@@ -4929,7 +4931,7 @@ function marienShell(K, o, dmg = 0) {
   const roofRise = 9.0;
   const wMat = dmg ? M.SOOT_WALL : M.STONE_CIVIC;
   const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
-  const wCol = dmg ? C.soot : C.sandstone;
+  const wCol = burnt(K, C.sandstone, dmg);
 
   if (dmg === 2) {
     burntShellBox(K, naveL, naveB, naveH, wMat, wCol, C.tim, F.WIN | F.TALL, F.WIN, 0, naveOx, 0, r);
@@ -5012,7 +5014,7 @@ function lorenzShell(K, o, dmg = 0) {
   const roofRise = 7.2;
   const wMat = dmg ? M.SOOT_WALL : M.STONE_CIVIC;
   const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
-  const wCol = dmg ? C.soot : C.palePlaster;
+  const wCol = burnt(K, C.palePlaster, dmg);
 
   if (dmg === 2) {
     burntShellBox(K, naveL, naveB, naveH, wMat, wCol, C.tim, F.WIN | F.TALL, F.WIN, 0, naveOx, 0, r);
@@ -5076,7 +5078,7 @@ function hospitalShell(K, o, dmg = 0) {
   const roofRise = 6.0;
   const wMat = dmg ? M.SOOT_WALL : M.STONE_CIVIC;
   const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
-  const wCol = dmg ? C.soot : C.palePlaster;
+  const wCol = burnt(K, C.palePlaster, dmg);
 
   if (dmg === 2) {
     burntShellBox(K, L, hallB, hallH, wMat, wCol, C.tim, F.WIN | F.TALL, F.WIN | F.DOOR, 0, 0, 0, r);
@@ -5134,8 +5136,8 @@ function hbfShell(K, o, dmg = 0) {
   const { L, B, r } = o;
   const wMat = dmg ? M.DMG_PLASTER : M.PLASTER;
   const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
-  const wCol = dmg ? C.soot : C.sandstone;
-  const wingCol = dmg ? C.soot : C.ochreWall;
+  const wCol = burnt(K, C.sandstone, dmg);
+  const wingCol = burnt(K, C.ochreWall, dmg);
 
   const midL = L * 0.25;
   const midB = B * 0.62;
@@ -5248,7 +5250,7 @@ function platformRoofShell(K, o, dmg = 0) {
   const ridgeH = 5.45;
   const hw = B / 2;
   const rMat = dmg ? M.DMG_ROOF : M.SHEET;
-  const rCol = dmg ? C.soot : C.slate;
+  const rCol = burnt(K, C.slate, dmg);
 
   // Canopy roof slopes (butterfly/shallow pitched iron roof, split into 3 segments so damage can drop middle)
   const segs = 3;
@@ -5313,7 +5315,7 @@ function engineShedShell(K, o, dmg = 0) {
   const brickCol = K.lin(0x754538);
   const wMat = dmg ? M.SOOT_WALL : M.BRICK;
   const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
-  const wCol = dmg ? C.soot : brickCol;
+  const wCol = burnt(K, brickCol, dmg);
 
   if (dmg === 2) {
     burntShellBox(K, L, B, H, wMat, wCol, C.tim, F.WIN | F.TALL | F.GATE, F.WIN | F.GATE, 0.5, 0, 0, r);
@@ -5368,23 +5370,23 @@ function turntableShell(K, o, dmg = 0) {
   const n = 16;
   const step = Math.PI * 2 / n;
 
-  // Low circular concrete pit rim wall (height 0.42 m <= 1 m) + dark recessed pit floor at y = 0.06
+  // Low circular concrete pit rim wall (height 0.42 m <= 1 m) + dark recessed pit floor at y = 0.2
   polyPrism(K, 0, 0, -0.5, rimH, R, R, n, dmg ? M.SOOT_WALL : M.STONE_CIVIC, C.sandDark, C.tim, 0, 0, false);
   // Dark pit floor disc (14 tris fan)
   const floorCol = K.lin(0x282725);
   for (let i = 1; i < n - 1; i++) {
     const a0 = 0, a1 = i * step, a2 = (i + 1) * step;
     K.tri(
-      [Math.cos(a0) * R, 0.06, Math.sin(a0) * R],
-      [Math.cos(a2) * R, 0.06, Math.sin(a2) * R],
-      [Math.cos(a1) * R, 0.06, Math.sin(a1) * R],
+      [Math.cos(a0) * R, 0.2, Math.sin(a0) * R],
+      [Math.cos(a2) * R, 0.2, Math.sin(a2) * R],
+      [Math.cos(a1) * R, 0.2, Math.sin(a1) * R],
       [0, 0], [R, 0], [0, R], floorCol, [M.CHARRED, R * 2, 0, 0], C.tim
     );
   }
 
   // Steel plate-girder turntable bridge spanning across x (height <= 0.96 m)
   const brL = R * 1.94;
-  const brCol = dmg ? C.soot : C.iron;
+  const brCol = burnt(K, C.iron, dmg);
   const brMat = dmg ? M.SOOT_WALL : M.TRIM;
   if (dmg === 2) {
     // Broken / collapsed bridge halves in pit
@@ -5433,7 +5435,7 @@ function spinnereiShell(K, o, dmg = 0) {
   const brickCol = K.lin(0x7c4636);
   const brickDark = K.lin(0x5e3429);
   const wMat = dmg ? M.SOOT_WALL : M.BRICK;
-  const wCol = dmg ? C.soot : brickCol;
+  const wCol = burnt(K, brickCol, dmg);
 
   // Main 4-storey brick mill hall (M.BRICK with F.WIN gives ~2.6 m spacing -> ~43-44 bays on 113 m)
   if (dmg === 2) {
@@ -5443,7 +5445,7 @@ function spinnereiShell(K, o, dmg = 0) {
     // Flat gravel/tar roof with low parapet
     const rw = L - 1.2, rb = B - 1.2;
     K.quad([-rw / 2, H, rb / 2], [rw / 2, H, rb / 2], [rw / 2, H, -rb / 2], [-rw / 2, H, -rb / 2],
-      [0, 0], [rw, 0], [rw, rb], [0, rb], dmg === 1 ? C.soot : C.slateDark, [dmg === 1 ? M.DMG_ROOF : M.SHEET, rw, 0, 0], C.tim);
+      [0, 0], [rw, 0], [rw, rb], [0, rb], C.slateDark, [dmg === 1 ? M.DMG_ROOF : M.SHEET, rw, 0, 0], C.tim);
   }
 
   // Four projecting corner stair/water towers (within L x B)
@@ -5453,7 +5455,7 @@ function spinnereiShell(K, o, dmg = 0) {
     for (const sz of [-1, 1]) {
       const tx = sx * (L / 2 - tw / 2);
       const tz = sz * (B / 2 - td / 2);
-      K.walls(tw, td, -2, twH, wMat, F.WIN, F.WIN, dmg ? C.soot : brickDark, C.tim, 0.5, tx, tz);
+      K.walls(tw, td, -2, twH, wMat, F.WIN, F.WIN, burnt(K, brickDark, dmg), C.tim, 0.5, tx, tz);
       if (dmg < 2) {
         K.quad([tx - tw / 2, twH, tz + td / 2], [tx + tw / 2, twH, tz + td / 2],
           [tx + tw / 2, twH, tz - td / 2], [tx - tw / 2, twH, tz - td / 2],
@@ -5504,7 +5506,7 @@ function gasTowerShell(K, o, dmg = 0) {
   const clinker = K.lin(0x69392e);
   const clinkerDark = K.lin(0x522d25);
   const wMat = dmg ? M.SOOT_WALL : M.BRICK;
-  const wCol = dmg ? C.soot : clinker;
+  const wCol = burnt(K, clinker, dmg);
 
   const h1 = 6.0, h2 = 17.5, h3 = 23.5;
   if (dmg === 2) {
@@ -5516,7 +5518,7 @@ function gasTowerShell(K, o, dmg = 0) {
     // 3-storey expressionist shaft
     K.walls(midW, midW, h1, h2, wMat, F.WIN, F.WIN, wCol, C.tim, h1, 0, 0);
     // Corbelled upper tank storey (6th storey) + low hipped roof
-    K.walls(topW, topW, h2, h3, wMat, F.WIN, F.WIN, dmg ? C.soot : clinkerDark, C.tim, h2, 0, 0);
+    K.walls(topW, topW, h2, h3, wMat, F.WIN, F.WIN, burnt(K, clinkerDark, dmg), C.tim, h2, 0, 0);
     hipRoof(K, topW, topW, h3, 2.2, 0.25, dmg === 1 ? M.DMG_ROOF : M.SLATE, C.slateDark, C.tim, 0, 0, 0.42);
   }
   if (dmg === 1) {
@@ -5554,7 +5556,7 @@ function boilerHouseShell(K, o, dmg = 0) {
   const brickCol = K.lin(0x764335);
   const wMat = dmg ? M.SOOT_WALL : M.BRICK;
   const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
-  const wCol = dmg ? C.soot : brickCol;
+  const wCol = burnt(K, brickCol, dmg);
 
   // Brick boiler house
   if (dmg === 2) {
@@ -5616,15 +5618,15 @@ function breweryShell(K, o, dmg = 0) {
 
   // Main 3-storey plastered brewhouse (Sudhaus)
   if (dmg === 2) {
-    burntShellBox(K, mainL, mainB, mainH, wMatP, dmg ? C.soot : C.ochreWall, C.tim, F.WIN | F.TRIM | F.TALL, F.WIN | F.GATE, 0.6, mainOx, 0, r);
+    burntShellBox(K, mainL, mainB, mainH, wMatP, burnt(K, C.ochreWall, dmg), C.tim, F.WIN | F.TRIM | F.TALL, F.WIN | F.GATE, 0.6, mainOx, 0, r);
   } else {
-    K.walls(mainL, mainB, -2, mainH, wMatP, F.WIN | F.TRIM | F.TALL, F.WIN | F.GATE, dmg ? C.soot : C.ochreWall, C.tim, 0.6, mainOx, 0);
-    gableRoof(K, mainL, mainB, mainH, 5.2, 0.42, rMat, C.slate, wMatP, dmg ? C.soot : C.ochreWall, C.tim, 0, mainOx, 0);
+    K.walls(mainL, mainB, -2, mainH, wMatP, F.WIN | F.TRIM | F.TALL, F.WIN | F.GATE, burnt(K, C.ochreWall, dmg), C.tim, 0.6, mainOx, 0);
+    gableRoof(K, mainL, mainB, mainH, 5.2, 0.42, rMat, C.slate, wMatP, burnt(K, C.ochreWall, dmg), C.tim, 0, mainOx, 0);
   }
 
   // Tall bare-brick malt kiln tower (Malzdarre) at +x end with pyramidal hood & cowl
   const kTop = dmg === 2 ? kilnH * 0.9 : kilnH;
-  K.walls(kilnL, kilnB, -2, kTop, wMatB, F.WIN, F.WIN, dmg ? C.soot : brickCol, C.tim, 0.6, kilnOx, 0);
+  K.walls(kilnL, kilnB, -2, kTop, wMatB, F.WIN, F.WIN, burnt(K, brickCol, dmg), C.tim, 0.6, kilnOx, 0);
   if (dmg < 2) {
     // Pyramidal kiln roof + louvered shaft + sheet-metal kiln cowl (Darrehaube)
     hipRoof(K, kilnL, kilnB, kilnH, 4.6, 0.3, rMat, C.slateDark, C.tim, kilnOx, 0, 0.46);
@@ -5705,10 +5707,10 @@ function cityrowShell(K, o, dmg = 0) {
   const houses = cityrowPlan(o);
   for (const h of houses) {
     const isHit = dmg === 1 && (h.i === Math.floor(houses.length / 2) || r(150 + h.i) < 0.35);
-    const wCol = dmg === 2 || isHit ? C.soot : K.lin(h.wallHex);
+    const wCol = burnt(K, K.lin(h.wallHex), dmg === 2 ? 2 : isHit ? 1 : 0);
     const wMat = dmg === 2 || isHit ? M.DMG_PLASTER : M.PLASTER;
     const rMat = isHit ? M.DMG_ROOF : (h.useTile ? M.TILE : M.SLATE);
-    const rCol = isHit ? C.soot : K.lin(h.roofHex);
+    const rCol = K.lin(h.roofHex);
     const flags = F.WIN | F.SHOP | F.TRIM | C.eastFlag;
     if (dmg === 2) {
       burntShellBox(K, h.w, h.b, h.h, M.DMG_PLASTER, wCol, C.tim, flags, F.WIN, 0.4, h.ox, 0, r);
@@ -5750,7 +5752,7 @@ function cornerhouseShell(K, o, dmg = 0) {
   const H = 12.6;
   const rise = 4.2;
   const wallHex = ROW_WALLS[Math.floor(r(1) * ROW_WALLS.length) % ROW_WALLS.length];
-  const wCol = dmg ? C.soot : K.lin(wallHex);
+  const wCol = burnt(K, K.lin(wallHex), dmg);
   const wMat = dmg ? M.DMG_PLASTER : M.PLASTER;
   const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
   const turreted = r(2) < 0.6;
@@ -5808,7 +5810,7 @@ function flats60sShell(K, o, dmg = 0) {
   const slabB = B - 2.2; // leave room for +z balconies and -z entrance canopies within L x B
   const oz = -0.25;
   const wallHex = [0xc5c2b8, 0xbab9b0, 0xc9c1b2, 0xb5b7b0][Math.floor(r(1) * 4)];
-  const wCol = dmg ? C.soot : K.lin(wallHex);
+  const wCol = burnt(K, K.lin(wallHex), dmg);
   const wMat = dmg ? M.DMG_PLASTER : M.PLASTER;
 
   if (dmg === 2) {
@@ -5817,7 +5819,7 @@ function flats60sShell(K, o, dmg = 0) {
     // Main 5-storey box (8 tris walls + 2 tris flat roof = 10 tris)
     K.walls(L, slabB, -2, H, wMat, F.WIN | F.STAIR | F.DOOR, F.WIN, wCol, C.tim, 0.5, 0, oz);
     K.quad([-L / 2, H, oz + slabB / 2], [L / 2, H, oz + slabB / 2], [L / 2, H, oz - slabB / 2], [-L / 2, H, oz - slabB / 2],
-      [0, 0], [L, 0], [L, slabB], [0, slabB], dmg === 1 ? C.soot : C.slateDark, [dmg === 1 ? M.DMG_ROOF : M.SHEET, L, 0, 0], C.tim);
+      [0, 0], [L, 0], [L, slabB], [0, slabB], C.slateDark, [dmg === 1 ? M.DMG_ROOF : M.SHEET, L, 0, 0], C.tim);
     // Two rooftop lift/stair bulkheads (2 * 10 = 20 tris -> total 30 <= 40!)
     K.box(-L * 0.24, H, oz, 4.2, 2.2, 3.6, wMat, wCol, C.tim);
     K.box(L * 0.24, H, oz, 4.2, 2.2, 3.6, wMat, wCol, C.tim);
@@ -5858,8 +5860,8 @@ function store70sShell(K, o, dmg = 0) {
   const { L, B, r } = o;
   const gfH = 4.2;
   const topH = 13.8;
-  const concCol = dmg ? C.soot : K.lin(0xb2afa6);
-  const darkCol = dmg ? C.soot : K.lin(0x7c7a74);
+  const concCol = burnt(K, K.lin(0xb2afa6), dmg);
+  const darkCol = burnt(K, K.lin(0x7c7a74), dmg);
 
   if (dmg === 2) {
     burntShellBox(K, L - 1.6, B - 1.6, topH, M.DMG_PLASTER, concCol, C.tim, F.SHOP, F.SHOP, 0.2, 0, 0, r);
@@ -5869,7 +5871,7 @@ function store70sShell(K, o, dmg = 0) {
     // Overhanging windowless concrete upper block (8 tris walls + 2 tris flat roof = 10 tris)
     K.walls(L, B, gfH, topH, dmg ? M.SOOT_WALL : M.STONE_CIVIC, 0, 0, concCol, C.tim, gfH, 0, 0);
     K.quad([-L / 2, topH, B / 2], [L / 2, topH, B / 2], [L / 2, topH, -B / 2], [-L / 2, topH, -B / 2],
-      [0, 0], [L, 0], [L, B], [0, B], dmg === 1 ? C.soot : C.slateDark, [dmg === 1 ? M.DMG_ROOF : M.SHEET, L, 0, 0], C.tim);
+      [0, 0], [L, 0], [L, B], [0, B], C.slateDark, [dmg === 1 ? M.DMG_ROOF : M.SHEET, L, 0, 0], C.tim);
     // Rooftop HVAC / escalator mechanical penthouse (10 tris)
     K.box(-L * 0.12, topH, -B * 0.1, 14.0, 3.2, 10.0, M.SHEET, C.slate, C.tim);
   }
@@ -5908,7 +5910,7 @@ function archBridgeShell(K, o, nArches, style, stoneColHex, dmg = 0) {
   const C = colors(K, o);
   const { L, B } = o;
   const H = clamp(o.H || (nArches === 3 ? 6.0 : 14.0), 4, 20);
-  const stoneCol = dmg ? C.soot : K.lin(stoneColHex);
+  const stoneCol = burnt(K, K.lin(stoneColHex), dmg);
   const deckCol = K.lin(nArches === 3 ? 0x585651 : 0x45423d);
   const wMat = dmg ? M.SOOT_WALL : M.STONE_CIVIC;
   const pierW = clamp(L / (nArches * 5.2), 1.4, 3.2);
@@ -11287,6 +11289,21 @@ const MISSION_EVENTS = {
       { id: 'leo', when: { done: 'moos' }, from: 'Battalion', say: 'Two West German Leopard platoons are holding the way out for you.', do: [{ units: ['LEO', 'LEO'], at: [8, -1] }] },
       { id: 'guns', when: { turn: 6 }, from: 'Scouts', say: 'They are shelling the bridge. Get off it.', do: [{ barrage: 'Autobahn bridge', by: 'SU' }] },
     ] },
+  18: { tasks: [{ id: 'bridge', name: 'St. Michael’s bridge', hexes: [[-7, 0], [-7, -1], [-6, 0]], by: 4, hold: true, pts: 50, win: 'An A-10 is yours.' }],
+    events: [
+      { id: 'guns', when: { turn: 3 }, from: 'Scouts', say: 'They have the range of the town hall. Shells are coming.', do: [{ barrage: 'Town hall', by: 'SU' }] },
+      { id: 'air', when: { done: 'bridge' }, from: 'Battalion', say: 'The bridge held them up. An A-10 is on the way.', do: [{ strike: 'A10' }] },
+      { id: 'para', when: { turn: 5 }, hard: true, from: 'Trains', say: 'Helicopters over the rail yard. Paratroopers are landing.', do: [{ units: ['VDV', 'VDV'], side: 'SU', at: [10, 4], drop: true }] },
+      { id: 'brad', when: { turn: 6 }, from: 'Battalion', say: 'Two Bradley platoons are coming in from the south.', do: [{ units: ['M2', 'M2'], at: 'S' }] },
+      { id: 'guns2', when: { turn: 7 }, from: 'Scouts', say: 'Rockets on St. Mary’s Church. Get off the square.', do: [{ barrage: 'St. Mary’s Church', by: 'SU' }] },
+    ] },
+  19: { events: [
+      { id: 'prep', when: { turn: 2 }, from: 'Artillery', say: 'We are firing on the main station before you go in.', do: [{ barrage: 'Main station', by: 'US' }] },
+      { id: 'train', when: { taken: 'Main station' }, from: 'Trains', say: 'We are unloading at the station. Everyone has full ammo.', do: [{ ammo: 'US' }] },
+      { id: 'brad', when: { turn: 4 }, from: 'Battalion', say: 'Two Bradley platoons are joining you from the south.', do: [{ units: ['M2', 'M2'], at: 'S' }] },
+      { id: 'rain', when: { turn: 6 }, from: 'Battalion', say: 'Rain is coming in. You will not see as far.', do: [{ weather: 'rain' }] },
+      { id: 'back', when: { taken: 'St. Mary’s Church' }, from: 'Scouts', say: 'T-64s are coming down from the river to take the church back.', do: [{ units: ['T64', 'T64'], side: 'SU', at: 'N' }] },
+    ] },
 };
 
 /* ============================================================
@@ -12282,6 +12299,19 @@ MISSIONS.push({ id: 17, map: 'rudolphstein', type: 'breakout', turns: 10, title:
   history: 'The bridge was built in 1936, blown up in 1945 and reopened in December 1966. In 1985 it carried the main road between Bavaria and Berlin.',
   roles: { US: 'run', SU: 'attack' }, usBank: false, owner: 'US', focus: [-3, 3], entry: 9, start: [-13, 6], exitRow: 14,
   objectives: [{ name: 'Autobahn bridge', hexes: [[-4, 3], [-3, 2], [-2, 1], [-2, 2]], pts: 75 }], us: [], su: [] });
+/* The city of Hof (23 Dec): the first map with a whole city on it. Real streets, river and landmarks; the battles are invented. */
+MISSIONS.push(
+  { id: 18, map: 'hof', type: 'hold', turns: 12, title: 'The city of Hof', short: 'Hold', where: 'Hof',
+    brief: 'Soviet tanks are entering Hof from the north. Hold the town hall, St. Mary’s Church and the main station for 12 turns.',
+    history: 'Hof lies on the Saale, close to the old border. Its town hall was built from 1563 to 1566.',
+    roles: { US: 'defend', SU: 'attack' }, usBank: false, owner: 'US', focus: [-3, -2], entry: -3, north: -8, base: -4,
+    objectives: [{ name: 'Town hall', hexes: [[-6, -2], [-6, -1], [-5, -2]], pts: 125 }, { name: 'St. Mary’s Church', hexes: [[0, -3], [0, -4], [-1, -4]], pts: 100 }, { name: 'Main station', hexes: [[8, 1], [8, 2], [7, 0]], pts: 100 }], us: [], su: [] },
+  { id: 19, map: 'hof', type: 'capture', turns: 14, title: 'House by house', short: 'Capture', where: 'Hof',
+    brief: 'Attack from the south. Take the main station, St. Mary’s Church and the town hall within 14 turns.',
+    history: 'The main station opened in 1880. The border between the Bavarian and the Saxon railways ran through the middle of the building.',
+    roles: { US: 'attack', SU: 'defend' }, owner: 'SU', focus: [0, -1], entry: -3, start: 9,
+    objectives: [{ name: 'Main station', hexes: [[8, 1], [8, 2], [7, 0]], pts: 100 }, { name: 'St. Mary’s Church', hexes: [[0, -3], [0, -4], [-1, -4]], pts: 100 }, { name: 'Town hall', hexes: [[-6, -2], [-6, -1], [-5, -2]], pts: 125 }], us: [], su: [] },
+);
 /* Rosters for the pick-your-force stage: us = the suggested force, intel = the scouts' report, suStrikes = Soviet planes.
    Kept in one place for all six missions so the balance run only touches this table. */
 const L = (o) => Object.entries(o).flatMap(([k, n]) => { const [t, w] = k.split('@'); return Array.from({ length: n }, () => (w === undefined ? [t] : [t, +w])); });
@@ -12330,6 +12360,12 @@ const ROSTERS = {
   17: { intel: 'A tank regiment is coming down the autobahn behind you. The bridge is open, for now. There are two fords.',
     us: L({ M577: 1, M1: 3, M60: 3, M3: 3, ITV: 2, INF: 3, M106: 1, M163: 1, A10: 1, M35: 3 }), suStrikes: [],
     su: L({ 'BRDM@1': 3, 'T72@1': 7, 'BMP@1': 5, 'BMPK@1': 1, 'ZSU@1': 1, 'T80@2': 6, 'BMP2@2': 4, 'MI24@3': 2, 'S2S1@2': 1, 'T72@4': 4, 'BMP@4': 3 }), easyDrop: 4, hardAdd: L({ 'T80@3': 2, 'BMP2@3': 1 }) },
+  18: { intel: 'T-72s with a lot of infantry, on both sides of the river. In the streets they will be on you before you see them.',
+    us: L({ M577: 1, M1: 2, M60: 2, M3: 1, INF: 6, DRAG: 1, M106: 1, M163: 1, M35: 1 }), suStrikes: [],
+    su: L({ 'BRDM@1': 2, 'BMP@1': 7, 'T72@1': 7, 'BMPK@1': 1, 'S2S1@1': 2, 'BTR@2': 5, 'T72@2': 3, 'BMP2@2': 4, 'ZSU@2': 1, 'T64@4': 4, 'BMP@4': 4 }), easyDrop: 4, hardAdd: L({ 'T80@6': 2, 'BMP2@6': 2 }) },
+  19: { intel: 'Infantry with missiles in the houses and tanks at the crossings. More are on the way from the north.',
+    us: L({ M577: 1, M1: 4, M60: 3, M3: 2, INF: 5, M2: 1, M106: 2, M163: 1, A10: 1, M35: 1 }), suStrikes: [],
+    su: L({ 'BMP@0': 5, 'BTR@0': 2, 'T72@0': 3, 'T55@0': 2, 'ATGM@0': 1, 'BRDM@0': 1, 'ZSU@0': 1, 'URAL@0': 1, 'T64@5': 2, 'BMP@5': 2 }), easyDrop: 5, hardAdd: L({ 'T64@5': 2, 'BMP2@5': 2 }) },
 };
 for (const M of MISSIONS) Object.assign(M, ROSTERS[M.id], MISSION_EVENTS[M.id]);      // events and side objectives: tools/events.js
 const MISSION_1 = MISSIONS[0];
@@ -14933,7 +14969,7 @@ async function showBarrage(e) {
 }
 
 const MENU_CSS = "\n:root{--mn-sb:env(safe-area-inset-bottom,0px);--mn-st:env(safe-area-inset-top,0px)}\n#gMenu{--ink:#20261a;--dk:#171c12;--paper:#f4eedd;--dim:#cfcab6;--go:#b84a1f;--line:rgba(244,238,221,.24);--sb:var(--mn-sb);--st:var(--mn-st);position:fixed;inset:0;z-index:70;overflow:hidden;background:var(--dk);font:16px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--paper);-webkit-tap-highlight-color:transparent}\n#gMenu.clear{background:none}#gMenu *{box-sizing:border-box;min-width:0}#gMenu button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;min-height:44px}#gMenu button:focus-visible{outline:3px solid #ffd98a;outline-offset:2px}#gMenu h1,#gMenu h2,#gMenu .d{font-family:\"Barlow Condensed\",\"Arial Narrow\",sans-serif;font-weight:700;line-height:1;margin:0}#gMenu p{margin:0}#gMenu .s{position:absolute;inset:0;display:flex;flex-direction:column;animation:mnIn .28s ease-out}\n@keyframes mnIn{from{opacity:0}}#gMenu .bg{position:absolute;inset:0;background:50% 25%/cover;z-index:-1}#gMenu .s{z-index:0}#gMenu .push{animation:mnPush 24s ease-out both}@keyframes mnPush{from{transform:scale(1.001)}to{transform:scale(1.09)}}#gMenu .bg:after{content:\"\";position:absolute;inset:0;background:linear-gradient(transparent 38%,rgba(18,22,13,.82) 66%,rgba(18,22,13,.97))}#gMenu .bg.flat:after{background:rgba(18,22,13,.8)}#gMenu .bg.none:after{background:none}#gMenu .low{margin-top:auto;padding:0 18px calc(var(--sb) + 18px);display:grid;gap:10px}#gMenu .logo{color:var(--ink);padding:calc(var(--st) + 26px) 20px 0;text-align:right}#gMenu .logo h1{font-size:clamp(58px,19vw,84px);line-height:.84;text-transform:uppercase}#gMenu .logo p{font:700 23px/1 \"Barlow Condensed\",\"Arial Narrow\",sans-serif;margin-bottom:9px}#gMenu .logo button{text-align:inherit}#gMenu .go,#gMenu .alt{width:100%;min-height:58px;border-radius:5px;padding:9px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700;font-size:18px;line-height:1.2}#gMenu .go{background:var(--go);color:#fff}#gMenu .alt{background:rgba(32,38,26,.72);border:1px solid var(--line)}#gMenu .go small,#gMenu .alt small{font-weight:500;font-size:14px;text-align:right;color:inherit;opacity:.88}#gMenu .go.c,#gMenu .alt.c{justify-content:center;text-align:center}#gMenu .go:active,#gMenu .alt:active{filter:brightness(1.15)}#gMenu .tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#gMenu .tri button{text-align:center;font-weight:600;font-size:15px;color:var(--dim)}#gMenu .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:10px}#gMenu .hd{display:flex;align-items:center;padding:calc(var(--st) + 4px) 8px 4px;gap:4px}#gMenu .hd button{width:48px;min-height:48px;display:grid;place-items:center}#gMenu .hd svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}#gMenu .hd h2{font-size:25px}#gMenu .car{position:absolute;inset:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}#gMenu .car::-webkit-scrollbar{display:none}#gMenu .car>section{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;position:relative;display:flex;flex-direction:column;overflow:hidden;z-index:0}#gMenu .car .bg:after{background:linear-gradient(rgba(18,22,13,.62),transparent 22%,transparent 34%,rgba(18,22,13,.86) 62%,rgba(18,22,13,.97))}#gMenu .over{position:absolute;inset:0 0 auto;z-index:2}#gMenu .place{text-shadow:0 1px 8px rgba(18,22,13,.6)}#gMenu .place h1{font-size:44px}#gMenu .place p{color:var(--dim);margin-top:4px}#gMenu .ms{overflow-y:auto;max-height:49vh;border-top:1px solid var(--line)}#gMenu .m{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;width:100%;padding:9px 0;border-bottom:1px solid var(--line);min-height:56px}#gMenu .m b{font-size:17px;line-height:1.2}#gMenu .m small{font-size:14px;color:var(--dim)}#gMenu .m span{font-size:14px;color:var(--dim);text-align:right;grid-row:1/3;grid-column:2}#gMenu .m .w{color:#a9d59a;font-weight:600}#gMenu .m .l{color:#f0a58a;font-weight:600}#gMenu .dots{display:flex;justify-content:center;gap:0}#gMenu .dots button{width:30px;min-height:44px;display:grid;place-items:center}#gMenu .dots i{width:9px;height:9px;border-radius:50%;background:rgba(244,238,221,.38)}#gMenu .dots .on i{background:var(--paper);width:22px;border-radius:5px}#gMenu .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:5px;overflow:hidden;background:rgba(32,38,26,.72)}#gMenu .seg button{text-align:center;font-weight:600;font-size:16px}#gMenu .seg .on{background:var(--paper);color:var(--ink)}#gMenu .list{flex:1;overflow-y:auto;padding:0 18px}#gMenu .list h2{font-size:21px;margin:18px 0 4px}#gMenu .u{display:grid;grid-template-columns:86px minmax(0,1fr) 122px;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}#gMenu .u img{width:86px;height:54px;object-fit:contain;background:#cfc6a6;border-radius:4px}#gMenu .u.z img{opacity:.55}#gMenu .u b{display:block;font-size:16px;line-height:1.2}#gMenu .u small{font-size:13px;color:var(--dim);line-height:1.25;display:block;margin-top:2px}#gMenu .u div{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center}#gMenu .u div button{text-align:center;font-size:25px;line-height:1;border:1px solid var(--line);border-radius:5px}#gMenu .u div button:disabled{opacity:.28}#gMenu .u div b{font-size:19px}#gMenu .foot{padding:12px 18px calc(var(--sb) + 16px);display:grid;gap:10px;background:var(--dk);border-top:1px solid var(--line)}#gMenu .pts{display:flex;justify-content:space-between;align-items:baseline}#gMenu .pts .d{font-size:26px}#gMenu .sheet{margin-top:auto;background:rgba(23,28,18,.96);border-radius:14px 14px 0 0;padding:20px 18px calc(var(--sb) + 18px);display:grid;gap:10px;animation:mnUp .25s ease-out;max-height:92%;overflow-y:auto}@keyframes mnUp{from{transform:translateY(40%)}}#gMenu .sheet h1{font-size:34px}#gMenu .shade{position:absolute;inset:0;background:rgba(13,16,10,.5);z-index:-1}#gMenu .ob{border-block:1px solid var(--line);padding:4px 0}#gMenu .ob p{display:flex;justify-content:space-between;padding:6px 0}#gMenu .ob b{color:#9cc9ee}#gMenu .ob .r{color:#f0a58a}#gMenu .row{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;min-height:56px;border-bottom:1px solid var(--line);font-size:17px}#gMenu .sw{flex:none;width:52px;height:31px;border-radius:16px;background:#59604c;position:relative;transition:background .15s}#gMenu .sw:after{content:\"\";position:absolute;left:3px;top:3px;width:25px;height:25px;border-radius:50%;background:#fff;transition:transform .15s}#gMenu .on>.sw{background:#5d9a4c}#gMenu .on>.sw:after{transform:translateX(21px)}#gMenu .end h1{font-size:clamp(76px,25vw,112px);text-transform:uppercase}#gMenu .end .logo p{font-size:25px}#gMenu .lose .logo{color:var(--ink)}#gMenu .n3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}#gMenu .n3 b{font:700 50px/1 \"Barlow Condensed\",\"Arial Narrow\",sans-serif;display:block}#gMenu .n3 span{font-size:14px;line-height:1.25;color:var(--dim);display:block}#gMenu details{border-block:1px solid var(--line)}#gMenu summary{min-height:46px;display:flex;align-items:center;justify-content:space-between;font-weight:600;cursor:pointer;list-style:none}#gMenu summary::-webkit-details-marker{display:none}#gMenu summary:after{content:\"+\";font-size:23px;font-weight:400}#gMenu details[open] summary:after{content:\"\u2212\"}#gMenu details p{display:flex;justify-content:space-between;padding:4px 0;font-size:15px;color:var(--dim)}#gMenu details p:last-child{padding-bottom:12px}#gMenu .key{display:flex;gap:12px;align-items:center;padding:7px 0}#gMenu .key i{width:22px;height:22px;border-radius:4px;flex:none}#gMenu .tx p{padding:9px 0;border-bottom:1px solid var(--line)}#gMenu .u .nm{display:block;min-height:54px;padding:4px 0}#gMenu .u em{font-style:normal;font-size:11px;font-weight:700;background:var(--go);color:#fff;border-radius:3px;padding:1px 5px;margin-left:5px;vertical-align:2px}#gMenu .u .more{grid-column:1/4;font-size:14px;color:var(--dim);padding:0 0 8px;display:grid;gap:3px}#gMenu .u .more b{display:inline;font-size:14px;color:var(--paper)}#gMenu .warn{font-size:14px;line-height:1.3;color:#ffc9a8;min-height:18px}#gMenu .go:disabled{opacity:.4}#gMenu .note{font-size:14px;color:var(--dim)}#gMenu .car,#gMenu .ms,#gMenu .list,#gMenu .sheet{touch-action:auto;overscroll-behavior:contain}#gMenu .wide{max-width:480px;margin-inline:auto;width:100%}\n@media(prefers-reduced-motion:reduce){#gMenu *,#gMenu *:after{animation-duration:.01s!important;transition:none!important}}\n@media(max-height:640px){#gMenu .logo{padding-top:calc(var(--st) + 12px)}#gMenu .logo h1{font-size:54px}#gMenu .end h1{font-size:72px}#gMenu .low{gap:7px}#gMenu .go,#gMenu .alt{min-height:50px}}\n";
-const PLACES = [{"map": "saale", "pic": "saale", "name": "Saale valley", "line": "North of Hof", "fact": "Camp Hof was the border camp of the 2nd Armored Cavalry Regiment.", "ids": [1, 2, 3, 4, 5, 6]}, {"map": "rudolphstein", "pic": "auto", "name": "Rudolphstein", "line": "Autobahn bridge over the border river", "fact": "The bridge was built in 1936, blown up in 1945 and reopened in 1966.", "ids": [7, 17]}, {"map": "pirk", "pic": "pirk", "name": "Pirk", "line": "Hof airfield", "fact": "Hof airfield opened at Pirk in 1968 with a 720 m runway.", "ids": [8, 9]}, {"map": "oberkotzau", "pic": "ober", "name": "Oberkotzau", "line": "Railway town south of Hof", "fact": "The railways from Bamberg and Weiden meet at Oberkotzau.", "ids": [10, 11]}, {"map": "moedlareuth", "pic": "wall", "name": "Mödlareuth", "line": "The village split by the wall", "fact": "From 1966 a 700 m concrete wall cut Mödlareuth in two. American soldiers called it Little Berlin.", "ids": [12]}, {"map": "kornberg", "pic": "korn", "name": "Großer Kornberg", "line": "Listening post, small map", "fact": "From 1976 to 1994 the West German army listened to Eastern radio from this hill.", "ids": [13, 14]}, {"map": "muenchberg", "pic": "muen", "name": "Münchberg", "line": "Autobahn to Nuremberg, big map", "fact": "Münchberg lies on the autobahn from Berlin to Nuremberg, 15 km south-west of Hof.", "ids": [15, 16]}];
+const PLACES = [{"map": "saale", "pic": "saale", "name": "Saale valley", "line": "North of Hof", "fact": "Camp Hof was the border camp of the 2nd Armored Cavalry Regiment.", "ids": [1, 2, 3, 4, 5, 6]}, {"map": "rudolphstein", "pic": "auto", "name": "Rudolphstein", "line": "Autobahn bridge over the border river", "fact": "The bridge was built in 1936, blown up in 1945 and reopened in 1966.", "ids": [7, 17]}, {"map": "pirk", "pic": "pirk", "name": "Pirk", "line": "Hof airfield", "fact": "Hof airfield opened at Pirk in 1968 with a 720 m runway.", "ids": [8, 9]}, {"map": "oberkotzau", "pic": "ober", "name": "Oberkotzau", "line": "Railway town south of Hof", "fact": "The railways from Bamberg and Weiden meet at Oberkotzau.", "ids": [10, 11]}, {"map": "moedlareuth", "pic": "wall", "name": "Mödlareuth", "line": "The village split by the wall", "fact": "From 1966 a 700 m concrete wall cut Mödlareuth in two. American soldiers called it Little Berlin.", "ids": [12]}, {"map": "kornberg", "pic": "korn", "name": "Großer Kornberg", "line": "Listening post, small map", "fact": "From 1976 to 1994 the West German army listened to Eastern radio from this hill.", "ids": [13, 14]}, {"map": "muenchberg", "pic": "muen", "name": "Münchberg", "line": "Autobahn to Nuremberg, big map", "fact": "Münchberg lies on the autobahn from Berlin to Nuremberg, 15 km south-west of Hof.", "ids": [15, 16]}, {"map": "hof", "pic": "hof", "name": "Hof", "line": "The city on the Saale, street fighting", "fact": "The border between the Bavarian and Saxon railways ran through the middle of Hof's main station.", "ids": [18, 19]}];
 /* ============================================================
    MENU SCREENS (the owner approved the mock-up on 22 Dec: "Build it as shown").
    Title, missions, briefing, choose units, settings, how to play; pause, victory and defeat in the battle.

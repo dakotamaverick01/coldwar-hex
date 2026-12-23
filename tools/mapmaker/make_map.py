@@ -28,9 +28,12 @@ MAPS = {
   'muenchberg': dict(name='Münchberg, town on the autobahn', lon=11.7860, lat=50.1965, yards=True, vex=1.4, river_half=1.0, towns=['Münchberg', 'Straas', 'Poppenreuth', 'Mechlenreuth', 'Schlegel', 'Laubersreuth', 'Meierhof', 'Markersreuth', 'Weißdorf', 'Seulbitz', 'Sauerhof', 'Ahornis', 'Schödlas', 'Biengarten'], board=(190, 209), min_lot=75),
   # the city: old town, river bridges and main station. Landmarks (marks) stand on their real spots: [x, z, yaw, L, B, kind in neon/hof.js].
   # Later than 1985 or not known to us, so left out: big halls and shopping centres (over 1,500 m2), Freiheitshalle (rebuilt 2009-2012), the theatre
-  'hof': dict(name='Hof, the city', lon=11.9209, lat=50.3161, yards=True, vex=1.4, river_half=1.0, towns=['Hof'], board=(105, 122), river_names=['Saale'], road_bridges=True, min_lot=95, max_lot=1500, parts=[('Neustadt', -14, -50), ('Altstadt', -28, -6), ('Bahnhof', 13, 62), ('Vorstadt', -17, -88)], rows=True, yard=2.3, reach=(150, 165), far_lot=240,
+  'hof': dict(gaps=[(-29.47, -11.32), (-22.02, -44.47), (-12.61, -41.54), (-40.32, 18.98), (-43.05, 1.07), (-27.94, 0.81), (-5.86, 25.42), (-27.58, -11.82), (-9.02, 24.69), (-26.7, -44.69), (-43.21, 22.58), (25.45, 52.12), (-22.72, -31.19), (-47.62, 8.82), (-19.2, -31.52), (1.92, 58.57), (-36.59, 33.1), (-58.68, 11.78), (19.1, 55.22), (-40.47, -2.95), (24.13, 49.57), (-20.44, -43.33), (-50.47, 19.47), (-27.3, -48.93), (-35.78, 38.39), (-33.95, 3.87), (-27.45, 4.51), (-27.07, 27.96)],
+      name='Hof, the city', lon=11.9209, lat=50.3161, yards=True, vex=1.4, river_half=1.0, towns=['Hof'], board=(105, 122), river_names=['Saale'], road_bridges=True, min_lot=95, max_lot=1500, parts=[('Neustadt', -14, -50), ('Altstadt', -28, -6), ('Bahnhof', 13, 62), ('Vorstadt', -17, -88)], rows=True, yard=2.3, reach=(150, 165), far_lot=240,
     marks=[(-5.7, -51.4, -0.31, 57, 35, 'michaelis'), (-18.2, -50.7, -3.02, 46, 23, 'rathaus'), (-31.6, -2.5, 1.66, 42, 24, 'marien'), (-16.8, 12.7, -2.97, 35, 20, 'lorenz'), (-10.0, -74.0, 1.62, 24, 21, 'hospital'),
-      (14.1, 70.8, 2.65, 139, 47, 'hbf'), (-53.3, -62.4, 2.51, 37, 21, 'brewery')]),
+      (14.1, 70.8, 2.65, 139, 47, 'hbf'), (-53.3, -62.4, 2.51, 37, 21, 'brewery'),
+      # the railway works is there today; the shapes of 1985 (a curved engine shed) are not known to us in detail
+      (47.4, 89.0, -0.49, 60, 30, 'engine_shed'), (53.6, 92.2, -0.49, 24, 24, 'turntable'), (16.0, 74.3, 2.65, 100, 8, 'platform_roof'), (17.2, 76.7, 2.65, 100, 8, 'platform_roof')]),
 }
 mid, raw = sys.argv[1], sys.argv[2].rstrip('/') + '/'; M = MAPS[mid]
 MPU, HX, HZ = 12.5, 215, 235
@@ -218,6 +221,8 @@ if M.get('rows'):       # city blocks: town houses that stand wall to wall becom
         if best and best[2] - best[1] > 19:
             mem, a, b, dp, yaw, ux, uz = best; used.update(mem); m = (a + b) / 2 / MPU; rows.append([rnd(P[i][0] + ux * m), rnd(P[i][1] + uz * m), rnd(yaw % (2 * math.pi), 3), rnd(b - a, 1), rnd(min(max(dp, 10), 14), 1), 'house', None, None, 'cityrow'])
     print('rows', len(rows), 'made of', len(used)); lots = [l for i, l in enumerate(lots) if i not in used] + rows
+if M.get('gaps'):      # houses that leave a platoon no way through between two hexes (found by driving every pair of hexes on the finished map)
+    n0 = len(lots); lots = [l for l in lots if len(l) > 8 and l[8] != 'cityrow' or not any(abs(l[0] - x) < 0.3 and abs(l[1] - z) < 0.3 for x, z in M['gaps'])]; print('cleared', n0 - len(lots), 'of', len(M['gaps']))
 towns = []
 for r in load('division'):
     nm = r['names'] and r['names']['primary']

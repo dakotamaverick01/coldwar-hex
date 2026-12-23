@@ -317,3 +317,11 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - In the game: SND.radio(kind, unit) makes a call: ack (selected), move, fire, hurt (hit, nothing lost), lost, dead (last words), kill, and so on. A platoon keeps one voice for the battle, picked by its type and id. One voice at a time; losses cut off small talk (PRIO, GAP and ODDS in tools/sound.js). When your HQ is gone, battalion speaks instead.
 - Lines must fit what is on screen: `foot` = infantry was hit, `air` = aircraft, `fireTank` / `killTank` / `contactTank` = only against tanks, `missile` = only when a missile flies. No counts or directions the game does not know.
 - Google limits on the first paid tier: 100 requests a day and 10 a minute per model, so make_voices.py puts up to 8 lines in one request and cuts them apart by listening for the words. The first 110 lines were made with gemini-3.8-flash-tts one at a time, the rest with gemini-3.8-flash-lite-tts. Raw recordings, voice ids and skip.json (garbled lines left out of the game): project files voices/ (use a copy as VOICE_WORK).
+
+## The city of Hof (23 Dec)
+- Map `hof` (board 105 x 122, 2,840 lots) with missions 18 "The city of Hof" (hold) and 19 "House by house" (capture). Not in the campaign. Autumn, no snow.
+- New options in tools/mapmaker/make_map.py: `marks` (landmarks on their real spots), `rows` (houses that stand wall to wall become one closed row, kind `cityrow`), `yard`, `max_lot`, `far_lot`, `reach`, `parts` (names of the quarters), `gaps` (28 houses removed because platoons had no way through).
+- A lot can have a 9th field: the kind of building to draw (`cityrow`, or a landmark from neon/hof.js such as `michaelis`, `rathaus`, `marien`, `hbf`). `CITY` is on when a map has such lots: other mix of houses, paved ground (4th channel of aKind), fewer trees.
+- tools/dump_terrain.cjs must be run again after every change of the map, before tools/sim.mjs.
+- Left out: both railway viaducts and the Neuhof mill (outside the board), the gasworks tower (spot not known), the Freiheitshalle (rebuilt 2009 to 2012, its 1985 look is not known). The engine shed's 1985 shape is a guess. Houses are today's footprints.
+- Known weak: a platoon ordered straight across the main station drives through the building. Balance is only roughly set; the owner wants the balance pass after the visuals pass.

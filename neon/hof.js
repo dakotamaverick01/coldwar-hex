@@ -68,6 +68,8 @@ const F = {
   STABLE: 1024,
 };
 
+// damaged walls keep their own color; the damage paint darkens them, and burnt-out ones go halfway to soot
+const burnt = (K, c, d) => (d === 2 ? new K.THREE.Color().copy(c).lerp(K.lin(0x58534c), 0.45) : c);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 function colors(K, o) {
@@ -252,7 +254,7 @@ function michaelisShell(K, o, dmg = 0) {
   const roofRise = 10.5;
   const wMat = dmg ? M.SOOT_WALL : M.STONE_CIVIC;
   const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
-  const wCol = dmg ? C.soot : C.sandstone;
+  const wCol = burnt(K, C.sandstone, dmg);
 
   // Nave + choir apse
   if (dmg === 2) {
@@ -347,7 +349,7 @@ function rathausShell(K, o, dmg = 0) {
   const oz = -B * 0.08;
   const wMat = dmg ? M.DMG_PLASTER : M.PLASTER;
   const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
-  const wCol = dmg ? C.soot : C.ochreWall;
+  const wCol = burnt(K, C.ochreWall, dmg);
 
   if (dmg === 2) {
     burntShellBox(K, mainL, mainB, mainH, wMat, wCol, C.tim, F.WIN | F.TRIM | F.TALL, F.WIN | F.TRIM, 0.6, 0, oz, r);
@@ -434,7 +436,7 @@ function marienShell(K, o, dmg = 0) {
   const roofRise = 9.0;
   const wMat = dmg ? M.SOOT_WALL : M.STONE_CIVIC;
   const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
-  const wCol = dmg ? C.soot : C.sandstone;
+  const wCol = burnt(K, C.sandstone, dmg);
 
   if (dmg === 2) {
     burntShellBox(K, naveL, naveB, naveH, wMat, wCol, C.tim, F.WIN | F.TALL, F.WIN, 0, naveOx, 0, r);
@@ -517,7 +519,7 @@ function lorenzShell(K, o, dmg = 0) {
   const roofRise = 7.2;
   const wMat = dmg ? M.SOOT_WALL : M.STONE_CIVIC;
   const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
-  const wCol = dmg ? C.soot : C.palePlaster;
+  const wCol = burnt(K, C.palePlaster, dmg);
 
   if (dmg === 2) {
     burntShellBox(K, naveL, naveB, naveH, wMat, wCol, C.tim, F.WIN | F.TALL, F.WIN, 0, naveOx, 0, r);
@@ -581,7 +583,7 @@ function hospitalShell(K, o, dmg = 0) {
   const roofRise = 6.0;
   const wMat = dmg ? M.SOOT_WALL : M.STONE_CIVIC;
   const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
-  const wCol = dmg ? C.soot : C.palePlaster;
+  const wCol = burnt(K, C.palePlaster, dmg);
 
   if (dmg === 2) {
     burntShellBox(K, L, hallB, hallH, wMat, wCol, C.tim, F.WIN | F.TALL, F.WIN | F.DOOR, 0, 0, 0, r);
@@ -639,8 +641,8 @@ function hbfShell(K, o, dmg = 0) {
   const { L, B, r } = o;
   const wMat = dmg ? M.DMG_PLASTER : M.PLASTER;
   const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
-  const wCol = dmg ? C.soot : C.sandstone;
-  const wingCol = dmg ? C.soot : C.ochreWall;
+  const wCol = burnt(K, C.sandstone, dmg);
+  const wingCol = burnt(K, C.ochreWall, dmg);
 
   const midL = L * 0.25;
   const midB = B * 0.62;
@@ -753,7 +755,7 @@ function platformRoofShell(K, o, dmg = 0) {
   const ridgeH = 5.45;
   const hw = B / 2;
   const rMat = dmg ? M.DMG_ROOF : M.SHEET;
-  const rCol = dmg ? C.soot : C.slate;
+  const rCol = burnt(K, C.slate, dmg);
 
   // Canopy roof slopes (butterfly/shallow pitched iron roof, split into 3 segments so damage can drop middle)
   const segs = 3;
@@ -818,7 +820,7 @@ function engineShedShell(K, o, dmg = 0) {
   const brickCol = K.lin(0x754538);
   const wMat = dmg ? M.SOOT_WALL : M.BRICK;
   const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
-  const wCol = dmg ? C.soot : brickCol;
+  const wCol = burnt(K, brickCol, dmg);
 
   if (dmg === 2) {
     burntShellBox(K, L, B, H, wMat, wCol, C.tim, F.WIN | F.TALL | F.GATE, F.WIN | F.GATE, 0.5, 0, 0, r);
@@ -873,23 +875,23 @@ function turntableShell(K, o, dmg = 0) {
   const n = 16;
   const step = Math.PI * 2 / n;
 
-  // Low circular concrete pit rim wall (height 0.42 m <= 1 m) + dark recessed pit floor at y = 0.06
+  // Low circular concrete pit rim wall (height 0.42 m <= 1 m) + dark recessed pit floor at y = 0.2
   polyPrism(K, 0, 0, -0.5, rimH, R, R, n, dmg ? M.SOOT_WALL : M.STONE_CIVIC, C.sandDark, C.tim, 0, 0, false);
   // Dark pit floor disc (14 tris fan)
   const floorCol = K.lin(0x282725);
   for (let i = 1; i < n - 1; i++) {
     const a0 = 0, a1 = i * step, a2 = (i + 1) * step;
     K.tri(
-      [Math.cos(a0) * R, 0.06, Math.sin(a0) * R],
-      [Math.cos(a2) * R, 0.06, Math.sin(a2) * R],
-      [Math.cos(a1) * R, 0.06, Math.sin(a1) * R],
+      [Math.cos(a0) * R, 0.2, Math.sin(a0) * R],
+      [Math.cos(a2) * R, 0.2, Math.sin(a2) * R],
+      [Math.cos(a1) * R, 0.2, Math.sin(a1) * R],
       [0, 0], [R, 0], [0, R], floorCol, [M.CHARRED, R * 2, 0, 0], C.tim
     );
   }
 
   // Steel plate-girder turntable bridge spanning across x (height <= 0.96 m)
   const brL = R * 1.94;
-  const brCol = dmg ? C.soot : C.iron;
+  const brCol = burnt(K, C.iron, dmg);
   const brMat = dmg ? M.SOOT_WALL : M.TRIM;
   if (dmg === 2) {
     // Broken / collapsed bridge halves in pit
@@ -938,7 +940,7 @@ function spinnereiShell(K, o, dmg = 0) {
   const brickCol = K.lin(0x7c4636);
   const brickDark = K.lin(0x5e3429);
   const wMat = dmg ? M.SOOT_WALL : M.BRICK;
-  const wCol = dmg ? C.soot : brickCol;
+  const wCol = burnt(K, brickCol, dmg);
 
   // Main 4-storey brick mill hall (M.BRICK with F.WIN gives ~2.6 m spacing -> ~43-44 bays on 113 m)
   if (dmg === 2) {
@@ -948,7 +950,7 @@ function spinnereiShell(K, o, dmg = 0) {
     // Flat gravel/tar roof with low parapet
     const rw = L - 1.2, rb = B - 1.2;
     K.quad([-rw / 2, H, rb / 2], [rw / 2, H, rb / 2], [rw / 2, H, -rb / 2], [-rw / 2, H, -rb / 2],
-      [0, 0], [rw, 0], [rw, rb], [0, rb], dmg === 1 ? C.soot : C.slateDark, [dmg === 1 ? M.DMG_ROOF : M.SHEET, rw, 0, 0], C.tim);
+      [0, 0], [rw, 0], [rw, rb], [0, rb], C.slateDark, [dmg === 1 ? M.DMG_ROOF : M.SHEET, rw, 0, 0], C.tim);
   }
 
   // Four projecting corner stair/water towers (within L x B)
@@ -958,7 +960,7 @@ function spinnereiShell(K, o, dmg = 0) {
     for (const sz of [-1, 1]) {
       const tx = sx * (L / 2 - tw / 2);
       const tz = sz * (B / 2 - td / 2);
-      K.walls(tw, td, -2, twH, wMat, F.WIN, F.WIN, dmg ? C.soot : brickDark, C.tim, 0.5, tx, tz);
+      K.walls(tw, td, -2, twH, wMat, F.WIN, F.WIN, burnt(K, brickDark, dmg), C.tim, 0.5, tx, tz);
       if (dmg < 2) {
         K.quad([tx - tw / 2, twH, tz + td / 2], [tx + tw / 2, twH, tz + td / 2],
           [tx + tw / 2, twH, tz - td / 2], [tx - tw / 2, twH, tz - td / 2],
@@ -1009,7 +1011,7 @@ function gasTowerShell(K, o, dmg = 0) {
   const clinker = K.lin(0x69392e);
   const clinkerDark = K.lin(0x522d25);
   const wMat = dmg ? M.SOOT_WALL : M.BRICK;
-  const wCol = dmg ? C.soot : clinker;
+  const wCol = burnt(K, clinker, dmg);
 
   const h1 = 6.0, h2 = 17.5, h3 = 23.5;
   if (dmg === 2) {
@@ -1021,7 +1023,7 @@ function gasTowerShell(K, o, dmg = 0) {
     // 3-storey expressionist shaft
     K.walls(midW, midW, h1, h2, wMat, F.WIN, F.WIN, wCol, C.tim, h1, 0, 0);
     // Corbelled upper tank storey (6th storey) + low hipped roof
-    K.walls(topW, topW, h2, h3, wMat, F.WIN, F.WIN, dmg ? C.soot : clinkerDark, C.tim, h2, 0, 0);
+    K.walls(topW, topW, h2, h3, wMat, F.WIN, F.WIN, burnt(K, clinkerDark, dmg), C.tim, h2, 0, 0);
     hipRoof(K, topW, topW, h3, 2.2, 0.25, dmg === 1 ? M.DMG_ROOF : M.SLATE, C.slateDark, C.tim, 0, 0, 0.42);
   }
   if (dmg === 1) {
@@ -1059,7 +1061,7 @@ function boilerHouseShell(K, o, dmg = 0) {
   const brickCol = K.lin(0x764335);
   const wMat = dmg ? M.SOOT_WALL : M.BRICK;
   const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
-  const wCol = dmg ? C.soot : brickCol;
+  const wCol = burnt(K, brickCol, dmg);
 
   // Brick boiler house
   if (dmg === 2) {
@@ -1121,15 +1123,15 @@ function breweryShell(K, o, dmg = 0) {
 
   // Main 3-storey plastered brewhouse (Sudhaus)
   if (dmg === 2) {
-    burntShellBox(K, mainL, mainB, mainH, wMatP, dmg ? C.soot : C.ochreWall, C.tim, F.WIN | F.TRIM | F.TALL, F.WIN | F.GATE, 0.6, mainOx, 0, r);
+    burntShellBox(K, mainL, mainB, mainH, wMatP, burnt(K, C.ochreWall, dmg), C.tim, F.WIN | F.TRIM | F.TALL, F.WIN | F.GATE, 0.6, mainOx, 0, r);
   } else {
-    K.walls(mainL, mainB, -2, mainH, wMatP, F.WIN | F.TRIM | F.TALL, F.WIN | F.GATE, dmg ? C.soot : C.ochreWall, C.tim, 0.6, mainOx, 0);
-    gableRoof(K, mainL, mainB, mainH, 5.2, 0.42, rMat, C.slate, wMatP, dmg ? C.soot : C.ochreWall, C.tim, 0, mainOx, 0);
+    K.walls(mainL, mainB, -2, mainH, wMatP, F.WIN | F.TRIM | F.TALL, F.WIN | F.GATE, burnt(K, C.ochreWall, dmg), C.tim, 0.6, mainOx, 0);
+    gableRoof(K, mainL, mainB, mainH, 5.2, 0.42, rMat, C.slate, wMatP, burnt(K, C.ochreWall, dmg), C.tim, 0, mainOx, 0);
   }
 
   // Tall bare-brick malt kiln tower (Malzdarre) at +x end with pyramidal hood & cowl
   const kTop = dmg === 2 ? kilnH * 0.9 : kilnH;
-  K.walls(kilnL, kilnB, -2, kTop, wMatB, F.WIN, F.WIN, dmg ? C.soot : brickCol, C.tim, 0.6, kilnOx, 0);
+  K.walls(kilnL, kilnB, -2, kTop, wMatB, F.WIN, F.WIN, burnt(K, brickCol, dmg), C.tim, 0.6, kilnOx, 0);
   if (dmg < 2) {
     // Pyramidal kiln roof + louvered shaft + sheet-metal kiln cowl (Darrehaube)
     hipRoof(K, kilnL, kilnB, kilnH, 4.6, 0.3, rMat, C.slateDark, C.tim, kilnOx, 0, 0.46);
@@ -1210,10 +1212,10 @@ function cityrowShell(K, o, dmg = 0) {
   const houses = cityrowPlan(o);
   for (const h of houses) {
     const isHit = dmg === 1 && (h.i === Math.floor(houses.length / 2) || r(150 + h.i) < 0.35);
-    const wCol = dmg === 2 || isHit ? C.soot : K.lin(h.wallHex);
+    const wCol = burnt(K, K.lin(h.wallHex), dmg === 2 ? 2 : isHit ? 1 : 0);
     const wMat = dmg === 2 || isHit ? M.DMG_PLASTER : M.PLASTER;
     const rMat = isHit ? M.DMG_ROOF : (h.useTile ? M.TILE : M.SLATE);
-    const rCol = isHit ? C.soot : K.lin(h.roofHex);
+    const rCol = K.lin(h.roofHex);
     const flags = F.WIN | F.SHOP | F.TRIM | C.eastFlag;
     if (dmg === 2) {
       burntShellBox(K, h.w, h.b, h.h, M.DMG_PLASTER, wCol, C.tim, flags, F.WIN, 0.4, h.ox, 0, r);
@@ -1255,7 +1257,7 @@ function cornerhouseShell(K, o, dmg = 0) {
   const H = 12.6;
   const rise = 4.2;
   const wallHex = ROW_WALLS[Math.floor(r(1) * ROW_WALLS.length) % ROW_WALLS.length];
-  const wCol = dmg ? C.soot : K.lin(wallHex);
+  const wCol = burnt(K, K.lin(wallHex), dmg);
   const wMat = dmg ? M.DMG_PLASTER : M.PLASTER;
   const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
   const turreted = r(2) < 0.6;
@@ -1313,7 +1315,7 @@ function flats60sShell(K, o, dmg = 0) {
   const slabB = B - 2.2; // leave room for +z balconies and -z entrance canopies within L x B
   const oz = -0.25;
   const wallHex = [0xc5c2b8, 0xbab9b0, 0xc9c1b2, 0xb5b7b0][Math.floor(r(1) * 4)];
-  const wCol = dmg ? C.soot : K.lin(wallHex);
+  const wCol = burnt(K, K.lin(wallHex), dmg);
   const wMat = dmg ? M.DMG_PLASTER : M.PLASTER;
 
   if (dmg === 2) {
@@ -1322,7 +1324,7 @@ function flats60sShell(K, o, dmg = 0) {
     // Main 5-storey box (8 tris walls + 2 tris flat roof = 10 tris)
     K.walls(L, slabB, -2, H, wMat, F.WIN | F.STAIR | F.DOOR, F.WIN, wCol, C.tim, 0.5, 0, oz);
     K.quad([-L / 2, H, oz + slabB / 2], [L / 2, H, oz + slabB / 2], [L / 2, H, oz - slabB / 2], [-L / 2, H, oz - slabB / 2],
-      [0, 0], [L, 0], [L, slabB], [0, slabB], dmg === 1 ? C.soot : C.slateDark, [dmg === 1 ? M.DMG_ROOF : M.SHEET, L, 0, 0], C.tim);
+      [0, 0], [L, 0], [L, slabB], [0, slabB], C.slateDark, [dmg === 1 ? M.DMG_ROOF : M.SHEET, L, 0, 0], C.tim);
     // Two rooftop lift/stair bulkheads (2 * 10 = 20 tris -> total 30 <= 40!)
     K.box(-L * 0.24, H, oz, 4.2, 2.2, 3.6, wMat, wCol, C.tim);
     K.box(L * 0.24, H, oz, 4.2, 2.2, 3.6, wMat, wCol, C.tim);
@@ -1363,8 +1365,8 @@ function store70sShell(K, o, dmg = 0) {
   const { L, B, r } = o;
   const gfH = 4.2;
   const topH = 13.8;
-  const concCol = dmg ? C.soot : K.lin(0xb2afa6);
-  const darkCol = dmg ? C.soot : K.lin(0x7c7a74);
+  const concCol = burnt(K, K.lin(0xb2afa6), dmg);
+  const darkCol = burnt(K, K.lin(0x7c7a74), dmg);
 
   if (dmg === 2) {
     burntShellBox(K, L - 1.6, B - 1.6, topH, M.DMG_PLASTER, concCol, C.tim, F.SHOP, F.SHOP, 0.2, 0, 0, r);
@@ -1374,7 +1376,7 @@ function store70sShell(K, o, dmg = 0) {
     // Overhanging windowless concrete upper block (8 tris walls + 2 tris flat roof = 10 tris)
     K.walls(L, B, gfH, topH, dmg ? M.SOOT_WALL : M.STONE_CIVIC, 0, 0, concCol, C.tim, gfH, 0, 0);
     K.quad([-L / 2, topH, B / 2], [L / 2, topH, B / 2], [L / 2, topH, -B / 2], [-L / 2, topH, -B / 2],
-      [0, 0], [L, 0], [L, B], [0, B], dmg === 1 ? C.soot : C.slateDark, [dmg === 1 ? M.DMG_ROOF : M.SHEET, L, 0, 0], C.tim);
+      [0, 0], [L, 0], [L, B], [0, B], C.slateDark, [dmg === 1 ? M.DMG_ROOF : M.SHEET, L, 0, 0], C.tim);
     // Rooftop HVAC / escalator mechanical penthouse (10 tris)
     K.box(-L * 0.12, topH, -B * 0.1, 14.0, 3.2, 10.0, M.SHEET, C.slate, C.tim);
   }
@@ -1413,7 +1415,7 @@ function archBridgeShell(K, o, nArches, style, stoneColHex, dmg = 0) {
   const C = colors(K, o);
   const { L, B } = o;
   const H = clamp(o.H || (nArches === 3 ? 6.0 : 14.0), 4, 20);
-  const stoneCol = dmg ? C.soot : K.lin(stoneColHex);
+  const stoneCol = burnt(K, K.lin(stoneColHex), dmg);
   const deckCol = K.lin(nArches === 3 ? 0x585651 : 0x45423d);
   const wMat = dmg ? M.SOOT_WALL : M.STONE_CIVIC;
   const pierW = clamp(L / (nArches * 5.2), 1.4, 3.2);
