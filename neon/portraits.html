@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Story Portraits — Autumn Forge</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: #141713;
+    color: #e6e4d8;
+    font: 500 13px/1.4 -apple-system, "Segoe UI", sans-serif;
+  }
+  .wrap {
+    max-width: 430px;
+    margin: 0 auto;
+    padding: 12px 10px 28px;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 15px;
+    letter-spacing: 0.03em;
+    color: #d8c89c;
+  }
+  button {
+    min-height: 32px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    border: 1px solid #ffffff26;
+    background: #232920;
+    color: #e6e4d8;
+    font: inherit;
+    cursor: pointer;
+  }
+  button.on { background: #c8a862; color: #161913; }
+  .group-title {
+    margin: 12px 0 6px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #a9a794;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .grid.three {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  figure {
+    margin: 0;
+    background: #1c201a;
+    border: 1px solid #ffffff14;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .frame {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 5;
+    background: #10130f;
+  }
+  .frame img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .guide-eye, .guide-box {
+    display: none;
+    position: absolute;
+    left: 0;
+    right: 0;
+    pointer-events: none;
+  }
+  body.guides .guide-eye {
+    display: block;
+    top: 33.33%;
+    border-top: 1px dashed #e6c56a99;
+  }
+  body.guides .guide-box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    bottom: 0;
+    height: 20%;
+    background: #0d100cc8;
+    border-top: 1px solid #d4b06888;
+    color: #d8d4c2;
+    font-size: 10px;
+  }
+  figcaption {
+    padding: 5px 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    color: #cfccb8;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 4px;
+  }
+  .meta { color: #8c917e; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Story Portraits (10 &middot; 640&times;800)</h1>
+    <button id="toggle">Text box guide</button>
+  </header>
+  <div id="content"></div>
+</div>
+<script type="module">
+const GROUPS = [
+  { title: 'Whitlow — US Cavalry Captain, 32', cls: 'three', items: ['whitlow_calm', 'whitlow_tired', 'whitlow_hard'] },
+  { title: 'Sorokin — Soviet Major General, 56', cls: 'three', items: ['sorokin_sure', 'sorokin_doubt', 'sorokin_refuses'] },
+  { title: 'Wendt — East German Colonel, 51', cls: '', items: ['wendt_firm', 'wendt_grief'] },
+  { title: 'Katrin — Nurse, 24', cls: '', items: ['katrin_work', 'katrin_afraid'] },
+];
+const content = document.getElementById('content');
+for (const g of GROUPS) {
+  const h = document.createElement('div');
+  h.className = 'group-title';
+  h.textContent = g.title;
+  content.append(h);
+  const grid = document.createElement('div');
+  grid.className = 'grid ' + g.cls;
+  for (const name of g.items) {
+    const fig = document.createElement('figure');
+    fig.innerHTML = `<div class="frame"><img src="./portraits/${name}.webp" alt="${name}" width="640" height="800"><div class="guide-eye"></div><div class="guide-box">text box area</div></div><figcaption><span>${name}</span><span class="meta" data-k="${name}">…</span></figcaption>`;
+    const img = fig.querySelector('img');
+    const meta = fig.querySelector('.meta');
+    img.onload = () => { meta.textContent = `${img.naturalWidth}×${img.naturalHeight}`; };
+    grid.append(fig);
+  }
+  content.append(grid);
+}
+const btn = document.getElementById('toggle');
+btn.onclick = () => {
+  const on = document.body.classList.toggle('guides');
+  btn.classList.toggle('on', on);
+};
+</script>
+</body>
+</html>
