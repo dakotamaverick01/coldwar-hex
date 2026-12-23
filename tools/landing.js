@@ -8,7 +8,7 @@
    Steel obstacles hold a ship in front of the beach for one turn. When a ship sinks, everyone aboard is lost with it.
    ferry = { obj, dock, land, load, cost, first, every }: first = the Soviet turn the first one unloads, every = turns between ferries (2); a car ferry (type FERRY) that needs the harbor. While the Soviets hold obj and the quay stands, one comes
      into sight, unloads at the quay a turn later and sails; the next one follows. If they lose the harbor it turns back. The player may blow up the
-     quay while a platoon of theirs stands in the harbor: no ferry any more, but obj is worth cost points less.
+     quay (cut: true = it is gone from the start) while a platoon of theirs stands in the harbor: no ferry any more, but obj is worth cost points less.
    ashore = [row, col]: the Soviets already hold a beachhead there; platoons with wave 1 start around it, on land.
    wrecks = [columns]: burnt-out landing ships from the day before, scenery only.
    Whoever has just come ashore (from a ship, or swimming) is wet: until its own next turn it cannot shoot and no ground covers it.
@@ -27,6 +27,7 @@ function makeLanding(X) {
     const B = M.landing.beaches.map((b) => ({ ...b })), pick = B.filter((b) => !b.minor), main = pick[Math.floor(rnd() * pick.length)], side = pick.filter((b) => b !== main).sort((p, q) => dist({ r: q.at[0], c: q.at[1] }, { r: main.at[0], c: main.at[1] }) - dist({ r: p.at[0], c: p.at[1] }, { r: main.at[0], c: main.at[1] }))[0];
     G.landing = { beaches: B, main: main.name, side: side.name };
     if (M.landing.ferry) G.landing.ferry = { ...M.landing.ferry, cut: false, next: (M.landing.ferry.first || 1) - 1 };
+    if (M.landing.ferry && M.landing.ferry.cut) { G.landing.ferry.cut = true; harbor().pts -= G.landing.ferry.cost; }      // the campaign: the quay was blown up in the battle before
     const n = new Map();
     for (const w of M.landing.waves) {
       if (w.skip === diff || (w.only && w.only !== diff)) continue;
