@@ -253,4 +253,13 @@ const MISSION_EVENTS = {
       { id: 'mortar', when: { turn: 6 }, from: 'Artillery', say: 'Our howitzers have the range. They fire where they stand thickest.', do: [{ barrage: 'front', by: 'US' }] },
       { id: 'cent', when: { turn: 8 }, from: 'Brigade', say: 'Two Centurion platoons are coming up from the south.', do: [{ units: ['CENT', 'CENT'], at: 'S' }] },
     ] },
+  22: { tasks: [{ id: 'rail', name: 'Station', hexes: [[2, 5], [3, 4], [2, 4]], by: 5, pts: 50, win: 'Another missile boat is yours.' }],
+    events: [
+      { id: 'prep', when: { turn: 2 }, from: 'Artillery', say: 'We are firing on the town before you go in.', do: [{ barrage: 'Town', by: 'US' }] },
+      { id: 'boat', when: { done: 'rail' }, from: 'Navy', say: 'You have the station. Missile boat Sehested is ready to fire for you.', do: [{ strike: 'BOAT' }] },
+      { id: 'guns', when: { taken: 'Town' }, from: 'Scouts', say: 'Their ships have the range of the town. Shells are coming.', do: [{ barrage: 'Town', by: 'SU' }] },
+      { id: 'cent', when: { turn: 6 }, from: 'Brigade', say: 'A Centurion platoon and a rifle platoon are coming up from the south.', do: [{ units: ['CENT', 'INF'], at: 'S' }] },
+      { id: 'para', when: { turn: 6 }, hard: true, from: 'Trains', say: 'Helicopters behind us. Paratroopers are landing south of the station.', do: [{ units: ['VDV', 'VDV'], side: 'SU', at: [7, 6], drop: true }] },
+      { id: 'rain', when: { turn: 9 }, from: 'Brigade', say: 'Rain is coming in from the sea. You will not see as far.', do: [{ weather: 'rain' }] },
+    ] },
 };

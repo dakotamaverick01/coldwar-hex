@@ -913,9 +913,10 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
       const t = pick(own, (t) => near(t, bottom - (cls === 'arty' || cls === 'heli' ? 1 : cls === 'hq' || cls === 'aa' ? 3 : 6), B.c - 2) + (R.covered(t) ? 0.5 : 0) + j() * 6);
       R.addUnit(type, 'US', t.r, t.c, { call });
     }
-    let gi = 0;
+    let gi = 0; if (M.landing) R.LAND.setup(M, diff);
     // the detachment: infantry in the village and on the bridge, tanks and missiles watching the southern approach
     for (const [type, wave] of su) {
+      if (wave > 1 && M.landing) { seaStart(type, wave); continue; }
       if (wave > 1) { const e = edgeNext(); R.addUnit(type, 'SU', e.r, e.c, { offboard: true, arrive: wave, call: R.TYPES[type].short }); continue; }
       const cls = R.TYPES[type].cls, own = M.map ? (t) => t.r >= B.r - 5 && t.r <= B.r + 3 && Math.abs(t.c - B.c) <= 7 && !t.fence : (t) => t.r >= 0 && t.r <= 7 && Math.abs(t.c - B.c) <= 7;
       const go = M.map && cls === 'inf' && G.objectives[gi++ % G.objectives.length];      // on the new maps every objective gets its own infantry
@@ -1061,6 +1062,16 @@ MISSIONS.push({ id: 21, map: 'faxe', type: 'hold', turns: 12, nation: 'DK', titl
     beaches: [{ name: 'West beach', at: [-6, -5], land: [-5, -5] }, { name: 'Town beach', at: [-5, -1], land: [-4, -1] }],
     waves: [{ turn: 2, beach: 'West beach', ship: 'LST', load: ['T55N', 'T55N'] }, { turn: 4, beach: 'Town beach', ship: 'LST', load: ['T72', 'BMP'] }, { turn: 6, beach: 'Town beach', ship: 'HOV', load: ['BTR', 'BTR'] }, { turn: 7, beach: 'West beach', ship: 'LST', load: ['BMP', 'BMP'], skip: 'easy' }, { turn: 8, beach: 'Town beach', ship: 'LST', load: ['T72', 'T72'], only: 'hard' }],
   }, us: [], su: [] });
+MISSIONS.push({ id: 22, map: 'faxe', type: 'capture', turns: 14, nation: 'DK', title: 'The counterattack at Faxe', short: 'Capture', where: 'Faxe Ladeplads',
+  brief: 'The Soviets hold the harbor and the town, and a ferry brings tanks every four turns. Your brigade attacks from the south. Take the harbor, the town and the beach houses within 14 turns.',
+  history: 'In 1985 the two Zealand brigades were kept ready to push a landing back into the sea.',
+  roles: { US: 'attack', SU: 'defend' }, owner: 'SU', focus: [0, 1], start: 9,
+  objectives: [{ name: 'Harbor', hexes: [[-2, 6], [-1, 5], [-3, 5]], pts: 150 }, { name: 'Town', hexes: [[0, 1], [0, 2], [-1, 1]], pts: 75 }, { name: 'Beach houses', hexes: [[-2, -4], [-2, -5], [-1, -4]], pts: 100 }],
+  landing: {
+    ferry: { obj: 'Harbor', dock: [-3, 7], land: [-3, 6], load: ['T72', 'T72', 'T72'], cost: 75, first: 3, every: 4 },
+    beaches: [{ name: 'West beach', at: [-6, -5], land: [-5, -5] }, { name: 'Town beach', at: [-5, -1], land: [-4, -1] }], wrecks: [-8, 2],
+    waves: [{ turn: 5, beach: 'main', ship: 'LST', load: ['T55N', 'BTR'] }, { turn: 7, beach: 'side', ship: 'HOV', load: ['BTR', 'BTR'], skip: 'easy' }, { turn: 9, beach: 'main', ship: 'LST', load: ['T72', 'T72'], only: 'hard' }],
+  }, us: [], su: [] });
 /* Rosters for the pick-your-force stage: us = the suggested force, intel = the scouts' report, suStrikes = Soviet planes.
    Kept in one place for all six missions so the balance run only touches this table. */
 const L = (o) => Object.entries(o).flatMap(([k, n]) => { const [t, w] = k.split('@'); return Array.from({ length: n }, () => (w === undefined ? [t] : [t, +w])); });
@@ -1121,6 +1132,9 @@ const ROSTERS = {
   21: { intel: 'Naval infantry with T-55s in the houses to the west. T-72s are on the ships behind them. A ferry full of tanks is waiting for the harbor.',
     us: L({ M577: 1, CENT: 4, M41: 1, TOW: 2, INF: 7, M106: 2, M35: 1, BOAT: 1 }), suStrikes: [],
     su: L({ 'T55N@1': 2, 'BTR@1': 5, 'BRDM@1': 1, 'BMPK@1': 1, 'S2S1@1': 1, 'MI24@3': 1, 'ZSU@1': 1, 'MI24@6': 1 }), easyDrop: 2, hardAdd: L({ 'BTR@1': 2, 'T55N@1': 1 }) },
+  22: { intel: 'Naval infantry in the houses, T-55s and T-72s behind them. A ferry with more tanks is on its way to the harbor.',
+    us: L({ M577: 1, CENT: 7, M41: 2, TOW: 1, INF: 6, M106: 2, M35: 2, BOAT: 1 }), suStrikes: [],
+    su: L({ 'BTR@0': 6, 'T55N@0': 3, 'T72@0': 2, 'BMPK@0': 1, 'S2S1@0': 1, 'ZSU@0': 1, 'BRDM@0': 1, 'ATGM@0': 1, 'MI24@4': 1, 'BMP@0': 1 }), easyDrop: 2, hardAdd: L({ 'BTR@0': 2, 'T72@0': 1 }) },
 };
 for (const M of MISSIONS) Object.assign(M, ROSTERS[M.id], MISSION_EVENTS[M.id]);      // events and side objectives: tools/events.js
 const MISSION_1 = MISSIONS[0];
