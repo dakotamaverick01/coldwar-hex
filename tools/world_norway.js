@@ -24,6 +24,7 @@ if (NORWAY) {
     const b = norPiece(l.no).boundingBox, w = b.max.x - b.min.x, d = Math.min(b.max.z - b.min.z, w * 1.4), s = l.no === 'church_no' ? 1.15 : Math.max(0.8, Math.min(1.3, Math.sqrt(l.L * l.B / (w * d)))), P0 = bFrame(l.x, l.z, 0, l.fy), y = groundBase(P0, w * s / 2, d * s / 2, 0.45);
     const e = { x: l.x, z: l.z, y, yaw: l.fy, no: l.no, s, mesh: true, o: { kind: l.no, L: w * s, B: d * s, east: false } }; TOWN_LOTS.push(e);
     const ck = Math.floor(l.x / NOR.S) * 100 + Math.floor(l.z / NOR.S); let c = NOR.cells.get(ck); if (!c) NOR.cells.set(ck, c = { x: (Math.floor(l.x / NOR.S) + 0.5) * NOR.S, z: (Math.floor(l.z / NOR.S) + 0.5) * NOR.S, list: [], near: null, far: null }); c.list.push(e); e.cell = c;
+    { const q = bFrame(l.x, l.z, y, l.fy)(0, b.max.y * s, 0); l.top = q.y === undefined ? q[1] : q.y; }      // how high the house reaches: the battle camera looks over it
     if (/house|farm_barn|cabin/.test(l.no) && lotRand(l)(8) < 0.34) houses.push({ chimTop: bFrame(l.x, l.z, y, l.fy)(1, b.max.y * s * 0.95, 0) });
   }
   for (const c of NOR.cells.values()) c.far = norCell(c, true);
@@ -38,7 +39,7 @@ if (NORWAY) {
   const M = S.mesh(NOR.mat); if (M) M.name = 'norway';
 }
 if (WINTER && PONDS.length) {      // lake ice: a flat grey-blue sheet, snow blown over most of it
-  const pos = [], idx = [], nor = []; for (const p of PONDS) { const o = pos.length / 3; for (const [x, z] of p.P) { pos.push(x, p.y + 0.03, z); nor.push(0, 1, 0); } for (const f of THREE.ShapeUtils.triangulateShape(p.P.slice(0, -1).map((q) => new THREE.Vector2(q[0], q[1])), [])) idx.push(o + f[0], o + f[2], o + f[1]); }
+  const pos = [], idx = [], nor = []; for (const p of PONDS) { const o = pos.length / 3; for (const { x, y: z } of p.S) { pos.push(x, p.y + 0.03, z); nor.push(0, 1, 0); } for (const f of THREE.ShapeUtils.triangulateShape(p.S, [])) idx.push(o + f[0], o + f[2], o + f[1]); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
   const m = new THREE.Mesh(g, patch(new THREE.MeshStandardMaterial({ color: 0x5f7780, roughness: 0.35, side: THREE.DoubleSide }), { ice: true })); m.receiveShadow = true; scene.add(m);
 }

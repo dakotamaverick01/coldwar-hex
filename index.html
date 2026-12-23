@@ -2975,7 +2975,7 @@ function makeRules(HX, TERR, opts = {}) {
     if (u.done || u.ty.ship || morState(u) === 'broken') return [];     // broken units only fall back (fallBacks), nothing else
     const kn = known(u.side), goal = goalFor(u);
     if (u.ty.indirect) {
-      const s = bestShot(u), sm = smokePlan(u);
+      const s = canAttack(u) ? bestShot(u) : null, sm = smokePlan(u);      // no shells left, no fire mission
       if (sm && (!s || s.v < 0.9)) return [{ kind: 'smoke', r: sm.h.r, c: sm.h.c }];
       if (s) return [{ kind: 'fire', t: s.t }];
     }
@@ -2988,7 +2988,7 @@ function makeRules(HX, TERR, opts = {}) {
       const [r, c] = k.split(',').map(Number), h = { r, c };
       let v = posValue(u, h, kn, goal), acts = [{ kind: 'move', r, c, path: pathTo(rc, r, c) }];
       const exits = G.exit && G.exit.has(k);
-      if (!u.ty.still && (T(r, c).kind !== 'river' || u.ty.air) && !exits) {
+      if (!u.ty.still && u.ammo > 0 && !u.fired && !u.wet && (T(r, c).kind !== 'river' || u.ty.air) && !exits) {
         let shot = null;
         for (const e of spotted(u.side)) { const ev = expDamage(u, e, h) * (u.side === 'US' ? 1 : CO.focus(e)); if (ev > 0 && (!shot || ev > shot.v)) shot = { t: e, v: ev }; }
         if (shot) { v += shot.v * 10; acts = acts.concat([{ kind: 'fire', t: shot.t }]); }
@@ -3007,7 +3007,7 @@ function makeRules(HX, TERR, opts = {}) {
   function aiUnits(side) { return alive(side).sort((a, b) => AI_ORDER[a.ty.cls] - AI_ORDER[b.ty.cls]); }
 
   /* run one AI side-turn headless (for the node test); the page runs the same plan step by step with animation */
-  function fallBacks(side) { return aiUnits(side).map(fallBackPlan).filter(Boolean); }
+  function* fallBacks(side) { for (const u of aiUnits(side)) { const fb = fallBackPlan(u); if (fb) yield fb; } }      // one at a time: the caller moves each platoon before the next one looks for a place, or two would pick the same hex
   function applyFallBack(fb) { moveUnit(fb.u, fb.r, fb.c); fb.u.done = true; fb.u.dug = false; }
   const EV = makeEvents({ G, T, K, HX, dist, alive, known, addUnit, freeNear, takeLoss, shake, covered, checkOver, unitAt, all: () => TERR.values(), rnd: () => rnd() });
   const LAND = makeLanding({ G, T, HX, dist, addUnit, unitAt, checkOver, rnd: () => rnd() });

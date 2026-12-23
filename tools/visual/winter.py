@@ -71,8 +71,6 @@ rep("          diffuseColor.rgb *= mix(0.40, 1.0, ao); uRg =", """          #ifd
           #endif
           diffuseColor.rgb *= mix(0.40, 1.0, ao); uRg =""")
 
-# ---------- lakes: ice with wind-blown snow instead of open water ----------
-rep("  for (const p of PONDS) { const o = pos.length / 3;", "  for (const p of WINTER ? [] : PONDS) { const o = pos.length / 3;")
 
 # ---------- falling snow, drawn over the picture like the rain; far flakes are small, slow and many ----------
 rep("uRain: { value: 0 }, uFocus", "uSnow: { value: 0 }, uRain: { value: 0 }, uFocus")

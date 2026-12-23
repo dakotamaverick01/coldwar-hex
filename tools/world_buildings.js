@@ -254,9 +254,10 @@ const houses = [];             // chimney tops, for the smoke
   const TIMBERS = [lin(0x3e2618), lin(0x5a2418), lin(0x2e2620), lin(0x4a3020)];
   const ROOFS = [lin(0x8e4a34), lin(0x7c4632), lin(0x86553e), lin(0x5e463c), lin(0x965038)];
   const PLANK = [lin(0x6a5038), lin(0x5a4a3a), lin(0x7a6248)];
+  let topOf = null, topAt = 0; const noteTop = () => { if (!topOf) return; let t = -1e9; for (let i = topAt + 1; i < BLD.pos.length; i += 3) if (BLD.pos[i] > t) t = BLD.pos[i]; topOf.top = t > -1e8 ? t : undefined; topOf = null; };      // lot.top = how high the house reaches (the battle camera looks past it)
   const cellOf = (l) => Math.floor(l.x / 95) * 100 + Math.floor(l.z / 95), order = lots.filter((l) => !l.gone).sort((p, q) => cellOf(p) - cellOf(q)); let cell = null;      // one mesh per part of the map, so parts out of view cost nothing
   for (const lot of NORWAY ? [] : order) {      // Norwegian houses: tools/world_norway.js
-    if (cell !== null && cellOf(lot) !== cell) flushBuildings(); cell = cellOf(lot);
+    noteTop(); if (cell !== null && cellOf(lot) !== cell) flushBuildings(); cell = cellOf(lot); topOf = lot; topAt = BLD.pos.length;
     const r = (k) => hash2(Math.round(lot.seed * 9973) + k * 17, k * 31 + 7);
     const L = bFrame(lot.x, lot.z, 0, lot.yaw);         // lot frame in metres; +z faces the road
     const at = (lx, lz) => L(lx, 0, lz);
@@ -296,6 +297,6 @@ const houses = [];             // chimney tops, for the smoke
     if (r(17) < 0.5) { const op = at(side * 11, -11); gableBuilding({ x: op.x, z: op.z, yaw: lot.yaw + 0.1, L: 1.3, B: 1.3, pitch: 40, over: 0.15, roof: lin(0x4a3e34), timber,
       storeys: [{ h: 2.0, type: BT.PLANKS, col: PLANK[0], flagsEnd: BF.DOOR }], gableType: BT.PLANKS }); }  // outhouse
   }
-  flushBuildings();
+  noteTop(); flushBuildings();
   if (!NORWAY) planTown();
 }

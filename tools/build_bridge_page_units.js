@@ -41,6 +41,13 @@ const TERR = new Map();
     TERR.set(key, t);
   }
   for (const [r, c, x, z] of MAPJ.yards || []) { const t = TERR.get(HXK(r, c)); if (t && !t.bridge) { t.px = x; t.pz = z; t.yard = 1; t.y = standY(x, z); } }      // in a town a platoon stands in the open yard, not in the houses
+  for (const t of TERR.values()) if (!t.bridge && !t.river && lotGap(t.px, t.pz) < 0.9) {      // the middle of the hex is inside a house: stand in the most open spot of the hex instead
+    let b = null, bs = -1e9; for (let dz = -4.2; dz <= 4.2; dz += 0.6) for (let dx = -4.2; dx <= 4.2; dx += 0.6) { if (HXIN(dx, dz) > 3.6) continue; const x = t.x + dx, z = t.z + dz, g = lotGap(x, z); if (g < 0.5 || riverDist(x, z) < 2.8 || PONDS.length && pondAt(x, z, 1)) continue; const s = Math.min(g, 1.8) * 2 - Math.hypot(x - t.px, z - t.pz) * 0.25; if (s > bs) { bs = s; b = [x, z]; } }
+    if (b) { [t.px, t.pz] = b; t.y = standY(...b); }
+  }
+  for (const t of TERR.values()) { const b = t.bridge && t.dir === undefined && bridgeHex.get(HXK(t.r, t.c)); if (!b) continue; t.line = bridgeLine(b); t.at = nearOnLine(t.line, t.x, t.z); }      // on a short bridge a platoon stands on the road that crosses it
+  { const on = [...TERR.values()].filter((t) => t.line); for (const t of on) for (const o of on) if (o !== t && o.line === t.line && o.at >= t.at) { const k = Math.ceil((46 - (o.at - t.at)) / 2); if (k > 0) { t.at -= k; o.at += k; } }      // two platoons on one bridge: room for both columns
+    for (const t of on) { t.at = Math.max(17, Math.min(t.line.length - 18, t.at)); [t.px, t.pz] = t.line[t.at]; t.y = standY(t.px, t.pz); } }
   for (const b of BRIDGES) if (b.kind === 'autobahn') {      // share the deck out evenly, so platoons on neighboring hexes don't stand in each other
     const on = [...TERR.values()].filter((t) => t.dir !== undefined && bridgeHex.get(HXK(t.r, t.c)) === b).map((t) => [alongBridge(b, t.px, t.pz)[0], t]).sort((p, q) => p[0] - q[0]);
     on.forEach(([, t], i) => { const q = (i + 0.5) * b.len / on.length; t.px = b.a[0] + b.ux * q; t.pz = b.a[1] + b.uz * q; t.y = standY(t.px, t.pz); });
@@ -173,7 +180,8 @@ function makeVis(u) {
 /* on a bridge or swimming: fixed places in the direction of the deck */
 function deckSlot(v, t, i, n) {
   if (t.dir !== undefined) { const rows = Math.ceil(n / 2), sg = Math.cos(v.fYaw - t.dir) < 0 ? -1 : 1, q = ((rows - 1) / 2 - (i >> 1)) * 2.55 * sg, e = n > 1 ? (i % 2 - 0.5) * 1.1 : 0; return [Math.cos(t.dir) * q - Math.sin(t.dir) * e, Math.sin(t.dir) * q + Math.cos(t.dir) * e]; }      // on the autobahn bridge: two abreast
-  return [0, ((n - 1) / 2 - i) * 3.1 * (Math.sin(v.fYaw) < 0 ? -1 : 1)];      // on the bridge: nose to tail
+  const a = ((n - 1) / 2 - i) * (t.line ? 2.75 : 3.1); if (!t.line) return [0, a * (Math.sin(v.fYaw) < 0 ? -1 : 1)];      // swimming: nose to tail
+  const q = t.line[Math.max(0, Math.min(t.line.length - 1, t.at + Math.round(a / 0.25) * (Math.cos(v.fYaw - lineYaw(t.line, t.at)) < 0 ? -1 : 1)))]; return [q[0] - t.px, q[1] - t.pz];      // on a short bridge: nose to tail along its road
 }
 //@@GROUND_MOVES@@
 //@@SHIPS@@
@@ -201,7 +209,7 @@ function placeVis(v) {
   for (let i = 0; i < n; i++) {
     const m = v.mem[i]; let ox, oz, yaw = v.yaw;
     if (P || v.halt) { ox = m.ox; oz = m.oz; } else { [ox, oz] = slotAt(v, i, n); m.ox = ox; m.oz = oz; }      // under way: walkDrive has placed it
-    if (P || v.easing) yaw = m.yaw; else yaw = t && t.dir !== undefined ? (Math.cos(v.yaw - t.dir) < 0 ? t.dir + Math.PI : t.dir) : standYaw(v, m, i);
+    if (P || v.easing) yaw = m.yaw; else yaw = parkYaw(v, t, m, i);
     m.ox = ox; m.oz = oz; m.yaw = yaw;
     const wx = v.x + ox, wz = v.z + oz, c = Math.cos(yaw) * 0.9, s = Math.sin(yaw) * 0.9;
     const h = swim ? gy : floatY(wx, wz), pit = swim ? 0 : Math.atan2(floatY(wx + c, wz + s) - floatY(wx - c, wz - s), 1.8), rol = swim ? 0 : Math.atan2(floatY(wx + s, wz - c) - floatY(wx - s, wz + c), 1.8);
@@ -352,10 +360,11 @@ function tickFx(dt) {
       while (e.acc > 0.7) { e.acc -= 0.7; puff(e.x + (Math.random() - 0.5) * 8, standY(e.x, e.z) + 1.2 + Math.random() * 2, e.z + (Math.random() - 0.5) * 8, { color: 0xe6e6df, size: 5, life: 7, grow: 1.3, rise: 0.3, op: 0.8, drift: 0.7 }); }
     }
   }
-  { const k = Math.max(0, Math.min(1, (62 - cam.dist) / 20)); NFX.focus(cam.tx, standY(cam.tx, cam.tz) + 1.2, cam.tz, k); }
+  { const k = Math.max(0, Math.min(1, (105 - cam.dist) / 35)); NFX.focus(cam.tx, standY(cam.tx, cam.tz) + 1.2, cam.tz, k); }
   hlMat.opacity += ((S.busy || S.phase === 'enemy' ? Math.max(0, Math.min(1, (cam.dist - 45) / 30)) : 1) - hlMat.opacity) * Math.min(1, dt * 6);      // marked areas fade out in close battle views
   NFX.update(dt);
-  const taken = [], top0 = floats.length ? Math.max(104, gObj.getBoundingClientRect().bottom) : 0; if (floats.length && +gBanner.style.opacity > 0) { const b = gBanner.getBoundingClientRect(); taken.push({ x: (b.left + b.right) / 2, w: b.width, top: b.top, y: b.bottom, ban: 1 }); }      // texts never cover each other or the banner
+  const taken = [], top0 = floats.length ? Math.max(104, gObj.getBoundingClientRect().bottom) : 0; if (floats.length && +gBanner.style.opacity > 0) { const b = gBanner.getBoundingClientRect(); taken.push({ x: (b.left + b.right) / 2, w: b.width, top: b.top, y: b.bottom, ban: 1 }); }      // texts never cover each other, the banner or the place signs
+  if (floats.length && !FXS.cine) for (const t of objTags) if (t.el.style.display === 'block' && t.el.style.opacity !== '0') { const b = t.el.getBoundingClientRect(); taken.push({ x: (b.left + b.right) / 2, w: b.width, top: b.top - 2, y: b.bottom, ban: 1 }); }
   for (let i = floats.length - 1; i >= 0; i--) {
     const f = floats[i]; f.t += dt * Math.min(2, spd());
     const p = f.p.clone(); p.y += f.t * 2.2; p.project(camera);
@@ -630,15 +639,25 @@ function pinTag(t, p) {
   t.el.lastChild.style.transform = `rotate(${Math.round(Math.atan2(dx, -dy) * 57.3)}deg)`; t.el.style.display = 'block';
   t.el.style.transform = `translate(${cx + dx * k}px, ${cy + dy * k}px) translate(-50%, -50%)`; return true;
 }
+/* the signs never hide under the panels, cover each other or run off the side of the screen */
+let hudBox = null, hudBoxT = 0;
+function underHud(x, y, w, h) {              // a sign that would slide under a panel is hidden, not cut in half
+  if (!hudBox || --hudBoxT < 0) { hudBoxT = 12; hudBox = [gTurn, gObj, gCard, gNext, gEnd, gPause, gAir].map((e) => e.getBoundingClientRect()).filter((b) => b.width); }
+  return hudBox.some((b) => y - h / 2 < b.bottom + 6 && y + h / 2 > b.top - 6 && x + w / 2 > b.left && x - w / 2 < b.right);
+}
 function tickObjTags() {
+  const put = [];
   for (const t of objTags) {
     const k = t.o.owner; if (k !== t.key) { t.key = k; t.el.textContent = `${t.o.name} · ${k === 'US' ? 'yours' : 'Soviet'}`; t.el.style.background = k === 'US' ? '#9fcbff' : '#ff9a8c'; }
     const p = t.p.clone().project(camera);
     if (t.pin && pinTag(t, p)) continue;
-    if (p.z > 1 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05 || S.look) { t.el.style.display = 'none'; continue; }
-    t.el.style.display = 'block';
-    let sx = (p.x * 0.5 + 0.5) * innerWidth; if (t.kind === 'beach') { const w = t.w = t.wt === t.el.textContent ? t.w : t.el.offsetWidth / 2 + 6; t.wt = t.el.textContent; sx = Math.max(w, Math.min(innerWidth - w, sx)); }      // the signs over the beaches are never cut off
-    t.el.style.transform = `translate(${sx}px, ${(-p.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, 40%)`;
+    if (p.z > 1 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05 || S.look) { t.el.style.display = 'none'; t.dy = undefined; continue; }
+    t.el.style.display = 'block'; if (t.wt !== t.el.textContent) { t.wt = t.el.textContent; t.w = t.el.offsetWidth; t.h = t.el.offsetHeight; }
+    const w = t.w, h = t.h, x = Math.max(w / 2 + 6, Math.min(innerWidth - w / 2 - 6, (p.x * 0.5 + 0.5) * innerWidth)), y0 = (-p.y * 0.5 + 0.5) * innerHeight + h * 0.9; let y = y0;
+    for (let n = 0; n < 5; n++) { const o = put.find((q) => Math.abs(q.x - x) < (q.w + w) / 2 + 3 && Math.abs(q.y - y) < (q.h + h) / 2 + 2); if (!o) break; y = o.y + (o.h + h) / 2 + 3; }
+    t.dy = t.dy === undefined ? y - y0 : t.dy + (y - y0 - t.dy) * 0.2;
+    const hid = !t.pin && underHud(x, y, w, h); t.el.style.opacity = hid ? 0 : 1; if (!hid) put.push({ x, y, w, h });
+    t.el.style.transform = `translate(${x}px, ${y0 + t.dy}px) translate(-50%, -50%)`;
   }
 }
 
@@ -674,7 +693,7 @@ function aimTurret(v, x, z) {                // turn the turret (or the whole ve
   const face = Math.atan2(z - v.z, x - v.x);
   if (v.air) v.turn = face;
   else if (v.hasTurret) { const rel = face - v.yaw; v.tYawGoal = Math.atan2(Math.sin(rel), Math.cos(rel)); }
-  else { v.yaw = face; placeVis(v); }
+  else if (Math.abs(Math.atan2(Math.sin(face - v.yaw), Math.cos(face - v.yaw))) > 0.02) { v.yaw = face; v.easing = v.quick = true; }      // swings round instead of jumping (easeStand)
 }
 /* battle camera (the owner, 21 Dec: "it just stops between the two units"): first look over the shooter's shoulder toward
    the target, then cut to the target as the round flies, so you see both the shot and the hit */
@@ -682,13 +701,12 @@ function battleYaw(a, b) { const y = Math.atan2(a.z - b.z, a.x - b.x); return ca
 function camOnShooter(a, b, secs = 0.8) {
   if (!cinema) return null;
   const save = { yaw: cam.yaw, pitchOff: cam.pitchOff, dist: cam.dist, tx: cam.tx, tz: cam.tz };
-  const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / d, uz = (b.z - a.z) / d, ahead = a.air ? 1 : Math.min(9, d * 0.3);
-  flyTo({ lift: a.air ? 5 : b.air ? 1.6 : 0, tx: a.x + ux * ahead, tz: a.z + uz * ahead, dist: 24, yaw: battleYaw(a, b), pitchOff: 0.1 }, secs / Math.min(2, spd()));
+  const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, ahead = a.air ? 1 : Math.min(9, d * 0.3);
+  flyTo(bestView(a, battleYaw(a, b), { offs: [0, 0.2, -0.2, 0.4, -0.4, 0.65, -0.65, 1, -1], ahead: a.air ? [1] : [ahead, ahead * 0.65, ahead * 0.3], along: [(b.x - a.x) / d, (b.z - a.z) / d], dist: a.air ? 22 : a.u.ty.foot ? 12 : 17, lift: a.air ? 5 : b.air ? 1.6 : 0 }), secs / Math.min(2, spd()));      // bestView: tools/visual/battle.js
   return save;
 }
 function camOnTarget(a, b, dur) {
-  const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / d, uz = (b.z - a.z) / d;
-  flyTo({ tx: b.x - ux * 3, tz: b.z - uz * 3, dist: 24, yaw: battleYaw(a, b), pitchOff: 0.14 }, dur);
+  flyTo(bestView(b, battleYaw(a, b), { offs: b.ship ? [0.5, -0.5, 0.9, -0.9] : [0.5, -0.5, 0.15, 0.9, -0.9, 1.4, -1.4, 2.1, -2.1], ahead: [1.5], dist: b.ship ? 34 : b.air ? 25 : 16, lift: b.air ? 3.2 : b.ship ? 1.5 : 0, pitch: 0.05 }), dur);      // aim a little past the subject, so it sits low in the frame with its smoke above it
 }
 /* one side's volley: every running vehicle fires, each round lands where it lands, and each vehicle knocked out burns on its own */
 async function volley(att, tgt, react, cine) {
@@ -703,7 +721,7 @@ async function volley(att, tgt, react, cine) {
   if (react === 'over' && att.side === 'US') SND.radio('contact', att, tank && ['contactTank']);
   else if (heard(att) && att.ty.cls !== 'supply') SND.radio('fire', att, res.gm ? ['missile'] : tank && ['fireTank']);
   const aims = res.shots.map((sh, i) => { const pool = alive.length ? alive : targets, m = sh.kill ? pool[Math.floor(Math.random() * pool.length)] : targets[(i + (sh.hit ? 0 : 1)) % targets.length]; if (sh.kill) alive = alive.filter((q) => q !== m); return m; });
-  const star = aims[lastKill >= 0 ? lastKill : Math.max(0, res.shots.findIndex((q) => q.hit))] || { ox: 0, oz: 0 }, look = { x: b.x + star.ox * 0.85, z: b.z + star.oz * 0.85, air: b.air, ship: b.ship };
+  const star = aims[lastKill >= 0 ? lastKill : Math.max(0, res.shots.findIndex((q) => q.hit))] || { ox: 0, oz: 0 }, look = { x: b.x + star.ox * 0.85, z: b.z + star.oz * 0.85, air: b.air, ship: b.ship, fly: b.fly, of: b };
   const shots = res.shots.map(async (sh, i) => {
     await wait(i * base + Math.random() * 110);
     const g = guns[i % guns.length], gx = a.x + g.ox, gz = a.z + g.oz, gy = memY(a, g) - (a.air ? 0.5 : 0);
@@ -865,7 +883,7 @@ async function drive(u, path, show) {
     const occ = R.unitAt(path[i].r, path[i].c); if (occ && occ !== u) continue;
     R.stepTo(u, path, i);
     const ws = n < 3 ? R.watchers(u) : []; if (!ws.length) continue;
-    show = true; await leg(i, false); v.halt = true; placeVis(v); refreshFog();
+    show = true; await leg(i, i === end); v.halt = i < end; placeVis(v); refreshFog();      // stopped by fire on the way: they stay in column. At the goal everyone takes his place first, else two platoons can end up in each other
     for (const w of ws) { if (!u.alive || n >= 3 || G.over) break; n++; await doFire(w, u, 'over'); }
     S.busy = true;
     if (!u.alive || R.morState(u) === 'broken') { end = i; break; }

@@ -35,7 +35,7 @@ const WATER_FRAG = /* glsl */`
     float n = lt_noise(vec2(q.x * 1.3, q.y * 2.0)), shore = smoothstep(0.30, 0.84, edge + (n - 0.5) * 0.34); vec3 light = uSunCol * (0.30 + 0.45 * max(uSunDir.y, 0.0)) + uWAmb;
     vec3 body = mix(vec3(0.016, 0.026, 0.018), vec3(0.074, 0.060, 0.034) * (0.75 + 0.5 * lt_noise(vWPos.xz * 4.0)), shore) * light;
     vec3 c = body * (1.0 - fres) + mir * fres * (1.0 - 0.35 * smoothstep(0.7, 0.95, edge));
-    float sp = max(dot(r, uSunDir), 0.0); c += uSunCol * (pow(sp, 420.0) * 3.0 + pow(sp, 40.0) * 0.06) * (0.3 + gust);
+    float sp = max(dot(r, uSunDir), 0.0); float ro = smoothstep(0.02, 0.14, fw); c += uSunCol * (pow(sp, mix(420.0, 70.0, ro)) * mix(3.0, 0.07, ro) + pow(sp, 40.0) * mix(0.06, 0.012, ro)) * (0.3 + gust);      // from far away the ripples are finer than a pixel: a broad soft sheen, not one white mirror
     float bank = edge + (lt_noise(vec2(q.x * 2.1, q.y * 2.0 + 3.0)) - 0.5) * 0.20 + (lt_noise(vWPos.xz * 3.3) - 0.5) * 0.10;
     float wet = smoothstep(0.80, 0.86, bank); c = mix(c, vec3(0.040, 0.030, 0.019) * light, wet);      // dark wet rim of the bank
     gl_FragColor = vec4(applyFog(c * cloudShade(vWPos), vWPos), 1.0 - smoothstep(0.86, 0.97, bank));

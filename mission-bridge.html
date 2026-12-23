@@ -770,6 +770,10 @@ const nTaxi = nearLines(MAPJ.taxi || []);
 const inPoly = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
 const PONDS = MAPJ.ponds.map((P) => { const xs = P.map((p) => p[0]), zs = P.map((p) => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2; return { P, cx, cz, r: Math.max(...P.map((p) => Math.hypot(p[0] - cx, p[1] - cz))), y: Math.min(...P.map((p) => Yraw(p[0], p[1]))) - 0.05 }; });
 const pondAt = (x, z, pad = 0) => PONDS.find((p) => Math.hypot(x - p.cx, z - p.cz) < p.r + pad && (inPoly(p.P, x, z) || pad && p.P.some((q) => Math.hypot(q[0] - x, q[1] - z) < pad)));
+const pondEdge = (x, z) => {          // distance to the nearest pond's shore (negative on the water) and that pond, or nothing further than 3 out
+  let best = 9, at = null; for (const p of PONDS) { if (Math.hypot(x - p.cx, z - p.cz) > p.r + 3) continue; let d = 9; for (let i = 0, j = p.P.length - 1; i < p.P.length; j = i++) { const [ax, az] = p.P[j], ux = p.P[i][0] - ax, uz = p.P[i][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz || 1))); d = Math.min(d, Math.hypot(ax + ux * t - x, az + uz * t - z)); } if (inPoly(p.P, x, z)) d = -d; if (d < best) { best = d; at = p; } }
+  return at && best < 3 ? [best, at] : null;
+};
 const MARSH = MAPJ.marsh || [], marshAt = (x, z) => MARSH.some((P) => inPoly(P, x, z));
 const waterY = (x, z) => SEA ? SEAY : (RIVERS.length ? nRiv.y(x, z) - 0.2 : -99);       // level of the nearest river, wherever you ask
 const waterAt = (x, z) => { const p = PONDS.length && pondAt(x, z); return p ? p.y : riverDist(x, z) < 1.8 ? waterY(x, z) : -99; };     // water surface right here, or nothing
@@ -791,7 +795,7 @@ function heightBase(x, z) {
   if (MAPJ.autobahn.length) { nAuto.both(x, z, _g); if (_g.d < 4.5) { let w = 1 - smooth(1.5, 4.5, _g.d); for (const b of BRIDGES) if (b.kind === 'autobahn') { const [s, o] = alongBridge(b, x, z); if (Math.abs(o) < 7) w *= Math.max(1 - smooth(0, 0.8, s), smooth(b.len - 0.8, b.len, s)); } h = mix(h, _g.y, w); } }
   if (MAPJ.rail.length) { nRail.both(x, z, _g); if (_g.d < 1.7) h = mix(h, _g.y + 0.25, 1 - smooth(0.45, 1.7, _g.d)); }
   if (RUNWAY.length) { nRun.both(x, z, _g); if (_g.d < 7) h = mix(h, _g.y, 1 - smooth(2.4, 7, _g.d)); }
-  if (PONDS.length) { const p = pondAt(x, z, 1.5); if (p) h = mix(h, p.y - 0.25, inPoly(p.P, x, z) ? 1 : 0.5); }
+  if (PONDS.length) { const e = pondEdge(x, z); if (e) h = mix(h, e[1].y - 0.06 - 0.24 * smooth(0, 1.2, -e[0]) + 0.3 * smooth(0, 1.6, e[0]), 1 - smooth(0.8, 3, e[0])); }      // a low bank all around: the water never stands above the ground beside it
   return h;
 }
 const RX0 = -200, RZ0 = -220, RW_U = 400, RH_U = 440, RRES = 3;     // texture covers 400 x 440 units at 3 texels per unit
@@ -14520,6 +14524,7 @@ const terrain = (() => {
     if (fieldZone > 0) wet[k] = 0.3 * fieldZone;          // field colours are drawn per pixel in the ground shader
     wet[k] = Math.max(wet[k], 1 - smooth(0.8, 2.2, d));
     c.lerp(COL.mud, 1 - smooth(0.8, 1.6, d));
+    const pe = PONDS.length ? pondEdge(cxm, czm) : null; if (pe) { const m = 1 - smooth(0.3, 1.7, pe[0]); c.lerp(COL.mud, m); wet[k] = Math.max(wet[k], m); }
     c.lerp(COL.forest, fa * 0.5);
     c.lerp(COL.rock, smooth(0.35, 0.7, slope) * 0.7);
     const vd = townN(x, z);
@@ -14531,6 +14536,7 @@ const terrain = (() => {
     kind[k * 4 + 1] = Math.max(0, fieldZone) * (1 - fa);
     kind[k * 4 + 2] = fa * (1 - far * 0.5);
     if (CITY && Math.abs(x) < 190 && Math.abs(z) < 210) kind[k * 4 + 3] = cityAt(x, z) * (1 - fa) * smooth(1.5, 2.3, d);      // paved ground between the houses
+    if (pe) for (let q = 0; q < 4; q++) kind[k * 4 + q] *= smooth(0.2, 1.7, pe[0]);
     if (sd) for (let q = 0; q < 4; q++) kind[k * 4 + q] *= 1 - sd;
     if (SEA && !FJORD) { const pv = smooth(42, 46, x) * smooth(76, 72, x) * smooth(-6, -9, z) * smooth(-44, -40, z) * (1 - fa); if (pv > 0) { for (let q = 0; q < 3; q++) kind[k * 4 + q] *= 1 - pv; kind[k * 4 + 3] = Math.max(kind[k * 4 + 3], pv); c.lerp(new THREE.Color(0.30, 0.29, 0.27), pv); } }
     // baked ambient occlusion and ridge light: hollows a little darker, crests a little brighter
@@ -14631,7 +14637,7 @@ const WATER_FRAG = /* glsl */`
     float n = lt_noise(vec2(q.x * 1.3, q.y * 2.0)), shore = smoothstep(0.30, 0.84, edge + (n - 0.5) * 0.34); vec3 light = uSunCol * (0.30 + 0.45 * max(uSunDir.y, 0.0)) + uWAmb;
     vec3 body = mix(vec3(0.016, 0.026, 0.018), vec3(0.074, 0.060, 0.034) * (0.75 + 0.5 * lt_noise(vWPos.xz * 4.0)), shore) * light;
     vec3 c = body * (1.0 - fres) + mir * fres * (1.0 - 0.35 * smoothstep(0.7, 0.95, edge));
-    float sp = max(dot(r, uSunDir), 0.0); c += uSunCol * (pow(sp, 420.0) * 3.0 + pow(sp, 40.0) * 0.06) * (0.3 + gust);
+    float sp = max(dot(r, uSunDir), 0.0); float ro = smoothstep(0.02, 0.14, fw); c += uSunCol * (pow(sp, mix(420.0, 70.0, ro)) * mix(3.0, 0.07, ro) + pow(sp, 40.0) * mix(0.06, 0.012, ro)) * (0.3 + gust);      // from far away the ripples are finer than a pixel: a broad soft sheen, not one white mirror
     float bank = edge + (lt_noise(vec2(q.x * 2.1, q.y * 2.0 + 3.0)) - 0.5) * 0.20 + (lt_noise(vWPos.xz * 3.3) - 0.5) * 0.10;
     float wet = smoothstep(0.80, 0.86, bank); c = mix(c, vec3(0.040, 0.030, 0.019) * light, wet);      // dark wet rim of the bank
     gl_FragColor = vec4(applyFog(c * cloudShade(vWPos), vWPos), 1.0 - smoothstep(0.86, 0.97, bank));
@@ -14665,7 +14671,12 @@ const river = (() => {      // rivers and streams as ribbons, ponds as flat shee
   };
   ribbon(nRiv, RHALF * 1.18, (x, z, k) => nRiv.Y[k] - 0.03);
   if (!WINTER) ribbon(nStr, 0.42, (x, z) => height(x, z) + 0.1, (x, z) => autoDist(x, z) < 1.25 || roadDistAt(x, z) < 0.42 || railDist(x, z) < 0.5);
-  for (const p of WINTER ? [] : PONDS) { const o = pos.length / 3; for (const [x, z] of p.P) { pos.push(x, p.y, z); uv.push(x, 0.5 + (z - p.cz) / p.r * 0.12); } for (const f of THREE.ShapeUtils.triangulateShape(p.P.slice(0, -1).map((q) => new THREE.Vector2(q[0], q[1])), [])) idx.push(o + f[0], o + f[1], o + f[2]); }
+  for (const p of PONDS) {             // the surveyed corners are joined by a round shore, a hand's breadth into the bank
+    const Q = p.P.slice(0, Math.hypot(p.P[0][0] - p.P[p.P.length - 1][0], p.P[0][1] - p.P[p.P.length - 1][1]) < 0.01 ? -1 : undefined), n = Q.length, at = (i) => Q[(i + n) % n], S = [], o = pos.length / 3;
+    for (let i = 0; i < n; i++) { const m = Math.max(1, Math.min(8, Math.round(Math.hypot(at(i + 1)[0] - at(i)[0], at(i + 1)[1] - at(i)[1]) / 0.35))); for (let k = 0; k < m; k++) { const t = k / m, x = cr(at(i - 1)[0], at(i)[0], at(i + 1)[0], at(i + 2)[0], t), z = cr(at(i - 1)[1], at(i)[1], at(i + 1)[1], at(i + 2)[1], t), L = Math.hypot(x - p.cx, z - p.cz) || 1, w = 0.2 + 0.16 * Math.sin(x * 2.3 + z * 1.1) * Math.sin(z * 1.9 - x * 0.7); S.push(new THREE.Vector2(x + (x - p.cx) / L * w, z + (z - p.cz) / L * w)); } }
+    p.S = S; if (WINTER) continue;      // on a snowy map the lakes are ice (tools/world_norway.js)
+    for (const q of S) { pos.push(q.x, p.y, q.y); uv.push(q.x, 0.5 + (q.y - p.cz) / p.r * 0.12); } for (const f of THREE.ShapeUtils.triangulateShape(S, [])) idx.push(o + f[0], o + f[1], o + f[2]);
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
@@ -14984,9 +14995,10 @@ const houses = [];             // chimney tops, for the smoke
   const TIMBERS = [lin(0x3e2618), lin(0x5a2418), lin(0x2e2620), lin(0x4a3020)];
   const ROOFS = [lin(0xa9695a), lin(0x945f50), lin(0x9c7460), lin(0x6e5c50), lin(0xb0735c), lin(0x66676a), lin(0x8e5a4a)];
   const PLANK = [lin(0x6a5038), lin(0x5a4a3a), lin(0x7a6248)];
+  let topOf = null, topAt = 0; const noteTop = () => { if (!topOf) return; let t = -1e9; for (let i = topAt + 1; i < BLD.pos.length; i += 3) if (BLD.pos[i] > t) t = BLD.pos[i]; topOf.top = t > -1e8 ? t : undefined; topOf = null; };      // lot.top = how high the house reaches (the battle camera looks past it)
   const cellOf = (l) => Math.floor(l.x / 95) * 100 + Math.floor(l.z / 95), order = lots.filter((l) => !l.gone).sort((p, q) => cellOf(p) - cellOf(q)); let cell = null;      // one mesh per part of the map, so parts out of view cost nothing
   for (const lot of NORWAY ? [] : order) {      // Norwegian houses: tools/world_norway.js
-    if (cell !== null && cellOf(lot) !== cell) flushBuildings(); cell = cellOf(lot);
+    noteTop(); if (cell !== null && cellOf(lot) !== cell) flushBuildings(); cell = cellOf(lot); topOf = lot; topAt = BLD.pos.length;
     const r = (k) => hash2(Math.round(lot.seed * 9973) + k * 17, k * 31 + 7);
     const L = bFrame(lot.x, lot.z, 0, lot.yaw);         // lot frame in metres; +z faces the road
     const at = (lx, lz) => L(lx, 0, lz);
@@ -15026,7 +15038,7 @@ const houses = [];             // chimney tops, for the smoke
     if (r(17) < 0.5) { const op = at(side * 11, -11); gableBuilding({ x: op.x, z: op.z, yaw: lot.yaw + 0.1, L: 1.3, B: 1.3, pitch: 40, over: 0.15, roof: lin(0x4a3e34), timber,
       storeys: [{ h: 2.0, type: BT.PLANKS, col: PLANK[0], flagsEnd: BF.DOOR }], gableType: BT.PLANKS }); }  // outhouse
   }
-  flushBuildings();
+  noteTop(); flushBuildings();
   if (!NORWAY) planTown();
 }
 
@@ -15056,6 +15068,7 @@ if (NORWAY) {
     const b = norPiece(l.no).boundingBox, w = b.max.x - b.min.x, d = Math.min(b.max.z - b.min.z, w * 1.4), s = l.no === 'church_no' ? 1.15 : Math.max(0.8, Math.min(1.3, Math.sqrt(l.L * l.B / (w * d)))), P0 = bFrame(l.x, l.z, 0, l.fy), y = groundBase(P0, w * s / 2, d * s / 2, 0.45);
     const e = { x: l.x, z: l.z, y, yaw: l.fy, no: l.no, s, mesh: true, o: { kind: l.no, L: w * s, B: d * s, east: false } }; TOWN_LOTS.push(e);
     const ck = Math.floor(l.x / NOR.S) * 100 + Math.floor(l.z / NOR.S); let c = NOR.cells.get(ck); if (!c) NOR.cells.set(ck, c = { x: (Math.floor(l.x / NOR.S) + 0.5) * NOR.S, z: (Math.floor(l.z / NOR.S) + 0.5) * NOR.S, list: [], near: null, far: null }); c.list.push(e); e.cell = c;
+    { const q = bFrame(l.x, l.z, y, l.fy)(0, b.max.y * s, 0); l.top = q.y === undefined ? q[1] : q.y; }      // how high the house reaches: the battle camera looks over it
     if (/house|farm_barn|cabin/.test(l.no) && lotRand(l)(8) < 0.34) houses.push({ chimTop: bFrame(l.x, l.z, y, l.fy)(1, b.max.y * s * 0.95, 0) });
   }
   for (const c of NOR.cells.values()) c.far = norCell(c, true);
@@ -15070,7 +15083,7 @@ if (NORWAY) {
   const M = S.mesh(NOR.mat); if (M) M.name = 'norway';
 }
 if (WINTER && PONDS.length) {      // lake ice: a flat grey-blue sheet, snow blown over most of it
-  const pos = [], idx = [], nor = []; for (const p of PONDS) { const o = pos.length / 3; for (const [x, z] of p.P) { pos.push(x, p.y + 0.03, z); nor.push(0, 1, 0); } for (const f of THREE.ShapeUtils.triangulateShape(p.P.slice(0, -1).map((q) => new THREE.Vector2(q[0], q[1])), [])) idx.push(o + f[0], o + f[2], o + f[1]); }
+  const pos = [], idx = [], nor = []; for (const p of PONDS) { const o = pos.length / 3; for (const { x, y: z } of p.S) { pos.push(x, p.y + 0.03, z); nor.push(0, 1, 0); } for (const f of THREE.ShapeUtils.triangulateShape(p.S, [])) idx.push(o + f[0], o + f[2], o + f[1]); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
   const m = new THREE.Mesh(g, patch(new THREE.MeshStandardMaterial({ color: 0x5f7780, roughness: 0.35, side: THREE.DoubleSide }), { ice: true })); m.receiveShadow = true; scene.add(m);
 }
@@ -15528,7 +15541,8 @@ function selectGhosts(dt) {
   const test = (x, z, r) => { for (let a = Math.floor((x - r) / LOD_CELL); a <= Math.floor((x + r) / LOD_CELL); a++) for (let b = Math.floor((z - r) / LOD_CELL); b <= Math.floor((z + r) / LOD_CELL); b++) for (const ref of lodBuckets.get(a + ',' + b) || []) {
     if (Math.hypot(ref.x - x, ref.z - z) < r && height(ref.x, ref.z) + 3.0 > mix(cy, SEG.on ? SEG.y1 : cy, SEG.on ? Math.min(1, Math.hypot(x - cx, z - cz) / SEG.len) : 0)) want.add(ref); } };
   SEG.on = false; if (cy - height(cx, cz) < 5) test(cx, cz, 3.4);
-  const f = FXS.cine && FXS.focus; if (f) { SEG.on = true; SEG.y1 = standY(f.x, f.z) + 0.6; SEG.len = Math.max(1, Math.hypot(f.x - cx, f.z - cz)); for (let d = 1.5; d < SEG.len - 0.8; d += 1) test(mix(cx, f.x, d / SEG.len), mix(cz, f.z, d / SEG.len), 1.1 + 1.3 * d / SEG.len); }
+  const f = FXS.cine && FXS.focus; if (f) { SEG.on = true; SEG.y1 = standY(f.x, f.z) + 0.6; SEG.len = Math.max(1, Math.hypot(f.x - cx, f.z - cz)); for (let d = 1.5; d < SEG.len - 0.8; d += 1) test(mix(cx, f.x, d / SEG.len), mix(cz, f.z, d / SEG.len), 1.1 + 1.3 * d / SEG.len); 
+    if (f.mem && f.mem.length > 1 && !f.air) for (const m of f.mem) { const mx = f.x + m.ox, mz = f.z + m.oz; SEG.y1 = standY(mx, mz) + 0.5; SEG.len = Math.max(1, Math.hypot(mx - cx, mz - cz)); for (let d = 1.5; d < SEG.len - 0.6; d += 0.8) test(mix(cx, mx, d / SEG.len), mix(cz, mz, d / SEG.len), 0.9); } }      // and in front of each of its vehicles
   const touched = new Set();
   for (const ref of want) if (!ghosts.has(ref)) ghosts.set(ref, 0);
   for (const [ref, g] of ghosts) { const t = want.has(ref) ? 1 : 0, n = Math.max(0, Math.min(1, g + (t ? 1 : -1) * dt / 0.35)); ref.g = n; if (n === g && n === 1) continue; if (!t && n <= 0) ghosts.delete(ref); else ghosts.set(ref, n);
@@ -15891,6 +15905,17 @@ const cam = { yaw: 1.75, pitchOff: 0, dist: 120, tx: 0, tz: 4, lift: 0 };      /
 let camAnim = null;
 const DMIN = 4, DMAX = MAPJ.bay ? 400 : 240;      // over open water you may stand further back
 function autoPitch(dist) { const t = smooth(0, 1, (dist - DMIN) / (240 - DMIN)); return mix(0.1, cur.pitchMax, Math.pow(t, 0.7)); }
+/* the pitch at which the camera stands clear of hills and woods: the wanted one, or steeper */
+function clearPitch(tx, tz, ty, yaw, dist, pitch) {
+  for (let it = 0; it < 40; it++) {
+    const cp = Math.cos(pitch), px = tx + Math.cos(yaw) * cp * dist, pz = tz + Math.sin(yaw) * cp * dist, py = ty + Math.sin(pitch) * dist;
+    let clear = py > height(px, pz) + 0.6 + 1.8 * forestAmount(px, pz) && py > houseTop(px, pz, 0.5) + 0.4;      // not in the ground, the treetops or a house
+    for (let f = 0.25; clear && f < 0.95; f += 0.25) clear = mix(py, ty, f) > height(mix(px, tx, f), mix(pz, tz, f)) + 0.3;
+    if (clear || pitch > 1.3) break;
+    pitch += 0.03;
+  }
+  return pitch;
+}
 let groundY = standY(cam.tx, cam.tz), camPitchUsed = 0.5;
 function updateCamera(dt) {
   twoFingerStep();
@@ -15903,23 +15928,11 @@ function updateCamera(dt) {
   }
   cam.tx = Math.max(-BOARD.hx, Math.min(BOARD.hx, cam.tx)); cam.tz = Math.max(-BOARD.hz, Math.min(BOARD.hz, cam.tz));
   cam.dist = Math.max(DMIN, Math.min(DMAX, cam.dist));
-  let pitch = Math.max(0.04, Math.min(1.35, autoPitch(cam.dist) + cam.pitchOff));
   groundY += (standY(cam.tx, cam.tz) - groundY) * Math.min(1, dt * 4);
   const ty = groundY + 0.3 + cam.lift;
   const dist = cam.dist * cur.distMul;
+  const pitch = clearPitch(cam.tx, cam.tz, ty, cam.yaw, dist, Math.max(0.04, Math.min(1.35, autoPitch(cam.dist) + cam.pitchOff)));
   let px, py, pz;
-  for (let it = 0; it < 40; it++) {
-    const cp = Math.cos(pitch);
-    px = cam.tx + Math.cos(cam.yaw) * cp * dist; pz = cam.tz + Math.sin(cam.yaw) * cp * dist;
-    py = ty + Math.sin(pitch) * dist;
-    let clear = py > height(px, pz) + 0.6 + 1.8 * forestAmount(px, pz);
-    for (let f = 0.25; clear && f < 0.95; f += 0.25) {
-      const sx = mix(px, cam.tx, f), sz = mix(pz, cam.tz, f);
-      clear = mix(py, ty, f) > height(sx, sz) + 0.3;
-    }
-    if (clear || pitch > 1.3) break;
-    pitch += 0.03;
-  }
   camPitchUsed += (pitch - camPitchUsed) * Math.min(1, dt * 5);
   { const cp = Math.cos(camPitchUsed);
     px = cam.tx + Math.cos(cam.yaw) * cp * dist; pz = cam.tz + Math.sin(cam.yaw) * cp * dist;
@@ -16816,7 +16829,7 @@ function createParticleLayer(THREE, capacity, extra, atlas, additive, look, came
       if (!p.alive) continue; const k = p.age / p.life; let a = p.alpha; if (p.fadeIn > 0 && k < p.fadeIn) a *= k / p.fadeIn; a *= Math.min(1, (1 - k) * 1.6);
       const sz = p.s0 + (p.s1 - p.s0) * Math.pow(k, 0.62); if (!additive) { const q = Math.min(1, Math.max(0, (sz / Math.max(0.1, Math.hypot(p.x - cx, p.y - cy, p.z - cz)) - 0.26) / 0.6)); a *= 1 - q * q * (3 - 2 * q); if (FOCUS.k > 0) {      // smoke between the camera and what it looks at thins out too
           const fx = FOCUS.x - cx, fy = FOCUS.y - cy, fz = FOCUS.z - cz, L2 = fx * fx + fy * fy + fz * fz || 1, qx = p.x - cx, qy = p.y - cy, qz = p.z - cz, t = Math.max(0, Math.min(1, (qx * fx + qy * fy + qz * fz) / L2)), off = Math.hypot(qx - fx * t, qy - fy * t, qz - fz * t);
-          a *= 1 - 0.82 * FOCUS.k * Math.min(1, Math.max(0, (1.04 - t) / 0.12)) * Math.min(1, Math.max(0, 1.8 - off / (sz * 0.55 + 1.6)));
+          a *= 1 - 0.965 * FOCUS.k * Math.min(1, Math.max(0, (1.04 - t) / 0.12)) * Math.min(1, Math.max(0, 2.1 - off / (sz * 0.55 + 1.6)));
         } if (a < 0.004) continue; }      // a puff right in front of the camera thins out, so the camera never sits inside a white wall
       let ax = p.ax, ay = p.ay, az = p.az, len = p.len;
       if (p.streak) { const v = Math.hypot(p.vx, p.vy, p.vz) || 1; ax = p.vx / v; ay = p.vy / v; az = p.vz / v; len = Math.max(sz * 1.2, v * p.streak); }
@@ -20107,7 +20120,7 @@ function makeRules(HX, TERR, opts = {}) {
     if (u.done || u.ty.ship || morState(u) === 'broken') return [];     // broken units only fall back (fallBacks), nothing else
     const kn = known(u.side), goal = goalFor(u);
     if (u.ty.indirect) {
-      const s = bestShot(u), sm = smokePlan(u);
+      const s = canAttack(u) ? bestShot(u) : null, sm = smokePlan(u);      // no shells left, no fire mission
       if (sm && (!s || s.v < 0.9)) return [{ kind: 'smoke', r: sm.h.r, c: sm.h.c }];
       if (s) return [{ kind: 'fire', t: s.t }];
     }
@@ -20120,7 +20133,7 @@ function makeRules(HX, TERR, opts = {}) {
       const [r, c] = k.split(',').map(Number), h = { r, c };
       let v = posValue(u, h, kn, goal), acts = [{ kind: 'move', r, c, path: pathTo(rc, r, c) }];
       const exits = G.exit && G.exit.has(k);
-      if (!u.ty.still && (T(r, c).kind !== 'river' || u.ty.air) && !exits) {
+      if (!u.ty.still && u.ammo > 0 && !u.fired && !u.wet && (T(r, c).kind !== 'river' || u.ty.air) && !exits) {
         let shot = null;
         for (const e of spotted(u.side)) { const ev = expDamage(u, e, h) * (u.side === 'US' ? 1 : CO.focus(e)); if (ev > 0 && (!shot || ev > shot.v)) shot = { t: e, v: ev }; }
         if (shot) { v += shot.v * 10; acts = acts.concat([{ kind: 'fire', t: shot.t }]); }
@@ -20139,7 +20152,7 @@ function makeRules(HX, TERR, opts = {}) {
   function aiUnits(side) { return alive(side).sort((a, b) => AI_ORDER[a.ty.cls] - AI_ORDER[b.ty.cls]); }
 
   /* run one AI side-turn headless (for the node test); the page runs the same plan step by step with animation */
-  function fallBacks(side) { return aiUnits(side).map(fallBackPlan).filter(Boolean); }
+  function* fallBacks(side) { for (const u of aiUnits(side)) { const fb = fallBackPlan(u); if (fb) yield fb; } }      // one at a time: the caller moves each platoon before the next one looks for a place, or two would pick the same hex
   function applyFallBack(fb) { moveUnit(fb.u, fb.r, fb.c); fb.u.done = true; fb.u.dug = false; }
   const EV = makeEvents({ G, T, K, HX, dist, alive, known, addUnit, freeNear, takeLoss, shake, covered, checkOver, unitAt, all: () => TERR.values(), rnd: () => rnd() });
   const LAND = makeLanding({ G, T, HX, dist, addUnit, unitAt, checkOver, rnd: () => rnd() });
@@ -21614,6 +21627,13 @@ const TERR = new Map();
     TERR.set(key, t);
   }
   for (const [r, c, x, z] of MAPJ.yards || []) { const t = TERR.get(HXK(r, c)); if (t && !t.bridge) { t.px = x; t.pz = z; t.yard = 1; t.y = standY(x, z); } }      // in a town a platoon stands in the open yard, not in the houses
+  for (const t of TERR.values()) if (!t.bridge && !t.river && lotGap(t.px, t.pz) < 0.9) {      // the middle of the hex is inside a house: stand in the most open spot of the hex instead
+    let b = null, bs = -1e9; for (let dz = -4.2; dz <= 4.2; dz += 0.6) for (let dx = -4.2; dx <= 4.2; dx += 0.6) { if (HXIN(dx, dz) > 3.6) continue; const x = t.x + dx, z = t.z + dz, g = lotGap(x, z); if (g < 0.5 || riverDist(x, z) < 2.8 || PONDS.length && pondAt(x, z, 1)) continue; const s = Math.min(g, 1.8) * 2 - Math.hypot(x - t.px, z - t.pz) * 0.25; if (s > bs) { bs = s; b = [x, z]; } }
+    if (b) { [t.px, t.pz] = b; t.y = standY(...b); }
+  }
+  for (const t of TERR.values()) { const b = t.bridge && t.dir === undefined && bridgeHex.get(HXK(t.r, t.c)); if (!b) continue; t.line = bridgeLine(b); t.at = nearOnLine(t.line, t.x, t.z); }      // on a short bridge a platoon stands on the road that crosses it
+  { const on = [...TERR.values()].filter((t) => t.line); for (const t of on) for (const o of on) if (o !== t && o.line === t.line && o.at >= t.at) { const k = Math.ceil((46 - (o.at - t.at)) / 2); if (k > 0) { t.at -= k; o.at += k; } }      // two platoons on one bridge: room for both columns
+    for (const t of on) { t.at = Math.max(17, Math.min(t.line.length - 18, t.at)); [t.px, t.pz] = t.line[t.at]; t.y = standY(t.px, t.pz); } }
   for (const b of BRIDGES) if (b.kind === 'autobahn') {      // share the deck out evenly, so platoons on neighboring hexes don't stand in each other
     const on = [...TERR.values()].filter((t) => t.dir !== undefined && bridgeHex.get(HXK(t.r, t.c)) === b).map((t) => [alongBridge(b, t.px, t.pz)[0], t]).sort((p, q) => p[0] - q[0]);
     on.forEach(([, t], i) => { const q = (i + 0.5) * b.len / on.length; t.px = b.a[0] + b.ux * q; t.pz = b.a[1] + b.uz * q; t.y = standY(t.px, t.pz); });
@@ -21828,7 +21848,8 @@ function makeVis(u) {
 /* on a bridge or swimming: fixed places in the direction of the deck */
 function deckSlot(v, t, i, n) {
   if (t.dir !== undefined) { const rows = Math.ceil(n / 2), sg = Math.cos(v.fYaw - t.dir) < 0 ? -1 : 1, q = ((rows - 1) / 2 - (i >> 1)) * 2.55 * sg, e = n > 1 ? (i % 2 - 0.5) * 1.1 : 0; return [Math.cos(t.dir) * q - Math.sin(t.dir) * e, Math.sin(t.dir) * q + Math.cos(t.dir) * e]; }      // on the autobahn bridge: two abreast
-  return [0, ((n - 1) / 2 - i) * 3.1 * (Math.sin(v.fYaw) < 0 ? -1 : 1)];      // on the bridge: nose to tail
+  const a = ((n - 1) / 2 - i) * (t.line ? 2.75 : 3.1); if (!t.line) return [0, a * (Math.sin(v.fYaw) < 0 ? -1 : 1)];      // swimming: nose to tail
+  const q = t.line[Math.max(0, Math.min(t.line.length - 1, t.at + Math.round(a / 0.25) * (Math.cos(v.fYaw - lineYaw(t.line, t.at)) < 0 ? -1 : 1)))]; return [q[0] - t.px, q[1] - t.pz];      // on a short bridge: nose to tail along its road
 }
 /* ============================================================
    FIELD CAMPS AND CIVILIANS (Neon's pieces, neon/field.js: metres, facing +z)
@@ -21924,7 +21945,7 @@ const CAMPS = [];      // { side, x, z }: for the pictures and the checks
    ============================================================ */
 
 /* ---- 1. what the ground is like for a vehicle ---- */
-const solids = () => (typeof STREET_SOLIDS === 'undefined' ? [] : STREET_SOLIDS);      // street pieces that stop a vehicle: [{ x, z, r }]
+function solids() { return typeof STREET_SOLIDS === 'undefined' ? [] : STREET_SOLIDS; }      // street pieces that stop a vehicle: [{ x, z, r }]
 function lotGap(x, z) {                       // distance to the nearest house wall or solid street piece; below 0 = inside. Exact up to about 1.2
   let m = 3;
   for (const l of lotsAt(x, z)) {
@@ -21948,7 +21969,7 @@ const nearFord = (x, z) => MAPJ.fords.some((f) => Math.hypot(f.x - x, f.z - z) <
 function costAt(k) {
   if (wayCost[k]) return wayCost[k];
   const x = ((k % WW) + 0.5) * WC - WX, z = (Math.floor(k / WW) + 0.5) * WC - WZ; let c;
-  if (onDeck(x, z)) { c = 0.6; for (const b of BRIDGES) { const [s, o] = alongBridge(b, x, z); if (s > -0.5 && s < b.len + 0.5 && Math.abs(o) < b.width / 2 + 0.6 && Math.abs(o) > Math.max(0.35, b.width / 2 - 0.9)) c = 8; } }
+  if (onDeck(x, z)) { c = 0.6; for (const b of BRIDGES) { const [s, o] = alongBridge(b, x, z); if (s > -0.5 && s < b.len + 0.5 && Math.abs(o) < b.width / 2 + 0.6 && Math.abs(o) > Math.max(0.35, b.width / 2 - 0.9)) c = deckAt(x, z) - height(x, z) > 0.7 ? 400 : 8; } }      // nobody drives over the side of a high bridge, not even around a wreck
   else if (wet(x, z)) c = nearFord(x, z) ? 1.6 : 60;
   else {
     const g = lotGap(x, z), rd = roadDistAt(x, z);
@@ -21984,11 +22005,12 @@ function planWay(a, b, hexes, wide = 6.4) {
     for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { if (!di && !dj || i + di < 0 || j + dj < 0 || i + di >= W || j + dj >= H) continue; const n = k + dj * W + di; if (done[n] || !ok[n]) continue;
       const d = best[k] + (ck + costNow((j + dj + j0) * WW + i + di + i0)) / 2 * (di && dj ? 1.414 : 1); if (d < best[n]) { best[n] = d; prev[n] = k; push(n, d + Math.hypot(i + di - ei, j + dj - ej) * 0.5); } }
   }
-  if (prev[e] < 0) return [a, b];
+  if (prev[e] < 0) return [a, b];      // (the way is checked against houses at the end)
   let way = []; for (let k = e; k >= 0; k = prev[k]) way.unshift({ x: (k % W + i0 + 0.5) * WC - WX, z: (Math.floor(k / W) + j0 + 0.5) * WC - WZ });
   way[0] = { x: a.x, z: a.z }; if (way.length > 1) way[way.length - 1] = { x: b.x, z: b.z }; else way.push({ x: b.x, z: b.z });
-  way = way.map((p, i) => (i && i < way.length - 1 ? toRoad(p, 0.55) : p));
+  way = way.map((p, i) => { if (!i || i === way.length - 1) return p; const q = toRoad(p, 0.55); return q !== p && lotGap(q.x, q.z) < 0.6 && lotGap(q.x, q.z) < lotGap(p.x, p.z) ? p : q; });      // onto the road, unless a house stands on it
   for (let r = 0; r < 5; r++) way = way.map((p, i) => { if (!i || i === way.length - 1) return p; const x = (way[i - 1].x + 2 * p.x + way[i + 1].x) / 4, z = (way[i - 1].z + 2 * p.z + way[i + 1].z) / 4; return lotGap(x, z) < 0.65 && lotGap(p.x, p.z) > lotGap(x, z) ? p : { x, z }; });      // round the corners, but not through a wall
+  if (wide < 24 && way.some((p) => lotGap(p.x, p.z) < 0.35 && Math.hypot(p.x - a.x, p.z - a.z) > 1.2 && Math.hypot(p.x - b.x, p.z - b.z) > 1.2)) return planWay(a, b, hexes, wide * 1.9);      // no gap between the houses here: look for a way round, further out
   return way;
 }
 function toRoad(p, reach) {                   // slide a point onto the middle of the road when one is this close
@@ -22006,7 +22028,15 @@ function roadDir(p) {                         // which way the road runs at this
 }
 
 /* ---- 2. where a platoon stops ---- */
-const HXIN = (dx, dz) => Math.max(Math.abs(dx), Math.abs(dx) / 2 + Math.abs(dz) * 0.866);      // 5 = the edge of the hex
+function HXIN(dx, dz) { return Math.max(Math.abs(dx), Math.abs(dx) / 2 + Math.abs(dz) * 0.866); }      // 5 = the edge of the hex
+/* the road over a short bridge and 9 units beyond each end, a point every 0.25 */
+function bridgeLine(b) {
+  if (b.line) return b.line; const out = [], n = Math.round(b.len / 0.25);
+  const go = (x, z, y) => { const o = []; for (let i = 0; i < 36; i++) { let by = y, bs = 1e9; for (const d of [0, 0.1, -0.1, 0.2, -0.2, 0.35, -0.35]) { const c = Math.cos(y + d), s = Math.sin(y + d), q = roadDistAt(x + c * 0.6, z + s * 0.6) + roadDistAt(x + c * 1.2, z + s * 1.2) + Math.abs(d) * 0.15; if (q < bs) { bs = q; by = y + d; } } if (i > 3) y = by; x += Math.cos(y) * 0.25; z += Math.sin(y) * 0.25; o.push([x, z]); } return o; };
+  const y = Math.atan2(b.uz, b.ux); out.push(...go(b.a[0], b.a[1], y + Math.PI).reverse()); for (let i = 0; i <= n; i++) out.push([mix(b.a[0], b.b[0], i / n), mix(b.a[1], b.b[1], i / n)]); out.push(...go(b.b[0], b.b[1], y)); return b.line = out;
+}
+function nearOnLine(l, x, z) { let b = 0, bd = 1e9; l.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - z); if (d < bd) { bd = d; b = i; } }); return b; }
+function lineYaw(l, i) { const a = l[Math.max(0, i - 2)], b = l[Math.min(l.length - 1, i + 2)]; return Math.atan2(b[1] - a[1], b[0] - a[0]); }
 const onStilts = (t) => t && (t.dir !== undefined || t.kind === 'bridge' || t.kind === 'river');
 function groundKind(t) { return !t ? 'open' : t.village || t.yard ? 'town' : t.woods ? 'wood' : t.road && !t.run ? 'road' : 'open'; }
 function frontOf(u, t) {                      // where the enemy is, as far as this side can tell
@@ -22025,6 +22055,16 @@ function coverAt(x, z, fx, fz) {
   const h = height(x, z); let dip = 0, row = 0; for (const q of [2, 2.8, 3.6]) dip = Math.max(dip, height(x + fx * q, z + fz * q) - h);
   for (const q of [1.8, 2.5]) for (const w of [-1.2, -0.6, 0, 0.6, 1.2]) if (treeN[wIdx(x + fx * q - fz * w, z + fz * q + fx * w)]) row++;
   const bank = railDist(x, z) < 2.9 && railDist(x + fx * 1.8, z + fz * 1.8) < 0.9 ? 1.2 : 0; return (dip > 1.4 ? 0 : smooth(0.18, 0.55, dip) * 1.7) + Math.min(1, row / 4) * 1.5 + bank;
+}
+/* no good place left in this hex: the least bad one, clear of walls first, then of other vehicles */
+function squeezeIn(t, C, out, want) {
+  let b = [want[0] * 0.8, want[1] * 0.8], bs = 1e9;
+  for (let dz = -5.4; dz <= 5.4; dz += 0.6) for (let dx = -5.4; dx <= 5.4; dx += 0.6) {
+    if (HXIN(dx, dz) > 5.2) continue; const x = t.x + dx, z = t.z + dz, ox = x - C.x, oz = z - C.z; if (onDeck(x, z) || wet(x, z)) continue;
+    let s = Math.max(0, 0.6 - lotGap(x, z)) * 30 + Math.hypot(ox - want[0], oz - want[1]) * 0.1; for (const o of out) s += Math.max(0, 2.2 - Math.hypot(o[0] - ox, o[1] - oz)) * 8; for (const p of parked) { const d = Math.hypot(p[0] - x, p[1] - z); if (d < 2.2) s += (2.2 - d) * 8; }
+    if (s < bs) { bs = s; b = [ox, oz]; }
+  }
+  return b;
 }
 function standFor(u, t, n, face) {            // -> n places [dx, dz, turn] measured from the middle of the platoon's hex spot
   const kind = groundKind(t), f = frontOf(u, t), fx = Math.cos(f), fz = Math.sin(f), C = { x: t.px, z: t.pz }, out = [], cand = [];
@@ -22049,7 +22089,7 @@ function standFor(u, t, n, face) {            // -> n places [dx, dz, turn] meas
       for (const c of cand) { let s = kind === 'open' ? Math.hypot(c[0] - F[i][0], c[1] - F[i][1]) * (use ? 0.28 : 1) + c[2] - (use ? c[4] : 0) : c[2], near = 9; for (const o of out) near = Math.min(near, Math.hypot(o[0] - c[0], o[1] - c[1])); if (near < gap) continue; if (kind !== 'open' && out.length) s += Math.max(0, near - 4.6) * 0.35; if (s < bs) { bs = s; b = c; } }
       if (b) break;
     }
-    if (!b) b = [F[i][0] * 0.8, F[i][1] * 0.8];
+    if (!b) b = squeezeIn(t, C, out, F[i]);
     out.push([Math.round(b[0] * 100) / 100, Math.round(b[1] * 100) / 100, 0]);
   }
   if (kind === 'open' && !use) out.forEach((o, i) => { const g = lotGap(C.x + F[i][0], C.z + F[i][1]); if (g > 1.4 && riverDist(C.x + F[i][0], C.z + F[i][1]) > 2.8 && Math.hypot(o[0] - F[i][0], o[1] - F[i][1]) < 0.6) { o[0] = Math.round(F[i][0] * 100) / 100; o[1] = Math.round(F[i][1] * 100) / 100; } });      // on open ground the exact wedge, not the grid
@@ -22063,6 +22103,10 @@ function standOf(v, t, face) {                // the places this platoon keeps w
 }
 function loseStand(v, i) { if (v.u.stand && v.u.stand.s.length > i) v.u.stand.s.splice(i, 1); }
 /* heading of vehicle i while the platoon stands. The turrets make up the difference (gameTick). */
+function parkYaw(v, t, m, i) {                // heading of a parked vehicle: along the deck on a bridge, otherwise its own
+  const d = !t ? undefined : t.dir !== undefined ? t.dir : t.line ? lineYaw(t.line, nearOnLine(t.line, v.x + m.ox, v.z + m.oz)) : undefined;
+  return d === undefined ? standYaw(v, m, i) : Math.cos(v.yaw - d) < 0 ? d + Math.PI : d;
+}
 function standYaw(v, m, i) { const s = v.u.stand && v.u.stand.s[i]; return fitYaw(v.x + m.ox, v.z + m.oz, v.yaw + (s ? s[2] : 0)); }
 
 /* ---- 3. the drive ---- */
@@ -22075,6 +22119,15 @@ function nearOnWay(w, x, z, to = w.len) { let b = 0, bd = 1e9; for (let d = 0; d
 function linkWay(a, b, ctl) {                 // a short curve from a to b, or a way around when something solid is between them
   const out = []; let bad = false; for (let k = 0; k <= 8; k++) { const t = k / 8, x = (1 - t) * (1 - t) * a.x + 2 * t * (1 - t) * ctl.x + t * t * b.x, z = (1 - t) * (1 - t) * a.z + 2 * t * (1 - t) * ctl.z + t * t * b.z; out.push({ x, z }); if (k && k < 8 && (lotGap(x, z) < 0.68 || wet(x, z) || taken(x, z, 1.5))) bad = true; }
   return bad ? planWay(a, b, [], 5) : out;
+}
+/* room for the hull, not only for its middle: points close to a wall slide away from it, in an alley to its middle */
+function offWalls(pts) {
+  for (let r = 0; r < 6; r++) {
+    let any = false;
+    for (let i = 1; i < pts.length - 1; i++) { const { x, z } = pts[i], g = lotGap(x, z); if (g >= 1.05 || onDeck(x, z)) continue; const gx = lotGap(x + 0.2, z) - lotGap(x - 0.2, z), gz = lotGap(x, z + 0.2) - lotGap(x, z - 0.2), l = Math.hypot(gx, gz); if (l < 0.02) continue; const k = Math.min(0.3, 1.1 - g) / l, q = { x: x + gx * k, z: z + gz * k }; if (lotGap(q.x, q.z) > g + 0.01 && !wet(q.x, q.z)) { pts[i] = q; any = true; } }
+    if (!any) break; pts = pts.map((p, i) => { if (!i || i === pts.length - 1) return p; const x = (pts[i - 1].x + 2 * p.x + pts[i + 1].x) / 4, z = (pts[i - 1].z + 2 * p.z + pts[i + 1].z) / 4, g = lotGap(x, z); return g < 0.95 && g < lotGap(p.x, p.z) - 0.01 ? p : { x, z }; });
+  }
+  return pts;
 }
 const TURN = 6;                               // how fast a hull turns, radians a second at normal speed
 function swing(m, y, most) { const d = Math.atan2(Math.sin(y - m.yaw), Math.cos(y - m.yaw)); m.yaw += Math.sign(d) * Math.min(Math.abs(d), most); }
@@ -22120,7 +22173,7 @@ function planDrive(v, path, last) {
     const join = linkWay({ x: sx, z: sz }, { x: J[0], z: J[1] }, tl === 1 ? { x: (sx + J[0]) / 2, z: (sz + J[1]) / 2 } : { x: J[0] - (j2[0] - J[0]) / tl * d, z: J[1] - (j2[1] - J[1]) / tl * d }), lj = wayOf(join).len, pts = [...join]; let out = trunk.len - lag(k), tail = null;
     if (ends) { const ex = goal.x + ends[i][0], ez = goal.z + ends[i][1]; out = nearOnWay(trunk, ex, ez) - 2.6; out = Math.max(j, Math.min(trunk.len, out)); const L = at(out), l2 = at(Math.max(0, out - 0.5)), ll = Math.hypot(L[0] - l2[0], L[1] - l2[1]) || 1, e = Math.hypot(ex - L[0], ez - L[1]) * 0.45; tail = linkWay({ x: L[0], z: L[1] }, { x: ex, z: ez }, { x: L[0] + (L[0] - l2[0]) / ll * e, z: L[1] + (L[1] - l2[1]) / ll * e }); }
     for (let d2 = j + 0.6; d2 < out; d2 += 0.6) { const p = at(d2); pts.push({ x: p[0], z: p[1] }); } if (tail) pts.push(...tail.slice(1)); else if (out > j) { const p = at(out); pts.push({ x: p[0], z: p[1] }); }
-    const w = wayOf(pts), ea = Math.min(1.6, w.len / 5); R[i] = { w, k, lj, lout: lj + Math.max(0, out - j), hold: j - lj + lag(k), ea, j, room: lat[k] ? room[k] : null };
+    const w = wayOf(v.u.ty.foot ? pts : offWalls(pts)), ea = Math.min(1.6, w.len / 5); R[i] = { w, k, lj, lout: lj + Math.max(0, out - j), hold: j - lj + lag(k), ea, j, room: lat[k] ? room[k] : null };
   });
   const c = Math.min(...R.map((r) => r.hold)); let total = 0; for (const r of R) { r.hold -= c; r.dur = r.w.len + 2 * r.ea; total = Math.max(total, r.hold + r.dur); }
   const cen = (f) => { let x = 0, z = 0; for (const r of R) { const p = f(r); x += p[0]; z += p[1]; } return [x / n, z / n]; }, c0 = cen((r) => onWay(r.w, 0)), c1 = cen((r) => onWay(r.w, r.w.len));
@@ -22141,8 +22194,8 @@ function walkDrive(v, P, step, dt) {          // step = units to go this frame. 
 /* a standing vehicle turns to its place's heading by and by instead of jumping */
 function easeStand(v, dt) {
   if (!v.easing || v.path || v.air) return; let more = false;
-  v.mem.forEach((m, i) => { const t = terrAt(v.u.r, v.u.c), y = t && t.dir !== undefined ? (Math.cos(v.yaw - t.dir) < 0 ? t.dir + Math.PI : t.dir) : standYaw(v, m, i), d = Math.atan2(Math.sin(y - m.yaw), Math.cos(y - m.yaw)); if (Math.abs(d) > 0.015) { m.yaw += Math.sign(d) * Math.min(Math.abs(d), dt * 1.9 * Math.min(3, Math.max(1, spd()))); more = true; } });
-  if (v.group.visible || !more) placeVis(v); if (!more) v.easing = false;
+  v.mem.forEach((m, i) => { const t = terrAt(v.u.r, v.u.c), y = parkYaw(v, t, m, i), d = Math.atan2(Math.sin(y - m.yaw), Math.cos(y - m.yaw)); if (Math.abs(d) > 0.015) { m.yaw += Math.sign(d) * Math.min(Math.abs(d), dt * (v.quick ? 6 : 1.9) * Math.min(3, Math.max(1, spd()))); more = true; } });
+  if (v.group.visible || !more) placeVis(v); if (!more) v.easing = v.quick = false;
 }
 
 /* ---- 4. trees that get driven over ---- */
@@ -22312,8 +22365,8 @@ const beachTags = [];
 function startBeaches() {                      // called by startGame
   beachTags.length = 0; for (const s of sinking) { if (s.fire) s.fire.stop(); scene.remove(s.g); } sinking.length = 0; if (boat) { scene.remove(boat); boat = null; } if (berth) { scene.remove(berth.ok, berth.bad); berth = null; } for (const w of oldWrecks) scene.remove(w); oldWrecks.length = 0; if (!G.landing) return;
   for (const c of G.mission.landing.wrecks || []) { const x = spotOf(-5, c).x + 3, m = shipMesh('landing_ship_wreck', 2.5); m.position.set(x, -0.35, shoreZ(x) - 5.4); m.rotation.set(0.03, 0.22, 0.06); scene.add(m); oldWrecks.push(m); }
-  if (G.landing.ferry) { berth = berthMeshes(); scene.add(berth.ok, berth.bad); showBerth(); spotTag('beach', 'ferry', 'Ferry', [{ r: G.landing.ferry.land[0], c: G.landing.ferry.land[1] }], '#e8e2d0'); const t = spotTags[spotTags.length - 1]; t.p.set(FERRY_AT.x, 1.2, FERRY_AT.z); t.el.style.marginTop = '26px'; beachTags.push({ t, ferry: true }); }
-  for (const b of G.landing.beaches) { spotTag('beach', b.name, b.name, [{ r: b.at[0], c: b.at[1] }], '#e8e2d0'); const t = spotTags[spotTags.length - 1]; t.p.y = 0.6; if (beachTags.length % 2) t.el.style.marginTop = '-27px'; beachTags.push({ t, b }); }
+  if (G.landing.ferry) { berth = berthMeshes(); scene.add(berth.ok, berth.bad); showBerth(); spotTag('beach', 'ferry', 'Ferry', [{ r: G.landing.ferry.land[0], c: G.landing.ferry.land[1] }], '#e8e2d0'); const t = spotTags[spotTags.length - 1]; t.p.set(FERRY_AT.x, 1.2, FERRY_AT.z); beachTags.push({ t, ferry: true }); }
+  for (const b of G.landing.beaches) { spotTag('beach', b.name, b.name, [{ r: b.at[0], c: b.at[1] }], '#e8e2d0'); const t = spotTags[spotTags.length - 1]; t.p.y = 0.6; beachTags.push({ t, b }); }
   if (G.strikes.US.includes('BOAT') || (G.mission.events || []).some((e) => (e.do || []).some((a) => a.strike === 'BOAT'))) { boat = shipMesh('patrol_boat', 2.2); if (G.landing.ferry) { boat.position.set(99, 0, -20); boat.rotation.y = 2.7; } else { boat.position.set(84, 0, -41); boat.rotation.y = 2.2; } scene.add(boat); }
   updateBeaches();
 }
@@ -22446,7 +22499,7 @@ function placeVis(v) {
   for (let i = 0; i < n; i++) {
     const m = v.mem[i]; let ox, oz, yaw = v.yaw;
     if (P || v.halt) { ox = m.ox; oz = m.oz; } else { [ox, oz] = slotAt(v, i, n); m.ox = ox; m.oz = oz; }      // under way: walkDrive has placed it
-    if (P || v.easing) yaw = m.yaw; else yaw = t && t.dir !== undefined ? (Math.cos(v.yaw - t.dir) < 0 ? t.dir + Math.PI : t.dir) : standYaw(v, m, i);
+    if (P || v.easing) yaw = m.yaw; else yaw = parkYaw(v, t, m, i);
     m.ox = ox; m.oz = oz; m.yaw = yaw;
     const wx = v.x + ox, wz = v.z + oz, c = Math.cos(yaw) * 0.9, s = Math.sin(yaw) * 0.9;
     const h = swim ? gy : floatY(wx, wz), pit = swim ? 0 : Math.atan2(floatY(wx + c, wz + s) - floatY(wx - c, wz - s), 1.8), rol = swim ? 0 : Math.atan2(floatY(wx + s, wz - c) - floatY(wx - s, wz + c), 1.8);
@@ -22598,10 +22651,11 @@ function tickFx(dt) {
       while (e.acc > 0.7) { e.acc -= 0.7; puff(e.x + (Math.random() - 0.5) * 8, standY(e.x, e.z) + 1.2 + Math.random() * 2, e.z + (Math.random() - 0.5) * 8, { color: 0xe6e6df, size: 5, life: 7, grow: 1.3, rise: 0.3, op: 0.8, drift: 0.7 }); }
     }
   }
-  { const k = Math.max(0, Math.min(1, (62 - cam.dist) / 20)); NFX.focus(cam.tx, standY(cam.tx, cam.tz) + 1.2, cam.tz, k); }
+  { const k = Math.max(0, Math.min(1, (105 - cam.dist) / 35)); NFX.focus(cam.tx, standY(cam.tx, cam.tz) + 1.2, cam.tz, k); }
   hlMat.opacity += ((S.busy || S.phase === 'enemy' ? Math.max(0, Math.min(1, (cam.dist - 45) / 30)) : 1) - hlMat.opacity) * Math.min(1, dt * 6);      // marked areas fade out in close battle views
   NFX.update(dt);
-  const taken = [], top0 = floats.length ? Math.max(104, gObj.getBoundingClientRect().bottom) : 0; if (floats.length && +gBanner.style.opacity > 0) { const b = gBanner.getBoundingClientRect(); taken.push({ x: (b.left + b.right) / 2, w: b.width, top: b.top, y: b.bottom, ban: 1 }); }      // texts never cover each other or the banner
+  const taken = [], top0 = floats.length ? Math.max(104, gObj.getBoundingClientRect().bottom) : 0; if (floats.length && +gBanner.style.opacity > 0) { const b = gBanner.getBoundingClientRect(); taken.push({ x: (b.left + b.right) / 2, w: b.width, top: b.top, y: b.bottom, ban: 1 }); }      // texts never cover each other, the banner or the place signs
+  if (floats.length && !FXS.cine) for (const t of objTags) if (t.el.style.display === 'block' && t.el.style.opacity !== '0') { const b = t.el.getBoundingClientRect(); taken.push({ x: (b.left + b.right) / 2, w: b.width, top: b.top - 2, y: b.bottom, ban: 1 }); }
   for (let i = floats.length - 1; i >= 0; i--) {
     const f = floats[i]; f.t += dt * Math.min(2, spd());
     const p = f.p.clone(); p.y += f.t * 2.2; p.project(camera);
@@ -22890,15 +22944,25 @@ function pinTag(t, p) {
   t.el.lastChild.style.transform = `rotate(${Math.round(Math.atan2(dx, -dy) * 57.3)}deg)`; t.el.style.display = 'block';
   t.el.style.transform = `translate(${cx + dx * k}px, ${cy + dy * k}px) translate(-50%, -50%)`; return true;
 }
+/* the signs never hide under the panels, cover each other or run off the side of the screen */
+let hudBox = null, hudBoxT = 0;
+function underHud(x, y, w, h) {              // a sign that would slide under a panel is hidden, not cut in half
+  if (!hudBox || --hudBoxT < 0) { hudBoxT = 12; hudBox = [gTurn, gObj, gCard, gNext, gEnd, gPause, gAir].map((e) => e.getBoundingClientRect()).filter((b) => b.width); }
+  return hudBox.some((b) => y - h / 2 < b.bottom + 6 && y + h / 2 > b.top - 6 && x + w / 2 > b.left && x - w / 2 < b.right);
+}
 function tickObjTags() {
+  const put = [];
   for (const t of objTags) {
     const k = t.o.owner; if (k !== t.key) { t.key = k; t.el.textContent = t.o.name; t.el.style.setProperty('--oc', k === 'US' ? '#6fb1ff' : '#ff6a55'); t.el.style.background = k === 'US' ? '#9fcbff' : '#ff9a8c'; }
     const p = t.p.clone().project(camera);
     if (t.pin && pinTag(t, p)) continue;
-    if (p.z > 1 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05 || S.look || FXS.cine) { t.el.style.display = 'none'; continue; }
-    t.el.style.display = 'block';
-    let sx = (p.x * 0.5 + 0.5) * innerWidth; if (t.kind === 'beach') { const w = t.w = t.wt === t.el.textContent ? t.w : t.el.offsetWidth / 2 + 6; t.wt = t.el.textContent; sx = Math.max(w, Math.min(innerWidth - w, sx)); }      // the signs over the beaches are never cut off
-    t.el.style.transform = `translate(${sx}px, ${(-p.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, 40%)`;
+    if (p.z > 1 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05 || S.look || FXS.cine) { t.el.style.display = 'none'; t.dy = undefined; continue; }
+    t.el.style.display = 'block'; if (t.wt !== t.el.textContent) { t.wt = t.el.textContent; t.w = t.el.offsetWidth; t.h = t.el.offsetHeight; }
+    const w = t.w, h = t.h, x = Math.max(w / 2 + 6, Math.min(innerWidth - w / 2 - 6, (p.x * 0.5 + 0.5) * innerWidth)), y0 = (-p.y * 0.5 + 0.5) * innerHeight + h * 0.9; let y = y0;
+    for (let n = 0; n < 5; n++) { const o = put.find((q) => Math.abs(q.x - x) < (q.w + w) / 2 + 3 && Math.abs(q.y - y) < (q.h + h) / 2 + 2); if (!o) break; y = o.y + (o.h + h) / 2 + 3; }
+    t.dy = t.dy === undefined ? y - y0 : t.dy + (y - y0 - t.dy) * 0.2;
+    const hid = !t.pin && underHud(x, y, w, h); t.el.style.opacity = hid ? 0 : 1; if (!hid) put.push({ x, y, w, h });
+    t.el.style.transform = `translate(${x}px, ${y0 + t.dy}px) translate(-50%, -50%)`;
   }
 }
 
@@ -22934,7 +22998,7 @@ function aimTurret(v, x, z) {                // turn the turret (or the whole ve
   const face = Math.atan2(z - v.z, x - v.x);
   if (v.air) v.turn = face;
   else if (v.hasTurret) { const rel = face - v.yaw; v.tYawGoal = Math.atan2(Math.sin(rel), Math.cos(rel)); }
-  else { v.yaw = face; placeVis(v); }
+  else if (Math.abs(Math.atan2(Math.sin(face - v.yaw), Math.cos(face - v.yaw))) > 0.02) { v.yaw = face; v.easing = v.quick = true; }      // swings round instead of jumping (easeStand)
 }
 /* battle camera (the owner, 21 Dec: "it just stops between the two units"): first look over the shooter's shoulder toward
    the target, then cut to the target as the round flies, so you see both the shot and the hit */
@@ -22944,15 +23008,13 @@ function camOnShooter(a, b, secs = 0.8) {
   camGoal = null; FXS.cine = true; FXS.focus = a;      // stop the map camera from pulling the view back to the last unit that moved
   lvShooter(a, b);
   const save = { yaw: cam.yaw, pitchOff: cam.pitchOff, dist: cam.dist, tx: cam.tx, tz: cam.tz };
-  const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / d, uz = (b.z - a.z) / d, ahead = a.air ? 1 : Math.min(9, d * 0.3);
-  flyTo({ lift: a.air ? 5 : b.air ? 1.6 : 0, tx: a.x + ux * ahead, tz: a.z + uz * ahead, dist: a.air ? 22 : 17, yaw: clearYaw(a.x, a.z, 17, battleYaw(a, b), [0, 0.2, -0.2, 0.4, -0.4, 0.65, -0.65]), pitchOff: clearYaw.up }, secs / Math.min(2, spd()));
+  const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, ahead = a.air ? 1 : Math.min(9, d * 0.3);
+  flyTo(bestView(a, battleYaw(a, b), { offs: [0, 0.2, -0.2, 0.4, -0.4, 0.65, -0.65, 1, -1], ahead: a.air ? [1] : [ahead, ahead * 0.65, ahead * 0.3], along: [(b.x - a.x) / d, (b.z - a.z) / d], dist: a.air ? 22 : a.u.ty.foot ? 12 : 17, lift: a.air ? 5 : b.air ? 1.6 : 0 }), secs / Math.min(2, spd()));      // bestView: tools/visual/battle.js
   return save;
 }
 function camOnTarget(a, b, dur) {
   FXS.focus = b;
-  const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / d, uz = (b.z - a.z) / d;
-  const cy = clearYaw(b.x, b.z, 15, battleYaw(a, b), b.ship ? [0.5, -0.5, 0.9, -0.9] : [0.5, -0.5, 0.15, 0.9, -0.9, 1.4, -1.4, 2.1, -2.1]);      // aim a little past the subject, so it sits low in the frame with its smoke above it
-  flyTo({ lift: b.air ? 3.2 : b.ship ? 1.5 : 0, tx: b.x - Math.cos(cy) * 1.5, tz: b.z - Math.sin(cy) * 1.5, dist: b.ship ? 34 : b.air ? 25 : 16, yaw: cy, pitchOff: 0.05 + clearYaw.up }, dur);
+  flyTo(bestView(b, battleYaw(a, b), { offs: b.ship ? [0.5, -0.5, 0.9, -0.9] : [0.5, -0.5, 0.15, 0.9, -0.9, 1.4, -1.4, 2.1, -2.1], ahead: [1.5], dist: b.ship ? 34 : b.air ? 25 : 16, lift: b.air ? 3.2 : b.ship ? 1.5 : 0, pitch: 0.05 }), dur);      // aim a little past the subject, so it sits low in the frame with its smoke above it
 }
 /* one side's volley: every running vehicle fires, each round lands where it lands, and each vehicle knocked out burns on its own */
 async function volley(att, tgt, react, cine) {
@@ -22967,7 +23029,7 @@ async function volley(att, tgt, react, cine) {
   if (react === 'over' && att.side === 'US') SND.radio('contact', att, tank && ['contactTank']);
   else if (heard(att) && att.ty.cls !== 'supply') SND.radio('fire', att, res.gm ? ['missile'] : tank && ['fireTank']);
   const aims = res.shots.map((sh, i) => { const pool = alive.length ? alive : targets, m = sh.kill ? pool[Math.floor(Math.random() * pool.length)] : targets[(i + (sh.hit ? 0 : 1)) % targets.length]; if (sh.kill) alive = alive.filter((q) => q !== m); return m; });
-  const star = aims[lastKill >= 0 ? lastKill : Math.max(0, res.shots.findIndex((q) => q.hit))] || { ox: 0, oz: 0 }, look = { x: b.x + star.ox * 0.85, z: b.z + star.oz * 0.85, air: b.air, ship: b.ship };
+  const star = aims[lastKill >= 0 ? lastKill : Math.max(0, res.shots.findIndex((q) => q.hit))] || { ox: 0, oz: 0 }, look = { x: b.x + star.ox * 0.85, z: b.z + star.oz * 0.85, air: b.air, ship: b.ship, fly: b.fly, of: b };
   const shots = res.shots.map(async (sh, i) => {
     await wait(i * base + Math.random() * 110);
     const g = guns[i % guns.length], gx = a.x + g.ox, gz = a.z + g.oz, gy = memY(a, g) - (a.air ? 0.5 : 0);
@@ -23129,7 +23191,7 @@ async function drive(u, path, show) {
     const occ = R.unitAt(path[i].r, path[i].c); if (occ && occ !== u) continue;
     R.stepTo(u, path, i);
     const ws = n < 3 ? R.watchers(u) : []; if (!ws.length) continue;
-    show = true; await leg(i, false); v.halt = true; placeVis(v); refreshFog();
+    show = true; await leg(i, i === end); v.halt = i < end; placeVis(v); refreshFog();      // stopped by fire on the way: they stay in column. At the goal everyone takes his place first, else two platoons can end up in each other
     for (const w of ws) { if (!u.alive || n >= 3 || G.over) break; n++; await doFire(w, u, 'over'); }
     S.busy = true;
     if (!u.alive || R.morState(u) === 'broken') { end = i; break; }
@@ -24264,6 +24326,39 @@ function battleCut(rawDt) {        // where the battle camera's subject sits on 
 }
 function battleCamera() { if (FXS.shake > 0.01) { const k = FXS.shake * Math.min(0.5, cam.dist * 0.012), t = performance.now() * 0.001; camera.position.x += Math.sin(t * 71) * k; camera.position.y += Math.sin(t * 83 + 1) * k * 0.7; camera.position.z += Math.sin(t * 67 + 2) * k; } battleCut(0.016); }
 
+/* The battle camera tries a couple of dozen places and takes the one from which most of the platoon is really on the picture:
+   between the film bars, not behind a house or a hill, not in a smoke screen, with few trees and friends in the way.
+   o: offs = turns off the straight view, ahead = how far past the subject to look (along o.along, or straight away from the camera), dist, lift, pitch. -> what flyTo() needs */
+function houseTop(x, z, pad = 0) { let t = -1e9; for (const l of lotsAt(x, z)) { if (l.top === undefined) continue; const dx = x - l.x, dz = z - l.z; if (!l.L || !l.B) { if (Math.hypot(dx, dz) < l.r * 0.8 + pad) t = Math.max(t, l.top); continue; } const c = Math.cos(l.yaw), s = Math.sin(l.yaw); if (Math.abs(dx * c - dz * s) < l.L / 2 / MPU + pad && Math.abs(dx * s + dz * c) < l.B / 2 / MPU + pad) t = Math.max(t, l.top); } return t; }
+const inSmoke = (x, y, z) => { if (!G || !G.smoke.size || y > height(x, z) + 7) return false; const h = HX.pointToHex(x, z); return G.smoke.has(HXK(h.r, h.c)); };
+function bestView(v, base, o) {
+  const D = o.dist * cur.distMul, tanY = Math.tan(cur.fov * Math.PI / 360), tanX = tanY * innerWidth / innerHeight, pts = v.mem && v.mem.length && !v.air && !v.ship ? v.mem.map((m) => [v.x + m.ox, floatY(v.x + m.ox, v.z + m.oz) + 0.45, v.z + m.oz]) : [[v.x, v.air ? v.fly + 0.4 : floatY(v.x, v.z) + 1, v.z]];
+  const others = [...vis.values()].filter((w) => w !== v && w !== v.of && w.group.visible && w.u.alive && !w.air && Math.hypot(w.x - v.x, w.z - v.z) < o.dist + 8);
+  let best = null, bs = -1e9;
+  for (const up of [0, 0.2, 0.42, 0.7]) for (const off of o.offs) for (const ah of o.ahead) {
+    const yaw = base + off, cy = Math.cos(yaw), sy = Math.sin(yaw), [ax, az] = o.along || [-cy, -sy], tx = v.x + ax * ah, tz = v.z + az * ah, ty = standY(tx, tz) + 0.3 + (o.lift || 0), pitchOff = (o.pitch || 0) + up;
+    const pt = clearPitch(tx, tz, ty, yaw, D, Math.max(0.04, Math.min(1.35, autoPitch(o.dist) + pitchOff))), cp = Math.cos(pt), sp = Math.sin(pt), px = tx + cy * cp * D, pz = tz + sy * cp * D, py = Math.max(ty + sp * D, height(px, pz) + 0.5);
+    let s = -Math.abs(off) * 0.8 - pt * 2.6 - ah * -0.05; if (houseTop(px, pz, 0.5) > py - 0.4) s -= 8; if (inSmoke(px, py, pz)) s -= 4;
+    if (s + 10 <= bs) continue;             // even a perfect view from here could not win
+    const seen = new Set(); let trees = 0, crowd = 0, fog = 0, got = 0, side = 0;
+    for (let n = 0; n < pts.length; n++) {
+      const [x, y, z] = pts[n]; if (n && s + 3 + 7 * (got + pts.length - n) / pts.length - Math.min(3.5, trees * 0.35) - Math.min(4, crowd * 1.5) <= bs) { got = -9; break; }
+      const dx = x - px, dy = y - py, dz = z - pz, w = -(dx * cy + dz * sy) * cp - dy * sp, X = (dx * sy - dz * cy) / (w * tanX), Y = (dy * cp - (dx * cy + dz * sy) * sp) / (w * tanY); if (w < 1.5) continue; side += X / pts.length;
+      let k = Math.abs(X) < 0.76 && Y > -0.62 && Y < 0.7 ? 1 : Math.abs(X) < 1 && Y > -0.74 && Y < 0.8 ? 0.35 : 0; if (!k) continue; const L = Math.hypot(dx, dy, dz);
+      for (let d = 1; d < L - 0.9 && k; d += 0.6) {
+        const f = d / L, qx = px + dx * f, qy = py + dy * f, qz = pz + dz * f; if (height(qx, qz) > qy || houseTop(qx, qz) > qy + 0.15) { k = 0; break; }
+        if (inSmoke(qx, qy, qz)) fog += 0.6 / L;
+        for (const r of lodBuckets.get(Math.floor(qx / LOD_CELL) + ',' + Math.floor(qz / LOD_CELL)) || []) if (!r.down && !seen.has(r) && Math.hypot(r.x - qx, r.z - qz) < 0.8 && height(r.x, r.z) + 2.9 > qy) { seen.add(r); trees++; }
+        for (const w2 of others) if (!seen.has(w2) && Math.hypot(w2.x - qx, w2.z - qz) < 2.2 && height(w2.x, w2.z) + 1.8 > qy) { seen.add(w2); crowd++; }
+      }
+      got += k;
+    }
+    if (got < 0) continue;
+    s += (got ? 3 : 0) + 7 * got / pts.length - Math.min(3.5, trees * 0.35) - Math.min(4, crowd * 1.5) - fog * 3 / pts.length - Math.max(0, Math.abs(side) - 0.3) * 4;      // and not pressed against the edge of the picture
+    if (s > bs) { bs = s; best = { tx, tz, dist: o.dist, lift: o.lift || 0, yaw, pitchOff }; }
+  }
+  return best;
+}
 /* pick the side with the clearest view: fewest trees, houses and hills between the camera and the subject */
 function clearYaw(tx, tz, dist, base, offs) {
   const others = [...vis.values()].filter((v) => v.group.visible && Math.hypot(v.x - tx, v.z - tz) > 1.5 && Math.hypot(v.x - tx, v.z - tz) < dist + 6);
