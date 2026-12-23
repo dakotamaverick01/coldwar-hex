@@ -24,6 +24,17 @@ export const COAST_LIMITS = {
   groyne_12: 60,
   beach_steel: 90,
   beach_bunker: 160,
+  // Part 3: Coast houses (+ _far <= 40)
+  house_thatch: 260,
+  house_thatch_far: 40,
+  house_brick: 220,
+  house_brick_far: 40,
+  house_danish: 220,
+  house_danish_far: 40,
+  holiday_flat: 320,
+  holiday_flat_far: 40,
+  church_coast: 420,
+  church_coast_far: 40,
 };
 
 export const COAST_NAMES = Object.keys(COAST_LIMITS);
@@ -47,6 +58,9 @@ const C = {
   BRICK_D: 0x5e342b,
   PLASTER: 0xb4afa2,
   PLASTER_D: 0x938f83,
+  DANISH_YEL: 0xb89f5d,
+  THATCH: 0x6e6653,
+  THATCH_D: 0x564f40,
   WHITE: 0xc2c0b6,
   WHITE_D: 0xa1a097,
   ROOF_SLATE: 0x3b4046,
@@ -824,6 +838,292 @@ function buildBeachBunker(b) {
   b.quad([0.75, 0.05, -3.55], [-0.75, 0.05, -3.55], [-0.75, 1.45, -3.55], [0.75, 1.45, -3.55], C.STEEL_D);
 }
 
+// ---------------- Part 3: Coast houses (+ _far <= 40 tris) ----------------
+
+// Helper: framed window quad on +z/-z or +x/-x face (6 tris: pale frame + recessed dark glass? Use 4 tris: 2 frame + 2 glass)
+function winZ(b, cx, cy, z, w, h, dir, frameHex = C.WHITE) {
+  const hw = w / 2, hh = h / 2, fw = hw + 0.09, fh = hh + 0.09;
+  const zf = z + dir * 0.02, zg = z + dir * 0.04;
+  if (dir > 0) {
+    b.quad([cx - fw, cy - fh, zf], [cx + fw, cy - fh, zf], [cx + fw, cy + fh, zf], [cx - fw, cy + fh, zf], frameHex);
+    b.quad([cx - hw, cy - hh, zg], [cx + hw, cy - hh, zg], [cx + hw, cy + hh, zg], [cx - hw, cy + hh, zg], C.GLASS);
+  } else {
+    b.quad([cx + fw, cy - fh, zf], [cx - fw, cy - fh, zf], [cx - fw, cy + fh, zf], [cx + fw, cy + fh, zf], frameHex);
+    b.quad([cx + hw, cy - hh, zg], [cx - hw, cy - hh, zg], [cx - hw, cy + hh, zg], [cx + hw, cy + hh, zg], C.GLASS);
+  }
+}
+
+function winX(b, x, cy, cz, w, h, dir, frameHex = C.WHITE) {
+  const hw = w / 2, hh = h / 2, fw = hw + 0.09, fh = hh + 0.09;
+  const xf = x + dir * 0.02, xg = x + dir * 0.04;
+  if (dir > 0) {
+    b.quad([xf, cy - fh, cz + fw], [xf, cy - fh, cz - fw], [xf, cy + fh, cz - fw], [xf, cy + fh, cz + fw], frameHex);
+    b.quad([xg, cy - hh, cz + hw], [xg, cy - hh, cz - hw], [xg, cy + hh, cz - hw], [xg, cy + hh, cz + hw], C.GLASS);
+  } else {
+    b.quad([xf, cy - fh, cz - fw], [xf, cy - fh, cz + fw], [xf, cy + fh, cz + fw], [xf, cy + fh, cz - fw], frameHex);
+    b.quad([xg, cy - hh, cz - hw], [xg, cy - hh, cz + hw], [xg, cy + hh, cz + hw], [xg, cy + hh, cz - hw], C.GLASS);
+  }
+}
+
+// Long, low Baltic thatched-roof cottage (Reetdachhaus: ~15 x 8.4 m, whitewashed walls, half-hipped thick reed roof, <= 260 tris)
+function buildHouseThatch(b) {
+  // Dark tarred stone plinth + low whitewashed brick walls (y = 0..2.75)
+  b.box(0, 0, 0, 14.8, 0.45, 8.2, C.STONE_D, true);
+  b.box(0, 0.45, 0, 14.6, 2.30, 8.0, C.WHITE, true);
+  // Thick hipped/half-hipped thatched roof (lofted in Z? Use 4-sided pyramid/hipped frustum via 2-ring loft or custom hipped roof!)
+  // Thick overhanging reed eaves (y = 2.45..7.15), rounded/thick profile using 2-tier hipped reed shell (32 tris)
+  const roofTier = (x0, z0, y0, x1, z1, y1, hex) => {
+    b.quad([-x0, y0,  z0], [ x0, y0,  z0], [ x1, y1,  z1], [-x1, y1,  z1], hex); // +z
+    b.quad([ x0, y0, -z0], [-x0, y0, -z0], [-x1, y1, -z1], [ x1, y1, -z1], hex); // -z
+    b.quad([ x0, y0,  z0], [ x0, y0, -z0], [ x1, y1, -z1], [ x1, y1,  z1], hex); // +x
+    b.quad([-x0, y0, -z0], [-x0, y0,  z0], [-x1, y1,  z1], [-x1, y1, -z1], hex); // -x
+  };
+  roofTier(7.95, 4.75, 2.45, 6.45, 2.35, 5.15, C.THATCH);
+  roofTier(6.45, 2.35, 5.15, 4.85, 0.22, 7.10, C.THATCH_D);
+  // Thick reed ridge heather cap along top
+  b.box(0, 6.95, 0, 9.8, 0.32, 0.56, C.THATCH_D, true);
+  // Classic thatched entrance gable dormer (Zwerchhaus) on +z
+  b.box(0, 0.45, 4.05, 3.1, 3.25, 0.75, C.WHITE, true);
+  b.extrudeZ(4.15, 1.35, [[-1.95, 3.45], [1.95, 3.45], [0, 5.15]], C.THATCH);
+  // Dark painted wooden Dutch door + doorstep (+z)
+  b.box(0, 0, 4.58, 1.65, 0.22, 0.65, C.STONE, true);
+  b.quad([-0.55, 0.22, 4.46], [0.55, 0.22, 4.46], [0.55, 2.25, 4.46], [-0.55, 2.25, 4.46], C.GRN_HULL);
+  // Framed windows on +z, -z, and both gable ends
+  for (const wx of [-5.2, -2.7, 2.7, 5.2]) {
+    winZ(b, wx, 1.55,  4.0, 1.05, 1.05,  1, C.WHITE_D);
+    winZ(b, wx, 1.55, -4.0, 1.05, 1.05, -1, C.WHITE_D);
+  }
+  winZ(b, 0, 3.15, 4.42, 0.85, 0.80, 1, C.WHITE_D); // dormer window
+  for (const wz of [-1.8, 1.8]) {
+    winX(b,  7.3, 1.55, wz, 0.95, 1.05,  1, C.WHITE_D);
+    winX(b, -7.3, 1.55, wz, 0.95, 1.05, -1, C.WHITE_D);
+  }
+  // Whitewashed brick chimney rising through thatch
+  b.box(-2.4, 5.6, -0.6, 0.85, 2.55, 0.85, C.BRICK, true);
+  b.box(-2.4, 8.15, -0.6, 0.98, 0.16, 0.98, C.STONE_D, true);
+}
+
+function buildHouseThatchFar(b) {
+  b.box(0, 0, 0, 14.6, 2.75, 8.0, C.WHITE, true); // 10 tris
+  // Single-tier hipped thatched roof (8 + 2 = 10 tris)
+  const x0 = 7.9, z0 = 4.7, y0 = 2.45, x1 = 5.0, z1 = 0.25, y1 = 7.10;
+  b.quad([-x0, y0,  z0], [ x0, y0,  z0], [ x1, y1,  z1], [-x1, y1,  z1], C.THATCH);
+  b.quad([ x0, y0, -z0], [-x0, y0, -z0], [-x1, y1, -z1], [ x1, y1, -z1], C.THATCH);
+  b.quad([ x0, y0,  z0], [ x0, y0, -z0], [ x1, y1, -z1], [ x1, y1,  z1], C.THATCH_D);
+  b.quad([-x0, y0, -z0], [-x0, y0,  z0], [-x1, y1,  z1], [-x1, y1, -z1], C.THATCH_D);
+  b.quad([-x1, y1,  z1], [ x1, y1,  z1], [ x1, y1, -z1], [-x1, y1, -z1], C.THATCH_D);
+  // Dormer (10 tris) + chimney (10 tris) -> 40 tris exact!
+  b.box(0, 0.4, 4.05, 3.0, 3.6, 0.85, C.WHITE, true);
+  b.box(-2.4, 5.8, -0.6, 0.85, 2.3, 0.85, C.BRICK, true);
+}
+
+// Baltic red-brick house with gable facing the street (+z, ~8.4 m wide x 13.4 m deep, <= 220 tris)
+function buildHouseBrick(b) {
+  // Stone foundation + 2-story red-brick body (8.4 x 13.0 m, eaves y = 5.8)
+  b.box(0, 0, -0.2, 8.55, 0.55, 13.15, C.STONE_D, true);
+  b.box(0, 0.55, -0.2, 8.4, 5.25, 13.0, C.BRICK, true);
+  // Steep red-tile gable roof running along Z (gable faces street at +z and garden at -z)
+  b.extrudeZ(-0.2, 13.7, [
+    [-4.65, 5.60], [4.65, 5.60], [0, 10.35],
+  ], C.ROOF_RED);
+  // Brick gable triangles on +z and -z
+  b.tri([-4.2, 5.8,  6.32], [ 4.2, 5.8,  6.32], [0, 10.15,  6.32], C.BRICK);
+  b.tri([ 4.2, 5.8, -6.72], [-4.2, 5.8, -6.72], [0, 10.15, -6.72], C.BRICK);
+  // White stone gable verge trim + front doorstep & recessed wooden street door (+z)
+  b.box(0, 0, 6.75, 1.85, 0.32, 0.95, C.STONE, true);
+  b.quad([-0.62, 0.32, 6.34], [0.62, 0.32, 6.34], [0.62, 2.45, 6.34], [-0.62, 2.45, 6.34], C.WOOD_D);
+  // Street gable windows (+z): ground, 2nd floor, and attic gable window
+  winZ(b, -2.4, 1.65, 6.3, 1.05, 1.30, 1);
+  winZ(b,  2.4, 1.65, 6.3, 1.05, 1.30, 1);
+  winZ(b, -2.1, 4.25, 6.3, 1.05, 1.25, 1);
+  winZ(b,  0.0, 4.25, 6.3, 1.05, 1.25, 1);
+  winZ(b,  2.1, 4.25, 6.3, 1.05, 1.25, 1);
+  winZ(b,  0.0, 7.25, 6.3, 1.05, 1.15, 1);
+  // Rear gable windows (-z)
+  winZ(b, -2.0, 1.75, -6.7, 1.05, 1.25, -1);
+  winZ(b,  2.0, 1.75, -6.7, 1.05, 1.25, -1);
+  winZ(b, -2.0, 4.25, -6.7, 1.05, 1.25, -1);
+  winZ(b,  2.0, 4.25, -6.7, 1.05, 1.25, -1);
+  // Side windows (+x and -x)
+  for (const wz of [-3.5, 0.0, 3.5]) {
+    winX(b,  4.2, 1.65, wz, 0.95, 1.20,  1);
+    winX(b,  4.2, 4.25, wz, 0.95, 1.15,  1);
+    winX(b, -4.2, 1.65, wz, 0.95, 1.20, -1);
+    winX(b, -4.2, 4.25, wz, 0.95, 1.15, -1);
+  }
+  // Small rear brick washhouse annex (-z) & brick chimney
+  b.box(1.8, 0, -8.1, 3.8, 2.95, 2.8, C.BRICK_D, true);
+  b.box(1.8, 2.95, -8.1, 4.0, 0.22, 3.0, C.ROOF_SLATE, true);
+  b.box(-1.6, 8.2, -1.5, 0.85, 2.85, 0.85, C.BRICK_D, true);
+}
+
+function buildHouseBrickFar(b) {
+  b.box(0, 0, -0.2, 8.4, 5.8, 13.0, C.BRICK, true); // 10 tris
+  b.extrudeZ(-0.2, 13.4, [[-4.55, 5.65], [4.55, 5.65], [0, 10.35]], C.ROOF_RED); // 12 tris
+  b.tri([-4.2, 5.8,  6.32], [ 4.2, 5.8,  6.32], [0, 10.15,  6.32], C.BRICK);
+  b.tri([ 4.2, 5.8, -6.72], [-4.2, 5.8, -6.72], [0, 10.15, -6.72], C.BRICK);
+  b.box(-1.6, 8.4, -1.5, 0.85, 2.6, 0.85, C.BRICK_D, true); // 10 -> 34 <= 40!
+}
+
+// Danish / Sønderjylland coastal house: muted yellow plaster walls, steep red clay tiles, white frames (<= 220 tris)
+function buildHouseDanish(b) {
+  // Low grey stone plinth + 1.5-story yellow plaster walls (12.8 x 7.8 m, eaves y = 3.85)
+  b.box(0, 0, 0, 12.95, 0.45, 7.95, C.STONE_D, true);
+  b.box(0, 0.45, 0, 12.8, 3.40, 7.8, C.DANISH_YEL, true);
+  // White cornice trim band under eaves
+  b.box(0, 3.72, 0, 13.0, 0.22, 8.05, C.WHITE, true);
+  // Steep red clay pantile gable roof along X
+  b.extrudeX(0, 13.2, [
+    [-4.35, 3.80], [4.35, 3.80], [0, 7.95],
+  ], C.ROOF_RED);
+  // Yellow plaster gable triangles on +x and -x
+  b.tri([ 6.42, 3.85,  3.9], [ 6.42, 3.85, -3.9], [ 6.42, 7.85, 0], C.DANISH_YEL);
+  b.tri([-6.42, 3.85, -3.9], [-6.42, 3.85,  3.9], [-6.42, 7.85, 0], C.DANISH_YEL);
+  // Central red-tiled gable dormer facing street (+z)
+  b.box(0, 3.85, 2.55, 2.9, 2.15, 2.4, C.DANISH_YEL, true);
+  b.extrudeZ(2.65, 2.7, [[-1.75, 5.90], [1.75, 5.90], [0, 7.15]], C.ROOF_RED);
+  winZ(b, 0, 4.95, 3.75, 1.05, 1.00, 1);
+  // Front stone step & dark painted wooden Danish door (+z)
+  b.box(0, 0, 4.25, 1.65, 0.28, 0.72, C.STONE, true);
+  b.quad([-0.55, 0.28, 3.94], [0.55, 0.28, 3.94], [0.55, 2.38, 3.94], [-0.55, 2.38, 3.94], C.BLU_HULL);
+  // White-framed windows along +z, -z, and gable ends
+  for (const wx of [-4.5, -2.2, 2.2, 4.5]) {
+    winZ(b, wx, 1.85,  3.9, 1.05, 1.25,  1);
+    winZ(b, wx, 1.85, -3.9, 1.05, 1.25, -1);
+  }
+  winX(b,  6.4, 1.85, -1.6, 0.95, 1.20,  1);
+  winX(b,  6.4, 1.85,  1.6, 0.95, 1.20,  1);
+  winX(b,  6.4, 5.15,  0.0, 0.85, 0.95,  1);
+  winX(b, -6.4, 1.85, -1.6, 0.95, 1.20, -1);
+  winX(b, -6.4, 1.85,  1.6, 0.95, 1.20, -1);
+  winX(b, -6.4, 5.15,  0.0, 0.85, 0.95, -1);
+  // Central whitewashed chimney on roof ridge
+  b.box(2.1, 6.8, 0, 0.82, 2.2, 0.82, C.WHITE, true);
+  b.box(2.1, 9.0, 0, 0.95, 0.14, 0.95, C.STONE_D, true);
+}
+
+function buildHouseDanishFar(b) {
+  b.box(0, 0, 0, 12.8, 3.85, 7.8, C.DANISH_YEL, true); // 10 tris
+  b.extrudeX(0, 13.1, [[-4.25, 3.78], [4.25, 3.78], [0, 7.95]], C.ROOF_RED); // 12 tris
+  b.tri([ 6.42, 3.85,  3.9], [ 6.42, 3.85, -3.9], [ 6.42, 7.85, 0], C.DANISH_YEL);
+  b.tri([-6.42, 3.85, -3.9], [-6.42, 3.85,  3.9], [-6.42, 7.85, 0], C.DANISH_YEL);
+  b.box(2.1, 6.8, 0, 0.85, 2.2, 0.85, C.WHITE, true); // 10 -> 34 <= 40!
+}
+
+// 1970s Baltic seaside concrete holiday apartment block (5 floors, cantilevered balconies, ~22 x 10.5 x 15.8 m, <= 320 tris)
+function buildHolidayFlat(b) {
+  // Ground-floor recessed concrete piloti/lobby base + 5-story pale concrete slab (22 x 9.6 m, y = 0..15.2)
+  b.box(0, 0, -0.3, 21.4, 2.8, 8.8, C.CONCRETE_D, true);
+  b.box(0, 2.8, -0.3, 22.0, 12.4, 9.6, C.PLASTER, true);
+  // Flat roof parapet + dark tar-gravel cap + rooftop elevator machine penthouse
+  b.box(0, 15.2, -0.3, 22.3, 0.45, 9.9, C.CONCRETE_D, true);
+  b.box(-3.2, 15.65, -1.2, 4.8, 2.35, 4.2, C.CONCRETE, true);
+  b.box(-3.2, 18.0, -1.2, 5.0, 0.18, 4.4, C.ROOF_SLATE, true);
+  // 4 stacked floors of cantilevered concrete balconies across the seaward +z facade (floors 2–5)
+  for (let fl = 0; fl < 4; fl++) {
+    const by = 2.95 + fl * 3.0;
+    // Continuous concrete balcony floor slab projecting to z = +6.15
+    b.box(0, by, 5.35, 21.6, 0.24, 1.75, C.CONCRETE, true);
+    // Muted dark-slate/brown parapet railing strip along front of balcony
+    b.box(0, by + 0.24, 6.12, 21.6, 0.92, 0.14, C.STEEL_D, true);
+    // Glazed sliding balcony doors behind each balcony bay (4 bays * 2 = 8 tris per floor)
+    for (const bx of [-7.8, -2.6, 2.6, 7.8]) {
+      b.quad([bx - 1.85, by + 0.24, 4.54], [bx + 1.85, by + 0.24, 4.54], [bx + 1.85, by + 2.35, 4.54], [bx - 1.85, by + 2.35, 4.54], C.GLASS);
+    }
+  }
+  // Vertical concrete privacy fins dividing the 4 balcony columns on +z (5 fins * 10 = 50 tris)
+  for (const fx of [-10.7, -5.2, 0.0, 5.2, 10.7]) {
+    b.box(fx, 2.95, 5.35, 0.24, 12.25, 1.72, C.CONCRETE_D, true);
+  }
+  // Rear (-z) protruding glazed stairwell tower + horizontal corridor windows
+  b.box(-3.2, 0, -5.75, 4.2, 15.2, 1.45, C.CONCRETE_D, true);
+  b.quad([-1.8, 1.2, -6.51], [-4.6, 1.2, -6.51], [-4.6, 14.4, -6.51], [-1.8, 14.4, -6.51], C.GLASS);
+  for (let fl = 0; fl < 4; fl++) {
+    const wy = 3.9 + fl * 3.0;
+    for (const wx of [-8.2, 2.2, 7.6]) {
+      b.quad([wx + 1.4, wy, -5.14], [wx - 1.4, wy, -5.14], [wx - 1.4, wy + 1.2, -5.14], [wx + 1.4, wy + 1.2, -5.14], C.GLASS);
+    }
+  }
+  // Ground-floor entrance canopy (+z)
+  b.box(0, 2.55, 5.2, 5.4, 0.22, 1.8, C.CONCRETE_D, true);
+}
+
+function buildHolidayFlatFar(b) {
+  b.box(0, 0, -0.3, 22.0, 15.4, 9.6, C.PLASTER, true); // 10 tris
+  // Two projecting balcony tiers reading clearly from afar (20 tris)
+  b.box(0, 3.2, 5.2, 21.6, 4.2, 1.6, C.CONCRETE_D, true);
+  b.box(0, 9.2, 5.2, 21.6, 4.2, 1.6, C.CONCRETE_D, true);
+  // Roof penthouse (10 tris -> 40 tris exact!)
+  b.box(-3.2, 15.4, -1.2, 4.8, 2.4, 4.2, C.CONCRETE, true);
+}
+
+// Helper: stepped brick gable (Treppengiebel) extruded along Z (thickness sz centered at cz, 5 steps -> 28 tris? Use 3 steps = 16-pt -> too many; use 4 stacked boxes = 40 tris!)
+function steppedGableZ(b, cz, w, yBase, h, thick, hex) {
+  // 4 stepped horizontal courses rising to a central pinnacle (4 * 10 = 40 tris)
+  b.box(0, yBase,           cz, w,        h * 0.28, thick, hex, true);
+  b.box(0, yBase + h * 0.28, cz, w * 0.72, h * 0.26, thick, hex, true);
+  b.box(0, yBase + h * 0.54, cz, w * 0.44, h * 0.24, thick, hex, true);
+  b.box(0, yBase + h * 0.78, cz, w * 0.20, h * 0.22, thick, hex, true);
+}
+
+// Baltic Brick Gothic coastal church with stepped gables (Backsteinkirche / Treppengiebel, ~24 m tall tower, <= 420 tris)
+function buildChurchCoast(b) {
+  // Stone plinth + red-brick nave (10.4 m wide x 17.6 m long along Z, z = -11.5..+6.1, eaves y = 6.8)
+  b.box(0, 0, -2.7, 10.7, 0.75, 17.9, C.STONE_D, true);
+  b.box(0, 0.75, -2.7, 10.4, 6.05, 17.6, C.BRICK, true);
+  // Steep red clay tile nave roof
+  b.extrudeZ(-2.7, 17.4, [
+    [-5.55, 6.65], [5.55, 6.65], [0, 12.65],
+  ], C.ROOF_RED);
+  // Stepped brick east chancel gable (-z, 40 tris)
+  steppedGableZ(b, -11.65, 10.5, 6.75, 6.45, 0.55, C.BRICK_D);
+  // Smaller stepped-gable vestry/sacristy annex on +x side
+  b.box(6.4, 0, -6.5, 3.2, 4.1, 4.8, C.BRICK_D, true);
+  b.extrudeX(6.6, 3.5, [[-9.15, 4.0], [-3.85, 4.0], [-6.5, 5.85]], C.ROOF_RED);
+  // 4 pairs of brick wall buttresses along nave flanks (+x and -x, 8 * 10 = 80 tris)
+  for (const bz of [-8.8, -5.0, -1.2, 2.6]) {
+    b.box( 5.45, 0, bz, 0.65, 5.85, 0.75, C.BRICK_D, true);
+    b.box(-5.45, 0, bz, 0.65, 5.85, 0.75, C.BRICK_D, true);
+  }
+  // Tall Gothic lancet windows between buttresses (+x and -x, 6 * 2 = 12 tris)
+  for (const wz of [-6.9, -3.1, 0.7]) {
+    b.quad([ 5.24, 2.2, wz + 0.55], [ 5.24, 2.2, wz - 0.55], [ 5.24, 5.5, wz - 0.55], [ 5.24, 5.5, wz + 0.55], C.GLASS);
+    b.quad([-5.24, 2.2, wz - 0.55], [-5.24, 2.2, wz + 0.55], [-5.24, 5.5, wz + 0.55], [-5.24, 5.5, wz - 0.55], C.GLASS);
+  }
+  // Chancel east triple lancet window (-z)
+  for (const wx of [-1.8, 0.0, 1.8]) {
+    b.quad([wx + 0.45, 2.4, -11.54], [wx - 0.45, 2.4, -11.54], [wx - 0.45, 5.4, -11.54], [wx + 0.45, 5.4, -11.54], C.GLASS);
+  }
+  // Tall square red-brick west bell tower (+z, z = +6.1..+12.3, 6.4 x 6.2 m, height 18.6 m)
+  b.box(0, 0, 9.2, 6.4, 18.6, 6.2, C.BRICK, true);
+  // Classic Danish/Schleswig-Holstein saddleback roof with TWO stepped brick gables (+z and -z, 2 * 40 = 80 tris)
+  b.extrudeZ(9.2, 5.8, [[-3.35, 18.45], [3.35, 18.45], [0, 22.95]], C.ROOF_RED);
+  steppedGableZ(b, 12.25, 6.5, 18.55, 4.95, 0.50, C.BRICK_D);
+  steppedGableZ(b,  6.15, 6.5, 18.55, 4.95, 0.50, C.BRICK_D);
+  // Louvered belfry sound openings on all 4 tower faces (8 * 2 = 16 tris)
+  for (const ox of [-1.1, 1.1]) {
+    b.quad([ox - 0.42, 14.5, 12.34], [ox + 0.42, 14.5, 12.34], [ox + 0.42, 17.2, 12.34], [ox - 0.42, 17.2, 12.34], C.STEEL_D);
+  }
+  for (const oz of [8.1, 10.3]) {
+    b.quad([ 3.24, 14.5, oz + 0.42], [ 3.24, 14.5, oz - 0.42], [ 3.24, 17.2, oz - 0.42], [ 3.24, 17.2, oz + 0.42], C.STEEL_D);
+    b.quad([-3.24, 14.5, oz - 0.42], [-3.24, 14.5, oz + 0.42], [-3.24, 17.2, oz + 0.42], [-3.24, 17.2, oz - 0.42], C.STEEL_D);
+  }
+  // West entrance portal & arched oak door (+z) + small stepped entrance porch
+  b.box(0, 0, 12.85, 3.2, 3.4, 1.3, C.BRICK_D, true);
+  b.quad([-0.95, 0.15, 13.54], [0.95, 0.15, 13.54], [0.95, 2.75, 13.54], [-0.95, 2.75, 13.54], C.WOOD_D);
+  // Simple iron cross finial atop west stepped gable
+  b.box(0, 23.5, 12.25, 0.14, 1.65, 0.14, C.STEEL_D, true);
+  b.box(0, 24.45, 12.25, 0.85, 0.14, 0.14, C.STEEL_D, true);
+}
+
+function buildChurchCoastFar(b) {
+  b.box(0, 0, -2.7, 10.4, 6.8, 17.6, C.BRICK, true); // 10 tris
+  b.extrudeZ(-2.7, 17.6, [[-5.45, 6.7], [5.45, 6.7], [0, 12.6]], C.ROOF_RED); // 12 tris
+  b.box(0, 0, 9.2, 6.4, 19.0, 6.2, C.BRICK_D, true); // 10 tris
+  // Stepped tower cap silhouette (8 tris: 4-sided tapered roof) -> 10+12+10+8 = 40 tris exact!
+  b.cylY(0, 19.0, 9.2, 4.2, 0.4, 4.4, 4, C.ROOF_RED, false, false);
+}
+
 const COAST_BUILDERS = {
   quay_12: buildQuay12,
   quay_corner: buildQuayCorner,
@@ -844,6 +1144,16 @@ const COAST_BUILDERS = {
   groyne_12: buildGroyne12,
   beach_steel: buildBeachSteel,
   beach_bunker: buildBeachBunker,
+  house_thatch: buildHouseThatch,
+  house_thatch_far: buildHouseThatchFar,
+  house_brick: buildHouseBrick,
+  house_brick_far: buildHouseBrickFar,
+  house_danish: buildHouseDanish,
+  house_danish_far: buildHouseDanishFar,
+  holiday_flat: buildHolidayFlat,
+  holiday_flat_far: buildHolidayFlatFar,
+  church_coast: buildChurchCoast,
+  church_coast_far: buildChurchCoastFar,
 };
 
 export function buildCoastGeo(THREE, name) {
