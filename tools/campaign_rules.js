@@ -5,19 +5,19 @@
    ============================================================ */
 const CAMPAIGN = (() => {
   const BATTLES = {                           // x, y: percent of assets/campaign/map.jpg (tools/campaign_map.py prints them)
-    a: { place: 'Rudolphstein', foe: 0.9, m: 7, n: 1, x: 32.1, y: 13, when: 'Saturday, 07:40', bg: 'a', b: 'Soviet tanks are lined up on the Berlin autobahn. Hold the bridge and the villages for 12 turns.', win: 'b', lose: 'h' },
-    b: { place: 'the airfield at Pirk', m: 8, n: 2, x: 49.2, y: 51, when: 'Saturday, 17:15', bg: 'b', b: 'Their tanks went around you, west of Hof. Ambush the supply convoy that follows them.', win: 'i', lose: 'c' },
+    a: { place: 'Rudolphstein', foe: 0.9, m: 7, n: 1, x: 32.1, y: 13, when: 'Saturday, 07:40', bg: 'a', b: 'The 48 hours are up, and the last refugees are still on the road behind you. Hold the bridge and the villages for 12 turns.', win: 'b', lose: 'h' },
+    b: { place: 'the airfield at Pirk', m: 8, n: 2, x: 49.2, y: 51, when: 'Saturday, 17:15', bg: 'b', b: 'The bridge held, so their tanks went around you, west of Hof. Ambush the supply convoy that follows them.', win: 'i', lose: 'c' },
     h: { place: 'Rudolphstein', m: 17, n: 2, x: 34.5, y: 23, when: 'Saturday, 17:15', bg: 'h', b: 'The bridge is lost and you are cut off north of the river. Get half your units back over the Saale.', win: 'i', lose: 'c' },
-    i: { place: 'the Saale crossing', foe: 1.1, m: 2, n: 3, x: 53, y: 37, when: 'Sunday, 06:40', bg: 'i', b: 'A Soviet advance guard took the bridge and the village north of Hof in the night. Take them back.', win: 'd', lose: 'd' },
-    c: { place: 'the airfield at Pirk', m: 9, n: 3, x: 41, y: 55, when: 'Sunday, 16:30', bg: 'c', b: 'A tank column is past Hof. Ambush it at the airfield.', win: 'd', lose: 'd' },
-    d: { place: 'the Saale crossing', m: 1, n: 4, x: 63.1, y: 41.3, when: 'Monday, 08:30', bg: 'd', b: 'The main attack. Hold the bridge, the village and the hill road north of Hof.', win: 'e', lose: 'f' },
-    e: { place: 'Oberkotzau', m: 10, n: 5, x: 66.2, y: 58.4, when: 'Monday, 11:00', bg: 'e', b: 'The crossing held, so new T-80s are going around Hof. Stop them at Oberkotzau.', win: 'j', lose: 'k' },
-    f: { place: 'Oberkotzau', m: 11, n: 5, x: 66.2, y: 58.4, when: 'Tuesday, 06:40', bg: 'f', b: 'They got past Hof in the night and hold Oberkotzau. Drive them out.', win: 'j', lose: 'k' },
-    j: { place: 'the Kornberg', foe: 1.1, m: 13, n: 6, x: 87.2, y: 83.5, when: 'Wednesday, 06:40', bg: 'j', b: 'Now they are trying the hills in the south-east. Hold the listening post and the ski lift for 8 turns in the fog.', win: 'l', lose: 'm' },
-    k: { place: 'the Kornberg', foe: 1.1, m: 14, n: 6, x: 87.2, y: 83.5, when: 'Wednesday, 16:30', bg: 'k', b: 'While you fought for Oberkotzau they took the listening post. Take it back.', win: 'l', lose: 'm' },
-    l: { place: 'Münchberg', foe: 1.15, m: 15, n: 7, x: 33.6, y: 78.5, when: 'Thursday, 11:00', bg: 'l', b: 'A fresh regiment is coming down the autobahn. Hold Münchberg for 16 turns.', win: 'g', lose: 'g' },
-    m: { place: 'Münchberg', foe: 1.05, m: 16, n: 7, x: 33.6, y: 78.5, when: 'Thursday, 08:30', bg: 'm', b: 'They have reached Münchberg on the autobahn. Attack from the south and take it back.', win: 'g', lose: 'g' },
-    g: { place: 'Mödlareuth', foe: 1.1, m: 12, n: 8, x: 55.1, y: 11.6, when: 'Friday, 07:10', bg: 'g', b: 'The last battle. Go north through the border wall and take Mödlareuth.' },
+    i: { place: 'the Saale crossing', foe: 1.1, m: 2, n: 3, x: 53, y: 37, when: 'Sunday, 06:40', bg: 'i', b: 'They took the crossing north of Hof in the night, and the hospital is still being emptied. Take the bridge and the village back.', win: 'd', lose: 'd' },
+    c: { place: 'the airfield at Pirk', m: 9, n: 3, x: 41, y: 55, when: 'Sunday, 16:30', bg: 'c', b: 'A tank column is past Hof and heading for the refugee camps. Ambush it at the airfield.', win: 'd', lose: 'd' },
+    d: { place: 'the Saale crossing', m: 1, n: 4, x: 63.1, y: 41.3, when: 'Monday, 08:30', bg: 'd', b: 'Wendt offered to give himself up. Moscow sent its main attack instead. Hold the bridge, the village and the hill road.', win: 'e', lose: 'f' },
+    e: { place: 'Oberkotzau', m: 10, n: 5, x: 66.2, y: 58.4, when: 'Monday, 11:00', bg: 'e', b: 'The crossing held. The last trains out of Hof run through Oberkotzau, and new T-80s are coming for the line. Keep it open.', win: 'j', lose: 'k' },
+    f: { place: 'Oberkotzau', m: 11, n: 5, x: 66.2, y: 58.4, when: 'Tuesday, 06:40', bg: 'f', b: 'They got past Hof in the night and cut the railway. Two trains are stuck in the city. Drive them out of Oberkotzau.', win: 'j', lose: 'k' },
+    j: { place: 'the Kornberg', foe: 1.1, m: 13, n: 6, x: 87.2, y: 83.5, when: 'Wednesday, 06:40', bg: 'j', b: 'The listening post on the Kornberg has picked up something big. Hold it and the ski lift for 8 turns, until the message is out.', win: 'l', lose: 'm' },
+    k: { place: 'the Kornberg', foe: 1.1, m: 14, n: 6, x: 87.2, y: 83.5, when: 'Wednesday, 16:30', bg: 'k', b: 'They have the listening post, and the tapes are still inside. Take the tower back.', win: 'l', lose: 'm' },
+    l: { place: 'Münchberg', foe: 1.15, m: 15, n: 7, x: 33.6, y: 78.5, when: 'Thursday, 11:00', bg: 'l', b: 'A fresh regiment is coming down the autobahn. Behind you there is nothing but road. Hold Münchberg for 16 turns.', win: 'g', lose: 'g' },
+    m: { place: 'Münchberg', foe: 1.05, m: 16, n: 7, x: 33.6, y: 78.5, when: 'Thursday, 08:30', bg: 'm', b: 'They have reached Münchberg, and the camps have to move again. Attack from the south and take the town back.', win: 'g', lose: 'g' },
+    g: { place: 'Mödlareuth', foe: 1.1, m: 12, n: 8, x: 55.1, y: 11.6, when: 'Friday, 07:10', bg: 'g', b: 'People are trapped behind the wall at Mödlareuth, and Wendt knows the way in. Go through the wall and take the village.' },
   }, LAST = 8;
   const FORCE = [['M1', 3], ['M60', 3], ['M3', 2], ['ITV', 2], ['INF', 3], ['DRAG', 1], ['M106', 1], ['M163', 1], ['AH1', 1]], TRUCKS = 2;
   const NAMES = typeof NEON_CAMP_TEXT !== 'undefined' ? NEON_CAMP_TEXT.LEADERS.map((l) => (l.rank === 'SFC' ? 'Sgt. ' : 'Lt. ') + l.last) : null;
@@ -70,14 +70,19 @@ const CAMPAIGN = (() => {
     const best = C.p.filter((p) => p.r && p.n && p.r.k >= 4).sort((x, y) => y.r.k - x.r.k)[0];
     if (best) { const t = best.r.md = best.r.k >= 14 ? 'Silver Star' : 'Bronze Star', L = cites ? cites[t === 'Silver Star' ? 'silver_star' : 'bronze_star'].filter((x) => M.type === 'hold' || !/defen[sd]|held|holding|halt|blunt/i.test(x)) : ['']; best.medals.push({ t, who: best.who, text: L[(best.r.k + C.done.length) % L.length].replace(/\{leader\}/g, best.who).replace(/\{platoon\}/g, best.name).replace(/\{place\}/g, B.place).replace(/\{kills\}/g, best.r.k) }); best.log[best.log.length - 1][1] += `. ${best.r.md} for ${best.who}`; }
     const gain = win ? SUPPLY.win : SUPPLY.lose; C.pts += gain; C.done.push([id, win, score.gradeName]);
-    C.last = { id, win, grade: score.gradeName, total: score.total, kills: score.vehicles ?? kills, hit, back, gain }; C.at = B[win ? 'win' : 'lose'] || null;
+    C.last = { id, win, grade: score.gradeName, total: score.total, kills: score.vehicles ?? kills, hit, back, gain }; C.at = B[win ? 'win' : 'lose'] || null; join(C);
     return C.last;
+  }
+  /* Colonel Wendt's East German T-55s join after the main attack (battle d), once. The story says so: tools/story.js */
+  function join(C) {
+    if (!C.at || !C.done.some((d) => d[0] === 'd') || C.p.some((p) => p.ty === 'DDR')) return; const [name, unit] = OOB.name('DDR', 'US', 0);
+    C.p.push({ ty: 'DDR', name, unit, who: 'Capt. Albrecht', n: TY.DDR.n, xp: NEED[1], kills: 0, lost: 0, medals: [], log: [], r: null });
   }
   const fixCost = (p) => (p.n ? unitCost(p) : TY[p.ty].cost);
   function fix(C, i) {                        // one new vehicle with a new crew thins out the experience; a destroyed platoon starts again as green
     const p = C.p[i], c = fixCost(p); if (p.n >= full(p) || C.pts < c) return false; C.pts -= c;
     if (p.n) { p.xp = Math.round(p.xp * p.n / (p.n + 1)); p.n++; }
-    else { p.n = full(p); p.xp = 0; p.medals = []; p.who = LEADERS[C.next++ % LEADERS.length]; p.log.push(['Repair yard', `Rebuilt with new crews under ${p.who}`]); }
+    else { p.n = full(p); p.xp = 0; p.medals = []; p.who = p.ty === 'DDR' ? 'Lt. Brandt' : LEADERS[C.next++ % LEADERS.length]; p.log.push(['Repair yard', `Rebuilt with new crews under ${p.who}`]); }
     return true;
   }
   return { BATTLES, LAST, room, picked, RANK, NEED, EFFECT, SUPPLY, TY, level, full, fresh, missionOf, strength, fit, force, man, settle, fix, fixCost };

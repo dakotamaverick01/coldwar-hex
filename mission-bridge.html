@@ -345,7 +345,7 @@ function livingTick() {
   }
 }
 /* ---- battle camera: film bars and a caption; the buttons come back when the camera lets go ---- */
-const LV_GUN = { M1: ['M1 Abrams', '105 mm'], M60: ['M60A3', '105 mm'], LEO: ['Leopard 1', '105 mm'], M3: ['M3 Bradley', '25 mm', 'TOW'], M2: ['M2 Bradley', '25 mm', 'TOW'], ITV: ['M901', 'TOW', 'TOW'], INF: ['Rifle platoon', '.50 cal'], DRAG: ['Dragon team', 'Dragon', 'Dragon'], M106: ['M106', '107 mm mortar'], M163: ['M163 Vulcan', '20 mm'], AH1: ['AH-1 Cobra', '20 mm', 'TOW'], M35: ['M35 truck', ''], M577: ['M577', ''],
+const LV_GUN = { M1: ['M1 Abrams', '105 mm'], M60: ['M60A3', '105 mm'], LEO: ['Leopard 1', '105 mm'], DDR: ['T-55', '100 mm'], M3: ['M3 Bradley', '25 mm', 'TOW'], M2: ['M2 Bradley', '25 mm', 'TOW'], ITV: ['M901', 'TOW', 'TOW'], INF: ['Rifle platoon', '.50 cal'], DRAG: ['Dragon team', 'Dragon', 'Dragon'], M106: ['M106', '107 mm mortar'], M163: ['M163 Vulcan', '20 mm'], AH1: ['AH-1 Cobra', '20 mm', 'TOW'], M35: ['M35 truck', ''], M577: ['M577', ''],
   T80: ['T-80', '125 mm'], T64: ['T-64', '125 mm'], T72: ['T-72', '125 mm'], T55: ['T-55', '100 mm'], BMP: ['BMP-1', '73 mm'], BMP2: ['BMP-2', '30 mm', 'Missile'], BTR: ['BTR-60', '14.5 mm'], BRDM: ['BRDM-2', '14.5 mm'], ATGM: ['9P148', 'Missile', 'Missile'], VDV: ['Paratroopers', 'RPG-7'], S2S1: ['2S1', '122 mm'], BM21: ['BM-21', '122 mm rockets'], ZSU: ['ZSU-23-4', '23 mm'], MI24: ['Mi-24 Hind', 'Rockets', 'Missile'], URAL: ['Ural-375', ''], BMPK: ['Command BMP', '73 mm'] };
 const lvTop = document.createElement('div'), lvBar = document.createElement('div'); lvTop.id = 'lvT'; lvBar.id = 'lvB'; document.body.append(lvTop, lvBar);
 function lvSay(name, line) { const b = document.createElement('b'), i = document.createElement('i'); b.textContent = name; i.textContent = line; lvBar.replaceChildren(b, i); document.body.classList.add('lvc'); }
@@ -2571,14 +2571,14 @@ const FIELD_LIMITS = {
   // Part 2: Obstacles and engineer vehicles
   mine_patch: 120,
   mine_sign: 60,
-  wire_coil: 160,
+  wire_coil: 240,
   lane_marker: 20,
   road_crater: 160,
   log_crib: 140,
-  abatis: 260,
+  abatis: 420,
   dragon_steel: 60,
   shaft_cover: 24,
-  beam_barrier: 90,
+  beam_barrier: 120,
   cev: 1600,
   imr: 1600,
   minelayer_su: 1400,
@@ -2599,9 +2599,9 @@ const FIELD_LIMITS = {
   ammo_stack_su: 160,
   antenna_mast_su: 90,
   latrine: 40,
-  sandbag_arc: 140,
-  foxhole_cover: 70,
-  net_large: 160,
+  sandbag_arc: 220,
+  foxhole_cover: 120,
+  net_large: 200,
   // Part 4: Civilians leaving
   loaded_car: 260,
   loaded_van: 260,
@@ -3388,22 +3388,42 @@ function buildMineSign(b) {
   }
 }
 
-// 12 m of triple concertina wire (2 lower rolls + 1 top roll, 4 pickets)
+// 12 m of triple concertina wire: 2 lower open spiral coils + 1 top open spiral coil from thin strips + 4 pickets (<= 240 tris)
 function buildWireCoil(b) {
-  // 3 longitudinal hexagonal wire-coil bundles (12 m along x, 6-sided hollow-looking steel wire cages)
   const coils = [
-    { y: 0.42, z: 0.44, r: 0.42 },
-    { y: 0.42, z: -0.44, r: 0.42 },
-    { y: 1.02, z: 0.0, r: 0.40 },
+    { y: 0.48, z: 0.48, r: 0.47, phase: 0.0, col: C.STEEL },
+    { y: 0.48, z: -0.48, r: 0.47, phase: 2.1, col: C.STEEL_DARK },
+    { y: 1.06, z: 0.0, r: 0.44, phase: 1.05, col: C.STEEL },
   ];
-  // Break each 12 m roll into 2 segments with slight twist/barbed ridges (3 * 24 = 72 tris + 4 pickets = 112 tris <= 160)
+  const segs = 18; // 5.25 tight open loops per 11.6 m roll -> 18 * 4 = 72 tris per coil (216 tris total)
+  const xStart = -5.8, xEnd = 5.8;
+  const turns = 5.25;
+  const stripW = 0.082; // thin radial+axial strip you can see right through
   for (const c of coils) {
-    b.cylX(0, c.y, c.z, c.r, 11.8, 6, C.STEEL);
+    const rOut = c.r;
+    const rIn = c.r - stripW;
+    for (let i = 0; i < segs; i++) {
+      const t0 = i / segs, t1 = (i + 1) / segs;
+      const x0 = xStart + (xEnd - xStart) * t0;
+      const x1 = xStart + (xEnd - xStart) * t1;
+      const a0 = c.phase + t0 * turns * Math.PI * 2;
+      const a1 = c.phase + t1 * turns * Math.PI * 2;
+      const c0 = Math.cos(a0), s0 = Math.sin(a0);
+      const c1 = Math.cos(a1), s1 = Math.sin(a1);
+      // Slightly canted thin ribbon so it reads both head-on and side-on
+      const p0Out = [x0 + 0.03, c.y + rOut * c0, c.z + rOut * s0];
+      const p0In  = [x0 - 0.03, c.y + rIn  * c0, c.z + rIn  * s0];
+      const p1Out = [x1 + 0.03, c.y + rOut * c1, c.z + rOut * s1];
+      const p1In  = [x1 - 0.03, c.y + rIn  * c1, c.z + rIn  * s1];
+      // Front and back faces so open wire strips stay visible on FrontSide from every direction
+      b.quad(p0Out, p1Out, p1In, p0In, c.col);
+      b.quad(p0In, p1In, p1Out, p0Out, C.STEEL_DARK);
+    }
   }
-  // 4 steel U-pickets anchoring the triple concertina
-  for (const px of [-5.5, -1.8, 1.8, 5.5]) {
-    b.box(px, 0, 0.88, 0.08, 1.35, 0.08, C.RUST, true);
-    b.box(px, 0, -0.88, 0.08, 1.35, 0.08, C.RUST, true);
+  // 4 slim rusted steel U-pickets anchoring the triple concertina (4 * 6 = 24 tris -> 240 tris exact)
+  const pickets = [[-5.5, 0.88], [-1.85, -0.88], [1.85, 0.88], [5.5, -0.88]];
+  for (const [px, pz] of pickets) {
+    b.cylY(px, 0, pz, 0.045, 0.042, 1.38, 3, C.RUST, false, false);
   }
 }
 
@@ -3458,23 +3478,70 @@ function buildLogCrib(b) {
   }
 }
 
-// Abatis: felled trees crisscrossed across a 10 m road (trunks + tangled branches/foliage)
+// Abatis: 6 felled trees with visible trunks lying crosswise, crowns toward enemy (+z), jagged branches, cut stumps at roadside (<= 420 tris)
 function buildAbatis(b) {
-  const trunks = [
-    { x: -1.4, z: -0.6, ry: 0.22, len: 8.6, r: 0.28 },
-    { x: 1.2, z: 0.7, ry: -0.28, len: 8.4, r: 0.26 },
-    { x: 0.0, z: -1.6, ry: 0.08, len: 9.2, r: 0.25 },
-    { x: -0.4, z: 1.5, ry: -0.14, len: 8.8, r: 0.27 },
+  const CUT_WOOD = 0xa08b68;
+  const BARK = C.WOOD_DARK;
+  const LIMB = C.WOOD;
+  const BOUGH = C.FOLIAGE;
+  // 6 felled trees from left (-x) and right (+x) roadsides, falling crosswise with crowns pointing toward +z
+  const trees = [
+    { sx: -4.6, sz: -1.8, tx:  1.4, tz:  1.5, hS: 0.68, r: 0.25 },
+    { sx:  4.6, sz: -1.4, tx: -1.2, tz:  1.9, hS: 0.62, r: 0.24 },
+    { sx: -4.4, sz: -0.2, tx:  2.2, tz:  2.8, hS: 0.58, r: 0.23 },
+    { sx:  4.5, sz:  0.1, tx: -2.0, tz:  3.1, hS: 0.70, r: 0.25 },
+    { sx: -4.7, sz:  1.2, tx:  0.8, tz:  3.9, hS: 0.54, r: 0.22 },
+    { sx:  4.4, sz:  1.5, tx: -0.9, tz:  4.2, hS: 0.60, r: 0.22 },
   ];
-  for (const t of trunks) {
-    // Main felled log
-    b.rotBox(t.x, t.r + 0.08, t.z, t.len, t.r * 2, t.r * 2, 0.04, t.ry, 0.05, C.WOOD_DARK);
-    // Two angled side limbs
-    b.rotBox(t.x + 1.8, 0.75, t.z + 0.65, 2.8, 0.22, 0.22, 0.3, t.ry + 0.5, 0.35, C.WOOD);
-    b.rotBox(t.x - 1.6, 0.68, t.z - 0.55, 2.6, 0.22, 0.22, -0.25, t.ry - 0.45, -0.32, C.WOOD);
-    // Low-poly crushed foliage crown clumps
-    b.rotBox(t.x + 2.6, 0.85, t.z, 2.2, 1.35, 1.85, 0.15, t.ry, 0.2, C.FOLIAGE);
-    b.rotBox(t.x - 2.4, 0.78, t.z + 0.3, 2.0, 1.25, 1.7, -0.1, t.ry, -0.18, C.FOLIAGE);
+  for (let i = 0; i < trees.length; i++) {
+    const t = trees[i];
+    const dirX = t.tx - t.sx, dirZ = t.tz - t.sz;
+    const len = Math.hypot(dirX, dirZ);
+    const ux = dirX / len, uz = dirZ / len;
+    const px = -uz, pz = ux; // perpendicular in XZ
+
+    // Cut stump at roadside (4-sided bark + pale fresh-cut slanted top = 10 tris)
+    b.cylY(t.sx, 0, t.sz, t.r * 1.15, t.r * 0.95, t.hS, 4, BARK, false, false);
+    const rr = t.r * 0.95;
+    b.quad(
+      [t.sx - rr, t.hS, t.sz + rr],
+      [t.sx + rr, t.hS + 0.05, t.sz + rr],
+      [t.sx + rr, t.hS + 0.05, t.sz - rr],
+      [t.sx - rr, t.hS, t.sz - rr],
+      CUT_WOOD
+    );
+
+    // Felled trunk lying crosswise, butt near stump, crown toward +z (4-sided tapered tube = 12 tris)
+    const butt = [t.sx + ux * 0.45, t.r + 0.10, t.sz + uz * 0.45];
+    const tip  = [t.tx, 0.42 + (i % 3) * 0.14, t.tz];
+    b.tube(butt, tip, t.r * 0.92, 0.06, 4, BARK, true, false);
+
+    // 5 jagged stripped/sharpened branches angling forward toward +z and upward (5 * 6 = 30 tris)
+    const branches = [
+      { f: 0.42, s:  1, dy: 0.95, fwd: 1.45, lat: 0.85, r0: 0.09 },
+      { f: 0.55, s: -1, dy: 0.78, fwd: 1.55, lat: 0.95, r0: 0.085 },
+      { f: 0.68, s:  1, dy: 1.10, fwd: 1.60, lat: 0.70, r0: 0.08 },
+      { f: 0.78, s: -1, dy: 0.62, fwd: 1.45, lat: 0.80, r0: 0.075 },
+      { f: 0.88, s:  0, dy: 0.85, fwd: 1.35, lat: 0.25, r0: 0.065 },
+    ];
+    for (const br of branches) {
+      const bx = butt[0] + (tip[0] - butt[0]) * br.f;
+      const by = butt[1] + (tip[1] - butt[1]) * br.f;
+      const bz = butt[2] + (tip[2] - butt[2]) * br.f;
+      const ex = bx + ux * br.fwd * 0.65 + px * br.s * br.lat;
+      const ey = by + br.dy;
+      const ez = bz + uz * br.fwd + Math.abs(br.fwd) * 0.45; // bias sharply toward enemy (+z)
+      b.tube([bx, by, bz], [ex, ey, ez], br.r0, 0.015, 3, LIMB, false, false);
+    }
+
+    // 2 sparse ragged bough tufts at crown end (3-sided tapered cones = 12 tris, no boxy clumps)
+    for (let k = 0; k < 2; k++) {
+      const f = 0.74 + k * 0.18;
+      const cx = butt[0] + (tip[0] - butt[0]) * f + (k ? 0.35 : -0.35) * px;
+      const cy = butt[1] + (tip[1] - butt[1]) * f + 0.18;
+      const cz = butt[2] + (tip[2] - butt[2]) * f + 0.25;
+      b.tube([cx, cy, cz], [cx + ux * 1.15, cy + 0.55 + k * 0.2, cz + 1.05], 0.48, 0.04, 3, BOUGH, false, false);
+    }
   }
 }
 
@@ -3494,16 +3561,25 @@ function buildShaftCover(b) {
   b.cylY(0, 0.0, 0, 0.48, 0.46, 0.05, 8, C.STEEL_DARK, true, false);
 }
 
-// West German plug-in road/bridge barrier (Stecksperre): 3 heavy steel I-beams plugged into sockets
+// West German plug-in road/bridge barrier (Stecksperre): upright heavy steel beams in two staggered rows, no wooden rail (<= 120 tris)
 function buildBeamBarrier(b) {
-  for (const x of [-1.8, 0, 1.8]) {
-    // Flush steel socket collar in deck (10 tris)
-    b.box(x, 0.0, 0, 0.48, 0.08, 0.48, C.STEEL_DARK, true);
-    // Heavy tilted steel I-beam plugged into socket (12 tris)
-    b.rotBox(x, 0.82, 0, 0.26, 1.65, 0.28, 0.18, 0, 0, C.STEEL);
+  const posts = [
+    [-2.2,  0.75, 1.58],
+    [ 0.0,  0.75, 1.62],
+    [ 2.2,  0.75, 1.58],
+    [-1.1, -0.75, 1.60],
+    [ 1.1, -0.75, 1.60],
+  ];
+  for (let i = 0; i < posts.length; i++) {
+    const [x, z, h] = posts[i];
+    // Flush steel socket plate in road surface (2 tris)
+    const r = 0.26;
+    b.quad([x - r, 0.025, z + r], [x + r, 0.025, z + r], [x + r, 0.025, z - r], [x - r, 0.025, z - r], C.STEEL_DARK);
+    // Upright steel H/I-beam (2 crossed vertical steel plates = 20 tris -> 5 * 22 = 110 tris <= 120)
+    const col = i % 2 ? C.STEEL : C.RUST;
+    b.box(x, 0.0, z, 0.28, h, 0.075, col, true);
+    b.box(x, 0.0, z, 0.075, h, 0.28, C.STEEL_DARK, true);
   }
-  // Warning yellow/black locking crossbar across the 3 beams (12 tris -> total 78 <= 90)
-  b.rotBox(0, 1.18, 0.08, 4.2, 0.18, 0.14, 0.18, 0, 0, C.YELLOW_M);
 }
 
 // US M728 Combat Engineer Vehicle (M60A1 hull + cast M60 turret, short fat 165 mm M135 gun, M9 dozer blade, folded A-frame boom)
@@ -3965,51 +4041,135 @@ function buildLatrine(b) {
   b.box(0, 1.95, 0, 1.56, 0.10, 1.52, C.WOOD, true);
 }
 
-// Curved crescent sandbag firing parapet (~4.2 m wide, 1.1 m high)
+// Rounded plump sandbag with hipped pinched ends (14 tris, outward-wound, rests on y0)
+function addSandbag(b, cx, y0, cz, len, w, h, yaw, hex) {
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const xf = (x, y, z) => [cx + x * cy + z * sy, y0 + y, cz - x * sy + z * cy];
+  const hl = len * 0.5, hw = w * 0.5;
+  const p1 = len * 0.11, p2 = len * 0.17; // hipped pillow pinch at ends
+  const profL = [
+    [-hl,      0,        -hw],
+    [-hl + p1, h * 0.66, -hw * 0.86],
+    [-hl + p2, h,         0],
+    [-hl + p1, h * 0.66,  hw * 0.86],
+    [-hl,      0,         hw],
+  ].map((p) => xf(p[0], p[1], p[2]));
+  const profR = [
+    [hl,      0,        -hw],
+    [hl - p1, h * 0.66, -hw * 0.86],
+    [hl - p2, h,         0],
+    [hl - p1, h * 0.66,  hw * 0.86],
+    [hl,      0,         hw],
+  ].map((p) => xf(p[0], p[1], p[2]));
+  for (let k = 0; k < 4; k++) {
+    b.quad(profR[k], profL[k], profL[k + 1], profR[k + 1], hex);
+  }
+  // -x and +x pinched end caps
+  b.tri(profL[0], profL[2], profL[1], hex);
+  b.tri(profL[0], profL[3], profL[2], hex);
+  b.tri(profL[0], profL[4], profL[3], hex);
+  b.tri(profR[0], profR[1], profR[2], hex);
+  b.tri(profR[0], profR[2], profR[3], hex);
+  b.tri(profR[0], profR[3], profR[4], hex);
+}
+
+// Curved crescent sandbag firing parapet: 15 rounded sandbags in 3 staggered courses (<= 220 tris)
 function buildSandbagArc(b) {
-  // 5-segment arc in (x, z), 2 courses high (10 boxes * 10 = 100 tris <= 140)
-  const segs = 5, R = 1.95;
-  for (let i = 0; i < segs; i++) {
-    const a = -0.95 + (i / (segs - 1)) * 1.90; // arc facing +z
-    const cx = Math.sin(a) * R;
-    const cz = Math.cos(a) * R - R * 0.55;
-    b.rotBox(cx, 0.28, cz, 0.92, 0.56, 0.62, 0, a, 0, C.SANDBAG);
-    b.rotBox(cx, 0.80, cz, 0.86, 0.48, 0.54, 0, a, 0, i % 2 ? C.SANDBAG_D : C.SANDBAG);
+  const SB_L = 0x978b6f;
+  const cols = [C.SANDBAG, C.SANDBAG_D, SB_L];
+  const rows = [
+    { n: 6, y: 0.00, r: 1.98, a0: -0.98, a1: 0.98, len: 0.88, w: 0.56, h: 0.34 },
+    { n: 5, y: 0.30, r: 1.94, a0: -0.80, a1: 0.80, len: 0.88, w: 0.54, h: 0.33 },
+    { n: 4, y: 0.59, r: 1.90, a0: -0.60, a1: 0.60, len: 0.86, w: 0.50, h: 0.31 },
+  ];
+  let idx = 0;
+  for (const row of rows) {
+    for (let i = 0; i < row.n; i++) {
+      const a = row.a0 + (i / (row.n - 1)) * (row.a1 - row.a0);
+      const cx = Math.sin(a) * row.r;
+      const cz = Math.cos(a) * row.r - 1.08;
+      // Tangent along arc: yaw = +a aligns local +X tangent to circle
+      addSandbag(b, cx, row.y, cz, row.len, row.w, row.h, a, cols[(idx++) % cols.length]);
+    }
   }
 }
 
-// Overhead timber-and-earth log cover over a fighting foxhole (~2.8 x 2.0 m)
+// Overhead timber-and-earth cover over a fighting foxhole with staggered rounded sandbag parapet (<= 120 tris)
 function buildFoxholeCover(b) {
-  // Side earth parapet banks + 4 timber roof logs + overhead dirt mound
-  b.box(-1.15, 0, 0, 0.55, 0.72, 2.05, C.EARTH, true);
-  b.box(1.15, 0, 0, 0.55, 0.72, 2.05, C.EARTH, true);
-  b.box(0, 0, 0.85, 2.2, 0.72, 0.45, C.EARTH_DARK, true);
-  // Roof logs spanning across x
-  b.box(0, 0.72, 0, 2.85, 0.24, 1.95, C.WOOD_DARK, true);
-  // Camouflaged earth/turf cap on top of logs
-  b.extrudeX(0, 2.75, [
-    [-1.05, 0.96], [1.05, 0.96], [0.68, 1.38], [-0.68, 1.38],
+  const SB_L = 0x978b6f;
+  // 5 staggered rounded sandbags forming front & corner parapet (5 * 14 = 70 tris)
+  addSandbag(b, -0.82, 0.00,  0.86, 0.86, 0.52, 0.34,  0.14, C.SANDBAG);
+  addSandbag(b,  0.00, 0.00,  0.92, 0.86, 0.52, 0.34,  0.00, C.SANDBAG_D);
+  addSandbag(b,  0.82, 0.00,  0.86, 0.86, 0.52, 0.34, -0.14, SB_L);
+  addSandbag(b, -0.44, 0.31,  0.88, 0.84, 0.50, 0.33,  0.06, C.SANDBAG_D);
+  addSandbag(b,  0.44, 0.31,  0.88, 0.84, 0.50, 0.33, -0.06, C.SANDBAG);
+  // Side earth banks supporting timber roof (2 * 10 = 20 tris)
+  b.box(-1.12, 0, -0.08, 0.50, 0.72, 1.75, C.EARTH, true);
+  b.box( 1.12, 0, -0.08, 0.50, 0.72, 1.75, C.EARTH, true);
+  // Overhead timber log deck (10 tris) + sloped earth/turf cap (12 tris) -> 70 + 20 + 10 + 12 = 112 <= 120
+  b.box(0, 0.72, -0.05, 2.75, 0.22, 1.85, C.WOOD_DARK, true);
+  b.extrudeX(0, 2.65, [
+    [-0.98, 0.94], [0.92, 0.94], [0.60, 1.34], [-0.66, 1.34],
   ], C.EARTH);
 }
 
-// 12 x 9 m draped camouflage net on 6 spreader poles, open underneath for hiding vehicles
+// 12 x 9 m draped camouflage net on 6 poles: sagging between poles, uneven scalloped edges, no flat box (<= 200 tris)
 function buildNetLarge(b) {
-  // 6 vertical support poles (6 * 10 = 60 tris)
-  for (const sx of [-5.2, 0, 5.2]) {
-    for (const sz of [-3.6, 3.6]) {
-      b.box(sx, 0, sz, 0.12, 3.4, 0.12, C.STEEL_DARK, true);
+  // 6 slender support poles (3-sided = 6 tris each -> 36 tris)
+  const poles = [
+    [-4.8, -3.1, 3.35], [0.0, -3.1, 3.65], [4.8, -3.1, 3.35],
+    [-4.8,  3.1, 3.35], [0.0,  3.1, 3.65], [4.8,  3.1, 3.35],
+  ];
+  for (const [px, pz, ph] of poles) {
+    b.cylY(px, 0, pz, 0.065, 0.055, ph, 3, C.STEEL_DARK, false, false);
+  }
+  // 8 x 5 sagging catenary net grid (40 quads * 4 tris double-sided = 160 tris -> 36 + 160 = 196 <= 200)
+  const nx = 8, nz = 5;
+  const xs = [-6.0, -4.8, -3.2, -1.6, 0.0, 1.6, 3.2, 4.8, 6.0];
+  const zs = [-4.5, -3.1, -1.0, 1.0, 3.1, 4.5];
+  const pts = [];
+  for (let iz = 0; iz <= nz; iz++) {
+    const row = [];
+    for (let ix = 0; ix <= nx; ix++) {
+      let x = xs[ix], z = zs[iz];
+      const edgeX = ix === 0 || ix === nx;
+      const edgeZ = iz === 0 || iz === nz;
+      // Deterministic organic wave for uneven edges and slight fabric ripple
+      const wave = Math.sin(ix * 2.1 + iz * 1.7) * 0.24 + Math.cos(ix * 1.3 - iz * 2.4) * 0.16;
+      let y;
+      if (edgeX || edgeZ) {
+        // Uneven ragged draped outer skirt edges leaving open vehicle bay underneath
+        y = (edgeX && edgeZ ? 2.15 : 1.75) + wave * 0.95;
+        if (edgeX) x += (ix === 0 ? -1 : 1) * (0.24 + wave * 0.45);
+        if (edgeZ) z += (iz === 0 ? -1 : 1) * (0.24 + wave * 0.45);
+      } else {
+        // Interior canopy: high at the 6 poles, catenary sag between poles!
+        let minD2 = 99;
+        let poleH = 3.45;
+        for (const [px, pz, ph] of poles) {
+          const d2 = (x - px) * (x - px) + (z - pz) * (z - pz);
+          if (d2 < minD2) { minD2 = d2; poleH = ph; }
+        }
+        const sag = Math.min(0.75, Math.sqrt(minD2) * 0.26);
+        y = poleH - sag + wave * 0.12;
+      }
+      row.push([x, y, z]);
+    }
+    pts.push(row);
+  }
+  const NET_D = 0x36402c;
+  const NET_K = 0x555c42;
+  for (let iz = 0; iz < nz; iz++) {
+    for (let ix = 0; ix < nx; ix++) {
+      const p00 = pts[iz][ix];
+      const p10 = pts[iz][ix + 1];
+      const p11 = pts[iz + 1][ix + 1];
+      const p01 = pts[iz + 1][ix];
+      const topCol = (ix + iz) % 3 === 0 ? NET_K : ((ix * 2 + iz) % 2 === 0 ? C.NET_CAMO : NET_D);
+      b.quad(p00, p01, p11, p10, topCol); // top (+y)
+      b.quad(p00, p10, p11, p01, C.US_OD_DARK); // underside (-y)
     }
   }
-  // Gently crowned overhead camouflage net canopy (12 x 9 m, pitched slightly to center ridge)
-  const hX = 6.0, hZ = 4.5, yE = 3.35, yR = 3.85;
-  // Top & underside of net canopy (8 tris) + 4 sloped draped side skirts (8 boxes? Use 4 tilted thin boxes = 48 tris -> total 60 + 56 = 116 <= 160!)
-  b.box(0, yE, 0, 12.0, 0.12, 9.0, C.NET_CAMO);
-  b.rotBox(0, 2.05, 4.95, 11.8, 2.75, 0.08, -0.34, 0, 0, C.NET_CAMO);
-  b.rotBox(0, 2.05, -4.95, 11.8, 2.75, 0.08, 0.34, 0, 0, C.NET_CAMO);
-  b.rotBox(6.4, 2.05, 0, 0.08, 2.75, 8.8, 0, 0, 0.34, C.NET_CAMO);
-  b.rotBox(-6.4, 2.05, 0, 0.08, 2.75, 8.8, 0, 0, -0.34, C.NET_CAMO);
-  // Central peak cap
-  b.box(0, yE + 0.12, 0, 5.2, 0.32, 3.2, C.US_OD_DARK, true);
 }
 
 // ---------------- Part 4: Civilians leaving (no people, no brand badges, no readable plates) ----------------
@@ -11176,6 +11336,7 @@ const ROLE = {
   T80:  'armour',
   T55:  'armour',
   LEO:  'armour',
+  DDR:  'armour',
   M3:   'cav_arm',
   BRDM: 'cav',
   ITV:  'at',
@@ -12706,6 +12867,7 @@ const OOB = (() => {
     ITV: three(['E Company'], RIFLE),
     M2: three(['A Company', 'B Company', 'C Company'], '1st Battalion, 15th Infantry, 3rd Infantry Division'),
     LEO: (i) => [`${i % 3 + 1}. Zug, ${2 + Math.floor(i / 3)}. Kompanie`, 'West German Panzerbataillon 104, Pfreimd'],
+    DDR: (i) => [`${th(i + 1)} Plt, Wendt`, 'Colonel Wendt’s East German regiment'],
     DRAG: (i) => [`Dragons, ${['A', 'B', 'C', 'D'][i % 4]} Company`, RIFLE],
     M163: (i) => [`${th(i + 1)} Vulcan Section`, '2nd Armored Cavalry Regiment'],
     AH1: (i) => [`${th(i + 1)} Cobra Section`, '4th Squadron, 2nd Armored Cavalry'],
@@ -13234,6 +13396,8 @@ function makeRules(HX, TERR, opts = {}) {
     T72:   { side: 'SU', cls: 'tank',  label: 'T-72 tanks', n: 3, short: 'T-72', body: 't72', fast: true, arm: 2.5, at: 5, sa: 3, range: 12, acc: 0.72, fall: 0.47, sight: 10, ammo: 6, value: 11,
              good: 'Strong gun.', weak: 'Inaccurate at long range.' },
     T55:   { side: 'SU', cls: 'tank',  label: 'East German T-55s', n: 4, short: 'T-55', body: 't55', fast: false, arm: 1.5, at: 3.5, sa: 3, range: 10, acc: 0.64, fall: 0.5, sight: 9, ammo: 6, value: 7,
+             good: 'Four tanks to a platoon.', weak: 'Thin armor, weak gun, poor sights.' },
+    DDR:   { side: 'US', cls: 'tank',  label: 'Wendt’s T-55s', n: 4, short: 'T-55', body: 't55', cost: 7, fast: false, arm: 1.5, at: 3.5, sa: 3, range: 10, acc: 0.64, fall: 0.5, sight: 9, ammo: 6, value: 7,
              good: 'Four tanks to a platoon.', weak: 'Thin armor, weak gun, poor sights.' },
     BRDM:  { side: 'SU', cls: 'scout', label: 'BRDM-2 scouts', n: 3, short: 'BRDM', body: 'brdm', fast: true, arm: 0, at: 1, sa: 2, range: 6, acc: 0.65, fall: 0.5, sight: 14, ammo: 6, value: 6, swim: true,
              good: 'Fast. Swims rivers.', weak: 'No real armor.' },
@@ -14284,19 +14448,19 @@ function unpackBattle(R, data) {
    ============================================================ */
 const CAMPAIGN = (() => {
   const BATTLES = {                           // x, y: percent of assets/campaign/map.jpg (tools/campaign_map.py prints them)
-    a: { place: 'Rudolphstein', foe: 0.9, m: 7, n: 1, x: 32.1, y: 13, when: 'Saturday, 07:40', bg: 'a', b: 'Soviet tanks are lined up on the Berlin autobahn. Hold the bridge and the villages for 12 turns.', win: 'b', lose: 'h' },
-    b: { place: 'the airfield at Pirk', m: 8, n: 2, x: 49.2, y: 51, when: 'Saturday, 17:15', bg: 'b', b: 'Their tanks went around you, west of Hof. Ambush the supply convoy that follows them.', win: 'i', lose: 'c' },
+    a: { place: 'Rudolphstein', foe: 0.9, m: 7, n: 1, x: 32.1, y: 13, when: 'Saturday, 07:40', bg: 'a', b: 'The 48 hours are up, and the last refugees are still on the road behind you. Hold the bridge and the villages for 12 turns.', win: 'b', lose: 'h' },
+    b: { place: 'the airfield at Pirk', m: 8, n: 2, x: 49.2, y: 51, when: 'Saturday, 17:15', bg: 'b', b: 'The bridge held, so their tanks went around you, west of Hof. Ambush the supply convoy that follows them.', win: 'i', lose: 'c' },
     h: { place: 'Rudolphstein', m: 17, n: 2, x: 34.5, y: 23, when: 'Saturday, 17:15', bg: 'h', b: 'The bridge is lost and you are cut off north of the river. Get half your units back over the Saale.', win: 'i', lose: 'c' },
-    i: { place: 'the Saale crossing', foe: 1.1, m: 2, n: 3, x: 53, y: 37, when: 'Sunday, 06:40', bg: 'i', b: 'A Soviet advance guard took the bridge and the village north of Hof in the night. Take them back.', win: 'd', lose: 'd' },
-    c: { place: 'the airfield at Pirk', m: 9, n: 3, x: 41, y: 55, when: 'Sunday, 16:30', bg: 'c', b: 'A tank column is past Hof. Ambush it at the airfield.', win: 'd', lose: 'd' },
-    d: { place: 'the Saale crossing', m: 1, n: 4, x: 63.1, y: 41.3, when: 'Monday, 08:30', bg: 'd', b: 'The main attack. Hold the bridge, the village and the hill road north of Hof.', win: 'e', lose: 'f' },
-    e: { place: 'Oberkotzau', m: 10, n: 5, x: 66.2, y: 58.4, when: 'Monday, 11:00', bg: 'e', b: 'The crossing held, so new T-80s are going around Hof. Stop them at Oberkotzau.', win: 'j', lose: 'k' },
-    f: { place: 'Oberkotzau', m: 11, n: 5, x: 66.2, y: 58.4, when: 'Tuesday, 06:40', bg: 'f', b: 'They got past Hof in the night and hold Oberkotzau. Drive them out.', win: 'j', lose: 'k' },
-    j: { place: 'the Kornberg', foe: 1.1, m: 13, n: 6, x: 87.2, y: 83.5, when: 'Wednesday, 06:40', bg: 'j', b: 'Now they are trying the hills in the south-east. Hold the listening post and the ski lift for 8 turns in the fog.', win: 'l', lose: 'm' },
-    k: { place: 'the Kornberg', foe: 1.1, m: 14, n: 6, x: 87.2, y: 83.5, when: 'Wednesday, 16:30', bg: 'k', b: 'While you fought for Oberkotzau they took the listening post. Take it back.', win: 'l', lose: 'm' },
-    l: { place: 'Münchberg', foe: 1.15, m: 15, n: 7, x: 33.6, y: 78.5, when: 'Thursday, 11:00', bg: 'l', b: 'A fresh regiment is coming down the autobahn. Hold Münchberg for 16 turns.', win: 'g', lose: 'g' },
-    m: { place: 'Münchberg', foe: 1.05, m: 16, n: 7, x: 33.6, y: 78.5, when: 'Thursday, 08:30', bg: 'm', b: 'They have reached Münchberg on the autobahn. Attack from the south and take it back.', win: 'g', lose: 'g' },
-    g: { place: 'Mödlareuth', foe: 1.1, m: 12, n: 8, x: 55.1, y: 11.6, when: 'Friday, 07:10', bg: 'g', b: 'The last battle. Go north through the border wall and take Mödlareuth.' },
+    i: { place: 'the Saale crossing', foe: 1.1, m: 2, n: 3, x: 53, y: 37, when: 'Sunday, 06:40', bg: 'i', b: 'They took the crossing north of Hof in the night, and the hospital is still being emptied. Take the bridge and the village back.', win: 'd', lose: 'd' },
+    c: { place: 'the airfield at Pirk', m: 9, n: 3, x: 41, y: 55, when: 'Sunday, 16:30', bg: 'c', b: 'A tank column is past Hof and heading for the refugee camps. Ambush it at the airfield.', win: 'd', lose: 'd' },
+    d: { place: 'the Saale crossing', m: 1, n: 4, x: 63.1, y: 41.3, when: 'Monday, 08:30', bg: 'd', b: 'Wendt offered to give himself up. Moscow sent its main attack instead. Hold the bridge, the village and the hill road.', win: 'e', lose: 'f' },
+    e: { place: 'Oberkotzau', m: 10, n: 5, x: 66.2, y: 58.4, when: 'Monday, 11:00', bg: 'e', b: 'The crossing held. The last trains out of Hof run through Oberkotzau, and new T-80s are coming for the line. Keep it open.', win: 'j', lose: 'k' },
+    f: { place: 'Oberkotzau', m: 11, n: 5, x: 66.2, y: 58.4, when: 'Tuesday, 06:40', bg: 'f', b: 'They got past Hof in the night and cut the railway. Two trains are stuck in the city. Drive them out of Oberkotzau.', win: 'j', lose: 'k' },
+    j: { place: 'the Kornberg', foe: 1.1, m: 13, n: 6, x: 87.2, y: 83.5, when: 'Wednesday, 06:40', bg: 'j', b: 'The listening post on the Kornberg has picked up something big. Hold it and the ski lift for 8 turns, until the message is out.', win: 'l', lose: 'm' },
+    k: { place: 'the Kornberg', foe: 1.1, m: 14, n: 6, x: 87.2, y: 83.5, when: 'Wednesday, 16:30', bg: 'k', b: 'They have the listening post, and the tapes are still inside. Take the tower back.', win: 'l', lose: 'm' },
+    l: { place: 'Münchberg', foe: 1.15, m: 15, n: 7, x: 33.6, y: 78.5, when: 'Thursday, 11:00', bg: 'l', b: 'A fresh regiment is coming down the autobahn. Behind you there is nothing but road. Hold Münchberg for 16 turns.', win: 'g', lose: 'g' },
+    m: { place: 'Münchberg', foe: 1.05, m: 16, n: 7, x: 33.6, y: 78.5, when: 'Thursday, 08:30', bg: 'm', b: 'They have reached Münchberg, and the camps have to move again. Attack from the south and take the town back.', win: 'g', lose: 'g' },
+    g: { place: 'Mödlareuth', foe: 1.1, m: 12, n: 8, x: 55.1, y: 11.6, when: 'Friday, 07:10', bg: 'g', b: 'People are trapped behind the wall at Mödlareuth, and Wendt knows the way in. Go through the wall and take the village.' },
   }, LAST = 8;
   const FORCE = [['M1', 3], ['M60', 3], ['M3', 2], ['ITV', 2], ['INF', 3], ['DRAG', 1], ['M106', 1], ['M163', 1], ['AH1', 1]], TRUCKS = 2;
   const NAMES = typeof NEON_CAMP_TEXT !== 'undefined' ? NEON_CAMP_TEXT.LEADERS.map((l) => (l.rank === 'SFC' ? 'Sgt. ' : 'Lt. ') + l.last) : null;
@@ -14349,18 +14513,109 @@ const CAMPAIGN = (() => {
     const best = C.p.filter((p) => p.r && p.n && p.r.k >= 4).sort((x, y) => y.r.k - x.r.k)[0];
     if (best) { const t = best.r.md = best.r.k >= 14 ? 'Silver Star' : 'Bronze Star', L = cites ? cites[t === 'Silver Star' ? 'silver_star' : 'bronze_star'].filter((x) => M.type === 'hold' || !/defen[sd]|held|holding|halt|blunt/i.test(x)) : ['']; best.medals.push({ t, who: best.who, text: L[(best.r.k + C.done.length) % L.length].replace(/\{leader\}/g, best.who).replace(/\{platoon\}/g, best.name).replace(/\{place\}/g, B.place).replace(/\{kills\}/g, best.r.k) }); best.log[best.log.length - 1][1] += `. ${best.r.md} for ${best.who}`; }
     const gain = win ? SUPPLY.win : SUPPLY.lose; C.pts += gain; C.done.push([id, win, score.gradeName]);
-    C.last = { id, win, grade: score.gradeName, total: score.total, kills: score.vehicles ?? kills, hit, back, gain }; C.at = B[win ? 'win' : 'lose'] || null;
+    C.last = { id, win, grade: score.gradeName, total: score.total, kills: score.vehicles ?? kills, hit, back, gain }; C.at = B[win ? 'win' : 'lose'] || null; join(C);
     return C.last;
+  }
+  /* Colonel Wendt's East German T-55s join after the main attack (battle d), once. The story says so: tools/story.js */
+  function join(C) {
+    if (!C.at || !C.done.some((d) => d[0] === 'd') || C.p.some((p) => p.ty === 'DDR')) return; const [name, unit] = OOB.name('DDR', 'US', 0);
+    C.p.push({ ty: 'DDR', name, unit, who: 'Capt. Albrecht', n: TY.DDR.n, xp: NEED[1], kills: 0, lost: 0, medals: [], log: [], r: null });
   }
   const fixCost = (p) => (p.n ? unitCost(p) : TY[p.ty].cost);
   function fix(C, i) {                        // one new vehicle with a new crew thins out the experience; a destroyed platoon starts again as green
     const p = C.p[i], c = fixCost(p); if (p.n >= full(p) || C.pts < c) return false; C.pts -= c;
     if (p.n) { p.xp = Math.round(p.xp * p.n / (p.n + 1)); p.n++; }
-    else { p.n = full(p); p.xp = 0; p.medals = []; p.who = LEADERS[C.next++ % LEADERS.length]; p.log.push(['Repair yard', `Rebuilt with new crews under ${p.who}`]); }
+    else { p.n = full(p); p.xp = 0; p.medals = []; p.who = p.ty === 'DDR' ? 'Lt. Brandt' : LEADERS[C.next++ % LEADERS.length]; p.log.push(['Repair yard', `Rebuilt with new crews under ${p.who}`]); }
     return true;
   }
   return { BATTLES, LAST, room, picked, RANK, NEED, EFFECT, SUPPLY, TY, level, full, fresh, missionOf, strength, fit, force, man, settle, fix, fixCost };
 })();
+
+/* ============================================================
+   THE STORY AT HOF: a short scene before each campaign battle and one at the end (the owner, 23 Dec 2026: "Build it as shown").
+   Key = battle id in BATTLES (tools/campaign_rules.js), "end" after the last one. Most battles are reached only after a win or only
+   after a loss, so their lines can say what happened. Where both roads meet (g, end) `win` / `lose` hold the lines for each.
+   One line: [picture in neon/portraits, words, how it is spoken]. At most 110 characters. All people are invented.
+   Recordings: assets/snd/story/<id>_<part><number>.mp3, made by tools/voice/make_story.py from this file.
+   A scene shows once (C.seen in the saved campaign); the briefing has a button to play it again.
+   ============================================================ */
+const STORY = {
+  a: { lines: [['wendt_firm', 'I was ordered to fire on Plauen, Captain. My daughter was standing in that crowd.'],
+      ['whitlow_calm', 'You brought nine thousand people to my bridge, Colonel. Nobody asked me either.'],
+      ['whitlow_hard', 'It is 07:40. Moscow has stopped talking. Load up.']] },
+  b: { lines: [['sorokin_sure', 'American commander at the bridge. My name is Sorokin. You fought well this morning.'],
+      ['sorokin_sure', 'But you are guarding a door, Captain. I have already walked around the house.'],
+      ['whitlow_calm', 'He is on our frequency. Find out how. And get me somebody at the airfield.']] },
+  h: { lines: [['sorokin_sure', 'American commander at the bridge. My name is Sorokin. You held longer than I expected.'],
+      ['sorokin_sure', 'Some of your men are on my side of the river. Give me Colonel Wendt, and they go home.'],
+      ['whitlow_hard', 'Nobody gets traded. Tell our people up north we are coming out, all of us.']] },
+  i: { lines: [['katrin_work', 'We have sixty beds left to move, and the road north of Hof is full of Soviet tanks.'],
+      ['whitlow_tired', 'How long do you need?'],
+      ['katrin_work', 'Longer than you have. Please go anyway.']] },
+  c: { lines: [['wendt_firm', 'He will use the airfield. It is flat, it is fast, and it is what I would do.'],
+      ['whitlow_tired', 'What is behind it?'],
+      ['wendt_firm', 'The camps, Captain. Everyone who crossed your bridge.']] },
+  d: { lines: [['wendt_grief', 'I offered them my life for a ceasefire. They did not even answer.'],
+      ['sorokin_doubt', 'I passed your colonel’s offer on to Moscow, Captain. I was told to attack.'],
+      ['whitlow_hard', 'Then this was never about him.']] },
+  e: { lines: [['katrin_work', 'The last three trains leave at noon. I am on the third.'],
+      ['whitlow_calm', 'Then the line stays open until the third one is through.'],
+      ['wendt_firm', 'My tanks are old, Captain, but they are here. Tell us where to stand.']] },
+  f: { lines: [['katrin_afraid', 'The train has stopped. There are soldiers on the platform, and they are not yours.'],
+      ['whitlow_hard', 'Stay with your patients. We are coming up the line.'],
+      ['wendt_firm', 'My daughter is on that train. My tanks go in with yours.']] },
+  j: { lines: [['whitlow_tired', 'The tower has six hours of Soviet radio on tape. None of it is about Hof.'],
+      ['wendt_firm', 'Ships. Airfields. These orders were written in the spring. Long before Plauen.'],
+      ['whitlow_hard', 'They only needed an excuse. Hold that hill until the whole world has heard it.']] },
+  k: { lines: [['whitlow_tired', 'The crew got out. The tapes did not. Six hours of Soviet radio, and none of it is about Hof.'],
+      ['wendt_firm', 'Ships and airfields, they said. Then this was planned long before Plauen.'],
+      ['whitlow_hard', 'I want those tapes. Go up and get them.']] },
+  l: { lines: [['sorokin_doubt', 'You have heard the tapes, Captain. So have I, now. I was told a different story.'],
+      ['whitlow_calm', 'Then turn around, General.'],
+      ['sorokin_doubt', 'You know that I cannot. I am sorry about tomorrow.']] },
+  m: { lines: [['katrin_afraid', 'We are moving the camp again. The third time this week. Some of them will not survive a fourth.'],
+      ['sorokin_doubt', 'You have heard the tapes, Captain. So have I, now. I was told a different story.'],
+      ['whitlow_hard', 'He can tell it to somebody else. We go in at 08:30.']] },
+  g: { win: [['whitlow_calm', 'They are pulling back. First time all week I have seen the backs of their tanks.']],
+    lose: [['whitlow_tired', 'We are out of road and nearly out of tanks. They think we are finished.']],
+    lines: [['wendt_firm', 'There are four hundred people in the cellars at Mödlareuth. I know where the wall is weak.'],
+      ['whitlow_hard', 'For forty years nobody drove a tank through that wall. Friday is a good day to start.']] },
+  end: {
+    win: [['katrin_work', 'They are walking through the gap you made. Some of them are carrying their front doors.'],
+      ['wendt_grief', 'Plauen is twenty kilometers further. I left people there.'],
+      ['whitlow_tired', 'We have orders to stop here, Colonel. There are landings on the coast. It is not over.']],
+    lose: [['wendt_grief', 'I can see the roofs of Mödlareuth from here. I cannot reach it.'],
+      ['sorokin_doubt', 'Bury your dead, Captain. I will do the same. Nobody will shoot before morning.'],
+      ['whitlow_tired', 'There are landings on the coast now. This is only the beginning.']] },
+};
+const STORY_WHO = { sorokin: ['Sorokin', 'Soviet general, on your radio'], whitlow: ['Whitlow', 'Captain, US cavalry'], wendt: ['Wendt', 'Colonel, East German army'], katrin: ['Katrin Wendt', 'Nurse, Hof hospital'] };
+const storyLines = (id, won) => { const s = STORY[id], part = (k) => (s[k] || []).map((l, i) => ({ pic: l[0], text: l[1], snd: `${id}_${k}${i + 1}` })); return s ? part(won ? 'win' : 'lose').concat(part('lines')) : []; };
+const storyCss = document.createElement('style');
+storyCss.textContent = `
+#gStory { position:fixed; inset:0; z-index:80; background:#171c12; color:#f4eedd; font:17px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; -webkit-tap-highlight-color:transparent; touch-action:manipulation; } #gStory * { box-sizing:border-box; min-width:0; }
+#gStory .in { position:relative; max-width:480px; height:100%; margin:auto; overflow:hidden; } #gStory .pic { position:absolute; inset:0 0 27%; background:50% 0/cover; animation:stIn .35s ease-out; } #gStory .pic:after { content:""; position:absolute; inset:0; background:linear-gradient(transparent 62%,#171c12); }
+@keyframes stIn { from { opacity:.1; transform:scale(1.025); } }
+#gStory button { font:inherit; color:inherit; background:none; border:0; min-height:44px; } #gStory .top { position:absolute; inset:calc(env(safe-area-inset-top,0px) + 6px) 14px auto; display:flex; justify-content:space-between; align-items:center; z-index:2; font-size:15px; font-weight:600; text-shadow:0 1px 6px #171c12; } #gStory .top button { padding:0 6px; font-weight:700; }
+#gStory .say { position:absolute; inset:auto 0 0; width:100%; min-height:37%; text-align:left; padding:0 20px calc(env(safe-area-inset-bottom,0px) + 20px); display:flex; flex-direction:column; } #gStory .n { font:700 32px/1.02 "Barlow Condensed","Arial Narrow",sans-serif; } #gStory .dim { color:#cfcab6; font-size:15px; } #gStory .w { font-size:21px; line-height:1.36; margin:12px 0 10px; }
+#gStory .row { display:flex; align-items:center; } #gStory .ft { margin-top:auto; display:flex; justify-content:space-between; align-items:center; } #gStory .d { display:flex; gap:6px; } #gStory .d i { width:9px; height:9px; border-radius:50%; background:rgba(244,238,221,.32); } #gStory .d .x { background:#f4eedd; }
+#gStory .sig { display:none; gap:3px; align-items:flex-end; height:18px; margin-left:12px; } #gStory .on .sig { display:flex; } #gStory .sig i { width:4px; height:5px; background:#e0b04a; border-radius:1px; animation:stSig .5s ease-in-out infinite alternate; } #gStory .sig i:nth-child(2) { animation-delay:-.2s; } #gStory .sig i:nth-child(3) { animation-delay:-.37s; } #gStory .sig i:nth-child(4) { animation-delay:-.1s; } @keyframes stSig { to { height:18px; } }
+@media (prefers-reduced-motion:reduce) { #gStory * { animation:none !important; } }`;
+document.head.appendChild(storyCss);
+let storySnd = null;                          // one player for all lines: iPhones only let a player that a tap started go on
+function storyScene(id, won, when, then) {    // shows the scene, then calls `then`. Call it from a tap, or the first line stays silent
+  const L = storyLines(id, won); if (!L.length) { then(); return; }
+  const el = mk('div', 'gStory', ''); let n = 0, on = true; try { on = localStorage.getItem('af-snd') !== '0'; } catch (e) {}
+  const snd = storySnd || (storySnd = new Audio()); for (const l of L) new Image().src = `./neon/portraits/${l.pic}.webp`;
+  const end = () => { snd.pause(); snd.onended = snd.onerror = null; el.remove(); then(); };
+  const show = () => {
+    const l = L[n], who = STORY_WHO[l.pic.split('_')[0]];
+    el.innerHTML = `<div class="in"><div class="pic" style="background-image:url(./neon/portraits/${l.pic}.webp)"></div><div class="top"><span>${when}</span><button data-skip>Skip</button></div><button class="say ${on ? 'on' : ''}"><span class="row"><b class="n">${who[0]}</b><span class="sig"><i></i><i></i><i></i><i></i></span></span><span class="dim">${who[1]}</span><span class="w">${l.text}</span><span class="ft"><span class="d">${L.map((_, i) => `<i class="${i === n ? 'x' : ''}"></i>`).join('')}</span><b>${n < L.length - 1 ? 'Next' : id === 'end' ? 'Close' : 'Briefing'} ▸</b></span></button></div>`;
+    const quiet = () => { const s = el.querySelector('.say'); if (s) s.classList.remove('on'); }; snd.pause(); if (!on) return;
+    const at = n; snd.onended = snd.onerror = quiet; snd.src = `./assets/snd/story/${l.snd}.mp3`; snd.play().catch(() => { if (n === at) quiet(); });
+  };
+  el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.skip !== undefined || ++n >= L.length) end(); else show(); });
+  show();
+}
 
 /* ============================================================
    SOUND: real gun recordings (CC0, see ASSET_CREDITS.md) and radio calls, played with Web Audio.
@@ -14415,7 +14670,7 @@ const SND = (() => {
   const VDIR = './assets/snd/voices/';
   async function openBook() { try { book = await (await fetch('./data/voices.json')).json(); } catch (e) { return; } for (const v of cast()) pack(v); }
   const pack = (v) => packs[v] || (packs[v] = fetch(VDIR + book.voices[v].file).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(() => { delete packs[v]; return null; }));
-  const voicesFor = (u) => Object.keys(book.voices).filter((v) => { const q = book.voices[v]; return q.side === u.side && (q.types || []).includes(u.type); });
+  const voicesFor = (u) => u.type === 'DDR' ? ['ddr'] : Object.keys(book.voices).filter((v) => { const q = book.voices[v]; return q.side === u.side && (q.types || []).includes(u.type); });
   const voiceOf = (u) => { if (u.ty.hq && u.side === 'US') return 'six'; const l = voicesFor(u); return l.length ? l[u.id % l.length] : ''; };
   const net = () => (typeof G !== 'undefined' && G && !R.alive('US').some((u) => u.ty.hq) ? 'bn' : 'six');       // battalion takes over when your HQ is gone
   const cast = () => { const s = new Set(['six', 'bn', 'scout1']); if (typeof G !== 'undefined' && G) for (const u of G.units) { const v = voiceOf(u); if (v) s.add(v); } return s; };      // fetched early; the others when they first speak
@@ -17145,6 +17400,12 @@ document.head.appendChild(campCss);
 const MEDAL_ID = { 'Silver Star': 'silver_star', 'Bronze Star': 'bronze_star' };
 function campScreen(view = 'map', arg = null, keep = false) {
   let C = campLoad(); if (!C) { C = CAMPAIGN.fresh(); campSave(C); }
+  /* the story: a scene before the first look at each briefing, and one after the last battle */
+  const sid = view === 'brief' && C.at ? C.at : view === 'ending' && !C.at && C.last ? 'end' : '', seen = C.seen || (C.seen = []);
+  if (view === 'ending' || (sid && !seen.includes(sid) && !savedBattle('camp'))) {
+    const next = view === 'ending' ? 'map' : 'brief', won = !!(C.last && C.last.win); if (!sid) { campScreen('map'); return; }
+    if (!seen.includes(sid)) seen.push(sid); campSave(C); storyScene(sid, won, sid === 'end' ? CAMPAIGN.BATTLES.g.when.split(',')[0] : CAMPAIGN.BATTLES[sid].when, () => campScreen(next)); return;
+  }
   const { BATTLES: B, RANK, NEED, EFFECT, TY, level, full, fixCost } = CAMPAIGN, titleOf = (id) => MISSIONS.find((m) => m.id === B[id].m).title;
   S.phase = 'menu'; hud(); const old = document.getElementById('gCamp'), y0 = keep && old ? old.scrollTop : 0; if (old) old.remove();
   const pick = (a, k) => a[Math.abs(k * 7 + C.done.length * 3) % a.length], armed = C.p.filter((p) => p.n), cur = C.at && B[C.at], sv = savedBattle('camp');
@@ -17161,7 +17422,7 @@ function campScreen(view = 'map', arg = null, keep = false) {
         <span class="side" style="left:4%;top:5%;color:#a62820">East Germany</span><span class="side" style="left:4%;top:24%;color:#1f5f99">West Germany</span>${TOWNS.map((t) => `<span class="town" style="left:${t[1]}%;top:${t[2]}%">${t[0]}</span>`).join('')}
         ${Object.entries(B).filter(([i]) => i in D || i === C.at || may.includes(i)).map(([i, m]) => `<button class="pin ${i === C.at ? 'now' : i in D ? (D[i] ? 'win' : 'lose') : 'may'}" ${i === C.at ? 'data-v="brief"' : 'tabindex="-1"'} style="left:${m.x}%;top:${m.y}%" aria-label="${titleOf(i)}"><i>${m.n}</i></button>`).join('')}</div>
         <div class="pad next grow">${cur ? `<h1>${titleOf(C.at)}</h1><p>${cur.b}</p>${C.done.length || sv ? '' : `<div class="seg" role="group" aria-label="Difficulty">${['easy', 'normal', 'hard'].map((d) => `<button data-diff="${d}" class="${d === C.diff ? 'on' : ''}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}</div>`}`
-          : `<h1>${wins} of ${C.done.length} battles won</h1><p>${C.done[C.done.length - 1][1] ? 'The border is restored.' : 'They kept their bridgehead.'} ${armed.length} of ${C.p.length} platoons survived, ${C.p.filter((p) => p.n && level(p.xp) > 1).length} veteran or better.</p>`}</div>
+          : `<h1>${wins} of ${C.done.length} battles won</h1><p>${C.done[C.done.length - 1][1] ? 'The wall at Mödlareuth is open.' : 'The wall at Mödlareuth still stands.'} ${armed.length} of ${C.p.length} platoons survived, ${C.p.filter((p) => p.n && level(p.xp) > 1).length} veteran or better.</p>`}</div>
         <div class="foot"><div class="two"><button class="alt" data-v="list">Your platoons</button>${sv ? `<button class="go" data-x="resume">Resume battle<br><small>Turn ${sv.turn}/${sv.maxTurn}</small></button>` : cur ? '<button class="go" data-v="brief">Briefing</button>' : '<button class="go" data-x="new">New campaign</button>'}</div><div class="${C.done.length && cur ? 'two' : ''}"><button class="txt" data-x="menu">Main menu</button>${C.done.length && cur ? '<button class="txt" data-v="over">Start over</button>' : ''}</div></div><p class="cr pad">Map: © OpenStreetMap contributors (ODbL), Overture Maps Foundation, AWS Terrain Tiles.</p>`;
     },
     over: () => top('Start over', `Battle ${cur.n} of ${CAMPAIGN.LAST}`) + `<div class="pad next grow"><h1>Erase this campaign?</h1><p>You lose all platoons, experience and medals.</p></div><div class="foot"><button class="go" data-v="map">Keep playing</button><button class="alt" data-x="new">Erase and start over</button></div>`,
@@ -17169,7 +17430,7 @@ function campScreen(view = 'map', arg = null, keep = false) {
       const M = CAMPAIGN.missionOf(C), w = cur.win && cur.win !== cur.lose, s = CAMPAIGN.SUPPLY, hist = M.history ? M.history.replace(/https?:\/\/\S+/g, '').replace(/Source:\s*$/, '').replace(/\s*Verified place names:[^.]*\./, '').trim() : '';
       return hero(C.at, M.title, `${KIND[M.type]} · ${cur.when}`) + `<div class="pad next grow"><p>${cur.b}</p><p><b>Intel:</b> ${M.intel}</p><div class="fork"><div><b style="color:#2c6e38">If you win</b><span>Half your lost vehicles are repaired.${cur.win ? ` +${s.win} supply.` : ''}${w ? ` Next: <b>${titleOf(cur.win)}</b>.` : ''}</span></div><div><b style="color:#a62820">If you lose</b><span>No lost vehicles are repaired.${cur.win ? ` +${s.lose} supply.` : ''}${w ? ` Next: <b>${titleOf(cur.lose)}</b>.` : ''}</span></div></div>
         <p class="dim">${armed.length > CAMPAIGN.room(C) ? `The hill only has room for ${CAMPAIGN.room(C)} of your ${armed.length} platoons.` : `Your force: ${armed.length} platoons, ${armed.reduce((a, p) => a + p.n, 0)} vehicles, HQ, two truck sections.`}${CAMPAIGN.fit(C) < 0.8 ? ' The Soviet force is smaller to match your losses.' : ''}</p></div>
-        <div class="foot">${sv ? `<button class="go" data-x="resume">Resume battle, turn ${sv.turn}/${sv.maxTurn}</button><button class="alt" data-x="fight">Restart this battle</button>` : `<button class="go" ${armed.length > CAMPAIGN.room(C) ? 'data-v="pick">Pick your platoons' : `data-x="fight" ${armed.length ? '' : 'disabled'}>Place your units`} ▸</button>`}<button class="txt" data-v="map">Map</button></div>`;
+        <div class="foot">${sv ? `<button class="go" data-x="resume">Resume battle, turn ${sv.turn}/${sv.maxTurn}</button><button class="alt" data-x="fight">Restart this battle</button>` : `<button class="go" ${armed.length > CAMPAIGN.room(C) ? 'data-v="pick">Pick your platoons' : `data-x="fight" ${armed.length ? '' : 'disabled'}>Place your units`} ▸</button>`}<div class="two"><button class="txt" data-v="map">Map</button><button class="txt" data-x="scene">Play the scene again</button></div></div>`;
     },
     pick() {                                 // small battlefields: who goes
       const on = CAMPAIGN.picked(C), max = CAMPAIGN.room(C), rifles = on.filter((i) => C.p[i].ty === 'INF').length;
@@ -17181,7 +17442,7 @@ function campScreen(view = 'map', arg = null, keep = false) {
       return hero(L.id, L.win ? 'Victory' : 'Defeat', titleOf(L.id), NEON_CAMP_ART.stamp(L.win ? (MISSIONS.find((m) => m.id === B[L.id].m).type === 'hold' ? 'held' : 'victory') : 'lost')) + `<div class="big"><div><b class="n">${L.kills}</b><span>enemy vehicles destroyed</span></div><div><b class="n">${L.hit}</b><span>of yours lost</span></div><div><b class="n">${L.back}</b><span>repaired</span></div></div>
         <div class="pad next" style="padding-bottom:8px"><p class="radio"><b>Radio:</b> “${pick(NEON_CAMP_TEXT.RADIO[L.win ? 'battle_won' : 'battle_lost'], L.kills)}”</p><p class="dim">${L.grade} · ${L.total} points</p><h2 style="margin-top:6px">Notable platoons</h2></div>
         <div class="grow">${show.map((p) => row(p, `<span class="ctag ${p.r.dead ? 'bad' : ''}">${p.r.dead ? 'Destroyed' : p.r.md || RANK[level(p.xp)]}</span>`, p.r.dead ? `${p.who} wounded` : `${p.r.k} kills${p.r.up ? `, now ${RANK[level(p.xp)].toLowerCase()}` : ''}`)).join('') || '<p class="pad">None.</p>'}<div class="pad">${planHtml(L.plan)}</div></div>
-        <div class="foot"><button class="go" data-v="${C.at ? 'yard' : 'map'}">${C.at ? `Repair yard · ${C.pts} points` : 'Campaign result'}</button></div>`;
+        <div class="foot"><button class="go" data-v="${C.at ? 'yard' : 'ending'}">${C.at ? `Repair yard · ${C.pts} points` : 'Campaign result'}</button></div>`;
     },
     yard() {
       const need = C.p.filter((p) => p.n < full(p)), ok = C.p.length - need.length;
@@ -17213,6 +17474,7 @@ function campScreen(view = 'map', arg = null, keep = false) {
     else if (d.v) campScreen(d.v);
     else if (d.diff) { C.diff = d.diff; campSave(C); campScreen('map', null, true); }
     else if (d.x === 'new') { dropSave('camp'); campSave(CAMPAIGN.fresh(C.diff)); campScreen('map'); }
+    else if (d.x === 'scene') storyScene(C.at, !!(C.last && C.last.win), cur.when, () => {});
     else if (d.x === 'resume') { close(); resumeBattle('camp'); }
     else if (d.x === 'menu') { close(); clearGame(); menu(); }
     else if (d.x === 'fight') { const m = B[C.at].m; if ((MAP_OF[m] || 'saale') !== MAP_ID) { toGame(`m=${m}&camp=fight`); return; } close(); campFight(); }
