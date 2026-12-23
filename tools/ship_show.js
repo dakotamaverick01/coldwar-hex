@@ -123,7 +123,7 @@ async function playFleet() {
 async function doBoatStrike(side, tgt) {
   const b = V(tgt), sm = Math.min(2, spd()); S.busy = true; S.air = false; S.airAim = null; b.forceShow = true; refreshFog(); const res = R.strike(side, tgt); hud();
   const save = cinema ? { yaw: cam.yaw, pitchOff: cam.pitchOff, dist: cam.dist, tx: cam.tx, tz: cam.tz } : null, from = boat ? boat.position : { x: 84, z: -41 };
-  if (!save) banner('Harpoon missiles', `At the ${tgt.ty.label.toLowerCase()}`, 1800); else lvSay('Missile boat Hammer', 'Harpoon \u00b7 ' + lvFar(from, b)); SND.radio('inbound', 'bn');
+  if (!save) banner('Harpoon missiles', `At the ${tgt.ty.label.toLowerCase()}`, 1800); else lvSay('Missile boat Sehested', 'Harpoon \u00b7 ' + lvFar(from, b)); SND.radio('inbound', 'bn');
   if (save) { camGoal = null; FXS.cine = true; FXS.focus = b; b.sp.visible = false; flyTo({ tx: from.x, tz: from.z, dist: 30, lift: 1.5, pitchOff: 0.05, yaw: battleYaw(from, b) + 0.5 }, 0.8 / sm); await wait(1100); } else glideTo(b.x, b.z);
   const fly = res.shots.map(async (sh, i) => {
     await wait(i * 650); const pa = new THREE.Vector3(from.x + (i - 0.5) * 0.6, 1.6, from.z), m = b.mem[i % Math.max(1, b.mem.length)] || { oz: 0 }, pb = new THREE.Vector3(b.x + (sh.hit ? 0 : (i ? 1 : -1) * 4), sh.hit ? b.ship.s.up : 0.2, b.z + m.oz + (sh.hit ? 0 : 5));

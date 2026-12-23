@@ -635,7 +635,8 @@ function tickObjTags() {
     if (t.pin && pinTag(t, p)) continue;
     if (p.z > 1 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05 || S.look) { t.el.style.display = 'none'; continue; }
     t.el.style.display = 'block';
-    t.el.style.transform = `translate(${(p.x * 0.5 + 0.5) * innerWidth}px, ${(-p.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, 40%)`;
+    let sx = (p.x * 0.5 + 0.5) * innerWidth; if (t.kind === 'beach') { const w = t.w = t.wt === t.el.textContent ? t.w : t.el.offsetWidth / 2 + 6; t.wt = t.el.textContent; sx = Math.max(w, Math.min(innerWidth - w, sx)); }      // the signs over the beaches are never cut off
+    t.el.style.transform = `translate(${sx}px, ${(-p.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, 40%)`;
   }
 }
 
