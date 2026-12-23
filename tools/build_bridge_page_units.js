@@ -1070,7 +1070,7 @@ async function endPlayerTurn() {
   gFast.style.display = 'none';
   const arrivals = ev.filter((e) => e.kind === 'arrive' && e.u.side === 'SU').length;
   const flip = G.objectives.find((o, i) => o.owner !== owned[i]);
-  if (arrivals) SND.radio('wave'); else if (flip) SND.radio(flip.owner === 'US' ? 'taken' : 'gone'); else if (G.turn % 2 === 0) SND.radio('turn', G.turn % 6 === 0 ? 'bn' : undefined);
+  if (arrivals) MUSIC.soviets(); if (arrivals) SND.radio('wave'); else if (flip) SND.radio(flip.owner === 'US' ? 'taken' : 'gone'); else if (G.turn % 2 === 0) SND.radio('turn', G.turn % 6 === 0 ? 'bn' : undefined);
   banner(`Turn ${G.turn}`, G.mission.type === 'breakout' ? `${outUnits().filter((u) => u.escaped).length} out, need ${outNeed()}` : arrivals ? 'Soviet reinforcements reported' : '', G.mission.type === 'breakout' ? 2200 : 1400);
   if (ev.some((e) => e.kind !== 'arrive' && e.kind !== 'smokeGone')) { await wait(900); await playEvents(ev); }
   await sideStart('US');

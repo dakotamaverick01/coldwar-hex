@@ -92,6 +92,7 @@ const SND = (() => {
       for (const n of LOOPS) if (loops[n] && Math.abs((loops[n].want ?? -1) - w[n]) > 0.01) { loops[n].want = w[n]; loops[n].gain.setTargetAtTime(w[n], t, w[n] > 0.01 ? 0.18 : 0.35); }
     },
     toggle() { on = !on; try { localStorage.setItem('af-snd', on ? '1' : '0'); } catch (e) {} start(); if (out) out.gain.value = on ? 0.9 : 0; return on; },
+    get talking() { return !!now && !!ctx && ctx.currentTime < now.until - 0.6; },
     get on() { return on; }, stats: () => ({ state: ctx && ctx.state, loaded: Object.keys(buf).length, voices: Object.keys(packs).length, ...played }),
   };
 })();

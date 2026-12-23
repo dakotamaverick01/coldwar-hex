@@ -311,6 +311,12 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - Neon's colors are toned down in the building shader (GLSL_BUILDING in flushBuildings), because the game's picture is stronger in color than the test page.
 - Not certain: which kind of house stood on a lot in 1985 (chosen by rule), today's footprints, exact shelter and well shapes (UNSURE notes in Neon's files).
 
+## Music (23 Dec)
+- tools/music.js, inlined in both pages after menu_screens.js. Nine free tracks (CC BY 4.0, assets/snd/music/, about 15 MB, streamed one at a time). Kevin MacLeod and Scott Buckley must stay on the Credits screen.
+- What plays: Americana on the menu page, Crossing the Divide on the campaign screens, The Parting in story scenes (low under the voices), Fanfare for Space after a win, Taps after a defeat. Battles start with Uprising or At Launch, attacks (`capture`) with Long Road Ahead; then silence for at least 4 minutes. Volga Boatmen once a battle, at the first Soviet reinforcements.
+- The owner's rule: appropriate but not annoying. No paid music without his OK for a stated price.
+- Switch "Music" in Settings and the pause menu (`af-music`); "Sound" off also stops the music. Self-playing battles (?auto=1) are silent unless ?music=1. Check: `__music.stats()`.
+
 ## Voices (22 Dec)
 - 22 voices, all words and voice descriptions in tools/voice/lines.py. The owner (22 Dec): generic lines for select, move, attack, hit, destroyed; nothing written for one mission. US units speak English, Leopards and East Germans German, Soviets Russian.
 - After changing a line: `python3 tools/voice/make_voices.py record`, then `check` (a speech recognizer reads every line back), then `pack`. Needs the Google key (see the top of that file).

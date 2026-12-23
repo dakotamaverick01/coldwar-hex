@@ -11,7 +11,7 @@ def scoped(css):      # puts #gMenu in front of every selector of tools/menu.css
 
 read = lambda p: open(p).read()
 def menu_part():      # goes into both pages
-    return 'const MENU_CSS = ' + json.dumps(scoped(read('tools/menu.css'))) + ';\nconst PLACES = ' + json.dumps(json.loads(read('data/places.json')), ensure_ascii=False) + ';\n' + read('tools/menu_screens.js')
+    return 'const MENU_CSS = ' + json.dumps(scoped(read('tools/menu.css'))) + ';\nconst PLACES = ' + json.dumps(json.loads(read('data/places.json')), ensure_ascii=False) + ';\n' + read('tools/menu_screens.js') + '\n' + read('tools/music.js')
 
 def titles():         # mission id -> title, for the loading screen
     out = {int(a): b for a, b in re.findall(r"\bid: (\d+),[^\n]*?title: '([^']*)'", read('tools/game_rules.js'))}

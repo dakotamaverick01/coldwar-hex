@@ -22282,6 +22282,7 @@ const SND = (() => {
       for (const n of LOOPS) if (loops[n] && Math.abs((loops[n].want ?? -1) - w[n]) > 0.01) { loops[n].want = w[n]; loops[n].gain.setTargetAtTime(w[n], t, w[n] > 0.01 ? 0.18 : 0.35); }
     },
     toggle() { on = !on; try { localStorage.setItem('af-snd', on ? '1' : '0'); } catch (e) {} start(); if (out) out.gain.value = on ? 0.9 : 0; return on; },
+    get talking() { return !!now && !!ctx && ctx.currentTime < now.until - 0.6; },
     get on() { return on; }, stats: () => ({ state: ctx && ctx.state, loaded: Object.keys(buf).length, voices: Object.keys(packs).length, ...played }),
   };
 })();
@@ -24900,7 +24901,7 @@ async function endPlayerTurn() {
   gFast.style.display = 'none';
   const arrivals = ev.filter((e) => e.kind === 'arrive' && e.u.side === 'SU').length;
   const flip = G.objectives.find((o, i) => o.owner !== owned[i]);
-  if (arrivals) SND.radio('wave'); else if (flip) SND.radio(flip.owner === 'US' ? 'taken' : 'gone'); else if (G.turn % 2 === 0) SND.radio('turn', G.turn % 6 === 0 ? 'bn' : undefined);
+  if (arrivals) MUSIC.soviets(); if (arrivals) SND.radio('wave'); else if (flip) SND.radio(flip.owner === 'US' ? 'taken' : 'gone'); else if (G.turn % 2 === 0) SND.radio('turn', G.turn % 6 === 0 ? 'bn' : undefined);
   banner(`Turn ${G.turn}`, G.mission.type === 'breakout' ? `${outUnits().filter((u) => u.escaped).length} out, need ${outNeed()}` : arrivals ? 'Soviet reinforcements reported' : '', G.mission.type === 'breakout' ? 2200 : 1400);
   if (ev.some((e) => e.kind !== 'arrive' && e.kind !== 'smokeGone')) { await wait(900); await playEvents(ev); }
   await sideStart('US');
@@ -25164,6 +25165,7 @@ const unitTy = (id) => shopR.STRIKES[id] || shopR.TYPES[id];
 const MN = { v: '', place: 0, m: +(store.get('af-m') || 1), diff: store.get('af-d') || 'normal', c: null, open: '', back: 'title', note: '', end: null, then: null };
 const OPTS = {
   snd: ['Sound', 'af-snd', () => (HOME ? store.get('af-snd') !== '0' : SND.on), () => (HOME ? store.set('af-snd', store.get('af-snd') === '0' ? '1' : '0') : gameOpt.snd())],
+  mus: ['Music', 'af-music', () => MUSIC.on, () => MUSIC.toggle()],
   cine: ['Battle camera', 'af-cine', () => (HOME ? store.get('af-cine') !== '0' : cinema), () => (HOME ? store.set('af-cine', store.get('af-cine') === '0' ? '1' : '0') : gameOpt.cine())],
   fast: ['Fast Soviet turns', 'af-fast', () => (HOME ? store.get('af-fast') === '1' : fast), () => (HOME ? store.set('af-fast', store.get('af-fast') === '1' ? '0' : '1') : gameOpt.fast())],
 };
@@ -25207,13 +25209,13 @@ const MENU = {
   settings: () => `<div class="s">${mnBg('auto', 'flat')}${mnHead('Settings', 'title')}<div class="list wide">${Object.keys(OPTS).map(mnSwitch).join('')}${campAny() ? '<h2 style="margin-top:30px">Saved games</h2><button class="row" data-go="erase">Erase campaign<span>›</span></button>' : ''}</div></div>`,
   erase: () => `<div class="s">${mnBg('auto', 'flat')}<div class="sheet wide"><h1>Erase the campaign?</h1><p>You lose all platoons, experience and medals of both chapters.</p><button class="go c" data-go="settings">Keep it</button><button class="alt c" data-erase="1">Erase</button></div></div>`,
   how: () => `<div class="s">${mnBg('saale', 'flat')}${MN.then ? '<header class="hd" style="padding-left:18px"><h2>How to play</h2></header>' : mnHead('How to play', MN.back)}<div class="list tx wide">${!HOME && naval() ? navHow() : `<p>Tap a unit, then a hex or an enemy. Tap again to confirm.</p><h2>Hex colors</h2>${[['#f7f7ed', 'Move'], ['#ff7a2a', 'Move, then fire this turn'], ['#ffdb4d', 'Move, then fire missiles next turn'], ['#e8452f', 'Attack']].map((k) => `<div class="key"><i style="background:${k[0]}"></i>${k[1]}</div>`).join('')}<h2>In battle</h2><p><b>Side and rear hits</b> do the most damage.</p><p><b>Hold fire</b> and a unit shoots at enemies that drive into view.</p><p><b>Only infantry</b> captures objectives.</p><p><b>Yellow side objectives</b> bring extra help. Any ground unit counts.</p><p><b>Press and hold</b> a unit to see its view.</p>`}</div>${MN.then ? '<div class="foot"><button class="go c wide" data-then="1">Start</button></div>' : ''}</div>`,
-  credits: () => `<div class="s">${mnBg('korn', 'flat')}${mnHead('Credits', 'title')}<div class="list tx wide"><p>Map data: © OpenStreetMap contributors (ODbL), Overture Maps Foundation.</p><p>Woods: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (CC BY 4.0).</p><p>Heights: AWS Terrain Tiles, Copernicus EU-DEM, USGS SRTM. Norway: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.</p><p>The places and units are real. The battles are invented.</p></div></div>`,
+  credits: () => `<div class="s">${mnBg('korn', 'flat')}${mnHead('Credits', 'title')}<div class="list tx wide"><p>Map data: © OpenStreetMap contributors (ODbL), Overture Maps Foundation.</p><p>Woods: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (CC BY 4.0).</p><p>Heights: AWS Terrain Tiles, Copernicus EU-DEM, USGS SRTM. Norway: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.</p><p>Music by Kevin MacLeod (incompetech.com): “Americana”, “At Launch”, “Crossing the Divide”, “Fanfare for Space”, “Long Road Ahead”, “Song of the Volga Boatmen”, “Taps v2”, “The Parting”. Music by Scott Buckley (www.scottbuckley.com.au): “Uprising”. All licensed under Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0), volume adjusted.</p><p>The places and units are real. The battles are invented.</p></div></div>`,
 
   /* ---- in the battle ---- */
   pause() {
     const s = R.score(), rows = G.mission.type === 'naval' ? [['Landing ships sunk', `${s.sunk}, need ${NAVAL.win}`, s.sunk >= NAVAL.win], ['Your boats', `${6 - s.lost} of 6`, 1]] : G.mission.type === 'destroy' ? [['Destroyed', `${s.kills} of ${G.units.filter((u) => u.side === 'SU').length}`, 1], ['Escaped', G.escaped, !G.escaped]]
       : G.mission.type === 'breakout' ? [['Out', `${s.out} of ${outUnits().length}, need ${outNeed()}`, 1]] : G.objectives.map((o) => [o.name, o.owner === 'US' ? 'Yours' : 'Soviet', o.owner === 'US']);
-    return `<div class="s"><div class="shade"></div><div class="sheet wide" role="dialog" aria-label="Pause"><h1>Turn ${G.turn} of ${G.maxTurn}</h1><div class="ob">${rows.map((r) => `<p>${r[0]}<b class="${r[2] ? '' : 'r'}">${r[1]}</b></p>`).join('')}</div>${mnSwitch('snd')}${mnSwitch('cine')}<button class="row" data-go="how">How to play<span>›</span></button><button class="go c" data-close="1">Resume</button><div class="two" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><button class="alt c" data-go="again">Restart</button><button class="alt c" data-quit="1">Save and quit</button></div></div></div>`;
+    return `<div class="s"><div class="shade"></div><div class="sheet wide" role="dialog" aria-label="Pause"><h1>Turn ${G.turn} of ${G.maxTurn}</h1><div class="ob">${rows.map((r) => `<p>${r[0]}<b class="${r[2] ? '' : 'r'}">${r[1]}</b></p>`).join('')}</div>${mnSwitch('snd')}${mnSwitch('mus')}${mnSwitch('cine')}<button class="row" data-go="how">How to play<span>›</span></button><button class="go c" data-close="1">Resume</button><div class="two" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><button class="alt c" data-go="again">Restart</button><button class="alt c" data-quit="1">Save and quit</button></div></div></div>`;
   },
   again: () => `<div class="s"><div class="shade"></div><div class="sheet wide" role="dialog" aria-label="Restart"><h1>Restart this battle?</h1><p>${G.turn > 1 ? `You lose the ${G.turn - 1 > 1 ? G.turn - 1 + ' turns' : 'turn'} you have played.` : G.mission.type === 'naval' ? 'The battle starts over.' : 'You place your units again.'}</p><button class="go c" data-go="pause">Keep playing</button><button class="alt c" data-again="1">Restart</button></div></div>`,
   end() {
@@ -25269,6 +25271,77 @@ function pauseMenu() { if (S.phase !== 'player' || S.busy) return; window.__lt.p
 function endScreen(E) { window.__lt.pause(); MN.end = E; MN.then = E.then || null; mnShow('end'); }
 /* vehicles gone on one side, late arrivals that never came not counted */
 const vehiclesLost = (side) => G.units.filter((u) => u.side === side && !u.late).reduce((s, u) => s + (u.alive || u.escaped ? u.ty.n - u.hp : u.ty.n), 0);
+
+/* ============================================================
+   MUSIC (the owner picked the nine tracks on 23 Dec 2026: "I think those are great"). In both pages, after menu_screens.js.
+   It looks at the screen four times a second and plays what fits: title, campaign map, story scene, victory, defeat.
+   In a battle one quiet track plays at the start, then only wind, engines and guns. It comes back at the start of one of your turns
+   after REST seconds without music, and the Soviet track plays once, when their first reinforcements arrive. Lower while anyone talks.
+   One <audio> player streams the file (a decoded track would take 70 MB on the phone); the volume goes through Web Audio, because
+   iPhones ignore audio.volume. Tracks and credits: ASSET_CREDITS.md. Off switch: Settings and the pause menu ("af-music").
+   ============================================================ */
+const MUSIC = (() => {
+  const VOL = { americana: 0.5, divide: 0.4, parting: 0.3, space: 0.6, taps: 0.6, uprising: 0.26, launch: 0.24, road: 0.24, volga: 0.26 }, AGAIN = { americana: 40, divide: 40 };      // menu tracks start over after so many seconds
+  const REST = 240, now = () => performance.now() / 1000;
+  const QUIET = AUTO && !params.has('music');       // the self-playing test battles are silent, unless ?music=1
+  let on = true, ctx = null, el = null, gain = null, cur = '', busy = false, level = -1, endAt = -1e9, sovietDone = false, battle = null, cue = ''; const at = {};
+  try { on = localStorage.getItem('af-music') !== '0'; } catch (e) {}
+  const has = (id) => !!document.getElementById(id), audible = () => on && OPTS.snd[2]() && !document.hidden;
+  const talking = () => (!!storySnd && !storySnd.paused && !storySnd.ended) || (!HOME && SND.talking);
+  const themes = () => { const M = G.mission; return M.type === 'capture' ? ['road'] : M.id % 2 && M.type !== 'naval' ? ['uprising', 'launch'] : ['launch', 'uprising']; };      // attacks get the hopeful one
+  function want() {                            // the track for this moment, '' for silence
+    if (QUIET) return '';
+    if (has('gStory')) return 'parting';
+    if (MN.v === 'end' && MN.end) return MN.end.win ? 'space' : 'taps';
+    if (has('gCamp')) return 'divide';
+    if (HOME) return 'americana';
+    if (!G || !G.mission || S.phase === 'menu' || S.phase === 'over') return '';
+    if (battle !== G) { battle = G; G_turn = G.turn; plays = 0; sovietDone = false; cue = themes()[0]; }      // a new battle on the map
+    if (S.phase === 'player' && G.turn !== G_turn) { G_turn = G.turn; if (!cue && now() - endAt > REST) { const t = themes(); cue = t[++plays % t.length]; } }
+    return cue;
+  }
+  let G_turn = 0, plays = 0;
+  function swap(k) {                           // fade out, change the file, fade in
+    if (cur && el.currentTime && !el.ended) at[cur] = el.currentTime;
+    const go = () => {
+      busy = false; cur = k; if (!k) { el.pause(); return; }
+      const from = AGAIN[k] ? at[k] || 0 : 0; delete at[k];      // menu tracks go on where they stopped
+      el.src = `./assets/snd/music/${k}.mp3`; if (from) el.addEventListener('loadedmetadata', () => { el.currentTime = from; }, { once: true });
+      el.play().catch(() => {});
+    };
+    if (cur && !el.paused) { busy = true; set(0, 0.25); setTimeout(go, 900); } else go();
+  }
+  function set(v, t) { if (Math.abs(v - level) > 0.004) { level = v; gain.gain.setTargetAtTime(v, ctx.currentTime, t); } }
+  function tick() {
+    if (!ctx || busy) return;
+    if (!audible()) { if (level !== 0) set(0, 0.15); else if (!el.paused) el.pause(); return; }
+    const k = want(); if (k !== cur) { swap(k); return; } if (!k) return;
+    if (el.ended) { if (AGAIN[k] && now() - endAt > AGAIN[k]) { el.currentTime = 0; el.play().catch(() => {}); } return; }
+    if (el.paused) el.play().catch(() => {});
+    set(VOL[k] * (talking() ? 0.42 : 1) * (!HOME && S.phase === 'enemy' && k !== 'volga' ? 0.7 : 1), talking() ? 0.12 : 0.7);
+  }
+  function start() {                           // iPhone rule: the first sound must come from a tap
+    if (!audible() || QUIET) return;
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+      ctx = new AC(); gain = ctx.createGain(); gain.gain.value = 0; level = 0; gain.connect(ctx.destination);
+      el = new Audio(); el.preload = 'auto'; el.addEventListener('ended', () => { endAt = now(); if (cur === cue) { cue = ''; cur = ''; } }); ctx.createMediaElementSource(el).connect(gain);
+      try { navigator.mediaSession.metadata = new MediaMetadata({ title: 'Autumn Forge' }); } catch (e) {}
+    }
+    if (ctx.state !== 'running') ctx.resume();
+    tick(); if (cur && el.paused && !el.ended && !busy) el.play().catch(() => {});
+  }
+  for (const e of ['pointerup', 'touchend', 'click']) addEventListener(e, start);
+  document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) { el.pause(); level = 0; gain.gain.value = 0; ctx.suspend(); } else ctx.resume(); });
+  setInterval(tick, 250);
+  return {
+    soviets() { if (!sovietDone) { sovietDone = true; cue = 'volga'; } },      // their first reinforcements arrive; once a battle, so the tune stays rare
+    toggle() { on = !on; try { localStorage.setItem('af-music', on ? '1' : '0'); } catch (e) {} start(); return on; },
+    get on() { return on; }, stats: () => ({ cur, level, cue, state: ctx && ctx.state, t: el && el.currentTime, paused: el && el.paused, err: el && el.error && el.error.message }),
+  };
+})();
+window.__music = MUSIC;
 
 /* ============================================================
    PLACE YOUR UNITS (the owner, 21 Dec: "I like the points idea... can we place units in a given area in-game?")
