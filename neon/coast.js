@@ -582,7 +582,7 @@ function buildHarborLightClean(b) {
   // Tapered red-white-red tower (6-sided, no caps -> 3 * 12 = 36 tris)
   b.cylY(0, 1.25, 0, 0.90, 0.78, 2.15, 6, C.RED_SIG, false, false);
   b.cylY(0, 3.40, 0, 0.78, 0.70, 1.05, 6, C.WHITE, false, false);
-  b.cylY(0, 4.45, 0, 0.70, 0.98, 0.35, 6, C.STEEL_D, false, false); // flared gallery corbel
+  b.cylY(0, 4.45, 0, 0.70, 0.98, 0.35, 6, C.STEEL_D, true, false); // flared gallery corbel
   // Glazed lantern room (5-sided = 10 tris) + conical red dome (5-sided = 10 tris) -> 18+36+10+10 = 74 <= 80!
   b.cylY(0, 4.80, 0, 0.68, 0.68, 1.15, 5, C.GLASS, false, false);
   b.cylY(0, 5.95, 0, 0.78, 0.02, 0.95, 5, C.RED_SIG, false, false);
