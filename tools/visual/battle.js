@@ -94,7 +94,7 @@ function battleCamera() { if (FXS.shake > 0.01) { const k = FXS.shake * Math.min
 function houseTop(x, z, pad = 0) { let t = -1e9; for (const l of lotsAt(x, z)) { if (l.top === undefined) continue; const dx = x - l.x, dz = z - l.z; if (!l.L || !l.B) { if (Math.hypot(dx, dz) < l.r * 0.8 + pad) t = Math.max(t, l.top); continue; } const c = Math.cos(l.yaw), s = Math.sin(l.yaw); if (Math.abs(dx * c - dz * s) < l.L / 2 / MPU + pad && Math.abs(dx * s + dz * c) < l.B / 2 / MPU + pad) t = Math.max(t, l.top); } return t; }
 const inSmoke = (x, y, z) => { if (!G || !G.smoke.size || y > height(x, z) + 7) return false; const h = HX.pointToHex(x, z); return G.smoke.has(HXK(h.r, h.c)); };
 function bestView(v, base, o) {
-  const D = o.dist * cur.distMul, tanY = Math.tan(cur.fov * Math.PI / 360), tanX = tanY * innerWidth / innerHeight, pts = v.mem && v.mem.length && !v.air && !v.ship ? v.mem.map((m) => [v.x + m.ox, floatY(v.x + m.ox, v.z + m.oz) + (v.u.ty.foot ? 0.5 : 0.8), v.z + m.oz]) : [[v.x, v.air ? v.fly + 0.4 : floatY(v.x, v.z) + 1, v.z]];
+  const D = o.dist * cur.distMul, tanY = Math.tan(cur.fov * Math.PI / 360), tanX = tanY * innerWidth / innerHeight, pts = v.mem && v.mem.length && !v.air && !v.ship ? v.mem.map((m) => [v.x + m.ox, floatY(v.x + m.ox, v.z + m.oz) + 0.45, v.z + m.oz]) : [[v.x, v.air ? v.fly + 0.4 : floatY(v.x, v.z) + 1, v.z]];
   const others = [...vis.values()].filter((w) => w !== v && w !== v.of && w.group.visible && w.u.alive && !w.air && Math.hypot(w.x - v.x, w.z - v.z) < o.dist + 8);
   let best = null, bs = -1e9;
   for (const up of [0, 0.2, 0.42, 0.7]) for (const off of o.offs) for (const ah of o.ahead) {

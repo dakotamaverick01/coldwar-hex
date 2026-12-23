@@ -82,8 +82,8 @@ const beachTags = [];
 function startBeaches() {                      // called by startGame
   beachTags.length = 0; for (const s of sinking) { if (s.fire) s.fire.stop(); scene.remove(s.g); } sinking.length = 0; if (boat) { scene.remove(boat); boat = null; } if (berth) { scene.remove(berth.ok, berth.bad); berth = null; } for (const w of oldWrecks) scene.remove(w); oldWrecks.length = 0; if (!G.landing) return;
   for (const c of G.mission.landing.wrecks || []) { const x = spotOf(-5, c).x + 3, m = shipMesh('landing_ship_wreck', 2.5); m.position.set(x, -0.35, shoreZ(x) - 5.4); m.rotation.set(0.03, 0.22, 0.06); scene.add(m); oldWrecks.push(m); }
-  if (G.landing.ferry) { berth = berthMeshes(); scene.add(berth.ok, berth.bad); showBerth(); spotTag('beach', 'ferry', 'Ferry', [{ r: G.landing.ferry.land[0], c: G.landing.ferry.land[1] }], '#e8e2d0'); const t = spotTags[spotTags.length - 1]; t.p.set(FERRY_AT.x, 1.2, FERRY_AT.z); t.el.style.marginTop = '26px'; beachTags.push({ t, ferry: true }); }
-  for (const b of G.landing.beaches) { spotTag('beach', b.name, b.name, [{ r: b.at[0], c: b.at[1] }], '#e8e2d0'); const t = spotTags[spotTags.length - 1]; t.p.y = 0.6; if (beachTags.length % 2) t.el.style.marginTop = '-27px'; beachTags.push({ t, b }); }
+  if (G.landing.ferry) { berth = berthMeshes(); scene.add(berth.ok, berth.bad); showBerth(); spotTag('beach', 'ferry', 'Ferry', [{ r: G.landing.ferry.land[0], c: G.landing.ferry.land[1] }], '#e8e2d0'); const t = spotTags[spotTags.length - 1]; t.p.set(FERRY_AT.x, 1.2, FERRY_AT.z); beachTags.push({ t, ferry: true }); }
+  for (const b of G.landing.beaches) { spotTag('beach', b.name, b.name, [{ r: b.at[0], c: b.at[1] }], '#e8e2d0'); const t = spotTags[spotTags.length - 1]; t.p.y = 0.6; beachTags.push({ t, b }); }
   if (G.strikes.US.includes('BOAT') || (G.mission.events || []).some((e) => (e.do || []).some((a) => a.strike === 'BOAT'))) { boat = shipMesh('patrol_boat', 2.2); if (G.landing.ferry) { boat.position.set(99, 0, -20); boat.rotation.y = 2.7; } else { boat.position.set(84, 0, -41); boat.rotation.y = 2.2; } scene.add(boat); }
   updateBeaches();
 }

@@ -883,7 +883,7 @@ async function drive(u, path, show) {
     const occ = R.unitAt(path[i].r, path[i].c); if (occ && occ !== u) continue;
     R.stepTo(u, path, i);
     const ws = n < 3 ? R.watchers(u) : []; if (!ws.length) continue;
-    show = true; await leg(i, false); v.halt = true; placeVis(v); refreshFog();
+    show = true; await leg(i, i === end); v.halt = i < end; placeVis(v); refreshFog();      // stopped by fire on the way: they stay in column. At the goal everyone takes his place first, else two platoons can end up in each other
     for (const w of ws) { if (!u.alive || n >= 3 || G.over) break; n++; await doFire(w, u, 'over'); }
     S.busy = true;
     if (!u.alive || R.morState(u) === 'broken') { end = i; break; }
