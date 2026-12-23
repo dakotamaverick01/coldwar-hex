@@ -101,8 +101,10 @@ function bestView(v, base, o) {
     const yaw = base + off, cy = Math.cos(yaw), sy = Math.sin(yaw), [ax, az] = o.along || [-cy, -sy], tx = v.x + ax * ah, tz = v.z + az * ah, ty = standY(tx, tz) + 0.3 + (o.lift || 0), pitchOff = (o.pitch || 0) + up;
     const pt = clearPitch(tx, tz, ty, yaw, D, Math.max(0.04, Math.min(1.35, autoPitch(o.dist) + pitchOff))), cp = Math.cos(pt), sp = Math.sin(pt), px = tx + cy * cp * D, pz = tz + sy * cp * D, py = Math.max(ty + sp * D, height(px, pz) + 0.5);
     let s = -Math.abs(off) * 0.8 - pt * 2.6 - ah * -0.05; if (houseTop(px, pz, 0.5) > py - 0.4) s -= 8; if (inSmoke(px, py, pz)) s -= 4;
+    if (s + 10 <= bs) continue;             // even a perfect view from here could not win
     const seen = new Set(); let trees = 0, crowd = 0, fog = 0, got = 0, side = 0;
-    for (const [x, y, z] of pts) {
+    for (let n = 0; n < pts.length; n++) {
+      const [x, y, z] = pts[n]; if (n && s + 3 + 7 * (got + pts.length - n) / pts.length - Math.min(3.5, trees * 0.35) - Math.min(4, crowd * 1.5) <= bs) { got = -9; break; }
       const dx = x - px, dy = y - py, dz = z - pz, w = -(dx * cy + dz * sy) * cp - dy * sp, X = (dx * sy - dz * cy) / (w * tanX), Y = (dy * cp - (dx * cy + dz * sy) * sp) / (w * tanY); if (w < 1.5) continue; side += X / pts.length;
       let k = Math.abs(X) < 0.76 && Y > -0.62 && Y < 0.7 ? 1 : Math.abs(X) < 1 && Y > -0.74 && Y < 0.8 ? 0.35 : 0; if (!k) continue; const L = Math.hypot(dx, dy, dz);
       for (let d = 1; d < L - 0.9 && k; d += 0.6) {
@@ -113,6 +115,7 @@ function bestView(v, base, o) {
       }
       got += k;
     }
+    if (got < 0) continue;
     s += (got ? 3 : 0) + 7 * got / pts.length - Math.min(3.5, trees * 0.35) - Math.min(4, crowd * 1.5) - fog * 3 / pts.length - Math.max(0, Math.abs(side) - 0.3) * 4;      // and not pressed against the edge of the picture
     if (s > bs) { bs = s; best = { tx, tz, dist: o.dist, lift: o.lift || 0, yaw, pitchOff }; }
   }
