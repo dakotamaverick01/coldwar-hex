@@ -10,13 +10,13 @@
      { units: ['M1', ...], side, at: 'N' | 'S' | 'E' | 'W' | 'Place' | [row, col], drop }     reinforcements (drop = by helicopter, lands in the open)
      { barrage: 'Place' | [row, col] | 'front', by: 'SU' | 'US', guns, wide }      warned now, lands when your turn ends. Drive out of it.
                                                                       'front' = wherever the other side stands thickest in known places
-     { weather: 'fog' | 'rain' | 'clear' }                            changes how far everyone sees; no air strikes in fog
+     { weather: 'fog' | 'rain' | 'snow' | 'clear' }                          changes how far everyone sees; no air strikes in fog
      { strike: 'A10' }   { ammo: 'US' }   { turns: n }                one more air strike, full ammo for everyone, a longer battle
      { place: objective, owner }                                      a new objective
    task = { id, name, hexes | town, by: turn, hold, pts, tip }        side objective: reach it by that turn (any ground unit, no enemy on it),
                                                                       or with hold: still be its owner when that turn starts
    ============================================================ */
-const WEATHER = { fog: { see: 0.55, name: 'Fog' }, rain: { see: 0.8, name: 'Rain' }, clear: { see: 1, name: 'Clear' } };
+const WEATHER = { snow: { see: 0.65, name: 'Snow' }, fog: { see: 0.55, name: 'Fog' }, rain: { see: 0.8, name: 'Rain' }, clear: { see: 1, name: 'Clear' } };
 function makeEvents(X) {
   const { G, T, K, HX, dist, alive, addUnit, freeNear, takeLoss, shake, covered, checkOver, rnd } = X;
   const M = () => G.mission || {}, other = (s) => (s === 'US' ? 'SU' : 'US');
@@ -261,5 +261,17 @@ const MISSION_EVENTS = {
       { id: 'cent', when: { turn: 6 }, from: 'Brigade', say: 'A Centurion platoon and a rifle platoon are coming up from the south.', do: [{ units: ['CENT', 'INF'], at: 'S' }] },
       { id: 'para', when: { turn: 6 }, hard: true, from: 'Trains', say: 'Helicopters behind us. Paratroopers are landing south of the station.', do: [{ units: ['VDV', 'VDV'], side: 'SU', at: [7, 6], drop: true }] },
       { id: 'rain', when: { turn: 9 }, from: 'Brigade', say: 'Rain is coming in from the sea. You will not see as far.', do: [{ weather: 'rain' }] },
+    ] },
+  24: { tasks: [{ id: 'coast', name: 'Coast road', hexes: [[-12, -3], [-11, -2], [-11, -3]], by: 5, hold: true, pts: 50, win: 'Two more Cobra gunships join you.' }],
+    events: [
+      { id: 'guns', when: { turn: 2 }, from: 'Scouts', say: 'Their guns are ranging on the village. Get out of the red area.', do: [{ barrage: 'Skibotn village', by: 'SU' }] },
+      { id: 'mortar', when: { turn: 3 }, from: 'Artillery', say: 'Our howitzers in the valley have the range. They fire where they stand thickest.', do: [{ barrage: 'front', by: 'US' }] },
+      { id: 'finland', when: { turn: 4 }, from: 'Border guards', say: 'Tanks on the road from Finland. They will be behind you, coming up from the south east.', do: [{ units: ['T72', 'T72', 'T72', 'MTLB', 'BMP'], side: 'SU', at: [19, 9] }] },
+      { id: 'air', when: { turn: 5 }, from: 'Marines', say: 'Marine helicopters coming in low over the junction. Two rifle platoons on the ground.', do: [{ units: ['MAR', 'MAR'], at: [6, 4], drop: true }] },
+      { id: 'cobra', when: { done: 'coast' }, from: 'Marines', say: 'You kept the coast road. Two Cobras are with you.', do: [{ units: ['AH1'], at: 'Road junction' }] },
+      { id: 'snow', when: { turn: 6 }, from: 'Brigade', say: 'Snow is coming in from the fjord. You will not see as far, and nor will they.', do: [{ weather: 'snow' }] },
+      { id: 'tanks', when: { turn: 7 }, from: 'Marines', say: 'Marine tanks are crossing the bridge. Two platoons of M60s.', do: [{ units: ['M60M', 'M60M'], at: [17, -2] }] },
+      { id: 'finland2', when: { turn: 8 }, hard: true, from: 'Scouts', say: 'More of them on the road from Finland.', do: [{ units: ['T72', 'BMP', 'MTLB'], side: 'SU', at: [19, 9] }] },
+      { id: 'clear', when: { turn: 10 }, from: 'Brigade', say: 'The snow is letting up.', do: [{ weather: 'clear' }, { barrage: 'front', by: 'US' }] },
     ] },
 };

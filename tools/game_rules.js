@@ -64,7 +64,20 @@ function makeRules(HX, TERR, opts = {}) {
              tip: 'Sees far, moves fast', good: 'Longest sight of the Danish units. Fast.', weak: 'Thin armor. Its gun is weak against new tanks.' },
     TOW:   { side: 'US', cls: 'at',    label: 'TOW teams', n: 2, short: 'TOW', body: 'm113', cost: 8, fast: false, arm: 0, at: 5.5, sa: 1, range: 20, min: 2, acc: 0.76, fall: 0.0, sight: 12, ammo: 4, value: 7, still: true, missile: true, foot: true, stealth: 0.7,
              tip: 'Hits ships and tanks far away', good: 'Hits tanks and ships at 20 hexes. Hard to spot in cover.', weak: 'On foot. Cannot fire after moving.' },
+    // Arctic Norway: the Norwegian brigade had Leopard 1s, rebuilt Chaffee light tanks (NM-116) and Bv 206 band wagons; the Marines came with M60A1s
+    NLEO:  { side: 'US', cls: 'tank',  label: 'Leopard 1 tanks', n: 3, short: 'LEO', body: 'leo1', cost: 12, fast: true, arm: 1.5, at: 4.5, sa: 3, range: 14, acc: 0.86, fall: 0.36, stab: 0.85, sight: 12, ammo: 6, value: 11,
+             tip: 'Fast, long gun, thin armor', good: 'Fast. Accurate at long range.', weak: 'Thin armor. Three tanks to a platoon.' },
+    NM116: { side: 'US', cls: 'scout', label: 'NM-116 light tanks', n: 2, short: '116', body: 'nm116', cost: 7, fast: true, arm: 0.7, at: 4, sa: 3, range: 10, acc: 0.76, fall: 0.45, sight: 15, ammo: 6, value: 7,
+             tip: 'Sees far, 90 mm gun', good: 'Longest sight of the Norwegian units. Its gun can kill a T-55.', weak: 'Thin armor. Two tanks to a section.' },
+    BV:    { side: 'US', cls: 'supply', label: 'Bv 206 band wagons', n: 2, short: 'SUP', body: 'bv206', cost: 4, fast: true, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 8, ammo: 0, loads: 12, value: 4, truck: true, swim: true,
+             tip: 'Refills ammo, swims', good: 'Units within 2 hexes get 2 ammo a turn. Swims across water.', weak: 'No armor, no weapons.' },
+    MAR:   { side: 'US', cls: 'inf',   label: 'Marine rifle platoon', n: 4, short: 'USMC', body: 'm113', cost: 9, fast: false, arm: 0, at: 3.5, sa: 3.5, range: 5, acc: 0.72, fall: 0.35, sight: 10, ammo: 6, value: 9, inf: true, foot: true, stealth: 0.75, aa: 1.4, aaRange: 8, aaAcc: 0.26,
+             tip: 'Captures objectives, on foot', good: 'Captures objectives. Hard to spot in cover. Stingers and Dragons.', weak: 'On foot. Artillery, open ground.' },
+    M60M:  { side: 'US', cls: 'tank',  label: 'Marine M60A1 tanks', n: 4, short: 'M60', body: 'm60', cost: 12, fast: false, arm: 2, at: 4.5, sa: 3, range: 13, acc: 0.80, fall: 0.40, stab: 0.75, sight: 11, ammo: 6, value: 11,
+             tip: 'Heavy, four to a platoon', good: 'Thick front armor. Four tanks to a platoon.', weak: 'Slow. No thermal sight.' },
     // Soviet
+    MTLB:  { side: 'SU', cls: 'inf',   label: 'MT-LB infantry', n: 3, short: 'MTLB', body: 'mtlb', fast: true, arm: 0.3, at: 2.5, sa: 2.5, range: 5, acc: 0.6, fall: 0.5, sight: 10, ammo: 6, value: 7, inf: true, swim: true, aa: 1, aaRange: 7, aaAcc: 0.18,
+             good: 'Swims rivers. Captures ground. Wide tracks for snow.', weak: 'Paper-thin armor. A machine gun is its only weapon.' },
     T80:   { side: 'SU', cls: 'tank',  label: 'T-80 tanks', n: 3, short: 'T-80', body: 't80', fast: true, arm: 3.5, at: 5, sa: 3, range: 12, acc: 0.78, fall: 0.42, stab: 0.85, sight: 11, ammo: 6, value: 16, gm: { range: 18, acc: 0.6, at: 5 },
              good: 'Fast, heavy armor, fires missiles from its gun.', weak: 'TOW missiles. Side shots.' },
     T64:   { side: 'SU', cls: 'tank',  label: 'T-64 tanks', n: 3, short: 'T-64', body: 't64', fast: false, arm: 3, at: 5, sa: 3, range: 12, acc: 0.74, fall: 0.45, sight: 10, ammo: 6, value: 13, gm: { range: 16, acc: 0.5, at: 5 },
@@ -870,7 +883,7 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
   };
   const near = (t, r0, c0) => -Math.hypot(t.r - r0, t.c - c0);
   const j = () => rand() * 0.3;
-  const B = M.focus ? { r: M.focus[0], c: M.focus[1] } : mid, ownBank = (t) => (M.map ? t.bank === 'US' && t.r >= (M.north ?? -99) && t.c >= (M.west ?? -99) && t.r <= bottom - 5 : t.r >= 2 && t.r <= 16);
+  const B = M.focus ? { r: M.focus[0], c: M.focus[1] } : mid, ownBank = (t) => (M.map ? t.bank === 'US' && t.r >= (M.north ?? -99) && t.c >= (M.west ?? -99) && t.c <= (M.east ?? 99) && t.r <= (M.south ?? bottom - 5) : t.r >= 2 && t.r <= 16);
   let su = M.su.slice();
   if (diff === 'easy') su = su.slice(0, su.length - (M.easyDrop || 0));
   if (diff === 'hard') su = su.concat(M.hardAdd || []);
@@ -889,9 +902,9 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
     const D = M.base || 0, homes = G.objectives, hold = (t) => { const o = homes.map((o) => [Math.min(...o.hexes.map((h) => R.dist(h, t))), o]).sort((a, b) => a[0] - b[0])[0][1]; return 4 * o.hexes.filter((h) => used.has(h.r + ',' + h.c)).length; };      // infantry is shared out over the objectives
     for (const [type, call] of US) {
       const cls = R.TYPES[type].cls, own = ownBank;
-      const t = cls === 'tank' ? pick(own, (t) => t.y * 0.8 + near(t, 6 + D, B.c) * 0.9 + (t.kind === 'woods' ? 1.5 : 0) + j())
+      const t = cls === 'tank' ? pick(own, (t) => t.y * (M.high ?? 0.8) + near(t, 6 + D, B.c) * 0.9 + (t.kind === 'woods' ? 1.5 : 0) + j())
         : cls === 'scout' ? pick(own, (t) => near(t, 3 + D, B.c) + (R.covered(t) ? 1 : 0) + j())
-        : cls === 'at' ? pick(own, (t) => t.y * 0.9 + near(t, 8 + D, B.c) * 0.7 + (t.kind === 'woods' ? 2 : 0) + j())
+        : cls === 'at' ? pick(own, (t) => t.y * (M.high ?? 0.9) + near(t, 8 + D, B.c) * 0.7 + (t.kind === 'woods' ? 2 : 0) + j())
         : cls === 'inf' ? pick(own, (t) => (D ? (homes.some((o) => o.hexes.some((h) => h.r === t.r && h.c === t.c)) ? 10 : 0) - hold(t) : t.kind === 'village' ? 10 : 0) + near(t, 2 + D, B.c) * (D ? 0.3 : 1))
         : cls === 'arty' || cls === 'heli' ? pick(own, (t) => near(t, 14 + D, B.c) + (t.kind === 'woods' ? 1 : 0))
         : cls === 'aa' ? pick(own, (t) => near(t, 7 + D, B.c) + t.y * 0.3)
@@ -1070,6 +1083,13 @@ MISSIONS.push({ id: 22, map: 'faxe', type: 'capture', turns: 14, nation: 'DK', t
     beaches: [{ name: 'West beach', at: [-6, -5], land: [-5, -5] }, { name: 'Town beach', at: [-5, -1], land: [-4, -1] }], wrecks: [-8, 2],
     waves: [{ turn: 5, beach: 'main', ship: 'LST', load: ['T55N', 'BTR'] }, { turn: 7, beach: 'side', ship: 'HOV', load: ['BTR', 'BTR'], skip: 'easy' }, { turn: 9, beach: 'main', ship: 'LST', load: ['T72', 'T72'], only: 'hard' }],
   }, us: [], su: [] });
+/* Arctic Norway (23 Dec), chapter 3: fresh snow maps of real places around Tromsø. The place, the roads and the plan to hold here are real, the battle is invented.
+   nation: 'NO' = Norwegian units in the shop, Norwegian and Marine names. The second Soviet column comes in from Finland as an event (tools/events.js). */
+MISSIONS.push({ id: 24, map: 'skibotn', type: 'hold', turns: 12, nation: 'NO', title: 'The road junction at Skibotn', short: 'Hold', where: 'Skibotn',
+  brief: 'The Soviets are coming down the coast road along the fjord. You lead the Norwegians at Skibotn, where the road from Finland meets it. Hold the village, the junction and the bridge for 12 turns. The Marines are on their way.',
+  history: 'Norway planned to stop an attack from the north in these valleys. The road from Finland was the way around.',
+  roles: { US: 'defend', SU: 'attack' }, owner: 'US', focus: [-8, 1], base: -9, north: -11, south: 18, east: 8, high: 0.12, entry: -1,
+  objectives: [{ name: 'Skibotn village', hexes: [[-8, -4], [-8, -3], [-7, -4]], pts: 75 }, { name: 'Road junction', hexes: [[8, 5], [8, 4], [7, 5]], pts: 150 }, { name: 'Bridge', hexes: [[17, -1], [18, -1], [17, 0]], pts: 100 }], us: [], su: [] });
 /* Rosters for the pick-your-force stage: us = the suggested force, intel = the scouts' report, suStrikes = Soviet planes.
    Kept in one place for all six missions so the balance run only touches this table. */
 const L = (o) => Object.entries(o).flatMap(([k, n]) => { const [t, w] = k.split('@'); return Array.from({ length: n }, () => (w === undefined ? [t] : [t, +w])); });
@@ -1133,6 +1153,9 @@ const ROSTERS = {
   22: { intel: 'Naval infantry in the houses, T-55s and T-72s behind them. A ferry with more tanks is on its way to the harbor.',
     us: L({ M577: 1, CENT: 7, M41: 2, TOW: 1, INF: 6, M106: 2, M35: 2, BOAT: 1 }), suStrikes: [],
     su: L({ 'BTR@0': 6, 'T55N@0': 3, 'T72@0': 2, 'BMPK@0': 1, 'S2S1@0': 1, 'ZSU@0': 1, 'BRDM@0': 1, 'ATGM@0': 1, 'MI24@4': 1, 'BMP@0': 1 }), easyDrop: 2, hardAdd: L({ 'BTR@0': 2, 'T72@0': 1 }) },
+  24: { intel: 'T-55s and infantry in MT-LBs on the coast road, with howitzers behind them. Aircraft have seen tracks in the snow on the road from Finland.',
+    us: L({ M577: 1, NLEO: 4, NM116: 2, TOW: 2, INF: 6, M106: 2, BV: 2 }), suStrikes: [],
+    su: L({ 'BRDM@1': 2, 'T55N@1': 5, 'MTLB@1': 5, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'T72@3': 4, 'BMP@3': 4, 'BM21@4': 1, 'MTLB@6': 4, 'T55N@6': 4 }), easyDrop: 7, hardAdd: L({ 'T72@4': 3, 'BMP@4': 2, 'MI24@5': 1, 'T72@7': 3, 'BMP@7': 2 }) },
 };
 for (const M of MISSIONS) Object.assign(M, ROSTERS[M.id], MISSION_EVENTS[M.id]);      // events and side objectives: tools/events.js
 const MISSION_1 = MISSIONS[0];

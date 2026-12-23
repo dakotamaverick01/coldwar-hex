@@ -5,6 +5,7 @@
    Two versions like the vehicles: near (battle camera) and far (map).
    ============================================================ */
 Object.assign(VMAT, { bdu: [0xf2f2f2, 1], bdh: [0xd2d8cc, 1], alc: [0x3f4430, 0], bt: [0x1a1917, 0], khk: [0x665d3b, 0], ssh: [0x46532f, 0], lth: [0x4a3421, 0], bag: [0x4f4c31, 0], fac: [0xb88a69, 0], arm: [0x232423, 0], lam: [0x5a351a, 0], bak: [0x5e2f17, 0], olv: [0x4c5433, 0] });
+if (WINTER) for (const k of ['khk', 'ssh']) VMAT[k][1] = 1;      // on a snowy map the Soviet infantry wears white oversuits as well (tools/visual/winter.py)
 const SOLDIER = (() => {
   const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => add(a, b, -1), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = (a) => Math.hypot(...a), unit = (a) => { const l = len(a) || 1; return a.map((v) => v / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
   /* the elbow or knee between a and b for two bones of length l1 and l2, bent toward `pole`. A hand out of reach is pulled in. */
@@ -87,7 +88,7 @@ const SOLDIER = (() => {
   }
   const S = 0.382;                             // the same metres to map units as the vehicles beside them
   return { group(side, list, near) {          // list = [[role, pose, x, z, turn, seed], ...] in map units
-    const gs = list.map(([role, pose, x, z, turn, seed]) => { const H = new MB(near, side === 'SU' ? 0 : 6, false); build(H, side, role, pose, seed); const g = H.geo(S); g.rotateY(turn || 0); g.translate(x, 0, z); return g; }), out = new THREE.BufferGeometry();
+    const gs = list.map(([role, pose, x, z, turn, seed]) => { const H = new MB(near, side === 'SU' ? (WINTER ? 6 : 0) : 6, false); build(H, side, role, pose, seed); const g = H.geo(S); g.rotateY(turn || 0); g.translate(x, 0, z); return g; }), out = new THREE.BufferGeometry();
     for (const [k, w] of [['position', 3], ['normal', 3], ['color', 3], ['aCamo', 1]]) { const F = new Float32Array(gs.reduce((s, g) => s + g.attributes[k].array.length, 0)); let o = 0; for (const g of gs) { F.set(g.attributes[k].array, o); o += g.attributes[k].array.length; } out.setAttribute(k, new THREE.BufferAttribute(F, w)); } return out; },
   /* far version now, near version when the camera comes close (or a moment later) */
   make(side, list) { const c = { hull: this.group(side, list, false), turret: null, hi: null, mkHi: () => { if (!c.hi) c.hi = { hull: this.group(side, list, true), turret: null }; } }; VEH.queue.push(c); return c; } };

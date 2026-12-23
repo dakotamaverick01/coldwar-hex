@@ -5,16 +5,17 @@ let skyLook = null, skyRun = 0;
 const SKY = {                                  // what each kind of weather adds to the mission's own look
   fog:  (k) => ({ fogDens: Math.max(k.fogDens, 0.0052), hA: Math.max(k.hA, 0.012), hB: 0.35, hH: Math.max(k.hH, 1), sunI: k.sunI * 0.35, hemiI: k.hemiI * 1.12, bloom: k.bloom * 0.6, cover: Math.max(k.cover || 0, 0.25), cloud: 0 }),
   rain: (k) => ({ fogDens: Math.max(k.fogDens, 0.0016), hA: Math.min(Math.max(k.hA, 0.0012), 0.0016), sunI: k.sunI * 0.3, hemiI: k.hemiI * 1.15, cover: Math.max(k.cover || 0, 0.38), rain: 1, cloud: 0, wind: 1.7, fogCol: [0.50, 0.56, 0.61], horizon: [0.54, 0.59, 0.64], zenith: [0.33, 0.38, 0.45] }),
+  snow: (k) => ({ fogDens: Math.max(k.fogDens, 0.0034), hA: Math.max(k.hA, 0.004), sunI: k.sunI * 0.3, hemiI: k.hemiI * 1.15, bloom: k.bloom * 0.7, cover: Math.max(k.cover || 0, 0.34), snow: 1, cloud: 0, wind: 1.3, fogCol: [0.66, 0.70, 0.75], horizon: [0.68, 0.72, 0.77], zenith: [0.52, 0.57, 0.64] }),
   clear: () => ({ rain: 0 }),
 };
 function skyTo(name, secs = 5) {               // the weather rolls in over a few seconds
-  if (!skyLook || skyLook.id !== G.mission.id) skyLook = { id: G.mission.id, k: JSON.parse(JSON.stringify({ cover: 0, rain: 0, cloud: 0.4, ...cur })) };
-  const base = skyLook.k, to = { ...base, ...SKY[name](base) }, from = JSON.parse(JSON.stringify({ ...base, ...cur, cover: U.uCover.value, rain: U.uRainy.value, cloud: U.uCloud.value })), run = ++skyRun, t0 = performance.now();
+  if (!skyLook || skyLook.id !== G.mission.id) skyLook = { id: G.mission.id, k: JSON.parse(JSON.stringify({ cover: 0, rain: 0, snow: 0, cloud: 0.4, ...cur })) };
+  const base = skyLook.k, to = { ...base, ...SKY[name](base) }, from = JSON.parse(JSON.stringify({ ...base, ...cur, cover: U.uCover.value, rain: U.uRainy.value, snow: post.uniforms.uSnow ? post.uniforms.uSnow.value : 0, cloud: U.uCloud.value })), run = ++skyRun, t0 = performance.now();
   const step = () => {
     if (run !== skyRun) return; const f = secs ? Math.min(1, (performance.now() - t0) / 1000 / secs) : 1, e = f * f * (3 - 2 * f);
-    for (const q of ['fogDens', 'hA', 'hB', 'hH', 'sunI', 'hemiI', 'bloom', 'wind', 'cover', 'rain', 'cloud']) if (typeof to[q] === 'number' && typeof from[q] === 'number') cur[q] = from[q] + (to[q] - from[q]) * e;
+    for (const q of ['fogDens', 'hA', 'hB', 'hH', 'sunI', 'hemiI', 'bloom', 'wind', 'cover', 'rain', 'snow', 'cloud']) if (typeof to[q] === 'number' && typeof from[q] === 'number') cur[q] = from[q] + (to[q] - from[q]) * e;
     for (const q of ['fogCol', 'horizon', 'zenith']) cur[q] = from[q].map((v, i) => v + (to[q][i] - v) * e);
-    U.uCloud.value = cur.cloud; U.uCover.value = cur.cover; U.uRainy.value = cur.rain; post.uniforms.uRain.value = cur.rain;
+    U.uCloud.value = cur.cloud; U.uCover.value = cur.cover; U.uRainy.value = cur.rain; post.uniforms.uRain.value = cur.rain; if (post.uniforms.uSnow) post.uniforms.uSnow.value = cur.snow || 0;
     if (f < 1) setTimeout(step, 40);
   };
   step();
