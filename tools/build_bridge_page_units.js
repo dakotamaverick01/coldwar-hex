@@ -584,7 +584,7 @@ function hud() {
   else if (lit === 'smoke' && can.smoke) { l3 = S.smokeAim ? 'Blocks sight until the end of next turn.' : 'Pick a hex.'; if (S.smokeAim) confirm('smoke', 'Fire'); }
   else if (S.aim) {
     const o = S.aim.o, t = S.aim.t, bk = R.wouldReturn(u, t);
-    l3 = `<b>${t.ty.short}</b> · ${o.n > 1 ? `${o.n} shots at ` : ''}${Math.round(o.p * 100)}%${o.side !== 'front' ? ` · <span class="warm">${o.side} armor</span>` : ''} · ${o.hi ? `kills ${span(o.lo, o.hi)} of ${t.hp}` : o.ev < 0.25 ? 'armor too thick' : 'kill unlikely'}<br>${bk ? `<span class="bad">Return fire: ${bk.hi ? `you lose ${span(bk.lo, bk.hi)}` : 'low risk'}</span>` : 'No return fire'}`;
+    l3 = `<b>${t.ty.short}</b> · ${o.n > 1 ? `${o.n} shots at ` : ''}${Math.round(o.p * 100)}%${o.side !== 'front' ? ` · <span class="warm">${o.side} armor</span>` : ''} · ${o.hi ? t.ty.ship ? `hull damage ${span(o.lo, o.hi)} of ${t.hp}` : `kills ${span(o.lo, o.hi)} of ${t.hp}` : o.ev < 0.25 ? 'armor too thick' : 'kill unlikely'}<br>${bk ? `<span class="bad">Return fire: ${bk.hi ? `you lose ${span(bk.lo, bk.hi)}` : 'low risk'}</span>` : 'No return fire'}`;
     confirm('attack', 'Fire');
   } else if (S.target) {
     const sh = shotsFrom(u, S.target), best = sh.filter((x) => x.o).sort((a, b) => b.o.ev - a.o.ev);
@@ -1013,6 +1013,7 @@ gAir.addEventListener('click', () => {
   if (S.air) { S.air = false; refreshHighlights(); hud(); return; }
   if (![...seenUS].some((e) => R.strikeOdds('US', e))) { banner(R.STRIKES[G.strikes.US[0]].ship ? 'No ship in sight' : 'No target in sight'); return; }
   select(null); S.air = true; refreshHighlights(); hud();
+  if (R.STRIKES[G.strikes.US[0]].ship) { const s = [...seenUS].filter((e) => R.strikeOdds('US', e)).map((e) => V(e)).sort((a, b) => Math.hypot(a.x - cam.tx, a.z - cam.tz) - Math.hypot(b.x - cam.tx, b.z - cam.tz))[0]; glideTo(s.x, s.z + 14); }      // show the ships
 });
 function hudStrike() {
   const t = S.airAim, o = t && R.strikeOdds('US', t);
@@ -1020,7 +1021,7 @@ function hudStrike() {
   setCard([Y.ship ? 'Ships only. A hit usually sinks a landing ship.' : 'Cannot hit helicopters. Anti-aircraft guns near the target can drive it off.', o && o.why.length ? `<b>Odds:</b> ${o.why.join(', ')}.` : '']);
   cCmds.style.display = o ? '' : 'none'; for (const [c, b] of Object.entries(cBtn)) b.style.display = c === 'attack' ? '' : 'none';
   cBtn.attack.disabled = false; cBtn.attack.textContent = 'Strike'; cBtn.attack.classList.remove('on'); cBtn.attack.classList.add('go');
-  cL3.innerHTML = o ? `<b>${t.ty.short}</b> · ${o.hi ? `kills ${span(o.lo, o.hi)} of ${t.hp}` : 'poor target'}<br>${o.flak > 0.02 ? `<span class="bad">${Math.round(o.flak * 100)}% chance ${[...new Set(o.flakBy.map((e) => e.ty.short))].join(', ')} drives it off</span>` : t.ty.ship ? shipText(t) : 'No anti-aircraft guns seen'}` : '';
+  cL3.innerHTML = o ? `<b>${t.ty.short}</b> · ${o.hi ? t.ty.ship ? `hull damage ${span(o.lo, o.hi)} of ${t.hp}` : `kills ${span(o.lo, o.hi)} of ${t.hp}` : 'poor target'}<br>${o.flak > 0.02 ? `<span class="bad">${Math.round(o.flak * 100)}% chance ${[...new Set(o.flakBy.map((e) => e.ty.short))].join(', ')} drives it off</span>` : t.ty.ship ? shipText(t) : 'No anti-aircraft guns seen'}` : '';
 }
 function afterAction() { refreshHighlights(); hud(); if (G.over) finish(); else saveBattle(); }
 
@@ -1028,7 +1029,7 @@ function afterAction() { refreshHighlights(); hud(); if (G.over) finish(); else 
 gEnd.addEventListener('click', () => { if (S.phase === 'player' && !S.busy) endPlayerTurn(); });
 async function endPlayerTurn() {
   const owned = G.objectives.map((o) => o.owner);
-  S.phase = 'enemy'; cineLeft = 3; extraLeft = 3; S.undo = null; select(null); hud(); gFast.style.display = 'block';
+  S.phase = 'enemy'; S.air = false; S.airAim = null; cineLeft = 3; extraLeft = 3; S.undo = null; select(null); hud(); gFast.style.display = 'block';
   const shells = R.endSide();                          // US -> SU: shells announced a turn ago land now
   refreshSmokeVis(); if (shells.length) await playEvents(shells);
   if (G.over) return finish();

@@ -87,7 +87,7 @@ function updateBeaches() {                     // called by hud()
   if (!G || !G.landing) return;
   for (const { t, b } of beachTags) {
     const x = beachNext(b), k = x ? x.due - G.turn : 0; t.el.style.visibility = x ? 'visible' : 'hidden'; if (!x) continue;
-    t.el.textContent = `${b.name}: ${x.n} ship${x.n > 1 ? 's' : ''} ${k <= 0 ? 'this turn' : k === 1 ? 'next turn' : `in ${k} turns`}`; t.el.style.background = k <= 0 ? '#ff9a8c' : k === 1 ? '#ffc78f' : '#e8e2d0';
+    t.el.textContent = `${b.name}: ${x.n} ship${x.n > 1 ? 's' : ''} ${k <= 0 ? 'this turn' : k === 1 ? 'next turn' : `in ${k} turns`}`; t.el.style.setProperty('--oc', k <= 0 ? '#ff4a33' : k === 1 ? '#ffb04a' : '#e8e2d0');
   }
 }
 const beachHexes = () => (G && G.landing ? G.landing.beaches.filter((b) => { const x = beachNext(b); return x && x.due <= G.turn; }).map((b) => ({ r: b.land[0], c: b.land[1], col: [1, 0.35, 0.2, 0.95], ring: true })) : []);

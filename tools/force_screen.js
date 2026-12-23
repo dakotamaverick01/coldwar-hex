@@ -52,5 +52,5 @@ function placeTap(sx, sy) {
   refreshHighlights(); hud();
 }
 function beginBattle() {
-  const go = placing.go; S.sel = null; zoneMesh.visible = false; S.phase = 'player'; placing = null; R.begin(); refreshFog(); for (const v of vis.values()) refreshBadge(v); go(); if (!localStorage.getItem('af-howto2')) howTo(orders); else orders();
+  const go = placing.go; S.sel = null; zoneMesh.visible = false; S.phase = 'player'; placing = null; R.begin(); refreshFog(); for (const v of vis.values()) refreshBadge(v); go(); if (!localStorage.getItem('af-howto2')) howTo(orders); else orders(); if (G.landing) { const b = spotOf(-5, -1); glideTo(b.x, b.z); }
 }
