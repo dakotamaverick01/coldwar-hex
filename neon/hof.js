@@ -1,0 +1,645 @@
+/* City of Hof (1985, Autumn Forge) landmark and street buildings.
+   Contract: handoff/NEON_HOF_BRIEF.md. Preview: neon/town_lab.html?mod=hof&view=row
+   Metres, y up, ground at y = 0, walls from y = -2, long side along x, main front on +z.
+   All geometry stays within L x B (roof overhang <= 0.5 m). Self-contained (no imports). */
+
+export const KINDS = [
+  'michaelis', 'rathaus', 'marien', 'lorenz', 'hospital',
+];
+
+export const SIZES = {
+  michaelis: [57, 35],
+  rathaus: [46, 23],
+  marien: [42, 24],
+  lorenz: [35, 20],
+  hospital: [24, 21],
+};
+
+// Reuse town.js material IDs (20..28 intact, 32..37 damage) + Hof-specific 40..41
+const M = {
+  PLASTER: 20,
+  SLATE_WALL: 21,
+  TILE: 22,
+  SLATE: 23,
+  PLANKS: 24,
+  BRICK: 25,
+  SHEET: 26,
+  STONE_CIVIC: 27,
+  TRIM: 28,
+  DMG_PLASTER: 32,
+  DMG_ROOF: 33,
+  CHARRED: 34,
+  RUBBLE: 35,
+  BROKEN_BRICK: 36,
+  SOOT_WALL: 37,
+};
+
+// Bitmask flags matching town.js PAINT
+const F = {
+  WIN: 1,
+  SHUT: 2,
+  DOOR: 4,
+  SHOP: 8,
+  GATE: 16,
+  EAST: 32,
+  STAIR: 64,
+  TALL: 128,
+  GABLE: 256,
+  TRIM: 512,
+  STABLE: 1024,
+};
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+function colors(K, o) {
+  const { lin } = K;
+  const eastFlag = o.east ? F.EAST : 0;
+  return {
+    eastFlag,
+    sandstone: lin(0xbeb5a2),
+    sandDark: lin(0x8e8677),
+    ochreWall: lin(0xc8b896),
+    palePlaster: lin(0xcbc4b4),
+    slate: lin(0x3a3f46),
+    slateDark: lin(0x2e3339),
+    tile: lin(0x744233),
+    copper: lin(0x4c6258),
+    tim: lin(0x3b3833),
+    darkWood: lin(0x342a22),
+    iron: lin(0x2d3136),
+    charred: lin(0x1e1b18),
+    rubble: lin(0x524b43),
+    soot: lin(0x58534c),
+  };
+}
+
+// ---------------- Geometry helpers (metres, y up) ----------------
+
+// Gable roof (6 tris): ridge along x
+function gableRoof(K, L, B, H, rise, ov, rMat, rCol, gMat, gCol, tim, gFlags, ox = 0, oz = 0) {
+  const effT = rise / (B * 0.5);
+  const effCos = Math.cos(Math.atan(effT));
+  const Hr = H + rise, He = H - ov * effT;
+  const x0 = ox - L / 2, x1 = ox + L / 2, z0 = oz - B / 2, z1 = oz + B / 2;
+  const xr0 = x0 - ov, xr1 = x1 + ov, zr0 = z0 - ov, zr1 = z1 + ov;
+  const sl = (B / 2 + ov) / effCos, rl = xr1 - xr0;
+  K.tri([x1, H, z1], [x1, H, z0], [x1, Hr, oz], [0, H], [B, H], [B / 2, Hr], gCol, [gMat, B, gFlags, H], tim);
+  K.tri([x0, H, z0], [x0, H, z1], [x0, Hr, oz], [0, H], [B, H], [B / 2, Hr], gCol, [gMat, B, gFlags, H], tim);
+  K.quad([xr0, He, zr1], [xr1, He, zr1], [xr1, Hr, oz], [xr0, Hr, oz], [0, 0], [rl, 0], [rl, sl], [0, sl], rCol, [rMat, rl, 0, 0], tim);
+  K.quad([xr1, He, zr0], [xr0, He, zr0], [xr0, Hr, oz], [xr1, Hr, oz], [0, 0], [rl, 0], [rl, sl], [0, sl], rCol, [rMat, rl, 0, 0], tim);
+  return { Hr, He };
+}
+
+// Full hipped roof (6 tris): ridge along x
+function hipRoof(K, L, B, H, rise, ov, rMat, rCol, tim, ox = 0, oz = 0, hipFrac = 0.22) {
+  const effT = rise / (B * 0.5);
+  const Hr = H + rise, He = H - ov * effT;
+  const x0 = ox - L / 2 - ov, x1 = ox + L / 2 + ov;
+  const z0 = oz - B / 2 - ov, z1 = oz + B / 2 + ov;
+  const hipIn = Math.min(L * hipFrac, B * 0.46);
+  const rx0 = ox - Math.max(0.4, L / 2 - hipIn);
+  const rx1 = ox + Math.max(0.4, L / 2 - hipIn);
+  const sl = Math.hypot(B / 2 + ov, rise);
+  const rl = x1 - x0;
+  K.quad([x0, He, z1], [x1, He, z1], [rx1, Hr, oz], [rx0, Hr, oz], [0, 0], [rl, 0], [rl - hipIn, sl], [hipIn, sl], rCol, [rMat, rl, 0, 0], tim);
+  K.quad([x1, He, z0], [x0, He, z0], [rx0, Hr, oz], [rx1, Hr, oz], [0, 0], [rl, 0], [rl - hipIn, sl], [hipIn, sl], rCol, [rMat, rl, 0, 0], tim);
+  K.tri([x1, He, z1], [x1, He, z0], [rx1, Hr, oz], [0, 0], [B + 2 * ov, 0], [B / 2 + ov, sl], rCol, [rMat, B + 2 * ov, 0, 0], tim);
+  K.tri([x0, He, z0], [x0, He, z1], [rx0, Hr, oz], [0, 0], [B + 2 * ov, 0], [B / 2 + ov, sl], rCol, [rMat, B + 2 * ov, 0, 0], tim);
+  return { Hr, He, rx0, rx1 };
+}
+
+// Regular N-sided prism or frustum (2*N tris side, optional cap)
+function polyPrism(K, cx, cz, y0, y1, r0, r1, n, mat, col, tim, flags = 0, sb = y0, capTop = false) {
+  const step = Math.PI * 2 / n;
+  const rot = Math.PI / n;
+  for (let i = 0; i < n; i++) {
+    const a0 = i * step + rot, a1 = (i + 1) * step + rot;
+    const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+    const p00 = [cx + c0 * r0, y0, cz + s0 * r0];
+    const p10 = [cx + c1 * r0, y0, cz + s1 * r0];
+    const p11 = [cx + c1 * r1, y1, cz + s1 * r1];
+    const p01 = [cx + c0 * r1, y1, cz + s0 * r1];
+    const w = Math.hypot(p10[0] - p00[0], p10[2] - p00[2]);
+    // Outward winding (counter-clockwise when viewed from outside)
+    K.quad(p10, p00, p01, p11, [0, y0], [w, y0], [w, y1], [0, y1], col, [mat, w, flags, sb], tim);
+  }
+  if (capTop && r1 > 0.02) {
+    for (let i = 1; i < n - 1; i++) {
+      const a0 = rot, a1 = i * step + rot, a2 = (i + 1) * step + rot;
+      K.tri(
+        [cx + Math.cos(a0) * r1, y1, cz + Math.sin(a0) * r1],
+        [cx + Math.cos(a2) * r1, y1, cz + Math.sin(a2) * r1],
+        [cx + Math.cos(a1) * r1, y1, cz + Math.sin(a1) * r1],
+        [0, 0], [r1, 0], [0, r1], col, [mat, r1 * 2, 0, 0], tim
+      );
+    }
+  }
+}
+
+// Regular N-sided pyramid / spire (N tris)
+function polyCone(K, cx, cz, y0, y1, r, n, mat, col, tim) {
+  const step = Math.PI * 2 / n;
+  const rot = Math.PI / n;
+  const apex = [cx, y1, cz];
+  const sl = Math.hypot(r, y1 - y0);
+  for (let i = 0; i < n; i++) {
+    const a0 = i * step + rot, a1 = (i + 1) * step + rot;
+    const p0 = [cx + Math.cos(a0) * r, y0, cz + Math.sin(a0) * r];
+    const p1 = [cx + Math.cos(a1) * r, y0, cz + Math.sin(a1) * r];
+    const w = Math.hypot(p1[0] - p0[0], p1[2] - p0[2]);
+    K.tri(p1, p0, apex, [0, 0], [w, 0], [w * 0.5, sl], col, [mat, w, 0, 0], tim);
+  }
+}
+
+// Octagonal Welsh hood / onion dome (Zwiebelhaube) with lantern (3 rings + cone = 8*2*3 + 8 = 56 tris; or 6-sided = 42 tris)
+function onionDome(K, cx, cz, y0, h, rBase, n, mat, col, tim) {
+  const y1 = y0 + h * 0.28;
+  const y2 = y0 + h * 0.56;
+  const y3 = y0 + h * 0.78;
+  const y4 = y0 + h;
+  polyPrism(K, cx, cz, y0, y1, rBase, rBase * 1.12, n, mat, col, tim);
+  polyPrism(K, cx, cz, y1, y2, rBase * 1.12, rBase * 0.42, n, mat, col, tim);
+  polyPrism(K, cx, cz, y2, y3, rBase * 0.42, rBase * 0.48, n, mat, col, tim);
+  polyCone(K, cx, cz, y3, y4, rBase * 0.48, n, mat, col, tim);
+}
+
+// 5-sided polygonal choir apse protruding along +x from xBase (10 wall tris + 5 roof tris = 15 tris)
+function choirApse(K, xBase, oz, depth, halfW, y0, yEave, yRoofTop, wMat, wCol, rMat, rCol, tim, wFlags = F.WIN, sb = 0) {
+  const pts = [
+    [xBase, oz + halfW],
+    [xBase + depth * 0.52, oz + halfW * 0.88],
+    [xBase + depth, oz + halfW * 0.36],
+    [xBase + depth, oz - halfW * 0.36],
+    [xBase + depth * 0.52, oz - halfW * 0.88],
+    [xBase, oz - halfW],
+  ];
+  const apex = [xBase, yRoofTop, oz];
+  for (let i = 0; i < 5; i++) {
+    const a = pts[i], b = pts[i + 1];
+    const w = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    K.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], yEave, b[1]], [a[0], yEave, a[1]],
+      [0, y0], [w, y0], [w, yEave], [0, yEave], wCol, [wMat, w, wFlags, sb], tim);
+    if (rMat !== null) {
+      const sl = Math.hypot(depth, yRoofTop - yEave);
+      K.tri([a[0], yEave, a[1]], [b[0], yEave, b[1]], apex, [0, 0], [w, 0], [w * 0.5, sl], rCol, [rMat, w, 0, 0], tim);
+    }
+  }
+}
+
+// Simple rubble mound on ground (4 tris pyramid)
+function rubbleMound(K, cx, cz, rx, rz, h, col, tim) {
+  const apex = [cx, h, cz];
+  const p0 = [cx - rx, 0, cz + rz], p1 = [cx + rx, 0, cz + rz];
+  const p2 = [cx + rx, 0, cz - rz], p3 = [cx - rx, 0, cz - rz];
+  K.tri(p0, p1, apex, [0, 0], [rx * 2, 0], [rx, h], col, [M.RUBBLE, rx * 2, 0, 0], tim);
+  K.tri(p1, p2, apex, [0, 0], [rz * 2, 0], [rz, h], col, [M.RUBBLE, rz * 2, 0, 0], tim);
+  K.tri(p2, p3, apex, [0, 0], [rx * 2, 0], [rx, h], col, [M.RUBBLE, rx * 2, 0, 0], tim);
+  K.tri(p3, p0, apex, [0, 0], [rz * 2, 0], [rz, h], col, [M.RUBBLE, rz * 2, 0, 0], tim);
+}
+
+// Hollow burnt-out shell box: outer walls keep window flags, dark interior floor & inner rim (18 tris)
+function burntShellBox(K, L, B, H, wMat, wCol, tim, fLong, fEnd, sb = 0, ox = 0, oz = 0, r = () => 0.5) {
+  const dH = H * (0.86 + 0.08 * r(11));
+  K.walls(L, B, -2, dH, wMat, fLong | F.GABLE, fEnd | F.GABLE, wCol, tim, sb, ox, oz);
+  // Black interior floor just above ground
+  const inL = Math.max(1, L - 1.2), inB = Math.max(1, B - 1.2);
+  const x0 = ox - inL / 2, x1 = ox + inL / 2, z0 = oz - inB / 2, z1 = oz + inB / 2;
+  const charred = K.lin(0x161412);
+  K.quad([x0, 0.25, z1], [x1, 0.25, z1], [x1, 0.25, z0], [x0, 0.25, z0],
+    [0, 0], [inL, 0], [inL, inB], [0, inB], charred, [M.CHARRED, inL, 0, 0], tim);
+  // Two diagonal charred roof beams across the top
+  const by = dH - 0.5;
+  K.quad([x0, by, z0 + 0.3], [x1, by, z1 - 0.3], [x1, by + 0.35, z1 - 0.3], [x0, by + 0.35, z0 + 0.3],
+    [0, 0], [inL, 0], [inL, 0.35], [0, 0.35], charred, [M.CHARRED, inL, 0, 0], tim);
+  // Rubble mound inside
+  rubbleMound(K, ox, oz, inL * 0.36, inB * 0.36, Math.min(2.6, H * 0.22), K.lin(0x4a433b), tim);
+}
+
+// ---------------- Part 1: Old Town of Hof ----------------
+
+// 1. St. Michaelis (57 x 35 m): main Protestant church, 3-aisled hall church,
+//    big two-tower west front (-x), octagonal tower tops (1581-82), neo-Gothic renewal 1826-34.
+//    UNSURE: exact tower height (modeled ~56 m) and exact nave eave height (modeled ~16 m).
+function michaelisShell(K, o, dmg = 0) {
+  const C = colors(K, o);
+  const { L, B, r } = o;
+  const twW = Math.min(8.5, L * 0.16);
+  const twSpanZ = Math.min(B * 0.28, 9.2);
+  const apseD = Math.min(9.5, L * 0.18);
+  const naveL = L - twW - apseD;
+  const naveB = B * 0.78;
+  const naveOx = -L / 2 + twW + naveL / 2;
+  const naveH = 15.5;
+  const roofRise = 10.5;
+  const wMat = dmg ? M.SOOT_WALL : M.STONE_CIVIC;
+  const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
+  const wCol = dmg ? C.soot : C.sandstone;
+
+  // Nave + choir apse
+  if (dmg === 2) {
+    burntShellBox(K, naveL, naveB, naveH, wMat, wCol, C.tim, F.WIN | F.TALL, F.WIN, 0, naveOx, 0, r);
+    choirApse(K, naveOx + naveL / 2, 0, apseD, naveB * 0.36, -2, naveH * 0.85, naveH * 0.85, wMat, wCol, null, C.slate, C.tim, F.WIN | F.GABLE, 0);
+  } else {
+    K.walls(naveL, naveB, -2, naveH, wMat, F.WIN | F.TALL, F.WIN, wCol, C.tim, 0, naveOx, 0);
+    gableRoof(K, naveL, naveB, naveH, roofRise, 0.45, rMat, C.slate, wMat, wCol, C.tim, 0, naveOx, 0);
+    choirApse(K, naveOx + naveL / 2, 0, apseD, naveB * 0.36, -2, naveH - 1.2, naveH + roofRise * 0.72, wMat, wCol, rMat, C.slate, C.tim, F.WIN, 0);
+  }
+
+  // West front connecting block between the two towers
+  const tx = -L / 2 + twW / 2;
+  const midZ = Math.max(4, twSpanZ * 2 - twW);
+  K.walls(twW * 0.9, midZ, -2, naveH + 3.5, wMat, 0, F.DOOR | F.WIN, wCol, C.tim, 0, tx, 0);
+  if (dmg < 2) {
+    gableRoof(K, twW * 0.9, midZ, naveH + 3.5, 4.5, 0.2, rMat, C.slate, wMat, wCol, C.tim, 0, tx, 0);
+  }
+
+  // Twin west towers: square shaft -> 1581-82 octagonal upper storey -> slate Welsh hood & lantern
+  const sqH = 30.0;
+  const octH = 12.0;
+  const domeH = 14.0;
+  for (const s of [-1, 1]) {
+    const tz = s * twSpanZ;
+    K.walls(twW, twW, -2, sqH, wMat, F.GATE, F.GATE | (dmg === 0 ? F.STAIR : 0), wCol, C.tim, sqH - 6.5, tx, tz);
+    // Octagonal upper tower (8 sides)
+    const octTop = dmg === 2 ? sqH + octH * 0.82 : sqH + octH;
+    polyPrism(K, tx, tz, sqH, octTop, twW * 0.46, twW * 0.44, 8, wMat, wCol, C.tim, F.GATE, sqH, dmg === 2);
+    if (dmg === 0) {
+      onionDome(K, tx, tz, sqH + octH, domeH, twW * 0.47, 8, M.SLATE, C.slate, C.tim);
+    } else if (dmg === 1) {
+      // One tower hood intact, one sheared/damaged
+      if (s > 0) onionDome(K, tx, tz, sqH + octH, domeH, twW * 0.47, 8, M.DMG_ROOF, C.slate, C.tim);
+      else polyPrism(K, tx, tz, sqH + octH, sqH + octH + 4.5, twW * 0.47, twW * 0.34, 8, M.DMG_ROOF, C.slate, C.tim, 0, sqH + octH, true);
+    }
+  }
+
+  if (dmg === 1) {
+    rubbleMound(K, naveOx + naveL * 0.15, naveB * 0.5 - 1.2, 4.5, 2.5, 2.2, C.rubble, C.tim);
+  }
+}
+
+function michaelisExtras(K, o) {
+  const C = colors(K, o);
+  const { L, B } = o;
+  const twW = Math.min(8.5, L * 0.16);
+  const twSpanZ = Math.min(B * 0.28, 9.2);
+  const apseD = Math.min(9.5, L * 0.18);
+  const naveL = L - twW - apseD;
+  const naveB = B * 0.78;
+  const naveOx = -L / 2 + twW + naveL / 2;
+  const naveH = 15.5;
+  const tx = -L / 2 + twW / 2;
+
+  // Neo-Gothic buttresses along north and south nave walls (6 per side = 12 * 10 = 120 tris)
+  const nBut = 6;
+  for (let i = 0; i < nBut; i++) {
+    const bx = naveOx - naveL * 0.44 + (i / (nBut - 1)) * naveL * 0.88;
+    for (const s of [-1, 1]) {
+      const bz = s * (naveB / 2 + 0.55);
+      K.box(bx, -2, bz, 1.1, naveH + 0.5, 1.1, M.TRIM, C.sandDark, C.tim);
+    }
+  }
+  // West portal surround & gablet
+  K.box(tx - twW * 0.48, 0, 0, 0.9, 6.2, 4.8, M.TRIM, C.sandDark, C.tim);
+  // Tower cornice ledges at transition from square to octagon + spire finials
+  for (const s of [-1, 1]) {
+    const tz = s * twSpanZ;
+    K.box(tx, 29.8, tz, twW + 0.7, 0.65, twW + 0.7, M.TRIM, C.sandDark, C.tim);
+    // Finial needle on dome top
+    K.box(tx, 55.8, tz, 0.22, 3.2, 0.22, M.TRIM, C.iron, C.tim);
+  }
+  // Side sacristy/vestry low wing on -z side
+  const sacB = Math.min(3.4, (B - naveB) * 0.45);
+  if (sacB > 1.2) {
+    K.walls(10, sacB, -2, 5.2, M.STONE_CIVIC, F.WIN, F.DOOR, C.sandstone, C.tim, 0, naveOx + naveL * 0.22, -naveB / 2 - sacB / 2);
+    hipRoof(K, 10, sacB, 5.2, 2.2, 0.25, M.SLATE, C.slate, C.tim, naveOx + naveL * 0.22, -naveB / 2 - sacB / 2);
+  }
+}
+
+// 2. Rathaus Hof (46 x 23 m): 1563-66 Renaissance / 1823 Biedermeier facade,
+//    3 storeys, hipped slate roof, central octagonal clock & stair tower (30 m) with balcony & onion dome,
+//    two round corner bay windows (Eckerker) on the show front (+z).
+function rathausShell(K, o, dmg = 0) {
+  const C = colors(K, o);
+  const { L, B, r } = o;
+  const mainL = L - 2.6;
+  const mainB = B * 0.74;
+  const mainH = 12.2;
+  const roofRise = 6.2;
+  const oz = -B * 0.08;
+  const wMat = dmg ? M.DMG_PLASTER : M.PLASTER;
+  const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
+  const wCol = dmg ? C.soot : C.ochreWall;
+
+  if (dmg === 2) {
+    burntShellBox(K, mainL, mainB, mainH, wMat, wCol, C.tim, F.WIN | F.TRIM | F.TALL, F.WIN | F.TRIM, 0.6, 0, oz, r);
+  } else {
+    K.walls(mainL, mainB, -2, mainH, wMat, F.WIN | F.DOOR | F.TRIM | F.TALL, F.WIN | F.TRIM, wCol, C.tim, 0.6, 0, oz);
+    hipRoof(K, mainL, mainB, mainH, roofRise, 0.42, rMat, C.slate, C.tim, 0, oz, 0.2);
+  }
+
+  // Central octagonal clock & stair tower on the main front (+z), 30 m total height
+  const tz = oz + mainB / 2 + 0.5;
+  const tRad = Math.min(3.1, B * 0.135);
+  const tShaftH = 21.5;
+  const tTop = dmg === 2 ? tShaftH * 0.88 : tShaftH;
+  polyPrism(K, 0, tz, -2, tTop, tRad, tRad * 0.96, 8, dmg ? M.SOOT_WALL : M.STONE_CIVIC, wCol, C.tim, F.STAIR, tShaftH - 5.2, dmg === 2);
+  if (dmg < 2) {
+    // Observation balcony ring
+    polyPrism(K, 0, tz, tShaftH - 0.6, tShaftH + 0.9, tRad * 1.16, tRad * 1.16, 8, M.TRIM, C.sandDark, C.tim, 0, tShaftH, true);
+    // Onion dome reaching ~30 m
+    onionDome(K, 0, tz, tShaftH + 0.8, 7.8, tRad * 1.0, 8, rMat, C.slate, C.tim);
+  }
+
+  // Two round corner bay windows (Eckerker) on the 2nd & 3rd floors at +z corners
+  const erkR = 1.5;
+  const erkZ = oz + mainB / 2 - 0.2;
+  for (const s of [-1, 1]) {
+    const ex = s * (mainL / 2 - 0.25);
+    const eTop = dmg === 2 ? mainH * 0.88 : mainH + 0.3;
+    polyPrism(K, ex, erkZ, 4.0, eTop, erkR, erkR, 6, wMat, wCol, C.tim, F.WIN, 4.0, dmg === 2);
+    if (dmg < 2) {
+      polyCone(K, ex, erkZ, eTop, eTop + 3.8, erkR + 0.15, 6, rMat, C.slate, C.tim);
+    }
+  }
+
+  if (dmg === 1) {
+    rubbleMound(K, mainL * 0.22, oz + mainB * 0.45, 3.8, 2.2, 1.9, C.rubble, C.tim);
+  }
+}
+
+function rathausExtras(K, o) {
+  const C = colors(K, o);
+  const { L, B } = o;
+  const mainL = L - 2.6;
+  const mainB = B * 0.74;
+  const mainH = 12.2;
+  const oz = -B * 0.08;
+  const tz = oz + mainB / 2 + 0.5;
+
+  // Dormers along the long slate roof (6 on front, 6 on back)
+  for (let i = 0; i < 6; i++) {
+    const dx = -mainL * 0.36 + (i / 5) * mainL * 0.72;
+    if (Math.abs(dx) < 4.2) continue; // skip tower zone
+    for (const s of [-1, 1]) {
+      const dz = oz + s * (mainB * 0.35);
+      K.box(dx, mainH + 0.6, dz, 1.5, 1.9, 1.6, M.PLASTER, C.ochreWall, C.tim);
+      gableRoof(K, 1.7, 1.8, mainH + 2.5, 1.1, 0.12, M.SLATE, C.slate, M.PLASTER, C.ochreWall, C.tim, 0, dx, dz);
+    }
+  }
+  // Eckerker stone corbel brackets underneath
+  const erkZ = oz + mainB / 2 - 0.2;
+  for (const s of [-1, 1]) {
+    polyPrism(K, s * (mainL / 2 - 0.25), erkZ, 2.6, 4.0, 0.5, 1.5, 6, M.TRIM, C.sandDark, C.tim);
+  }
+  // Ground-floor central niche steps at base of tower
+  K.box(0, 0, Math.min(B / 2 - 0.65, tz + 3.0), 4.2, 0.45, 1.1, M.TRIM, C.sandDark, C.tim);
+  // Tower spire finial & chimneys
+  K.box(0, 29.9, tz, 0.18, 2.4, 0.18, M.TRIM, C.iron, C.tim);
+  K.box(-mainL * 0.3, mainH + 4.5, oz - 1.2, 0.9, 3.2, 0.9, M.BRICK, C.sandDark, C.tim);
+  K.box(mainL * 0.3, mainH + 4.5, oz - 1.2, 0.9, 3.2, 0.9, M.BRICK, C.sandDark, C.tim);
+}
+
+// 3. St. Marien (42 x 24 m): Catholic church, neo-Gothic 1863-75, saddle roof,
+//    double-tower west front (-x) with tall pointed spires, polygonal choir apse (+x).
+//    UNSURE: exact spire height (modeled ~52 m) and exact stone color (warm sandstone/ochre).
+function marienShell(K, o, dmg = 0) {
+  const C = colors(K, o);
+  const { L, B, r } = o;
+  const twW = Math.min(6.4, L * 0.16);
+  const twSpanZ = Math.min(B * 0.29, 6.8);
+  const apseD = Math.min(7.5, L * 0.18);
+  const naveL = L - twW - apseD;
+  const naveB = B * 0.74;
+  const naveOx = -L / 2 + twW + naveL / 2;
+  const naveH = 14.0;
+  const roofRise = 9.0;
+  const wMat = dmg ? M.SOOT_WALL : M.STONE_CIVIC;
+  const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
+  const wCol = dmg ? C.soot : C.sandstone;
+
+  if (dmg === 2) {
+    burntShellBox(K, naveL, naveB, naveH, wMat, wCol, C.tim, F.WIN | F.TALL, F.WIN, 0, naveOx, 0, r);
+    choirApse(K, naveOx + naveL / 2, 0, apseD, naveB * 0.38, -2, naveH * 0.84, naveH * 0.84, wMat, wCol, null, C.slate, C.tim, F.WIN | F.GABLE, 0);
+  } else {
+    K.walls(naveL, naveB, -2, naveH, wMat, F.WIN | F.TALL, F.WIN, wCol, C.tim, 0, naveOx, 0);
+    gableRoof(K, naveL, naveB, naveH, roofRise, 0.4, rMat, C.slate, wMat, wCol, C.tim, 0, naveOx, 0);
+    choirApse(K, naveOx + naveL / 2, 0, apseD, naveB * 0.38, -2, naveH - 1.0, naveH + roofRise * 0.68, wMat, wCol, rMat, C.slate, C.tim, F.WIN, 0);
+  }
+
+  // West front gable & entrance bay between twin towers
+  const tx = -L / 2 + twW / 2;
+  const midZ = Math.max(3.6, twSpanZ * 2 - twW);
+  K.walls(twW * 0.88, midZ, -2, naveH + 2.5, wMat, 0, F.DOOR | F.WIN, wCol, C.tim, 0, tx, 0);
+  if (dmg < 2) {
+    gableRoof(K, twW * 0.88, midZ, naveH + 2.5, 5.2, 0.15, rMat, C.slate, wMat, wCol, C.tim, 0, tx, 0);
+  }
+
+  // Twin neo-Gothic west towers: square shaft -> tall slender octagonal spires
+  const sqH = 29.0;
+  const spireH = 22.5;
+  for (const s of [-1, 1]) {
+    const tz = s * twSpanZ;
+    const tTop = dmg === 2 ? sqH * 0.92 : sqH;
+    K.walls(twW, twW, -2, tTop, wMat, F.GATE, F.GATE | (dmg === 0 ? F.STAIR : 0), wCol, C.tim, sqH - 6.0, tx, tz);
+    if (dmg === 0) {
+      polyCone(K, tx, tz, sqH, sqH + spireH, twW * 0.48, 8, M.SLATE, C.slate, C.tim);
+    } else if (dmg === 1) {
+      const hS = s > 0 ? spireH : spireH * 0.55;
+      polyCone(K, tx, tz, sqH, sqH + hS, twW * 0.48, 8, M.DMG_ROOF, C.slate, C.tim);
+    }
+  }
+
+  if (dmg === 1) {
+    rubbleMound(K, naveOx - naveL * 0.15, naveB * 0.48, 3.6, 2.2, 1.8, C.rubble, C.tim);
+  }
+}
+
+function marienExtras(K, o) {
+  const C = colors(K, o);
+  const { L, B } = o;
+  const twW = Math.min(6.4, L * 0.16);
+  const twSpanZ = Math.min(B * 0.29, 6.8);
+  const apseD = Math.min(7.5, L * 0.18);
+  const naveL = L - twW - apseD;
+  const naveB = B * 0.74;
+  const naveOx = -L / 2 + twW + naveL / 2;
+  const naveH = 14.0;
+  const tx = -L / 2 + twW / 2;
+
+  // Neo-Gothic stepped buttresses along both sides (5 per side)
+  for (let i = 0; i < 5; i++) {
+    const bx = naveOx - naveL * 0.42 + (i / 4) * naveL * 0.84;
+    for (const s of [-1, 1]) {
+      K.box(bx, -2, s * (naveB / 2 + 0.5), 0.95, naveH + 0.4, 1.0, M.TRIM, C.sandDark, C.tim);
+    }
+  }
+  // West portal porch & spire crosses
+  K.box(tx - twW * 0.48, 0, 0, 0.85, 5.4, 4.0, M.TRIM, C.sandDark, C.tim);
+  for (const s of [-1, 1]) {
+    const tz = s * twSpanZ;
+    // Tower corner pinnacles (4 small boxes around spire base)
+    K.box(tx, 28.8, tz, twW + 0.5, 0.55, twW + 0.5, M.TRIM, C.sandDark, C.tim);
+    K.box(tx, 51.3, tz, 0.2, 2.6, 0.2, M.TRIM, C.iron, C.tim);
+  }
+}
+
+// 4. St. Lorenz (35 x 20 m): oldest church in Hof, hall church, saddle roof,
+//    one west tower of 1674-75 (-x) with octagonal top & baroque hood/lantern.
+//    UNSURE: exact tower height (modeled ~37 m).
+function lorenzShell(K, o, dmg = 0) {
+  const C = colors(K, o);
+  const { L, B, r } = o;
+  const twW = Math.min(6.2, L * 0.18);
+  const apseD = Math.min(6.0, L * 0.17);
+  const naveL = L - twW - apseD;
+  const naveB = B * 0.78;
+  const naveOx = -L / 2 + twW + naveL / 2;
+  const naveH = 10.5;
+  const roofRise = 7.2;
+  const wMat = dmg ? M.SOOT_WALL : M.STONE_CIVIC;
+  const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
+  const wCol = dmg ? C.soot : C.palePlaster;
+
+  if (dmg === 2) {
+    burntShellBox(K, naveL, naveB, naveH, wMat, wCol, C.tim, F.WIN | F.TALL, F.WIN, 0, naveOx, 0, r);
+    choirApse(K, naveOx + naveL / 2, 0, apseD, naveB * 0.36, -2, naveH * 0.84, naveH * 0.84, wMat, wCol, null, C.slate, C.tim, F.WIN | F.GABLE, 0);
+  } else {
+    K.walls(naveL, naveB, -2, naveH, wMat, F.WIN | F.TALL, F.WIN, wCol, C.tim, 0, naveOx, 0);
+    gableRoof(K, naveL, naveB, naveH, roofRise, 0.4, rMat, C.slate, wMat, wCol, C.tim, 0, naveOx, 0);
+    choirApse(K, naveOx + naveL / 2, 0, apseD, naveB * 0.36, -2, naveH - 0.8, naveH + roofRise * 0.65, wMat, wCol, rMat, C.slate, C.tim, F.WIN, 0);
+  }
+
+  // Single west tower (1674-75): square shaft -> octagonal belfry -> baroque onion hood
+  const tx = -L / 2 + twW / 2;
+  const sqH = 21.0;
+  const octH = 6.5;
+  K.walls(twW, twW, -2, sqH, wMat, F.GATE, F.GATE | (dmg === 0 ? F.STAIR : 0), wCol, C.tim, sqH - 5.0, tx, 0);
+  polyPrism(K, tx, 0, sqH, dmg === 2 ? sqH + octH * 0.75 : sqH + octH, twW * 0.45, twW * 0.43, 8, wMat, wCol, C.tim, F.GATE, sqH, dmg === 2);
+  if (dmg === 0) {
+    onionDome(K, tx, 0, sqH + octH, 9.5, twW * 0.46, 8, M.SLATE, C.slate, C.tim);
+  } else if (dmg === 1) {
+    polyPrism(K, tx, 0, sqH + octH, sqH + octH + 4.0, twW * 0.46, twW * 0.32, 8, M.DMG_ROOF, C.slate, C.tim, 0, sqH + octH, true);
+    rubbleMound(K, naveOx, naveB * 0.46, 3.2, 2.0, 1.6, C.rubble, C.tim);
+  }
+}
+
+function lorenzExtras(K, o) {
+  const C = colors(K, o);
+  const { L, B } = o;
+  const twW = Math.min(6.2, L * 0.18);
+  const apseD = Math.min(6.0, L * 0.17);
+  const naveL = L - twW - apseD;
+  const naveB = B * 0.78;
+  const naveOx = -L / 2 + twW + naveL / 2;
+  const naveH = 10.5;
+  const tx = -L / 2 + twW / 2;
+
+  // Buttresses (4 per side)
+  for (let i = 0; i < 4; i++) {
+    const bx = naveOx - naveL * 0.38 + (i / 3) * naveL * 0.76;
+    for (const s of [-1, 1]) {
+      K.box(bx, -2, s * (naveB / 2 + 0.45), 0.85, naveH + 0.2, 0.9, M.TRIM, C.sandDark, C.tim);
+    }
+  }
+  // Tower cornice + finial + side porch
+  K.box(tx, 20.8, 0, twW + 0.55, 0.5, twW + 0.55, M.TRIM, C.sandDark, C.tim);
+  K.box(tx, 36.8, 0, 0.18, 2.2, 0.18, M.TRIM, C.iron, C.tim);
+  const porchB = Math.min(2.6, (B - naveB) * 0.45);
+  if (porchB > 0.9) {
+    K.walls(5.2, porchB, -2, 4.2, M.STONE_CIVIC, F.DOOR, 0, C.palePlaster, C.tim, 0, naveOx - naveL * 0.18, naveB / 2 + porchB / 2);
+    hipRoof(K, 5.2, porchB, 4.2, 1.5, 0.2, M.SLATE, C.slate, C.tim, naveOx - naveL * 0.18, naveB / 2 + porchB / 2);
+  }
+}
+
+// 5. Hospitalkirche (24 x 21 m): four-bay hall, hipped roof, small roof turret (Dachreiter),
+//    flat choir end (no projecting apse).
+//    UNSURE: exact ridge & turret height (modeled eave 8.5 m, ridge 14.5 m, turret top ~23 m).
+function hospitalShell(K, o, dmg = 0) {
+  const C = colors(K, o);
+  const { L, B, r } = o;
+  const hallB = B * 0.72;
+  const hallH = 8.5;
+  const roofRise = 6.0;
+  const wMat = dmg ? M.SOOT_WALL : M.STONE_CIVIC;
+  const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
+  const wCol = dmg ? C.soot : C.palePlaster;
+
+  if (dmg === 2) {
+    burntShellBox(K, L, hallB, hallH, wMat, wCol, C.tim, F.WIN | F.TALL, F.WIN | F.DOOR, 0, 0, 0, r);
+  } else {
+    K.walls(L, hallB, -2, hallH, wMat, F.WIN | F.TALL, F.WIN | F.DOOR, wCol, C.tim, 0, 0, 0);
+    hipRoof(K, L, hallB, hallH, roofRise, 0.4, rMat, C.slate, C.tim, 0, 0, 0.26);
+    // Small octagonal roof turret (Dachreiter) near west end of ridge
+    const tx = -L * 0.18;
+    const tBase = hallH + roofRise - 0.6;
+    polyPrism(K, tx, 0, tBase, tBase + 4.2, 1.35, 1.28, 6, M.SLATE_WALL, C.slate, C.tim, F.GATE, tBase, false);
+    if (dmg === 0) {
+      onionDome(K, tx, 0, tBase + 4.2, 4.8, 1.38, 6, M.SLATE, C.slateDark, C.tim);
+    } else {
+      polyCone(K, tx, 0, tBase + 4.2, tBase + 6.4, 1.38, 6, M.DMG_ROOF, C.slateDark, C.tim);
+    }
+  }
+
+  if (dmg === 1) {
+    rubbleMound(K, L * 0.18, hallB * 0.45, 2.8, 1.8, 1.4, C.rubble, C.tim);
+  }
+}
+
+function hospitalExtras(K, o) {
+  const C = colors(K, o);
+  const { L, B } = o;
+  const hallB = B * 0.72;
+  const hallH = 8.5;
+
+  // Low side vestry wing on -z side
+  const wingB = Math.min(3.2, (B - hallB) * 0.48);
+  if (wingB > 1.0) {
+    K.walls(8.0, wingB, -2, 4.2, M.PLASTER, F.WIN, F.DOOR, C.palePlaster, C.tim, 0, L * 0.16, -hallB / 2 - wingB / 2);
+    hipRoof(K, 8.0, wingB, 4.2, 1.6, 0.2, M.SLATE, C.slate, C.tim, L * 0.16, -hallB / 2 - wingB / 2);
+  }
+  // West entrance portal frame & roof turret finial
+  K.box(-L / 2 - 0.2, 0, 0, 0.5, 4.2, 3.0, M.TRIM, C.sandDark, C.tim);
+  K.box(-L * 0.18, hallH + 6.0 - 0.6 + 9.0, 0, 0.14, 1.8, 0.14, M.TRIM, C.iron, C.tim);
+  // Roof dormers (2 per side)
+  for (const dx of [-L * 0.08, L * 0.22]) {
+    for (const s of [-1, 1]) {
+      K.box(dx, hallH + 0.6, s * hallB * 0.34, 1.3, 1.5, 1.3, M.SLATE_WALL, C.slate, C.tim);
+      gableRoof(K, 1.5, 1.5, hallH + 2.1, 0.9, 0.1, M.SLATE, C.slate, M.SLATE_WALL, C.slate, C.tim, 0, dx, s * hallB * 0.34);
+    }
+  }
+}
+
+// ---------------- Dispatch ----------------
+
+export function buildShell(K, o) {
+  switch (o.kind) {
+    case 'michaelis': return michaelisShell(K, o, 0);
+    case 'rathaus': return rathausShell(K, o, 0);
+    case 'marien': return marienShell(K, o, 0);
+    case 'lorenz': return lorenzShell(K, o, 0);
+    case 'hospital': return hospitalShell(K, o, 0);
+  }
+}
+
+export function buildExtras(K, o) {
+  switch (o.kind) {
+    case 'michaelis': return michaelisExtras(K, o);
+    case 'rathaus': return rathausExtras(K, o);
+    case 'marien': return marienExtras(K, o);
+    case 'lorenz': return lorenzExtras(K, o);
+    case 'hospital': return hospitalExtras(K, o);
+  }
+}
+
+export function buildDamaged(K, o, level = 1) {
+  const dmg = level >= 2 ? 2 : 1;
+  switch (o.kind) {
+    case 'michaelis': return michaelisShell(K, o, dmg);
+    case 'rathaus': return rathausShell(K, o, dmg);
+    case 'marien': return marienShell(K, o, dmg);
+    case 'lorenz': return lorenzShell(K, o, dmg);
+    case 'hospital': return hospitalShell(K, o, dmg);
+  }
+}
+
+export const PAINT = ``;
