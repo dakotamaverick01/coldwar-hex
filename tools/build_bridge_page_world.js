@@ -127,7 +127,9 @@ const slopeAt = (x, z) => { const e = 0.8; return Math.hypot(height(x + e, z) - 
 const roadA = MAPJ.main.length ? spline(MAPJ.main[0]) : [[0, 0], [1, 0]];         // the longest road: poles, sign and carts go along it
 const [farmX, farmZ] = MAPJ.farm || [VIL.x, VIL.z];
 
-const LOTC = new Map(); for (const l of MAPJ.lots) { const k = Math.floor(l[0] / 3) * 1000 + Math.floor(l[1] / 3); LOTC.set(k, (LOTC.get(k) || 0) + 1); }
+const LOTC = new Map(); for (const l of MAPJ.lots) { const k = Math.floor(l[0] / 3) * 1000 + Math.floor(l[1] / 3); LOTC.set(k, (LOTC.get(k) || 0) + (l[8] === 'cityrow' ? l[3] / 14 : l[8] ? 3 : 1)); }
+const CITY = MAPJ.lots.some((l) => l[8]);      // a city map: closed rows and landmarks from neon/hof.js, named in the map file
+const cityAt = (x, z) => { let m = 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) m += builtUp(x + a * 3, z + b * 3); return smooth(1.6, 6.5, m / 9); };      // 0 = green, 1 = paved from wall to wall
 const builtUp = (x, z) => { let n = 0; const i = Math.floor(x / 3), j = Math.floor(z / 3); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) n += LOTC.get((i + a) * 1000 + j + b) || 0; return n; };      // houses within about 50 m
 const roadTex = (() => {      // distances to: main road, track (within 1 unit), autobahn, railway (within 2 units)
   const data = new Uint8Array(RTW * RTH * 4).fill(255);

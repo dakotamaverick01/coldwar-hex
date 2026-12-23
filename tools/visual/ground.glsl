@@ -49,6 +49,8 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
       floorC = mix(vec3(0.026, 0.036, 0.018), vec3(0.040, 0.052, 0.024), lt_noise(xz * 0.9 + 4.0) * 0.6 + n2 * 0.4);      // seen from high up the gaps between crowns are deep green shade, not brown earth
     #endif
     base = mix(base, floorC, fo); plant *= 1.0 - fo * 0.55; if (fo > 0.5) layer = 2.0; rowA *= 1.0 - fo;
+    // ---- city: paved squares and yards, gardens only where the houses thin out
+    if (vKind.w > 0.02) { float cv = smoothstep(0.34, 0.58, vKind.w + (m3 - 0.5) * 0.42 + (n1 - 0.5) * 0.14); vec3 cityC = mix(vec3(0.158, 0.150, 0.136), vec3(0.108, 0.105, 0.099), smoothstep(0.46, 0.56, lt_noise(xz * 0.21 + 31.0))) * (0.80 + 0.22 * n1 + 0.16 * n2); base = mix(base, cityC, cv); plant *= 1.0 - cv; rowA *= 1.0 - cv; if (cv > 0.5) { layer = 3.0; smoothR = 0.5; } }
     // ---- roads: main road in worn asphalt with dusty edges, farm tracks in packed earth with two ruts and grass between
     vec4 rt = texture2D(uRoadTex, guv); float jag = (n2 - 0.5) * 0.05 + (n1 - 0.5) * 0.04, rd = rt.r + jag, sd = rt.g + jag;
     float rM = 1.0 - smoothstep(0.27 - px, 0.30 + px, rd), sM = (1.0 - smoothstep(0.17 - px, 0.21 + px, sd)) * (1.0 - rM), verge = (1.0 - smoothstep(0.30, 0.62, min(rd, sd + 0.08)));
@@ -83,7 +85,7 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
     lawn = mix(lawn, vec3(0.098, 0.070, 0.045) * (0.8 + 0.4 * q2), bed);
     float pave = (1.0 - smoothstep(0.86 + jt, 0.93 + jt + px, hd + rr)) * step(rr, 0.8), strip = 1.0 - smoothstep(0.10 + jt * 0.5, 0.15 + jt * 0.5 + px, hd), walk = 1.0 - smoothstep(0.40 - px, 0.42 + px, tr.r);
     vec3 cob = vec3(0.168, 0.158, 0.142) * (0.80 + 0.28 * q1 + 0.16 * q2); vec2 cf = abs(fract(xz * vec2(14.0, 14.0) + vec2(0.5 * step(0.5, fract(xz.y * 7.0)), 0.0)) - 0.5); cob *= 1.0 - 0.28 * smoothstep(0.38, 0.47, max(cf.x, cf.y)) * (1.0 - smoothstep(0.02, 0.05, px));
-    vec3 slab = vec3(0.232, 0.224, 0.208) * (0.86 + 0.18 * q1); float hardT = max(max(pave, strip * 0.8), walk);
+    vec3 slab = vec3(0.232, 0.224, 0.208) * (0.86 + 0.18 * q1); pave = max(pave, smoothstep(0.30, 0.55, vKind.w + (q1 - 0.5) * 0.4)); float hardT = max(max(pave, strip * 0.8), walk);
     vec3 yardC = mix(mix(lawn, cob, max(pave, strip * 0.8)), slab, walk); yardC = mix(yardC, vec3(0.10, 0.098, 0.092), walk * (1.0 - smoothstep(0.0, 0.03 + px, abs(tr.r - 0.325))) * 0.7);
     base = mix(base, yardC, tw); rowA *= 1.0 - tw; if (tw > 0.5) { layer = hardT > 0.5 ? 3.0 : bed > 0.5 ? 1.0 : 0.0; if (hardT > 0.5) smoothR = 0.45; }
   }

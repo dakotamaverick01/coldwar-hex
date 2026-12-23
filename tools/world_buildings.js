@@ -189,7 +189,7 @@ function pyramid(P, w, y0, y1, type, col, tim) {   // a four-sided spire
 
 /* ---- village plan (runs before trees and fields, so they keep clear of the farms) ---- */
 const lots = [];
-for (const [x, z, yaw, L, B, kind, r, seed] of MAPJ.lots) lots.push({ x, z, yaw, L, B, kind, r: r || Math.hypot(L, B) / 2 / MPU, seed: seed ?? hash2(Math.round(x * 7), Math.round(z * 7)) });     // farms and houses, from the map file
+for (const [x, z, yaw, L, B, kind, r, seed, as] of MAPJ.lots) lots.push({ x, z, yaw, L, B, kind, as, r: r || Math.hypot(L, B) / 2 / MPU, seed: seed ?? hash2(Math.round(x * 7), Math.round(z * 7)) });     // farms and houses, from the map file
 for (const l of lots) { l.area = (l.L * l.B) / 100; l.mx = l.x; l.mz = l.z; }       // built-up size as mapped: the rules count this, whatever the drawing below trims away
 /* Footprints come as the smallest rectangle around each real house, so angled and L-shaped houses run into each other. Line neighbors up, then cut
    the smaller of two overlapping houses back to the wall of the bigger one, or drop it when less than half would be left. */
@@ -198,9 +198,9 @@ if (MAPJ.centre) {
   const own = lots.filter((l) => l.L && ['house', 'barn', 'shed', 'church'].includes(l.kind)), G = new Map(), gk = (x, z) => Math.floor(x / 6) * 1000 + Math.floor(z / 6), H = Math.PI / 2;
   for (const l of own) { const k = gk(l.x, l.z); (G.get(k) || G.set(k, []).get(k)).push(l); }
   const about = (l) => { const o = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const m of G.get(gk(l.x + i * 6, l.z + j * 6)) || []) if (m !== l && !m.gone && Math.hypot(m.x - l.x, m.z - l.z) < m.r + l.r) o.push(m); return o; };
-  const heavy = (l) => l.L * l.B + (l.kind === 'church' ? 1e5 : 0), order = own.slice().sort((a, b) => heavy(b) - heavy(a));
+  const heavy = (l) => l.L * l.B + (l.as && l.as !== 'cityrow' ? 1e6 : l.kind === 'church' ? 1e5 : 0), order = own.slice().sort((a, b) => heavy(b) - heavy(a));
   for (const l of order) { const b = about(l).filter((m) => heavy(m) > heavy(l)).sort((p, q) => Math.hypot(p.x - l.x, p.z - l.z) - Math.hypot(q.x - l.x, q.z - l.z))[0]; if (!b) continue; const d = l.yaw - b.yaw, off = d - Math.round(d / H) * H; if (Math.abs(off) < 0.16) l.yaw -= off; }
-  for (let round = 0; round < 3; round++) for (const l of order) { if (l.gone || l.kind === 'church') continue; for (const b of about(l)) {
+  for (let round = 0; round < 3; round++) for (const l of order) { if (l.gone || l.kind === 'church' || l.as && l.as !== 'cityrow') continue; for (const b of about(l)) {
     if (heavy(b) < heavy(l) || heavy(b) === heavy(l) && b.x < l.x) continue;
     const c = Math.cos(l.yaw), s = Math.sin(l.yaw), cb = Math.cos(b.yaw), sb = Math.sin(b.yaw), hx = l.L / 2, hz = l.B / 2, X = b.L / 2, Z = b.B / 2;
     let q = [[-X, -Z], [X, -Z], [X, Z], [-X, Z]].map(([u, v]) => { const dx = (b.x - l.x) * MPU + u * cb + v * sb, dz = (b.z - l.z) * MPU - u * sb + v * cb; return [dx * c - dz * s, dx * s + dz * c]; });      // the other house, seen from this one, cut to this one's outline

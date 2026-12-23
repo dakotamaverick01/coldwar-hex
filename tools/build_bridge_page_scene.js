@@ -51,6 +51,7 @@ const terrain = (() => {
     kind[k * 4] = (1 - fieldZone) * (1 - fa) * smooth(1.4, 2.0, d) * (1 - smooth(0.25, 0.5, slope)) * smooth(0.36, 1, vd) * (1 - far);
     kind[k * 4 + 1] = Math.max(0, fieldZone) * (1 - fa);
     kind[k * 4 + 2] = fa * (1 - far * 0.5);
+    if (CITY && Math.abs(x) < 190 && Math.abs(z) < 210) kind[k * 4 + 3] = cityAt(x, z) * (1 - fa) * smooth(1.5, 2.3, d);      // paved ground between the houses
     // baked ambient occlusion and ridge light: hollows a little darker, crests a little brighter
     if (cxm === x && czm === z && Math.abs(x) < 200 && Math.abs(z) < 220) {
       let r1 = 0, r2 = 0;
@@ -175,6 +176,7 @@ if (REAL) {      // trees on real maps: none in ponds, by the border wall, on th
   const pick = (x, z, n) => hash2(Math.round(x * 13) + n, Math.round(z * 13)), open = ([x, , z]) => !(PONDS.length && pondAt(x, z, 0.4)) && borderDist(x, z) > 2.4 && !(MAPJ.yards && (railDist(x, z) < 1.1 || nearBridge(x, z, 4)));
   for (const k in treeSpots) treeSpots[k] = treeSpots[k].filter(open);
   if (MAPJ.yards) { const keep = []; for (const s of treeSpots.spruce) { const n = builtUp(s[0], s[2]); if (n < 3) keep.push(s); else if (pick(s[0], s[2], 1) < (n < 6 ? 0.30 : 0.16)) treeSpots.broad.push(s); } treeSpots.spruce = keep; }
+  if (CITY) treeSpots.broad = treeSpots.broad.filter((s) => pick(s[0], s[2], 5) > cityAt(s[0], s[2]) * 0.72);
 }
 /* Screen-door fade: a material drops pixels in a fine dither pattern, so two versions of a tree can
    cross-fade without sorting transparent objects. inv = true draws the complementary pixels. */

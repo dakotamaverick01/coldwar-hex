@@ -24,7 +24,9 @@ const TOWN_OF = MAPJ.towns.map((t) => ({ x: t.x, z: t.z, n: 0 }));
   for (const l of own) { let b = null, bd = 48; for (const t of TOWN_OF) { const d = Math.hypot(l.x - t.x, l.z - t.z); if (d < bd) { bd = d; b = t; } } l.town = b; l.td = bd; if (b) b.n++; l.east = eastSide(l.x, l.z); }
   for (const l of own) {
     const r = lotRand(l)(30), A = l.L * l.B, big = l.town && l.town.n > 220, near = builtUp(l.x, l.z);
-    if (l.kind === 'church' || l.kind === 'shed') l.tk = l.kind;
+    if (l.as) { l.tk = l.as; if (l.as !== 'cityrow') l.mark = 1; }
+    else if (l.kind === 'church' || l.kind === 'shed') l.tk = l.kind;
+    else if (CITY && l.td < 42) l.tk = A > 700 && l.B > 18 ? (r < 0.35 && l.td < 26 ? 'store70s' : r < 0.7 ? 'school' : 'works') : l.L > 30 && l.B < 17 ? (r < 0.45 ? 'flats60s' : 'block') : A > 330 ? (r < 0.4 ? 'school' : r < 0.6 ? 'works' : 'block') : A > 150 && l.L / l.B < 1.5 && l.B > 11 && r < 0.5 ? 'cornerhouse' : r < (l.td < 24 ? 0.8 : 0.45) ? 'townhouse' : 'villa';
     else if (l.kind === 'barn') l.tk = A > 330 ? (l.east ? 'lpg' : big && near > 4 ? 'works' : 'barn') : 'barn';
     else if (A > 400) l.tk = l.B < 16 && l.L > 24 ? (big ? 'block' : l.east ? 'lpg' : 'farmhouse') : big ? (r < 0.6 ? 'works' : 'school') : 'barn';
     else if (big && l.td < 15) l.tk = r < 0.78 ? 'townhouse' : r < 0.88 ? 'inn' : 'villa';
@@ -33,9 +35,10 @@ const TOWN_OF = MAPJ.towns.map((t) => ({ x: t.x, z: t.z, n: 0 }));
     if (l.tk === 'block' && (l.L < 18 || l.B > 17)) l.tk = 'townhouse';
   }
   for (const l of own) if (l.tk === 'church' && own.some((m) => m.kind === 'church' && m !== l && m.area > l.area && Math.hypot(m.x - l.x, m.z - l.z) < 6)) l.tk = 'townhouse';      // a parish hall beside the church, not a second tower
-  for (const t of TOWN_OF) { let n = 0; for (const l of own) if (l.town === t && l.tk === 'works' && ++n > 5) l.tk = l.kind === 'barn' ? 'barn' : l.L > 24 && l.B < 16 ? 'block' : 'school'; }
+  if (!CITY) for (const t of TOWN_OF) { let n = 0; for (const l of own) if (l.town === t && l.tk === 'works' && ++n > 5) l.tk = l.kind === 'barn' ? 'barn' : l.L > 24 && l.B < 16 ? 'block' : 'school'; }
   const pick = (t, kind, ok, score) => { let b = null, bs = 1e9; for (const l of own) { if (l.town !== t || l.mark || l.kind === 'church' || l.kind === 'shed' || !ok(l, l.L * l.B)) continue; const s = score(l); if (s < bs) { bs = s; b = l; } } if (b) { b.tk = kind; b.mark = 1; } };
   for (const t of TOWN_OF) {      // one of each landmark, on a lot of about the right size
+    if (CITY) { pick(t, 'fire', (l, A) => A > 90 && A < 240 && l.L / l.B < 2.4 && l.td > 3, (l) => l.td); continue; }
     if (t.n > 220) { pick(t, 'townhall', (l, A) => A > 170 && A < 420 && l.L / l.B < 2.2, (l) => l.td); pick(t, 'school', (l, A) => A > 260 && l.L > 20 && l.L < 45 && l.td > 6, (l) => l.td); }
     if (t.n > 60 && MAPJ.rail.length) pick(t, 'station', (l, A) => A > 130 && l.L > 15 && l.L < 40 && l.L / l.B > 1.4 && railDist(l.x, l.z) < 1.95, (l) => l.td);
     if (t.n > 60) pick(t, 'fire', (l, A) => A > 90 && A < 240 && l.L / l.B < 2.4 && l.td > 3, (l) => l.td);
@@ -43,7 +46,7 @@ const TOWN_OF = MAPJ.towns.map((t) => ({ x: t.x, z: t.z, n: 0 }));
     if (t.n > 5) pick(t, 'silo', (l, A) => A > 30 && A < 130 && l.td > 2 && own.some((m) => m !== l && (m.tk === 'lpg' || m.tk === 'barn') && Math.hypot(m.x - l.x, m.z - l.z) < 5), (l) => l.L * l.B);
     if (t.n > 12) pick(t, 'inn', (l, A) => A > 120 && A < 300, (l) => l.td + roadDistAt(l.x, l.z) * 3);
   }
-  for (const l of own) {      // the street side is the long side with the road, or the freer side
+  for (const l of own) if (l.as && l.as !== 'cityrow') l.fy = l.yaw; else {      // the street side is the long side with the road, or the freer side
     const s = Math.sin(l.yaw), c = Math.cos(l.yaw), at = (q) => { let m = 0; for (const k of [0.5, 0.9]) { const d = l.B / 2 / MPU + k, x = l.x + s * d * q, z = l.z + c * d * q; m += Math.min(1, roadDistAt(x, z)) * 2 - Math.min(1, houseGap(x, z, l)); } return m; };
     l.fy = at(1) <= at(-1) ? l.yaw : l.yaw + Math.PI;
   }
@@ -81,7 +84,7 @@ function townTick() {      // once per picture; does at most one small piece of 
   for (const k of C.show) { const c = C.map.get(k); if (!c.mesh) { gardenCell(c); return; } c.mesh.visible = true; }
 }
 /* ---- battle damage ---- */
-const RUIN = { per: 10, cap: 260 * 3, sets: [], n: 0, tick: 0 }, B_ATTR = [['position', 'pos', 3], ['normal', 'nor', 3], ['color', 'col', 3], ['aBUv', 'uv', 2], ['aBMat', 'mat', 4], ['aTimber', 'tim', 3]];
+const RUIN = { per: 10, cap: (CITY ? 340 : 260) * 3, sets: [], n: 0, tick: 0 }, B_ATTR = [['position', 'pos', 3], ['normal', 'nor', 3], ['color', 'col', 3], ['aBUv', 'uv', 2], ['aBMat', 'mat', 4], ['aTimber', 'tim', 3]];
 function ruinHouse(i, level) {      // swaps one house for its damaged shape: the old corners are folded away inside the map's mesh, the new shape gets a fixed place in a small extra mesh
   const l = TOWN_LOTS[i]; if (!l || !l.mesh || (l.hurt || 0) >= level) return false;
   const A = l.mesh.geometry.attributes.position, a0 = l.v0 * 3, a1 = l.v1 * 3;

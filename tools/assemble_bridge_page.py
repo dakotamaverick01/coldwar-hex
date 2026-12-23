@@ -89,6 +89,9 @@ render = render.replace("        ${opt.tuft ? `{\n          #ifdef USE_INSTANCIN
 # give every patched material a cache key from its options, so different patches never share a shader by accident
 render = render.replace("  };\n  return mat;\n}\nfunction patchDepth", "  };\n  mat.customProgramCacheKey = () => 'p' + JSON.stringify(opt);\n  return mat;\n}\nfunction patchDepth", 1)
 scene = 'const NEON_TOWN = ' + _neon('neon/town.js', ['buildShell', 'buildExtras', 'buildDamaged', 'PAINT']).replace('c = mix(c, wc, inW * det2);', 'c = mix(c, wc, det2 * inW); totalEmissiveRadiance += vec3(3.2, 1.6, 0.5) * uDusk * inG * inW * (1.0 - mull) * (1.0 - shutClosed) * step(0.45, wSeed) * (1.0 - 0.5 * isEast);') + ';\nconst NEON_TOWN_PROPS = ' + _neon('neon/town_props.js', ['buildTownPropGeo']) + ';\n' + scene
+scene = scene.replace('const NEON_TOWN_PROPS = ', '''const NEON_HOF = ''' + _neon('neon/hof.js', ['KINDS', 'buildShell', 'buildExtras', 'buildDamaged']) + ''';
+for (const f of ['buildShell', 'buildExtras', 'buildDamaged']) { const own = NEON_TOWN[f]; NEON_TOWN[f] = (K, o, a) => (NEON_HOF.KINDS.includes(o.kind) ? NEON_HOF[f](K, o, a) : own(K, o, a)); }      // city buildings come from their own file
+const NEON_TOWN_PROPS = ''', 1)
 scene = 'const NEON_BORDER = ' + _neon('neon/border.js', ['buildBorderGeo']) + ';\nconst NEON_RAIL = ' + _neon('neon/rail.js', ['buildRailGeo']) + ';\n' + scene
 scene = 'const NEON_SCENE = ' + _neon('neon/scenery.js', ['buildStoneBridge', 'buildBorderStrip', 'buildRoadSign']) + ';\n' + scene
 out = head + noise + '\n' + render + '\n' + world + '\n' + helpers + '\n' + maketrees + '\n' + roof + '\n' + scene + '\n' + lp + '\n' + cam.replace('renderer.setAnimationLoop(frame);', hexjs + units + '\nrenderer.setAnimationLoop(frame);', 1)

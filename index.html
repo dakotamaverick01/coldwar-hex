@@ -3357,7 +3357,7 @@ const vehiclesLost = (side) => G.units.filter((u) => u.side === side && !u.late)
 
 const planHtml = (log) => log && log.length ? `<div class="plan"><h3>Soviet plan</h3><ul>${log.map(([n, x]) => `<li><b>Turn ${n}</b> ${x}</li>`).join('')}</ul></div>` : '';
 const WARM = {"all": ["mission-bridge.html", "vendor/three.module.js", "vendor/three.core.js", "assets/tex/ground.webp", "assets/tex/foliage.webp", "assets/tex/bark.webp", "assets/tex/tufts.webp", "data/trees.json", "data/trees.bin"], "map": ["data/maps/@.json", "data/maps/@_h.bin", "data/maps/@_f.bin"]};
-const MAP_OF = {"7": "rudolphstein", "8": "pirk", "9": "pirk", "10": "oberkotzau", "11": "oberkotzau", "12": "moedlareuth", "13": "kornberg", "14": "kornberg", "15": "muenchberg", "16": "muenchberg", "17": "rudolphstein"};
+const MAP_OF = {"7": "rudolphstein", "8": "pirk", "9": "pirk", "10": "oberkotzau", "11": "oberkotzau", "12": "moedlareuth", "13": "kornberg", "14": "kornberg", "15": "muenchberg", "16": "muenchberg", "17": "rudolphstein", "18": "hof", "19": "hof"};
 
 /* The 3D page's files are fetched ahead while you read the menu, so the battle opens sooner. */
 const warmed = new Set();

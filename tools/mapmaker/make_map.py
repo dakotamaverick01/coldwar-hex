@@ -2,7 +2,7 @@
 Usage: python3 tools/mapmaker/make_map.py <map id> <folder with the raw data>
 Raw data (not in the repo): parquet files from fetch_overture.py (Overture Maps), wc.npy (ESA WorldCover woods), N50E011.hgt / N50E012.hgt (AWS Terrain Tiles).
 World units: 1 unit = 12.5 m, +x = east, +z = south, north (-z) is the enemy side. The settings for each map are in MAPS below."""
-import sys, json, math, numpy as np, pyarrow.parquet as pq, shapely
+import sys, json, math, numpy as np, pyarrow.parquet as pq, shapely, shapely.affinity
 from shapely.ops import linemerge, unary_union, substring
 from shapely.geometry import LineString, Point, Polygon, box
 from scipy.ndimage import map_coordinates, gaussian_filter, gaussian_filter1d
@@ -26,6 +26,11 @@ MAPS = {
     open_land=True, felled=[(8, 22, 11), (-22, 50, 10), (46, 34, 12), (-62, 22, 10), (34, -62, 12), (-24, -78, 11), (70, 84, 14), (12, 92, 12), (-70, 82, 10), (76, -20, 10), (-84, -50, 11)]),      # the felled patches are ours, to open the forest up for the game
   # a big board (49 rows): the Berlin autobahn passes the town on the west side
   'muenchberg': dict(name='Münchberg, town on the autobahn', lon=11.7860, lat=50.1965, yards=True, vex=1.4, river_half=1.0, towns=['Münchberg', 'Straas', 'Poppenreuth', 'Mechlenreuth', 'Schlegel', 'Laubersreuth', 'Meierhof', 'Markersreuth', 'Weißdorf', 'Seulbitz', 'Sauerhof', 'Ahornis', 'Schödlas', 'Biengarten'], board=(190, 209), min_lot=75),
+  # the city: old town, river bridges and main station. Landmarks (marks) stand on their real spots: [x, z, yaw, L, B, kind in neon/hof.js].
+  # Later than 1985 or not known to us, so left out: big halls and shopping centres (over 1,500 m2), Freiheitshalle (rebuilt 2009-2012), the theatre
+  'hof': dict(name='Hof, the city', lon=11.9209, lat=50.3161, yards=True, vex=1.4, river_half=1.0, towns=['Hof'], board=(105, 122), river_names=['Saale'], road_bridges=True, min_lot=95, max_lot=1500, parts=[('Neustadt', -14, -50), ('Altstadt', -28, -6), ('Bahnhof', 13, 62), ('Vorstadt', -17, -88)], rows=True, yard=2.3, reach=(150, 165), far_lot=240,
+    marks=[(-5.7, -51.4, -0.31, 57, 35, 'michaelis'), (-18.2, -50.7, -3.02, 46, 23, 'rathaus'), (-31.6, -2.5, 1.66, 42, 24, 'marien'), (-16.8, 12.7, -2.97, 35, 20, 'lorenz'), (-10.0, -74.0, 1.62, 24, 21, 'hospital'),
+      (14.1, 70.8, 2.65, 139, 47, 'hbf'), (-53.3, -62.4, 2.51, 37, 21, 'brewery')]),
 }
 mid, raw = sys.argv[1], sys.argv[2].rstrip('/') + '/'; M = MAPS[mid]
 MPU, HX, HZ = 12.5, 215, 235
@@ -156,15 +161,20 @@ for r in load('building'):
             tower = (r['names'] or {}).get('primary') == 'Tower'
             if tower or m2 > 200: lots.append([rnd(cx), rnd(cz), rnd(math.atan2(-d[1], d[0]), 3), rnd(L, 1), rnd(B, 1), 'tower' if tower else 'hangar'])
             continue
-        if pt.distance(auto_geo) < 2.6 or pt.distance(river_geo) < M['river_half'] + 0.8 or (m2 > 500 and new_zone.intersects(pt)) or m2 > 2500: continue
+        if pt.distance(auto_geo) < 2.6 or pt.distance(river_geo) < M['river_half'] + 0.8 or (m2 > 500 and new_zone.intersects(pt)) or m2 > M.get('max_lot', 2500): continue
+        if M.get('far_lot') and (abs(cx) > M['board'][0] or abs(cz) > M['board'][1]) and m2 < M['far_lot']: continue
         kind = 'church' if r['class'] in ('church', 'chapel') and m2 > 90 else 'shed' if m2 < 65 else 'house' if m2 < 280 else 'barn'
         lots.append([rnd(cx), rnd(cz), rnd(math.atan2(-d[1], d[0]), 3), rnd(min(L, 60), 1), rnd(min(B, 22), 1), kind])
-BHX, BHZ = M.get('board', (160, 177)); lots = [l for l in lots if abs(l[0]) < max(185, BHX) and abs(l[1]) < max(205, BHZ)]      # nobody sees single houses further out
+BHX, BHZ = M.get('board', (160, 177)); RX, RZ = M.get('reach', (max(185, BHX), max(205, BHZ))); lots = [l for l in lots if abs(l[0]) < RX and abs(l[1]) < RZ]      # nobody sees single houses further out
+if M.get('marks'):      # landmarks take the place of the plain buildings on their spot
+    foot = lambda l: shapely.affinity.translate(shapely.affinity.rotate(box(-l[3] / 2 / MPU, -l[4] / 2 / MPU, l[3] / 2 / MPU, l[4] / 2 / MPU), -l[2], use_radians=True), l[0], l[1])
+    MK = [[a, b, c, d, e, 'church' if k in ('michaelis', 'marien', 'lorenz', 'hospital') else 'house', None, None, k] for a, b, c, d, e, k in M['marks']]; zone = unary_union([foot(l) for l in MK])
+    lots = [l for l in lots if foot(l).intersection(zone).area < 0.3 * foot(l).area] + MK
 print('buildings', len(lots), {k: sum(l[5] == k for l in lots) for k in ('church', 'house', 'barn', 'shed')})
 # dense towns: every built-up hex gets one open yard where a platoon can stand without parking inside a house (loses the fewest houses)
 yards = []
 if M.get('yards'):
-    HR = 3.2; A = np.array([[l[0], l[1], math.hypot(l[3], l[4]) / 2 / MPU, l[3] * l[4] / 100, l[5] == 'church'] for l in lots]); gone = np.zeros(len(lots), bool)
+    HR = M.get('yard', 3.2); A = np.array([[l[0], l[1], math.hypot(l[3], l[4]) / 2 / MPU, l[3] * l[4] / 100, l[5] == 'church' or (len(l) > 8 and l[8] != 'cityrow')] for l in lots]); gone = np.zeros(len(lots), bool)
     for r in range(-25, 26):
         for c in range(-20, 21):
             hx, hz = (c + (.5 if r % 2 else 0)) * 10, r * 8.660254
@@ -181,12 +191,40 @@ if M.get('yards'):
             if best is None or best[0] > 40: continue
             gone |= best[3]; yards.append([r, c, rnd(hx + best[1]), rnd(hz + best[2])])
     print('yards', len(yards), 'houses given up', int(gone.sum()), 'of', len(lots)); lots = [l for l, g in zip(lots, gone) if not g]
+if M.get('rows'):       # city blocks: town houses that stand wall to wall become one closed row (20 to 70 m), so a city costs no more to draw than a small town
+    can = [i for i, l in enumerate(lots) if l[5] in ('house', 'barn') and len(l) == 6 and l[3] < 32 and 7 < l[4] < 17]; used, rows = set(), []
+    P = {i: np.array(lots[i][:2]) for i in can}
+    def seen(i, yaw):      # one house in the frame of a row: how wide along it, how deep
+        d = (lots[i][2] - yaw) % math.pi; d = min(d, math.pi - d)
+        return (lots[i][3], lots[i][4]) if d < 0.2 else (lots[i][4], lots[i][3]) if abs(d - math.pi / 2) < 0.2 else None
+    for i in sorted(can, key=lambda i: -lots[i][3] * lots[i][4]):
+        if i in used: continue
+        best = None
+        for yaw in (lots[i][2], lots[i][2] + math.pi / 2):
+            ux, uz = math.cos(yaw), -math.sin(yaw); w, dp = seen(i, yaw); a, b, mem, deep = -w / 2, w / 2, [i], [dp]
+            if not 8 < dp < 18: continue
+            near = [j for j in can if j != i and j not in used and np.hypot(*(P[j] - P[i])) < 6.5]; grew = True
+            while grew:
+                grew = False
+                for j in near:
+                    if j in mem: continue
+                    q = seen(j, yaw)
+                    if not q or abs(q[1] - dp) > 5: continue
+                    dx, dz = (P[j] - P[i]) * MPU; s, t = dx * ux + dz * uz, dx * uz - dz * ux
+                    if abs(t) > 3.2: continue
+                    lo_, hi_ = s - q[0] / 2, s + q[0] / 2
+                    if (abs(lo_ - b) < 3 or abs(hi_ - a) < 3) and max(b, hi_) - min(a, lo_) < 71: a, b = min(a, lo_), max(b, hi_); mem.append(j); deep.append(q[1]); grew = True
+            if len(mem) > 1 and (best is None or len(mem) > len(best[0])): best = (mem, a, b, float(np.median(deep)), yaw, ux, uz)
+        if best and best[2] - best[1] > 19:
+            mem, a, b, dp, yaw, ux, uz = best; used.update(mem); m = (a + b) / 2 / MPU; rows.append([rnd(P[i][0] + ux * m), rnd(P[i][1] + uz * m), rnd(yaw % (2 * math.pi), 3), rnd(b - a, 1), rnd(min(max(dp, 10), 14), 1), 'house', None, None, 'cityrow'])
+    print('rows', len(rows), 'made of', len(used)); lots = [l for i, l in enumerate(lots) if i not in used] + rows
 towns = []
 for r in load('division'):
     nm = r['names'] and r['names']['primary']
     if nm in M['towns'] and r['class'] in ('village', 'hamlet', 'town') and AREA.contains(r['g']):
         near = np.array([[l[0], l[1]] for l in lots if math.hypot(l[0] - r['g'].x, l[1] - r['g'].y) < 24]); c = np.median(near, axis=0) if len(near) > 5 else [r['g'].x, r['g'].y]
         if nm not in [t['name'] for t in towns]: towns.append(dict(name=nm, x=rnd(c[0]), z=rnd(c[1])))
+if M.get('parts'): towns = [dict(name=a, x=b, z=c) for a, b, c in M['parts']]; M['towns'] = [t['name'] for t in towns]
 towns.sort(key=lambda t: M['towns'].index(t['name'])); print('towns', [(t['name'], round(t['x']), round(t['z'])) for t in towns])
 
 # ---- woods, one value per 1-unit cell ----
