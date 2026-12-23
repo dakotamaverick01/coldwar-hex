@@ -41,6 +41,10 @@ const TERR = new Map();
     TERR.set(key, t);
   }
   for (const [r, c, x, z] of MAPJ.yards || []) { const t = TERR.get(HXK(r, c)); if (t && !t.bridge) { t.px = x; t.pz = z; t.yard = 1; t.y = standY(x, z); } }      // in a town a platoon stands in the open yard, not in the houses
+  for (const t of TERR.values()) if (!t.bridge && !t.river && lotGap(t.px, t.pz) < 0.9) {      // the middle of the hex is inside a house: stand in the most open spot of the hex instead
+    let b = null, bs = -1e9; for (let dz = -4.2; dz <= 4.2; dz += 0.6) for (let dx = -4.2; dx <= 4.2; dx += 0.6) { if (HXIN(dx, dz) > 3.6) continue; const x = t.x + dx, z = t.z + dz, g = lotGap(x, z); if (g < 0.5 || riverDist(x, z) < 2.8 || PONDS.length && pondAt(x, z, 1)) continue; const s = Math.min(g, 1.8) * 2 - Math.hypot(x - t.px, z - t.pz) * 0.25; if (s > bs) { bs = s; b = [x, z]; } }
+    if (b) { [t.px, t.pz] = b; t.y = standY(...b); }
+  }
   for (const b of BRIDGES) if (b.kind === 'autobahn') {      // share the deck out evenly, so platoons on neighboring hexes don't stand in each other
     const on = [...TERR.values()].filter((t) => t.dir !== undefined && bridgeHex.get(HXK(t.r, t.c)) === b).map((t) => [alongBridge(b, t.px, t.pz)[0], t]).sort((p, q) => p[0] - q[0]);
     on.forEach(([, t], i) => { const q = (i + 0.5) * b.len / on.length; t.px = b.a[0] + b.ux * q; t.pz = b.a[1] + b.uz * q; t.y = standY(t.px, t.pz); });
@@ -355,7 +359,8 @@ function tickFx(dt) {
   { const k = Math.max(0, Math.min(1, (62 - cam.dist) / 20)); NFX.focus(cam.tx, standY(cam.tx, cam.tz) + 1.2, cam.tz, k); }
   hlMat.opacity += ((S.busy || S.phase === 'enemy' ? Math.max(0, Math.min(1, (cam.dist - 45) / 30)) : 1) - hlMat.opacity) * Math.min(1, dt * 6);      // marked areas fade out in close battle views
   NFX.update(dt);
-  const taken = [], top0 = floats.length ? Math.max(104, gObj.getBoundingClientRect().bottom) : 0; if (floats.length && +gBanner.style.opacity > 0) { const b = gBanner.getBoundingClientRect(); taken.push({ x: (b.left + b.right) / 2, w: b.width, top: b.top, y: b.bottom, ban: 1 }); }      // texts never cover each other or the banner
+  const taken = [], top0 = floats.length ? Math.max(104, gObj.getBoundingClientRect().bottom) : 0; if (floats.length && +gBanner.style.opacity > 0) { const b = gBanner.getBoundingClientRect(); taken.push({ x: (b.left + b.right) / 2, w: b.width, top: b.top, y: b.bottom, ban: 1 }); }      // texts never cover each other, the banner or the place signs
+  if (floats.length && !FXS.cine) for (const t of objTags) if (t.el.style.display === 'block' && t.el.style.opacity !== '0') { const b = t.el.getBoundingClientRect(); taken.push({ x: (b.left + b.right) / 2, w: b.width, top: b.top - 2, y: b.bottom, ban: 1 }); }
   for (let i = floats.length - 1; i >= 0; i--) {
     const f = floats[i]; f.t += dt * Math.min(2, spd());
     const p = f.p.clone(); p.y += f.t * 2.2; p.project(camera);
@@ -630,13 +635,19 @@ function pinTag(t, p) {
   t.el.lastChild.style.transform = `rotate(${Math.round(Math.atan2(dx, -dy) * 57.3)}deg)`; t.el.style.display = 'block';
   t.el.style.transform = `translate(${cx + dx * k}px, ${cy + dy * k}px) translate(-50%, -50%)`; return true;
 }
+/* a sign that would slide under the panels at the top is hidden, not cut in half */
+let hudBox = null, hudBoxT = 0;
+function underHud(p) {
+  if (!hudBox || --hudBoxT < 0) { hudBoxT = 20; hudBox = [gTurn, gObj].map((e) => e.getBoundingClientRect()); }
+  const x = (p.x * 0.5 + 0.5) * innerWidth, y = (-p.y * 0.5 + 0.5) * innerHeight + 18; return hudBox.some((b, i) => y < b.bottom + 8 && (i ? x + 45 > b.left : x - 45 < b.right));
+}
 function tickObjTags() {
   for (const t of objTags) {
     const k = t.o.owner; if (k !== t.key) { t.key = k; t.el.textContent = `${t.o.name} · ${k === 'US' ? 'yours' : 'Soviet'}`; t.el.style.background = k === 'US' ? '#9fcbff' : '#ff9a8c'; }
     const p = t.p.clone().project(camera);
     if (t.pin && pinTag(t, p)) continue;
     if (p.z > 1 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05 || S.look) { t.el.style.display = 'none'; continue; }
-    t.el.style.display = 'block';
+    t.el.style.display = 'block'; if (!t.pin) t.el.style.opacity = underHud(p) ? 0 : 1;
     let sx = (p.x * 0.5 + 0.5) * innerWidth; if (t.kind === 'beach') { const w = t.w = t.wt === t.el.textContent ? t.w : t.el.offsetWidth / 2 + 6; t.wt = t.el.textContent; sx = Math.max(w, Math.min(innerWidth - w, sx)); }      // the signs over the beaches are never cut off
     t.el.style.transform = `translate(${sx}px, ${(-p.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, 40%)`;
   }
@@ -674,7 +685,7 @@ function aimTurret(v, x, z) {                // turn the turret (or the whole ve
   const face = Math.atan2(z - v.z, x - v.x);
   if (v.air) v.turn = face;
   else if (v.hasTurret) { const rel = face - v.yaw; v.tYawGoal = Math.atan2(Math.sin(rel), Math.cos(rel)); }
-  else { v.yaw = face; placeVis(v); }
+  else if (Math.abs(Math.atan2(Math.sin(face - v.yaw), Math.cos(face - v.yaw))) > 0.02) { v.yaw = face; v.easing = v.quick = true; }      // swings round instead of jumping (easeStand)
 }
 /* battle camera (the owner, 21 Dec: "it just stops between the two units"): first look over the shooter's shoulder toward
    the target, then cut to the target as the round flies, so you see both the shot and the hit */
@@ -682,13 +693,12 @@ function battleYaw(a, b) { const y = Math.atan2(a.z - b.z, a.x - b.x); return ca
 function camOnShooter(a, b, secs = 0.8) {
   if (!cinema) return null;
   const save = { yaw: cam.yaw, pitchOff: cam.pitchOff, dist: cam.dist, tx: cam.tx, tz: cam.tz };
-  const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / d, uz = (b.z - a.z) / d, ahead = a.air ? 1 : Math.min(9, d * 0.3);
-  flyTo({ lift: a.air ? 5 : b.air ? 1.6 : 0, tx: a.x + ux * ahead, tz: a.z + uz * ahead, dist: 24, yaw: battleYaw(a, b), pitchOff: 0.1 }, secs / Math.min(2, spd()));
+  const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, ahead = a.air ? 1 : Math.min(9, d * 0.3);
+  flyTo(bestView(a, battleYaw(a, b), { offs: [0, 0.2, -0.2, 0.4, -0.4, 0.65, -0.65, 1, -1], ahead: a.air ? [1] : [ahead, ahead * 0.65, ahead * 0.3], along: [(b.x - a.x) / d, (b.z - a.z) / d], dist: a.air ? 22 : 17, lift: a.air ? 5 : b.air ? 1.6 : 0 }), secs / Math.min(2, spd()));      // bestView: tools/visual/battle.js
   return save;
 }
 function camOnTarget(a, b, dur) {
-  const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / d, uz = (b.z - a.z) / d;
-  flyTo({ tx: b.x - ux * 3, tz: b.z - uz * 3, dist: 24, yaw: battleYaw(a, b), pitchOff: 0.14 }, dur);
+  flyTo(bestView(b, battleYaw(a, b), { offs: b.ship ? [0.5, -0.5, 0.9, -0.9] : [0.5, -0.5, 0.15, 0.9, -0.9, 1.4, -1.4, 2.1, -2.1], ahead: [1.5], dist: b.ship ? 34 : b.air ? 25 : 16, lift: b.air ? 3.2 : b.ship ? 1.5 : 0, pitch: 0.05 }), dur);      // aim a little past the subject, so it sits low in the frame with its smoke above it
 }
 /* one side's volley: every running vehicle fires, each round lands where it lands, and each vehicle knocked out burns on its own */
 async function volley(att, tgt, react, cine) {

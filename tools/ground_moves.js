@@ -10,7 +10,7 @@
    ============================================================ */
 
 /* ---- 1. what the ground is like for a vehicle ---- */
-const solids = () => (typeof STREET_SOLIDS === 'undefined' ? [] : STREET_SOLIDS);      // street pieces that stop a vehicle: [{ x, z, r }]
+function solids() { return typeof STREET_SOLIDS === 'undefined' ? [] : STREET_SOLIDS; }      // street pieces that stop a vehicle: [{ x, z, r }]
 function lotGap(x, z) {                       // distance to the nearest house wall or solid street piece; below 0 = inside. Exact up to about 1.2
   let m = 3;
   for (const l of lotsAt(x, z)) {
@@ -70,11 +70,12 @@ function planWay(a, b, hexes, wide = 6.4) {
     for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { if (!di && !dj || i + di < 0 || j + dj < 0 || i + di >= W || j + dj >= H) continue; const n = k + dj * W + di; if (done[n] || !ok[n]) continue;
       const d = best[k] + (ck + costNow((j + dj + j0) * WW + i + di + i0)) / 2 * (di && dj ? 1.414 : 1); if (d < best[n]) { best[n] = d; prev[n] = k; push(n, d + Math.hypot(i + di - ei, j + dj - ej) * 0.5); } }
   }
-  if (prev[e] < 0) return [a, b];
+  if (prev[e] < 0) return [a, b];      // (the way is checked against houses at the end)
   let way = []; for (let k = e; k >= 0; k = prev[k]) way.unshift({ x: (k % W + i0 + 0.5) * WC - WX, z: (Math.floor(k / W) + j0 + 0.5) * WC - WZ });
   way[0] = { x: a.x, z: a.z }; if (way.length > 1) way[way.length - 1] = { x: b.x, z: b.z }; else way.push({ x: b.x, z: b.z });
-  way = way.map((p, i) => (i && i < way.length - 1 ? toRoad(p, 0.55) : p));
+  way = way.map((p, i) => { if (!i || i === way.length - 1) return p; const q = toRoad(p, 0.55); return q !== p && lotGap(q.x, q.z) < 0.6 && lotGap(q.x, q.z) < lotGap(p.x, p.z) ? p : q; });      // onto the road, unless a house stands on it
   for (let r = 0; r < 5; r++) way = way.map((p, i) => { if (!i || i === way.length - 1) return p; const x = (way[i - 1].x + 2 * p.x + way[i + 1].x) / 4, z = (way[i - 1].z + 2 * p.z + way[i + 1].z) / 4; return lotGap(x, z) < 0.65 && lotGap(p.x, p.z) > lotGap(x, z) ? p : { x, z }; });      // round the corners, but not through a wall
+  if (wide < 24 && way.some((p) => lotGap(p.x, p.z) < 0 && Math.hypot(p.x - a.x, p.z - a.z) > 1.2 && Math.hypot(p.x - b.x, p.z - b.z) > 1.2)) return planWay(a, b, hexes, wide * 1.9);      // no gap between the houses here: look for a way round, further out
   return way;
 }
 function toRoad(p, reach) {                   // slide a point onto the middle of the road when one is this close
@@ -92,7 +93,7 @@ function roadDir(p) {                         // which way the road runs at this
 }
 
 /* ---- 2. where a platoon stops ---- */
-const HXIN = (dx, dz) => Math.max(Math.abs(dx), Math.abs(dx) / 2 + Math.abs(dz) * 0.866);      // 5 = the edge of the hex
+function HXIN(dx, dz) { return Math.max(Math.abs(dx), Math.abs(dx) / 2 + Math.abs(dz) * 0.866); }      // 5 = the edge of the hex
 const onStilts = (t) => t && (t.dir !== undefined || t.kind === 'bridge' || t.kind === 'river');
 function groundKind(t) { return !t ? 'open' : t.village || t.yard ? 'town' : t.woods ? 'wood' : t.road && !t.run ? 'road' : 'open'; }
 function frontOf(u, t) {                      // where the enemy is, as far as this side can tell
@@ -111,6 +112,16 @@ function coverAt(x, z, fx, fz) {
   const h = height(x, z); let dip = 0, row = 0; for (const q of [2, 2.8, 3.6]) dip = Math.max(dip, height(x + fx * q, z + fz * q) - h);
   for (const q of [1.8, 2.5]) for (const w of [-1.2, -0.6, 0, 0.6, 1.2]) if (treeN[wIdx(x + fx * q - fz * w, z + fz * q + fx * w)]) row++;
   const bank = railDist(x, z) < 2.9 && railDist(x + fx * 1.8, z + fz * 1.8) < 0.9 ? 1.2 : 0; return (dip > 1.4 ? 0 : smooth(0.18, 0.55, dip) * 1.7) + Math.min(1, row / 4) * 1.5 + bank;
+}
+/* no good place left in this hex: the least bad one, clear of walls first, then of other vehicles */
+function squeezeIn(t, C, out, want) {
+  let b = [want[0] * 0.8, want[1] * 0.8], bs = 1e9;
+  for (let dz = -5.4; dz <= 5.4; dz += 0.6) for (let dx = -5.4; dx <= 5.4; dx += 0.6) {
+    if (HXIN(dx, dz) > 5.2) continue; const x = t.x + dx, z = t.z + dz, ox = x - C.x, oz = z - C.z; if (onDeck(x, z) || wet(x, z)) continue;
+    let s = Math.max(0, 0.6 - lotGap(x, z)) * 30 + Math.hypot(ox - want[0], oz - want[1]) * 0.1; for (const o of out) s += Math.max(0, 2.2 - Math.hypot(o[0] - ox, o[1] - oz)) * 8; for (const p of parked) { const d = Math.hypot(p[0] - x, p[1] - z); if (d < 2.2) s += (2.2 - d) * 8; }
+    if (s < bs) { bs = s; b = [ox, oz]; }
+  }
+  return b;
 }
 function standFor(u, t, n, face) {            // -> n places [dx, dz, turn] measured from the middle of the platoon's hex spot
   const kind = groundKind(t), f = frontOf(u, t), fx = Math.cos(f), fz = Math.sin(f), C = { x: t.px, z: t.pz }, out = [], cand = [];
@@ -135,7 +146,7 @@ function standFor(u, t, n, face) {            // -> n places [dx, dz, turn] meas
       for (const c of cand) { let s = kind === 'open' ? Math.hypot(c[0] - F[i][0], c[1] - F[i][1]) * (use ? 0.28 : 1) + c[2] - (use ? c[4] : 0) : c[2], near = 9; for (const o of out) near = Math.min(near, Math.hypot(o[0] - c[0], o[1] - c[1])); if (near < gap) continue; if (kind !== 'open' && out.length) s += Math.max(0, near - 4.6) * 0.35; if (s < bs) { bs = s; b = c; } }
       if (b) break;
     }
-    if (!b) b = [F[i][0] * 0.8, F[i][1] * 0.8];
+    if (!b) b = squeezeIn(t, C, out, F[i]);
     out.push([Math.round(b[0] * 100) / 100, Math.round(b[1] * 100) / 100, 0]);
   }
   if (kind === 'open' && !use) out.forEach((o, i) => { const g = lotGap(C.x + F[i][0], C.z + F[i][1]); if (g > 1.4 && riverDist(C.x + F[i][0], C.z + F[i][1]) > 2.8 && Math.hypot(o[0] - F[i][0], o[1] - F[i][1]) < 0.6) { o[0] = Math.round(F[i][0] * 100) / 100; o[1] = Math.round(F[i][1] * 100) / 100; } });      // on open ground the exact wedge, not the grid
@@ -227,8 +238,8 @@ function walkDrive(v, P, step, dt) {          // step = units to go this frame. 
 /* a standing vehicle turns to its place's heading by and by instead of jumping */
 function easeStand(v, dt) {
   if (!v.easing || v.path || v.air) return; let more = false;
-  v.mem.forEach((m, i) => { const t = terrAt(v.u.r, v.u.c), y = t && t.dir !== undefined ? (Math.cos(v.yaw - t.dir) < 0 ? t.dir + Math.PI : t.dir) : standYaw(v, m, i), d = Math.atan2(Math.sin(y - m.yaw), Math.cos(y - m.yaw)); if (Math.abs(d) > 0.015) { m.yaw += Math.sign(d) * Math.min(Math.abs(d), dt * 1.9 * Math.min(3, Math.max(1, spd()))); more = true; } });
-  if (v.group.visible || !more) placeVis(v); if (!more) v.easing = false;
+  v.mem.forEach((m, i) => { const t = terrAt(v.u.r, v.u.c), y = t && t.dir !== undefined ? (Math.cos(v.yaw - t.dir) < 0 ? t.dir + Math.PI : t.dir) : standYaw(v, m, i), d = Math.atan2(Math.sin(y - m.yaw), Math.cos(y - m.yaw)); if (Math.abs(d) > 0.015) { m.yaw += Math.sign(d) * Math.min(Math.abs(d), dt * (v.quick ? 6 : 1.9) * Math.min(3, Math.max(1, spd()))); more = true; } });
+  if (v.group.visible || !more) placeVis(v); if (!more) v.easing = v.quick = false;
 }
 
 /* ---- 4. trees that get driven over ---- */
