@@ -1,0 +1,529 @@
+/* Engineers and field camps (Autumn Forge, Hof Gap 1985).
+   Contract: handoff/NEON_FIELD_BRIEF.md. Preview in neon/field.html.
+   buildFieldGeo(THREE, name) -> one BufferGeometry with position, normal, color (no uv), facing +z.
+   Metres, y up, ground at y = 0, outward-wound faces, muted greyed 1985 palette. */
+
+export const FIELD_LIMITS = {
+  // Part 1: Bridges and crossing gear
+  avlb: 900,
+  avlb_folded: 260,
+  avlb_span: 300,
+  mtu20: 850,
+  mtu20_folded: 220,
+  mtu20_span: 260,
+  ribbon_bay: 140,
+  ribbon_ramp: 140,
+  pmp_bay: 140,
+  pmp_ramp: 140,
+  bridge_boat: 220,
+  pontoon_truck_us: 600,
+  pontoon_truck_su: 650,
+};
+
+export const FIELD_NAMES = Object.keys(FIELD_LIMITS);
+
+// Muted, greyed 1985 military & field colors
+const C = {
+  US_OD: 0x4d553f,
+  US_OD_DARK: 0x3b4230,
+  US_ALUM: 0x6c7268,
+  US_DECK: 0x4b4f48,
+  SU_GRN: 0x45523b,
+  SU_GRN_DARK: 0x333e2b,
+  SU_DECK: 0x3e4439,
+  STEEL: 0x4a4f52,
+  STEEL_DARK: 0x303437,
+  TRACK: 0x262624,
+  RUBBER: 0x232423,
+  HUB: 0x42473b,
+  GLASS: 0x222c32,
+  WOOD: 0x62503e,
+  WOOD_DARK: 0x493b2d,
+  RUST: 0x5d4335,
+  YELLOW_M: 0x9c863e,
+  ORANGE_M: 0x9a5832,
+  RED_M: 0x823730,
+  WHITE_M: 0xbcbab0,
+};
+
+function makeBuilder(THREE) {
+  const pos = [], nor = [], col = [];
+  const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), vn = new THREE.Vector3();
+  const cCache = new Map();
+  const color = (hex) => {
+    let c = cCache.get(hex);
+    if (!c) { c = new THREE.Color(hex); cCache.set(hex, c); }
+    return c;
+  };
+
+  function tri(a, b, c, hex) {
+    v1.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    v2.set(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
+    vn.crossVectors(v1, v2);
+    const len = vn.length();
+    if (len < 1e-8) return;
+    vn.divideScalar(len);
+    const cc = color(hex);
+    for (const p of [a, b, c]) {
+      pos.push(p[0], p[1], p[2]);
+      nor.push(vn.x, vn.y, vn.z);
+      col.push(cc.r, cc.g, cc.b);
+    }
+  }
+  function quad(a, b, c, d, hex) { tri(a, b, c, hex); tri(a, c, d, hex); }
+
+  // Outward-wound axis-aligned box from y0 to y0 + sy
+  function box(cx, y0, cz, sx, sy, sz, hex, skipBottom = false) {
+    const x0 = cx - sx / 2, x1 = cx + sx / 2, y1 = y0 + sy, z0 = cz - sz / 2, z1 = cz + sz / 2;
+    quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], hex); // +z
+    quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], hex); // -z
+    quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], hex); // +x
+    quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], hex); // -x
+    quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], hex); // +y
+    if (!skipBottom) quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], hex); // -y
+  }
+
+  // Outward-wound rotated box centered at (cx, cy, cz)
+  function rotBox(cx, cy, cz, sx, sy, sz, rx, ry, rz, hex) {
+    const hx = sx / 2, hy = sy / 2, hz = sz / 2;
+    const cx0 = Math.cos(rx), sx0 = Math.sin(rx);
+    const cy0 = Math.cos(ry), sy0 = Math.sin(ry);
+    const cz0 = Math.cos(rz), sz0 = Math.sin(rz);
+    const xf = (x, y, z) => {
+      const x1 = x * cz0 - y * sz0, y1 = x * sz0 + y * cz0, z1 = z;
+      const y2 = y1 * cx0 - z1 * sx0, z2 = y1 * sx0 + z1 * cx0, x2 = x1;
+      const x3 = x2 * cy0 + z2 * sy0, z3 = -x2 * sy0 + z2 * cy0, y3 = y2;
+      return [cx + x3, cy + y3, cz + z3];
+    };
+    const p = [
+      xf(-hx, -hy, hz), xf(hx, -hy, hz), xf(hx, hy, hz), xf(-hx, hy, hz),
+      xf(-hx, -hy, -hz), xf(hx, -hy, -hz), xf(hx, hy, -hz), xf(-hx, hy, -hz),
+    ];
+    quad(p[0], p[1], p[2], p[3], hex); // +z
+    quad(p[5], p[4], p[7], p[6], hex); // -z
+    quad(p[1], p[5], p[6], p[2], hex); // +x
+    quad(p[4], p[0], p[3], p[7], hex); // -x
+    quad(p[3], p[2], p[6], p[7], hex); // +y
+    quad(p[4], p[5], p[1], p[0], hex); // -y
+  }
+
+  // Outward-wound trapezoidal prism extruded along X (width sx centered at cx),
+  // 4-point (z, y) profile given in counter-clockwise order in (z, y) -> outward on +x, -x, and perimeter!
+  function extrudeX(cx, sx, zyPts, hex) {
+    const x0 = cx - sx / 2, x1 = cx + sx / 2;
+    const n = zyPts.length;
+    // Ensure zyPts is CCW in (z, y): signed area > 0
+    let area = 0;
+    for (let i = 0; i < n; i++) {
+      const a = zyPts[i], b = zyPts[(i + 1) % n];
+      area += a[0] * b[1] - b[0] * a[1];
+    }
+    const pts = area >= 0 ? zyPts : zyPts.slice().reverse();
+    // Perimeter quads: for CCW in (z, y), edge (a -> b) has outward normal in (y, z) = (dy, -dz)
+    // Cross( (0, dy, dz), (+1, 0, 0) ) = (0, dz, -dy) -> inward; so Cross( (+1,0,0), (0,dy,dz) ) = (0, -dz, dy) -> wait:
+    // Let's check: a=(0,0), b=(1,0), c=(1,1) in (z,y): bottom edge a->b has dz=+1, dy=0, outward is (0, -1, 0).
+    // p00=(x0, y0, z0), p10=(x1, y0, z0), p11=(x1, y1, z1), p01=(x0, y1, z1).
+    // (p10-p00) x (p01-p00) = (1,0,0) x (0, dy, dz) = (0, -dz, dy). For dz=+1, dy=0 -> (0, -1, 0) OUTWARD!
+    for (let i = 0; i < n; i++) {
+      const a = pts[i], b = pts[(i + 1) % n];
+      quad([x0, a[1], a[0]], [x1, a[1], a[0]], [x1, b[1], b[0]], [x0, b[1], b[0]], hex);
+    }
+    // End caps (+x and -x)
+    for (let i = 1; i < n - 1; i++) {
+      const p0 = pts[0], p1 = pts[i], p2 = pts[i + 1];
+      // +x face: normal (+1, 0, 0). In (y, z), (0, dy1, dz1) x (0, dy2, dz2) = (dy1*dz2 - dz1*dy2, 0, 0) = (-area, 0, 0)
+      // So reverse order for +x: (p0, p2, p1) -> (+1, 0, 0)!
+      tri([x1, p0[1], p0[0]], [x1, p2[1], p2[0]], [x1, p1[1], p1[0]], hex);
+      // -x face: normal (-1, 0, 0): (p0, p1, p2)
+      tri([x0, p0[1], p0[0]], [x0, p1[1], p1[0]], [x0, p2[1], p2[0]], hex);
+    }
+  }
+
+  // Outward-wound cylinder along X (for wheels, rollers, drums)
+  function cylX(cx, cy, cz, r, len, n, hex) {
+    const x0 = cx - len / 2, x1 = cx + len / 2;
+    const step = Math.PI * 2 / n;
+    for (let i = 0; i < n; i++) {
+      const a0 = i * step, a1 = (i + 1) * step;
+      const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+      const p00 = [x0, cy + r * c0, cz + r * s0];
+      const p01 = [x0, cy + r * c1, cz + r * s1];
+      const p11 = [x1, cy + r * c1, cz + r * s1];
+      const p10 = [x1, cy + r * c0, cz + r * s0];
+      quad(p00, p01, p11, p10, hex);
+      // +x cap & -x cap
+      tri([x1, cy, cz], p10, p11, hex);
+      tri([x0, cy, cz], p01, p00, hex);
+    }
+  }
+
+  // Outward-wound cylinder along Y (vertical cupolas, drums, masts)
+  function cylY(cx, y0, cz, r0, r1, h, n, hex, capTop = true, capBot = false) {
+    const y1 = y0 + h;
+    const step = Math.PI * 2 / n;
+    for (let i = 0; i < n; i++) {
+      const a0 = i * step, a1 = (i + 1) * step;
+      const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+      const p00 = [cx + r0 * c0, y0, cz + r0 * s0];
+      const p10 = [cx + r0 * c1, y0, cz + r0 * s1];
+      const p11 = [cx + r1 * c1, y1, cz + r1 * s1];
+      const p01 = [cx + r1 * c0, y1, cz + r1 * s0];
+      quad(p10, p00, p01, p11, hex);
+      if (capTop && r1 > 1e-4) tri([cx, y1, cz], p11, p01, hex);
+      if (capBot && r0 > 1e-4) tri([cx, y0, cz], p00, p10, hex);
+    }
+  }
+
+  // Outward-wound wheel helper (tire + recessed hub)
+  function wheel(cx, cy, cz, r, w, n = 8, tireHex = C.RUBBER, hubHex = C.HUB) {
+    cylX(cx, cy, cz, r, w, n, tireHex);
+    cylX(cx, cy, cz, r * 0.52, w + 0.04, n, hubHex);
+  }
+
+  function finish() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    return g;
+  }
+
+  return { tri, quad, box, rotBox, extrudeX, cylX, cylY, wheel, finish };
+}
+
+// ---------------- Part 1: Bridges and crossing gear ----------------
+
+// M60A1 AVLB (Armored Vehicle Launched Bridge) carrier without its bridge (~6.95 m x 3.63 m)
+// Pivot point for avlb_folded: [0, 1.45, 3.25] (front launching outrigger trunnion)
+function buildAvlb(b) {
+  // Lower hull + sloped glacis (M60 cast nose profile)
+  b.extrudeX(0, 2.38, [
+    [-3.35, 0.55], [2.45, 0.55], [3.42, 1.18], [2.85, 1.72], [-3.25, 1.72], [-3.48, 1.15],
+  ], C.US_OD);
+  // Sponsons / track fenders
+  for (const s of [-1, 1]) {
+    b.box(s * 1.48, 1.28, -0.05, 0.66, 0.36, 6.72, C.US_OD_DARK);
+    // Track run envelope (low-poly outward-wound loop)
+    b.extrudeX(s * 1.48, 0.58, [
+      [-2.85, 0.0], [2.72, 0.0], [3.28, 0.72], [3.12, 1.26], [-3.12, 1.26], [-3.28, 0.72],
+    ], C.TRACK);
+    // 6 road wheels + drive sprocket + idler (6-sided for tight tri budget)
+    for (let i = 0; i < 6; i++) {
+      const wz = -2.35 + i * 0.94;
+      b.cylX(s * 1.52, 0.36, wz, 0.34, 0.54, 6, C.HUB);
+    }
+    b.cylX(s * 1.52, 0.82, -2.95, 0.32, 0.56, 6, C.STEEL_DARK);
+    b.cylX(s * 1.52, 0.82, 2.95, 0.30, 0.56, 6, C.STEEL_DARK);
+  }
+  // Turretless deck fairing, driver & commander hatches
+  b.box(0, 1.72, -0.25, 2.2, 0.34, 3.8, C.US_OD);
+  b.cylY(-0.55, 2.06, 0.85, 0.36, 0.34, 0.24, 6, C.US_OD_DARK);
+  b.cylY(0.55, 2.06, 0.55, 0.38, 0.36, 0.26, 6, C.US_OD_DARK);
+  // Rear engine louvres & exhaust grille
+  b.box(0, 1.74, -2.65, 2.1, 0.14, 1.2, C.STEEL_DARK);
+  // Front hydraulic launching boom, trunnion arms & stabilizing outrigger blade (+z)
+  for (const s of [-1, 1]) {
+    b.box(s * 1.02, 1.05, 3.35, 0.34, 0.95, 0.88, C.US_OD_DARK);
+    b.rotBox(s * 1.02, 1.75, 2.35, 0.26, 0.28, 2.1, -0.35, 0, 0, C.STEEL);
+    // Rear bridge support cradle
+    b.box(s * 1.15, 1.72, -2.95, 0.32, 0.62, 0.55, C.STEEL);
+  }
+  // Hydraulic outrigger crossbeam
+  b.box(0, 0.72, 3.65, 2.48, 0.42, 0.36, C.US_OD_DARK);
+}
+
+// AVLB scissors bridge folded on top of carrier: 9.75 m long, 3.99 m wide, two 1.75 m treadways
+// Pivot point: [0, 1.45, 3.25] (matches avlb front launching trunnion)
+function buildAvlbFolded(b) {
+  const tw = 1.75, gap = 0.49;
+  const cxOff = (tw + gap) * 0.5; // 1.12 m -> outer width 3.99 m
+  const L = 9.75;
+  for (const s of [-1, 1]) {
+    // Lower half folded deck (resting at y = 2.18)
+    b.extrudeX(s * cxOff, tw, [
+      [-L / 2, 2.18], [L / 2, 2.18], [L / 2, 2.68], [L / 2 - 1.3, 2.86], [-L / 2 + 0.4, 2.86], [-L / 2, 2.52],
+    ], C.US_ALUM);
+    // Upper folded half inverted on top (y = 2.92..3.64)
+    b.extrudeX(s * cxOff, tw, [
+      [-L / 2, 2.92], [L / 2, 2.92], [L / 2 - 0.35, 3.58], [-L / 2 + 1.25, 3.58], [-L / 2, 3.22],
+    ], C.US_OD);
+    // Center scissor hinge pin boss at front (+z)
+    b.cylX(s * cxOff, 2.88, L / 2 - 0.15, 0.32, tw + 0.12, 6, C.STEEL);
+  }
+  // Cross bracing ties between the two treadways
+  for (const z of [-3.6, -1.2, 1.2, 3.6]) {
+    b.box(0, 2.36, z, gap + 0.1, 0.28, 0.28, C.STEEL_DARK);
+    b.box(0, 3.12, z, gap + 0.1, 0.28, 0.28, C.STEEL_DARK);
+  }
+}
+
+// AVLB scissors bridge laid down: 19.19 m long, spans 18.28 m, 3.99 m wide, two 1.75 m treadways
+function buildAvlbSpan(b) {
+  const tw = 1.75, gap = 0.49;
+  const cxOff = (tw + gap) * 0.5;
+  const hL = 19.19 * 0.5; // 9.595 m
+  for (const s of [-1, 1]) {
+    // Main aluminum box-girder treadway with tapered end ramps and deeper mid-span scissor truss
+    b.extrudeX(s * cxOff, tw, [
+      [-hL, 0.0], [-hL + 2.4, -0.55], [0, -0.82], [hL - 2.4, -0.55], [hL, 0.0],
+      [hL - 1.6, 0.36], [-hL + 1.6, 0.36],
+    ], C.US_ALUM);
+    // Dark non-slip roadway deck strip on top
+    b.box(s * cxOff, 0.36, 0, tw - 0.16, 0.06, 15.8, C.US_DECK);
+    // Low side curb rails
+    b.box(s * (cxOff + tw / 2 - 0.07), 0.36, 0, 0.14, 0.16, 16.0, C.US_OD);
+  }
+  // Cross-ties between treadways & center hinge pin
+  for (const z of [-6.8, -3.4, 0, 3.4, 6.8]) {
+    b.box(0, -0.18, z, gap + 0.12, 0.26, 0.32, C.STEEL_DARK);
+  }
+  b.cylX(0, -0.25, 0, 0.24, 3.96, 6, C.STEEL);
+}
+
+// Soviet MTU-20 bridge layer on T-55 hull (~6.04 m x 3.27 m)
+// Pivot point for mtu20_folded: [0, 1.38, 2.85] (front launching boom pivot)
+function buildMtu20(b) {
+  // T-55 low hull profile
+  b.extrudeX(0, 2.12, [
+    [-2.95, 0.48], [2.15, 0.48], [3.02, 1.02], [2.18, 1.48], [-2.95, 1.48],
+  ], C.SU_GRN);
+  for (const s of [-1, 1]) {
+    b.box(s * 1.32, 1.08, -0.05, 0.58, 0.28, 5.95, C.SU_GRN_DARK);
+    b.extrudeX(s * 1.32, 0.56, [
+      [-2.52, 0.0], [2.42, 0.0], [2.95, 0.65], [2.80, 1.08], [-2.82, 1.08], [-2.95, 0.65],
+    ], C.TRACK);
+    // T-55 5 road wheels with distinctive gap between wheel 1 and wheel 2
+    for (const wz of [-2.12, -1.25, -0.38, 0.49, 1.72]) {
+      b.cylX(s * 1.35, 0.38, wz, 0.37, 0.52, 6, C.HUB);
+    }
+    b.cylX(s * 1.35, 0.72, -2.65, 0.28, 0.54, 6, C.STEEL_DARK);
+    b.cylX(s * 1.35, 0.72, 2.65, 0.28, 0.54, 6, C.STEEL_DARK);
+  }
+  // Low armored crew compartment + hatches
+  b.box(0, 1.48, 0.35, 1.92, 0.38, 2.6, C.SU_GRN);
+  b.cylY(-0.48, 1.86, 0.72, 0.34, 0.32, 0.22, 6, C.SU_GRN_DARK);
+  b.cylY(0.48, 1.86, 0.35, 0.34, 0.32, 0.22, 6, C.SU_GRN_DARK);
+  // Front hydraulic cantilever bridge launching frame & rear support brackets
+  for (const s of [-1, 1]) {
+    b.box(s * 0.96, 1.0, 2.95, 0.3, 0.78, 0.75, C.SU_GRN_DARK);
+    b.rotBox(s * 0.96, 1.62, 1.9, 0.22, 0.24, 1.95, -0.32, 0, 0, C.STEEL);
+    b.box(s * 1.04, 1.48, -2.65, 0.28, 0.56, 0.45, C.STEEL);
+  }
+  b.box(0, 0.82, 3.22, 2.18, 0.34, 0.32, C.SU_GRN_DARK);
+}
+
+// MTU-20 bridge folded on top of carrier (~11.6 m long with tucked end ramps)
+// Pivot point: [0, 1.38, 2.85]
+function buildMtu20Folded(b) {
+  const tw = 1.24, gap = 0.82; // total width 3.30 m
+  const cxOff = (tw + gap) * 0.5;
+  const hL = 5.8;
+  for (const s of [-1, 1]) {
+    // Main central span riding on hull roof (y = 2.04..2.72)
+    b.box(s * cxOff, 2.04, 0, tw, 0.68, hL * 2, C.SU_GRN);
+    // Folded front & rear end ramps tucked underneath the main span ends
+    b.rotBox(s * cxOff, 1.88, hL - 1.35, tw - 0.08, 0.36, 2.7, 0.16, 0, 0, C.SU_GRN_DARK);
+    b.rotBox(s * cxOff, 1.88, -hL + 1.35, tw - 0.08, 0.36, 2.7, -0.16, 0, 0, C.SU_GRN_DARK);
+  }
+  for (const z of [-4.2, -1.4, 1.4, 4.2]) {
+    b.box(0, 2.18, z, gap + 0.1, 0.24, 0.28, C.STEEL_DARK);
+  }
+}
+
+// MTU-20 bridge laid down (20.0 m long, 3.30 m wide)
+function buildMtu20Span(b) {
+  const tw = 1.24, gap = 0.82;
+  const cxOff = (tw + gap) * 0.5;
+  const hL = 10.0; // exact 20.0 m
+  for (const s of [-1, 1]) {
+    b.extrudeX(s * cxOff, tw, [
+      [-hL, 0.0], [-hL + 3.2, -0.68], [hL - 3.2, -0.68], [hL, 0.0],
+      [hL - 2.0, 0.32], [-hL + 2.0, 0.32],
+    ], C.SU_GRN);
+    b.box(s * cxOff, 0.32, 0, tw - 0.14, 0.06, 15.8, C.SU_DECK);
+    b.box(s * (cxOff + tw / 2 - 0.06), 0.32, 0, 0.12, 0.16, 16.0, C.SU_GRN_DARK);
+  }
+  for (const z of [-7.0, -3.5, 0, 3.5, 7.0]) {
+    b.box(0, -0.22, z, gap + 0.12, 0.24, 0.3, C.STEEL_DARK);
+  }
+}
+
+// US Ribbon Bridge (IFB) middle bay afloat: 6.70 m along z (flush ends at ±3.35 m), 8.10 m wide
+function buildRibbonBay(b) {
+  const L = 6.70;
+  // 2 inner roadway pontoons + 2 outer tapered bow pontoons (flush along z = ±3.35)
+  b.box(0, 0.0, 0, 4.3, 0.82, L, C.US_OD);
+  b.box(0, 0.82, 0, 4.1, 0.08, L, C.US_DECK, true); // roadway deck
+  for (const s of [-1, 1]) {
+    // Side curb rail
+    b.box(s * 2.12, 0.82, 0, 0.18, 0.22, L, C.US_OD_DARK, true);
+    // Outer bow pontoon
+    b.box(s * 3.05, 0.06, 0, 1.85, 0.72, L, C.US_OD);
+    // Outer bow wedge cap
+    b.box(s * 3.98, 0.32, 0, 0.22, 0.44, L, C.US_ALUM, true);
+  }
+  // Interlocking deck coupler lugs at flush ends
+  for (const sz of [-1, 1]) {
+    for (const sx of [-1.8, 1.8]) {
+      b.box(sx, 0.65, sz * (L / 2 - 0.16), 0.32, 0.22, 0.32, C.STEEL, true);
+    }
+  }
+}
+
+// US Ribbon Bridge end ramp section: joins flush at z = -3.35, tapers to bank at z = +3.35
+function buildRibbonRamp(b) {
+  const hL = 3.35;
+  // Main tapered ramp roadway (flush at -hL, slopes down to 0 at +hL)
+  b.extrudeX(0, 4.3, [
+    [-hL, 0.0], [hL, 0.0], [hL, 0.14], [-hL, 0.88],
+  ], C.US_OD);
+  // Dark roadway tread
+  b.extrudeX(0, 4.0, [
+    [-hL, 0.84], [hL, 0.12], [hL, 0.18], [-hL, 0.90],
+  ], C.US_DECK);
+  // Outer tapered bow pontoons
+  for (const s of [-1, 1]) {
+    b.extrudeX(s * 3.05, 1.85, [
+      [-hL, 0.06], [hL - 0.6, 0.04], [hL - 0.6, 0.28], [-hL, 0.78],
+    ], C.US_OD_DARK);
+    // Hydraulic ramp-lift posts near -hL
+    b.box(s * 2.12, 0.78, -hL + 0.55, 0.22, 0.72, 0.22, C.STEEL);
+  }
+}
+
+// Soviet PMP pontoon middle bay afloat: 6.75 m along z (flush at ±3.375), 8.1 m wide (6.5 m roadway)
+function buildPmpBay(b) {
+  const L = 6.75;
+  // Wide 6.5 m steel roadway deck across inner & outer folded pontoons
+  b.box(0, 0.0, 0, 6.5, 0.86, L, C.SU_GRN);
+  b.box(0, 0.86, 0, 6.2, 0.07, L, C.SU_DECK);
+  for (const s of [-1, 1]) {
+    // Wheel guide curbs
+    b.box(s * 3.16, 0.86, 0, 0.18, 0.22, L, C.SU_GRN_DARK);
+    // Outer sloped pontoon bow cheek
+    b.box(s * 3.65, 0.14, 0, 0.82, 0.64, L, C.SU_GRN_DARK);
+  }
+  for (const sz of [-1, 1]) {
+    for (const sx of [-2.4, 2.4]) {
+      b.box(sx, 0.68, sz * (L / 2 - 0.16), 0.3, 0.22, 0.32, C.STEEL);
+    }
+  }
+}
+
+// Soviet PMP bank/end ramp section: flush at z = -3.375, tapers to bank at z = +3.375
+function buildPmpRamp(b) {
+  const hL = 3.375;
+  b.extrudeX(0, 6.5, [
+    [-hL, 0.0], [hL, 0.0], [hL, 0.14], [-hL, 0.90],
+  ], C.SU_GRN);
+  b.extrudeX(0, 6.1, [
+    [-hL, 0.86], [hL, 0.12], [hL, 0.18], [-hL, 0.92],
+  ], C.SU_DECK);
+  for (const s of [-1, 1]) {
+    b.extrudeX(s * 3.62, 0.78, [
+      [-hL, 0.12], [hL - 0.8, 0.06], [hL - 0.8, 0.32], [-hL, 0.78],
+    ], C.SU_GRN_DARK);
+  }
+}
+
+// Bridge erection / pusher boat (~8.2 m long, 2.5 m wide, twin push knees at +z)
+function buildBridgeBoat(b) {
+  // Flat-bottomed boat hull with angled bow (+z)
+  b.extrudeX(0, 2.45, [
+    [-4.05, 0.0], [2.85, 0.0], [4.05, 0.55], [4.05, 1.02], [-4.05, 0.95],
+  ], C.US_OD);
+  // Deck coaming & gunwale trim
+  b.box(0, 0.95, -0.35, 2.38, 0.16, 7.1, C.US_OD_DARK);
+  // Two vertical rubber-faced push knees at bow (+z)
+  for (const s of [-1, 1]) {
+    b.box(s * 0.78, 0.45, 4.18, 0.32, 1.35, 0.38, C.STEEL_DARK);
+    b.box(s * 0.78, 0.52, 4.38, 0.24, 1.22, 0.12, C.RUBBER);
+  }
+  // Low open-back helm console & windscreen + radar/light mast
+  b.box(0, 1.05, -0.65, 1.55, 0.95, 1.65, C.US_OD_DARK);
+  b.box(0, 1.65, 0.18, 1.48, 0.58, 0.12, C.GLASS);
+  b.box(0, 2.0, -0.65, 1.58, 0.08, 1.7, C.US_OD); // canopy roof
+  // Aft engine box & twin waterjet cowls
+  b.box(0, 1.02, -2.55, 1.4, 0.55, 1.65, C.STEEL);
+  for (const s of [-1, 1]) {
+    b.box(s * 0.55, 0.18, -4.18, 0.42, 0.44, 0.36, C.STEEL_DARK);
+  }
+}
+
+// US M812A1 5-ton 6x6 bridge transporter truck carrying a folded Ribbon Bridge bay
+function buildPontoonTruckUs(b) {
+  // Chassis frame rails (9.4 m long)
+  b.box(0, 0.78, -0.1, 1.15, 0.34, 9.2, C.US_OD_DARK);
+  b.box(0, 0.74, 4.58, 2.38, 0.36, 0.26, C.STEEL_DARK); // front bumper
+  // 6x6 wheels (1 front axle + 2 tandem rear axles)
+  for (const s of [-1, 1]) {
+    b.wheel(s * 1.06, 0.55, 3.15, 0.55, 0.36, 8);
+    b.wheel(s * 1.06, 0.55, -1.75, 0.55, 0.44, 8);
+    b.wheel(s * 1.06, 0.55, -3.15, 0.55, 0.44, 8);
+  }
+  // M809/M812 long hood, fenders & cab (+z)
+  b.box(0, 1.12, 3.25, 1.55, 0.96, 2.25, C.US_OD);
+  for (const s of [-1, 1]) b.box(s * 1.02, 1.24, 3.25, 0.52, 0.22, 1.85, C.US_OD_DARK);
+  b.box(0, 1.12, 1.48, 2.22, 1.62, 1.55, C.US_OD);
+  b.box(0, 1.98, 2.27, 1.92, 0.58, 0.08, C.GLASS); // windshield
+  b.box(0, 2.74, 1.48, 2.26, 0.12, 1.62, C.US_OD_DARK); // cab canvas roof
+  // Hydraulic boom cradle & folded Ribbon Bridge bay on rear bed
+  b.box(0, 1.12, -1.45, 2.36, 0.24, 6.2, C.STEEL_DARK);
+  // Folded 4-pontoon block (compact folded profile ~6.7 m long x 2.85 m wide x 1.85 m tall)
+  b.box(0, 1.38, -1.45, 2.82, 1.72, 6.45, C.US_OD);
+  b.box(0, 3.10, -1.45, 2.55, 0.18, 6.2, C.US_ALUM);
+  for (const s of [-1, 1]) {
+    b.box(s * 1.44, 1.52, -1.45, 0.12, 1.38, 6.1, C.US_OD_DARK);
+  }
+}
+
+// Soviet KrAZ-255B 6x6 bridge transporter carrying a folded PMP pontoon bay
+function buildPontoonTruckSu(b) {
+  // Heavy KrAZ chassis frame
+  b.box(0, 0.84, -0.05, 1.2, 0.36, 8.5, C.SU_GRN_DARK);
+  b.box(0, 0.82, 4.25, 2.55, 0.38, 0.28, C.STEEL_DARK);
+  // Iconic KrAZ-255B wide balloon tires (6x6)
+  for (const s of [-1, 1]) {
+    b.wheel(s * 1.14, 0.62, 2.85, 0.62, 0.48, 8);
+    b.wheel(s * 1.14, 0.62, -1.55, 0.62, 0.50, 8);
+    b.wheel(s * 1.14, 0.62, -3.02, 0.62, 0.50, 8);
+  }
+  // KrAZ boxy long hood + wide square fenders + wooden/steel cab
+  b.box(0, 1.2, 2.95, 1.56, 1.05, 2.18, C.SU_GRN);
+  for (const s of [-1, 1]) b.box(s * 1.08, 1.38, 2.95, 0.62, 0.22, 1.9, C.SU_GRN_DARK);
+  b.box(0, 1.2, 1.15, 2.38, 1.65, 1.55, C.SU_GRN);
+  b.box(0, 2.05, 1.94, 2.05, 0.58, 0.08, C.GLASS);
+  // Folded PMP steel pontoon block riding on rear launch rails
+  b.box(0, 1.22, -1.55, 2.52, 0.24, 5.75, C.STEEL_DARK);
+  b.box(0, 1.48, -1.55, 2.76, 1.78, 6.25, C.SU_GRN);
+  b.box(0, 3.26, -1.55, 2.48, 0.16, 6.0, C.SU_DECK);
+  for (const s of [-1, 1]) {
+    b.box(s * 1.42, 1.62, -1.55, 0.12, 1.42, 5.9, C.SU_GRN_DARK);
+  }
+}
+
+// ---------------- Dispatch ----------------
+
+const BUILDERS = {
+  avlb: buildAvlb,
+  avlb_folded: buildAvlbFolded,
+  avlb_span: buildAvlbSpan,
+  mtu20: buildMtu20,
+  mtu20_folded: buildMtu20Folded,
+  mtu20_span: buildMtu20Span,
+  ribbon_bay: buildRibbonBay,
+  ribbon_ramp: buildRibbonRamp,
+  pmp_bay: buildPmpBay,
+  pmp_ramp: buildPmpRamp,
+  bridge_boat: buildBridgeBoat,
+  pontoon_truck_us: buildPontoonTruckUs,
+  pontoon_truck_su: buildPontoonTruckSu,
+};
+
+export function buildFieldGeo(THREE, name) {
+  const fn = BUILDERS[name];
+  if (!fn) throw new Error(`Unknown field piece: ${name}`);
+  const b = makeBuilder(THREE);
+  fn(b);
+  return b.finish();
+}
