@@ -64,7 +64,7 @@ const STORY = {
     win: [['katrin_work', 'They are walking through the gap you made. Some of them are carrying their front doors.'],
       ['wendt_grief', 'Plauen is twenty kilometers further. I left people there.'],
       ['whitlow_tired', 'We have orders to stop here, Colonel. There are landings on the coast. It is not over.']],
-    lose: [['wendt_grief', 'I can see the church tower in Mödlareuth from here. I cannot reach it.'],
+    lose: [['wendt_grief', 'I can see the roofs of Mödlareuth from here. I cannot reach it.'],
       ['sorokin_doubt', 'Bury your dead, Captain. I will do the same. Nobody will shoot before morning.'],
       ['whitlow_tired', 'There are landings on the coast now. This is only the beginning.']] },
 };
