@@ -348,3 +348,13 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - Portraits: neon/portraits/ (Neon, `<name>_<mood>.webp`). Recordings: assets/snd/story/, made by tools/voice/make_story.py from story.js. A missing recording only means silence.
 - New unit DDR, Colonel Wendt's East German T-55s: one platoon joins after battle d (join() in campaign_rules.js), with rebuilt crews under German names. It has the T-55's model and values, on your side, and the German voice "ddr". Not sold in single missions.
 - The briefing texts are b in BATTLES (campaign_rules.js).
+
+## The beach at Faxe (23 Dec, mission 20, single missions only)
+- The first coast battle. Faxe Ladeplads on Zealand, Danish army against Soviet naval infantry. The owner agreed the rules from a mock-up; harbor battle and counterattack on the same map come after the phone test. Later wish: a mission where the player commands ships.
+- Rules (tools/landing.js, the ships' part of a Soviet turn is LAND.sail): only the enemy uses the sea. A ship shows its beach and turn, carries two platoons (hovercraft one) and takes them down when it sinks. Steel obstacles hold a landing ship one turn, not a hovercraft. A platoon just ashore cannot shoot and has no cover until its next turn. Waves and beaches: `landing` in mission 20 (tools/game_rules.js), events in tools/events.js. The west road beach belongs to the turn 5 wave alone.
+- Strike BOAT: a missile boat, two Harpoons, ships only. Holding the west road to turn 6 gives another one.
+- On screen (tools/ship_show.js): SHIPS table, ships and wakes, sinking, signs over the beaches, landings, the missile boat, "They come by sea" before turn 1. A saved battle leaves ships that sank at sea out of the picture when it is resumed. Models: neon/coast.js.
+- Map: tools/mapmaker/make_coast_map.py (sea and coast lines, sand mask faxe_s.bin, `nation: 'DK'` removes US markings). Shore, harbor and surf: tools/world_coast.js. Rules cache for the tests: tools/dump_terrain.cjs.
+- New units: CENT (Centurion), M41, TOW team for the player; T55N, LST, HOV for the enemy. They borrow voices (AS in tools/sound.js): no Danish or naval lines are recorded.
+- Tests 23 Dec, computer against computer, few games: easy 12 of 12, normal 13 of 14, hard 8 of 14 won. Missions 1, 7, 9, 18 gave identical results before and after. Saving tested in missions 1 to 7 and 20.
+- Open: frame time of the sea on an iPhone not measured; balance waits for the pass after the visuals; paratroopers in woods can hide the battle camera (old).
