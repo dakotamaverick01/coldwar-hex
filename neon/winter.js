@@ -180,8 +180,8 @@ function makeBuilder(THREE) {
       tri([x0, cy, cz], p01, p00, hex);
     }
   }
-  // Tapered 3D branch tube from pA to pB (n sides, outward-wound)
-  function branch(pA, pB, rA, rB, n, hex) {
+  // Tapered 3D branch tube from pA to pB (n sides, outward-wound, optional end caps)
+  function branch(pA, pB, rA, rB, n, hex, capA = false, capB = false) {
     const dx = pB[0] - pA[0], dy = pB[1] - pA[1], dz = pB[2] - pA[2];
     const len = Math.hypot(dx, dy, dz);
     if (len < 1e-4) return;
@@ -203,6 +203,8 @@ function makeBuilder(THREE) {
       const q11 = [pB[0] + nx1 * rB, pB[1] + ny1 * rB, pB[2] + nz1 * rB];
       const q01 = [pB[0] + nx0 * rB, pB[1] + ny0 * rB, pB[2] + nz0 * rB];
       quad(q00, q10, q11, q01, hex);
+      if (capA && rA > 1e-4) tri(pA, q10, q00, hex);
+      if (capB && rB > 1e-4) tri(pB, q01, q11, hex);
     }
   }
   // 3D tapered twig cone from pA (radius rA) to tip pB (n sides, n tris, outward-wound)
@@ -916,37 +918,66 @@ export const WINTER_KIT = {
   },
 };
 
-// Hooded white winter oversuit parka that fits cleanly over buildSoldierGeo in neon/infantry_hi.js
+// Deterministic PRNG matching neon/infantry_hi.js so run-pose strideSign aligns exactly
+function parkaRand(seed) {
+  let s = (Math.floor(seed * 1000) ^ 0x6d2b79f5) >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Hooded white winter oversuit parka + white overtrousers over buildSoldierGeo in neon/infantry_hi.js
 // (feet at y = 0, facing +x, ~0.60 units standing height, <= 220 tris).
-export function buildParkaGeo(THREE, side = 'US', pose = 'stand') {
+// Every cloth shell has >= 0.012 map-unit radial clearance (measured at polygon apothem) over the
+// underlying body part; pack stays outside on the back, rifle and hands stay free, boots show below cuffs.
+export function buildParkaGeo(THREE, side = 'US', pose = 'stand', seed = 1) {
   const b = makeBuilder(THREE);
   const isSU = side === 'SU';
   const mainCol = isSU ? WC.PARKA_SU : WC.PARKA_US;
   const shadeCol = WC.PARKA_SHADOW;
 
+  const rand = parkaRand(seed + (isSU ? 17 : 3));
+  rand(); rand(); rand();
+  const strideSign = rand() > 0.5 ? 1 : -1;
+
   // Exact joint coordinates from neon/infantry_hi.js for each pose
   let hip, chest, headPos, skirtEnd;
+  let lHip, lKnee, lAnkle, rHip, rKnee, rAnkle;
   let lSh, lElb, lHand, rSh, rElb, rHand;
 
   if (pose === 'prone') {
     hip     = [-0.14, 0.065, 0];
     chest   = [ 0.04, 0.095, 0];
     headPos = [ 0.15, 0.175, 0];
-    skirtEnd = [-0.24, 0.055, 0];
+    skirtEnd = [-0.21, 0.058, 0];
+    lHip   = [-0.15, 0.055, -0.048]; lKnee  = [-0.28, 0.045, -0.070]; lAnkle = [-0.41, 0.032, -0.082];
+    rHip   = [-0.15, 0.055,  0.048]; rKnee  = [-0.28, 0.045,  0.072]; rAnkle = [-0.41, 0.032,  0.085];
     lSh    = [ 0.06, 0.110, -0.075]; lElb   = [ 0.16, 0.050, -0.085]; lHand  = [ 0.24, 0.115, -0.012];
     rSh    = [ 0.06, 0.110,  0.075]; rElb   = [ 0.12, 0.050,  0.090]; rHand  = [ 0.15, 0.115,  0.025];
   } else if (pose === 'kneel') {
     hip     = [-0.03, 0.185, 0];
     chest   = [ 0.02, 0.325, 0];
     headPos = [ 0.05, 0.415, 0];
-    skirtEnd = [-0.05, 0.105, 0];
+    skirtEnd = [-0.05, 0.118, 0];
+    lHip   = [-0.02, 0.180, -0.050]; lKnee  = [ 0.09, 0.165, -0.065]; lAnkle = [ 0.08, 0.028, -0.065];
+    rHip   = [-0.04, 0.175,  0.050]; rKnee  = [-0.01, 0.034,  0.065]; rAnkle = [-0.15, 0.032,  0.065];
     lSh    = [ 0.02, 0.325, -0.078]; lElb   = [ 0.11, 0.245, -0.068]; lHand  = [ 0.20, 0.315, -0.005];
     rSh    = [ 0.01, 0.325,  0.078]; rElb   = [ 0.05, 0.255,  0.105]; rHand  = [ 0.11, 0.315,  0.030];
   } else if (pose === 'run') {
+    const s = strideSign;
     hip     = [ 0.00, 0.270, 0];
     chest   = [ 0.06, 0.415, 0];
     headPos = [ 0.10, 0.505, 0];
-    skirtEnd = [-0.02, 0.175, 0];
+    skirtEnd = [-0.02, 0.188, 0];
+    lHip   = [ 0.00, 0.265, -0.048];
+    lKnee  = [ 0.07 * s, 0.155, -0.052];
+    lAnkle = [ 0.09 * s - (s < 0 ? 0.04 : 0), 0.028 + (s < 0 ? 0.025 : 0), -0.052];
+    rHip   = [ 0.00, 0.265,  0.048];
+    rKnee  = [-0.07 * s, 0.155,  0.052];
+    rAnkle = [-0.09 * s - (s > 0 ? 0.04 : 0), 0.028 + (s > 0 ? 0.025 : 0),  0.052];
     lSh    = [ 0.06, 0.410, -0.078]; lElb   = [ 0.11, 0.335, -0.095]; lHand  = [ 0.19, 0.345, -0.018];
     rSh    = [ 0.05, 0.410,  0.078]; rElb   = [ 0.04, 0.335,  0.102]; rHand  = [ 0.13, 0.330,  0.042];
   } else {
@@ -954,29 +985,69 @@ export function buildParkaGeo(THREE, side = 'US', pose = 'stand') {
     hip     = [ 0.00, 0.295, 0];
     chest   = [ 0.02, 0.455, 0];
     headPos = [ 0.04, 0.545, 0];
-    skirtEnd = [-0.01, 0.195, 0];
+    skirtEnd = [-0.01, 0.205, 0];
+    lHip   = [ 0.01, 0.290, -0.048]; lKnee  = [ 0.05, 0.160, -0.054]; lAnkle = [ 0.04, 0.028, -0.056];
+    rHip   = [-0.01, 0.290,  0.048]; rKnee  = [-0.03, 0.160,  0.056]; rAnkle = [-0.05, 0.028,  0.060];
     lSh    = [ 0.02, 0.450, -0.080]; lElb   = [ 0.10, 0.375, -0.075]; lHand  = [ 0.20, 0.430, -0.005];
     rSh    = [ 0.01, 0.450,  0.080]; rElb   = [ 0.05, 0.380,  0.108]; rHand  = [ 0.11, 0.430,  0.032];
   }
 
-  // 1. Loose oversized parka torso shell (r = 0.088..0.098 clears infantry_hi 0.068..0.080)
-  b.branch(hip, chest, 0.088, 0.098, 6, mainCol);
-  // 2. Flared lower parka smock skirt covering hips & upper thighs
-  b.branch(skirtEnd, hip, 0.102, 0.088, 6, shadeCol);
-  // 3. Broad draped shoulder yoke
-  b.branch(lSh, rSh, 0.054, 0.054, 5, mainCol);
-  // 4. Oversized white sleeves (stopping slightly before hands so gloves/hands grip weapon)
-  const lWrist = [lElb[0] + (lHand[0] - lElb[0]) * 0.82, lElb[1] + (lHand[1] - lElb[1]) * 0.82, lElb[2] + (lHand[2] - lElb[2]) * 0.82];
-  const rWrist = [rElb[0] + (rHand[0] - rElb[0]) * 0.82, rElb[1] + (rHand[1] - rElb[1]) * 0.82, rElb[2] + (rHand[2] - rElb[2]) * 0.82];
-  b.branch(lSh, lElb, 0.044, 0.038, 5, mainCol);
-  b.branch(lElb, lWrist, 0.037, 0.031, 5, shadeCol);
-  b.branch(rSh, rElb, 0.044, 0.038, 5, mainCol);
-  b.branch(rElb, rWrist, 0.037, 0.031, 5, shadeCol);
-  // 5. Winter parka hood pulled up over helmet (open on +x face side, covers crown & nape)
-  const hx = headPos[0] - 0.012, hy = headPos[1] - 0.032, hz = headPos[2];
-  b.cylY(hx, hy, hz, 0.086, 0.078, 0.105, 6, mainCol, true, false, 0.0);
-  // Neck/collar cowl bridging chest to hood
-  b.branch(chest, [hx, hy + 0.025, hz], 0.068, 0.072, 5, shadeCol);
+  // Helper to extend a segment by dA before a and dB past b (wraps joints cleanly)
+  const extSeg = (a, pB, dA, dB) => {
+    const dx = pB[0] - a[0], dy = pB[1] - a[1], dz = pB[2] - a[2];
+    const len = Math.hypot(dx, dy, dz) || 1;
+    const ux = dx / len, uy = dy / len, uz = dz / len;
+    return [
+      [a[0] - ux * dA, a[1] - uy * dA, a[2] - uz * dA],
+      [pB[0] + ux * dB, pB[1] + uy * dB, pB[2] + uz * dB],
+    ];
+  };
+  const lerpPt = (a, pB, t) => [a[0] + (pB[0] - a[0]) * t, a[1] + (pB[1] - a[1]) * t, a[2] + (pB[2] - a[2]) * t];
+
+  // 1. Loose oversized parka torso shell (6-sided, shifted +0.008 in +x so front ammo pouches are covered
+  // while rear field pack at -0.082..-0.116 stays cleanly outside on the back; capped on top).
+  const [torsoA0, torsoB0] = extSeg(hip, chest, 0.018, 0.024);
+  const torsoA = [torsoA0[0] + 0.008, torsoA0[1], torsoA0[2]];
+  const torsoB = [torsoB0[0] + 0.008, torsoB0[1], torsoB0[2]];
+  b.branch(torsoA, torsoB, 0.104, 0.112, 6, mainCol, false, true); // 18 tris
+
+  // 2. Flared lower parka smock skirt covering hips & upper thighs (capped bottom seals prone seat)
+  b.branch([skirtEnd[0] + 0.006, skirtEnd[1], skirtEnd[2]], torsoA, 0.116, 0.104, 6, shadeCol, true, false); // 18 tris
+
+  // 3. Broad draped shoulder yoke (extended past shoulder joints and capped on both ends)
+  const [shL, shR] = extSeg(lSh, rSh, 0.022, 0.022);
+  b.branch(shL, shR, 0.069, 0.069, 6, mainCol, true, true); // 24 tris
+
+  // 4. Oversized white sleeves (6-sided, apothem >= arm + 0.013, extending to 0.95 at wrist so hands & rifle stay free)
+  const lWrist = lerpPt(lElb, lHand, 0.95);
+  const rWrist = lerpPt(rElb, rHand, 0.95);
+  const [lUpA, lUpB] = extSeg(lSh, lElb, 0.014, 0.016);
+  const [lLoA, lLoB] = extSeg(lElb, lWrist, 0.016, 0.006);
+  const [rUpA, rUpB] = extSeg(rSh, rElb, 0.014, 0.016);
+  const [rLoA, rLoB] = extSeg(rElb, rWrist, 0.016, 0.006);
+  b.branch(lUpA, lUpB, 0.053, 0.046, 6, mainCol);  // 12 tris
+  b.branch(lLoA, lLoB, 0.045, 0.039, 6, shadeCol); // 12 tris
+  b.branch(rUpA, rUpB, 0.053, 0.046, 6, mainCol);  // 12 tris
+  b.branch(rLoA, rLoB, 0.045, 0.039, 6, shadeCol); // 12 tris
+
+  // 5. Closed winter parka hood over helmet (7-sided, apothem = r*0.901 >= 0.097 clears helmet 0.0825 by >=0.014)
+  // Crown peak reaches headPos.y + 0.104 (clears helmet top at headPos.y + 0.082 by +0.022), fully closed on top.
+  const hx = headPos[0] - 0.004, hy = headPos[1], hz = headPos[2];
+  b.cylY(hx, hy - 0.016, hz, 0.109, 0.108, 0.060, 7, mainCol, false, false, 0.15); // 14 tris lower hood around helmet rim
+  b.cylY(hx, hy + 0.044, hz, 0.108, 0.072, 0.042, 7, mainCol, false, false, 0.15); // 14 tris upper hood curve
+  b.coneY(hx, hy + 0.086, hz, 0.072, 0.018, 7, mainCol, false, 0.15);              // 7 tris closed top dome
+  // Neck/collar cowl bridging chest to back/sides of hood
+  b.branch(chest, [hx - 0.010, hy + 0.006, hz], 0.082, 0.088, 6, shadeCol);        // 12 tris
+
+  // 6. White overtrousers down to the boots (6-sided, apothem >= leg + 0.013, extending into boot tops)
+  const [lThA, lThB] = extSeg(lHip, lKnee, 0.014, 0.016);
+  const [lCaA, lCaB] = extSeg(lKnee, lAnkle, 0.016, 0.010);
+  const [rThA, rThB] = extSeg(rHip, rKnee, 0.014, 0.016);
+  const [rCaA, rCaB] = extSeg(rKnee, rAnkle, 0.016, 0.010);
+  b.branch(lThA, lThB, 0.063, 0.054, 6, mainCol);  // 12 tris
+  b.branch(lCaA, lCaB, 0.053, 0.046, 6, shadeCol); // 12 tris
+  b.branch(rThA, rThB, 0.063, 0.054, 6, mainCol);  // 12 tris
+  b.branch(rCaA, rCaB, 0.053, 0.046, 6, shadeCol); // 12 tris
 
   return b.finish();
 }
