@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Soviet &amp; Polish Warships</title><link rel="icon" href="data:,">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#b4c2cc;font:600 12px/1.35 -apple-system,"Segoe UI",sans-serif;touch-action:none}
+#info{position:fixed;left:12px;top:calc(env(safe-area-inset-top,0px) + 10px);max-height:68vh;overflow:auto;background:#161d22e0;color:#eef2f4;border-radius:10px;padding:8px 12px;white-space:pre;pointer-events:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+#bar{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);display:flex;flex-wrap:wrap;gap:4px;max-height:18vh;overflow:auto}
+#bar button{min-height:28px;padding:0 8px;border-radius:7px;border:1px solid #fff3;background:#161d22d8;color:#eef2f4;font:600 11px/1.2 -apple-system,"Segoe UI",sans-serif}
+#bar button.on{background:#d4b068;color:#191d16}
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script></head>
+<body><div id="info">Loading</div><div id="bar"></div>
+<script type="module">
+/* Soviet & Polish warships preview (Autumn Forge, October 1985).
+   Shows every piece from neon/warships.js with a 1.8 m reference figure, one-sided material,
+   triangle counts against WARSHIP_LIMITS, and Front/Back/Side/Top/Close/Far views. */
+import * as THREE from 'three';
+import { buildWarshipGeo, WARSHIP_LIMITS, WARSHIP_NAMES } from './warships.js';
+
+const Q = new URLSearchParams(location.search), info = document.getElementById('info');
+const S = { focus: Q.get('piece') || '', dist: 140, yaw: 0.48, pitch: 0.32, x: 0, z: 0, ty: 2.0 };
+
+const ren = new THREE.WebGLRenderer({ antialias: true }); document.body.prepend(ren.domElement);
+ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFShadowMap;
+ren.toneMapping = THREE.AgXToneMapping; ren.toneMappingExposure = 1.15;
+
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xb4c2cc);
+const cam = new THREE.PerspectiveCamera(38, 1, 0.2, 1600);
+scene.add(new THREE.HemisphereLight(0xc8d8e8, 0x5c6466, 1.85));
+const sun = new THREE.DirectionalLight(0xffe6c4, 4.3);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = 0.03;
+scene.add(sun, sun.target);
+
+const water = new THREE.Mesh(
+  new THREE.PlaneGeometry(1200, 1200).rotateX(-Math.PI / 2),
+  new THREE.MeshLambertMaterial({ color: 0x455c69, transparent: true, opacity: 0.82 })
+);
+water.receiveShadow = true; scene.add(water);
+const grid = new THREE.GridHelper(600, 60, 0x354550, 0x4b5d68);
+grid.position.y = 0.01; scene.add(grid);
+
+const pieceMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide });
+
+function makeFigure180() {
+  const g = new THREE.Group();
+  const bodyM = new THREE.MeshLambertMaterial({ color: 0x364454 });
+  const skinM = new THREE.MeshLambertMaterial({ color: 0xd8b294 });
+  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); };
+  add(new THREE.BoxGeometry(0.14, 0.84, 0.16), bodyM, -0.1, 0.42, 0);
+  add(new THREE.BoxGeometry(0.14, 0.84, 0.16), bodyM, 0.1, 0.42, 0);
+  add(new THREE.BoxGeometry(0.42, 0.68, 0.22), bodyM, 0, 1.18, 0);
+  add(new THREE.BoxGeometry(0.22, 0.26, 0.22), skinM, 0, 1.67, 0);
+  return g;
+}
+
+const root = new THREE.Group(); scene.add(root);
+const counts = {};
+
+function idealDist(geo) {
+  geo.computeBoundingSphere();
+  const r = geo.boundingSphere ? geo.boundingSphere.radius : 12;
+  return Math.max(10, Math.min(340, r * 2.35));
+}
+
+function rebuild() {
+  while (root.children.length) {
+    const c = root.children[0];
+    if (c.geometry) c.geometry.dispose();
+    root.remove(c);
+  }
+  const names = S.focus && WARSHIP_NAMES.includes(S.focus) ? [S.focus] : WARSHIP_NAMES;
+  const cols = S.focus ? 1 : 4, spX = 48, spZ = 145;
+  let total = 0, over = 0, under85 = 0;
+  const lines = [];
+
+  names.forEach((name, idx) => {
+    const geo = buildWarshipGeo(THREE, name);
+    const tris = geo.attributes.position.count / 3;
+    const lim = WARSHIP_LIMITS[name];
+    const pct = Math.round(tris * 100 / lim);
+    counts[name] = { tris, lim, pct };
+    total += tris;
+    if (tris > lim) over++;
+    if (pct < 85) under85++;
+    const tag = tris > lim ? 'OVER' : (pct < 85 ? 'LOW' : 'OK');
+    lines.push(`${name.padEnd(20)} ${String(tris).padStart(4)} / ${String(lim).padStart(4)} (${String(pct).padStart(3)}%) ${tag}`);
+
+    const mesh = new THREE.Mesh(geo, pieceMat);
+    mesh.castShadow = mesh.receiveShadow = true;
+    const col = idx % cols, row = Math.floor(idx / cols);
+    const px = S.focus ? 0 : (col - (cols - 1) / 2) * spX;
+    const pz = S.focus ? 0 : (row - Math.floor((names.length - 1) / cols) / 2) * spZ;
+    mesh.position.set(px, 0, pz);
+    root.add(mesh);
+
+    geo.computeBoundingBox();
+    const bb = geo.boundingBox;
+    const fig = makeFigure180();
+    fig.position.set(px + (bb ? bb.max.x + 2.0 : 5.0), 0, pz + (bb ? bb.max.z + 1.5 : 5.0));
+    root.add(fig);
+  });
+
+  info.textContent = `neon/warships.js: ${names.length} pieces (${total} tris, ${over ? over + ' OVER' : '0 over'}, ${under85 ? under85 + ' <85%' : 'all >=85%'})\n` + lines.join('\n');
+}
+
+const bar = document.getElementById('bar');
+const btn = (t, f, on) => {
+  const b = document.createElement('button');
+  b.textContent = t;
+  b.onclick = () => { f(); draw(true); };
+  bar.append(b);
+  return () => b.classList.toggle('on', on());
+};
+
+let idx = -1;
+const setView = (v) => {
+  if (v === 'front') { S.yaw = 0.22; S.pitch = 0.16; }
+  else if (v === 'back') { S.yaw = Math.PI - 0.22; S.pitch = 0.18; }
+  else if (v === 'side') { S.yaw = Math.PI * 0.5; S.pitch = 0.06; }
+  else if (v === 'top') { S.yaw = 0.0; S.pitch = 1.54; }
+  else { S.yaw = 0.48; S.pitch = 0.28; }
+};
+
+const focusPiece = (name) => {
+  S.focus = name;
+  idx = WARSHIP_NAMES.indexOf(name);
+  S.pitch = 0.24;
+  const g = buildWarshipGeo(THREE, name);
+  g.computeBoundingBox();
+  if (g.boundingBox) {
+    S.x = (g.boundingBox.min.x + g.boundingBox.max.x) * 0.5;
+    S.ty = Math.max(1.2, (g.boundingBox.min.y + g.boundingBox.max.y) * 0.46);
+    S.z = (g.boundingBox.min.z + g.boundingBox.max.z) * 0.5;
+  }
+  S.dist = idealDist(g);
+  g.dispose();
+};
+
+const marks = [
+  btn('All', () => { S.focus = ''; idx = -1; S.dist = 240; S.x = S.z = 0; S.ty = 2.0; S.pitch = 0.46; }, () => !S.focus),
+  btn('Prev', () => { idx = (idx <= 0 ? WARSHIP_NAMES.length - 1 : idx - 1); focusPiece(WARSHIP_NAMES[idx]); }, () => false),
+  btn('Next', () => { idx = (idx + 1) % WARSHIP_NAMES.length; focusPiece(WARSHIP_NAMES[idx]); }, () => false),
+  btn('Front', () => setView('front'), () => false),
+  btn('Back', () => setView('back'), () => false),
+  btn('Side', () => setView('side'), () => false),
+  btn('Top', () => setView('top'), () => false),
+  btn('Close', () => { S.dist = Math.max(8, S.dist * 0.6); S.pitch = 0.2; }, () => false),
+  btn('Far', () => { S.dist = Math.min(480, S.dist * 2.0); S.pitch = 0.42; }, () => false),
+];
+for (const name of WARSHIP_NAMES) {
+  marks.push(btn(name, () => focusPiece(name), () => S.focus === name));
+}
+
+function draw(re) {
+  if (re) { rebuild(); marks.forEach((m) => m()); }
+  const W = innerWidth, H = innerHeight;
+  ren.setPixelRatio(Math.min(2, devicePixelRatio));
+  ren.setSize(W, H);
+  cam.aspect = W / H;
+  cam.updateProjectionMatrix();
+  const d = S.dist, p = S.pitch, ty = S.ty ?? 2.0;
+  cam.position.set(S.x + Math.sin(S.yaw) * Math.cos(p) * d, ty + Math.sin(p) * d, S.z + Math.cos(S.yaw) * Math.cos(p) * d);
+  cam.lookAt(S.x, ty, S.z);
+  const R = Math.max(30, d * 1.15);
+  Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 800 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.target.position.set(S.x, 0, S.z);
+  sun.position.set(S.x + 65, 85, S.z + 75);
+  ren.render(scene, cam);
+}
+
+const pts = new Map(); let pd = 0;
+ren.domElement.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, [e.clientX, e.clientY]); pd = 0; });
+addEventListener('pointerup', (e) => pts.delete(e.pointerId));
+addEventListener('pointercancel', (e) => pts.delete(e.pointerId));
+addEventListener('pointermove', (e) => {
+  const q = pts.get(e.pointerId); if (!q) return;
+  const dx = e.clientX - q[0], dy = e.clientY - q[1];
+  pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 1 && !e.shiftKey) {
+    S.yaw -= dx * 0.008;
+    S.pitch = Math.max(0.02, Math.min(1.56, S.pitch + dy * 0.006));
+  } else {
+    const k = S.dist * 0.0014 / Math.max(1, pts.size), c = Math.cos(S.yaw), s = Math.sin(S.yaw);
+    S.x -= (dx * c + dy * s) * k; S.z -= (-dx * s + dy * c) * k;
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()], n = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pd) S.dist = Math.max(5, Math.min(520, S.dist * pd / n));
+      pd = n;
+    }
+  }
+  draw();
+});
+addEventListener('wheel', (e) => { S.dist = Math.max(5, Math.min(520, S.dist * Math.exp(e.deltaY * 0.001))); draw(); });
+addEventListener('resize', () => draw());
+
+if (S.focus && WARSHIP_NAMES.includes(S.focus)) focusPiece(S.focus);
+else S.dist = 240;
+if (Q.get('view')) setView(Q.get('view'));
+if (Q.get('yaw')) S.yaw = Number(Q.get('yaw'));
+if (Q.get('pitch')) S.pitch = Number(Q.get('pitch'));
+if (Q.get('dist')) S.dist = Number(Q.get('dist'));
+draw(true);
+window.__warshipLab = { S, counts, draw, focusPiece, setView };
+</script></body></html>
