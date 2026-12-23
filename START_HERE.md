@@ -342,7 +342,7 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - Vehicles: the third number in VMAT (tools/vehicles/kit.js) marks bare steel, gun steel and glass; aCamo below 0 carries it to the shader, -4 = painted marking (MB.mark, close-up version only). US codes follow the order of battle, vehicle numbers are ours; all vehicles of a type carry the same number. No V marks: those are from 1991.
 - Cost in the software browser against the page before it: dry missions about 5%, a wet town street that fills the lower half of the picture about 23%, nearly all of it the mirror. Not measured on an iPhone.
 
-## The story at Hof (23 Dec, on the branch, not live yet)
+## The story at Hof (23 Dec, live)
 - The owner (23 Dec): a full war storyline over several places; the war starts with "the regiment that refused"; missions keep their rules, only the plot around them changes; "Build it as shown" for the scenes. Whole plot, later chapters and people: the story doc linked in the project memory (story.md).
 - tools/story.js: the words (STORY, by battle id), who speaks, and the scene screen (portrait, two or three spoken lines, Skip). It goes into both pages. campaign_screens.js shows a scene before the first look at a briefing and after the last battle; C.seen in the saved campaign remembers which. Older saved campaigns work and get the scenes from their next battle on.
 - Portraits: neon/portraits/ (Neon, `<name>_<mood>.webp`). Recordings: assets/snd/story/, made by tools/voice/make_story.py from story.js. A missing recording only means silence.
@@ -372,7 +372,7 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - Tests 23 Dec: missions 1 to 22 give the same result as before for the same seed (one game each); full playthrough without errors; save and resume the same.
 - Open: frame time on an iPhone; no naval voice lines; ships sunk here do not yet weaken the landing in mission 20.
 
-## The Baltic campaign, chapter 2 (23 Dec, on the branch, not live yet)
+## The Baltic campaign, chapter 2 (23 Dec, live)
 
 Phone test before going live: `python3 tools/test_copy.py <new folder> camp=1 baltic` makes a copy of the whole game that runs as a private claude.ai page (publish every file in that folder).
 - The campaign has two chapters: Hof (battles a to m) and the Baltic coast (ba, bb, bc, bd = missions 23, 20, 21, 22). CHAPTERS in tools/campaign_rules.js holds first battle, force, fresh platoons, leaders. Each chapter has its own save (`af-campaign`, `af-campaign-baltic`) and its own battle in progress (`af-battle-camp`, `af-battle-baltic`); `af-chapter` = the one looked at last. Old Hof saves are untouched: a save without `ch` is Hof.
@@ -383,7 +383,7 @@ Phone test before going live: `python3 tools/test_copy.py <new folder> camp=1 ba
 - Balance: `node tools/sim_campaign.mjs 10 normal 5000 baltic`; `SEA=3:5` skips the sea battle with 3 ships sunk and 5 boats left; `FOE=bb=1.2` tries another strength. 23 Dec, normal, 9 to 10 campaigns each, with foe 1.3 in all three land battles: beach won 6 of 9 with no ship sunk, 9 of 10 with three, 10 of 10 with five. The harbor and the counterattack were set a little easier after that (1.25, 1.2).
 - One battle on screen: `node tools/visual/playthrough.cjs <out> 20 9 2500 bb '{"sea":{"sunk":[0,1],"boats":3,"names":["Bille"]}}'`.
 
-## Bug hunt (night of 23 Dec, branch claude/project-thread-g8q1eo, not live)
+## Bug hunt (night of 23 Dec, live)
 All missions were played start to end by the computer with automatic checks (vehicles in walls, in water, on top of each other, camera in a house, texts covering each other) plus a "restless player" that taps everything.
 - Rules (`game_rules.js`): `fallBacks()` hands out one broken platoon at a time, so two can't pick the same hex. Artillery stops at zero shells.
 - Where platoons stand (`build_bridge_page_units.js`, terrain table): a hex whose middle is inside a house gets its spot moved to the most open point. On a short bridge the platoon stands nose to tail on the road (`t.line`, `bridgeLine()` in `ground_moves.js`); before, the column always pointed north and stood in the river wherever the road ran another way.
