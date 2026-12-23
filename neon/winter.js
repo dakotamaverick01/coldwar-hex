@@ -608,5 +608,107 @@ export function buildWinterGeo(THREE, name) {
   return b.finish();
 }
 
+// ---------------- Part 5: Winter soldiers (kit colors + hooded white oversuit parka) ----------------
+
+// Clothing color table matching the exact keys of PAL.US and PAL.SU in neon/infantry_hi.js
+export const WINTER_KIT = {
+  US: {
+    base: 0xd0d6db,     // US white winter overwhites (M1950 / snow camo oversuit)
+    web: 0x464d3c,      // ALICE webbing worn over whites
+    pack: 0xbcc4ca,     // white snow cover on ALICE rucksack
+    helmet: 0xcfd5da,   // white winter helmet cover
+    band: 0x3b4036,     // dark cat-eye helmet band
+    skin: 0xc49a7c,
+    boot: 0x1e1e1d,     // black cold-weather vapor-barrier boots
+    gun: 0x232523,
+    gunDark: 0x171817,
+    tube: 0x525a38,
+    accent: 0xd4cfb8,
+    radio: 0x454d3a,
+  },
+  SU: {
+    base: 0xc8ced3,     // Soviet white winter oversuit (KZM snow smock)
+    web: 0x554734,      // leather/canvas belt & Y-harness
+    pack: 0xb2b8bd,     // snow-dusted Veshmeshok / RD-54 pack
+    helmet: 0xc4cacf,   // whitewashed SSh-68 helmet / winter cover
+    band: 0x434a3c,
+    skin: 0xc49a7c,
+    boot: 0x22211f,     // winter boots / valenki
+    gun: 0x252624,
+    gunDark: 0x181918,
+    wood: 0x7a4b28,
+    bakelite: 0x994a24,
+    tube: 0x495234,
+    accent: 0x3a462c,
+    radio: 0x4d5438,
+  },
+};
+
+// Hooded white winter oversuit parka that fits cleanly over buildSoldierGeo in neon/infantry_hi.js
+// (feet at y = 0, facing +x, ~0.60 units standing height, <= 220 tris).
+export function buildParkaGeo(THREE, side = 'US', pose = 'stand') {
+  const b = makeBuilder(THREE);
+  const isSU = side === 'SU';
+  const mainCol = isSU ? WC.PARKA_SU : WC.PARKA_US;
+  const shadeCol = WC.PARKA_SHADOW;
+
+  // Exact joint coordinates from neon/infantry_hi.js for each pose
+  let hip, chest, headPos, skirtEnd;
+  let lSh, lElb, lHand, rSh, rElb, rHand;
+
+  if (pose === 'prone') {
+    hip     = [-0.14, 0.065, 0];
+    chest   = [ 0.04, 0.095, 0];
+    headPos = [ 0.15, 0.175, 0];
+    skirtEnd = [-0.24, 0.055, 0];
+    lSh    = [ 0.06, 0.110, -0.075]; lElb   = [ 0.16, 0.050, -0.085]; lHand  = [ 0.24, 0.115, -0.012];
+    rSh    = [ 0.06, 0.110,  0.075]; rElb   = [ 0.12, 0.050,  0.090]; rHand  = [ 0.15, 0.115,  0.025];
+  } else if (pose === 'kneel') {
+    hip     = [-0.03, 0.185, 0];
+    chest   = [ 0.02, 0.325, 0];
+    headPos = [ 0.05, 0.415, 0];
+    skirtEnd = [-0.05, 0.105, 0];
+    lSh    = [ 0.02, 0.325, -0.078]; lElb   = [ 0.11, 0.245, -0.068]; lHand  = [ 0.20, 0.315, -0.005];
+    rSh    = [ 0.01, 0.325,  0.078]; rElb   = [ 0.05, 0.255,  0.105]; rHand  = [ 0.11, 0.315,  0.030];
+  } else if (pose === 'run') {
+    hip     = [ 0.00, 0.270, 0];
+    chest   = [ 0.06, 0.415, 0];
+    headPos = [ 0.10, 0.505, 0];
+    skirtEnd = [-0.02, 0.175, 0];
+    lSh    = [ 0.06, 0.410, -0.078]; lElb   = [ 0.11, 0.335, -0.095]; lHand  = [ 0.19, 0.345, -0.018];
+    rSh    = [ 0.05, 0.410,  0.078]; rElb   = [ 0.04, 0.335,  0.102]; rHand  = [ 0.13, 0.330,  0.042];
+  } else {
+    // 'stand' (default)
+    hip     = [ 0.00, 0.295, 0];
+    chest   = [ 0.02, 0.455, 0];
+    headPos = [ 0.04, 0.545, 0];
+    skirtEnd = [-0.01, 0.195, 0];
+    lSh    = [ 0.02, 0.450, -0.080]; lElb   = [ 0.10, 0.375, -0.075]; lHand  = [ 0.20, 0.430, -0.005];
+    rSh    = [ 0.01, 0.450,  0.080]; rElb   = [ 0.05, 0.380,  0.108]; rHand  = [ 0.11, 0.430,  0.032];
+  }
+
+  // 1. Loose oversized parka torso shell (r = 0.088..0.098 clears infantry_hi 0.068..0.080)
+  b.branch(hip, chest, 0.088, 0.098, 6, mainCol);
+  // 2. Flared lower parka smock skirt covering hips & upper thighs
+  b.branch(skirtEnd, hip, 0.102, 0.088, 6, shadeCol);
+  // 3. Broad draped shoulder yoke
+  b.branch(lSh, rSh, 0.054, 0.054, 5, mainCol);
+  // 4. Oversized white sleeves (stopping slightly before hands so gloves/hands grip weapon)
+  const lWrist = [lElb[0] + (lHand[0] - lElb[0]) * 0.82, lElb[1] + (lHand[1] - lElb[1]) * 0.82, lElb[2] + (lHand[2] - lElb[2]) * 0.82];
+  const rWrist = [rElb[0] + (rHand[0] - rElb[0]) * 0.82, rElb[1] + (rHand[1] - rElb[1]) * 0.82, rElb[2] + (rHand[2] - rElb[2]) * 0.82];
+  b.branch(lSh, lElb, 0.044, 0.038, 5, mainCol);
+  b.branch(lElb, lWrist, 0.037, 0.031, 5, shadeCol);
+  b.branch(rSh, rElb, 0.044, 0.038, 5, mainCol);
+  b.branch(rElb, rWrist, 0.037, 0.031, 5, shadeCol);
+  // 5. Winter parka hood pulled up over helmet (open on +x face side, covers crown & nape)
+  const hx = headPos[0] - 0.012, hy = headPos[1] - 0.032, hz = headPos[2];
+  b.cylY(hx, hy, hz, 0.086, 0.078, 0.105, 6, mainCol, true, false, 0.0);
+  // Neck/collar cowl bridging chest to hood
+  b.branch(chest, [hx, hy + 0.025, hz], 0.068, 0.072, 5, shadeCol);
+
+  return b.finish();
+}
+
+
 
 

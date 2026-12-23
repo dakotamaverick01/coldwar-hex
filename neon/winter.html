@@ -19,6 +19,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#b9c4cf;font:600 12px/
 import * as THREE from 'three';
 import * as TOWN from './town.js';
 import * as WIN from './winter.js';
+import { buildSoldierGeo } from './infantry_hi.js';
 
 const Q = new URLSearchParams(location.search), info = document.getElementById('info');
 const S = { mode: Q.get('mode') || 'snow', amount: Q.has('amt') ? +Q.get('amt') : 0.6, dist: 34, yaw: 0.55, pitch: 0.34, x: 0, z: 0 };
@@ -176,15 +177,16 @@ function rebuild() {
       m.castShadow = m.receiveShadow = true; root.add(m);
     });
   } else if (S.mode === 'soldiers' && WIN.buildParkaGeo) {
-    const poses = ['stand', 'kneel', 'prone', 'run', 'at'];
+    const poses = ['stand', 'kneel', 'prone', 'run'];
     for (const side of ['US', 'SU']) {
       poses.forEach((pose, i) => {
-        const g = WIN.buildParkaGeo(THREE, side, pose);
-        const t = g.attributes.position.count / 3;
-        lines.push(`${side} ${pose.padEnd(6)} ${String(t).padStart(3)}/220 ${t <= 220 ? 'OK' : 'OVER'}`);
-        const m = new THREE.Mesh(g, plainVtxMat);
-        m.position.set((i - 2) * 2.2, 0, side === 'US' ? -1.4 : 1.4);
-        m.castShadow = true; root.add(m);
+        const gSold = buildSoldierGeo(THREE, side, 'rifle', pose, 1);
+        const gPark = WIN.buildParkaGeo(THREE, side, pose);
+        const t = gPark.attributes.position.count / 3;
+        lines.push(`${side} ${pose.padEnd(6)} parka ${String(t).padStart(3)}/220 ${t <= 220 ? 'OK' : 'OVER'}`);
+        const x = (i - 1.5) * 0.9, z = side === 'US' ? -0.55 : 0.55;
+        const mS = new THREE.Mesh(gSold, plainVtxMat); mS.position.set(x, 0, z); mS.castShadow = true; root.add(mS);
+        const mP = new THREE.Mesh(gPark, plainVtxMat); mP.position.set(x, 0, z); mP.castShadow = true; root.add(mP);
       });
     }
   }
