@@ -6,10 +6,11 @@
    Which beach is the main one changes from battle to battle; a beach marked minor is never main or side, only waves that name it land there. A ship is a unit (type LST or HOV) and its load is units with aboard = ship id.
    Ships sail SAIL rows a turn at the start of the Soviet turn. turn = the Soviet turn in which the load goes ashore.
    Steel obstacles hold a ship in front of the beach for one turn. When a ship sinks, everyone aboard is lost with it.
-   ferry = { obj, dock, land, load, cost }: a car ferry (type FERRY) that needs the harbor. While the Soviets hold obj and the quay stands, one comes
+   ferry = { obj, dock, land, load, cost, first, every }: first = the Soviet turn the first one unloads, every = turns between ferries (2); a car ferry (type FERRY) that needs the harbor. While the Soviets hold obj and the quay stands, one comes
      into sight, unloads at the quay a turn later and sails; the next one follows. If they lose the harbor it turns back. The player may blow up the
      quay while a platoon of theirs stands in the harbor: no ferry any more, but obj is worth cost points less.
    ashore = [row, col]: the Soviets already hold a beachhead there; platoons with wave 1 start around it, on land.
+   wrecks = [columns]: burnt-out landing ships from the day before, scenery only.
    Whoever has just come ashore (from a ship, or swimming) is wet: until its own next turn it cannot shoot and no ground covers it.
    ============================================================ */
 function makeLanding(X) {
@@ -25,7 +26,7 @@ function makeLanding(X) {
   function setup(M, diff) {
     const B = M.landing.beaches.map((b) => ({ ...b })), pick = B.filter((b) => !b.minor), main = pick[Math.floor(rnd() * pick.length)], side = pick.filter((b) => b !== main).sort((p, q) => dist({ r: q.at[0], c: q.at[1] }, { r: main.at[0], c: main.at[1] }) - dist({ r: p.at[0], c: p.at[1] }, { r: main.at[0], c: main.at[1] }))[0];
     G.landing = { beaches: B, main: main.name, side: side.name };
-    if (M.landing.ferry) G.landing.ferry = { ...M.landing.ferry, cut: false, next: 0 };
+    if (M.landing.ferry) G.landing.ferry = { ...M.landing.ferry, cut: false, next: (M.landing.ferry.first || 1) - 1 };
     const n = new Map();
     for (const w of M.landing.waves) {
       if (w.skip === diff || (w.only && w.only !== diff)) continue;
@@ -68,7 +69,7 @@ function makeLanding(X) {
     const at = lane({ at: F.dock }, 1), w = water(at.r, at.c); if (!w) return;
     const s = addUnit('FERRY', 'SU', w.r, w.c, { beach: 'Harbor quay', slot: F.dock.slice(), due: G.turn + 1, hold: 0, state: 'sea', late: true }), on = F.load.map((t) => addUnit(t, 'SU', w.r, w.c, { offboard: true, aboard: s.id, late: true }));
     if (typeof OOB !== 'undefined') OOB.nameLate(G.units, [s, ...on]);
-    F.next = G.turn + 2; ev.push({ kind: 'sail', u: s, from: { r: w.r - 2, c: w.c }, fresh: true, ferry: true });
+    F.next = G.turn + (F.every || 2); ev.push({ kind: 'sail', u: s, from: { r: w.r - 2, c: w.c }, fresh: true, ferry: true });
   }
   /* your platoons standing in the harbor: any of them can set off the charges */
   const canBlow = () => { const F = G.landing && G.landing.ferry; return !!F && !F.cut && !G.over && harbor().hexes.some((h) => { const u = unitAt(h.r, h.c); return u && u.side === 'US' && !u.ty.air; }); };

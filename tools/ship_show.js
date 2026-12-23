@@ -78,13 +78,14 @@ const shipText = (u) => u.state === 'empty' ? 'Empty. It leaves on their next tu
 /* ---- signs over the beaches: how many ships, and when ---- */
 const beachTags = [];
 function startBeaches() {                      // called by startGame
-  beachTags.length = 0; for (const s of sinking) { if (s.fire) s.fire.stop(); scene.remove(s.g); } sinking.length = 0; if (boat) { scene.remove(boat); boat = null; } if (berth) { scene.remove(berth.ok, berth.bad); berth = null; } if (!G.landing) return;
-  if (G.landing.ferry) { berth = berthMeshes(); scene.add(berth.ok, berth.bad); showBerth(); spotTag('beach', 'ferry', 'Ferry', [{ r: G.landing.ferry.land[0], c: G.landing.ferry.land[1] }], '#e8e2d0'); const t = spotTags[spotTags.length - 1]; t.p.set(FERRY_AT.x, 1.2, FERRY_AT.z); beachTags.push({ t, ferry: true }); }
+  beachTags.length = 0; for (const s of sinking) { if (s.fire) s.fire.stop(); scene.remove(s.g); } sinking.length = 0; if (boat) { scene.remove(boat); boat = null; } if (berth) { scene.remove(berth.ok, berth.bad); berth = null; } for (const w of oldWrecks) scene.remove(w); oldWrecks.length = 0; if (!G.landing) return;
+  for (const c of G.mission.landing.wrecks || []) { const x = spotOf(-5, c).x + 3, m = shipMesh('landing_ship_wreck', 2.5); m.position.set(x, -0.35, shoreZ(x) - 5.4); m.rotation.set(0.03, 0.22, 0.06); scene.add(m); oldWrecks.push(m); }
+  if (G.landing.ferry) { berth = berthMeshes(); scene.add(berth.ok, berth.bad); showBerth(); spotTag('beach', 'ferry', 'Ferry', [{ r: G.landing.ferry.land[0], c: G.landing.ferry.land[1] }], '#e8e2d0'); const t = spotTags[spotTags.length - 1]; t.p.set(FERRY_AT.x, 1.2, FERRY_AT.z); t.el.style.marginTop = '26px'; beachTags.push({ t, ferry: true }); }
   for (const b of G.landing.beaches) { spotTag('beach', b.name, b.name, [{ r: b.at[0], c: b.at[1] }], '#e8e2d0'); const t = spotTags[spotTags.length - 1]; t.p.y = 0.6; if (beachTags.length % 2) t.el.style.marginTop = '-27px'; beachTags.push({ t, b }); }
   if (G.strikes.US.includes('BOAT') || (G.mission.events || []).some((e) => (e.do || []).some((a) => a.strike === 'BOAT'))) { boat = shipMesh('patrol_boat', 2.2); if (G.landing.ferry) { boat.position.set(99, 0, -20); boat.rotation.y = 2.7; } else { boat.position.set(84, 0, -41); boat.rotation.y = 2.2; } scene.add(boat); }
   updateBeaches();
 }
-let boat = null, berth = null;
+let boat = null, berth = null; const oldWrecks = [];
 function showBerth() { const cut = G.landing.ferry.cut; berth.ok.visible = !cut; berth.bad.visible = cut; }
 const beachNext = (b) => { const l = G.units.filter((u) => u.ty.ship && u.alive && !u.escaped && u.state !== 'empty' && u.beach === b.name && u.due >= G.turn), due = Math.min(...l.map((u) => u.due)); return l.length ? { due, n: l.filter((u) => u.due === due).length } : null; };
 function updateBeaches() {                     // called by hud()
@@ -163,6 +164,14 @@ async function doBlow() {
 }
 /* the battle camera and the orders before turn 1 */
 function landingOrders() {
+  if (G.role.US === 'attack') {
+    const F = G.landing.ferry, t = G.tasks.find((x) => x.state === 'open'), m = modal(`<h2>Push them back into the sea</h2>
+    <p><b>1.</b> Only infantry can take the harbor, the town and the beach houses.</p>
+    <p><b>2.</b> A ferry with 3 tank platoons unloads on turn ${F.first}, and then every ${F.every} turns. Take the harbor and no ferry can land.</p>
+    <p><b>3.</b> The missile boat strikes one ship in sight. The ferry is the best target.</p>
+    ${t ? `<p><b>${t.name}</b> (yellow), take it by turn ${t.by}: ${t.win}</p>` : ''}<button class="go">Start</button>`);
+    m.querySelector('.go').addEventListener('click', () => m.remove()); return;
+  }
   if (G.landing.ferry) {
     const F = G.landing.ferry, t = G.tasks.find((x) => x.state === 'open'), o = G.objectives.find((x) => x.name === F.obj), m = modal(`<h2>They want the harbor</h2>
     <p><b>1.</b> If they take the harbor, a ferry brings 3 tank platoons every two turns.</p>
