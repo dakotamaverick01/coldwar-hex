@@ -116,11 +116,16 @@ let idx = -1;
 const focusPiece = (name) => {
   S.focus = name;
   idx = COAST_NAMES.indexOf(name);
-  S.x = S.z = 0;
   S.pitch = 0.28;
   const g = buildCoastGeo(THREE, name);
   g.computeBoundingBox();
-  S.ty = g.boundingBox ? Math.max(1.0, (g.boundingBox.min.y + g.boundingBox.max.y) * 0.48) : 1.4;
+  if (g.boundingBox) {
+    S.x = (g.boundingBox.min.x + g.boundingBox.max.x) * 0.5;
+    S.ty = Math.max(1.0, (g.boundingBox.min.y + g.boundingBox.max.y) * 0.48);
+    S.z = (g.boundingBox.min.z + g.boundingBox.max.z) * 0.5;
+  } else {
+    S.x = 0; S.ty = 1.4; S.z = 0;
+  }
   S.dist = idealDist(g);
   g.dispose();
 };
