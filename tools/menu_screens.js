@@ -57,9 +57,9 @@ const MENU = {
       <div class="over">${mnHead('Single missions', 'title')}</div><div class="dots" style="position:absolute;inset:auto 0 calc(var(--sb) + 2px);z-index:2">${PLACES.map((p, i) => `<button data-dot="${i}" class="${i === MN.place ? 'on' : ''}" aria-label="${p.name}"><i></i></button>`).join('')}</div></div>`;
   },
   brief() {
-    const M = missionOfId(MN.m), P = placeOf(M.id), sv = savedBattle('single'), mine = sv && sv.m === M.id;
+    const M = missionOfId(MN.m), P = placeOf(M.id), sv = savedBattle('single'), mine = sv && sv.m === M.id, sea = M.type === 'naval';
     return `<div class="s">${mnBg(P.pic)}${mnHead('', 'missions')}<div class="low wide" style="overflow-y:auto"><div class="place"><h1 style="font-size:40px">${M.title}</h1><p>${M.short}, ${turnsOf(M)}. ${P.name}</p></div><p>${M.brief}</p><p style="color:var(--dim)"><b style="color:var(--paper)">Intel:</b> ${M.intel}</p>${mnSeg()}
-      ${sv ? `<p class="note">${mine ? 'Starting again' : 'Starting'} replaces your saved battle${mine ? '' : `, ${missionOfId(sv.m).title}`}.</p>` : ''}${mine ? `<button class="go" data-resume="single">Resume battle<small>Turn ${sv.turn} of ${sv.maxTurn}</small></button>` : ''}<button class="${mine ? 'alt' : 'go'} c" data-go="force">Choose units</button></div></div>`;
+      ${sv ? `<p class="note">${mine ? 'Starting again' : 'Starting'} replaces your saved battle${mine ? '' : `, ${missionOfId(sv.m).title}`}.</p>` : ''}${mine ? `<button class="go" data-resume="single">Resume battle<small>Turn ${sv.turn} of ${sv.maxTurn}</small></button>` : ''}<button class="${mine ? 'alt' : 'go'} c" ${sea ? 'data-sail="1">Start' : 'data-go="force">Choose units'}</button></div></div>`;
   },
   force() {
     const M = missionOfId(MN.m), BUD = budgetOf(shopR, M), foe = new Set(M.su.map((x) => x[0])); if (!MN.c) MN.c = tally(savedForce(M) || suggested(M));
@@ -73,16 +73,16 @@ const MENU = {
   },
   settings: () => `<div class="s">${mnBg('auto', 'flat')}${mnHead('Settings', 'title')}<div class="list wide">${Object.keys(OPTS).map(mnSwitch).join('')}${campLoad() ? '<h2 style="margin-top:30px">Saved games</h2><button class="row" data-go="erase">Erase campaign<span>›</span></button>' : ''}</div></div>`,
   erase: () => `<div class="s">${mnBg('auto', 'flat')}<div class="sheet wide"><h1>Erase this campaign?</h1><p>You lose all platoons, experience and medals.</p><button class="go c" data-go="settings">Keep it</button><button class="alt c" data-erase="1">Erase</button></div></div>`,
-  how: () => `<div class="s">${mnBg('saale', 'flat')}${MN.then ? '<header class="hd" style="padding-left:18px"><h2>How to play</h2></header>' : mnHead('How to play', MN.back)}<div class="list tx wide"><p>Tap a unit, then a hex or an enemy. Tap again to confirm.</p><h2>Hex colors</h2>${[['#f7f7ed', 'Move'], ['#ff7a2a', 'Move, then fire this turn'], ['#ffdb4d', 'Move, then fire missiles next turn'], ['#e8452f', 'Attack']].map((k) => `<div class="key"><i style="background:${k[0]}"></i>${k[1]}</div>`).join('')}<h2>In battle</h2><p><b>Side and rear hits</b> do the most damage.</p><p><b>Hold fire</b> and a unit shoots at enemies that drive into view.</p><p><b>Only infantry</b> captures objectives.</p><p><b>Yellow side objectives</b> bring extra help. Any ground unit counts.</p><p><b>Press and hold</b> a unit to see its view.</p></div>${MN.then ? '<div class="foot"><button class="go c wide" data-then="1">Start</button></div>' : ''}</div>`,
+  how: () => `<div class="s">${mnBg('saale', 'flat')}${MN.then ? '<header class="hd" style="padding-left:18px"><h2>How to play</h2></header>' : mnHead('How to play', MN.back)}<div class="list tx wide">${!HOME && naval() ? navHow() : `<p>Tap a unit, then a hex or an enemy. Tap again to confirm.</p><h2>Hex colors</h2>${[['#f7f7ed', 'Move'], ['#ff7a2a', 'Move, then fire this turn'], ['#ffdb4d', 'Move, then fire missiles next turn'], ['#e8452f', 'Attack']].map((k) => `<div class="key"><i style="background:${k[0]}"></i>${k[1]}</div>`).join('')}<h2>In battle</h2><p><b>Side and rear hits</b> do the most damage.</p><p><b>Hold fire</b> and a unit shoots at enemies that drive into view.</p><p><b>Only infantry</b> captures objectives.</p><p><b>Yellow side objectives</b> bring extra help. Any ground unit counts.</p><p><b>Press and hold</b> a unit to see its view.</p>`}</div>${MN.then ? '<div class="foot"><button class="go c wide" data-then="1">Start</button></div>' : ''}</div>`,
   credits: () => `<div class="s">${mnBg('korn', 'flat')}${mnHead('Credits', 'title')}<div class="list tx wide"><p>Map data: © OpenStreetMap contributors (ODbL), Overture Maps Foundation.</p><p>Woods: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (CC BY 4.0).</p><p>Heights: AWS Terrain Tiles, Copernicus EU-DEM, USGS SRTM.</p><p>The places and units are real. The battles are invented.</p></div></div>`,
 
   /* ---- in the battle ---- */
   pause() {
-    const s = R.score(), rows = G.mission.type === 'destroy' ? [['Destroyed', `${s.kills} of ${G.units.filter((u) => u.side === 'SU').length}`, 1], ['Escaped', G.escaped, !G.escaped]]
+    const s = R.score(), rows = G.mission.type === 'naval' ? [['Landing ships sunk', `${s.sunk}, need ${NAVAL.win}`, s.sunk >= NAVAL.win], ['Your boats', `${6 - s.lost} of 6`, 1]] : G.mission.type === 'destroy' ? [['Destroyed', `${s.kills} of ${G.units.filter((u) => u.side === 'SU').length}`, 1], ['Escaped', G.escaped, !G.escaped]]
       : G.mission.type === 'breakout' ? [['Out', `${s.out} of ${outUnits().length}, need ${outNeed()}`, 1]] : G.objectives.map((o) => [o.name, o.owner === 'US' ? 'Yours' : 'Soviet', o.owner === 'US']);
     return `<div class="s"><div class="shade"></div><div class="sheet wide" role="dialog" aria-label="Pause"><h1>Turn ${G.turn} of ${G.maxTurn}</h1><div class="ob">${rows.map((r) => `<p>${r[0]}<b class="${r[2] ? '' : 'r'}">${r[1]}</b></p>`).join('')}</div>${mnSwitch('snd')}${mnSwitch('cine')}<button class="row" data-go="how">How to play<span>›</span></button><button class="go c" data-close="1">Resume</button><div class="two" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><button class="alt c" data-go="again">Restart</button><button class="alt c" data-quit="1">Save and quit</button></div></div></div>`;
   },
-  again: () => `<div class="s"><div class="shade"></div><div class="sheet wide" role="dialog" aria-label="Restart"><h1>Restart this battle?</h1><p>${G.turn > 1 ? `You lose the ${G.turn - 1 > 1 ? G.turn - 1 + ' turns' : 'turn'} you have played.` : 'You place your units again.'}</p><button class="go c" data-go="pause">Keep playing</button><button class="alt c" data-again="1">Restart</button></div></div>`,
+  again: () => `<div class="s"><div class="shade"></div><div class="sheet wide" role="dialog" aria-label="Restart"><h1>Restart this battle?</h1><p>${G.turn > 1 ? `You lose the ${G.turn - 1 > 1 ? G.turn - 1 + ' turns' : 'turn'} you have played.` : G.mission.type === 'naval' ? 'The battle starts over.' : 'You place your units again.'}</p><button class="go c" data-go="pause">Keep playing</button><button class="alt c" data-again="1">Restart</button></div></div>`,
   end() {
     const E = MN.end;
     return `<div class="s end ${E.win ? 'win' : 'lose'}">${mnBg(E.win ? 'win' : 'lose', 'push')}<div class="logo" style="text-align:left"><p>${E.sub}</p><h1>${E.win ? 'Victory' : 'Defeat'}</h1></div><div class="low wide">${E.text ? `<p style="font-size:18px">${E.text}</p>` : ''}
@@ -118,12 +118,13 @@ function mnClick(e) {
   else if (d.u) { MN.c[d.u] = (MN.c[d.u] || 0) + +d.d; mnShow('force', true); }
   else if (d.sug) { MN.c = tally(suggested(missionOfId(MN.m))); mnShow('force', true); }
   else if (d.place) { store.set('af-force2-' + MN.m, JSON.stringify(forceList())); toGame(`m=${MN.m}&d=${MN.diff}&place=1`); }
+  else if (d.sail) toGame(`m=${MN.m}&d=${MN.diff}`);
   else if (d.resume) { const s = savedBattle(d.resume); if (s) toGame(`m=${s.m}&resume=${d.resume}`); else mnShow('title'); }
   else if (d.camp) { mnRoot().remove(); MN.v = ''; campScreen(); try { history.pushState({ v: 'camp' }, ''); } catch (err) {} }
   else if (d.erase) { dropSave('camp'); store.drop(CAMP_KEY); mnGo('title'); }
   else if (d.close) mnClose();
   else if (d.quit) { saveBattle(); toHome(); }
-  else if (d.again) { if (campRun) toGame(`m=${G.mission.id}&camp=fight`); else toGame(`m=${G.mission.id}&d=${G.diff}&place=1`); }
+  else if (d.again) { if (campRun) toGame(`m=${G.mission.id}&camp=fight`); else toGame(`m=${G.mission.id}&d=${G.diff}${G.mission.type === 'naval' ? '' : '&place=1'}`); }
   else if (d.home !== undefined) toHome(d.home);
   else if (d.then) { const f = MN.then; MN.then = null; mnClose(); if (f) f(); }
 }

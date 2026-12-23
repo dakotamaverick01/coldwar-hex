@@ -13,7 +13,7 @@ function shipMesh(name, size) {
   const k = name + size; if (!shipGeo.has(k)) { const m = coastMesh([[name, 0, 0, 0, size, 0]]); scene.remove(m); shipGeo.set(k, m.geometry); }
   const m = new THREE.Mesh(shipGeo.get(k), coastMat); m.castShadow = m.receiveShadow = true; return m;
 }
-const bow = (v, d) => (v.u.ty.ferry ? { x: v.x + Math.cos(v.yaw) * d, z: v.z + Math.sin(v.yaw) * d } : { x: v.x, z: v.z + d });      // a point on the ship, d in front of its middle
+const bow = (v, d) => (v.u.ty.ferry || v.u.ty.naval ? { x: v.x + Math.cos(v.yaw) * d, z: v.z + Math.sin(v.yaw) * d } : { x: v.x, z: v.z + d });      // a point on the ship, d in front of its middle
 /* called by makeVis: v.mem gets one stand-in per hull point, so rounds have places to land */
 function makeShip(v) {
   const s = SHIPS[v.u.type]; v.body.rotation.order = 'YXZ'; v.ship = { s, hull: shipMesh(s.hull, s.size), door: null, wake: wakeMesh(...s.wake), move: null, sink: 0, bob: v.u.id * 1.7 };
@@ -27,6 +27,7 @@ function shipSpot(u) {
   const z = shoreZ(x) - s.half - (u.due > G.turn && u.state === 'beach' && S.phase !== 'player' ? 4 : u.due > G.turn ? 4 : 0); return { x, z: Math.max(c.z - 9, Math.min(c.z + 9, z)) };
 }
 function placeShip(v) {
+  if (v.u.ty.naval) { placeNaval(v); return; }
   const q = v.ship, u = v.u, tm = U.uTime.value; if (u.ty.ferry) { if (!q.move) v.yaw = u.state === 'sea' ? Math.PI / 2 : Math.atan2(FERRY_AT.oz, FERRY_AT.ox); v.mem.forEach((m) => { const p = bow(v, ((m.i + 0.5) / u.ty.n - 0.5) * q.s.half * 1.3); m.ox = p.x - v.x; m.oz = p.z - v.z; }); } v.group.position.set(v.x, 0, v.z); v.berm.visible = false;
   const sea = u.state === 'sea' || !!q.move, run = q.move ? 1 : u.state === 'sea' ? 0.55 : 0, sw = v.wreck ? 0 : sea ? 1 : 0.25;
   v.body.position.set(0, Math.sin(tm * 0.9 + q.bob) * 0.05 * sw - q.sink * 2.4, 0); v.body.rotation.set(Math.sin(tm * 0.7 + q.bob) * 0.012 * sw - q.sink * 0.22, Math.PI / 2 - v.yaw, Math.sin(tm * 0.55 + q.bob * 2) * 0.03 * sw + q.sink * 0.35);
@@ -35,9 +36,10 @@ function placeShip(v) {
 }
 function shipTo(v, x, z, secs, back, yaw) { return new Promise((done) => { v.ship.move = { x0: v.x, z0: v.z, x, z, t: 0, secs, back, done, y0: v.yaw, yaw }; }); }
 function tickShips(dt) {
+  if (naval()) navFrame(dt);
   tickSinking(dt);
   for (const v of vis.values()) {
-    if (!v.ship) continue; const q = v.ship, m = q.move;
+    if (!v.ship) continue; const q = v.ship, m = q.move; if (v.u.ty.naval) navTick(v, dt);
     if (m) {
       m.t = Math.min(1, m.t + dt * spd() / m.secs); const k = m.back ? m.t * m.t : m.t * (2 - m.t); v.x = m.x0 + (m.x - m.x0) * k; v.z = m.z0 + (m.z - m.z0) * k; if (m.yaw !== undefined) v.yaw = m.y0 + (m.yaw - m.y0) * Math.min(1, Math.max(0, k * 1.6 - 0.6));
       if (m.t >= 1) { q.move = null; m.done(); }

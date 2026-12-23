@@ -48,7 +48,7 @@ const terrain = (() => {
     if (marshAt(x, z)) { c.lerp(COL.mud, 0.55); wet[k] = 0.9; }
     const far = smooth(172, 215, Math.max(Math.abs(x) * 1.1, Math.abs(z)));
     c.lerp(COL.forest, far * 0.7);
-    const sd = SEA ? Math.max(sandAt(cxm, czm), h < 0.05 ? 1 : 0) : 0; if (sd) { c.lerp(new THREE.Color(0.47, 0.385, 0.262), sd); wet[k] = mix(wet[k], 0, sd); }
+    const sd = SEA ? Math.max(sandAt(cxm, czm), h < 0.05 ? 1 : 0) : 0; if (sd) { c.lerp(MAPJ.bay && h > -0.3 && sandAt(cxm, czm) > 0.2 ? new THREE.Color(0.80, 0.79, 0.72) : new THREE.Color(0.47, 0.385, 0.262), sd); wet[k] = mix(wet[k], 0, sd); }
     kind[k * 4] = (1 - fieldZone) * (1 - fa) * smooth(1.4, 2.0, d) * (1 - smooth(0.25, 0.5, slope)) * smooth(0.36, 1, vd) * (1 - far);
     kind[k * 4 + 1] = Math.max(0, fieldZone) * (1 - fa);
     kind[k * 4 + 2] = fa * (1 - far * 0.5);

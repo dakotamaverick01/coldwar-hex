@@ -1136,3 +1136,19 @@ const ROSTERS = {
 };
 for (const M of MISSIONS) Object.assign(M, ROSTERS[M.id], MISSION_EVENTS[M.id]);      // events and side objectives: tools/events.js
 const MISSION_1 = MISSIONS[0];
+/* The sea battle in the hours before "The beach at Faxe" (23 Dec). Its rules are not in this file but in tools/naval_rules.js: 1 hex = 2 km, 1 turn = 10 minutes.
+   boats: [row, column, name, number]. hunt: the coast each half of their missile boats searches. */
+MISSIONS.push({ id: 23, map: 'faxebay', type: 'naval', turns: 12, nation: 'DK', title: 'The battle in Faxe Bay', short: 'Sea battle', where: 'Faxe Bay',
+  brief: 'A Soviet landing fleet is on its way to Faxe. You command six Danish missile boats, hidden under the cliffs of Stevns and Møn. Sink three of the nine landing ships and the landing fails.',
+  intel: 'Nine landing ships, with frigates and missile boats around them.', objectives: [], us: [], su: [],
+  naval: {
+    beach: [12, -5],
+    boats: [[-2, 7, 'Hammer', 'P542'], [0, 5, 'Suenson', 'P548'], [3, 5, 'Willemoes', 'P549'], [2, -8, 'Bille', 'P540'], [4, -7, 'Bredal', 'P541'], [6, -6, 'Sehested', 'P547']],
+    ships: [[-12, -3], [-12, 0], [-12, 3], [-13, -2], [-13, 1], [-13, 4], [-14, -3], [-14, 0], [-14, 3]],
+    fleet: {
+      easy: { skill: 1.05, frigates: [[-12, 1]], osas: [[-10, -3], [-10, 3]] },
+      normal: { skill: 1.2, frigates: [[-12, -1], [-13, 2]], osas: [[-10, -4], [-10, 4], [-11, -1], [-11, 2]] },
+      hard: { skill: 1.3, frigates: [[-12, -1], [-12, 2], [-13, 0]], osas: [[-10, -4], [-10, 4], [-11, -1], [-11, 2], [-10, 0]] },
+    },
+    hunt: [[[-4, -9], [0, -9], [2, -7], [4, -6], [7, -5]], [[-5, 8], [-2, 6], [0, 4], [3, 4], [6, 4]]],
+  } });

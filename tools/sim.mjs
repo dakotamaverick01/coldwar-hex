@@ -10,7 +10,7 @@ const terrOf = (map) => JSON.parse(fs.readFileSync(new URL(map ? `./terr_cache_$
 const N = +process.argv[2] || 100, which = process.argv[3] || 'all', diff = process.argv[4] || 'normal';
 const force = process.argv[5] ? process.argv[5].split(',').flatMap((x) => { const [t, n] = x.split(':'); return Array(+n || 1).fill(t); }) : null, seed0 = +process.argv[6] || 1000;   // e.g. M1:6,INF:3 and a different first seed
 let seed = 1; const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-for (const M of MISSIONS.filter((m) => which === 'all' || String(m.id) === which)) {
+for (const M of MISSIONS.filter((m) => m.type !== 'naval').filter((m) => which === 'all' || String(m.id) === which)) {
   const terr0 = M.map ? JSON.parse(fs.readFileSync(new URL(`../data/maps/${M.map}.json`, import.meta.url))).board : null; Object.assign(HX.BOARD, { hx: (terr0 || [160, 177])[0], hz: (terr0 || [160, 177])[1] });      // maps come in different sizes
   const terr = terrOf(M.map), tally = {}, scores = [], usLost = [], suLost = [], esc = [];
   const t0 = Date.now();
