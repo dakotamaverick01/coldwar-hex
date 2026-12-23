@@ -1,0 +1,47 @@
+/* ============================================================
+   FIELD CAMPS AND CIVILIANS (Neon's pieces, neon/field.js: metres, facing +z)
+   One command post and supply point behind each side's lines, and cars that fled south and stand on the verge.
+   Placed once per map from the ground alone, so a camp gives nothing away about where platoons are.
+   Solid pieces go in STREET_SOLIDS, so vehicles drive around them. Everything of one group is one mesh.
+   ============================================================ */
+const CAMPS = [];      // { side, x, z }: for the pictures and the checks
+{
+  const FK = new Map(), field = (name) => { let g = FK.get(name); if (!g) { g = NEON_FIELD.buildFieldGeo(THREE, name); if (g.index) g = g.toNonIndexed(); const c = g.attributes.color.array; for (let i = 0; i < c.length; i += 3) { const m = c[i] * 0.3 + c[i + 1] * 0.55 + c[i + 2] * 0.15; for (let k = 0; k < 3; k++) c[i + k] = (m + (c[i + k] - m) * 0.75) * 0.92; } FK.set(name, g); } return g; };
+  const mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+  const tcell = new Map(), tk = (x, z) => Math.floor(x / 4) * 1000 + Math.floor(z / 4); for (const r of [...lodRefs.spruce, ...lodRefs.broad]) { const k = tk(r.x, r.z); if (!tcell.has(k)) tcell.set(k, []); tcell.get(k).push(r); }
+  const treeNear = (x, z, d) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const r of tcell.get(tk(x + i * 4, z + j * 4)) || []) if (Math.hypot(r.x - x, r.z - z) < d) return true; return false; };
+  const roadIn = (x, z, r) => { if (roadDistAt(x, z) < 0.75) return true; for (let q = 0.8; q <= r; q += 0.8) for (let i = 0; i < 8; i++) if (roadDistAt(x + Math.cos(i * 0.785) * q, z + Math.sin(i * 0.785) * q) < 0.75) return true; return false; };      // roadDistAt only knows the first unit beside a road
+  const free = (x, z, r) => !treeNear(x, z, r + 0.25) && !nearLot(x, z, r) && !roadIn(x, z, r) && riverDist(x, z) > 2.4 + r && !(PONDS.length && pondAt(x, z, r + 0.5)) && !(MAPJ.rail.length && railDist(x, z) < r + 0.5) && !nearBridge(x, z, 3) && !(MAPJ.yards || []).some((q) => Math.hypot(q[2] - x, q[3] - z) < 1.7 + r) && !STREET_SOLIDS.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + r + 0.15);
+  /* one camp: name, metres to the right, metres forward, turn, room it needs in metres (0 = can be driven over) */
+  const US = [['command_tent', 0, 0, 0, 5], ['gp_tent', -17, 1, 0.1, 5], ['aid_station', 18, 2, -0.1, 5], ['ambulance_us', 27, 5, 0.5, 4], ['antenna_mast', -7, -11, 0, 1.5], ['fuel_point', 16, -20, 0.2, 5], ['ammo_point', -18, -20, -0.15, 5], ['water_trailer', -1, -21, 1.2, 2.5]];
+  const SU = [['staff_tent', 0, 0, 0, 5], ['staff_tent', -17, 1, 0.1, 5], ['radio_van', 16, 2, -0.25, 4], ['antenna_mast_su', 7, -11, 0, 1.5], ['field_kitchen', -15, -18, 0.6, 3.5], ['fuel_truck_su', 17, -19, 1.35, 4], ['ammo_stack_su', 0, -21, 0.1, 3], ['latrine', -29, -14, 0.8, 1.5]];
+  const SC = 1.9, K = SC / MPU;
+  const camp = (list, side) => {      // side +1 = your rear (south edge), -1 = theirs (north edge)
+    let best = null; const face = side > 0 ? Math.PI : 0, cs = Math.cos(face), sn = Math.sin(face);
+    for (let z = BOARD.hz - 8; z > BOARD.hz * 0.62; z -= 2.5) for (let x = -BOARD.hx + 12; x < BOARD.hx - 12; x += 2.5) {
+      const Z = z * side; if (slopeAt(x, Z) > 0.22) continue;
+      const cost = Math.abs(x) * 0.05 + Math.abs(z - BOARD.hz * 0.78) * 0.05 + (roadIn(x, Z, 7) ? 0 : 2); if (best && cost >= best.cost) continue;
+      const put = list.map(([name, a, b, turn, room]) => ({ name, x: x + (a * cs + b * sn) * K, z: Z + (-a * sn + b * cs) * K, yaw: face + turn, r: room * K }));
+      if (put.every((p) => free(p.x, p.z, p.r))) best = { cost, x, z: Z, put };
+    }
+    if (!best) return; const S = pieceSink();
+    for (const p of best.put) { S.put(field(p.name), p.x, height(p.x, p.z), p.z, p.yaw, SC); STREET_SOLIDS.push({ x: p.x, z: p.z, r: p.r * 0.85 }); }
+    S.mesh(mat); CAMPS.push({ side: side > 0 ? 'US' : 'SU', x: best.x, z: best.z });
+  };
+  camp(US, 1); camp(SU, -1);
+  /* civilians: short columns pulled over on the right-hand verge of a main road, all pointing south, away from the border */
+  const S = pieceSink(), COL = [['police_van', 'loaded_car', 'coach', 'loaded_car', 'loaded_van', 'cart', 'loaded_car'], ['fire_engine', 'loaded_van', 'loaded_car', 'tractor_trailer', 'loaded_car', 'suitcases']], used = []; const LEN = { coach: 1.35, fire_engine: 1.15, tractor_trailer: 1.3, cart: 0.5, suitcases: 0.35 };
+  for (const names of COL) {
+    let best = null;
+    for (const l0 of MAPJ.main) {      // walk back along the road from every few points, longest vehicle room first come first served
+      const l = l0[l0.length - 1][1] < l0[0][1] ? [...l0].reverse() : l0, cum = [0]; for (let i = 1; i < l.length; i++) cum.push(cum[i - 1] + Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1])); const tot = cum[cum.length - 1];
+      const at = (s) => { let i = 1; while (i < l.length - 1 && cum[i] < s) i++; const L = cum[i] - cum[i - 1] || 1e-6, t = (s - cum[i - 1]) / L; return [mix(l[i - 1][0], l[i][0], t), mix(l[i - 1][1], l[i][1], t), (l[i][0] - l[i - 1][0]) / L, (l[i][1] - l[i - 1][1]) / L]; };
+      for (let head = 7.5; head < tot; head += 2.5) { const [hx, hz, , dz] = at(head); if (dz < 0.35 || Math.abs(hx) > BOARD.hx - 8 || Math.abs(hz) > BOARD.hz - 10 || used.some((q) => Math.hypot(q[0] - hx, q[1] - hz) < 30)) continue;
+        const got = []; let s = head; for (const n of names) { const need = LEN[n] || 0.8; s -= need / 2; if (s < 0.3) break; const [px, pz, ux, uz] = at(s), x = px - uz * 0.78, z = pz + ux * 0.78; if (uz > 0.1 && !treeNear(x, z, 0.35) && !nearLot(x, z, 0.1) && roadDistAt(x, z) > 0.6 && riverDist(x, z) > 2 && !nearBridge(x, z, 2)) got.push([n, x, z, Math.atan2(ux, uz)]); s -= need / 2 + 0.12; }
+        const cost = -got.length * 6 + Math.abs(hz) * 0.06 + Math.abs(hx) * 0.04; if (got.length > 2 && (!best || cost < best.cost)) best = { cost, got, x: hx, z: hz }; } }
+    if (!best) continue; used.push([best.x, best.z]);
+    best.got.forEach(([n, x, z, yaw], i) => { S.put(field(n), x, height(x, z), z, yaw + (hash2(i, Math.round(x)) - 0.5) * 0.12, 1.35); if (n !== 'suitcases') STREET_SOLIDS.push({ x, z, r: 0.24 }); }); CAMPS.push({ side: 'civ', x: best.x, z: best.z, n: best.got.length });
+  }
+  S.mesh(mat);
+}
+

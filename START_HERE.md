@@ -325,3 +325,9 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - tools/dump_terrain.cjs must be run again after every change of the map, before tools/sim.mjs.
 - Left out: both railway viaducts and the Neuhof mill (outside the board), the gasworks tower (spot not known), the Freiheitshalle (rebuilt 2009 to 2012, its 1985 look is not known). The engine shed's 1985 shape is a guess. Houses are today's footprints.
 - Known weak: a platoon ordered straight across the main station drives through the building. Balance is only roughly set; the owner wants the balance pass after the visuals pass.
+
+## Field camps and civilians (23 Dec, on the branch, not live yet)
+- tools/world_camps.js places Neon's pieces from neon/field.js once per map: one US and one Soviet camp about three quarters of the way to each edge, and two columns of civilian vehicles on the verge of a main road, all pointing south. The places come from the ground alone, so a camp gives away nothing about platoons.
+- Three meshes per map. Solid pieces are in STREET_SOLIDS. `CAMPS` lists the places.
+- roadDistAt only knows about one unit beside a road; use roadIn in this file for wider gaps.
+- Not used yet: bridge layers, pontoon bridges, mines, craters, barriers and engineer vehicles.
