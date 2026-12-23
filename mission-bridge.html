@@ -25,6 +25,15 @@
   .objTag { background:rgba(18,24,20,.62) !important; color:#f3ead0 !important; font-size:10px !important; padding:5px 8px 5px 7px !important; border-radius:3px !important; border-left:3px solid var(--oc,#6fb1ff); box-shadow:none !important; }
 </style>
 <style>
+#lvT, #lvB { position:fixed; left:0; right:0; background:#050505; opacity:.996; z-index:60; pointer-events:none; visibility:hidden; transition:transform .35s cubic-bezier(.2,.7,.2,1), visibility 0s .35s; }
+#lvT { top:0; height:max(8vh, calc(env(safe-area-inset-top, 0px) + 12px)); transform:translateY(-101%); }
+#lvB { bottom:0; box-sizing:border-box; height:max(12.5vh, 84px); transform:translateY(101%); color:#efe9d8; font:600 17px/1.2 "Barlow Condensed", "Arial Narrow", system-ui, sans-serif; padding:15px max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px)); letter-spacing:.02em; }
+#lvB b { display:block; font-size:25px; font-weight:700; letter-spacing:.03em; } #lvB i { font-style:normal; color:#b9b19b; }
+body.lvc #lvT, body.lvc #lvB { transform:none; visibility:visible; transition:transform .35s cubic-bezier(.2,.7,.2,1); }
+body.lvc > *:not(canvas):not(#app):not(#lvT):not(#lvB):not(.flt):not(#gBanner) { opacity:0 !important; pointer-events:none !important; }
+@media (prefers-reduced-motion:reduce) { #lvT, #lvB, body.lvc #lvT, body.lvc #lvB { transition:none; } }
+</style>
+<style>
   @font-face { font-family:"Barlow Condensed"; font-weight:700; font-display:swap; src:url(./assets/fonts/BarlowCondensed-Bold.woff2) format("woff2"); }
   #boot { position:fixed; inset:0; z-index:9999; background:#171c12; overflow:hidden; color:#f4eedd; transition:opacity .4s; }
   #boot.out { opacity:0; pointer-events:none; }
@@ -192,6 +201,158 @@ const GTEX = await (async () => {      // 5 layers: grass, ploughed soil, forest
   const t = new THREE.DataArrayTexture(data, N, N, NL); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 })();
 U.uGTex.value = GTEX;
+/* Painted markings: name -> place in the 1024 x 1024 picture drawn by tools/visual/living.js [x, y, width, height].
+   US bumper codes: left the battalion or squadron, right company and vehicle. Real formats and real units of the order of battle; the vehicle numbers are ours.
+   The V-shaped marks of 1991 are left out on purpose. Leopards carry the iron cross and a Y number plate (number invented). */
+const LV_MARKS = {};
+['2-2 ACR', 'H-11', '3-35 AR', 'B-21', 'F-16', '1-54 IN', 'A-23', 'E-14', 'F-61', 'HQ-5', 'V-12', 'SPT-2 ACR', 'T-31', 'Y-482 713'].forEach((n, i) => { LV_MARKS[n] = [4 + (i % 2) * 512, 4 + (i >> 1) * 128, 490, 118]; });
+LV_MARKS.star = [4, 900, 120, 120]; LV_MARKS.cross = [132, 900, 120, 120];
+/* ============================================================
+   LIVING BATTLEFIELD (23 Dec): a distant war on the horizon, wet roads that mirror, markings and bare steel on the vehicles,
+   and film bars with a caption in the battle camera. Wired in by tools/visual/living.py; the rumble is in tools/sound.js.
+   ============================================================ */
+Object.assign(U, {
+  uLvF: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] },      // flashes on the horizon: direction x, z, strength
+  uLvB: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, -99)) },     // the six vehicles nearest the camera, for the mirror in wet roads: x, z, heading, height
+  uLvS: { value: [1, 1, 1, 1, 1, 1] },                                                    // ... and their size, 1 = a tank
+  uLvAmb: { value: new THREE.Vector3(0.2, 0.25, 0.3) }, uLvZen: U.uZenith, uLvHor: U.uHorizon, uLvR: U.uRainy, uDecal: { value: null },
+});
+/* ---- painted markings, one picture for all vehicles. MB.mark in tools/vehicles/kit.js looks them up by name ---- */
+{ const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 1024; const g = cv.getContext('2d');
+  const draw = () => {
+    g.clearRect(0, 0, 1024, 1024); g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const [name, [x, y, w, h]] of Object.entries(LV_MARKS)) {
+      const cx = x + w / 2, cy = y + h / 2;
+      if (name === 'star') { g.fillStyle = '#0c0d0b'; g.beginPath(); for (let i = 0; i < 10; i++) { const r = (i % 2 ? 0.197 : 0.5) * w, a = -Math.PI / 2 + i * Math.PI / 5; g.lineTo(cx + Math.cos(a) * r, cy + 6 + Math.sin(a) * r); } g.fill(); continue; }
+      if (name === 'cross') { for (const [c, k] of [['#e6e4da', 0], ['#0e0f0d', 12]]) { g.fillStyle = c; const a = w * 0.36, f = w * 0.23; for (let q = 0; q < 4; q++) { g.save(); g.translate(cx, cy); g.rotate(q * Math.PI / 2); g.beginPath(); g.moveTo(0, 0); g.lineTo(-w * 0.10 + k * 0.7, 0); g.quadraticCurveTo(-w * 0.12 + k * 0.7, -a * 0.75, -f + k, -w * 0.5 + k); g.lineTo(f - k, -w * 0.5 + k); g.quadraticCurveTo(w * 0.12 - k * 0.7, -a * 0.75, w * 0.10 - k * 0.7, 0); g.fill(); g.restore(); } } continue; }
+      const plate = name[1] === '-' && name[0] === 'Y'; g.fillStyle = plate ? '#d9d8d0' : '#a8966a'; g.fillRect(x, y, w, h);
+      if (plate) { g.strokeStyle = '#141412'; g.lineWidth = 5; g.strokeRect(x + 6, y + 6, w - 12, h - 12); }
+      g.fillStyle = '#0d0d0b'; g.font = '700 ' + (plate ? 92 : 112) + 'px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(name, cx, cy + 5, w - 30);
+      if (!plate) { g.fillStyle = '#a8966a'; for (let i = 0; i < 26; i++) g.fillRect(x + 20 + i * (w - 40) / 26, y + 54 + (i % 3) * 3, 3, 5); }      // the bridges of the stencil
+    }
+    if (U.uDecal.value) U.uDecal.value.needsUpdate = true;
+  };
+  draw(); const d = new THREE.CanvasTexture(cv); d.flipY = false; d.anisotropy = 8; d.colorSpace = THREE.SRGBColorSpace; U.uDecal.value = d;
+  if (document.fonts && document.fonts.load) document.fonts.load('700 112px "Barlow Condensed"').then(draw, () => {});
+}
+/* ---- shader parts ---- */
+const LV_FOG = /* glsl */`uniform float uLvR; uniform vec3 uLvZen, uLvHor, uLvAmb; uniform vec4 uLvF[3];
+vec3 lvGlow(vec3 rd){ vec3 c = vec3(0.0); vec2 a = normalize(rd.xz + 1e-5);
+  for (int i = 0; i < 3; i++) if (uLvF[i].z > 0.001) { float d = (1.0 - dot(a, uLvF[i].xy)) * 2.0; c += uLvF[i].z * (exp(-d * 1500.0 - max(rd.y - 0.008, 0.0) * 62.0) * vec3(9.0, 4.2, 1.2) + exp(-d * 160.0 - max(rd.y, 0.0) * 26.0) * vec3(1.5, 0.62, 0.18) + exp(-d * 26.0 - max(rd.y, 0.0) * 9.0) * vec3(0.46, 0.19, 0.06)); }
+  return c * smoothstep(-0.05, 0.0, rd.y); }
+`;
+const LV_SKYF = /* glsl */`
+vec3 lvSky(vec3 r){ return mix(fogColAt(r), mix(uLvHor, uLvZen * 1.15, pow(max(r.y, 0.0), 0.55)), smoothstep(0.0, 0.3, r.y)); }`;
+/* painted in the sky: flash glow, four smoke columns leaning with the wind, three jet trails on clear days */
+const LV_SKY = /* glsl */`
+        if (rd.y > -0.03) { vec2 a = normalize(rd.xz); float e = rd.y;
+          c += lvGlow(rd) * smoothstep(-0.02, 0.10, e) * (0.5 + 0.9 * lt_noise(vec2(a.x * 9.0, e * 16.0)));
+          if (e < 0.27) for (int i = 0; i < 4; i++) { float fi = float(i), az0 = -1.571 + (fi < 0.5 ? -0.20 : fi < 1.5 ? 0.17 : fi < 2.5 ? 0.62 : -0.86); vec2 d0 = vec2(cos(az0), sin(az0)); if (dot(a, d0) < 0.9) continue;
+            float x = d0.x * a.y - d0.y * a.x, h = 0.13 + 0.07 * lt_hash(vec2(fi, 3.0)), k = e / h, lean = 0.62 * h * pow(max(k, 0.0), 1.5), w = 0.0045 + 0.021 * h / 0.1 * pow(max(k, 0.0), 1.1);
+            if (abs(x - lean) > w * 2.0) continue;
+            float n = lt_noise(vec2((x - lean) / 0.010, e / 0.010 - uTime * 0.12 + fi * 7.0)) * 0.55 + lt_noise(vec2((x - lean) / 0.0042, e / 0.0042 - uTime * 0.2 + fi * 3.0)) * 0.3 + lt_noise(vec2((x - lean) / 0.0018, e / 0.0018 - uTime * 0.3)) * 0.15;
+            float q = abs(x - lean + (n - 0.5) * w * 0.9) / w, den = (1.0 - smoothstep(0.55, 1.0, q + (n - 0.5) * 0.5)) * smoothstep(1.2, 0.45, k + (n - 0.5) * 0.5) * 0.90 * smoothstep(0.10, 0.34, k);
+            vec3 sm = mix(vec3(0.030, 0.028, 0.027), uHorizon * 0.42, 0.18 + 0.45 * clamp(k, 0.0, 1.0)) * (0.72 + 0.6 * n) + uSunCol * 0.012 * n; sm += vec3(0.9, 0.34, 0.08) * exp(-max(k, 0.0) * 14.0) * (0.35 + 0.65 * lt_noise(vec2(uTime * 5.0, fi))) * 0.8;
+            c = mix(c, sm, den); }
+          if (uCover < 0.2 && e < 0.5) for (int i = 0; i < 3; i++) { float fi = float(i), pr = i == 1 ? 0.0125 : 0.0; float az0 = i < 2 ? -1.571 : -1.05; vec2 d0 = vec2(cos(az0), sin(az0)); if (dot(a, d0) < 0.6) continue;
+            float x = d0.x * a.y - d0.y * a.x, head = (i < 2 ? 0.05 : -0.10) + mod(uTime * 0.0035, 0.12), y0 = i < 2 ? 0.190 + 0.20 * x - pr : 0.235 - 0.36 * x, s = head - x - pr * 0.8, age = clamp(s / 0.5, 0.0, 1.0);
+            float w = 0.0011 + 0.0065 * age, n = lt_noise(vec2(x * 46.0 + fi * 9.0, e * 70.0)) * 0.6 + lt_noise(vec2(x * 130.0, e * 200.0)) * 0.4, d = abs(e - y0 + (n - 0.5) * 0.006 * age) / w;
+            float tr = (1.0 - smoothstep(0.3, 1.0, d)) * smoothstep(0.0, 0.006, s) * (1.0 - smoothstep(0.45, 1.0, age)) * mix(1.0, smoothstep(0.25, 0.65, n), age) * 0.85;
+            c = mix(c, uSunCol * 0.30 + uHorizon * 0.62, tr); }
+        }
+`;
+/* wet ground: lvPave = asphalt, concrete, paving; lvSoft = ruts and yards that only hold puddles. MIRROR is cut out of the river shader by living.py */
+const LV_MIRROR = /* glsl */`uniform sampler2D uLand, uCanopy; uniform vec4 uLvB[6]; uniform float uLvS[6]; float lvPave = 0.0, lvSoft = 0.0;
+  vec2 lvUv(vec2 p){ return (p + vec2(200.0, 220.0)) / vec2(400.0, 440.0); }
+  vec3 lvMirror(vec3 o, vec3 r, vec3 sky){
+    float t = 0.25, pt = 0.0, j = 0.92 + 0.16 * lt_hash(floor(gl_FragCoord.xy));
+    for (int i = 0; i < 12; i++) {
+      vec3 p = o + r * t; vec2 u = lvUv(p.xz); float g = textureLod(uLand, u, 0.0).r; vec4 c = textureLod(uCanopy, u, t * 0.025);
+      if (p.y > g + 3.2) break;      // above every tree and roof: only sky from here
+      if (p.y < g + c.a * 6.0 - 0.10) {
+        for (int k = 0; k < 3; k++) { float m = (pt + t) * 0.5; vec3 q = o + r * m; vec2 w = lvUv(q.xz); if (q.y < textureLod(uLand, w, 0.0).r + textureLod(uCanopy, w, 0.0).a * 6.0) t = m; else pt = m; }
+        p = o + r * t; u = lvUv(p.xz); g = textureLod(uLand, u, 0.0).r; c = textureLod(uCanopy, u, 0.0); vec3 b = textureLod(uGBake, u, 1.0).rgb;
+        float up = clamp((p.y - g) / max(c.a * 6.0, 0.2), 0.0, 1.0), tree = smoothstep(0.05, 0.12, c.a);
+        vec3 col = mix(b * b, c.rgb * c.rgb * (0.45 + 0.75 * up), tree), sideN = normalize(vec3(-r.x, 0.6, -r.z));
+        col *= uSunCol * (0.16 + 0.55 * max(dot(sideN, uSunDir), 0.0)) + uLvAmb * 0.8;
+        return mix(sky, mix(col, sky, smoothstep(26.0, 60.0, t)), mix(0.50 + 0.12 * smoothstep(0.0, 6.0, t), 0.88, tree)); }
+      pt = t; t += (0.25 + t * 0.32) * (i == 0 ? j : 1.0);
+    }
+    return sky; }
+  vec4 lvBox(vec3 o, vec3 r){ float best = 1e9; vec4 c = vec4(0.0);      // the nearest vehicles, as two boxes each
+    for (int i = 0; i < 6; i++) { vec4 b = uLvB[i]; if (b.w < -50.0) continue; vec3 q = o - vec3(b.x, b.w, b.y); if (dot(q.xz, q.xz) > 200.0 || abs(q.x * r.z - q.z * r.x) > 2.1 * length(r.xz)) continue; float cs = cos(b.z), sn = sin(b.z), S = uLvS[i]; vec3 p = vec3(q.x * cs + q.z * sn, q.y, -q.x * sn + q.z * cs), d = vec3(r.x * cs + r.z * sn, r.y, -r.x * sn + r.z * cs); d += step(abs(d), vec3(1e-4)) * 1e-4;
+      for (int k = 0; k < 2; k++) { vec3 h = (k == 0 ? vec3(1.75, 0.34, 0.80) : vec3(0.95, 0.20, 0.62)) * S, m = (k == 0 ? vec3(0.0, 0.36, 0.0) : vec3(-0.12, 0.88, 0.0)) * S, t1 = (m - h - p) / d, t2 = (m + h - p) / d, a = min(t1, t2), z = max(t1, t2); float n = max(max(a.x, a.y), a.z), f = min(min(z.x, z.y), z.z);
+        if (n < f && f > 0.0 && n < best) { best = n; float y = p.y + d.y * max(n, 0.0); c = vec4(vec3(0.050, 0.056, 0.040) * (0.35 + 0.9 * clamp(y / 1.0, 0.0, 1.0)) * (uLvAmb + uSunCol * 0.12) * 1.5, 1.0); } } }
+    return c; }`;
+const LV_WETMASK = /* glsl */`
+  if (uRainy > 0.0) { vec4 rt = inB > 0.5 ? texture2D(uRoadTex, guv) : vec4(1.0); float aD = abs(rt.b * 4.0 - 2.0);
+    lvPave = max(1.0 - smoothstep(0.22, 0.31, rt.r), (rt.b < 0.985 && rt.b > 0.015) ? smoothstep(0.12, 0.17, aD) * (1.0 - smoothstep(0.88, 0.95, aD)) : 0.0);
+    if (hd < 1.17 && layer > 2.5) lvPave = max(lvPave, 0.85);
+    lvPave = max(lvPave, 0.8 * smoothstep(0.45, 0.60, vKind.w) * step(0.2, rt.a));      // squares and yards of the city, not the railway
+    lvSoft = max((1.0 - smoothstep(0.10, 0.24, rt.g)) * (1.0 - lvPave), 0.0) * (1.0 - smoothstep(30.0, 60.0, camD));
+    base *= 1.0 - 0.42 * lvPave * uRainy; }
+  #endif`;
+const LV_WET = /* glsl */`if (lvPave + lvSoft > 0.02) { vec2 xz = vWPos.xz; float dC = distance(cameraPosition, vWPos), pn = lt_noise(xz * 0.62 + 9.0) * 0.55 + lt_noise(xz * 1.9) * 0.30 + lt_noise(xz * 6.3) * 0.15;
+          float pud = smoothstep(0.50, 0.58, pn) * lvPave + smoothstep(0.55, 0.62, pn) * lvSoft, film = lvPave * (1.0 - pud); vec3 V = normalize(vWPos - cameraPosition);
+          float fp = dC * 0.0016 / max(-V.y, 0.15), k1 = (1.0 - smoothstep(16.0, 50.0, dC)) * (1.0 - smoothstep(0.020, 0.075, fp));      // ripples finer than a pixel would only sparkle
+          vec2 rip = (vec2(lt_noise(xz * 16.0 + uTime * 5.0), lt_noise(xz * 16.0 + 40.0 - uTime * 4.6)) - 0.5) * 0.05 * k1; float rough = (lt_noise(xz * 24.0) - 0.5) * 0.30 * k1;
+          vec3 Ng = inverseTransformDirection(normalize(vNormal), viewMatrix), Nm = normalize(Ng / max(Ng.y, 0.5) + vec3(rip.x, 0.0, rip.y) + film * vec3(rough, 0.0, (lt_noise(xz * 24.0 + 7.0) - 0.5) * 0.30 * k1)), R = reflect(V, Nm); R.y = max(abs(R.y), 0.03); R = normalize(R);
+          float F = 0.03 + 0.97 * pow(1.0 - clamp(dot(-V, Nm), 0.0, 1.0), 4.0), a = clamp((pud * (0.22 + 1.2 * F) + film * (0.05 + 0.42 * F)) * uLvR, 0.0, mix(0.82, 0.55, smoothstep(15.0, 60.0, dC)));
+          if (a > 0.03) { vec3 sk = lvSky(R), m = dC < 95.0 && a > 0.08 ? mix(lvMirror(vWPos + vec3(0.0, 0.04, 0.0), R, sk), sk, smoothstep(65.0, 95.0, dC)) : sk;
+          m *= mix(0.60, 0.46, smoothstep(12.0, 60.0, dC)); if (dC < 60.0) { vec4 bx = lvBox(vWPos, R); m = mix(m, bx.rgb, bx.a); } gl_FragColor.rgb = mix(gl_FragColor.rgb * (1.0 - 0.45 * pud), m, a); } }`;
+const LV_ROOF = /* glsl */`{ vec3 Nw = inverseTransformDirection(normal, viewMatrix); float up = smoothstep(0.25, 0.7, Nw.y); if (up > 0.0) { vec3 V = normalize(vWPos - cameraPosition); float st = lt_noise(vec2(dot(vWPos.xz, normalize(vec2(-Nw.z, Nw.x) + 1e-4)) * 34.0, vWPos.y * 2.2 + uTime * 0.9)) * 0.6 + lt_noise(vWPos.xz * 1.3 + vWPos.y) * 0.4;
+          Nw = normalize(Nw + (st - 0.5) * 0.16); vec3 R = reflect(V, Nw); R.y = abs(R.y); float F = 0.05 + 0.95 * pow(1.0 - clamp(dot(-V, Nw), 0.0, 1.0), 4.0); gl_FragColor.rgb = mix(gl_FragColor.rgb * mix(1.0, 0.72, up), lvSky(vec3(R.x, R.y + 0.25, R.z)) * 0.72, clamp(up * F * (0.18 + 0.45 * st), 0.0, 0.30) * uLvR); } }`;
+/* what each kind of material does in the rain; opt comes from patch() */
+const lvDeck = (opt) => opt.deck || opt.sandstone;      // bridges: whatever faces up is road
+const lvWet = (opt) => opt.ground || lvDeck(opt) ? 'if (uLvR > 0.0) { ' + (lvDeck(opt) ? 'lvPave = ' + (opt.deck ? '1.0' : '0.6') + ' * smoothstep(0.90, 0.98, inverseTransformDirection(normal, viewMatrix).y); gl_FragColor.rgb *= 1.0 - 0.42 * lvPave * uLvR; ' : '') + LV_WET + ' }' : opt.building || opt.prop ? 'if (uLvR > 0.0) ' + LV_ROOF : opt.unit ? LV_UNIT : '';
+/* vehicles. vCamo: 1 and up = paint, 0 = plain, -1 = gun steel, -2 = glass, -3 = bare steel, -4 = painted marking (place in the picture in vColor); + 0.25 on the turret */
+const LV_UNIT = /* glsl */`
+      if (vCamo > -3.6) { vec3 Nw = inverseTransformDirection(normal, viewMatrix), V = normalize(vWPos - cameraPosition), R = reflect(V, Nw); float nv = clamp(dot(-V, Nw), 0.0, 1.0), ao = vF.w, kd = floor(vCamo + 0.01), sg = max(dot(R, uSunDir), 0.0);
+        vec3 gnd = uLvAmb * vec3(0.16, 0.15, 0.10) + uSunCol * 0.012, env = mix(gnd, lvSky(vec3(R.x, max(R.y, 0.0), R.z)), smoothstep(-0.12, 0.10, R.y));
+        if (kd == -2.0) { float F = 0.10 + 0.90 * pow(1.0 - nv, 4.0); vec3 coat = 2.2 * mix(vec3(0.42, 0.62, 0.40), vec3(0.95, 0.55, 0.26), smoothstep(0.25, 0.8, nv + 0.25 * Nw.y)); gl_FragColor.rgb = gl_FragColor.rgb * 0.35 + env * (F + 0.16 * coat) + uSunCol * (pow(sg, 260.0) * 3.0 + pow(sg, 24.0) * 0.10); }
+        else if (kd == -3.0 || kd == -1.0) { float w = kd == -1.0 ? 0.30 : lvBare; vec3 st = vec3(0.60, 0.57, 0.53); float F = 0.5 + 0.5 * pow(1.0 - nv, 5.0); gl_FragColor.rgb = mix(gl_FragColor.rgb, st * (mix(env, uLvAmb * 0.7, 0.35) * F + uSunCol * (pow(sg, 22.0) * 0.55 + pow(sg, 120.0) * 0.9)) * ao, w); }
+        else if (kd < 6.0) { float F = 0.012 + 0.17 * pow(1.0 - nv, 5.0); gl_FragColor.rgb += (env * F * mix(0.6, 0.8, uLvR) + uSunCol * pow(sg, 14.0) * (0.045 + 0.35 * lvChip)) * ao * (1.0 - 0.8 * lvDust); }
+      }`;
+const LV_PAINT = /* glsl */`          if (vCamo < -3.6) { vec4 d = texture2D(uDecal, vColor.rg); if (d.a < 0.5) discard; diffuseColor.rgb = mix(d.rgb * (0.72 + 0.5 * n2), soil, 0.22 * smoothstep(0.35, 0.8, n1 + grit)); dust = 0.2; ao = 1.0; }
+          else { lvDust = clamp(dust, 0.0, 1.0); lvBare = floor(vCamo + 0.01) == -3.0 ? (0.35 + 0.65 * smoothstep(0.35, 0.7, n2 * 0.5 + g1.a * 0.7)) * (1.0 - 0.45 * lvDust) : 0.0;
+            float turr = step(0.1, fract(vCamo + 0.01)) * has, tankish = step(-3.6, vCamo) * step(vCamo, 2.6), mz = tankish * turr * smoothstep(1.95, 2.55, vOP.x) * (0.55 + 0.45 * n2) * 0.85, ex = (1.0 - turr) * has * painted * smoothstep(-1.45, -1.80, vOP.x) * smoothstep(0.18, 0.42, vOP.y) * smoothstep(0.30, 0.62, n1 * 0.6 + n2 * 0.4 + 0.12) * 0.62;
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.011, 0.010), max(mz, ex));      // soot at the muzzle and round the exhaust
+            float rn = painted * has * (1.0 - up * up) * smoothstep(0.62, 0.86, lt_noise(vec2((vOP.x + vOP.z) * 21.0, vOP.y * 1.6))) * smoothstep(0.25, 0.55, vOP.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.075, 0.042, 0.022), rn * 0.45);      // rust and dirt runs on upright plates
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.165, 0.155) * (0.6 + 0.8 * g1.a), clamp(wear * 1.1 * smoothstep(0.55, 0.72, n2 * 0.6 + lt_noise(vOP.xy * 17.0 + vOP.z * 13.0) * 0.4 + grit * 0.5), 0.0, 1.0) * 0.7); lvChip = wear * 0.5; }
+`;
+/* ---- once per picture, before the sky is drawn: guns on the horizon and the vehicles that mirror ---- */
+const LV_GUNS = [[-0.34, 11.3, 0], [0.05, 17.9, 3.7], [0.46, 26.7, 9.1]], lvSalvo = [-1, -1, -1], lvNear = [0, 0, 0, 0, 0, 0];      // direction, seconds between salvos, first one
+function livingTick() {
+  const T = U.uTime.value, F = U.uLvF.value, A = U.uLvAmb.value;
+  for (let i = 0; i < 3; i++) {
+    const [dir, per, off] = LV_GUNS[i], n = Math.floor((T + off) / per), q = T + off - n * per, az = -Math.PI / 2 + dir + (((n * 7 + i) % 5) - 2) * 0.03, pulses = 3 + (n * 5 + i) % 3; let I = 0;
+    if (q < 4) for (let k = 0; k < pulses; k++) { const d = q - k * (0.33 + 0.07 * ((i * 3 + k * 5 + n) % 4)); if (d > 0) I += Math.exp(-d * 11) * (0.6 + 0.2 * ((k * 7 + i) % 3)); }
+    F[i].set(Math.cos(az), Math.sin(az), I, 0);
+    if (n !== lvSalvo[i]) { if (lvSalvo[i] >= 0) SND.rumble(2.6 + i * 0.9, Math.sin(cam.yaw - az), 0.8 + 0.2 * ((n + i) % 3)); lvSalvo[i] = n; }
+  }
+  const s = cur.hemiSky, h = cur.hemiI * 0.30; A.set(s[0] * h, s[1] * h, s[2] * h);
+  post.uniforms.uMist.value = U.uRainy.value * (1 - 0.85 * Math.min(1, Math.max(0, (cam.dist - 30) / 40)));      // mist belongs down in the valley; from high up it would only hide the map
+  if (U.uRainy.value <= 0) return;
+  const B = U.uLvB.value, S = U.uLvS.value, c = camera.position; for (let i = 0; i < 6; i++) { lvNear[i] = 1e9; B[i].w = -99; }
+  for (const v of vis.values()) {
+    if (v.air || !v.group.visible) continue;
+    for (const m of v.mem) {
+      const lod = m.hull.userData.lod; if (!lod || !m.g.visible) continue;      // squads on foot have no hull
+      const x = v.group.position.x + m.ox, z = v.group.position.z + m.oz, d = (x - c.x) ** 2 + (z - c.z) ** 2; if (d > 8100 || d >= lvNear[5]) continue;
+      let i = 5; while (i > 0 && lvNear[i - 1] > d) { lvNear[i] = lvNear[i - 1]; B[i].copy(B[i - 1]); S[i] = S[i - 1]; i--; }
+      lvNear[i] = d; B[i].set(x, z, m.yaw, standY(x, z)); if (lod.lvS === undefined) { lod.hull.computeBoundingBox(); const b = lod.hull.boundingBox; lod.lvS = Math.max(0.6, Math.min(1.1, (b.max.x - b.min.x) / 3.5)); } S[i] = lod.lvS;
+    }
+  }
+}
+/* ---- battle camera: film bars and a caption; the buttons come back when the camera lets go ---- */
+const LV_GUN = { M1: ['M1 Abrams', '105 mm'], M60: ['M60A3', '105 mm'], LEO: ['Leopard 1', '105 mm'], M3: ['M3 Bradley', '25 mm', 'TOW'], M2: ['M2 Bradley', '25 mm', 'TOW'], ITV: ['M901', 'TOW', 'TOW'], INF: ['Rifle platoon', '.50 cal'], DRAG: ['Dragon team', 'Dragon', 'Dragon'], M106: ['M106', '107 mm mortar'], M163: ['M163 Vulcan', '20 mm'], AH1: ['AH-1 Cobra', '20 mm', 'TOW'], M35: ['M35 truck', ''], M577: ['M577', ''],
+  T80: ['T-80', '125 mm'], T64: ['T-64', '125 mm'], T72: ['T-72', '125 mm'], T55: ['T-55', '100 mm'], BMP: ['BMP-1', '73 mm'], BMP2: ['BMP-2', '30 mm', 'Missile'], BTR: ['BTR-60', '14.5 mm'], BRDM: ['BRDM-2', '14.5 mm'], ATGM: ['9P148', 'Missile', 'Missile'], VDV: ['Paratroopers', 'RPG-7'], S2S1: ['2S1', '122 mm'], BM21: ['BM-21', '122 mm rockets'], ZSU: ['ZSU-23-4', '23 mm'], MI24: ['Mi-24 Hind', 'Rockets', 'Missile'], URAL: ['Ural-375', ''], BMPK: ['Command BMP', '73 mm'] };
+const lvTop = document.createElement('div'), lvBar = document.createElement('div'); lvTop.id = 'lvT'; lvBar.id = 'lvB'; document.body.append(lvTop, lvBar);
+function lvSay(name, line) { const b = document.createElement('b'), i = document.createElement('i'); b.textContent = name; i.textContent = line; lvBar.replaceChildren(b, i); document.body.classList.add('lvc'); }
+const lvFar = (a, b) => (Math.round(Math.hypot(b.x - a.x, b.z - a.z) * 12.5 / 10) * 10).toLocaleString('en-US') + ' m';
+function lvShooter(a, b) { const g = LV_GUN[a.u.type] || [a.u.ty.short, ''], w = b.u && fxKind(a.u.ty, b.u.ty) === 'missile' && g[2] || g[1]; lvSay(g[0], (w ? w + ' \u00b7 ' : '') + lvFar(a, b)); }
+function lvTarget(b) { lvSay((LV_GUN[b.u.type] || [b.u.ty.short])[0], b.u.call || ''); }
+const lvOff = () => document.body.classList.remove('lvc');
 const GLSL_FOG = /* glsl */`
 uniform float uTime; uniform vec3 uFogCol; uniform vec3 uSunCol; uniform vec3 uSunDir;
 uniform float uFogDens; uniform float uHFogA; uniform float uHFogB; uniform float uHFogH; uniform float uFogPatch;
@@ -202,10 +363,10 @@ uniform float uCloud;
 float cloudShade(vec3 wp){ vec2 p = wp.xz*0.011 + vec2(uTime*0.006, uTime*0.0025);
   float n = lt_noise(p)*0.6 + lt_noise(p*2.3 + 5.0)*0.4;
   return 1.0 - uCloud * smoothstep(0.5, 0.72, n); }
-vec3 fogColAt(vec3 rd){
+${LV_FOG}vec3 fogColAt(vec3 rd){
   float s = pow(max(dot(rd, uSunDir), 0.0), 5.0);
-  return mix(uFogCol, uFogCol*0.5 + uSunCol*0.3, s);
-}
+  return mix(uFogCol, uFogCol*0.5 + uSunCol*0.3, s) + lvGlow(rd) * 0.22;
+}${LV_SKYF}
 vec3 applyFog(vec3 col, vec3 wp){
   vec3 v = wp - cameraPosition; float dist = length(v); vec3 rd = v / max(dist, 1e-4);
   float b = uHFogB;
@@ -335,8 +496,7 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
   base = mix(base, base * vec3(0.95, 0.62, 0.36) + vec3(0.055, 0.026, 0.008), (1.0 - ga.g) * 0.75);      // leaves under the autumn trees
   gShade = ga.r * mix(1.0, ga.b, smoothstep(0.80, 0.97, max(abs(xz.x - uShBox.x), abs(xz.y - uShBox.y)) / uShBox.z));      // long tree shadows where the real shadow map ends
   base *= mix(vec3(0.50, 0.55, 0.62), vec3(1.0), gShade);
-  base *= 1.0 - 0.32 * uRainy;
-  #endif
+  base *= 1.0 - 0.32 * uRainy;${LV_WETMASK}
   diffuseColor.rgb = base;
 }`;
 
@@ -385,14 +545,17 @@ function patch(mat, opt = {}) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vWPos;
-        ${opt.unit ? 'varying float vCamo; varying vec3 vOP, vON; varying vec4 vF; uniform mediump sampler2DArray uGTex; float uRg = 0.0;' : ''}
+        ${opt.unit ? 'varying float vCamo; varying vec3 vOP, vON; varying vec4 vF; uniform mediump sampler2DArray uGTex; uniform sampler2D uDecal; float uRg = 0.0, lvBare = 0.0, lvDust = 0.0, lvChip = 0.0;' : ''}
         ${opt.wind ? 'varying float vTH;' : ''}
         ${opt.wet ? 'varying float vWet;' : ''}
         ${opt.farland ? 'uniform float uRainy;' : ''}
         ${opt.ground ? 'varying vec4 vKind; uniform float uSandy; uniform sampler2D uRoadTex; uniform mediump sampler2DArray uGTex; uniform float uGQ, uRainy; uniform sampler2D uGBake, uGAO; uniform vec3 uShBox; vec4 gB; float gShade = 1.0; vec2 gG = vec2(0.0);' : ''}
         ${GLSL_FOG}
-        ${opt.hex ? GLSL_HEX : ''}`)
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + (opt.ground || opt.farland ? 'reflectedLight.directSpecular *= 0.12 + 0.88 * uRainy;' : '')).replace('#include <fog_fragment>', opt.bake ? 'gl_FragColor = gB;' : `gl_FragColor.rgb = applyFog(gl_FragColor.rgb * cloudShade(vWPos), vWPos);`);
+        ${opt.hex ? GLSL_HEX : ''}
+${lvDeck(opt) ? 'uniform sampler2D uGBake;' : ''}
+${opt.ground && !opt.bake || lvDeck(opt) ? LV_MIRROR : ''}`)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + (opt.ground || opt.farland ? 'reflectedLight.directSpecular *= 0.12 + 0.88 * uRainy;' : '')).replace('#include <fog_fragment>', opt.bake ? 'gl_FragColor = gB;' : lvWet(opt) + `
+ gl_FragColor.rgb = applyFog(gl_FragColor.rgb * cloudShade(vWPos), vWPos);`);
     if (opt.ground) sh.fragmentShader = (opt.bake ? '#define GBAKE\n' : '') + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       ${GLSL_GROUND_DETAIL}`);
     if (opt.ground) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -437,7 +600,7 @@ function patch(mat, opt = {}) {
           vec3 soil = mix(vec3(0.150, 0.122, 0.086), vec3(0.090, 0.064, 0.044), uRainy) * (0.55 + 0.9 * g1.a);
           float dust = low * (1.0 - smoothstep(0.10, 0.72, vOP.y + (n1 - 0.5) * 0.35 + grit * 0.4)) * mix(0.24, 0.62, painted) + has * smoothstep(0.55, 0.95, up) * (0.05 + 0.13 * smoothstep(0.35, 0.7, n1 + grit * 0.6)) * (1.0 - 0.6 * uRainy) + 0.10 * has * cav;
           diffuseColor.rgb = mix(diffuseColor.rgb, soil, clamp(dust, 0.0, 0.88));
-          diffuseColor.rgb *= mix(0.40, 1.0, ao); uRg = clamp(dust, 0.0, 1.0) * 0.28 + 0.16 * grit - wear * 0.12 - 0.22 * uRainy * (1.0 - dust);
+${LV_PAINT}          diffuseColor.rgb *= mix(0.40, 1.0, ao); uRg = clamp(dust, 0.0, 1.0) * 0.28 + 0.16 * grit - wear * 0.12 - 0.22 * uRainy * (1.0 - dust);
           if (has < 0.5) diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.92)) * 1.10; }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(roughness + uRg, 0.25, 1.0);')
       .replace('uniform mediump sampler2DArray uGTex;', 'uniform mediump sampler2DArray uGTex; uniform float uRainy;')
@@ -524,10 +687,11 @@ const sky = new THREE.Mesh(
           float ci = smoothstep(0.45, 0.8, lt_noise(cp*vec2(0.9, 3.6) + 8.0)) * 0.22;
           c = mix(c, vec3(1.0, 0.97, 0.94), ci * smoothstep(0.05, 0.3, rd.y));
           c = mix(c, cc, d * smoothstep(0.0, 0.07, rd.y) * 0.95); }
-        gl_FragColor = vec4(c, 1.0);
+${LV_SKY}        gl_FragColor = vec4(c, 1.0);
       }`,
   })
 );
+sky.onBeforeRender = livingTick;
 sky.frustumCulled = false; sky.renderOrder = -10;
 scene.add(sky);
 
@@ -9186,7 +9350,7 @@ function breachFence(x, z) {      // returns true when something new came down
 }
 function mendFences() { BREACH.clear(); for (const f of FENCES) if (f.keep) { f.m.geometry.attributes.position.array.set(f.keep); f.m.geometry.attributes.position.needsUpdate = true; if (f.fell) { scene.remove(f.fell); f.fell.geometry.dispose(); f.fell = null; } if (f.down) f.down.length = 0; } }
 {
-  const ctx = { THREE, height, waterY, patch }, stone = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+  const ctx = { THREE, height, waterY, patch }, stone = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), { deck: true });
   for (const b of BRIDGES) {
     if (b.kind === 'stone') {      // Neon's three-arch sandstone bridge (neon/scenery.js), sunk so its piers stand in the river bed
       const base = waterY(b.x, b.z) - 0.6, g = stoneArchBridge({ length: b.len, width: b.width, deckY: b.ya - base });
@@ -9826,13 +9990,13 @@ const aoMat = new THREE.ShaderMaterial({
 });
 const post = new THREE.ShaderMaterial({
   uniforms: {
-    tScene: { value: rtScene.texture }, tBlur: { value: rtA.texture }, tAO: { value: rtAO.texture }, tD: { value: rtScene.depthTexture }, uRain: { value: 0 }, uFocus: { value: 0 }, uDof: { value: 0 }, uRes: { value: new THREE.Vector2() }, uTime: U.uTime,
+    tScene: { value: rtScene.texture }, tBlur: { value: rtA.texture }, tAO: { value: rtAO.texture }, tD: { value: rtScene.depthTexture }, uRain: { value: 0 }, uMist: { value: 0 }, uFocus: { value: 0 }, uDof: { value: 0 }, uRes: { value: new THREE.Vector2() }, uTime: U.uTime,
     uExposure: { value: 1 }, uSat: { value: 1 }, uContrast: { value: 1 }, uVig: { value: 0 }, uBloom: { value: 0 }, uBloomThr: { value: 1 },
     uTilt: { value: 0 }, uTiltCenter: { value: 0.47 }, uSoft: { value: 0 }, uPaint: { value: 0 }, uGrain: { value: 0 },
     uLift: { value: new THREE.Vector3() }, uGain: { value: new THREE.Vector3(1, 1, 1) },
   },
   vertexShader: FS_VERT,
-  fragmentShader: `uniform sampler2D tScene; uniform sampler2D tBlur; uniform sampler2D tAO; uniform highp sampler2D tD; uniform float uFocus, uDof, uRain; uniform vec2 uRes; uniform float uTime;
+  fragmentShader: `uniform sampler2D tScene; uniform sampler2D tBlur; uniform sampler2D tAO; uniform highp sampler2D tD; uniform float uFocus, uDof, uRain, uMist; uniform vec2 uRes; uniform float uTime;
     uniform float uExposure, uSat, uContrast, uVig, uBloom, uBloomThr, uTilt, uTiltCenter, uSoft, uPaint, uGrain;
     uniform vec3 uLift, uGain; varying vec2 vUv;
     vec3 agx(vec3 c){
@@ -9874,9 +10038,11 @@ const post = new THREE.ShaderMaterial({
         c *= 1.0 + (vn(gl_FragCoord.xy / 3.0) - 0.5) * 0.06 * uPaint;   // paper texture
       }
       if (uRain > 0.01) { float s = 0.0; for (int i = 0; i < 3; i++) { float k = 1.0 + float(i) * 0.7;
-          vec2 q = vec2((vUv.x + vUv.y * 0.10) * 95.0 * k * uRes.x / uRes.y * 2.0, vUv.y * 8.0 * k + uTime * (13.0 + float(i))); q.y += h21(vec2(floor(q.x), float(i))) * 9.0;
+          vec2 q = vec2((vUv.x + vUv.y * (0.24 + 0.05 * sin(uTime * 0.6))) * 95.0 * k * uRes.x / uRes.y * 2.0, vUv.y * 8.0 * k + uTime * (13.0 + float(i))); q.y += h21(vec2(floor(q.x), float(i))) * 9.0;
           float h = h21(floor(q)); s += step(0.90, h) * smoothstep(0.32, 0.05, abs(fract(q.x) - 0.5)) * smoothstep(0.0, 0.5, fract(q.y)) * smoothstep(1.0, 0.6, fract(q.y)) / k; }
-        c = mix(c, vec3(0.78, 0.83, 0.88), s * 0.26 * uRain); }
+        c = mix(c, vec3(0.78, 0.83, 0.88), s * 0.17 * uRain);
+        float zn = texture2D(tD, uv).r * 2.0 - 1.0, z = 2.0*0.2*1400.0 / (1400.2 - zn*1399.8), mi = vn(vUv * vec2(3.0, 7.0) + vec2(uTime * 0.12, 0.0)) * 0.6 + vn(vUv * vec2(7.0, 15.0) + vec2(uTime * 0.2, 3.0)) * 0.4;
+        c = mix(c, vec3(0.62, 0.67, 0.71), smoothstep(0.42, 0.8, mi) * smoothstep(25.0, 130.0, z) * (1.0 - smoothstep(400.0, 900.0, z)) * 0.34 * uMist); }      // low mist drifts through
       vec2 d = vUv - 0.5; d.x *= uRes.x / uRes.y;
       c *= 1.0 - uVig * smoothstep(0.25, 1.1, length(d) * 1.4);
       c += (h21(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) * uGrain;
@@ -14235,6 +14401,16 @@ const SND = (() => {
     if (ctx.createStereoPanner) { const pn = ctx.createStereoPanner(); pn.pan.value = Math.max(-0.8, Math.min(0.8, p.x * 0.7)); g.connect(pn); pn.connect(out); } else g.connect(out);
     s.start(ctx.currentTime + Math.min(0.3, d / 700)); played.fx++;
   }
+  function rumble(after, pan, vol) {           // guns far over the horizon: a cannon recording slowed down, only its low end left
+    const b = buf.how1; if (!ctx || !on || !b || ctx.state !== 'running') return;
+    const t = ctx.currentTime + after; for (let i = 0; i < 3; i++) {
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), at = t + i * (0.38 + Math.random() * 0.12); s.buffer = b; s.playbackRate.value = 0.42 + Math.random() * 0.1;
+      f.type = 'lowpass'; f.frequency.value = 340; f.Q.value = 0.3; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.15 * vol * (1 - i * 0.22), at + 0.14); g.gain.setTargetAtTime(0, at + 1.1, 0.7); s.connect(f); f.connect(g);
+      if (ctx.createStereoPanner) { const pn = ctx.createStereoPanner(); pn.pan.value = Math.max(-0.7, Math.min(0.7, pan)); g.connect(pn); pn.connect(out); } else g.connect(out);
+      s.start(at); s.stop(at + 4.5);
+    }
+    played.far = (played.far || 0) + 1;
+  }
   /* ---- voices ---- */
   const VDIR = './assets/snd/voices/';
   async function openBook() { try { book = await (await fetch('./data/voices.json')).json(); } catch (e) { return; } for (const v of cast()) pack(v); }
@@ -14269,6 +14445,7 @@ const SND = (() => {
       const key = v + k, l = pool.length > 1 ? pick(pool.filter((q) => q !== lastLine[key])) : pool[0];
       if (say(v, l, PRIO[k] || 0, book.voices[v].side === 'SU' ? 0.34 : 0.55, k)) { lastRadio[k] = ctx.currentTime; lastLine[key] = l; }
     },
+    rumble,
     hush() { if (now) stopNow(); },
     drive() {},
     tick() {                                   // engines while anything you can see drives, weather all the time
@@ -14287,13 +14464,13 @@ const SND = (() => {
    Models are written in real metres (x forward, y up, z right, ground = 0), so sizes match the real thing, and are
    shrunk to map units at the end. One recipe makes both versions of a vehicle: near (battle camera) and far (map).
    Result per vehicle: { hull, turret, tX, tY, muz: [forward of the turret ring, height] } with position, normal, color and aCamo per corner.
-   aCamo: 1 = NATO paint, 2 = Soviet paint, +0.25 = on the turret (no road dirt), 0 / 0.25 = plain colour.
+   aCamo: 1 = NATO paint, 2 = Soviet paint, +0.25 = on the turret (no road dirt), 0 / 0.25 = plain colour, below 0 = bare surface, -4 = painted marking.
    ============================================================ */
 const VEH_S = 0.45;                            // map units per metre
-const VMAT = {                                 // [colour, takes camouflage paint]
+const VMAT = {                                 // [colour, takes camouflage paint, kind of bare surface: -1 gun steel, -2 glass, -3 bare steel (see LV_UNIT in tools/visual/living.js)]
   p: [0xededed, 1], p2: [0xd6d6d6, 1], p3: [0xbcbcbc, 1], pd: [0x969696, 1],
-  trk: [0x35322c, 0], rub: [0x1d1e1b, 0], st: [0x3a3c37, 0], blk: [0x0d0e0c, 0], grl: [0x23251f, 0], gun: [0x34372f, 0],
-  gls: [0x2b383b, 0], lens: [0xc9c4a6, 0], red: [0x6e1712, 0], cnv: [0x5f5b3f, 0], cnv2: [0x4c4a35, 0], wood: [0x6f5233, 0], bark: [0x4d3b28, 0], wht: [0xe4e2d6, 0],
+  trk: [0x35322c, 0, -3], rub: [0x1d1e1b, 0], st: [0x3a3c37, 0, -3], blk: [0x0d0e0c, 0], grl: [0x23251f, 0], gun: [0x34372f, 0, -1],
+  gls: [0x2b383b, 0, -2], lens: [0xc9c4a6, 0], red: [0x6e1712, 0], cnv: [0x5f5b3f, 0], cnv2: [0x4c4a35, 0], wood: [0x6f5233, 0], bark: [0x4d3b28, 0], wht: [0xe4e2d6, 0],
   net: [0x465030, 0], uni: [0x474f33, 0], uniS: [0x2b2d28, 0], skin: [0xb98c6c, 0], drum: [0xcfcfcf, 1], sand: [0x8c7b57, 0],
 };
 class MB {
@@ -14312,7 +14489,7 @@ class MB {
     for (let i = 0; i < n; i++) { if (L[i] < 1e-9) continue;
       for (let c = 0; c < 3; c++) { let x = 0, y = 0, z = 0; for (const f of at.get(keys[i * 3 + c])) { const d = (F[f * 3] * F[i * 3] + F[f * 3 + 1] * F[i * 3 + 1] + F[f * 3 + 2] * F[i * 3 + 2]) / (L[f] * L[i]); if (d > cos) { x += F[f * 3]; y += F[f * 3 + 1]; z += F[f * 3 + 2]; } }
         const l = Math.hypot(x, y, z) || 1, q = i * 9 + c * 3; N.push(x / l, y / l, z / l); this.P.push(t[q], t[q + 1], t[q + 2]); }
-      const m = o.mats ? o.mats[i] : mat, c = this.col[m] || (this.col[m] = new THREE.Color(VMAT[m][0])), k = (VMAT[m][1] ? this.camo : 0) + this.up; for (let q = 0; q < 3; q++) { this.C.push(c.r, c.g, c.b); this.K.push(k); } }
+      const m = o.mats ? o.mats[i] : mat, c = this.col[m] || (this.col[m] = new THREE.Color(VMAT[m][0])), k = (VMAT[m][1] ? this.camo : VMAT[m][2] || 0) + this.up; for (let q = 0; q < 3; q++) { this.C.push(c.r, c.g, c.b); this.K.push(k); } }
     return this;
   }
   /* rings of points joined into a closed body; every ring has the same number of points */
@@ -14351,6 +14528,15 @@ class MB {
     return this.skin(mat, R, { cr: 75 });
   }
   fine(f) { if (this.near) f(); return this; }
+  /* a painted marking from marks.js, close-up version only: middle, direction the text runs, direction that is up, width, height */
+  mark(name, c, r, u, w, h = w) {
+    if (!this.near) return this; const [x, y, W, H] = LV_MARKS[name], q = (a, b) => [0, 1, 2].map((i) => c[i] + r[i] * a * w / 2 + u[i] * b * h / 2), n = [r[1] * u[2] - r[2] * u[1], r[2] * u[0] - r[0] * u[2], r[0] * u[1] - r[1] * u[0]];
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { this.P.push(...q(a, b)); this.N.push(...n); this.C.push((x + (a + 1) / 2 * W) / 1024, (y + (1 - b) / 2 * H) / 1024, 0); this.K.push(-4 + this.up); }
+    return this;
+  }
+  /* the usual pair on a plate that leans back by angle a and faces forward: unit on the vehicle's right, number on its left */
+  codes(l, n, x, y, z, a, w, h) { const u = [-Math.sin(a), Math.cos(a), 0]; this.mark(l, [x, y, z], [0, 0, -1], u, w, h); return this.mark(n, [x, y, -z], [0, 0, -1], u, w * 0.78, h); }
+  codesBack(l, n, x, y, z, w, h) { this.mark(l, [x, y, -z], [0, 0, 1], [0, 1, 0], w, h); return this.mark(n, [x, y, z], [0, 0, 1], [0, 1, 0], w * 0.78, h); }
   geo(S) {
     if (!this.P.length) return null; const g = new THREE.BufferGeometry(), P = new Float32Array(this.P); for (let i = 0; i < P.length; i++) P[i] *= S;
     g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(this.N), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.C), 3)); g.setAttribute('aCamo', new THREE.BufferAttribute(new Float32Array(this.K), 1)); return g;
@@ -14449,6 +14635,7 @@ const VEH_US = {
     T.box('p2', 0.45, 1.02, 0.72, 0.6, 0.32, 0.5, 0.05); T.box('gls', 0.755, 1.05, 0.72, 0.02, 0.17, 0.34);
     T.turn(['p2', 'pd', 'p2'], 'y', [-0.3, 0.92, 0.72], [[0, 0.42], [0.16, 0.42], [0.2, 0.36], [0.24, 0.30]], 14); T.mg(0.12, 1.36, 0.98, 1.4); T.hatch(-0.35, 0.92, -0.62, 0.32, { scopes: 1 }); T.fine(() => { T.mg(0.12, 1.18, -0.78, 1.0); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28; T.box('gls', -0.3 + Math.cos(a) * 0.42, 1.03, 0.72 + Math.sin(a) * 0.42, 0.02, 0.07, 0.17, 0, [0, -a, 0]); } });
     T.crew(-0.3, 1.1, 0.72);
+    { const a = Math.PI / 2 - Math.atan2(0.24, 1.87), gy = (x) => 1.14 + (3.62 - x) * 0.24 / 1.87 + 0.03; H.codes('2-2 ACR', 'H-11', 3.38, gy(3.38), 1.12, a, 0.8, 0.24); H.mark('star', [3.1, gy(3.1), 0], [0, 0, -1], [-Math.sin(a), Math.cos(a), 0], 0.46); H.codesBack('2-2 ACR', 'H-11', -3.965, 1.475, 1.25, 0.78, 0.17); }
     both((s) => { T.box('p2', -1.62, 0.93, s * 0.62, 1.2, 0.035, 1.05, 0.012); T.smoke(1.05, 0.46, s * 1.52, s, 6, { rows: 2 }); T.box('p2', -0.75, 0.52, s * 1.58, 1.3, 0.34, 0.24, 0.03, [-s * 0.1, 0, 0]); T.fine(() => { T.tube('st', [[-1.55, 0.3, s * 1.56], [-1.55, 0.34, s * 1.72], [-2.3, 0.34, s * 1.66], [-2.3, 0.3, s * 1.48]], 0.016, 4); T.tube('st', [[-1.55, 0.58, s * 1.46], [-1.55, 0.6, s * 1.72], [-2.3, 0.6, s * 1.66], [-2.3, 0.58, s * 1.4]], 0.016, 4); T.aerial(-2.2, 0.9, s * 1.05, 2.3); }); });
     T.rack(-3.15, -2.45, 0.2, 0.72, 1.36); T.roll(-2.82, 0.42, 0.72, 0.19, 1.15, 'z', 'net'); T.roll(-2.76, 0.4, -0.55, 0.17, 1.1); T.fine(() => { T.roll(-2.8, 0.7, -0.5, 0.13, 0.9, 'z', 'cnv2'); T.can(-2.68, 0.5, -1.22); T.box('p3', -2.72, 0.42, 0.02, 0.4, 0.36, 0.28, 0.02); T.cyl('st', 'y', -2.2, 1.05, 0, 0.03, 0.3, 6); });
     return { tX: 0.14, tY: 1.42, muz: [5.82, 0.42] };
@@ -14474,6 +14661,7 @@ const VEH_US = {
     T.hatch(-0.3, 1.06, -0.5, 0.33, { scopes: 1 }); T.box('p3', 0.55, 1.12, -0.42, 0.34, 0.16, 0.3, 0.03);
     both((s) => { T.smoke(0.95, 0.5, s * 1.12, s, 6, { rows: 2 }); T.fine(() => { T.tube('st', [[-0.1, 0.74, s * 1.22], [-0.15, 0.8, s * 1.34], [-1.2, 0.8, s * 1.26], [-1.2, 0.76, s * 1.12]], 0.016, 4); T.tube('st', [[-1.5, 0.3, s * 1.18], [-1.6, 0.3, s * 1.4], [-2.55, 0.3, s * 1.22], [-2.9, 0.3, s * 0.86]], 0.018, 4); T.tube('st', [[-1.5, 0.74, s * 1.1], [-1.6, 0.74, s * 1.4], [-2.55, 0.74, s * 1.22], [-2.9, 0.74, s * 0.86]], 0.018, 4); }); });
     T.rack(-2.95, -2.4, 0.28, 0.78, 0.86); T.roll(-2.68, 0.44, 0.3, 0.17, 0.95, 'z', 'net'); T.fine(() => { T.roll(-2.1, 0.44, -1.18, 0.15, 0.7, 'x'); T.roll(-2.1, 0.44, 1.18, 0.15, 0.7, 'x', 'cnv2'); T.can(-2.66, 0.5, -0.5); T.aerial(-1.85, 1.02, -0.55); T.aerial(-1.85, 1.02, 0.45, 2.0); T.cyl('st', 'y', -1.5, 1.18, 0, 0.025, 0.35, 6); });
+    { const a = Math.PI / 2 - 0.6, n = [Math.sin(0.6) * 0.026, Math.cos(0.6) * 0.026]; H.codes('3-35 AR', 'B-21', 3.28 + n[0], 1.18 + n[1], 1.46, a, 0.62, 0.17); H.mark('star', [2.86, 1.378, 0], [0, 0, -1], [-0.949, 0.316, 0], 0.4); H.codesBack('3-35 AR', 'B-21', -2.51, 1.47, 1.5, 0.54, 0.15); }
     return { tX: 0.35, tY: 1.62, muz: [5.5, 0.45] };
   },
   /* Leopard 1A4: long, low, welded wedge turret, exhaust gratings on both flanks at the back */
@@ -14498,6 +14686,7 @@ const VEH_US = {
     T.hatch(-0.3, 0.77, 0.42, 0.34, { scopes: 5 }); T.hatch(-0.35, 0.77, -0.42, 0.3, { scopes: 1 }); T.turn('p2', 'y', [0.25, 0.75, 0.42], [[0, 0.15], [0.3, 0.14], [0.36, 0.09]], 12); T.mg(-0.1, 1.12, -0.55, 1.0);
     both((s) => { T.smoke(0.35, 0.42, s * 1.12, s, 4, { rows: 2 }); T.box('p2', -1.15, 0.42, s * 1.2, 0.95, 0.4, 0.26, 0.03, [0, s * 0.1, 0]); T.fine(() => T.tube('st', [[-0.6, 0.66, s * 1.02], [-0.6, 0.7, s * 1.12], [0.2, 0.7, s * 1.06], [0.2, 0.66, s * 0.96]], 0.015, 4)); });
     T.rack(-2.6, -2.05, 0.2, 0.62, 0.82); T.roll(-2.34, 0.42, 0.28, 0.17, 0.9, 'z', 'net'); T.fine(() => { T.box('p3', -2.32, 0.38, -0.5, 0.4, 0.3, 0.4, 0.03); T.aerial(-1.7, 0.74, 0.62); T.aerial(-1.7, 0.74, -0.62); });
+    H.mark('Y-482 713', [3.3, 1.0, 0], [0, 0, -1], [-0.947, 0.32, 0], 0.62, 0.15); both((s) => T.mark('cross', [-1.15, 0.42, s * 1.345], [s, 0, 0], [0, 1, 0], 0.3));
     return { tX: 0.25, tY: 1.46, muz: [5.75, 0.4] };
   },
   /* M3 Bradley: slab hull with bolted side armour, the wide loading ramp with a stowage box on each side */
@@ -14521,9 +14710,10 @@ const VEH_US = {
     T.box('p2', -0.05, 0.42, -1.16, 1.55, 0.42, 0.36, 0.05); T.fine(() => { for (const y of [0.32, 0.52]) T.cyl('blk', 'x', 0.735, y, -1.16, 0.075, 0.03, 10); T.box('pd', -0.05, 0.42, -0.93, 0.3, 0.3, 0.14, 0.02); });
     T.hatch(-0.35, 0.63, 0.4, 0.3, { scopes: 5 }); T.hatch(-0.3, 0.63, -0.38, 0.28, { scopes: 2 }); T.box('p2', 0.32, 0.76, 0.05, 0.42, 0.28, 0.5, 0.04); T.box('gls', 0.535, 0.78, 0.05, 0.02, 0.16, 0.36); both((s) => T.smoke(0.95, 0.22, s * 0.7, s, 4, { rows: 2 }));
     T.box('p3', -1.42, 0.3, 0, 0.42, 0.36, 1.25, 0.03); T.roll(-1.44, 0.56, 0.1, 0.12, 1.0); T.fine(() => { T.aerial(-1.0, 0.6, 0.6); T.can(-1.3, 0.36, 0.78, 0); });
+    { const c = Math.cos(0.427), q = Math.sin(0.427), x = 2.2 + c * 0.42 + q * 0.042, y = 1.635 - q * 0.42 + c * 0.042; H.codes('2-2 ACR', 'F-16', x, y, 0.8, Math.PI / 2 - 0.427, 0.74, 0.2); H.mark('star', [x - c * 0.1, y + q * 0.1, 0], [0, 0, -1], [-c, q, 0], 0.42); H.mark('2-2 ACR', [-3.268, 0.93, -0.42], [0, 0, 1], [0, 1, 0], 0.62, 0.16); H.mark('F-16', [-3.226, 1.68, 0.5], [0, 0, 1], [0, 1, 0], 0.6, 0.17); }
     return { tX: 0.05, tY: 2.0, muz: [3.45, 0.38] };
   },
-  /* the M113 box shared by five vehicles: o.top = height of the raised rear body (M577), o.open = no cargo hatch */
+  /* the M113 box shared by five vehicles; o.codes = the two bumper codes, o.star = a star on each side */
   _113(H, o = {}) {
     both((s) => {
       const z = s * 1.13; H.track(z, 0.38, [[1.9, 0.72, 0.24], [1.36, 0.33, 0.30], [-1.32, 0.33, 0.30], [-1.98, 0.56, 0.21]], [1.36, 0.69, 0.02, -0.65, -1.32].map((x) => [x, 0.33, 0.30]), { pads: true, lie: true, pitch: 0.17 });
@@ -14539,16 +14729,18 @@ const VEH_US = {
     H.box('p', -2.48, 1.16, 0, 0.11, 1.22, 1.9, 0.045); H.box('p2', -2.55, 1.2, -0.4, 0.05, 0.98, 0.72, 0.03);
     H.fine(() => { H.box('st', -2.6, 1.2, -0.12, 0.04, 0.22, 0.05); for (const y of [0.9, 1.5]) H.cyl('st', 'y', -2.58, y, -0.78, 0.035, 0.17, 7); H.box('pd', -2.58, 1.52, -0.4, 0.03, 0.12, 0.26, 0.01); H.box('gls', -2.6, 1.52, -0.4, 0.02, 0.07, 0.2); for (const z of [-0.75, 0, 0.75]) H.cyl('st', 'z', -2.52, 0.56, z, 0.055, 0.26, 8); for (const e of [-0.98, 0.98]) H.tube('st', [[-2.44, 1.78, e], [-2.54, 1.7, e], [-2.56, 1.1, e]], 0.015, 5); H.box('p3', -2.56, 1.02, 0.46, 0.05, 0.34, 0.62, 0.02); H.box('pd', -2.5, 0.52, 0, 0.16, 0.12, 0.2, 0.02); H.cyl('st', 'y', -2.58, 0.5, 0, 0.05, 0.14, 8); });
     H.grilleY(1.87, 0.7, 1.35, 0.35, 1.1, 7); H.hatch(0.85, 1.87, -0.75, 0.31, { scopes: 4 });
+    if (o.codes) { const c = Math.cos(0.68), q = Math.sin(0.68), [l, n] = o.codes, x = 1.96 + c * 0.2 + q * 0.03, y = 1.455 - q * 0.2 + c * 0.03; H.codes(l, n, x, y, 0.35, Math.PI / 2 - 0.68, 0.58, 0.19); H.mark(l, [-2.58, 0.95, -0.4], [0, 0, 1], [0, 1, 0], 0.56, 0.15); H.mark(n, [-2.54, 1.52, 0.47], [0, 0, 1], [0, 1, 0], 0.52, 0.17); }
+    if (o.star) both((s) => H.mark('star', [0.35, 1.46, s * 1.352], [s, 0, 0], [0, 1, 0], 0.46));
   },
   m113(H, T) {
-    VEH_US._113(H); H.box('p2', -1.45, 1.89, 0, 1.5, 0.07, 1.55, 0.02); H.fine(() => { H.box('pd', -0.72, 1.92, 0, 0.1, 0.06, 1.2); H.box('pd', -2.0, 1.96, 0, 0.05, 0.06, 0.3); H.aerial(-2.2, 1.86, 1.1); });
+    VEH_US._113(H, { codes: ['1-54 IN', 'A-23'], star: true }); H.box('p2', -1.45, 1.89, 0, 1.5, 0.07, 1.55, 0.02); H.fine(() => { H.box('pd', -0.72, 1.92, 0, 0.1, 0.06, 1.2); H.box('pd', -2.0, 1.96, 0, 0.05, 0.06, 0.3); H.aerial(-2.2, 1.86, 1.1); });
     H.roll(-1.9, 2.06, -0.3, 0.15, 1.1, 'z', 'net'); H.fine(() => { H.roll(-1.3, 2.02, 0.45, 0.12, 0.9, 'x'); H.box('p3', -1.35, 2.06, -0.2, 0.5, 0.26, 0.4, 0.02); H.can(-2.3, 2.1, 0.75); });
     T.turn(['p2', 'pd', 'p2'], 'y', [0, 0, 0], [[-0.02, 0.46], [0.12, 0.45], [0.16, 0.4], [0.2, 0.32]], 14); T.mg(0.42, 0.52, 0, 1.55); T.fine(() => { for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.28 + 0.6; T.box('gls', Math.cos(a) * 0.46, 0.09, Math.sin(a) * 0.46, 0.03, 0.08, 0.18, 0, [0, -a, 0]); } T.turn('p2', 'y', [-0.42, 0.42, 0], [[-0.03, 0.3], [0.03, 0.3]], 14, { r: [0, 0, 1.35] }); }); T.skin('p', [[[0.52, 0.2, -0.42], [0.55, 0.2, -0.42], [0.55, 0.2, 0.42], [0.52, 0.2, 0.42]], [[0.42, 0.72, -0.4], [0.45, 0.72, -0.4], [0.45, 0.72, 0.4], [0.42, 0.72, 0.4]]]); T.crew(-0.04, 0.12, 0);
     return { s: 1.1, tX: 0.05, tY: 1.88, muz: [1.6, 0.54] };
   },
   /* M901: the "hammerhead" missile launcher standing up on its two arms */
   itv(H, T) {
-    VEH_US._113(H); H.box('p2', -1.7, 1.89, 0, 1.1, 0.07, 1.5, 0.02); H.fine(() => { H.aerial(-2.2, 1.86, 1.1); H.box('p3', -1.75, 2.02, 0.5, 0.7, 0.2, 0.45, 0.02); }); H.roll(-1.75, 2.04, -0.35, 0.14, 1.0, 'z', 'net'); both((s) => H.smoke(1.95, 1.5, s * 0.95, s, 4, { rows: 2 }));
+    VEH_US._113(H, { codes: ['1-54 IN', 'E-14'], star: true }); H.box('p2', -1.7, 1.89, 0, 1.1, 0.07, 1.5, 0.02); H.fine(() => { H.aerial(-2.2, 1.86, 1.1); H.box('p3', -1.75, 2.02, 0.5, 0.7, 0.2, 0.45, 0.02); }); H.roll(-1.75, 2.04, -0.35, 0.14, 1.0, 'z', 'net'); both((s) => H.smoke(1.95, 1.5, s * 0.95, s, 4, { rows: 2 }));
     T.turn(['p2', 'pd', 'p2'], 'y', [0, 0, 0], [[-0.02, 0.6], [0.16, 0.58], [0.2, 0.52], [0.26, 0.36]], 16);
     both((s) => { T.prism('p', [[-0.45, 0.12], [-0.18, 0.12], [0.08, 0.92], [-0.12, 0.98]], s * 0.36, s * 0.5, 0.02); T.cyl('st', 'z', -0.02, 0.92, s * 0.44, 0.1, 0.2, 10); T.cyl('st', 'x', -0.32, 0.5, s * 0.28, 0.035, 0.5, 6, 0.035, [0, 0, 1.0]); });
     T.prism('p', [[0.62, 0.92], [0.62, 1.24], [0.45, 1.36], [-0.62, 1.36], [-0.72, 1.24], [-0.72, 0.94], [-0.6, 0.86], [0.5, 0.86]], -0.78, 0.78, 0.04);
@@ -14557,21 +14749,21 @@ const VEH_US = {
   },
   /* M106: 107 mm mortar inside, roof doors folded open, base plate on the flank */
   m106(H, T) {
-    VEH_US._113(H); H.box('blk', -1.3, 1.875, 0, 1.75, 0.03, 1.6); H.cyl('pd', 'y', -1.3, 1.9, 0, 0.72, 0.04, 20); both((s) => { H.box('p2', -1.3, 2.18, s * 1.02, 1.6, 0.56, 0.05, 0.015, [s * 0.5, 0, 0]); H.fine(() => { H.box('pd', -1.3, 2.2, s * 1.0, 1.4, 0.05, 0.07, 0, [s * 0.5, 0, 0]); H.box('pd', -1.3, 2.18, s * 0.99, 0.05, 0.5, 0.07, 0, [s * 0.5, 0, 0]); }); });
+    VEH_US._113(H, { codes: ['2-2 ACR', 'F-61'] }); H.box('blk', -1.3, 1.875, 0, 1.75, 0.03, 1.6); H.cyl('pd', 'y', -1.3, 1.9, 0, 0.72, 0.04, 20); both((s) => { H.box('p2', -1.3, 2.18, s * 1.02, 1.6, 0.56, 0.05, 0.015, [s * 0.5, 0, 0]); H.fine(() => { H.box('pd', -1.3, 2.2, s * 1.0, 1.4, 0.05, 0.07, 0, [s * 0.5, 0, 0]); H.box('pd', -1.3, 2.18, s * 0.99, 0.05, 0.5, 0.07, 0, [s * 0.5, 0, 0]); }); });
     H.cyl('gun', 'z', 0.2, 1.42, -1.42, 0.42, 0.1, 18); H.fine(() => { H.cyl('st', 'z', 0.2, 1.42, -1.5, 0.12, 0.08, 10); for (let i = 0; i < 4; i++) H.box('st', 0.2, 1.42, -1.48, 0.76, 0.05, 0.04, 0, [0, 0, i * 0.785]); H.aerial(-2.2, 1.86, 1.1); H.hatch(0.1, 1.87, 0.2, 0.34, { scopes: 3 }); H.mg(0.5, 2.3, 0.2, 1.4); });
     T.turn(['gun', 'gun', 'gun', 'gun', 'blk'], 'x', [-0.2, 0.0, 0], [[0, 0.11], [0.5, 0.11], [0.52, 0.085], [1.65, 0.085], [1.65, 0.06]], 14, { r: [0, 0, 1.05] }); both((s) => T.tube('st', [[0.22, 0.75, s * 0.05], [0.65, 0.0, s * 0.3]], 0.03, 6)); T.box('st', 0.24, 0.72, 0, 0.16, 0.16, 0.24, 0.02); T.fine(() => { for (let i = 0; i < 5; i++) T.cyl('cnv2', 'y', -0.55, 0.1, -0.44 + i * 0.22, 0.07, 0.42, 8); });
     return { s: 1.1, tX: -1.3, tY: 1.9, muz: [0.6, 1.4] };
   },
   /* M577 command post: the tall rear body, a rolled tent over the ramp, generator on the front roof */
   m577(H) {
-    VEH_US._113(H); const q = (y, w, a, b) => [[a, y, -w], [a, y, w], [b, y, w], [b, y, -w]]; H.skin('p', [q(1.82, 1.32, 0.55, -2.42), q(2.44, 1.3, 0.35, -2.42), q(2.5, 1.22, 0.28, -2.34)]);
+    VEH_US._113(H, { codes: ['2-2 ACR', 'HQ-5'], star: true }); const q = (y, w, a, b) => [[a, y, -w], [a, y, w], [b, y, w], [b, y, -w]]; H.skin('p', [q(1.82, 1.32, 0.55, -2.42), q(2.44, 1.3, 0.35, -2.42), q(2.5, 1.22, 0.28, -2.34)]);
     H.box('p2', 0.55, 2.06, 0.55, 0.62, 0.42, 0.75, 0.03); H.fine(() => { H.louvreX(0.24, 1.94, 2.18, 0.3, 0.8, 4); H.box('pd', 0.2, 2.3, 0, 0.06, 0.05, 0.5); }); H.hatch(-0.75, 2.5, 0, 0.34, { scopes: 4 }); H.fine(() => H.mg(-0.35, 2.92, 0, 1.4)); H.crew(-0.78, 2.6, 0);
     H.roll(-2.55, 2.22, 0, 0.2, 2.3, 'z', 'cnv'); H.fine(() => { both((s) => { H.tube('st', [[-2.42, 2.42, s * 1.12], [-2.75, 2.4, s * 1.12], [-2.76, 2.05, s * 1.12]], 0.02, 5); H.box('p3', -1.0, 2.14, s * 1.36, 1.3, 0.3, 0.12, 0.02); H.aerial(-2.15, 2.5, s * 1.05, 2.8); H.aerial(-0.1, 2.5, s * 1.05, 2.4); }); H.box('p3', -1.7, 2.58, 0.3, 0.8, 0.18, 0.7, 0.02); H.roll(-1.6, 2.6, -0.55, 0.13, 1.0, 'x', 'net'); H.can(-2.2, 2.74, -0.1); });
     return { s: 1.1 };
   },
   /* M163 Vulcan: six turning barrels, open turret, round radar dish on the right */
   m163(H, T) {
-    VEH_US._113(H); both((s) => { H.box('p2', -0.1, 1.45, s * 1.42, 3.0, 0.5, 0.14, 0.03); }); H.fine(() => { H.aerial(-2.2, 1.86, 1.1); H.box('p3', -2.1, 1.98, 0, 0.4, 0.2, 1.4, 0.02); });
+    VEH_US._113(H, { codes: ['2-2 ACR', 'V-12'] }); both((s) => { H.box('p2', -0.1, 1.45, s * 1.42, 3.0, 0.5, 0.14, 0.03); }); H.fine(() => { H.aerial(-2.2, 1.86, 1.1); H.box('p3', -2.1, 1.98, 0, 0.4, 0.2, 1.4, 0.02); });
     T.cyl('pd', 'y', 0, 0.04, 0, 0.95, 0.12, 22); const lo = sym([[0.55, 0.5], [0.35, 0.85], [-0.7, 0.9], [-1.0, 0.62]]), up = sym([[0.32, 0.46], [0.22, 0.72], [-0.7, 0.78], [-0.95, 0.56]]); const wall = (s) => T.prism('p', [[0.6, 0.1], [-0.95, 0.1], [-0.95, 0.72], [0.1, 0.78], [0.45, 0.5]], s * 0.72, s * 0.8, 0.02); both(wall); T.box('p', -0.96, 0.4, 0, 0.07, 0.6, 1.5, 0.02); T.box('p2', 0.5, 0.32, 0, 0.1, 0.4, 1.4, 0.02);
     T.box('p3', 0.15, 0.55, 0, 0.75, 0.4, 0.42, 0.04); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; if (T.near || i % 2 === 0) T.cyl('gun', 'x', 1.35, 0.58 + Math.sin(a) * 0.075, Math.cos(a) * 0.075, 0.028, 1.7, 7); } for (const x of [0.75, 1.5, 2.15]) T.cyl('st', 'x', x, 0.58, 0, 0.115, 0.07, 12); T.cyl('p2', 'z', -0.45, 0.46, -0.45, 0.3, 0.5, 16);
     T.turn(['p2', 'p3', 'pd'], 'x', [0.4, 0.98, 0.82], [[-0.02, 0.1], [0.0, 0.3], [0.05, 0.32], [0.0, 0.05]], 16); T.box('pd', 0.28, 0.78, 0.82, 0.16, 0.5, 0.12, 0.02); T.box('p2', 0.05, 0.92, -0.3, 0.3, 0.2, 0.2, 0.02); T.crew(-0.55, 0.42, 0.12);
@@ -14588,6 +14780,7 @@ const VEH_US = {
     H.box('p', 1.15, 0.98, 0, 1.0, 0.1, 2.0, 0.02); H.box('p', 1.58, 1.32, 0, 0.06, 0.7, 2.0, 0.02); H.box('p', 0.66, 1.4, 0, 0.06, 0.9, 1.95, 0.02); H.box('gls', 1.5, 1.88, 0, 0.03, 0.44, 1.8, 0, [0, 0, 0.12]); H.fine(() => { for (const z of [-0.94, 0, 0.94]) H.box('p', 1.51, 1.88, z, 0.05, 0.5, 0.06, 0, [0, 0, 0.12]); }); H.skin('cnv2', [[1.46, 2.1], [1.2, 2.18], [0.7, 2.18], [0.62, 2.06], [0.62, 1.3]].map(([x, y]) => [[x, y, -0.98], [x, y + 0.04, -0.8], [x, y + 0.04, 0.8], [x, y, 0.98]]), { cr: 50 });
     H.box('p2', -1.45, 1.17, 0, 3.75, 0.1, 2.36, 0.02); VEH_US._cover(H, 0.4, -3.28, 1.6, 2.72, 1.17);
     H.box('p', -3.33, 1.42, 0, 0.06, 0.42, 2.3, 0.015); H.fine(() => { for (const z of [-0.75, 0, 0.75]) H.box('p3', -3.37, 1.42, z, 0.05, 0.4, 0.07, 0.01); for (const e of [-1.1, 1.1]) H.tube('st', [[-3.32, 1.75, e], [-3.4, 1.6, e], [-3.38, 1.3, e]], 0.014, 4); H.box('pd', -3.36, 0.84, 0, 0.14, 0.18, 0.5, 0.02); H.cyl('st', 'y', -3.46, 0.82, 0, 0.055, 0.16, 8); });
+    H.codes('SPT-2 ACR', 'T-31', 3.186, 0.86, 0.62, 0, 0.74, 0.18); H.codesBack('SPT-2 ACR', 'T-31', -3.366, 1.42, 0.375, 0.6, 0.17); both((s) => H.mark('star', [1.12, 1.32, s * 1.03], [s, 0, 0], [0, 1, 0], 0.42));
     return {};
   },
   /* canvas on bows: slightly saggy between the hoops, dark opening at the back with the flap rolled up */
@@ -16121,6 +16314,7 @@ function battleYaw(a, b) { const y = Math.atan2(a.z - b.z, a.x - b.x); return ca
 function camOnShooter(a, b, secs = 0.8) {
   if (!cinema) return null;
   camGoal = null; FXS.cine = true; FXS.focus = a;      // stop the map camera from pulling the view back to the last unit that moved
+  lvShooter(a, b);
   const save = { yaw: cam.yaw, pitchOff: cam.pitchOff, dist: cam.dist, tx: cam.tx, tz: cam.tz };
   const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / d, uz = (b.z - a.z) / d, ahead = a.air ? 1 : Math.min(9, d * 0.3);
   flyTo({ lift: a.air ? 5 : b.air ? 1.6 : 0, tx: a.x + ux * ahead, tz: a.z + uz * ahead, dist: a.air ? 22 : 17, yaw: clearYaw(a.x, a.z, 17, battleYaw(a, b), [0, 0.2, -0.2, 0.4, -0.4, 0.65, -0.65]), pitchOff: clearYaw.up }, secs / Math.min(2, spd()));
@@ -16162,7 +16356,7 @@ async function volley(att, tgt, react, cine) {
     SND.gun(att.ty.cls === 'aa' ? 'aa' : kind, gx, gz, att.ty.cls === 'tank' ? 1 : 0.7);
     if (kind === 'autocannon' && (att.ty.cls === 'aa' || att.ty.air || res.aa) && a.group.visible) for (let q = 1; q < 8; q++) (async () => { await wait(q * 60); const e = pb.clone(); e.x += (Math.random() - 0.5) * 2.4; e.y += (Math.random() - 0.3) * 1.6; e.z += (Math.random() - 0.5) * 2.4; shot(pa, e, 'autocannon', att.side); })();
     const fl = shot(pa, pb, kind, att.side);
-    if (cine && !cutDone && i === Math.min(1, res.shots.length - 1)) { cutDone = true; (async () => { await wait(att.ty.indirect ? 450 : 140); camOnTarget(a, look, (att.ty.missile ? 0.9 : 0.5) / sm); })(); }
+    if (cine && !cutDone && i === Math.min(1, res.shots.length - 1)) { cutDone = true; (async () => { await wait(att.ty.indirect ? 450 : 140); camOnTarget(a, look, (att.ty.missile ? 0.9 : 0.5) / sm); lvTarget(b); })(); }
     await fl;
     const pk = pb.clone(); if (cine && sh.kill) { const o = Math.hypot(camera.position.x - pb.x, camera.position.z - pb.z) || 1; pk.x += (camera.position.x - pb.x) / o * 1.4; pk.z += (camera.position.z - pb.z) / o * 1.4; }   // the fireball wraps the near side instead of slicing through the hull
     NFX.setScale(sh.kill ? 0.58 : 0.6); if (!b.air || sh.hit) NFX.impact(pk, sh.kill ? 'kill' : sh.hit ? 'hit' : 'miss'); else puff(pb.x, pb.y, pb.z, { color: 0x3a3835, size: 1.1, life: 1.6, grow: 1.4, rise: 0.2, op: 0.7 });
@@ -16241,7 +16435,7 @@ async function doStrike(side, tgt) {
   banner(side === 'US' ? 'A-10 inbound' : 'Su-25 inbound', '', 1500);
   let save = null;
   if (cinema) {                                 // stand back and to one side of the run, high enough to have the jet and the target in one picture
-    save = { yaw: cam.yaw, pitchOff: cam.pitchOff, dist: cam.dist, tx: cam.tx, tz: cam.tz }; camGoal = null; FXS.cine = true; FXS.focus = b;
+    save = { yaw: cam.yaw, pitchOff: cam.pitchOff, dist: cam.dist, tx: cam.tx, tz: cam.tz }; camGoal = null; FXS.cine = true; FXS.focus = b; lvSay(side === 'US' ? 'A-10 Thunderbolt' : 'Su-25', '30 mm'); setTimeout(() => FXS.cine && lvTarget(b), 2600 / sm);
     const back = battleYaw(from, b); flyTo({ tx: b.x, tz: b.z, dist: 36, lift: 4.5, pitchOff: -0.12, yaw: clearYaw(b.x, b.z, 36, back, [0.42, -0.42, 0.6, -0.6]) }, 0.8 / sm);
   } else glideTo(b.x, b.z);
   if (save) b.sp.visible = false;
@@ -17092,7 +17286,7 @@ function restoreScene(sv) {                   // called by startGame once the un
    BATTLE MOMENTS: slow motion on a kill, camera shake and flash, blown-off Soviet turrets,
    and scars that stay on the land for the whole mission (track marks, craters, scorch).
    ============================================================ */
-const FXS = { cine: false, ts: 1, slowUntil: 0, shake: 0, flash: 0, dof: 0, dofGoal: 0, tosses: [], holes: [] };
+const FXS = { _c: false, get cine() { return this._c; }, set cine(on) { this._c = on; if (!on) lvOff(); }, ts: 1, slowUntil: 0, shake: 0, flash: 0, dof: 0, dofGoal: 0, tosses: [], holes: [] };
 const scarMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, uniforms: U,
   vertexShader: `attribute vec4 aD; varying vec4 vD; varying vec2 vUv; varying vec3 vWPos; void main(){ vD = aD; vUv = uv; vWPos = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `${GLSL_FOG}

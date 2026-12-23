@@ -101,7 +101,7 @@ Read this first every chat. It is the current state and overrides older docs (in
 - Neon visual pass wired in 21 Dec (the owner: "wire in all 3"): neon/fx.js (all battle effects: muzzle flashes, tracers, impacts, burning wrecks, dust, smoke-screen billow; tracer width halved by Claude), neon/vehicles.js v2 (camo, commanders, stowage, baked shading, max 2,428 tris), neon/infantry.js (squads beside INF / BMP units: firing line when standing, foxholes when dug in, hidden while driving; scaled 1.3x for readability). Cost: same draw calls, about +2% triangles.
 - the owner's 3rd test (21 Dec): moving a dug-in unit left its earthworks on show (rule cleared it, the picture wasn't redrawn; fixed in playerMove). Orange move hexes now mean "move there and you can still fire this turn" (not for missile carriers, river hexes, no ammo or broken units); yellow = in sight but a missile shot only next turn.
 - Infantry takes ground (the owner's pick, 21 Dec): only infantry (INF, BMP) can capture an objective, vehicles only block; a squad that did not drive this turn is "on foot" (x0.85 to hit in the open, +1 anti-tank power and x1.15 accuracy within 2 hexes: Dragon / RPG-7); attacking AI vehicles leave objective hexes free for their infantry. Extra squads in missions 1, 2, 3, 4, 5, 6 and extra Soviet BMPs; balance over 150 games each: 75 / 73 / 58 / 73 / 63 / 69%.
-- Known polish item: other units' badges can still loom large in the close battle cam.
+- Badges, buttons and objective tags are hidden while the battle camera runs (body class `lvc`, see "Living battlefield").
 
 ## NOT YET (undecided)
 - Tech stack (proposal: Three.js, a free 3D library for web pages; hosted free on GitHub Pages).
@@ -332,3 +332,11 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - Up to five meshes per map. Solid pieces are in STREET_SOLIDS. `CAMPS` lists the places.
 - roadDistAt only knows about one unit beside a road; use roadIn in this file for wider gaps.
 - Not used yet: laid bridges, pontoon bridges, mines, craters, barriers (Neon Redo 4 comes first).
+
+## Living battlefield (23 Dec)
+- Picked by the owner from a mock-up ("All four, exactly as pictured"). Code and shaders: tools/visual/living.js; tools/visual/living.py patches them in after aaa.py. Markings are listed in tools/vehicles/marks.js, drawn into one 1024 x 1024 picture at start.
+- Distant war: painted in the sky shader, always toward -z (the enemy side): three guns that flash every 11, 18 and 27 seconds (LV_GUNS), four smoke columns, three jet trails when the sky is clear. SND.rumble plays the howitzer recording slowed down, 2.6 to 4.4 s after a flash, from the side where it was seen.
+- Battle camera: lvShooter / lvTarget write the caption (LV_GUN: name, gun, missile). Setting FXS.cine to false takes the bars away. Result texts (`.flt`) and the banner stay visible. New unit types need a line in LV_GUN.
+- Rain (all of it hangs on uRainy, so it follows weather changes): roads, autobahn, town paving, city ground and bridge decks mirror. lvMirror is cut out of tools/visual/water.js at build time (12 steps); the six nearest vehicles mirror as boxes (uLvB, set in livingTick). Mist fades out when the camera is high.
+- Vehicles: the third number in VMAT (tools/vehicles/kit.js) marks bare steel, gun steel and glass; aCamo below 0 carries it to the shader, -4 = painted marking (MB.mark, close-up version only). US codes follow the order of battle, vehicle numbers are ours; all vehicles of a type carry the same number. No V marks: those are from 1991.
+- Cost in the software browser against the page before it: dry missions about 5%, a wet town street that fills the lower half of the picture about 23%, nearly all of it the mirror. Not measured on an iPhone.

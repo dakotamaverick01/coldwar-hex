@@ -37,6 +37,16 @@ const SND = (() => {
     if (ctx.createStereoPanner) { const pn = ctx.createStereoPanner(); pn.pan.value = Math.max(-0.8, Math.min(0.8, p.x * 0.7)); g.connect(pn); pn.connect(out); } else g.connect(out);
     s.start(ctx.currentTime + Math.min(0.3, d / 700)); played.fx++;
   }
+  function rumble(after, pan, vol) {           // guns far over the horizon: a cannon recording slowed down, only its low end left
+    const b = buf.how1; if (!ctx || !on || !b || ctx.state !== 'running') return;
+    const t = ctx.currentTime + after; for (let i = 0; i < 3; i++) {
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), at = t + i * (0.38 + Math.random() * 0.12); s.buffer = b; s.playbackRate.value = 0.42 + Math.random() * 0.1;
+      f.type = 'lowpass'; f.frequency.value = 340; f.Q.value = 0.3; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.15 * vol * (1 - i * 0.22), at + 0.14); g.gain.setTargetAtTime(0, at + 1.1, 0.7); s.connect(f); f.connect(g);
+      if (ctx.createStereoPanner) { const pn = ctx.createStereoPanner(); pn.pan.value = Math.max(-0.7, Math.min(0.7, pan)); g.connect(pn); pn.connect(out); } else g.connect(out);
+      s.start(at); s.stop(at + 4.5);
+    }
+    played.far = (played.far || 0) + 1;
+  }
   /* ---- voices ---- */
   const VDIR = './assets/snd/voices/';
   async function openBook() { try { book = await (await fetch('./data/voices.json')).json(); } catch (e) { return; } for (const v of cast()) pack(v); }
@@ -71,6 +81,7 @@ const SND = (() => {
       const key = v + k, l = pool.length > 1 ? pick(pool.filter((q) => q !== lastLine[key])) : pool[0];
       if (say(v, l, PRIO[k] || 0, book.voices[v].side === 'SU' ? 0.34 : 0.55, k)) { lastRadio[k] = ctx.currentTime; lastLine[key] = l; }
     },
+    rumble,
     hush() { if (now) stopNow(); },
     drive() {},
     tick() {                                   // engines while anything you can see drives, weather all the time
