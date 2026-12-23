@@ -12,7 +12,7 @@ looks_post = sl(991, 1146)
 import json as _j
 world = open('tools/build_bridge_page_world.js').read().replace('//@@MAP_OF@@', _j.dumps(_j.load(open('data/maps/index.json'))))      # which mission is fought on which map
 _bk = open('tools/world_buildings.js').read().split('//@@END_PLAN@@')
-scene = open('tools/build_bridge_page_scene.js').read().replace('//@@DETAIL_TREES@@', open('tools/world_trees_detail.js').read()).replace('//@@VILLAGE_PLAN@@', _bk[0]).replace('//@@BUILDINGS@@', _bk[1].replace('//@@TOWN@@', open('tools/world_town.js').read())).replace('//@@BRIDGES@@', open('tools/world_bridges.js').read())
+scene = open('tools/build_bridge_page_scene.js').read().replace('//@@DETAIL_TREES@@', open('tools/world_trees_detail.js').read()).replace('//@@VILLAGE_PLAN@@', _bk[0]).replace('//@@BUILDINGS@@', _bk[1].replace('//@@TOWN@@', open('tools/world_town.js').read())).replace('//@@BRIDGES@@', open('tools/world_norway.js').read() + open('tools/world_bridges.js').read())
 cam = open('tools/build_bridge_page_cam.js').read()
 _hx = open('tools/hex.js').read().replace('export const ', 'const ').replace('export function ', 'function ')
 hexjs = 'const HX = (() => {\n' + _hx + '\nreturn { HEX_W, ROW_DZ, BOARD, hexCenter, hexKey, pointToHex, neighbors, hexDistance, onBoard, boardHexes, hexesWithin, hexRing, line };\n})();\nObject.assign(HX.BOARD, { hx: BOARD.hx, hz: BOARD.hz });      // small and big maps\n'
@@ -95,6 +95,7 @@ const NEON_TOWN_PROPS = ''', 1)
 scene = 'const NEON_COAST = ' + _neon('neon/coast.js', ['buildCoastGeo']) + ';\n' + scene      # the Baltic coast and its ships
 scene = 'const NEON_FIELD = ' + _neon('neon/field.js', ['buildFieldGeo']) + ';\n' + scene
 scene = 'const NEON_BORDER = ' + _neon('neon/border.js', ['buildBorderGeo']) + ';\nconst NEON_RAIL = ' + _neon('neon/rail.js', ['buildRailGeo']) + ';\n' + scene
+scene = 'const NEON_WINTER = ' + _neon('neon/winter.js', ['SNOW_GLSL', 'WHITEWASH_GLSL', 'buildWinterTreeGeo', 'buildWinterGeo']) + ';\nconst NEON_NORWAY = ' + _neon('neon/norway.js', ['buildNorwayGeo']) + ';\n' + scene      # the snow and Arctic Norway
 scene = 'const NEON_SCENE = ' + _neon('neon/scenery.js', ['buildStoneBridge', 'buildBorderStrip', 'buildRoadSign']) + ';\n' + scene
 out = head + noise + '\n' + render + '\n' + world + '\n' + helpers + '\n' + maketrees + '\n' + roof + '\n' + scene + '\n' + lp + '\n' + cam.replace('renderer.setAnimationLoop(frame);', hexjs + units + '\nrenderer.setAnimationLoop(frame);', 1)
 open('mission-bridge.html', 'w').write(out)

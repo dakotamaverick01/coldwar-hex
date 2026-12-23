@@ -54,7 +54,7 @@ const terrain = (() => {
     kind[k * 4 + 2] = fa * (1 - far * 0.5);
     if (CITY && Math.abs(x) < 190 && Math.abs(z) < 210) kind[k * 4 + 3] = cityAt(x, z) * (1 - fa) * smooth(1.5, 2.3, d);      // paved ground between the houses
     if (sd) for (let q = 0; q < 4; q++) kind[k * 4 + q] *= 1 - sd;
-    if (SEA) { const pv = smooth(42, 46, x) * smooth(76, 72, x) * smooth(-6, -9, z) * smooth(-44, -40, z) * (1 - fa); if (pv > 0) { for (let q = 0; q < 3; q++) kind[k * 4 + q] *= 1 - pv; kind[k * 4 + 3] = Math.max(kind[k * 4 + 3], pv); c.lerp(new THREE.Color(0.30, 0.29, 0.27), pv); } }
+    if (SEA && !FJORD) { const pv = smooth(42, 46, x) * smooth(76, 72, x) * smooth(-6, -9, z) * smooth(-44, -40, z) * (1 - fa); if (pv > 0) { for (let q = 0; q < 3; q++) kind[k * 4 + q] *= 1 - pv; kind[k * 4 + 3] = Math.max(kind[k * 4 + 3], pv); c.lerp(new THREE.Color(0.30, 0.29, 0.27), pv); } }
     // baked ambient occlusion and ridge light: hollows a little darker, crests a little brighter
     if (cxm === x && czm === z && Math.abs(x) < 200 && Math.abs(z) < 220) {
       let r1 = 0, r2 = 0;

@@ -58,7 +58,7 @@ rep("g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(idx); 
 
 # ---------- 5. light: a clear, bright October morning; haze only near the horizon, never when looking straight down ----------
 rep("max(dist - 150.0, 0.0)", "max(dist - max(150.0, cameraPosition.y * 1.7), 0.0)")
-rep("pow(dist/680.0, 4.0)", "pow(max(dist - cameraPosition.y * 0.9, 0.0)/600.0, 4.0)")
+rep("pow(dist/uFarV.x, 4.0)", "pow(max(dist - cameraPosition.y * 0.9, 0.0)/uFarV.x, 4.0)")
 rep("exposure: 1.35, sat: 1.24, contrast: 1.0, vig: 0.20", "exposure: 1.85, sat: 1.30, contrast: 1.15, vig: 0.16")
 
 # ---------- 6. vehicles: real paint colours, worn edges, shaded gaps, dust and mud from the photo-scanned soil (see vehicle_finish.js) ----------

@@ -9,7 +9,7 @@ rep("exposure: 0.96, sat: 1.12, contrast: 1.12, vig: 0.16, bloom: 0.06, bloomThr
 rep("lift: [0.008, 0.008, 0.012], gain: [1.03, 1.0, 0.96]", "lift: [0.006, 0.010, 0.020], gain: [1.03, 1.0, 0.95]")
 
 for v in ('y0', 'y1'): rep("exp(-b*clamp(%s, -6.0, 40.0))" % v, "exp(-b*clamp(%s, -1.2, 40.0))" % v)   # low ground was drowning in grey fog
-rep("pow(dist/470.0, 4.0)", "pow(dist/680.0, 4.0) + 5.0 * smoothstep(330.0, 600.0, max(abs(wp.x), abs(wp.z)))"); rep("max(dist - 90.0, 0.0)", "max(dist - 150.0, 0.0)")
+rep("  uFogDens:  { value: 0.01 },", "  uFogDens:  { value: 0.01 }, uFarV: { value: new THREE.Vector3(600, 330, 600) },      // where the haze closes: distance, and a box around the board"); rep("uniform float uFogDens;", "uniform vec3 uFarV; uniform float uFogDens;"); rep("pow(dist/470.0, 4.0)", "pow(dist/uFarV.x, 4.0) + 5.0 * smoothstep(uFarV.y, uFarV.z, max(abs(wp.x), abs(wp.z)))"); rep("max(dist - 90.0, 0.0)", "max(dist - 150.0, 0.0)")
 # ---------- 2. sky with real cloud shapes ----------
 rep("c = mix(fogColAt(rd), c, smoothstep(-0.02, 0.22, rd.y));", """
         c = mix(fogColAt(rd), c, smoothstep(-0.02, 0.10, rd.y));

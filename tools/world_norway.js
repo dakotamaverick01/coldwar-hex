@@ -1,0 +1,57 @@
+/* ============================================================
+   ARCTIC NORWAY (23 Dec): what stands on a map with nation "NO" (data/maps/skibotn.json, made by tools/mapmaker/make_fjord_map.py).
+   Pieces: neon/norway.js, metres, facing +z. Real lots from the map file, with Norwegian timber houses instead of Franconian ones.
+   Every 32-unit cell has a far mesh (30 triangles a house) and a near one, built when the camera first comes close.
+   The houses are entered in TOWN_LOTS, so shell damage, saving and mending work as in the other towns (ruinHouse asks norHurt).
+   Also here: boats and drying racks by the fjord, snow poles along the main roads, ice on the lakes.
+   ============================================================ */
+const NG = new Map(), norPiece = (name) => { let g = NG.get(name); if (!g) { g = NEON_NORWAY.buildNorwayGeo(THREE, name); if (g.index) g = g.toNonIndexed(); g.computeBoundingBox(); const c = g.attributes.color.array; for (let i = 0; i < c.length; i++) c[i] *= 0.92; NG.set(name, g); } return g; };
+const NOR = { S: 32, cells: new Map(), mat: null, at: new THREE.Vector3(1e9, 0, 0), want: [] };
+const NOR_FAR = { house_no_a: 1, house_no_b: 1, house_no_c: 1, farm_barn_no: 1, church_no: 1 };
+if (NORWAY) {
+  NOR.mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }));
+  const own = lots.filter((l) => l.L && !l.gone), wet = (x, z) => height(x, z) < 0.04, shore = (l) => { for (const r of [1.5, 3, 4.5]) for (let a = 0; a < 6.28; a += 0.52) if (wet(l.x + Math.cos(a) * r, l.z + Math.sin(a) * r)) return [r, Math.cos(a), Math.sin(a)]; return null; };
+  const pier = MAPJ.harbor.flatMap((h) => h[1].flat()), toPier = (l) => Math.min(...pier.map((p) => Math.hypot(p[0] - l.x, p[1] - l.z))), used = new Set();
+  const pickOne = (kind, ok, score) => { let b = null, bs = 1e9; for (const l of own) { if (used.has(l) || !ok(l, l.L * l.B)) continue; const s = score(l); if (s < bs) { bs = s; b = l; } } if (b) { b.no = kind; used.add(b); } };
+  for (const l of own) if (l.kind === 'church') { l.no = 'church_no'; used.add(l); }
+  pickOne('fish_plant', (l, A) => A > 150 && toPier(l) < 14, (l) => toPier(l) - l.L * l.B * 0.01); pickOne('school_no', (l, A) => A > 220, (l) => l.td - l.L * 0.2); pickOne('shop_no', (l, A) => A > 130 && roadDistAt(l.x, l.z) < 1.6, (l) => l.td); pickOne('shop_no', (l, A) => A > 110 && l.z > 0, (l) => Math.hypot(l.x - 78, l.z - 30));
+  for (const l of own) {
+    if (l.no) continue; const A = l.L * l.B, r = lotRand(l)(30), sh = shore(l);
+    if (sh && sh[0] < 4 && A < 190 && l.kind !== 'church') { l.no = r < 0.55 ? 'rorbu' : 'boathouse'; l.fy = Math.atan2(sh[1], sh[2]); }      // on the waterline: front toward the fjord
+    else l.no = l.kind === 'barn' || A > 260 ? 'farm_barn_no' : A < 52 ? 'cabin' : r < 0.36 ? 'house_no_a' : r < 0.68 ? 'house_no_b' : 'house_no_c';
+  }
+  for (const l of own) {
+    const b = norPiece(l.no).boundingBox, w = b.max.x - b.min.x, d = Math.min(b.max.z - b.min.z, w * 1.4), s = l.no === 'church_no' ? 1.15 : Math.max(0.8, Math.min(1.3, Math.sqrt(l.L * l.B / (w * d)))), P0 = bFrame(l.x, l.z, 0, l.fy), y = groundBase(P0, w * s / 2, d * s / 2, 0.45);
+    const e = { x: l.x, z: l.z, y, yaw: l.fy, no: l.no, s, mesh: true, o: { kind: l.no, L: w * s, B: d * s, east: false } }; TOWN_LOTS.push(e);
+    const ck = Math.floor(l.x / NOR.S) * 100 + Math.floor(l.z / NOR.S); let c = NOR.cells.get(ck); if (!c) NOR.cells.set(ck, c = { x: (Math.floor(l.x / NOR.S) + 0.5) * NOR.S, z: (Math.floor(l.z / NOR.S) + 0.5) * NOR.S, list: [], near: null, far: null }); c.list.push(e); e.cell = c;
+    if (/house|farm_barn|cabin/.test(l.no) && lotRand(l)(8) < 0.34) houses.push({ chimTop: bFrame(l.x, l.z, y, l.fy)(1, b.max.y * s * 0.95, 0) });
+  }
+  for (const c of NOR.cells.values()) c.far = norCell(c, true);
+  /* by the fjord and on the roads */
+  const S = pieceSink(), put = (n, x, z, yaw, s = 1, y) => S.put(norPiece(n), x, y === undefined ? height(x, z) - 0.02 : y, z, yaw, s);
+  for (const l of MAPJ.main) { let acc = 0, side = 1; for (let i = 1; i < l.length; i++) { const dx = l[i][0] - l[i - 1][0], dz = l[i][1] - l[i - 1][1], L = Math.hypot(dx, dz) || 1; for (let t = 0; t < L; t += 0.5) { acc += 0.5; if (acc < 4) continue; acc = 0; side = -side; const x = l[i - 1][0] + dx * t / L - dz / L * 0.62 * side, z = l[i - 1][1] + dz * t / L + dx / L * 0.62 * side; if (Math.abs(x) > 198 || Math.abs(z) > 216 || nearLot(x, z, 0.1) || nearBridge(x, z, 0.8) || roadDistAt(x, z) < 0.45) continue; put('road_marker', x, z, hash2(Math.round(x), Math.round(z)) * 0.3, 1.5); } } }      // tall poles that show the road when the snow is deep
+  let racks = 0; for (let z = -150; z < 40 && racks < 22; z += 3.5) for (let x = -150; x < 60; x += 1) { if (!wet(x, z) || wet(x + 1.5, z)) continue; const q = x + 3.2, h = hash2(Math.round(x * 3), Math.round(z * 3)); if (h < 0.55 || nearLot(q, z, 0.7) || roadDistAt(q, z) < 0.9 || slopeAt(q, z) > 0.35 || forestAmount(q, z) > 0.3 || height(q, z) < 0.12) continue; put('fish_rack', q, z, Math.PI / 2 + (h - 0.5) * 0.4, 1.5); racks++; }      // racks where cod hangs to dry
+  const quay = pier.reduce((a, p) => (p[0] < a[0] ? p : a), pier[0]), sea = (n, dx, dz, yaw, s) => { const x = quay[0] + dx, z = quay[1] + dz; let ok = true; for (let a = 0; a < 6.28; a += 0.8) if (height(x + Math.cos(a) * 1.4 * s, z + Math.sin(a) * 1.4 * s) > -0.05) ok = false; if (ok) put(n, x, z, yaw, s, 0); return ok; };
+  sea('trawler', -2.6, 4.5, 0.15, 1.25); sea('trawler', -5.5, -4.5, 0.5, 1.25); sea('trawler', -16, 14, 2.4, 1.25); sea('ferry_fjord', -22, -8, 1.9, 1.3); sea('coastal_steamer', -48, 24, 0.6, 1.3);
+  { const n = own.filter((l) => l.no === 'rorbu' || l.no === 'boathouse').length; NOR.info = { lots: own.length, rorbu: n, racks }; }
+  let blk = 0; for (let i = 0; i < 4000 && blk < 150; i++) { const x = (hash2(i, 11) - 0.5) * 380, z = (hash2(i, 23) - 0.5) * 420, sl = slopeAt(x, z); if (sl < 0.45 || height(x, z) < 0.3 || roadDistAt(x, z) < 0.98 || nearLot(x, z, 1)) continue; put('boulder_group', x, z, i, 1.2 + hash2(i, 5) * 1.4); blk++; }
+  const M = S.mesh(NOR.mat); if (M) M.name = 'norway';
+}
+if (WINTER && PONDS.length) {      // lake ice: a flat grey-blue sheet, snow blown over most of it
+  const pos = [], idx = [], nor = []; for (const p of PONDS) { const o = pos.length / 3; for (const [x, z] of p.P) { pos.push(x, p.y + 0.03, z); nor.push(0, 1, 0); } for (const f of THREE.ShapeUtils.triangulateShape(p.P.slice(0, -1).map((q) => new THREE.Vector2(q[0], q[1])), [])) idx.push(o + f[0], o + f[2], o + f[1]); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, patch(new THREE.MeshStandardMaterial({ color: 0x5f7780, roughness: 0.35, side: THREE.DoubleSide }), { ice: true })); m.receiveShadow = true; scene.add(m);
+}
+function norCell(c, far) {      // all houses of one cell in one mesh; every house remembers its corners, so it can be damaged
+  const S = pieceSink(); for (const e of c.list) { const n = far && NOR_FAR[e.no] ? e.no + '_far' : e.no; (e.v = e.v || {})[far ? 'far' : 'near'] = S.put(norPiece(n), e.x, e.y, e.z, e.yaw, e.s); }
+  const m = S.mesh(NOR.mat); c[far ? 'far' : 'near'] = m; m.userData.keep = m.geometry.attributes.position.array.slice(); m.userData.keepC = m.geometry.attributes.color.array.slice(); if (!far) m.castShadow = false; for (const e of c.list) if (e.hurt) norHurt(e, e.hurt); return m;
+}
+function norHurt(e, level) {      // 1 = roof and walls broken open, 2 = burnt down to the stumps, 0 = whole again
+  for (const k of ['far', 'near']) { const m = e.cell[k]; if (!m) continue; const p = m.geometry.attributes.position, c = m.geometry.attributes.color, [a, b] = e.v[k], P = m.userData.keep, C = m.userData.keepC, top = e.o.L * 0.62 / MPU;
+    for (let i = a; i < b; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], n = hash2(Math.round(x * 9), Math.round(z * 9)), lim = e.y + top * (level > 1 ? 0.10 + 0.45 * n : 0.55 + 0.75 * n), q = level ? (level > 1 ? 0.10 + 0.10 * n : 0.45 + 0.3 * n) : 1; p.setY(i, level ? Math.min(y, lim) : y); c.setXYZ(i, C[i * 3] * q, C[i * 3 + 1] * q, C[i * 3 + 2] * q); }
+    p.addUpdateRange(a * 3, (b - a) * 3); c.addUpdateRange(a * 3, (b - a) * 3); p.needsUpdate = c.needsUpdate = true; }
+}
+function norTick() {      // once per picture: which cells show their near houses; builds at most one a frame
+  const p = camera.position; if (NOR.at.distanceToSquared(p) > 4) { NOR.at.copy(p); NOR.want = []; for (const c of NOR.cells.values()) { const d = Math.hypot(c.x - p.x, c.z - p.z, p.y * 0.8), on = d < 62; if (on) NOR.want.push([d, c]); else if (c.near) { c.near.visible = false; c.far.visible = true; } } NOR.want.sort((a, b) => a[0] - b[0]); }
+  for (const [, c] of NOR.want) { if (!c.near) { norCell(c, false); c.near.visible = false; return; } if (!c.near.visible) { c.near.visible = true; c.far.visible = false; } }
+}

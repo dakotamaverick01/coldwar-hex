@@ -32,6 +32,10 @@ function mendFences() { BREACH.clear(); for (const f of FENCES) if (f.keep) { f.
       const base = waterY(b.x, b.z) - 0.6, g = NEON_SCENE.buildStoneBridge(ctx, { length: b.len, width: b.width, deckY: b.ya - base });
       g.position.set(b.x, base, b.z); g.rotation.y = Math.atan2(b.ux, b.uz); scene.add(g); continue;
     }
+    if (b.kind === 'fjord') {      // plain concrete deck on two piers (neon/norway.js), one 12 m piece after another
+      const S = pieceSink(), n = Math.max(1, Math.round((b.len + 0.6) * MPU / 12)), st = (b.len + 0.6) / n; for (let i = 0; i < n; i++) { const s = -0.3 + (i + 0.5) * st; S.put(norPiece('bridge_fjord_12'), b.a[0] + b.ux * s, b.ya, b.a[1] + b.uz * s, Math.atan2(-b.uz, b.ux), st * MPU / 12); }
+      S.mesh(NOR.mat || stone); continue;
+    }
     // the autobahn bridge: two granite arch bridges side by side with a gap between them, as built in 1936
     const parts = [], col = (g, c, n = 0) => { const a = new Float32Array(g.attributes.position.count * 3), q = lin(c); for (let i = 0; i < a.length; i += 3) { const k = 1 + n * (vnoise(i * 0.37, i * 0.11) - 0.5); a[i] = q.r * k; a[i + 1] = q.g * k; a[i + 2] = q.b * k; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); if (g.attributes.uv) g.deleteAttribute('uv'); return g; };
     const n = b.spans, pitch = b.len / n, R = pitch * 0.433, gap = 0.24, w = (b.width - gap) / 2, low = Math.min(...Array.from({ length: 21 }, (_, i) => height(b.a[0] + b.ux * b.len * i / 20, b.a[1] + b.uz * b.len * i / 20))) - 1.2, yAt = (s) => mix(b.ya, b.yb, s / b.len);

@@ -255,7 +255,7 @@ const houses = [];             // chimney tops, for the smoke
   const ROOFS = [lin(0x8e4a34), lin(0x7c4632), lin(0x86553e), lin(0x5e463c), lin(0x965038)];
   const PLANK = [lin(0x6a5038), lin(0x5a4a3a), lin(0x7a6248)];
   const cellOf = (l) => Math.floor(l.x / 95) * 100 + Math.floor(l.z / 95), order = lots.filter((l) => !l.gone).sort((p, q) => cellOf(p) - cellOf(q)); let cell = null;      // one mesh per part of the map, so parts out of view cost nothing
-  for (const lot of order) {
+  for (const lot of NORWAY ? [] : order) {      // Norwegian houses: tools/world_norway.js
     if (cell !== null && cellOf(lot) !== cell) flushBuildings(); cell = cellOf(lot);
     const r = (k) => hash2(Math.round(lot.seed * 9973) + k * 17, k * 31 + 7);
     const L = bFrame(lot.x, lot.z, 0, lot.yaw);         // lot frame in metres; +z faces the road
@@ -297,5 +297,5 @@ const houses = [];             // chimney tops, for the smoke
       storeys: [{ h: 2.0, type: BT.PLANKS, col: PLANK[0], flagsEnd: BF.DOOR }], gableType: BT.PLANKS }); }  // outhouse
   }
   flushBuildings();
-  planTown();
+  if (!NORWAY) planTown();
 }
