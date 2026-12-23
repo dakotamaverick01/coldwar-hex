@@ -5,8 +5,8 @@
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#b4c2cc;font:600 12px/1.35 -apple-system,"Segoe UI",sans-serif;touch-action:none}
 #info{position:fixed;left:12px;top:calc(env(safe-area-inset-top,0px) + 10px);max-height:68vh;overflow:auto;background:#161d22e0;color:#eef2f4;border-radius:10px;padding:8px 12px;white-space:pre;pointer-events:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
-#bar{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);display:flex;flex-wrap:wrap;gap:6px;max-height:28vh;overflow:auto}
-#bar button{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid #fff3;background:#161d22e0;color:#eef2f4;font:inherit}
+#bar{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);display:flex;flex-wrap:wrap;gap:4px;max-height:18vh;overflow:auto}
+#bar button{min-height:28px;padding:0 8px;border-radius:7px;border:1px solid #fff3;background:#161d22d8;color:#eef2f4;font:600 11px/1.2 -apple-system,"Segoe UI",sans-serif}
 #bar button.on{background:#d4b068;color:#191d16}
 </style>
 <script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script></head>
@@ -83,7 +83,7 @@ function rebuild() {
     counts[name] = { tris, lim };
     total += tris;
     if (tris > lim) over++;
-    lines.push(`${name.padEnd(20)} ${String(tris).padStart(4)} / ${String(lim).padStart(4)} ${tris <= lim ? 'OK' : 'OVER'}`);
+    lines.push(`${name.padEnd(20)} ${String(tris).padStart(4)} / ${String(lim).padStart(4)} (${String(Math.round(tris * 100 / lim)).padStart(3)}%) ${tris <= lim ? 'OK' : 'OVER'}`);
 
     const mesh = new THREE.Mesh(geo, pieceMat);
     mesh.castShadow = mesh.receiveShadow = true;
@@ -92,6 +92,13 @@ function rebuild() {
     const pz = S.focus ? 0 : (row - Math.floor((names.length - 1) / cols) / 2) * spZ;
     mesh.position.set(px, 0, pz);
     root.add(mesh);
+
+    if (S.focus === 'landing_ship' && S.withDoor) {
+      const doorGeo = buildCoastGeo(THREE, 'landing_ship_door');
+      const doorMesh = new THREE.Mesh(doorGeo, pieceMat);
+      doorMesh.castShadow = doorMesh.receiveShadow = true;
+      root.add(doorMesh);
+    }
 
     geo.computeBoundingBox();
     const bb = geo.boundingBox;
@@ -113,6 +120,12 @@ const btn = (t, f, on) => {
 };
 
 let idx = -1;
+const setView = (v) => {
+  if (v === 'front') { S.yaw = 0.0; S.pitch = 0.08; }
+  else if (v === 'side') { S.yaw = Math.PI * 0.5; S.pitch = 0.04; }
+  else if (v === 'top') { S.yaw = 0.0; S.pitch = 1.54; }
+  else { S.yaw = 0.45; S.pitch = 0.28; }
+};
 const focusPiece = (name) => {
   S.focus = name;
   idx = COAST_NAMES.indexOf(name);
@@ -131,14 +144,18 @@ const focusPiece = (name) => {
 };
 
 const marks = [
-  btn('All', () => { S.focus = ''; idx = -1; S.dist = 95; S.x = S.z = 0; S.ty = 2.0; S.pitch = 0.46; }, () => !S.focus),
+  btn('All', () => { S.focus = ''; S.withDoor = false; idx = -1; S.dist = 95; S.x = S.z = 0; S.ty = 2.0; S.pitch = 0.46; }, () => !S.focus),
   btn('Prev', () => { idx = (idx <= 0 ? COAST_NAMES.length - 1 : idx - 1); focusPiece(COAST_NAMES[idx]); }, () => false),
   btn('Next', () => { idx = (idx + 1) % COAST_NAMES.length; focusPiece(COAST_NAMES[idx]); }, () => false),
+  btn('Front', () => setView('front'), () => false),
+  btn('Side', () => setView('side'), () => false),
+  btn('Top', () => setView('top'), () => false),
   btn('Close', () => { S.dist = Math.max(4, S.dist * 0.6); S.pitch = 0.24; }, () => false),
   btn('Far', () => { S.dist = Math.min(340, S.dist * 1.8); S.pitch = 0.54; }, () => false),
+  btn('Ship+Door', () => { S.withDoor = !S.withDoor; focusPiece('landing_ship'); }, () => !!(S.focus === 'landing_ship' && S.withDoor)),
 ];
 for (const name of COAST_NAMES) {
-  marks.push(btn(name, () => focusPiece(name), () => S.focus === name));
+  marks.push(btn(name, () => { S.withDoor = false; focusPiece(name); }, () => S.focus === name && !S.withDoor));
 }
 
 function draw(re) {
@@ -169,7 +186,7 @@ addEventListener('pointermove', (e) => {
   pts.set(e.pointerId, [e.clientX, e.clientY]);
   if (pts.size === 1 && !e.shiftKey) {
     S.yaw -= dx * 0.008;
-    S.pitch = Math.max(0.05, Math.min(1.42, S.pitch + dy * 0.006));
+    S.pitch = Math.max(0.02, Math.min(1.56, S.pitch + dy * 0.006));
   } else {
     const k = S.dist * 0.0014 / Math.max(1, pts.size), c = Math.cos(S.yaw), s = Math.sin(S.yaw);
     S.x -= (dx * c + dy * s) * k; S.z -= (-dx * s + dy * c) * k;
@@ -184,8 +201,13 @@ addEventListener('pointermove', (e) => {
 addEventListener('wheel', (e) => { S.dist = Math.max(3, Math.min(380, S.dist * Math.exp(e.deltaY * 0.001))); draw(); });
 addEventListener('resize', () => draw());
 
+S.withDoor = Q.get('withDoor') === '1';
 if (S.focus && COAST_NAMES.includes(S.focus)) focusPiece(S.focus);
 else S.dist = 95;
+if (Q.get('view')) setView(Q.get('view'));
+if (Q.get('yaw')) S.yaw = Number(Q.get('yaw'));
+if (Q.get('pitch')) S.pitch = Number(Q.get('pitch'));
+if (Q.get('dist')) S.dist = Number(Q.get('dist'));
 draw(true);
-window.__coastLab = { S, counts, draw, focusPiece };
+window.__coastLab = { S, counts, draw, focusPiece, setView };
 </script></body></html>

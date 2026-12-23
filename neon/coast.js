@@ -36,13 +36,13 @@ export const COAST_LIMITS = {
   church_coast: 420,
   church_coast_far: 40,
   // Part 4: Ships and landing craft (hulls extend 2 m below y = 0)
-  landing_ship: 1100,
-  landing_ship_door: 160,
+  landing_ship: 1800,
+  landing_ship_door: 260,
   hovercraft_su: 700,
   ferry: 1000,
   patrol_boat: 800,
   barge: 160,
-  landing_ship_wreck: 700,
+  landing_ship_wreck: 1100,
 };
 
 export const COAST_NAMES = Object.keys(COAST_LIMITS);
@@ -78,8 +78,13 @@ const C = {
   CRANE_D: 0x2f3f4a,
   STEEL: 0x4c5256,
   STEEL_D: 0x2f3336,
+  STEEL_L: 0x6b7276,
   RUST: 0x644333,
+  RUST_D: 0x493024,
+  HULL_RED: 0x512e28,
+  WATERLINE: 0x252a2d,
   RUBBER: 0x242626,
+  RUBBER_L: 0x343738,
   GLASS: 0x233038,
   RED_SIG: 0x883730,
   GRN_HULL: 0x395043,
@@ -94,14 +99,23 @@ const C = {
   NET_D: 0x3a372f,
   COPPER: 0x4f6d61,
   NAVY_SU: 0x657075,
+  NAVY_SU_M: 0x5a6469,
   NAVY_SU_D: 0x4a5358,
+  NAVY_SU_L: 0x7b868b,
   DECK_SU: 0x6c4338,
+  DECK_SU_D: 0x55342b,
   NAVY_NATO: 0x70787e,
+  NAVY_NATO_M: 0x636b71,
   NAVY_NATO_D: 0x525a60,
+  NAVY_NATO_L: 0x848d93,
   FERRY_HULL: 0x32404d,
+  FERRY_HULL_M: 0x2a3642,
+  FERRY_HULL_L: 0x445463,
   LIFEBOAT: 0x9e5332,
   CHAR: 0x242220,
   SCORCH: 0x3d3530,
+  LIME: 0xc8c5ba,
+  LIME_D: 0xa9a69b,
 };
 
 function makeBuilder(THREE) {
@@ -286,6 +300,44 @@ function makeBuilder(THREE) {
     }
   }
 
+  function loftZBands(rings, edgeColorFn, capBackHex = null, capFrontHex = null) {
+    const m = rings[0].pts.length;
+    let area = 0;
+    for (let i = 0; i < m; i++) {
+      const a = rings[0].pts[i], b = rings[0].pts[(i + 1) % m];
+      area += a[0] * b[1] - b[0] * a[1];
+    }
+    const rev = area < 0;
+    const norm = rings.map((r) => ({ z: r.z, pts: rev ? r.pts.slice().reverse() : r.pts }));
+    for (let s = 0; s < norm.length - 1; s++) {
+      const r0 = norm[s], r1 = norm[s + 1];
+      for (let i = 0; i < m; i++) {
+        const j = (i + 1) % m;
+        const origEdge = rev ? (m - 1 - i) : i;
+        const hex = typeof edgeColorFn === 'function' ? edgeColorFn(s, origEdge) : edgeColorFn;
+        quad(
+          [r0.pts[i][0], r0.pts[i][1], r0.z],
+          [r0.pts[j][0], r0.pts[j][1], r0.z],
+          [r1.pts[j][0], r1.pts[j][1], r1.z],
+          [r1.pts[i][0], r1.pts[i][1], r1.z],
+          hex
+        );
+      }
+    }
+    if (capBackHex !== null) {
+      const r0 = norm[0];
+      for (let i = 1; i < m - 1; i++) {
+        tri([r0.pts[0][0], r0.pts[0][1], r0.z], [r0.pts[i + 1][0], r0.pts[i + 1][1], r0.z], [r0.pts[i][0], r0.pts[i][1], r0.z], capBackHex);
+      }
+    }
+    if (capFrontHex !== null) {
+      const rN = norm[norm.length - 1];
+      for (let i = 1; i < m - 1; i++) {
+        tri([rN.pts[0][0], rN.pts[0][1], rN.z], [rN.pts[i][0], rN.pts[i][1], rN.z], [rN.pts[i + 1][0], rN.pts[i + 1][1], rN.z], capFrontHex);
+      }
+    }
+  }
+
   function tube(pA, pB, rA, rB, n, hex, capA = false, capB = false) {
     const dx = pB[0] - pA[0], dy = pB[1] - pA[1], dz = pB[2] - pA[2];
     const len = Math.hypot(dx, dy, dz);
@@ -320,7 +372,7 @@ function makeBuilder(THREE) {
     return geo;
   }
 
-  return { tri, quad, box, rotBox, cylX, cylY, cylZ, extrudeX, extrudeZ, loftZ, tube, finish };
+  return { tri, quad, box, rotBox, cylX, cylY, cylZ, extrudeX, extrudeZ, loftZ, loftZBands, tube, finish };
 }
 
 // ---------------- Part 2: Harbor and beach ----------------
@@ -1143,104 +1195,328 @@ function buildChurchCoastFar(b) {
 
 // ---------------- Part 4: Ships and landing craft (hulls extend >= 2 m below y = 0) ----------------
 
-// Project 771 Polnocny-B medium landing ship (built Stocznia Polnocna Gdansk, in Soviet/Polish Baltic service by 1985;
-// confirmed 75.15 m long, ~9.2 m beam; hull down to y = -2.2 m, <= 1100 tris)
-function buildLandingShip(b) {
-  // Lofted flat-sided flared-bow landing ship hull (z = -37.5..+37.6, y = -2.2..+4.2 bow sheer)
-  const hullRings = [
-    { z: -37.5, pts: [[-3.1, -2.2], [3.1, -2.2], [4.1, 0.2], [4.2, 3.1], [-4.2, 3.1], [-4.1, 0.2]] },
-    { z: -26.0, pts: [[-4.1, -2.2], [4.1, -2.2], [4.6, 0.2], [4.65, 3.2], [-4.65, 3.2], [-4.6, 0.2]] },
-    { z:   4.0, pts: [[-4.2, -2.2], [4.2, -2.2], [4.6, 0.2], [4.65, 3.3], [-4.65, 3.3], [-4.6, 0.2]] },
-    { z:  24.0, pts: [[-3.8, -2.2], [3.8, -2.2], [4.4, 0.3], [4.55, 3.7], [-4.55, 3.7], [-4.4, 0.3]] },
-    { z:  34.2, pts: [[-2.6, -2.2], [2.6, -2.2], [3.4, 0.5], [3.75, 4.3], [-3.75, 4.3], [-3.4, 0.5]] },
-    { z:  37.6, pts: [[-2.0, -2.2], [2.0, -2.2], [2.4, 0.6], [2.65, 4.5], [-2.65, 4.5], [-2.4, 0.6]] },
-  ];
-  b.loftZ(hullRings, C.NAVY_SU, true, true);
-  // Classic Soviet brick-red weather deck & raised tank-deck side bulwarks
-  b.box(0, 3.22, 6.0, 7.6, 0.14, 52.0, C.DECK_SU, true);
-  for (const s of [-1, 1]) {
-    b.box(s * 4.35, 3.25, 4.0, 0.42, 0.85, 44.0, C.NAVY_SU_D, true);
+// Reusable ship detail helpers (all outward-wound for one-sided FrontSide rendering)
+function portholeX(b, x, cy, cz, r, dir, rimHex = C.NAVY_SU_L, glassHex = C.GLASS) {
+  const x0 = x + dir * 0.022, x1 = x + dir * 0.042;
+  const ro = r * 1.28;
+  if (dir > 0) {
+    b.quad([x0, cy - ro, cz + ro], [x0, cy - ro, cz - ro], [x0, cy + ro, cz - ro], [x0, cy + ro, cz + ro], rimHex);
+    b.quad([x1, cy - r, cz + r], [x1, cy - r, cz - r], [x1, cy + r, cz - r], [x1, cy + r, cz + r], glassHex);
+  } else {
+    b.quad([x0, cy - ro, cz - ro], [x0, cy - ro, cz + ro], [x0, cy + ro, cz + ro], [x0, cy + ro, cz - ro], rimHex);
+    b.quad([x1, cy - r, cz - r], [x1, cy - r, cz + r], [x1, cy + r, cz + r], [x1, cy + r, cz - r], glassHex);
   }
-  // Bow clamshell door vertical center seam & reinforced bow frame (+z = 37.6)
-  b.box(0, 0.6, 37.68, 0.22, 3.85, 0.14, C.NAVY_SU_D, true);
-  // Tank-deck ventilation trunks & cargo hatch coamings along foredeck
-  b.box(0, 3.36, 16.5, 5.2, 0.35, 22.0, C.NAVY_SU_D, true);
-  for (const sz of [6.0, 14.0, 22.0]) {
-    for (const s of [-1, 1]) {
-      b.box(s * 3.75, 3.36, sz, 0.65, 0.85, 1.35, C.NAVY_SU, true);
-    }
-  }
-  // Twin 140 mm WM-18 multiple rocket launchers on elevated sponsons forward of bridge
-  for (const s of [-1, 1]) {
-    b.box(s * 3.45, 3.85, 1.5, 1.25, 0.75, 1.45, C.NAVY_SU_D, true);
-    b.rotBox(s * 3.45, 4.85, 1.75, 0.95, 0.65, 1.65, -0.35, 0, 0, C.STEEL_D);
-  }
-  // Iconic Polnocny-B stepped aft deckhouse & bridge superstructure (z = -27..-6)
-  b.box(0, 3.20, -17.0, 7.6, 2.75, 20.5, C.NAVY_SU, true);
-  b.box(0, 5.95, -14.2, 6.4, 2.55, 13.5, C.NAVY_SU, true);
-  // Overhanging bridge wings & enclosed pilothouse with dark bridge windows (z = -8.5)
-  b.box(0, 8.50, -10.8, 7.8, 1.85, 5.2, C.NAVY_SU, true);
-  b.box(0, 10.35, -10.8, 8.1, 0.18, 5.5, C.NAVY_SU_D, true);
-  b.quad([-3.4, 9.25, -8.15], [3.4, 9.25, -8.15], [3.4, 10.0, -8.15], [-3.4, 10.0, -8.15], C.GLASS);
-  for (const s of [-1, 1]) {
-    const sx = s * 3.94;
-    if (s > 0) b.quad([sx, 9.25, -8.4], [sx, 9.25, -12.6], [sx, 10.0, -12.6], [sx, 10.0, -8.4], C.GLASS);
-    else b.quad([sx, 9.25, -12.6], [sx, 9.25, -8.4], [sx, 10.0, -8.4], [sx, 10.0, -12.6], C.GLASS);
-  }
-  // Forward AK-230 30 mm twin turret on bridge fore-step (z = -5.4) + aft AK-230 turret (z = -24.5)
-  for (const [tz, ty] of [[-5.4, 5.95], [-24.5, 5.95]]) {
-    b.cylY(0, ty, tz, 1.15, 0.95, 1.05, 8, C.NAVY_SU_D, true, false);
-    b.cylY(0, ty + 1.05, tz, 0.92, 0.45, 0.55, 8, C.NAVY_SU, true, false);
-    b.cylZ(-0.18, ty + 0.72, tz + (tz > -10 ? 1.4 : -1.4), 0.06, 0.05, 1.85, 4, C.STEEL_D);
-    b.cylZ( 0.18, ty + 0.72, tz + (tz > -10 ? 1.4 : -1.4), 0.06, 0.05, 1.85, 4, C.STEEL_D);
-  }
-  // Twin raked side-by-side exhaust funnels behind bridge (z = -17.2)
-  for (const s of [-1, 1]) {
-    b.rotBox(s * 1.65, 10.4, -17.2, 1.25, 3.8, 2.35, -0.18, 0, 0, C.NAVY_SU_D);
-    b.rotBox(s * 1.65, 12.2, -17.55, 1.28, 0.55, 2.38, -0.18, 0, 0, C.CHAR);
-  }
-  // Tall angled tripod mainmast atop bridge with Drum Tilt fire-control radar dome & yardarms
-  b.tube([0, 10.5, -10.5], [0, 21.8, -12.4], 0.32, 0.14, 5, C.NAVY_SU_D, false, true);
-  for (const s of [-1, 1]) {
-    b.tube([s * 1.45, 10.5, -12.6], [0, 18.2, -11.9], 0.18, 0.12, 4, C.NAVY_SU_D, false, false);
-  }
-  b.box(0, 17.5, -11.8, 5.6, 0.22, 0.22, C.STEEL_D, true); // main yardarm
-  b.box(0, 20.2, -12.2, 2.8, 0.18, 0.18, C.STEEL_D, true); // radar bar
-  // MR-104 Drum Tilt radar dome aft of bridge
-  b.cylY(0, 8.5, -14.8, 0.75, 0.65, 1.35, 6, C.NAVY_SU_D, true, false);
-  b.cylZ(0, 10.2, -14.8, 0.78, 0.72, 1.15, 6, C.WHITE_D, true, true);
-  // Aft anchor winch, bollards & white life-raft canisters along superstructure
-  for (const s of [-1, 1]) {
-    for (const lz of [-11.5, -14.5, -18.5]) {
-      b.cylZ(s * 3.95, 5.4, lz, 0.34, 0.34, 1.15, 5, C.WHITE, true, true);
-    }
-  }
-  b.box(0, 3.2, -32.5, 2.2, 0.95, 1.8, C.STEEL_D, true); // stern anchor windlass
 }
 
-// Separate Polnocny-B bow doors swung open & heavy tank ramp lowered to beach (pivot at ship bow z = +37.6, <= 160 tris)
+function doorX(b, x, y0, cz, w, h, dir, frameHex = C.NAVY_SU_L, doorHex = C.NAVY_SU_D) {
+  const hw = w * 0.5, x0 = x + dir * 0.025, x1 = x + dir * 0.048;
+  if (dir > 0) {
+    b.quad([x0, y0, cz + hw + 0.08], [x0, y0, cz - hw - 0.08], [x0, y0 + h + 0.08, cz - hw - 0.08], [x0, y0 + h + 0.08, cz + hw + 0.08], frameHex);
+    b.quad([x1, y0 + 0.06, cz + hw], [x1, y0 + 0.06, cz - hw], [x1, y0 + h, cz - hw], [x1, y0 + h, cz + hw], doorHex);
+  } else {
+    b.quad([x0, y0, cz - hw - 0.08], [x0, y0, cz + hw + 0.08], [x0, y0 + h + 0.08, cz + hw + 0.08], [x0, y0 + h + 0.08, cz - hw - 0.08], frameHex);
+    b.quad([x1, y0 + 0.06, cz - hw], [x1, y0 + 0.06, cz + hw], [x1, y0 + h, cz + hw], [x1, y0 + h, cz - hw], doorHex);
+  }
+}
+
+function doorZ(b, cx, y0, z, w, h, dir, frameHex = C.NAVY_SU_L, doorHex = C.NAVY_SU_D) {
+  const hw = w * 0.5, z0 = z + dir * 0.025, z1 = z + dir * 0.048;
+  if (dir > 0) {
+    b.quad([cx - hw - 0.08, y0, z0], [cx + hw + 0.08, y0, z0], [cx + hw + 0.08, y0 + h + 0.08, z0], [cx - hw - 0.08, y0 + h + 0.08, z0], frameHex);
+    b.quad([cx - hw, y0 + 0.06, z1], [cx + hw, y0 + 0.06, z1], [cx + hw, y0 + h, z1], [cx - hw, y0 + h, z1], doorHex);
+  } else {
+    b.quad([cx + hw + 0.08, y0, z0], [cx - hw - 0.08, y0, z0], [cx - hw - 0.08, y0 + h + 0.08, z0], [cx + hw + 0.08, y0 + h + 0.08, z0], frameHex);
+    b.quad([cx + hw, y0 + 0.06, z1], [cx - hw, y0 + 0.06, z1], [cx - hw, y0 + h, z1], [cx + hw, y0 + h, z1], doorHex);
+  }
+}
+
+function railing(b, pA, pB, h, posts, rails, hex) {
+  const dx = pB[0] - pA[0], dy = pB[1] - pA[1], dz = pB[2] - pA[2];
+  for (let i = 0; i < posts; i++) {
+    const t = posts > 1 ? i / (posts - 1) : 0.5;
+    const x = pA[0] + dx * t, y = pA[1] + dy * t, z = pA[2] + dz * t;
+    b.cylY(x, y, z, 0.032, 0.028, h, 3, hex, false, false);
+  }
+  const levels = rails === 1 ? [h] : [h * 0.52, h];
+  for (const ry of levels) {
+    b.tube([pA[0], pA[1] + ry, pA[2]], [pB[0], pB[1] + ry, pB[2]], 0.030, 0.030, 3, hex, false, false);
+  }
+}
+
+function ladder(b, pA, pB, w, rungs, axis, hex) {
+  const ox = axis === 'x' ? w * 0.5 : 0;
+  const oz = axis === 'z' ? w * 0.5 : 0;
+  b.tube([pA[0] - ox, pA[1], pA[2] - oz], [pB[0] - ox, pB[1], pB[2] - oz], 0.035, 0.035, 3, hex, false, false);
+  b.tube([pA[0] + ox, pA[1], pA[2] + oz], [pB[0] + ox, pB[1], pB[2] + oz], 0.035, 0.035, 3, hex, false, false);
+  for (let i = 1; i <= rungs; i++) {
+    const t = i / (rungs + 1);
+    const mx = pA[0] + (pB[0] - pA[0]) * t;
+    const my = pA[1] + (pB[1] - pA[1]) * t;
+    const mz = pA[2] + (pB[2] - pA[2]) * t;
+    b.tube([mx - ox, my, mz - oz], [mx + ox, my, mz + oz], 0.025, 0.025, 3, hex, false, false);
+  }
+}
+
+// Flat-face hull number digit rendered onto an angled bow hull plane (side s = +1 starboard, -1 port)
+function hullNumber(b, str, s, zStart, yBot, h, xAtZ, hex = C.WHITE) {
+  const w = h * 0.58, th = h * 0.14, step = h * 0.78;
+  // 7-segment style strokes in local (u in 0..w along hull, v in 0..h up)
+  const segs = {
+    '0': [[0, 0, w, th], [0, h - th, w, h], [0, 0, th, h], [w - th, 0, w, h]],
+    '1': [[w * 0.42, 0, w * 0.42 + th * 1.15, h]],
+    '2': [[0, h - th, w, h], [w - th, h * 0.48, w, h], [0, h * 0.44, w, h * 0.44 + th], [0, 0, th, h * 0.52], [0, 0, w, th]],
+    '4': [[0, h * 0.45, th, h], [0, h * 0.45, w, h * 0.45 + th], [w - th, 0, w, h]],
+    '7': [[0, h - th, w, h], [w - th, 0, w, h]],
+  };
+  for (let idx = 0; idx < str.length; idx++) {
+    const strokes = segs[str[idx]];
+    if (!strokes) continue;
+    // Left-to-right reading from outside: on starboard (+x) left is +z, right is -z; on port (-x) left is -z, right is +z
+    const zBase = s > 0 ? zStart - idx * step : zStart - (str.length - 1 - idx) * step;
+    for (const [u0, v0, u1, v1] of strokes) {
+      const za = s > 0 ? zBase - u0 : zBase + u0 - w;
+      const zb = s > 0 ? zBase - u1 : zBase + u1 - w;
+      const xa = s * (xAtZ(za) + 0.055);
+      const xb = s * (xAtZ(zb) + 0.055);
+      const ya = yBot + v0, yb = yBot + v1;
+      // Outward normal: starboard (+x) needs z-decreasing -> y-increasing = +x; port (-x) needs z-increasing -> y-increasing = -x
+      b.quad([xa, ya, za], [xb, ya, zb], [xb, yb, zb], [xa, yb, za], hex);
+    }
+  }
+}
+
+// Project 771 Polnocny-B medium landing ship (built Stocznia Polnocna Gdansk, in Soviet/Polish Baltic service by 1985;
+// confirmed 75.15 m long, ~9.2 m beam; hull down to y = -2.2 m, <= 1800 tris)
+// UNSURE: exact porthole count and foredeck hatch bay divisions on Baltic Fleet SDK-107 in Oct 1985
+function buildLandingShip(b) {
+  // Multi-band lofted hull (10-pt CCW cross-section: underwater red, dark waterline, plated grey, lighter sheer edge, brick-red deck)
+  const makeRing = (z, xKeel, xWl, xDeck, yDeck) => ({
+    z,
+    pts: [
+      [-xKeel, -2.2], [xKeel, -2.2],
+      [xWl, -0.45], [xWl + 0.08, 0.45], [xDeck - 0.05, yDeck - 0.58], [xDeck, yDeck],
+      [-xDeck, yDeck], [-(xDeck - 0.05), yDeck - 0.58], [-(xWl + 0.08), 0.45], [-xWl, -0.45],
+    ],
+  });
+  const hullRings = [
+    makeRing(-37.5, 3.0, 4.05, 4.20, 3.10),
+    makeRing(-28.0, 4.0, 4.52, 4.62, 3.18),
+    makeRing(-16.0, 4.15, 4.58, 4.65, 3.22),
+    makeRing( -4.0, 4.20, 4.60, 4.65, 3.26),
+    makeRing(  8.0, 4.15, 4.58, 4.65, 3.35),
+    makeRing( 20.0, 3.90, 4.46, 4.58, 3.60),
+    makeRing( 28.5, 3.25, 3.95, 4.22, 3.95),
+    makeRing( 34.4, 2.55, 3.28, 3.72, 4.30),
+    makeRing( 37.6, 2.00, 2.38, 2.65, 4.50),
+  ];
+  b.loftZBands(hullRings, (s, e) => {
+    if (e === 0 || e === 1 || e === 9) return C.HULL_RED;
+    if (e === 2 || e === 8) return C.WATERLINE;
+    if (e === 4 || e === 6) return C.NAVY_SU_L;
+    if (e === 5) return s % 2 ? C.DECK_SU : C.DECK_SU_D;
+    return s % 2 ? C.NAVY_SU : C.NAVY_SU_M;
+  }, C.NAVY_SU_D, C.NAVY_SU_D);
+
+  // Subtle vertical hull plating seam strips & rust streaks under scuppers and bow anchors
+  const xHullMid = (z) => {
+    if (z <= 20.0) return 4.62;
+    if (z <= 28.5) return 4.58 + (4.18 - 4.58) * ((z - 20.0) / 8.5);
+    if (z <= 34.4) return 4.18 + (3.64 - 4.18) * ((z - 28.5) / 5.9);
+    return 3.64 + (2.60 - 3.64) * ((z - 34.4) / 3.2);
+  };
+  for (const s of [-1, 1]) {
+    // Scupper rust streaks along hull sides
+    for (const rz of [-22.0, -9.0, 5.5, 16.5, 25.0]) {
+      const rx = s * (xHullMid(rz) + 0.03);
+      if (s > 0) b.quad([rx, 0.48, rz + 0.22], [rx, 0.48, rz - 0.22], [rx, 2.75, rz - 0.14], [rx, 2.75, rz + 0.14], C.RUST);
+      else b.quad([rx, 0.48, rz - 0.22], [rx, 0.48, rz + 0.22], [rx, 2.75, rz + 0.14], [rx, 2.75, rz - 0.14], C.RUST);
+    }
+    // Bow anchor hawsepipe, recessed stockless anchor & heavy rust streak underneath (z = 32.8)
+    const ax = s * (xHullMid(32.8) + 0.04);
+    b.box(ax, 3.05, 32.8, 0.26, 0.55, 0.55, C.STEEL_D); // hawsepipe pocket
+    b.rotBox(ax + s * 0.12, 2.55, 32.8, 0.16, 1.05, 0.62, 0.12, 0, s * -0.14, C.STEEL_D); // anchor flukes & shank
+    if (s > 0) b.quad([ax, 0.45, 33.18], [ax, 0.45, 32.45], [ax, 3.05, 32.55], [ax, 3.05, 33.05], C.RUST);
+    else b.quad([ax, 0.45, 32.45], [ax, 0.45, 33.18], [ax, 3.05, 33.05], [ax, 3.05, 32.55], C.RUST);
+
+    // Large white Baltic Fleet hull number "107" on both bow flanks (flat faces aligned to hull)
+    hullNumber(b, '107', s, 27.6, 1.35, 1.55, (z) => xHullMid(z), C.WHITE);
+  }
+
+  // Bow clamshell door center seam, locking dogs & reinforced bow frame (+z = 37.6)
+  b.box(0, 0.55, 37.68, 0.24, 3.92, 0.16, C.NAVY_SU_D, true);
+  for (const hy of [1.4, 2.5, 3.6]) {
+    b.box(0, hy, 37.74, 0.56, 0.16, 0.14, C.STEEL_D, true);
+  }
+
+  // Foredeck raised tank-deck hatch covers with raised coaming edges & transverse stiffeners (z = 4..28)
+  b.box(0, 3.35, 16.2, 5.4, 0.34, 24.4, C.NAVY_SU_D, true);
+  for (const hz of [7.2, 13.2, 19.2, 25.2]) {
+    b.box(0, 3.69, hz, 5.0, 0.18, 5.2, C.NAVY_SU, true);
+    b.quad([-2.55, 3.88, hz + 0.14], [2.55, 3.88, hz + 0.14], [2.55, 3.88, hz - 0.14], [-2.55, 3.88, hz - 0.14], C.NAVY_SU_L);
+  }
+  // Tank-deck side bulwarks with lighter top cap & ventilation trunks
+  for (const s of [-1, 1]) {
+    b.box(s * 4.35, 3.30, 5.5, 0.36, 0.72, 34.0, C.NAVY_SU_D, true);
+    b.box(s * 4.35, 4.02, 5.5, 0.42, 0.10, 34.0, C.NAVY_SU_L, true);
+    for (const sz of [6.5, 14.5, 22.0]) {
+      b.box(s * 3.72, 3.35, sz, 0.68, 0.92, 1.35, C.NAVY_SU, true);
+    }
+    // Foredeck & stern deck edge railings (thin posts + 2 rails)
+    railing(b, [s * 4.35, 3.75, 22.8], [s * 3.55, 4.30, 34.0], 0.95, 4, 2, C.NAVY_SU_L);
+    railing(b, [s * 4.25, 3.16, -27.2], [s * 4.05, 3.10, -36.8], 0.95, 3, 2, C.NAVY_SU_L);
+  }
+  // Bow capstan / winch & mooring bollards
+  b.cylY(0, 4.18, 32.4, 0.52, 0.46, 0.78, 6, C.STEEL_D, true, false);
+  for (const s of [-1, 1]) {
+    b.cylY(s * 2.4, 4.22, 34.2, 0.16, 0.18, 0.48, 4, C.STEEL_D, true, false);
+    b.cylY(s * 3.2, 3.12, -35.8, 0.16, 0.18, 0.48, 4, C.STEEL_D, true, false);
+  }
+
+  // Twin 140 mm WM-18 multiple rocket launchers on elevated sponsons forward of bridge (visible tubes!)
+  for (const s of [-1, 1]) {
+    b.box(s * 3.45, 3.45, 1.5, 1.35, 1.05, 1.65, C.NAVY_SU_D, true); // sponson pedestal
+    b.cylY(s * 3.45, 4.50, 1.5, 0.45, 0.42, 0.45, 5, C.STEEL_D, true, false); // turret base
+    // 2 rows x 4 visible 140 mm rocket tubes elevated ~22 deg toward bow (+z)
+    for (let row = 0; row < 2; row++) {
+      for (let col = 0; col < 4; col++) {
+        const tx = s * 3.45 + (col - 1.5) * 0.24;
+        const ty0 = 4.88 + row * 0.24;
+        b.tube([tx, ty0, 0.85], [tx, ty0 + 0.62, 2.38], 0.085, 0.085, 3, C.STEEL_D, false, true);
+      }
+    }
+  }
+
+  // Iconic Polnocny-B stepped aft deckhouse & bridge superstructure (z = -27..-6)
+  b.box(0, 3.20, -17.0, 7.66, 0.55, 20.56, C.NAVY_SU_D, true);
+  b.box(0, 3.75, -17.0, 7.60, 2.10, 20.50, C.NAVY_SU, true);
+  b.box(0, 5.85, -17.0, 7.72, 0.16, 20.62, C.NAVY_SU_L, true);
+  // Upper deckhouse
+  b.box(0, 6.00, -14.2, 6.40, 2.45, 13.50, C.NAVY_SU, true);
+  b.box(0, 8.45, -14.2, 6.54, 0.15, 13.64, C.NAVY_SU_L, true);
+  // Portholes & watertight doors in deckhouse sides and front/aft bulkheads
+  for (const s of [-1, 1]) {
+    for (const pz of [-9.5, -12.5, -15.5, -18.5, -21.5, -24.2]) {
+      portholeX(b, s * 3.80, 4.85, pz, 0.22, s);
+    }
+    for (const pz of [-10.0, -13.0, -16.0, -19.0]) {
+      portholeX(b, s * 3.20, 7.45, pz, 0.21, s);
+    }
+    doorX(b, s * 3.80, 3.30, -8.0, 0.85, 1.85, s);
+    doorX(b, s * 3.20, 6.05, -8.5, 0.80, 1.75, s);
+  }
+  doorZ(b, -1.8, 3.30, -6.75, 0.90, 1.85, 1);
+  doorZ(b,  1.8, 3.30, -27.25, 0.90, 1.85, -1);
+
+  // External ladders connecting deck levels
+  ladder(b, [3.95, 3.25, -25.8], [3.95, 6.02, -25.8], 0.48, 3, 'z', C.STEEL_D);
+  ladder(b, [-3.95, 3.25, -25.8], [-3.95, 6.02, -25.8], 0.48, 3, 'z', C.STEEL_D);
+  ladder(b, [3.35, 6.02, -19.8], [3.35, 8.60, -19.8], 0.45, 3, 'z', C.STEEL_D);
+
+  // Overhanging bridge wings, enclosed pilothouse, dark windows & bridge railings
+  b.box(0, 8.60, -10.8, 7.8, 1.80, 5.2, C.NAVY_SU, true);
+  b.box(0, 10.40, -10.8, 8.15, 0.18, 5.55, C.NAVY_SU_L, true);
+  // Bridge front windows (segmented with mullions so not one giant strip)
+  for (const wx of [-2.4, -0.8, 0.8, 2.4]) {
+    b.quad([wx - 0.65, 9.28, -8.16], [wx + 0.65, 9.28, -8.16], [wx + 0.65, 10.02, -8.16], [wx - 0.65, 10.02, -8.16], C.GLASS);
+  }
+  for (const s of [-1, 1]) {
+    const sx = s * 3.94;
+    if (s > 0) b.quad([sx, 9.28, -8.4], [sx, 9.28, -12.6], [sx, 10.02, -12.6], [sx, 10.02, -8.4], C.GLASS);
+    else b.quad([sx, 9.28, -12.6], [sx, 9.28, -8.4], [sx, 10.02, -8.4], [sx, 10.02, -12.6], C.GLASS);
+    // Bridge wing & upper deckhouse railings
+    railing(b, [s * 3.80, 6.00, -10.2], [s * 3.80, 6.00, -25.0], 0.90, 4, 1, C.NAVY_SU_L);
+    railing(b, [s * 3.95, 10.58, -8.2], [s * 3.95, 10.58, -13.3], 0.85, 3, 1, C.NAVY_SU_L);
+  }
+
+  // Forward AK-230 30 mm twin turret on bridge fore-step (z = -5.4) + aft AK-230 turret (z = -24.5)
+  for (const [tz, ty] of [[-5.4, 6.00], [-24.5, 6.00]]) {
+    b.cylY(0, ty, tz, 1.15, 0.95, 1.05, 6, C.NAVY_SU_D, true, false);
+    b.cylY(0, ty + 1.05, tz, 0.92, 0.45, 0.55, 6, C.NAVY_SU_L, true, false);
+    const dir = tz > -10 ? 1 : -1;
+    b.cylZ(-0.18, ty + 0.72, tz + dir * 1.4, 0.06, 0.05, 1.85, 3, C.STEEL_D);
+    b.cylZ( 0.18, ty + 0.72, tz + dir * 1.4, 0.06, 0.05, 1.85, 3, C.STEEL_D);
+  }
+
+  // Twin raked side-by-side exhaust funnels behind bridge (z = -17.2) with steam pipes
+  for (const s of [-1, 1]) {
+    b.rotBox(s * 1.65, 10.4, -17.2, 1.25, 3.8, 2.35, -0.18, 0, 0, C.NAVY_SU_D);
+    b.rotBox(s * 1.65, 12.2, -17.55, 1.30, 0.55, 2.40, -0.18, 0, 0, C.CHAR);
+    b.tube([s * 1.65, 8.8, -18.55], [s * 1.65, 11.9, -19.0], 0.08, 0.07, 3, C.STEEL_L, false, false);
+  }
+
+  // Proper raked tripod lattice mainmast with radar platform, yardarms, navigation radar & whip antennas
+  b.tube([0, 10.55, -10.4], [0, 22.4, -12.5], 0.30, 0.11, 5, C.NAVY_SU_D, false, true);
+  for (const s of [-1, 1]) {
+    b.tube([s * 1.55, 10.55, -12.7], [0, 18.6, -11.9], 0.17, 0.10, 4, C.NAVY_SU_D, false, false);
+    // Diagonal lattice cross-braces
+    b.tube([s * 1.05, 13.4, -12.3], [0, 15.6, -11.3], 0.07, 0.07, 3, C.STEEL_D, false, false);
+  }
+  b.box(0, 15.2, -11.3, 2.2, 0.18, 1.6, C.NAVY_SU_L, true); // mid mast radar platform
+  b.box(0, 17.6, -11.7, 5.8, 0.18, 0.18, C.STEEL_D, true); // main yardarm
+  b.box(0, 20.1, -12.1, 3.0, 0.15, 0.15, C.STEEL_D, true); // upper yardarm
+  b.box(0, 15.8, -10.6, 1.55, 0.24, 0.24, C.WHITE_D, true); // Don-2 / Spin Trough nav radar bar
+  // Whip antennas on bridge wings and masthead
+  b.tube([0, 22.2, -12.5], [0, 25.0, -12.8], 0.04, 0.02, 3, C.STEEL_D, false, false);
+  for (const s of [-1, 1]) {
+    b.tube([s * 3.7, 10.55, -9.2], [s * 3.7, 15.2, -9.6], 0.035, 0.018, 3, C.STEEL_D, false, false);
+  }
+  // MR-104 Drum Tilt fire-control radar dome aft of bridge
+  b.cylY(0, 8.55, -14.8, 0.78, 0.65, 1.35, 6, C.NAVY_SU_D, true, false);
+  b.cylZ(0, 10.25, -14.8, 0.80, 0.72, 1.18, 6, C.WHITE_D, true, true);
+
+  // White cylindrical life-raft canisters along superstructure
+  for (const s of [-1, 1]) {
+    for (const lz of [-12.0, -16.2]) {
+      b.cylZ(s * 4.02, 5.45, lz, 0.34, 0.34, 1.18, 5, C.WHITE, true, true);
+    }
+  }
+  // Stern kedge anchor winch with horizontal cable drum
+  b.box(0, 3.16, -32.2, 2.3, 0.78, 1.65, C.STEEL_D, true);
+  b.cylX(0, 3.68, -32.2, 0.42, 1.65, 5, C.STEEL_L);
+}
+
+// Separate Polnocny-B bow doors swung open & heavy tank ramp lowered to beach (pivot at ship bow z = +37.6, ramp foot z = 44.8, y = 0, <= 260 tris)
 function buildLandingShipDoor(b) {
-  // Two heavy armored clamshell bow doors swung wide open (port & starboard, pivot at z = 37.6, x = ±2.5)
+  // Dark tank-deck opening vestibule right at the bow (z = 37.62..38.05) so dark interior reads behind the ramp without clipping ship bow
+  b.quad([-2.32, 1.45, 37.66], [2.32, 1.45, 37.66], [2.32, 4.18, 37.66], [-2.32, 4.18, 37.66], C.CHAR);
+  b.box(-2.46, 1.35, 37.84, 0.30, 3.05, 0.42, C.NAVY_SU_D, true); // port jamb
+  b.box( 2.46, 1.35, 37.84, 0.30, 3.05, 0.42, C.NAVY_SU_D, true); // starboard jamb
+  b.box(0, 4.15, 37.84, 5.22, 0.34, 0.46, C.NAVY_SU_L, true); // top lintel header
+
+  // Two heavy armored clamshell bow doors swung wide open (port & starboard, hinged at z = 37.6, x = ±2.55)
   for (const s of [-1, 1]) {
-    b.rotBox(s * 3.15, 2.45, 39.6, 0.42, 4.15, 4.25, 0, s * 0.34, 0, C.NAVY_SU);
-    b.rotBox(s * 3.05, 2.45, 39.6, 0.18, 3.65, 3.85, 0, s * 0.34, 0, C.NAVY_SU_D);
+    const yaw = s * 0.36;
+    // Outer door leaf + lighter upper trim
+    b.rotBox(s * 3.22, 2.48, 39.65, 0.38, 4.10, 4.20, 0, yaw, 0, C.NAVY_SU);
+    b.rotBox(s * 3.22, 4.35, 39.65, 0.42, 0.36, 4.22, 0, yaw, 0, C.NAVY_SU_L);
+    // Ribbed interior of each bow door (2 horizontal + 2 vertical stiffening ribs facing inward toward ramp)
+    for (const ry of [1.65, 3.25]) {
+      b.rotBox(s * 3.00, ry, 39.62, 0.18, 0.16, 3.85, 0, yaw, 0, C.NAVY_SU_D);
+    }
+    for (const f of [-0.95, 0.95]) {
+      const rx = s * (3.00 - f * Math.sin(0.36));
+      const rz = 39.62 + f * Math.cos(0.36);
+      b.rotBox(rx, 2.48, rz, 0.16, 3.55, 0.16, 0, yaw, 0, C.STEEL);
+    }
   }
-  // Lowered ribbed steel bow vehicle ramp sloping from tank deck (z = 37.0, y = 1.65) down to beach (z = 44.8, y = 0.05)
+
+  // Lowered ribbed steel bow vehicle ramp sloping from tank deck (z = 37.64, y = 1.62) down to beach (z = 44.8, y = 0.0)
   b.extrudeX(0, 4.6, [
-    [37.0, 1.35], [44.8, 0.0], [44.8, 0.24], [37.0, 1.72],
+    [37.64, 1.32], [44.8, 0.0], [44.8, 0.22], [37.64, 1.64],
   ], C.STEEL);
-  // Ramp side guide curbs (2 * 12 = 24 tris)
+  // Ramp side guide curbs
   for (const s of [-1, 1]) {
-    b.rotBox(s * 2.22, 1.05, 40.9, 0.22, 0.36, 7.85, 0.20, 0, 0, C.NAVY_SU_D);
+    b.rotBox(s * 2.22, 1.00, 41.22, 0.22, 0.36, 7.20, 0.20, 0, 0, C.NAVY_SU_D);
   }
-  // 4 traction cleat bars across ramp surface + twin lifting chains (4 * 10 + 2 * 6 = 52 tris -> total ~136 <= 160)
-  for (const f of [0.2, 0.45, 0.7, 0.9]) {
-    const rz = 37.2 + 7.4 * f;
-    const ry = 1.68 - 1.52 * f;
-    b.box(0, ry, rz, 4.1, 0.10, 0.18, C.STEEL_D, true);
+  // 3 traction cleat bars across ramp surface (alternating steel & rust wear) + twin lifting chains
+  for (let i = 0; i < 3; i++) {
+    const f = 0.22 + i * 0.28;
+    const rz = 37.5 + 7.2 * f;
+    const ry = 1.64 - 1.46 * f;
+    b.box(0, ry, rz, 4.1, 0.09, 0.16, i % 2 ? C.RUST : C.STEEL_D, true);
   }
   for (const s of [-1, 1]) {
-    b.tube([s * 2.15, 4.1, 37.6], [s * 2.15, 0.45, 43.8], 0.06, 0.06, 3, C.STEEL_D, false, false);
+    b.tube([s * 2.15, 4.12, 37.7], [s * 2.15, 0.42, 43.9], 0.06, 0.06, 3, C.STEEL_D, false, false);
   }
 }
 
@@ -1430,48 +1706,139 @@ function buildBarge(b) {
   }
 }
 
-// Burnt-out Project 771 Polnocny-B landing ship wreck, lying aground and tilted (tilted in buildCoastGeo, <= 700 tris)
+// Burnt-out Project 771 Polnocny-B landing ship wreck, lying aground and tilted (tilted in buildCoastGeo, <= 1100 tris)
 function buildLandingShipWreck(b) {
-  // Deeper hull down to y = -3.4 so even tilted 14 deg to starboard & pitched bow-up no gap shows at waterline!
+  // Deeper hull down to y = -3.4 so even tilted 14 deg to starboard & pitched bow-up no gap shows at waterline.
+  // Color gradient: original Soviet grey surviving at stern (s=0..1), fading through rust to charred black midships/bridge!
+  const makeRing = (z, xKeel, xWl, xDeck, yDeck) => ({
+    z,
+    pts: [
+      [-xKeel, -3.4], [xKeel, -3.4],
+      [xWl, -0.45], [xWl + 0.08, 0.45], [xDeck - 0.05, yDeck - 0.58], [xDeck, yDeck],
+      [-xDeck, yDeck], [-(xDeck - 0.05), yDeck - 0.58], [-(xWl + 0.08), 0.45], [-xWl, -0.45],
+    ],
+  });
   const hullRings = [
-    { z: -37.5, pts: [[-3.1, -3.4], [3.1, -3.4], [4.1, 0.2], [4.2, 3.1], [-4.2, 3.1], [-4.1, 0.2]] },
-    { z: -26.0, pts: [[-4.1, -3.4], [4.1, -3.4], [4.6, 0.2], [4.65, 3.2], [-4.65, 3.2], [-4.6, 0.2]] },
-    { z:   4.0, pts: [[-4.2, -3.4], [4.2, -3.4], [4.6, 0.2], [4.65, 3.3], [-4.65, 3.3], [-4.6, 0.2]] },
-    { z:  24.0, pts: [[-3.8, -3.4], [3.8, -3.4], [4.4, 0.3], [4.55, 3.7], [-4.55, 3.7], [-4.4, 0.3]] },
-    { z:  34.2, pts: [[-2.6, -3.4], [2.6, -3.4], [3.4, 0.5], [3.75, 4.3], [-3.75, 4.3], [-3.4, 0.5]] },
-    { z:  37.6, pts: [[-2.0, -3.4], [2.0, -3.4], [2.4, 0.6], [2.65, 4.5], [-2.65, 4.5], [-2.4, 0.6]] },
+    makeRing(-37.5, 3.0, 4.05, 4.20, 3.10),
+    makeRing(-28.0, 4.0, 4.52, 4.62, 3.18),
+    makeRing(-16.0, 4.15, 4.58, 4.65, 3.22),
+    makeRing( -4.0, 4.20, 4.60, 4.65, 3.26),
+    makeRing(  8.0, 4.15, 4.58, 4.65, 3.35),
+    makeRing( 20.0, 3.90, 4.46, 4.58, 3.60),
+    makeRing( 28.5, 3.25, 3.95, 4.22, 3.95),
+    makeRing( 34.4, 2.55, 3.28, 3.72, 4.30),
+    makeRing( 37.6, 2.00, 2.38, 2.65, 4.50),
   ];
-  b.loftZ(hullRings, C.SCORCH, true, true);
-  // Scorched/charred deck & rust-burned midships blast patches
-  b.box(0, 3.22, 6.0, 7.6, 0.14, 52.0, C.CHAR, true);
-  b.box(0, 3.36, 12.0, 5.4, 0.38, 18.0, C.RUST, true);
+  b.loftZBands(hullRings, (s, e) => {
+    if (e === 0 || e === 1 || e === 9) return C.HULL_RED;
+    if (e === 2 || e === 8) return C.WATERLINE;
+    if (e === 5) return s <= 1 ? C.DECK_SU_D : (s <= 4 ? C.CHAR : C.SCORCH);
+    if (s === 0) return (e === 4 || e === 6) ? C.NAVY_SU_L : C.NAVY_SU; // original grey left at stern
+    if (s === 1) return (e === 4 || e === 6) ? C.NAVY_SU_M : C.NAVY_SU_D;
+    if (s === 2 || s === 3) return (e === 4 || e === 6) ? C.CHAR : C.SCORCH; // fire epicenter charred black
+    if (s === 4 || s === 5) return (e === 4 || e === 6) ? C.SCORCH : C.RUST; // fading to rust
+    return (e === 4 || e === 6) ? C.RUST : C.RUST_D;
+  }, C.NAVY_SU_D, C.CHAR);
+
+  // Torn holes in the hull sides (dark breach cavities framed by jagged outward-bent steel plates)
+  const breaches = [
+    [ 1,  12.5, 1.85, 3.4, 1.75, 4.60],
+    [ 1,  -3.5, 1.75, 4.0, 1.85, 4.64],
+    [-1,   7.0, 1.80, 3.6, 1.75, 4.64],
+    [-1, -11.5, 1.90, 3.2, 1.70, 4.64],
+  ];
+  for (const [s, bz, by, bw, bh, hx] of breaches) {
+    const px = s * (hx + 0.04);
+    const hw = bw * 0.5, hh = bh * 0.5;
+    // Dark torn cavity opening
+    if (s > 0) b.quad([px, by - hh, bz + hw], [px, by - hh, bz - hw], [px, by + hh, bz - hw], [px, by + hh, bz + hw], C.CHAR);
+    else b.quad([px, by - hh, bz - hw], [px, by - hh, bz + hw], [px, by + hh, bz + hw], [px, by + hh, bz - hw], C.CHAR);
+    // 4 jagged bent steel plates peeled outward around each hole
+    b.rotBox(px + s * 0.25, by + hh + 0.12, bz - 0.3, 0.12, 0.58, bw * 0.55, 0.08, s * 0.22, s * -0.52, C.RUST);
+    b.rotBox(px + s * 0.28, by - hh - 0.08, bz + 0.4, 0.12, 0.52, bw * 0.50, -0.10, s * -0.18, s * 0.48, C.CHAR);
+    b.rotBox(px + s * 0.30, by + 0.1, bz + hw + 0.18, 0.12, bh * 0.65, 0.65, 0.14, s * 0.62, s * -0.15, C.RUST_D);
+    b.rotBox(px + s * 0.28, by - 0.1, bz - hw - 0.18, 0.12, bh * 0.60, 0.62, -0.12, s * -0.58, s * 0.18, C.SCORCH);
+  }
+
+  // Buckled, warped & torn foredeck plates and smashed hatch coamings
+  b.rotBox(-0.6, 3.65, 22.5, 5.2, 0.24, 7.2, 0.06, 0.04, -0.09, C.RUST);
+  b.rotBox( 0.8, 3.82, 14.5, 5.0, 0.24, 6.8, -0.09, -0.06, 0.14, C.CHAR);
+  b.rotBox(-0.4, 3.55,  6.5, 5.4, 0.26, 6.4, 0.07, 0.08, -0.11, C.SCORCH);
+  b.quad([-2.2, 3.44, 18.2], [2.2, 3.44, 18.2], [2.2, 3.44, 10.6], [-2.2, 3.44, 10.6], C.CHAR); // scorched open hold gap
+  // Damaged bulwarks (broken into bent sections)
   for (const s of [-1, 1]) {
-    b.box(s * 4.35, 3.25, 4.0, 0.42, 0.78, 42.0, C.SCORCH, true);
+    b.box(s * 4.35, 3.30, 17.5, 0.36, 0.72, 13.0, C.RUST_D, true);
+    b.rotBox(s * 4.42, 3.58, 4.5, 0.36, 0.68, 9.5, 0.04, 0, s * 0.24, C.CHAR); // bent outward bulwark
+    b.box(s * 4.35, 3.22, -31.5, 0.36, 0.68, 8.5, C.NAVY_SU_D, true); // intact stern grey bulwark
   }
-  // Blown-open crooked bow doors & twisted collapsed tank ramp at +z
-  b.rotBox(-3.1, 2.35, 39.4, 0.40, 4.0, 4.1, 0.12, -0.45, -0.18, C.CHAR);
-  b.rotBox( 3.2, 2.05, 39.2, 0.40, 3.9, 4.1, -0.15, 0.62,  0.22, C.RUST);
-  b.rotBox(0.3, 0.85, 40.8, 4.5, 0.28, 7.4, 0.24, 0.08, -0.10, C.CHAR);
-  // Burnt-out blackened aft superstructure & collapsed bridge
-  b.box(0, 3.20, -17.0, 7.6, 2.75, 20.5, C.SCORCH, true);
+
+  // Blown-open crooked bow doors (with inner ribs) & twisted collapsed tank ramp at +z
+  b.rotBox(-3.18, 2.38, 39.4, 0.38, 4.05, 4.15, 0.12, -0.48, -0.18, C.CHAR);
+  b.rotBox(-2.96, 2.38, 39.3, 0.16, 0.18, 3.70, 0.12, -0.48, -0.18, C.RUST);
+  b.rotBox( 3.25, 2.02, 39.2, 0.38, 3.95, 4.10, -0.16, 0.64,  0.22, C.RUST);
+  b.rotBox( 3.02, 2.02, 39.1, 0.16, 0.18, 3.65, -0.16, 0.64,  0.22, C.CHAR);
+  b.quad([-2.3, 1.4, 37.68], [2.3, 1.4, 37.68], [2.3, 4.1, 37.68], [-2.3, 4.1, 37.68], C.CHAR);
+  b.rotBox(0.35, 0.85, 40.9, 4.5, 0.26, 7.4, 0.24, 0.08, -0.11, C.CHAR);
+  b.rotBox(0.25, 1.22, 39.4, 4.1, 0.12, 0.24, 0.24, 0.08, -0.11, C.RUST);
+
+  // Burnt-out stepped aft superstructure (charred black at front/mid, fading to rust & original grey at stern end)
+  b.box(0, 3.20, -11.5, 7.6, 2.75, 9.6, C.CHAR, true);
+  b.box(0, 3.20, -21.8, 7.6, 2.75, 11.0, C.SCORCH, true);
+  b.box(0, 3.20, -26.4, 7.62, 2.72, 2.0, C.NAVY_SU_D, true); // surviving grey patch on stern bulkhead
   b.box(0, 5.95, -14.2, 6.4, 2.50, 13.5, C.CHAR, true);
-  // Caved-in scorched bridge roof & blown-out dark window cavity
-  b.rotBox(0.2, 9.25, -10.8, 7.6, 1.75, 5.0, 0.06, 0, -0.09, C.CHAR);
-  b.box(-1.6, 8.6, -15.5, 2.8, 1.4, 4.2, C.RUST, true);
-  // Scorched AK-230 turret shells (forward & aft)
-  for (const [tz, ty] of [[-5.4, 5.95], [-24.5, 5.95]]) {
-    b.cylY(0, ty, tz, 1.10, 0.85, 1.15, 6, C.CHAR, true, false);
+  b.box(0, 5.95, -20.2, 6.42, 2.48, 2.4, C.RUST_D, true);
+  // Blown-out blackened portholes along deckhouse flanks
+  for (const s of [-1, 1]) {
+    for (const pz of [-9.5, -13.0, -16.5, -20.0, -23.5]) {
+      portholeX(b, s * 3.82, 4.80, pz, 0.24, s, C.RUST, C.CHAR);
+    }
+    for (const pz of [-10.5, -14.5, -18.5]) {
+      portholeX(b, s * 3.22, 7.35, pz, 0.22, s, C.RUST_D, C.CHAR);
+    }
   }
-  // Twin burnt-out raked funnels (one bent/collapsed)
+
+  // Caved-in scorched bridge & blown-out window cavity
+  b.rotBox(0.22, 9.25, -10.8, 7.6, 1.75, 5.0, 0.06, 0, -0.11, C.CHAR);
+  b.rotBox(0.26, 10.22, -10.8, 7.9, 0.18, 5.3, 0.09, 0, -0.14, C.RUST_D);
+  b.quad([-3.1, 9.0, -8.22], [3.1, 9.0, -8.22], [3.1, 9.8, -8.22], [-3.1, 9.8, -8.22], C.CHAR);
+  b.box(-1.6, 8.5, -15.5, 2.8, 1.4, 4.2, C.RUST, true);
+
+  // Damaged AK-230 turret shells (forward charred, aft rust-grey) & wrecked WM-18 rocket sponson
+  b.cylY(0, 5.95, -5.4, 1.10, 0.85, 1.15, 6, C.CHAR, true, false);
+  b.cylY(0, 5.95, -24.5, 1.10, 0.85, 1.15, 6, C.NAVY_SU_D, true, false);
+  b.cylZ(0.18, 6.6, -25.8, 0.06, 0.05, 1.65, 4, C.RUST);
+  b.rotBox(-3.45, 4.15, 1.5, 1.35, 0.95, 1.55, 0.15, 0.2, -0.25, C.RUST_D);
+  b.rotBox( 3.45, 4.05, 1.5, 1.35, 0.95, 1.55, -0.12, -0.15, 0.35, C.CHAR);
+
+  // Twin burnt-out raked funnels (port leaning, starboard crumpled over)
   b.rotBox(-1.65, 10.2, -17.2, 1.25, 3.6, 2.35, -0.18, 0, -0.12, C.CHAR);
-  b.rotBox( 1.95,  9.5, -17.4, 1.25, 2.9, 2.35, -0.32, 0, -0.42, C.RUST);
-  // Snapped & bent mainmast hanging crazily to starboard
-  b.tube([0, 10.2, -10.5], [1.4, 15.8, -11.6], 0.30, 0.20, 4, C.CHAR, false, false);
-  b.tube([1.4, 15.8, -11.6], [5.8, 12.2, -13.4], 0.18, 0.10, 4, C.RUST, false, true);
-  b.rotBox(3.4, 13.8, -12.5, 4.6, 0.20, 0.20, 0.2, 0.3, -0.65, C.CHAR);
-  // Twisted debris plates on tank deck
-  b.rotBox(-1.4, 3.85, 18.5, 2.8, 0.18, 3.6, 0.25, 0.4, 0.18, C.RUST);
-  b.rotBox( 1.6, 3.75,  6.5, 2.4, 0.18, 3.2, -0.18, -0.3, -0.22, C.CHAR);
+  b.rotBox( 2.05,  9.4, -17.4, 1.25, 2.9, 2.35, -0.32, 0, -0.48, C.RUST);
+
+  // Collapsed & snapped tripod mainmast toppled across starboard side with bent yardarms
+  b.tube([0, 10.1, -10.5], [1.2, 15.2, -11.4], 0.28, 0.20, 4, C.CHAR, false, false);
+  b.tube([1.2, 15.2, -11.4], [6.4, 10.8, -13.6], 0.18, 0.09, 4, C.RUST, false, true);
+  b.tube([-1.45, 10.2, -12.6], [1.1, 14.9, -11.5], 0.15, 0.10, 3, C.CHAR, false, false);
+  b.tube([ 1.45, 10.2, -12.6], [3.6, 12.6, -12.4], 0.15, 0.10, 3, C.RUST_D, false, false);
+  b.rotBox(3.8, 12.9, -12.6, 5.2, 0.18, 0.18, 0.22, 0.35, -0.72, C.CHAR);
+  b.rotBox(5.2, 11.6, -13.2, 2.8, 0.14, 0.14, -0.15, 0.25, -0.85, C.RUST);
+
+  // Twisted hull & deck debris plates + stern grey winch surviving fire + bent railings & hanging anchor
+  b.rotBox(-1.4, 4.05, 18.5, 2.6, 0.16, 3.4, 0.28, 0.42, 0.22, C.RUST);
+  b.rotBox( 1.7, 3.92,  8.5, 2.4, 0.16, 3.0, -0.22, -0.32, -0.24, C.CHAR);
+  b.rotBox(-0.8, 3.95, 26.5, 2.2, 0.15, 2.8, 0.18, -0.5, 0.15, C.SCORCH);
+  b.box(0, 3.16, -32.2, 2.2, 0.78, 1.65, C.NAVY_SU_D, true);
+  b.cylX(0, 3.68, -32.2, 0.40, 1.55, 5, C.STEEL_D);
+  // Surviving stern railings (grey) + bent foredeck railings (rust/char)
+  railing(b, [ 4.25, 3.16, -27.5], [ 4.05, 3.10, -36.5], 0.90, 3, 2, C.NAVY_SU_L);
+  railing(b, [-4.25, 3.16, -27.5], [-4.05, 3.10, -36.5], 0.90, 3, 2, C.NAVY_SU_L);
+  railing(b, [-4.30, 3.72, 23.0], [-3.65, 4.15, 33.0], 0.85, 3, 1, C.RUST);
+  // Collapsed Drum Tilt radar dome & bent whip antennas
+  b.rotBox(0.55, 9.15, -14.8, 1.35, 1.15, 1.35, 0.25, 0.4, -0.45, C.SCORCH);
+  b.tube([3.6, 10.1, -9.4], [5.8, 12.6, -10.2], 0.04, 0.02, 3, C.RUST, false, false);
+  b.tube([-3.6, 10.2, -9.4], [-4.4, 14.2, -9.0], 0.04, 0.02, 3, C.CHAR, false, false);
+  // Crooked bow anchor hanging from port hawsepipe
+  b.box(-3.72, 3.05, 32.8, 0.26, 0.52, 0.52, C.CHAR);
+  b.rotBox(-3.92, 2.25, 32.8, 0.18, 1.15, 0.64, 0.18, 0.2, 0.28, C.RUST);
 }
 
 const COAST_BUILDERS = {
