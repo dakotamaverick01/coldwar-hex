@@ -52,6 +52,15 @@ export const FIELD_LIMITS = {
   sandbag_arc: 140,
   foxhole_cover: 70,
   net_large: 160,
+  // Part 4: Civilians leaving
+  loaded_car: 260,
+  loaded_van: 260,
+  tractor_trailer: 420,
+  coach: 420,
+  police_van: 300,
+  fire_engine: 600,
+  cart: 90,
+  suitcases: 50,
 };
 
 export const FIELD_NAMES = Object.keys(FIELD_LIMITS);
@@ -88,6 +97,14 @@ const C = {
   ORANGE_M: 0x9a5832,
   RED_M: 0x823730,
   WHITE_M: 0xbcbab0,
+  CAR_BEIGE: 0x9e957e,
+  CAR_BLUE: 0x4e606e,
+  POL_GRN: 0x365942,
+  FIRE_RED: 0x8e2f28,
+  BLUE_LIGHT: 0x345c8a,
+  LUG_BRN: 0x5f4734,
+  LUG_TAN: 0x8c7b60,
+  LUG_BLU: 0x46525e,
 };
 
 function makeBuilder(THREE) {
@@ -1149,6 +1166,169 @@ function buildNetLarge(b) {
   b.box(0, yE + 0.12, 0, 5.2, 0.32, 3.2, C.US_OD_DARK, true);
 }
 
+// ---------------- Part 4: Civilians leaving (no people, no brand badges, no readable plates) ----------------
+
+// West German 1970s/80s family car (estate/sedan) with roof rack piled with bags & suitcases
+function buildLoadedCar(b) {
+  // Lower body (~4.35 m x 1.68 m)
+  b.box(0, 0.28, 0, 1.66, 0.62, 4.35, C.CAR_BEIGE);
+  // Sloped greenhouse cabin
+  b.extrudeX(0, 1.50, [
+    [-1.45, 0.90], [0.98, 0.90], [0.52, 1.44], [-1.18, 1.44],
+  ], C.CAR_BEIGE);
+  // Dark window band around cabin
+  b.box(0, 0.96, -0.22, 1.54, 0.38, 1.85, C.GLASS, true);
+  // Bumpers
+  b.box(0, 0.32, 2.22, 1.64, 0.14, 0.12, C.STEEL_DARK, true);
+  b.box(0, 0.32, -2.22, 1.64, 0.14, 0.12, C.STEEL_DARK, true);
+  // 4 wheels (6-sided for 260-tri budget)
+  for (const s of [-1, 1]) {
+    b.cylX(s * 0.80, 0.31, 1.32, 0.31, 0.20, 6, C.RUBBER);
+    b.cylX(s * 0.80, 0.31, -1.28, 0.31, 0.20, 6, C.RUBBER);
+  }
+  // Roof rack piled with suitcases & tied bundles
+  b.box(0, 1.46, -0.32, 1.24, 0.08, 1.48, C.STEEL_DARK, true);
+  b.box(-0.28, 1.54, -0.45, 0.56, 0.36, 0.82, C.LUG_BRN, true);
+  b.box(0.30, 1.54, -0.28, 0.52, 0.32, 0.76, C.LUG_TAN, true);
+  b.box(0.0, 1.86, -0.36, 0.82, 0.24, 0.58, C.LUG_BLU, true);
+}
+
+// 1980s West German family/delivery van with roof rack piled with bags
+function buildLoadedVan(b) {
+  // Boxy van body (~4.65 m x 1.82 m, cab-over style)
+  b.box(0, 0.34, 0, 1.82, 1.62, 4.65, C.CAR_BLUE);
+  // Windshield & front side windows
+  b.box(0, 1.18, 2.34, 1.62, 0.58, 0.06, C.GLASS, true);
+  b.box(0, 1.18, 1.25, 1.86, 0.54, 1.55, C.GLASS, true);
+  b.box(0, 0.36, 2.38, 1.80, 0.16, 0.12, C.STEEL_DARK, true);
+  b.box(0, 0.36, -2.38, 1.80, 0.16, 0.12, C.STEEL_DARK, true);
+  // 4 wheels (6-sided)
+  for (const s of [-1, 1]) {
+    b.cylX(s * 0.88, 0.35, 1.42, 0.35, 0.22, 6, C.RUBBER);
+    b.cylX(s * 0.88, 0.35, -1.35, 0.35, 0.22, 6, C.RUBBER);
+  }
+  // Roof luggage pile (mattress/bundles + suitcases)
+  b.box(0, 1.96, -0.35, 1.48, 0.24, 2.35, C.LUG_TAN, true);
+  b.box(-0.32, 2.20, -0.55, 0.64, 0.38, 0.85, C.LUG_BRN, true);
+  b.box(0.32, 2.20, -0.15, 0.58, 0.34, 0.78, C.LUG_BLU, true);
+}
+
+// Franconian farm tractor towing a loaded wooden farm trailer
+function buildTractorTrailer(b) {
+  // Tractor engine hood & chassis (centered around z = +2.3)
+  b.box(0, 0.68, 2.45, 0.78, 0.76, 1.95, C.FIRE_RED);
+  b.box(0, 0.58, 1.55, 1.12, 0.55, 0.95, C.STEEL_DARK); // gearbox/seat base
+  // Tractor open ROPS cab / roof frame
+  b.box(0, 1.12, 1.45, 1.15, 1.05, 0.95, C.GLASS, true);
+  b.box(0, 2.17, 1.45, 1.24, 0.10, 1.08, C.WHITE_M, true);
+  // Big rear tractor tires + small front steering tires
+  for (const s of [-1, 1]) {
+    b.cylX(s * 0.84, 0.66, 1.48, 0.66, 0.36, 8, C.RUBBER);
+    b.cylX(s * 0.74, 0.38, 3.22, 0.38, 0.22, 6, C.RUBBER);
+  }
+  // Tow bar connecting tractor to 4-wheel wooden farm wagon
+  b.box(0, 0.55, 0.35, 0.14, 0.14, 1.35, C.STEEL_DARK, true);
+  // Farm wagon flatbed & wooden sideboards (z = -0.3..-4.1)
+  b.box(0, 0.76, -2.2, 1.95, 0.92, 3.75, C.WOOD);
+  for (const s of [-1, 1]) {
+    b.cylX(s * 0.88, 0.40, -0.95, 0.40, 0.24, 6, C.RUBBER);
+    b.cylX(s * 0.88, 0.40, -3.45, 0.40, 0.24, 6, C.RUBBER);
+  }
+  // Heaped household goods & tarp bundle in wagon
+  b.box(0, 1.68, -2.2, 1.78, 0.62, 3.35, C.LUG_TAN, true);
+  b.box(-0.35, 2.30, -1.75, 0.72, 0.42, 0.95, C.LUG_BRN, true);
+  b.box(0.35, 2.30, -2.65, 0.68, 0.38, 0.88, C.LUG_BLU, true);
+}
+
+// 1970s West German touring/regional coach bus (~11.4 m x 2.5 m x 3.15 m)
+function buildCoach(b) {
+  // Lower luggage skirt & body
+  b.box(0, 0.48, 0, 2.48, 1.12, 11.4, C.CAR_BEIGE);
+  // Upper window cabin + muted accent stripe
+  b.box(0, 1.60, 0, 2.46, 1.25, 11.2, C.WHITE_M, true);
+  b.box(0, 1.68, 0.15, 2.50, 0.92, 10.6, C.GLASS, true); // continuous side window ribbon
+  b.box(0, 1.56, 5.63, 2.26, 1.05, 0.08, C.GLASS, true); // panoramic front windshield
+  b.box(0, 1.44, 0, 2.52, 0.18, 11.42, C.CAR_BLUE, true); // belt stripe
+  // Roof crown & 2 roof vent hatches
+  b.box(0, 2.85, 0, 2.28, 0.18, 10.9, C.WHITE_M, true);
+  b.box(0, 3.03, 1.8, 0.95, 0.12, 1.1, C.STEEL, true);
+  b.box(0, 3.03, -2.2, 0.95, 0.12, 1.1, C.STEEL, true);
+  // 4 bus wheels (front + rear axle, 8-sided)
+  for (const s of [-1, 1]) {
+    b.wheel(s * 1.12, 0.48, 3.35, 0.48, 0.30, 8);
+    b.wheel(s * 1.12, 0.48, -3.05, 0.48, 0.38, 8);
+  }
+}
+
+// West German Polizei van (1980s green-and-white livery, blue roof beacon, no readable text)
+function buildPoliceVan(b) {
+  // White lower/mid van body + green doors/hood/roof accent (classic 1980s West German Polizei VW/MB scheme)
+  b.box(0, 0.36, 0, 1.88, 0.85, 4.75, C.POL_GRN);
+  b.box(0, 1.21, 0, 1.86, 0.82, 4.65, C.WHITE_M, true);
+  // Windshield & side windows
+  b.box(0, 1.28, 2.34, 1.64, 0.56, 0.06, C.GLASS, true);
+  b.box(0, 1.28, 0.35, 1.90, 0.54, 3.25, C.GLASS, true);
+  // Green roof cap + 2 blue rotating beacons (Blaulicht)
+  b.box(0, 2.03, 0, 1.78, 0.12, 4.45, C.POL_GRN, true);
+  b.cylY(-0.52, 2.15, 1.45, 0.12, 0.11, 0.20, 6, C.BLUE_LIGHT, true, false);
+  b.cylY(0.52, 2.15, 1.45, 0.12, 0.11, 0.20, 6, C.BLUE_LIGHT, true, false);
+  // 4 wheels (6-sided)
+  for (const s of [-1, 1]) {
+    b.cylX(s * 0.90, 0.36, 1.45, 0.36, 0.24, 6, C.RUBBER);
+    b.cylX(s * 0.90, 0.36, -1.42, 0.36, 0.24, 6, C.RUBBER);
+  }
+}
+
+// West German Feuerwehr fire engine (~1980 LF 16 / TLF 16, red body, white bumper/fenders, roof ladder, blue beacons)
+function buildFireEngine(b) {
+  // Chassis + white front bumper & wheel fenders (classic West German Feuerwehr trim)
+  b.box(0, 0.62, 0, 1.35, 0.28, 7.1, C.STEEL_DARK);
+  b.box(0, 0.58, 3.68, 2.42, 0.30, 0.22, C.WHITE_M);
+  // 4 heavy truck wheels (8-sided)
+  for (const s of [-1, 1]) {
+    b.wheel(s * 1.06, 0.52, 2.15, 0.52, 0.34, 8);
+    b.wheel(s * 1.06, 0.52, -2.05, 0.52, 0.42, 8);
+  }
+  // Forward crew cab (Gruppenkabine) + short rounded hood (+z)
+  b.box(0, 0.90, 2.85, 2.18, 0.85, 1.35, C.FIRE_RED);
+  b.box(0, 0.90, 1.32, 2.38, 1.82, 2.05, C.FIRE_RED);
+  b.box(0, 1.82, 2.36, 2.08, 0.62, 0.08, C.GLASS, true);
+  b.box(0, 1.82, 1.32, 2.42, 0.58, 1.65, C.GLASS, true);
+  // Rear red equipment locker body with silver-grey roller shutters
+  b.box(0, 0.90, -1.65, 2.42, 1.92, 3.85, C.FIRE_RED);
+  for (const s of [-1, 1]) {
+    b.box(s * 1.23, 1.08, -1.65, 0.06, 1.38, 3.35, C.US_ALUM, true);
+  }
+  // Roof extension ladder + twin blue Blaulicht beacons on cab roof
+  b.box(-0.55, 2.82, -1.35, 0.55, 0.22, 4.4, C.US_ALUM, true);
+  b.box(0.45, 2.82, -1.65, 0.62, 0.28, 2.8, C.STEEL, true);
+  b.cylY(-0.78, 2.72, 1.95, 0.13, 0.12, 0.22, 6, C.BLUE_LIGHT, true, false);
+  b.cylY(0.78, 2.72, 1.95, 0.13, 0.12, 0.22, 6, C.BLUE_LIGHT, true, false);
+}
+
+// Two-wheel wooden handcart loaded with boxes & bundles (<= 90 tris)
+function buildCart(b) {
+  // Wooden cart bed & side rails + twin pulling handles (+z)
+  b.box(0, 0.42, -0.1, 0.92, 0.42, 1.35, C.WOOD);
+  b.box(-0.36, 0.48, 0.92, 0.07, 0.07, 0.95, C.WOOD_DARK, true);
+  b.box(0.36, 0.48, 0.92, 0.07, 0.07, 0.95, C.WOOD_DARK, true);
+  // 2 wooden/rubber wheels (6-sided: 2 * 24 = 48 tris -> total with bed & 2 bundles = 48 + 30 + 20? Let's keep <= 90!)
+  // Wait: cylX(n=6) = 6*2 + 6 + 6 = 24 tris each -> 2 wheels = 48 tris. Bed (12) + 2 handles (20) + 1 load box (10) = 90 tris!
+  for (const s of [-1, 1]) {
+    b.cylX(s * 0.52, 0.36, -0.1, 0.36, 0.10, 6, C.WOOD_DARK);
+  }
+  b.box(0, 0.84, -0.12, 0.78, 0.42, 0.95, C.LUG_TAN, true);
+}
+
+// Cluster of 4 abandoned suitcases & bundles on the roadside (<= 50 tris)
+function buildSuitcases(b) {
+  // 4 boxes with skipBottom=true -> 4 * 10 = 40 tris <= 50!
+  b.box(-0.32, 0, 0.05, 0.68, 0.44, 0.22, C.LUG_BRN, true);
+  b.box(0.28, 0, -0.12, 0.58, 0.24, 0.44, C.LUG_TAN, true);
+  b.box(0.26, 0.24, -0.10, 0.48, 0.20, 0.36, C.LUG_BLU, true);
+  b.box(-0.12, 0, 0.38, 0.46, 0.34, 0.28, C.CAR_BEIGE, true);
+}
+
 // ---------------- Dispatch ----------------
 
 const BUILDERS = {
@@ -1197,6 +1377,14 @@ const BUILDERS = {
   sandbag_arc: buildSandbagArc,
   foxhole_cover: buildFoxholeCover,
   net_large: buildNetLarge,
+  loaded_car: buildLoadedCar,
+  loaded_van: buildLoadedVan,
+  tractor_trailer: buildTractorTrailer,
+  coach: buildCoach,
+  police_van: buildPoliceVan,
+  fire_engine: buildFireEngine,
+  cart: buildCart,
+  suitcases: buildSuitcases,
 };
 
 export function buildFieldGeo(THREE, name) {
