@@ -29,10 +29,10 @@ rep("  base *= 1.0 - 0.32 * uRainy;\n  #endif\n  diffuseColor.rgb = base;", """ 
     { vec4 rr = texture2D(uRoadTex, guv); float wn = snN(xz * 1.7 + 9.0), wb = snN(xz * 0.35), rutM = smoothstep(0.02, 0.06, abs(rr.r - 0.13)), rutS = smoothstep(0.015, 0.05, abs(rr.g - 0.095));
       float clearM = 1.0 - smoothstep(0.24, 0.31 + wn * 0.07, rr.r), clearS = 1.0 - smoothstep(0.13, 0.22 + wn * 0.06, rr.g), bankM = smoothstep(0.26, 0.34, rr.r) * (1.0 - smoothstep(0.36, 0.52 + 0.1 * wn, rr.r));
       snowK = mix(0.80, 0.93, wb) - 0.10 * smoothstep(0.35, 0.7, vKind.z); snowK = mix(snowK, 1.0, bankM);
-      snowK = mix(snowK, 0.66 - 0.10 * (1.0 - rutS) + 0.12 * wn, clearS * (1.0 - clearM)); snowK = mix(snowK, 0.40 + 0.20 * wn - 0.16 * (1.0 - rutM), clearM);
+      snowK = mix(snowK, 0.66 - 0.10 * (1.0 - rutS) + 0.12 * wn, clearS * (1.0 - clearM)); float roadF = smoothstep(50.0, 150.0, distance(cameraPosition, vWPos)); snowK = mix(snowK, 0.40 + 0.20 * wn - 0.16 * (1.0 - rutM) - 0.22 * roadF, clearM); snowK = mix(snowK, snowK - 0.10 * roadF, clearS * (1.0 - clearM));
       base = mix(base, base * 0.7, clearM * 0.5); snowS = mix(0.60, 1.0, gShade) * (1.0 - 0.16 * (1.0 - rutS) * clearS);
       #ifdef FJORD
-        float td = vWPos.y + 0.05 * (wn - 0.5); snowK *= smoothstep(0.02, 0.09, td); base = mix(base, vec3(0.052, 0.050, 0.044) * (0.7 + 0.6 * wn), 1.0 - smoothstep(0.01, 0.10, td));
+        float td = vWPos.y + 0.022 * (wn - 0.5) + 0.018 * (snN(xz * 7.0) - 0.5); snowK *= smoothstep(-0.006, 0.026, td); base = mix(base, vec3(0.080, 0.077, 0.069) * (0.6 + 0.8 * snN(xz * 5.0 + 3.0)), 1.0 - smoothstep(0.0, 0.03, td));
       #endif
       rowA = 0.0; gG *= 0.4; }
   #endif
@@ -50,8 +50,8 @@ function birchBare(seed) {
   const twig = (a, dir, len, w) => { const b = a.clone().addScaledVector(dir, len); b.y -= len * 0.22; const s = new THREE.Vector3(dir.z, 0, -dir.x).normalize().multiplyScalar(w); if (R() < 0.5) s.set(0, w, 0); for (const q of [a.clone().add(s), a.clone().sub(s), b]) { P.push(q.x, q.y, q.z); const n = q.clone().setY((q.y - 1.6) * 0.6).normalize(); N.push(n.x, n.y, n.z); const c = 2.3 + R() * 1.1; C.push(c, c, c); } };
   const stems = 2 + (seed % 2);
   for (let s = 0; s < stems; s++) { const a = s / stems * 6.283 + R(), H = 2.6 - s * 0.45 + R() * 0.4; let p = new THREE.Vector3(Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05); const T = 5;
-    for (let i = 0; i < T; i++) { const f = (i + 1) / T, q = new THREE.Vector3(Math.cos(a) * (0.08 + 0.42 * f) + (R() - 0.5) * 0.12, H * f, Math.sin(a) * (0.08 + 0.42 * f) + (R() - 0.5) * 0.12); tube(p, q, 0.055 * (1 - f * 0.8) + 0.012, 0.055 * (1 - f) + 0.010, i < 3 ? 7.5 : 5.0);
-      if (i > 0) for (let b = 0; b < 3; b++) { const t = a + (R() - 0.5) * 4.6, d = new THREE.Vector3(Math.cos(t), 0.75 + R() * 0.8, Math.sin(t)).normalize(), l = 0.42 + R() * 0.42 * (1.3 - f), e = q.clone().addScaledVector(d, l); tube(q, e, 0.017, 0.006, 4.2, 3); for (let w = 0; w < 7; w++) { const o = q.clone().lerp(e, 0.25 + 0.75 * R()), g = R() * 6.283; twig(o, new THREE.Vector3(Math.cos(g) + d.x * 0.7, 0.35 + R() * 0.8, Math.sin(g) + d.z * 0.7).normalize(), 0.24 + R() * 0.26, 0.007 + R() * 0.005); } }
+    for (let i = 0; i < T; i++) { const f = (i + 1) / T, q = new THREE.Vector3(Math.cos(a) * (0.08 + 0.42 * f) + (R() - 0.5) * 0.12, H * f, Math.sin(a) * (0.08 + 0.42 * f) + (R() - 0.5) * 0.12); tube(p, q, 0.042 * (1 - f * 0.8) + 0.011, 0.042 * (1 - f) + 0.009, i < 3 ? 13 : 9);
+      if (i > 0) for (let b = 0; b < 3; b++) { const t = a + (R() - 0.5) * 4.6, d = new THREE.Vector3(Math.cos(t), 0.75 + R() * 0.8, Math.sin(t)).normalize(), l = 0.42 + R() * 0.42 * (1.3 - f), e = q.clone().addScaledVector(d, l); tube(q, e, 0.015, 0.006, 7.5, 3); for (let w = 0; w < 7; w++) { const o = q.clone().lerp(e, 0.25 + 0.75 * R()), g = R() * 6.283; twig(o, new THREE.Vector3(Math.cos(g) + d.x * 0.7, 0.35 + R() * 0.8, Math.sin(g) + d.z * 0.7).normalize(), 0.24 + R() * 0.26, 0.007 + R() * 0.005); } }
       p = q; } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return g;
 }
@@ -61,7 +61,7 @@ if (WINTER) {      // leafless trees take the place of bark and leaves, so the p
     let g = NORWAY ? birchBare(i + 1) : NEON_WINTER.buildWinterTreeGeo(THREE, names[i % names.length]); if (g.index) g = g.toNonIndexed(); g.computeBoundingBox(); const s = H * (NORWAY ? 0.86 : 1) / g.boundingBox.max.y; g.scale(s, s, s);
     const n = g.attributes.position.count, C = g.attributes.color.array; if (!NORWAY) for (let k = 0; k < C.length; k += 3) { const l = 0.9 + (C[k] * 0.3 + C[k + 1] * 0.6 + C[k + 2] * 0.1) * 3.4; C[k] = C[k + 1] = C[k + 2] = l; } g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2).fill(0.4), 2)); g.setAttribute('aFade', set.bark.geometry.attributes.aFade); set.bark.geometry = g;
     old.setDrawRange(0, 3); });
-  for (const r of lodRefs.broad) r.im.setColorAt(r.i, NORWAY ? q.setRGB(1.75, 1.62, 1.66) : q.setRGB(1, 1, 1)); for (const r of lodRefs.broad) r.im.instanceColor.needsUpdate = true; }
+  for (const r of lodRefs.broad) r.im.setColorAt(r.i, NORWAY ? q.setRGB(1.22, 1.34, 1.58) : q.setRGB(1, 1, 1)); for (const r of lodRefs.broad) r.im.instanceColor.needsUpdate = true; }
 const IMP_EL = [10, 38, 66], IMP_T = 256;""")
 
 # ---------- vehicles: worn white over the camouflage; soldiers in white oversuits ----------
@@ -83,3 +83,6 @@ rep("      if (uRain > 0.01) { float s = 0.0;", """      if (uSnow > 0.01) { flo
           s += step(1.0 - 0.62 * uSnow, fract(h * 37.3)) * (1.0 - smoothstep(0.03, 0.10 + 0.03 * f, length((fract(g) - o) * vec2(1.0, 0.8)))) * (0.55 - 0.08 * f); }
         c = mix(c, vec3(0.86, 0.89, 0.93), clamp(s, 0.0, 0.85) * 0.8); }
       if (uRain > 0.01) { float s = 0.0;""")
+
+# ---------- brooks are frozen and snowed over: only their shallow groove in the ground is left ----------
+rep("  ribbon(nStr, 0.42,", "  if (!WINTER) ribbon(nStr, 0.42,")
