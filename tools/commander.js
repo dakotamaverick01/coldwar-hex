@@ -16,7 +16,7 @@
 function makeCommander(X) {
   const { G, T, K, HX, dist, alive, known, goalDist, covered, rnd } = X, SIDE = 'SU';
   const mean = (a) => a.reduce((s, x) => s + x, 0) / (a.length || 1);
-  const fighting = (u) => u.alive && !u.offboard && !u.ty.truck && !u.ty.hq && !u.ty.air && u.ty.cls !== 'arty' && u.ty.cls !== 'aa';
+  const fighting = (u) => u.alive && !u.offboard && !u.ty.truck && !u.ty.hq && !u.ty.air && !u.ty.ship && u.ty.cls !== 'arty' && u.ty.cls !== 'aa';
   const isInf = (u) => !!u.ty.inf, swims = (u) => !!(u.ty.swim || u.ty.air);
   const value = (u) => u.ty.value * u.hp / u.ty.n;
   const ground = (r, c) => { const t = T(r, c); return t && t.kind !== 'river' ? t : null; };
@@ -30,6 +30,7 @@ function makeCommander(X) {
 
   /* ---- where it can cross: one place per third of the map ---- */
   function findAxes() {
+    if (G.landing) return G.landing.beaches.map((b) => ({ name: b.name, via: { r: b.land[0], c: b.land[1] }, gate: null, base: b.name === G.landing.main ? 40 : 0, dryOk: true, beach: true }));      // from the sea: the fleet has already chosen its beaches (tools/landing.js)
     const objs = G.objectives, C = Math.round(mean(objs.flatMap((o) => o.hexes.map((h) => h.c)))), top = Math.min(...objs.flatMap((o) => o.hexes.map((h) => h.r)));
     const tank = { ty: {}, type: 'T72' }, swimmer = { ty: { swim: true, inf: true }, type: 'BMP' }, all = { hexes: objs.flatMap((o) => o.hexes) }, out = [];
     for (const [name, lo, hi] of [['west', -13, -5], ['center', -4, 4], ['east', 5, 13]]) {
@@ -51,7 +52,7 @@ function makeCommander(X) {
     }
     return out;
   }
-  const place = (ax) => ax.gate && ax.gate.bridge ? 'at the bridge' : ax.gate ? `at the ${ax.name === 'center' ? 'middle' : ax.name + 'ern'} ford` : ax.name === 'center' ? 'in the middle' : `in the ${ax.name}`;
+  const place = (ax) => ax.beach ? `on the ${ax.name[0].toLowerCase() + ax.name.slice(1)}` : ax.gate && ax.gate.bridge ? 'at the bridge' : ax.gate ? `at the ${ax.name === 'center' ? 'middle' : ax.name + 'ern'} ford` : ax.name === 'center' ? 'in the middle' : `in the ${ax.name}`;
   function rate(ax) { return ax.base * 0.3 + (ax.dryOk ? 1.5 : 0) - gunsNear(ax.via, 6) * 0.16 - (ax.spent || 0) * 0.5; }
 
   /* ---- the plan ---- */
@@ -60,10 +61,10 @@ function makeCommander(X) {
     const p = P(); for (const o of G.objectives) p.start.set(o.name, o.owner);
     if (p.role === 'attack') {
       p.axes = findAxes(); if (!p.axes.length) { p.role = 'none'; return; }
-      const order = p.axes.map((a) => ({ a, v: rate(a) + (p.smart ? rnd() * 7 : a.dryOk ? 9 : 0) })).sort((x, y) => y.v - x.v).map((x) => x.a);
+      const order = G.landing ? [...p.axes].sort((a, b) => (b.name === G.landing.main) - (a.name === G.landing.main) || (a.name === G.landing.side) - (b.name === G.landing.side)) : p.axes.map((a) => ({ a, v: rate(a) + (p.smart ? rnd() * 7 : a.dryOk ? 9 : 0) })).sort((x, y) => y.v - x.v).map((x) => x.a);
       if (G.testMain) order.sort((x, y) => (y.name === G.testMain) - (x.name === G.testMain));
       p.main = order[0]; p.feint = p.smart && order.length > 1 ? order[order.length - 1] : null;
-      note('plan', `Main attack ${place(p.main)}${p.feint ? `, with a feint ${place(p.feint)} to pull you the wrong way` : ''}.`, p.main.via);
+      note('plan', `Main ${p.main.beach ? 'landing' : 'attack'} ${place(p.main)}${p.feint ? `, ${p.main.beach ? `and a smaller one ${place(p.feint)}` : `with a feint ${place(p.feint)} to pull you the wrong way`}` : ''}.`, p.main.via);
     } else if (p.role === 'defend') note('plan', `Garrison ${G.objectives.map(called).join(' and ')}, tanks back as a reserve.`, G.objectives[0].hexes[0]);
     else note('plan', 'Get the column through. Tanks fight off any ambush, trucks keep driving.', null);
   }
@@ -75,7 +76,7 @@ function makeCommander(X) {
       if (p.role === 'attack') {
         if (u.ty.cls === 'scout') job = { k: 'scout', ax: p.axes[sc++ % p.axes.length] };
         else if (!fighting(u)) job = { k: 'support' };
-        else if (p.feint && !late && p.nFeint !== 2 && isInf(u)) { p.nFeint = (p.nFeint || 0) + 1; job = { k: 'feint', ax: p.feint }; }
+        else if (p.feint && !late && p.nFeint !== 2 && isInf(u) && !p.main.beach) { p.nFeint = (p.nFeint || 0) + 1; job = { k: 'feint', ax: p.feint }; }
         else job = { k: late ? 'second' : 'main', ax: p.main };
       } else if (p.role === 'defend') job = !fighting(u) ? { k: 'support' } : late ? { k: 'body' } : u.ty.cls === 'tank' && p.smart && (p.nRes = (p.nRes || 0) + 1) % 2 ? { k: 'reserve' } : { k: 'garrison' };
       else job = { k: fighting(u) ? 'guard' : 'soft' };
@@ -87,11 +88,11 @@ function makeCommander(X) {
 
   function thinkAttack() {
     const p = P(), first = jobs('main'), n = first.length, near = first.filter((u) => dist(u, p.main.via) <= 9 || across(u, p.main)).length;
-    if (p.phase === 'approach' && (near >= n * 0.6 || G.turn >= 5)) {
+    if (p.phase === 'approach' && (near >= n * 0.6 || G.turn >= 5 || p.main.beach)) {
       p.phase = 'assault'; p.assaultTurn = G.turn; p.force0 = first.reduce((s, u) => s + value(u), 0);
-      note('assault', `The first echelon goes over ${place(p.main)}.`, p.main.via, 'Heavy Soviet radio traffic. They are about to attack.');
+      if (!p.main.beach) note('assault', `The first echelon goes over ${place(p.main)}.`, p.main.via, 'Heavy Soviet radio traffic. They are about to attack.');
     }
-    if (p.phase === 'assault' && p.smart) {                       // is it working?
+    if (p.phase === 'assault' && p.smart && !p.main.beach) {                       // is it working?
       const now = jobs('main').concat(jobs('second').filter((u) => p.job.get(u.id).ax === p.main)), over = now.filter((u) => across(u, p.main)).length;
       const taken = G.objectives.filter((o) => o.owner === SIDE).length, left = first.reduce((s, u) => s + value(u), 0) / (p.force0 || 1);
       const bad = left < (G.diff === 'hard' ? 0.6 : 0.42) && over < 3 && taken === 0, late = G.turn - p.assaultTurn >= 2;
@@ -106,7 +107,7 @@ function makeCommander(X) {
     }
     if (p.phase === 'assault' && G.turn - p.assaultTurn >= 2 && !p.feintIn) { p.feintIn = true; for (const u of jobs('feint')) { p.job.get(u.id).k = 'second'; } }
     const late = jobs('second').length;
-    if (late >= 3 && !p.toldSecond && p.phase === 'assault' && G.turn > p.assaultTurn && !p.shifted) { p.toldSecond = true; note('second', `The second echelon follows ${place(p.main)}, behind the first.`, p.main.via, 'A second wave is being called forward.'); }
+    if (late >= 3 && !p.toldSecond && p.phase === 'assault' && G.turn > p.assaultTurn && !p.shifted) { p.toldSecond = true; if (!p.main.beach) note('second', `The second echelon follows ${place(p.main)}, behind the first.`, p.main.via, 'A second wave is being called forward.'); }
     share();
     for (const o of G.objectives) {                              // ground it had and lost
       const was = p.last && p.last.get(o.name); if (was === SIDE && o.owner !== SIDE) note('counter', `Counterattack to take back ${called(o)}.`, o.hexes[0], `Orders to retake ${called(o)}.`);

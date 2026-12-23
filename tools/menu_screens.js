@@ -18,13 +18,14 @@ const noteBest = (id, g) => { const b = best(); if (!(b[id] >= g)) { b[id] = g; 
 
 /* ---- choose units: what may be bought ---- */
 const SHOP = [['Tanks', ['M1', 'M60', 'LEO']], ['Scouts and missiles', ['M3', 'ITV']], ['Infantry', ['INF', 'M2', 'DRAG']], ['Support', ['M106', 'M163', 'M35']], ['Air', ['AH1', 'A10']]];
-const NEW_UNITS = new Set(['M2', 'LEO']), MAX_STRIKES = 2, shopR = makeRules(HX, new Map());
+const SHOP_DK = [['Tanks', ['CENT']], ['Scouts and missiles', ['M41', 'TOW']], ['Infantry', ['INF']], ['Support', ['M106', 'M35']], ['Navy', ['BOAT']]], shopOf = (M) => (M.nation === 'DK' ? SHOP_DK : SHOP);
+const NEW_UNITS = new Set(['CENT', 'M41', 'TOW', 'BOAT']), MAX_STRIKES = 2, shopR = makeRules(HX, new Map());
 const capOf = (M) => Math.max(M.size === 'Small' ? 14 : 22, M.us.filter(([t]) => !shopR.STRIKES[t]).length + 1);
 const suggested = (M) => M.us.map((x) => x[0]).filter((t) => t !== 'M577');
 const tally = (list) => list.reduce((o, t) => ((o[t] = (o[t] || 0) + 1), o), {});
-const legalForce = (M, list) => Array.isArray(list) && list.length > 0 && list.every((t) => SHOP.some((g) => g[1].includes(t))) && list.reduce((s, t) => s + priceOf(shopR, t), 0) <= budgetOf(shopR, M) && list.filter((t) => !shopR.STRIKES[t]).length <= capOf(M) && list.filter((t) => shopR.STRIKES[t]).length <= MAX_STRIKES && list.some((t) => !shopR.STRIKES[t]);
+const legalForce = (M, list) => Array.isArray(list) && list.length > 0 && list.every((t) => shopOf(M).some((g) => g[1].includes(t))) && list.reduce((s, t) => s + priceOf(shopR, t), 0) <= budgetOf(shopR, M) && list.filter((t) => !shopR.STRIKES[t]).length <= capOf(M) && list.filter((t) => shopR.STRIKES[t]).length <= MAX_STRIKES && list.some((t) => !shopR.STRIKES[t]);
 function savedForce(M) { try { const f = JSON.parse(store.get('af-force2-' + M.id)); return legalForce(M, f) ? f : null; } catch (e) { return null; } }
-const SHOP_IDS = SHOP.flatMap((g) => g[1]), unitTy = (id) => shopR.STRIKES[id] || shopR.TYPES[id];
+const unitTy = (id) => shopR.STRIKES[id] || shopR.TYPES[id];
 
 /* ---- state and helpers ---- */
 const MN = { v: '', place: 0, m: +(store.get('af-m') || 1), diff: store.get('af-d') || 'normal', c: null, open: '', back: 'title', note: '', end: null, then: null };
@@ -65,9 +66,9 @@ const MENU = {
     const c = MN.c, list = forceList(), left = BUD - list.reduce((s, t) => s + priceOf(shopR, t), 0), n = list.filter((t) => !shopR.STRIKES[t]).length;
     const row = (id) => { const y = unitTy(id), k = c[id] || 0, full = shopR.STRIKES[id] ? k >= MAX_STRIKES : n >= capOf(M);
       return `<div class="u ${k ? '' : 'z'}"><img src="./assets/units/${id}.webp" alt=""><button class="nm" data-open="${id}" aria-expanded="${MN.open === id}"><b>${y.label}${NEW_UNITS.has(id) ? '<em>New</em>' : ''}</b><small>${y.cost} pts. ${y.tip}</small></button><div><button data-u="${id}" data-d="-1" aria-label="Remove one ${y.label}" ${k ? '' : 'disabled'}>−</button><b>${k}</b><button data-u="${id}" data-d="1" aria-label="Add one ${y.label}" ${priceOf(shopR, id) > left || full ? 'disabled' : ''}>+</button></div>
-        ${MN.open === id ? `<section class="more"><p>${shopR.STRIKES[id] ? 'Call it in once, on any enemy in sight.' : `${y.n} ${y.air ? 'helicopters' : y.foot ? 'two-man teams' : 'vehicles'}`}</p><p><b>Strong:</b> ${y.good}</p><p><b>Weak:</b> ${y.weak}</p></section>` : ''}</div>`; };
-    const warn = !c.INF && !c.M2 && M.objectives.length ? 'No infantry: you cannot capture objectives.' : foe.has('MI24') && !c.M163 ? (c.INF || c.M2 ? 'No Vulcan: only infantry can hit their helicopters.' : 'No Vulcan or infantry: nothing can hit their helicopters.') : !c.M35 ? 'No supply trucks: less ammo.' : !c.M3 ? 'No scouts: you will spot them late.' : '';
-    return `<div class="s">${mnHead('Choose units', 'brief')}<div class="list wide">${SHOP.map(([t, us]) => `<h2>${t}</h2>${us.map(row).join('')}`).join('')}</div>
+        ${MN.open === id ? `<section class="more"><p>${shopR.STRIKES[id] ? shopR.STRIKES[id].ship ? 'Call it in once, on any ship in sight.' : 'Call it in once, on any enemy in sight.' : `${y.n} ${y.air ? 'helicopters' : y.foot ? (id === 'TOW' ? 'missile teams' : 'two-man teams') : 'vehicles'}`}</p><p><b>Strong:</b> ${y.good}</p><p><b>Weak:</b> ${y.weak}</p></section>` : ''}</div>`; };
+    const warn = !c.INF && !c.M2 && M.objectives.length ? 'No infantry: you cannot capture objectives.' : foe.has('MI24') && !c.M163 && M.nation !== 'DK' ? (c.INF || c.M2 ? 'No Vulcan: only infantry can hit their helicopters.' : 'No Vulcan or infantry: nothing can hit their helicopters.') : !c.M35 ? 'No supply trucks: less ammo.' : !c.M3 && !c.M41 ? 'No scouts: you will spot them late.' : '';
+    return `<div class="s">${mnHead('Choose units', 'brief')}<div class="list wide">${shopOf(M).map(([t, us]) => `<h2>${t}</h2>${us.map(row).join('')}`).join('')}</div>
       <div class="foot"><div class="wide" style="display:grid;gap:8px"><div class="pts"><span class="d">${left} point${left === 1 ? '' : 's'} left</span><span>${n} of ${capOf(M)} units</span></div><p class="warn" role="status">${warn}</p><div class="two"><button class="alt c" data-sug="1">Suggested</button><button class="go c" data-place="1" ${n ? '' : 'disabled'}>Place units</button></div></div></div></div>`;
   },
   settings: () => `<div class="s">${mnBg('auto', 'flat')}${mnHead('Settings', 'title')}<div class="list wide">${Object.keys(OPTS).map(mnSwitch).join('')}${campLoad() ? '<h2 style="margin-top:30px">Saved games</h2><button class="row" data-go="erase">Erase campaign<span>›</span></button>' : ''}</div></div>`,
@@ -90,7 +91,7 @@ const MENU = {
       ${E.then ? '<button class="go c" data-then="1">Continue</button>' : `<div class="two" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><button class="alt c" data-home="">Main menu</button><button class="go c" data-home="brief=${E.win ? nextMission(G.mission.id) : G.mission.id}">${E.win ? 'Next mission' : 'Try again'}</button></div>`}</div></div>`;
   },
 };
-const forceList = () => SHOP_IDS.flatMap((t) => Array(MN.c[t] || 0).fill(t));
+const forceList = () => shopOf(missionOfId(MN.m)).flatMap((g) => g[1]).flatMap((t) => Array(MN.c[t] || 0).fill(t));
 const nextMission = (id) => { const a = PLACES.flatMap((p) => p.ids); return a[(a.indexOf(id) + 1) % a.length]; };
 const OVERLAY = new Set(['pause', 'again']);
 

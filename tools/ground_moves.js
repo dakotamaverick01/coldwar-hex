@@ -306,7 +306,7 @@ function hiddenFrom(x, y, z) {                // does a tree or a house stand be
 }
 let outTurn = 0, outN = 0;
 function tickOutlines() {                     // map view only: the battle camera has no outlines, like the unit badges
-  const list = [...vis.values()], px = 0.5 + 0.6 * Math.min(1, 40 / Math.max(20, cam.dist)), shown = (v) => !v.air && !v.wreck && !v.u.ty.foot && v.group.visible && cam.dist < 190 && !FXS.cine; let n = 0, fresh = false; uOutPx.value.set(px * 2 / innerWidth, px * 2 / innerHeight); outTurn++;
+  const list = [...vis.values()], px = 0.5 + 0.6 * Math.min(1, 40 / Math.max(20, cam.dist)), shown = (v) => !v.air && !v.ship && !v.wreck && !v.u.ty.foot && v.group.visible && cam.dist < 190 && !FXS.cine; let n = 0, fresh = false; uOutPx.value.set(px * 2 / innerWidth, px * 2 / innerHeight); outTurn++;
   for (let q = 0; q < list.length; q++) { const v = list[q], on = shown(v); if (on && (outTurn + q) % 10 === 0) for (const m of v.mem) { const x = v.x + m.ox, z = v.z + m.oz, h = hiddenFrom(x, standY(x, z) + 0.7, z); if (h !== !!m.hid) { m.hid = h; fresh = true; } } if (on) for (const m of v.mem) if (m.hid) { n++; if (v.path || v.easing || v.hasTurret && Math.abs(v.tYawGoal - v.tYaw) > 0.02) fresh = true; } }
   if (!fresh && n === outN && outTurn % 30) return; outN = n;                 // nothing moved: keep what is there
   for (const s of outSets.values()) s.n = 0;

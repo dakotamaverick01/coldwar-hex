@@ -14,6 +14,7 @@ MISSION_LOOK[8].hemiSky = [0.44, 0.45, 0.62]; MISSION_LOOK[8].hemiI = 2.6; MISSI
 MISSION_LOOK[11].fogDens = 0.0007; MISSION_LOOK[11].hA = 0.006;      // thinner mist over the town, so the houses read from above
 for (const [a, b] of [[13, 2], [14, 3], [15, 4], [16, 1], [17, 6]]) MISSION_LOOK[a] = { ...(MISSION_LOOK[b] || {}) };
 MISSION_LOOK[17].hemiSky = [0.44, 0.45, 0.62]; MISSION_LOOK[17].hemiI = 2.6; MISSION_LOOK[13].fogDens = 0.0009; MISSION_LOOK[13].hA = 0.004;
+MISSION_LOOK[20] = { t: 6 * 60 + 50, sunEl: 8, sunAz: -62, sunCol: [1.0, 0.66, 0.40], sunI: 5.6, hemiSky: [0.46, 0.55, 0.76], hemiGnd: [0.40, 0.33, 0.27], hemiI: 1.9, fogCol: [0.70, 0.66, 0.66], fogDens: 0.00045, hA: 0.0016, hB: 0.8, hH: 0.8, patchy: 0.8, contrast: 1.16, zenith: [0.17, 0.29, 0.52], horizon: [0.96, 0.74, 0.58], exposure: 2.6, bloom: 0.2, cover: 0.12, cloud: 0.2 };      // dawn over the Baltic
 function missionLook(id) {
   const k = { ...LOOK_BASE, cloud: 0.30, cover: 0, rain: 0, dusk: 0, ...(MISSION_LOOK[id] || {}) };
   Object.assign(cur, JSON.parse(JSON.stringify(k)));

@@ -36,7 +36,7 @@ function resumeBattle(kind) {
 }
 function restoreRules(sv) { unpackBattle(R, sv.game); for (const id of sv.seen) everSeen.add(id); }      // called by startGame before anything is drawn
 function restoreScene(sv) {                   // called by startGame once the units are on the map
-  for (const v of vis.values()) if (!v.u.alive) { v.wreck = true; v.sp.visible = false; }
+  for (const v of vis.values()) if (!v.u.alive) { v.wreck = true; v.sp.visible = false; if (v.ship) sinkShip(v, true); }
   for (const f of sv.fallen) {
     const u = G.units.find((x) => x.id === f.id); if (!u) continue;
     const m = makeMem(u, f.i); m.g.position.fromArray(f.p); m.g.rotation.set(f.q[0], f.q[1], f.q[2], 'YXZ'); scene.add(m.g); fallen.push(f); charMem(m); wrecks.push({ m, t: 0 });

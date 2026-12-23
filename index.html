@@ -1441,12 +1441,86 @@ const OOB = (() => {
     URAL: sec('Truck Section', '116th Supply Brigade'),
     BMPK: () => ['Battalion HQ', `247th Guards Motor Rifle Regiment, ${G79}`],
   };
-  function name(type, side, i) { const f = (side === 'US' ? US : SU)[type]; return f ? f(i) : [type, '']; }
-  function nameAll(units) { const n = {}; for (const u of units) { const k = u.side + u.type, i = n[k] = (n[k] ?? -1) + 1; [u.call, u.unit] = name(u.type, u.side, i); } }
+  /* Denmark: the army on Zealand in 1989 (en.wikipedia.org, Structure of the Danish Armed Forces in 1989): 2nd Zealand Brigade and the scouts of the Guard Hussars.
+     Soviet side: 336th Guards Naval Infantry Brigade, Baltiysk (en.wikipedia.org). Its battalion numbers in 1985 are not known to us, so they are left out. */
+  const ZLR = '2nd Battalion, Zealand Life Regiment', DLR = '1st Battalion, Danish Life Regiment', NAV = '336th Guards Naval Infantry Brigade, Baltiysk';
+  const DK = {
+    M577: () => ['Battalion HQ', ZLR], CENT: three(['1st Squadron', '2nd Squadron', '3rd Squadron'], ZLR), INF: three(['1st Company', '2nd Company', '3rd Company'], DLR),
+    M41: (i) => [plt(i % 3 + 1, 'Recon Squadron'), '3rd Battalion, Guard Hussar Regiment'], TOW: (i) => [`${th(i + 1)} TOW Section`, '2nd Zealand Brigade'], M106: (i) => [`${th(i + 1)} Mortar Section`, DLR], M35: (i) => [`${th(i + 1)} Truck Section`, '2nd Zealand Brigade'],
+  };
+  const SEA = { T55N: co(1, NAV), BTR: co(1, NAV), LST: (i) => [`Ship ${i + 1}`, 'Baltic Fleet'], HOV: (i) => [`Hovercraft ${i + 1}`, 'Baltic Fleet'], S2S1: sec('Howitzer Plt', NAV), BMPK: () => ['Battalion HQ', NAV], URAL: sec('Truck Section', NAV), BRDM: co(1, NAV), ZSU: sec('Shilka Section', NAV), ATGM: sec('Missile Plt', NAV) };
+  let danish = false;
+  function name(type, side, i) { const own = danish && (side === 'US' ? DK : SEA)[type], f = own || (side === 'US' ? US : SU)[type]; return f ? f(i) : [type, '']; }
+  function nameAll(units, nation) { danish = nation === 'DK'; const n = {}; for (const u of units) { const k = u.side + u.type, i = n[k] = (n[k] ?? -1) + 1; [u.call, u.unit] = name(u.type, u.side, i); } }
   /* platoons that arrive during a battle carry on the numbering */
   function nameLate(all, late) { for (const u of late) { const i = all.filter((q) => q.side === u.side && q.type === u.type && q !== u && !late.includes(q)).length + late.filter((q) => q.type === u.type).indexOf(u); [u.call, u.unit] = name(u.type, u.side, i); } }
   return { name, nameAll, nameLate };
 })();
+
+/* ============================================================
+   LANDINGS FROM THE SEA: the rules. Used by the page and by the balance test; the drawing is in tools/ship_show.js.
+   Only the enemy uses the sea. A mission with M.landing = { beaches, waves } gets a fleet:
+     beach = { name, at: [row, col] of the water hex a ship runs up to, land: [row, col] just behind it, steel: true = obstacles }
+     wave  = { turn, beach: 'main' | 'side' | beach name, ship: 'LST' | 'HOV', load: [unit types], skip: 'easy', only: 'hard' }
+   Which beach is the main one changes from battle to battle; a beach marked minor is never main or side, only waves that name it land there. A ship is a unit (type LST or HOV) and its load is units with aboard = ship id.
+   Ships sail SAIL rows a turn at the start of the Soviet turn. turn = the Soviet turn in which the load goes ashore.
+   Steel obstacles hold a ship in front of the beach for one turn. When a ship sinks, everyone aboard is lost with it.
+   Whoever has just come ashore (from a ship, or swimming) is wet: until its own next turn it cannot shoot and no ground covers it.
+   ============================================================ */
+function makeLanding(X) {
+  const { G, T, HX, dist, addUnit, unitAt, checkOver, rnd } = X, SAIL = 3;
+  const seaAt = (r, c) => { const t = T(r, c); return !!t && t.kind === 'river'; };
+  const load = (s) => G.units.filter((u) => u.aboard === s.id && u.alive);
+  const ships = () => G.units.filter((u) => u.ty.ship && u.alive && !u.offboard);
+  const beachOf = (s) => G.landing.beaches.find((b) => b.name === s.beach);
+  /* free water at or next to a place, never behind the ship's beach */
+  function water(r, c, me) { for (let n = 0; n < 5; n++) for (const h of HX.hexesWithin(r, c, n)) { const o = unitAt(h.r, h.c); if (seaAt(h.r, h.c) && (!o || o === me)) return { r: h.r, c: h.c }; } return null; }
+  /* where a ship is when it still has k turns to sail */
+  const lane = (b, k) => ({ r: b.at[0] - SAIL * k, c: b.at[1] });
+  function setup(M, diff) {
+    const B = M.landing.beaches.map((b) => ({ ...b })), pick = B.filter((b) => !b.minor), main = pick[Math.floor(rnd() * pick.length)], side = pick.filter((b) => b !== main).sort((p, q) => dist({ r: q.at[0], c: q.at[1] }, { r: main.at[0], c: main.at[1] }) - dist({ r: p.at[0], c: p.at[1] }, { r: main.at[0], c: main.at[1] }))[0];
+    G.landing = { beaches: B, main: main.name, side: side.name };
+    const n = new Map();
+    for (const w of M.landing.waves) {
+      if (w.skip === diff || (w.only && w.only !== diff)) continue;
+      const b = w.beach === 'main' ? main : w.beach === 'side' ? side : B.find((x) => x.name === w.beach), hov = w.ship === 'HOV', key = b.name + w.turn, i = n.get(key) || 0; n.set(key, i + 1);
+      const lanes = [0, 1, -1, 2, -2], at = [b.at[0], b.at[1] + lanes[i % 5]], land = water(at[0], at[1]) || { r: at[0], c: at[1] };
+      const s = addUnit(w.ship || 'LST', 'SU', land.r, land.c, { offboard: true, beach: b.name, slot: [land.r, land.c], due: w.turn, hold: b.steel && !hov ? 1 : 0, state: 'sea' });
+      for (const t of w.load) addUnit(t, 'SU', land.r, land.c, { offboard: true, aboard: s.id });
+      place(s, true);
+    }
+  }
+  /* turns left before the load goes ashore, counted from the Soviet turn that comes next */
+  const eta = (s) => Math.max(0, s.due - G.turn);
+  function place(s, first) {                   // puts a ship on the board at the start, if it is due soon
+    const k = s.due - G.turn + (first ? 1 : 0) - s.hold, h = k > 0 ? lane({ at: s.slot }, k) : null, top = Math.min(...HX.boardHexes().map((q) => q.r));
+    if (!h || h.r < top) return; const w = water(h.r, h.c, s); if (w) { s.r = w.r; s.c = w.c; s.offboard = false; }
+  }
+  /* the fleet's part of the Soviet turn -> what happened, for the page: sail | beach (held by the obstacles) | land | wait | leave */
+  function sail() {
+    const ev = []; if (!G.landing) return ev; const top = Math.min(...HX.boardHexes().map((q) => q.r));
+    for (const s of G.units.filter((u) => u.ty.ship && u.alive && !u.escaped)) {
+      if (s.state === 'empty') { s.offboard = s.escaped = true; ev.push({ kind: 'leave', u: s }); continue; }
+      const k = s.due - s.hold - G.turn;       // sailing turns left after this one
+      if (k > 0) {
+        const h = lane({ at: s.slot }, k); if (h.r < top) continue; const w = water(h.r, h.c, s); if (!w) continue;
+        const from = s.offboard ? { r: w.r - 2, c: w.c } : { r: s.r, c: s.c }, fresh = s.offboard; s.r = w.r; s.c = w.c; s.offboard = false; ev.push({ kind: 'sail', u: s, from, fresh }); continue;
+      }
+      if (s.state === 'sea') { const from = { r: s.r, c: s.c }, w = water(s.slot[0], s.slot[1], s); if (w) { s.r = w.r; s.c = w.c; } s.offboard = false; s.state = 'beach'; ev.push({ kind: 'beach', u: s, from, held: s.due > G.turn }); }
+      if (s.due > G.turn) continue;
+      const out = []; for (const u of load(s)) { const h = shore(s); if (!h) break; Object.assign(u, { r: h.r, c: h.c, offboard: false, aboard: undefined, wet: true, done: true, moved: true, fired: true, face: Math.PI / 2 }); out.push(u); }
+      if (out.length) ev.push({ kind: 'land', u: s, units: out }); if (!load(s).length) s.state = 'empty'; else ev.push({ kind: 'wait', u: s });
+    }
+    return ev;
+  }
+  /* the nearest free land to a ship's ramp: at most two hexes away, so a beach that is full of your units keeps the ship waiting */
+  function shore(s) {
+    const b = beachOf(s), out = HX.hexesWithin(s.r, s.c, 2).filter((h) => { const t = T(h.r, h.c); return t && t.kind !== 'river' && !unitAt(h.r, h.c); });
+    out.sort((p, q) => dist(p, s) - dist(q, s) || dist(p, { r: b.land[0], c: b.land[1] }) - dist(q, { r: b.land[0], c: b.land[1] })); return out[0] || null;
+  }
+  function sink(s) { const lost = load(s); for (const u of lost) { u.alive = false; u.hp = 0; } s.drowned = lost.length; checkOver(); return lost; }
+  return { setup, sail, sink, load, eta, ships, beachOf, seaAt };
+}
 
 /* ============================================================
    THE SOVIET COMMANDER: one mind over the whole Soviet side. tools/game_rules.js moves each platoon; this file decides what
@@ -1466,7 +1540,7 @@ const OOB = (() => {
 function makeCommander(X) {
   const { G, T, K, HX, dist, alive, known, goalDist, covered, rnd } = X, SIDE = 'SU';
   const mean = (a) => a.reduce((s, x) => s + x, 0) / (a.length || 1);
-  const fighting = (u) => u.alive && !u.offboard && !u.ty.truck && !u.ty.hq && !u.ty.air && u.ty.cls !== 'arty' && u.ty.cls !== 'aa';
+  const fighting = (u) => u.alive && !u.offboard && !u.ty.truck && !u.ty.hq && !u.ty.air && !u.ty.ship && u.ty.cls !== 'arty' && u.ty.cls !== 'aa';
   const isInf = (u) => !!u.ty.inf, swims = (u) => !!(u.ty.swim || u.ty.air);
   const value = (u) => u.ty.value * u.hp / u.ty.n;
   const ground = (r, c) => { const t = T(r, c); return t && t.kind !== 'river' ? t : null; };
@@ -1480,6 +1554,7 @@ function makeCommander(X) {
 
   /* ---- where it can cross: one place per third of the map ---- */
   function findAxes() {
+    if (G.landing) return G.landing.beaches.map((b) => ({ name: b.name, via: { r: b.land[0], c: b.land[1] }, gate: null, base: b.name === G.landing.main ? 40 : 0, dryOk: true, beach: true }));      // from the sea: the fleet has already chosen its beaches (tools/landing.js)
     const objs = G.objectives, C = Math.round(mean(objs.flatMap((o) => o.hexes.map((h) => h.c)))), top = Math.min(...objs.flatMap((o) => o.hexes.map((h) => h.r)));
     const tank = { ty: {}, type: 'T72' }, swimmer = { ty: { swim: true, inf: true }, type: 'BMP' }, all = { hexes: objs.flatMap((o) => o.hexes) }, out = [];
     for (const [name, lo, hi] of [['west', -13, -5], ['center', -4, 4], ['east', 5, 13]]) {
@@ -1501,7 +1576,7 @@ function makeCommander(X) {
     }
     return out;
   }
-  const place = (ax) => ax.gate && ax.gate.bridge ? 'at the bridge' : ax.gate ? `at the ${ax.name === 'center' ? 'middle' : ax.name + 'ern'} ford` : ax.name === 'center' ? 'in the middle' : `in the ${ax.name}`;
+  const place = (ax) => ax.beach ? `on the ${ax.name[0].toLowerCase() + ax.name.slice(1)}` : ax.gate && ax.gate.bridge ? 'at the bridge' : ax.gate ? `at the ${ax.name === 'center' ? 'middle' : ax.name + 'ern'} ford` : ax.name === 'center' ? 'in the middle' : `in the ${ax.name}`;
   function rate(ax) { return ax.base * 0.3 + (ax.dryOk ? 1.5 : 0) - gunsNear(ax.via, 6) * 0.16 - (ax.spent || 0) * 0.5; }
 
   /* ---- the plan ---- */
@@ -1510,10 +1585,10 @@ function makeCommander(X) {
     const p = P(); for (const o of G.objectives) p.start.set(o.name, o.owner);
     if (p.role === 'attack') {
       p.axes = findAxes(); if (!p.axes.length) { p.role = 'none'; return; }
-      const order = p.axes.map((a) => ({ a, v: rate(a) + (p.smart ? rnd() * 7 : a.dryOk ? 9 : 0) })).sort((x, y) => y.v - x.v).map((x) => x.a);
+      const order = G.landing ? [...p.axes].sort((a, b) => (b.name === G.landing.main) - (a.name === G.landing.main) || (a.name === G.landing.side) - (b.name === G.landing.side)) : p.axes.map((a) => ({ a, v: rate(a) + (p.smart ? rnd() * 7 : a.dryOk ? 9 : 0) })).sort((x, y) => y.v - x.v).map((x) => x.a);
       if (G.testMain) order.sort((x, y) => (y.name === G.testMain) - (x.name === G.testMain));
       p.main = order[0]; p.feint = p.smart && order.length > 1 ? order[order.length - 1] : null;
-      note('plan', `Main attack ${place(p.main)}${p.feint ? `, with a feint ${place(p.feint)} to pull you the wrong way` : ''}.`, p.main.via);
+      note('plan', `Main ${p.main.beach ? 'landing' : 'attack'} ${place(p.main)}${p.feint ? `, ${p.main.beach ? `and a smaller one ${place(p.feint)}` : `with a feint ${place(p.feint)} to pull you the wrong way`}` : ''}.`, p.main.via);
     } else if (p.role === 'defend') note('plan', `Garrison ${G.objectives.map(called).join(' and ')}, tanks back as a reserve.`, G.objectives[0].hexes[0]);
     else note('plan', 'Get the column through. Tanks fight off any ambush, trucks keep driving.', null);
   }
@@ -1525,7 +1600,7 @@ function makeCommander(X) {
       if (p.role === 'attack') {
         if (u.ty.cls === 'scout') job = { k: 'scout', ax: p.axes[sc++ % p.axes.length] };
         else if (!fighting(u)) job = { k: 'support' };
-        else if (p.feint && !late && p.nFeint !== 2 && isInf(u)) { p.nFeint = (p.nFeint || 0) + 1; job = { k: 'feint', ax: p.feint }; }
+        else if (p.feint && !late && p.nFeint !== 2 && isInf(u) && !p.main.beach) { p.nFeint = (p.nFeint || 0) + 1; job = { k: 'feint', ax: p.feint }; }
         else job = { k: late ? 'second' : 'main', ax: p.main };
       } else if (p.role === 'defend') job = !fighting(u) ? { k: 'support' } : late ? { k: 'body' } : u.ty.cls === 'tank' && p.smart && (p.nRes = (p.nRes || 0) + 1) % 2 ? { k: 'reserve' } : { k: 'garrison' };
       else job = { k: fighting(u) ? 'guard' : 'soft' };
@@ -1537,11 +1612,11 @@ function makeCommander(X) {
 
   function thinkAttack() {
     const p = P(), first = jobs('main'), n = first.length, near = first.filter((u) => dist(u, p.main.via) <= 9 || across(u, p.main)).length;
-    if (p.phase === 'approach' && (near >= n * 0.6 || G.turn >= 5)) {
+    if (p.phase === 'approach' && (near >= n * 0.6 || G.turn >= 5 || p.main.beach)) {
       p.phase = 'assault'; p.assaultTurn = G.turn; p.force0 = first.reduce((s, u) => s + value(u), 0);
-      note('assault', `The first echelon goes over ${place(p.main)}.`, p.main.via, 'Heavy Soviet radio traffic. They are about to attack.');
+      if (!p.main.beach) note('assault', `The first echelon goes over ${place(p.main)}.`, p.main.via, 'Heavy Soviet radio traffic. They are about to attack.');
     }
-    if (p.phase === 'assault' && p.smart) {                       // is it working?
+    if (p.phase === 'assault' && p.smart && !p.main.beach) {                       // is it working?
       const now = jobs('main').concat(jobs('second').filter((u) => p.job.get(u.id).ax === p.main)), over = now.filter((u) => across(u, p.main)).length;
       const taken = G.objectives.filter((o) => o.owner === SIDE).length, left = first.reduce((s, u) => s + value(u), 0) / (p.force0 || 1);
       const bad = left < (G.diff === 'hard' ? 0.6 : 0.42) && over < 3 && taken === 0, late = G.turn - p.assaultTurn >= 2;
@@ -1556,7 +1631,7 @@ function makeCommander(X) {
     }
     if (p.phase === 'assault' && G.turn - p.assaultTurn >= 2 && !p.feintIn) { p.feintIn = true; for (const u of jobs('feint')) { p.job.get(u.id).k = 'second'; } }
     const late = jobs('second').length;
-    if (late >= 3 && !p.toldSecond && p.phase === 'assault' && G.turn > p.assaultTurn && !p.shifted) { p.toldSecond = true; note('second', `The second echelon follows ${place(p.main)}, behind the first.`, p.main.via, 'A second wave is being called forward.'); }
+    if (late >= 3 && !p.toldSecond && p.phase === 'assault' && G.turn > p.assaultTurn && !p.shifted) { p.toldSecond = true; if (!p.main.beach) note('second', `The second echelon follows ${place(p.main)}, behind the first.`, p.main.via, 'A second wave is being called forward.'); }
     share();
     for (const o of G.objectives) {                              // ground it had and lost
       const was = p.last && p.last.get(o.name); if (was === SIDE && o.owner !== SIDE) note('counter', `Counterattack to take back ${called(o)}.`, o.hexes[0], `Orders to retake ${called(o)}.`);
@@ -1877,6 +1952,14 @@ const MISSION_EVENTS = {
       { id: 'rain', when: { turn: 6 }, from: 'Battalion', say: 'Rain is coming in. You will not see as far.', do: [{ weather: 'rain' }] },
       { id: 'back', when: { taken: 'St. Mary’s Church' }, from: 'Scouts', say: 'T-64s are coming down from the river to take the church back.', do: [{ units: ['T64', 'T64'], side: 'SU', at: 'N' }] },
     ] },
+  20: { tasks: [{ id: 'west', name: 'West road', hexes: [[-6, -8], [-6, -9], [-5, -8]], by: 6, hold: true, pts: 50, win: 'Another missile boat is yours.' }],
+    events: [
+      { id: 'guns', when: { turn: 2 }, from: 'Scouts', say: 'Their ships are shelling the harbor. Get out of the red area.', do: [{ barrage: 'Harbor', by: 'SU' }] },
+      { id: 'mortar', when: { turn: 4 }, from: 'Artillery', say: 'Our howitzers have the range. They fire where they stand thickest.', do: [{ barrage: 'front', by: 'US' }] },
+      { id: 'cent', when: { turn: 6 }, from: 'Brigade', say: 'Two Centurion platoons are coming up from the south.', do: [{ units: ['CENT', 'CENT'], at: 'S' }] },
+      { id: 'boat', when: { done: 'west' }, from: 'Navy', say: 'You kept the west road. Missile boat Hammer is ready to fire for you.', do: [{ strike: 'BOAT' }] },
+      { id: 'para', when: { turn: 7 }, hard: true, from: 'Trains', say: 'Helicopters behind us. Paratroopers are landing south of the station.', do: [{ units: ['VDV', 'VDV'], side: 'SU', at: [7, 6], drop: true }] },
+    ] },
 };
 
 /* ============================================================
@@ -1902,6 +1985,7 @@ function makeRules(HX, TERR, opts = {}) {
     hq:    { name: 'HQ', good: 'Units within 4 hexes shoot better and steady faster', weak: 'Light armor' },
     heli:  { name: 'Helicopter', good: 'Flies over anything and fires after moving', weak: 'Anti-aircraft guns. Cannot hold ground' },
     aa:    { name: 'Anti-aircraft', good: 'Shoots down helicopters and drives off air strikes', weak: 'Tanks' },
+    ship:  { name: 'Ship', good: 'Brings troops ashore', weak: 'Any gun that can see it' },
     supply: { name: 'Supply', good: 'Refills ammo for units within 2 hexes', weak: 'No armor, no weapons' },
   };
   /* Every unit has a character (the owner, 21 Dec: "a lot more unit diversity"). good/weak = the lines the player reads.
@@ -1937,6 +2021,13 @@ function makeRules(HX, TERR, opts = {}) {
              tip: 'Refills ammo', good: 'Units within 2 hexes get 2 ammo a turn.', weak: 'No armor, no weapons.' },
     M577:  { side: 'US', cls: 'hq',    label: 'Command post', n: 1, short: 'HQ', body: 'm577', cost: 0, fast: false, arm: 1, at: 0, sa: 1, range: 3, acc: 0.40, fall: 0.5, sight: 12, ammo: 4, value: 15, hq: true,
              good: 'Units within 4 hexes shoot better and recover morale faster.', weak: 'Light armor. Losing it hurts morale everywhere.' },
+    // Danish: the army on Zealand in 1985 had Centurions with the 105 mm gun, M41 light tanks for its scouts, and TOW missiles
+    CENT:  { side: 'US', cls: 'tank',  label: 'Centurion tanks', n: 3, short: 'CENT', body: 'cent', cost: 11, fast: false, arm: 2, at: 4.5, sa: 3, range: 13, acc: 0.82, fall: 0.40, sight: 12, ammo: 6, value: 10,
+             tip: 'Good gun, slow', good: 'The same gun as the M60. Thick front armor for its age.', weak: 'Slow. Three tanks to a platoon.' },
+    M41:   { side: 'US', cls: 'scout', label: 'M41 light tanks', n: 3, short: 'M41', body: 'm41', cost: 8, fast: true, arm: 0.8, at: 3, sa: 3, range: 10, acc: 0.76, fall: 0.45, sight: 15, ammo: 6, value: 8,
+             tip: 'Sees far, moves fast', good: 'Longest sight of the Danish units. Fast.', weak: 'Thin armor. Its gun is weak against new tanks.' },
+    TOW:   { side: 'US', cls: 'at',    label: 'TOW teams', n: 2, short: 'TOW', body: 'm113', cost: 8, fast: false, arm: 0, at: 5.5, sa: 1, range: 20, min: 2, acc: 0.76, fall: 0.0, sight: 12, ammo: 4, value: 7, still: true, missile: true, foot: true, stealth: 0.7,
+             tip: 'Hits ships and tanks far away', good: 'Hits tanks and ships at 20 hexes. Hard to spot in cover.', weak: 'On foot. Cannot fire after moving.' },
     // Soviet
     T80:   { side: 'SU', cls: 'tank',  label: 'T-80 tanks', n: 3, short: 'T-80', body: 't80', fast: true, arm: 3.5, at: 5, sa: 3, range: 12, acc: 0.78, fall: 0.42, stab: 0.85, sight: 11, ammo: 6, value: 16, gm: { range: 18, acc: 0.6, at: 5 },
              good: 'Fast, heavy armor, fires missiles from its gun.', weak: 'TOW missiles. Side shots.' },
@@ -1948,6 +2039,12 @@ function makeRules(HX, TERR, opts = {}) {
              good: 'Four tanks to a platoon.', weak: 'Thin armor, weak gun, poor sights.' },
     DDR:   { side: 'US', cls: 'tank',  label: 'Wendt’s T-55s', n: 4, short: 'T-55', body: 't55', cost: 7, fast: false, arm: 1.5, at: 3.5, sa: 3, range: 10, acc: 0.64, fall: 0.5, sight: 9, ammo: 6, value: 7,
              good: 'Four tanks to a platoon.', weak: 'Thin armor, weak gun, poor sights.' },
+    T55N:  { side: 'SU', cls: 'tank',  label: 'T-55 tanks', n: 3, short: 'T-55', body: 't55', fast: false, arm: 1.5, at: 3.5, sa: 3, range: 10, acc: 0.66, fall: 0.5, sight: 9, ammo: 6, value: 8,
+             good: 'The naval infantry’s own tanks.', weak: 'Thin armor, weak gun, poor sights.' },
+    LST:   { side: 'SU', cls: 'ship',  label: 'Landing ship', n: 5, short: 'SHIP', body: 'landing_ship', ship: true, fast: false, arm: 1, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 10, ammo: 0, value: 8,
+             good: 'Carries two platoons.', weak: 'Slow and large. If it sinks, both platoons are lost.' },
+    HOV:   { side: 'SU', cls: 'ship',  label: 'Hovercraft', n: 3, short: 'HOVER', body: 'hovercraft_su', ship: true, fast: true, arm: 0.5, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 10, ammo: 0, value: 6,
+             good: 'Passes over steel obstacles.', weak: 'Thin skin. If it sinks, its platoon is lost.' },
     BRDM:  { side: 'SU', cls: 'scout', label: 'BRDM-2 scouts', n: 3, short: 'BRDM', body: 'brdm', fast: true, arm: 0, at: 1, sa: 2, range: 6, acc: 0.65, fall: 0.5, sight: 14, ammo: 6, value: 6, swim: true,
              good: 'Fast. Swims rivers.', weak: 'No real armor.' },
     ATGM:  { side: 'SU', cls: 'at',    label: '9P148 missile carriers', n: 3, short: 'ATGM', body: 'brdmat', fast: true, arm: 0, at: 5, sa: 1, range: 16, min: 2, acc: 0.66, fall: 0.0, sight: 10, ammo: 4, value: 9, still: true, swim: true, missile: true,
@@ -1977,6 +2074,8 @@ function makeRules(HX, TERR, opts = {}) {
   const STRIKES = {
     A10:  { side: 'US', label: 'A-10 air strike', short: 'A-10', body: 'a10', cost: 14, runs: 6, acc: 0.62, power: 4,
             tip: 'One air strike', good: 'Can destroy a platoon in the open.', weak: 'Shilkas can drive it off. Cannot hit helicopters.' },
+    BOAT: { side: 'US', label: 'Missile boat strike', short: 'Missile boat', body: 'patrol_boat', cost: 12, runs: 2, acc: 0.8, power: 9, ship: true,
+            tip: 'One strike on a ship', good: 'Two Harpoon missiles. Usually sinks a landing ship.', weak: 'Ships only.' },
     SU25: { side: 'SU', label: 'Su-25 air strike', short: 'Su-25', body: 'su25', runs: 5, acc: 0.5, power: 3.5 },
   };
   /* PLATOONS (the owner, 21 Dec): each unit is 2-4 vehicles (n) in one hex. hp = vehicles still running, and every one of them fires.
@@ -2022,7 +2121,7 @@ function makeRules(HX, TERR, opts = {}) {
   const los = (a, b) => groundLos(a, b) && !smokeBlocks(a, b);
   const popped = (u) => !!u.ty.air && u.firedTurn === G.turn;
   function losU(viewer, from, tgt, at) {     // can this unit, standing at `from`, see that unit (standing at `at`)?
-    const la = viewer.ty.air ? LIFT : 0, lb = tgt.ty.air && popped(tgt) ? LIFT : 0;
+    const la = viewer.ty.air ? LIFT : 0, lb = tgt.ty.air && popped(tgt) ? LIFT : tgt.ty.ship ? 1 : 0;      // a ship stands 12 m out of the water
     return groundLos(from, at || tgt, la, lb) && (viewer.ty.thermal || !smokeBlocks(from, at || tgt));
   }
   const dist = (a, b) => HX.hexDistance(a, b);
@@ -2042,7 +2141,7 @@ function makeRules(HX, TERR, opts = {}) {
   /* ---- morale (Stage 2, replaces suppression): 10 = fresh. Steady 6+, Shaken 3-5 (shoots worse, moves half), Broken 0-2
      (falls back on its own at the start of its turn and cannot attack). Nothing to command: it all happens by itself. ---- */
   function morState(u) { return u.mor >= 6 ? 'steady' : u.mor >= 3 ? 'shaken' : 'broken'; }
-  function shake(u, n) { if (u.vet >= 2 && n > 0) n *= 0.7; if (u.alive) u.mor = Math.max(0, Math.min(MOR_MAX, u.mor - n)); }
+  function shake(u, n) { if (u.ty.ship) return; if (u.vet >= 2 && n > 0) n *= 0.7; if (u.alive) u.mor = Math.max(0, Math.min(MOR_MAX, u.mor - n)); }
   /* ---- HQ command range and supply reach ---- */
   function inCommand(u) { return alive(u.side).some((h) => h.ty.hq && h !== u && dist(h, u) <= CMD_RANGE); }
   function supplyFor(u) {                    // the nearest truck of u's side, with loads left, within reach (or null)
@@ -2056,7 +2155,7 @@ function makeRules(HX, TERR, opts = {}) {
   function spotRange(viewer, tgt) {
     const t = T(tgt.r, tgt.c);
     let s = viewer.ty.sight * EV.see();
-    if (covered(t) && !tgt.ty.air) s *= viewer.ty.thermal ? 0.6 : 0.45;
+    if (covered(t) && !tgt.ty.air && !tgt.wet) s *= viewer.ty.thermal ? 0.6 : 0.45;
     if (tgt.dug) s *= 0.6;
     if (tgt.ty.stealth) s *= tgt.ty.stealth;
     if (tgt.firedTurn === G.turn) s = Math.max(s, viewer.ty.sight * 0.8);   // muzzle flash gives you away
@@ -2142,14 +2241,14 @@ function makeRules(HX, TERR, opts = {}) {
     const kn = known(side);
     for (const u of alive(side)) {
       let b = null; for (const k of kn) if (!k.u.ty.truck && (!b || dist(k, u) < dist(b, u))) b = k;
-      if (b && dist(b, u) > 0 && dist(b, u) <= 20) u.face = angleTo(u, b);
+      if (b && !u.ty.ship && dist(b, u) > 0 && dist(b, u) <= 20) u.face = angleTo(u, b);
     }
   }
 
   /* ---- combat: the odds you see are the odds that are rolled ---- */
   function hqBoost(u) { return inCommand(u) ? 1.1 : 1; }
   function canAttack(u) {
-    if (!u.alive || u.done || u.fired || u.ammo <= 0 || u.ty.truck || morState(u) === 'broken') return false;
+    if (!u.alive || u.done || u.fired || u.wet || u.ammo <= 0 || u.ty.truck || morState(u) === 'broken') return false;
     if (u.ty.still && u.moved) return false;
     if (T(u.r, u.c).kind === 'river' && !u.ty.air) return false;
     return u.ty.at > 0 || u.ty.sa > 0;
@@ -2178,10 +2277,11 @@ function makeRules(HX, TERR, opts = {}) {
     let p = w.aa ? w.acc * (1 - w.fall * d / att.ty.aaRange) : w.acc * (1 - w.fall);
     why.push(`base ${Math.round(p * 100)}% at ${d} hexes`);
     if (w.gm) why.push('missile through the gun');
-    const t = tgt.ty.air ? { kind: 'air' } : T(tgt.r, tgt.c);
+    const t = tgt.ty.air ? { kind: 'air' } : tgt.wet ? { kind: 'open' } : T(tgt.r, tgt.c);
+    if (tgt.wet) why.push('target still coming ashore: no cover');
     if (t.kind === 'woods') { p *= tgt.ty.inf ? 0.55 : 0.7; why.push('target in woods'); }
     if (t.kind === 'village') { p *= tgt.ty.inf ? 0.5 : 0.65; why.push('target in village'); }
-    if (t.kind === 'river') { p *= 1.2; why.push('target swimming'); }
+    if (t.kind === 'river') { p *= 1.2; why.push(tgt.ty.ship ? 'large target' : 'target swimming'); }
     if (t.kind === 'ford') { p *= 1.2; why.push('target in the ford'); }
     if (screen(t)) { p *= tgt.ty.inf ? 0.75 : 0.85; why.push('target ' + screen(t)); }
     if (tgt.dug) { p *= 0.7; why.push('target dug in'); }
@@ -2199,7 +2299,7 @@ function makeRules(HX, TERR, opts = {}) {
     let power = w.power;
     const closeAT = !fromHex && !!att.ty.inf && dismounted(att) && tgt.ty.arm >= 1 && d <= 2;     // Dragon / RPG-7 teams up close
     if (closeAT) { power += 1; p = Math.min(0.95, p * 1.15); why.push(att.side === 'US' ? 'Dragon at close range' : 'RPG at close range'); }
-    const side = att.ty.indirect || tgt.ty.arm < 1 || tgt.ty.air || att.ty.air ? 'front' : aspect(tgt, a);
+    const side = att.ty.indirect || tgt.ty.arm < 1 || tgt.ty.air || tgt.ty.ship || att.ty.air ? 'front' : aspect(tgt, a);
     if (side === 'side') { power += 1; why.push('side armor'); } else if (side === 'rear') { power += 2; why.push('rear armor'); }
     if (att.ty.air && tgt.ty.arm >= 1) { power += 0.5; why.push('from above'); }
     const k = Math.min(0.9, kpAt(power - tgt.ty.arm) * (w.missile ? KP_MISSILE : 1)), n = att.hp;
@@ -2239,7 +2339,7 @@ function makeRules(HX, TERR, opts = {}) {
     tgt.hp -= kills;
     const killed = tgt.hp <= 0;
     if (killed) {
-      tgt.alive = false; tgt.hp = 0;
+      tgt.alive = false; tgt.hp = 0; if (tgt.ty.ship) LAND.sink(tgt);
       for (const f of alive(tgt.side)) if (dist(f, tgt) <= 2) shake(f, 2);       // watching a neighbour brew up
       if (tgt.ty.truck && tgt.side === 'US' && !G.units.some((x) => x.side === 'US' && x.ty.truck && x.alive)) {      // battalion sends up new trucks three turns later
         addUnit('M35', 'US', 22, 0, { offboard: true, arrive: G.turn + 3, call: 'New trucks', unit: 'Support Squadron, 2nd Armored Cavalry' }); G.log.push({ turn: G.turn, kind: 'newTrucks' });
@@ -2250,27 +2350,27 @@ function makeRules(HX, TERR, opts = {}) {
   }
   /* ---- air strikes: one-use planes. Anti-aircraft guns and shoulder-fired missiles near the target may drive them off ---- */
   function strikeOdds(side, tgt) {
-    const id = G.strikes[side][0]; if (!id || G.struck[side] === G.turn || G.over || G.sky === 'fog') return null;
+    const id = G.strikes[side].find((s) => (tgt.ty.ship ? STRIKES[s].ship : !STRIKES[s].ship)) || (tgt.ty.ship && G.strikes[side][0]); if (!id || G.struck[side] === G.turn || G.over || G.sky === 'fog') return null;
     if (!tgt.alive || tgt.offboard || tgt.ty.air || !spotted(side).has(tgt)) return null;
     const y = STRIKES[id], t = T(tgt.r, tgt.c), why = [];
     let safe = 1; const flakBy = [];
-    for (const e of alive(tgt.side)) if (e.ty.aa && dist(e, tgt) <= e.ty.aaRange * 0.7) { safe *= 1 - (e.ty.cls === 'aa' ? 0.24 : 0.05) * e.hp / e.ty.n * (e.ty.cls === 'aa' ? 2 : 1); flakBy.push(e); }
+    if (!y.ship) for (const e of alive(tgt.side)) if (e.ty.aa && dist(e, tgt) <= e.ty.aaRange * 0.7) { safe *= 1 - (e.ty.cls === 'aa' ? 0.24 : 0.05) * e.hp / e.ty.n * (e.ty.cls === 'aa' ? 2 : 1); flakBy.push(e); }
     let p = y.acc;
     if (covered(t)) { p *= 0.6; why.push('target in ' + t.kind); }
     if (tgt.dug) { p *= 0.75; why.push('target dug in'); }
     if (G.smoke.has(K(tgt.r, tgt.c))) { p *= 0.6; why.push('smoke'); }
     if (side === 'SU') p *= DIFF[G.diff].su;
-    const k = Math.min(0.9, kpAt(y.power - tgt.ty.arm * 0.5) * 1.1), mean = y.runs * p * k, sd = Math.sqrt(y.runs * p * k * (1 - p * k));
+    const k = Math.min(0.9, kpAt(y.power - tgt.ty.arm * 0.5) * 1.1), each = y.ship ? 3 : 1, mean = y.runs * p * k * each, sd = Math.sqrt(y.runs * p * k * (1 - p * k)) * each;
     return { id, y, p, k, flak: Math.min(0.85, 1 - safe), flakBy, why, ev: Math.min(tgt.hp, mean), lo: Math.max(0, Math.min(tgt.hp, Math.round(mean - sd * 0.8))), hi: Math.min(tgt.hp, Math.round(mean + sd * 0.8)) };
   }
   function strike(side, tgt) {
     const o = strikeOdds(side, tgt); if (!o) return null;
-    G.strikes[side].shift(); G.struck[side] = G.turn;
+    G.strikes[side].splice(G.strikes[side].indexOf(o.id), 1); G.struck[side] = G.turn;
     const big = o.flakBy.slice().sort((a, b) => b.ty.aa - a.ty.aa)[0], aborted = rnd() < o.flak;
     for (const e of o.flakBy) if (e.ty.cls === 'aa') e.firedTurn = G.turn;
     const res = { strike: o.id, side, tgt, flakBy: big || null, aborted, dmg: 0, hits: 0, killed: false, shots: [] };
     if (!aborted) {
-      for (let i = 0; i < o.y.runs; i++) { const hit = rnd() < o.p, kill = hit && res.dmg < tgt.hp && rnd() < o.k; if (hit) res.hits++; if (kill) res.dmg++; res.shots.push({ hit, kill }); }
+      for (let i = 0; i < o.y.runs; i++) { const hit = rnd() < o.p, kill = hit && res.dmg < tgt.hp && rnd() < o.k; if (hit) res.hits++; if (kill) res.dmg = Math.min(tgt.hp, res.dmg + (o.y.ship ? 3 : 1)); res.shots.push({ hit, kill }); }
       res.killed = takeLoss(tgt, res.dmg, true); shake(tgt, 2);
       for (const f of alive(tgt.side)) if (f !== tgt && dist(f, tgt) <= 1) shake(f, 1);
     }
@@ -2285,7 +2385,7 @@ function makeRules(HX, TERR, opts = {}) {
   }
   /* ---- return fire and overwatch: happen by themselves, nothing to command ---- */
   function canReact(u) {
-    return u.alive && !u.offboard && !u.ty.truck && !u.ty.indirect && u.ammo > 0 && (u.ty.at > 0 || u.ty.sa > 1) && u.react < (u.ty.missile ? 1 : REACTS)
+    return u.alive && !u.offboard && !u.wet && !u.ty.truck && !u.ty.indirect && u.ammo > 0 && (u.ty.at > 0 || u.ty.sa > 1) && u.react < (u.ty.missile ? 1 : REACTS)
       && morState(u) !== 'broken' && (T(u.r, u.c).kind !== 'river' || u.ty.air) && !G.over;
   }
   function canReturn(tgt, att) {               // a surviving target that can see its attacker shoots back
@@ -2336,12 +2436,13 @@ function makeRules(HX, TERR, opts = {}) {
     return hexes;
   }
   function moveUnit(u, r, c) {
+    if (u.ty.swim && T(u.r, u.c).sea && !T(r, c).sea) u.wet = true;      // out of the sea and onto the beach
     if (u.r !== r || u.c !== c) u.face = angleTo(u, { r, c });
     u.r = r; u.c = c; u.moved = true; u.dug = false;
     if (!canAttack(u)) u.done = true;
     if (G.exit && u.side === G.exitSide && G.exit.has(K(r, c))) { u.offboard = true; u.escaped = true; u.done = true; if (u.side === 'SU') G.escaped++; checkOver(); }
   }
-  function canDig(u) { return u.alive && !u.ty.air && !u.done && !u.moved && !u.fired && !u.dug && T(u.r, u.c).kind !== 'river'; }
+  function canDig(u) { return u.alive && !u.ty.air && !u.done && !u.moved && !u.fired && !u.dug && !u.wet && T(u.r, u.c).kind !== 'river'; }
   function digIn(u) { if (!canDig(u)) return false; u.dug = true; u.done = true; return true; }
   function nearEnemy(u, n) { return alive(enemyOf(u.side)).some((e) => dist(e, u) <= n && G.mem[u.side].has(e.id)); }
   // Rest: steadies the unit (+4 morale) and refills 3 ammo from a truck in reach, or 2 from what the crews carry (the owner, 21 Dec: losing the truck starved everyone)
@@ -2415,7 +2516,7 @@ function makeRules(HX, TERR, opts = {}) {
     G.resupply = []; G.rallied = [];
     const kn = known(side);
     for (const u of alive(side)) {
-      u.moved = false; u.fired = false; u.done = false; u.rested = false;
+      u.moved = false; u.fired = false; u.done = !!u.ty.ship; u.rested = false; u.wet = false;
       const was = morState(u);
       let up = 1 + (inCommand(u) ? 1 : 0) + (u.dug ? 1 : 0) + (kn.some((k) => dist(k, u) <= 3) ? 0 : 1) + (u.vet === 3 ? 1 : 0);
       u.mor = Math.min(MOR_MAX, u.mor + up);
@@ -2437,7 +2538,7 @@ function makeRules(HX, TERR, opts = {}) {
       for (const [k, until] of G.smoke) if (until < G.turn) { G.smoke.delete(k); ev.push({ kind: 'smokeGone', k }); }
       if (G.turn > G.maxTurn) G.over = G.over || 'Time';
       for (const u of G.units) if (u.offboard && !u.escaped && u.arrive <= G.turn) {     // reinforcements enter at their edge hex (or the nearest free one)
-        const spot = freeNear(u.r, u.c); if (spot) { u.r = spot.r; u.c = spot.c; u.offboard = false; ev.push({ kind: 'arrive', u }); }
+        const spot = u.ty.air ? (unitAt(u.r, u.c) ? null : { r: u.r, c: u.c }) || freeNear(u.r, u.c) : freeNear(u.r, u.c); if (spot) { u.r = spot.r; u.c = spot.c; u.offboard = false; ev.push({ kind: 'arrive', u }); }
       }
       if (!G.over) EV.turn(ev);
       startSide('US');
@@ -2447,7 +2548,7 @@ function makeRules(HX, TERR, opts = {}) {
   }
   /* broken units fall back by themselves: away from known enemies, toward their own side of the map */
   function fallBackPlan(u) {
-    if (!u.alive || u.offboard || morState(u) !== 'broken' || u.done) return null;
+    if (!u.alive || u.offboard || u.ty.ship || morState(u) !== 'broken' || u.done) return null;
     const kn = known(u.side), home = u.side === 'US' ? 1 : -1, rc = reach(u);
     let best = null;
     for (const [k] of rc.best) {
@@ -2473,7 +2574,7 @@ function makeRules(HX, TERR, opts = {}) {
   function expDamage(att, tgt, fromHex) {
     const o = odds(att, tgt, fromHex); if (!o) return 0;
     const ev = o.ev * 3 / tgt.ty.n;                             // on the old 3-point scale, so the weights below still fit
-    const prize = tgt.ty.truck || tgt.ty.hq ? 1.5 : 1;          // trucks and command posts are worth going after
+    const prize = tgt.ty.ship ? 1.7 : tgt.ty.truck || tgt.ty.hq ? 1.5 : 1;          // trucks and command posts are worth going after
     return (ev + (o.ev >= tgt.hp * 0.6 ? Math.min(1, o.ev / tgt.hp) * o.p * tgt.ty.value * 0.15 * AIW.kill : 0) + o.p * 0.3) * prize;
   }
   function threatAt(u, h, kn) {               // how much the known enemies could hurt u standing at h
@@ -2605,7 +2706,7 @@ function makeRules(HX, TERR, opts = {}) {
     return best;
   }
   function planUnit(u) {                       // -> list of actions [{kind:'move', path}, {kind:'fire', t}] or [{kind:'dig'}]...
-    if (u.done || morState(u) === 'broken') return [];     // broken units only fall back (fallBacks), nothing else
+    if (u.done || u.ty.ship || morState(u) === 'broken') return [];     // broken units only fall back (fallBacks), nothing else
     const kn = known(u.side), goal = goalFor(u);
     if (u.ty.indirect) {
       const s = bestShot(u), sm = smokePlan(u);
@@ -2636,17 +2737,18 @@ function makeRules(HX, TERR, opts = {}) {
     opts.sort((a, b) => b.v - a.v);
     return opts[0].acts;
   }
-  const AI_ORDER = { scout: 0, arty: 1, heli: 1.5, tank: 2, inf: 3, at: 4, aa: 4.5, hq: 5, supply: 6 };
+  const AI_ORDER = { scout: 0, arty: 1, heli: 1.5, tank: 2, inf: 3, at: 4, aa: 4.5, hq: 5, supply: 6, ship: 7 };
   function aiUnits(side) { return alive(side).sort((a, b) => AI_ORDER[a.ty.cls] - AI_ORDER[b.ty.cls]); }
 
   /* run one AI side-turn headless (for the node test); the page runs the same plan step by step with animation */
   function fallBacks(side) { return aiUnits(side).map(fallBackPlan).filter(Boolean); }
   function applyFallBack(fb) { moveUnit(fb.u, fb.r, fb.c); fb.u.done = true; fb.u.dug = false; }
   const EV = makeEvents({ G, T, K, HX, dist, alive, known, addUnit, freeNear, takeLoss, shake, covered, checkOver, unitAt, all: () => TERR.values(), rnd: () => rnd() });
+  const LAND = makeLanding({ G, T, HX, dist, addUnit, unitAt, checkOver, rnd: () => rnd() });
   const CO = makeCommander({ G, T, K, HX, dist, alive, known, goalDist, covered, rnd: () => rnd() });
   function command(side) { return side === 'SU' && !G.noPlan ? CO.think() : []; }     // the page calls this before the Soviet platoons move
   function aiTurnHeadless(side) {
-    command(side); for (const fb of fallBacks(side)) applyFallBack(fb);
+    if (side === 'SU') LAND.sail(); command(side); for (const fb of fallBacks(side)) applyFallBack(fb);
     remember(side); { const st = strikePlan(side); if (st) { strike(side, st); remember(side); } }
     for (const u of aiUnits(side)) {
       if (!u.alive || u.offboard || G.over) continue;
@@ -2665,7 +2767,7 @@ function makeRules(HX, TERR, opts = {}) {
     }
   }
 
-  return { G, EV, WEATHER, CLASSES, TYPES, STRIKES, strikeOdds, strike, strikePlan, reachOf, weapon, losU, popped, freeNear, inZone, place, begin, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, wayOut, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
+  return { G, EV, LAND, WEATHER, CLASSES, TYPES, STRIKES, strikeOdds, strike, strikePlan, reachOf, weapon, losU, popped, freeNear, inZone, place, begin, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, wayOut, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
     canSmoke, smokeTargetsOk, fireSmoke, addUnit, alive, unitAt, updateObjectives, score, startSide, endSide, planUnit, command, aiUnits, aiTurnHeadless, enemyOf, covered,
     groundLos, setRandom: (f) => { rnd = f; } };
 }
@@ -2740,6 +2842,12 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
   let ei = 0;
   const edgeNext = () => edge[ei++ % edge.length];
 
+  let nSwim = 0;
+  const seaStart = (type, wave) => {           // landing missions: helicopters come in over the water, the first swimmers are already close to the beach
+    const L = G.landing, air = R.TYPES[type].air, b = L.beaches.find((x) => x.name === (nSwim % 3 === 2 ? L.side : L.main)), r0 = air ? top : b.at[0] - 2; if (!air) nSwim++;
+    const t = hexes.filter((t) => t.kind === 'river' && !R.unitAt(t.r, t.c) && !used.has(t.r + ',' + t.c)).sort((p, q) => R.dist(p, { r: r0, c: b.at[1] }) - R.dist(q, { r: r0, c: b.at[1] }))[0]; used.add(t.r + ',' + t.c);
+    R.addUnit(type, 'SU', t.r, t.c, wave > 1 ? { offboard: true, arrive: wave } : {});
+  };
   G.zone = M.type === 'breakout' ? (t) => t.r >= M.start[0] - 1 && t.r <= M.start[0] + 6 && Math.abs(t.c - M.start[1]) <= 6 : M.type === 'hold' ? ownBank : M.type === 'capture' ? (t) => t.r >= (M.start ?? 13) && (!M.map || t.bank === 'US') : (t) => t.r >= -6 && t.r <= 14;
   if (M.type === 'hold') {
     const D = M.base || 0, homes = G.objectives, hold = (t) => { const o = homes.map((o) => [Math.min(...o.hexes.map((h) => R.dist(h, t))), o]).sort((a, b) => a[0] - b[0])[0][1]; return 4 * o.hexes.filter((h) => used.has(h.r + ',' + h.c)).length; };      // infantry is shared out over the objectives
@@ -2754,7 +2862,9 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
         : pick(own, (t) => near(t, 10 + D, B.c) + (t.kind === 'woods' ? 2 : 0));
       R.addUnit(type, 'US', t.r, t.c, { call, dug: !R.TYPES[type].air && !R.TYPES[type].truck });      // defenders have had time to dig in
     }
+    if (M.landing) R.LAND.setup(M, diff);
     for (const [type, wave] of su) {
+      if (M.landing) { seaStart(type, wave); continue; }
       const t = edgeNext(); used.add(t.r + ',' + t.c);
       R.addUnit(type, 'SU', t.r, t.c, wave > 1 ? { offboard: true, arrive: wave, call: R.TYPES[type].short } : { call: R.TYPES[type].short });
     }
@@ -2808,7 +2918,7 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
       R.addUnit(type, 'SU', t.r, t.c, { call: R.TYPES[type].short });
     }
   }
-  OOB.nameAll(G.units);                      // real 1985 units: tools/order_of_battle.js
+  OOB.nameAll(G.units, M.nation);                      // real 1985 units: tools/order_of_battle.js
   R.startSide('US');
 }
 function R_TERR_VALUES(R) { const out = []; for (let r = -25; r <= 25; r++) for (let c = -20; c <= 20; c++) { const t = R.T(r, c); if (t) out.push(t); } return out; }
@@ -2887,6 +2997,21 @@ MISSIONS.push(
     roles: { US: 'attack', SU: 'defend' }, owner: 'SU', focus: [0, -1], entry: -3, start: 9,
     objectives: [{ name: 'Main station', hexes: [[8, 1], [8, 2], [7, 0]], pts: 100 }, { name: 'St. Mary’s Church', hexes: [[0, -3], [0, -4], [-1, -4]], pts: 100 }, { name: 'Town hall', hexes: [[-6, -2], [-6, -1], [-5, -2]], pts: 125 }], us: [], su: [] },
 );
+/* The Baltic coast (23 Dec): the first map with the sea on it, the first battle against ships. The place and the plan to land here are real, the battle is invented.
+   nation: 'DK' = Danish units in the shop (menu_screens.js), Danish names (order_of_battle.js). landing: see tools/landing.js. */
+MISSIONS.push({ id: 20, map: 'faxe', type: 'hold', turns: 12, nation: 'DK', title: 'The beach at Faxe', short: 'Hold', where: 'Faxe Ladeplads',
+  brief: 'Soviet landing ships are coming in at dawn. You lead the Danes on the beach. Hold the harbor, the beach houses and the station for 12 turns.',
+  history: 'Warsaw Pact plans from the 1970s put a landing in Faxe Bay, on the way to Copenhagen.',
+  roles: { US: 'defend', SU: 'attack' }, usBank: false, owner: 'US', focus: [-1, 0], base: -4, north: -5,
+  objectives: [{ name: 'Harbor', hexes: [[-2, 6], [-1, 5], [-3, 5]], pts: 125 }, { name: 'Beach houses', hexes: [[-2, -4], [-2, -5], [-1, -4]], pts: 75 }, { name: 'Station', hexes: [[2, 5], [3, 4], [2, 4]], pts: 100 }],
+  landing: {
+    beaches: [{ name: 'West road', at: [-7, -8], land: [-6, -8], minor: true }, { name: 'West beach', at: [-6, -5], land: [-5, -5], steel: true }, { name: 'Town beach', at: [-5, -1], land: [-4, -1], steel: true }, { name: 'Harbor beach', at: [-5, 2], land: [-4, 1] }],
+    waves: [
+      { turn: 2, beach: 'main', ship: 'LST', load: ['T55N', 'BTR'] }, { turn: 2, beach: 'side', ship: 'LST', load: ['BTR', 'BTR'] }, { turn: 3, beach: 'main', ship: 'HOV', load: ['BTR', 'BTR'] },
+      { turn: 4, beach: 'main', ship: 'LST', load: ['T55N', 'T55N'] }, { turn: 4, beach: 'side', ship: 'LST', load: ['T55N', 'BTR'] }, { turn: 5, beach: 'West road', ship: 'HOV', load: ['BTR', 'BTR'], skip: 'easy' },
+      { turn: 6, beach: 'main', ship: 'LST', load: ['T72', 'T72'] }, { turn: 6, beach: 'side', ship: 'HOV', load: ['BTR', 'BTR'] },
+      { turn: 8, beach: 'main', ship: 'LST', load: ['T72', 'BMP'] }, { turn: 8, beach: 'side', ship: 'LST', load: ['BMP', 'BMP'], skip: 'easy' }, { turn: 8, beach: 'main', ship: 'LST', load: ['T72', 'T72'], only: 'hard' },
+    ] }, us: [], su: [] });
 /* Rosters for the pick-your-force stage: us = the suggested force, intel = the scouts' report, suStrikes = Soviet planes.
    Kept in one place for all six missions so the balance run only touches this table. */
 const L = (o) => Object.entries(o).flatMap(([k, n]) => { const [t, w] = k.split('@'); return Array.from({ length: n }, () => (w === undefined ? [t] : [t, +w])); });
@@ -2941,6 +3066,9 @@ const ROSTERS = {
   19: { intel: 'Infantry with missiles in the houses and tanks at the crossings. More are on the way from the north.',
     us: L({ M577: 1, M1: 4, M60: 3, M3: 2, INF: 5, M2: 1, M106: 2, M163: 1, A10: 1, M35: 1 }), suStrikes: [],
     su: L({ 'BMP@0': 5, 'BTR@0': 2, 'T72@0': 3, 'T55@0': 2, 'ATGM@0': 1, 'BRDM@0': 1, 'ZSU@0': 1, 'URAL@0': 1, 'T64@5': 2, 'BMP@5': 2 }), easyDrop: 5, hardAdd: L({ 'T64@5': 2, 'BMP2@5': 2 }) },
+  20: { intel: 'Landing ships with T-55s, hovercraft, and infantry in BTRs that swim ashore. T-72s are on the later ships. A sign over each beach shows where and when.',
+    us: L({ M577: 1, CENT: 3, M41: 1, TOW: 2, INF: 5, M106: 2, M35: 1, BOAT: 1 }), suStrikes: [],
+    su: L({ 'BTR@1': 3, 'MI24@3': 1, 'MI24@6': 1 }), easyDrop: 1, hardAdd: L({ 'BTR@1': 2 }) },
 };
 for (const M of MISSIONS) Object.assign(M, ROSTERS[M.id], MISSION_EVENTS[M.id]);      // events and side objectives: tools/events.js
 const MISSION_1 = MISSIONS[0];
@@ -3204,7 +3332,7 @@ function resumeBattle(kind) {
 }
 function restoreRules(sv) { unpackBattle(R, sv.game); for (const id of sv.seen) everSeen.add(id); }      // called by startGame before anything is drawn
 function restoreScene(sv) {                   // called by startGame once the units are on the map
-  for (const v of vis.values()) if (!v.u.alive) { v.wreck = true; v.sp.visible = false; }
+  for (const v of vis.values()) if (!v.u.alive) { v.wreck = true; v.sp.visible = false; if (v.ship) sinkShip(v, true); }
   for (const f of sv.fallen) {
     const u = G.units.find((x) => x.id === f.id); if (!u) continue;
     const m = makeMem(u, f.i); m.g.position.fromArray(f.p); m.g.rotation.set(f.q[0], f.q[1], f.q[2], 'YXZ'); scene.add(m.g); fallen.push(f); charMem(m); wrecks.push({ m, t: 0 });
@@ -3352,7 +3480,7 @@ function campFinish(score) {                 // called by finish(): the battle's
 }
 
 const MENU_CSS = "\n:root{--mn-sb:env(safe-area-inset-bottom,0px);--mn-st:env(safe-area-inset-top,0px)}\n#gMenu{--ink:#20261a;--dk:#171c12;--paper:#f4eedd;--dim:#cfcab6;--go:#b84a1f;--line:rgba(244,238,221,.24);--sb:var(--mn-sb);--st:var(--mn-st);position:fixed;inset:0;z-index:70;overflow:hidden;background:var(--dk);font:16px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--paper);-webkit-tap-highlight-color:transparent}\n#gMenu.clear{background:none}#gMenu *{box-sizing:border-box;min-width:0}#gMenu button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;min-height:44px}#gMenu button:focus-visible{outline:3px solid #ffd98a;outline-offset:2px}#gMenu h1,#gMenu h2,#gMenu .d{font-family:\"Barlow Condensed\",\"Arial Narrow\",sans-serif;font-weight:700;line-height:1;margin:0}#gMenu p{margin:0}#gMenu .s{position:absolute;inset:0;display:flex;flex-direction:column;animation:mnIn .28s ease-out}\n@keyframes mnIn{from{opacity:0}}#gMenu .bg{position:absolute;inset:0;background:50% 25%/cover;z-index:-1}#gMenu .s{z-index:0}#gMenu .push{animation:mnPush 24s ease-out both}@keyframes mnPush{from{transform:scale(1.001)}to{transform:scale(1.09)}}#gMenu .bg:after{content:\"\";position:absolute;inset:0;background:linear-gradient(transparent 38%,rgba(18,22,13,.82) 66%,rgba(18,22,13,.97))}#gMenu .bg.flat:after{background:rgba(18,22,13,.8)}#gMenu .bg.none:after{background:none}#gMenu .low{margin-top:auto;padding:0 18px calc(var(--sb) + 18px);display:grid;gap:10px}#gMenu .logo{color:var(--ink);padding:calc(var(--st) + 26px) 20px 0;text-align:right}#gMenu .logo h1{font-size:clamp(58px,19vw,84px);line-height:.84;text-transform:uppercase}#gMenu .logo p{font:700 23px/1 \"Barlow Condensed\",\"Arial Narrow\",sans-serif;margin-bottom:9px}#gMenu .logo button{text-align:inherit}#gMenu .go,#gMenu .alt{width:100%;min-height:58px;border-radius:5px;padding:9px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700;font-size:18px;line-height:1.2}#gMenu .go{background:var(--go);color:#fff}#gMenu .alt{background:rgba(32,38,26,.72);border:1px solid var(--line)}#gMenu .go small,#gMenu .alt small{font-weight:500;font-size:14px;text-align:right;color:inherit;opacity:.88}#gMenu .go.c,#gMenu .alt.c{justify-content:center;text-align:center}#gMenu .go:active,#gMenu .alt:active{filter:brightness(1.15)}#gMenu .tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#gMenu .tri button{text-align:center;font-weight:600;font-size:15px;color:var(--dim)}#gMenu .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:10px}#gMenu .hd{display:flex;align-items:center;padding:calc(var(--st) + 4px) 8px 4px;gap:4px}#gMenu .hd button{width:48px;min-height:48px;display:grid;place-items:center}#gMenu .hd svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}#gMenu .hd h2{font-size:25px}#gMenu .car{position:absolute;inset:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}#gMenu .car::-webkit-scrollbar{display:none}#gMenu .car>section{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;position:relative;display:flex;flex-direction:column;overflow:hidden;z-index:0}#gMenu .car .bg:after{background:linear-gradient(rgba(18,22,13,.62),transparent 22%,transparent 34%,rgba(18,22,13,.86) 62%,rgba(18,22,13,.97))}#gMenu .over{position:absolute;inset:0 0 auto;z-index:2}#gMenu .place{text-shadow:0 1px 8px rgba(18,22,13,.6)}#gMenu .place h1{font-size:44px}#gMenu .place p{color:var(--dim);margin-top:4px}#gMenu .ms{overflow-y:auto;max-height:49vh;border-top:1px solid var(--line)}#gMenu .m{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;width:100%;padding:9px 0;border-bottom:1px solid var(--line);min-height:56px}#gMenu .m b{font-size:17px;line-height:1.2}#gMenu .m small{font-size:14px;color:var(--dim)}#gMenu .m span{font-size:14px;color:var(--dim);text-align:right;grid-row:1/3;grid-column:2}#gMenu .m .w{color:#a9d59a;font-weight:600}#gMenu .m .l{color:#f0a58a;font-weight:600}#gMenu .dots{display:flex;justify-content:center;gap:0}#gMenu .dots button{width:30px;min-height:44px;display:grid;place-items:center}#gMenu .dots i{width:9px;height:9px;border-radius:50%;background:rgba(244,238,221,.38)}#gMenu .dots .on i{background:var(--paper);width:22px;border-radius:5px}#gMenu .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:5px;overflow:hidden;background:rgba(32,38,26,.72)}#gMenu .seg button{text-align:center;font-weight:600;font-size:16px}#gMenu .seg .on{background:var(--paper);color:var(--ink)}#gMenu .list{flex:1;overflow-y:auto;padding:0 18px}#gMenu .list h2{font-size:21px;margin:18px 0 4px}#gMenu .u{display:grid;grid-template-columns:86px minmax(0,1fr) 122px;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}#gMenu .u img{width:86px;height:54px;object-fit:contain;background:#cfc6a6;border-radius:4px}#gMenu .u.z img{opacity:.55}#gMenu .u b{display:block;font-size:16px;line-height:1.2}#gMenu .u small{font-size:13px;color:var(--dim);line-height:1.25;display:block;margin-top:2px}#gMenu .u div{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center}#gMenu .u div button{text-align:center;font-size:25px;line-height:1;border:1px solid var(--line);border-radius:5px}#gMenu .u div button:disabled{opacity:.28}#gMenu .u div b{font-size:19px}#gMenu .foot{padding:12px 18px calc(var(--sb) + 16px);display:grid;gap:10px;background:var(--dk);border-top:1px solid var(--line)}#gMenu .pts{display:flex;justify-content:space-between;align-items:baseline}#gMenu .pts .d{font-size:26px}#gMenu .sheet{margin-top:auto;background:rgba(23,28,18,.96);border-radius:14px 14px 0 0;padding:20px 18px calc(var(--sb) + 18px);display:grid;gap:10px;animation:mnUp .25s ease-out;max-height:92%;overflow-y:auto}@keyframes mnUp{from{transform:translateY(40%)}}#gMenu .sheet h1{font-size:34px}#gMenu .shade{position:absolute;inset:0;background:rgba(13,16,10,.5);z-index:-1}#gMenu .ob{border-block:1px solid var(--line);padding:4px 0}#gMenu .ob p{display:flex;justify-content:space-between;padding:6px 0}#gMenu .ob b{color:#9cc9ee}#gMenu .ob .r{color:#f0a58a}#gMenu .row{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;min-height:56px;border-bottom:1px solid var(--line);font-size:17px}#gMenu .sw{flex:none;width:52px;height:31px;border-radius:16px;background:#59604c;position:relative;transition:background .15s}#gMenu .sw:after{content:\"\";position:absolute;left:3px;top:3px;width:25px;height:25px;border-radius:50%;background:#fff;transition:transform .15s}#gMenu .on>.sw{background:#5d9a4c}#gMenu .on>.sw:after{transform:translateX(21px)}#gMenu .end h1{font-size:clamp(76px,25vw,112px);text-transform:uppercase}#gMenu .end .logo p{font-size:25px}#gMenu .lose .logo{color:var(--ink)}#gMenu .n3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}#gMenu .n3 b{font:700 50px/1 \"Barlow Condensed\",\"Arial Narrow\",sans-serif;display:block}#gMenu .n3 span{font-size:14px;line-height:1.25;color:var(--dim);display:block}#gMenu details{border-block:1px solid var(--line)}#gMenu summary{min-height:46px;display:flex;align-items:center;justify-content:space-between;font-weight:600;cursor:pointer;list-style:none}#gMenu summary::-webkit-details-marker{display:none}#gMenu summary:after{content:\"+\";font-size:23px;font-weight:400}#gMenu details[open] summary:after{content:\"\u2212\"}#gMenu details p{display:flex;justify-content:space-between;padding:4px 0;font-size:15px;color:var(--dim)}#gMenu details p:last-child{padding-bottom:12px}#gMenu .key{display:flex;gap:12px;align-items:center;padding:7px 0}#gMenu .key i{width:22px;height:22px;border-radius:4px;flex:none}#gMenu .tx p{padding:9px 0;border-bottom:1px solid var(--line)}#gMenu .u .nm{display:block;min-height:54px;padding:4px 0}#gMenu .u em{font-style:normal;font-size:11px;font-weight:700;background:var(--go);color:#fff;border-radius:3px;padding:1px 5px;margin-left:5px;vertical-align:2px}#gMenu .u .more{grid-column:1/4;font-size:14px;color:var(--dim);padding:0 0 8px;display:grid;gap:3px}#gMenu .u .more b{display:inline;font-size:14px;color:var(--paper)}#gMenu .warn{font-size:14px;line-height:1.3;color:#ffc9a8;min-height:18px}#gMenu .go:disabled{opacity:.4}#gMenu .note{font-size:14px;color:var(--dim)}#gMenu .car,#gMenu .ms,#gMenu .list,#gMenu .sheet{touch-action:auto;overscroll-behavior:contain}#gMenu .wide{max-width:480px;margin-inline:auto;width:100%}\n@media(prefers-reduced-motion:reduce){#gMenu *,#gMenu *:after{animation-duration:.01s!important;transition:none!important}}\n@media(max-height:640px){#gMenu .logo{padding-top:calc(var(--st) + 12px)}#gMenu .logo h1{font-size:54px}#gMenu .end h1{font-size:72px}#gMenu .low{gap:7px}#gMenu .go,#gMenu .alt{min-height:50px}}\n";
-const PLACES = [{"map": "saale", "pic": "saale", "name": "Saale valley", "line": "North of Hof", "fact": "Camp Hof was the border camp of the 2nd Armored Cavalry Regiment.", "ids": [1, 2, 3, 4, 5, 6]}, {"map": "rudolphstein", "pic": "auto", "name": "Rudolphstein", "line": "Autobahn bridge over the border river", "fact": "The bridge was built in 1936, blown up in 1945 and reopened in 1966.", "ids": [7, 17]}, {"map": "pirk", "pic": "pirk", "name": "Pirk", "line": "Hof airfield", "fact": "Hof airfield opened at Pirk in 1968 with a 720 m runway.", "ids": [8, 9]}, {"map": "oberkotzau", "pic": "ober", "name": "Oberkotzau", "line": "Railway town south of Hof", "fact": "The railways from Bamberg and Weiden meet at Oberkotzau.", "ids": [10, 11]}, {"map": "moedlareuth", "pic": "wall", "name": "Mödlareuth", "line": "The village split by the wall", "fact": "From 1966 a 700 m concrete wall cut Mödlareuth in two. American soldiers called it Little Berlin.", "ids": [12]}, {"map": "kornberg", "pic": "korn", "name": "Großer Kornberg", "line": "Listening post, small map", "fact": "From 1976 to 1994 the West German army listened to Eastern radio from this hill.", "ids": [13, 14]}, {"map": "muenchberg", "pic": "muen", "name": "Münchberg", "line": "Autobahn to Nuremberg, big map", "fact": "Münchberg lies on the autobahn from Berlin to Nuremberg, 15 km south-west of Hof.", "ids": [15, 16]}, {"map": "hof", "pic": "hof", "name": "Hof", "line": "The city on the Saale, street fighting", "fact": "The border between the Bavarian and Saxon railways ran through the middle of Hof's main station.", "ids": [18, 19]}];
+const PLACES = [{"map": "saale", "pic": "saale", "name": "Saale valley", "line": "North of Hof", "fact": "Camp Hof was the border camp of the 2nd Armored Cavalry Regiment.", "ids": [1, 2, 3, 4, 5, 6]}, {"map": "rudolphstein", "pic": "auto", "name": "Rudolphstein", "line": "Autobahn bridge over the border river", "fact": "The bridge was built in 1936, blown up in 1945 and reopened in 1966.", "ids": [7, 17]}, {"map": "pirk", "pic": "pirk", "name": "Pirk", "line": "Hof airfield", "fact": "Hof airfield opened at Pirk in 1968 with a 720 m runway.", "ids": [8, 9]}, {"map": "oberkotzau", "pic": "ober", "name": "Oberkotzau", "line": "Railway town south of Hof", "fact": "The railways from Bamberg and Weiden meet at Oberkotzau.", "ids": [10, 11]}, {"map": "moedlareuth", "pic": "wall", "name": "Mödlareuth", "line": "The village split by the wall", "fact": "From 1966 a 700 m concrete wall cut Mödlareuth in two. American soldiers called it Little Berlin.", "ids": [12]}, {"map": "kornberg", "pic": "korn", "name": "Großer Kornberg", "line": "Listening post, small map", "fact": "From 1976 to 1994 the West German army listened to Eastern radio from this hill.", "ids": [13, 14]}, {"map": "muenchberg", "pic": "muen", "name": "Münchberg", "line": "Autobahn to Nuremberg, big map", "fact": "Münchberg lies on the autobahn from Berlin to Nuremberg, 15 km south-west of Hof.", "ids": [15, 16]}, {"map": "hof", "pic": "hof", "name": "Hof", "line": "The city on the Saale, street fighting", "fact": "The border between the Bavarian and Saxon railways ran through the middle of Hof's main station.", "ids": [18, 19]}, {"map": "faxe", "pic": "faxe", "name": "Baltic coast", "line": "Faxe Ladeplads, Denmark", "fact": "Warsaw Pact plans from the 1970s put a landing in Faxe Bay, on the way to Copenhagen.", "ids": [20]}];
 /* ============================================================
    MENU SCREENS (the owner approved the mock-up on 22 Dec: "Build it as shown").
    Title, missions, briefing, choose units, settings, how to play; pause, victory and defeat in the battle.
@@ -3373,13 +3501,14 @@ const noteBest = (id, g) => { const b = best(); if (!(b[id] >= g)) { b[id] = g; 
 
 /* ---- choose units: what may be bought ---- */
 const SHOP = [['Tanks', ['M1', 'M60', 'LEO']], ['Scouts and missiles', ['M3', 'ITV']], ['Infantry', ['INF', 'M2', 'DRAG']], ['Support', ['M106', 'M163', 'M35']], ['Air', ['AH1', 'A10']]];
-const NEW_UNITS = new Set(['M2', 'LEO']), MAX_STRIKES = 2, shopR = makeRules(HX, new Map());
+const SHOP_DK = [['Tanks', ['CENT']], ['Scouts and missiles', ['M41', 'TOW']], ['Infantry', ['INF']], ['Support', ['M106', 'M35']], ['Navy', ['BOAT']]], shopOf = (M) => (M.nation === 'DK' ? SHOP_DK : SHOP);
+const NEW_UNITS = new Set(['CENT', 'M41', 'TOW', 'BOAT']), MAX_STRIKES = 2, shopR = makeRules(HX, new Map());
 const capOf = (M) => Math.max(M.size === 'Small' ? 14 : 22, M.us.filter(([t]) => !shopR.STRIKES[t]).length + 1);
 const suggested = (M) => M.us.map((x) => x[0]).filter((t) => t !== 'M577');
 const tally = (list) => list.reduce((o, t) => ((o[t] = (o[t] || 0) + 1), o), {});
-const legalForce = (M, list) => Array.isArray(list) && list.length > 0 && list.every((t) => SHOP.some((g) => g[1].includes(t))) && list.reduce((s, t) => s + priceOf(shopR, t), 0) <= budgetOf(shopR, M) && list.filter((t) => !shopR.STRIKES[t]).length <= capOf(M) && list.filter((t) => shopR.STRIKES[t]).length <= MAX_STRIKES && list.some((t) => !shopR.STRIKES[t]);
+const legalForce = (M, list) => Array.isArray(list) && list.length > 0 && list.every((t) => shopOf(M).some((g) => g[1].includes(t))) && list.reduce((s, t) => s + priceOf(shopR, t), 0) <= budgetOf(shopR, M) && list.filter((t) => !shopR.STRIKES[t]).length <= capOf(M) && list.filter((t) => shopR.STRIKES[t]).length <= MAX_STRIKES && list.some((t) => !shopR.STRIKES[t]);
 function savedForce(M) { try { const f = JSON.parse(store.get('af-force2-' + M.id)); return legalForce(M, f) ? f : null; } catch (e) { return null; } }
-const SHOP_IDS = SHOP.flatMap((g) => g[1]), unitTy = (id) => shopR.STRIKES[id] || shopR.TYPES[id];
+const unitTy = (id) => shopR.STRIKES[id] || shopR.TYPES[id];
 
 /* ---- state and helpers ---- */
 const MN = { v: '', place: 0, m: +(store.get('af-m') || 1), diff: store.get('af-d') || 'normal', c: null, open: '', back: 'title', note: '', end: null, then: null };
@@ -3420,9 +3549,9 @@ const MENU = {
     const c = MN.c, list = forceList(), left = BUD - list.reduce((s, t) => s + priceOf(shopR, t), 0), n = list.filter((t) => !shopR.STRIKES[t]).length;
     const row = (id) => { const y = unitTy(id), k = c[id] || 0, full = shopR.STRIKES[id] ? k >= MAX_STRIKES : n >= capOf(M);
       return `<div class="u ${k ? '' : 'z'}"><img src="./assets/units/${id}.webp" alt=""><button class="nm" data-open="${id}" aria-expanded="${MN.open === id}"><b>${y.label}${NEW_UNITS.has(id) ? '<em>New</em>' : ''}</b><small>${y.cost} pts. ${y.tip}</small></button><div><button data-u="${id}" data-d="-1" aria-label="Remove one ${y.label}" ${k ? '' : 'disabled'}>−</button><b>${k}</b><button data-u="${id}" data-d="1" aria-label="Add one ${y.label}" ${priceOf(shopR, id) > left || full ? 'disabled' : ''}>+</button></div>
-        ${MN.open === id ? `<section class="more"><p>${shopR.STRIKES[id] ? 'Call it in once, on any enemy in sight.' : `${y.n} ${y.air ? 'helicopters' : y.foot ? 'two-man teams' : 'vehicles'}`}</p><p><b>Strong:</b> ${y.good}</p><p><b>Weak:</b> ${y.weak}</p></section>` : ''}</div>`; };
-    const warn = !c.INF && !c.M2 && M.objectives.length ? 'No infantry: you cannot capture objectives.' : foe.has('MI24') && !c.M163 ? (c.INF || c.M2 ? 'No Vulcan: only infantry can hit their helicopters.' : 'No Vulcan or infantry: nothing can hit their helicopters.') : !c.M35 ? 'No supply trucks: less ammo.' : !c.M3 ? 'No scouts: you will spot them late.' : '';
-    return `<div class="s">${mnHead('Choose units', 'brief')}<div class="list wide">${SHOP.map(([t, us]) => `<h2>${t}</h2>${us.map(row).join('')}`).join('')}</div>
+        ${MN.open === id ? `<section class="more"><p>${shopR.STRIKES[id] ? shopR.STRIKES[id].ship ? 'Call it in once, on any ship in sight.' : 'Call it in once, on any enemy in sight.' : `${y.n} ${y.air ? 'helicopters' : y.foot ? (id === 'TOW' ? 'missile teams' : 'two-man teams') : 'vehicles'}`}</p><p><b>Strong:</b> ${y.good}</p><p><b>Weak:</b> ${y.weak}</p></section>` : ''}</div>`; };
+    const warn = !c.INF && !c.M2 && M.objectives.length ? 'No infantry: you cannot capture objectives.' : foe.has('MI24') && !c.M163 && M.nation !== 'DK' ? (c.INF || c.M2 ? 'No Vulcan: only infantry can hit their helicopters.' : 'No Vulcan or infantry: nothing can hit their helicopters.') : !c.M35 ? 'No supply trucks: less ammo.' : !c.M3 && !c.M41 ? 'No scouts: you will spot them late.' : '';
+    return `<div class="s">${mnHead('Choose units', 'brief')}<div class="list wide">${shopOf(M).map(([t, us]) => `<h2>${t}</h2>${us.map(row).join('')}`).join('')}</div>
       <div class="foot"><div class="wide" style="display:grid;gap:8px"><div class="pts"><span class="d">${left} point${left === 1 ? '' : 's'} left</span><span>${n} of ${capOf(M)} units</span></div><p class="warn" role="status">${warn}</p><div class="two"><button class="alt c" data-sug="1">Suggested</button><button class="go c" data-place="1" ${n ? '' : 'disabled'}>Place units</button></div></div></div></div>`;
   },
   settings: () => `<div class="s">${mnBg('auto', 'flat')}${mnHead('Settings', 'title')}<div class="list wide">${Object.keys(OPTS).map(mnSwitch).join('')}${campLoad() ? '<h2 style="margin-top:30px">Saved games</h2><button class="row" data-go="erase">Erase campaign<span>›</span></button>' : ''}</div></div>`,
@@ -3445,7 +3574,7 @@ const MENU = {
       ${E.then ? '<button class="go c" data-then="1">Continue</button>' : `<div class="two" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><button class="alt c" data-home="">Main menu</button><button class="go c" data-home="brief=${E.win ? nextMission(G.mission.id) : G.mission.id}">${E.win ? 'Next mission' : 'Try again'}</button></div>`}</div></div>`;
   },
 };
-const forceList = () => SHOP_IDS.flatMap((t) => Array(MN.c[t] || 0).fill(t));
+const forceList = () => shopOf(missionOfId(MN.m)).flatMap((g) => g[1]).flatMap((t) => Array(MN.c[t] || 0).fill(t));
 const nextMission = (id) => { const a = PLACES.flatMap((p) => p.ids); return a[(a.indexOf(id) + 1) % a.length]; };
 const OVERLAY = new Set(['pause', 'again']);
 
@@ -3492,7 +3621,7 @@ const vehiclesLost = (side) => G.units.filter((u) => u.side === side && !u.late)
 
 const planHtml = (log) => log && log.length ? `<div class="plan"><h3>Soviet plan</h3><ul>${log.map(([n, x]) => `<li><b>Turn ${n}</b> ${x}</li>`).join('')}</ul></div>` : '';
 const WARM = {"all": ["mission-bridge.html", "vendor/three.module.js", "vendor/three.core.js", "assets/tex/ground.webp", "assets/tex/foliage.webp", "assets/tex/bark.webp", "assets/tex/tufts.webp", "data/trees.json", "data/trees.bin"], "map": ["data/maps/@.json", "data/maps/@_h.bin", "data/maps/@_f.bin"]};
-const MAP_OF = {"7": "rudolphstein", "8": "pirk", "9": "pirk", "10": "oberkotzau", "11": "oberkotzau", "12": "moedlareuth", "13": "kornberg", "14": "kornberg", "15": "muenchberg", "16": "muenchberg", "17": "rudolphstein", "18": "hof", "19": "hof"};
+const MAP_OF = {"7": "rudolphstein", "8": "pirk", "9": "pirk", "10": "oberkotzau", "11": "oberkotzau", "12": "moedlareuth", "13": "kornberg", "14": "kornberg", "15": "muenchberg", "16": "muenchberg", "17": "rudolphstein", "18": "hof", "19": "hof", "20": "faxe"};
 
 /* The 3D page's files are fetched ahead while you read the menu, so the battle opens sooner. */
 const warmed = new Set();
