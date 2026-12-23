@@ -8,6 +8,7 @@ export const KINDS = [
   'hbf', 'platform_roof', 'engine_shed', 'turntable',
   'spinnerei', 'gas_tower', 'boiler_house', 'brewery',
   'cityrow', 'cornerhouse', 'flats60s', 'store70s',
+  'viaduct9', 'viaduct8', 'stonebridge',
 ];
 
 export const SIZES = {
@@ -28,6 +29,9 @@ export const SIZES = {
   cornerhouse: [16, 16],
   flats60s: [50, 11],
   store70s: [45, 35],
+  viaduct9: [130, 9],
+  viaduct8: [125, 9],
+  stonebridge: [36, 8],
 };
 
 // Reuse town.js material IDs (20..28 intact, 32..37 damage) + Hof-specific 40..41
@@ -1401,6 +1405,139 @@ function store70sExtras(K, o) {
   K.box(L * 0.2, topH, -B * 0.18, 4.0, 1.5, 3.2, M.SHEET, C.iron, C.tim);
 }
 
+// ---------------- Part 5: Bridges ----------------
+
+// Shared masonry arch bridge / viaduct builder along x, road/track surface at y = H, both ends flush at ±L/2.
+// style: 'segmental' (flat segmental arch), 'pointed' (Gothic pointed arch), 'round' (semi-circular/stone bridge).
+function archBridgeShell(K, o, nArches, style, stoneColHex, dmg = 0) {
+  const C = colors(K, o);
+  const { L, B } = o;
+  const H = clamp(o.H || (nArches === 3 ? 6.0 : 14.0), 4, 20);
+  const stoneCol = dmg ? C.soot : K.lin(stoneColHex);
+  const deckCol = K.lin(nArches === 3 ? 0x585651 : 0x45423d);
+  const wMat = dmg ? M.SOOT_WALL : M.STONE_CIVIC;
+  const pierW = clamp(L / (nArches * 5.2), 1.4, 3.2);
+  const endW = pierW * 1.15;
+  const span = (L - endW * 2 - pierW * (nArches - 1)) / nArches;
+  const hz = B / 2;
+
+  // Which arches are dropped in damage (1 arch at dmg=1, 2 arches at dmg=2)
+  const dropA = Math.floor(nArches / 2);
+  const dropB = Math.max(0, dropA - 1);
+  const isDropped = (i) => (dmg >= 1 && i === dropA) || (dmg >= 2 && i === dropB);
+
+  // Compute pier x-intervals (pier 0 is flush at -L/2, pier nArches is flush at +L/2)
+  const piers = [];
+  let cx = -L / 2;
+  for (let i = 0; i <= nArches; i++) {
+    const pw = (i === 0 || i === nArches) ? endW : pierW;
+    piers.push({ x0: cx, x1: cx + pw, pw });
+    cx += pw + span;
+  }
+
+  // Draw piers (and abutments) from y = -2 to y = H
+  for (let i = 0; i <= nArches; i++) {
+    const p = piers[i];
+    const px = (p.x0 + p.x1) * 0.5;
+    // If both adjacent arches are dropped (dmg=2 middle pier), shatter top of pier
+    const bothDropped = dmg === 2 && i > 0 && i < nArches && isDropped(i - 1) && isDropped(i);
+    const pH = bothDropped ? H * 0.52 : H;
+    K.walls(p.pw, B, -2, pH, wMat, 0, 0, stoneCol, C.tim, 0, px, 0);
+    if (!bothDropped) {
+      K.quad([p.x0, H, hz], [p.x1, H, hz], [p.x1, H, -hz], [p.x0, H, -hz],
+        [0, 0], [p.pw, 0], [p.pw, B], [0, B], deckCol, [M.TRIM, p.pw, 0, 0], C.tim);
+    }
+    // Stone cutwaters (starlings) on interior piers of stonebridge
+    if (nArches === 3 && i > 0 && i < nArches) {
+      const cwH = Math.min(H * 0.62, 3.8);
+      for (const s of [-1, 1]) {
+        const zBase = s * hz;
+        const zTip = s * (hz + 0.48);
+        K.tri([p.x0, -2, zBase], [p.x1, -2, zBase], [px, -2, zTip], [0, 0], [p.pw, 0], [p.pw * 0.5, 0.5], stoneCol, [wMat, p.pw, 0, 0], C.tim);
+        K.quad([p.x0, -2, zBase], [px, -2, zTip], [px, cwH, zTip], [p.x0, cwH, zBase],
+          [0, 0], [1, 0], [1, cwH], [0, cwH], stoneCol, [wMat, 1, 0, 0], C.tim);
+        K.quad([px, -2, zTip], [p.x1, -2, zBase], [p.x1, cwH, zBase], [px, cwH, zTip],
+          [0, 0], [1, 0], [1, cwH], [0, cwH], stoneCol, [wMat, 1, 0, 0], C.tim);
+      }
+    }
+  }
+
+  // Arch curve height function for u in [0, 1]
+  const deckThick = Math.min(1.15, H * 0.16);
+  const archRise = style === 'segmental'
+    ? Math.min(span * 0.24, H * 0.42)
+    : style === 'pointed'
+      ? Math.min(span * 0.46, H * 0.62)
+      : Math.min(span * 0.34, H * 0.52);
+  const springY = Math.max(0.6, H - deckThick - archRise);
+  const archY = (u) => {
+    const t = Math.abs(u - 0.5) * 2; // 0 at crown, 1 at springing
+    if (style === 'pointed') return springY + archRise * (1 - Math.pow(t, 1.35));
+    if (style === 'segmental') return springY + archRise * (1 - t * t);
+    return springY + archRise * Math.sqrt(Math.max(0, 1 - t * t));
+  };
+
+  const segs = 4;
+  for (let i = 0; i < nArches; i++) {
+    const ax0 = piers[i].x1;
+    const ax1 = piers[i + 1].x0;
+    const amid = (ax0 + ax1) * 0.5;
+    if (isDropped(i)) {
+      rubbleMound(K, amid, 0, span * 0.38, hz * 0.88, Math.min(2.4, H * 0.28), C.rubble, C.tim);
+      continue;
+    }
+    // Road / track deck surface at y = H
+    K.quad([ax0, H, hz], [ax1, H, hz], [ax1, H, -hz], [ax0, H, -hz],
+      [0, 0], [span, 0], [span, B], [0, B], deckCol, [M.TRIM, span, 0, 0], C.tim);
+
+    // 4-segment arch spandrels (+z, -z) and soffit underside
+    for (let s = 0; s < segs; s++) {
+      const u0 = s / segs, u1 = (s + 1) / segs;
+      const x0 = ax0 + u0 * span, x1 = ax0 + u1 * span;
+      const y0 = archY(u0), y1 = archY(u1);
+      const segW = x1 - x0;
+      // +z spandrel
+      K.quad([x0, y0, hz], [x1, y1, hz], [x1, H, hz], [x0, H, hz],
+        [0, y0], [segW, y1], [segW, H], [0, H], stoneCol, [wMat, segW, 0, 0], C.tim);
+      // -z spandrel
+      K.quad([x1, y1, -hz], [x0, y0, -hz], [x0, H, -hz], [x1, H, -hz],
+        [0, y1], [segW, y0], [segW, H], [0, H], stoneCol, [wMat, segW, 0, 0], C.tim);
+      // Underside arch soffit
+      K.quad([x0, y0, -hz], [x1, y1, -hz], [x1, y1, hz], [x0, y0, hz],
+        [0, 0], [segW, 0], [segW, B], [0, B], C.sandDark, [wMat, segW, 0, 0], C.tim);
+    }
+  }
+}
+
+function archBridgeExtras(K, o, isIronWalk = false) {
+  const C = colors(K, o);
+  const { L, B } = o;
+  const H = clamp(o.H || (isIronWalk ? 6.0 : 14.0), 4, 20);
+  const hz = B / 2;
+  // Cornice band along both sides + parapet / iron railing
+  for (const s of [-1, 1]) {
+    K.box(0, H - 0.35, s * (hz - 0.12), L, 0.35, 0.35, M.TRIM, C.sandDark, C.tim);
+    if (isIronWalk) {
+      // Untere Steinerne Brücke: 1878 iron railing & handrail posts
+      K.box(0, H + 0.92, s * (hz - 0.12), L, 0.12, 0.12, M.TRIM, C.iron, C.tim);
+      K.box(0, H + 0.45, s * (hz - 0.12), L, 0.08, 0.08, M.TRIM, C.iron, C.tim);
+      const nP = 7;
+      for (let i = 0; i < nP; i++) {
+        const px = -L * 0.46 + (i / (nP - 1)) * L * 0.92;
+        K.box(px, H, s * (hz - 0.12), 0.12, 1.0, 0.12, M.TRIM, C.iron, C.tim);
+      }
+    } else {
+      // Railway viaduct: low stone parapet & refuge alcoves + twin track ballast strips
+      K.box(0, H, s * (hz - 0.2), L, 0.95, 0.32, M.STONE_CIVIC, C.sandDark, C.tim);
+    }
+  }
+  if (!isIronWalk) {
+    // Double railway track rails along the viaduct deck
+    K.box(0, H, 1.6, L, 0.14, 1.45, M.TRIM, C.iron, C.tim);
+    K.box(0, H, -1.6, L, 0.14, 1.45, M.TRIM, C.iron, C.tim);
+  }
+}
+
 // ---------------- Dispatch ----------------
 
 export function buildShell(K, o) {
@@ -1422,6 +1559,9 @@ export function buildShell(K, o) {
     case 'cornerhouse': return cornerhouseShell(K, o, 0);
     case 'flats60s': return flats60sShell(K, o, 0);
     case 'store70s': return store70sShell(K, o, 0);
+    case 'viaduct9': return archBridgeShell(K, o, 9, 'segmental', 0x8f8c84, 0);
+    case 'viaduct8': return archBridgeShell(K, o, 8, 'pointed', 0x9c9282, 0);
+    case 'stonebridge': return archBridgeShell(K, o, 3, 'round', 0x968e7e, 0);
   }
 }
 
@@ -1444,6 +1584,9 @@ export function buildExtras(K, o) {
     case 'cornerhouse': return cornerhouseExtras(K, o);
     case 'flats60s': return flats60sExtras(K, o);
     case 'store70s': return store70sExtras(K, o);
+    case 'viaduct9': return archBridgeExtras(K, o, false);
+    case 'viaduct8': return archBridgeExtras(K, o, false);
+    case 'stonebridge': return archBridgeExtras(K, o, true);
   }
 }
 
@@ -1467,6 +1610,9 @@ export function buildDamaged(K, o, level = 1) {
     case 'cornerhouse': return cornerhouseShell(K, o, dmg);
     case 'flats60s': return flats60sShell(K, o, dmg);
     case 'store70s': return store70sShell(K, o, dmg);
+    case 'viaduct9': return archBridgeShell(K, o, 9, 'segmental', 0x8f8c84, dmg);
+    case 'viaduct8': return archBridgeShell(K, o, 8, 'pointed', 0x9c9282, dmg);
+    case 'stonebridge': return archBridgeShell(K, o, 3, 'round', 0x968e7e, dmg);
   }
 }
 
