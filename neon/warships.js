@@ -361,18 +361,18 @@ function makeBuilder(THREE) {
 
   // Tapered 4-leg Soviet lattice mast with platforms and yardarms
   function latticeMast(cx, y0, cz, baseW, topW, h, hex = C.STEEL_L) {
-    const bw = baseW / 2, tw = topW / 2, y1 = y0 + h;
+    const bw = baseW / 2, tw = topW / 2, y1 = y0 + h, r = 0.12 + h * 0.014;      // thicker than life, or the legs vanish on a phone
     const legs = [
       [[-bw, y0, -bw], [-tw, y1, -tw]],
       [[bw, y0, -bw], [tw, y1, -tw]],
       [[bw, y0, bw], [tw, y1, tw]],
       [[-bw, y0, bw], [-tw, y1, tw]],
     ];
-    for (const [a, b] of legs) tube(a.map((v, i) => v + [cx, 0, cz][i]), b.map((v, i) => v + [cx, 0, cz][i]), 0.11, 0.06, 3, hex);
+    for (const [a, b] of legs) tube(a.map((v, i) => v + [cx, 0, cz][i]), b.map((v, i) => v + [cx, 0, cz][i]), r, r * 0.65, 3, hex);
     const ym = y0 + h * 0.52, wm = baseW * 0.55 + topW * 0.45;
     box(cx, ym, cz, wm * 1.4, 0.18, wm * 1.4, C.SUPER_D, true, C.SUPER_L);
     box(cx, y1 - 0.15, cz, topW * 1.5, 0.18, topW * 1.5, C.SUPER_D, true, C.SUPER_L);
-    tube([cx - baseW * 1.6, y0 + h * 0.76, cz], [cx + baseW * 1.6, y0 + h * 0.76, cz], 0.055, 0.04, 3, hex);
+    tube([cx - baseW * 1.6, y0 + h * 0.76, cz], [cx + baseW * 1.6, y0 + h * 0.76, cz], r * 0.6, r * 0.4, 3, hex);
     tube([cx, y1, cz], [cx, y1 + h * 0.28, cz], 0.06, 0.025, 3, C.STEEL);
   }
 

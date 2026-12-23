@@ -4773,18 +4773,18 @@ function makeBuilder(THREE) {
 
   // Tapered 4-leg Soviet lattice mast with platforms and yardarms
   function latticeMast(cx, y0, cz, baseW, topW, h, hex = C.STEEL_L) {
-    const bw = baseW / 2, tw = topW / 2, y1 = y0 + h;
+    const bw = baseW / 2, tw = topW / 2, y1 = y0 + h, r = 0.12 + h * 0.014;      // thicker than life, or the legs vanish on a phone
     const legs = [
       [[-bw, y0, -bw], [-tw, y1, -tw]],
       [[bw, y0, -bw], [tw, y1, -tw]],
       [[bw, y0, bw], [tw, y1, tw]],
       [[-bw, y0, bw], [-tw, y1, tw]],
     ];
-    for (const [a, b] of legs) tube(a.map((v, i) => v + [cx, 0, cz][i]), b.map((v, i) => v + [cx, 0, cz][i]), 0.11, 0.06, 3, hex);
+    for (const [a, b] of legs) tube(a.map((v, i) => v + [cx, 0, cz][i]), b.map((v, i) => v + [cx, 0, cz][i]), r, r * 0.65, 3, hex);
     const ym = y0 + h * 0.52, wm = baseW * 0.55 + topW * 0.45;
     box(cx, ym, cz, wm * 1.4, 0.18, wm * 1.4, C.SUPER_D, true, C.SUPER_L);
     box(cx, y1 - 0.15, cz, topW * 1.5, 0.18, topW * 1.5, C.SUPER_D, true, C.SUPER_L);
-    tube([cx - baseW * 1.6, y0 + h * 0.76, cz], [cx + baseW * 1.6, y0 + h * 0.76, cz], 0.055, 0.04, 3, hex);
+    tube([cx - baseW * 1.6, y0 + h * 0.76, cz], [cx + baseW * 1.6, y0 + h * 0.76, cz], r * 0.6, r * 0.4, 3, hex);
     tube([cx, y1, cz], [cx, y1 + h * 0.28, cz], 0.06, 0.025, 3, C.STEEL);
   }
 
@@ -20577,7 +20577,7 @@ function sinkShip(v, quiet) {
   const q = v.ship; v.wreck = true; v.sp.visible = false; q.wake.visible = false; if (q.door) q.door.visible = false; if (q.move) { q.move.done(); q.move = null; }
   while (v.mem.length) shipHurt(v, v.mem[0], true);
   if (quiet && v.u.state === 'sea') { q.gone = true; q.hull.visible = false; return; }
-  if (!quiet && v.group.visible) for (const f of [-0.5, 0.05, 0.55]) { const p = { y: q.s.up, ...bow(v, f * q.s.half) }; NFX.setScale(1); NFX.impact(p, 'kill'); emitters.push({ kind: 'wreck', v, fire: NFX.burn(p), until: U.uTime.value + (v.u.state === 'sea' ? 13 : 60) }); }
+  if (!quiet && v.group.visible) for (const f of [-0.5, 0.05, 0.55]) { const p = { y: q.s.wreck ? 0.35 : q.s.up, ...bow(v, f * q.s.half) }; NFX.setScale(1); NFX.impact(p, 'kill'); emitters.push({ kind: 'wreck', v, fire: NFX.burn(p), until: U.uTime.value + (v.u.state === 'sea' ? 13 : 60) }); }
   const wreck = v.u.type === 'LST' ? 'landing_ship_wreck' : q.s.wreck;
   if (wreck) { v.body.remove(q.hull); q.hull = shipMesh(wreck, q.s.size); v.body.add(q.hull); if (q.s.wreck) q.sink = 0.05; }
   else { if (!shipChar) { shipChar = coastMat.clone(); shipChar.onBeforeCompile = coastMat.onBeforeCompile; shipChar.color.set(0x37322d); } q.hull.material = shipChar; q.sink = 0.12; }

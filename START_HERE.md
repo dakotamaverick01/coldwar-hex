@@ -368,7 +368,7 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - Mission `type: 'naval'`: its own rule book, tools/naval_rules.js (makeNaval, the same names as makeRules: G, alive, spotted, reach, score), chosen in makeRules' place when the mission starts. The land rules are untouched. tools/build_bridge_page_units.js asks `naval()` early and hands over to tools/naval_show.js (cards, taps, shots, Tornado, Soviet turn, result).
 - Rules: a hex is 2 km, a turn 10 minutes, 12 turns. Missiles reach every ship that one of your boats sees. Radar on sees 10 hexes and is seen, off 3. Beside the coast a boat is found only from the next hex, and missiles hit it half as often. Ships shoot down a few missiles a turn, a frigate helps within 3 hexes (and is seen when it does), so fire several boats at one ship. Firing shows the boat until your next turn. One Tornado strike. Sink 3 of 9 landing ships to win, 4 tactical, 5 decisive.
 - Balance is in NAVAL and NAVAL_TYPES at the top of naval_rules.js. `node tools/sim_naval.mjs [games] [easy|normal|hard|all] [seed]`, 23 Dec, 300 games each: easy 100%, normal 91%, hard 47% won. It also saves and reloads every tenth game and compares.
-- Map: tools/mapmaker/make_bay_map.py (faxebay, `bay: true`): Stevns left, Møn right, the enemy comes from the east. The scale is squeezed, ships are drawn far too large. Models: neon/coast.js (osa, frigate_su, tornado).
+- Map: tools/mapmaker/make_bay_map.py (faxebay, `bay: true`): Stevns left, Møn right, the enemy comes from the east. The scale is squeezed, ships are drawn far too large. Models: neon/warships.js (Osa, Krivak, Polnocny and their wrecks, by Neon) and neon/coast.js (Danish boats, Project 771 landing ship, Tornado). Every second landing ship is drawn as `other` in SHIPS.
 - Tests 23 Dec: missions 1 to 22 give the same result as before for the same seed (one game each); full playthrough without errors; save and resume the same.
 - Open: frame time on an iPhone; no naval voice lines; ships sunk here do not yet weaken the landing in mission 20.
 
@@ -395,3 +395,10 @@ All missions were played start to end by the computer with automatic checks (veh
 - Known and left: a few alleys in Hof are narrower than a tank, so a hull corner can brush a wall.
 - Tested on the final version: missions 1 to 23 and one campaign battle to the end without errors, restless player on seven battles, save_battle.test on 12 missions, resume in the page (missions 7, 10, 23), campaign and naval simulations.
 - Tools: project files test-tools/bughunt (hunt.cjs, occ.cjs, monkey.cjs, frame.cjs, scan.cjs, fall.cjs).
+
+## Neon's night work (23 Dec, on branch claude/project-thread-jt8uv3, not live)
+Four parts on neon/design, all inside the triangle limits, no inside-out faces.
+- In the game: Osa, Krivak and Polnocny with their burnt wrecks in the Faxe Bay battle, instead of the plain first versions (removed from neon/coast.js). Claude repaired the hull numbers and made the masts thicker. Rules unchanged.
+- In the game: neon/portraits/holm_hard.webp (Neon hit its picture limit, Claude made it with Google's image model from holm_calm) on two of Holm's lines, bc and bd. The recordings are still the calm ones; make_story.py would record those two again in the harder tone.
+- Kept for later: aamodt_hard (no Aamodt scene exists yet), nanuchka and minesweeper_su (no such unit in the rules), all `_far` versions, neon/atlantic.js (convoy chapter), neon/plauen.js (Plauen chapter).
+- To mend before Plauen is built: the arch of stone_arch_bridge spans 76 m, the real Friedensbruecke 90 m (structurae.net); heights of the church and town hall towers are not checked against a source.

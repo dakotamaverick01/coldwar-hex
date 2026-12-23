@@ -68,7 +68,7 @@ function sinkShip(v, quiet) {
   const q = v.ship; v.wreck = true; v.sp.visible = false; q.wake.visible = false; if (q.door) q.door.visible = false; if (q.move) { q.move.done(); q.move = null; }
   while (v.mem.length) shipHurt(v, v.mem[0], true);
   if (quiet && v.u.state === 'sea') { q.gone = true; q.hull.visible = false; return; }
-  if (!quiet && v.group.visible) for (const f of [-0.5, 0.05, 0.55]) { const p = { y: q.s.up, ...bow(v, f * q.s.half) }; NFX.setScale(1); NFX.impact(p, 'kill'); emitters.push({ kind: 'wreck', v, fire: NFX.burn(p), until: U.uTime.value + (v.u.state === 'sea' ? 13 : 60) }); }
+  if (!quiet && v.group.visible) for (const f of [-0.5, 0.05, 0.55]) { const p = { y: q.s.wreck ? 0.35 : q.s.up, ...bow(v, f * q.s.half) }; NFX.setScale(1); NFX.impact(p, 'kill'); emitters.push({ kind: 'wreck', v, fire: NFX.burn(p), until: U.uTime.value + (v.u.state === 'sea' ? 13 : 60) }); }
   const wreck = v.u.type === 'LST' ? 'landing_ship_wreck' : q.s.wreck;
   if (wreck) { v.body.remove(q.hull); q.hull = shipMesh(wreck, q.s.size); v.body.add(q.hull); if (q.s.wreck) q.sink = 0.05; }
   else { if (!shipChar) { shipChar = coastMat.clone(); shipChar.onBeforeCompile = coastMat.onBeforeCompile; shipChar.color.set(0x37322d); } q.hull.material = shipChar; q.sink = 0.12; }
