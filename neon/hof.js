@@ -5,6 +5,7 @@
 
 export const KINDS = [
   'michaelis', 'rathaus', 'marien', 'lorenz', 'hospital',
+  'hbf', 'platform_roof', 'engine_shed', 'turntable',
 ];
 
 export const SIZES = {
@@ -13,6 +14,10 @@ export const SIZES = {
   marien: [42, 24],
   lorenz: [35, 20],
   hospital: [24, 21],
+  hbf: [139, 47],
+  platform_roof: [100, 8],
+  engine_shed: [60, 30],
+  turntable: [24, 24],
 };
 
 // Reuse town.js material IDs (20..28 intact, 32..37 damage) + Hof-specific 40..41
@@ -609,6 +614,304 @@ function hospitalExtras(K, o) {
   }
 }
 
+// ---------------- Part 2: The Main Station (Hof Hbf, 1874-80, G. F. Seidel) ----------------
+
+// 6. Hof Hauptbahnhof (139 x 47 m): neo-Renaissance, 3-storey middle block with flat tent roof
+//    and corner pavilions, long symmetrical wings (Bavarian/Saxon railway border down the middle),
+//    and end pavilions.
+//    UNSURE: exact roof ridge and pavilion heights (modeled middle 15.5 m, wings 10.6 m, ends 13.6 m).
+function hbfShell(K, o, dmg = 0) {
+  const C = colors(K, o);
+  const { L, B, r } = o;
+  const wMat = dmg ? M.DMG_PLASTER : M.PLASTER;
+  const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
+  const wCol = dmg ? C.soot : C.sandstone;
+  const wingCol = dmg ? C.soot : C.ochreWall;
+
+  const midL = L * 0.25;
+  const midB = B * 0.62;
+  const midH = 15.5;
+  const wingL = L * 0.245;
+  const wingB = B * 0.44;
+  const wingH = 10.6;
+  const endL = L * 0.13;
+  const endB = B * 0.56;
+  const endH = 13.6;
+
+  // Central 3-storey main block + flat tent/hip roof
+  if (dmg === 2) {
+    burntShellBox(K, midL, midB, midH, wMat, wCol, C.tim, F.WIN | F.DOOR | F.TRIM | F.TALL, F.WIN | F.TRIM, 0.8, 0, 0, r);
+  } else {
+    K.walls(midL, midB, -2, midH, wMat, F.WIN | F.DOOR | F.TRIM | F.TALL, F.WIN | F.TRIM, wCol, C.tim, 0.8, 0, 0);
+    hipRoof(K, midL, midB, midH, 3.8, 0.45, rMat, C.slate, C.tim, 0, 0, 0.34);
+  }
+
+  // Four raised corner pavilions on the central block
+  const pW = Math.min(7.5, midL * 0.22);
+  const pD = Math.min(6.8, midB * 0.24);
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const px = sx * (midL / 2 - pW * 0.45);
+      const pz = sz * (midB / 2 - pD * 0.42);
+      const pH = dmg === 2 ? midH + 0.6 : midH + 2.2;
+      K.walls(pW, pD, -2, pH, wMat, F.WIN | F.TRIM, F.WIN | F.TRIM, wCol, C.tim, 0.8, px, pz);
+      if (dmg < 2) {
+        hipRoof(K, pW, pD, pH, 2.6, 0.25, rMat, C.slateDark, C.tim, px, pz, 0.42);
+      }
+    }
+  }
+
+  // Symmetrical long 2-storey wings + 3-storey end pavilions
+  for (const s of [-1, 1]) {
+    const wx = s * (midL / 2 + wingL / 2 - 0.3);
+    const ex = s * (L / 2 - endL / 2);
+    if (dmg === 2) {
+      burntShellBox(K, wingL, wingB, wingH, wMat, wingCol, C.tim, F.WIN | F.TRIM | F.TALL, F.WIN, 0.8, wx, 0, r);
+      burntShellBox(K, endL, endB, endH, wMat, wCol, C.tim, F.WIN | F.TRIM | F.TALL, F.WIN | F.TRIM, 0.8, ex, 0, r);
+    } else {
+      K.walls(wingL, wingB, -2, wingH, wMat, F.WIN | F.TRIM | F.TALL, F.WIN, wingCol, C.tim, 0.8, wx, 0);
+      hipRoof(K, wingL, wingB, wingH, 2.8, 0.35, rMat, C.slate, C.tim, wx, 0, 0.14);
+      K.walls(endL, endB, -2, endH, wMat, F.WIN | F.TRIM | F.TALL, F.WIN | F.TRIM, wCol, C.tim, 0.8, ex, 0);
+      hipRoof(K, endL, endB, endH, 3.2, 0.4, rMat, C.slate, C.tim, ex, 0, 0.32);
+    }
+  }
+
+  // City-side (+z) central entrance portico & track-side (-z) long awning canopy
+  const portB = Math.min(5.2, (B - midB) * 0.42);
+  if (dmg < 2) {
+    K.walls(midL * 0.56, portB, -2, 6.4, wMat, F.DOOR | F.TRIM, F.WIN, wCol, C.tim, 0.8, 0, midB / 2 + portB / 2 - 0.2);
+    hipRoof(K, midL * 0.56, portB, 6.4, 1.5, 0.25, rMat, C.slate, C.tim, 0, midB / 2 + portB / 2 - 0.2, 0.25);
+    // Track-side open canopy roof
+    const awnZ0 = -midB / 2 - 5.5, awnZ1 = -wingB / 2;
+    const awnL = L * 0.86;
+    K.quad([-awnL / 2, 4.6, awnZ0], [awnL / 2, 4.6, awnZ0], [awnL / 2, 5.4, awnZ1], [-awnL / 2, 5.4, awnZ1],
+      [0, 0], [awnL, 0], [awnL, 5.5], [0, 5.5], C.slateDark, [dmg === 1 ? M.DMG_ROOF : M.SHEET, awnL, 0, 0], C.tim);
+  }
+
+  if (dmg === 1) {
+    rubbleMound(K, midL * 0.35, midB / 2 + 1.8, 5.0, 2.6, 2.2, C.rubble, C.tim);
+    rubbleMound(K, -L * 0.28, wingB / 2 + 1.4, 4.2, 2.2, 1.8, C.rubble, C.tim);
+  }
+}
+
+function hbfExtras(K, o) {
+  const C = colors(K, o);
+  const { L, B } = o;
+  const midL = L * 0.25;
+  const midB = B * 0.62;
+  const midH = 15.5;
+  const wingB = B * 0.44;
+  const wingH = 10.6;
+  const endL = L * 0.13;
+  const endH = 13.6;
+
+  // Central facade clock pediment & cornice bands
+  K.box(0, midH - 0.4, midB / 2 + 0.15, midL * 0.42, 2.4, 0.9, M.STONE_CIVIC, C.sandstone, C.tim);
+  K.box(0, 0, midB / 2 + 5.2, midL * 0.52, 0.45, 1.6, M.TRIM, C.sandDark, C.tim);
+
+  // Track-side canopy support iron posts (11 posts along -z)
+  const awnL = L * 0.84;
+  const postZ = -midB / 2 - 4.4;
+  for (let i = 0; i < 11; i++) {
+    const px = -awnL / 2 + (i / 10) * awnL;
+    K.box(px, -0.5, postZ, 0.35, 5.3, 0.35, M.TRIM, C.iron, C.tim);
+  }
+
+  // Roof ridge finials & chimneys along wings and end pavilions
+  for (const s of [-1, 1]) {
+    K.box(s * (L / 2 - endL / 2), endH + 2.4, 0, 1.2, 2.8, 1.2, M.BRICK, C.sandDark, C.tim);
+    K.box(s * (midL * 0.72), wingH + 2.0, 0, 1.1, 2.6, 1.1, M.BRICK, C.sandDark, C.tim);
+    K.box(s * (midL * 1.15), wingH + 2.0, 0, 1.1, 2.6, 1.1, M.BRICK, C.sandDark, C.tim);
+  }
+  // Cornice parapet strips on central block & end pavilions
+  K.box(0, midH - 0.3, 0, midL + 0.4, 0.5, midB + 0.4, M.TRIM, C.sandDark, C.tim);
+  for (const s of [-1, 1]) {
+    const ex = s * (L / 2 - endL / 2);
+    K.box(ex, endH - 0.3, 0, endL + 0.4, 0.5, B * 0.56 + 0.4, M.TRIM, C.sandDark, C.tim);
+  }
+}
+
+// 7. Platform roof (100 x 8 m): iron platform canopy on posts, open underneath, no closed walls.
+function platformRoofShell(K, o, dmg = 0) {
+  const C = colors(K, o);
+  const { L, B } = o;
+  const eaveH = 4.6;
+  const ridgeH = 5.45;
+  const hw = B / 2;
+  const rMat = dmg ? M.DMG_ROOF : M.SHEET;
+  const rCol = dmg ? C.soot : C.slate;
+
+  // Canopy roof slopes (butterfly/shallow pitched iron roof, split into 3 segments so damage can drop middle)
+  const segs = 3;
+  const segL = L / segs;
+  for (let i = 0; i < segs; i++) {
+    const x0 = -L / 2 + i * segL;
+    const x1 = x0 + segL;
+    if (dmg === 2 && i === 1) continue; // middle bay blown away
+    const drop = (dmg === 1 && i === 1) ? -1.4 : (dmg === 2 ? -0.5 : 0);
+    const e0 = eaveH + (i === 1 ? drop : 0);
+    const e1 = eaveH + (i === 1 ? drop * 0.6 : 0);
+    const r0 = ridgeH + (i === 1 ? drop : 0);
+    const r1 = ridgeH + (i === 1 ? drop * 0.6 : 0);
+    // +z slope & -z slope (butterfly: slightly higher outer eaves or pitched ridge — Hof Hbf has shallow pitched ridge)
+    K.quad([x0, e0, hw], [x1, e1, hw], [x1, r1, 0], [x0, r0, 0],
+      [0, 0], [segL, 0], [segL, hw], [0, hw], rCol, [rMat, segL, 0, 0], C.tim);
+    K.quad([x1, e1, -hw], [x0, e0, -hw], [x0, r0, 0], [x1, r1, 0],
+      [0, 0], [segL, 0], [segL, hw], [0, hw], rCol, [rMat, segL, 0, 0], C.tim);
+  }
+
+  // Central row of riveted iron columns (9 posts along x, 10 tris each = 90 tris)
+  const nPosts = 9;
+  for (let i = 0; i < nPosts; i++) {
+    const px = -L * 0.44 + (i / (nPosts - 1)) * L * 0.88;
+    const pH = (dmg === 2 && i === 4) ? 2.1 : ridgeH;
+    K.box(px, -0.5, 0, 0.42, pH + 0.5, 0.42, M.TRIM, C.iron, C.tim);
+  }
+
+  if (dmg >= 1) {
+    rubbleMound(K, 0, 0, 4.5, 2.6, 1.1, C.rubble, C.tim);
+  }
+}
+
+function platformRoofExtras(K, o) {
+  const C = colors(K, o);
+  const { L, B } = o;
+  const eaveH = 4.6;
+  const hw = B / 2 - 0.3;
+  // Cross truss beams at each of the 9 posts + central longitudinal purlin + hanging lamps
+  const nPosts = 9;
+  for (let i = 0; i < nPosts; i++) {
+    const px = -L * 0.44 + (i / (nPosts - 1)) * L * 0.88;
+    K.box(px, eaveH - 0.15, 0, 0.24, 0.38, hw * 2, M.TRIM, C.iron, C.tim);
+  }
+  // Longitudinal fascia valance beams along +z and -z eaves
+  K.box(0, eaveH - 0.35, hw, L, 0.35, 0.14, M.TRIM, C.iron, C.tim);
+  K.box(0, eaveH - 0.35, -hw, L, 0.35, 0.14, M.TRIM, C.iron, C.tim);
+  // Platform benches (4)
+  for (const bx of [-L * 0.32, -L * 0.1, L * 0.1, L * 0.32]) {
+    K.box(bx, 0, 0.9, 2.4, 0.55, 0.65, M.PLANKS, C.darkWood, C.tim);
+  }
+}
+
+// 8. Engine shed (60 x 30 m): railway locomotive shed with tall doors and ridge smoke vents.
+//    UNSURE: Hof Bw had a curved roundhouse; brief specifies rectangular 60 x 30 m footprint,
+//    modeled as a brick multi-track locomotive shed with tall bay doors and smoke vents.
+function engineShedShell(K, o, dmg = 0) {
+  const C = colors(K, o);
+  const { L, B, r } = o;
+  const H = 8.4;
+  const roofRise = 4.4;
+  const brickCol = K.lin(0x754538);
+  const wMat = dmg ? M.SOOT_WALL : M.BRICK;
+  const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
+  const wCol = dmg ? C.soot : brickCol;
+
+  if (dmg === 2) {
+    burntShellBox(K, L, B, H, wMat, wCol, C.tim, F.WIN | F.TALL | F.GATE, F.WIN | F.GATE, 0.5, 0, 0, r);
+    // Broken smoke vent stub at one end
+    K.box(-L * 0.3, H * 0.8, 0, 4.0, 1.5, 4.0, M.CHARRED, C.charred, C.tim);
+  } else {
+    K.walls(L, B, -2, H, wMat, F.WIN | F.TALL | F.GATE, F.WIN | F.TALL | F.GATE, wCol, C.tim, 0.5, 0, 0);
+    gableRoof(K, L, B, H, roofRise, 0.45, rMat, C.slate, wMat, wCol, C.tim, 0, 0, 0);
+    // Raised longitudinal clerestory / smoke monitor along the ridge
+    const monL = L * 0.84, monB = 5.4, monY = H + roofRise - 0.5, monH = 2.2;
+    K.walls(monL, monB, monY, monY + monH, M.SHEET, F.WIN, 0, C.slateDark, C.tim, monY, 0, 0);
+    gableRoof(K, monL, monB, monY + monH, 1.3, 0.25, rMat, C.slateDark, M.SHEET, C.slateDark, C.tim, 0, 0, 0);
+    // 5 tall locomotive bay door frames on +z front (recessed dark timber doors)
+    for (let i = 0; i < 5; i++) {
+      const dx = -L * 0.36 + (i / 4) * L * 0.72;
+      K.box(dx, 0, B / 2 - 0.05, 4.2, 5.6, 0.28, M.PLANKS, C.darkWood, C.tim);
+    }
+  }
+
+  if (dmg === 1) {
+    rubbleMound(K, L * 0.16, B / 2 - 2.6, 4.2, 2.4, 2.0, C.rubble, C.tim);
+  }
+}
+
+function engineShedExtras(K, o) {
+  const C = colors(K, o);
+  const { L, B } = o;
+  const H = 8.4;
+  const monTop = H + 4.4 - 0.5 + 2.2 + 1.3;
+  // 8 tall round/square smoke exhaust stacks (Rauchabzuege) rising from the monitor roof
+  for (let i = 0; i < 8; i++) {
+    const sx = -L * 0.36 + (i / 7) * L * 0.72;
+    K.box(sx, monTop - 0.4, 0, 0.9, 2.8, 0.9, M.TRIM, C.iron, C.tim);
+  }
+  // Brick pilasters along the back (-z) and ends
+  for (let i = 0; i < 6; i++) {
+    const px = -L * 0.42 + (i / 5) * L * 0.84;
+    K.box(px, -2, -B / 2 - 0.15, 0.75, H + 2.0, 0.45, M.BRICK, K.lin(0x633a30), C.tim);
+  }
+  // Small side workshop annex inside footprint? No, footprint is full L x B, so add rain gutters & exhaust cowls
+  K.box(0, H - 0.2, B / 2 + 0.18, L, 0.25, 0.25, M.TRIM, C.iron, C.tim);
+  K.box(0, H - 0.2, -B / 2 - 0.18, L, 0.25, 0.25, M.TRIM, C.iron, C.tim);
+}
+
+// 9. Turntable (24 x 24 m): circular pit, steel plate-girder bridge and low operator cabin,
+//    walls no higher than 1 m.
+function turntableShell(K, o, dmg = 0) {
+  const C = colors(K, o);
+  const { L, B } = o;
+  const R = Math.min(L, B) * 0.48; // 11.52 m radius (inside 24 x 24)
+  const rimH = 0.42;
+  const n = 16;
+  const step = Math.PI * 2 / n;
+
+  // Low circular concrete pit rim wall (height 0.42 m <= 1 m) + dark recessed pit floor at y = 0.06
+  polyPrism(K, 0, 0, -0.5, rimH, R, R, n, dmg ? M.SOOT_WALL : M.STONE_CIVIC, C.sandDark, C.tim, 0, 0, false);
+  // Dark pit floor disc (14 tris fan)
+  const floorCol = K.lin(0x282725);
+  for (let i = 1; i < n - 1; i++) {
+    const a0 = 0, a1 = i * step, a2 = (i + 1) * step;
+    K.tri(
+      [Math.cos(a0) * R, 0.06, Math.sin(a0) * R],
+      [Math.cos(a2) * R, 0.06, Math.sin(a2) * R],
+      [Math.cos(a1) * R, 0.06, Math.sin(a1) * R],
+      [0, 0], [R, 0], [0, R], floorCol, [M.CHARRED, R * 2, 0, 0], C.tim
+    );
+  }
+
+  // Steel plate-girder turntable bridge spanning across x (height <= 0.96 m)
+  const brL = R * 1.94;
+  const brCol = dmg ? C.soot : C.iron;
+  const brMat = dmg ? M.SOOT_WALL : M.TRIM;
+  if (dmg === 2) {
+    // Broken / collapsed bridge halves in pit
+    K.box(-brL * 0.24, 0.08, 0.2, brL * 0.44, 0.55, 2.4, brMat, brCol, C.tim);
+    K.box(brL * 0.24, 0.08, -0.3, brL * 0.42, 0.48, 2.4, brMat, brCol, C.tim);
+    rubbleMound(K, 0, 0, 3.2, 3.2, 0.92, C.rubble, C.tim);
+  } else {
+    // Deck + two side plate girders (max y = 0.95 m <= 1.0 m)
+    K.box(0, 0.14, 0, brL, 0.28, 2.4, brMat, C.slateDark, C.tim);
+    K.box(0, 0.22, 1.32, brL, 0.72, 0.26, brMat, brCol, C.tim);
+    K.box(0, 0.22, -1.32, brL, 0.72, 0.26, brMat, brCol, C.tim);
+    // Low operator control cabin / housing on one end of bridge (top y = 0.98 m <= 1.0 m)
+    K.box(brL * 0.36, 0.22, 2.15, 2.1, 0.76, 1.4, dmg ? M.SOOT_WALL : M.SHEET, C.slate, C.tim);
+    if (dmg === 1) {
+      rubbleMound(K, -brL * 0.15, 1.8, 2.2, 1.8, 0.85, C.rubble, C.tim);
+    }
+  }
+}
+
+function turntableExtras(K, o) {
+  const C = colors(K, o);
+  const { L, B } = o;
+  const R = Math.min(L, B) * 0.48;
+  const brL = R * 1.94;
+  // Two steel rails along the turntable bridge deck
+  K.box(0, 0.42, 0.72, brL, 0.14, 0.12, M.TRIM, C.sandDark, C.tim);
+  K.box(0, 0.42, -0.72, brL, 0.14, 0.12, M.TRIM, C.sandDark, C.tim);
+  // Central pivot bearing pedestal + walkway planks + safety handrail posts (<= 0.98 m)
+  K.box(0, 0.06, 0, 1.8, 0.32, 1.8, M.TRIM, C.iron, C.tim);
+  K.box(0, 0.36, 1.65, brL * 0.85, 0.08, 0.55, M.PLANKS, C.darkWood, C.tim);
+  for (let i = 0; i < 6; i++) {
+    const px = -brL * 0.4 + (i / 5) * brL * 0.8;
+    K.box(px, 0.36, 1.9, 0.1, 0.6, 0.1, M.TRIM, C.iron, C.tim);
+  }
+}
+
 // ---------------- Dispatch ----------------
 
 export function buildShell(K, o) {
@@ -618,6 +921,10 @@ export function buildShell(K, o) {
     case 'marien': return marienShell(K, o, 0);
     case 'lorenz': return lorenzShell(K, o, 0);
     case 'hospital': return hospitalShell(K, o, 0);
+    case 'hbf': return hbfShell(K, o, 0);
+    case 'platform_roof': return platformRoofShell(K, o, 0);
+    case 'engine_shed': return engineShedShell(K, o, 0);
+    case 'turntable': return turntableShell(K, o, 0);
   }
 }
 
@@ -628,6 +935,10 @@ export function buildExtras(K, o) {
     case 'marien': return marienExtras(K, o);
     case 'lorenz': return lorenzExtras(K, o);
     case 'hospital': return hospitalExtras(K, o);
+    case 'hbf': return hbfExtras(K, o);
+    case 'platform_roof': return platformRoofExtras(K, o);
+    case 'engine_shed': return engineShedExtras(K, o);
+    case 'turntable': return turntableExtras(K, o);
   }
 }
 
@@ -639,6 +950,10 @@ export function buildDamaged(K, o, level = 1) {
     case 'marien': return marienShell(K, o, dmg);
     case 'lorenz': return lorenzShell(K, o, dmg);
     case 'hospital': return hospitalShell(K, o, dmg);
+    case 'hbf': return hbfShell(K, o, dmg);
+    case 'platform_roof': return platformRoofShell(K, o, dmg);
+    case 'engine_shed': return engineShedShell(K, o, dmg);
+    case 'turntable': return turntableShell(K, o, dmg);
   }
 }
 
