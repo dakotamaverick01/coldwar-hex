@@ -6,6 +6,7 @@
 export const KINDS = [
   'michaelis', 'rathaus', 'marien', 'lorenz', 'hospital',
   'hbf', 'platform_roof', 'engine_shed', 'turntable',
+  'spinnerei', 'gas_tower', 'boiler_house', 'brewery',
 ];
 
 export const SIZES = {
@@ -18,6 +19,10 @@ export const SIZES = {
   platform_roof: [100, 8],
   engine_shed: [60, 30],
   turntable: [24, 24],
+  spinnerei: [113, 22],
+  gas_tower: [14, 14],
+  boiler_house: [26, 16],
+  brewery: [37, 21],
 };
 
 // Reuse town.js material IDs (20..28 intact, 32..37 damage) + Hof-specific 40..41
@@ -912,6 +917,248 @@ function turntableExtras(K, o) {
   }
 }
 
+// ---------------- Part 3: Mills and Industry ----------------
+
+// 10. Spinnerei Neuhof (113 x 22 m): 1896/1905 spinning mill. Four storeys of bare brick,
+//     ~44 window bays along the long wall, flat roof, 4 corner towers, pilaster strips.
+//     UNSURE: exact cornice and corner tower heights (modeled 16.5 m body, 20.5 m corner towers).
+function spinnereiShell(K, o, dmg = 0) {
+  const C = colors(K, o);
+  const { L, B, r } = o;
+  const H = 16.5;
+  const brickCol = K.lin(0x7c4636);
+  const brickDark = K.lin(0x5e3429);
+  const wMat = dmg ? M.SOOT_WALL : M.BRICK;
+  const wCol = dmg ? C.soot : brickCol;
+
+  // Main 4-storey brick mill hall (M.BRICK with F.WIN gives ~2.6 m spacing -> ~43-44 bays on 113 m)
+  if (dmg === 2) {
+    burntShellBox(K, L - 1.2, B - 1.2, H, wMat, wCol, C.tim, F.WIN, F.WIN, 0.5, 0, 0, r);
+  } else {
+    K.walls(L - 1.2, B - 1.2, -2, H, wMat, F.WIN, F.WIN, wCol, C.tim, 0.5, 0, 0);
+    // Flat gravel/tar roof with low parapet
+    const rw = L - 1.2, rb = B - 1.2;
+    K.quad([-rw / 2, H, rb / 2], [rw / 2, H, rb / 2], [rw / 2, H, -rb / 2], [-rw / 2, H, -rb / 2],
+      [0, 0], [rw, 0], [rw, rb], [0, rb], dmg === 1 ? C.soot : C.slateDark, [dmg === 1 ? M.DMG_ROOF : M.SHEET, rw, 0, 0], C.tim);
+  }
+
+  // Four projecting corner stair/water towers (within L x B)
+  const tw = 5.6, td = 5.4;
+  const twH = dmg === 2 ? H + 2.6 : H + 4.0;
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const tx = sx * (L / 2 - tw / 2);
+      const tz = sz * (B / 2 - td / 2);
+      K.walls(tw, td, -2, twH, wMat, F.WIN, F.WIN, dmg ? C.soot : brickDark, C.tim, 0.5, tx, tz);
+      if (dmg < 2) {
+        K.quad([tx - tw / 2, twH, tz + td / 2], [tx + tw / 2, twH, tz + td / 2],
+          [tx + tw / 2, twH, tz - td / 2], [tx - tw / 2, twH, tz - td / 2],
+          [0, 0], [tw, 0], [tw, td], [0, td], C.slateDark, [dmg === 1 ? M.DMG_ROOF : M.SHEET, tw, 0, 0], C.tim);
+      }
+    }
+  }
+
+  // Central rooftop stair/lift bulkhead
+  if (dmg < 2) {
+    K.box(0, H, 0, 12.0, 2.4, 8.0, wMat, wCol, C.tim);
+  }
+  if (dmg === 1) {
+    rubbleMound(K, L * 0.14, B / 2 - 2.6, 4.5, 2.2, 2.2, C.rubble, C.tim);
+  }
+}
+
+function spinnereiExtras(K, o) {
+  const C = colors(K, o);
+  const { L, B } = o;
+  const H = 16.5;
+  const pilCol = K.lin(0x683a2d);
+  // Brick pilaster strips (Lisenen) dividing the 44 window bays into groups of ~4 bays (11 per side = 22 boxes = 220 tris)
+  const nPil = 11;
+  for (let i = 0; i < nPil; i++) {
+    const px = -L * 0.42 + (i / (nPil - 1)) * L * 0.84;
+    for (const s of [-1, 1]) {
+      K.box(px, -2, s * (B / 2 - 0.55), 0.72, H + 2.5, 0.42, M.BRICK, pilCol, C.tim);
+    }
+  }
+  // Roof parapet coping strips & corner tower caps
+  K.box(0, H, B / 2 - 0.75, L - 1.4, 0.75, 0.45, M.TRIM, C.sandDark, C.tim);
+  K.box(0, H, -B / 2 + 0.75, L - 1.4, 0.75, 0.45, M.TRIM, C.sandDark, C.tim);
+  // Roof skylights (3 low monitors)
+  for (const sx of [-L * 0.28, 0, L * 0.28]) {
+    K.box(sx, H, 0, 14.0, 1.1, 4.2, M.SHEET, C.slate, C.tim);
+  }
+}
+
+// 11. Gas tower (14 x 14 m): six-storey tank tower of the old Hof gasworks, expressionist brick (1930).
+//     UNSURE: exact height of the 1930 gasworks tower (modeled 24 m across 6 storeys).
+function gasTowerShell(K, o, dmg = 0) {
+  const C = colors(K, o);
+  const { L, B, r } = o;
+  const baseW = Math.min(L, B) * 0.86;
+  const midW = baseW * 0.88;
+  const topW = baseW * 0.94; // cantilevered/corbelled expressionist tank crown
+  const clinker = K.lin(0x69392e);
+  const clinkerDark = K.lin(0x522d25);
+  const wMat = dmg ? M.SOOT_WALL : M.BRICK;
+  const wCol = dmg ? C.soot : clinker;
+
+  const h1 = 6.0, h2 = 17.5, h3 = 23.5;
+  if (dmg === 2) {
+    burntShellBox(K, baseW, baseW, h1, wMat, wCol, C.tim, F.WIN, F.WIN, 0.5, 0, 0, r);
+    K.walls(midW, midW, h1 - 0.2, h2 + 2.0, wMat, F.WIN | F.GABLE, F.WIN | F.GABLE, wCol, C.tim, h1, 0, 0);
+  } else {
+    // 2-storey base plinth
+    K.walls(baseW, baseW, -2, h1, wMat, F.WIN | F.GATE, F.WIN, wCol, C.tim, 0.5, 0, 0);
+    // 3-storey expressionist shaft
+    K.walls(midW, midW, h1, h2, wMat, F.WIN, F.WIN, wCol, C.tim, h1, 0, 0);
+    // Corbelled upper tank storey (6th storey) + low hipped roof
+    K.walls(topW, topW, h2, h3, wMat, F.WIN, F.WIN, dmg ? C.soot : clinkerDark, C.tim, h2, 0, 0);
+    hipRoof(K, topW, topW, h3, 2.2, 0.25, dmg === 1 ? M.DMG_ROOF : M.SLATE, C.slateDark, C.tim, 0, 0, 0.42);
+  }
+  if (dmg === 1) {
+    rubbleMound(K, baseW * 0.22, baseW * 0.35, 2.4, 2.0, 1.5, C.rubble, C.tim);
+  }
+}
+
+function gasTowerExtras(K, o) {
+  const C = colors(K, o);
+  const { L, B } = o;
+  const baseW = Math.min(L, B) * 0.86;
+  const midW = baseW * 0.88;
+  const ribCol = K.lin(0x4e2a22);
+  // Expressionist vertical brick ribs (3 per face = 12 ribs)
+  for (const off of [-midW * 0.3, 0, midW * 0.3]) {
+    for (const s of [-1, 1]) {
+      K.box(off, 5.8, s * (midW / 2 + 0.15), 0.55, 11.9, 0.42, M.BRICK, ribCol, C.tim);
+      K.box(s * (midW / 2 + 0.15), 5.8, off, 0.42, 11.9, 0.55, M.BRICK, ribCol, C.tim);
+    }
+  }
+  // Stepped brick belt ledges at h1 (6 m) and h2 (17.5 m) + rooftop vent lantern
+  K.box(0, 5.8, 0, baseW + 0.3, 0.55, baseW + 0.3, M.TRIM, C.sandDark, C.tim);
+  K.box(0, 17.3, 0, baseW * 0.96, 0.55, baseW * 0.96, M.TRIM, C.sandDark, C.tim);
+  K.box(0, 25.4, 0, 2.4, 1.6, 2.4, M.SHEET, C.iron, C.tim);
+}
+
+// 12. Boiler house (26 x 16 m): mill boiler house with a tall round brick chimney (35 to 45 m, modeled 40 m).
+function boilerHouseShell(K, o, dmg = 0) {
+  const C = colors(K, o);
+  const { L, B, r } = o;
+  const hallL = L * 0.68;
+  const hallB = B * 0.84;
+  const hallOx = -L / 2 + hallL / 2 + 0.4;
+  const hallH = 8.2;
+  const brickCol = K.lin(0x764335);
+  const wMat = dmg ? M.SOOT_WALL : M.BRICK;
+  const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
+  const wCol = dmg ? C.soot : brickCol;
+
+  // Brick boiler house
+  if (dmg === 2) {
+    burntShellBox(K, hallL, hallB, hallH, wMat, wCol, C.tim, F.WIN | F.TALL, F.WIN | F.GATE, 0.5, hallOx, 0, r);
+  } else {
+    K.walls(hallL, hallB, -2, hallH, wMat, F.WIN | F.TALL, F.WIN | F.GATE, wCol, C.tim, 0.5, hallOx, 0);
+    gableRoof(K, hallL, hallB, hallH, 3.4, 0.38, rMat, C.slate, wMat, wCol, C.tim, 0, hallOx, 0);
+  }
+
+  // Tall round (10-sided) tapered brick chimney on square brick pedestal at +x end (40 m tall)
+  const cx = L / 2 - 3.6;
+  const pedW = 5.4;
+  const pedH = 6.5;
+  const chimH = dmg === 2 ? 33.5 : 40.0; // still tall & recognisable even when burnt out
+  K.walls(pedW, pedW, -2, pedH, wMat, 0, 0, wCol, C.tim, 0, cx, 0);
+  polyPrism(K, cx, 0, pedH, chimH, 2.05, 1.05, 10, wMat, wCol, C.tim, 0, pedH, true);
+  // Chimney brick flue duct connecting boiler house to pedestal
+  K.box(hallOx + hallL / 2 + 1.1, 1.5, 0, 2.8, 3.2, 3.0, wMat, wCol, C.tim);
+
+  if (dmg === 1) {
+    rubbleMound(K, hallOx, hallB * 0.42, 3.0, 1.8, 1.6, C.rubble, C.tim);
+  }
+}
+
+function boilerHouseExtras(K, o) {
+  const C = colors(K, o);
+  const { L, B } = o;
+  const hallL = L * 0.68;
+  const hallOx = -L / 2 + hallL / 2 + 0.4;
+  const cx = L / 2 - 3.6;
+  // Chimney crown ring + steel tension bands along stack
+  polyPrism(K, cx, 0, 38.8, 40.2, 1.12, 1.28, 10, M.TRIM, C.sandDark, C.tim, 0, 38.8, true);
+  for (const hy of [14, 22, 30]) {
+    const rad = 2.05 - ((hy - 6.5) / (40 - 6.5)) * 1.0 + 0.08;
+    polyPrism(K, cx, 0, hy, hy + 0.35, rad, rad, 10, M.TRIM, C.iron, C.tim);
+  }
+  // Boiler house roof vent monitor & coal bunker box
+  K.box(hallOx, 11.2, 0, hallL * 0.55, 1.4, 2.8, M.SHEET, C.slateDark, C.tim);
+  K.box(hallOx - hallL * 0.25, 0, B * 0.42 - 0.8, 5.0, 2.2, 1.5, M.STONE_CIVIC, C.sandDark, C.tim);
+}
+
+// 13. Brewery (37 x 21 m): brick and plaster Franconian brewery with tall malt kiln (Malzdarre) and cowl.
+//     UNSURE: generic Hof brewery massing (inspired by historic Hof breweries: brewhouse + malt kiln & cowl).
+function breweryShell(K, o, dmg = 0) {
+  const C = colors(K, o);
+  const { L, B, r } = o;
+  const mainL = L * 0.68;
+  const mainB = B * 0.82;
+  const mainOx = -L / 2 + mainL / 2;
+  const mainH = 11.2;
+  const kilnL = L - mainL;
+  const kilnB = B * 0.72;
+  const kilnOx = L / 2 - kilnL / 2;
+  const kilnH = 14.5;
+  const brickCol = K.lin(0x784638);
+  const wMatP = dmg ? M.DMG_PLASTER : M.PLASTER;
+  const wMatB = dmg ? M.SOOT_WALL : M.BRICK;
+  const rMat = dmg === 1 ? M.DMG_ROOF : M.SLATE;
+
+  // Main 3-storey plastered brewhouse (Sudhaus)
+  if (dmg === 2) {
+    burntShellBox(K, mainL, mainB, mainH, wMatP, dmg ? C.soot : C.ochreWall, C.tim, F.WIN | F.TRIM | F.TALL, F.WIN | F.GATE, 0.6, mainOx, 0, r);
+  } else {
+    K.walls(mainL, mainB, -2, mainH, wMatP, F.WIN | F.TRIM | F.TALL, F.WIN | F.GATE, dmg ? C.soot : C.ochreWall, C.tim, 0.6, mainOx, 0);
+    gableRoof(K, mainL, mainB, mainH, 5.2, 0.42, rMat, C.slate, wMatP, dmg ? C.soot : C.ochreWall, C.tim, 0, mainOx, 0);
+  }
+
+  // Tall bare-brick malt kiln tower (Malzdarre) at +x end with pyramidal hood & cowl
+  const kTop = dmg === 2 ? kilnH * 0.9 : kilnH;
+  K.walls(kilnL, kilnB, -2, kTop, wMatB, F.WIN, F.WIN, dmg ? C.soot : brickCol, C.tim, 0.6, kilnOx, 0);
+  if (dmg < 2) {
+    // Pyramidal kiln roof + louvered shaft + sheet-metal kiln cowl (Darrehaube)
+    hipRoof(K, kilnL, kilnB, kilnH, 4.6, 0.3, rMat, C.slateDark, C.tim, kilnOx, 0, 0.46);
+    const cowlY = kilnH + 4.3;
+    polyPrism(K, kilnOx, 0, cowlY, cowlY + 2.2, 1.4, 1.3, 6, M.SHEET, C.iron, C.tim);
+    polyCone(K, kilnOx, 0, cowlY + 2.2, cowlY + 4.8, 1.55, 6, M.SHEET, C.slateDark, C.tim);
+  }
+
+  if (dmg === 1) {
+    rubbleMound(K, mainOx, mainB * 0.42, 3.4, 1.8, 1.7, C.rubble, C.tim);
+  }
+}
+
+function breweryExtras(K, o) {
+  const C = colors(K, o);
+  const { L, B } = o;
+  const mainL = L * 0.68;
+  const mainB = B * 0.82;
+  const mainOx = -L / 2 + mainL / 2;
+  const mainH = 11.2;
+  const kilnOx = L / 2 - (L - mainL) / 2;
+  // Loading dock awning & wooden beer barrels/crates along +z front
+  const dockB = Math.min(2.6, (B - mainB) * 0.48);
+  if (dockB > 0.8) {
+    K.box(mainOx, 0, mainB / 2 + dockB / 2, mainL * 0.72, 1.1, dockB, M.STONE_CIVIC, C.sandDark, C.tim);
+    K.quad([mainOx - mainL * 0.36, 3.8, mainB / 2 + dockB], [mainOx + mainL * 0.36, 3.8, mainB / 2 + dockB],
+      [mainOx + mainL * 0.36, 4.4, mainB / 2], [mainOx - mainL * 0.36, 4.4, mainB / 2],
+      [0, 0], [mainL * 0.72, 0], [mainL * 0.72, dockB], [0, dockB], C.slateDark, [M.SHEET, mainL * 0.72, 0, 0], C.tim);
+  }
+  // Roof dormers + brewmaster chimney + kiln cowl weathervane
+  for (const dx of [mainOx - mainL * 0.25, mainOx + mainL * 0.22]) {
+    K.box(dx, mainH + 0.6, mainB * 0.34, 1.6, 1.8, 1.5, M.PLASTER, C.ochreWall, C.tim);
+    gableRoof(K, 1.8, 1.7, mainH + 2.4, 1.0, 0.1, M.SLATE, C.slate, M.PLASTER, C.ochreWall, C.tim, 0, dx, mainB * 0.34);
+  }
+  K.box(mainOx - mainL * 0.32, mainH + 3.5, -1.5, 1.2, 4.5, 1.2, M.BRICK, K.lin(0x784638), C.tim);
+  K.box(kilnOx, 23.6, 0, 0.16, 1.8, 0.16, M.TRIM, C.iron, C.tim);
+}
+
 // ---------------- Dispatch ----------------
 
 export function buildShell(K, o) {
@@ -925,6 +1172,10 @@ export function buildShell(K, o) {
     case 'platform_roof': return platformRoofShell(K, o, 0);
     case 'engine_shed': return engineShedShell(K, o, 0);
     case 'turntable': return turntableShell(K, o, 0);
+    case 'spinnerei': return spinnereiShell(K, o, 0);
+    case 'gas_tower': return gasTowerShell(K, o, 0);
+    case 'boiler_house': return boilerHouseShell(K, o, 0);
+    case 'brewery': return breweryShell(K, o, 0);
   }
 }
 
@@ -939,6 +1190,10 @@ export function buildExtras(K, o) {
     case 'platform_roof': return platformRoofExtras(K, o);
     case 'engine_shed': return engineShedExtras(K, o);
     case 'turntable': return turntableExtras(K, o);
+    case 'spinnerei': return spinnereiExtras(K, o);
+    case 'gas_tower': return gasTowerExtras(K, o);
+    case 'boiler_house': return boilerHouseExtras(K, o);
+    case 'brewery': return breweryExtras(K, o);
   }
 }
 
@@ -954,6 +1209,10 @@ export function buildDamaged(K, o, level = 1) {
     case 'platform_roof': return platformRoofShell(K, o, dmg);
     case 'engine_shed': return engineShedShell(K, o, dmg);
     case 'turntable': return turntableShell(K, o, dmg);
+    case 'spinnerei': return spinnereiShell(K, o, dmg);
+    case 'gas_tower': return gasTowerShell(K, o, dmg);
+    case 'boiler_house': return boilerHouseShell(K, o, dmg);
+    case 'brewery': return breweryShell(K, o, dmg);
   }
 }
 
