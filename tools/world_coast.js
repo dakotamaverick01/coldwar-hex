@@ -3,6 +3,7 @@
    Pieces and ships: neon/coast.js. Maps without a sea skip all of this. shipMesh and wakeMesh also serve tools/ship_show.js.
    ============================================================ */
 const SEA_FRAG = WATER_FRAG.slice(0, WATER_FRAG.indexOf('  void main(){')) + `
+  uniform float uCover;
   void main(){
     vec2 p = vWPos.xz; float t = uTime, fw = length(fwidth(p)), dist = distance(cameraPosition, vWPos); vec2 u = uvM(p);
     float inB = step(0.0, u.x) * step(u.x, 1.0) * step(0.0, u.y) * step(u.y, 1.0), land = inB > 0.5 ? texture2D(uLand, u).r : -1.4, dep = clamp(vWPos.y - land, 0.0, 3.0);
@@ -17,7 +18,7 @@ const SEA_FRAG = WATER_FRAG.slice(0, WATER_FRAG.indexOf('  void main(){')) + `
     vec3 light = uSunCol * (0.30 + 0.45 * max(uSunDir.y, 0.0)) + uWAmb; float m = lt_noise(p * 0.035 + 4.0);
     vec3 body = mix(vec3(0.115, 0.118, 0.074), mix(vec3(0.034, 0.060, 0.056), vec3(0.018, 0.036, 0.042), smoothstep(0.4, 1.3, dep)), smoothstep(0.03, 0.42, dep)) * (0.85 + 0.3 * m) * light;
     vec3 c = body * (1.0 - fres) + mir * fres;
-    float sp = max(dot(r, uSunDir), 0.0); c += uSunCol * (pow(sp, 300.0) * 2.0 + pow(sp, 30.0) * 0.05);
+    float sp = max(dot(r, uSunDir), 0.0); c += uSunCol * (pow(sp, 300.0) * 2.0 + pow(sp, 30.0) * 0.05) * (1.0 - 0.92 * smoothstep(0.15, 0.40, uCover));      // no glitter under a closed sky
     // surf: lines of foam that run in over the shallows, and a ragged edge on the sand
     float n = lt_noise(p * 0.55 + t * 0.05), n2 = lt_noise(p * 2.6 + vec2(t * 0.2, -t * 0.15)), n3 = lt_noise(p * 7.0 + t * 0.3);
     float ph = fract(dep * 6.0 + t * 0.10 + n * 0.55), line = smoothstep(0.72, 0.95, ph) * (1.0 - smoothstep(0.95, 1.0, ph)) * smoothstep(0.22, 0.05, dep) * smoothstep(0.30, 0.6, n);
