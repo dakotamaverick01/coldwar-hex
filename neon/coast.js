@@ -38,9 +38,9 @@ export const COAST_LIMITS = {
   // Part 4: Ships and landing craft (hulls extend 2 m below y = 0)
   landing_ship: 1800,
   landing_ship_door: 260,
-  hovercraft_su: 700,
-  ferry: 1000,
-  patrol_boat: 800,
+  hovercraft_su: 900,
+  ferry: 1500,
+  patrol_boat: 1300,
   barge: 160,
   landing_ship_wreck: 1100,
 };
@@ -1266,6 +1266,7 @@ function hullNumber(b, str, s, zStart, yBot, h, xAtZ, hex = C.WHITE) {
     '1': [[w * 0.42, 0, w * 0.42 + th * 1.15, h]],
     '2': [[0, h - th, w, h], [w - th, h * 0.48, w, h], [0, h * 0.44, w, h * 0.44 + th], [0, 0, th, h * 0.52], [0, 0, w, th]],
     '4': [[0, h * 0.45, th, h], [0, h * 0.45, w, h * 0.45 + th], [w - th, 0, w, h]],
+    '5': [[0, h - th, w, h], [0, h * 0.46, th, h], [0, h * 0.46, w, h * 0.46 + th], [w - th, 0, w, h * 0.54], [0, 0, w, th]],
     '7': [[0, h - th, w, h], [w - th, 0, w, h]],
   };
   for (let idx = 0; idx < str.length; idx++) {
@@ -1521,161 +1522,412 @@ function buildLandingShipDoor(b) {
 }
 
 // Soviet Project 1232.1 Dzheyran (NATO: Aist-class) assault hovercraft (Baltic Fleet from 1970;
-// UNSURE: exact height/shroud spacing; ~47.3 m long, 17.8 m wide; skirt extends to y = -2.0 m, <= 700 tris)
+// confirmed 47.3 m long, 17.8 m wide, 2x AK-230 30 mm turrets, 4x four-bladed shrouded propellers;
+// UNSURE: exact skirt finger count and shroud spacing; skirt extends to y = -2.0 m, <= 900 tris)
 function buildHovercraftSu(b) {
-  // Massive black rubber air-cushion skirt extending 2 m below waterline to y = +1.45 (tapered octagonal plan)
+  // Multi-tier air-cushion rubber skirt with inflated upper bag + pleated lower finger folds
+  const makeSkirt = (z, xBot, xBulge, xTop) => ({
+    z,
+    pts: [
+      [-xBot, -2.0], [xBot, -2.0],
+      [xBulge, -0.25], [xBulge + 0.25, 0.55], [xTop, 1.50],
+      [-xTop, 1.50], [-(xBulge + 0.25), 0.55], [-xBulge, -0.25],
+    ],
+  });
   const skirtRings = [
-    { z: -23.5, pts: [[-6.8, -2.0], [6.8, -2.0], [8.2, 0.2], [7.8, 1.45], [-7.8, 1.45], [-8.2, 0.2]] },
-    { z: -15.0, pts: [[-7.6, -2.0], [7.6, -2.0], [8.9, 0.2], [8.5, 1.50], [-8.5, 1.50], [-8.9, 0.2]] },
-    { z:  14.0, pts: [[-7.6, -2.0], [7.6, -2.0], [8.9, 0.2], [8.5, 1.50], [-8.5, 1.50], [-8.9, 0.2]] },
-    { z:  21.0, pts: [[-6.2, -2.0], [6.2, -2.0], [7.4, 0.2], [6.9, 1.50], [-6.9, 1.50], [-7.4, 0.2]] },
-    { z:  23.8, pts: [[-4.2, -2.0], [4.2, -2.0], [4.8, 0.3], [4.5, 1.55], [-4.5, 1.55], [-4.8, 0.3]] },
+    makeSkirt(-23.6, 6.7, 8.0, 7.6),
+    makeSkirt(-15.5, 7.6, 8.9, 8.5),
+    makeSkirt( -2.0, 7.6, 8.9, 8.5),
+    makeSkirt( 13.5, 7.6, 8.9, 8.5),
+    makeSkirt( 21.0, 6.0, 7.2, 6.8),
+    makeSkirt( 23.8, 4.1, 4.7, 4.4),
   ];
-  b.loftZ(skirtRings, C.RUBBER, true, true);
-  // Broad flat armored hull buoyancy platform above skirt (y = 1.45..3.15)
-  b.box(0, 1.45, -0.5, 16.2, 1.70, 42.5, C.NAVY_SU, true);
-  // Sloped bow vehicle ramp at +z (z = +20.8..+23.8)
-  b.extrudeX(0, 6.6, [
-    [20.6, 1.50], [23.9, 1.50], [23.3, 3.85], [20.6, 3.85],
+  b.loftZBands(skirtRings, (s, e) => {
+    if (e === 4) return C.NAVY_SU_D;
+    if (e === 2 || e === 6) return s % 2 ? C.RUBBER : C.RUBBER_L;
+    if (e === 3 || e === 5) return C.RUBBER_L;
+    return C.RUBBER;
+  }, C.RUBBER, C.RUBBER);
+
+  // Sculpted vertical skirt finger folds along port & starboard flanks and bow (6 per side + 3 bow = 15 folded panels)
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 6; i++) {
+      const fz = -14.0 + i * 5.2;
+      b.box(s * 8.96, -0.40, fz, 0.34, 1.45, 2.05, i % 2 ? C.RUBBER_L : C.RUBBER, true);
+    }
+  }
+  for (let i = -1; i <= 1; i++) {
+    b.box(i * 2.2, -0.35, 23.86, 1.45, 1.45, 0.34, Math.abs(i) % 2 ? C.RUBBER_L : C.RUBBER, true);
+  }
+
+  // Broad flat armored hull buoyancy platform above skirt (mid grey + lighter deck edge)
+  b.box(0, 1.50, -0.5, 16.2, 1.63, 42.4, C.NAVY_SU, true);
+  b.box(0, 3.13, -0.5, 16.35, 0.14, 42.6, C.NAVY_SU_L, true);
+
+  // Prominent folded armored bow vehicle ramp at +z with side coamings, ribs & lifting chains
+  b.extrudeX(0, 6.8, [
+    [20.4, 1.55], [24.0, 1.55], [23.3, 4.15], [20.4, 4.15],
   ], C.NAVY_SU_D);
-  // Twin side superstructures flanking the central covered vehicle deck (port & starboard)
-  for (const s of [-1, 1]) {
-    b.box(s * 6.0, 3.15, -2.0, 4.0, 3.25, 34.0, C.NAVY_SU, true);
-    // Angled gas-turbine air intake louvres along outer flanks
-    b.box(s * 8.05, 4.15, -6.0, 0.22, 1.65, 14.0, C.NAVY_SU_D, true);
+  for (const rx of [-2.2, 0.0, 2.2]) {
+    b.rotBox(rx, 2.85, 23.72, 0.22, 2.45, 0.18, -0.26, 0, 0, C.STEEL_D);
   }
-  // Central covered vehicle bay roof & forward brow
+  for (const s of [-1, 1]) {
+    b.box(s * 3.55, 1.70, 22.1, 0.34, 2.55, 3.2, C.NAVY_SU_L, true);
+    b.tube([s * 3.45, 5.25, 17.8], [s * 3.45, 4.05, 23.2], 0.06, 0.06, 3, C.STEEL_D, false, false);
+  }
+
+  // Twin side superstructures flanking the central covered vehicle bay (port & starboard)
+  for (const s of [-1, 1]) {
+    b.box(s * 6.0, 3.27, -2.0, 4.0, 3.05, 34.0, C.NAVY_SU, true);
+    b.box(s * 6.0, 6.32, -2.0, 4.12, 0.14, 34.1, C.NAVY_SU_L, true);
+    for (const lz of [-10.0, -3.0]) {
+      b.box(s * 8.06, 4.15, lz, 0.20, 1.65, 5.2, C.NAVY_SU_D, true);
+    }
+    for (const pz of [4.5, 9.5]) {
+      portholeX(b, s * 8.0, 4.95, pz, 0.22, s);
+    }
+  }
+  // Central covered vehicle bay roof
   b.box(0, 5.45, -1.5, 8.4, 0.95, 32.5, C.NAVY_SU_D, true);
+
   // Elevated command bridge deckhouse on port-forward superstructure (+z = +8.5, x = -4.2) + starboard observation pod
-  b.box(-4.2, 6.40, 8.5, 4.6, 2.35, 7.2, C.NAVY_SU, true);
-  b.quad([-6.2, 7.35, 12.14], [-2.2, 7.35, 12.14], [-2.2, 8.30, 12.14], [-6.2, 8.30, 12.14], C.GLASS);
-  b.box(4.6, 6.40, 9.2, 3.4, 1.75, 5.2, C.NAVY_SU, true);
-  b.quad([3.1, 7.05, 11.84], [6.1, 7.05, 11.84], [6.1, 7.85, 11.84], [3.1, 7.85, 11.84], C.GLASS);
-  // 2 forward AK-230 30 mm twin turrets mounted on bow corners (port & starboard, z = +16.5)
-  for (const s of [-1, 1]) {
-    b.cylY(s * 5.2, 6.40, 16.2, 1.05, 0.78, 1.25, 6, C.NAVY_SU_D, true, false);
-    b.cylZ(s * 5.2, 7.05, 17.5, 0.09, 0.08, 1.75, 4, C.STEEL_D);
+  b.box(-4.2, 6.46, 8.5, 4.6, 2.30, 7.2, C.NAVY_SU, true);
+  b.box(-4.2, 8.76, 8.5, 4.8, 0.16, 7.4, C.NAVY_SU_L, true);
+  for (const wx of [-5.5, -4.2, -2.9]) {
+    b.quad([wx - 0.52, 7.42, 12.14], [wx + 0.52, 7.42, 12.14], [wx + 0.52, 8.32, 12.14], [wx - 0.52, 8.32, 12.14], C.GLASS);
   }
-  // Iconic Aist-class propulsion: 4 huge shrouded/ducted air propellers mounted aft in 2 twin pairs (z = -17.5)
+  b.box(4.6, 6.46, 9.2, 3.4, 1.75, 5.2, C.NAVY_SU, true);
+  b.quad([3.2, 7.10, 11.84], [6.0, 7.10, 11.84], [6.0, 7.88, 11.84], [3.2, 7.88, 11.84], C.GLASS);
+
+  // Two forward AK-230 30 mm twin turrets mounted solidly on forward superstructure roof corners (port & starboard, z = +13.8)
   for (const s of [-1, 1]) {
-    // Support pylon for twin shrouded prop pod
-    b.box(s * 5.2, 6.35, -16.8, 2.2, 1.85, 4.2, C.NAVY_SU_D, true);
-    // Shrouded fan ring (8-sided hollow-looking outer shroud + inner dark intake hub + twin rudder fins behind)
-    b.cylZ(s * 5.2, 9.85, -16.8, 2.85, 2.75, 2.65, 8, C.NAVY_SU, false, false);
-    b.cylZ(s * 5.2, 9.85, -16.8, 2.35, 2.35, 1.95, 8, C.STEEL_D, true, true);
+    b.cylY(s * 5.6, 6.44, 13.8, 1.12, 0.92, 0.85, 5, C.NAVY_SU_D, true, false);
+    b.cylY(s * 5.6, 7.29, 13.8, 0.88, 0.42, 0.52, 5, C.NAVY_SU_L, true, false);
+    b.cylZ(s * 5.6 - 0.16, 7.03, 15.2, 0.06, 0.05, 1.85, 3, C.STEEL_D);
+    b.cylZ(s * 5.6 + 0.16, 7.03, 15.2, 0.06, 0.05, 1.85, 3, C.STEEL_D);
+  }
+
+  // Iconic Aist-class propulsion: twin massive hollow ducted air propeller shrouds aft with visible 4-blade propellers & twin rudders
+  const hollowShroud = (cx, cy, cz, rOut, rIn, len, n) => {
+    const z0 = cz - len * 0.5, z1 = cz + len * 0.5;
+    const step = Math.PI * 2 / n;
+    for (let i = 0; i < n; i++) {
+      const a0 = i * step, a1 = (i + 1) * step;
+      const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+      const o00 = [cx + rOut * c0, cy + rOut * s0, z0], o10 = [cx + rOut * c1, cy + rOut * s1, z0];
+      const o11 = [cx + rOut * c1, cy + rOut * s1, z1], o01 = [cx + rOut * c0, cy + rOut * s0, z1];
+      const i00 = [cx + rIn * c0, cy + rIn * s0, z0], i10 = [cx + rIn * c1, cy + rIn * s1, z0];
+      const i11 = [cx + rIn * c1, cy + rIn * s1, z1], i01 = [cx + rIn * c0, cy + rIn * s0, z1];
+      b.quad(o00, o10, o11, o01, i < n / 2 ? C.NAVY_SU_L : C.NAVY_SU);
+      b.quad(i10, i00, i01, i11, C.STEEL_D);
+      b.quad(o01, o11, i11, i01, C.NAVY_SU_D);
+      b.quad(i00, i10, o10, o00, C.NAVY_SU_D);
+    }
+  };
+  for (const s of [-1, 1]) {
+    const px = s * 5.2, py = 9.95, pz = -16.8;
+    b.box(px, 6.40, pz, 2.1, 1.95, 4.0, C.NAVY_SU_D, true);
+    hollowShroud(px, py, pz, 2.85, 2.42, 2.45, 7);
+    // Central gearbox spinner nacelle + 4-blade propeller (2 full-diameter crossed pitched blades)
+    b.cylZ(px, py, pz, 0.52, 0.42, 2.95, 4, C.STEEL_D, true, true);
+    b.rotBox(px, py, pz + 0.18, 4.65, 0.42, 0.14, 0.30, 0, 0.35, C.STEEL_L);
+    b.rotBox(px, py, pz + 0.18, 4.65, 0.42, 0.14, 0.30, 0, 0.35 + Math.PI * 0.5, C.STEEL_L);
     // Twin vertical aerodynamic steering rudders behind each ducted prop
-    b.box(s * 4.2, 7.2, -19.8, 0.24, 5.1, 1.85, C.NAVY_SU_D, true);
-    b.box(s * 6.2, 7.2, -19.8, 0.24, 5.1, 1.85, C.NAVY_SU_D, true);
+    b.box(px - 1.0, 7.25, -19.8, 0.22, 5.2, 1.85, C.NAVY_SU_D, true);
+    b.box(px + 1.0, 7.25, -19.8, 0.22, 5.2, 1.85, C.NAVY_SU_D, true);
   }
-  // Central radar mast & Drum Tilt fire-control dome amidships
-  b.tube([0, 6.4, 2.5], [0, 14.2, 1.2], 0.28, 0.14, 4, C.NAVY_SU_D, false, true);
-  b.box(0, 12.6, 1.5, 3.8, 0.22, 0.22, C.STEEL_D, true);
-  b.cylY(0, 6.4, -3.5, 0.85, 0.75, 1.55, 6, C.WHITE_D, true, false);
+
+  // Central raked radar mast, yardarm & Drum Tilt fire-control radar dome
+  b.tube([0, 6.5, 2.5], [0, 14.6, 1.1], 0.26, 0.12, 4, C.NAVY_SU_D, false, true);
+  b.box(0, 12.6, 1.4, 4.0, 0.20, 0.20, C.STEEL_D, true);
+  b.box(0, 14.3, 1.2, 1.8, 0.22, 0.22, C.WHITE_D, true);
+  b.cylY(0, 6.5, -3.5, 0.85, 0.72, 1.45, 5, C.WHITE_D, true, false);
 }
 
 // 1970s Baltic car & passenger ferry (~118 m long, 18.6 m beam, UNSURE: composite Baltic Ro-Ro ferry proportions,
-// hull extends 2 m below y = 0, <= 1000 tris)
+// hull extends 2 m below y = 0, <= 1500 tris)
 function buildFerry(b) {
-  // Lower dark blue-grey hull with flared bow visor (+z) and flat Ro-Ro stern (-z), y = -2.2..+6.8
+  // Multi-band dark blue-grey hull with underwater red, dark waterline, plated sides, lighter sheer & flared bow visor
+  const makeRing = (z, xKeel, xWl, xDeck, yDeck) => ({
+    z,
+    pts: [
+      [-xKeel, -2.2], [xKeel, -2.2],
+      [xWl, -0.45], [xWl + 0.15, 0.65], [xDeck - 0.05, yDeck - 0.85], [xDeck, yDeck],
+      [-xDeck, yDeck], [-(xDeck - 0.05), yDeck - 0.85], [-(xWl + 0.15), 0.65], [-xWl, -0.45],
+    ],
+  });
   const hullRings = [
-    { z: -58.5, pts: [[-7.2, -2.2], [7.2, -2.2], [9.1, 0.6], [9.3, 6.8], [-9.3, 6.8], [-9.1, 0.6]] },
-    { z: -42.0, pts: [[-8.2, -2.2], [8.2, -2.2], [9.3, 0.6], [9.4, 6.8], [-9.4, 6.8], [-9.3, 0.6]] },
-    { z:  28.0, pts: [[-8.2, -2.2], [8.2, -2.2], [9.3, 0.6], [9.4, 6.8], [-9.4, 6.8], [-9.3, 0.6]] },
-    { z:  46.0, pts: [[-5.2, -2.2], [5.2, -2.2], [6.8, 0.8], [7.8, 7.4], [-7.8, 7.4], [-6.8, 0.8]] },
-    { z:  56.5, pts: [[-1.6, -2.2], [1.6, -2.2], [2.4, 1.2], [3.4, 8.2], [-3.4, 8.2], [-2.4, 1.2]] },
-    { z:  59.5, pts: [[-0.2, -1.8], [0.2, -1.8], [0.4, 2.0], [0.5, 8.6], [-0.5, 8.6], [-0.4, 2.0]] },
+    makeRing(-58.5, 7.1, 8.9, 9.3, 6.8),
+    makeRing(-44.0, 8.1, 9.2, 9.4, 6.8),
+    makeRing(-22.0, 8.2, 9.2, 9.4, 6.8),
+    makeRing(  0.0, 8.2, 9.2, 9.4, 6.8),
+    makeRing( 24.0, 8.1, 9.1, 9.4, 6.8),
+    makeRing( 42.0, 5.8, 7.2, 8.1, 7.3),
+    makeRing( 53.5, 2.5, 3.6, 4.6, 8.0),
+    makeRing( 59.5, 0.2, 0.4, 0.55, 8.6),
   ];
-  b.loftZ(hullRings, C.FERRY_HULL, true, true);
-  // Stern Ro-Ro vehicle loading door outline (-z = -58.5)
-  b.quad([4.6, 0.8, -58.56], [-4.6, 0.8, -58.56], [-4.6, 5.8, -58.56], [4.6, 5.8, -58.56], C.STEEL_D);
-  // White/cream passenger superstructure decks (3 stepped tiers: car deck roof, salon deck, boat deck)
-  b.box(0, 6.8, -4.0, 18.2, 3.6, 94.0, C.WHITE, true);
-  b.box(0, 10.4, -3.0, 17.6, 3.4, 84.0, C.WHITE_D, true);
-  b.box(0, 13.8, -1.0, 15.8, 3.0, 66.0, C.WHITE, true);
-  // Continuous dark passenger-deck window strips along port & starboard (+x and -x)
-  for (const [wy, wz0, wz1] of [[8.0, -48, 39], [11.5, -42, 35], [14.8, -31, 29]]) {
-    const sx = wy > 13 ? 7.94 : (wy > 10 ? 8.84 : 9.14);
-    b.quad([ sx, wy, wz1], [ sx, wy, wz0], [ sx, wy + 1.35, wz0], [ sx, wy + 1.35, wz1], C.GLASS);
-    b.quad([-sx, wy, wz0], [-sx, wy, wz1], [-sx, wy + 1.35, wz1], [-sx, wy + 1.35, wz0], C.GLASS);
-  }
-  // Forward panoramic navigation bridge with wide overhanging bridge wings (z = +32)
-  b.box(0, 16.8, 25.5, 16.4, 2.9, 14.5, C.WHITE, true);
-  b.box(0, 17.4, 30.8, 22.8, 2.2, 4.2, C.WHITE, true); // overhanging bridge wings
-  b.box(0, 19.7, 26.8, 16.8, 0.25, 15.2, C.NAVY_NATO_D, true);
-  b.quad([-10.8, 18.0, 32.94], [10.8, 18.0, 32.94], [10.8, 19.25, 32.94], [-10.8, 19.25, 32.94], C.GLASS);
-  // Prominent raked 1970s Baltic ferry funnel amidships (muted blue-grey + ochre band + dark exhaust cap)
-  b.rotBox(0, 21.4, -2.0, 4.4, 7.6, 8.8, -0.22, 0, 0, C.FERRY_HULL);
-  b.rotBox(0, 22.2, -2.2, 4.5, 1.8, 8.9, -0.22, 0, 0, C.OCHRE);
-  b.rotBox(0, 25.2, -2.85, 4.5, 1.2, 8.9, -0.22, 0, 0, C.CHAR);
-  // Forward radar mast atop bridge + aft mast
-  b.tube([0, 19.8, 29.0], [0, 30.2, 26.5], 0.45, 0.20, 5, C.WHITE_D, false, true);
-  b.box(0, 26.5, 27.4, 6.2, 0.25, 0.25, C.WHITE_D, true);
-  b.tube([0, 16.8, -28.0], [0, 24.5, -29.2], 0.32, 0.16, 4, C.WHITE_D, false, true);
-  // 6 orange-rust lifeboats slung along port & starboard boat deck (3 per side, 6 * 20 = 120 tris)
+  b.loftZBands(hullRings, (s, e) => {
+    if (e === 0 || e === 1 || e === 9) return C.HULL_RED;
+    if (e === 2 || e === 8) return C.WATERLINE;
+    if (e === 4 || e === 6) return C.FERRY_HULL_L;
+    if (e === 5) return C.DECK_SU_D;
+    return s % 2 ? C.FERRY_HULL : C.FERRY_HULL_M;
+  }, C.FERRY_HULL_M, C.FERRY_HULL_M);
+
+  // Varied waterline rust patches & scupper/anchor rust streaks along both hull flanks
+  const rustSpots = [
+    [-46.5, 2.8, 1.25, 9.35], [-29.0, 1.6, 1.55, 9.36], [-11.5, 3.4, 1.15, 9.36],
+    [  7.0, 1.9, 1.45, 9.36], [ 21.5, 2.6, 1.20, 9.35], [ 33.5, 1.5, 1.40, 8.70],
+  ];
   for (const s of [-1, 1]) {
-    for (const lz of [-20.0, -7.0, 6.0]) {
-      b.extrudeX(s * 8.65, 2.1, [
-        [lz - 4.2, 14.3], [lz + 4.2, 14.3], [lz + 3.2, 15.6], [lz - 3.2, 15.6],
-      ], C.LIFEBOAT);
+    for (const [rz, rw, rh, rx0] of rustSpots) {
+      const rx = s * rx0;
+      if (s > 0) b.quad([rx, 0.58, rz + rw], [rx, 0.58, rz - rw], [rx, rh, rz - rw * 0.65], [rx, rh, rz + rw * 0.72], C.RUST);
+      else b.quad([rx, 0.58, rz - rw], [rx, 0.58, rz + rw], [rx, rh, rz + rw * 0.72], [rx, rh, rz - rw * 0.65], C.RUST);
+    }
+    b.box(s * 6.0, 5.4, 48.5, 0.35, 0.85, 0.85, C.STEEL_D);
+    if (s > 0) b.quad([5.85, 0.6, 49.0], [5.85, 0.6, 48.0], [5.85, 5.4, 48.1], [5.85, 5.4, 48.9], C.RUST);
+    else b.quad([-5.85, 0.6, 48.0], [-5.85, 0.6, 49.0], [-5.85, 5.4, 48.9], [-5.85, 5.4, 48.1], C.RUST);
+    b.box(s * 5.8, 3.8, 49.2, 0.14, 3.6, 0.18, C.STEEL_D, true);
+  }
+
+  // Closed stern Ro-Ro vehicle loading door (-z = -58.5) with heavy frame, vertical seam & locking cleats
+  b.box(0, 0.8, -58.62, 9.6, 5.2, 0.28, C.STEEL_D, true);
+  b.box(0, 1.0, -58.74, 8.8, 4.7, 0.14, C.FERRY_HULL_L, true);
+  b.box(0, 1.0, -58.82, 0.24, 4.7, 0.10, C.STEEL_D, true);
+  for (const hy of [1.8, 3.3, 4.8]) {
+    b.box(0, hy, -58.84, 8.6, 0.16, 0.10, C.STEEL, true);
+  }
+
+  // White/cream passenger superstructure decks (3 stepped tiers with darker shadow sills & lighter deck edges)
+  b.box(0,  6.8, -4.0, 18.2, 3.55, 94.0, C.WHITE, true);
+  b.box(0, 10.35, -4.0, 18.4, 0.18, 94.2, C.WHITE_D, true);
+  b.box(0, 10.53, -3.0, 17.6, 3.35, 84.0, C.CREAM, true);
+  b.box(0, 13.88, -3.0, 17.8, 0.18, 84.2, C.WHITE_D, true);
+  b.box(0, 14.06, -1.0, 15.8, 2.90, 66.0, C.WHITE, true);
+  b.box(0, 16.96, -1.0, 16.0, 0.18, 66.2, C.WHITE_D, true);
+
+  // Distinct rows of individual windows on every passenger deck (port, starboard, forward & aft bulkheads)
+  const decks = [
+    [ 8.0, 9.14, -46, 38, 12, 1.25],
+    [11.6, 8.84, -40, 34, 11, 1.30],
+    [14.9, 7.94, -30, 28,  9, 1.20],
+  ];
+  for (const [wy, sx, z0, z1, count, wh] of decks) {
+    const span = (z1 - z0) / count;
+    const ww = span * 0.62;
+    for (let i = 0; i < count; i++) {
+      const cz = z0 + (i + 0.5) * span;
+      b.quad([ sx, wy, cz + ww * 0.5], [ sx, wy, cz - ww * 0.5], [ sx, wy + wh, cz - ww * 0.5], [ sx, wy + wh, cz + ww * 0.5], C.GLASS);
+      b.quad([-sx, wy, cz - ww * 0.5], [-sx, wy, cz + ww * 0.5], [-sx, wy + wh, cz + ww * 0.5], [-sx, wy + wh, cz - ww * 0.5], C.GLASS);
     }
   }
-  // Aft stepped sun-deck & life-raft racks (-z)
-  b.box(0, 10.4, -49.0, 16.8, 0.25, 10.0, C.DECK_SU, true);
-  b.box(0, 13.8, -39.0, 15.4, 0.25, 12.0, C.DECK_SU, true);
+  // Forward-facing and aft-facing salon windows on passenger decks
+  for (const wx of [-5.2, -1.8, 1.8, 5.2]) {
+    b.quad([wx - 1.15,  8.1,  43.05], [wx + 1.15,  8.1,  43.05], [wx + 1.15,  9.35,  43.05], [wx - 1.15,  9.35,  43.05], C.GLASS);
+    b.quad([wx - 1.15, 11.6,  39.05], [wx + 1.15, 11.6,  39.05], [wx + 1.15, 12.90,  39.05], [wx - 1.15, 12.90,  39.05], C.GLASS);
+    b.quad([wx - 1.05, 15.0,  32.05], [wx + 1.05, 15.0,  32.05], [wx + 1.05, 16.20,  32.05], [wx - 1.05, 16.20,  32.05], C.GLASS);
+    b.quad([wx + 1.1, 11.6, -45.05], [wx - 1.1, 11.6, -45.05], [wx - 1.1, 12.9, -45.05], [wx + 1.1, 12.9, -45.05], C.GLASS);
+    b.quad([wx + 1.1, 15.0, -34.05], [wx - 1.1, 15.0, -34.05], [wx - 1.1, 16.2, -34.05], [wx + 1.1, 16.2, -34.05], C.GLASS);
+  }
+
+  // Forward panoramic navigation bridge with wide overhanging bridge wings & segmented glass windows
+  b.box(0, 17.14, 25.5, 16.4, 2.80, 14.5, C.WHITE, true);
+  b.box(0, 17.60, 30.8, 22.8, 2.25, 4.2, C.WHITE, true);
+  b.box(0, 19.94, 26.8, 16.8, 0.24, 15.2, C.NAVY_NATO_D, true);
+  for (let i = -3; i <= 3; i++) {
+    const wx = i * 2.9;
+    b.quad([wx - 1.15, 18.25, 32.94], [wx + 1.15, 18.25, 32.94], [wx + 1.15, 19.40, 32.94], [wx - 1.15, 19.40, 32.94], C.GLASS);
+  }
+
+  // Prominent raked 1970s Baltic ferry funnel amidships (muted blue-grey + plain ochre color band + soot cap)
+  b.rotBox(0, 21.4, -2.0, 4.4, 7.6, 8.8, -0.22, 0, 0, C.FERRY_HULL);
+  b.rotBox(0, 22.2, -2.2, 4.52, 1.85, 8.92, -0.22, 0, 0, C.OCHRE);
+  b.rotBox(0, 25.2, -2.85, 4.52, 1.20, 8.92, -0.22, 0, 0, C.CHAR);
+  for (const s of [-1, 1]) {
+    b.cylY(s * 0.9, 25.4, -2.9, 0.45, 0.42, 1.1, 5, C.STEEL_D, true, false);
+  }
+
+  // Forward radar mast atop bridge + aft mast + bow jackstaff & forecastle windlass
+  b.tube([0, 20.1, 29.0], [0, 30.8, 26.5], 0.44, 0.18, 5, C.WHITE_D, false, true);
+  b.box(0, 26.5, 27.4, 6.4, 0.24, 0.24, C.WHITE_D, true);
+  b.box(0, 29.2, 26.8, 3.2, 0.22, 0.22, C.STEEL_D, true);
+  b.tube([0, 17.1, -28.0], [0, 24.8, -29.2], 0.30, 0.15, 4, C.WHITE_D, false, true);
+  b.tube([0, 8.3, 56.5], [0, 14.5, 57.2], 0.12, 0.06, 3, C.WHITE_D, false, false);
+  b.box(0, 7.8, 50.5, 3.6, 0.95, 2.2, C.STEEL_D, true); // bow anchor windlass
+
+  // 6 orange-rust lifeboats slung in gravity davit arms along port & starboard boat deck (3 per side)
+  for (const s of [-1, 1]) {
+    for (const lz of [-21.0, -7.5, 6.0]) {
+      b.extrudeX(s * 8.65, 2.05, [
+        [lz - 4.1, 14.6], [lz + 4.1, 14.6], [lz + 3.1, 15.85], [lz - 3.1, 15.85],
+      ], C.LIFEBOAT);
+      for (const dz of [-3.2, 3.2]) {
+        b.tube([s * 7.85, 14.0, lz + dz], [s * 9.05, 16.45, lz + dz], 0.11, 0.09, 3, C.WHITE_D, false, false);
+        b.tube([s * 9.05, 16.45, lz + dz], [s * 9.05, 15.65, lz + dz], 0.06, 0.06, 3, C.STEEL_D, false, false);
+      }
+    }
+    for (const rz of [-47.0, -51.0]) {
+      b.cylZ(s * 7.8, 11.2, rz, 0.36, 0.36, 1.35, 5, C.WHITE, true, true);
+    }
+  }
+
+  // Aft stepped sun-decks & deck railings along aft decks, bow forecastle, promenade & bridge wings
+  b.box(0, 10.45, -49.5, 16.8, 0.22, 9.5, C.DECK_SU, true);
+  b.box(0, 14.00, -39.5, 15.4, 0.22, 11.5, C.DECK_SU, true);
+  for (const s of [-1, 1]) {
+    railing(b, [s * 8.2, 10.65, -45.0], [s * 8.2, 10.65, -54.0], 1.05, 4, 2, C.WHITE);
+    railing(b, [s * 7.5, 14.20, -34.0], [s * 7.5, 14.20, -45.0], 1.05, 4, 2, C.WHITE);
+    railing(b, [s * 7.8,  7.40,  43.0], [s * 4.4,  8.05,  54.0], 1.05, 4, 2, C.WHITE);
+    railing(b, [s * 7.8, 17.14, -32.0], [s * 7.8, 17.14,  17.0], 1.05, 6, 2, C.WHITE);
+    railing(b, [s * 11.2, 19.85, 29.0], [s * 11.2, 19.85, 32.8], 0.95, 3, 1, C.WHITE);
+  }
+  railing(b, [-8.2, 10.65, -54.0], [8.2, 10.65, -54.0], 1.05, 5, 2, C.WHITE);
+  railing(b, [-7.5, 14.20, -45.0], [7.5, 14.20, -45.0], 1.05, 5, 2, C.WHITE);
 }
 
-// West German Type 148 Tiger-class fast attack missile boat (Schnellboot Klasse 148, Bundesmarine 1972-2002;
-// confirmed 47.0 m long, 7.0 m beam; hull extends 2 m below y = 0, <= 800 tris)
+// Royal Danish Navy Willemoes-class fast attack craft (46.0 m long, 7.4 m beam, commissioned 1976-1978, in service Oct 1985;
+// confirmed 76 mm OTO Melara forward, 8x Harpoon SSM canisters + 2x 533 mm torpedo tubes aft, PEAB 9LV200 radar;
+// UNSURE: exact bridge porthole spacing and Harpoon canister elevation angle; hull extends 2 m below y = 0, <= 1300 tris)
 function buildPatrolBoat(b) {
-  // Sleek sharp-prowed fast attack craft hull (z = -23.5..+23.5, beam 7.0 m, y = -2.0..+2.8 bow sheer)
+  // Sleek sharp-prowed flush-deck Danish FAC hull (z = -23.0..+23.0, beam 7.4 m, y = -2.0..+3.25 bow sheer)
+  const makeRing = (z, xKeel, xWl, xDeck, yDeck) => ({
+    z,
+    pts: [
+      [-xKeel, -2.0], [xKeel, -2.0],
+      [xWl, -0.35], [xWl + 0.08, 0.40], [xDeck - 0.05, yDeck - 0.45], [xDeck, yDeck],
+      [-xDeck, yDeck], [-(xDeck - 0.05), yDeck - 0.45], [-(xWl + 0.08), 0.40], [-xWl, -0.35],
+    ],
+  });
   const hullRings = [
-    { z: -23.5, pts: [[-2.4, -2.0], [2.4, -2.0], [3.1, 0.1], [3.2, 2.05], [-3.2, 2.05], [-3.1, 0.1]] },
-    { z: -12.0, pts: [[-2.8, -2.0], [2.8, -2.0], [3.4, 0.1], [3.5, 2.15], [-3.5, 2.15], [-3.4, 0.1]] },
-    { z:   4.0, pts: [[-2.7, -2.0], [2.7, -2.0], [3.4, 0.1], [3.5, 2.35], [-3.5, 2.35], [-3.4, 0.1]] },
-    { z:  15.0, pts: [[-1.6, -2.0], [1.6, -2.0], [2.2, 0.2], [2.5, 2.70], [-2.5, 2.70], [-2.2, 0.2]] },
-    { z:  21.5, pts: [[-0.4, -2.0], [0.4, -2.0], [0.7, 0.4], [1.0, 3.05], [-1.0, 3.05], [-0.7, 0.4]] },
-    { z:  23.6, pts: [[-0.08, -1.6], [0.08, -1.6], [0.14, 0.6], [0.18, 3.25], [-0.18, 3.25], [-0.14, 0.6]] },
+    makeRing(-23.0, 2.5, 3.25, 3.35, 2.05),
+    makeRing(-15.0, 2.9, 3.55, 3.68, 2.12),
+    makeRing( -5.0, 3.0, 3.60, 3.70, 2.22),
+    makeRing(  5.0, 2.8, 3.50, 3.65, 2.38),
+    makeRing( 13.5, 1.8, 2.45, 2.75, 2.68),
+    makeRing( 19.5, 0.7, 1.15, 1.50, 3.00),
+    makeRing( 23.0, 0.08, 0.14, 0.20, 3.25),
   ];
-  b.loftZ(hullRings, C.NAVY_NATO, true, true);
-  // Dark grey non-skid weather deck
-  b.box(0, 2.18, -2.0, 6.2, 0.12, 37.0, C.NAVY_NATO_D, true);
-  // Low raked Type 148 bridge superstructure (z = -6.5..+7.5)
-  b.box(0, 2.28, 0.2, 4.6, 2.15, 13.8, C.NAVY_NATO, true);
-  b.extrudeX(0, 4.4, [
-    [-2.5, 4.4], [6.2, 4.4], [5.2, 6.1], [-1.8, 6.1],
+  b.loftZBands(hullRings, (s, e) => {
+    if (e === 0 || e === 1 || e === 9) return C.HULL_RED;
+    if (e === 2 || e === 8) return C.WATERLINE;
+    if (e === 4 || e === 6) return C.NAVY_NATO_L;
+    if (e === 5) return s % 2 ? C.NAVY_NATO_D : C.STEEL;
+    return s % 2 ? C.NAVY_NATO : C.NAVY_NATO_M;
+  }, C.NAVY_NATO_D, C.NAVY_NATO_D);
+
+  // Bow hull number "547" (HDMS Sehested P547), anchor pocket & rust streaks along hull sides
+  const xHullMid = (z) => {
+    if (z <= 5.0) return 3.64;
+    if (z <= 13.5) return 3.64 + (2.72 - 3.64) * ((z - 5.0) / 8.5);
+    if (z <= 19.5) return 2.72 + (1.46 - 2.72) * ((z - 13.5) / 6.0);
+    return 1.46 + (0.20 - 1.46) * ((z - 19.5) / 3.5);
+  };
+  for (const s of [-1, 1]) {
+    hullNumber(b, '547', s, 14.5, 1.02, 0.92, (z) => xHullMid(z) + 0.08, C.WHITE);
+    const ax = s * (xHullMid(19.0) + 0.04);
+    b.box(ax, 2.10, 19.0, 0.18, 0.36, 0.36, C.STEEL_D);
+    if (s > 0) b.quad([ax, 0.40, 19.25], [ax, 0.40, 18.78], [ax, 2.10, 18.85], [ax, 2.10, 19.18], C.RUST);
+    else b.quad([ax, 0.40, 18.78], [ax, 0.40, 19.25], [ax, 2.10, 19.18], [ax, 2.10, 18.85], C.RUST);
+    for (const rz of [-14.0, -3.0, 6.5]) {
+      const rx = s * (xHullMid(rz) + 0.03);
+      if (s > 0) b.quad([rx, 0.42, rz + 0.16], [rx, 0.42, rz - 0.16], [rx, 1.85, rz - 0.10], [rx, 1.85, rz + 0.10], C.RUST);
+      else b.quad([rx, 0.42, rz - 0.16], [rx, 0.42, rz + 0.16], [rx, 1.85, rz + 0.10], [rx, 1.85, rz - 0.10], C.RUST);
+    }
+  }
+
+  // Forward V-shaped spray breakwater + OTO Melara 76 mm Compact gun turret (z = +13.4)
+  for (const s of [-1, 1]) {
+    b.rotBox(s * 0.95, 2.95, 17.8, 2.0, 0.42, 0.12, 0, s * -0.45, 0, C.NAVY_NATO_L);
+  }
+  b.cylY(0, 2.62, 13.4, 1.25, 1.10, 0.85, 8, C.NAVY_NATO_D, false, false);
+  b.cylY(0, 3.47, 13.4, 1.10, 0.55, 0.58, 8, C.NAVY_NATO_L, true, false);
+  b.tube([0, 3.30, 14.3], [0, 3.52, 18.8], 0.10, 0.065, 5, C.STEEL_D, false, true);
+
+  // Low sleek Willemoes-class deckhouse & stepped bridge superstructure (z = -6.0..+7.5)
+  b.box(0, 2.25, 0.6, 4.9, 0.45, 13.4, C.NAVY_NATO_D, true);
+  b.box(0, 2.70, 0.6, 4.8, 1.75, 13.2, C.NAVY_NATO, true);
+  b.box(0, 4.45, 0.6, 4.95, 0.14, 13.4, C.NAVY_NATO_L, true);
+  // Forward-raked enclosed bridge house (z = 1.5..7.2) with segmented dark glass windows & side windows
+  b.extrudeX(0, 4.5, [
+    [0.8, 4.55], [7.0, 4.55], [6.2, 6.15], [1.2, 6.15],
   ], C.NAVY_NATO);
-  // Bridge windows (+z and flanks)
-  b.quad([-1.9, 4.85, 5.85], [1.9, 4.85, 5.85], [1.9, 5.65, 5.52], [-1.9, 5.65, 5.52], C.GLASS);
-  // Prominent Signaal WM28 fire-control radome egg/sphere atop forward bridge (iconic Type 148 feature!)
-  b.cylY(0, 6.1, 3.2, 0.85, 1.05, 0.95, 8, C.WHITE, false, false);
-  b.cylY(0, 7.05, 3.2, 1.05, 0.85, 0.95, 8, C.WHITE, false, false);
-  b.cylY(0, 8.00, 3.2, 0.85, 0.15, 0.55, 8, C.WHITE_D, true, false);
-  // Aft raked lattice mast behind radome with navigation radar scanner
-  b.tube([0, 6.1, -0.4], [0, 14.2, -2.6], 0.22, 0.10, 4, C.NAVY_NATO_D, false, true);
-  for (const s of [-1, 1]) {
-    b.tube([s * 1.15, 6.1, -1.8], [0, 11.8, -2.0], 0.12, 0.08, 3, C.NAVY_NATO_D, false, false);
+  b.box(0, 6.15, 3.7, 4.7, 0.14, 5.2, C.NAVY_NATO_L, true);
+  for (const wx of [-1.4, 0.0, 1.4]) {
+    b.quad([wx - 0.55, 5.05, 6.72], [wx + 0.55, 5.05, 6.72], [wx + 0.55, 5.82, 6.38], [wx - 0.55, 5.82, 6.38], C.GLASS);
   }
-  b.box(0, 12.2, -2.0, 3.2, 0.16, 0.18, C.STEEL_D, true);
-  b.box(0, 14.0, -2.5, 1.85, 0.28, 0.32, C.WHITE_D, true); // radar scanner bar
-  // Foredeck OTO Melara 76 mm compact gun turret (z = +13.2)
-  b.cylY(0, 2.45, 13.2, 1.25, 1.05, 0.95, 8, C.NAVY_NATO_D, false, false);
-  b.cylY(0, 3.40, 13.2, 1.05, 0.45, 0.55, 8, C.NAVY_NATO, true, false);
-  b.tube([0, 3.22, 14.1], [0, 3.45, 18.4], 0.11, 0.07, 5, C.STEEL_D, false, true);
-  // 4 angled MM38 Exocet anti-ship missile box launchers amidships (2 pairs firing diagonally port & starboard, z = -9..-13.5)
-  const exo = [
-    [-1.4, -9.2,  0.48], [ 1.4, -10.8, -0.48],
-    [-1.4, -12.4, 0.48], [ 1.4, -14.0, -0.48],
+  for (const s of [-1, 1]) {
+    const sx = s * 2.28;
+    if (s > 0) b.quad([sx, 5.05, 5.9], [sx, 5.05, 2.4], [sx, 5.82, 2.4], [sx, 5.82, 5.9], C.GLASS);
+    else b.quad([sx, 5.05, 2.4], [sx, 5.05, 5.9], [sx, 5.82, 5.9], [sx, 5.82, 2.4], C.GLASS);
+  }
+  // Low turbine exhaust / air-intake trunk directly behind bridge (z = -5.5..+0.8) with exhaust vents
+  b.box(0, 4.55, -2.5, 3.4, 1.35, 5.8, C.NAVY_NATO_D, true);
+  b.box(0, 5.90, -2.5, 3.55, 0.14, 5.95, C.CHAR, true);
+  // Portholes, watertight doors, ladders & life-raft canisters on superstructure flanks
+  for (const s of [-1, 1]) {
+    for (const pz of [-4.2, -1.8, 0.8, 3.4]) {
+      portholeX(b, s * 2.40, 3.55, pz, 0.18, s, C.NAVY_NATO_L, C.GLASS);
+    }
+    doorX(b, s * 2.40, 2.35, 5.4, 0.72, 1.65, s, C.NAVY_NATO_L, C.NAVY_NATO_D);
+    b.cylZ(s * 2.05, 4.92, -4.8, 0.28, 0.28, 1.05, 5, C.WHITE, true, true);
+    ladder(b, [s * 2.55, 2.35, -3.2], [s * 2.55, 4.60, -3.2], 0.42, 3, 'z', C.STEEL_D);
+  }
+  doorZ(b, 0, 2.35, -6.02, 0.85, 1.75, -1, C.NAVY_NATO_L, C.NAVY_NATO_D);
+
+  // Compact Danish lattice mast with PEAB 9LV200 fire-control radome, nav radar scanner, yardarm & whip antennas
+  b.tube([0, 6.25, 2.6], [0, 14.0, 0.8], 0.20, 0.09, 4, C.NAVY_NATO_D, false, true);
+  for (const s of [-1, 1]) {
+    b.tube([s * 1.15, 6.25, 0.6], [0, 11.8, 1.2], 0.11, 0.07, 3, C.NAVY_NATO_D, false, false);
+    b.tube([s * 0.75, 8.6, 1.0], [0, 10.2, 1.6], 0.06, 0.06, 3, C.STEEL_D, false, false);
+  }
+  b.cylY(0, 6.28, 4.6, 0.45, 0.45, 0.75, 6, C.NAVY_NATO_D, true, false);
+  b.cylY(0, 7.03, 4.6, 0.65, 0.72, 0.65, 8, C.WHITE, false, false);
+  b.cylY(0, 7.68, 4.6, 0.72, 0.15, 0.48, 8, C.WHITE_D, true, false);
+  b.box(0, 11.4, 1.3, 3.4, 0.14, 0.16, C.STEEL_D, true);
+  b.box(0, 13.8, 0.9, 1.85, 0.26, 0.28, C.WHITE_D, true);
+  b.tube([0, 14.0, 0.8], [0, 16.6, 0.6], 0.03, 0.015, 3, C.STEEL_D, false, false);
+  for (const s of [-1, 1]) {
+    b.tube([s * 2.1, 6.25, 1.8], [s * 2.1, 10.5, 1.4], 0.03, 0.015, 3, C.STEEL_D, false, false);
+  }
+
+  // Aft 8x RGM-84 Harpoon anti-ship missile cylindrical canisters (2 quad 2x2 clusters firing diagonally port & starboard)
+  const harpoonClusters = [
+    { cx: -1.15, cz: -9.5, yaw:  0.46 },
+    { cx:  1.15, cz: -12.0, yaw: -0.46 },
   ];
-  for (const [ex, ez, ry] of exo) {
-    b.rotBox(ex, 3.35, ez, 0.85, 0.88, 5.2, -0.22, ry, 0, C.NAVY_NATO_D);
+  for (const cl of harpoonClusters) {
+    b.box(cl.cx, 2.22, cl.cz, 1.65, 0.55, 2.2, C.STEEL_D, true);
+    const cy = Math.cos(cl.yaw), sy = Math.sin(cl.yaw);
+    // Blast deflector plate behind each cluster
+    b.rotBox(cl.cx - 2.35 * sy, 3.05, cl.cz - 2.35 * cy, 1.45, 1.15, 0.12, 0.35, cl.yaw, 0, C.STEEL_D);
+    for (let row = 0; row < 2; row++) {
+      for (let col = 0; col < 2; col++) {
+        const lx = (col - 0.5) * 0.62;
+        const y0 = 2.82 + row * 0.62;
+        const pA = [cl.cx + lx * cy - 1.95 * sy, y0,        cl.cz - lx * sy - 1.95 * cy];
+        const pB = [cl.cx + lx * cy + 2.35 * sy, y0 + 1.45, cl.cz - lx * sy + 2.35 * cy];
+        b.tube(pA, pB, 0.24, 0.24, 5, C.NAVY_NATO_L, true, true);
+      }
+    }
   }
-  // Stern Bofors 40 mm AA gun mount (z = -19.2)
-  b.cylY(0, 2.25, -19.2, 0.95, 0.85, 1.05, 6, C.NAVY_NATO_D, true, false);
-  b.tube([0, 3.15, -19.8], [0, 3.55, -22.5], 0.09, 0.06, 4, C.STEEL_D, false, true);
-  // Compact white life-raft canisters on bridge flanks
+
+  // Aft twin 533 mm wire-guided torpedo tubes (port & starboard, z = -15.5..-21.8) + stern decoy launchers & bollards
   for (const s of [-1, 1]) {
-    b.cylZ(s * 2.45, 3.8, -3.8, 0.30, 0.30, 1.05, 5, C.WHITE, true, true);
+    b.box(s * 2.25, 2.12, -18.5, 0.72, 0.42, 3.6, C.STEEL_D, true);
+    b.tube([s * 2.15, 2.75, -21.8], [s * 2.55, 2.75, -15.4], 0.30, 0.30, 6, C.NAVY_NATO_D, true, true);
+    b.rotBox(s * 1.15, 2.45, -21.2, 0.55, 0.65, 0.85, -0.45, s * 0.35, 0, C.STEEL); // chaff/decoy launcher
   }
+
+  // Deck edge railings (foredeck, superstructure roof & stern) + bow & stern bollards
+  for (const s of [-1, 1]) {
+    railing(b, [s * 3.45, 2.40, 6.2], [s * 1.45, 3.00, 19.4], 0.85, 5, 2, C.NAVY_NATO_L);
+    railing(b, [s * 3.45, 2.15, -14.5], [s * 3.20, 2.06, -22.4], 0.85, 4, 2, C.NAVY_NATO_L);
+    railing(b, [s * 2.35, 4.60, -5.6], [s * 2.35, 4.60, 0.8], 0.85, 3, 2, C.NAVY_NATO_L);
+    b.cylY(s * 2.1, 2.08, -22.2, 0.15, 0.17, 0.42, 4, C.STEEL_D, true, false);
+  }
+  railing(b, [-3.1, 2.06, -22.5], [3.1, 2.06, -22.5], 0.85, 4, 2, C.NAVY_NATO_L);
+  b.cylY(0, 3.05, 20.4, 0.24, 0.22, 0.45, 5, C.STEEL_D, true, false);
 }
 
 // Baltic coastal steel cargo barge (~36 m long, 8.6 m beam, open bulk hold, hull extends 2 m below y = 0, <= 160 tris)
