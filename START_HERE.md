@@ -463,3 +463,9 @@ Phone test passed 24 Dec, live since then (backup/before-quality-pass).
 - Scrap (track, road wheels, plate) lies beside about three wrecks in four (wheeled vehicles: plate only). Which one follows from unit and vehicle number.
 - The wreck shader (tools/visual/aaa.py, section 11) now uses the part's own colour: rusted panels, dark tracks, a little paint left on trucks.
 - Test page for all of Neon's wrecks: neon/wrecks.html. Test scripts: project files test-tools/wrecks/.
+
+## Tutorial: "The last quiet morning" (24 Dec)
+Mission 28 at Mödlareuth: four platoons, 6 turns, one lesson per turn (move and see, dig in, overwatch, side shot, pull back). No force choice, no placing, always easy, never saved.
+- `tools/tutorial_rules.js`: the script for both sides up to turn 4 (from turn 5 the normal computer plays), all state on `G.tut` and `G.peace`. Until turn 5 only the platoon in the lesson takes orders. The first missile on overwatch and the first side shot always knock out one tank, so the lesson cannot fail.
+- `tools/tutorial_show.js`: the box with the radio line and the next tap, Skip, the camera, the end. Positions and routes: `tut` on mission 28 in `tools/game_rules.js`.
+- A new Hof campaign (`C.pro`) offers it before the first battle, until it was played or skipped once (`af-tut` in the browser). Campaigns saved before have no `pro` and do not change. It is also under Missions, Mödlareuth, and on How to play. It counts for nothing in the campaign.

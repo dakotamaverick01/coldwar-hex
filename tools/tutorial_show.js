@@ -38,8 +38,8 @@ function tutHexes() {                          // a ring around the platoon to t
 }
 /* every turn opens on the ground the lesson is about */
 function tutView(secs = 0.9) {
-  const L = { 1: [[10, 7], [0, 5]], 2: [[7, 7], [0, 8]], 3: [[8, 8], [0, 8]], 4: [[6, 2], [2, 8]], 5: [[6, 6], [13, 7]], 6: [[10, 6], [14, 6]] }[G.turn] || [[8, 7], [2, 7]], a = spotOf(...L[0]), b = spotOf(...L[1]);
-  camGoal = null; flyTo({ tx: (a.x + b.x) / 2, tz: (a.z + b.z) / 2 + 6, dist: G.turn > 4 ? 150 : 128, yaw: 1.62, pitchOff: 0.06 }, secs);
+  const L = { 1: [[10, 7], [0, 5]], 2: [[7, 7], [0, 8]], 3: [[8, 8], [0, 8]], 4: [[6, 2], [2, 8]], 5: [[4, 6], [13, 6]], 6: [[8, 6], [14, 6]] }[G.turn] || [[8, 7], [2, 7]], a = spotOf(...L[0]), b = spotOf(...L[1]);
+  camGoal = null; flyTo({ tx: (a.x + b.x) / 2, tz: (a.z + b.z) / 2 + (G.turn === 4 ? 0 : 3), dist: G.turn === 4 ? 195 : G.turn > 4 ? 180 : 140, yaw: 1.62, pitchOff: 0.06 }, secs);
 }
 function tutTurn() {                           // the start of your turn
   tutView(); SND.radio('note', 'bn');

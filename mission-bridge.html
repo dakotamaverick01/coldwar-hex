@@ -24636,7 +24636,7 @@ function makeRules(HX, TERR, opts = {}) {
     if (!canAttack(u)) u.done = true;
     if (G.exit && u.side === G.exitSide && G.exit.has(K(r, c))) { u.offboard = true; u.escaped = true; u.done = true; if (u.side === 'SU') G.escaped++; checkOver(); }
   }
-  function canDig(u) { return u.alive && !u.ty.air && !u.done && !u.moved && !u.fired && !u.dug && !u.wet && T(u.r, u.c).kind !== 'river'; }
+  function canDig(u) { return u.alive && !(G.tut && G.turn < 5 && u.type !== 'INF') && !u.ty.air && !u.done && !u.moved && !u.fired && !u.dug && !u.wet && T(u.r, u.c).kind !== 'river'; }
   function digIn(u) { if (!canDig(u)) return false; u.dug = true; u.done = true; return true; }
   function nearEnemy(u, n) { return alive(enemyOf(u.side)).some((e) => dist(e, u) <= n && G.mem[u.side].has(e.id)); }
   // Rest: steadies the unit (+4 morale) and refills 3 ammo from a truck in reach, or 2 from what the crews carry (the owner, 21 Dec: losing the truck starved everyone)
@@ -28164,7 +28164,7 @@ function hudDraw() {
     gObj.innerHTML = `<div>Destroyed ${s.kills}/${tot}</div><div>Escaped ${G.escaped}</div>`;
   } else if (tutLeave()) {
     const us = G.units.filter((u) => u.side === 'US' && !u.ty.air && !u.late);
-    gObj.innerHTML = `<div>Out ${us.filter((u) => u.escaped).length} · need ${outNeed()}</div><div>Lost ${us.filter((u) => !u.alive).length}</div>`;
+    gObj.innerHTML = `<div>Out ${us.filter((u) => u.escaped).length} · need ${outNeed()}</div>${G.tut ? '' : `<div>Lost ${us.filter((u) => !u.alive).length}</div>`}`;
   } else gObj.innerHTML = G.objectives.map((o) => `<div><i style="background:${o.owner === 'US' ? '#5fa6ff' : '#ff5a4d'}"></i>${o.name} · ${o.pts}</div>`).join('');
   gObj.innerHTML += taskHud(); updateBeaches();
   gEnd.disabled = S.phase !== 'player' || S.busy;
@@ -29438,8 +29438,8 @@ function tutHexes() {                          // a ring around the platoon to t
 }
 /* every turn opens on the ground the lesson is about */
 function tutView(secs = 0.9) {
-  const L = { 1: [[10, 7], [0, 5]], 2: [[7, 7], [0, 8]], 3: [[8, 8], [0, 8]], 4: [[6, 2], [2, 8]], 5: [[6, 6], [13, 7]], 6: [[10, 6], [14, 6]] }[G.turn] || [[8, 7], [2, 7]], a = spotOf(...L[0]), b = spotOf(...L[1]);
-  camGoal = null; flyTo({ tx: (a.x + b.x) / 2, tz: (a.z + b.z) / 2 + 6, dist: G.turn > 4 ? 150 : 128, yaw: 1.62, pitchOff: 0.06 }, secs);
+  const L = { 1: [[10, 7], [0, 5]], 2: [[7, 7], [0, 8]], 3: [[8, 8], [0, 8]], 4: [[6, 2], [2, 8]], 5: [[4, 6], [13, 6]], 6: [[8, 6], [14, 6]] }[G.turn] || [[8, 7], [2, 7]], a = spotOf(...L[0]), b = spotOf(...L[1]);
+  camGoal = null; flyTo({ tx: (a.x + b.x) / 2, tz: (a.z + b.z) / 2 + (G.turn === 4 ? 0 : 3), dist: G.turn === 4 ? 195 : G.turn > 4 ? 180 : 140, yaw: 1.62, pitchOff: 0.06 }, secs);
 }
 function tutTurn() {                           // the start of your turn
   tutView(); SND.radio('note', 'bn');
@@ -29921,6 +29921,7 @@ MISSION_LOOK[8].hemiSky = [0.44, 0.45, 0.62]; MISSION_LOOK[8].hemiI = 2.6; MISSI
 MISSION_LOOK[11].fogDens = 0.0007; MISSION_LOOK[11].hA = 0.006;      // thinner mist over the town, so the houses read from above
 for (const [a, b] of [[13, 2], [14, 3], [15, 4], [16, 1], [17, 6]]) MISSION_LOOK[a] = { ...(MISSION_LOOK[b] || {}) };
 MISSION_LOOK[17].hemiSky = [0.44, 0.45, 0.62]; MISSION_LOOK[17].hemiI = 2.6; MISSION_LOOK[13] = { ...MISSION_LOOK[2], t: 7 * 60 + 50, sunEl: 21, sunAz: -58, sunCol: [1.0, 0.76, 0.50], sunI: 7.4, hemiSky: [0.52, 0.60, 0.74], hemiGnd: [0.44, 0.40, 0.28], hemiI: 2.5, fogCol: [0.74, 0.72, 0.70], fogDens: 0.0006, hA: 0.0022, zenith: [0.18, 0.32, 0.58], horizon: [0.95, 0.80, 0.64], exposure: 2.95, sat: 1.1 };      // an hour later: the sun is over the ridge, so the spruce slopes are green instead of black
+MISSION_LOOK[28] = { ...MISSION_LOOK[2], t: 6 * 60 };      // the tutorial: first light, an hour before the bridge
 MISSION_LOOK[20] = { t: 6 * 60 + 50, sunEl: 8, sunAz: -62, sunCol: [1.0, 0.66, 0.40], sunI: 5.6, hemiSky: [0.46, 0.55, 0.76], hemiGnd: [0.40, 0.33, 0.27], hemiI: 1.9, fogCol: [0.70, 0.66, 0.66], fogDens: 0.00045, hA: 0.0016, hB: 0.8, hH: 0.8, patchy: 0.8, contrast: 1.16, zenith: [0.17, 0.29, 0.52], horizon: [0.96, 0.74, 0.58], exposure: 2.6, bloom: 0.2, cover: 0.12, cloud: 0.2 };      // dawn over the Baltic
 MISSION_LOOK[21] = { ...MISSION_LOOK[3], t: 15 * 60 + 40, sunEl: 15, sunAz: 62, sunCol: [1.0, 0.76, 0.50], sunI: 5.8, fogDens: 0.0005, contrast: 1.12, cover: 0.08, cloud: 0.35, exposure: 2.6 };      // the afternoon of the same day
 MISSION_LOOK[22] = { ...MISSION_LOOK[20], t: 9 * 60 + 10, sunEl: 24, sunAz: -38, sunCol: [0.94, 0.95, 1.0], sunI: 3.6, hemiSky: [0.56, 0.64, 0.76], hemiGnd: [0.36, 0.34, 0.30], hemiI: 2.3, fogCol: [0.62, 0.67, 0.72], fogDens: 0.0006, zenith: [0.30, 0.37, 0.46], horizon: [0.70, 0.75, 0.80], contrast: 1.12, exposure: 2.5, bloom: 0.12, cover: 0.42, cloud: 0.7 };      // a grey morning, the day after
