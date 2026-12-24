@@ -47,6 +47,41 @@ export const WRECK_LIMITS = {
   road_wheels: 60,
   hull_plate: 30,
   scorch_debris: 80,
+  // Part 4: Far LOD versions (40 max each; every wreck in Parts 1-3 except loose scrap)
+  t72_a_far: 40,
+  t72_b_far: 40,
+  t64_a_far: 40,
+  t64_b_far: 40,
+  t80_a_far: 40,
+  t80_b_far: 40,
+  t55_a_far: 40,
+  t55_b_far: 40,
+  m1_a_far: 40,
+  m1_b_far: 40,
+  m60_a_far: 40,
+  m60_b_far: 40,
+  leo1_a_far: 40,
+  leo1_b_far: 40,
+  cent_a_far: 40,
+  cent_b_far: 40,
+  m113_far: 40,
+  bradley_far: 40,
+  itv_far: 40,
+  m106_far: 40,
+  m163_far: 40,
+  m577_far: 40,
+  m41_far: 40,
+  nm116_far: 40,
+  bmp_far: 40,
+  btr_far: 40,
+  brdm_far: 40,
+  mtlb_far: 40,
+  bmd_far: 40,
+  zsu_far: 40,
+  s2s1_far: 40,
+  truck_us_wreck_far: 40,
+  truck_su_wreck_far: 40,
+  bv206_wreck_far: 40,
 };
 
 export const WRECK_NAMES = Object.keys(WRECK_LIMITS);
@@ -1292,6 +1327,202 @@ function buildScorchDebris(b) {
   b.rotBox(0.65, 0.12, 0.55, 0.48, 0.16, 0.42, 0.05, 0.9, 0, C.ASH_D, true);
 }
 
+// ============================================================
+// PART 4: FAR LOD VERSIONS (<= 40 tris each, matching outline & colors)
+// ============================================================
+
+function farSovietTank(b, variant, mode) {
+  const isT55 = variant === 't55', isT80 = variant === 't80';
+  const len = isT55 ? 6.30 : isT80 ? 6.95 : 6.75;
+  const w = isT55 ? 3.25 : 3.45;
+  const hHull = isT55 ? 1.15 : 1.22;
+  const tW = isT55 ? 2.25 : isT80 ? 2.70 : 2.50;
+  const tL = isT55 ? 2.40 : 2.75;
+  const tH = isT55 ? 0.82 : 0.78;
+  // Hull resting at y = 0 (10 tris)
+  b.box(0, 0.0, 0.0, w, hHull, len, C.SOOT, true);
+  if (mode === 'a') {
+    // Open blackened turret ring patch (2 tris) + upside-down turret beside hull (10 tris) + outward barrel (7 tris) = 29 tris
+    b.quad([-0.9, hHull + 0.02, 1.1], [0.9, hHull + 0.02, 1.1], [0.9, hHull + 0.02, -0.7], [-0.9, hHull + 0.02, -0.7], C.HOLE);
+    b.withXform(3.30, 0.0, -0.25, 0, -0.75, 0, () => {
+      b.box(0, 0.0, 0.0, tW, tH, tL, C.RUST_D, true);
+      b.segCyl([0, tH * 0.55, -tL * 0.45], [0, 0.14, -tL * 0.45 - 4.4], 0.13, 0.08, 3, C.STEEL, false, true);
+    });
+  } else {
+    // Turret on hull (10 tris) + drooping gun (7 tris) + remaining green/rust rear accent (10 tris) = 37 tris
+    const yaw = isT55 ? -0.32 : variant === 't64' ? 0.28 : isT80 ? -0.22 : 0.35;
+    b.box(0, 0.85, -len * 0.52, 2.0, 0.42, 0.46, C.RUST_D, true);
+    b.withXform(0, hHull, 0.18, 0, yaw, 0, () => {
+      b.box(0, 0.0, 0.0, tW, tH, tL, isT80 ? C.CHAR : C.SU_GRN, true);
+      b.segCyl([0, tH * 0.48, tL * 0.45], [0, tH * 0.48 - 0.55, tL * 0.45 + 4.4], 0.13, 0.08, 3, C.STEEL, false, true);
+    });
+  }
+}
+
+function farWesternTank(b, variant, mode) {
+  const specs = {
+    m1:   { w: 3.60, h: 1.32, l: 7.70, tw: 3.05, th: 0.88, tl: 4.95, tz: 0.10, gl: 3.5, yawA: 0.72, yawB: -0.18, col: C.CHAR, paint: C.US_OD, cup: false, trkX: 2.35 },
+    m60:  { w: 3.55, h: 1.46, l: 6.60, tw: 2.45, th: 1.02, tl: 4.30, tz: 0.25, gl: 3.25, yawA: -0.82, yawB: 0.20, col: C.CHAR, paint: C.US_OD, cup: true, trkX: -2.35 },
+    leo1: { w: 3.35, h: 1.34, l: 6.95, tw: 2.25, th: 0.76, tl: 3.45, tz: 0.20, gl: 3.90, yawA: 0.65, yawB: -0.24, col: C.CHAR, paint: C.NO_GRN, cup: false, trkX: 2.25 },
+    cent: { w: 3.38, h: 1.46, l: 7.15, tw: 2.75, th: 0.90, tl: 3.30, tz: 0.25, gl: 4.20, yawA: -0.78, yawB: 0.22, col: C.CHAR, paint: C.NO_GRN, cup: false, trkX: -2.25 },
+  };
+  const s = specs[variant];
+  // Hull (10 tris)
+  b.box(0, 0.0, 0.0, s.w, s.h, s.l, C.SOOT, true);
+  // Turret + drooping gun (10 + 7 = 17 tris)
+  const yaw = mode === 'a' ? s.yawA : s.yawB;
+  const dropG = mode === 'a' ? -0.55 : -0.22;
+  b.withXform(0, s.h, s.tz, 0, yaw, 0, () => {
+    b.box(0, 0.0, 0.0, s.tw, s.th, s.tl, mode === 'a' ? s.col : s.paint, true);
+    b.segCyl([0, s.th * 0.48, s.tl * 0.45], [0, s.th * 0.48 + dropG, s.tl * 0.45 + s.gl], 0.13, 0.08, 3, C.STEEL, false, true);
+    if (s.cup && mode === 'a') {
+      // M60 iconic tall cupola (+10 tris -> 37 tris)
+      b.box(0.45, s.th, -0.25, 0.92, 0.56, 0.92, C.RUST_D, true);
+    }
+  });
+  if (mode === 'b') {
+    // Thrown track strip on ground beside hull (+10 tris -> 37 tris)
+    b.rotBox(s.trkX, 0.06, 0.8, 0.62, 0.12, 3.6, 0, s.trkX > 0 ? 0.35 : -0.35, 0, C.BLACK, true);
+  } else if (!s.cup) {
+    // Rear engine/bustle accent (+10 tris -> 37 tris)
+    b.box(0, s.h, -s.l * 0.34, s.w * 0.65, 0.18, 1.35, C.RUST_D, true);
+  }
+}
+
+function farM113(b, variant) {
+  // Base melted aluminum M113 box (10 tris) + dropped ramp (10 tris) = 20 tris
+  b.box(0, 0.0, 0.0, 2.66, 1.56, 4.76, C.ALUM, true);
+  b.rotBox(0, 0.44, -2.90, 1.85, 0.10, 1.15, 0.55, 0, 0, C.RUST_D, true);
+  if (variant === 'm113') {
+    b.box(0, 1.56, 0.15, 0.82, 0.46, 0.82, C.US_OD, true); // 30 tris
+  } else if (variant === 'itv') {
+    b.box(0, 1.56, 0.0, 0.95, 0.55, 0.80, C.SOOT, true);
+    b.rotBox(0.15, 2.38, 0.05, 1.56, 0.48, 1.25, 0.25, 0.3, 0.22, C.CHAR, true); // 40 tris
+  } else if (variant === 'm106') {
+    b.box(0, 1.56, -1.25, 1.95, 0.42, 1.55, C.RUST, true);
+    b.segCyl([0, 1.55, -1.40], [0.12, 2.75, -0.55], 0.10, 0.08, 3, C.STEEL, false, true); // 37 tris
+  } else if (variant === 'm163') {
+    b.box(0, 1.56, -0.40, 1.48, 0.56, 1.35, C.CHAR, true);
+    b.segCyl([0, 2.02, 0.10], [0, 1.72, 1.75], 0.11, 0.10, 3, C.STEEL, false, true);
+    b.box(0.80, 2.12, -0.10, 0.55, 0.55, 0.20, C.ASH, true); // 40? 20+10+7+10 = 47! Omit ramp -> 37 tris!
+  } else if (variant === 'm577') {
+    b.box(0, 1.56, -0.95, 2.58, 0.68, 2.85, C.ASH, true); // 30 tris
+  }
+}
+
+function farM163(b) {
+  // 10 + 10 + 9 + 10 = 39 tris
+  b.box(0, 0.0, 0.0, 2.76, 1.56, 4.76, C.ALUM, true);
+  b.box(0, 1.56, -0.40, 1.48, 0.56, 1.35, C.CHAR, true);
+  b.segCyl([0, 2.02, 0.10], [0, 1.72, 1.75], 0.11, 0.10, 3, C.STEEL, false, true);
+  b.box(0.68, 1.92, -0.10, 0.52, 0.58, 0.22, C.ASH, true);
+}
+
+function farBradley(b) {
+  // 10 + 10 + 9 + 10 = 39 tris
+  b.box(0, 0.0, 0.0, 3.12, 1.76, 6.12, C.ALUM, true);
+  b.withXform(0, 1.76, 0.05, 0, -0.38, 0, () => {
+    b.box(0, 0.0, 0.0, 1.95, 0.64, 2.25, C.CHAR, true);
+    b.segCyl([0, 0.34, 1.05], [0, 0.06, 3.15], 0.08, 0.05, 3, C.STEEL, false, true);
+    b.box(-1.12, 0.22, -0.05, 0.38, 0.44, 1.50, C.US_OD, true);
+  });
+}
+
+function farLightTank(b, isNM116) {
+  // 10 + 10 + 9 + 10 = 39 tris
+  const w = isNM116 ? 2.88 : 3.16, l = isNM116 ? 5.30 : 5.90, h = 1.32;
+  b.box(0, 0.0, 0.0, w, h, l, C.SOOT, true);
+  b.withXform(0, h, 0.18, 0, isNM116 ? 0.48 : -0.45, 0, () => {
+    b.box(0, 0.0, -0.25, 1.75, 0.70, isNM116 ? 2.40 : 3.05, C.CHAR, true);
+    b.segCyl([0, 0.38, 1.05], [0, 0.02, 1.05 + (isNM116 ? 2.65 : 3.30)], 0.10, 0.06, 3, C.STEEL, false, true);
+    b.box(0, 0.20, isNM116 ? -1.55 : -1.98, 1.05, 0.38, 0.48, C.NO_GRN, true);
+  });
+}
+
+function farBMPorBMD(b, isBMD) {
+  // 16 + 10 + 9 = 35 tris
+  const sc = isBMD ? 0.84 : 1.0;
+  b.extrudeX(0, 2.70 * sc, [
+    [3.25 * sc, 0.0], [-3.20 * sc, 0.0], [-3.20 * sc, 1.28 * sc], [0.95 * sc, 1.38 * sc], [3.25 * sc, 0.86 * sc],
+  ], isBMD ? C.ALUM : C.SOOT, isBMD ? C.ASH : C.CHAR, C.RUST_D);
+  b.withXform(0, 1.30 * sc, -0.10 * sc, 0, isBMD ? -0.45 : 0.38, 0, () => {
+    b.box(0, 0.0, 0.0, 1.45 * sc, 0.44 * sc, 1.45 * sc, C.CHAR, true);
+    b.segCyl([0, 0.22 * sc, 0.55 * sc], [0, 0.02, 2.00 * sc], 0.10 * sc, 0.06 * sc, 3, C.STEEL, false, true);
+  });
+}
+
+function farBTR(b) {
+  // 16 + 10 + 9 = 35 tris
+  b.extrudeX(0, 2.68, [
+    [3.68, 0.0], [-3.60, 0.0], [-3.60, 1.62], [1.90, 1.80], [3.68, 1.08],
+  ], C.SOOT, C.ASH_D, C.SU_GRN);
+  b.withXform(0, 1.78, 1.20, 0, 0.42, 0, () => {
+    b.box(0, 0.0, 0.0, 0.90, 0.38, 0.90, C.CHAR, true);
+    b.segCyl([0, 0.20, 0.42], [0, 0.02, 1.75], 0.05, 0.035, 3, C.STEEL, false, true);
+  });
+}
+
+function farBRDM(b) {
+  // 16 + 10 + 9 = 35 tris
+  b.extrudeX(0, 2.22, [
+    [2.70, 0.0], [-2.74, 0.0], [-2.74, 1.38], [1.10, 1.80], [2.70, 1.08],
+  ], C.SOOT, C.ASH_D, C.SU_GRN);
+  b.withXform(0, 1.80, 0.10, 0, -0.52, 0, () => {
+    b.box(0, 0.0, 0.0, 0.88, 0.38, 0.88, C.CHAR, true);
+    b.segCyl([0, 0.20, 0.40], [0, 0.02, 1.70], 0.05, 0.035, 3, C.STEEL, false, true);
+  });
+}
+
+function farMTLB(b) {
+  // 16 + 10 + 10 = 36 tris
+  b.extrudeX(0, 2.72, [
+    [3.16, 0.0], [-3.10, 0.0], [-3.10, 1.56], [2.00, 1.56], [3.16, 0.92],
+  ], C.SOOT, C.ASH_D, C.SU_GRN);
+  b.box(0.45, 1.56, 1.25, 0.78, 0.36, 0.78, C.CHAR, true);
+  b.rotBox(0.55, 1.04, -3.30, 0.82, 0.80, 0.10, 0, -0.65, 0, C.RUST_D, true);
+}
+
+function farZSU(b) {
+  // 10 + 10 + 9 + 10 = 39 tris
+  b.box(0, 0.0, 0.0, 2.96, 1.28, 6.24, C.SOOT, true);
+  b.withXform(0, 1.28, 0.05, 0, 0.32, 0, () => {
+    b.box(0, 0.0, -0.20, 2.72, 0.68, 3.05, C.CHAR, true);
+    b.segCyl([0, 0.38, 1.30], [0, 0.12, 3.05], 0.16, 0.12, 3, C.STEEL, false, true);
+    b.rotBox(0.10, 0.96, -1.10, 0.92, 0.88, 0.24, -0.25, 0.20, 0.25, C.ASH, true);
+  });
+}
+
+function far2S1(b) {
+  // 10 + 10 + 7 = 27 tris
+  b.box(0, 0.0, 0.0, 2.78, 1.31, 6.84, C.SOOT, true);
+  b.withXform(0, 1.31, -0.75, 0, -0.28, 0, () => {
+    b.box(0, 0.0, -0.10, 2.35, 0.92, 2.85, C.CHAR, true);
+    b.segCyl([0, 0.48, 1.20], [0, 0.16, 4.30], 0.13, 0.10, 3, C.STEEL, false, true);
+  });
+}
+
+function farTruckUS(b) {
+  // 10 + 10 + 10 + 10 = 40 tris
+  b.box(0, 0.0, -1.45, 2.34, 1.48, 3.72, C.SOOT, true);
+  b.box(0, 0.0, 1.12, 1.98, 1.65, 0.96, C.CHAR, true);
+  b.box(0, 0.0, 2.32, 1.85, 1.42, 1.48, C.US_OD, true);
+  b.rotBox(0, 0.72, -3.48, 2.26, 0.42, 0.10, 1.15, 0, 0, C.RUST, true);
+}
+
+function farTruckSU(b) {
+  // 10 + 10 + 10 = 30 tris
+  b.box(0, 0.0, -1.70, 2.38, 1.66, 3.74, C.SOOT, true);
+  b.box(0, 0.0, 1.12, 2.04, 2.08, 1.04, C.CHAR, true);
+  b.box(0, 0.0, 2.48, 1.92, 1.56, 1.62, C.SU_GRN, true);
+}
+
+function farBv206(b) {
+  // 10 + 10 + 12 = 32 tris
+  b.rotBox(0, 1.07, 1.80, 1.84, 1.96, 2.96, 0.02, 0.14, -0.05, C.ASH, true);
+  b.segCyl([0, 0.58, 0.45], [-0.10, 0.58, -0.45], 0.14, 0.14, 3, C.RUST, true, true);
+  b.rotBox(-0.18, 1.06, -1.80, 1.84, 1.92, 3.04, -0.02, -0.22, 0.07, C.CHAR, true);
+}
+
 const BUILDERS = {
   // Part 1: Tanks
   t72_a: (b) => buildSovietTank(b, 't72', 'a'),
@@ -1335,6 +1566,41 @@ const BUILDERS = {
   road_wheels: (b) => buildRoadWheels(b),
   hull_plate: (b) => buildHullPlate(b),
   scorch_debris: (b) => buildScorchDebris(b),
+  // Part 4: Far LOD versions (<= 40 tris each)
+  t72_a_far: (b) => farSovietTank(b, 't72', 'a'),
+  t72_b_far: (b) => farSovietTank(b, 't72', 'b'),
+  t64_a_far: (b) => farSovietTank(b, 't64', 'a'),
+  t64_b_far: (b) => farSovietTank(b, 't64', 'b'),
+  t80_a_far: (b) => farSovietTank(b, 't80', 'a'),
+  t80_b_far: (b) => farSovietTank(b, 't80', 'b'),
+  t55_a_far: (b) => farSovietTank(b, 't55', 'a'),
+  t55_b_far: (b) => farSovietTank(b, 't55', 'b'),
+  m1_a_far: (b) => farWesternTank(b, 'm1', 'a'),
+  m1_b_far: (b) => farWesternTank(b, 'm1', 'b'),
+  m60_a_far: (b) => farWesternTank(b, 'm60', 'a'),
+  m60_b_far: (b) => farWesternTank(b, 'm60', 'b'),
+  leo1_a_far: (b) => farWesternTank(b, 'leo1', 'a'),
+  leo1_b_far: (b) => farWesternTank(b, 'leo1', 'b'),
+  cent_a_far: (b) => farWesternTank(b, 'cent', 'a'),
+  cent_b_far: (b) => farWesternTank(b, 'cent', 'b'),
+  m113_far: (b) => farM113(b, 'm113'),
+  bradley_far: (b) => farBradley(b),
+  itv_far: (b) => farM113(b, 'itv'),
+  m106_far: (b) => farM113(b, 'm106'),
+  m163_far: (b) => farM163(b),
+  m577_far: (b) => farM113(b, 'm577'),
+  m41_far: (b) => farLightTank(b, false),
+  nm116_far: (b) => farLightTank(b, true),
+  bmp_far: (b) => farBMPorBMD(b, false),
+  btr_far: (b) => farBTR(b),
+  brdm_far: (b) => farBRDM(b),
+  mtlb_far: (b) => farMTLB(b),
+  bmd_far: (b) => farBMPorBMD(b, true),
+  zsu_far: (b) => farZSU(b),
+  s2s1_far: (b) => far2S1(b),
+  truck_us_wreck_far: (b) => farTruckUS(b),
+  truck_su_wreck_far: (b) => farTruckSU(b),
+  bv206_wreck_far: (b) => farBv206(b),
 };
 
 export function buildWreckGeo(THREE, name) {
