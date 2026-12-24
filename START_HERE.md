@@ -378,7 +378,7 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - Tests 23 Dec: missions 1 to 22 give the same result as before for the same seed (one game each); full playthrough without errors; save and resume the same.
 - Open: frame time on an iPhone; no naval voice lines; ships sunk here do not yet weaken the landing in mission 20.
 
-## Arctic Norway, first battle (mission 24 "The road junction at Skibotn", single missions only; live since 23 Dec)
+## Arctic Norway, first battle (mission 24 "The road junction at Skibotn"; live since 23 Dec)
 - Place: Skibotn in Troms, where the road from Finland (E8) meets the coast road (E6). Real: the place, the roads, the mountains, the German Lyngen line of 1944-45 and the later Norwegian line. Invented: the battle and the Marines' arrival. Roads, houses and bridge are today's, not those of 1985. Which tanks the Soviet 6th Army had here is a guess.
 - Map: tools/mapmaker/make_fjord_map.py (heights Copernicus GLO-30, roads and houses Overture). New fields in the map json: `winter`, `fjord`, `nation: 'NO'`; skibotn_d.bin = heights of the mountains outside the board (tools/visual/farland.js draws them, tools/world_coast.js mirrors them in the fjord). Flags in the page: WINTER, FJORD, NORWAY (tools/build_bridge_page_world.js). Every other map draws as before.
 - Snow: tools/visual/winter.py, between aaa.py and living.py. Snow is worked out in the shader by the way a surface faces (SNOW_K per material), so it adds no triangles. Vehicles get worn white paint, soldiers of both sides white oversuits, broadleaf trees lose their leaves (birches in Norway), brooks are frozen, lakes are ice. Falling snow: tools/visual/snowfall.js, flakes at fixed places in the world (three boxes around the camera, up to 45 units above the ground) plus drifting squalls when zoomed out; `uSnow` holds how much falls. Weather `snow` in tools/events.js cuts sight to 65% for both sides, hit chance is unchanged. Weather with `grounded` (fog and snow) stops air strikes and the button says why; helicopters still fly. Nobody has jets in mission 24.
@@ -421,7 +421,7 @@ Four parts on neon/design, all inside the triangle limits, no inside-out faces.
 - Kept for later: aamodt_hard (no Aamodt scene exists yet), nanuchka and minesweeper_su (no such unit in the rules), all `_far` versions, neon/atlantic.js (convoy chapter), neon/plauen.js (Plauen chapter).
 - To mend before Plauen is built: the arch of stone_arch_bridge spans 76 m, the real Friedensbruecke 90 m (structurae.net); heights of the church and town hall towers are not checked against a source.
 
-## Arctic Norway, chapter 3 (24 Dec, branch claude/project-thread-o8cqfd; NOT live until John says so)
+## Arctic Norway, chapter 3 (live since 24 Dec)
 - Four battles, always all four, own save (af-campaign-norway): na Evenes (mission 25, retake the airfield), nb Skibotn (24, unchanged), nc Oteren (26, ambush on the shore road), nd Bardufoss (27, hold the last airfield, starts in snow). The three new ones are single missions too.
 - Carry-over: `northern()` and `jets()` in tools/campaign_rules.js. Evenes won: Marines join and F-16s fly (1 at Oteren, 2 at Bardufoss). Skibotn lost: 3 more platoons in the column. Every platoon that gets past Oteren (C.no.esc, at most 6) attacks at Bardufoss. Texts for the briefing: `campCarry` in campaign_screens.js.
 - New in the rules: unit BMD (airborne infantry, 76th Guards), strike F16, `exit: [row, col]` and `high` for destroy missions.
