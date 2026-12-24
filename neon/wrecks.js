@@ -47,6 +47,7 @@ export const WRECK_LIMITS = {
   road_wheels: 60,
   hull_plate: 30,
   scorch_debris: 80,
+  turret_ring: 40, // the black hole in the deck when the turret is gone; ring centre at 0, deck at y = 0
   // Part 4: Far LOD versions (40 max each; every wreck in Parts 1-3 except loose scrap)
   t72_a_far: 40,
   t72_b_far: 40,
@@ -326,7 +327,19 @@ function makeBuilder(THREE) {
       m(m(h(i, j, k + 1), h(i + 1, j, k + 1), u), m(h(i, j + 1, k + 1), h(i + 1, j + 1, k + 1), u), v), w);
   }
 
+  // Rounded shapes at no cost: corners that meet at less than about 50 degrees share one normal, sharp edges stay sharp
+  function round() {
+    const at = new Map(), n0 = nor.slice(), key = (i) => Math.round(pos[i] * 500) + '_' + Math.round(pos[i + 1] * 500) + '_' + Math.round(pos[i + 2] * 500);
+    for (let i = 0; i < pos.length; i += 3) { const k = key(i), l = at.get(k); if (l) l.push(i); else at.set(k, [i]); }
+    for (const l of at.values()) for (const i of l) {
+      let x = 0, y = 0, z = 0;
+      for (const j of l) if (n0[i] * n0[j] + n0[i + 1] * n0[j + 1] + n0[i + 2] * n0[j + 2] > 0.64) { x += n0[j]; y += n0[j + 1]; z += n0[j + 2]; }
+      const d = Math.hypot(x, y, z) || 1; nor[i] = x / d; nor[i + 1] = y / d; nor[i + 2] = z / d;
+    }
+  }
+
   function finish() {
+    round();
     const blk = color(C.BLACK);
     for (let i = 0; i < pos.length; i += 3) {
       const t = Math.min(0.92, 0.12 + 1.15 * Math.max(0, soot(pos[i], pos[i + 1], pos[i + 2]) - 0.12));
@@ -477,6 +490,16 @@ function buildSovietTank(b, variant, mode) {
   const yDeck = (isT55 ? 1.30 : 1.36) - drop;
   const hullW = isT55 ? 2.06 : 2.24;
 
+  // Turret config
+  const tZ = isT55 ? 0.30 : isT64 ? 0.20 : isT80 ? 0.18 : 0.15;
+  const tCfg = isT55
+    ? { rzF: 1.28, rzB: 1.20, w: 1.16, h: 0.86, gunLen: 4.65, gunPitch: -0.12, gunEvFrac: 0.82, rearSnorkel: false, sideBox: false, twoCupolas: true, openHatches: mode === 'b', paint: true }
+    : isT64
+      ? { rzF: 1.50, rzB: 1.20, w: 1.28, h: 0.80, gunLen: 4.60, gunPitch: -0.13, gunEvFrac: 0.48, rearSnorkel: true, sideBox: false, twoCupolas: false, openHatches: mode === 'b', paint: true }
+      : isT80
+        ? { rzF: 1.62, rzB: 1.30, w: 1.42, h: 0.78, gunLen: 4.60, gunPitch: -0.11, gunEvFrac: 0.48, rearSnorkel: true, sideBox: true, twoCupolas: false, openHatches: mode === 'b', paint: false }
+        : { rzF: 1.50, rzB: 1.25, w: 1.34, h: 0.82, gunLen: 4.60, gunPitch: -0.14, gunEvFrac: 0.48, rearSnorkel: false, sideBox: true, twoCupolas: false, openHatches: mode === 'b', paint: true };
+
   // Lower & upper hull (extruded along X)
   const hullProf = [
     [zF, 0.84 - drop],
@@ -533,16 +556,6 @@ function buildSovietTank(b, variant, mode) {
     b.cylX(0.56, yDeck - 0.14, drumZ, 0.26, 0.92, 4, C.SOOT, true, true);
   }
   b.cylX(0, 0.64 - drop, drumZ + 0.12, 0.10, 2.1, 4, C.WOOD, true, true);
-
-  // Turret config
-  const tZ = isT55 ? 0.30 : isT64 ? 0.20 : isT80 ? 0.18 : 0.15;
-  const tCfg = isT55
-    ? { rzF: 1.28, rzB: 1.20, w: 1.16, h: 0.86, gunLen: 4.65, gunPitch: -0.12, gunEvFrac: 0.82, rearSnorkel: false, sideBox: false, twoCupolas: true, openHatches: mode === 'b', paint: true }
-    : isT64
-      ? { rzF: 1.50, rzB: 1.20, w: 1.28, h: 0.80, gunLen: 4.60, gunPitch: -0.13, gunEvFrac: 0.48, rearSnorkel: true, sideBox: false, twoCupolas: false, openHatches: mode === 'b', paint: true }
-      : isT80
-        ? { rzF: 1.62, rzB: 1.30, w: 1.42, h: 0.78, gunLen: 4.60, gunPitch: -0.11, gunEvFrac: 0.48, rearSnorkel: true, sideBox: true, twoCupolas: false, openHatches: mode === 'b', paint: false }
-        : { rzF: 1.50, rzB: 1.25, w: 1.34, h: 0.82, gunLen: 4.60, gunPitch: -0.14, gunEvFrac: 0.48, rearSnorkel: false, sideBox: true, twoCupolas: false, openHatches: mode === 'b', paint: true };
 
   if (mode === 'a') {
     // Blown-off turret lying UPSIDE DOWN beside the hull, clear of fender & barrel angled outward
@@ -1574,6 +1587,7 @@ const BUILDERS = {
   road_wheels: (b) => buildRoadWheels(b),
   hull_plate: (b) => buildHullPlate(b),
   scorch_debris: (b) => buildScorchDebris(b),
+  turret_ring: (b) => addTurretHole(b, 0, 0.0, 1.02),
   // Part 4: Far LOD versions (<= 40 tris each)
   t72_a_far: (b) => farSovietTank(b, 't72', 'a'),
   t72_b_far: (b) => farSovietTank(b, 't72', 'b'),

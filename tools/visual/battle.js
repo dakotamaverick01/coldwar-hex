@@ -68,16 +68,18 @@ function townHit(p, res) {      // shells that land by a house take it apart
   emitters.push({ kind: 'wreck', house: 1, fire: NFX.burn({ x: h.x, y: h.y + (h.level > 1 ? 0.35 : 0.75), z: h.z }), until: U.uTime.value + (h.level > 1 ? 80 : 35) });
 }
 const BLOWS = { T72: 1, T64: 1, T80: 1 };      // autoloader tanks carry their rounds under the crew: a hit often throws the turret clear
-function tossTurret(v, m) {
-  if (!BLOWS[v.u.type] || !m.turret || Math.random() > 0.65) return;
+const turretBlows = (v, m) => !!(BLOWS[v.u.type] && m.turret && Math.random() < 0.65);
+const LIE = { y: 0.28, x: Math.PI + 0.18, z: 0.1 };      // upside down, resting on its roof
+/* f: the entry in `fallen`; where the turret comes down is written there, for the save */
+function tossTurret(m, f) {
   const a = Math.random() * Math.PI * 2, t = m.turret;
-  FXS.tosses.push({ t, vx: Math.cos(a) * 1.7, vz: Math.sin(a) * 1.7, vy: 9.5, rx: (Math.random() - 0.5) * 7, rz: 3 + Math.random() * 3, yaw: 2 });
+  FXS.tosses.push({ t, f, vx: Math.cos(a) * 1.7, vz: Math.sin(a) * 1.7, vy: 9.5, rx: (Math.random() - 0.5) * 7, rz: 3 + Math.random() * 3, yaw: 2 });
 }
 function battleTick(dt, rawDt) {
   const now = performance.now(), goal = now < FXS.slowUntil ? 0.2 : 1; FXS.ts += (goal - FXS.ts) * Math.min(1, rawDt * (goal < 1 ? 30 : 5));
   FXS.dof += (FXS.dofGoal - FXS.dof) * Math.min(1, rawDt * 5); FXS.flash *= Math.exp(-rawDt * 9); FXS.shake *= Math.exp(-rawDt * 5);
   for (let i = FXS.tosses.length - 1; i >= 0; i--) { const o = FXS.tosses[i], t = o.t; o.vy -= 11 * dt; t.position.x += o.vx * dt; t.position.z += o.vz * dt; t.position.y += o.vy * dt; t.rotation.x += o.rx * dt; t.rotation.z += o.rz * dt; t.rotation.y += o.yaw * dt;
-    if (t.position.y < 0.28 && o.vy < 0) { t.position.y = 0.28; t.rotation.x = Math.PI + 0.25; t.rotation.z = 0.2; FXS.tosses.splice(i, 1); const p = t.getWorldPosition(new THREE.Vector3()); NFX.dust(p, { x: 1, y: 0, z: 0 }); FXS.shake = Math.max(FXS.shake, 0.15); } }
+    if (t.position.y < LIE.y && o.vy < 0) { t.position.y = LIE.y; t.rotation.x = LIE.x; t.rotation.z = LIE.z; o.f.t = [t.position.x, t.position.z, t.rotation.y].map((n) => Math.round(n * 100) / 100); FXS.tosses.splice(i, 1); const p = t.getWorldPosition(new THREE.Vector3()); NFX.dust(p, { x: 1, y: 0, z: 0 }); FXS.shake = Math.max(FXS.shake, 0.15); } }
 }
 const _cut = new THREE.Vector3();
 function battleCut(rawDt) {        // where the battle camera's subject sits on screen, for thinning the trees in front of it
