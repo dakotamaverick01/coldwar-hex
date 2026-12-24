@@ -1210,12 +1210,12 @@ function finish() {
   const s = R.score();
   const why = G.over === 'Time' ? 'Out of time.' : G.over === 'US wiped out' ? 'Your force was destroyed.' : G.over === 'Soviet force destroyed' ? 'The Soviet force was destroyed.' : G.over === 'Soviet column gone' ? 'The column is gone.' : '', usGround = G.units.filter((u) => u.side === 'US' && !u.ty.air && !u.late).length;
   dropSave(campRun ? 'camp' : 'single'); pageUrl(campRun ? { camp: 1, m: G.mission.id } : { m: G.mission.id, menu: 1 });
-  if (campRun) { SND.radio(s.grade > 0 ? 'win' : 'lose'); window.__result = { over: G.over, mission: G.mission.id, grade: s.grade }; campFinish(s); return; }
+  if (campRun) { if (!s.draw) SND.radio(s.grade > 0 ? 'win' : 'lose'); window.__result = { over: G.over, mission: G.mission.id, grade: s.grade }; campFinish(s); return; }
   window.__result = Object.assign({ over: G.over, turn: G.turn, mission: G.mission.id, diff: G.diff }, s);
-  noteBest(G.mission.id, s.grade); SND.radio(s.grade > 0 ? 'win' : 'lose');
+  noteBest(G.mission.id, s.draw ? 0.5 : s.grade); if (!s.draw) SND.radio(s.grade > 0 ? 'win' : 'lose');
   const col = G.mission.type === 'destroy' ? [s.escaped, 'units escaped'] : G.mission.type === 'breakout' ? [`${s.out} of ${usGround}`, 'of your units got out'] : [`${s.held} of ${G.objectives.length}`, 'objectives held'];
   const rows = [G.objectives.length && ['Objectives', '+' + s.objPts], s.taskPts && ['Side objectives', '+' + s.taskPts], [`Units destroyed (${s.kills})`, '+' + s.killPts], ['Units surviving', '+' + s.alivePts], [`Units lost (${s.lost})`, '−' + s.lostPts], s.escPts && [`Enemy escaped (${s.escaped})`, '−' + s.escPts]].filter(Boolean);
-  endScreen({ win: s.grade > 0, sub: s.grade > 0 ? s.gradeName : why.replace(/\.$/, '') || 'Mission failed', nums: [[vehiclesLost('SU'), 'enemy vehicles destroyed'], [vehiclesLost('US'), 'of yours lost'], col], rows, total: String(s.total).replace('-', '−'), plan: enemyPlan() });
+  endScreen({ win: s.grade > 0 && !s.draw, draw: s.draw, sub: s.draw ? s.drawWhy : s.grade > 0 ? s.gradeName : why.replace(/\.$/, '') || 'Mission failed', nums: [[vehiclesLost('SU'), 'enemy vehicles destroyed'], [vehiclesLost('US'), 'of yours lost'], col], rows, total: String(s.total).replace('-', '−'), plan: enemyPlan() });
 }
 
 /* ---- start a mission ---- */
@@ -1286,7 +1286,7 @@ function gameTick(dt) {
         else { const a = P.pts[P.i], b = P.pts[P.i + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, k = P.seg / L; v.x = a.x + (b.x - a.x) * k; v.z = a.z + (b.z - a.z) * k; }
         there = P.i >= P.pts.length - 1;
       }
-      if (Math.random() < dt * 12 * Math.min(2, spd()) && v.group.visible && !v.air && !v.u.ty.foot) NFX.dust((() => { const m = v.mem[Math.floor(Math.random() * v.mem.length)] || { ox: 0, oz: 0, yaw: v.yaw }, x = v.x + m.ox - Math.cos(m.yaw) * 1.3, z = v.z + m.oz - Math.sin(m.yaw) * 1.3; return { x, y: standY(x, z) + 0.3, z }; })(), { x: Math.cos(v.yaw), y: 0, z: Math.sin(v.yaw) }, roadDistAt(v.x, v.z) < 0.5);
+      if (Math.random() < dt * 12 * Math.min(2, spd()) && v.group.visible && !v.air && !v.u.ty.foot) NFX.dust((() => { const m = v.mem[Math.floor(Math.random() * v.mem.length)] || { ox: 0, oz: 0, yaw: v.yaw }, x = v.x + m.ox - Math.cos(m.yaw) * 1.05, z = v.z + m.oz - Math.sin(m.yaw) * 1.3; return { x, y: standY(x, z) + 0.3, z }; })(), { x: Math.cos(v.yaw), y: 0, z: Math.sin(v.yaw) }, roadDistAt(v.x, v.z) < 0.5);
       if (FENCES.length && !v.air && v.group.visible) for (const m of v.mem) { const x = v.x + m.ox, z = v.z + m.oz; if (nBord.dist(x, z) < 0.9 && breachFence(x, z)) for (let k = 0; k < 4; k++) NFX.dust({ x: x + (Math.random() - 0.5) * 1.6, y: height(x, z) + 0.3, z: z + (Math.random() - 0.5) * 1.6 }, { x: 0, y: 0, z: 1 }); }
       if (there) { v.path = null; if (!P.last) v.halt = true; placeVis(v); P.done(); }
       else placeVis(v);

@@ -41,7 +41,7 @@ function trackMark(v) {          // two strips behind each moving vehicle; in co
     if (!L) { m.trk = { x, z, yaw: m.yaw, l: 0 }; continue; }
     const d = Math.hypot(x - L.x, z - L.z); if (d < 0.8) continue;
     if (d < 6 && riverDist(x, z) > 1.5) {
-      const onRoad = roadDistAt(x, z) < 0.5, half = 0.44, w = 0.13, str = onRoad ? 0.25 : v.u.ty.truck ? 0.45 : 0.85;
+      const onRoad = roadDistAt(x, z) < 0.5, half = 0.36, w = 0.11, str = onRoad ? 0.25 : v.u.ty.truck ? 0.45 : 0.85;
       for (const s of [-1, 1]) { const q = TRK.n++ % TRK.quads; let k = q * 4;
         for (const [px, pz, yaw, l] of [[L.x, L.z, L.yaw, L.l], [x, z, m.yaw, L.l + d]]) for (const e of [-1, 1]) { const o = s * half + e * w, ax = px - Math.sin(yaw) * o, az = pz + Math.cos(yaw) * o;
           TRK.P.setXYZ(k, ax, height(ax, az) + 0.07, az); TRK.T.setXY(k, e * 0.5 + 0.5, l); TRK.D.setXYZW(k, 0, str, 0, 0); k++; }

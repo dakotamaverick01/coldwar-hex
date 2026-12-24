@@ -440,4 +440,6 @@ The owner picked 20 fixes and 2 skips (tank tracks, tank size) after all 14 maps
 - Battle camera counts trees and tries every side (`bestView`). Station and houses are solid for drivers (`lotGap` never below 0).
 - Move hexes on snow: dark blue edge. Forest map 13 lighter. Runways, ponds, vehicle rears (`gear` in kit.js), softer horizon, muzzle flash, close-up outlines, trees at parked tanks.
 - Blank frame: resize only just before drawing (`sizeDue`), never after.
-Still open: "Draw" result, tank size (both waiting for the owner's pick), then phone test and going live.
+- Draw (`draw`, `drawWhy` in `score`): under half the places held, more enemies got away than destroyed, or points below zero. Campaign: the story goes on as after a win, no free repairs.
+- Vehicles at 80% of the old size (`VEH_S` 0.36), dug-in positions and tracks to match.
+Still open: phone test, then going live.

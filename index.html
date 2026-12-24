@@ -2820,7 +2820,10 @@ function makeRules(HX, TERR, opts = {}) {
     }
     if (alive('US').length === 0 && !out.length) grade = 0;
     if (grade > 0 && lost.length > usAll.length / 2) grade--;
-    return { out: out.filter((u) => !u.late).length, total, taskPts, objPts, killPts, alivePts, lostPts, escPts, escaped: G.escaped, held: held.length, kills: kills.length, lost: lost.length, grade, gradeName: GRADES[grade] };
+    /* neither side won (the owner, 24 Dec): under half the places held, more enemies got away than were destroyed, or points below zero */
+    const type = G.mission && G.mission.type, drawWhy = grade < 1 ? '' : type === 'destroy' && G.escaped > kills.length ? 'More of them got away than you destroyed' : type !== 'destroy' && type !== 'breakout' && G.objectives.length && held.length / G.objectives.length < 0.5 ? `You hold only ${held.length} of ${G.objectives.length}` : total < 0 ? 'It cost more than it gained' : '';
+    if (drawWhy) grade = 1;
+    return { out: out.filter((u) => !u.late).length, total, taskPts, objPts, killPts, alivePts, lostPts, escPts, escaped: G.escaped, held: held.length, kills: kills.length, lost: lost.length, grade, draw: !!drawWhy, drawWhy, gradeName: drawWhy ? 'Draw' : GRADES[grade] };
   }
   function checkOver() {
     if (G.over) return;
@@ -3656,7 +3659,7 @@ const CAMPAIGN = (() => {
     const id = C.at, B = BATTLES[id], M = base(C), win = score.grade > 0; let kills = 0, hit = 0, back = 0;
     for (const p of C.p) p.r = null;
     for (const u of G.units) {
-      if (u.pid === undefined) continue; const p = C.p[u.pid], ko = u.hp0 - u.hp, k = u.kc || 0, b = win ? Math.ceil(ko / 2) : 0, was = level(p.xp);
+      if (u.pid === undefined) continue; const p = C.p[u.pid], ko = u.hp0 - u.hp, k = u.kc || 0, b = win && !score.draw ? Math.ceil(ko / 2) : 0 /* a draw: the story goes on as after a win, but no free repairs */, was = level(p.xp);
       p.n = u.hp + b; p.lost += ko - b; p.kills += k; p.xp += 1 + k; kills += k; hit += ko; back += b;
       p.r = { ko, back: b, k, up: level(p.xp) > was, md: '', dead: !p.n };
       p.log.push([M.title, (k ? `${k} kill${k > 1 ? 's' : ''}` : 'No kills') + (ko ? `, ${ko} lost` : ', no losses') + (b ? `, ${b} repaired` : '')]);
@@ -3666,7 +3669,7 @@ const CAMPAIGN = (() => {
     if (id === 'bc' && (win || (G.landing && G.landing.ferry.cut))) C.sea.quay = true;      // held: the quay is blown up when you leave it in the night
     if (id === 'nc') C.no.esc = G.escaped || 0;
     const gain = win ? SUPPLY.win : SUPPLY.lose; C.pts += gain; C.done.push([id, win, score.gradeName]);
-    C.last = { id, win, grade: score.gradeName, total: score.total, kills: score.vehicles ?? kills, hit, back, gain }; next(C, win);
+    C.last = { id, win, draw: !!score.draw, grade: score.gradeName, total: score.total, kills: score.vehicles ?? kills, hit, back, gain }; next(C, win);
     return C.last;
   }
   /* Colonel Wendt's East German T-55s join after the main attack (battle d), once. The story says so: tools/story.js */
@@ -4014,8 +4017,8 @@ function campScreen(view = 'map', arg = null, keep = false) {
         <div class="foot"><button class="go" data-v="map">Back to the map</button></div>`;
       }
       const L = C.last, show = C.p.filter((p) => p.r && (p.r.dead || p.r.up || p.r.md)).sort((a, b) => !!b.r.md - !!a.r.md || b.r.dead - a.r.dead || b.r.k - a.r.k);
-      return hero(L.id, L.win ? 'Victory' : 'Defeat', titleOf(L.id), NEON_CAMP_ART.stamp(L.win ? (MISSIONS.find((m) => m.id === B[L.id].m).type === 'hold' ? 'held' : 'victory') : 'lost')) + `<div class="big"><div><b class="n">${L.kills}</b><span>enemy vehicles destroyed</span></div><div><b class="n">${L.hit}</b><span>of yours lost</span></div><div><b class="n">${L.back}</b><span>repaired</span></div></div>
-        <div class="pad next" style="padding-bottom:8px"><p class="radio"><b>Radio:</b> “${pick(radio[L.win ? 'battle_won' : 'battle_lost'], L.kills)}”</p><p class="dim">${L.grade} · ${L.total} points</p><h2 style="margin-top:6px">Notable platoons</h2></div>
+      return hero(L.id, L.draw ? 'Draw' : L.win ? 'Victory' : 'Defeat', titleOf(L.id), L.draw ? '' : NEON_CAMP_ART.stamp(L.win ? (MISSIONS.find((m) => m.id === B[L.id].m).type === 'hold' ? 'held' : 'victory') : 'lost')) + `<div class="big"><div><b class="n">${L.kills}</b><span>enemy vehicles destroyed</span></div><div><b class="n">${L.hit}</b><span>of yours lost</span></div><div><b class="n">${L.back}</b><span>repaired</span></div></div>
+        <div class="pad next" style="padding-bottom:8px">${L.draw ? '' : `<p class="radio"><b>Radio:</b> “${pick(radio[L.win ? 'battle_won' : 'battle_lost'], L.kills)}”</p>`}<p class="dim">${L.grade} · ${L.total} points</p><h2 style="margin-top:6px">Notable platoons</h2></div>
         <div class="grow">${show.map((p) => row(p, `<span class="ctag ${p.r.dead ? 'bad' : ''}">${p.r.dead ? 'Destroyed' : p.r.md || RANK[level(p.xp)]}</span>`, p.r.dead ? `${p.who} wounded` : `${p.r.k} kills${p.r.up ? `, now ${RANK[level(p.xp)].toLowerCase()}` : ''}`)).join('') || '<p class="pad">None.</p>'}<div class="pad">${planHtml(L.plan)}</div></div>
         <div class="foot"><button class="go" data-v="${C.at ? 'yard' : 'ending'}">${C.at ? `Repair yard · ${C.pts} points` : 'Chapter result'}</button></div>`;
     },
@@ -4065,6 +4068,7 @@ function campFinish(score) {                 // called by finish(): the battle's
   const C = campRun; campRun = null; const L = CAMPAIGN.settle(C, G, score, NEON_CAMP_TEXT.CITATIONS); L.plan = L.sea ? [] : enemyPlan(); if (!campSave(C)) banner('Not saved', 'Storage is blocked. Closing the page ends the campaign.', 4000);
   if (L.sea) { endScreen({ sea: true, win: L.win, sub: L.win ? score.gradeName : G.mission.title, text: `${L.sunk} landing ship${L.sunk === 1 ? '' : 's'} sunk. The other ${L.left} will be at the beach tomorrow.`, then: () => campScreen('result') }); return; }
   const esc = G.mission.type === 'breakout';
+  if (L.draw) { endScreen({ draw: true, sub: score.drawWhy, text: 'Neither side won. Your lost vehicles are not repaired for free.', then: () => campScreen('result') }); return; }
   endScreen({ win: L.win, sub: L.win ? score.gradeName : G.mission.title, text: L.win ? (esc ? 'You are back over the Saale.' : 'You hold the field.') + ' Half your lost vehicles will be repaired.' : 'You lost the field and every wreck on it.', then: () => campScreen('result') });
 }
 
@@ -4126,7 +4130,7 @@ const MENU = {
   },
   missions() {
     const b = best();
-    return `<div class="s"><div class="car">${PLACES.map((p) => `<section aria-label="${p.name}">${mnBg(p.pic)}<div class="low wide" style="padding-bottom:calc(var(--sb) + 48px)"><div class="place"><h1>${p.name}</h1><p>${p.line}</p></div><div class="ms">${p.ids.map(missionOfId).map((M) => `<button class="m" data-m="${M.id}"><b>${M.title}</b><small>${M.short}, ${turnsOf(M)}</small><span class="${b[M.id] ? 'w' : 'l'}">${b[M.id] === undefined ? '' : GRADE[b[M.id]]}</span></button>`).join('')}</div></div></section>`).join('')}</div>
+    return `<div class="s"><div class="car">${PLACES.map((p) => `<section aria-label="${p.name}">${mnBg(p.pic)}<div class="low wide" style="padding-bottom:calc(var(--sb) + 48px)"><div class="place"><h1>${p.name}</h1><p>${p.line}</p></div><div class="ms">${p.ids.map(missionOfId).map((M) => `<button class="m" data-m="${M.id}"><b>${M.title}</b><small>${M.short}, ${turnsOf(M)}</small><span class="${b[M.id] >= 1 ? 'w' : 'l'}">${b[M.id] === undefined ? '' : b[M.id] === 0.5 ? 'Draw' : GRADE[b[M.id]]}</span></button>`).join('')}</div></div></section>`).join('')}</div>
       <div class="over">${mnHead('Single missions', 'title')}</div><div class="dots" style="position:absolute;inset:auto 0 calc(var(--sb) + 2px);z-index:2">${PLACES.map((p, i) => `<button data-dot="${i}" class="${i === MN.place ? 'on' : ''}" aria-label="${p.name}"><i></i></button>`).join('')}</div></div>`;
   },
   brief() {
@@ -4158,7 +4162,7 @@ const MENU = {
   again: () => `<div class="s"><div class="shade"></div><div class="sheet wide" role="dialog" aria-label="Restart"><h1>Restart this battle?</h1><p>${G.turn > 1 ? `You lose the ${G.turn - 1 > 1 ? G.turn - 1 + ' turns' : 'turn'} you have played.` : G.mission.type === 'naval' ? 'The battle starts over.' : 'You place your units again.'}</p><button class="go c" data-go="pause">Keep playing</button><button class="alt c" data-again="1">Restart</button></div></div>`,
   end() {
     const E = MN.end;
-    return `<div class="s end ${E.win ? 'win' : 'lose'}">${mnBg((E.sea ? 'bay' : typeof WINTER !== 'undefined' && WINTER ? 'snow' : '') + (E.win ? 'win' : 'lose'), 'push')}<div class="logo" style="text-align:left"><p>${E.sub}</p><h1>${E.win ? 'Victory' : 'Defeat'}</h1></div><div class="low wide">${E.text ? `<p style="font-size:18px">${E.text}</p>` : ''}
+    return `<div class="s end ${E.win ? 'win' : 'lose'}">${mnBg((E.sea ? 'bay' : typeof WINTER !== 'undefined' && WINTER ? 'snow' : '') + (E.win ? 'win' : 'lose'), 'push')}<div class="logo" style="text-align:left"><p>${E.sub}</p><h1>${E.draw ? 'Draw' : E.win ? 'Victory' : 'Defeat'}</h1></div><div class="low wide">${E.text ? `<p style="font-size:18px">${E.text}</p>` : ''}
       ${E.nums ? `<div class="n3">${E.nums.map(([n, t]) => `<div><b ${typeof n === 'number' ? `data-n="${n}"` : ''}>${n}</b><span>${t}</span></div>`).join('')}</div>` : ''}
       ${E.rows ? `<div><details name="end"><summary>Points: ${E.total}</summary>${E.rows.map((r) => `<p>${r[0]}<span>${r[1]}</span></p>`).join('')}</details>${E.plan.length ? `<details name="end" style="border-top:0"><summary>Soviet plan</summary><div style="max-height:26vh;overflow-y:auto">${E.plan.map(([n, x]) => `<p style="justify-content:start;gap:12px"><b style="flex:none">Turn ${n}</b>${x}</p>`).join('')}</div></details>` : ''}</div>` : ''}
       ${E.then ? '<button class="go c" data-then="1">Continue</button>' : `<div class="two" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><button class="alt c" data-home="">Main menu</button><button class="go c" data-home="brief=${E.win ? nextMission(G.mission.id) : G.mission.id}">${E.win ? 'Next mission' : 'Try again'}</button></div>`}</div></div>`;
