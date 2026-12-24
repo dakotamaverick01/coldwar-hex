@@ -18,7 +18,7 @@ function symbolOf(u) {
 /* what one platoon has to tell */
 function signState(u) {
   return { hp: u.hp, n: Math.min(6, u.ty.n), mor: u.alive ? R.morState(u) : 'steady', low: u.ty.truck ? !u.loads : !!u.ty.ammo && u.ammo < 2, dug: !!u.dug,
-    done: u.side === 'US' && S.phase === 'player' && !!u.done, watch: u.side === 'US' && (S.phase === 'enemy' || !!u.done) && !u.ty.hq && R.onWatch(u) };
+    done: u.side === 'US' && S.phase === 'player' && !!u.done, watch: u.side === 'US' && (S.phase === 'enemy' || !!u.done) && !u.ty.hq && !!R.onWatch && R.onWatch(u) };
 }
 function signCanvas() { const c = document.createElement('canvas'); c.width = SG.W * SG.TEX; c.height = SG.H * SG.TEX; return c; }
 /* t = signState, plus sel, tgt, count and plate */
@@ -50,7 +50,7 @@ function drawSign(cv, u, t) {
   const mark = (cx, cy, fill) => { g.save(); g.translate(cx, cy); g.fillStyle = fill; g.strokeStyle = SG.ink; g.lineWidth = 1.3; };
   if (t.low) { mark(X, Y, '#ffd23c'); g.beginPath(); g.moveTo(0, -7); g.lineTo(7, 5.5); g.lineTo(-7, 5.5); g.closePath(); g.fill(); g.stroke(); g.fillStyle = SG.ink; g.fillRect(-1, -2.6, 2, 4.4); g.fillRect(-1, 2.7, 2, 1.7); g.restore(); }
   if (t.watch) { mark(X, P ? Y + h : Y + 28, SG.paper); g.fillRect(-6, -4.5, 12, 9); g.strokeRect(-6, -4.5, 12, 9); g.beginPath(); g.moveTo(-4.3, 0); g.quadraticCurveTo(0, -4.6, 4.3, 0); g.quadraticCurveTo(0, 4.6, -4.3, 0); g.stroke(); g.fillStyle = SG.ink; g.beginPath(); g.arc(0, 0, 1.6, 0, 7); g.fill(); g.restore(); }
-  if (col) { mark(X + w, P ? Y + h : Y + 28, col); g.fillRect(-5.5, -5.5, 11, 11); g.strokeRect(-5.5, -5.5, 11, 11); g.lineWidth = 1.8; g.strokeStyle = ink; g.beginPath(); if (t.mor === 'broken') { g.moveTo(-3, -3); g.lineTo(3, 3); g.moveTo(3, -3); g.lineTo(-3, 3); } else { g.moveTo(-3.7, 1.4); g.lineTo(-1, -2.6); g.lineTo(1, 2.6); g.lineTo(3.7, -1.4); } g.stroke(); g.restore(); }
+  if (col) { mark(X + w, P ? Y + h : Y + 18, col); g.fillRect(-5.5, -5.5, 11, 11); g.strokeRect(-5.5, -5.5, 11, 11); g.lineWidth = 1.8; g.strokeStyle = ink; g.beginPath(); if (t.mor === 'broken') { g.moveTo(-3, -3); g.lineTo(3, 3); g.moveTo(3, -3); g.lineTo(-3, 3); } else { g.moveTo(-3.7, 1.4); g.lineTo(-1, -2.6); g.lineTo(1, 2.6); g.lineTo(3.7, -1.4); } g.stroke(); g.restore(); }
   if (t.count > 1) { box(X + w - 11, Y - 8, 19, 13, SG.ink, 1); g.strokeStyle = SG.paper; g.lineWidth = 1; g.strokeRect(X + w - 11, Y - 8, 19, 13); text('×' + t.count, X + w - 1.5, Y - 1, 10.5, SG.paper, 17, 'center'); }
   return sym.ok;
 }

@@ -25192,7 +25192,7 @@ function symbolOf(u) {
 /* what one platoon has to tell */
 function signState(u) {
   return { hp: u.hp, n: Math.min(6, u.ty.n), mor: u.alive ? R.morState(u) : 'steady', low: u.ty.truck ? !u.loads : !!u.ty.ammo && u.ammo < 2, dug: !!u.dug,
-    done: u.side === 'US' && S.phase === 'player' && !!u.done, watch: u.side === 'US' && (S.phase === 'enemy' || !!u.done) && !u.ty.hq && R.onWatch(u) };
+    done: u.side === 'US' && S.phase === 'player' && !!u.done, watch: u.side === 'US' && (S.phase === 'enemy' || !!u.done) && !u.ty.hq && !!R.onWatch && R.onWatch(u) };
 }
 function signCanvas() { const c = document.createElement('canvas'); c.width = SG.W * SG.TEX; c.height = SG.H * SG.TEX; return c; }
 /* t = signState, plus sel, tgt, count and plate */
@@ -25224,7 +25224,7 @@ function drawSign(cv, u, t) {
   const mark = (cx, cy, fill) => { g.save(); g.translate(cx, cy); g.fillStyle = fill; g.strokeStyle = SG.ink; g.lineWidth = 1.3; };
   if (t.low) { mark(X, Y, '#ffd23c'); g.beginPath(); g.moveTo(0, -7); g.lineTo(7, 5.5); g.lineTo(-7, 5.5); g.closePath(); g.fill(); g.stroke(); g.fillStyle = SG.ink; g.fillRect(-1, -2.6, 2, 4.4); g.fillRect(-1, 2.7, 2, 1.7); g.restore(); }
   if (t.watch) { mark(X, P ? Y + h : Y + 28, SG.paper); g.fillRect(-6, -4.5, 12, 9); g.strokeRect(-6, -4.5, 12, 9); g.beginPath(); g.moveTo(-4.3, 0); g.quadraticCurveTo(0, -4.6, 4.3, 0); g.quadraticCurveTo(0, 4.6, -4.3, 0); g.stroke(); g.fillStyle = SG.ink; g.beginPath(); g.arc(0, 0, 1.6, 0, 7); g.fill(); g.restore(); }
-  if (col) { mark(X + w, P ? Y + h : Y + 28, col); g.fillRect(-5.5, -5.5, 11, 11); g.strokeRect(-5.5, -5.5, 11, 11); g.lineWidth = 1.8; g.strokeStyle = ink; g.beginPath(); if (t.mor === 'broken') { g.moveTo(-3, -3); g.lineTo(3, 3); g.moveTo(3, -3); g.lineTo(-3, 3); } else { g.moveTo(-3.7, 1.4); g.lineTo(-1, -2.6); g.lineTo(1, 2.6); g.lineTo(3.7, -1.4); } g.stroke(); g.restore(); }
+  if (col) { mark(X + w, P ? Y + h : Y + 18, col); g.fillRect(-5.5, -5.5, 11, 11); g.strokeRect(-5.5, -5.5, 11, 11); g.lineWidth = 1.8; g.strokeStyle = ink; g.beginPath(); if (t.mor === 'broken') { g.moveTo(-3, -3); g.lineTo(3, 3); g.moveTo(3, -3); g.lineTo(-3, 3); } else { g.moveTo(-3.7, 1.4); g.lineTo(-1, -2.6); g.lineTo(1, 2.6); g.lineTo(3.7, -1.4); } g.stroke(); g.restore(); }
   if (t.count > 1) { box(X + w - 11, Y - 8, 19, 13, SG.ink, 1); g.strokeStyle = SG.paper; g.lineWidth = 1; g.strokeRect(X + w - 11, Y - 8, 19, 13); text('×' + t.count, X + w - 1.5, Y - 1, 10.5, SG.paper, 17, 'center'); }
   return sym.ok;
 }
@@ -26505,6 +26505,7 @@ function underHud(x, y, w, h) {              // a sign that would slide under a 
   if (!hudBox || --hudBoxT < 0) { hudBoxT = 12; hudBox = [gTurn, gObj, gCard, gNext, gEnd, gPause, gAir].map((e) => e.getBoundingClientRect()).filter((b) => b.width); }
   return hudBox.some((b) => y - h / 2 < b.bottom + 6 && y + h / 2 > b.top - 6 && x + w / 2 > b.left && x - w / 2 < b.right);
 }
+const TAG_SPOTS = []; for (let x = -110; x <= 110; x += 22) for (let y = -128; y <= 128; y += 16) TAG_SPOTS.push([x, y]); TAG_SPOTS.sort((a, b) => Math.hypot(a[0] * 1.3, a[1]) - Math.hypot(b[0] * 1.3, b[1]));      // nearest first
 function tickObjTags() {
   const put = [];
   for (const t of objTags) {
@@ -26515,11 +26516,13 @@ function tickObjTags() {
     t.el.style.display = 'block'; if (t.wt !== t.el.textContent) { t.wt = t.el.textContent; t.w = t.el.offsetWidth; t.h = t.el.offsetHeight; }
     const w = t.w, h = t.h, x = Math.max(w / 2 + 6, Math.min(innerWidth - w / 2 - 6, (p.x * 0.5 + 0.5) * innerWidth)), y0 = (-p.y * 0.5 + 0.5) * innerHeight + h * 0.9; let y = y0;
     for (let n = 0; n < 5; n++) { const o = put.find((q) => Math.abs(q.x - x) < (q.w + w) / 2 + 3 && Math.abs(q.y - y) < (q.h + h) / 2 + 2); if (!o) break; y = o.y + (o.h + h) / 2 + 3; }
-    { const hit = (q) => { for (const v of vis.values()) { const s = v.rect; if (s && Math.abs(s.x - x) < (s.w + w) / 2 + 2 && Math.abs(s.y - q) < (s.h + h) / 2 + 2) return true; } return put.some((o) => Math.abs(o.x - x) < (o.w + w) / 2 + 3 && Math.abs(o.y - q) < (o.h + h) / 2 + 2); };      // beside the unit signs, not on them
-      const near = t.sy !== undefined && t.sy !== 0 ? [t.sy] : []; const to = [0, ...near, 16, -16, 32, -32, 48, -48, 64, -64, 80, -80, 96, -96, 115].find((k) => !hit(y + k)); t.sy = to || 0; y += t.sy; }
+    const hit = (dx, dy) => { const a = x + dx, b = y + dy; if (a < w / 2 + 6 || a > innerWidth - w / 2 - 6) return true; for (const v of vis.values()) { const s = v.rect; if (s && Math.abs(s.x - a) < (s.w + w) / 2 + 2 && Math.abs(s.y - b) < (s.h + h) / 2 + 2) return true; }
+      return put.some((o) => Math.abs(o.x - a) < (o.w + w) / 2 + 3 && Math.abs(o.y - b) < (o.h + h) / 2 + 2); };      // beside the unit signs, not on them; it keeps its spot while that is free
+    const at = !hit(0, 0) ? TAG_SPOTS[0] : t.at && !hit(...t.at) ? t.at : TAG_SPOTS.find((k) => !hit(...k)) || TAG_SPOTS[0]; t.at = at; y += at[1];
+    t.dx = t.dx === undefined || t.dy === undefined ? at[0] : t.dx + (at[0] - t.dx) * 0.2;
     t.dy = t.dy === undefined ? y - y0 : t.dy + (y - y0 - t.dy) * 0.2;
-    const hid = !t.pin && underHud(x, y, w, h); t.el.style.opacity = hid ? 0 : 1; if (!hid) put.push({ x, y, w, h });
-    t.el.style.transform = `translate(${x}px, ${y0 + t.dy}px) translate(-50%, -50%)`;
+    const hid = !t.pin && underHud(x + at[0], y, w, h); t.el.style.opacity = hid ? 0 : 1; if (!hid) put.push({ x: x + at[0], y, w, h });
+    t.el.style.transform = `translate(${x + t.dx}px, ${y0 + t.dy}px) translate(-50%, -50%)`;
   }
 }
 
@@ -27852,7 +27855,7 @@ async function navTap(sx, sy) {
   const u = S.sel, mine = u && u.side === 'US';
   if (S.air) { const q = tapMeans(sx, sy, [], (e) => e.side === 'SU' && !!R.strikeOdds('US', e), S.airAim), hit = q && q.unit; if (hit && hit.side === 'SU' && R.strikeOdds('US', hit)) { if (S.airAim === hit) { navCommand('attack'); return; } S.airAim = hit; } else { S.air = false; S.airAim = null; } refreshHighlights(); hud(); return; }
   const q = tapMeans(sx, sy, mine && S.mode === 'move' ? litHexes() : [], () => true, S.aim ? S.aim.t : S.target), hit = q && q.unit;
-  if (hit && hit.side === 'SU' && mine && R.odds(u, hit)) { if (S.aim && S.aim.t === hit) { navShoot(u, hit, 4); return; } S.aim = { t: hit }; S.target = null; S.mode = 'attack'; refreshHighlights(); hud(); return; }
+  if (hit && hit.side === 'SU' && mine && R.odds(u, hit)) { if (S.aim && S.aim.t === hit) { navShoot(u, hit, 4); return; } const z = R.odds(u, hit); S.aim = { t: hit, o: { p: z.dmg, side: 'Fire ' + z.n, hi: 1 } }; S.target = null; S.mode = 'attack'; refreshHighlights(); hud(); return; }
   if (hit) { select(hit === u ? null : hit); return; }
   if (q && q.hex) { const h = q.hex, t = S.target; if (t && t.r === h.r && t.c === h.c) { navMove(u, t.path); return; } S.target = { r: h.r, c: h.c, path: R.pathTo(S.reach, h.r, h.c) }; S.aim = null; refreshHighlights(); hud(); return; }
   select(null);

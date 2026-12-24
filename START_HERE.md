@@ -448,3 +448,11 @@ The owner picked 20 fixes and 2 skips (tank tracks, tank size) after all 14 maps
 - Vehicles at 80% of the old size (`VEH_S` 0.36), dug-in positions and tracks to match.
 - Unit icons 24% bigger; a tap on a sign counts by how near its middle it is (`tapMeans`), 23,700 of 23,700 hex taps right.
 Phone test passed 24 Dec, live since then (backup/before-quality-pass).
+
+## Unit signs (24 Dec, on branch claude/project-thread-8h79rk; the owner picked "B: Stack" from the mock-up neon/markers.html)
+- `tools/unit_signs.js` holds the whole system: paper counters with the army symbol, vehicle boxes on the left (black = lost), name on the morale color, DUG, low ammo, on watch, done = beige and hatched. A flat plate close up.
+- Zoomed out, same-side signs that would cover each other join into one counter with ×N (`joinSigns`). A tap opens a tray with each platoon and your hit chance. Never joined at sea, while placing, or while moving.
+- The hit chance on the target is a big label (`tickOdds`, reads `S.aim.o`: p, side, hi). At sea it shows the 4-missile chance.
+- A sign must never tell what the player cannot know: enemies that moved, are done or hold fire look the same as others.
+- Taps go by `v.rect`, the sign's place on the screen. After any change of size or place, repeat the tap test (project files test-tools/markers/taps.txt).
+- Place names look for a free spot beside the signs (`TAG_SPOTS`).

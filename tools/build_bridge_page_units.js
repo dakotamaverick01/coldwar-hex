@@ -656,6 +656,7 @@ function underHud(x, y, w, h) {              // a sign that would slide under a 
   if (!hudBox || --hudBoxT < 0) { hudBoxT = 12; hudBox = [gTurn, gObj, gCard, gNext, gEnd, gPause, gAir].map((e) => e.getBoundingClientRect()).filter((b) => b.width); }
   return hudBox.some((b) => y - h / 2 < b.bottom + 6 && y + h / 2 > b.top - 6 && x + w / 2 > b.left && x - w / 2 < b.right);
 }
+const TAG_SPOTS = []; for (let x = -110; x <= 110; x += 22) for (let y = -128; y <= 128; y += 16) TAG_SPOTS.push([x, y]); TAG_SPOTS.sort((a, b) => Math.hypot(a[0] * 1.3, a[1]) - Math.hypot(b[0] * 1.3, b[1]));      // nearest first
 function tickObjTags() {
   const put = [];
   for (const t of objTags) {
@@ -666,11 +667,13 @@ function tickObjTags() {
     t.el.style.display = 'block'; if (t.wt !== t.el.textContent) { t.wt = t.el.textContent; t.w = t.el.offsetWidth; t.h = t.el.offsetHeight; }
     const w = t.w, h = t.h, x = Math.max(w / 2 + 6, Math.min(innerWidth - w / 2 - 6, (p.x * 0.5 + 0.5) * innerWidth)), y0 = (-p.y * 0.5 + 0.5) * innerHeight + h * 0.9; let y = y0;
     for (let n = 0; n < 5; n++) { const o = put.find((q) => Math.abs(q.x - x) < (q.w + w) / 2 + 3 && Math.abs(q.y - y) < (q.h + h) / 2 + 2); if (!o) break; y = o.y + (o.h + h) / 2 + 3; }
-    { const hit = (q) => { for (const v of vis.values()) { const s = v.rect; if (s && Math.abs(s.x - x) < (s.w + w) / 2 + 2 && Math.abs(s.y - q) < (s.h + h) / 2 + 2) return true; } return put.some((o) => Math.abs(o.x - x) < (o.w + w) / 2 + 3 && Math.abs(o.y - q) < (o.h + h) / 2 + 2); };      // beside the unit signs, not on them
-      const near = t.sy !== undefined && t.sy !== 0 ? [t.sy] : []; const to = [0, ...near, 16, -16, 32, -32, 48, -48, 64, -64, 80, -80, 96, -96, 115].find((k) => !hit(y + k)); t.sy = to || 0; y += t.sy; }
+    const hit = (dx, dy) => { const a = x + dx, b = y + dy; if (a < w / 2 + 6 || a > innerWidth - w / 2 - 6) return true; for (const v of vis.values()) { const s = v.rect; if (s && Math.abs(s.x - a) < (s.w + w) / 2 + 2 && Math.abs(s.y - b) < (s.h + h) / 2 + 2) return true; }
+      return put.some((o) => Math.abs(o.x - a) < (o.w + w) / 2 + 3 && Math.abs(o.y - b) < (o.h + h) / 2 + 2); };      // beside the unit signs, not on them; it keeps its spot while that is free
+    const at = !hit(0, 0) ? TAG_SPOTS[0] : t.at && !hit(...t.at) ? t.at : TAG_SPOTS.find((k) => !hit(...k)) || TAG_SPOTS[0]; t.at = at; y += at[1];
+    t.dx = t.dx === undefined || t.dy === undefined ? at[0] : t.dx + (at[0] - t.dx) * 0.2;
     t.dy = t.dy === undefined ? y - y0 : t.dy + (y - y0 - t.dy) * 0.2;
-    const hid = !t.pin && underHud(x, y, w, h); t.el.style.opacity = hid ? 0 : 1; if (!hid) put.push({ x, y, w, h });
-    t.el.style.transform = `translate(${x}px, ${y0 + t.dy}px) translate(-50%, -50%)`;
+    const hid = !t.pin && underHud(x + at[0], y, w, h); t.el.style.opacity = hid ? 0 : 1; if (!hid) put.push({ x: x + at[0], y, w, h });
+    t.el.style.transform = `translate(${x + t.dx}px, ${y0 + t.dy}px) translate(-50%, -50%)`;
   }
 }
 
