@@ -22,6 +22,22 @@ export const WRECK_LIMITS = {
   leo1_b: 420,
   cent_a: 420,
   cent_b: 420,
+  // Part 2: Light armor (300 max; lower is better)
+  m113: 300,
+  bradley: 300,
+  itv: 300,
+  m106: 300,
+  m163: 300,
+  m577: 300,
+  m41: 300,
+  nm116: 300,
+  bmp: 300,
+  btr: 300,
+  brdm: 300,
+  mtlb: 300,
+  bmd: 300,
+  zsu: 300,
+  s2s1: 300,
 };
 
 export const WRECK_NAMES = Object.keys(WRECK_LIMITS);
@@ -690,7 +706,430 @@ function buildCent(b, mode) {
   });
 }
 
+// ============================================================
+// PART 2: LIGHT ARMOR (300 tris max each; aluminum hulls partly melt & sag)
+// ============================================================
+
+// Shared melted/sagged M113 aluminum hull (used by m113, itv, m106, m163, m577)
+function buildM113Hull(b, opts = {}) {
+  const drop = 0.12;
+  const sag = opts.sag ?? 0.34; // melted aluminum roof dip in center!
+  const yRoof = 1.84 - drop;
+  // Lower hull + melted/sagged aluminum upper box (notice deep concave sag in roof!)
+  const prof = [
+    [2.36, 1.02 - drop], [1.85, 0.42 - drop], [-2.20, 0.42 - drop], [-2.42, 0.60 - drop],
+    [-2.42, yRoof - 0.10], [-1.70, yRoof - sag * 0.65], [-0.40, yRoof - sag],
+    [0.85, yRoof - sag * 0.45], [1.48, yRoof - 0.04], [2.36, 1.08 - drop],
+  ];
+  b.extrudeX(0, 2.66, prof, C.ALUM, C.ASH, C.SOOT);
+  // Slumped molten aluminum side panel + remaining US olive paint patch on nose
+  b.rotBox(1.34, 1.30 - drop, -0.35, 0.08, 0.56, 2.1, 0, 0.04, -0.18, C.ASH, false);
+  b.rotBox(0, 1.44 - drop, 1.92, 2.05, 0.05, 0.85, 0.68, 0, 0, C.US_OD, false);
+  // Rear loading ramp dropped open/half-collapsed on ground
+  if (opts.rampDown !== false) {
+    b.rotBox(0, 0.48, -2.92, 1.86, 0.09, 1.18, 0.55, 0, 0, C.RUST_D, false);
+  }
+  // 5 road wheels on burnt low tracks
+  const wheels = [1.36, 0.69, 0.02, -0.65, -1.32];
+  for (const s of [-1, 1]) {
+    addTankTrack(b, s, 1.13, 0.36, 1.90, -1.98, wheels, 0.30, {
+      hTop: 0.96 - drop,
+      skipWheel: s === 1 ? 2 : -1,
+    });
+  }
+}
+
+function buildM113(b) {
+  buildM113Hull(b, { sag: 0.38 });
+  // Sagged/blackened troop roof hatch opening + slumped cupola & bent .50 cal shield
+  b.box(0, 1.38, -1.35, 1.45, 0.04, 1.35, C.HOLE, true);
+  b.withXform(0, 1.56, 0.15, 0.14, 0.35, -0.18, () => {
+    b.cylY(0, 0, 0, 0.44, 0.38, 0.18, 5, C.CHAR, true, false);
+    b.box(0, 0.16, 0.44, 0.78, 0.46, 0.06, C.US_OD, false);
+    b.segCyl([0, 0.42, 0.25], [0, 0.26, 1.45], 0.04, 0.025, 4, C.STEEL, false, true);
+  });
+}
+
+function buildITV(b) {
+  // M901 ITV: melted M113 aluminum hull + iconic "hammerhead" twin TOW pod slumped forward/sideways
+  buildM113Hull(b, { sag: 0.32 });
+  b.withXform(0, 1.52, 0.0, 0.28, 0.35, 0.26, () => {
+    b.cylY(0, 0, 0, 0.55, 0.46, 0.20, 5, C.SOOT, true, false);
+    // Two elevating arms
+    for (const s of [-1, 1]) {
+      b.rotBox(s * 0.42, 0.52, -0.12, 0.12, 0.85, 0.22, 0.25, 0, 0, C.RUST_D, true);
+    }
+    // Hammerhead twin-tube launcher pod (1.56 m wide!)
+    b.box(0, 0.82, 0.0, 1.54, 0.46, 1.24, C.CHAR, false);
+    for (const s of [-1, 1]) {
+      b.segCyl([s * 0.50, 1.05, -0.72], [s * 0.50, 1.05, 0.72], 0.14, 0.14, 5, s > 0 ? C.US_OD : C.RUST, true, true);
+    }
+  });
+}
+
+function buildM106(b) {
+  // M106 mortar carrier: melted M113 + folded-open rear mortar roof doors + 107 mm mortar tube + flank baseplate
+  buildM113Hull(b, { sag: 0.28 });
+  // Open blackened mortar bay & bent folded roof doors
+  b.box(0, 1.48, -1.25, 1.55, 0.04, 1.65, C.HOLE, true);
+  b.rotBox(1.02, 1.82, -1.25, 0.06, 0.56, 1.55, 0, 0, -0.58, C.RUST, false);
+  b.rotBox(-1.02, 1.78, -1.25, 0.06, 0.56, 1.55, 0, 0, 0.72, C.US_OD, false);
+  // 107 mm mortar barrel sticking up at an angle from the rear bay
+  b.segCyl([0, 1.45, -1.45], [0.12, 2.75, -0.55], 0.10, 0.08, 5, C.STEEL, false, true);
+  // Iconic circular mortar baseplate mounted on left flank
+  b.cylX(-1.38, 1.28, 0.20, 0.40, 0.09, 6, C.RUST_D, false, true);
+}
+
+function buildM163(b) {
+  // M163 Vulcan: melted M113 + open-top turret + 6-barrel Gatling cluster drooping + round radar dish on right
+  buildM113Hull(b, { sag: 0.26 });
+  // Side flotation boxes
+  for (const s of [-1, 1]) {
+    b.box(s * 1.40, 1.05, -0.1, 0.14, 0.46, 2.8, s < 0 ? C.US_OD : C.RUST_D, true);
+  }
+  b.withXform(0, 1.55, -0.40, 0.08, -0.35, 0.08, () => {
+    // Open-top turret walls
+    b.box(0, 0, -0.90, 1.48, 0.58, 0.08, C.CHAR, true);
+    b.box(0.74, 0, -0.22, 0.08, 0.58, 1.42, C.SOOT, true);
+    b.box(-0.74, 0, -0.22, 0.08, 0.58, 1.42, C.RUST_D, true);
+    b.box(0, 0, 0.45, 1.40, 0.42, 0.10, C.CHAR, true);
+    // Vulcan 20 mm Gatling barrel cluster drooping forward
+    b.box(0, 0.30, 0.15, 0.42, 0.38, 0.70, C.SOOT, true);
+    b.segCyl([0, 0.48, 0.48], [0, 0.18, 2.15], 0.11, 0.10, 5, C.STEEL, false, true);
+    b.segCyl([0, 0.38, 1.15], [0, 0.34, 1.35], 0.14, 0.14, 5, C.RUST, true, true);
+    // Round tracking radar dish on right side (tilted)
+    b.box(0.80, 0.50, 0.25, 0.14, 0.46, 0.16, C.SOOT, true);
+    b.withXform(0.82, 0.96, 0.36, 0.3, 0.25, 0, () => {
+      b.segCyl([0, 0, -0.05], [0, 0, 0.06], 0.10, 0.32, 6, C.ASH, true, true);
+    });
+  });
+}
+
+function buildM577(b) {
+  // M577 command post: M113 base + tall stepped rear box superstructure (melted/sagged aluminum roof!) + front generator + rear tent roll
+  buildM113Hull(b, { sag: 0.16, rampDown: true });
+  const drop = 0.12;
+  // Tall stepped rear box with melted sag dip in roof!
+  b.extrudeX(0, 2.58, [
+    [0.52, 1.78 - drop], [-2.40, 1.78 - drop], [-2.40, 2.40 - drop],
+    [-1.45, 2.16 - drop], [-0.45, 2.22 - drop], [0.34, 2.42 - drop],
+  ], C.ALUM, C.ASH, C.CHAR);
+  // Front roof generator box + remaining olive side panel + charred tent roll over rear ramp
+  b.box(0.55, 1.84 - drop, 0.62, 0.72, 0.40, 0.58, C.RUST_D, true);
+  b.box(-1.32, 1.88 - drop, -1.0, 0.10, 0.34, 1.3, C.US_OD, true);
+  b.cylX(0, 2.12 - drop, -2.52, 0.18, 2.15, 5, C.BLACK, true, true);
+}
+
+function buildBradley(b) {
+  // M3 Bradley: 6.20 m slab aluminum hull (partially sagged rear roof), 6 wheels, 2-man turret + 25 mm Bushmaster + left TOW box!
+  const drop = 0.12;
+  const yRoof = 1.96 - drop;
+  b.extrudeX(0, 3.06, [
+    [3.04, 1.12 - drop], [2.50, 0.44 - drop], [-2.80, 0.44 - drop], [-3.08, 0.62 - drop],
+    [-3.08, yRoof - 0.18], [-1.90, yRoof - 0.28], [-0.40, yRoof - 0.08], [1.40, yRoof], [3.00, 1.22 - drop],
+  ], C.ALUM, C.ASH_D, C.CHAR);
+  // Bolted side armor plates (one hanging off) + twin rear stowage boxes + dropped rear ramp
+  b.box(-1.58, 1.24 - drop, -0.65, 0.07, 0.64, 3.8, C.US_OD, true);
+  b.rotBox(1.62, 1.46 - drop, -0.85, 0.07, 0.62, 2.6, 0, 0.06, -0.18, C.RUST_D, false);
+  for (const s of [-1, 1]) {
+    b.box(s * 1.28, 1.06 - drop, -3.22, 0.48, 0.80, 0.34, C.SOOT, true);
+  }
+  b.rotBox(0, 0.52, -3.55, 1.92, 0.10, 1.25, 0.62, 0, 0, C.CHAR, false);
+  // 6 road wheels on burnt tracks
+  const wheels = [1.95, 1.24, 0.53, -0.43, -1.14, -1.85];
+  for (const s of [-1, 1]) {
+    addTankTrack(b, s, 1.32, 0.50, 2.62, -2.60, wheels, 0.305, { hTop: 1.12 - drop, skipWheel: s === -1 ? 4 : -1 });
+  }
+  // 2-man Bradley turret turned slightly + drooping 25 mm cannon + unmistakable TOW pod on left!
+  b.withXform(0, yRoof - 0.08, 0.05, 0.04, -0.38, 0.05, () => {
+    const b0 = symRing([[0.45, 1.15], [0.95, 0.85], [1.05, -0.80], [0.80, -1.20]], 0.0);
+    const t0 = symRing([[0.38, 0.72], [0.74, 0.55], [0.84, -0.75], [0.66, -1.12]], 0.62);
+    b.loftY([b0, t0], C.CHAR, C.ASH, true, false);
+    // 25 mm Bushmaster cannon drooping
+    b.box(0, 0.18, 1.08, 0.46, 0.32, 0.46, C.SOOT, true);
+    b.segCyl([0, 0.36, 1.25], [0, 0.06, 3.25], 0.07, 0.04, 4, C.STEEL, false, true);
+    // Iconic twin TOW missile box on left side of turret (x = -1.16)
+    b.rotBox(-1.14, 0.44, -0.05, 0.36, 0.42, 1.52, 0.18, 0, 0.12, C.US_OD, false);
+    // Open hatch
+    b.rotBox(0.40, 0.82, -0.58, 0.42, 0.05, 0.42, -1.15, 0.1, 0, C.RUST, false);
+  });
+}
+
+function buildLightTank(b, isNM116) {
+  // M41 DK-1 Walker Bulldog (5.92 m, deep rear turret bin, 76 mm) vs NM-116 Chaffee (5.32 m, compact sloped nose, 90 mm)
+  const drop = 0.12;
+  const zF = isNM116 ? 2.70 : 2.98;
+  const zB = isNM116 ? -2.60 : -2.92;
+  const yDeck = (isNM116 ? 1.46 : 1.42) - drop;
+  const hullW = isNM116 ? 1.96 : 2.08;
+  b.extrudeX(0, hullW, [
+    [zF, 0.90 - drop], [zF - 0.62, 0.45 - drop], [zB + 0.22, 0.45 - drop], [zB, 0.68 - drop],
+    [zB, yDeck - 0.10], [-0.75, yDeck], [isNM116 ? 1.45 : 1.85, yDeck], [zF, 0.92 - drop],
+  ], C.SOOT, C.CHAR, C.RUST_D);
+
+  const wheels = isNM116 ? [1.62, 0.81, 0.0, -0.81, -1.62] : [1.85, 0.95, 0.05, -0.85, -1.75];
+  const xTrk = isNM116 ? 1.21 : 1.32;
+  for (const s of [-1, 1]) {
+    addTankTrack(b, s, xTrk, isNM116 ? 0.42 : 0.52, isNM116 ? 2.30 : 2.55, isNM116 ? -2.35 : -2.60, wheels, 0.33, {
+      hTop: (isNM116 ? 1.14 : 1.16) - drop,
+      skipWheel: s === 1 ? 3 : -1,
+    });
+    b.box(s * xTrk, (isNM116 ? 1.16 : 1.18) - drop, -0.05, isNM116 ? 0.48 : 0.60, 0.05, isNM116 ? 4.8 : 5.4, s < 0 ? C.NO_GRN : C.CHAR, true);
+    b.box(s * (xTrk + 0.02), (isNM116 ? 1.21 : 1.23) - drop, -0.85, 0.44, 0.24, 1.8, C.RUST_D, true);
+  }
+
+  // Turret
+  const yaw = isNM116 ? 0.48 : -0.45;
+  b.withXform(0, yDeck - 0.02, isNM116 ? 0.15 : 0.20, 0.02, yaw, 0, () => {
+    const b0 = isNM116
+      ? symRing([[0.40, 1.02], [0.82, 0.70], [0.98, -0.35], [0.80, -1.10], [0.52, -1.42]], 0.0)
+      : symRing([[0.42, 1.20], [0.82, 0.85], [0.98, -0.60], [0.78, -1.50], [0.55, -2.00]], 0.0);
+    const t0 = isNM116
+      ? symRing([[0.32, 0.66], [0.60, 0.42], [0.74, -0.40], [0.62, -1.05], [0.42, -1.36]], 0.66)
+      : symRing([[0.34, 0.80], [0.62, 0.50], [0.74, -0.60], [0.62, -1.40], [0.48, -1.92]], 0.72);
+    b.loftY([b0, t0], C.CHAR, C.ASH_D, true, false);
+    b.box(0, 0.16, isNM116 ? 1.04 : 1.20, 0.64, 0.42, 0.36, C.SOOT, true);
+    // Gun: NM-116 slim 90 mm with muzzle brake; M41 76 mm with bore evacuator + brake
+    if (isNM116) {
+      addGun(b, 0, 0.37, 1.18, 2.68, -0.14, 0.10, 0.06, 0.86, 0.30, 0.10, C.STEEL, C.RUST_D);
+      b.box(0, 0.18, -1.55, 1.08, 0.36, 0.46, C.NO_GRN, true);
+    } else {
+      addGun(b, 0, 0.40, 1.35, 3.35, -0.13, 0.10, 0.055, 0.58, 0.42, 0.105, C.STEEL, C.RUST_D);
+      b.box(0, 0.20, -2.00, 1.04, 0.40, 0.50, C.NO_GRN, true);
+    }
+    b.cylY(isNM116 ? -0.38 : 0.36, isNM116 ? 0.66 : 0.72, -0.35, 0.34, 0.28, 0.20, 5, C.SOOT, true, false);
+    b.rotBox(isNM116 ? -0.42 : 0.40, isNM116 ? 1.02 : 1.08, -0.60, 0.40, 0.05, 0.40, -1.15, 0.15, 0, C.RUST, false);
+  });
+}
+
+function buildBMPorBMD(b, isBMD) {
+  // BMP-1 (6.54 m steel "flat iron") vs BMD-1 (5.45 m aluminum alloy, partly melted/sagged!)
+  const sc = isBMD ? 0.84 : 1.0;
+  const drop = 0.12;
+  const yRoof = (isBMD ? 1.34 : 1.52) - drop;
+  const sag = isBMD ? 0.22 : 0.0;
+  // Flat-iron hull profile
+  b.extrudeX(0, 2.64 * sc, [
+    [3.30 * sc, 0.96 - drop], [2.60 * sc, 0.40 - drop], [-3.00 * sc, 0.40 - drop], [-3.22 * sc, 0.62 - drop],
+    [-3.22 * sc, yRoof - sag * 0.6], [-1.60 * sc, yRoof - sag], [0.95 * sc, yRoof], [3.26 * sc, 1.04 - drop],
+  ], isBMD ? C.ALUM : C.SOOT, isBMD ? C.ASH : C.CHAR, C.RUST_D);
+
+  // Rear doors (one blown ajar on BMP; sagged rear on BMD)
+  b.box(0.45 * sc, 0.72 - drop, -3.32 * sc, 0.84 * sc, 0.64, 0.14, C.SU_GRN, true);
+  b.rotBox(-0.62 * sc, 1.04 - drop, -3.52 * sc, 0.84 * sc, 0.64, 0.14, 0, 0.72, 0, C.RUST_D, false);
+
+  // Road wheels (6 on BMP, 5 on BMD)
+  const wheels = isBMD
+    ? [1.65, 0.82, 0.0, -0.82, -1.65]
+    : [2.00, 1.20, 0.40, -0.40, -1.20, -2.00];
+  for (const s of [-1, 1]) {
+    addTankTrack(b, s, 1.27 * sc, 0.32 * sc, 2.72 * sc, -2.72 * sc, wheels, 0.30 * sc, {
+      hTop: 1.04 * sc - drop * 0.8,
+      skipWheel: s === 1 ? 2 : -1,
+    });
+    b.box(s * 1.38 * sc, 0.88 - drop, 0, 0.06, 0.18, 5.7 * sc, s < 0 ? C.SU_GRN : C.BLACK, true);
+  }
+
+  // Flat conical 1-man turret + short 73 mm gun drooping + Sagger rail
+  b.withXform(0, yRoof - sag * 0.45 - 0.02, -0.10 * sc, isBMD ? 0.10 : 0.02, isBMD ? -0.45 : 0.38, isBMD ? -0.12 : 0, () => {
+    b.cylY(0, 0, 0, 0.84 * sc, 0.48 * sc, 0.44 * sc, 7, C.CHAR, true, false);
+    b.segCyl([0, 0.24 * sc, 0.55 * sc], [0, 0.02, 2.05 * sc], 0.11 * sc, 0.07 * sc, 4, C.STEEL, false, true);
+    b.box(0, 0.40 * sc, 0.72 * sc, 0.12, 0.08, 0.75 * sc, C.RUST, true); // Sagger rail
+    b.rotBox(-0.15, 0.62 * sc, -0.35 * sc, 0.42 * sc, 0.05, 0.42 * sc, -1.15, 0, 0, C.RUST_D, false);
+  });
+}
+
+// Helper: burnt/flat wheeled tire (low-poly 6-sided tire on rim, sitting low on y = 0)
+function addBurntWheel(b, x, z, r, w, missing = false) {
+  const capP = x >= 0, capN = x < 0;
+  if (missing) {
+    // Bare axle hub + rusty rim stub
+    b.cylX(x, r * 0.42, z, r * 0.42, w * 0.75, 5, C.RUST_D, capP, capN);
+    return;
+  }
+  const rx = r * 0.82; // deflated/burnt tire sits lower
+  b.cylX(x, rx, z, rx, w, 6, C.BLACK, capP, capN);
+}
+
+function buildBTR(b) {
+  // BTR-60PB: 7.34 m 8-wheeled boat hull, twin rear exhausts, forward conical turret (z = +1.20)
+  const drop = 0.16;
+  const ring = (z, y0, w0, w1, y1, wt) => [
+    [w0, y0 - drop, z], [w1, 1.24 - drop, z], [wt, y1 - drop, z],
+    [-wt, y1 - drop, z], [-w1, 1.24 - drop, z], [-w0, y0 - drop, z],
+  ];
+  // Build boat hull with extrudeX? No, boat hull tapers in X at nose & tail! Let's build with 2 lofts or simple quads:
+  // Actually loft along Z is super clean with direct quads between 4 Z-stations!
+  const stations = [
+    [-3.62, 0.92, 0.62, 1.12, 1.76, 0.86],
+    [-1.40, 0.50, 0.80, 1.38, 1.98, 1.06],
+    [1.90, 0.50, 0.80, 1.38, 1.98, 1.04],
+    [3.70, 0.98, 0.60, 1.00, 1.26, 0.90],
+  ].map((s) => ring(...s));
+  for (let k = 0; k < stations.length - 1; k++) {
+    const a = stations[k], c = stations[k + 1];
+    for (let i = 0; i < 6; i++) {
+      const j = (i + 1) % 6;
+      const hex = i === 2 ? C.ASH_D : (i === 1 || i === 3) ? (k === 1 ? C.SU_GRN : C.CHAR) : C.SOOT;
+      b.quad(a[i], a[j], c[j], c[i], hex);
+    }
+  }
+  // Cap nose (+z) and tail (-z)
+  const tail = stations[0], nose = stations[stations.length - 1];
+  for (let i = 1; i < 5; i++) {
+    b.tri(nose[0], nose[i], nose[i + 1], C.RUST_D);
+    b.tri(tail[0], tail[i + 1], tail[i], C.SOOT);
+  }
+  // 8 big wheels (1 burnt down to bare rim for wreck realism)
+  const wz = [2.30, 0.95, -0.95, -2.30];
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < wz.length; i++) {
+      addBurntWheel(b, s * 1.18, wz[i], 0.55, 0.34, s === 1 && i === 1);
+    }
+    // Iconic twin fat rear flank exhausts
+    b.segCyl([s * 1.34, 1.60 - drop, -2.0], [s * 1.34, 1.60 - drop, -3.25], 0.13, 0.13, 4, C.RUST, true, true);
+  }
+  // Forward conical BPU-1 turret + drooping 14.5 mm KPVT + open troop roof hatch
+  b.withXform(0, 1.96 - drop, 1.20, 0.03, 0.42, 0, () => {
+    b.cylY(0, 0, 0, 0.50, 0.28, 0.38, 6, C.CHAR, true, false);
+    b.segCyl([0, 0.21, 0.45], [0, 0.02, 1.80], 0.05, 0.035, 4, C.STEEL, false, true);
+  });
+  b.rotBox(0.45, 2.16 - drop, -0.55, 0.58, 0.05, 0.65, -1.1, 0.1, 0, C.RUST, false);
+}
+
+function buildBRDM(b) {
+  // BRDM-2: 5.50 m 4-wheeled scout car, forward crew box, sloping rear engine deck, central conical turret
+  const drop = 0.15;
+  const ring = (z, y0, w0, w1, ym, y1, wt) => [
+    [w0, y0 - drop, z], [w1, ym - drop, z], [wt, y1 - drop, z],
+    [-wt, y1 - drop, z], [-w1, ym - drop, z], [-w0, y0 - drop, z],
+  ];
+  const stations = [
+    [-2.76, 0.90, 0.50, 0.86, 1.20, 1.50, 0.70],
+    [-0.60, 0.46, 0.66, 1.12, 1.24, 1.70, 0.84],
+    [-0.45, 0.46, 0.66, 1.13, 1.30, 1.98, 0.80],
+    [1.10, 0.46, 0.66, 1.13, 1.30, 1.98, 0.76],
+    [1.75, 0.50, 0.64, 1.08, 1.24, 1.50, 0.80],
+    [2.72, 0.92, 0.50, 0.82, 1.12, 1.24, 0.72],
+  ].map((s) => ring(...s));
+  for (let k = 0; k < stations.length - 1; k++) {
+    const a = stations[k], c = stations[k + 1];
+    for (let i = 0; i < 6; i++) {
+      const j = (i + 1) % 6;
+      const hex = i === 2 ? C.ASH_D : (i === 1 || i === 3) ? (k === 2 ? C.SU_GRN : C.CHAR) : C.SOOT;
+      b.quad(a[i], a[j], c[j], c[i], hex);
+    }
+  }
+  const tail = stations[0], nose = stations[stations.length - 1];
+  for (let i = 1; i < 5; i++) {
+    b.tri(nose[0], nose[i], nose[i + 1], C.RUST_D);
+    b.tri(tail[0], tail[i + 1], tail[i], C.SOOT);
+  }
+  // 4 big corner wheels (front-left burnt to rim)
+  for (const s of [-1, 1]) {
+    addBurntWheel(b, s * 0.98, 1.55, 0.56, 0.34, s === -1);
+    addBurntWheel(b, s * 0.98, -1.55, 0.56, 0.34, false);
+  }
+  // Central conical turret + drooping 14.5 mm gun + open front hatch
+  b.withXform(0, 1.96 - drop, 0.10, 0.03, -0.52, 0, () => {
+    b.cylY(0, 0, 0, 0.48, 0.28, 0.38, 6, C.CHAR, true, false);
+    b.segCyl([0, 0.21, 0.42], [0, 0.02, 1.75], 0.05, 0.035, 4, C.STEEL, false, true);
+  });
+  b.rotBox(0.38, 2.12 - drop, 0.90, 0.44, 0.05, 0.44, -1.1, 0, 0, C.RUST, false);
+}
+
+function buildMTLB(b) {
+  // MT-LB: 6.30 m very low flat Soviet tracked carrier, 6 small wheels, sloped front cab + tiny offset MG turret
+  const drop = 0.12;
+  const yRoof = 1.68 - drop;
+  b.extrudeX(0, 2.68, [
+    [3.18, 0.96 - drop], [2.55, 0.42 - drop], [-2.95, 0.42 - drop], [-3.10, 0.62 - drop],
+    [-3.10, yRoof], [2.00, yRoof], [3.16, 1.04 - drop],
+  ], C.SOOT, C.ASH_D, C.CHAR);
+  // Remaining Soviet green side band + twin front windshield visors + rear door ajar
+  b.box(-1.35, 1.12 - drop, -0.60, 0.05, 0.46, 3.6, C.SU_GRN, true);
+  for (const s of [-1, 1]) {
+    b.rotBox(s * 0.52, 1.52 - drop, 2.42, 0.52, 0.22, 0.05, -0.70, 0, 0, C.BLACK, true);
+  }
+  b.rotBox(0.55, 1.16 - drop, -3.32, 0.82, 0.82, 0.08, 0, -0.65, 0, C.RUST_D, false);
+  // 6 road wheels on low tracks
+  const wheels = [2.05, 1.24, 0.43, -0.38, -1.19, -2.00];
+  for (const s of [-1, 1]) {
+    addTankTrack(b, s, 1.20, 0.40, 2.85, -2.75, wheels, 0.335, { hTop: 0.98 - drop, skipWheel: s === -1 ? 1 : -1 });
+  }
+  // Tiny front right-offset MG turret + open rear roof hatch
+  b.withXform(0.45, yRoof - 0.02, 1.25, 0.02, 0.45, 0, () => {
+    b.cylY(0, 0, 0, 0.44, 0.24, 0.38, 6, C.CHAR, true, false);
+    b.segCyl([0, 0.20, 0.38], [0, 0.06, 1.15], 0.035, 0.025, 4, C.STEEL, false, true);
+  });
+  b.rotBox(-0.48, yRoof + 0.22, -1.55, 0.62, 0.05, 0.62, -1.15, 0.1, 0, C.RUST, false);
+}
+
+function buildZSU(b) {
+  // ZSU-23-4 Shilka: 6.27 m wide flat tracked hull, wide low box turret, 4 thin 23 mm barrels drooping + round radar dish tilted on back!
+  const drop = 0.12;
+  const yDeck = 1.40 - drop;
+  b.extrudeX(0, 2.26, [
+    [3.15, 0.85 - drop], [2.50, 0.42 - drop], [-2.85, 0.42 - drop], [-3.12, 0.66 - drop],
+    [-3.12, yDeck], [1.50, yDeck], [3.10, 0.98 - drop],
+  ], C.SOOT, C.CHAR, C.RUST_D);
+  const wheels = [2.00, 1.20, 0.42, -0.38, -1.16, -1.95];
+  for (const s of [-1, 1]) {
+    addTankTrack(b, s, 1.30, 0.36, 2.65, -2.72, wheels, 0.33, { hTop: 1.04 - drop, skipWheel: s === 1 ? 4 : -1 });
+    b.box(s * 1.32, 1.04 - drop, 0, 0.42, 0.05, 5.9, s < 0 ? C.SU_GRN : C.CHAR, true);
+  }
+  // Wide flat Shilka turret
+  b.withXform(0, yDeck - 0.02, 0.05, 0.02, 0.32, 0, () => {
+    const b0 = symRing([[0.90, 1.35], [1.38, 1.08], [1.42, -1.35], [1.20, -1.75]], 0.0);
+    const t0 = symRing([[0.85, 1.00], [1.20, 0.90], [1.26, -1.30], [1.10, -1.65]], 0.68);
+    b.loftY([b0, t0], C.CHAR, C.ASH_D, true, false);
+    // Remaining Soviet green side cheek
+    b.box(1.36, 0.14, -0.2, 0.08, 0.36, 1.8, C.SU_GRN, true);
+    // 4 thin 23 mm barrels drooping forward in quad cluster!
+    b.box(0, 0.18, 1.15, 0.84, 0.48, 0.48, C.SOOT, true);
+    for (const by of [0.28, 0.52]) {
+      for (const bx of [-0.22, 0.22]) {
+        b.segCyl([bx, by, 1.35], [bx, by - 0.26, 3.05], 0.045, 0.032, 4, C.STEEL, false, true);
+      }
+    }
+    // Iconic round radar dish on rear mast, bent/tilted sideways
+    b.rotBox(0, 0.92, -1.20, 0.32, 0.52, 0.34, -0.22, 0, 0.28, C.RUST_D, true);
+    b.withXform(0.16, 1.42, -1.06, -0.35, 0.25, 0.35, () => {
+      b.segCyl([0, 0, -0.06], [0, 0, 0.08], 0.14, 0.48, 6, C.ASH, true, true);
+    });
+  });
+}
+
+function build2S1(b) {
+  // 2S1 Gvozdika: 6.87 m long low flat hull on 7 small wheels, BIG sloped turret set WELL BACK (z = -0.75), 122 mm howitzer with brake!
+  const drop = 0.12;
+  const yDeck = 1.43 - drop;
+  b.extrudeX(0, 2.76, [
+    [3.42, 0.96 - drop], [2.75, 0.42 - drop], [-3.20, 0.42 - drop], [-3.42, 0.62 - drop],
+    [-3.42, yDeck], [2.45, yDeck], [3.42, 1.04 - drop],
+  ], C.SOOT, C.CHAR, C.RUST_D);
+  b.box(0, yDeck, 1.75, 1.0, 0.04, 0.9, C.BLACK, true); // front engine grille
+  const wheels = [2.25, 1.50, 0.75, 0.0, -0.75, -1.50, -2.25];
+  for (const s of [-1, 1]) {
+    addTankTrack(b, s, 1.22, 0.36, 3.00, -3.00, wheels, 0.32, { hTop: 1.00 - drop, skipWheel: s === -1 ? 5 : -1 });
+  }
+  // Big sloped rear-mounted turret + 122 mm howitzer with evacuator & muzzle brake
+  b.withXform(0, yDeck - 0.02, -0.75, 0.02, -0.28, 0, () => {
+    const b0 = symRing([[0.55, 1.35], [1.12, 1.00], [1.28, -0.90], [1.00, -1.60]], 0.0);
+    const t0 = symRing([[0.45, 0.55], [0.82, 0.40], [0.98, -0.85], [0.80, -1.42]], 0.92);
+    b.loftY([b0, t0], C.CHAR, C.ASH_D, true, false);
+    b.box(-1.14, 0.16, -0.1, 0.08, 0.46, 1.6, C.SU_GRN, true);
+    b.box(0, 0.24, 1.05, 0.56, 0.48, 0.42, C.SOOT, true);
+    // 122 mm howitzer barrel + bore evacuator + muzzle brake
+    addGun(b, 0, 0.48, 1.20, 3.10, -0.10, 0.13, 0.09, 0.50, 0.50, 0.145, C.STEEL, C.RUST_D);
+    b.segCyl([0, 0.19, 3.96], [0, 0.16, 4.30], 0.15, 0.15, 4, C.CHAR, true, true); // muzzle brake
+    // Open rear roof hatch
+    b.rotBox(0.45, 1.12, -0.82, 0.46, 0.05, 0.46, -1.15, 0, 0, C.RUST, false);
+  });
+}
+
 const BUILDERS = {
+  // Part 1: Tanks
   t72_a: (b) => buildSovietTank(b, 't72', 'a'),
   t72_b: (b) => buildSovietTank(b, 't72', 'b'),
   t64_a: (b) => buildSovietTank(b, 't64', 'a'),
@@ -707,6 +1146,22 @@ const BUILDERS = {
   leo1_b: (b) => buildLeo1(b, 'b'),
   cent_a: (b) => buildCent(b, 'a'),
   cent_b: (b) => buildCent(b, 'b'),
+  // Part 2: Light armor
+  m113: (b) => buildM113(b),
+  bradley: (b) => buildBradley(b),
+  itv: (b) => buildITV(b),
+  m106: (b) => buildM106(b),
+  m163: (b) => buildM163(b),
+  m577: (b) => buildM577(b),
+  m41: (b) => buildLightTank(b, false),
+  nm116: (b) => buildLightTank(b, true),
+  bmp: (b) => buildBMPorBMD(b, false),
+  btr: (b) => buildBTR(b),
+  brdm: (b) => buildBRDM(b),
+  mtlb: (b) => buildMTLB(b),
+  bmd: (b) => buildBMPorBMD(b, true),
+  zsu: (b) => buildZSU(b),
+  s2s1: (b) => build2S1(b),
 };
 
 export function buildWreckGeo(THREE, name) {
