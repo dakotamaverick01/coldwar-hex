@@ -39,14 +39,15 @@ export const WRECK_LIMITS = {
   zsu: 300,
   s2s1: 300,
   // Part 3: Soft vehicles (220 max) and loose scrap
-  truck_us_wreck: 220,
-  truck_su_wreck: 220,
+  truck_us_wreck: 255, // round wheels need more than the first limit of 220
+  truck_su_wreck: 255,
   bv206_wreck: 220,
   turret_loose: 120,
   track_strip: 60,
   road_wheels: 60,
   hull_plate: 30,
   scorch_debris: 80,
+  turret_ring: 40, // the black hole in the deck when the turret is gone; ring centre at 0, deck at y = 0
   // Part 4: Far LOD versions (40 max each; every wreck in Parts 1-3 except loose scrap)
   t72_a_far: 40,
   t72_b_far: 40,
@@ -198,13 +199,15 @@ function makeBuilder(THREE) {
     const pts = area >= 0 ? zyPts : zyPts.slice().reverse();
     for (let i = 0; i < n; i++) {
       const a = pts[i], b = pts[(i + 1) % n];
+      if (a[1] <= 0 && b[1] <= 0) continue;            // lies on the ground: never seen
       const dz = b[0] - a[0], dy = b[1] - a[1];
       // Outward normal in (y, z) is (-dz, dy): upward if dz < 0
       const faceHex = dz < -0.05 && Math.abs(dz) > Math.abs(dy) * 0.4 ? hexTop : hex;
       quad([x0, a[1], a[0]], [x1, a[1], a[0]], [x1, b[1], b[0]], [x0, b[1], b[0]], faceHex);
     }
-    for (let i = 1; i < n - 1; i++) {
-      const p0 = pts[0], p1 = pts[i], p2 = pts[i + 1];
+    // Ear clipping, not a fan: a sagged roof makes the profile concave, and a fan would leave holes and fins
+    for (const [i0, i1, i2] of THREE.ShapeUtils.triangulateShape(pts.map((p) => new THREE.Vector2(p[0], p[1])), [])) {
+      const p0 = pts[i0], p1 = pts[i1], p2 = pts[i2];
       tri([x1, p0[1], p0[0]], [x1, p2[1], p2[0]], [x1, p1[1], p1[0]], hexSide);
       tri([x0, p0[1], p0[0]], [x0, p1[1], p1[0]], [x0, p2[1], p2[0]], hexSide);
     }
@@ -315,7 +318,33 @@ function makeBuilder(THREE) {
     }
   }
 
+  // Soot: every corner is darkened by a smooth noise of its own place, so flat panels get uneven burn marks at no cost
+  function soot(x, y, z) {
+    const h = (i, j, k) => { const s = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
+    const f = 0.9, X = x * f + 40, Y = y * f * 1.3 + 40, Z = z * f + 40, i = Math.floor(X), j = Math.floor(Y), k = Math.floor(Z);
+    const e = (t) => t * t * (3 - 2 * t), u = e(X - i), v = e(Y - j), w = e(Z - k), m = (a, b, t) => a + (b - a) * t;
+    return m(m(m(h(i, j, k), h(i + 1, j, k), u), m(h(i, j + 1, k), h(i + 1, j + 1, k), u), v),
+      m(m(h(i, j, k + 1), h(i + 1, j, k + 1), u), m(h(i, j + 1, k + 1), h(i + 1, j + 1, k + 1), u), v), w);
+  }
+
+  // Rounded shapes at no cost: corners that meet at less than about 50 degrees share one normal, sharp edges stay sharp
+  function round() {
+    const at = new Map(), n0 = nor.slice(), key = (i) => Math.round(pos[i] * 500) + '_' + Math.round(pos[i + 1] * 500) + '_' + Math.round(pos[i + 2] * 500);
+    for (let i = 0; i < pos.length; i += 3) { const k = key(i), l = at.get(k); if (l) l.push(i); else at.set(k, [i]); }
+    for (const l of at.values()) for (const i of l) {
+      let x = 0, y = 0, z = 0;
+      for (const j of l) if (n0[i] * n0[j] + n0[i + 1] * n0[j + 1] + n0[i + 2] * n0[j + 2] > 0.64) { x += n0[j]; y += n0[j + 1]; z += n0[j + 2]; }
+      const d = Math.hypot(x, y, z) || 1; nor[i] = x / d; nor[i + 1] = y / d; nor[i + 2] = z / d;
+    }
+  }
+
   function finish() {
+    round();
+    const blk = color(C.BLACK);
+    for (let i = 0; i < pos.length; i += 3) {
+      const t = Math.min(0.92, 0.12 + 1.15 * Math.max(0, soot(pos[i], pos[i + 1], pos[i + 2]) - 0.12));
+      col[i] += (blk.r - col[i]) * t; col[i + 1] += (blk.g - col[i + 1]) * t; col[i + 2] += (blk.b - col[i + 2]) * t;
+    }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -417,7 +446,7 @@ function buildSovietTurret(b, cfg) {
     cfg.capBot || false
   );
   // Mantlet
-  b.box(0, h * 0.24, rzF * 0.88, 0.56, 0.36, 0.32, C.CHAR, true);
+  b.box(0, h * 0.24, rzF * 0.88, 0.56, 0.36, 0.32, C.CHAR, !cfg.capBot);
   // Gun barrel
   addGun(b, 0, h * 0.42, rzF * 0.92, gunLen, gunPitch, 0.13, 0.078, gunEvFrac, 0.58, 0.15, C.STEEL, C.RUST_D);
   // Cupola(s) & blown-open hatches (keep bottom face so tilted lid is visible from front!)
@@ -440,7 +469,7 @@ function buildSovietTurret(b, cfg) {
     b.cylX(0, h * 0.52, -rzB - 0.18, 0.12, 1.75, 4, C.RUST, true, true);
   }
   if (sideBox) {
-    b.box(0.35, h * 0.25, -rzB - 0.16, 0.9, 0.36, 0.36, C.SU_GRN, true);
+    b.box(0.35, h * 0.25, -rzB - 0.16, 0.9, 0.36, 0.36, C.SU_GRN, !cfg.capBot);
   }
 }
 
@@ -460,6 +489,16 @@ function buildSovietTank(b, variant, mode) {
   const zB = isT55 ? -3.08 : -3.36;
   const yDeck = (isT55 ? 1.30 : 1.36) - drop;
   const hullW = isT55 ? 2.06 : 2.24;
+
+  // Turret config
+  const tZ = isT55 ? 0.30 : isT64 ? 0.20 : isT80 ? 0.18 : 0.15;
+  const tCfg = isT55
+    ? { rzF: 1.28, rzB: 1.20, w: 1.16, h: 0.86, gunLen: 4.65, gunPitch: -0.12, gunEvFrac: 0.82, rearSnorkel: false, sideBox: false, twoCupolas: true, openHatches: mode === 'b', paint: true }
+    : isT64
+      ? { rzF: 1.50, rzB: 1.20, w: 1.28, h: 0.80, gunLen: 4.60, gunPitch: -0.13, gunEvFrac: 0.48, rearSnorkel: true, sideBox: false, twoCupolas: false, openHatches: mode === 'b', paint: true }
+      : isT80
+        ? { rzF: 1.62, rzB: 1.30, w: 1.42, h: 0.78, gunLen: 4.60, gunPitch: -0.11, gunEvFrac: 0.48, rearSnorkel: true, sideBox: true, twoCupolas: false, openHatches: mode === 'b', paint: false }
+        : { rzF: 1.50, rzB: 1.25, w: 1.34, h: 0.82, gunLen: 4.60, gunPitch: -0.14, gunEvFrac: 0.48, rearSnorkel: false, sideBox: true, twoCupolas: false, openHatches: mode === 'b', paint: true };
 
   // Lower & upper hull (extruded along X)
   const hullProf = [
@@ -518,21 +557,11 @@ function buildSovietTank(b, variant, mode) {
   }
   b.cylX(0, 0.64 - drop, drumZ + 0.12, 0.10, 2.1, 4, C.WOOD, true, true);
 
-  // Turret config
-  const tZ = isT55 ? 0.30 : isT64 ? 0.20 : isT80 ? 0.18 : 0.15;
-  const tCfg = isT55
-    ? { rzF: 1.28, rzB: 1.20, w: 1.16, h: 0.86, gunLen: 4.65, gunPitch: -0.12, gunEvFrac: 0.82, rearSnorkel: false, sideBox: false, twoCupolas: true, openHatches: mode === 'b', paint: true }
-    : isT64
-      ? { rzF: 1.50, rzB: 1.20, w: 1.28, h: 0.80, gunLen: 4.60, gunPitch: -0.13, gunEvFrac: 0.48, rearSnorkel: true, sideBox: false, twoCupolas: false, openHatches: mode === 'b', paint: true }
-      : isT80
-        ? { rzF: 1.62, rzB: 1.30, w: 1.42, h: 0.78, gunLen: 4.60, gunPitch: -0.11, gunEvFrac: 0.48, rearSnorkel: true, sideBox: true, twoCupolas: false, openHatches: mode === 'b', paint: false }
-        : { rzF: 1.50, rzB: 1.25, w: 1.34, h: 0.82, gunLen: 4.60, gunPitch: -0.14, gunEvFrac: 0.48, rearSnorkel: false, sideBox: true, twoCupolas: false, openHatches: mode === 'b', paint: true };
-
   if (mode === 'a') {
     // Blown-off turret lying UPSIDE DOWN beside the hull, clear of fender & barrel angled outward
     addTurretHole(b, tZ, yDeck, isT55 ? 0.92 : 1.02);
     const invCfg = { ...tCfg, gunPitch: 0.09, openHatches: false, capBot: true };
-    b.withXform(3.30, tCfg.h + 0.19, -0.25, Math.PI, -0.75, 0.03, () => {
+    b.withXform(3.30, tCfg.h + 0.07, -0.25, Math.PI, -0.75, 0.03, () => {
       buildSovietTurret(b, invCfg);
     });
   } else {
@@ -997,7 +1026,7 @@ function addBurntWheel(b, x, z, r, w, missing = false) {
 
 function buildBTR(b) {
   // BTR-60PB: 7.34 m 8-wheeled boat hull, twin rear exhausts, forward conical turret (z = +1.20)
-  const drop = 0.16;
+  const drop = 0.36; // down on its rims
   const ring = (z, y0, w0, w1, y1, wt) => [
     [w0, y0 - drop, z], [w1, 1.24 - drop, z], [wt, y1 - drop, z],
     [-wt, y1 - drop, z], [-w1, 1.24 - drop, z], [-w0, y0 - drop, z],
@@ -1043,7 +1072,7 @@ function buildBTR(b) {
 
 function buildBRDM(b) {
   // BRDM-2: 5.50 m 4-wheeled scout car, forward crew box, sloping rear engine deck, central conical turret
-  const drop = 0.15;
+  const drop = 0.34; // down on its rims
   const ring = (z, y0, w0, w1, ym, y1, wt) => [
     [w0, y0 - drop, z], [w1, ym - drop, z], [wt, y1 - drop, z],
     [-wt, y1 - drop, z], [-w1, ym - drop, z], [-w0, y0 - drop, z],
@@ -1178,7 +1207,7 @@ function build2S1(b) {
 
 function buildTruckUS(b) {
   // M35 "deuce and a half" (6.45 m x 2.36 m): 3 axles (6 wheels), burned-away canvas leaving bare connected hoop bow, slumped cab, dropped tailgate
-  const drop = 0.16;
+  const drop = 0.32; // down on its rims
   b.box(0, 0.72 - drop, -0.18, 1.05, 0.18, 6.25, C.SOOT, true);
   b.box(0, 0.72 - drop, 3.06, 2.08, 0.24, 0.14, C.CHAR, true);
   const wz = [2.20, -1.35, -2.50];
@@ -1187,7 +1216,7 @@ function buildTruckUS(b) {
       const miss = s === 1 && i === 0;
       const r = miss ? 0.30 : 0.42;
       const w = i === 0 ? 0.24 : 0.42;
-      b.cylX(s * 0.98, r, wz[i], r, w, 4, miss ? C.RUST_D : C.BLACK, s > 0, s < 0);
+      b.cylX(s * 0.98, r, wz[i], r, w, 6, miss ? C.RUST_D : C.BLACK, s > 0, s < 0);
     }
   }
   b.rotBox(0, 1.32 - drop, 2.25, 1.18, 0.62, 1.42, -0.06, 0, 0.04, C.US_OD, true);
@@ -1208,7 +1237,7 @@ function buildTruckUS(b) {
 
 function buildTruckSU(b) {
   // Ural-375 (7.00 m x 2.40 m): longer rounded nose, metal cab, 3 axles with tall single tires, burnt bed + spare tire + connected hoop bow
-  const drop = 0.16;
+  const drop = 0.32; // down on its rims
   b.box(0, 0.80 - drop, -0.22, 1.05, 0.20, 6.60, C.SOOT, true);
   b.box(0, 0.82 - drop, 3.36, 2.18, 0.24, 0.15, C.CHAR, true);
   const wz = [2.45, -1.05, -2.40];
@@ -1216,7 +1245,7 @@ function buildTruckSU(b) {
     for (let i = 0; i < wz.length; i++) {
       const miss = s === -1 && i === 2;
       const r = miss ? 0.34 : 0.48;
-      b.cylX(s * 1.00, r, wz[i], r, 0.34, 4, miss ? C.RUST_D : C.BLACK, s > 0, s < 0);
+      b.cylX(s * 1.00, r, wz[i], r, 0.34, 6, miss ? C.RUST_D : C.BLACK, s > 0, s < 0);
     }
   }
   b.extrudeX(0, 1.24, [
@@ -1240,7 +1269,7 @@ function buildTruckSU(b) {
 
 function buildBv206(b) {
   // Bv 206 articulated tracked carrier (6.70 m x 1.88 m): two burned/sagged fiberglass cars canted at the steering link!
-  const drop = 0.08;
+  const drop = 0.24;
   b.withXform(0, 0.07, 1.80, 0.02, 0.14, -0.05, () => {
     for (const s of [-1, 1]) {
       b.extrudeX(s * 0.62, 0.56, [
@@ -1331,68 +1360,60 @@ function buildScorchDebris(b) {
 // PART 4: FAR LOD VERSIONS (<= 40 tris each, matching outline & colors)
 // ============================================================
 
+// Far hull: sloped nose, dark sides (14 tris). Far turret: tapered block (12 tris). Gun without end caps (6 tris).
+function farHull(b, w, h, l, noseY, noseL, top = C.CHAR, side = C.SOOT) {
+  b.extrudeX(0, w, [[l / 2 - 0.35, 0.0], [-l / 2, 0.0], [-l / 2, h], [l / 2 - noseL, h], [l / 2, noseY]], side, top, C.BLACK);
+}
+function farTurret(b, w, h, l, z, k, side, top = C.ASH_D) {
+  const ring = (y, q) => [[w / 2 * q, y, z + l / 2 * q], [w / 2 * q, y, z - l / 2 * q], [-w / 2 * q, y, z - l / 2 * q], [-w / 2 * q, y, z + l / 2 * q]];
+  b.loftY([ring(0, 1), ring(h, k)], side, top, true, false);
+}
+const farGun = (b, y, z, len, droop, hex = C.STEEL) => b.segCyl([0, y, z], [0, y - droop, z + len], 0.13, 0.08, 3, hex, false, false);
+
 function farSovietTank(b, variant, mode) {
   const isT55 = variant === 't55', isT80 = variant === 't80';
-  const len = isT55 ? 6.30 : isT80 ? 6.95 : 6.75;
-  const w = isT55 ? 3.25 : 3.45;
-  const hHull = isT55 ? 1.15 : 1.22;
-  const tW = isT55 ? 2.25 : isT80 ? 2.70 : 2.50;
-  const tL = isT55 ? 2.40 : 2.75;
-  const tH = isT55 ? 0.82 : 0.78;
-  // Hull resting at y = 0 (10 tris)
-  b.box(0, 0.0, 0.0, w, hHull, len, C.SOOT, true);
+  const l = isT55 ? 6.30 : isT80 ? 6.95 : 6.75, w = isT55 ? 3.25 : 3.45, h = isT55 ? 1.16 : 1.22;
+  const tW = isT55 ? 2.30 : isT80 ? 2.80 : 2.60, tL = isT55 ? 2.40 : 2.75, tH = isT55 ? 0.84 : 0.80;
+  farHull(b, w, h, l, 0.74, 1.5);
   if (mode === 'a') {
-    // Open blackened turret ring patch (2 tris) + upside-down turret beside hull (10 tris) + outward barrel (7 tris) = 29 tris
-    b.quad([-0.9, hHull + 0.02, 1.1], [0.9, hHull + 0.02, 1.1], [0.9, hHull + 0.02, -0.7], [-0.9, hHull + 0.02, -0.7], C.HOLE);
-    b.withXform(3.30, 0.0, -0.25, 0, -0.75, 0, () => {
-      b.box(0, 0.0, 0.0, tW, tH, tL, C.RUST_D, true);
-      b.segCyl([0, tH * 0.55, -tL * 0.45], [0, 0.14, -tL * 0.45 - 4.4], 0.13, 0.08, 3, C.STEEL, false, true);
+    b.quad([-0.8, h + 0.02, 0.95], [0.8, h + 0.02, 0.95], [0.8, h + 0.02, -0.65], [-0.8, h + 0.02, -0.65], C.HOLE);
+    b.withXform(3.30, tH, -0.25, Math.PI, -0.75, 0, () => {      // upside down: the wide side is on top
+      const ring = (y, q) => [[tW / 2 * q, y, tL / 2 * q], [tW / 2 * q, y, -tL / 2 * q], [-tW / 2 * q, y, -tL / 2 * q], [-tW / 2 * q, y, tL / 2 * q]];
+      b.loftY([ring(0, 1), ring(tH, 0.6)], C.SOOT, C.CHAR, false, true);
+      farGun(b, tH * 0.42, tL * 0.45, 4.6, -0.36);
     });
   } else {
-    // Turret on hull (10 tris) + drooping gun (7 tris) + remaining green/rust rear accent (10 tris) = 37 tris
     const yaw = isT55 ? -0.32 : variant === 't64' ? 0.28 : isT80 ? -0.22 : 0.35;
-    b.box(0, 0.85, -len * 0.52, 2.0, 0.42, 0.46, C.RUST_D, true);
-    b.withXform(0, hHull, 0.18, 0, yaw, 0, () => {
-      b.box(0, 0.0, 0.0, tW, tH, tL, isT80 ? C.CHAR : C.SU_GRN, true);
-      b.segCyl([0, tH * 0.48, tL * 0.45], [0, tH * 0.48 - 0.55, tL * 0.45 + 4.4], 0.13, 0.08, 3, C.STEEL, false, true);
+    b.withXform(0, h, 0.18, 0, yaw, 0, () => {
+      farTurret(b, tW, tH, tL, 0, 0.6, isT80 ? C.RUST_D : C.SU_GRN);
+      farGun(b, tH * 0.45, tL * 0.45, 4.5, 0.55);
     });
   }
 }
 
 function farWesternTank(b, variant, mode) {
-  const specs = {
-    m1:   { w: 3.60, h: 1.32, l: 7.70, tw: 3.05, th: 0.88, tl: 4.95, tz: 0.10, gl: 3.5, yawA: 0.72, yawB: -0.18, col: C.CHAR, paint: C.US_OD, cup: false, trkX: 2.35 },
-    m60:  { w: 3.55, h: 1.46, l: 6.60, tw: 2.45, th: 1.02, tl: 4.30, tz: 0.25, gl: 3.25, yawA: -0.82, yawB: 0.20, col: C.CHAR, paint: C.US_OD, cup: true, trkX: -2.35 },
-    leo1: { w: 3.35, h: 1.34, l: 6.95, tw: 2.25, th: 0.76, tl: 3.45, tz: 0.20, gl: 3.90, yawA: 0.65, yawB: -0.24, col: C.CHAR, paint: C.NO_GRN, cup: false, trkX: 2.25 },
-    cent: { w: 3.38, h: 1.46, l: 7.15, tw: 2.75, th: 0.90, tl: 3.30, tz: 0.25, gl: 4.20, yawA: -0.78, yawB: 0.22, col: C.CHAR, paint: C.NO_GRN, cup: false, trkX: -2.25 },
-  };
-  const s = specs[variant];
-  // Hull (10 tris)
-  b.box(0, 0.0, 0.0, s.w, s.h, s.l, C.SOOT, true);
-  // Turret + drooping gun (10 + 7 = 17 tris)
-  const yaw = mode === 'a' ? s.yawA : s.yawB;
-  const dropG = mode === 'a' ? -0.55 : -0.22;
-  b.withXform(0, s.h, s.tz, 0, yaw, 0, () => {
-    b.box(0, 0.0, 0.0, s.tw, s.th, s.tl, mode === 'a' ? s.col : s.paint, true);
-    b.segCyl([0, s.th * 0.48, s.tl * 0.45], [0, s.th * 0.48 + dropG, s.tl * 0.45 + s.gl], 0.13, 0.08, 3, C.STEEL, false, true);
-    if (s.cup && mode === 'a') {
-      // M60 iconic tall cupola (+10 tris -> 37 tris)
-      b.box(0.45, s.th, -0.25, 0.92, 0.56, 0.92, C.RUST_D, true);
-    }
+  const s = {
+    m1:   { w: 3.60, h: 1.32, l: 7.75, tw: 3.10, th: 0.88, tl: 4.95, tz: -0.35, k: 0.86, gl: 4.0, yawA: 0.72, yawB: -0.18, trkX: 2.35 },
+    m60:  { w: 3.55, h: 1.46, l: 6.64, tw: 2.50, th: 1.02, tl: 4.30, tz: -0.30, k: 0.80, gl: 3.7, yawA: -0.82, yawB: 0.20, trkX: -2.35 },
+    leo1: { w: 3.35, h: 1.34, l: 6.95, tw: 2.30, th: 0.76, tl: 3.45, tz: -0.35, k: 0.76, gl: 4.3, yawA: 0.65, yawB: -0.24, trkX: 2.25 },
+    cent: { w: 3.38, h: 1.46, l: 7.15, tw: 2.80, th: 0.90, tl: 3.30, tz: -0.10, k: 0.80, gl: 4.6, yawA: -0.78, yawB: 0.22, trkX: -2.25 },
+  }[variant];
+  farHull(b, s.w, s.h, s.l, 0.80, 1.6);
+  b.withXform(0, s.h, 0.2, 0, mode === 'a' ? s.yawA : s.yawB, 0, () => {
+    farTurret(b, s.tw, s.th, s.tl, s.tz, s.k, C.CHAR);
+    farGun(b, s.th * 0.46, s.tz + s.tl * 0.45, s.gl, mode === 'a' ? 0.55 : 0.25);
+    if (variant === 'm60') b.cylY(0.5, s.th, -0.25, 0.52, 0.40, 0.56, 3, C.CHAR, false, false);      // the tall cupola
   });
-  if (mode === 'b') {
-    // Thrown track strip on ground beside hull (+10 tris -> 37 tris)
-    b.rotBox(s.trkX, 0.06, 0.8, 0.62, 0.12, 3.6, 0, s.trkX > 0 ? 0.35 : -0.35, 0, C.BLACK, true);
-  } else if (!s.cup) {
-    // Rear engine/bustle accent (+10 tris -> 37 tris)
-    b.box(0, s.h, -s.l * 0.34, s.w * 0.65, 0.18, 1.35, C.RUST_D, true);
+  if (mode === 'b') {      // thrown track, flat on the ground
+    const x = s.trkX, d = x > 0 ? 0.6 : -0.6, q = [[x - 0.3, 0.05, 2.5], [x + 0.3, 0.05, 2.5], [x + 0.3 + d, 0.05, -1.0], [x - 0.3 + d, 0.05, -1.0]];
+    b.quad(q[0], q[1], q[2], q[3], C.BLACK);
   }
 }
 
 function farM113(b, variant) {
-  // Base melted aluminum M113 box (10 tris) + dropped ramp (10 tris) = 20 tris
-  b.box(0, 0.0, 0.0, 2.66, 1.56, 4.76, C.ALUM, true);
-  b.rotBox(0, 0.44, -2.90, 1.85, 0.10, 1.15, 0.55, 0, 0, C.RUST_D, true);
+  // Melted aluminum M113 (14 tris), and the dropped ramp (10 tris) where the limit allows
+  farHull(b, 2.66, 1.52, 4.78, 0.92, 0.9, C.ASH, C.SOOT);
+  if (variant !== 'itv' && variant !== 'm106') b.rotBox(0, 0.44, -2.90, 1.85, 0.10, 1.15, 0.55, 0, 0, C.RUST_D, true);
   if (variant === 'm113') {
     b.box(0, 1.56, 0.15, 0.82, 0.46, 0.82, C.US_OD, true); // 30 tris
   } else if (variant === 'itv') {
@@ -1411,10 +1432,10 @@ function farM113(b, variant) {
 }
 
 function farM163(b) {
-  // 10 + 10 + 9 + 10 = 39 tris
-  b.box(0, 0.0, 0.0, 2.76, 1.56, 4.76, C.ALUM, true);
+  // 14 + 10 + 6 + 10 = 40 tris
+  farHull(b, 2.76, 1.52, 4.78, 0.92, 0.9, C.ASH, C.SOOT);
   b.box(0, 1.56, -0.40, 1.48, 0.56, 1.35, C.CHAR, true);
-  b.segCyl([0, 2.02, 0.10], [0, 1.72, 1.75], 0.11, 0.10, 3, C.STEEL, false, true);
+  b.segCyl([0, 2.02, 0.10], [0, 1.72, 1.75], 0.11, 0.10, 3, C.STEEL, false, false);
   b.box(0.68, 1.92, -0.10, 0.52, 0.58, 0.22, C.ASH, true);
 }
 
@@ -1566,6 +1587,7 @@ const BUILDERS = {
   road_wheels: (b) => buildRoadWheels(b),
   hull_plate: (b) => buildHullPlate(b),
   scorch_debris: (b) => buildScorchDebris(b),
+  turret_ring: (b) => addTurretHole(b, 0, 0.0, 1.02),
   // Part 4: Far LOD versions (<= 40 tris each)
   t72_a_far: (b) => farSovietTank(b, 't72', 'a'),
   t72_b_far: (b) => farSovietTank(b, 't72', 'b'),

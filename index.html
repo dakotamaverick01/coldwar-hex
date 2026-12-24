@@ -3888,7 +3888,7 @@ function restoreScene(sv) {                   // called by startGame once the un
   for (const v of vis.values()) if (!v.u.alive) { v.wreck = true; v.sp.visible = false; if (v.ship) sinkShip(v, true); }
   for (const f of sv.fallen) {
     const u = G.units.find((x) => x.id === f.id); if (!u) continue;
-    const m = makeMem(u, f.i); m.g.position.fromArray(f.p); m.g.rotation.set(f.q[0], f.q[1], f.q[2], 'YXZ'); scene.add(m.g); fallen.push(f); charMem(m); wrecks.push({ m, t: 0 });
+    const m = makeMem(u, f.i); m.g.position.fromArray(f.p); m.g.rotation.set(f.q[0], f.q[1], f.q[2], 'YXZ'); scene.add(m.g); fallen.push(f); charMem(m, u, !!f.t); if (f.t) { m.turret.position.set(f.t[0], LIE.y, f.t[1]); m.turret.rotation.set(LIE.x, f.t[2], LIE.z); } wrecks.push({ m, t: 0 });
   }
   for (const id of sv.down || []) { const r = TREE_LIST[id]; if (r) fellTree(r, hash2(id, 1) * 6.28, r.x, r.z, true); }
   for (const h of sv.holes) crater(...h);

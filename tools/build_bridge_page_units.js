@@ -267,15 +267,36 @@ function tickPyres(dt) {
 }
 /* where vehicles burned out, for the save (tools/save_page.js) */
 const fallen = [];
-function charMem(m) {
-  m.hull.geometry = m.hull.userData.lod ? m.hull.userData.lod.hull : m.hull.geometry; if (m.turret && m.hull.userData.lod) m.turret.geometry = m.hull.userData.lod.turret;
+/* Burnt-out vehicles. Trucks and the Bv 206 burn down to other shapes (neon/wrecks.js: bare hoops, melted cabs), with a quarter of the triangles.
+   Tanks and carriers keep their own far model, only burnt: beside it Neon's shapes are too coarse up close (no wheels, flat turrets). Scrap lies beside three wrecks in four.
+   All of it follows from the unit and the vehicle's number, so a saved battle gets the same wrecks back. */
+const WRECK_OF = { m35: 'truck_us_wreck', ural: 'truck_su_wreck', bv206: 'bv206_wreck' };
+const SCRAP = [null, ['track_strip', 2.6, -0.6, 0.3], ['road_wheels', -2.5, 1.7, 0.8], ['hull_plate', 2.7, 1.5, 0.5]], WRECK_GEO = new Map();
+const wreckBit = (name, s) => NEON_WRECKS.buildWreckGeo(THREE, name).rotateY(Math.PI / 2).scale(s, s, s);      // metres, facing +z -> map units, facing +x
+function joinGeo(list) { const o = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'color']) { const A = list.map((g) => (g.index ? g.toNonIndexed() : g).attributes[k].array), F = new Float32Array(A.reduce((s, a) => s + a.length, 0)); let n = 0; for (const a of A) { F.set(a, n); n += a.length; } o.setAttribute(k, new THREE.BufferAttribute(F, 3)); } o.computeBoundingSphere(); return o; }
+function charMem(m, u, blown) {               // blown: the turret has been thrown off (T-72, T-64, T-80)
+  const c = m.hull.userData.lod;
+  if (c && c.s && !u.ty.air && !u.ty.foot) {
+    const w = WRECK_OF[u.ty.body], n = Math.floor(hash2(u.id * 7 + m.i, 41) * 997), q = SCRAP[n % 4], wheels = u.ty.body === 'm35' || u.ty.body === 'ural' || u.ty.body === 'bm21' || u.ty.body.startsWith('brdm') || u.ty.body === 'btr', bit = q && !(wheels && n % 4 < 3), key = u.ty.body + u.side + (bit ? n % 4 : 0) + !!blown;
+    if (!WRECK_GEO.has(key)) {
+      const L = [w ? wreckBit(w, c.s) : c.hull];
+      if (bit) L.push(wreckBit(q[0], c.s).rotateY(q[3]).translate(q[2] * c.s, 0, -q[1] * c.s));
+      if (blown) L.push(wreckBit('turret_ring', c.s).translate(c.tX, c.tY - 0.01, 0));
+      WRECK_GEO.set(key, L.length > 1 ? joinGeo(L) : L[0]);
+    }
+    m.hull.geometry = WRECK_GEO.get(key); m.hull.material = UMW; m.hull.position.y = -0.03; delete m.hull.userData.lod;
+    if (!m.turret) return; if (w) { m.g.remove(m.turret); m.turret = null; return; }
+    m.turret.geometry = c.turret; m.turret.material = UMW; if (blown) return;
+    m.turret.rotation.z = -0.045; m.turret.rotation.y += n % 2 ? 0.5 : -0.7; m.turret.position.y -= 0.03; return;      // the gun hangs down
+  }
+  m.hull.geometry = c ? c.hull : m.hull.geometry; if (m.turret && c) m.turret.geometry = c.turret;
   if (m.rotor) { m.rotor.material = UMW; m.tail.material = UMW; m.rotor.rotation.set(0.12, m.rotor.rotation.y, 0.1); m.rotor.userData.disc.visible = false; }
   m.hull.material = UMW; if (m.turret) { m.turret.material = UMW; m.turret.rotation.z = 0.12; m.turret.rotation.y += 0.5; m.turret.position.y -= 0.05; }
 }
 function burnOut(v, m, quiet) {
-  if (SEA) { const p = m.g.position; if (height(p.x, p.z) < SEAY - 0.35) { if (quiet) { scene.remove(m.g); return; } charMem(m); sinking.push({ g: m.g, t: 0, y: p.y, fire: NFX.burn({ x: p.x, y: p.y + 0.6, z: p.z }) }); return; } }      // out at sea nothing burns for long: it goes under
-  if (!quiet) rollClear(v, m); charMem(m); m.g.rotation.z += 0.05; m.g.rotation.x += 0.04; fallen.push({ id: v.u.id, i: m.i, p: m.g.position.toArray(), q: m.g.rotation.toArray().slice(0, 3) });
-  if (!quiet) tossTurret(v, m);
+  if (SEA) { const p = m.g.position; if (height(p.x, p.z) < SEAY - 0.35) { if (quiet) { scene.remove(m.g); return; } charMem(m, v.u); sinking.push({ g: m.g, t: 0, y: p.y, fire: NFX.burn({ x: p.x, y: p.y + 0.6, z: p.z }) }); return; } }      // out at sea nothing burns for long: it goes under
+  if (!quiet) rollClear(v, m); const blown = !quiet && turretBlows(v, m); charMem(m, v.u, blown); m.g.rotation.z += 0.05; m.g.rotation.x += 0.04; const f = { id: v.u.id, i: m.i, p: m.g.position.toArray(), q: m.g.rotation.toArray().slice(0, 3) }; fallen.push(f);
+  if (blown) tossTurret(m, f);
   const p = m.g.position, live = emitters.filter((e) => e.kind === 'wreck'); if (live.length > 9) live[0].until = 0;      // at most ten fires at once
   emitters.push({ kind: 'wreck', v, fire: NFX.burn({ x: p.x, y: p.y + 0.6, z: p.z }), until: U.uTime.value + 75 });
   wrecks.push({ m, t: U.uTime.value + 9 });
