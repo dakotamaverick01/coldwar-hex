@@ -42,7 +42,7 @@ const mnBack = (to, t) => `<div class="bar"><button class="tape" data-go="${to}"
 const mnForm = (bar, body, foot = '') => `<section class="scr form">${bar}<article class="paper">${body}</article>${foot ? `<div class="foot">${foot}</div>` : ''}</section>`;
 const mnSlip = (label, body) => `<section class="scr slip"><div class="shade"></div><article class="paper" role="dialog" aria-label="${label}">${body}</article></section>`;
 const mnRoot = () => document.getElementById('gMenu');
-const STAMP = { hold: 'Held', capture: 'Taken', destroy: 'Stopped', breakout: 'Out', naval: 'Sunk' }, stampOf = (M, win, draw) => (draw ? 'Draw' : win ? STAMP[M.type] : 'Lost');
+const STAMP = { hold: 'Held', capture: 'Taken', destroy: 'Stopped', breakout: 'Out', naval: 'Sunk', tutorial: 'Home' }, stampOf = (M, win, draw) => (draw ? 'Draw' : win ? STAMP[M.type] : 'Lost');
 const planDl = (plan) => (plan && plan.length ? `<h3>What their commander did</h3><dl>${plan.map(([n, x]) => `<dt>Turn ${n}</dt><dd>${x}</dd>`).join('')}</dl>` : '');
 
 const MENU = {
@@ -71,16 +71,16 @@ const MENU = {
   },
   settings: () => mnForm(mnBack('title', 'Menu'), `<h1>Settings</h1><div>${Object.keys(OPTS).map(mnSwitch).join('')}</div>${campAny() ? '<button class="lnk" data-go="erase">Erase all campaigns</button>' : ''}`),
   erase: () => mnForm(mnBack('settings', 'Settings'), '<h1>Erase all campaigns?</h1><p>You lose every platoon, all experience and all medals, in all three chapters.</p>', '<button class="tape" data-erase="1">Erase</button><button class="tape red" data-go="settings">Keep them</button>'),
-  how: () => mnForm(MN.then ? '' : mnBack(MN.back, MN.back === 'pause' ? 'Battle' : 'Menu'), `<h1>How to play</h1>${!HOME && naval() ? navHow() : `<p>Tap a unit, then a hex or an enemy. Tap again to confirm.</p><h2>Hex colors</h2>${[['#f7f7ed', 'Move (dark blue on snow)'], ['#ff7a2a', 'Move, then fire this turn'], ['#ffdb4d', 'Move, then fire missiles next turn'], ['#e8452f', 'Attack']].map((k) => `<div class="key"><i style="background:${k[0]}"></i>${k[1]}</div>`).join('')}<h2>In battle</h2><p><b>Side and rear hits</b> do the most damage.</p><p><b>Hold fire</b> and a unit shoots at enemies that drive into view.</p><p><b>Only infantry</b> captures objectives.</p><p><b>Yellow side objectives</b> bring extra help. Any ground unit counts.</p><p><b>Press and hold</b> a unit to see its view.</p>`}`, MN.then ? '<button class="tape red" data-then="1">Start<span>▸</span></button>' : ''),
+  how: () => mnForm(MN.then ? '' : mnBack(MN.back, MN.back === 'pause' ? 'Battle' : 'Menu'), `<h1>How to play</h1>${HOME ? '<button class="row" data-tut="1">Play the tutorial, 5 minutes<span>▸</span></button>' : ''}${!HOME && naval() ? navHow() : `<p>Tap a unit, then a hex or an enemy. Tap again to confirm.</p><h2>Hex colors</h2>${[['#f7f7ed', 'Move (dark blue on snow)'], ['#ff7a2a', 'Move, then fire this turn'], ['#ffdb4d', 'Move, then fire missiles next turn'], ['#e8452f', 'Attack']].map((k) => `<div class="key"><i style="background:${k[0]}"></i>${k[1]}</div>`).join('')}<h2>In battle</h2><p><b>Side and rear hits</b> do the most damage.</p><p><b>Hold fire</b> and a unit shoots at enemies that drive into view.</p><p><b>Only infantry</b> captures objectives.</p><p><b>Yellow side objectives</b> bring extra help. Any ground unit counts.</p><p><b>Press and hold</b> a unit to see its view.</p>`}`, MN.then ? '<button class="tape red" data-then="1">Start<span>▸</span></button>' : ''),
   credits: () => mnForm(mnBack('title', 'Menu'), `<h1>Credits</h1><p>The places and units are real. The battles and the people are invented.</p><h3>Maps</h3><p>© OpenStreetMap contributors (ODbL), Overture Maps Foundation. Woods: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (CC BY 4.0). Heights: AWS Terrain Tiles, Copernicus EU-DEM, USGS SRTM. Norway: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.</p><h3>Music</h3><p>Kevin MacLeod (incompetech.com): “Americana”, “At Launch”, “Crossing the Divide”, “Fanfare for Space”, “Long Road Ahead”, “Song of the Volga Boatmen”, “Taps v2”, “The Parting”. Scott Buckley (www.scottbuckley.com.au): “Uprising”. All licensed under Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0), volume adjusted.</p><h3>Command post</h3><p>Lettering: Courier Prime, Covered By Your Grace, Overpass Mono, Sofia Sans, Barlow (SIL Open Font License). Objects on the table: Poly Haven (CC0).</p>`),
 
   /* ---- in the battle ---- */
   pause() {
     const s = R.score(), rows = G.mission.type === 'naval' ? [['Landing ships sunk', `${s.sunk}, need ${NAVAL.win}`, s.sunk >= NAVAL.win], ['Your boats', `${6 - s.lost} of 6`, 1]] : G.mission.type === 'destroy' ? [['Destroyed', `${s.kills} of ${G.units.filter((u) => u.side === 'SU').length}`, 1], ['Escaped', G.escaped, !G.escaped]]
-      : G.mission.type === 'breakout' ? [['Out', `${s.out} of ${outUnits().length}, need ${outNeed()}`, 1]] : G.objectives.map((o) => [o.name, o.owner === 'US' ? 'Yours' : 'Soviet', o.owner === 'US']);
-    return mnSlip('Pause', `<h1>${G.mission.title}</h1><div class="hd"><span>Turn ${G.turn} of ${G.maxTurn}</span></div><table>${rows.map((r) => `<tr><td>${r[0]}</td><td class="${r[2] ? 'won' : 'lost'}">${r[1]}</td></tr>`).join('')}</table><div>${mnSwitch('snd')}${mnSwitch('mus')}${mnSwitch('cine')}<button class="row" data-go="how">How to play<span>▸</span></button></div><div class="foot"><button class="tape" data-go="again">Restart</button><button class="tape" data-quit="1">Save and quit</button><button class="tape red wide" data-close="1">Back to the battle</button></div>`);
+      : G.mission.type === 'breakout' || G.tut ? [['Out', `${s.out} of ${outUnits().length}, need ${outNeed()}`, 1]] : G.objectives.map((o) => [o.name, o.owner === 'US' ? 'Yours' : 'Soviet', o.owner === 'US']);
+    return mnSlip('Pause', `<h1>${G.mission.title}</h1><div class="hd"><span>Turn ${G.turn} of ${G.maxTurn}</span></div><table>${rows.map((r) => `<tr><td>${r[0]}</td><td class="${r[2] ? 'won' : 'lost'}">${r[1]}</td></tr>`).join('')}</table><div>${mnSwitch('snd')}${mnSwitch('mus')}${mnSwitch('cine')}<button class="row" data-go="how">How to play<span>▸</span></button></div><div class="foot"><button class="tape" data-go="again">Restart</button><button class="tape" data-quit="1">${G.tut ? 'Quit' : 'Save and quit'}</button><button class="tape red wide" data-close="1">Back to the battle</button></div>`);
   },
-  again: () => mnSlip('Restart', `<h1>Restart this battle?</h1><p>${G.turn > 1 ? `You lose the ${G.turn - 1 > 1 ? G.turn - 1 + ' turns' : 'turn'} you have played.` : G.mission.type === 'naval' ? 'The battle starts over.' : 'You place your units again.'}</p><div class="foot"><button class="tape" data-again="1">Restart</button><button class="tape red" data-go="pause">Keep playing</button></div>`),
+  again: () => mnSlip('Restart', `<h1>Restart this battle?</h1><p>${G.turn > 1 ? `You lose the ${G.turn - 1 > 1 ? G.turn - 1 + ' turns' : 'turn'} you have played.` : G.mission.type === 'naval' || G.tut ? 'The battle starts over.' : 'You place your units again.'}</p><div class="foot"><button class="tape" data-again="1">Restart</button><button class="tape red" data-go="pause">Keep playing</button></div>`),
   end() {                                    // the sheet with what happened on it, and the report
     const E = MN.end, M = G.mission, snow = typeof WINTER !== 'undefined' && WINTER, pic = (E.sea ? 'bay' : snow ? 'snow' : '') + (E.win ? 'win' : 'lose');
     return `<section class="scr brief end"><div class="map"></div><div class="doc"><div class="tabs"><button class="on">After the battle</button></div><article class="paper"><p class="stamp">${stampOf(M, E.win, E.draw)}</p><h1>${M.title}</h1><div class="hd"><span>${E.sub}</span>${E.total ? `<span>${E.total} points</span>` : ''}</div>
@@ -90,7 +90,7 @@ const MENU = {
 };
 const plural = (n, one, many = one + 's') => `${n} ${+n === 1 ? one : many}`;
 const forceList = () => shopOf(missionOfId(MN.m)).flatMap((g) => g[1]).flatMap((t) => Array(MN.c[t] || 0).fill(t));
-const nextMission = (id) => { const a = PLACES.flatMap((p) => p.ids); return a[(a.indexOf(id) + 1) % a.length]; };
+const nextMission = (id) => { if (id === TUTORIAL) return 7; const a = PLACES.flatMap((p) => p.ids).filter((i) => i !== TUTORIAL); return a[(a.indexOf(id) + 1) % a.length]; };
 const OVERLAY = new Set(['pause', 'again']);
 
 function mnShow(v, keep = false) {
@@ -100,8 +100,8 @@ function mnShow(v, keep = false) {
   if (keep) { el.firstElementChild.style.animation = 'none'; const l = el.querySelector('.paper'); if (l) l.scrollTop = y; }
   if (v === 'missions') { const f = el.querySelector('.fold.open'); if (f && MN.place > 1) f.scrollIntoView({ block: 'center' }); }
   if (v === 'brief') {
-    const M = missionOfId(MN.m), sv = savedBattle('single'), mine = sv && sv.m === M.id, go = M.type === 'naval' ? 'data-sail="1">To sea' : 'data-go="force">Choose units';
-    briefShow(el, briefPages(M, null), mnSeg() + (sv ? `<p class="small">${mine ? 'Starting again' : 'Starting'} replaces your saved battle${mine ? '' : `, ${missionOfId(sv.m).title}`}.</p>` : ''), mine ? `<button class="tape" ${go}</button><button class="tape red" data-resume="single">Resume<small>Turn ${sv.turn}/${sv.maxTurn}</small></button>` : `<button class="tape red" ${go}<span>▸</span></button>`, MN.step, (i) => { MN.step = i; });
+    const M = missionOfId(MN.m), sv = savedBattle('single'), mine = sv && sv.m === M.id, go = M.tut ? 'data-sail="1">Start' : M.type === 'naval' ? 'data-sail="1">To sea' : 'data-go="force">Choose units';
+    briefShow(el, briefPages(M, null), (M.tut ? '' : mnSeg()) + (sv && !M.tut ? `<p class="small">${mine ? 'Starting again' : 'Starting'} replaces your saved battle${mine ? '' : `, ${missionOfId(sv.m).title}`}.</p>` : ''), mine ? `<button class="tape" ${go}</button><button class="tape red" data-resume="single">Resume<small>Turn ${sv.turn}/${sv.maxTurn}</small></button>` : `<button class="tape red" ${go}<span>▸</span></button>`, MN.step, (i) => { MN.step = i; });
   }
   if (v === 'end') {
     const m = afterMarks(G); sheetOf(m.map, el.querySelector('.map'), 'The map after the battle', wideScreen() ? 4 : 3).draw(afterDraw(m), 1300, [], true);
@@ -122,13 +122,14 @@ function mnClick(e) {
   else if (d.u) { MN.c[d.u] = (MN.c[d.u] || 0) + +d.d; mnShow('force', true); }
   else if (d.sug) { MN.c = tally(suggested(missionOfId(MN.m))); mnShow('force', true); }
   else if (d.place) { store.set('af-force2-' + MN.m, JSON.stringify(forceList())); toGame(`m=${MN.m}&d=${MN.diff}&place=1`); }
+  else if (d.tut) toGame(`m=${TUTORIAL}`);
   else if (d.sail) toGame(`m=${MN.m}&d=${MN.diff}`);
   else if (d.resume) { const s = savedBattle(d.resume); if (s) toGame(`m=${s.m}&resume=${d.resume}`); else mnShow('title'); }
   else if (d.camp) { mapDrop(); mnRoot().remove(); MN.v = ''; campScreen(); try { history.pushState({ v: 'camp' }, ''); } catch (err) {} }
   else if (d.erase) { campErase(); mnGo('title'); }
   else if (d.close) mnClose();
   else if (d.quit) { saveBattle(); toHome(); }
-  else if (d.again) { if (campRun) toGame(`m=${G.mission.id}&camp=fight`); else toGame(`m=${G.mission.id}&d=${G.diff}${G.mission.type === 'naval' ? '' : '&place=1'}`); }
+  else if (d.again) { if (campRun) toGame(`m=${G.mission.id}&camp=fight`); else toGame(`m=${G.mission.id}&d=${G.diff}${G.mission.type === 'naval' || G.tut ? '' : '&place=1'}${params.get('from') ? '&from=camp' : ''}`); }
   else if (d.home !== undefined) toHome(d.home);
   else if (d.then) { const f = MN.then; MN.then = null; mnClose(); if (f) f(); }
 }

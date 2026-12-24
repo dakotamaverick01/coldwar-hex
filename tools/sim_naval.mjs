@@ -4,7 +4,7 @@ import * as HX from './hex.js';
 import fs from 'fs';
 import assert from 'assert';
 const read = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
-const src = [read('../neon/missions.js').replace('export const ', 'const '), ...['order_of_battle', 'events', 'landing', 'commander', 'naval_rules', 'game_rules', 'save_battle'].map((f) => read(`./${f}.js`))].join('\n');
+const src = [read('../neon/missions.js').replace('export const ', 'const '), ...['order_of_battle', 'events', 'landing', 'commander', 'tutorial_rules', 'naval_rules', 'game_rules', 'save_battle'].map((f) => read(`./${f}.js`))].join('\n');
 const { makeNaval, MISSIONS, packBattle, unpackBattle } = new Function(src + '\nreturn { makeNaval, MISSIONS, packBattle, unpackBattle };')();
 const N = +process.argv[2] || 100, which = process.argv[3] || 'all', seed0 = +process.argv[4] || 1000, terr = JSON.parse(read('./terr_cache_faxebay.json')), M = MISSIONS.find((m) => m.type === 'naval');
 let seed = 1; const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);

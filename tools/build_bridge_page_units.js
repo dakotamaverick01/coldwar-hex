@@ -469,7 +469,7 @@ function refreshHighlights() {
   const u = S.sel;
   if (S.air) for (const e of seenUS) if (R.strikeOdds('US', e)) list.push({ r: e.r, c: e.c, col: S.airAim === e ? [1, 0.25, 0.15, 0.9] : [1, 0.55, 0.1, 0.6] });
   if (S.phase === 'place') { if (u) list.push(...coverView(u), { r: u.r, c: u.c, col: [0.9, 0.55, 0.05, 0.75] }); setHighlights(list); return; }
-  if (G.mission.type === 'breakout' && S.phase === 'player' && !S.target && !(u && (u.ty.air || u.side !== 'US'))) list.push(...wayHexes(u));
+  if (tutLeave() && S.phase === 'player' && !S.target && !(u && (u.ty.air || u.side !== 'US'))) list.push(...wayHexes(u));
   if (u && S.phase === 'player') {
     if (S.mode === 'move' && S.reach) {
       const lof = lineOfFire(u);
@@ -573,7 +573,8 @@ gNext.addEventListener('click', () => {
 let cineLeft = 0, extraLeft = 0, quick = false;
 const spd = () => SPEED * (fast ? 3 : 1) * (S.phase === 'enemy' && (quick || !FXS.cine) ? 1.7 : 1);
 function clock() { const m = 6 * 60 + (G.turn - 1) * 3, hh = String(Math.floor(m / 60)).padStart(2, '0'), mm = String(m % 60).padStart(2, '0'); return `${hh}:${mm}`; }
-function hud() {
+function hud() { hudDraw(); tutHud(); }
+function hudDraw() {
   const playing = S.phase === 'player' || S.phase === 'enemy' || S.phase === 'over';
   for (const el of [gTurn, gObj, gEnd]) el.style.display = playing ? '' : 'none';
   gPause.style.display = S.phase === 'player' ? 'grid' : 'none'; gPause.disabled = S.busy;
@@ -584,7 +585,7 @@ function hud() {
   if (G.mission.type === 'destroy') {
     const s = R.score(), tot = G.units.filter((u) => u.side === 'SU').length;
     gObj.innerHTML = `<div>Destroyed ${s.kills}/${tot}</div><div>Escaped ${G.escaped}</div>`;
-  } else if (G.mission.type === 'breakout') {
+  } else if (tutLeave()) {
     const us = G.units.filter((u) => u.side === 'US' && !u.ty.air && !u.late);
     gObj.innerHTML = `<div>Out ${us.filter((u) => u.escaped).length} · need ${outNeed()}</div><div>Lost ${us.filter((u) => !u.alive).length}</div>`;
   } else gObj.innerHTML = G.objectives.map((o) => `<div><i style="background:${o.owner === 'US' ? '#5fa6ff' : '#ff5a4d'}"></i>${o.name} · ${o.pts}</div>`).join('');
@@ -602,12 +603,12 @@ function hud() {
   // only what is out of the ordinary gets a chip; its meaning is one tap away in the details
   const chips = [], chip = (c, t, why) => chips.push({ c, t, why });
   if (ms === 'shaken') chip('y', 'Shaken', 'less accurate, half move'); else if (ms === 'broken') chip('r', 'Broken', 'falls back, cannot attack');
-  if (u.ty.ammo && !R.supplyFor(u)) chip(u.ammo < u.ty.ammo ? 'r' : '', u.ammo < u.ty.ammo ? 'No supply' : 'No truck near', `no truck within ${R.SUP_RANGE} hexes`);
+  if (u.ty.ammo && !G.tut && !R.supplyFor(u)) chip(u.ammo < u.ty.ammo ? 'r' : '', u.ammo < u.ty.ammo ? 'No supply' : 'No truck near', `no truck within ${R.SUP_RANGE} hexes`);
   if (u.wet) chip('g', 'Just landed', 'cannot shoot and has no cover until its next turn');
-  if (!u.ty.hq && !u.ty.ship && !R.inCommand(u)) chip('r', 'No HQ', `none within ${R.CMD_RANGE} hexes, so no accuracy or morale bonus`);
+  if (!u.ty.hq && !u.ty.ship && !G.tut && !R.inCommand(u)) chip('r', 'No HQ', `none within ${R.CMD_RANGE} hexes, so no accuracy or morale bonus`);
   if (u.dug) chip('g', 'Dug in', 'harder to see and hit until it moves');
   if (u.ty.inf && !u.dug && !R.dismounted(u)) chip('y', 'Mounted', 'dismounts next turn');
-  if (mine && u.done) chip('', 'Done');
+  if (mine && u.done) chip('', G.tut && R.onWatch(u) && !u.moved && !u.dug ? 'On watch' : 'Done');
   cNm.innerHTML = `<b>${u.ty.label}</b>${u.call || cls.name}`;
   cSt.innerHTML = (u.ty.n > 1 ? num(`${noun} ${u.hp}/${u.ty.n}`, lost * 2 >= u.ty.n) : '') + (u.ty.truck ? num(`Loads ${u.loads}`, !u.loads) : u.ty.ammo ? num(`Ammo ${u.ammo}/${u.ty.ammo}`, u.ammo < 2) : '') + (u.ty.smoke ? num(`Smoke ${u.smokeLeft}`) : '') + chips.map((x) => `<span class="ch ${x.c}">${x.t}</span>`).join('');
   const watch = !mine || u.ty.truck || u.ty.indirect || u.ty.hq ? '' : R.onWatch(u) ? 'On overwatch: fires at enemies that drive into view.' : u.fired ? 'Fired this turn: no overwatch.' : '';
@@ -671,7 +672,7 @@ function pinTag(t, p) {
 /* the signs never hide under the panels, cover each other or run off the side of the screen */
 let hudBox = null, hudBoxT = 0;
 function underHud(x, y, w, h) {              // a sign that would slide under a panel is hidden, not cut in half
-  if (!hudBox || --hudBoxT < 0) { hudBoxT = 12; hudBox = [gTurn, gObj, gCard, gNext, gEnd, gPause, gAir].map((e) => e.getBoundingClientRect()).filter((b) => b.width); }
+  if (!hudBox || --hudBoxT < 0) { hudBoxT = 12; hudBox = [gTurn, gObj, gCard, gNext, gEnd, gPause, gAir, gTut, gTutSkip].map((e) => e.getBoundingClientRect()).filter((b) => b.width); }
   return hudBox.some((b) => y - h / 2 < b.bottom + 6 && y + h / 2 > b.top - 6 && x + w / 2 > b.left && x - w / 2 < b.right);
 }
 function tickObjTags() {
@@ -1123,11 +1124,11 @@ async function endPlayerTurn() {
   const arrivals = ev.filter((e) => e.kind === 'arrive' && e.u.side === 'SU').length;
   const flip = G.objectives.find((o, i) => o.owner !== owned[i]);
   if (arrivals) MUSIC.soviets(); if (arrivals) SND.radio('wave'); else if (flip) SND.radio(flip.owner === 'US' ? 'taken' : 'gone'); else if (G.turn % 2 === 0) SND.radio('turn', G.turn % 6 === 0 ? 'bn' : undefined);
-  banner(`Turn ${G.turn}`, G.mission.type === 'breakout' ? `${outUnits().filter((u) => u.escaped).length} out, need ${outNeed()}` : arrivals ? 'Soviet reinforcements reported' : '', G.mission.type === 'breakout' ? 2200 : 1400);
+  banner(`Turn ${G.turn}`, tutLeave() ? `${outUnits().filter((u) => u.escaped).length} out, need ${outNeed()}` : arrivals ? 'Soviet reinforcements reported' : '', G.mission.type === 'breakout' ? 2200 : 1400);
   if (ev.some((e) => e.kind !== 'arrive' && e.kind !== 'smokeGone')) { await wait(900); await playEvents(ev); }
   await sideStart('US');
   if (G.over) return finish();
-  S.phase = 'player'; hud(); refreshHighlights(); saveBattle(); turnView(home);
+  S.phase = 'player'; hud(); refreshHighlights(); saveBattle(); if (G.tut) tutTurn(); else turnView(home);
   if (AUTO) { await wait(700); await runSide('US'); endPlayerTurn(); }
 }
 /* your turn opens on your own platoon closest to the enemy, with that enemy in the picture; nobody in sight: where you were looking before */
@@ -1206,6 +1207,7 @@ function finish() {
   if (S.phase === 'over') return;
   S.phase = 'over'; select(null); hud(); fastButton(false); gEnd.disabled = true; gUndo.style.display = 'none';
   if (naval()) { navFinish(); return; }
+  if (G.tut) { tutFinish(R.score()); return; }
   R.updateObjectives();
   const s = R.score();
   const why = G.over === 'Time' ? 'Out of time.' : G.over === 'US wiped out' ? 'Your force was destroyed.' : G.over === 'Soviet force destroyed' ? 'The Soviet force was destroyed.' : G.over === 'Soviet column gone' ? 'The column is gone.' : '', usGround = G.units.filter((u) => u.side === 'US' && !u.ty.air && !u.late).length;
@@ -1221,6 +1223,7 @@ function finish() {
 /* ---- start a mission ---- */
 function startGame(mId, diff, placing, force, saved) {      // saved: go on with that battle (tools/save_page.js)
   let M = campRun ? CAMPAIGN.missionOf(campRun) : MISSIONS.find((x) => x.id === mId) || MISSIONS[0];
+  if (M.tut) { diff = 'easy'; placing = false; force = null; }
   clearGame(); gEnd.disabled = false; const sea = M.type === 'naval'; R = sea ? makeNaval(HX, TERR) : makeRules(HX, TERR); G = R.G;
   if (sea) R.setup(M, diff); else setupMission(R, M, HX, diff, Math.random, force); if (saved) { restoreRules(saved); M = G.mission; } else if (campRun) CAMPAIGN.man(campRun, G); S.phase = placing && !AUTO ? 'place' : 'menu';
   for (const u of G.units) makeVis(u);
@@ -1231,7 +1234,7 @@ function startGame(mId, diff, placing, force, saved) {      // saved: go on with
   flyTo({ tx: focus.x, tz: focus.z + 20, dist: sea ? 360 : 150, yaw: 1.75, pitchOff: 0, ...(saved ? saved.cam : {}) }, saved ? 0.01 : 1.2);
   Object.assign(window.__lt.game, { R, G });
   const go = () => {
-    S.phase = 'player'; banner(`Turn ${G.turn}`); hud(); refreshHighlights(); pageUrl({ m: G.mission.id, menu: 1 }); if (!saved) saveBattle(); if (sea && !saved) navOrders();
+    S.phase = 'player'; banner(`Turn ${G.turn}`); hud(); refreshHighlights(); pageUrl(G.tut ? { m: G.mission.id } : { m: G.mission.id, menu: 1 }); if (G.tut) tutTurn(); if (!saved) saveBattle(); if (sea && !saved) navOrders();
     if (AUTO) { (async () => { await wait(600); await runSide('US'); endPlayerTurn(); })(); }
   };
   if (S.phase !== 'place') { go(); return; }
@@ -1242,6 +1245,7 @@ function startGame(mId, diff, placing, force, saved) {      // saved: go on with
 //@@MENU@@
 //@@FORCE_SCREEN@@
 //@@CAMPAIGN@@
+//@@TUTORIAL@@
 //@@SAVE@@
 //@@NAVAL@@
 window.__lt.setGrid(false);

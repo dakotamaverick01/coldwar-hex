@@ -8,7 +8,7 @@ const SAVE_KEY = { single: 'af-battle', get camp() { return campCh() === 'hof' ?
 const saving = !AUTO || params.has('save'); let saveWarned = false;
 const r2 = (x) => Math.round(x * 100) / 100;
 function saveBattle() {
-  if (!saving || !G || G.over || S.phase !== 'player') return;
+  if (!saving || !G || G.tut || G.over || S.phase !== 'player') return;
   const sv = { m: G.mission.id, diff: G.diff, turn: G.turn, maxTurn: G.maxTurn, camp: campRun ? { at: campRun.at, n: campRun.done.length } : null, game: packBattle(R),
     fallen: fallen.map((f) => ({ ...f, p: f.p.map(r2), q: f.q.map(r2) })), seen: [...everSeen], holes: FXS.holes.slice(-CRT.quads), fence: [...BREACH], ruin: ruinList(), down: TREE_LIST.filter((r) => r.down).map((r) => r.id), cam: { tx: r2(cam.tx), tz: r2(cam.tz), dist: r2(cam.dist), yaw: r2(cam.yaw), pitchOff: r2(cam.pitchOff) } };
   try { localStorage.setItem(SAVE_KEY[campRun ? 'camp' : 'single'], JSON.stringify(sv)); localStorage.setItem(LAST_M, sv.m); }

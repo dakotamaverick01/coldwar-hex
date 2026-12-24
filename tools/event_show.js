@@ -33,8 +33,8 @@ function startEvents() {                       // called by startGame, after mak
   if (G.sky !== 'clear') skyTo(G.sky, 0);
 }
 const barrTag = (b) => spotTag('barr', 0, b.by === 'US' ? 'Our artillery' : 'Incoming', [{ r: b.r + 2, c: b.c }], b.by === 'US' ? '#9fcbff' : '#ff9a8c');
-const eventHexes = () => [                     // drawn by refreshHighlights
-  ...(G && G.mission && G.mission.type === 'breakout' ? G.exitList.filter((h) => h.r <= G.mission.exitRow).map((h) => ({ r: h.r, c: h.c, col: [0.25, 0.85, 0.4, 0.2], flat: 1 })) : []),      // the way out
+const eventHexes = () => [...tutHexes(),                     // drawn by refreshHighlights
+  ...(G && G.mission && tutLeave() ? G.exitList.filter((h) => h.r <= G.mission.exitRow + (G.tut ? 1 : 0)).map((h) => ({ r: h.r, c: h.c, col: [0.25, 0.85, 0.4, 0.2], flat: 1 })) : []),      // the way out
   ...(G.tasks || []).filter((t) => t.state === 'open').flatMap((t) => t.hexes.map((h) => ({ r: h.r, c: h.c, col: [1, 0.85, 0.35, 0.9], ring: true }))),
   ...(G.barrages || []).filter((b) => b.by === 'SU').flatMap((b) => b.hexes.map((h) => ({ r: h.r, c: h.c, col: [1, 0.12, 0.05, 0.27] }))),
   ...(G.barrages || []).filter((b) => b.by === 'US').flatMap((b) => b.hexes.map((h) => ({ r: h.r, c: h.c, col: [0.35, 0.65, 1, 0.26] }))),
@@ -66,7 +66,7 @@ function orders() {                            // shown when an escape or a land
   m.querySelector('.go').addEventListener('click', () => { m.remove(); showWay(); }); m.querySelector('.alt').addEventListener('click', () => m.remove());
 }
 function wayText(u) {                          // on the unit card
-  if (!G.mission || G.mission.type !== 'breakout' || u.side !== 'US' || u.ty.air) return '';
+  if (!tutLeave() || u.side !== 'US' || u.ty.air) return '';
   const w = R.wayOut(u), left = G.maxTurn - G.turn + (u.moved ? 0 : 1); if (!w) return '';
   return w.turns > left ? `<span class="bad">Way out: ${w.turns} turns, ${left} left</span>` : `Way out: ${w.turns} turn${w.turns === 1 ? '' : 's'}`;
 }

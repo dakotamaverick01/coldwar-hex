@@ -4,7 +4,7 @@
    briefPages(M, C, diff) -> { title, time, kind, map, ref, tabs: [{ tab, html, draw, under }] }. C = the campaign, or null for a single mission.
    briefShow(root, B, foot, step) fills the screen made by briefHtml(B, back) and turns the pages. foot(last) = the buttons under the last page.
    ============================================================ */
-const KIND_OF = { hold: 'Hold', capture: 'Capture', destroy: 'Destroy', breakout: 'Escape', naval: 'Sea battle' };
+const KIND_OF = { hold: 'Hold', capture: 'Capture', destroy: 'Destroy', breakout: 'Escape', naval: 'Sea battle', tutorial: 'Tutorial' };
 const SIGN = { hof: ['D. Whitlow', 'Captain, 2nd Armored Cavalry'], DK: ['Holm', 'Captain, Danish army'], NO: ['Aamodt', 'Major, Brigade North'] };
 const VEH_PIC = { T55N: 'T55' }, VEH_SKIP = new Set(['BMPK', 'VDV', 'FERRY']), VEH_ORDER = ['T80', 'T64', 'T72', 'T55', 'T55N', 'BMP2', 'BMP', 'BTR', 'MTLB', 'BMD', 'BRDM', 'ATGM', 'LST', 'HOV', 'S2S1', 'BM21', 'ZSU', 'MI24', 'URAL'];
 const NAVAL_CARD = { LST: ['Landing ship', 'The target. Takes two or three hits. Can stop two missiles in a turn.'], FRG: ['Frigate', 'Shoots down missiles for every ship near it.'], OSA: ['Osa missile boat', 'Hunts you along the coast. One or two hits sink it.'] };

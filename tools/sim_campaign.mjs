@@ -2,7 +2,7 @@
 import * as HX from './hex.js';
 import fs from 'fs';
 const rd = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
-const src = rd('../neon/missions.js').replace('export const ', 'const ') + '\n' + rd('./order_of_battle.js') + rd('./events.js') + '\n' + rd('./landing.js') + '\n' + rd('./commander.js') + rd('./naval_rules.js') + rd('./game_rules.js') + '\n' + rd('./campaign_rules.js');
+const src = rd('../neon/missions.js').replace('export const ', 'const ') + '\n' + rd('./order_of_battle.js') + rd('./events.js') + '\n' + rd('./landing.js') + '\n' + rd('./commander.js') + '\n' + rd('./tutorial_rules.js') + rd('./naval_rules.js') + rd('./game_rules.js') + '\n' + rd('./campaign_rules.js');
 const { makeRules, makeNaval, setupMission, CAMPAIGN } = new Function('HX', src + '\nreturn { makeRules, makeNaval, setupMission, CAMPAIGN };')(HX);
 const N = +process.argv[2] || 10, diff = process.argv[3] || 'normal', seed0 = +process.argv[4] || 1000, ch = process.argv[5] || 'hof', SEA = process.env.SEA && process.env.SEA.split(':').map(Number);      // SEA=3:5 : skip the sea battle, 3 ships sunk and 5 boats left
 for (const x of (process.env.FOE || '').split(',').filter(Boolean)) { const [id, f] = x.split('='); CAMPAIGN.BATTLES[id].foe = +f; }      // FOE=bc=1.2,bd=1.1 : try other strengths

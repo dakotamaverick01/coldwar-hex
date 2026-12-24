@@ -4,7 +4,7 @@
 import * as HX from './hex.js';
 import fs from 'fs';
 const neon = fs.readFileSync(new URL('../neon/missions.js', import.meta.url), 'utf8').replace('export const ', 'const ');
-const src = neon + '\n' + fs.readFileSync(new URL('./order_of_battle.js', import.meta.url), 'utf8') + '\n' + fs.readFileSync(new URL('./events.js', import.meta.url), 'utf8') + '\n' + fs.readFileSync(new URL('./landing.js', import.meta.url), 'utf8') + '\n' + fs.readFileSync(new URL('./commander.js', import.meta.url), 'utf8') + fs.readFileSync(new URL('./game_rules.js', import.meta.url), 'utf8');
+const src = neon + '\n' + fs.readFileSync(new URL('./order_of_battle.js', import.meta.url), 'utf8') + '\n' + fs.readFileSync(new URL('./events.js', import.meta.url), 'utf8') + '\n' + fs.readFileSync(new URL('./landing.js', import.meta.url), 'utf8') + '\n' + fs.readFileSync(new URL('./commander.js', import.meta.url), 'utf8') + '\n' + fs.readFileSync(new URL('./tutorial_rules.js', import.meta.url), 'utf8') + fs.readFileSync(new URL('./game_rules.js', import.meta.url), 'utf8');
 const { makeRules, MISSIONS, setupMission } = new Function(src + '\nreturn { makeRules, MISSIONS, setupMission };')();
 const terrOf = (map) => JSON.parse(fs.readFileSync(new URL(map ? `./terr_cache_${map}.json` : './terr_cache.json', import.meta.url)));
 const N = +process.argv[2] || 100, which = process.argv[3] || 'all', diff = process.argv[4] || 'normal';

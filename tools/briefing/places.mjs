@@ -4,7 +4,7 @@
 import * as HX from '../hex.js';
 import fs from 'fs';
 const rd = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-const src = rd('../neon/missions.js').replace('export const ', 'const ') + '\n' + ['order_of_battle', 'events', 'landing', 'commander', 'naval_rules', 'game_rules'].map((f) => rd(f + '.js')).join('\n');
+const src = rd('../neon/missions.js').replace('export const ', 'const ') + '\n' + ['order_of_battle', 'events', 'landing', 'commander', 'tutorial_rules', 'naval_rules', 'game_rules'].map((f) => rd(f + '.js')).join('\n');
 const { makeRules, MISSIONS, setupMission } = new Function(src + '\nreturn { makeRules, MISSIONS, setupMission };')();
 const CENTRE = { saale: [50.3199, 11.9189] };      // for a map that does not say it itself (this one: tools/campaign_map.py)
 function grid(lat, lon) {                    // MGRS, 100 m squares
