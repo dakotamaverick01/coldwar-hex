@@ -1,10 +1,10 @@
 """Private speed test page: a copy of the current game that plays set scenes by itself and saves the frame times (tools/speedtest/run.js).
-   python3 tools/make_speedtest.py <out folder>      Built on tools/make_testpage.py, with two maps: Saale valley (mission 1) and Hof (mission 18)."""
+   python3 tools/make_speedtest.py <out folder> [name of this version]      Built on tools/make_testpage.py, with two maps: Saale valley (mission 1) and Hof (mission 18)."""
 import sys, os, subprocess, shutil, re
 out = sys.argv[1]; about = 'A two minute speed test of a strategy game. It plays set scenes by itself and measures how smoothly they run.'
 run = lambda m, o: subprocess.run([sys.executable, 'tools/make_testpage.py', str(m), o, 'Speed test', about], check=True)
 tmp = out.rstrip('/') + '_part1'; run(1, tmp); run(18, out)
-build = subprocess.check_output(['git', 'log', '-1', '--format=%h', '--', 'mission-bridge.html'], text=True).strip()
+build = (sys.argv[2:] or [subprocess.check_output(['git', 'log', '-1', '--format=%h', '--', 'mission-bridge.html'], text=True).strip()])[0]      # a name for this version, kept with the results
 # the first map's files join the second's; its bins.js wraps fetch once more, which is harmless
 open(f'{out}/bins1.js', 'w').write(open(f'{tmp}/bins.js').read().replace('window.__bins', 'window.__bins1'))
 for r, _, fs in os.walk(tmp):
@@ -31,7 +31,7 @@ sub('    if (AUTO) { (async () => { await wait(600);', '    if (AUTO) { window._
 sub("await runSide('US'); endPlayerTurn(); })(); }", "await runSide('US'); endPlayerTurn(); }; }")
 sub('let sizeDue = false;', "let sizeDue = false;\nwindow.__st.q = { get: () => [pr, lodScale], reset: (soft) => { lastAdjust = performance.now(); frameMs.length = 0; if (soft) return; if (pr !== MAX_PR) { pr = MAX_PR; sizeDue = true; } lodScale = 1; lodLast.t = -1; lastDrop = -1e9; } };")
 s = s.replace('renderer.setAnimationLoop(frame)', 'renderer.setAnimationLoop(timed)')
-sub('function frame() {', 'const timed = (t) => { const a = performance.now(); frame(); window.__st.tick(t, a, performance.now()); };\nfunction frame() {')
+sub('let lastDraw = -1e9;', 'const timed = (t) => { const a = performance.now(), n = frames; frame(t); if (frames !== n) window.__st.tick(t, a, performance.now()); };\nlet lastDraw = -1e9;')
 sub('const MUSIC = (() => {', 'window.__st.music = () => MUSIC_STATE();\nlet MUSIC_STATE = () => null;\nconst MUSIC = (() => {')
 sub("  document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) { el.pause();", "  MUSIC_STATE = () => ({ track: cur, seconds: el ? Math.round(el.currentTime) : 0 });\n  document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) { el.pause();")
 i = s.rindex('</script>'); s = s[:i] + open('tools/speedtest/run.js').read() + s[i:]

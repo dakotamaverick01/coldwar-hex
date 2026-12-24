@@ -185,7 +185,11 @@ window.__lt = { U, pickGround, lodRefs, lots, forestAmount, roadDistAt, riverDis
   snapLook: () => {} };
 let sizeDue = false;
 const gridTarget = () => (gridOn ? 1 : 0);
-function frame() {
+/* 30 pictures a second, evenly spaced: the phone draws half as much, stays cooler and has room for the heavy moments. Links with ?pr= (the test scripts, which step time themselves) draw every time. */
+let lastDraw = -1e9;
+function frame(t) {
+  if (!FIXED_PR && t - lastDraw < 25) return;      // the screen offers 60 a second: every second one is passed over
+  lastDraw = t;
   const now = performance.now();
   const dt = Math.min(0.1, (now - lastT) / 1000);
   frameMs.push(now - lastT); if (frameMs.length > 60) frameMs.shift();
@@ -220,10 +224,10 @@ function frame() {
 
   if (!FIXED_PR && now - lastAdjust > 2500 && frameMs.length >= 60) {
     const avg = frameMs.reduce((a, b) => a + b, 0) / frameMs.length;
-    // aim for 55+ fps: first fewer detailed trees, then a little less sharpness; recover when there is headroom
-    if (avg > 19 && lodScale > 0.5) { lodScale = Math.max(0.5, lodScale * 0.8); lodLast.t = -1; lastAdjust = lastDrop = now; }
-    else if (avg > 19 && pr > 1.25) { pr = Math.max(1.25, pr - 0.25); sizeDue = true; lastAdjust = lastDrop = now; }
-    else if (avg < 17.3 && now - lastDrop > 20000 && now - lastAdjust > 6000) {   // 60 fps steady for a while: try a step back up
+    // hold the 30 a second: first fewer detailed trees, then a little less sharpness; recover when there is headroom
+    if (avg > 35.5 && lodScale > 0.5) { lodScale = Math.max(0.5, lodScale * 0.8); lodLast.t = -1; lastAdjust = lastDrop = now; }
+    else if (avg > 35.5 && pr > 1.25) { pr = Math.max(1.25, pr - 0.25); sizeDue = true; lastAdjust = lastDrop = now; }
+    else if (avg < 34 && now - lastDrop > 20000 && now - lastAdjust > 6000) {   // steady for a while: try a step back up
       if (pr < MAX_PR) { pr = Math.min(MAX_PR, pr + 0.25); sizeDue = true; lastAdjust = now; }
       else if (lodScale < 1) { lodScale = Math.min(1, lodScale * 1.15); lodLast.t = -1; lastAdjust = now; }
     }

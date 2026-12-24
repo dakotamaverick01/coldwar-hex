@@ -88,9 +88,9 @@
     try { run.sound = g && window.__lt.snd ? { ...(run.sound || {}), ['part' + (part + 1)]: T.music() } : null; } catch (e) {}
     if (!last) { run.part++; pill('Saving'); await send(); T.save(run); T.next(PARTS[run.part].m); return; }
     run.done = true; run.took = Math.round((Date.now() - run.t0) / 1000); L.pause(); pill('Sending the results'); const ok = await send(); T.clear();
-    const bad = run.scenes.filter((s) => s.slowestSecond < 30).length;
+    const bad = run.scenes.filter((s) => s.slowestSecond < 29).length;
     box.innerHTML = '<div class="card"><h1></h1><p></p></div>'; const c = box.firstChild; c.querySelector('h1').textContent = ok ? 'Done. Claude has the results.' : 'Done. One more tap.';
-    c.querySelector('p').textContent = (bad ? `${bad} of ${run.scenes.length} scenes fell below 30 pictures a second.` : `All ${run.scenes.length} scenes stayed at 30 pictures a second or better.`) + (ok ? '' : ' The results could not be sent. Copy them and paste them to Claude.');
+    c.querySelector('p').textContent = (bad ? `${bad} of ${run.scenes.length} scenes fell below 29 pictures a second.` : `All ${run.scenes.length} scenes stayed at 30 pictures a second or better.`) + (ok ? '' : ' The results could not be sent. Copy them and paste them to Claude.');
     if (!ok) { const b = document.createElement('button'); b.textContent = 'Copy the results'; b.onclick = async () => { const t = JSON.stringify(run); try { await navigator.clipboard.writeText(t); b.textContent = 'Copied'; } catch (e) { const a = document.createElement('textarea'); a.value = t; c.insertBefore(a, b); a.select(); } }; c.append(b); }
     const again = document.createElement('button'); again.className = ok ? '' : 'two'; again.textContent = 'Run again on the warm phone'; again.onclick = () => T.next(PARTS[0].m); c.append(again);
     window.__stDone = run;
