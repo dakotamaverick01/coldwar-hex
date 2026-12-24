@@ -27597,10 +27597,10 @@ function tickPyres(dt) {
 }
 /* where vehicles burned out, for the save (tools/save_page.js) */
 const fallen = [];
-/* Burnt-out vehicles. Trucks and aluminium carriers burn down to other shapes (neon/wrecks.js: bare hoops, melted roofs), with a fifth of the triangles.
-   Tanks and the rest keep their own far model, only burnt: Neon's tanks are too coarse beside it. Scrap lies beside three wrecks in four.
+/* Burnt-out vehicles. Trucks and the Bv 206 burn down to other shapes (neon/wrecks.js: bare hoops, melted cabs), with a quarter of the triangles.
+   Tanks and carriers keep their own far model, only burnt: beside it Neon's shapes are too coarse up close (no wheels, flat turrets). Scrap lies beside three wrecks in four.
    All of it follows from the unit and the vehicle's number, so a saved battle gets the same wrecks back. */
-const WRECK_OF = { m113: 'm113', m106: 'm106', m577: 'm577', m35: 'truck_us_wreck', ural: 'truck_su_wreck', bv206: 'bv206_wreck' };
+const WRECK_OF = { m35: 'truck_us_wreck', ural: 'truck_su_wreck', bv206: 'bv206_wreck' };
 const SCRAP = [null, ['track_strip', 2.6, -0.6, 0.3], ['road_wheels', -2.5, 1.7, 0.8], ['hull_plate', 2.7, 1.5, 0.5]], WRECK_GEO = new Map();
 const wreckBit = (name, s) => NEON_WRECKS.buildWreckGeo(THREE, name).rotateY(Math.PI / 2).scale(s, s, s);      // metres, facing +z -> map units, facing +x
 function joinGeo(list) { const o = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'color']) { const A = list.map((g) => (g.index ? g.toNonIndexed() : g).attributes[k].array), F = new Float32Array(A.reduce((s, a) => s + a.length, 0)); let n = 0; for (const a of A) { F.set(a, n); n += a.length; } o.setAttribute(k, new THREE.BufferAttribute(F, 3)); } o.computeBoundingSphere(); return o; }
@@ -29527,7 +29527,7 @@ function townHit(p, res) {      // shells that land by a house take it apart
 }
 const BLOWS = { T72: 1, T64: 1, T80: 1 };      // autoloader tanks carry their rounds under the crew: a hit often throws the turret clear
 const turretBlows = (v, m) => !!(BLOWS[v.u.type] && m.turret && Math.random() < 0.65);
-const LIE = { y: 0.28, x: Math.PI + 0.18, z: 0.1 };      // upside down, resting on its roof
+const LIE = { y: 0.29, x: Math.PI + 0.12, z: -0.02 };      // upside down, resting on its roof
 /* f: the entry in `fallen`; where the turret comes down is written there, for the save */
 function tossTurret(m, f) {
   const a = Math.random() * Math.PI * 2, t = m.turret;

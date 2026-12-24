@@ -69,7 +69,7 @@ function townHit(p, res) {      // shells that land by a house take it apart
 }
 const BLOWS = { T72: 1, T64: 1, T80: 1 };      // autoloader tanks carry their rounds under the crew: a hit often throws the turret clear
 const turretBlows = (v, m) => !!(BLOWS[v.u.type] && m.turret && Math.random() < 0.65);
-const LIE = { y: 0.28, x: Math.PI + 0.18, z: 0.1 };      // upside down, resting on its roof
+const LIE = { y: 0.29, x: Math.PI + 0.12, z: -0.02 };      // upside down, resting on its roof
 /* f: the entry in `fallen`; where the turret comes down is written there, for the save */
 function tossTurret(m, f) {
   const a = Math.random() * Math.PI * 2, t = m.turret;

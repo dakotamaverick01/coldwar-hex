@@ -448,3 +448,10 @@ The owner picked 20 fixes and 2 skips (tank tracks, tank size) after all 14 maps
 - Vehicles at 80% of the old size (`VEH_S` 0.36), dug-in positions and tracks to match.
 - Unit icons 24% bigger; a tap on a sign counts by how near its middle it is (`tapMeans`), 23,700 of 23,700 hex taps right.
 Phone test passed 24 Dec, live since then (backup/before-quality-pass).
+
+## Wrecks (24 Dec)
+- `charMem` in tools/build_bridge_page_units.js. Trucks and the Bv 206 burn down to other shapes from neon/wrecks.js (`WRECK_OF`). Tanks and carriers keep their own far model, burnt: beside it Neon's tank and carrier wrecks were too coarse up close, so those are kept in the file but not used.
+- A blown-off turret (T-72, T-64, T-80) leaves a black ring in the deck and lies upside down where it fell; the place is saved (`t` in `fallen`), so it is still off after Resume. Other guns hang down.
+- Scrap (track, road wheels, plate) lies beside about three wrecks in four (wheeled vehicles: plate only). Which one follows from unit and vehicle number.
+- The wreck shader (tools/visual/aaa.py, section 11) now uses the part's own colour: rusted panels, dark tracks, a little paint left on trucks.
+- Test page for all of Neon's wrecks: neon/wrecks.html. Test scripts: project files test-tools/wrecks/.
