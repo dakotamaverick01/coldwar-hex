@@ -18,8 +18,8 @@ const noteBest = (id, g) => { const b = best(); if (!(b[id] >= g)) { b[id] = g; 
 
 /* ---- choose units: what may be bought ---- */
 const SHOP = [['Tanks', ['M1', 'M60', 'LEO']], ['Scouts and missiles', ['M3', 'ITV']], ['Infantry', ['INF', 'M2', 'DRAG']], ['Support', ['M106', 'M163', 'M35']], ['Air', ['AH1', 'A10']]];
-const SHOP_DK = [['Tanks', ['CENT']], ['Scouts and missiles', ['M41', 'TOW']], ['Infantry', ['INF']], ['Support', ['M106', 'M35']], ['Navy', ['BOAT']]], SHOP_NO = [['Tanks', ['NLEO', 'M60M']], ['Scouts and missiles', ['NM116', 'TOW']], ['Infantry', ['INF', 'MAR']], ['Support', ['M106', 'BV']], ['Air', ['AH1']]], shopOf = (M) => (M.nation === 'DK' ? SHOP_DK : M.nation === 'NO' ? SHOP_NO : SHOP);
-const NEW_UNITS = new Set(['CENT', 'M41', 'TOW', 'BOAT', 'NLEO', 'M60M', 'NM116', 'MAR', 'BV']), MAX_STRIKES = 2, shopR = makeRules(HX, new Map());
+const SHOP_DK = [['Tanks', ['CENT']], ['Scouts and missiles', ['M41', 'TOW']], ['Infantry', ['INF']], ['Support', ['M106', 'M35']], ['Navy', ['BOAT']]], SHOP_NO = [['Tanks', ['NLEO', 'M60M']], ['Scouts and missiles', ['NM116', 'TOW']], ['Infantry', ['INF', 'MAR']], ['Support', ['M106', 'BV']], ['Air', ['AH1', 'F16']]], shopOf = (M) => (M.nation === 'DK' ? SHOP_DK : M.nation === 'NO' ? SHOP_NO : SHOP);
+const NEW_UNITS = new Set(['CENT', 'M41', 'TOW', 'BOAT', 'NLEO', 'M60M', 'NM116', 'MAR', 'BV', 'F16']), MAX_STRIKES = 2, shopR = makeRules(HX, new Map());
 const capOf = (M) => Math.max(M.size === 'Small' ? 14 : 22, M.us.filter(([t]) => !shopR.STRIKES[t]).length + 1);
 const suggested = (M) => M.us.map((x) => x[0]).filter((t) => t !== 'M577');
 const tally = (list) => list.reduce((o, t) => ((o[t] = (o[t] || 0) + 1), o), {});

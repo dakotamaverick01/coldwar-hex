@@ -10,14 +10,14 @@ const NOR = { S: 32, cells: new Map(), mat: null, at: new THREE.Vector3(1e9, 0, 
 const NOR_FAR = { house_no_a: 1, house_no_b: 1, house_no_c: 1, farm_barn_no: 1, church_no: 1 };
 if (NORWAY) {
   NOR.mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }));
-  const own = lots.filter((l) => l.L && !l.gone), wet = (x, z) => height(x, z) < 0.04, shore = (l) => { for (const r of [1.5, 3, 4.5]) for (let a = 0; a < 6.28; a += 0.52) if (wet(l.x + Math.cos(a) * r, l.z + Math.sin(a) * r)) return [r, Math.cos(a), Math.sin(a)]; return null; };
-  const pier = MAPJ.harbor.flatMap((h) => h[1].flat()), toPier = (l) => Math.min(...pier.map((p) => Math.hypot(p[0] - l.x, p[1] - l.z))), used = new Set();
+  const own = lots.filter((l) => l.L && !l.gone && l.kind !== 'hangar'), wet = (x, z) => height(x, z) < 0.04, shore = (l) => { for (const r of [1.5, 3, 4.5]) for (let a = 0; a < 6.28; a += 0.52) if (wet(l.x + Math.cos(a) * r, l.z + Math.sin(a) * r)) return [r, Math.cos(a), Math.sin(a)]; return null; };
+  const pier = MAPJ.harbor.flatMap((h) => h[1].flat()), toPier = (l) => Math.min(999, ...pier.map((p) => Math.hypot(p[0] - l.x, p[1] - l.z))), used = new Set();
   const pickOne = (kind, ok, score) => { let b = null, bs = 1e9; for (const l of own) { if (used.has(l) || !ok(l, l.L * l.B)) continue; const s = score(l); if (s < bs) { bs = s; b = l; } } if (b) { b.no = kind; used.add(b); } };
   for (const l of own) if (l.kind === 'church') { l.no = 'church_no'; used.add(l); }
   pickOne('fish_plant', (l, A) => A > 150 && toPier(l) < 14, (l) => toPier(l) - l.L * l.B * 0.01); pickOne('school_no', (l, A) => A > 220, (l) => l.td - l.L * 0.2); pickOne('shop_no', (l, A) => A > 130 && roadDistAt(l.x, l.z) < 1.6, (l) => l.td); pickOne('shop_no', (l, A) => A > 110 && l.z > 0, (l) => Math.hypot(l.x - 78, l.z - 30));
   for (const l of own) {
     if (l.no) continue; const A = l.L * l.B, r = lotRand(l)(30), sh = shore(l);
-    if (sh && sh[0] < 4 && A < 190 && l.kind !== 'church') { l.no = r < 0.55 ? 'rorbu' : 'boathouse'; l.fy = Math.atan2(sh[1], sh[2]); }      // on the waterline: front toward the fjord
+    if (sh && !MAPJ.inland && sh[0] < 4 && A < 190 && l.kind !== 'church') { l.no = r < 0.55 ? 'rorbu' : 'boathouse'; l.fy = Math.atan2(sh[1], sh[2]); }      // on the waterline: front toward the fjord
     else l.no = l.kind === 'barn' || A > 260 ? 'farm_barn_no' : A < 52 ? 'cabin' : r < 0.36 ? 'house_no_a' : r < 0.68 ? 'house_no_b' : 'house_no_c';
   }
   for (const l of own) {
@@ -31,9 +31,9 @@ if (NORWAY) {
   /* by the fjord and on the roads */
   const S = pieceSink(), put = (n, x, z, yaw, s = 1, y) => S.put(norPiece(n), x, y === undefined ? height(x, z) - 0.02 : y, z, yaw, s);
   for (const l of MAPJ.main) { let acc = 0, side = 1; for (let i = 1; i < l.length; i++) { const dx = l[i][0] - l[i - 1][0], dz = l[i][1] - l[i - 1][1], L = Math.hypot(dx, dz) || 1; for (let t = 0; t < L; t += 0.5) { acc += 0.5; if (acc < 4) continue; acc = 0; side = -side; const x = l[i - 1][0] + dx * t / L - dz / L * 0.62 * side, z = l[i - 1][1] + dz * t / L + dx / L * 0.62 * side; if (Math.abs(x) > 198 || Math.abs(z) > 216 || nearLot(x, z, 0.1) || nearBridge(x, z, 0.8) || roadDistAt(x, z) < 0.45) continue; put('road_marker', x, z, hash2(Math.round(x), Math.round(z)) * 0.3, 1.5); } } }      // tall poles that show the road when the snow is deep
-  let racks = 0; for (let z = -150; z < 40 && racks < 22; z += 3.5) for (let x = -150; x < 60; x += 1) { if (!wet(x, z) || wet(x + 1.5, z)) continue; const q = x + 3.2, h = hash2(Math.round(x * 3), Math.round(z * 3)); if (h < 0.55 || nearLot(q, z, 0.7) || roadDistAt(q, z) < 0.9 || slopeAt(q, z) > 0.35 || forestAmount(q, z) > 0.3 || height(q, z) < 0.12) continue; put('fish_rack', q, z, Math.PI / 2 + (h - 0.5) * 0.4, 1.5); racks++; }      // racks where cod hangs to dry
-  const quay = pier.reduce((a, p) => (p[0] < a[0] ? p : a), pier[0]), sea = (n, dx, dz, yaw, s) => { const x = quay[0] + dx, z = quay[1] + dz; let ok = true; for (let a = 0; a < 6.28; a += 0.8) if (height(x + Math.cos(a) * 1.4 * s, z + Math.sin(a) * 1.4 * s) > -0.05) ok = false; if (ok) put(n, x, z, yaw, s, 0); return ok; };
-  sea('trawler', -2.6, 4.5, 0.15, 1.25); sea('trawler', -5.5, -4.5, 0.5, 1.25); sea('trawler', -16, 14, 2.4, 1.25); sea('ferry_fjord', -22, -8, 1.9, 1.3); sea('coastal_steamer', -48, 24, 0.6, 1.3);
+  let racks = 0; if (SEA && !MAPJ.inland) for (let z = -150; z < 40 && racks < 22; z += 3.5) for (let x = -150; x < 60; x += 1) { if (!wet(x, z) || wet(x + 1.5, z)) continue; const q = x + 3.2, h = hash2(Math.round(x * 3), Math.round(z * 3)); if (h < 0.55 || nearLot(q, z, 0.7) || roadDistAt(q, z) < 0.9 || slopeAt(q, z) > 0.35 || forestAmount(q, z) > 0.3 || height(q, z) < 0.12) continue; put('fish_rack', q, z, Math.PI / 2 + (h - 0.5) * 0.4, 1.5); racks++; }      // racks where cod hangs to dry
+  const quay = pier.reduce((a, p) => (p[0] < a[0] ? p : a), pier[0] || [-120, -170]), sea = (n, dx, dz, yaw, s) => { const x = quay[0] + dx, z = quay[1] + dz; let ok = true; for (let a = 0; a < 6.28; a += 0.8) if (height(x + Math.cos(a) * 1.4 * s, z + Math.sin(a) * 1.4 * s) > -0.05) ok = false; if (ok) put(n, x, z, yaw, s, 0); return ok; };
+  if (pier.length) { sea('trawler', -2.6, 4.5, 0.15, 1.25); sea('trawler', -5.5, -4.5, 0.5, 1.25); sea('trawler', -16, 14, 2.4, 1.25); sea('ferry_fjord', -22, -8, 1.9, 1.3); sea('coastal_steamer', -48, 24, 0.6, 1.3); }
   { const n = own.filter((l) => l.no === 'rorbu' || l.no === 'boathouse').length; NOR.info = { lots: own.length, rorbu: n, racks }; }
   let blk = 0; for (let i = 0; i < 4000 && blk < 150; i++) { const x = (hash2(i, 11) - 0.5) * 380, z = (hash2(i, 23) - 0.5) * 420, sl = slopeAt(x, z); if (sl < 0.45 || height(x, z) < 0.3 || roadDistAt(x, z) < 0.98 || nearLot(x, z, 1)) continue; put('boulder_group', x, z, i, 1.2 + hash2(i, 5) * 1.4); blk++; }
   const M = S.mesh(NOR.mat); if (M) M.name = 'norway';

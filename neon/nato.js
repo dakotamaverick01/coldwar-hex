@@ -42,6 +42,7 @@ const ROLE = {
   NM116: 'cav_arm',
   MAR:  'mech',
   MTLB: 'mech',
+  BMD:  'mech',
   BV:   'supply',
   M2:   'mech',
   VDV:  'mech',

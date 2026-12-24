@@ -78,6 +78,8 @@ function makeRules(HX, TERR, opts = {}) {
     // Soviet
     MTLB:  { side: 'SU', cls: 'inf',   label: 'MT-LB infantry', n: 3, short: 'MTLB', body: 'mtlb', fast: true, arm: 0.3, at: 2.5, sa: 2.5, range: 5, acc: 0.6, fall: 0.5, sight: 10, ammo: 6, value: 7, inf: true, swim: true, aa: 1, aaRange: 7, aaAcc: 0.18,
              good: 'Swims rivers. Captures ground. Wide tracks for snow.', weak: 'Paper-thin armor. A machine gun is its only weapon.' },
+    BMD:   { side: 'SU', cls: 'inf',   label: 'BMD airborne infantry', n: 3, short: 'BMD', body: 'bmd', fast: true, arm: 0.5, at: 3, sa: 3, range: 6, acc: 0.62, fall: 0.5, sight: 10, ammo: 5, value: 8, inf: true, swim: true, aa: 1.2, aaRange: 7, aaAcc: 0.2,
+             good: 'Dropped by parachute. Fast. Captures ground.', weak: 'Aluminum armor. Far from its supplies.' },
     T80:   { side: 'SU', cls: 'tank',  label: 'T-80 tanks', n: 3, short: 'T-80', body: 't80', fast: true, arm: 3.5, at: 5, sa: 3, range: 12, acc: 0.78, fall: 0.42, stab: 0.85, sight: 11, ammo: 6, value: 16, gm: { range: 18, acc: 0.6, at: 5 },
              good: 'Fast, heavy armor, fires missiles from its gun.', weak: 'TOW missiles. Side shots.' },
     T64:   { side: 'SU', cls: 'tank',  label: 'T-64 tanks', n: 3, short: 'T-64', body: 't64', fast: false, arm: 3, at: 5, sa: 3, range: 12, acc: 0.74, fall: 0.45, sight: 10, ammo: 6, value: 13, gm: { range: 16, acc: 0.5, at: 5 },
@@ -125,6 +127,8 @@ function makeRules(HX, TERR, opts = {}) {
   const STRIKES = {
     A10:  { side: 'US', label: 'A-10 air strike', short: 'A-10', body: 'a10', cost: 14, runs: 6, acc: 0.62, power: 4,
             tip: 'One air strike', good: 'Can destroy a platoon in the open.', weak: 'Shilkas can drive it off. Cannot hit helicopters.' },
+    F16:  { side: 'US', label: 'F-16 air strike', short: 'F-16', body: 'f16', cost: 13, runs: 5, acc: 0.62, power: 4,
+            tip: 'One air strike', good: 'Can destroy a platoon in the open.', weak: 'Cannot fly in snow. Shilkas can drive it off.' },
     BOAT: { side: 'US', label: 'Missile boat strike', short: 'Missile boat', body: 'patrol_boat', cost: 12, runs: 2, acc: 0.8, power: 9, ship: true,
             tip: 'One strike on a ship', good: 'Two Harpoon missiles. Usually sinks a landing ship.', weak: 'Ships only.' },
     SU25: { side: 'SU', label: 'Su-25 air strike', short: 'Su-25', body: 'su25', runs: 5, acc: 0.5, power: 3.5 },
@@ -947,7 +951,7 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
     }
     for (const [type, wave] of su) { const t = edgeNext(); used.add(t.r + ',' + t.c); R.addUnit(type, 'SU', t.r, t.c, wave > 1 ? { offboard: true, arrive: wave, call: R.TYPES[type].short } : { call: R.TYPES[type].short }); }
   } else if (M.type === 'destroy') {
-    const exitList = hexes.filter((t) => t.r >= bottom - 1);
+    const exitList = M.exit ? hexes.filter((t) => t.kind !== 'river' && R.dist(t, { r: M.exit[0], c: M.exit[1] }) <= 2) : hexes.filter((t) => t.r >= bottom - 1);      // exit = [row, col] where the road leaves the map, else the whole south edge
     G.exitList = exitList.map((t) => ({ r: t.r, c: t.c }));
     G.exit = new Set(exitList.map((t) => t.r + ',' + t.c));
     const road = track.length ? hexes.filter((t) => !R.covered(t) && t.kind !== 'river' && trackAt(t) <= 1) : hexes.filter((t) => t.kind === 'road' || t.kind === 'bridge');
@@ -958,7 +962,7 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
       const want = cls === 'at' ? 7 : cls === 'tank' ? 4 : cls === 'scout' ? 3 : cls === 'arty' || cls === 'heli' ? 11 : 8;
       const t = pick((t) => t.r >= -6 && t.r <= 14, (t) => {
         const dRoad = Math.min(...midRoad.map((x) => R.dist(x, t)));
-        return -Math.abs(dRoad - want) * 2 + (t.kind === 'woods' ? 3 : 0) + t.y * 0.3 + j() * 4;
+        return -Math.abs(dRoad - want) * 2 + (t.kind === 'woods' ? 3 : 0) + t.y * (M.high ?? 0.3) + j() * 4;
       });
       R.addUnit(type, 'US', t.r, t.c, { call, dug: !R.TYPES[type].air });
     }
@@ -1092,6 +1096,20 @@ MISSIONS.push({ id: 24, map: 'skibotn', type: 'hold', turns: 12, nation: 'NO', t
   history: 'Norway planned to stop an attack from the north in these valleys. The road from Finland was the way around.',
   roles: { US: 'defend', SU: 'attack' }, owner: 'US', focus: [-8, 1], base: -9, north: -11, south: 18, east: 8, high: 0.12, entry: -1,
   objectives: [{ name: 'Skibotn village', hexes: [[-8, -4], [-8, -3], [-7, -4]], pts: 75 }, { name: 'Road junction', hexes: [[8, 5], [8, 4], [7, 5]], pts: 150 }, { name: 'Bridge', hexes: [[17, -1], [18, -1], [17, 0]], pts: 100 }], us: [], su: [] });
+MISSIONS.push({ id: 25, map: 'evenes', type: 'capture', turns: 14, nation: 'NO', title: 'The airfield at Evenes', short: 'Capture', where: 'Evenes',
+  brief: 'Soviet paratroopers took the airfield in the night. The Marines need it: their planes land here or not at all. Attack from the south. Take the terminal, the south end of the runway and the road junction within 14 turns.',
+  history: 'Evenes was opened in 1973 as an airport for Harstad and Narvik. NATO planned to fly help in here if war came to the north.',
+  roles: { US: 'attack', SU: 'defend' }, owner: 'SU', focus: [2, 2], start: 14, entry: 5,
+  objectives: [{ name: 'Terminal', hexes: [[-2, 3], [-3, 2], [-1, 3]], pts: 150 }, { name: 'Runway', hexes: [[9, 1], [8, 1], [10, 1]], pts: 75 }, { name: 'Road junction', hexes: [[-3, 7], [-2, 8], [-3, 8]], pts: 100 }], us: [], su: [] });
+MISSIONS.push({ id: 26, map: 'oteren', type: 'destroy', turns: 12, nation: 'NO', title: 'Ambush at Oteren', short: 'Destroy', where: 'Oteren',
+  brief: 'The road south squeezes past the end of the fjord at Oteren, between the water and the mountain. A Soviet column has to come through here. Stop as much of it as you can before it leaves the valley.',
+  history: 'In the 1980s Norway began to build a line of bunkers here. Every road from the north meets at the end of this fjord.',
+  roles: { US: 'defend', SU: 'run' }, focus: [-2, 0], entry: 14, high: 0, exit: [16, -15], track: [[-17, 15], [-13, 12], [-10, 8], [-9, 5], [-6, 3], [-3, 1], [0, -2], [4, -7], [9, -10], [13, -12], [16, -15]], objectives: [], us: [], su: [] });
+MISSIONS.push({ id: 27, map: 'bardufoss', type: 'hold', turns: 14, nation: 'NO', title: 'The last airfield', short: 'Hold', where: 'Bardufoss',
+  brief: 'Bardufoss is the last airfield in the north. The Soviets are coming down the road from Oteren. Hold the crossroads, the airfield and the south road for 14 turns.',
+  history: 'The first plane landed at Bardufoss in 1938. No air station in Norway has been in use for longer.',
+  roles: { US: 'defend', SU: 'attack' }, owner: 'US', focus: [-6, -2], base: -5, north: -9, south: 14, high: 0.3, entry: 2,
+  objectives: [{ name: 'Crossroads', hexes: [[-8, -8], [-8, -7], [-7, -8]], pts: 75 }, { name: 'Airfield', hexes: [[-4, 0], [-4, 1], [-3, 0]], pts: 150 }, { name: 'Andselv', hexes: [[6, -10], [7, -10], [7, -11]], pts: 100 }], us: [], su: [] });
 /* Rosters for the pick-your-force stage: us = the suggested force, intel = the scouts' report, suStrikes = Soviet planes.
    Kept in one place for all six missions so the balance run only touches this table. */
 const L = (o) => Object.entries(o).flatMap(([k, n]) => { const [t, w] = k.split('@'); return Array.from({ length: n }, () => (w === undefined ? [t] : [t, +w])); });
@@ -1158,6 +1176,15 @@ const ROSTERS = {
   24: { intel: 'T-55s and infantry in MT-LBs on the coast road, with howitzers behind them. Aircraft have seen tracks in the snow on the road from Finland.',
     us: L({ M577: 1, NLEO: 4, NM116: 2, TOW: 2, INF: 6, M106: 2, BV: 2 }), suStrikes: [],
     su: L({ 'BRDM@1': 2, 'T55N@1': 5, 'MTLB@1': 5, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'T72@3': 4, 'BMP@3': 4, 'BM21@4': 1, 'MTLB@6': 4, 'T55N@6': 4 }), easyDrop: 7, hardAdd: L({ 'T72@4': 3, 'BMP@4': 2, 'MI24@5': 1, 'T72@7': 3, 'BMP@7': 2 }) },
+  25: { intel: 'Paratroopers with BMD carriers. No tanks, but plenty of missiles. More transport planes were seen over Finland.',
+    us: L({ M577: 1, NLEO: 4, NM116: 2, TOW: 1, INF: 6, M106: 2, BV: 2, F16: 1 }), suStrikes: [],
+    su: L({ 'VDV@0': 6, 'BMD@0': 6, 'BRDM@0': 1, 'ATGM@0': 1, 'BMPK@0': 1, 'MI24@4': 1, 'BMD@6': 3 }), easyDrop: 4, hardAdd: L({ 'BMD@0': 2, 'VDV@0': 1 }) },
+  26: { intel: 'Scouts in front, then T-72s, infantry carriers and trucks, close together on the shore road. Shilka guns ride with them.',
+    us: L({ M577: 1, NLEO: 4, NM116: 2, TOW: 3, INF: 4, M106: 2, M60M: 1, BV: 1, F16: 1 }), suStrikes: [],
+    su: L({ 'BRDM@1': 2, 'T72@1': 5, 'MTLB@1': 3, 'ZSU@1': 1, 'BMPK@1': 1, 'BMP@2': 4, 'T72@3': 4, 'URAL@3': 2, 'MTLB@4': 3, 'T55N@4': 4, 'BM21@4': 1, 'URAL@5': 1 }), easyDrop: 5, hardAdd: L({ 'T72@4': 2, 'BMP@4': 1, 'MI24@4': 1 }) },
+  27: { intel: 'Everything that got through the valley: T-72s, BMPs and rocket trucks. Transport planes are waiting for a break in the clouds.',
+    us: L({ M577: 1, NLEO: 4, NM116: 2, TOW: 2, INF: 5, MAR: 2, M60M: 2, M106: 2, BV: 2, F16: 1 }), suStrikes: [],
+    su: L({ 'BRDM@1': 2, 'T72@1': 5, 'BMP@1': 5, 'MTLB@1': 2, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'T55N@3': 4, 'MTLB@3': 3, 'MI24@4': 1, 'BM21@4': 1, 'T72@6': 4, 'BMP@6': 4 }), easyDrop: 7, hardAdd: L({ 'T72@7': 3, 'BMP@7': 2, 'MI24@6': 1 }) },
 };
 for (const M of MISSIONS) Object.assign(M, ROSTERS[M.id], MISSION_EVENTS[M.id]);      // events and side objectives: tools/events.js
 const MISSION_1 = MISSIONS[0];

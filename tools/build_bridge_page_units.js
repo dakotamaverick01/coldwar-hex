@@ -16,6 +16,7 @@ const TERR = new Map();
   const at = (x, z) => { const h = HX.pointToHex(x, z); return HXK(h.r, h.c); }, mark = (set, x, z) => set.add(at(x, z));
   const along = (l, f, st = 0.4) => { for (let i = 0; i + 1 < l.length; i++) { const L = Math.hypot(l[i + 1][0] - l[i][0], l[i + 1][1] - l[i][1]), n = Math.max(1, Math.ceil(L / st)); for (let k = 0; k <= n; k++) f(mix(l[i][0], l[i + 1][0], k / n), mix(l[i][1], l[i + 1][1], k / n)); } };
   for (const r of RIVERS) along(r.pts, (x, z) => mark(riverHex, x, z));
+  for (const l of MAPJ.flow || []) along(l, (x, z) => mark(riverHex, x, z));      // rivers of the Norway maps (tools/mapmaker/make_arctic_map.py)
   for (const l of MAPJ.main) along(l, (x, z) => mark(roadHex, x, z));
   for (const l of MAPJ.autobahn) along(l, (x, z) => mark(autoHex, x, z));
   for (const l of MAPJ.rail) along(l, (x, z) => mark(railHex, x, z));
@@ -814,7 +815,7 @@ async function doStrike(side, tgt) {
   const b = V(tgt); S.busy = true; S.air = false; S.airAim = null; b.forceShow = true; refreshFog();
   const res = R.strike(side, tgt); hud();
   const y = R.STRIKES[res.strike], from = { x: b.x + (Math.random() < 0.5 ? -1 : 1) * 30, z: b.z + (side === 'US' ? 104 : -104) }, targets = b.mem.slice(), sm = Math.min(2, spd());
-  banner(side === 'US' ? 'A-10 inbound' : 'Su-25 inbound', '', 1500);
+  banner(`${y.short} inbound`, '', 1500);
   let save = null;
   if (cinema) {                                 // stand back and to one side of the run, high enough to have the jet and the target in one picture
     save = { yaw: cam.yaw, pitchOff: cam.pitchOff, dist: cam.dist, tx: cam.tx, tz: cam.tz }; camGoal = null; FXS.cine = true; FXS.focus = b;
@@ -1041,7 +1042,7 @@ gAir.addEventListener('click', () => {
 });
 function hudStrike() {
   const t = S.airAim, o = t && R.strikeOdds('US', t);
-  const Y = R.STRIKES[G.strikes.US[0]]; cNm.innerHTML = Y.ship ? '<b>Missile boat</b>two missiles' : '<b>A-10 strike</b>one pass'; cSt.innerHTML = o ? '' : Y.ship ? 'Pick an orange ship' : 'Pick an orange enemy';
+  const Y = R.STRIKES[G.strikes.US[0]]; cNm.innerHTML = Y.ship ? '<b>Missile boat</b>two missiles' : `<b>${Y.short} strike</b>one pass`; cSt.innerHTML = o ? '' : Y.ship ? 'Pick an orange ship' : 'Pick an orange enemy';
   setCard([Y.ship ? 'Ships only. A hit usually sinks a landing ship.' : 'Cannot hit helicopters. Anti-aircraft guns near the target can drive it off.', o && o.why.length ? `<b>Odds:</b> ${o.why.join(', ')}.` : '']);
   cCmds.style.display = o ? '' : 'none'; for (const [c, b] of Object.entries(cBtn)) b.style.display = c === 'attack' ? '' : 'none';
   cBtn.attack.disabled = false; cBtn.attack.textContent = 'Strike'; cBtn.attack.classList.remove('on'); cBtn.attack.classList.add('go');
@@ -1208,7 +1209,7 @@ function tickAir(v, dt) {
 let vehT = 0;
 function gameTick(dt) {
   townTick();
-  if (++vehT % 5 === 0) { if (VEH.queue.length) VEH.tick(); else if (vehT % 300 === 0 && G) { if (G.strikes.US.includes('A10')) VEH.model('a10', 'US'); if (G.strikes.SU.length) VEH.model('su25', 'SU'); } }      // close-up models are made one by one after the first picture, so loading is short
+  if (++vehT % 5 === 0) { if (VEH.queue.length) VEH.tick(); else if (vehT % 300 === 0 && G) { for (const s of ['A10', 'F16']) if (G.strikes.US.includes(s)) VEH.model(R.STRIKES[s].body, 'US'); if (G.strikes.SU.length) VEH.model('su25', 'SU'); } }      // close-up models are made one by one after the first picture, so loading is short
   camera.updateMatrixWorld();                  // so labels use this frame's camera, not last frame's
   for (const v of vis.values()) {
     const P = v.path;

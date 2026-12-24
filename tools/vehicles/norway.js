@@ -41,6 +41,8 @@ Object.assign(VEH_US, {
   },
 });
 Object.assign(VEH_SU, {
+  /* BMD-1: the airborne troops' own carrier. The same turret and layout as the BMP-1 on a hull a metre shorter, so here it is the BMP drawn smaller */
+  bmd(H, T) { return { ...VEH_SU.bmp(H, T), s: 0.89 }; },
   mtlb(H, T) {
     both((s) => {
       const z = s * 1.2; H.track(z, 0.42, [[2.85, 0.68, 0.25], [2.05, 0.4, 0.335], [-2.0, 0.4, 0.335], [-2.75, 0.6, 0.24]], [2.05, 1.24, 0.43, -0.38, -1.19, -2.0].map((x) => [x, 0.4, 0.335]), { lie: true, pitch: 0.15 });

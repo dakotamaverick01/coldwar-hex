@@ -79,7 +79,8 @@ sub(r"        if \(vCamo > 0\.5\) \{\n.*?diffuseColor\.rgb \*= 0\.88 \+ 0\.24 \*
             cm = mix(cm, br, smoothstep(-w1, w1, f1 - (su ? 0.80 : 0.56))); cm = mix(cm, vec3(0.020, 0.021, 0.021), smoothstep(-w2, w2, f2 - (su ? 2.0 : 0.71)));
             if (vCamo > 2.5) {      // aircraft: 3 = Soviet green and sand over blue, 4 = US helicopter green, 5 = A-10 dark greens and grey
               float f3 = lt_noise(q * 0.8 + 5.0), w3 = fwidth(f3) + 0.02;
-              if (vCamo > 5.5) {     // 6 = US woodland cloth, small blotches
+              if (vCamo > 6.5) cm = mix(vec3(0.150, 0.168, 0.185), vec3(0.235, 0.252, 0.268), smoothstep(-w3, w3, f3 - 0.62 + 0.5 * step(vON.y, -0.1)));      // 7 = Norwegian F-16, two greys
+              else if (vCamo > 5.5) {     // 6 = US woodland cloth, small blotches
                 vec2 c = vec2(vOP.x + vOP.y * 0.6, vOP.z - vOP.y * 0.8) * 13.0; c += (vec2(lt_noise(c * 1.9), lt_noise(c * 1.9 + 9.0)) - 0.5) * 0.9; float a1 = lt_noise(c), a2 = lt_noise(c * 1.1 + 17.0), a3 = lt_noise(c * vec2(1.7, 1.2) + 40.0), wc = fwidth(c.x) * 0.6 + 0.02;
                 cm = mix(vec3(0.075, 0.100, 0.044), vec3(0.190, 0.165, 0.098), smoothstep(-wc, wc, a1 - 0.60)); cm = mix(cm, vec3(0.098, 0.064, 0.038), smoothstep(-wc, wc, a2 - 0.58)); cm = mix(cm, vec3(0.022, 0.023, 0.020), smoothstep(-wc, wc, a3 - 0.74)); }
               else if (vCamo < 3.5) { cm = mix(vec3(0.062, 0.084, 0.040), vec3(0.175, 0.142, 0.088), smoothstep(-w3, w3, f3 - 0.52)); cm = mix(cm, vec3(0.200, 0.275, 0.330), smoothstep(-0.30, -0.50, vON.y)); }
