@@ -36,9 +36,10 @@
     return { name, secs: r1(total / 1000), fps: r1(R.ms.length * 1000 / total), slowestSecond: sec.length ? Math.min(...sec) : 0, p50: r1(pick(s, 0.5)), p95: r1(pick(s, 0.95)), p99: r1(pick(s, 0.99)), worst: r1(s[s.length - 1] || 0), over34: s.filter((m) => m > 35).length, over50: s.filter((m) => m > 51).length, frames: s.length,
       cpu50: r1(pick(c, 0.5)), cpu95: r1(pick(c, 0.95)), calls: R.calls, tris: R.tris, sharp: R.pr, trees: r1(R.trees * 100), cine: r1(R.cine / Math.max(1, s.length)), wrecks: [...g.vis.values()].filter((v) => v.wreck).length, perSecond: sec, at: Math.round((Date.now() - run.t0) / 1000) };
   }
-  const total = 10; 
+  const COST = window.__cost, total = COST ? 3 : 10;      // the cost version (tools/speedtest/cost.js): only the two battles, and what each part of a close-up costs
+
   async function scene(name, secs, setup) {
-    run.doing = name; pill(`${run.scenes.length + 1} of ${total} · ${name}`); T.save(run);
+    run.doing = name; pill(`${run.scenes.length + (COST && part ? 2 : 1)} of ${total} · ${name}`); T.save(run);
     for (let tries = 0; ; tries++) {
       hid = false; T.q.reset(); if (tries === 0 || !setup.once) setup(); await sleep(setup.once ? 300 : 1500);        // the jump to a new view is not part of the reading
       T.q.reset(1); rec = { ms: [], cpu: [], t0: 0, calls: 0, tris: 0, cine: 0, pr: 9, trees: 9 }; await sleep(secs * 1000); const R = rec; rec = null;
@@ -65,13 +66,26 @@
   }
   const fight = () => { L.flyTo({ tx: L.BX, tz: L.BZ, dist: 90, pitchOff: 0 }, 0.6); T.fight(); }; fight.once = true;
 
+  async function cost() {                    // the battle stops, one close-up stays on, and one part of the picture at a time is left out
+    const { V, scan, stage } = COST, names = Object.keys(V), secs = 1.2; let ms = null, was = 0; const tick = T.tick; T.hold = true; pill('Next: what costs the most'); await sleep(4000);
+    T.tick = (t) => { if (ms && was) ms.push(t - was); was = t; };
+    const time = async (n) => { await sleep(350); ms = []; was = 0; await sleep(n * 1000); const s = ms.sort((a, b) => a - b); ms = null; const k = s.slice(Math.floor(s.length * 0.1), Math.ceil(s.length * 0.9)); return sum(k) / Math.max(1, k.length); };
+    T.q.reset(); stage(); T.sh = true; T.n = 0; T.rep = 1; await sleep(3000); scan(); const one = await time(secs); T.rep = Math.max(2, Math.min(5, Math.ceil(45 / one))); run.cost = { one: r1(one), rep: T.rep, rows: [] }; let base = await time(secs), n = 0;
+    for (const order of [names, [...names].reverse()]) for (const k of order) {      // twice, the second time backwards; the whole picture is timed between every two parts, so a phone getting warmer does not count against one of them
+      pill(`3 of 3 · stutter is normal here · ${++n}/${names.length * 2}`); const back = V[k](), v = await time(secs); back(); const after = await time(secs * 0.6); run.cost.rows.push({ part: k, ms: r1(v / T.rep), all: r1((base + after) / 2 / T.rep) }); base = after;
+    }
+    T.rep = 0; T.tick = tick;
+  }
   async function go() {
     let lock = null; try { lock = await navigator.wakeLock.request('screen'); } catch (e) {}      // keeps the screen on where the phone allows it
     if (!run.t0) run.t0 = Date.now(); run.wake = !!lock;
     pill('Checking the screen'); L.pause(); await sleep(200);
     run.caps.push(await new Promise((ok) => { const a = []; const f = (t) => { a.push(t); if (a.length < 50) raf(f); else ok(Math.round(49000 / (a[49] - a[0]))); }; raf(f); }));      // what the screen allows with nothing to draw: 30 means Low Power Mode
     L.resume(); const X = L.BX, Z = L.BZ, wide = { dist: 150, tx: X, tz: Z + 10, yaw: 1.75 };
-    if (part === 0) {
+    if (COST) {
+      gather(); await scene(part ? 'City battle' : 'Valley battle', part ? 20 : 24, fight);
+      if (!part) { run.doing = 'cost'; await cost(); run.doing = ''; }
+    } else if (part === 0) {
       await scene('Valley, wide', 7, view(wide, 7));
       await scene('Bridge, close', 7, view({ ...L.VIEWS.low, pitchOff: -0.08 }, 7, 0.9));
       gather(); await scene('Valley battle', 24, fight);
@@ -85,7 +99,7 @@
       await scene('City, wide again', 7, view(wide, 7));
       await scene('City battle', 20, fight);
     }
-    try { run.sound = g && window.__lt.snd ? { ...(run.sound || {}), ['part' + (part + 1)]: T.music() } : null; } catch (e) {}
+    try { if (!COST) run.sound = g && window.__lt.snd ? { ...(run.sound || {}), ['part' + (part + 1)]: T.music() } : null; } catch (e) {}
     if (!last) { run.part++; pill('Saving'); await send(); T.save(run); T.next(PARTS[run.part].m); return; }
     run.done = true; run.took = Math.round((Date.now() - run.t0) / 1000); L.pause(); pill('Sending the results'); const ok = await send(); T.clear();
     const bad = run.scenes.filter((s) => s.slowestSecond < 29).length;
@@ -97,5 +111,5 @@
   }
   T.fail = (e) => { if (run.done) return; run.notes.push('error: ' + String(e).slice(0, 300)); send(); };
   window.addEventListener('error', (e) => T.fail(e.message)); window.addEventListener('unhandledrejection', (e) => T.fail(e.reason && e.reason.stack || e.reason));
-  (part ? card('Halfway', 'Hof is next, about one minute.', 'Go on') : card('Speed test', 'Takes about two minutes and plays by itself, with one more tap halfway. If the screen dims, tap it. Taps do not disturb the test.', 'Start')).then(go).catch((e) => { T.fail(e && e.stack || e); });
+  (part ? card('Halfway', COST ? 'Hof is next, half a minute.' : 'Hof is next, about one minute.', 'Go on') : card('Speed test', 'Takes about two minutes and plays by itself, with one more tap halfway. If the screen dims, tap it. Taps do not disturb the test.', 'Start')).then(go).catch((e) => { T.fail(e && e.stack || e); });
 }
