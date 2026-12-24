@@ -989,7 +989,7 @@ function tapMeans(sx, sy, hexes, can, picked) {
   for (const v of vis.values()) {
     if (!v.group.visible || !v.u.alive || !can(v.u)) continue; const o = scr(v.x, v.air ? v.fly + 0.4 : v.ship ? 2.4 : standY(v.x, v.z) + 1.2, v.z); if (!o) continue;
     let d = Math.hypot(o[0] - sx, o[1] - sy) / 30; if (same(v.u, gh)) d = Math.min(d, 0.8);
-    if (v.sp.visible) { const w = v.group.position, k = v.sp.scale, m = scr(w.x, w.y + v.sp.position.y, w.z), t = m && scr(w.x, w.y + v.sp.position.y + k.y / 2, w.z); if (t) { const hh = Math.max(9, Math.abs(m[1] - t[1])), hw = hh * k.x / k.y; if (Math.abs(sx - m[0]) < hw && Math.abs(sy - m[1]) < hh) d = Math.min(d, v.u === S.sel ? 0.95 : 0.2); } }      // on its sign
+    if (v.sp.visible) { const w = v.group.position, k = v.sp.scale, m = scr(w.x, w.y + v.sp.position.y, w.z), t = m && scr(w.x, w.y + v.sp.position.y + k.y / 2, w.z); if (t) { const hh = Math.max(9, Math.abs(m[1] - t[1])), hw = hh * k.x / k.y; const off = Math.max(Math.abs(sx - m[0]) / hw, Math.abs(sy - m[1]) / hh); if (off < 1) d = Math.min(d, v.u === S.sel ? 0.95 : 0.1 + off * 0.8); } }      // on its sign: the nearer its middle the surer, so a big sign does not swallow the hex behind it
     if (v.u === picked) d *= 0.55; else if (v.u === S.sel) d *= 1.5; if (d < 1.13) out.push({ d, unit: v.u });
   }
   out.sort((a, b) => a.d - b.d);
