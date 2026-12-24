@@ -25,5 +25,5 @@
  "24": {"map":"skibotn","ref":"34W DB 715 971","obj":[["Skibotn village",75,-35,-65,13,10],["Road junction",150,48,65,15,10],["Bridge",100,-2,152,15,10]],"task":[["coast","Coast road",-22,-100,15,10]]},
  "25": {"map":"evenes","ref":"33W WR 686 984","obj":[["Terminal",150,30,-17,13,15],["Runway",75,13,78,13,15],["Road junction",100,80,-22,13,10]],"task":[["fuel","Aircraft shelters",58,65,15,10]]},
  "26": {"map":"oteren","ref":"34W DB 558 828","obj":[],"task":[["bridge","River bridge",48,-74,15,10]]},
- "27": {"map":"bardufoss","ref":"34W DB 018 624","obj":[["Crossroads",75,-75,-65,13,10],["Airfield",150,5,-30,13,10],["Andselv",100,-100,56,13,10]],"task":[["north","North road",-60,-87,13,10]]}
+ "27": {"map":"bardufoss","ref":"34W DB 018 624","obj":[["Crossroads",75,-75,-65,13,10],["Airfield",150,5,-30,13,10],["South road",100,-100,56,13,10]],"task":[["north","North road",-60,-87,13,10]]}
 }
