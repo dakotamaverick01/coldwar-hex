@@ -1098,7 +1098,7 @@ MISSIONS.push({ id: 24, map: 'skibotn', type: 'hold', turns: 12, nation: 'NO', t
   objectives: [{ name: 'Skibotn village', hexes: [[-8, -4], [-8, -3], [-7, -4]], pts: 75 }, { name: 'Road junction', hexes: [[8, 5], [8, 4], [7, 5]], pts: 150 }, { name: 'Bridge', hexes: [[17, -1], [18, -1], [17, 0]], pts: 100 }], us: [], su: [] });
 MISSIONS.push({ id: 25, map: 'evenes', type: 'capture', turns: 14, nation: 'NO', title: 'The airfield at Evenes', short: 'Capture', where: 'Evenes',
   brief: 'Soviet paratroopers took the airfield in the night. The Marines need it: their planes land here or not at all. Attack from the south. Take the terminal, the south end of the runway and the road junction within 14 turns.',
-  history: 'Evenes was opened in 1973 as an airport for Harstad and Narvik. NATO planned to fly help in here if war came to the north.',
+  history: 'The airport at Evenes opened in 1973. Its military part was finished in 1985, so that NATO could fly help to the north.',
   roles: { US: 'attack', SU: 'defend' }, owner: 'SU', focus: [2, 2], start: 14, entry: 5,
   objectives: [{ name: 'Terminal', hexes: [[-2, 3], [-3, 2], [-1, 3]], pts: 150 }, { name: 'Runway', hexes: [[9, 1], [8, 1], [10, 1]], pts: 75 }, { name: 'Road junction', hexes: [[-3, 7], [-2, 8], [-3, 8]], pts: 100 }], us: [], su: [] });
 MISSIONS.push({ id: 26, map: 'oteren', type: 'destroy', turns: 12, nation: 'NO', title: 'Ambush at Oteren', short: 'Destroy', where: 'Oteren',

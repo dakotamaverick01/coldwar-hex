@@ -420,3 +420,12 @@ Four parts on neon/design, all inside the triangle limits, no inside-out faces.
 - In the game: neon/portraits/holm_hard.webp (Neon hit its picture limit, Claude made it with Google's image model from holm_calm) on two of Holm's lines, bc and bd. The recordings are still the calm ones; make_story.py would record those two again in the harder tone.
 - Kept for later: aamodt_hard (no Aamodt scene exists yet), nanuchka and minesweeper_su (no such unit in the rules), all `_far` versions, neon/atlantic.js (convoy chapter), neon/plauen.js (Plauen chapter).
 - To mend before Plauen is built: the arch of stone_arch_bridge spans 76 m, the real Friedensbruecke 90 m (structurae.net); heights of the church and town hall towers are not checked against a source.
+
+## Arctic Norway, chapter 3 (24 Dec, branch claude/project-thread-o8cqfd; NOT live until John says so)
+- Four battles, always all four, own save (af-campaign-norway): na Evenes (mission 25, retake the airfield), nb Skibotn (24, unchanged), nc Oteren (26, ambush on the shore road), nd Bardufoss (27, hold the last airfield, starts in snow). The three new ones are single missions too.
+- Carry-over: `northern()` and `jets()` in tools/campaign_rules.js. Evenes won: Marines join and F-16s fly (1 at Oteren, 2 at Bardufoss). Skibotn lost: 3 more platoons in the column. Every platoon that gets past Oteren (C.no.esc, at most 6) attacks at Bardufoss. Texts for the briefing: `campCarry` in campaign_screens.js.
+- New in the rules: unit BMD (airborne infantry, 76th Guards), strike F16, `exit: [row, col]` and `high` for destroy missions.
+- Maps: tools/mapmaker/make_arctic_map.py <evenes|oteren|bardufoss>. `inland: true` in the json = no sea on this map (no tide line, land below 0 is land). `runnum` = the runway's numbers. The Andselva is drawn about twice as wide as it is.
+- Airfields: pieces from neon/airfield.js. Lots of kind hangar become hall, terminal or fire station, and AIRBASE in tools/world_norway.js lists aircraft, trucks and bunkers, which move to a free corner between hexes.
+- Story: tools/story_norway.js, `mute: true` = text only. To record the lines, ask John first (Google credit), then remove mute.
+- Real: places, roads, runways, the evacuation of 1944, the dates in the history lines. Invented: the battles, the Soviet landing at Evenes, Major Aamodt.

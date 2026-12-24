@@ -59,7 +59,7 @@ function campCarry(C) {
   out.push(`<b>Missile boats left: ${s.boats}.</b> ${n ? `${n} strike${n > 1 ? 's' : ''} on a ship in sight.` : 'No strikes on ships.'}`);
   if (CAMPAIGN.moreAt(C, C.at)) out.push(campNew(C)); return out;
 }
-const campNew = (C) => `<b>New:</b> ${CAMPAIGN.moreAt(C, C.at).map(([t, k]) => `${k} platoon${k > 1 ? 's' : ''} of ${CAMPAIGN.TY[t].label}`).join(', ')}.`;
+const campNew = (C) => `<b>New:</b> ${CAMPAIGN.moreAt(C, C.at).map(([t, k]) => { const l = CAMPAIGN.TY[t].label, s = k > 1 ? 's' : ''; return / platoon$/.test(l) ? `${k} ${l.replace(/^Rifle/, 'rifle')}${s}` : `${k} platoon${s} of ${l}`; }).join(', ')}.`;
 const BALTIC_TOWNS = [['Faxe', 20.6, 21], ['Faxe Ladeplads', 45, 33.5], ['Rødvig', 59.8, 25.2], ['Stevns', 63, 9.8], ['Præstø', 9.2, 50.5], ['Stege', 57, 81.5], ['Møn', 73, 86.8]];      // tools/campaign_map_baltic.py prints most of them
 const DK_MEDAL = '<svg viewBox="0 0 48 80" aria-hidden="true"><rect x="13" y="2" width="22" height="38" fill="#b3202a"/><rect x="22" y="2" width="4" height="38" fill="#f7f2e4"/><circle cx="24" cy="57" r="15" fill="#c9ced1" stroke="#5d6468" stroke-width="1.6"/><circle cx="24" cy="57" r="11" fill="none" stroke="#7d858a" stroke-width="1"/><path d="M21.5 48.5h5v6h6v5h-6v6h-5v-6h-6v-5h6z" fill="#eef0f1" stroke="#7d858a" stroke-width=".8"/></svg>';
 const NO_MEDAL = DK_MEDAL.replace('<rect x="22" y="2" width="4" height="38" fill="#f7f2e4"/>', '<rect x="20.5" y="2" width="7" height="38" fill="#f7f2e4"/><rect x="22.5" y="2" width="3" height="38" fill="#23356b"/>');
