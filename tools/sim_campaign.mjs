@@ -1,4 +1,4 @@
-// Plays whole campaigns computer against computer. Usage: node tools/sim_campaign.mjs [campaigns] [easy|normal|hard] [first seed] [hof|baltic]
+// Plays whole campaigns computer against computer. Usage: node tools/sim_campaign.mjs [campaigns] [easy|normal|hard] [first seed] [hof|baltic|norway]
 import * as HX from './hex.js';
 import fs from 'fs';
 const rd = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
@@ -20,7 +20,7 @@ for (let g = 0; g < N; g++) {
     const L = CAMPAIGN.settle(C, R.G, R.score()), left = C.p.reduce((s, p) => s + p.n, 0);
     // repair the most valuable platoons first
     for (;;) { const c = C.p.map((p, i) => [p, i]).filter(([p]) => p.n < CAMPAIGN.full(p) && CAMPAIGN.fixCost(p) <= C.pts).sort((x, y) => (y[0].ty === 'INF') - (x[0].ty === 'INF') || CAMPAIGN.TY[y[0].ty].cost - CAMPAIGN.TY[x[0].ty].cost)[0]; if (!c || !CAMPAIGN.fix(C, c[1])) break; }
-    line.push(`${L.id}${L.win ? '+' : '-'} ${v0}>${left} ${L.sea ? `sunk ${L.sunk} boats ${L.boats}` : `k${L.kills}${C.sea ? ` ferries ${R.G.units.filter((u) => u.ty.ferry && !u.alive).length}/${R.G.units.filter((u) => u.ty.ferry).length}` : ''}`} top${Math.max(...C.p.map((p) => p.r ? p.r.k : 0))}`);
+    line.push(`${L.id}${L.win ? '+' : '-'} ${v0}>${left} ${L.sea ? `sunk ${L.sunk} boats ${L.boats}` : `k${L.kills}${L.id === 'nc' ? ` esc ${C.no.esc}` : ''}${C.sea ? ` ferries ${R.G.units.filter((u) => u.ty.ferry && !u.alive).length}/${R.G.units.filter((u) => u.ty.ferry).length}` : ''}`} top${Math.max(...C.p.map((p) => p.r ? p.r.k : 0))}`);
   }
   console.log(`wins ${C.done.filter((d) => d[1]).length}  ${line.join(' | ')}  platoons ${C.p.filter((p) => p.n).length}/${C.p.length} ranks ${[0, 1, 2, 3].map((l) => C.p.filter((p) => p.n && CAMPAIGN.level(p.xp) === l).length).join('/')}`);
 }

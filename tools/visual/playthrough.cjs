@@ -18,7 +18,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   });
   await p.route('**/mission-bridge.html*', async (r) => { const x = await r.fetch(), t = await x.text(), k = '  renderer.setRenderTarget(rtScene);\n  renderer.render(scene, camera);'; if (!t.includes(k)) throw Error('hook'); r.fulfill({ response: x, body: t.replace(k, '  if (window.__skip) return;\n' + k) }); });
   if (camp) {      // a fresh campaign, moved on to this battle
-    const ch = /^b[a-d]$/.test(camp) ? 'baltic' : 'hof', key = ch === 'hof' ? 'af-campaign' : 'af-campaign-' + ch;
+    const ch = /^b[a-d]$/.test(camp) ? 'baltic' : /^n[a-d]$/.test(camp) ? 'norway' : 'hof', key = ch === 'hof' ? 'af-campaign' : 'af-campaign-' + ch;
     await p.goto('http://localhost:8123/data/places.json'); await p.evaluate((ch) => localStorage.setItem('af-chapter', ch), ch); await p.goto('http://localhost:8123/index.html?camp=1', { timeout: 60000 }); await p.waitForFunction((k) => localStorage.getItem(k), key, { timeout: 60000 });
     await p.evaluate(([at, key, more]) => { const C = Object.assign(JSON.parse(localStorage.getItem(key)), { at }, JSON.parse(more)); localStorage.setItem(key, JSON.stringify(C)); }, [camp, key, more]);
   }
@@ -33,6 +33,6 @@ const { chromium } = require('playwright'); const fs = require('fs');
     else if (t - last >= +every) { last = t; await cap('t' + s.turn); }
     if (s.over) { await cap('end'); break; }
   }
-  if (camp) { await p.evaluate(() => window.__tick(120, 33)); await cap('result'); console.log(await p.evaluate(() => { const C = JSON.parse(localStorage.getItem(localStorage.getItem('af-chapter') === 'baltic' ? 'af-campaign-baltic' : 'af-campaign')); return JSON.stringify({ at: C.at, done: C.done, sea: C.sea, last: { ...C.last, plan: 0 }, pts: C.pts, p: C.p.map((q) => q.ty + q.n + '/' + q.xp).join(' ') }); })); }
+  if (camp) { await p.evaluate(() => window.__tick(120, 33)); await cap('result'); console.log(await p.evaluate(() => { const C = JSON.parse(localStorage.getItem(((k) => (k && k !== 'hof' ? 'af-campaign-' + k : 'af-campaign'))(localStorage.getItem('af-chapter')))); return JSON.stringify({ at: C.at, done: C.done, sea: C.sea, no: C.no, last: { ...C.last, plan: 0 }, pts: C.pts, p: C.p.map((q) => q.ty + q.n + '/' + q.xp).join(' ') }); })); }
   console.log('mission', m, 'virtual seconds', Math.round(t), 'frames', n, 'kills', kills, 'errors', errs); await b.close();
 })();
