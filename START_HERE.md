@@ -469,3 +469,11 @@ Mission 28 at Mödlareuth: four platoons, 6 turns, one lesson per turn (move and
 - `tools/tutorial_rules.js`: the script for both sides up to turn 4 (from turn 5 the normal computer plays), all state on `G.tut` and `G.peace`. Until turn 5 only the platoon in the lesson takes orders. The first missile on overwatch and the first side shot always knock out one tank, so the lesson cannot fail.
 - `tools/tutorial_show.js`: the box with the radio line and the next tap, Skip, the camera, the end. Positions and routes: `tut` on mission 28 in `tools/game_rules.js`.
 - A new Hof campaign (`C.pro`) offers it before the first battle, until it was played or skipped once (`af-tut` in the browser). Campaigns saved before have no `pro` and do not change. It is also under Missions, Mödlareuth, and on How to play. It counts for nothing in the campaign.
+
+## Steady 30 in battles (live 24 Dec, backup/before-steady-30)
+- The game draws at most 30 pictures a second (tools/build_bridge_page_cam.js, `frame()`, at least 29 ms apart; off in links with ?pr=, which the test scripts use). Unlocked, a warm iPhone swung between 60 and 21.
+- When pictures come late, sharpness goes down first (2.0 to 1.5), then trees, then sharpness to 1.25. It reacts in about a second, steps back up after 20 s of calm, and waits longer after a step up that was too much.
+- Shadows are redrawn only when the camera or something that casts one moves (tools/visual/aaa.py `castersMoved`). Glow and far blur are made at an eighth of the size, one round.
+- MEASURED on the owner's iPhone, of a 31 ms close-up: sharpness 2.0 instead of 1.5 costs 8 ms, the land shader 6, 4x edge smoothing 5, glow and blur 4-5 (before they were made lighter); trees, their shadows, houses and smoke 1 or less each. The software browser ranks these wrongly: do not use it to decide what to trim.
+- Phone runs before the 29 ms gap (it was 25): 29-30 on average, one weak second per battle (23-24). The 29 ms gap itself is not phone-tested yet.
+- Speed test page: `python3 tools/make_speedtest.py <out> <version name> [cost | battles]`.
