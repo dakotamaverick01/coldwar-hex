@@ -126,7 +126,7 @@ const CAMPAIGN = (() => {
     const id = C.at, B = BATTLES[id], M = base(C), win = score.grade > 0; let kills = 0, hit = 0, back = 0;
     for (const p of C.p) p.r = null;
     for (const u of G.units) {
-      if (u.pid === undefined) continue; const p = C.p[u.pid], ko = u.hp0 - u.hp, k = u.kc || 0, b = win ? Math.ceil(ko / 2) : 0, was = level(p.xp);
+      if (u.pid === undefined) continue; const p = C.p[u.pid], ko = u.hp0 - u.hp, k = u.kc || 0, b = win && !score.draw ? Math.ceil(ko / 2) : 0 /* a draw: the story goes on as after a win, but no free repairs */, was = level(p.xp);
       p.n = u.hp + b; p.lost += ko - b; p.kills += k; p.xp += 1 + k; kills += k; hit += ko; back += b;
       p.r = { ko, back: b, k, up: level(p.xp) > was, md: '', dead: !p.n };
       p.log.push([M.title, (k ? `${k} kill${k > 1 ? 's' : ''}` : 'No kills') + (ko ? `, ${ko} lost` : ', no losses') + (b ? `, ${b} repaired` : '')]);
@@ -136,7 +136,7 @@ const CAMPAIGN = (() => {
     if (id === 'bc' && (win || (G.landing && G.landing.ferry.cut))) C.sea.quay = true;      // held: the quay is blown up when you leave it in the night
     if (id === 'nc') C.no.esc = G.escaped || 0;
     const gain = win ? SUPPLY.win : SUPPLY.lose; C.pts += gain; C.done.push([id, win, score.gradeName]);
-    C.last = { id, win, grade: score.gradeName, total: score.total, kills: score.vehicles ?? kills, hit, back, gain }; next(C, win);
+    C.last = { id, win, draw: !!score.draw, grade: score.gradeName, total: score.total, kills: score.vehicles ?? kills, hit, back, gain }; next(C, win);
     return C.last;
   }
   /* Colonel Wendt's East German T-55s join after the main attack (battle d), once. The story says so: tools/story.js */

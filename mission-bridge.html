@@ -17557,9 +17557,10 @@ const WATER_FRAG = /* glsl */`
     }
     return sky; }
   void main(){
-    vec2 q = vec2(vUv.x, (vUv.y - 0.5) * 2.0); float edge = abs(q.y), dist = distance(cameraPosition, vWPos), fw = length(fwidth(vWPos.xz));
+    bool pond = vUv.y > 5.0; vec2 q = pond ? vWPos.xz * vec2(1.0, 0.87) : vec2(vUv.x, (vUv.y - 0.5) * 2.0);      // a pond has no bank to measure from: how shallow it is tells how near the shore
+    float edge = pond ? 1.0 - clamp((vWPos.y - textureLod(uLand, uvM(vWPos.xz), 0.0).r + 0.01) / 0.27, 0.0, 1.0) : abs(q.y), dist = distance(cameraPosition, vWPos), fw = length(fwidth(vWPos.xz));
     // surface: broad slow swells, then small wind ripples in patches with glassy water between them; the middle runs faster than the edges
-    float t = uTime * (1.0 - 0.6 * edge * edge); vec2 w = vec2(q.x - t * 0.30, q.y * 1.15), g = vec2(0.0), e = vec2(0.09, 0.0);
+    float t = uTime * (pond ? 0.12 : 1.0 - 0.6 * edge * edge); vec2 w = vec2(q.x - t * 0.30, q.y * 1.15), g = vec2(0.0), e = vec2(0.09, 0.0);
     float gust = smoothstep(0.30, 0.75, lt_noise(vec2(q.x * 0.16 - uTime * 0.05, q.y * 0.6 + 3.0)) * 0.65 + lt_noise(vWPos.xz * 0.9 + uTime * 0.12) * 0.35);
     { vec2 p = w * vec2(1.1, 1.6); float a = lt_noise(p); g += vec2(a - lt_noise(p + e), a - lt_noise(p + e.yx)) * 0.55 * (1.0 - smoothstep(0.25, 0.9, fw)); }
     { vec2 p = mat2(0.8, 0.6, -0.6, 0.8) * w * vec2(3.1, 4.2) + vec2(-uTime * 0.25, uTime * 0.18); float a = lt_noise(p); g += vec2(a - lt_noise(p + e), a - lt_noise(p + e.yx)) * (0.12 + 0.55 * gust) * (1.0 - smoothstep(0.10, 0.36, fw)); }
@@ -17568,6 +17569,7 @@ const WATER_FRAG = /* glsl */`
     float fres = 0.025 + 0.975 * pow(1.0 - clamp(dot(-v, nrm), 0.0, 1.0), 5.0); fres = mix(fres, 0.05 + 0.5 * fres, smoothstep(0.15, 0.8, fw) * 0.6);
     vec3 sky = mix(fogColAt(r), mix(uHorizon, uZenith * 1.15, pow(r.y, 0.55)), smoothstep(0.0, 0.3, r.y));
     vec3 mir = dist < 190.0 ? mix(mirrored(vWPos + vec3(0.0, 0.02, 0.0), r, sky), sky, smoothstep(140.0, 190.0, dist)) : sky;
+    if (pond) { mir *= mix(0.34, 1.0, smoothstep(0.04, 0.55, r.y)); fres = min(fres, 0.72); }      // a small pond lies in the shelter of its banks and trees: low down it mirrors those, not the bright horizon
     // body: clear brown-green water, the bed showing through near the bank
     float n = lt_noise(vec2(q.x * 1.3, q.y * 2.0)), shore = smoothstep(0.30, 0.84, edge + (n - 0.5) * 0.34); vec3 light = uSunCol * (0.30 + 0.45 * max(uSunDir.y, 0.0)) + uWAmb;
     vec3 body = mix(vec3(0.016, 0.026, 0.018), vec3(0.074, 0.060, 0.034) * (0.75 + 0.5 * lt_noise(vWPos.xz * 4.0)), shore) * light;
@@ -17610,7 +17612,7 @@ const river = (() => {      // rivers and streams as ribbons, ponds as flat shee
     const Q = p.P.slice(0, Math.hypot(p.P[0][0] - p.P[p.P.length - 1][0], p.P[0][1] - p.P[p.P.length - 1][1]) < 0.01 ? -1 : undefined), n = Q.length, at = (i) => Q[(i + n) % n], S = [], o = pos.length / 3;
     for (let i = 0; i < n; i++) { const m = Math.max(1, Math.min(8, Math.round(Math.hypot(at(i + 1)[0] - at(i)[0], at(i + 1)[1] - at(i)[1]) / 0.35))); for (let k = 0; k < m; k++) { const t = k / m, x = cr(at(i - 1)[0], at(i)[0], at(i + 1)[0], at(i + 2)[0], t), z = cr(at(i - 1)[1], at(i)[1], at(i + 1)[1], at(i + 2)[1], t), L = Math.hypot(x - p.cx, z - p.cz) || 1, w = 0.2 + 0.16 * Math.sin(x * 2.3 + z * 1.1) * Math.sin(z * 1.9 - x * 0.7); S.push(new THREE.Vector2(x + (x - p.cx) / L * w, z + (z - p.cz) / L * w)); } }
     p.S = S; if (WINTER) continue;      // on a snowy map the lakes are ice (tools/world_norway.js)
-    for (const q of S) { pos.push(q.x, p.y, q.y); uv.push(q.x, 0.5 + (q.y - p.cz) / p.r * 0.12); } for (const f of THREE.ShapeUtils.triangulateShape(S, [])) idx.push(o + f[0], o + f[1], o + f[2]);
+    for (const q of S) { pos.push(q.x, p.y, q.y); uv.push(q.x, 10); } for (const f of THREE.ShapeUtils.triangulateShape(S, [])) idx.push(o + f[0], o + f[1], o + f[2]);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -18232,9 +18234,10 @@ function mendFences() { BREACH.clear(); for (const f of FENCES) if (f.keep) { f.
   for (const l of RUNWAY) {
     const planes = [], parts = [], col = (g, c) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, a = new Float32Array(n * 3), q = lin(c); for (let i = 0; i < n; i++) { a[i * 3] = q.r; a[i * 3 + 1] = q.g; a[i * 3 + 2] = q.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.computeVertexNormals(); parts.push(g); };
     const A = l[0], Z = l[l.length - 1], len = Math.hypot(Z[0] - A[0], Z[1] - A[1]), ux = (Z[0] - A[0]) / len, uz = (Z[1] - A[1]) / len, at = (s, o) => [A[0] + ux * s - uz * o, A[1] + uz * s + ux * o];
-    const flat = (s0, s1, o0, o1, up, c, st = 2) => { const v = [], n = Math.max(1, Math.ceil((s1 - s0) / st)); for (let i = 0; i < n; i++) { const q = [[i, o0], [i, o1], [i + 1, o1], [i, o0], [i + 1, o1], [i + 1, o0]]; for (const [k, o] of q) { const [x, z] = at(s0 + (s1 - s0) * k / n, o); v.push(x, height(x, z) + up, z); } }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3)); col(g, c); };
-    const W = 1.5; { for (let s = 0, k = 0; s < len; k++) { const e = Math.min(len, s + 5 + (k * 7) % 5), c = [0x645f50, 0x5c584b, 0x696453, 0x605b4d][(k * 3) % 4]; flat(s, e, -W, 0, 0.07, c); flat(s, e, 0, W, 0.07, [0x615c4e, 0x676252, 0x5c5749][k % 3]); s = e; }      // laid in lanes and lengths, patched over the years
+    const TR = new Map(), rough = (g, f) => { TR.set(parts[parts.length - 1], f); };      // rough: how far each corner lies inside the edge of the tarmac, for a worn edge instead of a cut one
+    const flat = (s0, s1, o0, o1, up, c, st = 2, ed) => { const v = [], e = [], n = Math.max(1, Math.ceil((s1 - s0) / st)); for (let i = 0; i < n; i++) { const q = [[i, o0], [i, o1], [i + 1, o1], [i, o0], [i + 1, o1], [i + 1, o0]]; for (const [k, o] of q) { const [x, z] = at(s0 + (s1 - s0) * k / n, o); v.push(x, height(x, z) + up, z); if (ed) e.push(W - Math.abs(o)); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3)); col(g, c); if (ed) rough(g, e); };
+    const W = 1.5, WE = W + 0.3; { for (let s = 0, k = 0; s < len; k++) { const e = Math.min(len, s + 5 + (k * 7) % 5), c = [0x645f50, 0x5c584b, 0x696453, 0x605b4d][(k * 3) % 4]; flat(s, e, -WE, 0, 0.07, c, 2, 1); flat(s, e, 0, WE, 0.07, [0x615c4e, 0x676252, 0x5c5749][k % 3], 2, 1); s = e; }      // laid in lanes and lengths, patched over the years
       for (const [a, d] of [[4, 1], [len - 4, -1]]) for (let k = 0; k < 14; k++) { const q = a + d * (1 + (k * 5) % 9), o = ((k * 11) % 9 - 4) * 0.1, l = 1.5 + (k % 4) * 0.6; flat(Math.min(q, q + d * l), Math.max(q, q + d * l), o, o + 0.07, 0.078, 0x46443f); }      // tyre rubber where they touch down
       const SEG = { 0: 'abcdef', 1: 'bc', 2: 'abdeg', 3: 'abcdg', 5: 'acdfg', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg' }, num = (s0, d, txt) => [...txt].forEach((ch, i) => { const ox = (i - 0.5) * 0.62, bar = (u0, u1, v0, v1) => { const a = s0 + d * v0, b = s0 + d * v1, p = d * (ox + u0), q = d * (ox + u1); flat(Math.min(a, b), Math.max(a, b), Math.min(p, q), Math.max(p, q), 0.088, 0xdedbd0, 1); }, h = 0.21, t = 0.09, S = SEG[ch] || '';
         if (S.includes('a')) bar(-h, h, 1.2 - t, 1.2); if (S.includes('d')) bar(-h, h, 0, t); if (S.includes('g')) bar(-h, h, 0.6 - t / 2, 0.6 + t / 2); if (S.includes('b')) bar(h - t, h, 0.6, 1.2); if (S.includes('c')) bar(h - t, h, 0, 0.6); if (S.includes('e')) bar(-h, -h + t, 0, 0.6); if (S.includes('f')) bar(-h, -h + t, 0.6, 1.2); });
@@ -18243,7 +18246,7 @@ function mendFences() { BREACH.clear(); for (const f of FENCES) if (f.keep) { f.
     for (let s = 6; s < len - 6; s += 4.6) flat(s, s + 2.4, -0.05, 0.05, 0.085, 0xdedbd0);
     for (const e of [1, len - 3.2]) for (let k = 0; k < 6; k++) flat(e, e + 2.2, -1.2 + k * 0.42, -1.0 + k * 0.42, 0.085, 0xdedbd0);
     for (let s = 0; s <= len; s += 4.8) for (const o of [-W - 0.25, W + 0.25]) { const [x, z] = at(s, o), q = new THREE.BoxGeometry(0.04, 0.09, 0.04); q.translate(x, height(x, z) + 0.045, z); col(q, 0xf3efdf); }      // edge lights
-    for (const T of MAPJ.taxi || []) for (let i = 0; i + 1 < T.length; i++) { if ((MAPJ.apron || []).some((P) => inPoly(P, (T[i][0] + T[i + 1][0]) / 2, (T[i][1] + T[i + 1][1]) / 2))) continue; const [ax, az] = T[i], [bx, bz] = T[i + 1], L = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / L * 0.55, nz = (bx - ax) / L * 0.55, ex = (bx - ax) / L * 0.2, ez = (bz - az) / L * 0.2, c = [[ax - ex + nx, az - ez + nz], [bx + ex + nx, bz + ez + nz], [bx + ex - nx, bz + ez - nz], [ax - ex - nx, az - ez - nz]], v = []; for (const k of [0, 1, 2, 0, 2, 3]) v.push(c[k][0], height(c[k][0], c[k][1]) + 0.065, c[k][1]); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3)); col(g, 0x646154); }
+    for (const T of MAPJ.taxi || []) for (let i = 0; i + 1 < T.length; i++) { if ((MAPJ.apron || []).some((P) => inPoly(P, (T[i][0] + T[i + 1][0]) / 2, (T[i][1] + T[i + 1][1]) / 2))) continue; const [ax, az] = T[i], [bx, bz] = T[i + 1], L = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / L * 0.8, nz = (bx - ax) / L * 0.8, ex = (bx - ax) / L * 0.2, ez = (bz - az) / L * 0.2, c = [[ax - ex + nx, az - ez + nz], [bx + ex + nx, bz + ez + nz], [bx + ex - nx, bz + ez - nz], [ax - ex - nx, az - ez - nz]], v = [], e = [], m = [[ax - ex, az - ez], [bx + ex, bz + ez]]; for (const Q of [[c[0], c[1], m[1], m[0]], [m[0], m[1], c[2], c[3]]]) for (const k of [0, 1, 2, 0, 2, 3]) { v.push(Q[k][0], height(Q[k][0], Q[k][1]) + 0.065, Q[k][1]); e.push(m.includes(Q[k]) ? 0.55 : -0.25); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3)); col(g, 0x646154); rough(g, e); }
     { const [x, z] = at(len - 14, 4.4), y = height(x, z), pole = new THREE.CylinderGeometry(0.03, 0.04, 1.1, 6), sock = new THREE.ConeGeometry(0.14, 0.75, 8, 1, true); pole.translate(x, y + 0.55, z); col(pole, 0xe8e4d8); sock.rotateZ(-Math.PI / 2 - 0.25); sock.translate(x + 0.4, y + 1.0, z); col(sock, 0xe0632a); }      // windsock
     for (const P of MAPJ.apron || []) { const xs = P.map((p) => p[0]), zs = P.map((p) => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;      // three parked light aircraft
       let n = 0; if (!NORWAY) for (let k = 0; k < 60 && n < 3; k++) { const x = cx + ((k * 7) % 11 - 5) * 1.6, z = cz + ((k * 5) % 9 - 4) * 1.9; if (!inPoly(P, x, z) || nearLot(x, z, 1.2) || (n && [...Array(n)].some((_, i) => Math.hypot(x - PLANES[i][0], z - PLANES[i][1]) < 2.4))) continue; PLANES[n++] = [x, z]; const y = height(x, z) + 0.09, yaw = 0.6 + n * 0.25, red = n === 2 ? 0x2f5f9e : 0xb63a2c;
@@ -18260,9 +18263,31 @@ function mendFences() { BREACH.clear(); for (const f of FENCES) if (f.keep) { f.
         { const g = new THREE.ExtrudeGeometry(new THREE.Shape([[-0.36, 0.27], [-0.47, 0.46], [-0.54, 0.46], [-0.52, 0.27]].map(([a, b]) => new THREE.Vector2(a, b))), { depth: 0.014, bevelEnabled: false }); g.translate(0, 0, -0.007); put(g, red); }
         for (const e of [-1, 1]) { box(0.02, 0.24, 0.012, 0.06, 0.265, e * 0.19, white, e * 1.02); box(0.025, 0.012, 0.13, 0.0, 0.115, e * 0.1, 0xd6d2c6, e * 0.55); const t = new THREE.CylinderGeometry(0.038, 0.038, 0.025, 10); t.rotateX(Math.PI / 2); t.translate(0, 0.038, e * 0.165); put(t, 0x26262a); }
         { const t = new THREE.CylinderGeometry(0.032, 0.032, 0.022, 10); t.rotateX(Math.PI / 2); t.translate(0.3, 0.032, 0); put(t, 0x26262a); } box(0.015, 0.13, 0.015, 0.3, 0.1, 0, 0x8a8a88); box(0.01, 0.26, 0.022, 0.415, 0.205, 0, 0x2c2c2a, 0.5); box(0.03, 0.03, 0.03, 0.42, 0.205, 0, red); } }
-    for (const P of MAPJ.apron || []) { const g0 = new THREE.ShapeGeometry(new THREE.Shape(P.map((p) => new THREE.Vector2(p[0], -p[1])))); g0.rotateX(-Math.PI / 2); const p = g0.attributes.position; let top = -99; for (let i = 0; i < p.count; i++) top = Math.max(top, height(p.getX(i), p.getZ(i))); for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i)) + 0.09); col(g0.index ? g0.toNonIndexed() : g0, 0x6e6b5c); }
-    let tar = stone; if (WINTER) { tar = stone.clone(); tar.onBeforeCompile = stone.onBeforeCompile; tar.customProgramCacheKey = () => 'tarmac'; tar.defines = { ...stone.defines, SNOW_K: '0.36' }; tar.color.setRGB(0.50, 0.54, 0.62); }      // in winter the runway is ploughed: dark wet asphalt with blown snow on it
-    const m = new THREE.Mesh(merge(parts), tar); { const c = new Float32Array(m.geometry.attributes.position.count * 3); let o = 0; for (const q of parts) { c.set(q.attributes.color.array, o); o += q.attributes.color.array.length; } m.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
+    for (const P of MAPJ.apron || []) {      // laid on the ground in squares, so it follows every dip; what lies outside the line is cut away in the paint
+      const xs = P.map((p) => p[0]), zs = P.map((p) => p[1]), x0 = Math.min(...xs) - 0.4, x1 = Math.max(...xs) + 0.4, z0 = Math.min(...zs) - 0.4, z1 = Math.max(...zs) + 0.4, q = Math.max(0.5, Math.min(1.1, Math.max(x1 - x0, z1 - z0) / 26)), nx = Math.ceil((x1 - x0) / q), nz = Math.ceil((z1 - z0) / q), D = [], v = [], e = [];
+      const far = (x, z) => { let d = 9; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const ux = P[i][0] - P[j][0], uz = P[i][1] - P[j][1], t = Math.max(0, Math.min(1, ((x - P[j][0]) * ux + (z - P[j][1]) * uz) / (ux * ux + uz * uz || 1))); d = Math.min(d, Math.hypot(P[j][0] + ux * t - x, P[j][1] + uz * t - z)); } return inPoly(P, x, z) ? d : -d; };
+      for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) D.push(far(x0 + i * q, z0 + j * q));
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = [[i, j], [i, j + 1], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i + 1, j]]; if (k.every(([a, b]) => D[b * (nx + 1) + a] < -0.3)) continue; for (const [a, b] of k) { const x = x0 + a * q, z = z0 + b * q; v.push(x, height(x, z) + 0.06, z); e.push(D[b * (nx + 1) + a]); } }
+      if (v.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3)); col(g, 0x6e6b5c); rough(g, e); } }
+    /* worn asphalt: broken edges that grass or snow creeps over, old patches, darker lanes where wheels run. In winter it is ploughed: banks along the edge, thin blown streaks across */
+    const tar = stone.clone(); tar.customProgramCacheKey = () => 'tarmac' + (WINTER ? 'W' : ''); if (WINTER) { tar.defines = { ...stone.defines, SNOW_K: '0.0' }; tar.color.setRGB(0.62, 0.66, 0.74); }
+    tar.onBeforeCompile = (sh, r) => { stone.onBeforeCompile(sh, r); sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute float aR; varying float vR; varying vec3 vRP; void main() { vR = aR; vRP = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', `varying float vR; varying vec3 vRP;
+        float trH(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+        float trN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(trH(i), trH(i + vec2(1.0, 0.0)), f.x), mix(trH(i + vec2(0.0, 1.0)), trH(i + vec2(1.0, 1.0)), f.x), f.y); }
+        void main() {`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { vec2 p = vRP.xz + 300.0; float n1 = trN(p * 0.9), n2 = trN(p * 3.7 + 7.0), n3 = trN(p * 14.0), k3 = 1.0 - smoothstep(0.03, 0.12, fwidth(p.x) + fwidth(p.y)), e = vR + (n1 - 0.5) * 0.22 + (n2 - 0.5) * 0.16;
+          if (vR < 2.5 && e < 0.0) discard;
+          diffuseColor.rgb *= 0.84 + 0.16 * n1 + 0.14 * n2 + 0.10 * (n3 - 0.5) * k3;
+          float rim = 1.0 - smoothstep(0.0, 0.42, e);
+          #ifdef WINTER
+            float ang = 0.5, bl = trN(mat2(cos(ang), sin(ang), -sin(ang), cos(ang)) * p * vec2(0.22, 1.9)), sn = max(rim * 1.15, smoothstep(0.50, 0.92, bl * 0.75 + n2 * 0.25) * 0.55); sn = clamp(sn * (0.75 + 0.5 * n2), 0.0, 1.0);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.66, 0.70, 0.78), sn);
+          #else
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.115, 0.105, 0.062) * (0.8 + 0.4 * n2), rim * 0.75);
+          #endif
+        }`); };
+    const m = new THREE.Mesh(merge(parts), tar); { const c = new Float32Array(m.geometry.attributes.position.count * 3); let o = 0; for (const q of parts) { c.set(q.attributes.color.array, o); o += q.attributes.color.array.length; } m.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); const e = new Float32Array(c.length / 3).fill(4); o = 0; for (const q of parts) { if (TR.has(q)) e.set(TR.get(q), o); o += q.attributes.position.count; } m.geometry.setAttribute('aR', new THREE.BufferAttribute(e, 1)); }
     m.receiveShadow = true; scene.add(m);
     if (planes.length) { const pm = new THREE.Mesh(merge(planes), stone), c = new Float32Array(pm.geometry.attributes.position.count * 3); let o = 0; for (const q of planes) { c.set(q.attributes.color.array, o); o += q.attributes.color.array.length; } pm.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); pm.castShadow = pm.receiveShadow = true; scene.add(pm); }
   }
@@ -18817,7 +18842,7 @@ const post = new THREE.ShaderMaterial({
       { vec2 e = 1.6 / uRes; float ao = (texture2D(tAO, uv + e*vec2(1,1)).r + texture2D(tAO, uv + e*vec2(-1,1)).r + texture2D(tAO, uv + e*vec2(1,-1)).r + texture2D(tAO, uv + e*vec2(-1,-1)).r) * 0.25;
         c *= mix(vec3(0.62, 0.66, 0.80) * ao, vec3(1.0), ao); }
       if (uDof > 0.01) { float zn = texture2D(tD, uv).r * 2.0 - 1.0, z = 2.0*0.2*1400.0 / (1400.2 - zn*1399.8);
-        c = mix(c, b, clamp(smoothstep(1.5, 4.0, z / uFocus), 0.0, 1.0) * uDof); }
+        c = mix(c, b, smoothstep(1.6, 7.0, z / uFocus) * (1.0 - smoothstep(260.0, 520.0, z)) * 0.6 * uDof); }      // the far hills and the sky stay sharp: blurring them smeared the treetops into a band
       float ty = abs(vUv.y - uTiltCenter);
       c = mix(c, b, smoothstep(0.16, 0.48, ty) * uTilt * 0.85);
       c = mix(c, b, uSoft);
@@ -19080,12 +19105,14 @@ window.__lt = { U, pickGround, lodRefs, lots, forestAmount, roadDistAt, riverDis
   stats: () => ({ avgMs: frameMs.reduce((a, b) => a + b, 0) / Math.max(1, frameMs.length), pr, frames,
     trees: treeSpots.spruce.length + treeSpots.broad.length, calls: sceneInfo.calls, tris: sceneInfo.tris, terrainTris: window.__terrainTris, detailTrees: lodActive.size, detailTris: lodTris, props: window.__propCounts, houses: houses.length, halfFloat: canHalf }),
   snapLook: () => {} };
+let sizeDue = false;
 const gridTarget = () => (gridOn ? 1 : 0);
 function frame() {
   const now = performance.now();
   let dt = Math.min(0.1, (now - lastT) / 1000);
   frameMs.push(now - lastT); if (frameMs.length > 60) frameMs.shift();
   lastT = now; frames++; if (frames === 2 || (params.has("camp") && params.get("camp") !== "fight")) BOOT.done();      // the first picture is on screen
+  if (sizeDue) { sizeDue = false; resize(); }      // sizing wipes the picture: do it just before drawing, never just after (that showed one blank frame each time)
   const rawDt = dt; dt *= FXS.ts;
   U.uTime.value += dt;
   applyLook(); post.uniforms.uExposure.value *= 1 + 0.55 * FXS.flash;
@@ -19120,9 +19147,9 @@ function frame() {
     const avg = frameMs.reduce((a, b) => a + b, 0) / frameMs.length;
     // aim for 55+ fps: first fewer detailed trees, then a little less sharpness; recover when there is headroom
     if (avg > 19 && lodScale > 0.5) { lodScale = Math.max(0.5, lodScale * 0.8); lodLast.t = -1; lastAdjust = lastDrop = now; }
-    else if (avg > 19 && pr > 1.25) { pr = Math.max(1.25, pr - 0.25); resize(); lastAdjust = lastDrop = now; }
+    else if (avg > 19 && pr > 1.25) { pr = Math.max(1.25, pr - 0.25); sizeDue = true; lastAdjust = lastDrop = now; }
     else if (avg < 17.3 && now - lastDrop > 20000 && now - lastAdjust > 6000) {   // 60 fps steady for a while: try a step back up
-      if (pr < MAX_PR) { pr = Math.min(MAX_PR, pr + 0.25); resize(); lastAdjust = now; }
+      if (pr < MAX_PR) { pr = Math.min(MAX_PR, pr + 0.25); sizeDue = true; lastAdjust = now; }
       else if (lodScale < 1) { lodScale = Math.min(1, lodScale * 1.15); lodLast.t = -1; lastAdjust = now; }
     }
   }
@@ -19877,8 +19904,8 @@ function createFx({ THREE, scene, camera, height, look }) {
       flash(p, _vUp, 2.6, 1.3, 0.1, 5); glow(p.x, p.y, p.z, 5, 0.14, 0.22);
       for (let i = 0; i < 7; i++) { const a = R() * 6.283; smoke.spawn({ x: p.x, y: p.y + 0.2, z: p.z, vx: Math.cos(a) * 1.6, vy: rr(2, 7), vz: Math.sin(a) * 1.6, life: rr(1.5, 2.6), s0: 0.6, s1: rr(2.4, 3.6), c0: 0xdad7cf, c1: 0xb8b4ac, alpha: 0.5, fadeIn: 0.06, drag: 2.1, wind: 0.6, gy, priority: 1 }); }
     } else {                                            // howitzer: long flash, two side jets from the muzzle brake, heavy dust
-      flash(p, d, 6.4, 2.6, 0.16, 6); star(p, 1.8, 3.4, 0.1, 4); glow(p.x + d.x, p.y, p.z + d.z, 12, 0.2, 0.25); jet(4, 6, 20, 0.9, 4.2, 2.2, 0.5);
-      for (const sgn of [-1, 1]) { const s = _vRight.clone().multiplyScalar(sgn); flash(p, s, 2.8, 1.3, 0.12, 5); for (let i = 0; i < 3; i++) { const v = rr(4, 12); smoke.spawn({ x: p.x + s.x * 0.5, y: p.y, z: p.z + s.z * 0.5, vx: s.x * v, vy: rr(0.4, 1.4), vz: s.z * v, life: rr(1.8, 3), s0: 0.9, s1: rr(3.6, 5), c0: 0xd0cac0, c1: 0xada79b, alpha: 0.5, fadeIn: 0.06, drag: 2.3, wind: 0.6, gy, priority: 1 }); } }
+      flash(p, d, 3.6, 3.2, 0.13, 5); star(p, 2.2, 4.4, 0.11, 4.5); glow(p.x + d.x, p.y, p.z + d.z, 12, 0.2, 0.25); jet(4, 6, 20, 0.9, 4.2, 2.2, 0.5);
+      for (const sgn of [-1, 1]) { const s = _vRight.clone().multiplyScalar(sgn).addScaledVector(d, -0.75).normalize(); flash(p, s, 1.5, 1.5, 0.09, 3.5); for (let i = 0; i < 3; i++) { const v = rr(4, 12); smoke.spawn({ x: p.x + s.x * 0.5, y: p.y, z: p.z + s.z * 0.5, vx: s.x * v, vy: rr(0.4, 1.4), vz: s.z * v, life: rr(1.8, 3), s0: 0.9, s1: rr(3.6, 5), c0: 0xd0cac0, c1: 0xada79b, alpha: 0.5, fadeIn: 0.06, drag: 2.3, wind: 0.6, gy, priority: 1 }); } }
       ring(14, p.x, p.z, 2.2, 6, 1.3, 4.6, 2.5, 0.4);
     }
   }
@@ -21899,6 +21926,7 @@ function makeCommander(X) {
      { units: ['M1', ...], side, at: 'N' | 'S' | 'E' | 'W' | 'Place' | [row, col], drop }     reinforcements (drop = by helicopter, lands in the open)
      { barrage: 'Place' | [row, col] | 'front', by: 'SU' | 'US', guns, wide }      warned now, lands when your turn ends. Drive out of it.
                                                                       'front' = wherever the other side stands thickest in known places
+                                                                      by US: the guns pick the thickest group near that place themselves, and wait when there is none. fixed: true = exactly there
      { weather: 'fog' | 'rain' | 'snow' | 'clear' }                          changes how far everyone sees; no air strikes in fog or snow (`grounded`)
      { strike: 'A10' }   { ammo: 'US' }   { turns: n }                one more air strike, full ammo for everyone, a longer battle
      { place: objective, owner }                                      a new objective
@@ -21937,6 +21965,19 @@ function makeEvents(X) {
     for (const k of kn) { if (k.u.ty.air) continue; const n = kn.filter((q) => dist(q, k) <= 2).length; if (!best || n > best.n) best = { n, r: k.r, c: k.c }; }
     return best;
   }
+  /* Where our own guns fire. They look for the spot that catches the most enemies they know of, best of all on dry land, clear of our own platoons,
+     and near the named place when it is worth it. -> { r, c, n, near } or null when there is nothing worth a salvo (the owner, 24 Dec: "a concentration of units") */
+  function aimAt(a, least) {
+    const kn = X.known('US').filter((k) => !k.u.ty.air), us = alive('US').filter((u) => !u.ty.air && !u.offboard), wide = a.wide || 2, home = a.barrage === 'front' ? null : edge(a.barrage), seen = new Set(); let best = null;
+    for (const k of kn) for (const h of HX.hexesWithin(k.r, k.c, wide)) {
+      const key = h.r + ',' + h.c, t = T(h.r, h.c); if (!t || seen.has(key)) continue; seen.add(key);
+      const n = kn.filter((q) => dist(q, h) <= wide).length, own = us.filter((q) => dist(q, h) <= wide).length, off = home ? dist(home, h) : 0; if (n < least || own) continue;
+      const s = n + kn.filter((q) => dist(q, h) <= 1).length * 0.2 - (t.kind === 'river' ? 0.7 : 0) - Math.min(1.5, off * 0.12); if (!best || s > best.s) best = { s, n, r: h.r, c: h.c, near: !home || off <= wide + 1 };
+    }
+    return best;
+  }
+  const ourGuns = (a) => a.barrage && a.by === 'US' && !a.fixed;
+  function fire(a, at, ev) { const b = { by: 'US', r: at.r, c: at.c, hexes: HX.hexesWithin(at.r, at.c, a.wide || 2).filter((h) => T(h.r, h.c)), guns: a.guns || 1, turn: G.turn }; G.barrages.push(b); ev.push({ kind: 'warn', b }); }
   function act(a, ev) {
     if (a.units) {
       const side = a.side || 'US', at = edge(a.at || (side === 'US' ? 'S' : 'N')), got = [];
@@ -21964,10 +22005,12 @@ function makeEvents(X) {
   function turn(ev) {                         // start of your turn
     if (!G.fired || G.over) return;
     tasks(ev);
+    for (const w of (G.guns || []).slice()) { const at = aimAt(w.a, 1); if (!at) continue; G.guns.splice(G.guns.indexOf(w), 1); ev.push({ kind: 'radio', text: 'Our guns have a target now. Shells land when you end the turn.', from: 'Artillery' }); fire(w.a, at, ev); }      // guns that held their fire
     for (const e of M().events || []) {
       if (G.fired.has(e.id) || (e.hard && G.diff === 'easy') || !met(e.when)) continue;
-      G.fired.set(e.id, G.turn); if (e.say) ev.push({ kind: 'radio', text: e.say, from: e.from || '' });
-      for (const a of e.do || []) act(a, ev);
+      G.fired.set(e.id, G.turn); const g = (e.do || []).find(ourGuns), at = g && aimAt(g, 2), say = !g || at && at.near ? e.say : at ? 'A group of them stands in the open. Our guns are firing there.' : 'Our guns are ready, but they see nothing worth a salvo. They will fire as soon as you spot a target.';
+      if (say) ev.push({ kind: 'radio', text: say, from: g && !(at && at.near) ? 'Artillery' : e.from || '' });
+      for (const a of e.do || []) if (a !== g) act(a, ev); else if (at) fire(a, at, ev); else (G.guns = G.guns || []).push({ a: { ...a } });
     }
   }
   function land(ev) {                         // end of your turn: the shells arrive, on whoever is still there
@@ -22177,7 +22220,7 @@ const MISSION_EVENTS = {
       { id: 'mortar', when: { turn: 3 }, from: 'Artillery', say: 'Our howitzers have the shore road. They fire where the column is thickest.', do: [{ barrage: 'front', by: 'US' }] },
       { id: 'west', when: { turn: 3 }, from: 'Scouts', say: 'A second column on the west side of the fjord. It will come out at Oteren.', do: [{ units: ['T55N', 'T55N', 'MTLB', 'MTLB'], side: 'SU', at: [-20, 3] }] },
       { id: 'air', when: { done: 'bridge' }, from: 'Air force', say: 'The bridge held them up. An F-16 is on its way.', do: [{ strike: 'F16' }] },
-      { id: 'slide', when: { turn: 6 }, from: 'Engineers', say: 'We are bringing the snow down on the road north of the bridge. Stay clear.', do: [{ barrage: [-12, 11], by: 'US', guns: 2 }] },
+      { id: 'slide', when: { turn: 6 }, from: 'Engineers', say: 'We are bringing the snow down on the road north of the bridge. Stay clear.', do: [{ barrage: [-12, 11], by: 'US', guns: 2, fixed: true }] },
       { id: 'snow', when: { turn: 7 }, from: 'Brigade', say: 'Snow is coming down the valley. You will not see as far, and nor will they.', do: [{ weather: 'snow' }] },
       { id: 'clear', when: { turn: 10 }, from: 'Brigade', say: 'The snow is letting up.', do: [{ weather: 'clear' }] },
     ] },
@@ -22946,7 +22989,10 @@ function makeRules(HX, TERR, opts = {}) {
     }
     if (alive('US').length === 0 && !out.length) grade = 0;
     if (grade > 0 && lost.length > usAll.length / 2) grade--;
-    return { out: out.filter((u) => !u.late).length, total, taskPts, objPts, killPts, alivePts, lostPts, escPts, escaped: G.escaped, held: held.length, kills: kills.length, lost: lost.length, grade, gradeName: GRADES[grade] };
+    /* neither side won (the owner, 24 Dec): under half the places held, more enemies got away than were destroyed, or points below zero */
+    const type = G.mission && G.mission.type, drawWhy = grade < 1 ? '' : type === 'destroy' && G.escaped > kills.length ? 'More of them got away than you destroyed' : type !== 'destroy' && type !== 'breakout' && G.objectives.length && held.length / G.objectives.length < 0.5 ? `You hold only ${held.length} of ${G.objectives.length}` : total < 0 ? 'It cost more than it gained' : '';
+    if (drawWhy) grade = 1;
+    return { out: out.filter((u) => !u.late).length, total, taskPts, objPts, killPts, alivePts, lostPts, escPts, escaped: G.escaped, held: held.length, kills: kills.length, lost: lost.length, grade, draw: !!drawWhy, drawWhy, gradeName: drawWhy ? 'Draw' : GRADES[grade] };
   }
   function checkOver() {
     if (G.over) return;
@@ -23366,8 +23412,21 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
       R.addUnit(type, 'SU', t.r, t.c, { call: R.TYPES[type].short });
     }
   }
+  parkTrucks(R, used);
   OOB.nameAll(G.units, M.nation);                      // real 1985 units: tools/order_of_battle.js
   R.startSide('US');
+}
+/* the supply trucks are parked last, each at the hex that serves the most platoons no other truck reaches yet, a little to the rear and out of
+   sight if it can. They used to stand in one heap behind the hill: 135 of 174 platoons began the battle out of supply (quality pass, 24 Dec). */
+function parkTrucks(R, used) {
+  const G = R.G, mine = G.units.filter((u) => u.side === 'US' && !u.offboard), trucks = mine.filter((u) => u.ty.truck), need = new Set(mine.filter((u) => u.ty.ammo)), eats = [...need];
+  if (!trucks.length || !eats.length) return; for (const t of trucks) used.delete(t.r + ',' + t.c); const zone = R_TERR_VALUES(R).filter((t) => t.kind !== 'river' && t.kind !== 'bridge' && !t.fence && (!G.zone || G.zone(t)));
+  for (const u of trucks) {
+    let b = null, bs = -1e9;
+    for (const t of zone) { if (used.has(t.r + ',' + t.c)) continue; let n = 0, all = 0; for (const e of eats) if (R.dist(e, t) <= R.SUP_RANGE) { all++; if (need.has(e)) n++; }
+      const s = n * 4 + all * 0.5 + (R.covered(t) ? 0.6 : 0) + t.r * 0.04; if (s > bs) { bs = s; b = t; } }
+    if (!b) return; u.r = b.r; u.c = b.c; used.add(b.r + ',' + b.c); for (const e of eats) if (R.dist(e, b) <= R.SUP_RANGE) need.delete(e);
+  }
 }
 function R_TERR_VALUES(R) { const out = []; for (let r = -25; r <= 25; r++) for (let c = -20; c <= 20; c++) { const t = R.T(r, c); if (t) out.push(t); } return out; }
 if (typeof NEON_MISSIONS !== 'undefined') MISSIONS.push(...NEON_MISSIONS);   // missions 4-6, designed by Neon (neon/missions.js)
@@ -23500,7 +23559,7 @@ MISSIONS.push({ id: 27, map: 'bardufoss', type: 'hold', turns: 14, nation: 'NO',
   brief: 'Bardufoss is the last airfield in the north. The Soviets are coming down the road from Oteren. Hold the crossroads, the airfield and the south road for 14 turns.',
   history: 'The first plane landed at Bardufoss in 1938. No air station in Norway has been in use for longer.',
   roles: { US: 'defend', SU: 'attack' }, owner: 'US', focus: [-6, -2], base: -5, north: -9, south: 14, high: 0.3, entry: 2,
-  objectives: [{ name: 'Crossroads', hexes: [[-8, -8], [-8, -7], [-7, -8]], pts: 75 }, { name: 'Airfield', hexes: [[-4, 0], [-4, 1], [-3, 0]], pts: 150 }, { name: 'Andselv', hexes: [[6, -10], [7, -10], [7, -11]], pts: 100 }], us: [], su: [] });
+  objectives: [{ name: 'Crossroads', hexes: [[-8, -8], [-8, -7], [-7, -8]], pts: 75 }, { name: 'Airfield', hexes: [[-4, 0], [-4, 1], [-3, 0]], pts: 150 }, { name: 'South road', hexes: [[6, -10], [7, -10], [7, -11]], pts: 100 }], us: [], su: [] });
 /* Rosters for the pick-your-force stage: us = the suggested force, intel = the scouts' report, suStrikes = Soviet planes.
    Kept in one place for all six missions so the balance run only touches this table. */
 const L = (o) => Object.entries(o).flatMap(([k, n]) => { const [t, w] = k.split('@'); return Array.from({ length: n }, () => (w === undefined ? [t] : [t, +w])); });
@@ -23769,7 +23828,7 @@ const CAMPAIGN = (() => {
     const id = C.at, B = BATTLES[id], M = base(C), win = score.grade > 0; let kills = 0, hit = 0, back = 0;
     for (const p of C.p) p.r = null;
     for (const u of G.units) {
-      if (u.pid === undefined) continue; const p = C.p[u.pid], ko = u.hp0 - u.hp, k = u.kc || 0, b = win ? Math.ceil(ko / 2) : 0, was = level(p.xp);
+      if (u.pid === undefined) continue; const p = C.p[u.pid], ko = u.hp0 - u.hp, k = u.kc || 0, b = win && !score.draw ? Math.ceil(ko / 2) : 0 /* a draw: the story goes on as after a win, but no free repairs */, was = level(p.xp);
       p.n = u.hp + b; p.lost += ko - b; p.kills += k; p.xp += 1 + k; kills += k; hit += ko; back += b;
       p.r = { ko, back: b, k, up: level(p.xp) > was, md: '', dead: !p.n };
       p.log.push([M.title, (k ? `${k} kill${k > 1 ? 's' : ''}` : 'No kills') + (ko ? `, ${ko} lost` : ', no losses') + (b ? `, ${b} repaired` : '')]);
@@ -23779,7 +23838,7 @@ const CAMPAIGN = (() => {
     if (id === 'bc' && (win || (G.landing && G.landing.ferry.cut))) C.sea.quay = true;      // held: the quay is blown up when you leave it in the night
     if (id === 'nc') C.no.esc = G.escaped || 0;
     const gain = win ? SUPPLY.win : SUPPLY.lose; C.pts += gain; C.done.push([id, win, score.gradeName]);
-    C.last = { id, win, grade: score.gradeName, total: score.total, kills: score.vehicles ?? kills, hit, back, gain }; next(C, win);
+    C.last = { id, win, draw: !!score.draw, grade: score.gradeName, total: score.total, kills: score.vehicles ?? kills, hit, back, gain }; next(C, win);
     return C.last;
   }
   /* Colonel Wendt's East German T-55s join after the main attack (battle d), once. The story says so: tools/story.js */
@@ -24060,7 +24119,7 @@ const SND = (() => {
    Result per vehicle: { hull, turret, tX, tY, muz: [forward of the turret ring, height] } with position, normal, color and aCamo per corner.
    aCamo: 1 = NATO paint, 2 = Soviet paint, +0.25 = on the turret (no road dirt), 0 / 0.25 = plain colour, below 0 = bare surface, -4 = painted marking.
    ============================================================ */
-const VEH_S = 0.45;                            // map units per metre
+const VEH_S = 0.36;                            // map units per metre
 const VMAT = {                                 // [colour, takes camouflage paint, kind of bare surface: -1 gun steel, -2 glass, -3 bare steel (see LV_UNIT in tools/visual/living.js)]
   p: [0xededed, 1], p2: [0xd6d6d6, 1], p3: [0xbcbcbc, 1], pd: [0x969696, 1],
   trk: [0x35322c, 0, -3], rub: [0x1d1e1b, 0], st: [0x3a3c37, 0, -3], blk: [0x0d0e0c, 0], grl: [0x23251f, 0], gun: [0x34372f, 0, -1],
@@ -24176,7 +24235,18 @@ class MB {
   /* grille on a deck */
   grilleY(y, x0, x1, z0, z1, n, along = 'z') { const X = (x0 + x1) / 2, Z = (z0 + z1) / 2, l = x1 - x0, w = z1 - z0; this.box('blk', X, y, Z, l, 0.03, w); if (!this.near) { this.box('grl', X, y + 0.015, Z, l * 0.9, 0.02, w * 0.9); return; } for (let i = 0; i < n; i++) { const f = (i + 0.5) / n; if (along === 'z') this.box('p3', x0 + l * f, y + 0.02, Z, l / n * 0.42, 0.035, w, 0, [0, 0, 0.35]); else this.box('p3', X, y + 0.02, z0 + w * f, l, 0.035, w / n * 0.42, 0, [0.35, 0, 0]); } for (const e of [z0, z1]) this.box('p2', X, y + 0.02, e, l + 0.05, 0.05, 0.04); for (const e of [x0, x1]) this.box('p2', e, y + 0.02, Z, 0.04, 0.05, w); }
   lamp(x, y, z, r = 0.09, guard = true, s = 1) { if (!this.near) return this.box('lens', x, y, z, 0.12, r * 1.6, r * 1.6); this.turn(['pd', 'pd', 'lens'], 'x', [x, y, z], [[-0.09 * s, r * 0.6], [0.0, r], [0.05 * s, r], [0.045 * s, r * 0.82]], 10); if (guard) this.fine(() => { this.tube('st', [[x - 0.05, y - r, z - r * 1.3], [x + 0.12, y - r * 0.6, z - r * 1.3], [x + 0.12, y + r * 1.2, z - r * 1.3], [x - 0.08, y + r * 1.4, z - r * 1.3]], 0.012, 4); this.tube('st', [[x - 0.05, y - r, z + r * 1.3], [x + 0.12, y - r * 0.6, z + r * 1.3], [x + 0.12, y + r * 1.2, z + r * 1.3], [x - 0.08, y + r * 1.4, z + r * 1.3]], 0.012, 4); }); }
-  tail(x, y, z) { this.box('pd', x, y, z, 0.07, 0.11, 0.2, 0.012); this.fine(() => { this.box('red', x - 0.04, y, z - 0.045, 0.02, 0.055, 0.07); this.box('lens', x - 0.04, y, z + 0.05, 0.02, 0.04, 0.05); }); }
+  /* what crews hang on the back plate (24 Dec: you see your own vehicles from behind most of the time). x = the plate, close-up version only.
+     cable: [y, half width, sag]   cans: [[y, z], ...]   links: [y, z, how many]   sack: [[y, z, length], ...]   chain: [y, half width] */
+  gear(x, o) {
+    this.fine(() => {
+      if (o.cable) { const [y, w, sag] = o.cable, p = []; for (let i = 0; i <= 8; i++) { const f = i / 4 - 1; p.push([x - 0.07 - 0.03 * (1 - f * f), y - sag * (1 - f * f), f * w]); } this.tube('st', p, 0.03, 5); for (const e of [-1, 1]) this.turn('pd', 'x', [x - 0.07, y, e * w], [[-0.03, 0.085], [0.03, 0.085]], 9); }
+      for (const [y, z] of o.cans || []) { this.box('p3', x - 0.11, y, z, 0.18, 0.44, 0.33, 0.035); this.box('pd', x - 0.215, y, z, 0.02, 0.3, 0.05, 0, [0.72, 0, 0]); this.box('pd', x - 0.215, y, z, 0.02, 0.3, 0.05, 0, [-0.72, 0, 0]); this.box('blk', x - 0.11, y - 0.05, z, 0.205, 0.035, 0.36); this.cyl('pd', 'y', x - 0.11, y + 0.25, z - 0.09, 0.035, 0.07, 7); }
+      if (o.links) { const [y, z, n] = o.links; for (let i = 0; i < n; i++) { const q = z + (i - (n - 1) / 2) * 0.2; this.box('trk', x - 0.05, y, q, 0.075, 0.3, 0.17, 0.012); this.box('st', x - 0.095, y, q, 0.03, 0.09, 0.13); } this.box('pd', x - 0.06, y - 0.17, z, 0.11, 0.03, n * 0.2 + 0.06); }
+      for (const [y, z, l] of o.sack || []) { this.cyl('cnv2', 'z', x - 0.16, y, z, 0.15, l, 10); for (const e of [-0.3, 0.3]) this.cyl('blk', 'z', x - 0.16, y, z + e * l, 0.158, 0.03, 10); }
+    });
+    return this;
+  }
+  tail(x, y, z) { this.box(this.near ? 'pd' : 'red', x, y, z, 0.07, 0.11, 0.2, 0.012); this.fine(() => { this.box('red', x - 0.04, y, z - 0.045, 0.02, 0.055, 0.07); this.box('lens', x - 0.04, y, z + 0.05, 0.02, 0.04, 0.05); }); }
   hook(x, y, z) { this.fine(() => { this.box('pd', x, y, z, 0.14, 0.1, 0.05); this.tube('st', [[x, y + 0.02, z - 0.07], [x - 0.12, y - 0.02, z - 0.07], [x - 0.17, y - 0.07, z], [x - 0.12, y - 0.02, z + 0.07], [x, y + 0.02, z + 0.07]], 0.022, 5); }); }
   hatch(x, y, z, r = 0.3, o = {}) { this.turn(['pd', 'p2', 'p2'], 'y', [x, y, z], [[-0.03, r * 1.12], [0.03, r * 1.12], [0.05, r], [0.085, r * 0.9]], 13, { back: 1 }); this.fine(() => { this.box('st', x - r * 1.05, y + 0.06, z, 0.12, 0.06, 0.18); this.tube('st', [[x + r * 0.3, y + 0.08, z - 0.08], [x + r * 0.3, y + 0.13, z - 0.06], [x + r * 0.3, y + 0.13, z + 0.06], [x + r * 0.3, y + 0.08, z + 0.08]], 0.012, 4); for (let i = 0; i < (o.scopes || 0); i++) { const a = -1.0 + 2.0 * i / Math.max(1, o.scopes - 1), px = x + Math.cos(a) * r * 1.28, pz = z + Math.sin(a) * r * 1.28; this.box('pd', px, y + 0.07, pz, 0.11, 0.1, 0.17, 0.01, [0, -a, 0]); this.box('gls', px + Math.cos(a) * 0.055, y + 0.08, pz + Math.sin(a) * 0.055, 0.012, 0.055, 0.13, 0, [0, -a, 0]); } }); }
   mg(x, y, z, len = 1.1, o = {}) { this.box('gun', x, y, z, len * 0.42, 0.12, 0.1, 0.015); this.cyl('gun', 'x', x + len * 0.55, y + 0.02, z, 0.026, len * 0.75, 7); this.fine(() => { this.cyl('gun', 'x', x + len * 0.32, y + 0.02, z, 0.042, len * 0.22, 8); this.box('cnv', x + 0.02, y - 0.07, z + (o.can || 0.15), 0.26, 0.2, 0.13, 0.01); this.cyl('st', 'y', x, y - 0.17, z, 0.03, 0.24, 6); this.box('st', x - len * 0.24, y, z, 0.05, 0.13, 0.05); }); }
@@ -24241,7 +24311,7 @@ const VEH_US = {
       for (let i = 0; i < 6; i++) H.wheel(2.2 - i * 0.83, 0.37, z, 0.33, 0.6); for (const x of [1.3, 0.1, -1.2]) H.cyl('p3', 'z', x, 1.02, z, 0.09, 0.56, 10); H.drum(2.95, 0.80, z, 0.30, 0.56); H.drum(-2.95, 0.84, z, 0.31, 0.6, 11);
       H.box('p', -0.05, 1.3, z, 6.3, 0.04, 0.72, 0.01); H.box('p', 3.28, 1.18, z, 0.5, 0.04, 0.72, 0.01, [0, 0, -0.6]); H.box('rub', -3.3, 1.05, z, 0.03, 0.46, 0.66, 0, [0, 0, -0.1]);
       H.box('p2', 0.55, 1.46, s * 1.5, 1.75, 0.28, 0.6, 0.04); H.box('p', -1.55, 1.46, s * 1.5, 1.9, 0.3, 0.6, 0.04); H.fine(() => { for (const x of [1.0, 0.1, -0.95, -1.55, -2.15]) { H.box('pd', x, 1.52, s * 1.81, 0.1, 0.1, 0.03); H.box('pd', x, 1.615, s * 1.5, 0.05, 0.02, 0.6); } });
-      H.lamp(2.75, 1.5, s * 0.72, 0.1); H.hook(-3.36, 0.72, s * 0.62); H.tail(-3.28, 1.36, s * 1.42);
+      H.lamp(2.75, 1.5, s * 0.72, 0.1); H.hook(-3.36, 0.72, s * 0.62); if (s > 0) H.gear(-3.4, { cable: [0.92, 0.75, 0.12] }); H.tail(-3.28, 1.36, s * 1.42);
     });
     const R = (x, w, y0, y1, e) => [[x, y0, -w * 0.72], [x, y0, w * 0.72], [x, y0 + e, w], [x, y1 - e * 0.7, w * 0.99], [x, y1, w * 0.86], [x, y1, -w * 0.86], [x, y1 - e * 0.7, -w * 0.99], [x, y0 + e, -w]];
     H.skin('p', [R(-3.22, 1.06, 0.62, 1.58, 0.14), R(-2.6, 1.08, 0.46, 1.62, 0.2), R(1.5, 1.08, 0.46, 1.62, 0.2), R(2.55, 1.02, 0.52, 1.46, 0.2), R(3.15, 0.86, 0.66, 1.26, 0.2), R(3.42, 0.5, 0.82, 1.08, 0.1)], { cr: 50 });
@@ -24292,7 +24362,7 @@ const VEH_US = {
       H.fine(() => { for (let i = 0; i < 6; i++) H.box('pd', 2.45 - i * 0.98, 0.98, s * 1.715, 0.04, 0.7, 0.02); });
       H.box('p', 0, 1.38, z, 6.5, 0.04, 0.66, 0.01); H.box('p', 3.4, 1.24, z, 0.5, 0.04, 0.64, 0.01, [0, 0, -0.62]); H.box('p', -3.45, 1.26, z, 0.42, 0.04, 0.64, 0.01, [0, 0, 0.6]);
       H.box('p2', 1.1, 1.56, s * 1.38, 1.9, 0.32, 0.56, 0.04); H.box('p', -1.0, 1.56, s * 1.38, 1.9, 0.32, 0.56, 0.04); H.cyl('trk', 'x', -2.5, 1.55, s * 1.4, 0.14, 1.0, 10);
-      H.fine(() => { for (const x of [1.7, 0.5, -0.4, -1.6]) H.box('pd', x, 1.6, s * 1.67, 0.1, 0.1, 0.03); }); H.lamp(3.05, 1.42, s * 0.85, 0.1); H.hook(-3.62, 0.74, s * 0.66); H.tail(-3.55, 1.34, s * 1.3);
+      H.fine(() => { for (const x of [1.7, 0.5, -0.4, -1.6]) H.box('pd', x, 1.6, s * 1.67, 0.1, 0.1, 0.03); }); H.lamp(3.05, 1.42, s * 0.85, 0.1); H.hook(-3.62, 0.74, s * 0.66); if (s > 0) H.gear(-3.62, { cable: [0.98, 0.8, 0.12], cans: [[1.3, 1.0]] }); H.tail(-3.55, 1.34, s * 1.3);
     });
     H.prism('p', [[3.55, 0.92], [2.9, 0.48], [-3.3, 0.48], [-3.6, 0.72], [-3.6, 1.3], [2.6, 1.3]], -1.05, 1.05, 0.02); H.prism('p', [[3.6, 0.95], [2.1, 1.62], [-1.1, 1.62], [-3.5, 1.46], [-3.6, 1.3], [3.3, 0.88]], -1.08, 1.08, 0.03);
     H.louvreX(-3.61, 0.82, 1.24, -0.8, 0.8, 7); H.grilleY(1.56, -3.2, -1.5, -0.95, -0.06, 10); H.grilleY(1.56, -3.2, -1.5, 0.06, 0.95, 10); H.box('p3', 2.62, 1.42, 0, 0.5, 0.05, 1.5, 0.01, [0, 0, -0.42]);
@@ -24312,7 +24382,7 @@ const VEH_US = {
       const z = s * 1.32; H.track(z, 0.53, [[2.55, 0.76, 0.28], [1.85, 0.36, 0.33], [-1.75, 0.36, 0.33], [-2.6, 0.72, 0.27]], [[1.1, 0.98, 0.08], [0.0, 0.98, 0.08], [-1.2, 0.98, 0.08]], { pads: true, sag: 0.03 });
       for (let i = 0; i < 5; i++) H.wheel(1.85 - i * 0.9, 0.36, z, 0.33, 0.5); for (const x of [1.1, 0, -1.2]) H.cyl('p3', 'z', x, 0.98, z, 0.08, 0.5, 10); H.drum(2.55, 0.76, z, 0.28, 0.46); H.drum(-2.6, 0.72, z, 0.27, 0.46, 11);
       H.box('p', -0.1, 1.2, z, 5.5, 0.04, 0.62, 0.01); H.box('p', 2.8, 1.06, z, 0.42, 0.04, 0.6, 0.01, [0, 0, -0.7]); H.box('p2', 0.6, 1.34, s * 1.36, 1.3, 0.24, 0.5, 0.03); H.box('p', -1.3, 1.34, s * 1.36, 1.7, 0.24, 0.5, 0.03); H.cyl('st', 'x', -2.1, 1.52, s * 1.1, 0.1, 0.9, 10);
-      H.lamp(2.5, 1.36, s * 0.9, 0.1); H.hook(-2.95, 0.66, s * 0.62); H.tail(-2.9, 1.18, s * 1.22);
+      H.lamp(2.5, 1.36, s * 0.9, 0.1); H.hook(-2.95, 0.66, s * 0.62); if (s > 0) H.gear(-2.98, { cable: [0.86, 0.72, 0.12] }); H.tail(-2.9, 1.18, s * 1.22);
     });
     H.prism('p', [[2.95, 0.88], [2.35, 0.45], [-2.7, 0.45], [-2.92, 0.66], [-2.92, 1.2], [2.3, 1.2]], -1.02, 1.02, 0.02); H.prism('p', [[3.0, 0.92], [1.85, 1.42], [-0.7, 1.44], [-2.84, 1.4], [-2.92, 1.2], [2.8, 0.84]], -1.04, 1.04, 0.03);
     H.louvreX(-2.93, 0.78, 1.3, -0.85, 0.85, 8); H.grilleY(1.44, -2.6, -1.0, -0.9, -0.06, 10); H.grilleY(1.44, -2.6, -1.0, 0.06, 0.9, 10); H.fine(() => { H.hatch(1.55, 1.44, 0.48, 0.3, { scopes: 3 }); H.box('pd', -3.0, 0.64, 0, 0.16, 0.12, 0.18, 0.02); });
@@ -24330,7 +24400,7 @@ const VEH_US = {
       for (let i = 0; i < 6; i++) H.wheel(1.95 - i * 0.71 - (i > 2 ? 0.25 : 0), 0.34, z, 0.305, 0.48); H.drum(2.62, 0.74, z, 0.28, 0.48, 11); H.drum(-2.6, 0.62, z, 0.25, 0.42);
       H.prism('p', [[2.75, 1.2], [-3.1, 1.2], [-3.1, 0.98], [-2.7, 0.74], [2.2, 0.74], [2.75, 0.98]], s * 1.55, s * 1.6, 0.012); H.fine(() => { for (let i = 0; i < 6; i++) H.box('pd', 1.9 - i * 0.92, 0.97, s * 1.61, 0.03, 0.44, 0.02); });
       for (let i = 0; i < 3; i++) H.box(i % 2 ? 'p2' : 'p', 0.62 - i * 1.3, 1.6, s * 1.585, 1.24, 0.66, 0.06, 0.02); H.fine(() => { for (let i = 0; i < 3; i++) for (const a of [-0.45, 0.45]) for (const y of [1.38, 1.82]) H.cyl('pd', 'z', 0.62 - i * 1.3 + a, y, s * 1.62, 0.035, 0.03, 6); });
-      H.box('p2', -3.24, 1.5, s * 1.31, 0.34, 0.86, 0.5, 0.03); H.fine(() => { H.box('pd', -3.42, 1.5, s * 1.31, 0.03, 0.7, 0.4, 0.01); H.box('st', -3.44, 1.5, s * 1.14, 0.03, 0.12, 0.04); }); H.tail(-3.44, 1.02, s * 1.35); H.hook(-3.2, 0.6, s * 0.85); H.box('rub', -3.12, 0.72, z, 0.03, 0.36, 0.5); H.lamp(2.72, 1.42, s * 1.22, 0.1);
+      H.box('p2', -3.24, 1.5, s * 1.31, 0.34, 0.86, 0.5, 0.03); H.fine(() => { H.box('pd', -3.42, 1.5, s * 1.31, 0.03, 0.7, 0.4, 0.01); H.box('st', -3.44, 1.5, s * 1.14, 0.03, 0.12, 0.04); }); H.tail(-3.44, 1.02, s * 1.35); H.hook(-3.2, 0.6, s * 0.85); if (s > 0) H.gear(-3.24, { cable: [0.86, 0.82, 0.14], links: [2.02, -0.3, 5] }); H.box('rub', -3.12, 0.72, z, 0.03, 0.36, 0.5); H.lamp(2.72, 1.42, s * 1.22, 0.1);
       H.fine(() => { H.box('p3', -1.9, 2.02, s * 1.05, 1.5, 0.05, 0.4, 0.01); H.tube('st', [[-0.6, 2.0, s * 1.4], [-0.6, 2.1, s * 1.42], [-2.9, 2.1, s * 1.42], [-2.9, 2.0, s * 1.4]], 0.016, 4); });
     });
     H.prism('p', [[3.1, 0.9], [2.5, 0.44], [-2.8, 0.44], [-3.08, 0.62], [-3.08, 1.2], [2.9, 1.2]], -1.03, 1.03, 0.02);
@@ -24353,7 +24423,7 @@ const VEH_US = {
       const z = s * 1.13; H.track(z, 0.38, [[1.9, 0.72, 0.24], [1.36, 0.33, 0.30], [-1.32, 0.33, 0.30], [-1.98, 0.56, 0.21]], [1.36, 0.69, 0.02, -0.65, -1.32].map((x) => [x, 0.33, 0.30]), { pads: true, lie: true, pitch: 0.17 });
       for (let i = 0; i < 5; i++) H.wheel(1.36 - i * 0.67, 0.33, z, 0.30, 0.34); H.drum(1.9, 0.72, z, 0.24, 0.34, 10); H.drum(-1.98, 0.56, z, 0.21, 0.3);
       H.box('rub', 0, 0.97, s * 1.325, 4.0, 0.2, 0.02); H.box('p2', 0, 1.06, s * 1.335, 4.3, 0.04, 0.04);
-      H.lamp(2.2, 1.28, s * 1.02, 0.09); H.tail(-2.46, 1.62, s * 1.18); H.hook(-2.44, 0.62, s * 0.8); H.box('rub', -2.4, 0.78, z, 0.03, 0.4, 0.36);
+      H.lamp(2.2, 1.28, s * 1.02, 0.09); H.tail(-2.46, 1.62, s * 1.18); H.hook(-2.44, 0.62, s * 0.8); if (s > 0) H.gear(-2.47, { cable: [0.98, 0.95, 0.16], cans: [[1.62, 0.92]], links: [1.98, -0.45, 4] }); H.box('rub', -2.4, 0.78, z, 0.03, 0.4, 0.36);
       H.fine(() => { H.box('p3', -2.45, 1.2, s * 1.18, 0.08, 0.44, 0.24, 0.02); for (const x of [0.9, -0.2, -1.3]) H.cyl('pd', 'z', x, 1.72, s * 1.35, 0.04, 0.05, 6); });
     });
     H.prism('p', [[2.25, 0.92], [1.85, 0.42], [-2.2, 0.42], [-2.42, 0.6], [-2.42, 1.1], [2.35, 1.1]], -0.93, 0.93, 0.02);
@@ -24630,7 +24700,7 @@ const VEH_SU = {
     both((s) => {
       const z = s * 1.27; H.track(z, 0.3, [[2.72, 0.7, 0.25], [2.0, 0.37, 0.32], [-2.0, 0.37, 0.32], [-2.72, 0.62, 0.22]], [[1.2, 0.86, 0.07], [0, 0.86, 0.07], [-1.3, 0.86, 0.07]], { pitch: 0.16 });
       for (let i = 0; i < 6; i++) H.wheel(2.0 - i * 0.8, 0.37, z, 0.32, 0.27, { dish: 0.36 }); H.drum(2.72, 0.7, z, 0.25, 0.28, 11); H.drum(-2.72, 0.62, z, 0.22, 0.25);
-      H.prism('p', [[2.95, 1.05], [-3.1, 1.05], [-3.1, 0.92], [2.7, 0.86]], s * 1.42, s * 1.46, 0.012); H.box('p', -0.1, 1.06, s * 1.27, 6.1, 0.035, 0.38, 0.01); H.box('rub', -3.18, 0.84, z, 0.03, 0.4, 0.32); H.lamp(2.35, 1.34, s * 0.95, 0.08); H.tail(-3.25, 1.36, s * 1.2); H.hook(-3.2, 0.6, s * 0.75);
+      H.prism('p', [[2.95, 1.05], [-3.1, 1.05], [-3.1, 0.92], [2.7, 0.86]], s * 1.42, s * 1.46, 0.012); H.box('p', -0.1, 1.06, s * 1.27, 6.1, 0.035, 0.38, 0.01); H.box('rub', -3.18, 0.84, z, 0.03, 0.4, 0.32); H.lamp(2.35, 1.34, s * 0.95, 0.08); H.tail(-3.25, 1.36, s * 1.2); H.hook(-3.2, 0.6, s * 0.75); if (s > 0) H.gear(-3.24, { cable: [0.82, 0.8, 0.1] });
       H.fine(() => { for (let i = 0; i < 4; i++) { H.cyl('pd', 'z', -0.7 - i * 0.55, 1.28, s * 1.3, 0.085, 0.08, 10); H.cyl('blk', 'z', -0.7 - i * 0.55, 1.28, s * 1.345, 0.04, 0.02, 8); } H.box('p3', 1.4, 1.22, s * 1.34, 0.7, 0.14, 0.1, 0.02); });
       /* rear door */
       H.skin('p', [[-3.2, 0.03], [-3.36, 0.06], [-3.42, 0.12]].map(([x, e]) => [[x, 0.7 + e, s * (0.04 + e * 0.4)], [x, 0.7 + e, s * (0.9 - e)], [x, 1.36 - e, s * (0.9 - e)], [x, 1.42 - e, s * (0.04 + e * 0.4)]])); H.fine(() => { H.box('st', -3.44, 1.04, s * 0.2, 0.05, 0.2, 0.045); H.box('pd', -3.43, 1.27, s * 0.45, 0.04, 0.1, 0.22, 0.01); H.box('gls', -3.455, 1.27, s * 0.45, 0.02, 0.055, 0.16); for (const y of [0.86, 1.24]) H.cyl('st', 'y', -3.33, y, s * 0.93, 0.045, 0.16, 8); H.cyl('st', 'z', -3.43, 0.92, s * 0.6, 0.05, 0.05, 8); });
@@ -24654,7 +24724,7 @@ const VEH_SU = {
   _bigwheel(H, x, z, r = 0.56, w = 0.34) { const s = Math.sign(z), q = (t) => t * s; H.turn(H.near ? ['rub', 'rub', 'rub', 'p2', 'p3', 'p2', 'pd'] : ['rub', 'rub', 'p2'], 'z', [x, r, z], H.near ? [[q(-w / 2), r * 0.9], [q(-w * 0.4), r], [q(w * 0.4), r], [q(w / 2), r * 0.9], [q(w * 0.5), r * 0.56], [q(w * 0.3), r * 0.5], [q(w * 0.34), r * 0.26], [q(w * 0.6), r * 0.2]] : [[q(-w / 2), r], [q(w * 0.4), r], [q(w / 2), r * 0.56], [q(w * 0.4), r * 0.2]], 20); H.fine(() => { for (let i = 0; i < 20; i++) { const a = i / 20 * 6.2832; H.box('rub', x + Math.cos(a) * r, r + Math.sin(a) * r, z, 0.05, 0.075, w * 0.84, 0, [0, i % 2 ? 0.3 : -0.3, a]); } for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832; H.cyl('pd', 'z', x + Math.cos(a) * r * 0.38, r + Math.sin(a) * r * 0.38, z + s * w * 0.35, 0.03, 0.04, 6); } }); },
   /* BTR-60PB: boat on eight wheels, engine in the tail, a fat exhaust on each side of it */
   btr(H, T) {
-    both((s) => { for (const x of [2.3, 0.95, -0.95, -2.3]) VEH_SU._bigwheel(H, x, s * 1.2); H.box('p2', 0, 1.2, s * 1.33, 6.1, 0.05, 0.22, 0.012); H.lamp(3.35, 1.42, s * 0.75, 0.1); H.tail(-3.62, 1.35, s * 1.05); H.hook(-3.6, 0.8, s * 0.6);
+    both((s) => { for (const x of [2.3, 0.95, -0.95, -2.3]) VEH_SU._bigwheel(H, x, s * 1.2); H.box('p2', 0, 1.2, s * 1.33, 6.1, 0.05, 0.22, 0.012); H.lamp(3.35, 1.42, s * 0.75, 0.1); H.tail(-3.62, 1.35, s * 1.05); H.hook(-3.6, 0.8, s * 0.6); if (s > 0) H.gear(-3.62, { cable: [1.0, 0.62, 0.12], cans: [[1.66, -0.42]] });
       H.cyl('p3', 'x', -2.65, 1.62, s * 1.36, 0.15, 1.25, 12); H.fine(() => { H.cyl('blk', 'x', -3.29, 1.62, s * 1.36, 0.1, 0.03, 10); H.cyl('pd', 'x', -1.98, 1.62, s * 1.36, 0.1, 0.2, 10); for (let i = 0; i < 3; i++) { H.box('p3', 0.9 - i * 0.85, 1.72, s * 1.29, 0.34, 0.16, 0.05, 0.015, [s * -0.22, 0, 0]); H.box('blk', 0.9 - i * 0.85, 1.6, s * 1.335, 0.12, 0.07, 0.02); } H.tube('st', [[-0.4, 1.5, s * 1.38], [-0.4, 1.52, s * 1.46], [1.6, 1.52, s * 1.46], [1.6, 1.5, s * 1.38]], 0.018, 5); });
       H.box('p2', 2.62, 1.86, s * 0.42, 0.05, 0.3, 0.6, 0.02, [0, 0, 0.75]); H.box('gls', 2.78, 1.74, s * 0.42, 0.03, 0.16, 0.44, 0, [0, 0, 0.75]); });
     const R = (x, y0, w0, w1, y1, wt) => [[x, y0, -w0], [x, y0, w0], [x, 1.22, w1], [x, Math.min(1.34, y1 - 0.02), w1], [x, y1, wt], [x, y1, -wt], [x, Math.min(1.34, y1 - 0.02), -w1], [x, 1.22, -w1]];
@@ -24666,7 +24736,7 @@ const VEH_SU = {
   },
   /* BRDM-2: four big wheels, crew box in front, louvred engine deck sloping down behind */
   _brdm(H) {
-    both((s) => { for (const x of [1.55, -1.55]) VEH_SU._bigwheel(H, x, s * 0.98); H.lamp(2.5, 1.34, s * 0.66, 0.09); H.tail(-2.76, 1.3, s * 0.85); H.hook(-2.74, 0.75, s * 0.5); H.prism('p2', [[2.3, 1.14], [2.0, 1.28], [1.05, 1.28], [0.8, 1.1], [0.95, 1.16], [2.15, 1.18]], s * 0.8, s * 1.17, 0.01); H.prism('p2', [[-0.8, 1.14], [-1.0, 1.28], [-2.05, 1.28], [-2.3, 1.1], [-2.1, 1.17], [-0.95, 1.18]], s * 0.8, s * 1.17, 0.01);
+    both((s) => { for (const x of [1.55, -1.55]) VEH_SU._bigwheel(H, x, s * 0.98); H.lamp(2.5, 1.34, s * 0.66, 0.09); H.tail(-2.76, 1.3, s * 0.85); H.hook(-2.74, 0.75, s * 0.5); if (s > 0) H.gear(-2.78, { cable: [0.95, 0.52, 0.1], cans: [[1.45, -0.32], [1.45, 0.06]] }); H.prism('p2', [[2.3, 1.14], [2.0, 1.28], [1.05, 1.28], [0.8, 1.1], [0.95, 1.16], [2.15, 1.18]], s * 0.8, s * 1.17, 0.01); H.prism('p2', [[-0.8, 1.14], [-1.0, 1.28], [-2.05, 1.28], [-2.3, 1.1], [-2.1, 1.17], [-0.95, 1.18]], s * 0.8, s * 1.17, 0.01);
       H.box('p2', 1.42, 1.78, s * 0.4, 0.05, 0.3, 0.52, 0.02, [0, 0, 0.62]); H.box('gls', 1.6, 1.62, s * 0.4, 0.03, 0.17, 0.4, 0, [0, 0, 0.62]); H.fine(() => { H.cyl('pd', 'z', 0.0, 0.62, s * 0.86, 0.26, 0.14, 14); H.cyl('pd', 'z', 0.42, 0.62, s * 0.86, 0.2, 0.12, 12); H.box('blk', 0.2, 1.62, s * 1.07, 0.16, 0.08, 0.03); H.box('p3', 0.2, 1.74, s * 1.05, 0.3, 0.14, 0.05, 0.01); H.cyl('p3', 'x', -1.85, 1.42, s * 1.04, 0.09, 0.9, 10); H.cyl('blk', 'x', -2.31, 1.42, s * 1.04, 0.06, 0.02, 8); H.tube('st', [[-0.3, 1.5, s * 1.1], [-0.3, 1.52, s * 1.17], [0.7, 1.52, s * 1.17], [0.7, 1.5, s * 1.1]], 0.015, 4); }); });
     const R = (x, y0, w0, w1, ym, y1, wt) => [[x, y0, -w0], [x, y0, w0], [x, ym, w1], [x, y1, wt], [x, y1, -wt], [x, ym, -w1]];
     H.skin('p', [R(-2.78, 0.9, 0.5, 0.86, 1.2, 1.5, 0.7), R(-2.5, 0.55, 0.62, 1.05, 1.22, 1.62, 0.78), R(-0.62, 0.45, 0.66, 1.12, 1.24, 1.7, 0.84), R(-0.5, 0.45, 0.66, 1.13, 1.3, 1.98, 0.8), R(1.1, 0.45, 0.66, 1.13, 1.3, 1.98, 0.76), R(1.75, 0.5, 0.64, 1.08, 1.24, 1.5, 0.8), R(2.72, 0.92, 0.5, 0.82, 1.12, 1.24, 0.72)], { cr: 26 });
@@ -24683,7 +24753,7 @@ const VEH_SU = {
   gun(H, T) {
     both((s) => {
       const z = s * 1.22; H.track(z, 0.38, [[3.0, 0.7, 0.26], [2.25, 0.38, 0.32], [-2.25, 0.38, 0.32], [-3.0, 0.62, 0.24]], [2.25, 1.5, 0.75, 0, -0.75, -1.5, -2.25].map((x) => [x, 0.38, 0.32]), { lie: true, pitch: 0.16 });
-      for (let i = 0; i < 7; i++) H.wheel(2.25 - i * 0.75, 0.38, z, 0.32, 0.34, { dish: 0.34 }); H.drum(3.0, 0.7, z, 0.26, 0.32, 11); H.drum(-3.0, 0.62, z, 0.24, 0.3); H.box('p2', 0, 1.02, s * 1.38, 6.6, 0.04, 0.08); H.lamp(3.1, 1.24, s * 1.0, 0.09); H.tail(-3.44, 1.3, s * 1.24); H.hook(-3.4, 0.62, s * 0.75); H.box('rub', -3.38, 0.82, z, 0.03, 0.4, 0.36);
+      for (let i = 0; i < 7; i++) H.wheel(2.25 - i * 0.75, 0.38, z, 0.32, 0.34, { dish: 0.34 }); H.drum(3.0, 0.7, z, 0.26, 0.32, 11); H.drum(-3.0, 0.62, z, 0.24, 0.3); H.box('p2', 0, 1.02, s * 1.38, 6.6, 0.04, 0.08); H.lamp(3.1, 1.24, s * 1.0, 0.09); H.tail(-3.44, 1.3, s * 1.24); H.hook(-3.4, 0.62, s * 0.75); if (s > 0) H.gear(-3.44, { cable: [0.88, 0.85, 0.12], cans: [[1.32, -0.92]] }); H.box('rub', -3.38, 0.82, z, 0.03, 0.4, 0.36);
       H.box('p2', -3.46, 1.02, s * 0.98, 0.14, 0.5, 0.42, 0.03);
     });
     H.prism('p', [[3.4, 0.86], [2.75, 0.42], [-3.2, 0.42], [-3.42, 0.62], [-3.42, 1.05], [3.3, 1.05]], -1.02, 1.02, 0.02); const q = (y, w, a, b) => [[a, y, -w], [a, y, w], [b, y, w], [b, y, -w]]; H.skin('p', [q(0.96, 1.38, 3.45, -3.42), q(1.04, 1.4, 3.42, -3.42), q(1.4, 1.4, 2.5, -3.42), q(1.45, 1.34, 2.4, -3.36)]);
@@ -24718,7 +24788,7 @@ const VEH_SU = {
   zsu23(H, T) {
     both((s) => {
       const z = s * 1.3; H.track(z, 0.36, [[2.65, 0.66, 0.24], [2.0, 0.39, 0.33], [-1.95, 0.39, 0.33], [-2.72, 0.7, 0.26]], [2.0, 1.2, 0.42, -0.38, -1.16, -1.95].map((x) => [x, 0.39, 0.33]), { lie: true, pitch: 0.16 }); for (const x of [2.0, 1.2, 0.42, -0.38, -1.16, -1.95]) H.wheel(x, 0.39, z, 0.33, 0.32, { dish: 0.36 }); H.drum(2.65, 0.66, z, 0.24, 0.3); H.drum(-2.72, 0.7, z, 0.26, 0.32, 12);
-      H.box('p', 0, 1.06, s * 1.32, 6.0, 0.035, 0.42, 0.01); H.lamp(2.6, 1.22, s * 0.9, 0.09); H.tail(-3.16, 1.24, s * 1.1); H.hook(-3.1, 0.6, s * 0.7); H.box('rub', -3.06, 0.86, z, 0.03, 0.38, 0.36); H.box('p2', -1.7, 1.22, s * 1.34, 1.2, 0.28, 0.28, 0.03); H.box('p2', 0.6, 1.2, s * 1.34, 1.6, 0.24, 0.26, 0.03);
+      H.box('p', 0, 1.06, s * 1.32, 6.0, 0.035, 0.42, 0.01); H.lamp(2.6, 1.22, s * 0.9, 0.09); H.tail(-3.16, 1.24, s * 1.1); H.hook(-3.1, 0.6, s * 0.7); if (s > 0) H.gear(-3.14, { cable: [0.84, 0.78, 0.12] }); H.box('rub', -3.06, 0.86, z, 0.03, 0.38, 0.36); H.box('p2', -1.7, 1.22, s * 1.34, 1.2, 0.28, 0.28, 0.03); H.box('p2', 0.6, 1.2, s * 1.34, 1.6, 0.24, 0.26, 0.03);
     });
     H.prism('p', [[3.15, 0.85], [2.5, 0.42], [-2.85, 0.42], [-3.12, 0.66], [-3.12, 1.36], [-2.95, 1.42], [1.5, 1.42], [3.1, 0.98]], -1.1, 1.1, 0.03); H.louvreX(-3.12, 0.92, 1.3, -0.9, -0.08, 6); H.louvreX(-3.12, 0.92, 1.3, 0.08, 0.9, 6); H.grilleY(1.425, -2.8, -2.2, -0.9, 0.9, 6); H.fine(() => { H.box('pd', -3.2, 0.62, 0, 0.16, 0.12, 0.2, 0.02); H.hatch(2.0, 1.28, -0.5, 0.3, { scopes: 2 }); });
     const lo = sym([[1.35, 0.9], [1.1, 1.38], [-1.35, 1.42], [-1.75, 1.2]]), up = sym([[1.0, 0.85], [0.9, 1.2], [-1.3, 1.26], [-1.65, 1.1]]); T.skin('p', [lo.map(([x, z]) => [x, 0.02, z]), lo.map(([x, z]) => [x, 0.14, z]), up.map(([x, z]) => [x, 0.66, z]), up.map(([x, z]) => [x * 0.97, 0.71, z * 0.96])]); T.box('p3', 1.15, 0.42, 0, 0.5, 0.52, 0.86, 0.05);
@@ -24749,7 +24819,7 @@ Object.assign(VEH_US, {
       const z = s * 1.21; H.track(z, 0.42, [[2.3, 0.78, 0.27], [1.62, 0.36, 0.33], [-1.62, 0.36, 0.33], [-2.35, 0.7, 0.28]], [[1.05, 0.95, 0.08], [0.0, 0.95, 0.08], [-1.1, 0.95, 0.08]], { sag: 0.03 });
       for (let i = 0; i < 5; i++) H.wheel(1.62 - i * 0.81, 0.36, z, 0.33, 0.4); for (const x of [1.05, 0, -1.1]) H.cyl('p3', 'z', x, 0.95, z, 0.08, 0.4, 10); H.drum(2.3, 0.78, z, 0.27, 0.38, 11); H.drum(-2.35, 0.7, z, 0.28, 0.38);
       H.box('p', -0.05, 1.18, z, 4.9, 0.04, 0.5, 0.01); H.box('p', 2.55, 1.05, z, 0.42, 0.04, 0.5, 0.01, [0, 0, -0.65]); H.box('p2', -0.55, 1.33, s * 1.22, 1.5, 0.27, 0.44, 0.03); H.box('p', -1.95, 1.31, s * 1.22, 1.05, 0.23, 0.44, 0.03); H.box('p2', 0.95, 1.3, s * 1.24, 1.0, 0.2, 0.38, 0.03);
-      H.lamp(2.2, 1.33, s * 0.92, 0.1); H.hook(-2.62, 0.68, s * 0.6); H.tail(-2.6, 1.2, s * 1.1); H.box('rub', -2.62, 0.84, z, 0.03, 0.34, 0.4);
+      H.lamp(2.2, 1.33, s * 0.92, 0.1); H.hook(-2.62, 0.68, s * 0.6); if (s > 0) H.gear(-2.66, { cable: [0.9, 0.7, 0.12] }); H.tail(-2.6, 1.2, s * 1.1); H.box('rub', -2.62, 0.84, z, 0.03, 0.34, 0.4);
     });
     /* the long sloping nose of the Chaffee */
     H.prism('p', [[2.62, 0.9], [2.1, 0.46], [-2.4, 0.46], [-2.6, 0.68], [-2.6, 1.2], [2.05, 1.2]], -0.96, 0.96, 0.02); H.prism('p', [[2.72, 0.92], [1.45, 1.46], [-0.75, 1.48], [-2.5, 1.44], [-2.6, 1.2], [2.5, 0.84]], -0.99, 0.99, 0.03);
@@ -24785,7 +24855,7 @@ Object.assign(VEH_SU, {
   mtlb(H, T) {
     both((s) => {
       const z = s * 1.2; H.track(z, 0.42, [[2.85, 0.68, 0.25], [2.05, 0.4, 0.335], [-2.0, 0.4, 0.335], [-2.75, 0.6, 0.24]], [2.05, 1.24, 0.43, -0.38, -1.19, -2.0].map((x) => [x, 0.4, 0.335]), { lie: true, pitch: 0.15 });
-      for (let i = 0; i < 6; i++) H.wheel(2.05 - i * 0.81, 0.4, z, 0.335, 0.36, { dish: 0.34 }); H.drum(2.85, 0.68, z, 0.25, 0.34, 11); H.drum(-2.75, 0.6, z, 0.24, 0.32); H.box('p2', -0.1, 1.0, s * 1.37, 6.2, 0.04, 0.1); H.lamp(2.95, 1.28, s * 0.95, 0.09); H.tail(-3.16, 1.3, s * 1.18); H.hook(-3.12, 0.62, s * 0.72); H.box('rub', -3.1, 0.8, z, 0.03, 0.38, 0.4);
+      for (let i = 0; i < 6; i++) H.wheel(2.05 - i * 0.81, 0.4, z, 0.335, 0.36, { dish: 0.34 }); H.drum(2.85, 0.68, z, 0.25, 0.34, 11); H.drum(-2.75, 0.6, z, 0.24, 0.32); H.box('p2', -0.1, 1.0, s * 1.37, 6.2, 0.04, 0.1); H.lamp(2.95, 1.28, s * 0.95, 0.09); H.tail(-3.16, 1.3, s * 1.18); H.hook(-3.12, 0.62, s * 0.72); if (s > 0) H.gear(-3.16, { cable: [0.86, 0.85, 0.12], cans: [[1.35, 0.95]], links: [1.2, -0.92, 2] }); H.box('rub', -3.1, 0.8, z, 0.03, 0.38, 0.4);
       H.box('p2', -3.13, 1.18, s * 0.5, 0.06, 0.86, 0.86, 0.03); H.fine(() => { H.box('st', -3.18, 1.2, s * 0.14, 0.04, 0.2, 0.05); H.box('gls', -3.175, 1.42, s * 0.5, 0.02, 0.07, 0.2); for (const y of [0.9, 1.44]) H.cyl('st', 'y', -3.16, y, s * 0.94, 0.04, 0.15, 8); H.box('p2', 2.3, 1.62, s * 0.52, 0.05, 0.34, 0.62, 0.02, [0, 0, 0.7]); H.hatch(-1.55, 1.72, s * 0.5, 0.36); H.box('blk', -0.4, 1.4, s * 1.395, 0.12, 0.07, 0.02); H.box('p3', 0.7, 1.35, s * 1.4, 0.9, 0.12, 0.05, 0.01); });
       H.box('gls', 2.42, 1.53, s * 0.52, 0.03, 0.17, 0.42, 0, [0, 0, 0.7]);
     });
@@ -25127,6 +25197,8 @@ function squadGeo(side, pose) {
   return SOLDIER.make(side, P.map(([role, ps], i) => [role, ps, 3.65 + (hash2(i, 9) - 0.5) * 1.5 - (role === 'leader' ? 0.5 : 0), (i - 3.5) * 0.9 + (i < 4 ? -0.75 : 0.75) + (hash2(i, 3) - 0.5) * 0.36, (hash2(i, 5) - 0.5) * 0.7, i * 7 + 3]));
 }
 const vis = new Map();                       // unit id -> what is drawn
+/* the rules decide a hit at once, the picture shows it when the round lands: until then the target is held as it was (the owner, 24 Dec: "already a sinking wreck") */
+const holdHit = (v, on = true) => { if (v) v.held = on; }, upYet = (v) => v.u.alive || !!v.held;
 const V = (u) => vis.get(u.id);
 /* PLATOONS: every unit is 1-4 vehicles. v.mem = the running ones, each with its own place, so losses burn where they stopped.
    Standing: a loose wedge. Driving: one behind the other along the path, so they stay on roads and bridges. */
@@ -25281,7 +25353,7 @@ function costAt(k) {
   else if (wet(x, z)) c = nearFord(x, z) ? 1.6 : 60;
   else {
     const g = lotGap(x, z), rd = roadDistAt(x, z);
-    c = g < 0.2 ? 60 : g < 0.45 ? 18 : g < 0.7 ? 5 : g < 0.95 ? 1.6 : 1.15; if (rd < 0.55) c = Math.max(0.5, c * 0.45);
+    c = g < 0.2 ? 140 : g < 0.45 ? 45 : g < 0.62 ? 14 : g < 0.8 ? 5 : g < 1 ? 1.9 : 1.15; if (rd < 0.55) c = Math.max(0.5, c * 0.45);
     c += treeN[k] * (rd < 0.55 ? 0.15 : 0.8); const sl = slopeAt(x, z); if (sl > 0.45) c += (sl - 0.45) * 6;
   }
   return (wayCost[k] = c);
@@ -25318,7 +25390,7 @@ function planWay(a, b, hexes, wide = 6.4) {
   way[0] = { x: a.x, z: a.z }; if (way.length > 1) way[way.length - 1] = { x: b.x, z: b.z }; else way.push({ x: b.x, z: b.z });
   way = way.map((p, i) => { if (!i || i === way.length - 1) return p; const q = toRoad(p, 0.55); return q !== p && lotGap(q.x, q.z) < 0.6 && lotGap(q.x, q.z) < lotGap(p.x, p.z) ? p : q; });      // onto the road, unless a house stands on it
   for (let r = 0; r < 5; r++) way = way.map((p, i) => { if (!i || i === way.length - 1) return p; const x = (way[i - 1].x + 2 * p.x + way[i + 1].x) / 4, z = (way[i - 1].z + 2 * p.z + way[i + 1].z) / 4; return lotGap(x, z) < 0.65 && lotGap(p.x, p.z) > lotGap(x, z) ? p : { x, z }; });      // round the corners, but not through a wall
-  if (wide < 24 && way.some((p) => lotGap(p.x, p.z) < 0.35 && Math.hypot(p.x - a.x, p.z - a.z) > 1.2 && Math.hypot(p.x - b.x, p.z - b.z) > 1.2)) return planWay(a, b, hexes, wide * 1.9);      // no gap between the houses here: look for a way round, further out
+  if (wide < 24 && way.some((p) => lotGap(p.x, p.z) < 0.5 && Math.hypot(p.x - a.x, p.z - a.z) > 1.2 && Math.hypot(p.x - b.x, p.z - b.z) > 1.2)) return planWay(a, b, hexes, wide * 1.9);      // no gap between the houses here: look for a way round, further out
   return way;
 }
 function toRoad(p, reach) {                   // slide a point onto the middle of the road when one is this close
@@ -25352,11 +25424,11 @@ function frontOf(u, t) {                      // where the enemy is, as far as t
   return b ? Math.atan2(b.z - t.z, b.x - t.x) : u.side === 'US' ? -Math.PI / 2 : Math.PI / 2;
 }
 /* free = nothing solid under a vehicle standing here with this heading */
-function hullFree(x, z, yaw, pad = 0) { const c = Math.cos(yaw), s = Math.sin(yaw); for (const a of [-1.25, 0, 1.25]) for (const b of [-0.5, 0.5]) if (lotGap(x + c * a - s * b, z + s * a + c * b) < pad) return false; return true; }
+function hullFree(x, z, yaw, pad = 0) { const c = Math.cos(yaw), s = Math.sin(yaw); for (const a of [-1.5, -0.75, 0, 0.75, 1.5]) for (const b of [-0.68, 0.68]) if (lotGap(x + c * a - s * b, z + s * a + c * b) < pad) return false; return true; }
 function fitYaw(x, z, want) {                 // the heading closest to the wanted one that does not push the hull into a house
-  if (lotGap(x, z) > 1.45) return want;
+  if (lotGap(x, z) > 1.7) return want;
   for (let k = 0; k <= 7; k++) for (const s of k ? [1, -1] : [1]) { const y = want + s * k * 0.22; if (hullFree(x, z, y, 0.03)) return y; }
-  return want;
+  let b = want, bs = -1e9; for (let k = -7; k <= 7; k++) { const y = want + k * 0.22; let s = -Math.abs(k) * 0.01; for (const q of [-1.5, -0.75, 0.75, 1.5]) s += Math.min(0.7, lotGap(x + Math.cos(y) * q, z + Math.sin(y) * q)); if (s > bs) { bs = s; b = y; } } return b;      // no room for the whole hull: the heading with the most
 }
 /* what open ground offers against fire from direction (fx, fz): a rise, a row of trees or a railway bank just ahead. 0 = nothing, 1.5 and up = good */
 function coverAt(x, z, fx, fz) {
@@ -25521,11 +25593,12 @@ function fellTree(r, yaw, x, z, quiet) {
 function raiseTree(r) { if (!r.down) return; r.down = 0; r.saved.copy(r.up); lowTree(r, r.up); treeCells(r, (k) => { treeN[k]++; wayCost[k] = 0; }); const i = falling.findIndex((f) => f.r === r); if (i >= 0) falling.splice(i, 1); }
 function raiseAll() { for (const r of TREE_LIST) if (r.down) raiseTree(r); }
 function tickFalling(dt) { for (let i = falling.length - 1; i >= 0; i--) { const f = falling[i]; f.t = Math.min(1, f.t + dt / FALL_S * Math.min(3, spd())); leanTree(f.r, f.t); if (f.t >= 1) falling.splice(i, 1); } }
-/* trees that line a road are brushed, not felled */
+/* trees that line a road are brushed, not felled. A parked tank also clears what stands in its own shape and before its gun. */
 function crushTrees(v, quiet) {               // only what the player can see: a hidden Soviet platoon must not give itself away
   if (v.air || v.u.ty.foot || !v.group.visible) return;
-  for (const m of v.mem) { const x = v.x + m.ox, z = v.z + m.oz; if (!treeN[wIdx(x, z)] && !treeN[wIdx(x + Math.cos(m.yaw), z + Math.sin(m.yaw))] && !treeN[wIdx(x - Math.cos(m.yaw), z - Math.sin(m.yaw))]) continue; const c = Math.cos(m.yaw), s = Math.sin(m.yaw);
-    for (let a = Math.floor((x - 1.9) / LOD_CELL); a <= Math.floor((x + 1.9) / LOD_CELL); a++) for (let b = Math.floor((z - 1.9) / LOD_CELL); b <= Math.floor((z + 1.9) / LOD_CELL); b++) for (const r of lodBuckets.get(a + ',' + b) || []) { if (r.down) continue; const dx = r.x - x, dz = r.z - z, al = dx * c + dz * s, ac = -dx * s + dz * c; if (al > -1.45 && al < 1.6 && Math.abs(ac) < (v.path && roadDistAt(r.x, r.z) < 0.9 ? 0.4 : 0.72)) { fellTree(r, m.yaw, x, z, quiet); (v.felled = v.felled || []).push(r); } } }
+  for (const m of v.mem) { const x = v.x + m.ox, z = v.z + m.oz; const c = Math.cos(m.yaw), s = Math.sin(m.yaw), big = !v.path && !m.small, g = m.yaw + (v.tYawGoal || 0), gc = Math.cos(g), gs = Math.sin(g), gun = big && v.hasTurret; if (![-1.6, -0.8, 0, 0.8, 1.6].some((q) => treeN[wIdx(x + c * q, z + s * q)] || gun && q > 0 && treeN[wIdx(x + gc * (q + 1), z + gs * (q + 1))])) continue; const RR = big ? 3.2 : 1.9;
+    for (let a = Math.floor((x - RR) / LOD_CELL); a <= Math.floor((x + RR) / LOD_CELL); a++) for (let b = Math.floor((z - RR) / LOD_CELL); b <= Math.floor((z + RR) / LOD_CELL); b++) for (const r of lodBuckets.get(a + ',' + b) || []) { if (r.down) continue; const dx = r.x - x, dz = r.z - z, al = dx * c + dz * s, ac = -dx * s + dz * c; const gl = dx * gc + dz * gs, ga = Math.abs(-dx * gs + dz * gc);
+      if (al > (big ? -1.8 : -1.45) && al < (big ? 1.9 : 1.6) && Math.abs(ac) < (v.path && roadDistAt(r.x, r.z) < 0.9 ? 0.4 : big ? 1.0 : 0.72) || gun && gl > 0 && gl < 3 && ga < 0.42) { fellTree(r, m.yaw, x, z, quiet); (v.felled = v.felled || []).push(r); } } }
 }
 function unfell(v) { for (const r of v.felled || []) raiseTree(r); v.felled = []; }
 
@@ -25553,12 +25626,12 @@ function placeSquad(v, t, dug) {              // -> true when this platoon's sol
 function dropSquad(v) { if (v.ownSquad) { v.ownSquad.hull.dispose(); if (v.ownSquad.hi) v.ownSquad.hi.hull.dispose(); } v.ownSquad = null; }
 
 /* ---- 6. the outline where a tree or house hides a vehicle ---- */
-const OUT_MAX = 40, OUT_COL = { US: new THREE.Color(0x7fc4ff), SU: new THREE.Color(0xff7a5c) }, outSets = new Map(), uOutPx = { value: new THREE.Vector2(0.004, 0.002) };
+const OUT_MAX = 40, OUT_COL = { US: new THREE.Color(0x7fc4ff), SU: new THREE.Color(0xff7a5c) }, outSets = new Map(), uOutPx = { value: new THREE.Vector2(0.004, 0.002) }, uOutA = { value: 0.55 };
 const outVert = (grow) => `${grow ? 'attribute vec3 aSm; uniform vec2 uOutPx;' : ''} varying vec3 vC;
   void main(){ vC = instanceColor; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * viewMatrix * w;
   ${grow ? 'vec2 n = (projectionMatrix * viewMatrix * vec4(mat3(instanceMatrix) * aSm, 0.0)).xy; n.x /= max(uOutPx.x, 1e-5); n.y /= max(uOutPx.y, 1e-5); gl_Position.xy += n / max(length(n), 1e-4) * uOutPx * gl_Position.w; vec4 nr = projectionMatrix * viewMatrix * vec4(w.xyz + normalize(cameraPosition - w.xyz) * 0.9, 1.0); gl_Position.z = nr.z / nr.w * gl_Position.w;' : ''} }`;      // the line counts as a little closer than the vehicle, so grass and the ground under it do not set it off
 const outMask = new THREE.ShaderMaterial({ vertexShader: outVert(false), fragmentShader: 'void main(){ gl_FragColor = vec4(0.0); }', colorWrite: false, depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp });
-const outLine = new THREE.ShaderMaterial({ uniforms: { uOutPx }, vertexShader: outVert(true), fragmentShader: 'varying vec3 vC; void main(){ gl_FragColor = vec4(vC, 0.55); }', depthFunc: THREE.GreaterDepth, depthWrite: false, transparent: true, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp });      // ReplaceStencilOp: each pixel is tinted once
+const outLine = new THREE.ShaderMaterial({ uniforms: { uOutPx, uOutA }, vertexShader: outVert(true), fragmentShader: 'varying vec3 vC; uniform float uOutA; void main(){ gl_FragColor = vec4(vC, uOutA); }', depthFunc: THREE.GreaterDepth, depthWrite: false, transparent: true, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp });      // ReplaceStencilOp: each pixel is tinted once
 function roughShape(g) {                      // the same shape from about a tenth of the triangles, with one direction per corner so the line has no gaps
   const p = g.attributes.position, ix = g.index, n = ix ? ix.count : p.count, Q = 0.26, M = new Map(), P = [], id = new Int32Array(n), tri = [];
   for (let i = 0; i < n; i++) { const v = ix ? ix.getX(i) : i, x = p.getX(v), y = p.getY(v), z = p.getZ(v), k = Math.round(x / Q) + ',' + Math.round(y / Q) + ',' + Math.round(z / Q); let c = M.get(k); if (c === undefined) { c = P.length; M.set(k, c); P.push([0, 0, 0, 0, 0, 0, 0]); } const a = P[c]; a[0] += x; a[1] += y; a[2] += z; a[3]++; id[i] = c; }
@@ -25581,7 +25654,7 @@ function hiddenFrom(x, y, z) {                // does a tree or a house stand be
 }
 let outTurn = 0, outN = 0;
 function tickOutlines() {                     // map view only: the battle camera has no outlines, like the unit badges
-  const list = [...vis.values()], px = 0.5 + 0.6 * Math.min(1, 40 / Math.max(20, cam.dist)), shown = (v) => !v.air && !v.ship && !v.wreck && !v.u.ty.foot && v.group.visible && cam.dist < 190 && !FXS.cine; let n = 0, fresh = false; uOutPx.value.set(px * 2 / innerWidth, px * 2 / innerHeight); outTurn++;
+  const list = [...vis.values()], px = 0.5 + 0.6 * Math.min(1, 40 / Math.max(20, cam.dist)), shown = (v) => !v.air && !v.ship && !v.wreck && !v.u.ty.foot && v.group.visible && cam.dist < 190 && cam.dist > 42 && !FXS.cine; let n = 0, fresh = false; uOutA.value = 0.55 * Math.min(1, Math.max(0, (cam.dist - 42) / 22)); uOutPx.value.set(px * 2 / innerWidth, px * 2 / innerHeight); outTurn++;      // close up you see the vehicle itself, and the line would only be a scribble over the trees
   for (let q = 0; q < list.length; q++) { const v = list[q], on = shown(v); if (on && (outTurn + q) % 10 === 0) for (const m of v.mem) { const x = v.x + m.ox, z = v.z + m.oz, h = hiddenFrom(x, standY(x, z) + 0.7, z); if (h !== !!m.hid) { m.hid = h; fresh = true; } } if (on) for (const m of v.mem) if (m.hid) { n++; if (v.path || v.easing || v.hasTurret && Math.abs(v.tYawGoal - v.tYaw) > 0.02) fresh = true; } }
   if (!fresh && n === outN && outTurn % 30) return; outN = n;                 // nothing moved: keep what is there
   for (const s of outSets.values()) s.n = 0;
@@ -25725,7 +25798,7 @@ async function playFleet() {
 }
 /* two missiles from the boat outside the harbor */
 async function doBoatStrike(side, tgt) {
-  const b = V(tgt), sm = Math.min(2, spd()); S.busy = true; S.air = false; S.airAim = null; b.forceShow = true; refreshFog(); const res = R.strike(side, tgt); hud();
+  const b = V(tgt), sm = Math.min(2, spd()); S.busy = true; S.air = false; S.airAim = null; b.forceShow = true; refreshFog(); const res = R.strike(side, tgt); holdHit(b); hud();
   const save = cinema ? { yaw: cam.yaw, pitchOff: cam.pitchOff, dist: cam.dist, tx: cam.tx, tz: cam.tz } : null, from = boat ? boat.position : { x: 84, z: -41 };
   if (!save) banner('Harpoon missiles', `At the ${tgt.ty.label.toLowerCase()}`, 1800); else lvSay('Missile boat ' + ((G.mission.boats || [])[G.strikes.US.length] || 'Sehested'), 'Harpoon \u00b7 ' + lvFar(from, b)); SND.radio('inbound', 'bn');
   if (save) { camGoal = null; FXS.cine = true; FXS.focus = b; b.sp.visible = false; flyTo({ tx: from.x, tz: from.z, dist: 30, lift: 1.5, pitchOff: 0.05, yaw: battleYaw(from, b) + 0.5 }, 0.8 / sm); await wait(1100); } else glideTo(b.x, b.z);
@@ -25735,7 +25808,7 @@ async function doBoatStrike(side, tgt) {
     if (!i && save) { await wait(420); lvTarget(b); flyTo({ tx: b.x, tz: b.z, dist: 34, lift: 1, pitchOff: 0.06, yaw: battleYaw(from, b) + 0.35 }, 0.5 / sm); }
     await fl; NFX.setScale(1); NFX.impact(pb, sh.hit ? 'kill' : 'miss'); SND.boom(sh.hit ? 'kill' : 'miss', pb.x, pb.z); if (sh.hit) onImpact(pb, { killed: sh.kill, hit: true }, b, false); return sh;
   });
-  await Promise.all(fly); everSeen.add(tgt.id); while (b.mem.length > tgt.hp) shipHurt(b, b.mem[0]); if (res.killed) makeWreck(b);
+  await Promise.all(fly); holdHit(b, false); everSeen.add(tgt.id); while (b.mem.length > tgt.hp) shipHurt(b, b.mem[0]); if (res.killed) makeWreck(b);
   floatText(b.x, 4.5, b.z, shipWord(tgt, res), res.killed ? 'kill' : res.dmg ? 'hit' : 'miss'); await wait(res.killed ? 2600 : 1500);
   lvOff(); b.forceShow = false; b.sp.visible = !b.wreck; FXS.dofGoal = 0; FXS.cine = false; for (const v of vis.values()) refreshBadge(v); refreshFog(); if (save) { camGoal = null; flyTo(save, 0.9 / sm); await wait(500); }
   S.busy = false; return res;
@@ -25803,7 +25876,7 @@ const memY = (v, m) => v.air ? v.fly : v.ship ? v.ship.s.up : standY(v.x + m.ox,
 const floatY = (x, z) => (SEA ? Math.max(standY(x, z), SEAY - 0.34) : standY(x, z));      // carriers float in the sea, they do not drive on its bed
 function placeVis(v) {
   if (v.air) { placeAir(v); return; } if (v.ship) { placeShip(v); return; } swimWakes(v);
-  const y = standY(v.x, v.z), t = terrAt(v.u.r, v.u.c), swim = t && t.kind === 'river' && !v.path, dug = v.u.dug && !v.path && v.u.alive, P = v.path, n = v.mem.length;
+  const y = standY(v.x, v.z), t = terrAt(v.u.r, v.u.c), swim = t && t.kind === 'river' && !v.path, dug = v.u.dug && !v.path && upYet(v), P = v.path, n = v.mem.length;
   const gy = swim ? waterY(v.x, v.z) - (SEA ? 0.34 : 0.25) : y;
   v.group.position.set(v.x, gy, v.z);
   for (let i = 0; i < n; i++) {
@@ -25823,14 +25896,14 @@ function placeVis(v) {
     const pose = dug ? 'dug' : 'fire', key = v.u.side + pose;
     if (!SQUAD_CACHE.has(key)) SQUAD_CACHE.set(key, squadGeo(v.u.side, pose));
     if (!v.squad) { v.squad = new THREE.Mesh(SQUAD_CACHE.get(key).hull, UMV); v.squad.castShadow = true; v.squad.scale.setScalar(0.95); v.body.add(v.squad); }
-    { const own = !v.path && v.u.alive && v.group.visible && !swim && placeSquad(v, t, dug), c = own ? v.ownSquad : SQUAD_CACHE.get(key); if (v.near) c.mkHi(); v.squadC = c; v.squad.geometry = v.near ? c.hi.hull : c.hull; v.squad.rotation.y = -(own ? v.ownYaw : v.yaw); }
-    v.squad.visible = v.u.alive && !v.path && !swim && !(t && t.kind === 'bridge');
+    { const own = !v.path && upYet(v) && v.group.visible && !swim && placeSquad(v, t, dug), c = own ? v.ownSquad : SQUAD_CACHE.get(key); if (v.near) c.mkHi(); v.squadC = c; v.squad.geometry = v.near ? c.hi.hull : c.hull; v.squad.rotation.y = -(own ? v.ownYaw : v.yaw); }
+    v.squad.visible = upYet(v) && !v.path && !swim && !(t && t.kind === 'bridge');
   }
 }
 /* one bank of earth per dug-in vehicle, joined into a single shape */
 function digBerms(v) {
   const key = v.mem.map((m) => m.ox.toFixed(1) + m.oz.toFixed(1) + m.yaw.toFixed(1)).join() + v.x + v.z; if (v.bermKey === key) return; v.bermKey = key;
-  const S0 = v.u.ty.foot ? 0.52 : 0.90, src = bermGeo.attributes, N = src.position.count, P = new Float32Array(v.mem.length * N * 3), C = new Float32Array(v.mem.length * N * 4), idx = [], ix = bermGeo.index.array;
+  const S0 = v.u.ty.foot ? 0.52 : 0.74, src = bermGeo.attributes, N = src.position.count, P = new Float32Array(v.mem.length * N * 3), C = new Float32Array(v.mem.length * N * 4), idx = [], ix = bermGeo.index.array;
   v.mem.forEach((m, q) => { const vr = vnoise(v.x * 3.1 + m.ox * 7, v.z * 2.7 + m.oz * 5), fl = q % 2 ? 1 : -1, y2 = m.yaw + (vr - 0.5) * 0.5, c = Math.cos(y2), s = Math.sin(y2), sx = S0 * (0.90 + 0.22 * vr), sz = fl * S0 * (1.12 - 0.20 * vr);      // no two positions alike
     for (let i = 0; i < N; i++) { const x = src.position.getX(i) * sx, z = src.position.getZ(i) * sz, wx = v.x + m.ox + x * c - z * s, wz = v.z + m.oz + x * s + z * c, o = (q * N + i) * 3;
       P[o] = wx; P[o + 1] = standY(wx, wz) + 0.03 + src.position.getY(i) * S0 * (v.u.ty.foot ? 0.62 : 0.86 + 0.28 * vr); P[o + 2] = wz; C.set([src.color.getX(i), src.color.getY(i), src.color.getZ(i), src.color.getW(i)], (q * N + i) * 4); }
@@ -25862,6 +25935,24 @@ function tickCrashes(dt) {
     burnOut(k.v, k.m, true);
   }
 }
+/* A vehicle that is hit on top of an older wreck rolls to the nearest clear spot before it stops, so wrecks stand beside each other instead of
+   inside each other. None is taken away: the field should show what the battle cost (the owner, 24 Dec). */
+const rolling = [];
+function rollClear(v, m) {
+  const p = m.g.position, clash = (x, z, r) => fallen.some((f) => Math.hypot(f.p[0] - x, f.p[2] - z) < r) || [...vis.values()].some((w) => !w.air && !w.ship && upYet(w) && w.group.visible && w.mem.some((q) => q !== m && Math.hypot(w.x + q.ox - x, w.z + q.oz - z) < r));
+  if (v.air || !clash(p.x, p.z, 2.3)) return; const yaw = -m.g.rotation.y; let b = null, bs = 1e9;
+  for (const r of [0.8, 1.6, 2.4, 3.2, 4]) for (let k = 0; k < 16; k++) { const a = yaw + k * Math.PI / 8, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (r > bs || onDeck(x, z) !== onDeck(p.x, p.z) || riverDist(x, z) < 2.4 && riverDist(p.x, p.z) >= 2.4 || lotGap(x, z) < 0.7 || treeN[wIdx(x, z)] > 1 || Math.abs(standY(x, z) - standY(p.x, p.z)) > 1.2 || clash(x, z, 2.3)) continue; const s = r + Math.min(k, 16 - k) % 8 * 0.12; if (s < bs) { bs = s; b = [x, z]; } }
+  if (!b) return; rolling.push({ g: m.g, x0: p.x, z0: p.z, x: b[0], z: b[1], dy: p.y - standY(p.x, p.z), t: 0 }); p.set(b[0], b[1] === undefined ? p.y : standY(b[0], b[1]) + p.y - standY(p.x, p.z), b[1]);
+}
+function tickRolling(dt) { for (let i = rolling.length - 1; i >= 0; i--) { const o = rolling[i]; o.t = Math.min(1, o.t + dt * 1.4); const k = 1 - (1 - o.t) * (1 - o.t), x = o.x0 + (o.x - o.x0) * k, z = o.z0 + (o.z - o.z0) * k; o.g.position.set(x, standY(x, z) + o.dy, z); if (o.t >= 1) rolling.splice(i, 1); } }
+/* after the flames, one thin column of smoke stands over every hex with wrecks in it, thicker where more of them lie, for the rest of the battle.
+   Only the eight nearest to where you look are drawn, so it costs the same late in a battle as early. */
+let pyres = [], pyreN = -1, pyreT = 0;
+function tickPyres(dt) {
+  if (fallen.length !== pyreN) { pyreN = fallen.length; const M = new Map(); for (const f of fallen) { const h = HX.pointToHex(f.p[0], f.p[2]), k = HXK(h.r, h.c), o = M.get(k); if (o) { o.n++; if (o.n % 3 === 0) o.at.push(f.p); } else M.set(k, { n: 1, at: [f.p], acc: Math.random() }); } pyres = [...M.values()]; }
+  if (!pyres.length || FXS.cine) return; if ((pyreT -= dt) < 0) { pyreT = 1; for (const o of pyres) o.d = Math.hypot(o.at[0][0] - cam.tx, o.at[0][2] - cam.tz); pyres.sort((a, b) => a.d - b.d); }
+  const top = Math.min(8, pyres.length); for (let i = 0; i < top; i++) { const o = pyres[i]; o.acc += dt / (o.n > 3 ? 0.6 : 0.9); if (o.acc < 1) continue; o.acc = 0; const p = o.at[Math.floor(Math.random() * o.at.length)], q = Math.min(1, o.n / 5); puff(p[0], p[1] + 0.8, p[2], { color: 0x2f2d2a, size: 0.7 + 0.4 * q, life: 6 + 2 * q, grow: 2.6 + q, rise: 1.5, op: 0.34 + 0.16 * q, drift: 0.2 }); }
+}
 /* where vehicles burned out, for the save (tools/save_page.js) */
 const fallen = [];
 function charMem(m) {
@@ -25871,7 +25962,7 @@ function charMem(m) {
 }
 function burnOut(v, m, quiet) {
   if (SEA) { const p = m.g.position; if (height(p.x, p.z) < SEAY - 0.35) { if (quiet) { scene.remove(m.g); return; } charMem(m); sinking.push({ g: m.g, t: 0, y: p.y, fire: NFX.burn({ x: p.x, y: p.y + 0.6, z: p.z }) }); return; } }      // out at sea nothing burns for long: it goes under
-  charMem(m); m.g.rotation.z += 0.05; m.g.rotation.x += 0.04; fallen.push({ id: v.u.id, i: m.i, p: m.g.position.toArray(), q: m.g.rotation.toArray().slice(0, 3) });
+  if (!quiet) rollClear(v, m); charMem(m); m.g.rotation.z += 0.05; m.g.rotation.x += 0.04; fallen.push({ id: v.u.id, i: m.i, p: m.g.position.toArray(), q: m.g.rotation.toArray().slice(0, 3) });
   if (!quiet) tossTurret(v, m);
   const p = m.g.position, live = emitters.filter((e) => e.kind === 'wreck'); if (live.length > 9) live[0].until = 0;      // at most ten fires at once
   emitters.push({ kind: 'wreck', v, fire: NFX.burn({ x: p.x, y: p.y + 0.6, z: p.z }), until: U.uTime.value + 75 });
@@ -25891,6 +25982,7 @@ function tickWrecks() {
   for (const g of parts) g.dispose(); grave.mesh.geometry = out; out.computeBoundingSphere(); grave.n++; scene.remove(w.m.g);
 }
 function refreshBadge(v) {
+  if (v.held) return;
   const u = v.u, k = [u.hp, u.dug, u.alive && R.morState(u), u.ammo <= 1, u.loads, u.alive].join();
   if (k !== v.key) { v.key = k; drawBadge(v.cv, u); v.tex.needsUpdate = true; placeVis(v); }
 }
@@ -25904,10 +25996,10 @@ function refreshFog() {
   for (const v of vis.values()) {
     const u = v.u;
     if (u.offboard || v.below) { v.group.visible = v.berm.visible = false; continue; }      // below: still in the hold of a ship (tools/ship_show.js)
-    const show = u.side === 'US' || seenUS.has(u) || (!u.alive && everSeen.has(u.id)) || !!v.forceShow;
+    const show = u.side === 'US' || seenUS.has(u) || (!u.alive && everSeen.has(u.id)) || !!v.forceShow || !!v.held && v.group.visible;
     if (show && u.alive) everSeen.add(u.id);
-    v.group.visible = show; v.berm.visible = show && u.dug && u.alive && !v.path;
-    if (!u.alive && !v.wreck && show) makeWreck(v);
+    v.group.visible = show; v.berm.visible = show && u.dug && upYet(v) && !v.path;
+    if (!u.alive && !v.wreck && !v.held && show) makeWreck(v);
   }
 }
 
@@ -25964,14 +26056,15 @@ function tickFx(dt) {
   { const k = Math.max(0, Math.min(1, (105 - cam.dist) / 35)); NFX.focus(cam.tx, standY(cam.tx, cam.tz) + 1.2, cam.tz, k); }
   hlMat.opacity += ((S.busy || S.phase === 'enemy' ? Math.max(0, Math.min(1, (cam.dist - 45) / 30)) : 1) - hlMat.opacity) * Math.min(1, dt * 6);      // marked areas fade out in close battle views
   NFX.update(dt);
-  const taken = [], top0 = floats.length ? Math.max(104, gObj.getBoundingClientRect().bottom) : 0; if (floats.length && +gBanner.style.opacity > 0) { const b = gBanner.getBoundingClientRect(); taken.push({ x: (b.left + b.right) / 2, w: b.width, top: b.top, y: b.bottom, ban: 1 }); }      // texts never cover each other, the banner or the place signs
+  const taken = [], top0 = floats.length ? Math.max(104, gObj.getBoundingClientRect().bottom) : 0; if (floats.length && +gBanner.style.opacity > 0) { const b = gBanner.getBoundingClientRect(); taken.push({ x: (b.left + b.right) / 2, w: b.width, top: b.top, y: b.bottom, ban: 1 }); }      // texts never cover each other, the banner, the place signs or the buttons at the top
+  if (floats.length) for (const e of [gTurn, gPause, gAir, gQuay]) { const b = e.getBoundingClientRect(); if (b.width) taken.push({ x: (b.left + b.right) / 2, w: b.width + 8, top: b.top - 4, y: b.bottom + 4, ban: 1 }); }
   if (floats.length && !FXS.cine) for (const t of objTags) if (t.el.style.display === 'block' && t.el.style.opacity !== '0') { const b = t.el.getBoundingClientRect(); taken.push({ x: (b.left + b.right) / 2, w: b.width, top: b.top - 2, y: b.bottom, ban: 1 }); }
   for (let i = floats.length - 1; i >= 0; i--) {
     const f = floats[i]; f.t += dt * Math.min(2, spd());
     const p = f.p.clone(); p.y += f.t * 2.2; p.project(camera);
     f.w = f.w || f.el.offsetWidth + 8; f.h = f.h || f.el.offsetHeight + 5;
     const x = Math.max(f.w / 2 + 6, Math.min(innerWidth - f.w / 2 - 6, (p.x * 0.5 + 0.5) * innerWidth)), y0 = Math.max(top0 + f.h, Math.min(innerHeight - 84, (-p.y * 0.5 + 0.5) * innerHeight)); let y = y0;
-    for (let n = 0; n < 6; n++) { const o = taken.find((q) => Math.abs(q.x - x) < (q.w + f.w) / 2 && y > q.top && y - f.h < q.y); if (!o) break; y = o.y + f.h; }      // the newest text keeps its place, older ones move down
+    for (let n = 0; n < 10; n++) { const o = taken.find((q) => Math.abs(q.x - x) < (q.w + f.w) / 2 && y > q.top && y - f.h < q.y); if (!o) break; y = o.y + f.h; }      // the newest text keeps its place, older ones move down
     f.dy = f.dy === undefined ? y - y0 : f.dy + (y - y0 - f.dy) * Math.min(1, dt * 12); taken.push({ x, w: f.w, top: y - f.h, y });
     f.el.style.transform = `translate(${x}px, ${y0 + f.dy}px) translate(-50%, -100%)`;      // never cut off at the edge
     f.el.style.opacity = String(Math.min(1, 2.2 - f.t));
@@ -26000,7 +26093,7 @@ function setHighlights(list) {      // list of {r, c, col:[r,g,b,a], ring?, flat
       }
       continue;
     }
-    const SUB = h.ring ? 9 : 3;      // a ring is only its outer edge, so it needs more points to lie on the ground without gaps
+    const SUB = h.ring ? 9 : h.line ? 6 : 3;      // a ring is only its outer edge, so it needs more points to lie on the ground without gaps
     const corner = (k) => [ctr.x + Math.cos(Math.PI / 6 + k * Math.PI / 3) * RAD, ctr.z + Math.sin(Math.PI / 6 + k * Math.PI / 3) * RAD];
     for (let k = 0; k < 6; k++) {
       const a = corner(k), b = corner((k + 1) % 6), o = [ctr.x, ctr.z], b0 = pos.length / 3;
@@ -26009,7 +26102,7 @@ function setHighlights(list) {      // list of {r, c, col:[r,g,b,a], ring?, flat
         const x = o[0] * w1 + a[0] * u1 + b[0] * v1, z = o[1] * w1 + a[1] * u1 + b[1] * v1;
         pos.push(x, Math.max(standY(x, z), waterAt(x, z)) + 0.12, z);
         const edge = u1 + v1;
-        const al = h.ring ? h.col[3] * Math.pow(edge, 9) : h.flat ? h.col[3] : h.col[3] * (0.34 + 0.86 * Math.pow(edge, 4));
+        const al = h.line ? h.col[3] * (edge > (WINTER ? 0.8 : 0.99) ? 1 : h.line) : h.ring ? h.col[3] * Math.pow(edge, 9) : h.flat ? h.col[3] : h.col[3] * (0.34 + 0.86 * Math.pow(edge, 4));
         colr.push(h.col[0], h.col[1], h.col[2], al);
       }
       const id = (i, j) => b0 + (i * (SUB + 1) - (i * (i - 1)) / 2) + j;
@@ -26065,10 +26158,10 @@ function refreshHighlights() {
   if (u && S.phase === 'player') {
     if (S.mode === 'move' && S.reach) {
       const lof = lineOfFire(u);
-      for (const [k] of S.reach.best) { const [r, c] = k.split(',').map(Number); const f = lof.get(k); list.push({ r, c, col: f === 'now' ? [1, 0.36, 0.06, 0.62] : f === 'later' ? [1, 0.86, 0.3, 0.55] : [0.97, 0.97, 0.93, 0.5] }); }
+      for (const [k] of S.reach.best) { const [r, c] = k.split(',').map(Number); const f = lof.get(k); list.push({ r, c, col: f === 'now' ? [1, 0.36, 0.06, 0.62] : f === 'later' ? (WINTER ? [0.86, 0.58, 0, 0.75] : [1, 0.86, 0.3, 0.6]) : WINTER ? [0.01, 0.08, 0.3, 0.85] : [0.98, 0.98, 0.93, 0.8], line: f === 'now' ? 0.62 : f === 'later' ? 0.55 : WINTER ? 0.17 : 0.2 }); }      // a clear edge and a thin fill: dark blue on snow, where white was invisible
       const t = S.target;
       if (t) for (const e of shotsFrom(u, t).map((x) => x.e)) list.push({ r: e.r, c: e.c, col: [1, 0.2, 0.15, 0.95], ring: true });
-      if (t) for (const p of t.path.slice(1)) list.push({ r: p.r, c: p.c, col: p === t.path[t.path.length - 1] ? [0.25, 0.9, 0.35, 0.9] : [0.9, 0.9, 0.9, 0.6] });
+      if (t) for (const p of t.path.slice(1)) list.push({ r: p.r, c: p.c, col: p === t.path[t.path.length - 1] ? [0.25, 0.9, 0.35, 0.9] : WINTER ? [0.02, 0.13, 0.36, 0.45] : [0.9, 0.9, 0.9, 0.6] });
     }
     if (S.mode === 'attack' && S.fire === 'smoke' && R.canSmoke(u)) { if (S.smokeAim) for (const h of HX.hexesWithin(S.smokeAim.r, S.smokeAim.c, 1)) list.push({ r: h.r, c: h.c, col: [0.95, 0.95, 0.95, 0.55] }); }
     else if (R.canAttack(u)) for (const e of seenUS) { const o = R.odds(u, e); if (o) list.push({ r: e.r, c: e.c, col: S.aim && S.aim.t === e ? [1, 0.25, 0.15, 0.9] : [1, 0.3, 0.2, 0.55] }); }
@@ -26135,22 +26228,28 @@ gCard.innerHTML = `<button class="hd" aria-expanded="false"><span><span class="n
 const cHd = gCard.querySelector('.hd'), cNm = gCard.querySelector('.nm'), cSt = gCard.querySelector('.st'), cInf = gCard.querySelector('.inf'), cL3 = gCard.querySelector('.l3'), cCmds = gCard.querySelector('.cmds'), cBtn = {};
 gCard.querySelectorAll('.cmds button').forEach((b) => { cBtn[b.dataset.c] = b; b.addEventListener('click', (e) => { e.stopPropagation(); command(b.dataset.c); }); });
 cHd.addEventListener('click', () => { S.info = !S.info; hud(); });
-let fast = false; try { fast = localStorage.getItem('af-fast') === '1'; } catch (e) {}
-gFast.classList.toggle('on', fast);
+/* Fast: the button speeds up this Soviet turn only and is off again at the next one (the owner, 24 Dec: "hard to turn off"). The switch in the pause menu makes every Soviet turn start fast. */
+let fast = false, fastAll = false; try { fastAll = localStorage.getItem('af-fastall') === '1'; } catch (e) {}
+function setFast(on) { fast = on; gFast.classList.toggle('on', on); gFast.textContent = on ? 'Fast on ▸▸' : 'Fast ▸▸'; }
+function fastButton(on) { gFast.style.display = on ? 'block' : 'none'; setFast(on && fastAll); }      // shown during the Soviet turn
 /* what the switches in the pause menu do (tools/menu_screens.js) */
 const HOME = false, gameOpt = {
   snd: () => SND.toggle(),
   cine: () => { cinema = !cinema; try { localStorage.setItem('af-cine', cinema ? '1' : '0'); } catch (e) {} },
-  fast: () => { fast = !fast; gFast.classList.toggle('on', fast); try { localStorage.setItem('af-fast', fast ? '1' : '0'); } catch (e) {} },
+  fast: () => { fastAll = !fastAll; try { localStorage.setItem('af-fastall', fastAll ? '1' : '0'); } catch (e) {} },
 };
-gFast.addEventListener('click', gameOpt.fast);
+gFast.addEventListener('click', () => setFast(!fast));
 gPause.addEventListener('click', () => pauseMenu());
 gUndo.addEventListener('click', () => doUndo());
 /* Next unit (the owner, 21 Dec): jump to the next of your units that can still act */
+function canAct(u) {                          // it can still drive somewhere or shoot at something (the owner, 24 Dec); the sea battle too
+  if (u.done || u.ty.ship && !u.ty.naval) return false; if (!u.moved && R.reach(u).best.size) return true;
+  return R.canAttack(u) && [...seenUS].some((e) => e.alive && R.odds(u, e));
+}
 gNext.addEventListener('click', () => {
   if (S.phase !== 'player' || S.busy) return;
-  const ready = R.alive('US').filter((u) => !u.done);
-  if (!ready.length) { banner('All units done'); return; }
+  const ready = R.alive('US').filter(canAct);
+  if (!ready.length) { banner('All units done', 'Nobody left who can move or shoot'); return; }
   const i = S.sel ? ready.indexOf(S.sel) : -1, u = ready[(i + 1) % ready.length];
   const v = V(u); flyTo({ tx: v.x, tz: v.z + 8, dist: Math.min(cam.dist, naval() ? 200 : 90) }, 0.6); select(u);
 });
@@ -26177,8 +26276,8 @@ function hud() {
   gObj.innerHTML += taskHud(); updateBeaches();
   gEnd.disabled = S.phase !== 'player' || S.busy;
   gUndo.style.display = S.undo && S.phase === 'player' && !S.busy ? 'block' : 'none';
-  const nReady = G ? R.alive('US').filter((x) => !x.done).length : 0;
-  gNext.style.display = S.phase === 'player' ? 'block' : 'none'; gNext.textContent = nReady ? `Next ▸ ${nReady}` : 'All done';
+  const nReady = S.phase === 'player' && !S.busy ? R.alive('US').filter(canAct).length : 0;
+  gNext.style.display = S.phase === 'player' ? 'block' : 'none'; if (!S.busy) gNext.textContent = nReady ? `Next ▸ ${nReady}` : 'All done';
   const u = S.sel, planes = G.strikes.US.length, flew = G.struck.US === G.turn;
   gAir.style.display = S.phase === 'player' && planes ? 'block' : 'none'; gAir.classList.toggle('on', !!S.air); gAir.disabled = S.busy || flew; const pn = planes ? R.STRIKES[G.strikes.US[0]].short : ''; gAir.textContent = flew ? pn + ' next turn' : S.air ? 'Cancel ' + pn : `${pn}${planes > 1 ? ' ×' + planes : ''}`;
   if (S.air && S.phase === 'player') { hudStrike(); return; }
@@ -26188,7 +26287,7 @@ function hud() {
   // only what is out of the ordinary gets a chip; its meaning is one tap away in the details
   const chips = [], chip = (c, t, why) => chips.push({ c, t, why });
   if (ms === 'shaken') chip('y', 'Shaken', 'less accurate, half move'); else if (ms === 'broken') chip('r', 'Broken', 'falls back, cannot attack');
-  if (u.ty.ammo && !R.supplyFor(u)) chip('r', 'No supply', `no truck within ${R.SUP_RANGE} hexes`);
+  if (u.ty.ammo && !R.supplyFor(u)) chip(u.ammo < u.ty.ammo ? 'r' : '', u.ammo < u.ty.ammo ? 'No supply' : 'No truck near', `no truck within ${R.SUP_RANGE} hexes`);
   if (u.wet) chip('g', 'Just landed', 'cannot shoot and has no cover until its next turn');
   if (!u.ty.hq && !u.ty.ship && !R.inCommand(u)) chip('r', 'No HQ', `none within ${R.CMD_RANGE} hexes, so no accuracy or morale bonus`);
   if (u.dug) chip('g', 'Dug in', 'harder to see and hit until it moves');
@@ -26329,7 +26428,7 @@ function camOnTarget(a, b, dur) {
 /* one side's volley: every running vehicle fires, each round lands where it lands, and each vehicle knocked out burns on its own */
 async function volley(att, tgt, react, cine) {
   const a = V(att), b = V(tgt), sm = Math.min(2, spd());
-  const targets = b.mem.slice(), guns = a.mem.slice(), res = R.attack(att, tgt, react); if (!res) return null;
+  const targets = b.mem.slice(), guns = a.mem.slice(), res = R.attack(att, tgt, react); if (!res) return null; holdHit(b); for (const s of res.splash || []) holdHit(V(s.tgt));
   if (att.ty.area) return rockets(att, tgt, res, targets, guns, cine);
   const kind = res.gm ? 'missile' : fxKind(att.ty, tgt.ty), base = att.ty.indirect ? 260 : kind === 'missile' ? 420 : 210;
   const face = Math.atan2(b.z - a.z, b.x - a.x), lastKill = res.shots.map((s) => s.kill).lastIndexOf(true); let alive = targets.slice(), cutDone = false;
@@ -26365,7 +26464,7 @@ async function volley(att, tgt, react, cine) {
     if (sh.hit && !sh.kill) b.shake = 0.35;
     if (sh.kill) { everSeen.add(tgt.id); loseVehicle(b, m); refreshBadge(b); }
   });
-  await Promise.all(shots); NFX.setScale(1);
+  await Promise.all(shots); NFX.setScale(1); holdHit(b, false);
   if (res.killed) makeWreck(b);
   const n0 = targets.length, word = b.ship ? shipWord(tgt, res) : res.killed ? (tgt.ty.n > 1 ? 'Platoon destroyed' : 'Destroyed') : res.dmg ? `${res.dmg} of ${n0} ${b.air ? 'shot down' : 'knocked out'}` : res.hit ? (b.air ? 'Damaged, still flying' : tgt.ty.arm < 1 ? 'Hit, no kill' : 'Hit, armor held') : n0 && res.shots.length > 1 ? 'All missed' : 'Missed';
   if (b.group.visible || tgt.side === 'US') floatText(look.x, standY(look.x, look.z) + 3.4, look.z, word + (res.dmg && res.side !== 'front' ? ` (${res.side} hit)` : ''), res.killed ? 'kill' : res.hit ? 'hit' : 'miss');
@@ -26387,7 +26486,7 @@ function calls(att, tgt, res, kind = 'kill', tank = false) {
 /* a destroyed platoon is heard once more, then the HQ (or battalion, when the HQ itself is gone) */
 function lastWords(u) { if (!u.ty.hq) SND.radio('dead', u); if (u.side === 'US') setTimeout(() => SND.radio(u.ty.hq ? 'hqdown' : 'lostAll', u.ty.hq ? 'bn' : undefined), u.ty.hq ? 0 : 3200); }
 /* vehicles lost to something that hits several units at once (rockets, bombs) */
-function takeOut(v, n, killed) { for (let i = 0; i < n; i++) if (v.mem.length) loseVehicle(v, v.mem[Math.floor(Math.random() * v.mem.length)]); if (killed) makeWreck(v); everSeen.add(v.u.id); refreshBadge(v); }
+function takeOut(v, n, killed) { holdHit(v, false); for (let i = 0; i < n; i++) if (v.mem.length) loseVehicle(v, v.mem[Math.floor(Math.random() * v.mem.length)]); if (killed) makeWreck(v); everSeen.add(v.u.id); refreshBadge(v); }
 /* BM-21: a ripple of rockets climbs away, then the whole area around the target goes up */
 async function rockets(att, tgt, res, targets, guns, cine) {
   const a = V(att), b = V(tgt), face = Math.atan2(b.z - a.z, b.x - a.x), N = 6 * guns.length, sm = Math.min(2, spd());
@@ -26406,7 +26505,7 @@ async function rockets(att, tgt, res, targets, guns, cine) {
     NFX.setScale(0.6); NFX.impact(p, kill ? 'kill' : 'miss'); onImpact(p, { killed: kill, hit: false }, b, cine && kill && !left); SND.boom(kill ? 'kill' : 'miss', x, z); if (kill) loseVehicle(b, m); else b.shake = 0.3;
     await wait(70 + Math.random() * 60);
   }
-  NFX.setScale(1); takeOut(b, left, res.killed);
+  NFX.setScale(1); takeOut(b, left, res.killed); holdHit(b, false); refreshBadge(b);
   for (const s of splash) { takeOut(s.v, s.n, s.s.killed); if (s.n && (s.v.group.visible || s.s.tgt.side === 'US')) floatText(s.v.x, standY(s.v.x, s.v.z) + 3.4, s.v.z, `${s.n} lost to rockets`, 'hit'); }
   floatText(b.x, standY(b.x, b.z) + 3.4, b.z, res.killed ? 'Platoon destroyed' : res.dmg ? `${res.dmg} of ${targets.length} knocked out` : 'Rockets missed', res.killed ? 'kill' : res.dmg ? 'hit' : 'miss');
   refreshBadge(a); refreshBadge(b); if ((res.dmg || splash.some((s) => s.n)) && tgt.side === 'US') calls(att, tgt, res); return res;
@@ -26430,7 +26529,7 @@ function tickJet(dt) {
 async function doStrike(side, tgt) {
   if (!R.strikeOdds(side, tgt)) return null; if (R.STRIKES[R.strikeOdds(side, tgt).id].ship) return doBoatStrike(side, tgt);
   const b = V(tgt); S.busy = true; S.air = false; S.airAim = null; b.forceShow = true; refreshFog();
-  const res = R.strike(side, tgt); hud();
+  const res = R.strike(side, tgt); holdHit(b); hud();
   const y = R.STRIKES[res.strike], from = { x: b.x + (Math.random() < 0.5 ? -1 : 1) * 30, z: b.z + (side === 'US' ? 104 : -104) }, targets = b.mem.slice(), sm = Math.min(2, spd());
   banner(`${y.short} inbound`, '', 1500);
   let save = null;
@@ -26456,11 +26555,11 @@ async function doStrike(side, tgt) {
       const x = b.x + m.ox + (sh.hit ? 0 : (Math.random() - 0.5) * 7), z = b.z + m.oz + (sh.hit ? 0 : (Math.random() - 0.5) * 7), p = new THREE.Vector3(x, Math.max(standY(x, z), waterAt(x, z)) + 0.6, z);
       NFX.setScale(0.62); NFX.impact(p, sh.kill ? 'kill' : sh.hit ? 'hit' : 'miss'); NFX.setScale(1); onImpact(p, { killed: sh.kill, hit: sh.hit }, b, !!save && i === last); SND.boom(sh.kill ? 'kill' : sh.hit ? 'hit' : 'miss', x, z); if (sh.kill) loseVehicle(b, m); await wait(110);
     }
-    if (res.killed) makeWreck(b); everSeen.add(tgt.id);
+    holdHit(b, false); if (res.killed) makeWreck(b); everSeen.add(tgt.id);
     floatText(b.x, standY(b.x, b.z) + 3.6, b.z, res.killed ? 'Platoon destroyed' : res.dmg ? `${res.dmg} of ${targets.length} knocked out` : 'Missed', res.killed ? 'kill' : res.dmg ? 'hit' : 'miss');
     if (side === 'US') SND.radio(res.dmg ? 'kill' : 'miss', flyer); else if (res.killed) lastWords(tgt); else if (res.dmg) SND.radio('lost', tgt); await wait(res.dmg ? 2000 : 1300);
   }
-  b.forceShow = false; b.sp.visible = !b.wreck; FXS.dofGoal = 0; FXS.cine = false; for (const v of vis.values()) refreshBadge(v); refreshFog();
+  holdHit(b, false); b.forceShow = false; b.sp.visible = !b.wreck; FXS.dofGoal = 0; FXS.cine = false; for (const v of vis.values()) refreshBadge(v); refreshFog();
   if (save) { camGoal = null; flyTo(save, 0.9 / sm); await wait(500); }
   S.busy = false; return res;
 }
@@ -26562,6 +26661,30 @@ function unitAtScreen(sx, sy, any) {
   }
   return hit;
 }
+/* What did this tap mean? Everything it could mean gets a distance on the screen, and the closest wins: a lit hex, a unit, or the thing
+   you already picked, which needs the least aim because the second tap only confirms it (the owner, 24 Dec: "my taps are tapping on the wrong hex").
+   hexes = lit hexes [{r,c}], can(u) = a unit this tap may pick, picked = {r,c} or a unit that the next tap confirms.
+   -> { hex } or { unit } or null. 1 = the edge of the hex, or a finger's width around a unit. */
+function tapMeans(sx, sy, hexes, can, picked) {
+  const scr = (x, y, z) => { _v.set(x, y, z).project(camera); return _v.z > 1 ? null : [(_v.x * 0.5 + 0.5) * innerWidth, (-_v.y * 0.5 + 0.5) * innerHeight]; };
+  const g = pickGround(sx, sy), gh = g && HX.pointToHex(g.x, g.z), same = (a, b) => !!a && !!b && a.r === b.r && a.c === b.c, c = Math.cos(cam.yaw), s = Math.sin(cam.yaw), out = [];
+  for (const h of hexes) {
+    const p = HX.hexCenter(h.r, h.c), y = Math.max(standY(p.x, p.z), waterAt(p.x, p.z)), o = scr(p.x, y, p.z); if (!o || Math.abs(o[0] - sx) > 160 || Math.abs(o[1] - sy) > 160) continue;
+    const a = scr(p.x - s * 5, y, p.z + c * 5), b = scr(p.x + c * 5, y, p.z + s * 5); if (!a || !b) continue; const rx = Math.max(22, Math.hypot(a[0] - o[0], a[1] - o[1])), ry = Math.max(20, Math.hypot(b[0] - o[0], b[1] - o[1]));
+    let d = Math.hypot((sx - o[0]) / rx, (sy - o[1]) / ry); if (same(h, gh)) d = Math.min(d, 0.9); else if (d > 1.3) continue;
+    out.push({ d: same(h, picked) ? d * 0.6 : d, hex: { r: h.r, c: h.c }, o, y });
+  }
+  for (const v of vis.values()) {
+    if (!v.group.visible || !v.u.alive || !can(v.u)) continue; const o = scr(v.x, v.air ? v.fly + 0.4 : v.ship ? 2.4 : standY(v.x, v.z) + 1.2, v.z); if (!o) continue;
+    let d = Math.hypot(o[0] - sx, o[1] - sy) / 30; if (same(v.u, gh)) d = Math.min(d, 0.8);
+    if (v.sp.visible) { const w = v.group.position, k = v.sp.scale, m = scr(w.x, w.y + v.sp.position.y, w.z), t = m && scr(w.x, w.y + v.sp.position.y + k.y / 2, w.z); if (t) { const hh = Math.max(9, Math.abs(m[1] - t[1])), hw = hh * k.x / k.y; const off = Math.max(Math.abs(sx - m[0]) / hw, Math.abs(sy - m[1]) / hh); if (off < 1) d = Math.min(d, v.u === S.sel ? 0.95 : 0.1 + off * 0.8); } }      // on its sign: the nearer its middle the surer, so a big sign does not swallow the hex behind it
+    if (v.u === picked) d *= 0.55; else if (v.u === S.sel) d *= 1.5; if (d < 1.13) out.push({ d, unit: v.u });
+  }
+  out.sort((a, b) => a.d - b.d);
+  for (const q of out) { if (q.unit || same(q.hex, gh) || same(q.hex, picked)) return q; const p = pickGround(q.o[0], q.o[1]), m = HX.hexCenter(q.hex.r, q.hex.c); if (p && Math.hypot(p.x - m.x, p.z - m.z) < 6) return q; }      // a hex behind a hill does not count
+  return null;
+}
+const litHexes = () => (S.reach ? [...S.reach.best.keys()].map((k) => { const [r, c] = k.split(',').map(Number); return { r, c }; }) : []);
 function lookView(u) {                       // shade the ground this unit cannot see (within its sight range)
   if (naval()) return navLook(u);
   const list = [];
@@ -26585,13 +26708,13 @@ canvas.addEventListener('pointerdown', (e) => {
     }
   }
 });
-canvas.addEventListener('pointermove', (e) => { if (tapStart && Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) > 10) clearTimeout(holdTimer); });
+canvas.addEventListener('pointermove', (e) => { if (tapStart && Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) > 14) clearTimeout(holdTimer); });
 addEventListener('pointerup', (e) => {
   clearTimeout(holdTimer);
   if (S.look) { S.look = null; refreshHighlights(); tapStart = null; return; }
   if (e.target !== canvas) return;
   if (!tapStart || tapBad) { tapStart = null; return; }
-  const ok = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) < 10 && performance.now() - tapStart.t < 450;
+  const ok = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) < 14 && performance.now() - tapStart.t < 600;      // a finger rolls a little
   tapStart = null; if (ok) onTap(e.clientX, e.clientY);
 });
 async function playerMove(u, h, path) {
@@ -26613,25 +26736,26 @@ async function onTap(sx, sy) {
   if (S.phase === 'place') { placeTap(sx, sy); return; }
   if (S.busy || S.phase !== 'player') return;
   if (naval()) { navTap(sx, sy); return; }
-  const hit = unitAtScreen(sx, sy, true);
-  const u = S.sel;
+  const u = S.sel, mine = u && u.side === 'US';
   if (S.air) {                                 // picking a target for the A-10
+    const q = tapMeans(sx, sy, [], (e) => e.side === 'SU' && !!R.strikeOdds('US', e), S.airAim), hit = q && q.unit;
     if (hit && hit.side === 'SU' && R.strikeOdds('US', hit)) { if (S.airAim === hit) { await strikeAt(hit); return; } S.airAim = hit; }
     else { S.air = false; S.airAim = null; }
     refreshHighlights(); hud(); return;
   }
   // mortar smoke: pick a hex, tap again to fire
   if (u && u.side === 'US' && S.mode === 'attack' && S.fire === 'smoke' && R.canSmoke(u)) {
-    const p = pickGround(sx, sy);
+    const p = pickGround(sx, sy), q = S.smokeAim && tapMeans(sx, sy, [S.smokeAim], () => false, S.smokeAim);
     if (p) {
-      const h = HX.pointToHex(p.x, p.z);
+      const h = q ? S.smokeAim : HX.pointToHex(p.x, p.z);
       if (R.smokeTargetsOk(u, h)) {
         if (S.smokeAim && S.smokeAim.r === h.r && S.smokeAim.c === h.c) { await smokeAt(u, h); return; }
         S.smokeAim = h; refreshHighlights(); hud(); return;
       }
     }
   }
-  if (hit && hit.side === 'SU' && u && u.side === 'US') {
+  const q = tapMeans(sx, sy, mine && S.mode === 'move' ? litHexes() : [], () => true, S.aim ? S.aim.t : S.target), hit = q && q.unit;
+  if (hit && hit.side === 'SU' && mine) {
     const o = R.canAttack(u) ? R.odds(u, hit) : null;
     if (o) {
       if (S.aim && S.aim.t === hit) { await fireAt(u, hit); return; }
@@ -26639,10 +26763,8 @@ async function onTap(sx, sy) {
     }
   }
   if (hit) { select(hit === S.sel ? null : hit); return; }
-  const p = pickGround(sx, sy); if (!p) { select(null); return; }
-  const h = HX.pointToHex(p.x, p.z), k = HXK(h.r, h.c);
-  if (u && u.side === 'US' && S.mode === 'move' && S.reach && S.reach.best.has(k)) {
-    const t = S.target;
+  if (q && q.hex) {
+    const h = q.hex, t = S.target;
     if (t && t.r === h.r && t.c === h.c) { await playerMove(u, h, t.path); return; }
     S.target = { r: h.r, c: h.c, path: R.pathTo(S.reach, h.r, h.c) }; S.aim = null;
     refreshHighlights(); hud(); return;
@@ -26652,7 +26774,7 @@ async function onTap(sx, sy) {
 gAir.addEventListener('click', () => {
   if (S.phase !== 'player' || S.busy) return; S.airAim = null;
   if (S.air) { S.air = false; refreshHighlights(); hud(); return; }
-  { const w = R.WEATHER[G.sky], y = R.STRIKES[G.strikes.US[0]]; if (w && w.grounded) { banner(y.ship ? 'No strike now' : 'Planes cannot fly now', `They cannot find a target in ${w.grounded}. Try again when it clears.`, 2800); return; } }
+  { const w = (R.WEATHER || {})[G.sky], y = R.STRIKES[G.strikes.US[0]]; if (w && w.grounded) { banner(y.ship ? 'No strike now' : 'Planes cannot fly now', `They cannot find a target in ${w.grounded}. Try again when it clears.`, 2800); return; } }
   if (![...seenUS].some((e) => R.strikeOdds('US', e))) { banner(R.STRIKES[G.strikes.US[0]].ship ? 'No ship in sight' : 'No target in sight'); return; }
   select(null); S.air = true; refreshHighlights(); hud();
   if (R.STRIKES[G.strikes.US[0]].ship) { const s = [...seenUS].filter((e) => R.strikeOdds('US', e)).map((e) => V(e)).sort((a, b) => Math.hypot(a.x - cam.tx, a.z - cam.tz) - Math.hypot(b.x - cam.tx, b.z - cam.tz))[0]; glideTo(s.x, s.z + 14); }      // show the ships
@@ -26671,8 +26793,8 @@ function afterAction() { refreshHighlights(); hud(); if (G.over) finish(); else 
 gEnd.addEventListener('click', () => { if (S.phase === 'player' && !S.busy) endPlayerTurn(); });
 async function endPlayerTurn() {
   if (naval()) return navEndTurn();
-  const owned = G.objectives.map((o) => o.owner);
-  S.phase = 'enemy'; S.air = false; S.airAim = null; cineLeft = 3; extraLeft = 3; S.undo = null; select(null); hud(); gFast.style.display = 'block';
+  const owned = G.objectives.map((o) => o.owner), home = { tx: cam.tx, tz: cam.tz, dist: cam.dist, yaw: cam.yaw, pitchOff: cam.pitchOff };
+  S.phase = 'enemy'; S.air = false; S.airAim = null; cineLeft = 3; extraLeft = 3; S.undo = null; select(null); hud(); fastButton(true);
   const shells = R.endSide();                          // US -> SU: shells announced a turn ago land now
   refreshSmokeVis(); if (shells.length) await playEvents(shells);
   if (G.over) return finish();
@@ -26685,7 +26807,7 @@ async function endPlayerTurn() {
   for (const e of ev) if (e.kind === 'arrive') { const v = V(e.u), p = spotOf(e.u.r, e.u.c); v.x = p.x; v.z = p.z; placeVis(v); if (e.u.side === 'US') { banner('New supply trucks', 'South edge', 2000); SND.radio('arrive', 'log1'); } }
   refreshFog(); refreshSmokeVis();
   if (G.over) return finish();
-  gFast.style.display = 'none';
+  fastButton(false);
   const arrivals = ev.filter((e) => e.kind === 'arrive' && e.u.side === 'SU').length;
   const flip = G.objectives.find((o, i) => o.owner !== owned[i]);
   if (arrivals) MUSIC.soviets(); if (arrivals) SND.radio('wave'); else if (flip) SND.radio(flip.owner === 'US' ? 'taken' : 'gone'); else if (G.turn % 2 === 0) SND.radio('turn', G.turn % 6 === 0 ? 'bn' : undefined);
@@ -26693,8 +26815,15 @@ async function endPlayerTurn() {
   if (ev.some((e) => e.kind !== 'arrive' && e.kind !== 'smokeGone')) { await wait(900); await playEvents(ev); }
   await sideStart('US');
   if (G.over) return finish();
-  S.phase = 'player'; hud(); refreshHighlights(); saveBattle();
+  S.phase = 'player'; hud(); refreshHighlights(); saveBattle(); turnView(home);
   if (AUTO) { await wait(700); await runSide('US'); endPlayerTurn(); }
+}
+/* your turn opens on your own platoon closest to the enemy, with that enemy in the picture; nobody in sight: where you were looking before */
+function turnView(home) {
+  const foes = [...seenUS].filter((e) => e.alive).map(V); let b = null, bd = 1e9;
+  for (const u of R.alive('US')) { if (u.offboard || u.ty.truck || !canAct(u)) continue; const v = V(u); for (const f of foes) { const d = Math.hypot(f.x - v.x, f.z - v.z); if (d < bd) { bd = d; b = [v, f]; } } }
+  camGoal = null; if (!b) { flyTo(home, 0.8); return; } const [v, f] = b, k = Math.min(0.4, 14 / (bd || 1));
+  flyTo({ tx: v.x + (f.x - v.x) * k, tz: v.z + (f.z - v.z) * k + 4, dist: Math.max(80, Math.min(130, bd * 1.6)), yaw: home.yaw, pitchOff: Math.max(0, home.pitchOff || 0) }, 0.9);
 }
 /* start of a side's turn: show automatic resupply and rallies, then broken units fall back on their own */
 async function sideStart(side) {
@@ -26763,18 +26892,18 @@ function modal(html) {
 }
 function finish() {
   if (S.phase === 'over') return;
-  S.phase = 'over'; select(null); hud(); gFast.style.display = 'none'; gEnd.disabled = true; gUndo.style.display = 'none';
+  S.phase = 'over'; select(null); hud(); fastButton(false); gEnd.disabled = true; gUndo.style.display = 'none';
   if (naval()) { navFinish(); return; }
   R.updateObjectives();
   const s = R.score();
   const why = G.over === 'Time' ? 'Out of time.' : G.over === 'US wiped out' ? 'Your force was destroyed.' : G.over === 'Soviet force destroyed' ? 'The Soviet force was destroyed.' : G.over === 'Soviet column gone' ? 'The column is gone.' : '', usGround = G.units.filter((u) => u.side === 'US' && !u.ty.air && !u.late).length;
   dropSave(campRun ? 'camp' : 'single'); pageUrl(campRun ? { camp: 1, m: G.mission.id } : { m: G.mission.id, menu: 1 });
-  if (campRun) { SND.radio(s.grade > 0 ? 'win' : 'lose'); window.__result = { over: G.over, mission: G.mission.id, grade: s.grade }; campFinish(s); return; }
+  if (campRun) { if (!s.draw) SND.radio(s.grade > 0 ? 'win' : 'lose'); window.__result = { over: G.over, mission: G.mission.id, grade: s.grade }; campFinish(s); return; }
   window.__result = Object.assign({ over: G.over, turn: G.turn, mission: G.mission.id, diff: G.diff }, s);
-  noteBest(G.mission.id, s.grade); SND.radio(s.grade > 0 ? 'win' : 'lose');
+  noteBest(G.mission.id, s.draw ? 0.5 : s.grade); if (!s.draw) SND.radio(s.grade > 0 ? 'win' : 'lose');
   const col = G.mission.type === 'destroy' ? [s.escaped, 'units escaped'] : G.mission.type === 'breakout' ? [`${s.out} of ${usGround}`, 'of your units got out'] : [`${s.held} of ${G.objectives.length}`, 'objectives held'];
   const rows = [G.objectives.length && ['Objectives', '+' + s.objPts], s.taskPts && ['Side objectives', '+' + s.taskPts], [`Units destroyed (${s.kills})`, '+' + s.killPts], ['Units surviving', '+' + s.alivePts], [`Units lost (${s.lost})`, '−' + s.lostPts], s.escPts && [`Enemy escaped (${s.escaped})`, '−' + s.escPts]].filter(Boolean);
-  endScreen({ win: s.grade > 0, sub: s.grade > 0 ? s.gradeName : why.replace(/\.$/, '') || 'Mission failed', nums: [[vehiclesLost('SU'), 'enemy vehicles destroyed'], [vehiclesLost('US'), 'of yours lost'], col], rows, total: String(s.total).replace('-', '−'), plan: enemyPlan() });
+  endScreen({ win: s.grade > 0 && !s.draw, draw: s.draw, sub: s.draw ? s.drawWhy : s.grade > 0 ? s.gradeName : why.replace(/\.$/, '') || 'Mission failed', nums: [[vehiclesLost('SU'), 'enemy vehicles destroyed'], [vehiclesLost('US'), 'of yours lost'], col], rows, total: String(s.total).replace('-', '−'), plan: enemyPlan() });
 }
 
 /* ---- start a mission ---- */
@@ -26876,6 +27005,7 @@ const wayHexes = (u) => {                    // the trail: from where this unit'
 };
 const taskHud = () => (G.tasks || []).filter((t) => t.state === 'open').map((t) => `<div><i style="background:#ffe08a"></i>${t.name} · ${t.hold ? 'hold to' : 'by'} turn ${t.by}</div>`).join('');
 async function playEvents(ev) {
+  for (const e of ev) if (e.kind === 'barrage') for (const h of e.hits) holdHit(V(h.u));
   const slow = (ms) => wait(AUTO ? Math.min(ms, 1200) : ms);
   for (const e of ev) {
     if (G.over && e.kind !== 'barrage') return;
@@ -26911,10 +27041,10 @@ async function showBarrage(e) {
   }
   for (const [v, k, h] of dead) {
     for (let i = 0; i < k; i++) { const m = v.mem[Math.floor(Math.random() * v.mem.length)]; if (!m) break; if (v.group.visible) { const x = v.x + m.ox, z = v.z + m.oz; NFX.impact(new THREE.Vector3(x, standY(x, z) + 0.6, z), 'kill'); SND.boom('kill', x, z); } loseVehicle(v, m); }
-    if (h.killed) makeWreck(v);
+    holdHit(v, false); if (h.killed) makeWreck(v);
     if (h.u.side === 'US' || seenUS.has(h.u)) floatText(v.x, standY(v.x, v.z) + 3.6, v.z, h.killed ? 'Platoon destroyed' : `${k} knocked out`, h.killed ? 'kill' : 'hit');
   }
-  for (const v of vis.values()) refreshBadge(v); refreshFog(); hud(); if (near) await wait(1500);
+  for (const h of e.hits) holdHit(V(h.u), false); for (const v of vis.values()) refreshBadge(v); refreshFog(); hud(); if (near) await wait(1500);
 }
 
 const MENU_CSS = "\n:root{--mn-sb:env(safe-area-inset-bottom,0px);--mn-st:env(safe-area-inset-top,0px)}\n#gMenu{--ink:#20261a;--dk:#171c12;--paper:#f4eedd;--dim:#cfcab6;--go:#b84a1f;--line:rgba(244,238,221,.24);--sb:var(--mn-sb);--st:var(--mn-st);position:fixed;inset:0;z-index:70;overflow:hidden;background:var(--dk);font:16px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--paper);-webkit-tap-highlight-color:transparent}\n#gMenu.clear{background:none}#gMenu *{box-sizing:border-box;min-width:0}#gMenu button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;min-height:44px}#gMenu button:focus-visible{outline:3px solid #ffd98a;outline-offset:2px}#gMenu h1,#gMenu h2,#gMenu .d{font-family:\"Barlow Condensed\",\"Arial Narrow\",sans-serif;font-weight:700;line-height:1;margin:0}#gMenu p{margin:0}#gMenu .s{position:absolute;inset:0;display:flex;flex-direction:column;animation:mnIn .28s ease-out}\n@keyframes mnIn{from{opacity:0}}#gMenu .bg{position:absolute;inset:0;background:50% 25%/cover;z-index:-1}#gMenu .s{z-index:0}#gMenu .push{animation:mnPush 24s ease-out both}@keyframes mnPush{from{transform:scale(1.001)}to{transform:scale(1.09)}}#gMenu .bg:after{content:\"\";position:absolute;inset:0;background:linear-gradient(transparent 38%,rgba(18,22,13,.82) 66%,rgba(18,22,13,.97))}#gMenu .bg.flat:after{background:rgba(18,22,13,.8)}#gMenu .bg.none:after{background:none}#gMenu .low{margin-top:auto;padding:0 18px calc(var(--sb) + 18px);display:grid;gap:10px}#gMenu .logo{color:var(--ink);padding:calc(var(--st) + 26px) 20px 0;text-align:right}#gMenu .logo h1{font-size:clamp(58px,19vw,84px);line-height:.84;text-transform:uppercase}#gMenu .logo p{font:700 23px/1 \"Barlow Condensed\",\"Arial Narrow\",sans-serif;margin-bottom:9px}#gMenu .logo button{text-align:inherit}#gMenu .go,#gMenu .alt{width:100%;min-height:58px;border-radius:5px;padding:9px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700;font-size:18px;line-height:1.2}#gMenu .go{background:var(--go);color:#fff}#gMenu .alt{background:rgba(32,38,26,.72);border:1px solid var(--line)}#gMenu .go small,#gMenu .alt small{font-weight:500;font-size:14px;text-align:right;color:inherit;opacity:.88}#gMenu .go.c,#gMenu .alt.c{justify-content:center;text-align:center}#gMenu .go:active,#gMenu .alt:active{filter:brightness(1.15)}#gMenu .tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#gMenu .tri button{text-align:center;font-weight:600;font-size:15px;color:var(--dim)}#gMenu .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:10px}#gMenu .hd{display:flex;align-items:center;padding:calc(var(--st) + 4px) 8px 4px;gap:4px}#gMenu .hd button{width:48px;min-height:48px;display:grid;place-items:center}#gMenu .hd svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}#gMenu .hd h2{font-size:25px}#gMenu .car{position:absolute;inset:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}#gMenu .car::-webkit-scrollbar{display:none}#gMenu .car>section{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;position:relative;display:flex;flex-direction:column;overflow:hidden;z-index:0}#gMenu .car .bg:after{background:linear-gradient(rgba(18,22,13,.62),transparent 22%,transparent 34%,rgba(18,22,13,.86) 62%,rgba(18,22,13,.97))}#gMenu .over{position:absolute;inset:0 0 auto;z-index:2}#gMenu .place{text-shadow:0 1px 8px rgba(18,22,13,.6)}#gMenu .place h1{font-size:44px}#gMenu .place p{color:var(--dim);margin-top:4px}#gMenu .ms{overflow-y:auto;max-height:49vh;border-top:1px solid var(--line)}#gMenu .m{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;width:100%;padding:9px 0;border-bottom:1px solid var(--line);min-height:56px}#gMenu .m b{font-size:17px;line-height:1.2}#gMenu .m small{font-size:14px;color:var(--dim)}#gMenu .m span{font-size:14px;color:var(--dim);text-align:right;grid-row:1/3;grid-column:2}#gMenu .m .w{color:#a9d59a;font-weight:600}#gMenu .m .l{color:#f0a58a;font-weight:600}#gMenu .dots{display:flex;justify-content:center;gap:0}#gMenu .dots button{width:30px;min-height:44px;display:grid;place-items:center}#gMenu .dots i{width:9px;height:9px;border-radius:50%;background:rgba(244,238,221,.38)}#gMenu .dots .on i{background:var(--paper);width:22px;border-radius:5px}#gMenu .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:5px;overflow:hidden;background:rgba(32,38,26,.72)}#gMenu .seg button{text-align:center;font-weight:600;font-size:16px}#gMenu .seg .on{background:var(--paper);color:var(--ink)}#gMenu .list{flex:1;overflow-y:auto;padding:0 18px}#gMenu .list h2{font-size:21px;margin:18px 0 4px}#gMenu .u{display:grid;grid-template-columns:86px minmax(0,1fr) 122px;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}#gMenu .u img{width:86px;height:54px;object-fit:contain;background:#cfc6a6;border-radius:4px}#gMenu .u.z img{opacity:.55}#gMenu .u b{display:block;font-size:16px;line-height:1.2}#gMenu .u small{font-size:13px;color:var(--dim);line-height:1.25;display:block;margin-top:2px}#gMenu .u div{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center}#gMenu .u div button{text-align:center;font-size:25px;line-height:1;border:1px solid var(--line);border-radius:5px}#gMenu .u div button:disabled{opacity:.28}#gMenu .u div b{font-size:19px}#gMenu .foot{padding:12px 18px calc(var(--sb) + 16px);display:grid;gap:10px;background:var(--dk);border-top:1px solid var(--line)}#gMenu .pts{display:flex;justify-content:space-between;align-items:baseline}#gMenu .pts .d{font-size:26px}#gMenu .sheet{margin-top:auto;background:rgba(23,28,18,.96);border-radius:14px 14px 0 0;padding:20px 18px calc(var(--sb) + 18px);display:grid;gap:10px;animation:mnUp .25s ease-out;max-height:92%;overflow-y:auto}@keyframes mnUp{from{transform:translateY(40%)}}#gMenu .sheet h1{font-size:34px}#gMenu .shade{position:absolute;inset:0;background:rgba(13,16,10,.5);z-index:-1}#gMenu .ob{border-block:1px solid var(--line);padding:4px 0}#gMenu .ob p{display:flex;justify-content:space-between;padding:6px 0}#gMenu .ob b{color:#9cc9ee}#gMenu .ob .r{color:#f0a58a}#gMenu .row{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;min-height:56px;border-bottom:1px solid var(--line);font-size:17px}#gMenu .sw{flex:none;width:52px;height:31px;border-radius:16px;background:#59604c;position:relative;transition:background .15s}#gMenu .sw:after{content:\"\";position:absolute;left:3px;top:3px;width:25px;height:25px;border-radius:50%;background:#fff;transition:transform .15s}#gMenu .on>.sw{background:#5d9a4c}#gMenu .on>.sw:after{transform:translateX(21px)}#gMenu .end h1{font-size:clamp(76px,25vw,112px);text-transform:uppercase}#gMenu .end .logo p{font-size:25px}#gMenu .lose .logo{color:var(--ink)}#gMenu .n3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}#gMenu .n3 b{font:700 50px/1 \"Barlow Condensed\",\"Arial Narrow\",sans-serif;display:block}#gMenu .n3 span{font-size:14px;line-height:1.25;color:var(--dim);display:block}#gMenu details{border-block:1px solid var(--line)}#gMenu summary{min-height:46px;display:flex;align-items:center;justify-content:space-between;font-weight:600;cursor:pointer;list-style:none}#gMenu summary::-webkit-details-marker{display:none}#gMenu summary:after{content:\"+\";font-size:23px;font-weight:400}#gMenu details[open] summary:after{content:\"\u2212\"}#gMenu details p{display:flex;justify-content:space-between;padding:4px 0;font-size:15px;color:var(--dim)}#gMenu details p:last-child{padding-bottom:12px}#gMenu .key{display:flex;gap:12px;align-items:center;padding:7px 0}#gMenu .key i{width:22px;height:22px;border-radius:4px;flex:none}#gMenu .tx p{padding:9px 0;border-bottom:1px solid var(--line)}#gMenu .u .nm{display:block;min-height:54px;padding:4px 0}#gMenu .u em{font-style:normal;font-size:11px;font-weight:700;background:var(--go);color:#fff;border-radius:3px;padding:1px 5px;margin-left:5px;vertical-align:2px}#gMenu .u .more{grid-column:1/4;font-size:14px;color:var(--dim);padding:0 0 8px;display:grid;gap:3px}#gMenu .u .more b{display:inline;font-size:14px;color:var(--paper)}#gMenu .warn{font-size:14px;line-height:1.3;color:#ffc9a8;min-height:18px}#gMenu .go:disabled{opacity:.4}#gMenu .note{font-size:14px;color:var(--dim)}#gMenu .car,#gMenu .ms,#gMenu .list,#gMenu .sheet{touch-action:auto;overscroll-behavior:contain}#gMenu .wide{max-width:480px;margin-inline:auto;width:100%}\n@media(prefers-reduced-motion:reduce){#gMenu *,#gMenu *:after{animation-duration:.01s!important;transition:none!important}}\n@media(max-height:640px){#gMenu .logo{padding-top:calc(var(--st) + 12px)}#gMenu .logo h1{font-size:54px}#gMenu .end h1{font-size:72px}#gMenu .low{gap:7px}#gMenu .go,#gMenu .alt{min-height:50px}}\n";
@@ -26954,7 +27084,7 @@ const OPTS = {
   snd: ['Sound', 'af-snd', () => (HOME ? store.get('af-snd') !== '0' : SND.on), () => (HOME ? store.set('af-snd', store.get('af-snd') === '0' ? '1' : '0') : gameOpt.snd())],
   mus: ['Music', 'af-music', () => MUSIC.on, () => MUSIC.toggle()],
   cine: ['Battle camera', 'af-cine', () => (HOME ? store.get('af-cine') !== '0' : cinema), () => (HOME ? store.set('af-cine', store.get('af-cine') === '0' ? '1' : '0') : gameOpt.cine())],
-  fast: ['Fast Soviet turns', 'af-fast', () => (HOME ? store.get('af-fast') === '1' : fast), () => (HOME ? store.set('af-fast', store.get('af-fast') === '1' ? '0' : '1') : gameOpt.fast())],
+  fast: ['Fast Soviet turns', 'af-fastall', () => (HOME ? store.get('af-fastall') === '1' : fastAll), () => (HOME ? store.set('af-fastall', store.get('af-fastall') === '1' ? '0' : '1') : gameOpt.fast())],
 };
 const mnArrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
 const mnBg = (n, k = '') => `<div class="bg ${k}" style="background-image:url(./assets/menu/${n}.webp)"></div>`;
@@ -26975,7 +27105,7 @@ const MENU = {
   },
   missions() {
     const b = best();
-    return `<div class="s"><div class="car">${PLACES.map((p) => `<section aria-label="${p.name}">${mnBg(p.pic)}<div class="low wide" style="padding-bottom:calc(var(--sb) + 48px)"><div class="place"><h1>${p.name}</h1><p>${p.line}</p></div><div class="ms">${p.ids.map(missionOfId).map((M) => `<button class="m" data-m="${M.id}"><b>${M.title}</b><small>${M.short}, ${turnsOf(M)}</small><span class="${b[M.id] ? 'w' : 'l'}">${b[M.id] === undefined ? '' : GRADE[b[M.id]]}</span></button>`).join('')}</div></div></section>`).join('')}</div>
+    return `<div class="s"><div class="car">${PLACES.map((p) => `<section aria-label="${p.name}">${mnBg(p.pic)}<div class="low wide" style="padding-bottom:calc(var(--sb) + 48px)"><div class="place"><h1>${p.name}</h1><p>${p.line}</p></div><div class="ms">${p.ids.map(missionOfId).map((M) => `<button class="m" data-m="${M.id}"><b>${M.title}</b><small>${M.short}, ${turnsOf(M)}</small><span class="${b[M.id] >= 1 ? 'w' : 'l'}">${b[M.id] === undefined ? '' : b[M.id] === 0.5 ? 'Draw' : GRADE[b[M.id]]}</span></button>`).join('')}</div></div></section>`).join('')}</div>
       <div class="over">${mnHead('Single missions', 'title')}</div><div class="dots" style="position:absolute;inset:auto 0 calc(var(--sb) + 2px);z-index:2">${PLACES.map((p, i) => `<button data-dot="${i}" class="${i === MN.place ? 'on' : ''}" aria-label="${p.name}"><i></i></button>`).join('')}</div></div>`;
   },
   brief() {
@@ -26995,7 +27125,7 @@ const MENU = {
   },
   settings: () => `<div class="s">${mnBg('auto', 'flat')}${mnHead('Settings', 'title')}<div class="list wide">${Object.keys(OPTS).map(mnSwitch).join('')}${campAny() ? '<h2 style="margin-top:30px">Saved games</h2><button class="row" data-go="erase">Erase campaign<span>›</span></button>' : ''}</div></div>`,
   erase: () => `<div class="s">${mnBg('auto', 'flat')}<div class="sheet wide"><h1>Erase the campaign?</h1><p>You lose all platoons, experience and medals of both chapters.</p><button class="go c" data-go="settings">Keep it</button><button class="alt c" data-erase="1">Erase</button></div></div>`,
-  how: () => `<div class="s">${mnBg('saale', 'flat')}${MN.then ? '<header class="hd" style="padding-left:18px"><h2>How to play</h2></header>' : mnHead('How to play', MN.back)}<div class="list tx wide">${!HOME && naval() ? navHow() : `<p>Tap a unit, then a hex or an enemy. Tap again to confirm.</p><h2>Hex colors</h2>${[['#f7f7ed', 'Move'], ['#ff7a2a', 'Move, then fire this turn'], ['#ffdb4d', 'Move, then fire missiles next turn'], ['#e8452f', 'Attack']].map((k) => `<div class="key"><i style="background:${k[0]}"></i>${k[1]}</div>`).join('')}<h2>In battle</h2><p><b>Side and rear hits</b> do the most damage.</p><p><b>Hold fire</b> and a unit shoots at enemies that drive into view.</p><p><b>Only infantry</b> captures objectives.</p><p><b>Yellow side objectives</b> bring extra help. Any ground unit counts.</p><p><b>Press and hold</b> a unit to see its view.</p>`}</div>${MN.then ? '<div class="foot"><button class="go c wide" data-then="1">Start</button></div>' : ''}</div>`,
+  how: () => `<div class="s">${mnBg('saale', 'flat')}${MN.then ? '<header class="hd" style="padding-left:18px"><h2>How to play</h2></header>' : mnHead('How to play', MN.back)}<div class="list tx wide">${!HOME && naval() ? navHow() : `<p>Tap a unit, then a hex or an enemy. Tap again to confirm.</p><h2>Hex colors</h2>${[['#f7f7ed', 'Move (dark blue on snow)'], ['#ff7a2a', 'Move, then fire this turn'], ['#ffdb4d', 'Move, then fire missiles next turn'], ['#e8452f', 'Attack']].map((k) => `<div class="key"><i style="background:${k[0]}"></i>${k[1]}</div>`).join('')}<h2>In battle</h2><p><b>Side and rear hits</b> do the most damage.</p><p><b>Hold fire</b> and a unit shoots at enemies that drive into view.</p><p><b>Only infantry</b> captures objectives.</p><p><b>Yellow side objectives</b> bring extra help. Any ground unit counts.</p><p><b>Press and hold</b> a unit to see its view.</p>`}</div>${MN.then ? '<div class="foot"><button class="go c wide" data-then="1">Start</button></div>' : ''}</div>`,
   credits: () => `<div class="s">${mnBg('korn', 'flat')}${mnHead('Credits', 'title')}<div class="list tx wide"><p>Map data: © OpenStreetMap contributors (ODbL), Overture Maps Foundation.</p><p>Woods: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (CC BY 4.0).</p><p>Heights: AWS Terrain Tiles, Copernicus EU-DEM, USGS SRTM. Norway: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.</p><p>Music by Kevin MacLeod (incompetech.com): “Americana”, “At Launch”, “Crossing the Divide”, “Fanfare for Space”, “Long Road Ahead”, “Song of the Volga Boatmen”, “Taps v2”, “The Parting”. Music by Scott Buckley (www.scottbuckley.com.au): “Uprising”. All licensed under Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0), volume adjusted.</p><p>The places and units are real. The battles are invented.</p></div></div>`,
 
   /* ---- in the battle ---- */
@@ -27007,7 +27137,7 @@ const MENU = {
   again: () => `<div class="s"><div class="shade"></div><div class="sheet wide" role="dialog" aria-label="Restart"><h1>Restart this battle?</h1><p>${G.turn > 1 ? `You lose the ${G.turn - 1 > 1 ? G.turn - 1 + ' turns' : 'turn'} you have played.` : G.mission.type === 'naval' ? 'The battle starts over.' : 'You place your units again.'}</p><button class="go c" data-go="pause">Keep playing</button><button class="alt c" data-again="1">Restart</button></div></div>`,
   end() {
     const E = MN.end;
-    return `<div class="s end ${E.win ? 'win' : 'lose'}">${mnBg((E.sea ? 'bay' : typeof WINTER !== 'undefined' && WINTER ? 'snow' : '') + (E.win ? 'win' : 'lose'), 'push')}<div class="logo" style="text-align:left"><p>${E.sub}</p><h1>${E.win ? 'Victory' : 'Defeat'}</h1></div><div class="low wide">${E.text ? `<p style="font-size:18px">${E.text}</p>` : ''}
+    return `<div class="s end ${E.win ? 'win' : 'lose'}">${mnBg((E.sea ? 'bay' : typeof WINTER !== 'undefined' && WINTER ? 'snow' : '') + (E.win ? 'win' : 'lose'), 'push')}<div class="logo" style="text-align:left"><p>${E.sub}</p><h1>${E.draw ? 'Draw' : E.win ? 'Victory' : 'Defeat'}</h1></div><div class="low wide">${E.text ? `<p style="font-size:18px">${E.text}</p>` : ''}
       ${E.nums ? `<div class="n3">${E.nums.map(([n, t]) => `<div><b ${typeof n === 'number' ? `data-n="${n}"` : ''}>${n}</b><span>${t}</span></div>`).join('')}</div>` : ''}
       ${E.rows ? `<div><details name="end"><summary>Points: ${E.total}</summary>${E.rows.map((r) => `<p>${r[0]}<span>${r[1]}</span></p>`).join('')}</details>${E.plan.length ? `<details name="end" style="border-top:0"><summary>Soviet plan</summary><div style="max-height:26vh;overflow-y:auto">${E.plan.map(([n, x]) => `<p style="justify-content:start;gap:12px"><b style="flex:none">Turn ${n}</b>${x}</p>`).join('')}</div></details>` : ''}</div>` : ''}
       ${E.then ? '<button class="go c" data-then="1">Continue</button>' : `<div class="two" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><button class="alt c" data-home="">Main menu</button><button class="go c" data-home="brief=${E.win ? nextMission(G.mission.id) : G.mission.id}">${E.win ? 'Next mission' : 'Try again'}</button></div>`}</div></div>`;
@@ -27139,7 +27269,7 @@ window.__music = MUSIC;
 const zoneMesh = new THREE.Mesh(new THREE.BufferGeometry(), hlMat); zoneMesh.frustumCulled = false; zoneMesh.renderOrder = 6; zoneMesh.visible = false; scene.add(zoneMesh);
 let placing = null;
 function clearGame() {                       // take the last battle off the map
-  for (const v of vis.values()) { scene.remove(v.group); scene.remove(v.berm); } vis.clear(); raiseAll(); for (const t of objTags) t.el.remove(); objTags = []; everSeen.clear(); fallen.length = 0;
+  for (const v of vis.values()) { scene.remove(v.group); scene.remove(v.berm); } vis.clear(); raiseAll(); for (const t of objTags) t.el.remove(); objTags = []; everSeen.clear(); fallen.length = rolling.length = 0; pyreN = -1;
   Object.assign(S, { sel: null, target: null, aim: null, undo: null, look: null, air: false, airAim: null, reach: null, busy: false }); G = null; placing = null; zoneMesh.visible = false; setHighlights([]);
 }
 function drawZone() {                        // one bright line around your own area, nothing over the ground inside it
@@ -27174,10 +27304,10 @@ function hudPlace() {
 }
 function settle(u) { const v = V(u), p = spotOf(u.r, u.c); v.x = p.x; v.z = p.z; v.halt = v.easing = false; v.bermKey = ''; unfell(v); if (v.air) v.fly = standY(p.x, p.z) + 4.4; placeVis(v); }
 function placeTap(sx, sy) {
-  const hit = unitAtScreen(sx, sy, false), u = S.sel;
+  const u = S.sel, p = u && pickGround(sx, sy), h = p && HX.pointToHex(p.x, p.z), free = h && terrAt(h.r, h.c) && G.zone(terrAt(h.r, h.c)) && !R.unitAt(h.r, h.c), q = tapMeans(sx, sy, free ? [h] : [], (x) => x.side === 'US', null), hit = q && q.unit;
   if (hit) S.sel = hit === u ? null : hit;
   else if (u) {
-    const p = pickGround(sx, sy); if (!p) return; const h = HX.pointToHex(p.x, p.z), o = R.place(u, h.r, h.c);
+    if (!p) return; const o = R.place(u, h.r, h.c);
     if (!o) { banner('Outside your area', terrAt(h.r, h.c) && terrAt(h.r, h.c).kind === 'river' ? 'Not in the river' : ''); return; }
     settle(u); if (o !== true) settle(o); placing.moved = true;
   }
@@ -27307,8 +27437,8 @@ function campScreen(view = 'map', arg = null, keep = false) {
         <div class="foot"><button class="go" data-v="map">Back to the map</button></div>`;
       }
       const L = C.last, show = C.p.filter((p) => p.r && (p.r.dead || p.r.up || p.r.md)).sort((a, b) => !!b.r.md - !!a.r.md || b.r.dead - a.r.dead || b.r.k - a.r.k);
-      return hero(L.id, L.win ? 'Victory' : 'Defeat', titleOf(L.id), NEON_CAMP_ART.stamp(L.win ? (MISSIONS.find((m) => m.id === B[L.id].m).type === 'hold' ? 'held' : 'victory') : 'lost')) + `<div class="big"><div><b class="n">${L.kills}</b><span>enemy vehicles destroyed</span></div><div><b class="n">${L.hit}</b><span>of yours lost</span></div><div><b class="n">${L.back}</b><span>repaired</span></div></div>
-        <div class="pad next" style="padding-bottom:8px"><p class="radio"><b>Radio:</b> “${pick(radio[L.win ? 'battle_won' : 'battle_lost'], L.kills)}”</p><p class="dim">${L.grade} · ${L.total} points</p><h2 style="margin-top:6px">Notable platoons</h2></div>
+      return hero(L.id, L.draw ? 'Draw' : L.win ? 'Victory' : 'Defeat', titleOf(L.id), L.draw ? '' : NEON_CAMP_ART.stamp(L.win ? (MISSIONS.find((m) => m.id === B[L.id].m).type === 'hold' ? 'held' : 'victory') : 'lost')) + `<div class="big"><div><b class="n">${L.kills}</b><span>enemy vehicles destroyed</span></div><div><b class="n">${L.hit}</b><span>of yours lost</span></div><div><b class="n">${L.back}</b><span>repaired</span></div></div>
+        <div class="pad next" style="padding-bottom:8px">${L.draw ? '' : `<p class="radio"><b>Radio:</b> “${pick(radio[L.win ? 'battle_won' : 'battle_lost'], L.kills)}”</p>`}<p class="dim">${L.grade} · ${L.total} points</p><h2 style="margin-top:6px">Notable platoons</h2></div>
         <div class="grow">${show.map((p) => row(p, `<span class="ctag ${p.r.dead ? 'bad' : ''}">${p.r.dead ? 'Destroyed' : p.r.md || RANK[level(p.xp)]}</span>`, p.r.dead ? `${p.who} wounded` : `${p.r.k} kills${p.r.up ? `, now ${RANK[level(p.xp)].toLowerCase()}` : ''}`)).join('') || '<p class="pad">None.</p>'}<div class="pad">${planHtml(L.plan)}</div></div>
         <div class="foot"><button class="go" data-v="${C.at ? 'yard' : 'ending'}">${C.at ? `Repair yard · ${C.pts} points` : 'Chapter result'}</button></div>`;
     },
@@ -27358,6 +27488,7 @@ function campFinish(score) {                 // called by finish(): the battle's
   const C = campRun; campRun = null; const L = CAMPAIGN.settle(C, G, score, NEON_CAMP_TEXT.CITATIONS); L.plan = L.sea ? [] : enemyPlan(); if (!campSave(C)) banner('Not saved', 'Storage is blocked. Closing the page ends the campaign.', 4000);
   if (L.sea) { endScreen({ sea: true, win: L.win, sub: L.win ? score.gradeName : G.mission.title, text: `${L.sunk} landing ship${L.sunk === 1 ? '' : 's'} sunk. The other ${L.left} will be at the beach tomorrow.`, then: () => campScreen('result') }); return; }
   const esc = G.mission.type === 'breakout';
+  if (L.draw) { endScreen({ draw: true, sub: score.drawWhy, text: 'Neither side won. Your lost vehicles are not repaired for free.', then: () => campScreen('result') }); return; }
   endScreen({ win: L.win, sub: L.win ? score.gradeName : G.mission.title, text: L.win ? (esc ? 'You are back over the Saale.' : 'You hold the field.') + ' Half your lost vehicles will be repaired.' : 'You lost the field and every wreck on it.', then: () => campScreen('result') });
 }
 
@@ -27469,7 +27600,7 @@ function navSail(v, path, quickly) {
 }
 function navFrame(dt) {                        // once per picture
   if (navGrid) { const far = Math.max(0, Math.min(1, (cam.dist - 45) / 40)), want = FXS.cine ? 0 : 0.3 * far; navGrid.material.opacity += (want - navGrid.material.opacity) * Math.min(1, dt * 6); navGrid.visible = navGrid.material.opacity > 0.01; }
-  for (const v of vis.values()) if (v.ship && v.u.alive && v.u.hp < v.u.ty.n && v.group.visible && Math.random() < dt * 4) puff(v.x - Math.cos(v.yaw) * v.ship.s.half * 0.3, 1.6, v.z - Math.sin(v.yaw) * v.ship.s.half * 0.3, { color: 0x3a3835, size: 1.1, life: 2.6, grow: 1.7, rise: 1.0, op: 0.55, drift: 0.5 });      // a damaged ship trails smoke
+  for (const v of vis.values()) if (v.ship && v.u.alive && v.u.hp < v.u.ty.n && !v.held && v.group.visible && Math.random() < dt * 4) puff(v.x - Math.cos(v.yaw) * v.ship.s.half * 0.3, 1.6, v.z - Math.sin(v.yaw) * v.ship.s.half * 0.3, { color: 0x3a3835, size: 1.1, life: 2.6, grow: 1.7, rise: 1.0, op: 0.55, drift: 0.5 });      // a damaged ship trails smoke
 }
 function navTick(v, dt) {                      // called by tickShips for every ship of a sea battle
   const q = v.ship, m = q.run; if (!m) { q.lean = (q.lean || 0) * Math.exp(-dt * 2); return; }
@@ -27508,11 +27639,11 @@ const pct = (x) => `${Math.round(Math.max(x > 0 ? 1 : 0, Math.min(99, x * 100)))
 const navGuard = (o) => (o.stops ? `Ships in sight can shoot at ${o.stops} missile${o.stops > 1 ? 's' : ''}${o.by.length ? ', a frigate helps' : ''}.` : 'Nothing in sight can shoot them down.');
 function navButtons(has, can, on, go) { let any = false; for (const [c, b] of Object.entries(cBtn)) { b.style.display = has.includes(c) ? '' : 'none'; b.disabled = !can[c]; b.classList.toggle('on', on === c && !!can[c]); b.classList.toggle('go', go.includes(c)); if (has.includes(c) && can[c]) any = true; } cCmds.style.display = any ? '' : 'none'; }
 function navHud() {
-  const s = R.sunk(), mine = R.alive('US'), u = S.sel, ready = mine.filter((x) => !x.done).length;
+  const s = R.sunk(), mine = R.alive('US'), u = S.sel, ready = S.phase === 'player' && !S.busy ? mine.filter(canAct).length : 0;
   gTurn.innerHTML = `Turn ${Math.min(G.turn, G.maxTurn)}/${G.maxTurn}<small>${clock()}${S.phase === 'enemy' ? ' · Soviet turn' : ''}</small>`;
   gObj.innerHTML = `<div>Sunk ${s} of ${s + R.left() + G.landed} · ${s < NAVAL.win ? `need ${NAVAL.win}` : campRun ? 'battle won' : 'landing stopped'}</div><div>Your boats ${mine.length}</div>`; updateBeaches();
   gEnd.disabled = S.phase !== 'player' || S.busy; gUndo.style.display = S.undo && S.phase === 'player' && !S.busy ? 'block' : 'none';
-  gNext.style.display = S.phase === 'player' ? 'block' : 'none'; gNext.textContent = ready ? `Next ▸ ${ready}` : 'All done';
+  gNext.style.display = S.phase === 'player' ? 'block' : 'none'; if (!S.busy) gNext.textContent = ready ? `Next ▸ ${ready}` : 'All done';
   gAir.style.display = S.phase === 'player' && G.strikes.US.length ? 'block' : 'none'; gAir.classList.toggle('on', !!S.air); gAir.disabled = S.busy; gAir.textContent = S.air ? 'Cancel Tornado' : 'Tornado';
   if (S.phase !== 'player' || (!u && !S.air)) { gCard.style.display = 'none'; return; }
   cBtn.move.textContent = 'Move'; cBtn.attack.textContent = 'Attack';
@@ -27565,12 +27696,12 @@ async function navMove(u, path) {
 }
 async function navShoot(u, t, n) { S.aim = null; S.undo = null; setHighlights([]); await navFire(u, t, n); select(u.alive && !u.done ? u : null); afterAction(); }
 async function navTap(sx, sy) {
-  const hit = unitAtScreen(sx, sy, true), u = S.sel;
-  if (S.air) { if (hit && hit.side === 'SU' && R.strikeOdds('US', hit)) { if (S.airAim === hit) { navCommand('attack'); return; } S.airAim = hit; } else { S.air = false; S.airAim = null; } refreshHighlights(); hud(); return; }
-  if (hit && hit.side === 'SU' && u && u.side === 'US' && R.odds(u, hit)) { if (S.aim && S.aim.t === hit) { navShoot(u, hit, 4); return; } S.aim = { t: hit }; S.target = null; S.mode = 'attack'; refreshHighlights(); hud(); return; }
+  const u = S.sel, mine = u && u.side === 'US';
+  if (S.air) { const q = tapMeans(sx, sy, [], (e) => e.side === 'SU' && !!R.strikeOdds('US', e), S.airAim), hit = q && q.unit; if (hit && hit.side === 'SU' && R.strikeOdds('US', hit)) { if (S.airAim === hit) { navCommand('attack'); return; } S.airAim = hit; } else { S.air = false; S.airAim = null; } refreshHighlights(); hud(); return; }
+  const q = tapMeans(sx, sy, mine && S.mode === 'move' ? litHexes() : [], () => true, S.aim ? S.aim.t : S.target), hit = q && q.unit;
+  if (hit && hit.side === 'SU' && mine && R.odds(u, hit)) { if (S.aim && S.aim.t === hit) { navShoot(u, hit, 4); return; } S.aim = { t: hit }; S.target = null; S.mode = 'attack'; refreshHighlights(); hud(); return; }
   if (hit) { select(hit === u ? null : hit); return; }
-  const p = pickGround(sx, sy), q = p || null; if (!q) { select(null); return; } const h = HX.pointToHex(q.x, q.z);
-  if (u && u.side === 'US' && S.mode === 'move' && S.reach && S.reach.best.has(HXK(h.r, h.c))) { const t = S.target; if (t && t.r === h.r && t.c === h.c) { navMove(u, t.path); return; } S.target = { r: h.r, c: h.c, path: R.pathTo(S.reach, h.r, h.c) }; S.aim = null; refreshHighlights(); hud(); return; }
+  if (q && q.hex) { const h = q.hex, t = S.target; if (t && t.r === h.r && t.c === h.c) { navMove(u, t.path); return; } S.target = { r: h.r, c: h.c, path: R.pathTo(S.reach, h.r, h.c) }; S.aim = null; refreshHighlights(); hud(); return; }
   select(null);
 }
 
@@ -27587,10 +27718,10 @@ async function navVolley(res, b, from, side, save) {
     if (g && g.group.visible) (async () => { await wait(secs * 1000 - 620); for (let q = 0; q < 7; q++) { const o = new THREE.Vector3(g.x, g.ship.s.up + 0.6, g.z), e = pb.clone(); e.x += (Math.random() - 0.5) * 2.4; e.y += (Math.random() - 0.5) * 1.6; e.z += (Math.random() - 0.5) * 2.4; if (q % 3 === 0) SND.gun('aa', g.x, g.z, 0.6); NFX.tracer(o, e, 'autocannon', t.side, 0.22 / spd()); await wait(75); } })();
     await fly;
     if (sh.stop) { NFX.setScale(0.55); NFX.impact(pb, 'hit'); NFX.setScale(1); SND.boom('hit', pb.x, pb.z); floatText(pb.x, pb.y + 0.6, pb.z, 'Shot down', 'miss'); }
-    else if (sh.hit) { NFX.setScale(sh.kill ? 1 : 0.8); NFX.impact(pb, sh.kill ? 'kill' : 'hit'); NFX.setScale(1); SND.boom('kill', pb.x, pb.z); onImpact(pb, { killed: !!sh.kill, hit: true }, b, !!save && !!sh.kill); if (b.mem.length > 1 || sh.kill) navHurt(b, b.mem[0], sh.kill); if (sh.kill && !b.wreck) makeWreck(b); }
+    else if (sh.hit) { NFX.setScale(sh.kill ? 1 : 0.8); NFX.impact(pb, sh.kill ? 'kill' : 'hit'); NFX.setScale(1); SND.boom('kill', pb.x, pb.z); onImpact(pb, { killed: !!sh.kill, hit: true }, b, !!save && !!sh.kill); if (b.mem.length > 1 || sh.kill) navHurt(b, b.mem[0], sh.kill); if (sh.kill) { holdHit(b, false); if (!b.wreck) makeWreck(b); } }
     else { NFX.setScale(0.8); NFX.impact(pb, 'miss'); NFX.setScale(1); SND.boom('miss', pb.x, pb.z); }
   }));
-  while (t.alive && b.mem.length > t.hp) navHurt(b, b.mem[0]);
+  holdHit(b, false); while (t.alive && b.mem.length > t.hp) navHurt(b, b.mem[0]);
 }
 function navHurt(v, m, last) { if (!m) return; shipHurt(v, m, !!last); if (!last) { const e = emitters[emitters.length - 1]; if (e && e.kind === 'wreck' && e.v === v) (v.ship.fires = v.ship.fires || []).push(e); } }
 const navWord = (res) => (res.killed ? 'Sunk' : res.dmg ? `${res.dmg} hit${res.dmg > 1 ? 's' : ''}, still afloat` : res.stopped && res.stopped === res.shots.length ? 'All shot down' : 'Missed');
@@ -27598,7 +27729,7 @@ function navAfter(a, b, save, sm) { lvOff(); for (const v of [a, b]) if (v) { v.
 async function navFire(u, t, n) {
   if (!R.odds(u, t)) return null; const a = V(u), b = V(t), sm = Math.min(2, spd()); S.busy = true; a.forceShow = b.forceShow = true;
   let show = cinema; if (S.phase === 'enemy' && show) { if (cineLeft > 0) cineLeft--; else show = false; } quick = !show;
-  const res = R.attack(u, t, n), save = show ? navCam() : null, want = Math.atan2(b.z - a.z, b.x - a.x); refreshFog(); hud();
+  hud(); const res = R.attack(u, t, n); holdHit(b); const save = show ? navCam() : null, want = Math.atan2(b.z - a.z, b.x - a.x); refreshFog();
   if (save) { camGoal = null; FXS.cine = true; FXS.focus = b; a.sp.visible = false; lvSay(navName(u), `${u.side === 'US' ? 'Harpoon' : 'P-15 Termit'} · ${navFar(u, t)}`); flyTo({ tx: a.x, tz: a.z, dist: 27, lift: 1.2, pitchOff: 0.06, yaw: clearYaw(a.x, a.z, 27, battleYaw(a, b), [0.62, -0.62, 0.95, -0.95]) }, 0.8 / sm); await wait(1000); } else { glideTo(a.x, a.z); await wait(500); glideTo(b.x, b.z); }
   const c = Math.cos(a.yaw), s = Math.sin(a.yaw), from = (i) => new THREE.Vector3(a.x - c * a.ship.s.half * 0.35 + s * (i % 2 ? 0.45 : -0.45), a.ship.s.up + 0.5, a.z - s * a.ship.s.half * 0.35 - c * (i % 2 ? 0.45 : -0.45));
   await navVolley(res, b, from, u.side, save); everSeen.add(t.id); floatText(b.x, 4.8, b.z, navWord(res), res.killed ? 'kill' : res.dmg ? 'hit' : 'miss');
@@ -27610,14 +27741,14 @@ async function navNews(t, res) {
   if (t.side === 'US') { banner(`${t.call} is lost`, '', 2200); await wait(900); } else if (t.type === 'LS') { banner(`Landing ship sunk: ${s}`, s === NAVAL.win ? (campRun ? 'Enough to win. Every further one is missing at the beach too.' : 'The landing can no longer succeed. Five make them turn back.') : s < NAVAL.win ? `${NAVAL.win - s} more to ${campRun ? 'win' : 'stop the landing'}` : '', s === NAVAL.win ? 3600 : 2200); await wait(s === NAVAL.win ? 1600 : 700); }
 }
 async function navGuns(u, t) {                // the frigate's guns
-  const a = V(u), b = V(t); S.busy = true; a.forceShow = b.forceShow = true; const res = R.gunfire(u, t); refreshFog(); glideTo(b.x, b.z); await wait(500);
+  const a = V(u), b = V(t); S.busy = true; a.forceShow = b.forceShow = true; const res = R.gunfire(u, t); holdHit(b); refreshFog(); glideTo(b.x, b.z); await wait(500);
   for (let i = 0; i < 6; i++) { const sh = res.shots[i % 2], hit = sh.hit && i >= 4 - (i % 2 ? 0 : 0), e = new THREE.Vector3(b.x + (hit ? 0 : (Math.random() - 0.5) * 7), hit ? b.ship.s.up : 0.15, b.z + (hit ? 0 : (Math.random() - 0.5) * 7)), o = new THREE.Vector3(a.x + Math.cos(a.yaw) * 2.6, a.ship.s.up + 0.4, a.z + Math.sin(a.yaw) * 2.6); if (i % 2 === 0) SND.gun('tank', a.x, a.z, 0.8); NFX.tracer(o, e, 'tank', 'SU', 0.45 / spd()).then(() => { NFX.setScale(0.6); NFX.impact(e, hit ? 'hit' : 'miss'); NFX.setScale(1); SND.boom(hit ? 'hit' : 'miss', e.x, e.z); }); await wait(190); }
-  await wait(500); while (t.alive && b.mem.length > t.hp) navHurt(b, b.mem[0]); if (res.killed) makeWreck(b); floatText(b.x, 4.8, b.z, res.killed ? 'Sunk' : res.dmg ? 'Hit by gunfire' : 'Gunfire missed', res.killed ? 'kill' : res.dmg ? 'hit' : 'miss'); await wait(900); navAfter(a, b, null, 1); await navNews(t, res); S.busy = false;
+  await wait(500); holdHit(b, false); while (t.alive && b.mem.length > t.hp) navHurt(b, b.mem[0]); if (res.killed) makeWreck(b); floatText(b.x, 4.8, b.z, res.killed ? 'Sunk' : res.dmg ? 'Hit by gunfire' : 'Gunfire missed', res.killed ? 'kill' : res.dmg ? 'hit' : 'miss'); await wait(900); navAfter(a, b, null, 1); await navNews(t, res); S.busy = false;
 }
 /* the German Navy's Tornado: in low from the south, two missiles off each wing, and away */
 let torGeo = null;
 async function navStrike(t) {
-  if (!R.strikeOdds('US', t)) return; const b = V(t), sm = Math.min(2, spd()), save = cinema ? navCam() : null; S.busy = true; S.undo = null; S.air = false; S.airAim = null; setHighlights([]); b.forceShow = true; const res = R.strike('US', t); refreshFog(); hud();
+  if (!R.strikeOdds('US', t)) return; const b = V(t), sm = Math.min(2, spd()), save = cinema ? navCam() : null; S.busy = true; S.undo = null; S.air = false; S.airAim = null; setHighlights([]); b.forceShow = true; hud(); const res = R.strike('US', t); holdHit(b); refreshFog();
   if (!torGeo) torGeo = shipMesh('tornado', 3.4).geometry; const g = new THREE.Group(), h = new THREE.Mesh(torGeo, coastMat); h.rotation.y = Math.PI / 2; h.castShadow = true; g.rotation.order = 'YXZ'; g.add(h); scene.add(g);
   const sx = b.x + (b.x > 0 ? -1 : 1) * 34, sz = b.z + 104, dx = b.x - sx, dz = b.z - sz, D = Math.hypot(dx, dz), stop = D - 52, j = jet = { g, x: sx, z: sz, ux: dx / D, uz: dz / D, d: 0, L: stop, gy: -5.5, v: 46, broken: true, bank: 0, calm: true }, at = async (d) => { while (jet === j && j.d < d) await new Promise((r) => setTimeout(r, 16)); };
   SND.radio('inbound', 'bn'); SND.gun('jet', b.x, b.z); const rel = { x: sx + j.ux * (stop - 18), z: sz + j.uz * (stop - 18) };
@@ -27642,9 +27773,9 @@ async function navSide(side) {                 // the computer plays one side; s
   await all(); refreshHighlights();
 }
 async function navEndTurn() {
-  const back = navCam(); S.phase = 'enemy'; S.air = false; S.airAim = null; cineLeft = 2; S.undo = null; select(null); hud(); gFast.style.display = 'block';
+  const back = navCam(); S.phase = 'enemy'; S.air = false; S.airAim = null; cineLeft = 2; S.undo = null; select(null); hud(); fastButton(true);
   R.endSide(); if (G.over) return finish(); banner('Soviet turn'); await wait(800); await navSide('SU'); if (G.over) return finish();
-  R.endSide(); refreshFog(); for (const v of vis.values()) refreshBadge(v); if (G.over) return finish(); gFast.style.display = 'none';
+  R.endSide(); refreshFog(); for (const v of vis.values()) refreshBadge(v); if (G.over) return finish(); fastButton(false);
   banner(`Turn ${G.turn}`, G.turn === G.maxTurn ? 'Last turn' : ''); S.phase = 'player'; camGoal = null; flyTo(back, 0.8); hud(); refreshHighlights(); saveBattle();
   if (AUTO) { await wait(700); await navSide('US'); if (G.over) return finish(); navEndTurn(); }
 }
@@ -27712,7 +27843,7 @@ function trackMark(v) {          // two strips behind each moving vehicle; in co
     if (!L) { m.trk = { x, z, yaw: m.yaw, l: 0 }; continue; }
     const d = Math.hypot(x - L.x, z - L.z); if (d < 0.8) continue;
     if (d < 6 && riverDist(x, z) > 1.5) {
-      const onRoad = roadDistAt(x, z) < 0.5, half = 0.44, w = 0.13, str = onRoad ? 0.25 : v.u.ty.truck ? 0.45 : 0.85;
+      const onRoad = roadDistAt(x, z) < 0.5, half = 0.36, w = 0.11, str = onRoad ? 0.25 : v.u.ty.truck ? 0.45 : 0.85;
       for (const s of [-1, 1]) { const q = TRK.n++ % TRK.quads; let k = q * 4;
         for (const [px, pz, yaw, l] of [[L.x, L.z, L.yaw, L.l], [x, z, m.yaw, L.l + d]]) for (const e of [-1, 1]) { const o = s * half + e * w, ax = px - Math.sin(yaw) * o, az = pz + Math.cos(yaw) * o;
           TRK.P.setXYZ(k, ax, height(ax, az) + 0.07, az); TRK.T.setXY(k, e * 0.5 + 0.5, l); TRK.D.setXYZW(k, 0, str, 0, 0); k++; }
@@ -27768,7 +27899,7 @@ function bestView(v, base, o) {
   const D = o.dist * cur.distMul, tanY = Math.tan(cur.fov * Math.PI / 360), tanX = tanY * innerWidth / innerHeight, pts = v.mem && v.mem.length && !v.air && !v.ship ? v.mem.map((m) => [v.x + m.ox, floatY(v.x + m.ox, v.z + m.oz) + 0.45, v.z + m.oz]) : [[v.x, v.air ? v.fly + 0.4 : floatY(v.x, v.z) + 1, v.z]];
   const others = [...vis.values()].filter((w) => w !== v && w !== v.of && w.group.visible && w.u.alive && !w.air && Math.hypot(w.x - v.x, w.z - v.z) < o.dist + 8);
   let best = null, bs = -1e9;
-  for (const up of [0, 0.2, 0.42, 0.7]) for (const off of o.offs) for (const ah of o.ahead) {
+  for (const up of o.wide ? [0.1, 0.35, 0.6, 0.85] : [0, 0.2, 0.42, 0.7]) for (const off of o.offs) for (const ah of o.ahead) {
     const yaw = base + off, cy = Math.cos(yaw), sy = Math.sin(yaw), [ax, az] = o.along || [-cy, -sy], tx = v.x + ax * ah, tz = v.z + az * ah, ty = standY(tx, tz) + 0.3 + (o.lift || 0), pitchOff = (o.pitch || 0) + up;
     const pt = clearPitch(tx, tz, ty, yaw, D, Math.max(0.04, Math.min(1.35, autoPitch(o.dist) + pitchOff))), cp = Math.cos(pt), sp = Math.sin(pt), px = tx + cy * cp * D, pz = tz + sy * cp * D, py = Math.max(ty + sp * D, height(px, pz) + 0.5);
     let s = -Math.abs(off) * 0.8 - pt * 2.6 - ah * -0.05; if (houseTop(px, pz, 0.5) > py - 0.4) s -= 8; if (inSmoke(px, py, pz)) s -= 4;
@@ -27777,19 +27908,21 @@ function bestView(v, base, o) {
     for (let n = 0; n < pts.length; n++) {
       const [x, y, z] = pts[n]; if (n && s + 3 + 7 * (got + pts.length - n) / pts.length - Math.min(3.5, trees * 0.35) - Math.min(4, crowd * 1.5) <= bs) { got = -9; break; }
       const dx = x - px, dy = y - py, dz = z - pz, w = -(dx * cy + dz * sy) * cp - dy * sp, X = (dx * sy - dz * cy) / (w * tanX), Y = (dy * cp - (dx * cy + dz * sy) * sp) / (w * tanY); if (w < 1.5) continue; side += X / pts.length;
-      let k = Math.abs(X) < 0.76 && Y > -0.62 && Y < 0.7 ? 1 : Math.abs(X) < 1 && Y > -0.74 && Y < 0.8 ? 0.35 : 0; if (!k) continue; const L = Math.hypot(dx, dy, dz);
+      let k = Math.abs(X) < 0.76 && Y > -0.62 && Y < 0.7 ? 1 : Math.abs(X) < 1 && Y > -0.74 && Y < 0.8 ? 0.35 : 0; if (!k) continue; const L = Math.hypot(dx, dy, dz); let hid = 0;
       for (let d = 1; d < L - 0.9 && k; d += 0.6) {
         const f = d / L, qx = px + dx * f, qy = py + dy * f, qz = pz + dz * f; if (height(qx, qz) > qy || houseTop(qx, qz) > qy + 0.15) { k = 0; break; }
         if (inSmoke(qx, qy, qz)) fog += 0.6 / L;
-        for (const r of lodBuckets.get(Math.floor(qx / LOD_CELL) + ',' + Math.floor(qz / LOD_CELL)) || []) if (!r.down && !seen.has(r) && Math.hypot(r.x - qx, r.z - qz) < 0.8 && height(r.x, r.z) + 2.9 > qy) { seen.add(r); trees++; }
+        for (const r of lodBuckets.get(Math.floor(qx / LOD_CELL) + ',' + Math.floor(qz / LOD_CELL)) || []) if (!r.down && !seen.has(r) && Math.hypot(r.x - qx, r.z - qz) < 0.8 && height(r.x, r.z) + 2.9 > qy) { seen.add(r); trees++; hid++; }
         for (const w2 of others) if (!seen.has(w2) && Math.hypot(w2.x - qx, w2.z - qz) < 2.2 && height(w2.x, w2.z) + 1.8 > qy) { seen.add(w2); crowd++; }
       }
-      got += k;
+      got += k / (1 + hid * 0.45);      // a tank behind three trees is not on the picture
     }
     if (got < 0) continue;
     s += (got ? 3 : 0) + 7 * got / pts.length - Math.min(3.5, trees * 0.35) - Math.min(4, crowd * 1.5) - fog * 3 / pts.length - Math.max(0, Math.abs(side) - 0.3) * 4;      // and not pressed against the edge of the picture
-    if (s > bs) { bs = s; best = { tx, tz, dist: o.dist, lift: o.lift || 0, yaw, pitchOff }; }
+    if (s > bs) { bs = s; best = { tx, tz, dist: o.dist, lift: o.lift || 0, yaw, pitchOff, part: got / pts.length }; }
   }
+  /* less than half of the platoon to be seen from any of these places: go round to every side, come closer and look down more, until there is a clear view */
+  if (!o.wide && (!best || best.part < 0.5)) for (const near of [1, 0.72]) { const q = bestView(v, base, { ...o, wide: true, dist: Math.max(9, o.dist * near), offs: [0, 0.52, -0.52, 1.05, -1.05, 1.57, -1.57, 2.09, -2.09, 2.62, -2.62, 3.14], ahead: [0.6] }); if (q && (!best || q.part > best.part + 0.12)) best = q; if (best && best.part > 0.6) break; }
   return best;
 }
 /* pick the side with the clearest view: fewest trees, houses and hills between the camera and the subject */
@@ -27826,7 +27959,7 @@ for (const [a, b] of [[8, 6], [9, 3], [10, 4], [11, 2], [12, 5]]) MISSION_LOOK[a
 MISSION_LOOK[8].hemiSky = [0.44, 0.45, 0.62]; MISSION_LOOK[8].hemiI = 2.6; MISSION_LOOK[12].sunI = 0.8; MISSION_LOOK[12].hemiI = 3.1; MISSION_LOOK[12].hA = 0.0016;      // less blue in the shade, so the runway and roads read as asphalt at dusk, not purple; under rain cloud there is hardly any sun shadow
 MISSION_LOOK[11].fogDens = 0.0007; MISSION_LOOK[11].hA = 0.006;      // thinner mist over the town, so the houses read from above
 for (const [a, b] of [[13, 2], [14, 3], [15, 4], [16, 1], [17, 6]]) MISSION_LOOK[a] = { ...(MISSION_LOOK[b] || {}) };
-MISSION_LOOK[17].hemiSky = [0.44, 0.45, 0.62]; MISSION_LOOK[17].hemiI = 2.6; MISSION_LOOK[13].fogDens = 0.0009; MISSION_LOOK[13].hA = 0.004;
+MISSION_LOOK[17].hemiSky = [0.44, 0.45, 0.62]; MISSION_LOOK[17].hemiI = 2.6; MISSION_LOOK[13] = { ...MISSION_LOOK[2], t: 7 * 60 + 50, sunEl: 21, sunAz: -58, sunCol: [1.0, 0.76, 0.50], sunI: 7.4, hemiSky: [0.52, 0.60, 0.74], hemiGnd: [0.44, 0.40, 0.28], hemiI: 2.5, fogCol: [0.74, 0.72, 0.70], fogDens: 0.0006, hA: 0.0022, zenith: [0.18, 0.32, 0.58], horizon: [0.95, 0.80, 0.64], exposure: 2.95, sat: 1.1 };      // an hour later: the sun is over the ridge, so the spruce slopes are green instead of black
 MISSION_LOOK[20] = { t: 6 * 60 + 50, sunEl: 8, sunAz: -62, sunCol: [1.0, 0.66, 0.40], sunI: 5.6, hemiSky: [0.46, 0.55, 0.76], hemiGnd: [0.40, 0.33, 0.27], hemiI: 1.9, fogCol: [0.70, 0.66, 0.66], fogDens: 0.00045, hA: 0.0016, hB: 0.8, hH: 0.8, patchy: 0.8, contrast: 1.16, zenith: [0.17, 0.29, 0.52], horizon: [0.96, 0.74, 0.58], exposure: 2.6, bloom: 0.2, cover: 0.12, cloud: 0.2 };      // dawn over the Baltic
 MISSION_LOOK[21] = { ...MISSION_LOOK[3], t: 15 * 60 + 40, sunEl: 15, sunAz: 62, sunCol: [1.0, 0.76, 0.50], sunI: 5.8, fogDens: 0.0005, contrast: 1.12, cover: 0.08, cloud: 0.35, exposure: 2.6 };      // the afternoon of the same day
 MISSION_LOOK[22] = { ...MISSION_LOOK[20], t: 9 * 60 + 10, sunEl: 24, sunAz: -38, sunCol: [0.94, 0.95, 1.0], sunI: 3.6, hemiSky: [0.56, 0.64, 0.76], hemiGnd: [0.36, 0.34, 0.30], hemiI: 2.3, fogCol: [0.62, 0.67, 0.72], fogDens: 0.0006, zenith: [0.30, 0.37, 0.46], horizon: [0.70, 0.75, 0.80], contrast: 1.12, exposure: 2.5, bloom: 0.12, cover: 0.42, cloud: 0.7 };      // a grey morning, the day after
@@ -27968,7 +28101,7 @@ function wakeMesh(len, wid) { const gg = new THREE.PlaneGeometry(wid * 3.4, len 
 window.__lt.missionLook = missionLook; window.__lt.fxs = FXS;
 window.__lt.setGrid(false);
 window.__lt.camera = camera; window.__lt.hl = hlMesh;
-window.__lt.snd = SND; window.__lt.stage = { setPR: (v) => { pr = v; resize(); }, setLook: (n) => Object.assign(cur, JSON.parse(JSON.stringify(LOOKS[n]))), NFX, camOnShooter, camOnTarget, placeVis, aimTurret, makeWreck }; window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud, playerMove, makeVis, placeTap, pauseMenu, doStrike, doFire, playFleet, beachTags, drive, skyTo, playEvents, saveBattle, savedBattle, resumeBattle, everSeen, fallen };
+window.__lt.snd = SND; window.__lt.stage = { setPR: (v) => { pr = v; resize(); }, setLook: (n) => Object.assign(cur, JSON.parse(JSON.stringify(LOOKS[n]))), NFX, camOnShooter, camOnTarget, placeVis, aimTurret, makeWreck }; window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud, playerMove, makeVis, placeTap, pauseMenu, doStrike, doFire, playFleet, beachTags, drive, skyTo, playEvents, saveBattle, savedBattle, resumeBattle, everSeen, fallen, lotGap };
 hud();
 await BOOT.step(0.68);
 if (params.has('camp')) { if (params.get('camp') === 'fight') campFight(); else campScreen(); }
@@ -28009,7 +28142,7 @@ function gameTick(dt) {
         else { const a = P.pts[P.i], b = P.pts[P.i + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, k = P.seg / L; v.x = a.x + (b.x - a.x) * k; v.z = a.z + (b.z - a.z) * k; }
         there = P.i >= P.pts.length - 1;
       }
-      if (Math.random() < dt * 12 * Math.min(2, spd()) && v.group.visible && !v.air && !v.u.ty.foot) NFX.dust((() => { const m = v.mem[Math.floor(Math.random() * v.mem.length)] || { ox: 0, oz: 0, yaw: v.yaw }, x = v.x + m.ox - Math.cos(m.yaw) * 1.3, z = v.z + m.oz - Math.sin(m.yaw) * 1.3; return { x, y: standY(x, z) + 0.3, z }; })(), { x: Math.cos(v.yaw), y: 0, z: Math.sin(v.yaw) }, roadDistAt(v.x, v.z) < 0.5);
+      if (Math.random() < dt * 12 * Math.min(2, spd()) && v.group.visible && !v.air && !v.u.ty.foot) NFX.dust((() => { const m = v.mem[Math.floor(Math.random() * v.mem.length)] || { ox: 0, oz: 0, yaw: v.yaw }, x = v.x + m.ox - Math.cos(m.yaw) * 1.05, z = v.z + m.oz - Math.sin(m.yaw) * 1.3; return { x, y: standY(x, z) + 0.3, z }; })(), { x: Math.cos(v.yaw), y: 0, z: Math.sin(v.yaw) }, roadDistAt(v.x, v.z) < 0.5);
       if (FENCES.length && !v.air && v.group.visible) for (const m of v.mem) { const x = v.x + m.ox, z = v.z + m.oz; if (nBord.dist(x, z) < 0.9 && breachFence(x, z)) for (let k = 0; k < 4; k++) NFX.dust({ x: x + (Math.random() - 0.5) * 1.6, y: height(x, z) + 0.3, z: z + (Math.random() - 0.5) * 1.6 }, { x: 0, y: 0, z: 1 }); }
       if (there) { v.path = null; if (!P.last) v.halt = true; placeVis(v); trackMark(v); trackEnd(v); P.done(); }
       else placeVis(v);
@@ -28037,13 +28170,13 @@ function gameTick(dt) {
     cam.tx += (camGoal.x - cam.tx) * k; cam.tz += (camGoal.z - cam.tz) * k;
     if (Math.hypot(camGoal.x - cam.tx, camGoal.z - cam.tz) < 0.5) camGoal = null;
   }
-  tickFalling(dt); tickOutlines(); tickFx(dt); tickWrecks(); tickCrashes(dt); tickJet(dt); tickShips(dt); SND.tick(dt);
+  tickFalling(dt); tickOutlines(); tickFx(dt); tickWrecks(); tickRolling(dt); tickPyres(dt); tickCrashes(dt); tickJet(dt); tickShips(dt); SND.tick(dt);
   tickObjTags(); hlMesh.visible = !FXS.cine;
   const bw = G && naval() ? Math.max(1.2, Math.min(7.5, cam.dist * 0.03)) : Math.max(0.9, Math.min(4.2, cam.dist * 0.029));
   for (const v of vis.values()) {
     const lod = v.mem[0] && v.mem[0].hull.userData.lod;
     if (lod && (lod.hi || lod.mkHi)) { const d = camera.position.distanceTo(v.group.position), near = d < (v.near ? 32 : 29); if (near !== !!v.near) { v.near = near; if (near && !lod.hi) lod.mkHi(); for (const m of v.mem) { const l = m.hull.userData.lod || lod; if (near && !l.hi) l.mkHi(); const s = near ? l.hi : l; m.hull.geometry = s.hull; if (m.turret) m.turret.geometry = s.turret; } if (v.squadC) { if (near) v.squadC.mkHi(); v.squad.geometry = near ? v.squadC.hi.hull : v.squadC.hull; } } }
-    const bs = Math.min(bw, Math.max(0.5, camera.position.distanceTo(v.group.position) * 0.036));
+    const bs = Math.min(bw, Math.max(0.5, camera.position.distanceTo(v.group.position) * 0.036)) * 1.24;
     v.sp.scale.set(bs * 1.9, bs * 1.9 * 0.4375, 1); v.sp.position.y = (v.air ? v.fly - v.group.position.y + 1.6 : v.ship ? v.ship.s.tall : 2.0) + bs * 0.55;
     const idle = v.u.side === 'US' && S.phase === 'player' && v.u.done;
     v.sp.material.opacity = FXS.cine ? 0 : idle ? 0.5 : 1;

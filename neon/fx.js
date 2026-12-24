@@ -216,8 +216,8 @@ export function createFx({ THREE, scene, camera, height, look }) {
       flash(p, _vUp, 2.6, 1.3, 0.1, 5); glow(p.x, p.y, p.z, 5, 0.14, 0.22);
       for (let i = 0; i < 7; i++) { const a = R() * 6.283; smoke.spawn({ x: p.x, y: p.y + 0.2, z: p.z, vx: Math.cos(a) * 1.6, vy: rr(2, 7), vz: Math.sin(a) * 1.6, life: rr(1.5, 2.6), s0: 0.6, s1: rr(2.4, 3.6), c0: 0xdad7cf, c1: 0xb8b4ac, alpha: 0.5, fadeIn: 0.06, drag: 2.1, wind: 0.6, gy, priority: 1 }); }
     } else {                                            // howitzer: long flash, two side jets from the muzzle brake, heavy dust
-      flash(p, d, 6.4, 2.6, 0.16, 6); star(p, 1.8, 3.4, 0.1, 4); glow(p.x + d.x, p.y, p.z + d.z, 12, 0.2, 0.25); jet(4, 6, 20, 0.9, 4.2, 2.2, 0.5);
-      for (const sgn of [-1, 1]) { const s = _vRight.clone().multiplyScalar(sgn); flash(p, s, 2.8, 1.3, 0.12, 5); for (let i = 0; i < 3; i++) { const v = rr(4, 12); smoke.spawn({ x: p.x + s.x * 0.5, y: p.y, z: p.z + s.z * 0.5, vx: s.x * v, vy: rr(0.4, 1.4), vz: s.z * v, life: rr(1.8, 3), s0: 0.9, s1: rr(3.6, 5), c0: 0xd0cac0, c1: 0xada79b, alpha: 0.5, fadeIn: 0.06, drag: 2.3, wind: 0.6, gy, priority: 1 }); } }
+      flash(p, d, 3.6, 3.2, 0.13, 5); star(p, 2.2, 4.4, 0.11, 4.5); glow(p.x + d.x, p.y, p.z + d.z, 12, 0.2, 0.25); jet(4, 6, 20, 0.9, 4.2, 2.2, 0.5);
+      for (const sgn of [-1, 1]) { const s = _vRight.clone().multiplyScalar(sgn).addScaledVector(d, -0.75).normalize(); flash(p, s, 1.5, 1.5, 0.09, 3.5); for (let i = 0; i < 3; i++) { const v = rr(4, 12); smoke.spawn({ x: p.x + s.x * 0.5, y: p.y, z: p.z + s.z * 0.5, vx: s.x * v, vy: rr(0.4, 1.4), vz: s.z * v, life: rr(1.8, 3), s0: 0.9, s1: rr(3.6, 5), c0: 0xd0cac0, c1: 0xada79b, alpha: 0.5, fadeIn: 0.06, drag: 2.3, wind: 0.6, gy, priority: 1 }); } }
       ring(14, p.x, p.z, 2.2, 6, 1.3, 4.6, 2.5, 0.4);
     }
   }
