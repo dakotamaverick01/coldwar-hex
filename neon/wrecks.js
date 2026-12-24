@@ -38,6 +38,15 @@ export const WRECK_LIMITS = {
   bmd: 300,
   zsu: 300,
   s2s1: 300,
+  // Part 3: Soft vehicles (220 max) and loose scrap
+  truck_us_wreck: 220,
+  truck_su_wreck: 220,
+  bv206_wreck: 220,
+  turret_loose: 120,
+  track_strip: 60,
+  road_wheels: 60,
+  hull_plate: 30,
+  scorch_debris: 80,
 };
 
 export const WRECK_NAMES = Object.keys(WRECK_LIMITS);
@@ -1128,6 +1137,161 @@ function build2S1(b) {
   });
 }
 
+// ============================================================
+// PART 3: SOFT VEHICLES (220 max) & LOOSE SCRAP
+// ============================================================
+
+function buildTruckUS(b) {
+  // M35 "deuce and a half" (6.45 m x 2.36 m): 3 axles (6 wheels), burned-away canvas leaving bare connected hoop bow, slumped cab, dropped tailgate
+  const drop = 0.16;
+  b.box(0, 0.72 - drop, -0.18, 1.05, 0.18, 6.25, C.SOOT, true);
+  b.box(0, 0.72 - drop, 3.06, 2.08, 0.24, 0.14, C.CHAR, true);
+  const wz = [2.20, -1.35, -2.50];
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < wz.length; i++) {
+      const miss = s === 1 && i === 0;
+      const r = miss ? 0.30 : 0.42;
+      const w = i === 0 ? 0.24 : 0.42;
+      b.cylX(s * 0.98, r, wz[i], r, w, 4, miss ? C.RUST_D : C.BLACK, s > 0, s < 0);
+    }
+  }
+  b.rotBox(0, 1.32 - drop, 2.25, 1.18, 0.62, 1.42, -0.06, 0, 0.04, C.US_OD, true);
+  for (const s of [-1, 1]) {
+    b.box(s * 0.92, 1.04 - drop, 2.15, 0.50, 0.14, 1.25, C.RUST_D, true);
+  }
+  b.box(0, 0.92 - drop, 1.12, 1.98, 0.68, 0.96, C.CHAR, true);
+  b.rotBox(0, 1.76 - drop, 1.48, 1.88, 0.46, 0.06, -0.22, 0, 0.05, C.RUST, false);
+  b.box(0, 1.08 - drop, -1.45, 2.34, 0.14, 3.72, C.SOOT, true);
+  b.box(1.14, 1.22 - drop, -1.45, 0.07, 0.42, 3.68, C.US_OD, true);
+  b.box(-1.14, 1.22 - drop, -1.45, 0.07, 0.42, 3.68, C.RUST_D, true);
+  b.rotBox(0, 0.88 - drop, -3.48, 2.26, 0.42, 0.07, 1.15, 0, 0, C.RUST, false);
+  // Connected bare cargo bow hoop (left post + right post + bent top bar)
+  b.box(1.12, 1.60 - drop, -1.35, 0.07, 0.82, 0.07, C.BLACK, true);
+  b.box(-1.12, 1.60 - drop, -1.35, 0.07, 0.72, 0.07, C.BLACK, true);
+  b.rotBox(0, 2.36 - drop, -1.35, 2.30, 0.07, 0.07, 0, 0, 0.05, C.BLACK, true);
+}
+
+function buildTruckSU(b) {
+  // Ural-375 (7.00 m x 2.40 m): longer rounded nose, metal cab, 3 axles with tall single tires, burnt bed + spare tire + connected hoop bow
+  const drop = 0.16;
+  b.box(0, 0.80 - drop, -0.22, 1.05, 0.20, 6.60, C.SOOT, true);
+  b.box(0, 0.82 - drop, 3.36, 2.18, 0.24, 0.15, C.CHAR, true);
+  const wz = [2.45, -1.05, -2.40];
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < wz.length; i++) {
+      const miss = s === -1 && i === 2;
+      const r = miss ? 0.34 : 0.48;
+      b.cylX(s * 1.00, r, wz[i], r, 0.34, 4, miss ? C.RUST_D : C.BLACK, s > 0, s < 0);
+    }
+  }
+  b.extrudeX(0, 1.24, [
+    [3.22, 1.00 - drop], [1.62, 1.00 - drop], [1.62, 1.72 - drop], [3.20, 1.56 - drop],
+  ], C.SU_GRN, C.RUST_D, C.CHAR);
+  for (const s of [-1, 1]) {
+    b.box(s * 0.90, 1.14 - drop, 2.38, 0.54, 0.16, 1.45, C.RUST_D, true);
+  }
+  b.extrudeX(0, 2.04, [
+    [1.64, 1.02 - drop], [0.60, 1.02 - drop], [0.62, 2.24 - drop], [1.40, 2.20 - drop], [1.64, 1.68 - drop],
+  ], C.CHAR, C.ASH_D, C.SOOT);
+  b.box(0, 1.18 - drop, -1.70, 2.38, 0.14, 3.74, C.SOOT, true);
+  b.box(1.16, 1.32 - drop, -1.70, 0.07, 0.50, 3.70, C.SU_GRN, true);
+  b.rotBox(-1.26, 1.44 - drop, -1.70, 0.07, 0.50, 3.60, 0, 0, 0.38, C.RUST_D, false);
+  b.box(0, 1.32 - drop, -3.55, 2.32, 0.50, 0.07, C.CHAR, true);
+  // Connected bare cargo bow hoop
+  b.box(1.14, 1.78 - drop, -1.95, 0.07, 0.72, 0.07, C.BLACK, true);
+  b.box(-1.14, 1.78 - drop, -1.95, 0.07, 0.62, 0.07, C.BLACK, true);
+  b.rotBox(0, 2.44 - drop, -1.95, 2.34, 0.07, 0.07, 0, 0, -0.05, C.BLACK, true);
+}
+
+function buildBv206(b) {
+  // Bv 206 articulated tracked carrier (6.70 m x 1.88 m): two burned/sagged fiberglass cars canted at the steering link!
+  const drop = 0.08;
+  b.withXform(0, 0.07, 1.80, 0.02, 0.14, -0.05, () => {
+    for (const s of [-1, 1]) {
+      b.extrudeX(s * 0.62, 0.56, [
+        [1.15, 0.0], [-1.15, 0.0], [-1.35, 0.44], [-1.00, 0.62], [1.00, 0.64], [1.32, 0.48],
+      ], C.BLACK, C.SOOT, C.RUST_D);
+    }
+    b.extrudeX(0, 1.82, [
+      [1.48, 0.82 - drop], [-1.48, 0.82 - drop], [-1.48, 2.10 - drop],
+      [-0.35, 1.86 - drop], [0.55, 2.08 - drop], [0.95, 1.44 - drop], [1.46, 1.32 - drop],
+    ], C.ASH, C.ALUM, C.CHAR);
+    b.box(-0.92, 0.86 - drop, -0.35, 0.06, 0.55, 1.8, C.NO_GRN, true);
+  });
+  b.segCyl([0, 0.66 - drop, 0.45], [-0.10, 0.66 - drop, -0.45], 0.13, 0.13, 4, C.RUST, true, true);
+  b.withXform(-0.18, 0.09, -1.80, -0.02, -0.22, 0.07, () => {
+    for (const s of [-1, 1]) {
+      b.extrudeX(s * 0.62, 0.56, [
+        [1.18, 0.0], [-1.18, 0.0], [-1.38, 0.44], [-1.02, 0.60], [1.02, 0.62], [1.35, 0.46],
+      ], C.BLACK, C.SOOT, C.RUST_D);
+    }
+    b.extrudeX(0, 1.82, [
+      [1.52, 0.82 - drop], [-1.52, 0.82 - drop], [-1.52, 2.05 - drop],
+      [-0.55, 1.62 - drop], [0.55, 1.72 - drop], [1.52, 2.12 - drop],
+    ], C.CHAR, C.ASH_D, C.SOOT);
+    b.box(0.92, 0.86 - drop, 0.1, 0.06, 0.52, 2.1, C.NO_GRN, true);
+  });
+}
+
+function buildTurretLoose(b) {
+  // Blown-off Soviet tank turret lying upside down on ground at y = 0 (<= 120 tris)
+  const h = 0.80;
+  b.withXform(0, h + 0.08, 0, Math.PI, 0.25, 0.04, () => {
+    const n = 7;
+    const ring = (y, k) => {
+      const pts = [];
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        const sx = Math.cos(a), sz = -Math.sin(a);
+        pts.push([sx * 1.32 * k, y, sz * (sz >= 0 ? 1.48 : 1.24) * k]);
+      }
+      return pts;
+    };
+    b.loftY([ring(0.0, 0.92), ring(h * 0.45, 1.0), ring(h, 0.48)], [C.SOOT, C.RUST_D], C.ASH_D, true, true);
+    b.cylY(0.46, h * 0.84, -0.22, 0.36, 0.32, 0.17, 5, C.CHAR, true, false);
+    addGun(b, 0, h * 0.42, 1.35, 4.45, 0.07, 0.13, 0.075, 0.48, 0.55, 0.15, C.STEEL, C.RUST_D);
+  });
+}
+
+function buildTrackStrip(b) {
+  // Broken, curled tank track strip lying on y = 0 (<= 60 tris)
+  const segs = [
+    [0.0, 0.04, -1.65, 0.0, 0.12, 0.0, 0.92, C.BLACK],
+    [0.14, 0.04, -0.78, 0.0, -0.18, 0.0, 0.92, C.RUST_D],
+    [0.04, 0.04, 0.10, 0.0, 0.28, 0.0, 0.92, C.BLACK],
+    [0.34, 0.04, 0.94, 0.0, 0.48, 0.0, 0.92, C.SOOT],
+    [0.78, 0.09, 1.68, -0.14, 0.55, 0.0, 0.82, C.RUST_D],
+  ];
+  for (const [x, y, z, rx, ry, rz, l, hex] of segs) {
+    b.rotBox(x, y, z, 0.58, 0.08, l, rx, ry, rz, hex, true);
+  }
+}
+
+function buildRoadWheels(b) {
+  // Cluster of 3 burnt tank road wheels lying flat / leaning on y = 0 (<= 60 tris)
+  b.cylY(-0.42, 0.0, -0.20, 0.38, 0.38, 0.22, 6, C.BLACK, true, false);
+  b.cylY(0.46, 0.0, 0.28, 0.38, 0.38, 0.22, 6, C.RUST_D, true, false);
+  b.withXform(0.08, 0.36, -0.12, 0.32, 0.65, 0.22, () => {
+    b.cylX(0, 0, 0, 0.36, 0.22, 6, C.CHAR, true, true);
+  });
+}
+
+function buildHullPlate(b) {
+  // Blasted-off, bent armor hull/skirt plate lying on y = 0 (<= 30 tris)
+  b.rotBox(-0.35, 0.09, 0.0, 1.15, 0.07, 1.45, 0.04, 0.18, 0.06, C.RUST_D, false);
+  b.rotBox(0.58, 0.22, 0.12, 0.92, 0.07, 1.38, -0.06, 0.22, 0.32, C.US_OD, false);
+}
+
+function buildScorchDebris(b) {
+  // Scattered pile of burnt metal chunks, bent beam & crushed drum resting at y = 0 (<= 80 tris)
+  b.rotBox(0.0, 0.03, 0.0, 2.2, 0.06, 1.9, 0, 0.3, 0, C.BLACK, true);
+  b.rotBox(-0.45, 0.23, 0.25, 0.85, 0.28, 0.65, 0.12, 0.5, -0.15, C.CHAR, true);
+  b.rotBox(0.55, 0.21, -0.30, 0.72, 0.24, 0.55, -0.1, -0.4, 0.18, C.RUST_D, true);
+  b.rotBox(0.15, 0.28, 0.38, 1.45, 0.10, 0.14, 0.15, 0.75, 0.12, C.STEEL, true);
+  b.cylX(-0.55, 0.20, -0.45, 0.20, 0.68, 5, C.RUST, true, true);
+  b.rotBox(0.65, 0.12, 0.55, 0.48, 0.16, 0.42, 0.05, 0.9, 0, C.ASH_D, true);
+}
+
 const BUILDERS = {
   // Part 1: Tanks
   t72_a: (b) => buildSovietTank(b, 't72', 'a'),
@@ -1162,6 +1326,15 @@ const BUILDERS = {
   bmd: (b) => buildBMPorBMD(b, true),
   zsu: (b) => buildZSU(b),
   s2s1: (b) => build2S1(b),
+  // Part 3: Soft vehicles & loose scrap
+  truck_us_wreck: (b) => buildTruckUS(b),
+  truck_su_wreck: (b) => buildTruckSU(b),
+  bv206_wreck: (b) => buildBv206(b),
+  turret_loose: (b) => buildTurretLoose(b),
+  track_strip: (b) => buildTrackStrip(b),
+  road_wheels: (b) => buildRoadWheels(b),
+  hull_plate: (b) => buildHullPlate(b),
+  scorch_debris: (b) => buildScorchDebris(b),
 };
 
 export function buildWreckGeo(THREE, name) {
