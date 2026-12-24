@@ -765,7 +765,7 @@ function rectsOverlap(a, b, pad = 0) {
   );
 }
 
-function drawOddsCallout(ctx, targetBox, targetUnit, viewW, viewH) {
+function drawOddsCallout(ctx, targetBox, targetUnit, viewW, viewH, otherBoxes = []) {
   if (!targetBox || !targetUnit) return;
   const odds = getTargetOdds(targetUnit);
   const bw = 96;
@@ -779,9 +779,9 @@ function drawOddsCallout(ctx, targetBox, targetUnit, viewW, viewH) {
   // Candidate anchor positions around the target (never covering target!)
   const candidates = [
     { x: tcx - bw / 2, y: targetBox.y - bh - gap },             // above
+    { x: tcx - bw / 2, y: targetBox.y + targetBox.h + gap },    // below
     { x: targetBox.x + targetBox.w + gap, y: tcy - bh / 2 },    // right
     { x: targetBox.x - bw - gap, y: tcy - bh / 2 },             // left
-    { x: tcx - bw / 2, y: targetBox.y + targetBox.h + gap },    // below
     { x: targetBox.x + targetBox.w + gap, y: targetBox.y - bh - 6 },
     { x: targetBox.x - bw - gap, y: targetBox.y - bh - 6 },
     { x: targetBox.x + targetBox.w + gap, y: targetBox.y + targetBox.h + 6 },
@@ -789,16 +789,27 @@ function drawOddsCallout(ctx, targetBox, targetUnit, viewW, viewH) {
   ];
 
   let chosen = null;
-  for (const c of candidates) {
+  let bestScore = Infinity;
+  for (let i = 0; i < candidates.length; i++) {
+    const c = candidates[i];
     const clamped = {
       x: Math.max(margin, Math.min(viewW - bw - margin, c.x)),
       y: Math.max(margin, Math.min(viewH - bh - margin, c.y)),
       w: bw,
       h: bh,
     };
-    if (!rectsOverlap(clamped, targetBox, 6)) {
+    if (rectsOverlap(clamped, targetBox, 6)) continue;
+
+    // Score: prefer least overlap with neighboring markers, then natural order
+    let hits = 0;
+    for (const ob of otherBoxes) {
+      if (rectsOverlap(clamped, ob, 2)) hits++;
+    }
+    const clampPenalty = Math.hypot(clamped.x - c.x, clamped.y - c.y) * 0.02;
+    const score = hits * 100 + clampPenalty + i * 0.5;
+    if (score < bestScore) {
+      bestScore = score;
       chosen = clamped;
-      break;
     }
   }
   // Fallback if target itself is huge near a corner: push to opposite horizontal side
@@ -913,7 +924,7 @@ function solveLeaderPushApart(items, padX, padY, viewW, viewH) {
     dy: it.sy,
   }));
 
-  const iterations = 28;
+  const iterations = 36;
   for (let iter = 0; iter < iterations; iter++) {
     for (let i = 0; i < nodes.length; i++) {
       for (let j = i + 1; j < nodes.length; j++) {
@@ -943,10 +954,10 @@ function solveLeaderPushApart(items, padX, padY, viewW, viewH) {
     }
     // Gentle spring back toward true ground anchor + viewport clamp
     for (const n of nodes) {
-      n.dx += (n.sx - n.dx) * 0.08;
-      n.dy += (n.sy - n.dy) * 0.08;
-      n.dx = Math.max(n.w / 2 + 6, Math.min(viewW - n.w / 2 - 6, n.dx));
-      n.dy = Math.max(n.h / 2 + 6, Math.min(viewH - n.h / 2 - 6, n.dy));
+      n.dx += (n.sx - n.dx) * 0.06;
+      n.dy += (n.sy - n.dy) * 0.06;
+      n.dx = Math.max(n.w / 2 + 8, Math.min(viewW - n.w / 2 - 8, n.dx));
+      n.dy = Math.max(n.h / 2 + 8, Math.min(viewH - n.h / 2 - 8, n.dy));
     }
   }
   return nodes;
@@ -962,6 +973,7 @@ function renderDesignA(ctx, viewW, viewH, scale, tier, dpr) {
 
   let targetBox = null;
   let targetUnit = null;
+  const otherBoxes = [];
 
   if (tier === 'close') {
     // Close zoom: plain vehicle boxes + compact NATO corner tag
@@ -973,7 +985,7 @@ function renderDesignA(ctx, viewW, viewH, scale, tier, dpr) {
 
       const tx = sx - 32;
       const ty = sy - 30;
-      const box = { x: tx - tagW / 2, y: ty - tagH / 2, w: tagW, h: tagH + 6 };
+      const fullBox = { x: sx - 46, y: sy - 42, w: 76, h: 68 };
 
       if (p.id === state.selectedId) {
         drawSelectionBrackets(ctx, sx - 26, sy - 22, 52, 44);
@@ -1001,11 +1013,13 @@ function renderDesignA(ctx, viewW, viewH, scale, tier, dpr) {
 
       hitTargets.push({ id: p.id, side: p.side, cx: sx, cy: sy, r: 28 });
       if (p.id === state.targetId) {
-        targetBox = { x: sx - 28, y: sy - 26, w: 56, h: 52 };
+        targetBox = fullBox;
         targetUnit = p;
+      } else {
+        otherBoxes.push(fullBox);
       }
     }
-    drawOddsCallout(ctx, targetBox, targetUnit, viewW, viewH);
+    drawOddsCallout(ctx, targetBox, targetUnit, viewW, viewH, otherBoxes);
     return;
   }
 
@@ -1023,8 +1037,8 @@ function renderDesignA(ctx, viewW, viewH, scale, tier, dpr) {
   }));
 
   const nodes = isFar
-    ? solveLeaderPushApart(rawItems, 5, 5, viewW, viewH)
-    : solveLeaderPushApart(rawItems, 4, 4, viewW, viewH);
+    ? solveLeaderPushApart(rawItems, 7, 7, viewW, viewH)
+    : solveLeaderPushApart(rawItems, 6, 6, viewW, viewH);
 
   // Pass 1: leader lines & ground anchor pins (drawn behind symbols)
   for (const n of nodes) {
@@ -1101,10 +1115,521 @@ function renderDesignA(ctx, viewW, viewH, scale, tier, dpr) {
     if (p.id === state.targetId) {
       targetBox = { x, y, w: symW, h: totalH };
       targetUnit = p;
+    } else {
+      otherBoxes.push({ x, y, w: symW, h: totalH });
     }
   }
 
-  drawOddsCallout(ctx, targetBox, targetUnit, viewW, viewH);
+  drawOddsCallout(ctx, targetBox, targetUnit, viewW, viewH, otherBoxes);
+}
+
+// ---- Design B: STACK & COUNT (Cluster neighbors into stacked counters) ----
+function drawVerticalVehiclePips(ctx, x, y, w, h, alive, isUS, dim) {
+  const count = 4;
+  const gap = 1.5;
+  const ph = (h - gap * (count - 1)) / count;
+  const fill = isUS ? (dim ? '#92b4cc' : '#c8e9ff') : (dim ? '#c29994' : '#ffd0c9');
+  for (let i = 0; i < count; i++) {
+    // Fill from bottom up so full platoon fills the bar upward
+    const idx = count - 1 - i;
+    const py = y + i * (ph + gap);
+    ctx.fillStyle = idx < alive ? fill : '#252924';
+    ctx.fillRect(x, py, w, ph);
+    ctx.strokeStyle = COLORS.ink;
+    ctx.lineWidth = 0.9;
+    ctx.strokeRect(x + 0.5, py + 0.5, w - 1, ph - 1);
+  }
+}
+
+function clusterBySide(visible, radiusPx) {
+  const clusters = [];
+  const used = new Set();
+  // Prioritize selected & targeted units as cluster seeds for deterministic layout
+  const ordered = [...visible].sort((a, b) => {
+    const sa = a.p.id === state.selectedId || a.p.id === state.targetId ? 0 : 1;
+    const sb = b.p.id === state.selectedId || b.p.id === state.targetId ? 0 : 1;
+    return sa - sb;
+  });
+
+  for (const item of ordered) {
+    if (used.has(item.p.id)) continue;
+    const members = [item];
+    used.add(item.p.id);
+    for (const other of ordered) {
+      if (used.has(other.p.id) || other.p.side !== item.p.side) continue;
+      if (Math.hypot(other.sx - item.sx, other.sy - item.sy) <= radiusPx) {
+        members.push(other);
+        used.add(other.p.id);
+      }
+    }
+    let cx = 0, cy = 0;
+    for (const m of members) { cx += m.sx; cy += m.sy; }
+    cx /= members.length;
+    cy /= members.length;
+
+    // Choose lead symbol: selected > targeted > active > first
+    const lead = members.find(m => m.p.id === state.selectedId)
+      || members.find(m => m.p.id === state.targetId)
+      || members.find(m => !m.p.acted)
+      || members[0];
+
+    clusters.push({
+      key: `${item.p.side}:${members.map(m => m.p.id).sort().join(',')}`,
+      side: item.p.side,
+      members,
+      lead: lead.p,
+      cx,
+      cy,
+    });
+  }
+  return clusters;
+}
+
+function renderDesignB(ctx, viewW, viewH, scale, tier, dpr) {
+  const visible = [];
+  for (const p of PLATOONS) {
+    const pos = worldToScreen(p.x, p.y, viewW, viewH, scale);
+    if (pos.x < -70 || pos.x > viewW + 70 || pos.y < -70 || pos.y > viewH + 70) continue;
+    visible.push({ p, sx: pos.x, sy: pos.y });
+  }
+
+  let targetBox = null;
+  let targetUnit = null;
+  const otherBoxes = [];
+
+  if (tier === 'close') {
+    // Close zoom: plain vehicle boxes + compact bottom-edge nameplate chit
+    const tagW = 24;
+    const tagH = 17;
+    const chitW = 54;
+    const chitH = 22;
+    for (const { p, sx, sy } of visible) {
+      drawVehicleBoxes(ctx, p, sx, sy, scale);
+      if (p.id === state.selectedId) {
+        drawSelectionBrackets(ctx, sx - 28, sy - 24, 56, 46);
+      }
+
+      const cx = sx - chitW / 2;
+      const cy = sy + 20;
+      ctx.fillStyle = p.acted ? '#cfc6ab' : COLORS.paperHi;
+      ctx.strokeStyle = COLORS.ink;
+      ctx.lineWidth = 1.6;
+      ctx.fillRect(cx, cy, chitW, chitH);
+      ctx.strokeRect(cx, cy, chitW, chitH);
+
+      // Mini cached NATO symbol on left of chit
+      const sp = getSymbolSprite(p.type, p.side, tagW, tagH, p.acted, dpr);
+      ctx.drawImage(sp.canvas, cx + 3 - sp.pad, cy + 2.5 - sp.pad, tagW + sp.pad * 2, tagH + sp.pad * 2);
+
+      // 4 vehicle pips + morale bar on right of chit
+      drawVehiclePips(ctx, cx + 29, cy + 4, 22, 5.5, p.veh, p.side === 'US', p.acted);
+      ctx.fillStyle = MORALE_COLOR[p.morale];
+      ctx.fillRect(cx + 29, cy + 12.5, 22, 5);
+      ctx.strokeStyle = COLORS.ink;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(cx + 29.5, cy + 13, 21, 4);
+
+      if (p.watch) drawWatchBadge(ctx, cx + chitW, cy, 10);
+      if (p.ammo <= 2) drawLowAmmoBadge(ctx, cx, cy, 10);
+      if (p.morale !== 'steady') drawMoraleBadge(ctx, cx + chitW, cy + chitH, p.morale, 10);
+
+      hitTargets.push({ id: p.id, side: p.side, cx: sx, cy: sy + 6, r: 28 });
+      const b = { x: sx - 28, y: sy - 22, w: 56, h: 64 };
+      if (p.id === state.targetId) {
+        targetBox = b;
+        targetUnit = p;
+      } else {
+        otherBoxes.push(b);
+      }
+    }
+    drawOddsCallout(ctx, targetBox, targetUnit, viewW, viewH, otherBoxes);
+    return;
+  }
+
+  if (tier === 'mid') {
+    // Middle zoom: individual 1985 boardgame counter-chits with left vertical vehicle pips
+    const cardW = 48;
+    const cardH = 38;
+    const symW = 36;
+    const symH = 27;
+
+    const nodes = solveLeaderPushApart(
+      visible.map(v => ({ ...v, w: cardW, h: cardH })),
+      5, 5, viewW, viewH
+    );
+
+    nodes.sort((a, b) => {
+      const pa = a.p.id === state.selectedId || a.p.id === state.targetId ? 2 : a.p.acted ? 0 : 1;
+      const pb = b.p.id === state.selectedId || b.p.id === state.targetId ? 2 : b.p.acted ? 0 : 1;
+      return pa - pb;
+    });
+
+    for (const n of nodes) {
+      const { p, dx, dy } = n;
+      const x = dx - cardW / 2;
+      const y = dy - cardH / 2;
+
+      if (p.id === state.selectedId) {
+        drawSelectionBrackets(ctx, x, y, cardW, cardH);
+      }
+
+      // Crisp square counter-chit backing
+      ctx.fillStyle = p.acted ? '#c7be9f' : COLORS.paperHi;
+      ctx.strokeStyle = COLORS.ink;
+      ctx.lineWidth = 2;
+      ctx.fillRect(x, y, cardW, cardH);
+      ctx.strokeRect(x, y, cardW, cardH);
+
+      // Left vertical column: 4 vehicle pips
+      drawVerticalVehiclePips(ctx, x + 3, y + 3, 6.5, cardH - 6, p.veh, p.side === 'US', p.acted);
+
+      // Bottom morale color strip under symbol
+      ctx.fillStyle = MORALE_COLOR[p.morale];
+      ctx.fillRect(x + 11.5, y + cardH - 6.5, cardW - 14.5, 4);
+
+      // Cached NATO symbol
+      const sp = getSymbolSprite(p.type, p.side, symW, symH, p.acted, dpr);
+      ctx.drawImage(sp.canvas, x + 11 - sp.pad, y + 2.5 - sp.pad, symW + sp.pad * 2, symH + sp.pad * 2);
+
+      // Non-color corner glyphs
+      if (p.watch) drawWatchBadge(ctx, x + cardW - 1, y + 1, 12);
+      if (p.ammo <= 2) drawLowAmmoBadge(ctx, x + 1, y + 1, 12);
+      if (p.morale !== 'steady') drawMoraleBadge(ctx, x + cardW - 1, y + cardH - 1, p.morale, 12);
+
+      hitTargets.push({ id: p.id, side: p.side, cx: dx, cy: dy, r: 26 });
+      const b = { x, y, w: cardW, h: cardH };
+      if (p.id === state.targetId) {
+        targetBox = b;
+        targetUnit = p;
+      } else {
+        otherBoxes.push(b);
+      }
+    }
+    drawOddsCallout(ctx, targetBox, targetUnit, viewW, viewH, otherBoxes);
+    return;
+  }
+
+  // Far zoom: Cluster nearby same-side platoons into stacked counters with count badges
+  const clusters = clusterBySide(visible, 44);
+  const symW = 32;
+  const symH = 24;
+  const cardW = 38;
+  const cardH = 34;
+
+  // Lightly nudge clusters apart only if opposite-side stacks touch at the bridge
+  const clusterNodes = solveLeaderPushApart(
+    clusters.map(cl => ({ p: cl.lead, cl, sx: cl.cx, sy: cl.cy, w: cardW + 6, h: cardH + 6 })),
+    5, 5, viewW, viewH
+  );
+
+  // Draw clusters (stacks containing selected/target on top)
+  clusterNodes.sort((a, b) => {
+    const hasSpec = cl => cl.members.some(m => m.p.id === state.selectedId || m.p.id === state.targetId);
+    return (hasSpec(a.cl) ? 1 : 0) - (hasSpec(b.cl) ? 1 : 0);
+  });
+
+  let expandedNode = null;
+
+  for (const n of clusterNodes) {
+    const { cl, dx, dy } = n;
+    const count = cl.members.length;
+    const x = dx - cardW / 2;
+    const y = dy - cardH / 2;
+    const allActed = cl.members.every(m => m.p.acted);
+    const anyWatch = cl.members.some(m => m.p.watch);
+    const anyLowAmmo = cl.members.some(m => m.p.ammo <= 2);
+    const worstMorale = cl.members.some(m => m.p.morale === 'broken') ? 'broken'
+      : cl.members.some(m => m.p.morale === 'shaken') ? 'shaken' : 'steady';
+    const hasSel = cl.members.some(m => m.p.id === state.selectedId);
+    const hasTarget = cl.members.some(m => m.p.id === state.targetId);
+
+    if (hasSel) {
+      drawSelectionBrackets(ctx, x, y, cardW + (count > 1 ? 5 : 0), cardH + (count > 1 ? 5 : 0));
+    }
+
+    // Offset stacked counter cards behind the top symbol when count > 1
+    const layers = Math.min(3, count - 1);
+    for (let l = layers; l >= 1; l--) {
+      const off = l * 3;
+      ctx.fillStyle = l === 1 ? '#d8cfb2' : '#bfb596';
+      ctx.strokeStyle = COLORS.ink;
+      ctx.lineWidth = 1.6;
+      ctx.fillRect(x + off, y + off, cardW, cardH);
+      ctx.strokeRect(x + off, y + off, cardW, cardH);
+    }
+
+    // Top counter card
+    ctx.fillStyle = allActed ? '#c7be9f' : COLORS.paperHi;
+    ctx.strokeStyle = COLORS.ink;
+    ctx.lineWidth = 1.8;
+    ctx.fillRect(x, y, cardW, cardH);
+    ctx.strokeRect(x, y, cardW, cardH);
+
+    // Cached NATO army symbol on top card
+    const sp = getSymbolSprite(cl.lead.type, cl.side, symW, symH, allActed, dpr);
+    ctx.drawImage(sp.canvas, x + (cardW - symW) / 2 - sp.pad, y + 1.5 - sp.pad, symW + sp.pad * 2, symH + sp.pad * 2);
+
+    // Bottom bar: 4 vehicle pips of lead unit + morale block
+    drawVehiclePips(ctx, x + 3, y + cardH - 7, cardW - 13, 4.5, cl.lead.veh, cl.side === 'US', allActed);
+    ctx.fillStyle = MORALE_COLOR[worstMorale];
+    ctx.fillRect(x + cardW - 8.5, y + cardH - 7, 5.5, 4.5);
+
+    // Count badge (×N) in top-right corner when stacked
+    if (count > 1) {
+      const bw = 22;
+      const bh = 15;
+      const bx = x + cardW - bw + 6;
+      const by = y - 6;
+      ctx.fillStyle = COLORS.ink;
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeStyle = COLORS.paperHi;
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+      ctx.fillStyle = COLORS.paperHi;
+      ctx.font = '900 11px "Arial Black", Impact, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`×${count}`, bx + bw / 2, by + bh / 2 + 0.5);
+    }
+
+    // Non-color state alerts
+    if (anyLowAmmo) drawLowAmmoBadge(ctx, x, y, 10);
+    if (anyWatch) drawWatchBadge(ctx, x, y + cardH, 10);
+    if (worstMorale !== 'steady') drawMoraleBadge(ctx, x + cardW + (count > 1 ? 4 : 0), y + cardH + (count > 1 ? 4 : 0), worstMorale, 10);
+
+    if (count > 1) {
+      hitTargets.push({ clusterKey: cl.key, side: cl.side, cx: dx, cy: dy, r: 25 });
+      if (state.expandedCluster === cl.key) expandedNode = n;
+    } else {
+      hitTargets.push({ id: cl.lead.id, side: cl.side, cx: dx, cy: dy, r: 24 });
+    }
+
+    const b = { x, y, w: cardW + (count > 1 ? 6 : 0), h: cardH + (count > 1 ? 6 : 0) };
+    if (hasTarget) {
+      targetBox = b;
+      targetUnit = cl.members.find(m => m.p.id === state.targetId).p;
+    } else {
+      otherBoxes.push(b);
+    }
+  }
+
+  // If user tapped a stacked cluster at far zoom, show its expanded tray
+  if (expandedNode) {
+    const members = expandedNode.cl.members;
+    const cellW = 46;
+    const cellH = 44;
+    const pad = 6;
+    const trayW = members.length * cellW + pad * 2;
+    const trayH = cellH + pad * 2;
+    const tx = Math.max(8, Math.min(viewW - trayW - 8, expandedNode.dx - trayW / 2));
+    const ty = Math.max(8, Math.min(viewH - trayH - 8, expandedNode.dy - trayH - 26));
+
+    ctx.fillStyle = COLORS.paperHi;
+    ctx.strokeStyle = COLORS.ink;
+    ctx.lineWidth = 2.4;
+    ctx.fillRect(tx, ty, trayW, trayH);
+    ctx.strokeRect(tx, ty, trayW, trayH);
+
+    members.forEach((m, i) => {
+      const mx = tx + pad + i * cellW + cellW / 2;
+      const my = ty + pad + cellH / 2;
+      const p = m.p;
+      if (p.id === state.selectedId) {
+        drawSelectionBrackets(ctx, mx - 19, my - 18, 38, 36);
+      }
+      const sp = getSymbolSprite(p.type, p.side, 32, 24, p.acted, dpr);
+      ctx.drawImage(sp.canvas, mx - 16 - sp.pad, my - 16 - sp.pad, 32 + sp.pad * 2, 24 + sp.pad * 2);
+      drawVehiclePips(ctx, mx - 16, my + 10, 24, 5, p.veh, p.side === 'US', p.acted);
+      ctx.fillStyle = MORALE_COLOR[p.morale];
+      ctx.fillRect(mx + 10, my + 10, 6, 5);
+      if (p.watch) drawWatchBadge(ctx, mx + 16, my - 14, 10);
+      if (p.ammo <= 2) drawLowAmmoBadge(ctx, mx - 16, my - 14, 10);
+      if (p.morale !== 'steady') drawMoraleBadge(ctx, mx + 16, my + 13, p.morale, 10);
+      hitTargets.push({ id: p.id, side: p.side, cx: mx, cy: my, r: 23 });
+    });
+  }
+
+  drawOddsCallout(ctx, targetBox, targetUnit, viewW, viewH, otherBoxes);
+}
+
+// ---- Design C: ACTION FOCUS (Shrink spent units; keep ready/active bold) ----
+function renderDesignC(ctx, viewW, viewH, scale, tier, dpr) {
+  const visible = [];
+  for (const p of PLATOONS) {
+    const pos = worldToScreen(p.x, p.y, viewW, viewH, scale);
+    if (pos.x < -70 || pos.x > viewW + 70 || pos.y < -70 || pos.y > viewH + 70) continue;
+    visible.push({ p, sx: pos.x, sy: pos.y });
+  }
+
+  let targetBox = null;
+  let targetUnit = null;
+  const otherBoxes = [];
+
+  if (tier === 'close') {
+    // Close zoom: plain vehicle boxes + crisp top-right pennant flag on a staff
+    const flagW = 24;
+    const flagH = 17;
+    for (const { p, sx, sy } of visible) {
+      drawVehicleBoxes(ctx, p, sx, sy, scale);
+      if (p.id === state.selectedId) {
+        drawSelectionBrackets(ctx, sx - 26, sy - 22, 52, 44);
+      }
+
+      const poleX = sx + 22;
+      const poleBot = sy - 2;
+      const poleTop = sy - 34;
+
+      // Vertical ink map-pin staff
+      ctx.beginPath();
+      ctx.moveTo(poleX, poleBot);
+      ctx.lineTo(poleX, poleTop);
+      ctx.strokeStyle = COLORS.paperHi;
+      ctx.lineWidth = 3.2;
+      ctx.stroke();
+      ctx.strokeStyle = COLORS.ink;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Pin base dot
+      ctx.beginPath();
+      ctx.arc(poleX, poleBot, 2.5, 0, Math.PI * 2);
+      ctx.fillStyle = COLORS.ink;
+      ctx.fill();
+
+      // Pennant flag to right of staff
+      const fx = poleX + 1;
+      const fy = poleTop;
+      const sp = getSymbolSprite(p.type, p.side, flagW, flagH, p.acted, dpr);
+      ctx.drawImage(sp.canvas, fx - sp.pad, fy - sp.pad, flagW + sp.pad * 2, flagH + sp.pad * 2);
+      drawVehiclePips(ctx, fx, fy + flagH + 1, flagW, 4.5, p.veh, p.side === 'US', p.acted);
+
+      if (p.watch) drawWatchBadge(ctx, fx + flagW + 2, fy + 2, 10);
+      if (p.ammo <= 2) drawLowAmmoBadge(ctx, fx, fy - 3, 10);
+      if (p.morale !== 'steady') drawMoraleBadge(ctx, fx + flagW + 2, fy + flagH + 3, p.morale, 10);
+
+      hitTargets.push({ id: p.id, side: p.side, cx: sx + 8, cy: sy - 8, r: 28 });
+      const b = { x: sx - 26, y: sy - 36, w: 74, h: 60 };
+      if (p.id === state.targetId) {
+        targetBox = b;
+        targetUnit = p;
+      } else {
+        otherBoxes.push(b);
+      }
+    }
+    drawOddsCallout(ctx, targetBox, targetUnit, viewW, viewH, otherBoxes);
+    return;
+  }
+
+  const isFar = tier === 'far';
+
+  // Split into spent (already moved & fired) vs active (can still act / selected / targeted)
+  const isPriority = p => !p.acted || p.id === state.selectedId || p.id === state.targetId;
+  const spentItems = visible.filter(v => !isPriority(v.p));
+  const activeItems = visible.filter(v => isPriority(v.p));
+
+  // Pass 1: Draw spent units small & quiet in place (dim + diagonal hatch + spent check bar)
+  const spW = isFar ? 19 : 32;
+  const spH = isFar ? 14 : 23;
+  for (const { p, sx, sy } of spentItems) {
+    const x = sx - spW / 2;
+    const y = sy - spH / 2;
+    ctx.save();
+    ctx.globalAlpha = isFar ? 0.72 : 0.82;
+    const sp = getSymbolSprite(p.type, p.side, spW, spH, true, dpr);
+    ctx.drawImage(sp.canvas, x - sp.pad, y - sp.pad, spW + sp.pad * 2, spH + sp.pad * 2);
+
+    // Compact 4-pip vehicle bar underneath
+    drawVehiclePips(ctx, x + 1, y + spH + 1, spW - 2, isFar ? 3.5 : 4.5, p.veh, p.side === 'US', true);
+
+    // Non-color morale alert still visible even on spent units
+    if (p.morale !== 'steady') {
+      drawMoraleBadge(ctx, x + spW, y + spH + 2, p.morale, isFar ? 9 : 11);
+    }
+    if (p.ammo <= 2 && !isFar) {
+      drawLowAmmoBadge(ctx, x, y + 1, 10);
+    }
+    ctx.restore();
+
+    hitTargets.push({ id: p.id, side: p.side, cx: sx, cy: sy, r: 22 });
+    otherBoxes.push({ x, y, w: spW, h: spH + 6 });
+  }
+
+  // Pass 2: Active units (can still act) stay full-size with high-contrast paper collar + gentle separation
+  const actW = isFar ? 34 : 42;
+  const actH = isFar ? 25 : 31;
+  const pipH = isFar ? 5.5 : 6.5;
+  const totalH = actH + pipH + 4;
+
+  const activeNodes = solveLeaderPushApart(
+    activeItems.map(v => ({ ...v, w: actW + 4, h: totalH + 4 })),
+    isFar ? 5 : 4, isFar ? 5 : 4, viewW, viewH
+  );
+
+  // Subtle leader ticks only if an active unit had to nudge > 8px
+  for (const n of activeNodes) {
+    if (Math.hypot(n.dx - n.sx, n.dy - n.sy) > 8) {
+      ctx.beginPath();
+      ctx.moveTo(n.sx, n.sy);
+      ctx.lineTo(n.dx, n.dy);
+      ctx.strokeStyle = 'rgba(20,24,18,0.65)';
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([3, 2]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
+  activeNodes.sort((a, b) => {
+    const pa = a.p.id === state.selectedId || a.p.id === state.targetId ? 1 : 0;
+    const pb = b.p.id === state.selectedId || b.p.id === state.targetId ? 1 : 0;
+    return pa - pb;
+  });
+
+  for (const n of activeNodes) {
+    const { p, dx, dy } = n;
+    const x = dx - actW / 2;
+    const y = dy - totalH / 2;
+
+    if (p.id === state.selectedId) {
+      drawSelectionBrackets(ctx, x - 2, y - 2, actW + 4, totalH + 4);
+    }
+
+    // Crisp cream paper collar so active units jump out over autumn terrain
+    ctx.fillStyle = COLORS.paperHi;
+    ctx.strokeStyle = COLORS.ink;
+    ctx.lineWidth = 1.8;
+    ctx.fillRect(x - 2, y - 2, actW + 4, totalH + 4);
+    ctx.strokeRect(x - 2, y - 2, actW + 4, totalH + 4);
+
+    // Top-mounted 4 vehicle pips + morale color indicator
+    drawVehiclePips(ctx, x + 1, y + 0.5, actW - 10, pipH, p.veh, p.side === 'US', false);
+    ctx.fillStyle = MORALE_COLOR[p.morale];
+    ctx.fillRect(x + actW - 7.5, y + 0.5, 6.5, pipH);
+    ctx.strokeStyle = COLORS.ink;
+    ctx.lineWidth = 0.9;
+    ctx.strokeRect(x + actW - 7.5, y + 0.5, 6.5, pipH);
+
+    // Cached full NATO army symbol
+    const sp = getSymbolSprite(p.type, p.side, actW, actH, false, dpr);
+    ctx.drawImage(sp.canvas, x - sp.pad, y + pipH + 2 - sp.pad, actW + sp.pad * 2, actH + sp.pad * 2);
+
+    // Non-color state glyphs
+    const bs = isFar ? 10 : 12;
+    if (p.watch) drawWatchBadge(ctx, x + actW + 2, y + pipH + 3, bs);
+    if (p.ammo <= 2) drawLowAmmoBadge(ctx, x - 2, y + pipH + 3, bs);
+    if (p.morale !== 'steady') drawMoraleBadge(ctx, x + actW + 2, y + totalH + 1, p.morale, bs);
+
+    hitTargets.push({ id: p.id, side: p.side, cx: dx, cy: dy, r: 24 });
+    const b = { x: x - 2, y: y - 2, w: actW + 4, h: totalH + 4 };
+    if (p.id === state.targetId) {
+      targetBox = b;
+      targetUnit = p;
+    } else {
+      otherBoxes.push(b);
+    }
+  }
+
+  drawOddsCallout(ctx, targetBox, targetUnit, viewW, viewH, otherBoxes);
 }
 
 // ---- Main Render Loop ----
@@ -1143,8 +1668,10 @@ function render() {
 
   if (state.design === 'A') {
     renderDesignA(ctx, viewW, viewH, scale, tier, dpr);
+  } else if (state.design === 'B') {
+    renderDesignB(ctx, viewW, viewH, scale, tier, dpr);
   } else {
-    renderDesignA(ctx, viewW, viewH, scale, tier, dpr);
+    renderDesignC(ctx, viewW, viewH, scale, tier, dpr);
   }
 
   ctx.restore();
