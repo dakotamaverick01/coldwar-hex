@@ -613,7 +613,7 @@ ${opt.ground && !opt.bake || lvDeck(opt) ? LV_MIRROR : ''}`)
           float dust = low * (1.0 - smoothstep(0.10, 0.72, vOP.y + (n1 - 0.5) * 0.35 + grit * 0.4)) * mix(0.24, 0.62, painted) + has * smoothstep(0.55, 0.95, up) * (0.05 + 0.13 * smoothstep(0.35, 0.7, n1 + grit * 0.6)) * (1.0 - 0.6 * uRainy) + 0.10 * has * cav;
           diffuseColor.rgb = mix(diffuseColor.rgb, soil, clamp(dust, 0.0, 0.88));
           #ifdef WINTER
-            if (vCamo > 0.5 && vCamo < 2.5) diffuseColor.rgb = whitewash(diffuseColor.rgb, vOP / 0.45, vON, step(1.5, vCamo), floor(vCamo) * 1.7);
+            if (vCamo > 0.5 && vCamo < 2.5) diffuseColor.rgb = whitewash(diffuseColor.rgb, vOP / 0.45 + vec3(0.0, step(0.1, fract(vCamo)) * 1.25, 0.0), vON, step(1.5, vCamo), floor(vCamo) * 1.7);
             else if (vCamo > 5.5) diffuseColor.rgb = vec3(0.62, 0.63, 0.62) * (0.72 + 0.36 * n2) * mix(0.75, 1.0, n1);
           #endif
 ${LV_PAINT}          diffuseColor.rgb *= mix(0.40, 1.0, ao); uRg = clamp(dust, 0.0, 1.0) * 0.28 + 0.16 * grit - wear * 0.12 - 0.22 * uRainy * (1.0 - dust);
@@ -27007,7 +27007,7 @@ const MENU = {
   again: () => `<div class="s"><div class="shade"></div><div class="sheet wide" role="dialog" aria-label="Restart"><h1>Restart this battle?</h1><p>${G.turn > 1 ? `You lose the ${G.turn - 1 > 1 ? G.turn - 1 + ' turns' : 'turn'} you have played.` : G.mission.type === 'naval' ? 'The battle starts over.' : 'You place your units again.'}</p><button class="go c" data-go="pause">Keep playing</button><button class="alt c" data-again="1">Restart</button></div></div>`,
   end() {
     const E = MN.end;
-    return `<div class="s end ${E.win ? 'win' : 'lose'}">${mnBg((E.sea ? 'bay' : '') + (E.win ? 'win' : 'lose'), 'push')}<div class="logo" style="text-align:left"><p>${E.sub}</p><h1>${E.win ? 'Victory' : 'Defeat'}</h1></div><div class="low wide">${E.text ? `<p style="font-size:18px">${E.text}</p>` : ''}
+    return `<div class="s end ${E.win ? 'win' : 'lose'}">${mnBg((E.sea ? 'bay' : typeof WINTER !== 'undefined' && WINTER ? 'snow' : '') + (E.win ? 'win' : 'lose'), 'push')}<div class="logo" style="text-align:left"><p>${E.sub}</p><h1>${E.win ? 'Victory' : 'Defeat'}</h1></div><div class="low wide">${E.text ? `<p style="font-size:18px">${E.text}</p>` : ''}
       ${E.nums ? `<div class="n3">${E.nums.map(([n, t]) => `<div><b ${typeof n === 'number' ? `data-n="${n}"` : ''}>${n}</b><span>${t}</span></div>`).join('')}</div>` : ''}
       ${E.rows ? `<div><details name="end"><summary>Points: ${E.total}</summary>${E.rows.map((r) => `<p>${r[0]}<span>${r[1]}</span></p>`).join('')}</details>${E.plan.length ? `<details name="end" style="border-top:0"><summary>Soviet plan</summary><div style="max-height:26vh;overflow-y:auto">${E.plan.map(([n, x]) => `<p style="justify-content:start;gap:12px"><b style="flex:none">Turn ${n}</b>${x}</p>`).join('')}</div></details>` : ''}</div>` : ''}
       ${E.then ? '<button class="go c" data-then="1">Continue</button>' : `<div class="two" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><button class="alt c" data-home="">Main menu</button><button class="go c" data-home="brief=${E.win ? nextMission(G.mission.id) : G.mission.id}">${E.win ? 'Next mission' : 'Try again'}</button></div>`}</div></div>`;

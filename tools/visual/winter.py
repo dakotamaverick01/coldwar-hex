@@ -64,9 +64,9 @@ if (WINTER) {      // leafless trees take the place of bark and leaves, so the p
   for (const r of lodRefs.broad) r.im.setColorAt(r.i, NORWAY ? q.setRGB(1.22, 1.34, 1.58) : q.setRGB(1, 1, 1)); for (const r of lodRefs.broad) r.im.instanceColor.needsUpdate = true; }
 const IMP_EL = [10, 38, 66], IMP_T = 256;""")
 
-# ---------- vehicles: worn white over the camouflage; soldiers in white oversuits ----------
+# ---------- vehicles: worn white over the camouflage; soldiers in white oversuits. A turret's height counts from its own ring, so 1.25 m is added ----------
 rep("          diffuseColor.rgb *= mix(0.40, 1.0, ao); uRg =", """          #ifdef WINTER
-            if (vCamo > 0.5 && vCamo < 2.5) diffuseColor.rgb = whitewash(diffuseColor.rgb, vOP / 0.45, vON, step(1.5, vCamo), floor(vCamo) * 1.7);
+            if (vCamo > 0.5 && vCamo < 2.5) diffuseColor.rgb = whitewash(diffuseColor.rgb, vOP / 0.45 + vec3(0.0, step(0.1, fract(vCamo)) * 1.25, 0.0), vON, step(1.5, vCamo), floor(vCamo) * 1.7);
             else if (vCamo > 5.5) diffuseColor.rgb = vec3(0.62, 0.63, 0.62) * (0.72 + 0.36 * n2) * mix(0.75, 1.0, n1);
           #endif
           diffuseColor.rgb *= mix(0.40, 1.0, ao); uRg =""")
