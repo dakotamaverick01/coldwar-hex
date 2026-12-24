@@ -267,7 +267,8 @@ function buildOldTownHall(b) {
   b.faceQuad(0, 14.6, 7.18, 0.14, 0.75, '+z', C.STEEL_D);
   b.faceQuad(0, 16.0, 7.04, 1.2, 1.2, '+z', C.OCHRE_D);
 
-  // Central slate-covered bell turret (Dachreiter) on roof ridge
+  // Central slate-covered bell turret (Dachreiter) on roof ridge (top 26.2 m)
+  // UNSURE: exact height of Altes Rathaus Plauen Dachreiter turret not confirmed in public sources; kept at ~26.2 m proportional to the 64 m Rathausturm.
   b.box(0, 18.2, 0.5, 2.4, 3.0, 2.4, C.ROOF_SLATE, true);
   b.cylY(0, 21.2, 0.5, 1.15, 1.05, 1.8, 6, C.COPPER);
   b.cylY(0, 23.0, 0.5, 1.1, 0.1, 3.2, 6, C.COPPER_D);
@@ -296,56 +297,57 @@ function buildOldTownHall(b) {
 }
 
 // ---------------------------------------------------------------------------
-// 2. NEW TOWN HALL TOWER — Neues Rathaus Plauen (400 tris)
+// 2. NEW TOWN HALL TOWER — Neues Rathaus Plauen (Rathausturm, 64 m tall, 400 tris)
 // ---------------------------------------------------------------------------
 function buildNewTownHallTower(b) {
-  b.box(0, 0, 0, 10.6, 7.5, 10.6, C.STONE_D, true, C.STONE_L);
-  b.box(0, 7.5, 0, 11.0, 0.45, 11.0, C.STONE_L, true);
-  b.box(0, 0, 5.4, 4.4, 4.8, 0.65, C.STONE, true, C.STONE_L);
-  b.faceQuad(0, 0.2, 5.74, 2.4, 3.6, '+z', C.WOOD_D);
+  b.box(0, 0, 0, 11.2, 9.0, 11.2, C.STONE_D, true, C.STONE_L);
+  b.box(0, 9.0, 0, 11.6, 0.50, 11.6, C.STONE_L, true);
+  b.box(0, 0, 5.7, 4.6, 5.4, 0.70, C.STONE, true, C.STONE_L);
+  b.faceQuad(0, 0.2, 6.06, 2.6, 4.0, '+z', C.WOOD_D);
 
-  b.box(0, 7.95, 0, 8.8, 26.5, 8.8, C.SAND, true, C.STONE_L);
+  b.box(0, 9.5, 0, 9.4, 32.0, 9.4, C.SAND, true, C.STONE_L);
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      b.box(sx * 4.35, 7.95, sz * 4.35, 1.15, 26.5, 1.15, C.SAND_D, true);
+      b.box(sx * 4.65, 9.5, sz * 4.65, 1.25, 32.0, 1.25, C.SAND_D, true);
       // Corner stone pinnacles on observation gallery parapet
-      b.box(sx * 4.4, 36.2, sz * 4.4, 0.9, 2.4, 0.9, C.STONE_L, true);
-      b.cylY(sx * 4.4, 38.6, sz * 4.4, 0.48, 0.08, 1.1, 3, C.COPPER);
+      b.box(sx * 4.7, 43.5, sz * 4.7, 0.95, 2.9, 0.95, C.STONE_L, true);
+      b.cylY(sx * 4.7, 46.4, sz * 4.7, 0.52, 0.08, 1.3, 3, C.COPPER);
     }
   }
-  b.box(0, 24.5, 0, 9.4, 0.55, 9.4, C.STONE_L, true);
-  b.box(0, 34.2, 0, 9.8, 0.65, 9.8, C.STONE_L, true);
+  b.box(0, 29.5, 0, 10.0, 0.65, 10.0, C.STONE_L, true);
+  b.box(0, 41.2, 0, 10.4, 0.75, 10.4, C.STONE_L, true);
 
   for (const f of ['+z', '-z', '+x', '-x']) {
-    const cx = f === '+x' ? 4.45 : (f === '-x' ? -4.45 : 0);
-    const cz = f === '+z' ? 4.45 : (f === '-z' ? -4.45 : 0);
-    b.faceQuad(cx, 26.8, cz, 3.6, 3.6, f, C.CLOCK_FACE);
-    b.faceQuad(cx, 28.5, cz + (f === '+z' ? 0.03 : f === '-z' ? -0.03 : 0), 0.22, 1.4, f, C.STEEL_D);
+    const cx = f === '+x' ? 4.75 : (f === '-x' ? -4.75 : 0);
+    const cz = f === '+z' ? 4.75 : (f === '-z' ? -4.75 : 0);
+    b.faceQuad(cx, 32.2, cz, 4.0, 4.0, f, C.CLOCK_FACE);
+    b.faceQuad(cx, 34.1, cz + (f === '+z' ? 0.03 : f === '-z' ? -0.03 : 0), 0.24, 1.55, f, C.STEEL_D);
   }
 
   for (const f of ['+z', '-z', '+x', '-x']) {
-    const cx = f === '+x' ? 4.42 : (f === '-x' ? -4.42 : 0);
-    const cz = f === '+z' ? 4.42 : (f === '-z' ? -4.42 : 0);
-    b.windowGrid(cx, 10.0, cz, 5.2, 4.4, 3, 3, f, 0.9, 2.5);
+    const cx = f === '+x' ? 4.72 : (f === '-x' ? -4.72 : 0);
+    const cz = f === '+z' ? 4.72 : (f === '-z' ? -4.72 : 0);
+    b.windowGrid(cx, 12.0, cz, 5.6, 5.4, 3, 3, f, 0.95, 3.0);
   }
 
-  b.box(0, 34.85, 0, 9.6, 1.4, 9.6, C.STONE, true, C.STONE_L);
-  b.cylY(0, 36.2, 0, 3.7, 3.5, 4.8, 8, C.SAND_L, true, false, C.STONE_L);
+  b.box(0, 41.95, 0, 10.2, 1.55, 10.2, C.STONE, true, C.STONE_L);
+  b.cylY(0, 43.5, 0, 3.95, 3.75, 5.9, 8, C.SAND_L, true, false, C.STONE_L);
   for (const f of ['+z', '-z', '+x', '-x']) {
-    const cx = f === '+x' ? 3.45 : (f === '-x' ? -3.45 : 0);
-    const cz = f === '+z' ? 3.45 : (f === '-z' ? -3.45 : 0);
-    b.faceQuad(cx, 37.0, cz, 1.6, 3.1, f, C.STEEL_D);
+    const cx = f === '+x' ? 3.70 : (f === '-x' ? -3.70 : 0);
+    const cz = f === '+z' ? 3.70 : (f === '-z' ? -3.70 : 0);
+    b.faceQuad(cx, 44.5, cz, 1.75, 3.7, f, C.STEEL_D);
   }
 
-  b.cylY(0, 41.0, 0, 3.85, 2.5, 3.2, 8, C.COPPER, true, false);
-  b.cylY(0, 44.2, 0, 1.8, 1.7, 2.6, 8, C.COPPER_D, true, false);
-  b.cylY(0, 46.8, 0, 1.9, 0.12, 4.4, 8, C.COPPER, true, false);
-  b.cylY(0, 51.2, 0, 0.1, 0.04, 2.0, 4, C.STEEL_D);
+  // Copper dome, upper lantern, spire & finial reaching real height of 64.0 m
+  b.cylY(0, 49.4, 0, 4.10, 2.65, 3.8, 8, C.COPPER, true, false);
+  b.cylY(0, 53.2, 0, 1.95, 1.85, 3.2, 8, C.COPPER_D, true, false);
+  b.cylY(0, 56.4, 0, 2.05, 0.14, 5.2, 8, C.COPPER, true, false);
+  b.cylY(0, 61.6, 0, 0.12, 0.04, 2.4, 4, C.STEEL_D);
   return b.finish();
 }
 
 // ---------------------------------------------------------------------------
-// 3. JOHANNISKIRCHE PLAUEN — Twin-Tower City Church (500 tris)
+// 3. JOHANNISKIRCHE PLAUEN — Twin-Tower City Church (52 m twin towers, 500 tris)
 // ---------------------------------------------------------------------------
 function buildJohanniskirche(b) {
   b.box(0, 0, -2.0, 17.6, 2.6, 26.0, C.STONE_D, true);
@@ -362,24 +364,25 @@ function buildJohanniskirche(b) {
     b.windowGrid(s * 8.62, 4.6, -2.5, 20.0, 4.0, 4, 1, s > 0 ? '+x' : '-x', 1.45, 7.6, C.GLASS_L);
   }
 
+  // Twin west towers reaching real height of 52.0 m (base ~7.2 x 7.2 m; real base 8.3 x 8.8 m)
   for (const s of [-1, 1]) {
-    const tx = s * 6.2, tz = 12.2;
-    b.box(tx, 0, tz, 6.2, 2.8, 6.2, C.STONE_D, true);
-    b.box(tx, 2.8, tz, 5.8, 22.0, 5.8, C.SAND_L, true, C.STONE_L);
-    b.box(tx, 24.6, tz, 6.2, 0.45, 6.2, C.STONE_L, true);
-    b.cylY(tx, 25.0, tz, 2.8, 2.65, 6.2, 8, C.SAND, true, false, C.STONE_L);
-    b.cylY(tx, 31.2, tz, 2.85, 1.5, 3.2, 8, C.COPPER, true, false);
-    b.cylY(tx, 34.4, tz, 1.3, 1.25, 2.4, 8, C.COPPER_D, true, false);
-    b.cylY(tx, 36.8, tz, 1.4, 0.1, 6.4, 8, C.COPPER, true, false);
-    b.faceQuad(tx, 12.0, tz + 2.92, 1.3, 4.6, '+z', C.GLASS);
-    b.faceQuad(tx, 19.2, tz + 2.92, 2.2, 2.2, '+z', C.CLOCK_FACE);
-    b.faceQuad(tx, 26.2, tz + 2.7, 1.2, 3.2, '+z', C.STEEL_D);
+    const tx = s * 6.4, tz = 12.6;
+    b.box(tx, 0, tz, 7.2, 3.2, 7.2, C.STONE_D, true);
+    b.box(tx, 3.2, tz, 6.8, 27.0, 6.8, C.SAND_L, true, C.STONE_L);
+    b.box(tx, 30.0, tz, 7.2, 0.55, 7.2, C.STONE_L, true);
+    b.cylY(tx, 30.5, tz, 3.25, 3.05, 7.3, 8, C.SAND, true, false, C.STONE_L);
+    b.cylY(tx, 37.8, tz, 3.30, 1.75, 3.8, 8, C.COPPER, true, false);
+    b.cylY(tx, 41.6, tz, 1.50, 1.45, 2.8, 8, C.COPPER_D, true, false);
+    b.cylY(tx, 44.4, tz, 1.60, 0.10, 7.6, 8, C.COPPER, true, false);
+    b.faceQuad(tx, 14.5, tz + 3.42, 1.45, 5.4, '+z', C.GLASS);
+    b.faceQuad(tx, 23.2, tz + 3.42, 2.4, 2.4, '+z', C.CLOCK_FACE);
+    b.faceQuad(tx, 32.0, tz + 3.12, 1.35, 3.8, '+z', C.STEEL_D);
   }
 
-  b.box(0, 0, 12.0, 6.8, 16.5, 4.8, C.SAND, true, C.ROOF_RED);
-  b.box(0, 0, 14.5, 4.4, 5.6, 0.65, C.STONE_L, true);
-  b.faceQuad(0, 0.2, 14.84, 2.4, 4.2, '+z', C.WOOD_D);
-  b.faceQuad(0, 8.2, 14.42, 2.6, 3.8, '+z', C.GLASS_L);
+  b.box(0, 0, 12.2, 6.8, 16.5, 5.2, C.SAND, true, C.ROOF_RED);
+  b.box(0, 0, 14.9, 4.4, 5.6, 0.65, C.STONE_L, true);
+  b.faceQuad(0, 0.2, 15.24, 2.4, 4.2, '+z', C.WOOD_D);
+  b.faceQuad(0, 8.2, 14.82, 2.6, 3.8, '+z', C.GLASS_L);
   return b.finish();
 }
 
@@ -430,14 +433,15 @@ function buildUpperStation(b) {
 }
 
 // ---------------------------------------------------------------------------
-// 5. STONE ARCH BRIDGE — Friedensbrücke Plauen (one very wide arch, 500 tris)
+// 5. STONE ARCH BRIDGE — Friedensbrücke Plauen (Syratalbrücke: 90 m arch, 133 m long, 18 m high, 500 tris)
 // ---------------------------------------------------------------------------
 function buildStoneArchBridge(b) {
-  const halfW = 8.5;
-  const deckY = 17.6;
-  const archSpan = 76.0;
+  const halfW = 8.8;       // real bridge width ~17.6 m (17–18 m)
+  const deckY = 18.0;      // real height 18 m above Syratal
+  const archSpan = 90.0;   // real main stone arch clear span: 90 m
   const archR = archSpan / 2;
-  const archRise = 15.2;
+  const archRise = 15.6;
+  const totalLen = 133.0;  // real total length: 133 m
   const nSeg = 12;
 
   const archY = (z) => {
@@ -449,7 +453,7 @@ function buildStoneArchBridge(b) {
     const z0 = -archR + (archSpan * i) / nSeg;
     const z1 = -archR + (archSpan * (i + 1)) / nSeg;
     const y0 = archY(z0), y1 = archY(z1);
-    const thick = 1.65;
+    const thick = 1.75;
     // Arch intrados (underside facing -y)
     b.quad([-halfW, y0, z0], [halfW, y0, z0], [halfW, y1, z1], [-halfW, y1, z1], C.STONE_D);
     // Voussoir arch ring facing strictly outward (+X and -X)
@@ -464,25 +468,27 @@ function buildStoneArchBridge(b) {
   }
 
   for (const s of [-1, 1]) {
-    b.box(0, 0, s * 44.8, 17.6, deckY, 14.8, C.STONE, true, C.ASPHALT);
-    b.box(halfW + 0.35, 0, s * 38.2, 1.2, deckY + 1.1, 3.6, C.STONE_L, true);
-    b.box(-halfW - 0.35, 0, s * 38.2, 1.2, deckY + 1.1, 3.6, C.STONE_L, true);
+    // End stone abutments (21.5 m each: z = ±45.0 .. ±66.5 -> 133 m total length)
+    b.box(0, 0, s * 55.75, 18.2, deckY, 21.5, C.STONE, true, C.ASPHALT);
+    // Main springing pier buttresses at z = ±45.5
+    b.box(halfW + 0.40, 0, s * 45.5, 1.35, deckY + 1.15, 4.2, C.STONE_L, true);
+    b.box(-halfW - 0.40, 0, s * 45.5, 1.35, deckY + 1.15, 4.2, C.STONE_L, true);
     // Spandrel relieving arch recesses kept cleanly inside the spandrel above archY(z)
-    for (const [rz, ry0, rh] of [[29.5, 13.0, 3.6], [34.5, 11.2, 5.4]]) {
-      b.faceQuad(halfW + 0.05, ry0, s * rz, 2.8, rh, '+x', C.STONE_D);
-      b.faceQuad(-halfW - 0.05, ry0, s * rz, 2.8, rh, '-x', C.STONE_D);
+    for (const [rz, ry0, rh] of [[34.5, 13.4, 3.6], [40.5, 11.4, 5.6]]) {
+      b.faceQuad(halfW + 0.05, ry0, s * rz, 3.2, rh, '+x', C.STONE_D);
+      b.faceQuad(-halfW - 0.05, ry0, s * rz, 3.2, rh, '-x', C.STONE_D);
     }
   }
 
-  b.box(0, deckY - 0.5, 0, 17.2, 0.55, 76.0, C.STONE_L, true, C.ASPHALT);
+  b.box(0, deckY - 0.5, 0, 17.8, 0.55, archSpan, C.STONE_L, true, C.ASPHALT);
   for (const s of [-1, 1]) {
-    b.box(s * 7.6, deckY, 0, 2.0, 0.25, 104.0, C.STONE_L, true);
-    b.box(s * 8.45, deckY + 0.25, 0, 0.55, 1.05, 104.0, C.STONE, true, C.STONE_L);
-    b.box(s * 1.4, deckY + 0.06, 0, 0.14, 0.06, 104.0, C.STEEL_L, true);
-    b.box(s * 2.4, deckY + 0.06, 0, 0.14, 0.06, 104.0, C.STEEL_L, true);
-    for (const lz of [-36, -12, 12, 36]) {
-      b.cylY(s * 8.45, deckY + 1.3, lz, 0.12, 0.08, 4.6, 4, C.STEEL_D);
-      b.box(s * 7.9, deckY + 5.75, lz, 1.1, 0.22, 0.32, C.CLOCK_FACE, true);
+    b.box(s * 7.85, deckY, 0, 2.0, 0.25, totalLen, C.STONE_L, true);
+    b.box(s * 8.75, deckY + 0.25, 0, 0.55, 1.05, totalLen, C.STONE, true, C.STONE_L);
+    b.box(s * 1.4, deckY + 0.06, 0, 0.14, 0.06, totalLen, C.STEEL_L, true);
+    b.box(s * 2.4, deckY + 0.06, 0, 0.14, 0.06, totalLen, C.STEEL_L, true);
+    for (const lz of [-54, -18, 18, 54]) {
+      b.cylY(s * 8.75, deckY + 1.3, lz, 0.12, 0.08, 4.6, 4, C.STEEL_D);
+      b.box(s * 8.2, deckY + 5.75, lz, 1.1, 0.22, 0.32, C.CLOCK_FACE, true);
     }
   }
   return b.finish();

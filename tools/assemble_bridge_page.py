@@ -96,7 +96,7 @@ scene = 'const NEON_COAST = ' + _neon('neon/coast.js', ['buildCoastGeo']) + ';\n
 scene = 'const NEON_WARSHIPS = ' + _neon('neon/warships.js', ['WARSHIP_LIMITS', 'buildWarshipGeo']) + ';\n' + scene      # Soviet and Polish warships
 scene = 'const NEON_FIELD = ' + _neon('neon/field.js', ['buildFieldGeo']) + ';\n' + scene
 scene = 'const NEON_BORDER = ' + _neon('neon/border.js', ['buildBorderGeo']) + ';\nconst NEON_RAIL = ' + _neon('neon/rail.js', ['buildRailGeo']) + ';\n' + scene
-scene = 'const NEON_WINTER = ' + _neon('neon/winter.js', ['SNOW_GLSL', 'WHITEWASH_GLSL', 'buildWinterTreeGeo', 'buildWinterGeo']) + ';\nconst NEON_NORWAY = ' + _neon('neon/norway.js', ['buildNorwayGeo']) + ';\n' + scene      # the snow and Arctic Norway
+scene = 'const NEON_WINTER = ' + _neon('neon/winter.js', ['SNOW_GLSL', 'WHITEWASH_GLSL', 'buildWinterTreeGeo', 'buildWinterGeo']) + ';\nconst NEON_NORWAY = ' + _neon('neon/norway.js', ['buildNorwayGeo']) + ';\nconst NEON_AIRFIELD = ' + _neon('neon/airfield.js', ['AIRFIELD_LIMITS', 'buildAirfieldGeo']) + ';\n' + scene      # the snow and Arctic Norway
 scene = 'const NEON_SCENE = ' + _neon('neon/scenery.js', ['buildStoneBridge', 'buildBorderStrip', 'buildRoadSign']) + ';\n' + scene
 out = head + noise + '\n' + render + '\n' + world + '\n' + helpers + '\n' + maketrees + '\n' + roof + '\n' + scene + '\n' + lp + '\n' + cam.replace('renderer.setAnimationLoop(frame);', hexjs + units + '\nrenderer.setAnimationLoop(frame);', 1)
 open('mission-bridge.html', 'w').write(out)

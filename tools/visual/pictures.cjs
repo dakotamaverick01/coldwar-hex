@@ -10,7 +10,7 @@ const [, , out, want = 'all', scale = '1', file] = process.argv, S = +scale, ALL
   for (const n of names) (by[ALL[n].m] = by[ALL[n].m] || []).push(n);
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   for (const m of Object.keys(by)) {
-    const p = await b.newPage({ viewport: { width: 72, height: 48 }, deviceScaleFactor: 2 }); p.on('pageerror', (e) => console.log('ERR', m, e.message)); p.on('console', (e) => { if (e.text().startsWith('PIC')) console.log(e.text()); });
+    const p = await b.newPage({ viewport: { width: 72, height: 48 }, deviceScaleFactor: 2 }); p.on('pageerror', (e) => console.log('ERR', m, e.message)); p.on('console', (e) => { if (e.text().startsWith('PIC') || e.text().startsWith('airfield')) console.log(e.text()); });
     await p.route('**/mission-bridge.html*', async (r) => { const x = await r.fetch(), t = await x.text(), hook = '  renderer.setRenderTarget(rtScene);\n  renderer.render(scene, camera);'; if (!t.includes(hook)) throw Error('render line moved');
       r.fulfill({ response: x, body: t.replace(hook, '  if (window.__cam) window.__cam();\n' + hook).replace('function tickOutlines() {', 'function tickOutlines() { if (window.__cam) { for (const s of outSets.values()) s.mask.visible = s.line.visible = false; return; }').replace('window.__lt = { U,', 'window.__sc = scene; window.__T = THREE; window.__c = camera; window.__lt = { U,').replace('window.__lt.game = {', 'window.__mat = UMV; window.__breach = typeof breachFence !== "undefined" ? breachFence : null; window.__lt.game = {') }); });
     await p.goto(`http://localhost:8123/mission-bridge.html?pr=2&d=normal&m=${m}`, { timeout: 60000 });
