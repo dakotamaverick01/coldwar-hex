@@ -282,6 +282,7 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - Tried without gain: preparing the graphics programs early (compileAsync).
 
 ## Menu screens and briefings (command post look, 24 Dec)
+- LIVE since 24 Dec 07:15 UTC. Backup branch from before: backup/before-command-post.
 - Two pages. index.html is the menu (no 3D, about 275 KB, opens at once); mission-bridge.html is the battle. Both are built by `python3 tools/assemble_bridge_page.py` (it runs tools/build_home.py last). Never edit the built pages.
 - Look (approved 24 Dec, "Outstanding all around"): a cavalry command post in 1985. Everything on screen is a thing on the table: folder, army map sheet, grease pencil, typed orders, label tape for buttons (red = the main one), stamp, photo with a clip. Style: tools/menu.css (the build puts `:is(#gMenu,#gCamp)` in front of every rule).
 - Both pages: tools/menu_screens.js (`HOME` is true on the menu page), tools/campaign_core.js (saving, start and end of a campaign battle), tools/briefing/grease.js (the pencil; `lay` moves a label that would sit on another one), tools/briefing/map_view.js (sheet you can push and zoom, map after the battle). Menu page only: tools/briefing/briefs.js, brief_screen.js, tools/campaign_screens.js. tools/home_page.js is the frame of the menu page: links, browser Back, loading the next map ahead.
