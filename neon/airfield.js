@@ -23,6 +23,17 @@ export const AIRFIELD_LIMITS = {
   an12_parked: 1400,
   c130_parked_wreck: 700,
   an12_parked_wreck: 700,
+  // Part 3: Army camp and valley (+ _far <= 40 for barracks and garage)
+  barracks_no: 300,
+  barracks_no_far: 40,
+  garage_army: 260,
+  garage_army_far: 40,
+  gate_guard: 160,
+  ammo_bunker: 160,
+  fuel_truck: 700,
+  fire_truck_field: 800,
+  timber_stack: 90,
+  hay_drying_rack: 90,
 };
 
 export const AIRFIELD_NAMES = Object.keys(AIRFIELD_LIMITS);
@@ -49,9 +60,12 @@ const C = {
   WALL_CRM: 0xb0ada2,
   WALL_GRY: 0x949792,
   WALL_BLU: 0x66747d,
+  BARRACKS_W: 0x8d8974,
+  BARRACKS_D: 0x6e6b59,
   ROOF_TAR: 0x383c3f,
   ROOF_TIN: 0x525a60,
   ROOF_TIN_D: 0x3f464b,
+  ROOF_SLATE: 0x3a4046,
   GLASS: 0x23313b,
   GLASS_L: 0x374b58,
   DOOR_GRY: 0x4a5054,
@@ -67,6 +81,8 @@ const C = {
   YELLOW_MUTE: 0xa89042,
   WOOD: 0x6b5642,
   WOOD_D: 0x4c3d2e,
+  WOOD_END: 0x9b825d,
+  WOOD_GREY: 0x756f63,
   // Aircraft muted 1985 finishes (no markings/numbers)
   AIR_GRY_D: 0x5c6469,
   AIR_GRY_M: 0x7a8286,
@@ -317,6 +333,23 @@ function makeBuilder(THREE) {
     quad(tL0, tL1, tR1, tR0, hex); // top cap (+Y)
   }
 
+  function gableRoof(cx, y0, cz, sx, sy, sz, roofHex, gableHex, ridgeAxis = 'x', overhang = 0.35) {
+    const hx = sx / 2, hz = sz / 2, y1 = y0 + sy;
+    if (ridgeAxis === 'x') {
+      const rx = hx + overhang, rz = hz + overhang;
+      quad([cx - rx, y0, cz + rz], [cx + rx, y0, cz + rz], [cx + rx, y1, cz], [cx - rx, y1, cz], roofHex);
+      quad([cx + rx, y0, cz - rz], [cx - rx, y0, cz - rz], [cx - rx, y1, cz], [cx + rx, y1, cz], roofHex);
+      tri([cx + hx, y0, cz + hz], [cx + hx, y0, cz - hz], [cx + hx, y1, cz], gableHex);
+      tri([cx - hx, y0, cz - hz], [cx - hx, y0, cz + hz], [cx - hx, y1, cz], gableHex);
+    } else {
+      const rx = hx + overhang, rz = hz + overhang;
+      quad([cx + rx, y0, cz + rz], [cx + rx, y0, cz - rz], [cx, y1, cz - rz], [cx, y1, cz + rz], roofHex);
+      quad([cx - rx, y0, cz - rz], [cx - rx, y0, cz + rz], [cx, y1, cz + rz], [cx, y1, cz - rz], roofHex);
+      tri([cx - hx, y0, cz + hz], [cx + hx, y0, cz + hz], [cx, y1, cz + hz], gableHex);
+      tri([cx + hx, y0, cz - hz], [cx - hx, y0, cz - hz], [cx, y1, cz - hz], gableHex);
+    }
+  }
+
   function finish() {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -326,7 +359,7 @@ function makeBuilder(THREE) {
     return geo;
   }
 
-  return { tri, quad, box, rotBox, frustumBox, cylY, cylX, cylZ, tube, faceQuad, windowGrid, loftZ, slabWing, finPanel, finish };
+  return { tri, quad, box, rotBox, frustumBox, cylY, cylX, cylZ, tube, faceQuad, windowGrid, loftZ, slabWing, finPanel, gableRoof, finish };
 }
 
 // ---------------------------------------------------------------------------
@@ -1209,6 +1242,358 @@ function buildAn12Wreck(b) {
   return b.finish();
 }
 
+// ---------------------------------------------------------------------------
+// PART 3: ARMY CAMP AND VALLEY
+// ---------------------------------------------------------------------------
+
+// 15. BARRACKS_NO — Long two-storey Norwegian army camp barracks (Setermoen/Skjold 1960s–80s, <= 300 tris)
+//     UNSURE: standard Norwegian battalion barracks vary ~28–40 m long; modelled at 32 m x 11.4 m x 9.3 m ridge.
+function buildBarracksNo(b) {
+  // High concrete basement plinth (typical northern Norway frost foundation, y = 0..1.05)
+  b.box(0, 0, 0, 32.4, 1.05, 11.8, C.CONC_D, true);
+  // Two-storey timber-clad main body (y = 1.05..6.55)
+  b.box(0, 1.05, 0, 32.0, 5.5, 11.4, C.BARRACKS_W, true);
+  // Subtle horizontal belt trim between ground & upper floors
+  b.box(0, 3.72, 0, 32.2, 0.18, 11.6, C.BARRACKS_D, true);
+  // Pitched dark slate/sheet-metal gable roof (ridge along X, y = 6.55..9.35)
+  b.gableRoof(0, 6.55, 0, 32.0, 2.8, 11.4, C.ROOF_SLATE, C.BARRACKS_W, 'x', 0.55);
+
+  // Two twin entrance porches with concrete steps, support posts, pitched hoods & recessed wooden doors on +Z
+  for (const px of [-8.2, 8.2]) {
+    b.box(px, 0, 6.55, 3.4, 0.95, 1.7, C.CONC, true, C.CONC_L);
+    b.box(px, 0, 7.6, 3.0, 0.45, 0.65, C.CONC_L, true);
+    b.box(px, 0.95, 6.1, 2.8, 2.65, 0.85, C.BARRACKS_D, true);
+    b.box(px - 1.45, 0.95, 7.15, 0.18, 2.65, 0.18, C.WOOD_D, true);
+    b.box(px + 1.45, 0.95, 7.15, 0.18, 2.65, 0.18, C.WOOD_D, true);
+    b.gableRoof(px, 3.6, 6.45, 3.4, 0.72, 1.65, C.ROOF_SLATE, C.BARRACKS_D, 'z', 0.18);
+    b.faceQuad(px, 1.05, 6.53, 1.45, 2.2, '+z', C.WOOD_D);
+  }
+
+  // Two brick/concrete heating chimneys rising above roof ridge + basement vents
+  b.box(-7.5, 8.2, -1.6, 1.05, 2.15, 1.05, C.CONC_D, true, C.STEEL_D);
+  b.box( 7.5, 8.2, -1.6, 1.05, 2.15, 1.05, C.CONC_D, true, C.STEEL_D);
+  b.windowGrid(0, 0.35, 5.9, 26.0, 1.0, 6, 1, '+z', 0.85, 0.42, C.STEEL_D);
+
+  // Regular barracks window grids: +Z front, -Z back, and +/-X gable ends
+  b.windowGrid(0, 4.35, 5.7, 27.6, 2.4, 10, 1, '+z', 1.35, 1.45, C.GLASS);
+  for (const wx of [-13.8, -11.4, -4.6, -1.8, 1.8, 4.6, 11.4, 13.8]) {
+    b.faceQuad(wx, 1.65, 5.7, 1.35, 1.45, '+z', C.GLASS);
+  }
+  b.windowGrid(0, 1.65, -5.7, 27.6, 2.7, 10, 2, '-z', 1.35, 1.45, C.GLASS);
+  b.windowGrid( 16.0, 1.65, 0, 6.8, 2.7, 3, 2, '+x', 1.30, 1.45, C.GLASS);
+  b.windowGrid(-16.0, 1.65, 0, 6.8, 2.7, 3, 2, '-x', 1.30, 1.45, C.GLASS);
+  // Gable attic vents
+  b.faceQuad( 16.0, 7.1, 0, 1.1, 0.9, '+x', C.GLASS);
+  b.faceQuad(-16.0, 7.1, 0, 1.1, 0.9, '-x', C.GLASS);
+  return b.finish();
+}
+
+// 15b. BARRACKS_NO_FAR — Distant LOD for Norwegian barracks (<= 40 tris)
+function buildBarracksNoFar(b) {
+  b.box(0, 0, 0, 32.2, 1.05, 11.6, C.CONC_D, true);              // 10 tris
+  b.box(0, 1.05, 0, 32.0, 5.5, 11.4, C.BARRACKS_W, true);       // 10 tris
+  b.gableRoof(0, 6.55, 0, 32.0, 2.8, 11.4, C.ROOF_SLATE, C.BARRACKS_W, 'x', 0.45); // 6 tris
+  b.box(-8.2, 0, 6.2, 3.0, 3.5, 1.1, C.BARRACKS_D, true);       // 10 tris -> 36 tris!
+  return b.finish();
+}
+
+// 16. GARAGE_ARMY — Row of 5 military vehicle garages (motor pool, <= 260 tris)
+function buildGarageArmy(b) {
+  // Concrete plinth + 5-bay concrete/corrugated-steel motor pool building (28 m x 12 m x 4.9 m)
+  b.box(0, 0, 0, 28.4, 0.35, 12.4, C.CONC_D, true);
+  b.box(0, 0.35, 0, 28.0, 4.45, 12.0, C.CLAD_GRY, true);
+  // Low-pitched industrial gable roof (ridge along X, y = 4.8..6.15)
+  b.gableRoof(0, 4.8, 0, 28.0, 1.35, 12.0, C.ROOF_TIN_D, C.CLAD_D, 'x', 0.45);
+
+  // Concrete apron strip in front of bays (+Z)
+  b.box(0, 0, 7.2, 27.6, 0.10, 2.4, C.CONC_L, true);
+
+  // 5 tall vehicle bay doors facing +Z (muted olive-grey folding steel doors + concrete jambs)
+  for (let i = 0; i < 5; i++) {
+    const bx = -10.8 + i * 5.4;
+    b.box(bx, 0.1, 6.02, 4.3, 3.95, 0.24, C.CONC_L, true);
+    b.faceQuad(bx, 0.14, 6.14, 3.8, 3.7, '+z', C.ARMY_OD);
+    b.faceQuad(bx, 2.75, 6.17, 3.3, 0.65, '+z', C.GLASS);
+  }
+  // Concrete pilasters between bays on front (+Z) and rear (-Z)
+  for (let i = 0; i <= 5; i++) {
+    const px = -13.5 + i * 5.4;
+    b.box(px, 0.35, 6.08, 0.42, 4.35, 0.32, C.CONC, true);
+  }
+
+  // Rear (-Z) high workshop clerestory windows + side windows + personnel door on +X
+  b.windowGrid(0, 2.65, -6.0, 22.0, 1.5, 6, 1, '-z', 2.4, 1.25, C.GLASS);
+  b.windowGrid( 14.0, 2.65, 0, 7.2, 1.5, 3, 1, '+x', 1.8, 1.25, C.GLASS);
+  b.windowGrid(-14.0, 2.65, 0, 7.2, 1.5, 3, 1, '-x', 1.8, 1.25, C.GLASS);
+  b.faceQuad(14.0, 0.35, 3.4, 1.15, 2.15, '+x', C.STEEL_D);
+
+  // 3 roof exhaust extractor vents along ridge
+  for (const vx of [-8.0, 0, 8.0]) {
+    b.box(vx, 5.95, 0, 1.1, 0.65, 1.1, C.STEEL_D, true, C.STEEL_L);
+  }
+  return b.finish();
+}
+
+// 16b. GARAGE_ARMY_FAR — Distant LOD for army vehicle garage row (<= 40 tris)
+function buildGarageArmyFar(b) {
+  b.box(0, 0, 0, 28.0, 4.8, 12.0, C.CLAD_GRY, true);            // 10 tris
+  b.gableRoof(0, 4.8, 0, 28.0, 1.35, 12.0, C.ROOF_TIN_D, C.CLAD_D, 'x', 0.35); // 6 tris
+  for (let i = 0; i < 5; i++) {
+    b.faceQuad(-10.8 + i * 5.4, 0.15, 6.02, 3.8, 3.7, '+z', C.ARMY_OD); // 10 tris -> 26 tris!
+  }
+  b.box(0, 0, 7.1, 27.6, 0.10, 2.2, C.CONC_L, true);            // 10 tris -> 36 tris!
+  return b.finish();
+}
+
+// 17. GATE_GUARD — Military camp/airfield entrance guard hut and boom barrier (<= 160 tris)
+function buildGateGuard(b) {
+  // Guard hut on -X side (x = -3.4, 3.4 m x 3.0 m x 3.0 m high)
+  b.box(-3.4, 0, 0, 3.6, 0.28, 3.2, C.CONC_D, true);
+  b.box(-3.4, 0.28, 0, 3.2, 2.55, 2.8, C.ARMY_OD, true);
+  // Overhanging flat shelter roof with metal fascia
+  b.box(-3.4, 2.82, 0.15, 4.1, 0.32, 3.7, C.STEEL_D, true, C.ROOF_TAR);
+  // Wrap-around lookout windows (+Z, +X toward lane, -Z) + rear/left door
+  b.faceQuad(-3.4, 1.25,  1.4, 2.5, 1.15, '+z', C.GLASS_L);
+  b.faceQuad(-1.8, 1.25,  0.0, 2.1, 1.15, '+x', C.GLASS_L);
+  b.faceQuad(-3.4, 1.25, -1.4, 2.1, 1.15, '-z', C.GLASS);
+  b.faceQuad(-5.0, 0.28,  0.0, 0.95, 2.1, '-x', C.WOOD_D);
+  // Roof warning light (4-sided) + comms whip
+  b.cylY(-3.4, 3.14, 0.2, 0.14, 0.12, 0.24, 4, C.ORANGE_MUTE, true, false);
+  b.cylY(-4.6, 3.14, -0.8, 0.04, 0.025, 2.2, 4, C.STEEL_L, true, true);
+
+  // Boom barrier pivot stanchion on -X edge of road lane (x = -1.1) + rest post on +X (x = 4.6)
+  b.box(-1.1, 0, 0.8, 0.65, 1.25, 0.55, C.CONC_L, true, C.STEEL_D);
+  b.box( 4.6, 0, 0.8, 0.26, 1.10, 0.26, C.STEEL_D, true, C.STEEL_L);
+  // Counterweight block on -X side of pivot
+  b.box(-2.05, 0.88, 0.8, 0.85, 0.42, 0.36, C.STEEL_D, true);
+  // Lowered horizontal boom barrier arm across roadway (6 alternating red/white striped segments)
+  for (let i = 0; i < 6; i++) {
+    const sx = -1.1 + 0.52 + i * 0.96;
+    b.box(sx, 0.98, 0.8, 0.96, 0.14, 0.10, i % 2 === 0 ? C.DOOR_RED : C.WHITE_MUTE, true);
+  }
+  // Concrete security kerb under hut & pivot
+  b.box(-3.0, 0, 0.2, 4.8, 0.14, 4.0, C.CONC, true);
+  return b.finish();
+}
+
+// 18. AMMO_BUNKER — Earth-covered concrete ammunition igloo with heavy steel blast doors (<= 160 tris)
+function buildAmmoBunker(b) {
+  // Concrete loading apron slab in front (+Z)
+  b.box(0, 0, 7.6, 11.4, 0.10, 3.4, C.CONC_L, true);
+  // Thick reinforced concrete front headwall (11.6 m wide x 4.4 m tall) + coping + side wing walls
+  b.box(0, 0, 5.7, 11.6, 4.35, 0.75, C.CONC, true, C.CONC_L);
+  b.box(0, 4.35, 5.7, 12.0, 0.28, 0.95, C.CONC_L, true);
+  b.box(-6.4, 0, 6.2, 1.4, 2.6, 1.8, C.CONC_D, true, C.CONC_L);
+  b.box( 6.4, 0, 6.2, 1.4, 2.6, 1.8, C.CONC_D, true, C.CONC_L);
+
+  // Recessed heavy double steel blast doors on +Z headwall + concrete lintel hood + bollards
+  b.box(0, 3.25, 6.3, 4.8, 0.45, 0.75, C.CONC_D, true, C.CONC_L);
+  b.faceQuad(-1.05, 0.12, 6.08, 1.95, 3.05, '+z', C.BLAST_DOOR);
+  b.faceQuad( 1.05, 0.12, 6.08, 1.95, 3.05, '+z', C.BLAST_DOOR);
+  b.faceQuad( 0.0,  0.12, 6.11, 0.10, 3.05, '+z', C.STEEL_D);
+  b.box(-3.2, 0.1, 6.65, 0.24, 0.95, 0.24, C.YELLOW_MUTE, true);
+  b.box( 3.2, 0.1, 6.65, 0.24, 0.95, 0.24, C.YELLOW_MUTE, true);
+
+  // Earth-covered arched igloo mound behind the headwall (6-segment arched turf/earth profile along Z, NO snow)
+  const nArc = 6;
+  const rx = 7.6, ry = 4.65;
+  const zF = 5.45, zMid = -4.2, zRear = -8.6;
+  for (let i = 0; i < nArc; i++) {
+    const a0 = (i / nArc) * Math.PI, a1 = ((i + 1) / nArc) * Math.PI;
+    const x0 = Math.cos(a0) * rx, y0 = Math.sin(a0) * ry;
+    const x1 = Math.cos(a1) * rx, y1 = Math.sin(a1) * ry;
+    const hex = (i >= 1 && i <= 4) ? C.GRASS_AUT : C.EARTH;
+    b.quad([x0, y0, zF], [x0, y0, zMid], [x1, y1, zMid], [x1, y1, zF], hex);
+    // Tapered rear earth embankment sloping all the way down to y = 0 along ground curve
+    const xb0 = Math.cos(a0) * rx, zb0 = zMid - Math.sin(a0) * (zMid - zRear);
+    const xb1 = Math.cos(a1) * rx, zb1 = zMid - Math.sin(a1) * (zMid - zRear);
+    b.quad([x0, y0, zMid], [xb0, 0, zb0], [xb1, 0, zb1], [x1, y1, zMid], C.EARTH);
+    b.tri([0, 0.5, zF], [x0, y0, zF], [x1, y1, zF], C.EARTH_D);
+  }
+
+  // Concrete & steel blast-protected breather vent stack protruding from mound top + lightning rod
+  b.box(0, 4.15, -3.4, 1.05, 1.35, 1.05, C.CONC_D, true, C.STEEL_D);
+  b.box(0, 5.45, -3.4, 1.35, 0.25, 1.35, C.STEEL, true, C.STEEL_L);
+  b.cylY(0, 4.60, 5.7, 0.05, 0.025, 2.2, 4, C.STEEL_L, true, true);
+  return b.finish();
+}
+
+// 19. FUEL_TRUCK — 1985 NATO/Norwegian 6x4 airfield aviation fuel tanker (Scania/Volvo style, <= 700 tris)
+function buildFuelTruck(b) {
+  // Chassis frame rails (z: -4.4 .. +4.5, ~9.0 m long, deck at y = 1.05)
+  b.box(0, 0.85, -0.05, 2.15, 0.28, 8.8, C.STEEL_D, true);
+  // Heavy front steel bumper + tow hooks + headlights (+Z)
+  b.box(0, 0.58, 4.48, 2.48, 0.38, 0.34, C.STEEL_D, true, C.STEEL);
+  b.faceQuad(-0.88, 0.66, 4.65, 0.36, 0.22, '+z', C.WHITE_MUTE);
+  b.faceQuad( 0.88, 0.66, 4.65, 0.36, 0.22, '+z', C.WHITE_MUTE);
+
+  // 3 axles (6 rubber wheels touching y = 0, r = 0.54, 8-sided)
+  const axles = [-3.15, -1.75, 2.85];
+  for (const wz of axles) {
+    b.cylX(0, 0.54, wz, 0.11, 0.11, 2.2, 4, C.STEEL_D, false, false);
+    const wThick = wz < 0 ? 0.52 : 0.36;
+    for (const sx of [-1, 1]) {
+      b.cylX(sx * 1.12, 0.54, wz, 0.54, 0.54, wThick, 8, C.RUBBER, true, true);
+    }
+  }
+  // Wheel arch mudguards over tandem rear wheels & front wheels
+  for (const sx of [-1, 1]) {
+    b.box(sx * 1.15, 1.14, -2.45, 0.58, 0.08, 2.85, C.STEEL_D, true);
+    b.box(sx * 1.18, 1.16,  2.85, 0.42, 0.08, 1.25, C.ARMY_OD_D, true);
+  }
+
+  // Forward-control 1980s European cab (Scania/Volvo style, z: +2.05 .. +4.42, y: 1.05..2.92)
+  b.box(0, 1.05, 3.22, 2.42, 1.82, 2.35, C.ARMY_OD, true, C.ARMY_OD_L);
+  // Sloped front cab visor & windscreen + side windows + radiator grille
+  b.faceQuad(0, 1.98, 4.40, 2.12, 0.72, '+z', C.GLASS_L);
+  b.faceQuad(0, 1.12, 4.40, 1.85, 0.68, '+z', C.STEEL_D);
+  b.box(0, 2.78, 4.48, 2.34, 0.14, 0.24, C.ARMY_OD_D, true);
+  for (const sx of [-1, 1]) {
+    b.faceQuad(sx * 1.21, 1.98, 3.55, 1.15, 0.68, sx > 0 ? '+x' : '-x', C.GLASS_L);
+    // Wing mirror bracket
+    b.box(sx * 1.38, 2.25, 4.18, 0.28, 0.05, 0.05, C.STEEL_D, true);
+    b.box(sx * 1.48, 2.02, 4.18, 0.06, 0.36, 0.16, C.STEEL_D, true);
+  }
+  // Cab roof amber beacon & vertical exhaust stack behind cab
+  b.cylY(0, 2.88, 3.45, 0.12, 0.10, 0.22, 6, C.YELLOW_MUTE, true, false);
+  b.cylY(-1.05, 1.2, 1.88, 0.08, 0.08, 1.85, 6, C.STEEL_D, true, false);
+
+  // Large elliptical horizontal aviation fuel tank barrel (z: -3.75 .. +1.65, 12-sided loft)
+  b.loftZ([
+    { z: -3.78, cy: 2.08, rx: 1.02, ry: 0.72, hex: C.ARMY_OD_D },
+    { z: -3.55, cy: 2.08, rx: 1.22, ry: 0.88, hex: C.ARMY_OD },
+    { z:  1.45, cy: 2.08, rx: 1.22, ry: 0.88, hex: C.ARMY_OD },
+    { z:  1.68, cy: 2.08, rx: 1.02, ry: 0.72, hex: C.ARMY_OD_D },
+  ], 12, C.ARMY_OD, true, true);
+  // Subtle muted yellow fuel-hazard band around rear of tank + 3 top manhole domes & catwalk
+  b.box(0, 2.94, -1.05, 1.15, 0.08, 4.8, C.STEEL, true, C.STEEL_L);
+  for (const mz of [-2.6, -1.05, 0.5]) {
+    b.cylY(0, 2.96, mz, 0.28, 0.26, 0.24, 6, C.STEEL_L, true, false);
+  }
+  // Side hose-storage tubes & saddle cradles under tank
+  for (const sx of [-1, 1]) {
+    b.cylZ(sx * 1.18, 1.38, -1.05, 0.14, 0.14, 4.6, 6, C.STEEL, true, true);
+    b.box(sx * 0.92, 1.08, 0.55, 0.34, 0.42, 0.95, C.STEEL_D, true); // side fuel/battery box
+  }
+  // Rear pump & hose-reel cabinet (z: -4.45 .. -3.75) + rear safety bumper + ladder
+  b.box(0, 1.08, -4.12, 2.18, 1.52, 0.72, C.ARMY_OD_D, true, C.STEEL);
+  b.faceQuad(0, 1.25, -4.48, 1.65, 1.15, '-z', C.STEEL_D);
+  b.box(0, 0.58, -4.52, 2.38, 0.28, 0.22, C.YELLOW_MUTE, true);
+  return b.finish();
+}
+
+// 20. FIRE_TRUCK_FIELD — 1985 6x6 airfield crash tender / foam fire truck (<= 800 tris)
+function buildFireTruckField(b) {
+  // Wide heavy 6x6 crash tender chassis (z: -4.8 .. +4.8, ~9.6 m long, 2.8 m wide)
+  b.box(0, 0.78, 0, 2.48, 0.34, 9.4, C.STEEL_D, true);
+  // Heavy front bumper + front bumper foam monitor turret (+Z)
+  b.box(0, 0.58, 4.78, 2.80, 0.46, 0.42, C.STEEL_D, true, C.WHITE_MUTE);
+  b.cylY(0, 1.04, 4.82, 0.14, 0.12, 0.26, 6, C.STEEL_L, true, false);
+  b.cylZ(0, 1.24, 5.08, 0.07, 0.05, 0.52, 6, C.STEEL_L, true, true);
+  b.faceQuad(-1.05, 0.68, 4.99, 0.38, 0.24, '+z', C.WHITE_MUTE);
+  b.faceQuad( 1.05, 0.68, 4.99, 0.38, 0.24, '+z', C.WHITE_MUTE);
+
+  // 6 large off-road flotation tires (r = 0.62, touching y = 0) + hubs
+  for (const wz of [-3.35, -1.75, 2.95]) {
+    b.cylX(0, 0.62, wz, 0.12, 0.12, 2.45, 6, C.STEEL_D, false, false);
+    for (const sx of [-1, 1]) {
+      b.cylX(sx * 1.24, 0.62, wz, 0.62, 0.62, 0.46, 10, C.RUBBER, true, true);
+      b.cylX(sx * 1.48, 0.62, wz, 0.28, 0.28, 0.08, 6, C.STEEL_L, true, true);
+    }
+  }
+
+  // Forward panoramic crash-tender cab (sloped armored-look nose, muted airfield red-oxide)
+  b.box(0, 1.12, 3.25, 2.74, 1.18, 2.85, C.DOOR_RED, true);
+  b.frustumBox(0, 2.30, 3.12, 2.74, 2.75, 2.52, 2.15, 0.92, C.DOOR_RED, true, C.DOOR_RED_D);
+  // Huge panoramic front windscreen + angled side cab windows
+  b.rotBox(0, 2.70, 4.38, 2.38, 0.80, 0.10, -0.34, 0, 0, C.GLASS_L);
+  for (const sx of [-1, 1]) {
+    b.faceQuad(sx * 1.37, 2.34, 3.25, 1.95, 0.72, sx > 0 ? '+x' : '-x', C.GLASS_L);
+    b.faceQuad(sx * 1.38, 1.32, 3.25, 1.25, 0.24, sx > 0 ? '+x' : '-x', C.WHITE_MUTE);
+  }
+  b.faceQuad(0, 1.26, 4.68, 2.48, 0.24, '+z', C.WHITE_MUTE); // front white safety stripe
+
+  // High-capacity water/foam tank & equipment superstructure (z: -4.65 .. +1.85, y: 1.12..3.25)
+  b.box(0, 1.12, -1.42, 2.76, 2.14, 6.45, C.DOOR_RED, true, C.STEEL_L);
+  // Side roller-shutter equipment lockers (3 per side) + white safety stripe
+  for (const sx of [-1, 1]) {
+    for (const lz of [-3.55, -1.42, 0.72]) {
+      b.faceQuad(sx * 1.39, 1.32, lz, 1.65, 1.48, sx > 0 ? '+x' : '-x', C.STEEL_L);
+    }
+    b.box(sx * 1.40, 2.92, -1.42, 0.06, 0.22, 6.45, C.WHITE_MUTE, true);
+  }
+  // Rear engine radiator grille, rear bumper, and access ladder (-Z)
+  b.faceQuad(0, 1.35, -4.65, 2.15, 1.55, '-z', C.STEEL_D);
+  b.box(0, 0.58, -4.78, 2.74, 0.34, 0.26, C.STEEL_D, true, C.WHITE_MUTE);
+  b.box(0.88, 1.12, -4.72, 0.06, 2.25, 0.08, C.STEEL_L, true);
+  b.box(1.22, 1.12, -4.72, 0.06, 2.25, 0.08, C.STEEL_L, true);
+
+  // Rooftop high-output foam/water monitor turret cannon atop cab roof (signature crash-tender feature!)
+  b.cylY(0, 3.22, 3.15, 0.34, 0.28, 0.38, 8, C.STEEL_D, true, false);
+  b.box(0, 3.56, 3.15, 0.42, 0.36, 0.55, C.STEEL, true, C.STEEL_L);
+  b.tube([0, 3.74, 3.20], [0, 4.02, 4.45], 0.11, 0.08, 8, C.STEEL_L, true, true);
+  // Roof lightbar + twin rescue ladders stowed on tank roof
+  b.box(0, 3.24, 3.95, 1.85, 0.20, 0.24, C.ORANGE_MUTE, true);
+  b.box(-0.92, 3.28, -1.55, 0.46, 0.16, 5.4, C.STEEL_L, true);
+  b.box( 0.92, 3.28, -1.55, 0.46, 0.16, 5.4, C.STEEL_L, true);
+  // Roof tank filler hatch domes
+  b.cylY(0, 3.26, -0.6, 0.32, 0.30, 0.22, 6, C.DOOR_RED_D, true, false);
+  b.cylY(0, 3.26, -2.5, 0.32, 0.30, 0.22, 6, C.DOOR_RED_D, true, false);
+  return b.finish();
+}
+
+// 21. TIMBER_STACK — Stacked felled Norwegian spruce/pine logs on cross-skids (<= 90 tris)
+function buildTimberStack(b) {
+  // 2 ground cross-skid bearer logs along Z (touching y = 0)
+  b.box(-1.65, 0, 0, 0.22, 0.16, 2.4, C.WOOD_D, true); // 10 tris
+  b.box( 1.65, 0, 0, 0.22, 0.16, 2.4, C.WOOD_D, true); // 10 tris -> 20 tris
+  // 3 stacked rows of 4-sided timber logs along X (total 6 logs: 3 bottom + 2 mid + 1 top = 6 * 12? Wait: cylX 4-sided w/ caps = 8 + 4 + 4 = 16 -> 6 * 16 = 96 > 90!)
+  // Use 3-sided or 4-sided boxes! A box with skipBottom=false is 12 tris, skipBottom=true is 10 tris!
+  // Let's use 4-sided cylX with cap0=true, cap1=true? Wait: box gives clean crisp flat-shaded logs (10 tris each with skipBottom=true, or let's use 5 logs * 12 = 60 tris? Let's count!):
+  // 2 skids (20 tris) + 6 logs (4-sided box, skipBottom=true -> 6 * 10 = 60 tris? Wait: bottom of elevated logs might be seen from low angle, better use full 12 tris or 5 logs * 12 = 60 + 20 = 80 tris + 2 end-color quads? Even better: 4-sided cylX with 16 tris? No, 5 logs * 12 = 60 + 2 skids (16) = 76 tris + 2 end stakes? Let's make 6 logs as 5-sided? No, 6 full boxes = 72 tris, plus 2 skids (skipBottom = 20) -> 92 (over by 2!).
+  // So 2 skids (skipBottom = 20 tris) + 5 full logs (5 * 12 = 60 tris: 3 bottom, 2 top) + 2 vertical end stakes (2 * 5? No, 3-sided cylY = 6 tris -> 2 * 6? Actually 4-sided cylY skipBottom+skipTop = 8 tris -> 1 side stake? Or 2 skids = 20, 6 logs with skipBottom=true on bottom row (3 * 10 = 30) and full on upper 3 logs (3 * 12 = 36) -> 20 + 30 + 36 = 86 tris <= 90!).
+  const bottomLogs = [
+    { z: -0.72, len: 4.8, r: 0.34, hex: C.WOOD },
+    { z:  0.00, len: 5.0, r: 0.36, hex: C.WOOD_D },
+    { z:  0.72, len: 4.7, r: 0.34, hex: C.WOOD },
+  ];
+  for (const l of bottomLogs) {
+    b.box(0, 0.16, l.z, l.len, l.r * 1.7, l.r * 1.8, l.hex, true, C.WOOD); // 3 * 10 = 30 tris
+  }
+  const midLogs = [
+    { z: -0.36, y: 0.74, len: 4.9, r: 0.34, hex: C.WOOD_D },
+    { z:  0.38, y: 0.74, len: 4.6, r: 0.33, hex: C.WOOD },
+  ];
+  for (const l of midLogs) {
+    b.box(0, l.y, l.z, l.len, l.r * 1.7, l.r * 1.8, l.hex, false, C.WOOD); // 2 * 12 = 24 tris
+  }
+  // Top ridge log
+  b.box(0.08, 1.30, 0.0, 4.7, 0.56, 0.60, C.WOOD, false, C.WOOD_END); // 12 tris -> total 86 tris <= 90!
+  return b.finish();
+}
+
+// 22. HAY_DRYING_RACK — Traditional Norwegian valley hesje (weathered poles, end braces, taut wires, <= 90 tris)
+function buildHayDryingRack(b) {
+  // 5 weathered vertical wooden poles along X (-4.0, -2.0, 0, +2.0, +4.0), h = 1.95 m (5 * 6 = 30 tris, 3-sided)
+  for (const px of [-4.0, -2.0, 0, 2.0, 4.0]) {
+    b.cylY(px, 0, 0, 0.055, 0.04, 1.95, 3, C.WOOD_GREY, true, true);
+  }
+  // Angled wooden end-braces (skråstøtter) at both ends anchoring the wire tension (2 * 6 = 12 tris)
+  b.tube([-4.0, 1.62, 0], [-4.95, 0, 0], 0.045, 0.055, 3, C.WOOD_D);
+  b.tube([ 4.0, 1.62, 0], [ 4.95, 0, 0], 0.045, 0.055, 3, C.WOOD_D);
+  // 2 mid lateral stabilizer props leaning out in +/-Z (2 * 6 = 12 tris)
+  b.tube([-2.0, 1.45, 0], [-2.0, 0,  0.72], 0.04, 0.05, 3, C.WOOD_GREY);
+  b.tube([ 2.0, 1.45, 0], [ 2.0, 0, -0.72], 0.04, 0.05, 3, C.WOOD_GREY);
+  // 4 horizontal galvanized wire strands strung between the 5 poles (y = 0.50, 0.90, 1.30, 1.70)
+  // 4 * 6 = 24 tris (3-sided tubes) -> total = 30 + 12 + 12 + 24 = 78 tris!
+  for (const wy of [0.50, 0.90, 1.30, 1.70]) {
+    b.tube([-4.05, wy, 0.04], [4.05, wy, 0.04], 0.014, 0.014, 3, C.STEEL_L);
+  }
+  // Sparse autumn hay wisps / top ridge pole resting across top wire (10 tris -> 88 tris <= 90!)
+  b.box(0, 1.74, 0, 8.2, 0.06, 0.07, C.WOOD, true);
+  return b.finish();
+}
+
 const BUILDERS = {
   hangar_large: buildHangarLarge,
   terminal_small: buildTerminalSmall,
@@ -1224,6 +1609,16 @@ const BUILDERS = {
   an12_parked: buildAn12Parked,
   c130_parked_wreck: buildC130Wreck,
   an12_parked_wreck: buildAn12Wreck,
+  barracks_no: buildBarracksNo,
+  barracks_no_far: buildBarracksNoFar,
+  garage_army: buildGarageArmy,
+  garage_army_far: buildGarageArmyFar,
+  gate_guard: buildGateGuard,
+  ammo_bunker: buildAmmoBunker,
+  fuel_truck: buildFuelTruck,
+  fire_truck_field: buildFireTruckField,
+  timber_stack: buildTimberStack,
+  hay_drying_rack: buildHayDryingRack,
 };
 
 export function buildAirfieldGeo(THREE, name) {
