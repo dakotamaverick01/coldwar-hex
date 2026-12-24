@@ -12,7 +12,7 @@ const cardHtml = (pic, name, text) => `<div class="card"><b>${name}</b><div><img
 function vehCards(M) {
   if (M.type === 'naval') return Object.entries(NAVAL_CARD).map(([k, c]) => cardHtml(k, ...c)).join('');
   const L = M.landing ? M.landing.waves : [], ty = new Set([...M.su.map((x) => x[0]), ...L.flatMap((w) => [w.ship, ...w.load])]);
-  return VEH_ORDER.filter((t) => ty.has(t) && !VEH_SKIP.has(t)).map((t) => { const y = shopR.TYPES[t], n = y.n > 1 && !y.ship ? `${y.n} to a platoon. ` : ''; return cardHtml(VEH_PIC[t] || t, y.label.replace(/ (tanks|scouts|infantry|missile carriers|airborne infantry)$/, ''), `${n}${y.good}. Weak: ${y.weak[0].toLowerCase()}${y.weak.slice(1)}.`.replace(/\.\./g, '.')); }).join('');
+  return VEH_ORDER.filter((t) => ty.has(t) && !VEH_SKIP.has(t)).map((t) => { const y = shopR.TYPES[t], n = y.n > 1 && !y.ship ? `${y.n} to a platoon. ` : ''; return cardHtml(VEH_PIC[t] || t, y.label.replace(/ (tanks|scouts|infantry|missile carriers|airborne infantry)$/, ''), `${n}${y.good}. Weak: ${y.weak.replace(/^[A-Z](?=[a-z ])/, (l) => l.toLowerCase())}.`.replace(/\.\./g, '.')); }).join('');
 }
 const unitCount = (list) => { const o = {}; for (const t of list) if (t !== 'M577') o[t] = (o[t] || 0) + 1; return Object.entries(o); };
 function briefPages(M, C) {

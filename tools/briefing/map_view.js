@@ -38,5 +38,5 @@ function afterMarks(G) {
 }
 function afterDraw(m) {
   const seen = new Set(), x = m.x.filter(([, a, b]) => !seen.has(a + ',' + b) && seen.add(a + ',' + b));
-  return [...m.o.map(([w, , a, b]) => ({ k: 'oval', c: w ? 'g' : 'r', x: a, z: b, rx: 17, rz: 13, w: 3 })), ...x.map(([c, a, b]) => ({ k: 'cross', c, x: a, z: b, r: 4.5, w: 2.6 })), ...m.o.map(([w, n, a, b]) => ({ k: 'text', c: w ? 'g' : 'r', x: Math.min(a + 21, 90), z: b + 5, t: `${n}, ${w ? 'held' : 'lost'}`, s: 15 }))];
+  return [...m.o.map(([w, , a, b]) => ({ k: 'oval', c: w ? 'g' : 'r', x: a, z: b, rx: 17, rz: 13, w: 3 })), ...x.map(([c, a, b]) => ({ k: 'cross', c, x: a, z: b, r: 4.5, w: 2.6 })), ...m.o.map(([w, n, a, b]) => ({ k: 'text', c: w ? 'g' : 'r', x: Math.min(a + 19, 90), z: b + 14, t: `${n}, ${w ? 'held' : 'lost'}`, s: 15 }))];
 }

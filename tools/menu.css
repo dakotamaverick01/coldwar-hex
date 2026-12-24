@@ -67,7 +67,7 @@ figure{position:relative;background:#f6f4ec;padding:8px 8px 7px;box-shadow:0 3px
 .card div{display:grid;grid-template-columns:minmax(0,1fr) 54px;gap:10px;align-items:end;height:66px;margin:4px 0 8px;border-bottom:1.5px solid var(--ink)}.card img{display:block;width:100%;max-height:64px;object-fit:contain;object-position:50% 100%;filter:contrast(1.25) brightness(.8)}
 .foot{display:flex;gap:10px;align-items:center;padding:10px 12px calc(var(--sb) + 10px)}.foot .tape{flex:1 1 auto;min-height:52px;white-space:nowrap}@media(max-width:480px){.foot .tape+.tape,.foot .tape:not(:last-child){font-size:16px;letter-spacing:.02em}}
 .seg{display:flex;gap:0;margin-top:14px}.seg button{flex:1;min-height:44px;border:2px solid var(--ink);margin-left:-2px;font-weight:700;text-align:center}.seg .on{background:var(--ink);color:#f2ecdc}
-.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;border-block:2px solid var(--ink);padding:10px 0 6px;font-size:14px;line-height:1.2}.nums b{display:block;font:800 44px/.95 var(--print)}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;border-bottom:2px solid var(--ink);padding:10px 0 6px;font-size:14px;line-height:1.2}.nums b{display:block;font:800 44px/.95 var(--print)}
 .stamp{position:absolute;right:16px;top:14px;text-transform:uppercase;border:4px solid var(--red);color:var(--red);font:800 36px/1 var(--print);padding:3px 16px 1px;transform:rotate(-9deg);-webkit-mask:url(./assets/briefing/stamp.png) 0 0/200px;mask:url(./assets/briefing/stamp.png) 0 0/200px;pointer-events:none;animation:mnSt .3s .9s both cubic-bezier(.2,1.6,.5,1)}@keyframes mnSt{from{opacity:0;transform:rotate(-9deg) scale(1.9)}}
 .light{position:fixed;inset:0;z-index:30;background:#0b0d09e8;display:grid;place-items:center;padding:20px;cursor:zoom-out}.light figure{max-width:900px;transform:none;cursor:inherit}
 /* one sheet of paper on the table: units, settings, platoons, repair yard */
@@ -110,3 +110,7 @@ figure{position:relative;background:#f6f4ec;padding:8px 8px 7px;box-shadow:0 3px
 @media(min-width:820px){.slip{align-items:center}.form .paper{max-width:760px;padding:28px 40px 40px;margin-inline:auto;font-size:17px}.form .bar,.form .foot{max-width:760px}.form .foot{padding-inline:0}.shop{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 40px}.form:has(.shop) .paper,.form:has(.shop) .bar,.form:has(.shop) .foot{max-width:1120px}.sum{flex:1 1 auto}.slip .paper{margin:0;padding:26px 30px}}
 @media(prefers-reduced-motion:reduce){*,*:after{animation-duration:.01s!important;transition:none!important}}
 @media(max-height:640px) and (max-width:819px){.title .big{min-height:48px;font-size:19px}.title nav{gap:9px;padding-bottom:calc(var(--sb) + 14px)}}
+/* a phone held sideways */
+@media(max-height:480px) and (min-width:560px){.map .back,.form .bar{padding-block:4px}.doc{padding-top:8px}.paper{padding-top:12px}.foot{padding-block:6px 8px}.map .back{top:8px}.title nav{bottom:10px;gap:7px;width:44vw}.title .big{min-height:44px;font-size:18px;min-width:30vw}.title .row{flex-wrap:nowrap;margin:0}}
+@media(max-width:379px){.u .nm{grid-template-columns:60px minmax(0,1fr)}.u img{width:60px}}
+@media(min-width:820px) and (min-height:481px){.form>.paper{flex:0 1 auto;min-height:min(56vh,480px)}}
