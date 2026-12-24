@@ -188,7 +188,7 @@ const gridTarget = () => (gridOn ? 1 : 0);
 /* 30 pictures a second, evenly spaced: the phone draws half as much, stays cooler and has room for the heavy moments. Links with ?pr= (the test scripts, which step time themselves) draw every time. */
 let lastDraw = -1e9;
 function frame(t) {
-  if (!FIXED_PR && t - lastDraw < 25) return;      // the screen offers 60 a second: every second one is passed over
+  if (!FIXED_PR && t - lastDraw < 29) return;      // 29, not 25: iPhones time pictures in steps of 8.3 ms, and 25 ms steps let 36 a second through just when the phone was busy (24 Dec)      // the screen offers 60 a second: every second one is passed over
   lastDraw = t;
   const now = performance.now();
   const dt = Math.min(0.1, (now - lastT) / 1000);
