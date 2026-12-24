@@ -76,6 +76,7 @@ const wayHexes = (u) => {                    // the trail: from where this unit'
 };
 const taskHud = () => (G.tasks || []).filter((t) => t.state === 'open').map((t) => `<div><i style="background:#ffe08a"></i>${t.name} · ${t.hold ? 'hold to' : 'by'} turn ${t.by}</div>`).join('');
 async function playEvents(ev) {
+  for (const e of ev) if (e.kind === 'barrage') for (const h of e.hits) holdHit(V(h.u));
   const slow = (ms) => wait(AUTO ? Math.min(ms, 1200) : ms);
   for (const e of ev) {
     if (G.over && e.kind !== 'barrage') return;
@@ -111,8 +112,8 @@ async function showBarrage(e) {
   }
   for (const [v, k, h] of dead) {
     for (let i = 0; i < k; i++) { const m = v.mem[Math.floor(Math.random() * v.mem.length)]; if (!m) break; if (v.group.visible) { const x = v.x + m.ox, z = v.z + m.oz; NFX.impact(new THREE.Vector3(x, standY(x, z) + 0.6, z), 'kill'); SND.boom('kill', x, z); } loseVehicle(v, m); }
-    if (h.killed) makeWreck(v);
+    holdHit(v, false); if (h.killed) makeWreck(v);
     if (h.u.side === 'US' || seenUS.has(h.u)) floatText(v.x, standY(v.x, v.z) + 3.6, v.z, h.killed ? 'Platoon destroyed' : `${k} knocked out`, h.killed ? 'kill' : 'hit');
   }
-  for (const v of vis.values()) refreshBadge(v); refreshFog(); hud(); if (near) await wait(1500);
+  for (const h of e.hits) holdHit(V(h.u), false); for (const v of vis.values()) refreshBadge(v); refreshFog(); hud(); if (near) await wait(1500);
 }

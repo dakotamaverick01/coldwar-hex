@@ -975,8 +975,21 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
       R.addUnit(type, 'SU', t.r, t.c, { call: R.TYPES[type].short });
     }
   }
+  parkTrucks(R, used);
   OOB.nameAll(G.units, M.nation);                      // real 1985 units: tools/order_of_battle.js
   R.startSide('US');
+}
+/* the supply trucks are parked last, each at the hex that serves the most platoons no other truck reaches yet, a little to the rear and out of
+   sight if it can. They used to stand in one heap behind the hill: 135 of 174 platoons began the battle out of supply (quality pass, 24 Dec). */
+function parkTrucks(R, used) {
+  const G = R.G, mine = G.units.filter((u) => u.side === 'US' && !u.offboard), trucks = mine.filter((u) => u.ty.truck), need = new Set(mine.filter((u) => u.ty.ammo)), eats = [...need];
+  if (!trucks.length || !eats.length) return; for (const t of trucks) used.delete(t.r + ',' + t.c); const zone = R_TERR_VALUES(R).filter((t) => t.kind !== 'river' && t.kind !== 'bridge' && !t.fence && (!G.zone || G.zone(t)));
+  for (const u of trucks) {
+    let b = null, bs = -1e9;
+    for (const t of zone) { if (used.has(t.r + ',' + t.c)) continue; let n = 0, all = 0; for (const e of eats) if (R.dist(e, t) <= R.SUP_RANGE) { all++; if (need.has(e)) n++; }
+      const s = n * 4 + all * 0.5 + (R.covered(t) ? 0.6 : 0) + t.r * 0.04; if (s > bs) { bs = s; b = t; } }
+    if (!b) return; u.r = b.r; u.c = b.c; used.add(b.r + ',' + b.c); for (const e of eats) if (R.dist(e, b) <= R.SUP_RANGE) need.delete(e);
+  }
 }
 function R_TERR_VALUES(R) { const out = []; for (let r = -25; r <= 25; r++) for (let c = -20; c <= 20; c++) { const t = R.T(r, c); if (t) out.push(t); } return out; }
 if (typeof NEON_MISSIONS !== 'undefined') MISSIONS.push(...NEON_MISSIONS);   // missions 4-6, designed by Neon (neon/missions.js)

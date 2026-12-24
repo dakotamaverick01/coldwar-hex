@@ -10,6 +10,7 @@
      { units: ['M1', ...], side, at: 'N' | 'S' | 'E' | 'W' | 'Place' | [row, col], drop }     reinforcements (drop = by helicopter, lands in the open)
      { barrage: 'Place' | [row, col] | 'front', by: 'SU' | 'US', guns, wide }      warned now, lands when your turn ends. Drive out of it.
                                                                       'front' = wherever the other side stands thickest in known places
+                                                                      by US: the guns pick the thickest group near that place themselves, and wait when there is none. fixed: true = exactly there
      { weather: 'fog' | 'rain' | 'snow' | 'clear' }                          changes how far everyone sees; no air strikes in fog or snow (`grounded`)
      { strike: 'A10' }   { ammo: 'US' }   { turns: n }                one more air strike, full ammo for everyone, a longer battle
      { place: objective, owner }                                      a new objective
@@ -48,6 +49,19 @@ function makeEvents(X) {
     for (const k of kn) { if (k.u.ty.air) continue; const n = kn.filter((q) => dist(q, k) <= 2).length; if (!best || n > best.n) best = { n, r: k.r, c: k.c }; }
     return best;
   }
+  /* Where our own guns fire. They look for the spot that catches the most enemies they know of, best of all on dry land, clear of our own platoons,
+     and near the named place when it is worth it. -> { r, c, n, near } or null when there is nothing worth a salvo (the owner, 24 Dec: "a concentration of units") */
+  function aimAt(a, least) {
+    const kn = X.known('US').filter((k) => !k.u.ty.air), us = alive('US').filter((u) => !u.ty.air && !u.offboard), wide = a.wide || 2, home = a.barrage === 'front' ? null : edge(a.barrage), seen = new Set(); let best = null;
+    for (const k of kn) for (const h of HX.hexesWithin(k.r, k.c, wide)) {
+      const key = h.r + ',' + h.c, t = T(h.r, h.c); if (!t || seen.has(key)) continue; seen.add(key);
+      const n = kn.filter((q) => dist(q, h) <= wide).length, own = us.filter((q) => dist(q, h) <= wide).length, off = home ? dist(home, h) : 0; if (n < least || own) continue;
+      const s = n + kn.filter((q) => dist(q, h) <= 1).length * 0.2 - (t.kind === 'river' ? 0.7 : 0) - Math.min(1.5, off * 0.12); if (!best || s > best.s) best = { s, n, r: h.r, c: h.c, near: !home || off <= wide + 1 };
+    }
+    return best;
+  }
+  const ourGuns = (a) => a.barrage && a.by === 'US' && !a.fixed;
+  function fire(a, at, ev) { const b = { by: 'US', r: at.r, c: at.c, hexes: HX.hexesWithin(at.r, at.c, a.wide || 2).filter((h) => T(h.r, h.c)), guns: a.guns || 1, turn: G.turn }; G.barrages.push(b); ev.push({ kind: 'warn', b }); }
   function act(a, ev) {
     if (a.units) {
       const side = a.side || 'US', at = edge(a.at || (side === 'US' ? 'S' : 'N')), got = [];
@@ -75,10 +89,12 @@ function makeEvents(X) {
   function turn(ev) {                         // start of your turn
     if (!G.fired || G.over) return;
     tasks(ev);
+    for (const w of (G.guns || []).slice()) { const at = aimAt(w.a, 1); if (!at) continue; G.guns.splice(G.guns.indexOf(w), 1); ev.push({ kind: 'radio', text: 'Our guns have a target now. Shells land when you end the turn.', from: 'Artillery' }); fire(w.a, at, ev); }      // guns that held their fire
     for (const e of M().events || []) {
       if (G.fired.has(e.id) || (e.hard && G.diff === 'easy') || !met(e.when)) continue;
-      G.fired.set(e.id, G.turn); if (e.say) ev.push({ kind: 'radio', text: e.say, from: e.from || '' });
-      for (const a of e.do || []) act(a, ev);
+      G.fired.set(e.id, G.turn); const g = (e.do || []).find(ourGuns), at = g && aimAt(g, 2), say = !g || at && at.near ? e.say : at ? 'A group of them stands in the open. Our guns are firing there.' : 'Our guns are ready, but they see nothing worth a salvo. They will fire as soon as you spot a target.';
+      if (say) ev.push({ kind: 'radio', text: say, from: g && !(at && at.near) ? 'Artillery' : e.from || '' });
+      for (const a of e.do || []) if (a !== g) act(a, ev); else if (at) fire(a, at, ev); else (G.guns = G.guns || []).push({ a: { ...a } });
     }
   }
   function land(ev) {                         // end of your turn: the shells arrive, on whoever is still there
@@ -288,7 +304,7 @@ const MISSION_EVENTS = {
       { id: 'mortar', when: { turn: 3 }, from: 'Artillery', say: 'Our howitzers have the shore road. They fire where the column is thickest.', do: [{ barrage: 'front', by: 'US' }] },
       { id: 'west', when: { turn: 3 }, from: 'Scouts', say: 'A second column on the west side of the fjord. It will come out at Oteren.', do: [{ units: ['T55N', 'T55N', 'MTLB', 'MTLB'], side: 'SU', at: [-20, 3] }] },
       { id: 'air', when: { done: 'bridge' }, from: 'Air force', say: 'The bridge held them up. An F-16 is on its way.', do: [{ strike: 'F16' }] },
-      { id: 'slide', when: { turn: 6 }, from: 'Engineers', say: 'We are bringing the snow down on the road north of the bridge. Stay clear.', do: [{ barrage: [-12, 11], by: 'US', guns: 2 }] },
+      { id: 'slide', when: { turn: 6 }, from: 'Engineers', say: 'We are bringing the snow down on the road north of the bridge. Stay clear.', do: [{ barrage: [-12, 11], by: 'US', guns: 2, fixed: true }] },
       { id: 'snow', when: { turn: 7 }, from: 'Brigade', say: 'Snow is coming down the valley. You will not see as far, and nor will they.', do: [{ weather: 'snow' }] },
       { id: 'clear', when: { turn: 10 }, from: 'Brigade', say: 'The snow is letting up.', do: [{ weather: 'clear' }] },
     ] },

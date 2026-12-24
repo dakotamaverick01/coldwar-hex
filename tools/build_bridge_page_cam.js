@@ -183,12 +183,14 @@ window.__lt = { U, pickGround, lodRefs, lots, forestAmount, roadDistAt, riverDis
   stats: () => ({ avgMs: frameMs.reduce((a, b) => a + b, 0) / Math.max(1, frameMs.length), pr, frames,
     trees: treeSpots.spruce.length + treeSpots.broad.length, calls: sceneInfo.calls, tris: sceneInfo.tris, terrainTris: window.__terrainTris, detailTrees: lodActive.size, detailTris: lodTris, props: window.__propCounts, houses: houses.length, halfFloat: canHalf }),
   snapLook: () => {} };
+let sizeDue = false;
 const gridTarget = () => (gridOn ? 1 : 0);
 function frame() {
   const now = performance.now();
   const dt = Math.min(0.1, (now - lastT) / 1000);
   frameMs.push(now - lastT); if (frameMs.length > 60) frameMs.shift();
   lastT = now; frames++;
+  if (sizeDue) { sizeDue = false; resize(); }      // sizing wipes the picture: do it just before drawing, never just after (that showed one blank frame each time)
   U.uTime.value += dt;
   applyLook();
   touchFade += ((touchHeld ? 1 : 0) - touchFade) * Math.min(1, dt * (touchHeld ? 8 : 1.6));
@@ -220,9 +222,9 @@ function frame() {
     const avg = frameMs.reduce((a, b) => a + b, 0) / frameMs.length;
     // aim for 55+ fps: first fewer detailed trees, then a little less sharpness; recover when there is headroom
     if (avg > 19 && lodScale > 0.5) { lodScale = Math.max(0.5, lodScale * 0.8); lodLast.t = -1; lastAdjust = lastDrop = now; }
-    else if (avg > 19 && pr > 1.25) { pr = Math.max(1.25, pr - 0.25); resize(); lastAdjust = lastDrop = now; }
+    else if (avg > 19 && pr > 1.25) { pr = Math.max(1.25, pr - 0.25); sizeDue = true; lastAdjust = lastDrop = now; }
     else if (avg < 17.3 && now - lastDrop > 20000 && now - lastAdjust > 6000) {   // 60 fps steady for a while: try a step back up
-      if (pr < MAX_PR) { pr = Math.min(MAX_PR, pr + 0.25); resize(); lastAdjust = now; }
+      if (pr < MAX_PR) { pr = Math.min(MAX_PR, pr + 0.25); sizeDue = true; lastAdjust = now; }
       else if (lodScale < 1) { lodScale = Math.min(1, lodScale * 1.15); lodLast.t = -1; lastAdjust = now; }
     }
   }

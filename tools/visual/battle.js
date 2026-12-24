@@ -97,7 +97,7 @@ function bestView(v, base, o) {
   const D = o.dist * cur.distMul, tanY = Math.tan(cur.fov * Math.PI / 360), tanX = tanY * innerWidth / innerHeight, pts = v.mem && v.mem.length && !v.air && !v.ship ? v.mem.map((m) => [v.x + m.ox, floatY(v.x + m.ox, v.z + m.oz) + 0.45, v.z + m.oz]) : [[v.x, v.air ? v.fly + 0.4 : floatY(v.x, v.z) + 1, v.z]];
   const others = [...vis.values()].filter((w) => w !== v && w !== v.of && w.group.visible && w.u.alive && !w.air && Math.hypot(w.x - v.x, w.z - v.z) < o.dist + 8);
   let best = null, bs = -1e9;
-  for (const up of [0, 0.2, 0.42, 0.7]) for (const off of o.offs) for (const ah of o.ahead) {
+  for (const up of o.wide ? [0.1, 0.35, 0.6, 0.85] : [0, 0.2, 0.42, 0.7]) for (const off of o.offs) for (const ah of o.ahead) {
     const yaw = base + off, cy = Math.cos(yaw), sy = Math.sin(yaw), [ax, az] = o.along || [-cy, -sy], tx = v.x + ax * ah, tz = v.z + az * ah, ty = standY(tx, tz) + 0.3 + (o.lift || 0), pitchOff = (o.pitch || 0) + up;
     const pt = clearPitch(tx, tz, ty, yaw, D, Math.max(0.04, Math.min(1.35, autoPitch(o.dist) + pitchOff))), cp = Math.cos(pt), sp = Math.sin(pt), px = tx + cy * cp * D, pz = tz + sy * cp * D, py = Math.max(ty + sp * D, height(px, pz) + 0.5);
     let s = -Math.abs(off) * 0.8 - pt * 2.6 - ah * -0.05; if (houseTop(px, pz, 0.5) > py - 0.4) s -= 8; if (inSmoke(px, py, pz)) s -= 4;
@@ -106,19 +106,21 @@ function bestView(v, base, o) {
     for (let n = 0; n < pts.length; n++) {
       const [x, y, z] = pts[n]; if (n && s + 3 + 7 * (got + pts.length - n) / pts.length - Math.min(3.5, trees * 0.35) - Math.min(4, crowd * 1.5) <= bs) { got = -9; break; }
       const dx = x - px, dy = y - py, dz = z - pz, w = -(dx * cy + dz * sy) * cp - dy * sp, X = (dx * sy - dz * cy) / (w * tanX), Y = (dy * cp - (dx * cy + dz * sy) * sp) / (w * tanY); if (w < 1.5) continue; side += X / pts.length;
-      let k = Math.abs(X) < 0.76 && Y > -0.62 && Y < 0.7 ? 1 : Math.abs(X) < 1 && Y > -0.74 && Y < 0.8 ? 0.35 : 0; if (!k) continue; const L = Math.hypot(dx, dy, dz);
+      let k = Math.abs(X) < 0.76 && Y > -0.62 && Y < 0.7 ? 1 : Math.abs(X) < 1 && Y > -0.74 && Y < 0.8 ? 0.35 : 0; if (!k) continue; const L = Math.hypot(dx, dy, dz); let hid = 0;
       for (let d = 1; d < L - 0.9 && k; d += 0.6) {
         const f = d / L, qx = px + dx * f, qy = py + dy * f, qz = pz + dz * f; if (height(qx, qz) > qy || houseTop(qx, qz) > qy + 0.15) { k = 0; break; }
         if (inSmoke(qx, qy, qz)) fog += 0.6 / L;
-        for (const r of lodBuckets.get(Math.floor(qx / LOD_CELL) + ',' + Math.floor(qz / LOD_CELL)) || []) if (!r.down && !seen.has(r) && Math.hypot(r.x - qx, r.z - qz) < 0.8 && height(r.x, r.z) + 2.9 > qy) { seen.add(r); trees++; }
+        for (const r of lodBuckets.get(Math.floor(qx / LOD_CELL) + ',' + Math.floor(qz / LOD_CELL)) || []) if (!r.down && !seen.has(r) && Math.hypot(r.x - qx, r.z - qz) < 0.8 && height(r.x, r.z) + 2.9 > qy) { seen.add(r); trees++; hid++; }
         for (const w2 of others) if (!seen.has(w2) && Math.hypot(w2.x - qx, w2.z - qz) < 2.2 && height(w2.x, w2.z) + 1.8 > qy) { seen.add(w2); crowd++; }
       }
-      got += k;
+      got += k / (1 + hid * 0.45);      // a tank behind three trees is not on the picture
     }
     if (got < 0) continue;
     s += (got ? 3 : 0) + 7 * got / pts.length - Math.min(3.5, trees * 0.35) - Math.min(4, crowd * 1.5) - fog * 3 / pts.length - Math.max(0, Math.abs(side) - 0.3) * 4;      // and not pressed against the edge of the picture
-    if (s > bs) { bs = s; best = { tx, tz, dist: o.dist, lift: o.lift || 0, yaw, pitchOff }; }
+    if (s > bs) { bs = s; best = { tx, tz, dist: o.dist, lift: o.lift || 0, yaw, pitchOff, part: got / pts.length }; }
   }
+  /* less than half of the platoon to be seen from any of these places: go round to every side, come closer and look down more, until there is a clear view */
+  if (!o.wide && (!best || best.part < 0.5)) for (const near of [1, 0.72]) { const q = bestView(v, base, { ...o, wide: true, dist: Math.max(9, o.dist * near), offs: [0, 0.52, -0.52, 1.05, -1.05, 1.57, -1.57, 2.09, -2.09, 2.62, -2.62, 3.14], ahead: [0.6] }); if (q && (!best || q.part > best.part + 0.12)) best = q; if (best && best.part > 0.6) break; }
   return best;
 }
 /* pick the side with the clearest view: fewest trees, houses and hills between the camera and the subject */

@@ -96,7 +96,7 @@ rep("uniform sampler2D tBlur; uniform vec2 uRes;", "uniform sampler2D tBlur; uni
 rep("      float ty = abs(vUv.y - uTiltCenter);", """      { vec2 e = 1.6 / uRes; float ao = (texture2D(tAO, uv + e*vec2(1,1)).r + texture2D(tAO, uv + e*vec2(-1,1)).r + texture2D(tAO, uv + e*vec2(1,-1)).r + texture2D(tAO, uv + e*vec2(-1,-1)).r) * 0.25;
         c *= mix(vec3(0.62, 0.66, 0.80) * ao, vec3(1.0), ao); }
       if (uDof > 0.01) { float zn = texture2D(tD, uv).r * 2.0 - 1.0, z = 2.0*0.2*1400.0 / (1400.2 - zn*1399.8);
-        c = mix(c, b, clamp(smoothstep(1.5, 4.0, z / uFocus), 0.0, 1.0) * uDof); }
+        c = mix(c, b, smoothstep(1.6, 7.0, z / uFocus) * (1.0 - smoothstep(260.0, 520.0, z)) * 0.6 * uDof); }      // the far hills and the sky stay sharp: blurring them smeared the treetops into a band
       float ty = abs(vUv.y - uTiltCenter);""")
 rep("  rtA.setSize(qw, qh);", "  rtAO.setSize(Math.ceil(W / 2), Math.ceil(H / 2)); aoMat.uniforms.uR.value.set(W / 2, H / 2);\n  rtA.setSize(qw, qh);")
 rep("  downMat.uniforms.tSrc.value = rtScene.texture; fsPass(downMat, rtA);", """  aoMat.uniforms.uP.value.copy(camera.projectionMatrix); aoMat.uniforms.uPI.value.copy(camera.projectionMatrixInverse); if (window.__noAO) { renderer.setRenderTarget(rtAO); renderer.setClearColor(0xffffff, 1); renderer.clear(); } else fsPass(aoMat, rtAO);

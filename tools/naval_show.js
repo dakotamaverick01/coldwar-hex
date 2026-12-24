@@ -53,7 +53,7 @@ function navSail(v, path, quickly) {
 }
 function navFrame(dt) {                        // once per picture
   if (navGrid) { const far = Math.max(0, Math.min(1, (cam.dist - 45) / 40)), want = FXS.cine ? 0 : 0.3 * far; navGrid.material.opacity += (want - navGrid.material.opacity) * Math.min(1, dt * 6); navGrid.visible = navGrid.material.opacity > 0.01; }
-  for (const v of vis.values()) if (v.ship && v.u.alive && v.u.hp < v.u.ty.n && v.group.visible && Math.random() < dt * 4) puff(v.x - Math.cos(v.yaw) * v.ship.s.half * 0.3, 1.6, v.z - Math.sin(v.yaw) * v.ship.s.half * 0.3, { color: 0x3a3835, size: 1.1, life: 2.6, grow: 1.7, rise: 1.0, op: 0.55, drift: 0.5 });      // a damaged ship trails smoke
+  for (const v of vis.values()) if (v.ship && v.u.alive && v.u.hp < v.u.ty.n && !v.held && v.group.visible && Math.random() < dt * 4) puff(v.x - Math.cos(v.yaw) * v.ship.s.half * 0.3, 1.6, v.z - Math.sin(v.yaw) * v.ship.s.half * 0.3, { color: 0x3a3835, size: 1.1, life: 2.6, grow: 1.7, rise: 1.0, op: 0.55, drift: 0.5 });      // a damaged ship trails smoke
 }
 function navTick(v, dt) {                      // called by tickShips for every ship of a sea battle
   const q = v.ship, m = q.run; if (!m) { q.lean = (q.lean || 0) * Math.exp(-dt * 2); return; }
@@ -92,11 +92,11 @@ const pct = (x) => `${Math.round(Math.max(x > 0 ? 1 : 0, Math.min(99, x * 100)))
 const navGuard = (o) => (o.stops ? `Ships in sight can shoot at ${o.stops} missile${o.stops > 1 ? 's' : ''}${o.by.length ? ', a frigate helps' : ''}.` : 'Nothing in sight can shoot them down.');
 function navButtons(has, can, on, go) { let any = false; for (const [c, b] of Object.entries(cBtn)) { b.style.display = has.includes(c) ? '' : 'none'; b.disabled = !can[c]; b.classList.toggle('on', on === c && !!can[c]); b.classList.toggle('go', go.includes(c)); if (has.includes(c) && can[c]) any = true; } cCmds.style.display = any ? '' : 'none'; }
 function navHud() {
-  const s = R.sunk(), mine = R.alive('US'), u = S.sel, ready = mine.filter((x) => !x.done).length;
+  const s = R.sunk(), mine = R.alive('US'), u = S.sel, ready = S.phase === 'player' && !S.busy ? mine.filter(canAct).length : 0;
   gTurn.innerHTML = `Turn ${Math.min(G.turn, G.maxTurn)}/${G.maxTurn}<small>${clock()}${S.phase === 'enemy' ? ' · Soviet turn' : ''}</small>`;
   gObj.innerHTML = `<div>Sunk ${s} of ${s + R.left() + G.landed} · ${s < NAVAL.win ? `need ${NAVAL.win}` : campRun ? 'battle won' : 'landing stopped'}</div><div>Your boats ${mine.length}</div>`; updateBeaches();
   gEnd.disabled = S.phase !== 'player' || S.busy; gUndo.style.display = S.undo && S.phase === 'player' && !S.busy ? 'block' : 'none';
-  gNext.style.display = S.phase === 'player' ? 'block' : 'none'; gNext.textContent = ready ? `Next ▸ ${ready}` : 'All done';
+  gNext.style.display = S.phase === 'player' ? 'block' : 'none'; if (!S.busy) gNext.textContent = ready ? `Next ▸ ${ready}` : 'All done';
   gAir.style.display = S.phase === 'player' && G.strikes.US.length ? 'block' : 'none'; gAir.classList.toggle('on', !!S.air); gAir.disabled = S.busy; gAir.textContent = S.air ? 'Cancel Tornado' : 'Tornado';
   if (S.phase !== 'player' || (!u && !S.air)) { gCard.style.display = 'none'; return; }
   cBtn.move.textContent = 'Move'; cBtn.attack.textContent = 'Attack';
@@ -149,12 +149,12 @@ async function navMove(u, path) {
 }
 async function navShoot(u, t, n) { S.aim = null; S.undo = null; setHighlights([]); await navFire(u, t, n); select(u.alive && !u.done ? u : null); afterAction(); }
 async function navTap(sx, sy) {
-  const hit = unitAtScreen(sx, sy, true), u = S.sel;
-  if (S.air) { if (hit && hit.side === 'SU' && R.strikeOdds('US', hit)) { if (S.airAim === hit) { navCommand('attack'); return; } S.airAim = hit; } else { S.air = false; S.airAim = null; } refreshHighlights(); hud(); return; }
-  if (hit && hit.side === 'SU' && u && u.side === 'US' && R.odds(u, hit)) { if (S.aim && S.aim.t === hit) { navShoot(u, hit, 4); return; } S.aim = { t: hit }; S.target = null; S.mode = 'attack'; refreshHighlights(); hud(); return; }
+  const u = S.sel, mine = u && u.side === 'US';
+  if (S.air) { const q = tapMeans(sx, sy, [], (e) => e.side === 'SU' && !!R.strikeOdds('US', e), S.airAim), hit = q && q.unit; if (hit && hit.side === 'SU' && R.strikeOdds('US', hit)) { if (S.airAim === hit) { navCommand('attack'); return; } S.airAim = hit; } else { S.air = false; S.airAim = null; } refreshHighlights(); hud(); return; }
+  const q = tapMeans(sx, sy, mine && S.mode === 'move' ? litHexes() : [], () => true, S.aim ? S.aim.t : S.target), hit = q && q.unit;
+  if (hit && hit.side === 'SU' && mine && R.odds(u, hit)) { if (S.aim && S.aim.t === hit) { navShoot(u, hit, 4); return; } S.aim = { t: hit }; S.target = null; S.mode = 'attack'; refreshHighlights(); hud(); return; }
   if (hit) { select(hit === u ? null : hit); return; }
-  const p = pickGround(sx, sy), q = p || null; if (!q) { select(null); return; } const h = HX.pointToHex(q.x, q.z);
-  if (u && u.side === 'US' && S.mode === 'move' && S.reach && S.reach.best.has(HXK(h.r, h.c))) { const t = S.target; if (t && t.r === h.r && t.c === h.c) { navMove(u, t.path); return; } S.target = { r: h.r, c: h.c, path: R.pathTo(S.reach, h.r, h.c) }; S.aim = null; refreshHighlights(); hud(); return; }
+  if (q && q.hex) { const h = q.hex, t = S.target; if (t && t.r === h.r && t.c === h.c) { navMove(u, t.path); return; } S.target = { r: h.r, c: h.c, path: R.pathTo(S.reach, h.r, h.c) }; S.aim = null; refreshHighlights(); hud(); return; }
   select(null);
 }
 
@@ -171,10 +171,10 @@ async function navVolley(res, b, from, side, save) {
     if (g && g.group.visible) (async () => { await wait(secs * 1000 - 620); for (let q = 0; q < 7; q++) { const o = new THREE.Vector3(g.x, g.ship.s.up + 0.6, g.z), e = pb.clone(); e.x += (Math.random() - 0.5) * 2.4; e.y += (Math.random() - 0.5) * 1.6; e.z += (Math.random() - 0.5) * 2.4; if (q % 3 === 0) SND.gun('aa', g.x, g.z, 0.6); NFX.tracer(o, e, 'autocannon', t.side, 0.22 / spd()); await wait(75); } })();
     await fly;
     if (sh.stop) { NFX.setScale(0.55); NFX.impact(pb, 'hit'); NFX.setScale(1); SND.boom('hit', pb.x, pb.z); floatText(pb.x, pb.y + 0.6, pb.z, 'Shot down', 'miss'); }
-    else if (sh.hit) { NFX.setScale(sh.kill ? 1 : 0.8); NFX.impact(pb, sh.kill ? 'kill' : 'hit'); NFX.setScale(1); SND.boom('kill', pb.x, pb.z); onImpact(pb, { killed: !!sh.kill, hit: true }, b, !!save && !!sh.kill); if (b.mem.length > 1 || sh.kill) navHurt(b, b.mem[0], sh.kill); if (sh.kill && !b.wreck) makeWreck(b); }
+    else if (sh.hit) { NFX.setScale(sh.kill ? 1 : 0.8); NFX.impact(pb, sh.kill ? 'kill' : 'hit'); NFX.setScale(1); SND.boom('kill', pb.x, pb.z); onImpact(pb, { killed: !!sh.kill, hit: true }, b, !!save && !!sh.kill); if (b.mem.length > 1 || sh.kill) navHurt(b, b.mem[0], sh.kill); if (sh.kill) { holdHit(b, false); if (!b.wreck) makeWreck(b); } }
     else { NFX.setScale(0.8); NFX.impact(pb, 'miss'); NFX.setScale(1); SND.boom('miss', pb.x, pb.z); }
   }));
-  while (t.alive && b.mem.length > t.hp) navHurt(b, b.mem[0]);
+  holdHit(b, false); while (t.alive && b.mem.length > t.hp) navHurt(b, b.mem[0]);
 }
 function navHurt(v, m, last) { if (!m) return; shipHurt(v, m, !!last); if (!last) { const e = emitters[emitters.length - 1]; if (e && e.kind === 'wreck' && e.v === v) (v.ship.fires = v.ship.fires || []).push(e); } }
 const navWord = (res) => (res.killed ? 'Sunk' : res.dmg ? `${res.dmg} hit${res.dmg > 1 ? 's' : ''}, still afloat` : res.stopped && res.stopped === res.shots.length ? 'All shot down' : 'Missed');
@@ -182,7 +182,7 @@ function navAfter(a, b, save, sm) { lvOff(); for (const v of [a, b]) if (v) { v.
 async function navFire(u, t, n) {
   if (!R.odds(u, t)) return null; const a = V(u), b = V(t), sm = Math.min(2, spd()); S.busy = true; a.forceShow = b.forceShow = true;
   let show = cinema; if (S.phase === 'enemy' && show) { if (cineLeft > 0) cineLeft--; else show = false; } quick = !show;
-  const res = R.attack(u, t, n), save = show ? navCam() : null, want = Math.atan2(b.z - a.z, b.x - a.x); refreshFog(); hud();
+  hud(); const res = R.attack(u, t, n); holdHit(b); const save = show ? navCam() : null, want = Math.atan2(b.z - a.z, b.x - a.x); refreshFog();
   if (save) { camGoal = null; FXS.cine = true; FXS.focus = b; a.sp.visible = false; lvSay(navName(u), `${u.side === 'US' ? 'Harpoon' : 'P-15 Termit'} · ${navFar(u, t)}`); flyTo({ tx: a.x, tz: a.z, dist: 27, lift: 1.2, pitchOff: 0.06, yaw: clearYaw(a.x, a.z, 27, battleYaw(a, b), [0.62, -0.62, 0.95, -0.95]) }, 0.8 / sm); await wait(1000); } else { glideTo(a.x, a.z); await wait(500); glideTo(b.x, b.z); }
   const c = Math.cos(a.yaw), s = Math.sin(a.yaw), from = (i) => new THREE.Vector3(a.x - c * a.ship.s.half * 0.35 + s * (i % 2 ? 0.45 : -0.45), a.ship.s.up + 0.5, a.z - s * a.ship.s.half * 0.35 - c * (i % 2 ? 0.45 : -0.45));
   await navVolley(res, b, from, u.side, save); everSeen.add(t.id); floatText(b.x, 4.8, b.z, navWord(res), res.killed ? 'kill' : res.dmg ? 'hit' : 'miss');
@@ -194,14 +194,14 @@ async function navNews(t, res) {
   if (t.side === 'US') { banner(`${t.call} is lost`, '', 2200); await wait(900); } else if (t.type === 'LS') { banner(`Landing ship sunk: ${s}`, s === NAVAL.win ? (campRun ? 'Enough to win. Every further one is missing at the beach too.' : 'The landing can no longer succeed. Five make them turn back.') : s < NAVAL.win ? `${NAVAL.win - s} more to ${campRun ? 'win' : 'stop the landing'}` : '', s === NAVAL.win ? 3600 : 2200); await wait(s === NAVAL.win ? 1600 : 700); }
 }
 async function navGuns(u, t) {                // the frigate's guns
-  const a = V(u), b = V(t); S.busy = true; a.forceShow = b.forceShow = true; const res = R.gunfire(u, t); refreshFog(); glideTo(b.x, b.z); await wait(500);
+  const a = V(u), b = V(t); S.busy = true; a.forceShow = b.forceShow = true; const res = R.gunfire(u, t); holdHit(b); refreshFog(); glideTo(b.x, b.z); await wait(500);
   for (let i = 0; i < 6; i++) { const sh = res.shots[i % 2], hit = sh.hit && i >= 4 - (i % 2 ? 0 : 0), e = new THREE.Vector3(b.x + (hit ? 0 : (Math.random() - 0.5) * 7), hit ? b.ship.s.up : 0.15, b.z + (hit ? 0 : (Math.random() - 0.5) * 7)), o = new THREE.Vector3(a.x + Math.cos(a.yaw) * 2.6, a.ship.s.up + 0.4, a.z + Math.sin(a.yaw) * 2.6); if (i % 2 === 0) SND.gun('tank', a.x, a.z, 0.8); NFX.tracer(o, e, 'tank', 'SU', 0.45 / spd()).then(() => { NFX.setScale(0.6); NFX.impact(e, hit ? 'hit' : 'miss'); NFX.setScale(1); SND.boom(hit ? 'hit' : 'miss', e.x, e.z); }); await wait(190); }
-  await wait(500); while (t.alive && b.mem.length > t.hp) navHurt(b, b.mem[0]); if (res.killed) makeWreck(b); floatText(b.x, 4.8, b.z, res.killed ? 'Sunk' : res.dmg ? 'Hit by gunfire' : 'Gunfire missed', res.killed ? 'kill' : res.dmg ? 'hit' : 'miss'); await wait(900); navAfter(a, b, null, 1); await navNews(t, res); S.busy = false;
+  await wait(500); holdHit(b, false); while (t.alive && b.mem.length > t.hp) navHurt(b, b.mem[0]); if (res.killed) makeWreck(b); floatText(b.x, 4.8, b.z, res.killed ? 'Sunk' : res.dmg ? 'Hit by gunfire' : 'Gunfire missed', res.killed ? 'kill' : res.dmg ? 'hit' : 'miss'); await wait(900); navAfter(a, b, null, 1); await navNews(t, res); S.busy = false;
 }
 /* the German Navy's Tornado: in low from the south, two missiles off each wing, and away */
 let torGeo = null;
 async function navStrike(t) {
-  if (!R.strikeOdds('US', t)) return; const b = V(t), sm = Math.min(2, spd()), save = cinema ? navCam() : null; S.busy = true; S.undo = null; S.air = false; S.airAim = null; setHighlights([]); b.forceShow = true; const res = R.strike('US', t); refreshFog(); hud();
+  if (!R.strikeOdds('US', t)) return; const b = V(t), sm = Math.min(2, spd()), save = cinema ? navCam() : null; S.busy = true; S.undo = null; S.air = false; S.airAim = null; setHighlights([]); b.forceShow = true; hud(); const res = R.strike('US', t); holdHit(b); refreshFog();
   if (!torGeo) torGeo = shipMesh('tornado', 3.4).geometry; const g = new THREE.Group(), h = new THREE.Mesh(torGeo, coastMat); h.rotation.y = Math.PI / 2; h.castShadow = true; g.rotation.order = 'YXZ'; g.add(h); scene.add(g);
   const sx = b.x + (b.x > 0 ? -1 : 1) * 34, sz = b.z + 104, dx = b.x - sx, dz = b.z - sz, D = Math.hypot(dx, dz), stop = D - 52, j = jet = { g, x: sx, z: sz, ux: dx / D, uz: dz / D, d: 0, L: stop, gy: -5.5, v: 46, broken: true, bank: 0, calm: true }, at = async (d) => { while (jet === j && j.d < d) await new Promise((r) => setTimeout(r, 16)); };
   SND.radio('inbound', 'bn'); SND.gun('jet', b.x, b.z); const rel = { x: sx + j.ux * (stop - 18), z: sz + j.uz * (stop - 18) };
@@ -226,9 +226,9 @@ async function navSide(side) {                 // the computer plays one side; s
   await all(); refreshHighlights();
 }
 async function navEndTurn() {
-  const back = navCam(); S.phase = 'enemy'; S.air = false; S.airAim = null; cineLeft = 2; S.undo = null; select(null); hud(); gFast.style.display = 'block';
+  const back = navCam(); S.phase = 'enemy'; S.air = false; S.airAim = null; cineLeft = 2; S.undo = null; select(null); hud(); fastButton(true);
   R.endSide(); if (G.over) return finish(); banner('Soviet turn'); await wait(800); await navSide('SU'); if (G.over) return finish();
-  R.endSide(); refreshFog(); for (const v of vis.values()) refreshBadge(v); if (G.over) return finish(); gFast.style.display = 'none';
+  R.endSide(); refreshFog(); for (const v of vis.values()) refreshBadge(v); if (G.over) return finish(); fastButton(false);
   banner(`Turn ${G.turn}`, G.turn === G.maxTurn ? 'Last turn' : ''); S.phase = 'player'; camGoal = null; flyTo(back, 0.8); hud(); refreshHighlights(); saveBattle();
   if (AUTO) { await wait(700); await navSide('US'); if (G.over) return finish(); navEndTurn(); }
 }

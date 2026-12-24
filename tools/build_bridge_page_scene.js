@@ -107,7 +107,7 @@ const river = (() => {      // rivers and streams as ribbons, ponds as flat shee
     const Q = p.P.slice(0, Math.hypot(p.P[0][0] - p.P[p.P.length - 1][0], p.P[0][1] - p.P[p.P.length - 1][1]) < 0.01 ? -1 : undefined), n = Q.length, at = (i) => Q[(i + n) % n], S = [], o = pos.length / 3;
     for (let i = 0; i < n; i++) { const m = Math.max(1, Math.min(8, Math.round(Math.hypot(at(i + 1)[0] - at(i)[0], at(i + 1)[1] - at(i)[1]) / 0.35))); for (let k = 0; k < m; k++) { const t = k / m, x = cr(at(i - 1)[0], at(i)[0], at(i + 1)[0], at(i + 2)[0], t), z = cr(at(i - 1)[1], at(i)[1], at(i + 1)[1], at(i + 2)[1], t), L = Math.hypot(x - p.cx, z - p.cz) || 1, w = 0.2 + 0.16 * Math.sin(x * 2.3 + z * 1.1) * Math.sin(z * 1.9 - x * 0.7); S.push(new THREE.Vector2(x + (x - p.cx) / L * w, z + (z - p.cz) / L * w)); } }
     p.S = S; if (WINTER) continue;      // on a snowy map the lakes are ice (tools/world_norway.js)
-    for (const q of S) { pos.push(q.x, p.y, q.y); uv.push(q.x, 0.5 + (q.y - p.cz) / p.r * 0.12); } for (const f of THREE.ShapeUtils.triangulateShape(S, [])) idx.push(o + f[0], o + f[1], o + f[2]);
+    for (const q of S) { pos.push(q.x, p.y, q.y); uv.push(q.x, 10); } for (const f of THREE.ShapeUtils.triangulateShape(S, [])) idx.push(o + f[0], o + f[1], o + f[2]);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
