@@ -176,7 +176,7 @@ resize();
 
 const stats = document.getElementById('stats');
 const frameMs = [], sceneInfo = { calls: 0, tris: 0 };
-let lastT = performance.now(), lastAdjust = lastT, lastDrop = -1e9, frames = 0;
+let lastT = performance.now(), lastAdjust = lastT, lastDrop = -1e9, lastUp = -1e9, upWait = 20000, frames = 0;
 const tags = [[document.getElementById('tag0'), bridgeLabelPos], [document.getElementById('tag1'), villageLabelPos], [document.getElementById('tag2'), farmLabelPos]];
 window.__lt = { U, pickGround, lodRefs, lots, forestAmount, roadDistAt, riverDist, slopeAt, waterY, nearLot, flyTo, VIEWS, cam, height, standY, VIL, MAPJ, BX, BZ, BOARD, showHexAt: (x, z) => { U.uTouch.value.set(x, height(x, z), z); touchHeld = true; touchFade = 1; },
   hideHex: () => { touchHeld = false; touchFade = 0; }, setGrid: (on) => { gridOn = on; gridBtn.classList.toggle('on', on); },
@@ -222,15 +222,17 @@ function frame(t) {
     el.style.transform = `translate(${(p.x * 0.5 + 0.5) * innerWidth}px, ${(-p.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, -120%)`;
   }
 
-  if (!FIXED_PR && now - lastAdjust > 2500 && frameMs.length >= 60) {
-    const avg = frameMs.reduce((a, b) => a + b, 0) / frameMs.length;
-    // hold the 30 a second: first fewer detailed trees, then a little less sharpness; recover when there is headroom
-    if (avg > 35.5 && lodScale > 0.5) { lodScale = Math.max(0.5, lodScale * 0.8); lodLast.t = -1; lastAdjust = lastDrop = now; }
-    else if (avg > 35.5 && pr > 1.25) { pr = Math.max(1.25, pr - 0.25); sizeDue = true; lastAdjust = lastDrop = now; }
-    else if (avg < 34 && now - lastDrop > 20000 && now - lastAdjust > 6000) {   // steady for a while: try a step back up
-      if (pr < MAX_PR) { pr = Math.min(MAX_PR, pr + 0.25); sizeDue = true; lastAdjust = now; }
-      else if (lodScale < 1) { lodScale = Math.min(1, lodScale * 1.15); lodLast.t = -1; lastAdjust = now; }
+  if (!FIXED_PR && now - lastAdjust > 1100 && frameMs.length >= 60) {
+    const late = frameMs.slice(-30).filter((m) => m > 38).length, shaky = frameMs.filter((m) => m > 38).length > 3, was = lastDrop;      // counted, not averaged: one long hitch is no reason to change anything
+    // hold the 30 a second: first a little less sharpness, then fewer detailed trees. In that order: on the builder's iPhone (24 Dec, tools/speedtest/cost.js) a step of sharpness wins a lot and all the trees together next to nothing
+    if (late >= 8 && pr > 1.5) { pr = Math.max(1.5, pr - 0.25); sizeDue = true; lastAdjust = lastDrop = now; }
+    else if (late >= 8 && lodScale > 0.5) { lodScale = Math.max(0.5, lodScale * 0.7); lodLast.t = -1; lastAdjust = lastDrop = now; }
+    else if (late >= 8 && pr > 1.25) { pr = 1.25; sizeDue = true; lastAdjust = lastDrop = now; }
+    else if (!shaky && now - lastDrop > upWait && now - lastAdjust > 6000) {   // steady for a while: try a step back up
+      if (lodScale < 1) { lodScale = Math.min(1, lodScale * 1.4); lodLast.t = -1; lastAdjust = lastUp = now; }
+      else if (pr < MAX_PR) { pr = Math.min(MAX_PR, pr + 0.25); sizeDue = true; lastAdjust = lastUp = now; }
     }
+    if (lastDrop !== was && now - lastUp < 8000) upWait = Math.min(240000, upWait * 3);      // the step up was too much: wait longer before the next try, or it would dip again and again
   }
   if (frames % 15 === 0) {
     const avg = frameMs.reduce((a, b) => a + b, 0) / frameMs.length;

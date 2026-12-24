@@ -1,5 +1,5 @@
 """Private speed test page: a copy of the current game that plays set scenes by itself and saves the frame times (tools/speedtest/run.js).
-   python3 tools/make_speedtest.py <out folder> [name of this version]      Built on tools/make_testpage.py, with two maps: Saale valley (mission 1) and Hof (mission 18)."""
+   python3 tools/make_speedtest.py <out folder> [name of this version] [cost | battles]      Built on tools/make_testpage.py, with two maps: Saale valley (mission 1) and Hof (mission 18)."""
 import sys, os, subprocess, shutil, re
 out = sys.argv[1]; about = 'A two minute speed test of a strategy game. It plays set scenes by itself and measures how smoothly they run.'
 run = lambda m, o: subprocess.run([sys.executable, 'tools/make_testpage.py', str(m), o, 'Speed test', about], check=True)
@@ -37,12 +37,12 @@ sub("  document.addEventListener('visibilitychange', () => { if (!ctx) return; i
 if 'cost' in sys.argv[3:]:      # what each part of the picture costs (tools/speedtest/cost.js)
     sub('  renderer.setRenderTarget(rtScene);\n  renderer.render(scene, camera);', '  for (let q = 0; q < (window.__st.rep || 1); q++) { if (window.__st.rep) renderer.shadowMap.needsUpdate = !!window.__st.sh && window.__st.n++ % 3 === 0;\n  renderer.setRenderTarget(rtScene);\n  renderer.render(scene, camera);')
     sub('  fsPass(post, null);\n', '  fsPass(post, null); }\n')
-    sub('  downMat.uniforms.tSrc.value = rtScene.texture; fsPass(downMat, rtA);\n  for (let i = 0; i < 2; i++) {', '  if (!window.__st.noBlur) fsPass((downMat.uniforms.tSrc.value = rtScene.texture, downMat), rtA);\n  for (let i = 0; i < 2 && !window.__st.noBlur; i++) {')
-    sub('if (!FIXED_PR && t - lastDraw < 25) return;', 'if (!FIXED_PR && !window.__st.rep && t - lastDraw < 25) return;'); sub('const wait = (ms) => new Promise((r) => setTimeout(r, ms / spd()));', 'const wait = (ms) => new Promise((r) => { if (!window.__st.hold) setTimeout(r, ms / spd()); });'); sub('if (!FIXED_PR && now - lastAdjust > 2500', 'if (!window.__st.rep && now - lastAdjust > 2500')
+    a = s.index('  downMat.uniforms.uTexel.value.set(1 / rtScene.width'); b = s.index('  fsPass(post, null);', a); s = s[:a] + '  if (!window.__st.noBlur) {\n' + s[a:b] + '  }\n' + s[b:]
+    sub('if (!FIXED_PR && t - lastDraw < 25) return;', 'if (!FIXED_PR && !window.__st.rep && t - lastDraw < 25) return;'); sub('const wait = (ms) => new Promise((r) => setTimeout(r, ms / spd()));', 'const wait = (ms) => new Promise((r) => { if (!window.__st.hold) setTimeout(r, ms / spd()); });'); sub('if (!FIXED_PR && now - lastAdjust > 1100', 'if (!FIXED_PR && !window.__st.rep && now - lastAdjust > 1100')
     sub('window.__lt.setGrid(false);', 'window.__lt.setGrid(false); window.__st.X = () => ({ scene, renderer, rtScene, terrain, sky, grass, reeds, BMAT, UMV, UMW, lowTrees: spruces.concat(broads), detail: Object.values(detailSets).flat().flatMap((d) => [d.bark, d.leaves]), fx: NFX.meshes });')
     sub('  scene.add(smoke.mesh, hot.mesh, projMesh);', '  scene.add(smoke.mesh, hot.mesh, projMesh); queueMicrotask(() => { NFX.meshes = [smoke.mesh, hot.mesh, projMesh]; });')
     js = open('tools/speedtest/cost.js').read() + open('tools/speedtest/run.js').read()
-else: js = open('tools/speedtest/run.js').read()
+else: js = ('window.__st.short = true;\n' if 'battles' in sys.argv[3:] else '') + open('tools/speedtest/run.js').read()      # battles: only the two battles, about a minute
 i = s.rindex('</script>'); s = s[:i] + js + s[i:]
 open(f'{out}/index.html', 'w').write(s)
 n = [os.path.join(r, f) for r, _, fs in os.walk(out) for f in fs]; print(len(n), 'files', sum(map(os.path.getsize, n)) >> 10, 'KB, build', build)

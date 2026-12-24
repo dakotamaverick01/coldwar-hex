@@ -186,3 +186,10 @@ rep("  const NX = xs.length, NZ = zs.length;\n  const cnt = NX * NZ;", "  const 
 rep("  const c = new THREE.Color(), tmp = new THREE.Color();\n  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {\n    const k = j * NX + i, x = xs[i], z = zs[j];", "  drawn.pos = pos;\n  const c = new THREE.Color(), tmp = new THREE.Color();\n  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {\n    const k = j * NX + i, x = xs[i], z = zs[j];")
 rep("    treeSpots.broad.push([x, height(x, z), z]);\n  }\n}", "    treeSpots.broad.push([x, drawnY(x, z), z]);\n  }\n}")
 rep("    const h = height(jx, jz);\n    const lowness", "    const h = drawnY(jx, jz);\n    const lowness")
+
+# ---------- the glow and the far blur: the same picture from an eighth of the size, one round instead of two (24 Dec: these passes took a seventh of a frame on an iPhone) ----------
+rep("const rtB = new THREE.WebGLRenderTarget(1, 1, { type: rtType, depthBuffer: false });", "const rtB = new THREE.WebGLRenderTarget(1, 1, { type: rtType, depthBuffer: false });\nconst rtQ = new THREE.WebGLRenderTarget(1, 1, { type: rtType, depthBuffer: false });      // a quarter of the size: the step in between, so small bright spots do not flicker")
+rep("rtA.setSize(qw, qh); rtB.setSize(qw, qh);", "rtQ.setSize(qw, qh); rtA.setSize(Math.ceil(qw / 2), Math.ceil(qh / 2)); rtB.setSize(Math.ceil(qw / 2), Math.ceil(qh / 2));")
+rep("  downMat.uniforms.tSrc.value = rtScene.texture; fsPass(downMat, rtA);\n  for (let i = 0; i < 2; i++) {\n", "  downMat.uniforms.uTexel.value.set(1 / rtScene.width, 1 / rtScene.height); downMat.uniforms.tSrc.value = rtScene.texture; fsPass(downMat, rtQ);\n  downMat.uniforms.uTexel.value.set(0.5 / rtQ.width, 0.5 / rtQ.height); downMat.uniforms.tSrc.value = rtQ.texture; fsPass(downMat, rtA);\n  {\n")
+rep("uDir.value.set(1.6 / rtA.width, 0)", "uDir.value.set(1.08 / rtA.width, 0)")
+rep("uDir.value.set(0, 1.6 / rtA.height)", "uDir.value.set(0, 1.08 / rtA.height)")
