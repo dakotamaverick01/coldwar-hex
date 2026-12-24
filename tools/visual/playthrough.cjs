@@ -1,8 +1,8 @@
 // Automated playthrough with a virtual clock, so slow test machines still see true timing.
-// node playthrough.js <out dir> <mission> <seconds between frames> <max virtual seconds> [campaign battle id, see BATTLES in tools/campaign_rules.js]
+// node playthrough.js <out dir> <mission> <seconds between frames> <max virtual seconds> [campaign battle id, see BATTLES in tools/campaign_rules.js] [what else the saved campaign holds, as JSON]
 const { chromium } = require('playwright'); const fs = require('fs');
 (async () => {
-  const [out, m = '1', every = '5', max = '400', camp = ''] = process.argv.slice(2); fs.mkdirSync(out, { recursive: true });
+  const [out, m = '1', every = '5', max = '400', camp = '', more = '{}'] = process.argv.slice(2); fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   let errs = 0; p.on('pageerror', (e) => { errs++; console.log('ERR', e.message); }); p.on('console', (x) => { if (x.type() === 'error') { errs++; console.log('C', x.text().slice(0, 300)); } });
@@ -18,8 +18,9 @@ const { chromium } = require('playwright'); const fs = require('fs');
   });
   await p.route('**/mission-bridge.html*', async (r) => { const x = await r.fetch(), t = await x.text(), k = '  renderer.setRenderTarget(rtScene);\n  renderer.render(scene, camera);'; if (!t.includes(k)) throw Error('hook'); r.fulfill({ response: x, body: t.replace(k, '  if (window.__skip) return;\n' + k) }); });
   if (camp) {      // a fresh campaign, moved on to this battle
-    await p.goto('http://localhost:8123/mission-bridge.html?camp=1&pr=1', { timeout: 60000 }); await p.waitForFunction(() => localStorage.getItem('af-campaign'), null, { timeout: 60000 });
-    await p.evaluate((at) => { const C = JSON.parse(localStorage.getItem('af-campaign')); C.at = at; localStorage.setItem('af-campaign', JSON.stringify(C)); }, camp);
+    const ch = /^b[a-d]$/.test(camp) ? 'baltic' : /^n[a-d]$/.test(camp) ? 'norway' : 'hof', key = ch === 'hof' ? 'af-campaign' : 'af-campaign-' + ch;
+    await p.goto('http://localhost:8123/data/places.json'); await p.evaluate((ch) => localStorage.setItem('af-chapter', ch), ch); await p.goto('http://localhost:8123/index.html?camp=1', { timeout: 60000 }); await p.waitForFunction((k) => localStorage.getItem(k), key, { timeout: 60000 });
+    await p.evaluate(([at, key, more]) => { const C = Object.assign(JSON.parse(localStorage.getItem(key)), { at }, JSON.parse(more)); localStorage.setItem(key, JSON.stringify(C)); }, [camp, key, more]);
   }
   await p.goto(`http://localhost:8123/mission-bridge.html?m=${m}&auto=1&pr=1${camp ? '&camp=fight' : ''}`, { timeout: 60000 });
   await p.waitForFunction(() => window.__lt && window.__lt.game && window.__lt.game.G && window.__lt.stats().frames > 1, null, { timeout: 60000 });
@@ -32,5 +33,6 @@ const { chromium } = require('playwright'); const fs = require('fs');
     else if (t - last >= +every) { last = t; await cap('t' + s.turn); }
     if (s.over) { await cap('end'); break; }
   }
+  if (camp) { await p.evaluate(() => window.__tick(120, 33)); await cap('result'); console.log(await p.evaluate(() => { const C = JSON.parse(localStorage.getItem(((k) => (k && k !== 'hof' ? 'af-campaign-' + k : 'af-campaign'))(localStorage.getItem('af-chapter')))); return JSON.stringify({ at: C.at, done: C.done, sea: C.sea, no: C.no, last: { ...C.last, plan: 0 }, pts: C.pts, p: C.p.map((q) => q.ty + q.n + '/' + q.xp).join(' ') }); })); }
   console.log('mission', m, 'virtual seconds', Math.round(t), 'frames', n, 'kills', kills, 'errors', errs); await b.close();
 })();

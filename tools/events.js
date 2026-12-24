@@ -10,13 +10,14 @@
      { units: ['M1', ...], side, at: 'N' | 'S' | 'E' | 'W' | 'Place' | [row, col], drop }     reinforcements (drop = by helicopter, lands in the open)
      { barrage: 'Place' | [row, col] | 'front', by: 'SU' | 'US', guns, wide }      warned now, lands when your turn ends. Drive out of it.
                                                                       'front' = wherever the other side stands thickest in known places
-     { weather: 'fog' | 'rain' | 'clear' }                            changes how far everyone sees; no air strikes in fog
+                                                                      by US: the guns pick the thickest group near that place themselves, and wait when there is none. fixed: true = exactly there
+     { weather: 'fog' | 'rain' | 'snow' | 'clear' }                          changes how far everyone sees; no air strikes in fog or snow (`grounded`)
      { strike: 'A10' }   { ammo: 'US' }   { turns: n }                one more air strike, full ammo for everyone, a longer battle
      { place: objective, owner }                                      a new objective
    task = { id, name, hexes | town, by: turn, hold, pts, tip }        side objective: reach it by that turn (any ground unit, no enemy on it),
                                                                       or with hold: still be its owner when that turn starts
    ============================================================ */
-const WEATHER = { fog: { see: 0.55, name: 'Fog' }, rain: { see: 0.8, name: 'Rain' }, clear: { see: 1, name: 'Clear' } };
+const WEATHER = { snow: { see: 0.65, name: 'Snow', grounded: 'the snow' }, fog: { see: 0.55, name: 'Fog', grounded: 'the fog' }, rain: { see: 0.8, name: 'Rain' }, clear: { see: 1, name: 'Clear' } };
 function makeEvents(X) {
   const { G, T, K, HX, dist, alive, addUnit, freeNear, takeLoss, shake, covered, checkOver, rnd } = X;
   const M = () => G.mission || {}, other = (s) => (s === 'US' ? 'SU' : 'US');
@@ -48,6 +49,19 @@ function makeEvents(X) {
     for (const k of kn) { if (k.u.ty.air) continue; const n = kn.filter((q) => dist(q, k) <= 2).length; if (!best || n > best.n) best = { n, r: k.r, c: k.c }; }
     return best;
   }
+  /* Where our own guns fire. They look for the spot that catches the most enemies they know of, best of all on dry land, clear of our own platoons,
+     and near the named place when it is worth it. -> { r, c, n, near } or null when there is nothing worth a salvo (the owner, 24 Dec: "a concentration of units") */
+  function aimAt(a, least) {
+    const kn = X.known('US').filter((k) => !k.u.ty.air), us = alive('US').filter((u) => !u.ty.air && !u.offboard), wide = a.wide || 2, home = a.barrage === 'front' ? null : edge(a.barrage), seen = new Set(); let best = null;
+    for (const k of kn) for (const h of HX.hexesWithin(k.r, k.c, wide)) {
+      const key = h.r + ',' + h.c, t = T(h.r, h.c); if (!t || seen.has(key)) continue; seen.add(key);
+      const n = kn.filter((q) => dist(q, h) <= wide).length, own = us.filter((q) => dist(q, h) <= wide).length, off = home ? dist(home, h) : 0; if (n < least || own) continue;
+      const s = n + kn.filter((q) => dist(q, h) <= 1).length * 0.2 - (t.kind === 'river' ? 0.7 : 0) - Math.min(1.5, off * 0.12); if (!best || s > best.s) best = { s, n, r: h.r, c: h.c, near: !home || off <= wide + 1 };
+    }
+    return best;
+  }
+  const ourGuns = (a) => a.barrage && a.by === 'US' && !a.fixed;
+  function fire(a, at, ev) { const b = { by: 'US', r: at.r, c: at.c, hexes: HX.hexesWithin(at.r, at.c, a.wide || 2).filter((h) => T(h.r, h.c)), guns: a.guns || 1, turn: G.turn }; G.barrages.push(b); ev.push({ kind: 'warn', b }); }
   function act(a, ev) {
     if (a.units) {
       const side = a.side || 'US', at = edge(a.at || (side === 'US' ? 'S' : 'N')), got = [];
@@ -75,10 +89,12 @@ function makeEvents(X) {
   function turn(ev) {                         // start of your turn
     if (!G.fired || G.over) return;
     tasks(ev);
+    for (const w of (G.guns || []).slice()) { const at = aimAt(w.a, 1); if (!at) continue; G.guns.splice(G.guns.indexOf(w), 1); ev.push({ kind: 'radio', text: 'Our guns have a target now. Shells land when you end the turn.', from: 'Artillery' }); fire(w.a, at, ev); }      // guns that held their fire
     for (const e of M().events || []) {
       if (G.fired.has(e.id) || (e.hard && G.diff === 'easy') || !met(e.when)) continue;
-      G.fired.set(e.id, G.turn); if (e.say) ev.push({ kind: 'radio', text: e.say, from: e.from || '' });
-      for (const a of e.do || []) act(a, ev);
+      G.fired.set(e.id, G.turn); const g = (e.do || []).find(ourGuns), at = g && aimAt(g, 2), say = !g || at && at.near ? e.say : at ? 'A group of them stands in the open. Our guns are firing there.' : 'Our guns are ready, but they see nothing worth a salvo. They will fire as soon as you spot a target.';
+      if (say) ev.push({ kind: 'radio', text: say, from: g && !(at && at.near) ? 'Artillery' : e.from || '' });
+      for (const a of e.do || []) if (a !== g) act(a, ev); else if (at) fire(a, at, ev); else (G.guns = G.guns || []).push({ a: { ...a } });
     }
   }
   function land(ev) {                         // end of your turn: the shells arrive, on whoever is still there
@@ -236,5 +252,72 @@ const MISSION_EVENTS = {
       { id: 'brad', when: { turn: 4 }, from: 'Battalion', say: 'Two Bradley platoons are joining you from the south.', do: [{ units: ['M2', 'M2'], at: 'S' }] },
       { id: 'rain', when: { turn: 6 }, from: 'Battalion', say: 'Rain is coming in. You will not see as far.', do: [{ weather: 'rain' }] },
       { id: 'back', when: { taken: 'St. Mary’s Church' }, from: 'Scouts', say: 'T-64s are coming down from the river to take the church back.', do: [{ units: ['T64', 'T64'], side: 'SU', at: 'N' }] },
+    ] },
+  20: { tasks: [{ id: 'west', name: 'West road', hexes: [[-6, -8], [-6, -9], [-5, -8]], by: 6, hold: true, pts: 50, win: 'Another missile boat is yours.' }],
+    events: [
+      { id: 'guns', when: { turn: 2 }, from: 'Scouts', say: 'Their ships are shelling the harbor. Get out of the red area.', do: [{ barrage: 'Harbor', by: 'SU' }] },
+      { id: 'mortar', when: { turn: 4 }, from: 'Artillery', say: 'Our howitzers have the range. They fire where they stand thickest.', do: [{ barrage: 'front', by: 'US' }] },
+      { id: 'cent', when: { turn: 6 }, from: 'Brigade', say: 'Two Centurion platoons are coming up from the south.', do: [{ units: ['CENT', 'CENT'], at: 'S' }] },
+      { id: 'boat', when: { done: 'west' }, from: 'Navy', say: 'You kept the west road. Missile boat Sehested is ready to fire for you.', do: [{ strike: 'BOAT' }] },
+      { id: 'para', when: { turn: 7 }, hard: true, from: 'Trains', say: 'Helicopters behind us. Paratroopers are landing south of the station.', do: [{ units: ['VDV', 'VDV'], side: 'SU', at: [7, 6], drop: true }] },
+    ] },
+  21: { tasks: [{ id: 'road', name: 'Beach road', hexes: [[-3, 1], [-2, 1], [-2, 2]], by: 5, hold: true, pts: 50, win: 'A rifle platoon and a TOW team join you.' }],
+    events: [
+      { id: 'guns', when: { turn: 3 }, from: 'Scouts', say: 'Their guns are ranging on the harbor. Get out of the red area.', do: [{ barrage: 'Harbor', by: 'SU' }] },
+      { id: 'point', when: { turn: 4 }, hard: true, from: 'Harbor office', say: 'Helicopters over the lighthouse. Paratroopers are landing behind the harbor.', do: [{ units: ['VDV', 'VDV'], side: 'SU', at: [-4, 6], drop: true }] },
+      { id: 'help', when: { done: 'road' }, from: 'Brigade', say: 'The beach road is ours. A rifle platoon and a TOW team are with you.', do: [{ units: ['INF', 'TOW'], at: 'S' }] },
+      { id: 'mortar', when: { turn: 6 }, from: 'Artillery', say: 'Our howitzers have the range. They fire where they stand thickest.', do: [{ barrage: 'front', by: 'US' }] },
+      { id: 'cent', when: { turn: 8 }, from: 'Brigade', say: 'Two Centurion platoons are coming up from the south.', do: [{ units: ['CENT', 'CENT'], at: 'S' }] },
+    ] },
+  22: { tasks: [{ id: 'rail', name: 'Station', hexes: [[2, 5], [3, 4], [2, 4]], by: 5, pts: 50, win: 'Another missile boat is yours.' }],
+    events: [
+      { id: 'prep', when: { turn: 2 }, from: 'Artillery', say: 'We are firing on the town before you go in.', do: [{ barrage: 'Town', by: 'US' }] },
+      { id: 'boat', when: { done: 'rail' }, from: 'Navy', say: 'You have the station. Missile boat Sehested is ready to fire for you.', do: [{ strike: 'BOAT' }] },
+      { id: 'guns', when: { taken: 'Town' }, from: 'Scouts', say: 'Their ships have the range of the town. Shells are coming.', do: [{ barrage: 'Town', by: 'SU' }] },
+      { id: 'cent', when: { turn: 6 }, from: 'Brigade', say: 'A Centurion platoon and a rifle platoon are coming up from the south.', do: [{ units: ['CENT', 'INF'], at: 'S' }] },
+      { id: 'para', when: { turn: 6 }, hard: true, from: 'Trains', say: 'Helicopters behind us. Paratroopers are landing south of the station.', do: [{ units: ['VDV', 'VDV'], side: 'SU', at: [7, 6], drop: true }] },
+      { id: 'rain', when: { turn: 9 }, from: 'Brigade', say: 'Rain is coming in from the sea. You will not see as far.', do: [{ weather: 'rain' }] },
+    ] },
+  24: { tasks: [{ id: 'coast', name: 'Coast road', hexes: [[-12, -3], [-11, -2], [-11, -3]], by: 5, hold: true, pts: 50, win: 'Two more Cobra gunships join you.' }],
+    events: [
+      { id: 'guns', when: { turn: 2 }, from: 'Scouts', say: 'Their guns are ranging on the village. Get out of the red area.', do: [{ barrage: 'Skibotn village', by: 'SU' }] },
+      { id: 'mortar', when: { turn: 3 }, from: 'Artillery', say: 'Our howitzers in the valley have the range. They fire where they stand thickest.', do: [{ barrage: 'front', by: 'US' }] },
+      { id: 'finland', when: { turn: 4 }, from: 'Border guards', say: 'Tanks on the road from Finland. They will be behind you, coming up from the south east.', do: [{ units: ['T72', 'T72', 'T72', 'MTLB', 'BMP'], side: 'SU', at: [19, 9] }] },
+      { id: 'air', when: { turn: 5 }, from: 'Marines', say: 'Marine helicopters coming in low over the junction. Two rifle platoons on the ground.', do: [{ units: ['MAR', 'MAR'], at: [6, 4], drop: true }] },
+      { id: 'cobra', when: { done: 'coast' }, from: 'Marines', say: 'You kept the coast road. Two Cobras are with you.', do: [{ units: ['AH1'], at: 'Road junction' }] },
+      { id: 'snow', when: { turn: 6 }, from: 'Brigade', say: 'Snow is coming in from the fjord. You will not see as far, and nor will they.', do: [{ weather: 'snow' }] },
+      { id: 'tanks', when: { turn: 7 }, from: 'Marines', say: 'Marine tanks are crossing the bridge. Two platoons of M60s.', do: [{ units: ['M60M', 'M60M'], at: [17, -2] }] },
+      { id: 'finland2', when: { turn: 8 }, hard: true, from: 'Scouts', say: 'More of them on the road from Finland.', do: [{ units: ['T72', 'BMP', 'MTLB'], side: 'SU', at: [19, 9] }] },
+      { id: 'clear', when: { turn: 10 }, from: 'Brigade', say: 'The snow is letting up.', do: [{ weather: 'clear' }, { barrage: 'front', by: 'US' }] },
+    ] },
+  25: { tasks: [{ id: 'fuel', name: 'Aircraft shelters', hexes: [[8, 6], [7, 6], [8, 5]], by: 5, pts: 50, win: 'Another F-16 strike is yours.' }],
+    events: [
+      { id: 'prep', when: { turn: 2 }, from: 'Artillery', say: 'We are firing on the south end of the runway before you go in.', do: [{ barrage: 'Runway', by: 'US' }] },
+      { id: 'air', when: { done: 'fuel' }, from: 'Air force', say: 'Good. Our people are out of the shelters. One more F-16 is on its way from Bodø.', do: [{ strike: 'F16' }] },
+      { id: 'drop', when: { turn: 5 }, from: 'Scouts', say: 'Transport planes over the lakes. More paratroopers are landing north of the terminal.', do: [{ units: ['VDV', 'VDV', 'BMD'], side: 'SU', at: [-9, 0], drop: true }] },
+      { id: 'help', when: { turn: 6 }, from: 'Brigade', say: 'Two more platoons are coming up the road from the south.', do: [{ units: ['NLEO', 'INF'], at: 'S' }] },
+      { id: 'mar', when: { taken: 'Runway' }, from: 'Marines', say: 'We see your flares on the runway. The first plane is coming in. Keep their heads down.', do: [{ units: ['MAR', 'MAR'], at: 'Runway', drop: true }] },
+      { id: 'drop2', when: { turn: 8 }, hard: true, from: 'Scouts', say: 'Another drop, east of the junction.', do: [{ units: ['VDV', 'BMD'], side: 'SU', at: [-4, 11], drop: true }] },
+    ] },
+  26: { tasks: [{ id: 'bridge', name: 'River bridge', hexes: [[-8, 4], [-9, 5], [-8, 5]], by: 6, hold: true, pts: 50, win: 'Another F-16 strike is yours.' }],
+    events: [
+      { id: 'mortar', when: { turn: 3 }, from: 'Artillery', say: 'Our howitzers have the shore road. They fire where the column is thickest.', do: [{ barrage: 'front', by: 'US' }] },
+      { id: 'west', when: { turn: 3 }, from: 'Scouts', say: 'A second column on the west side of the fjord. It will come out at Oteren.', do: [{ units: ['T55N', 'T55N', 'MTLB', 'MTLB'], side: 'SU', at: [-20, 3] }] },
+      { id: 'air', when: { done: 'bridge' }, from: 'Air force', say: 'The bridge held them up. An F-16 is on its way.', do: [{ strike: 'F16' }] },
+      { id: 'slide', when: { turn: 6 }, from: 'Engineers', say: 'We are bringing the snow down on the road north of the bridge. Stay clear.', do: [{ barrage: [-12, 11], by: 'US', guns: 2, fixed: true }] },
+      { id: 'snow', when: { turn: 7 }, from: 'Brigade', say: 'Snow is coming down the valley. You will not see as far, and nor will they.', do: [{ weather: 'snow' }] },
+      { id: 'clear', when: { turn: 10 }, from: 'Brigade', say: 'The snow is letting up.', do: [{ weather: 'clear' }] },
+    ] },
+  27: { sky: 'snow', tasks: [{ id: 'north', name: 'North road', hexes: [[-10, -7], [-10, -6], [-11, -6]], by: 5, hold: true, pts: 50, win: 'Two Cobra gunships join you.' }],
+    events: [
+      { id: 'guns', when: { turn: 2 }, from: 'Scouts', say: 'Their guns are ranging on the crossroads. Get out of the red area.', do: [{ barrage: 'Crossroads', by: 'SU' }] },
+      { id: 'cobra', when: { done: 'north' }, from: 'Marines', say: 'You kept the north road. Two Cobras are with you.', do: [{ units: ['AH1'], at: 'Airfield' }] },
+      { id: 'mortar', when: { turn: 4 }, from: 'Artillery', say: 'Our howitzers in the south have the range. They fire where they stand thickest.', do: [{ barrage: 'front', by: 'US' }] },
+      { id: 'mar', when: { turn: 5 }, from: 'Marines', say: 'Two more rifle platoons are off the plane and on the runway.', do: [{ units: ['MAR', 'MAR'], at: [2, 3], drop: true }] },
+      { id: 'clear', when: { turn: 7 }, from: 'Air force', say: 'The clouds are breaking. We can fly again. So can they.', do: [{ weather: 'clear' }, { strike: 'F16' }] },
+      { id: 'para', when: { turn: 8 }, from: 'Control tower', say: 'Parachutes over the south road. They are landing behind you.', do: [{ units: ['VDV', 'VDV', 'BMD'], side: 'SU', at: [11, -6], drop: true }] },
+      { id: 'guns2', when: { turn: 9 }, from: 'Scouts', say: 'Rockets are coming. The target is the airfield.', do: [{ barrage: 'Airfield', by: 'SU', wide: 3 }] },
+      { id: 'tanks', when: { turn: 10 }, from: 'Marines', say: 'Two platoons of M60s are coming up the south road.', do: [{ units: ['M60M', 'M60M'], at: [16, -10] }] },
+      { id: 'para2', when: { turn: 10 }, hard: true, from: 'Control tower', say: 'More parachutes, east of the runway.', do: [{ units: ['VDV', 'VDV'], side: 'SU', at: [2, 10], drop: true }] },
     ] },
 };

@@ -41,6 +41,7 @@ export const COAST_LIMITS = {
   hovercraft_su: 900,
   ferry: 1500,
   patrol_boat: 1300,
+  tornado: 400,
   barge: 160,
   landing_ship_wreck: 1100,
   // Working harbor (Faxe Ladeplads limestone port, October 1985)
@@ -2438,7 +2439,21 @@ function buildCoaster(b) {
   b.box(0, 3.85, 21.2, 1.85, 0.72, 1.25, C.STEEL_D, true);
 }
 
+/* ---- the sea battle in Faxe Bay (Claude): German Navy Tornado. Its Soviet ships are in neon/warships.js ---- */
+function buildTornado(b) {                    // nose +z, wings half swept, y = 0 through the middle of the body
+  const R = (z, w, lo, hi) => ({ z, pts: [[-w * 0.75, lo], [w * 0.75, lo], [w, (lo + hi) / 2], [w * 0.6, hi], [-w * 0.6, hi], [-w, (lo + hi) / 2]] }), G = C.NAVY_NATO_D, L = C.NAVY_NATO_L;
+  b.loftZBands([R(-7.2, 1.0, -0.7, 0.5), R(-3, 1.35, -0.95, 0.8), R(1.5, 1.35, -0.95, 0.85), R(3.4, 0.95, -0.8, 0.85), R(6.6, 0.5, -0.5, 0.35), R(8.6, 0.06, -0.12, 0.0)], (s, e) => (e === 0 ? L : s === 4 ? C.CHAR : G), C.CHAR, G);
+  b.extrudeX(0, 0.85, [[2.6, 0.8], [6.0, 0.4], [5.2, 0.95], [4.0, 1.35], [2.8, 1.3]], C.GLASS);
+  for (const s of [-1, 1]) {
+    const wing = (p, y, h, c) => { const q = p.map(([x, z]) => [x * s, z]); if (s < 0) q.reverse(); for (let i = 1; i + 1 < q.length; i++) { b.tri([q[0][0], y + h, q[0][1]], [q[i + 1][0], y + h, q[i + 1][1]], [q[i][0], y + h, q[i][1]], c); b.tri([q[0][0], y, q[0][1]], [q[i][0], y, q[i][1]], [q[i + 1][0], y, q[i + 1][1]], L); b.tri([q[0][0], y + h, q[0][1]], [q[i][0], y + h, q[i][1]], [q[i + 1][0], y + h, q[i + 1][1]], c); } };
+    wing([[1.1, 2.2], [5.6, -1.6], [5.5, -2.7], [1.1, -1.4]], 0.45, 0.12, G); wing([[0.9, -4.6], [3.3, -6.6], [3.3, -7.6], [0.9, -7.2]], 0.1, 0.1, G);
+    b.box(s * 1.35, -0.85, 1.6, 0.7, 1.3, 2.6, G); b.cylZ(s * 0.5, -0.1, -7.4, 0.42, 0.45, 0.6, 7, C.CHAR);
+    b.cylZ(s * 2.6, 0.05, -0.4, 0.17, 0.17, 3.6, 6, C.WHITE);
+  }
+  b.extrudeX(0, 0.18, [[-2.6, 0.7], [-7.0, 0.5], [-8.0, 3.5], [-6.6, 3.5]], G);
+}
 const COAST_BUILDERS = {
+  tornado: buildTornado,
   quay_12: buildQuay12,
   quay_corner: buildQuayCorner,
   pier_12: buildPier12,

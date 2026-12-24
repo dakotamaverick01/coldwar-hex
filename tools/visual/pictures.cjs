@@ -10,7 +10,7 @@ const [, , out, want = 'all', scale = '1', file] = process.argv, S = +scale, ALL
   for (const n of names) (by[ALL[n].m] = by[ALL[n].m] || []).push(n);
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   for (const m of Object.keys(by)) {
-    const p = await b.newPage({ viewport: { width: 72, height: 48 }, deviceScaleFactor: 2 }); p.on('pageerror', (e) => console.log('ERR', m, e.message)); p.on('console', (e) => { if (e.text().startsWith('PIC')) console.log(e.text()); });
+    const p = await b.newPage({ viewport: { width: 72, height: 48 }, deviceScaleFactor: 2 }); p.on('pageerror', (e) => console.log('ERR', m, e.message)); p.on('console', (e) => { if (e.text().startsWith('PIC') || e.text().startsWith('airfield')) console.log(e.text()); });
     await p.route('**/mission-bridge.html*', async (r) => { const x = await r.fetch(), t = await x.text(), hook = '  renderer.setRenderTarget(rtScene);\n  renderer.render(scene, camera);'; if (!t.includes(hook)) throw Error('render line moved');
       r.fulfill({ response: x, body: t.replace(hook, '  if (window.__cam) window.__cam();\n' + hook).replace('function tickOutlines() {', 'function tickOutlines() { if (window.__cam) { for (const s of outSets.values()) s.mask.visible = s.line.visible = false; return; }').replace('window.__lt = { U,', 'window.__sc = scene; window.__T = THREE; window.__c = camera; window.__lt = { U,').replace('window.__lt.game = {', 'window.__mat = UMV; window.__breach = typeof breachFence !== "undefined" ? breachFence : null; window.__lt.game = {') }); });
     await p.goto(`http://localhost:8123/mission-bridge.html?pr=2&d=normal&m=${m}`, { timeout: 60000 });
@@ -31,7 +31,7 @@ const [, , out, want = 'all', scale = '1', file] = process.argv, S = +scale, ALL
             for (const q of v.mem) { const l = q.hull.userData.lod; if (l && l.mkHi && v.near) { l.mkHi(); q.hull.geometry = l.hi.hull; if (q.turret) q.turret.geometry = l.hi.turret; } } }
           const cam = __c; cam.position.set(...e); cam.fov = F; cam.lookAt(...k); cam.rotateX(-(c.tilt || 0) * Math.PI / 180); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); };
         const d = Math.hypot(k[0] - e[0], k[2] - e[2]), near = Math.min(c.focus || d, 60), tx = e[0] + (k[0] - e[0]) / d * near, tz = e[2] + (k[2] - e[2]) / d * near;
-        L.flyTo({ tx, tz, dist: Math.max(8, near), yaw: Math.atan2(e[2] - k[2], e[0] - k[0]), pitchOff: 0 }, 0.01); await __step(24); if (c.wreck) { for (const q of set.splice(-c.wreck)) L.stage.makeWreck(q[0], true); await __step(c.burn || 8); } }, c);      // burn = frames of smoke: more, and it covers the sky
+        L.flyTo({ tx, tz, dist: Math.max(8, near), yaw: Math.atan2(e[2] - k[2], e[0] - k[0]), pitchOff: 0 }, 0.01); await __step(24); if (c.wreck) { for (const q of set.splice(-c.wreck)) L.stage.makeWreck(q[0], !c.loud); await __step(c.burn || 8); } }, c);      // burn = frames of smoke: more, and it covers the sky. loud: a ship that is going down, not one already gone
       await p.setViewportSize({ width: Math.round(c.w * S), height: Math.round(c.h * S) }); await p.evaluate(() => __step(2));
       await p.screenshot({ path: path.join(out, n + '.png'), timeout: 60000 }); console.log(n); await p.evaluate(() => { window.__cam = null; }); }
     await p.close(); }

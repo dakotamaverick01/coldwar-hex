@@ -16,6 +16,7 @@ const TERR = new Map();
   const at = (x, z) => { const h = HX.pointToHex(x, z); return HXK(h.r, h.c); }, mark = (set, x, z) => set.add(at(x, z));
   const along = (l, f, st = 0.4) => { for (let i = 0; i + 1 < l.length; i++) { const L = Math.hypot(l[i + 1][0] - l[i][0], l[i + 1][1] - l[i][1]), n = Math.max(1, Math.ceil(L / st)); for (let k = 0; k <= n; k++) f(mix(l[i][0], l[i + 1][0], k / n), mix(l[i][1], l[i + 1][1], k / n)); } };
   for (const r of RIVERS) along(r.pts, (x, z) => mark(riverHex, x, z));
+  for (const l of MAPJ.flow || []) along(l, (x, z) => mark(riverHex, x, z));      // rivers of the Norway maps (tools/mapmaker/make_arctic_map.py)
   for (const l of MAPJ.main) along(l, (x, z) => mark(roadHex, x, z));
   for (const l of MAPJ.autobahn) along(l, (x, z) => mark(autoHex, x, z));
   for (const l of MAPJ.rail) along(l, (x, z) => mark(railHex, x, z));
@@ -30,16 +31,24 @@ const TERR = new Map();
     const key = HXK(h.r, h.c), b = bridgeHex.get(key);
     let f = 0; for (const [dx, dz] of ring) f += forestAmount(h.x + dx, h.z + dz);
     f /= ring.length;
-    const t = { r: h.r, c: h.c, x: h.x, z: h.z, px: h.x, pz: h.z, forest: f, river: riverHex.has(key) || !!(PONDS.length && ring.filter(([dx, dz]) => pondAt(h.x + dx, h.z + dz)).length > 2), bridge: !!b, road: roadHex.has(key) || autoHex.has(key) || runHex.has(key), village: (townHex.get(key) || 0) >= 6 };
+    const t = { r: h.r, c: h.c, x: h.x, z: h.z, px: h.x, pz: h.z, forest: f, river: riverHex.has(key) || (SEA && ring.filter(([dx, dz]) => height(h.x + dx, h.z + dz) < 0.02).length > 3) || !!(PONDS.length && ring.filter(([dx, dz]) => pondAt(h.x + dx, h.z + dz)).length > 2), bridge: !!b, road: roadHex.has(key) || autoHex.has(key) || runHex.has(key), village: (townHex.get(key) || 0) >= 6 };
     if (b && b.kind === 'autobahn') { const [s] = alongBridge(b, h.x, h.z), q = Math.max(0.6, Math.min(b.len - 0.6, s)); t.px = b.a[0] + b.ux * q; t.pz = b.a[1] + b.uz * q; t.dir = Math.atan2(b.uz, b.ux); }      // on a long bridge a unit stands on the deck, not in the middle of the hex
     t.y = standY(t.px, t.pz);
     if (runHex.has(key)) t.auto = t.run = 1; if (fenceHex.has(key)) t.fence = 1;
     if (autoHex.has(key)) t.auto = 1; if (railHex.has(key)) t.rail = 1; if (streamHex.has(key)) t.stream = 1; if (REAL && f > 0.09 && f <= 0.22) t.hedge = 1; if (MARSH.length && marshAt(h.x, h.z)) t.marsh = 1;
+    if (SEA) { if (t.river) t.sea = 1; else if (sandAt(h.x, h.z) > 0.3) t.beach = 1; }
     t.woods = f > 0.22 && !t.village; if (REAL && t.village) { const n = TOWNS.map((q) => [Math.hypot(q.x - h.x, q.z - h.z), q.name]).sort((p, q) => p[0] - q[0])[0]; if (n[0] < 24) t.town = n[1]; }
     t.kind = t.bridge ? 'bridge' : t.river ? (fordHex.has(key) ? 'ford' : 'river') : t.village ? 'village' : t.road ? 'road' : t.marsh ? 'marsh' : t.woods ? 'woods' : 'open';
     TERR.set(key, t);
   }
   for (const [r, c, x, z] of MAPJ.yards || []) { const t = TERR.get(HXK(r, c)); if (t && !t.bridge) { t.px = x; t.pz = z; t.yard = 1; t.y = standY(x, z); } }      // in a town a platoon stands in the open yard, not in the houses
+  for (const t of TERR.values()) if (!t.bridge && !t.river && lotGap(t.px, t.pz) < 0.9) {      // the middle of the hex is inside a house: stand in the most open spot of the hex instead
+    let b = null, bs = -1e9; for (let dz = -4.2; dz <= 4.2; dz += 0.6) for (let dx = -4.2; dx <= 4.2; dx += 0.6) { if (HXIN(dx, dz) > 3.6) continue; const x = t.x + dx, z = t.z + dz, g = lotGap(x, z); if (g < 0.5 || riverDist(x, z) < 2.8 || PONDS.length && pondAt(x, z, 1)) continue; const s = Math.min(g, 1.8) * 2 - Math.hypot(x - t.px, z - t.pz) * 0.25; if (s > bs) { bs = s; b = [x, z]; } }
+    if (b) { [t.px, t.pz] = b; t.y = standY(...b); }
+  }
+  for (const t of TERR.values()) { const b = t.bridge && t.dir === undefined && bridgeHex.get(HXK(t.r, t.c)); if (!b) continue; t.line = bridgeLine(b); t.at = nearOnLine(t.line, t.x, t.z); }      // on a short bridge a platoon stands on the road that crosses it
+  { const on = [...TERR.values()].filter((t) => t.line); for (const t of on) for (const o of on) if (o !== t && o.line === t.line && o.at >= t.at) { const k = Math.ceil((46 - (o.at - t.at)) / 2); if (k > 0) { t.at -= k; o.at += k; } }      // two platoons on one bridge: room for both columns
+    for (const t of on) { t.at = Math.max(17, Math.min(t.line.length - 18, t.at)); [t.px, t.pz] = t.line[t.at]; t.y = standY(t.px, t.pz); } }
   for (const b of BRIDGES) if (b.kind === 'autobahn') {      // share the deck out evenly, so platoons on neighboring hexes don't stand in each other
     const on = [...TERR.values()].filter((t) => t.dir !== undefined && bridgeHex.get(HXK(t.r, t.c)) === b).map((t) => [alongBridge(b, t.px, t.pz)[0], t]).sort((p, q) => p[0] - q[0]);
     on.forEach(([, t], i) => { const q = (i + 0.5) * b.len / on.length; t.px = b.a[0] + b.ux * q; t.pz = b.a[1] + b.uz * q; t.y = standY(t.px, t.pz); });
@@ -119,7 +128,7 @@ const bermMat = patch(new THREE.MeshStandardMaterial({ color: 0x5b4a33, roughnes
 /* ---- badges: short name, side colour, health pips and status marks ---- */
 function drawBadge(cv, u) {                  // NATO map symbol (Neon, neon/nato.js) + short name; the SVG loads async
   const ms = u.alive ? R.morState(u) : 'steady';
-  const svg = NEON_NATO.natoSymbol(u.type, u.side, { health: u.hp, healthMax: u.ty.n, morale: ms, ammo: u.ty.truck ? Math.ceil(u.loads / 2) : u.ammo, ammoMax: u.ty.truck ? 6 : Math.max(1, u.ty.ammo), width: 146, height: 112, icon: NEON_NATO_AIR.airIcon(u.type) });
+  const svg = NEON_NATO.natoSymbol(u.type, u.side, { health: u.hp, healthMax: u.ty.n, morale: ms, ammo: u.ty.truck ? Math.ceil(u.loads / 2) : u.ammo, ammoMax: u.ty.truck ? 6 : Math.max(1, u.ty.ammo), width: 146, height: 112, icon: u.ty.ship ? SHIP_ICON : NEON_NATO_AIR.airIcon(u.type) });
   const img = new Image(), token = (cv._tok = (cv._tok || 0) + 1);
   img.onload = () => {
     if (token !== cv._tok) return;
@@ -143,6 +152,8 @@ function squadGeo(side, pose) {
   return SOLDIER.make(side, P.map(([role, ps], i) => [role, ps, 3.65 + (hash2(i, 9) - 0.5) * 1.5 - (role === 'leader' ? 0.5 : 0), (i - 3.5) * 0.9 + (i < 4 ? -0.75 : 0.75) + (hash2(i, 3) - 0.5) * 0.36, (hash2(i, 5) - 0.5) * 0.7, i * 7 + 3]));
 }
 const vis = new Map();                       // unit id -> what is drawn
+/* the rules decide a hit at once, the picture shows it when the round lands: until then the target is held as it was (the owner, 24 Dec: "already a sinking wreck") */
+const holdHit = (v, on = true) => { if (v) v.held = on; }, upYet = (v) => v.u.alive || !!v.held;
 const V = (u) => vis.get(u.id);
 /* PLATOONS: every unit is 1-4 vehicles. v.mem = the running ones, each with its own place, so losses burn where they stopped.
    Standing: a loose wedge. Driving: one behind the other along the path, so they stay on roads and bridges. */
@@ -158,7 +169,7 @@ function makeVis(u) {
   const su = u.side === 'SU';
   const group = new THREE.Group(), body = new THREE.Group(), mem = [];
   group.add(body);
-  for (let i = 0; i < u.hp; i++) { const m = makeMem(u, i); body.add(m.g); mem.push(m); }
+  if (!u.ty.ship) for (let i = 0; i < u.hp; i++) { const m = makeMem(u, i); body.add(m.g); mem.push(m); }
   const berm = new THREE.Mesh(new THREE.BufferGeometry(), bermMat); berm.receiveShadow = true; berm.visible = false; berm.matrixAutoUpdate = false; scene.add(berm);
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 112;
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
@@ -167,14 +178,16 @@ function makeVis(u) {
   scene.add(group);
   const c = spotOf(u.r, u.c);
   const v = { u, group, body, mem, hasTurret: !!(mem[0] && mem[0].turret), berm, sp, cv, tex, key: '', x: c.x, z: c.z, yaw: u.face, fYaw: u.face, tYaw: 0, tYawGoal: 0, path: null, wreck: false, shake: 0, air: !!u.ty.air, fly: standY(c.x, c.z) + 4.4, tilt: 0, bank: 0 };
-  vis.set(u.id, v); return v;
+  vis.set(u.id, v); if (u.ty.ship) { makeShip(v); if (!u.offboard) { const p = shipSpot(u); v.x = p.x; v.z = p.z; } } return v;
 }
 /* on a bridge or swimming: fixed places in the direction of the deck */
 function deckSlot(v, t, i, n) {
   if (t.dir !== undefined) { const rows = Math.ceil(n / 2), sg = Math.cos(v.fYaw - t.dir) < 0 ? -1 : 1, q = ((rows - 1) / 2 - (i >> 1)) * 2.55 * sg, e = n > 1 ? (i % 2 - 0.5) * 1.1 : 0; return [Math.cos(t.dir) * q - Math.sin(t.dir) * e, Math.sin(t.dir) * q + Math.cos(t.dir) * e]; }      // on the autobahn bridge: two abreast
-  return [0, ((n - 1) / 2 - i) * 3.1 * (Math.sin(v.fYaw) < 0 ? -1 : 1)];      // on the bridge: nose to tail
+  const a = ((n - 1) / 2 - i) * (t.line ? 2.75 : 3.1); if (!t.line) return [0, a * (Math.sin(v.fYaw) < 0 ? -1 : 1)];      // swimming: nose to tail
+  const q = t.line[Math.max(0, Math.min(t.line.length - 1, t.at + Math.round(a / 0.25) * (Math.cos(v.fYaw - lineYaw(t.line, t.at)) < 0 ? -1 : 1)))]; return [q[0] - t.px, q[1] - t.pz];      // on a short bridge: nose to tail along its road
 }
 //@@GROUND_MOVES@@
+//@@SHIPS@@
 /* where vehicle i of n stands when the platoon has stopped, as an offset from the middle of the hex (places: tools/ground_moves.js) */
 function slotAt(v, i, n) { const t = terrAt(v.u.r, v.u.c); return !t ? FORM[n][i] : onStilts(t) ? deckSlot(v, t, i, n) : standOf(v, t, v.fYaw)[i]; }
 const turnTo = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
@@ -189,19 +202,20 @@ function placeAir(v) {
   }
 }
 /* where a vehicle's gun is, and where a round has to land to hit it */
-const memY = (v, m) => v.air ? v.fly : standY(v.x + m.ox, v.z + m.oz);
+const memY = (v, m) => v.air ? v.fly : v.ship ? v.ship.s.up : standY(v.x + m.ox, v.z + m.oz);
+const floatY = (x, z) => (SEA ? Math.max(standY(x, z), SEAY - 0.34) : standY(x, z));      // carriers float in the sea, they do not drive on its bed
 function placeVis(v) {
-  if (v.air) { placeAir(v); return; }
-  const y = standY(v.x, v.z), t = terrAt(v.u.r, v.u.c), swim = t && t.kind === 'river' && !v.path, dug = v.u.dug && !v.path && v.u.alive, P = v.path, n = v.mem.length;
-  const gy = swim ? waterY(v.x, v.z) - 0.25 : y;
+  if (v.air) { placeAir(v); return; } if (v.ship) { placeShip(v); return; } swimWakes(v);
+  const y = standY(v.x, v.z), t = terrAt(v.u.r, v.u.c), swim = t && t.kind === 'river' && !v.path, dug = v.u.dug && !v.path && upYet(v), P = v.path, n = v.mem.length;
+  const gy = swim ? waterY(v.x, v.z) - (SEA ? 0.34 : 0.25) : y;
   v.group.position.set(v.x, gy, v.z);
   for (let i = 0; i < n; i++) {
     const m = v.mem[i]; let ox, oz, yaw = v.yaw;
     if (P || v.halt) { ox = m.ox; oz = m.oz; } else { [ox, oz] = slotAt(v, i, n); m.ox = ox; m.oz = oz; }      // under way: walkDrive has placed it
-    if (P || v.easing) yaw = m.yaw; else yaw = t && t.dir !== undefined ? (Math.cos(v.yaw - t.dir) < 0 ? t.dir + Math.PI : t.dir) : standYaw(v, m, i);
+    if (P || v.easing) yaw = m.yaw; else yaw = parkYaw(v, t, m, i);
     m.ox = ox; m.oz = oz; m.yaw = yaw;
     const wx = v.x + ox, wz = v.z + oz, c = Math.cos(yaw) * 0.9, s = Math.sin(yaw) * 0.9;
-    const h = swim ? gy : standY(wx, wz), pit = swim ? 0 : Math.atan2(standY(wx + c, wz + s) - standY(wx - c, wz - s), 1.8), rol = swim ? 0 : Math.atan2(standY(wx + s, wz - c) - standY(wx - s, wz + c), 1.8);
+    const h = swim ? gy : floatY(wx, wz), pit = swim ? 0 : Math.atan2(floatY(wx + c, wz + s) - floatY(wx - c, wz - s), 1.8), rol = swim ? 0 : Math.atan2(floatY(wx + s, wz - c) - floatY(wx - s, wz + c), 1.8);
     m.g.position.set(ox - Math.cos(yaw) * m.kick * 0.35, h - gy - (dug ? 0.16 : 0), oz - Math.sin(yaw) * m.kick * 0.35);
     m.g.rotation.set(rol, -yaw, pit + m.kick * 0.07, 'YXZ');
   }
@@ -212,8 +226,8 @@ function placeVis(v) {
     const pose = dug ? 'dug' : 'fire', key = v.u.side + pose;
     if (!SQUAD_CACHE.has(key)) SQUAD_CACHE.set(key, squadGeo(v.u.side, pose));
     if (!v.squad) { v.squad = new THREE.Mesh(SQUAD_CACHE.get(key).hull, UMV); v.squad.castShadow = true; v.squad.scale.setScalar(0.95); v.body.add(v.squad); }
-    { const own = !v.path && v.u.alive && v.group.visible && !swim && placeSquad(v, t, dug), c = own ? v.ownSquad : SQUAD_CACHE.get(key); if (v.near) c.mkHi(); v.squadC = c; v.squad.geometry = v.near ? c.hi.hull : c.hull; v.squad.rotation.y = -(own ? v.ownYaw : v.yaw); }
-    v.squad.visible = v.u.alive && !v.path && !swim && !(t && t.kind === 'bridge');
+    { const own = !v.path && upYet(v) && v.group.visible && !swim && placeSquad(v, t, dug), c = own ? v.ownSquad : SQUAD_CACHE.get(key); if (v.near) c.mkHi(); v.squadC = c; v.squad.geometry = v.near ? c.hi.hull : c.hull; v.squad.rotation.y = -(own ? v.ownYaw : v.yaw); }
+    v.squad.visible = upYet(v) && !v.path && !swim && !(t && t.kind === 'bridge');
   }
 }
 /* one bank of earth per dug-in vehicle, joined into a single shape */
@@ -229,6 +243,7 @@ function digBerms(v) {
 }
 /* one vehicle is knocked out: it leaves the platoon and burns where it stands */
 function loseVehicle(v, m, quiet) {
+  if (v.ship) { shipHurt(v, m, quiet); return; }
   const i = v.mem.indexOf(m); if (i < 0) return; v.mem.splice(i, 1); loseStand(v, i);
   if (v.u.ty.foot) { v.body.remove(m.g); return; }      // men on foot: nothing burns
   if (v.air) {                                    // a helicopter spins down and burns where it hits the ground
@@ -250,6 +265,24 @@ function tickCrashes(dt) {
     burnOut(k.v, k.m, true);
   }
 }
+/* A vehicle that is hit on top of an older wreck rolls to the nearest clear spot before it stops, so wrecks stand beside each other instead of
+   inside each other. None is taken away: the field should show what the battle cost (the owner, 24 Dec). */
+const rolling = [];
+function rollClear(v, m) {
+  const p = m.g.position, clash = (x, z, r) => fallen.some((f) => Math.hypot(f.p[0] - x, f.p[2] - z) < r) || [...vis.values()].some((w) => !w.air && !w.ship && upYet(w) && w.group.visible && w.mem.some((q) => q !== m && Math.hypot(w.x + q.ox - x, w.z + q.oz - z) < r));
+  if (v.air || !clash(p.x, p.z, 2.3)) return; const yaw = -m.g.rotation.y; let b = null, bs = 1e9;
+  for (const r of [0.8, 1.6, 2.4, 3.2, 4]) for (let k = 0; k < 16; k++) { const a = yaw + k * Math.PI / 8, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (r > bs || onDeck(x, z) !== onDeck(p.x, p.z) || riverDist(x, z) < 2.4 && riverDist(p.x, p.z) >= 2.4 || lotGap(x, z) < 0.7 || treeN[wIdx(x, z)] > 1 || Math.abs(standY(x, z) - standY(p.x, p.z)) > 1.2 || clash(x, z, 2.3)) continue; const s = r + Math.min(k, 16 - k) % 8 * 0.12; if (s < bs) { bs = s; b = [x, z]; } }
+  if (!b) return; rolling.push({ g: m.g, x0: p.x, z0: p.z, x: b[0], z: b[1], dy: p.y - standY(p.x, p.z), t: 0 }); p.set(b[0], b[1] === undefined ? p.y : standY(b[0], b[1]) + p.y - standY(p.x, p.z), b[1]);
+}
+function tickRolling(dt) { for (let i = rolling.length - 1; i >= 0; i--) { const o = rolling[i]; o.t = Math.min(1, o.t + dt * 1.4); const k = 1 - (1 - o.t) * (1 - o.t), x = o.x0 + (o.x - o.x0) * k, z = o.z0 + (o.z - o.z0) * k; o.g.position.set(x, standY(x, z) + o.dy, z); if (o.t >= 1) rolling.splice(i, 1); } }
+/* after the flames, one thin column of smoke stands over every hex with wrecks in it, thicker where more of them lie, for the rest of the battle.
+   Only the eight nearest to where you look are drawn, so it costs the same late in a battle as early. */
+let pyres = [], pyreN = -1, pyreT = 0;
+function tickPyres(dt) {
+  if (fallen.length !== pyreN) { pyreN = fallen.length; const M = new Map(); for (const f of fallen) { const h = HX.pointToHex(f.p[0], f.p[2]), k = HXK(h.r, h.c), o = M.get(k); if (o) { o.n++; if (o.n % 3 === 0) o.at.push(f.p); } else M.set(k, { n: 1, at: [f.p], acc: Math.random() }); } pyres = [...M.values()]; }
+  if (!pyres.length || FXS.cine) return; if ((pyreT -= dt) < 0) { pyreT = 1; for (const o of pyres) o.d = Math.hypot(o.at[0][0] - cam.tx, o.at[0][2] - cam.tz); pyres.sort((a, b) => a.d - b.d); }
+  const top = Math.min(8, pyres.length); for (let i = 0; i < top; i++) { const o = pyres[i]; o.acc += dt / (o.n > 3 ? 0.6 : 0.9); if (o.acc < 1) continue; o.acc = 0; const p = o.at[Math.floor(Math.random() * o.at.length)], q = Math.min(1, o.n / 5); puff(p[0], p[1] + 0.8, p[2], { color: 0x2f2d2a, size: 0.7 + 0.4 * q, life: 6 + 2 * q, grow: 2.6 + q, rise: 1.5, op: 0.34 + 0.16 * q, drift: 0.2 }); }
+}
 /* where vehicles burned out, for the save (tools/save_page.js) */
 const fallen = [];
 function charMem(m) {
@@ -258,7 +291,8 @@ function charMem(m) {
   m.hull.material = UMW; if (m.turret) { m.turret.material = UMW; m.turret.rotation.z = 0.12; m.turret.rotation.y += 0.5; m.turret.position.y -= 0.05; }
 }
 function burnOut(v, m, quiet) {
-  charMem(m); m.g.rotation.z += 0.05; m.g.rotation.x += 0.04; fallen.push({ id: v.u.id, i: m.i, p: m.g.position.toArray(), q: m.g.rotation.toArray().slice(0, 3) });
+  if (SEA) { const p = m.g.position; if (height(p.x, p.z) < SEAY - 0.35) { if (quiet) { scene.remove(m.g); return; } charMem(m); sinking.push({ g: m.g, t: 0, y: p.y, fire: NFX.burn({ x: p.x, y: p.y + 0.6, z: p.z }) }); return; } }      // out at sea nothing burns for long: it goes under
+  if (!quiet) rollClear(v, m); charMem(m); m.g.rotation.z += 0.05; m.g.rotation.x += 0.04; fallen.push({ id: v.u.id, i: m.i, p: m.g.position.toArray(), q: m.g.rotation.toArray().slice(0, 3) });
   if (!quiet) tossTurret(v, m);
   const p = m.g.position, live = emitters.filter((e) => e.kind === 'wreck'); if (live.length > 9) live[0].until = 0;      // at most ten fires at once
   emitters.push({ kind: 'wreck', v, fire: NFX.burn({ x: p.x, y: p.y + 0.6, z: p.z }), until: U.uTime.value + 75 });
@@ -278,6 +312,7 @@ function tickWrecks() {
   for (const g of parts) g.dispose(); grave.mesh.geometry = out; out.computeBoundingSphere(); grave.n++; scene.remove(w.m.g);
 }
 function refreshBadge(v) {
+  if (v.held) return;
   const u = v.u, k = [u.hp, u.dug, u.alive && R.morState(u), u.ammo <= 1, u.loads, u.alive].join();
   if (k !== v.key) { v.key = k; drawBadge(v.cv, u); v.tex.needsUpdate = true; placeVis(v); }
 }
@@ -290,11 +325,11 @@ function refreshFog() {
   seenUS = S.phase === 'place' ? new Set() : R.spotted('US');
   for (const v of vis.values()) {
     const u = v.u;
-    if (u.offboard) { v.group.visible = v.berm.visible = false; continue; }
-    const show = u.side === 'US' || seenUS.has(u) || (!u.alive && everSeen.has(u.id)) || !!v.forceShow;
+    if (u.offboard || v.below) { v.group.visible = v.berm.visible = false; continue; }      // below: still in the hold of a ship (tools/ship_show.js)
+    const show = u.side === 'US' || seenUS.has(u) || (!u.alive && everSeen.has(u.id)) || !!v.forceShow || !!v.held && v.group.visible;
     if (show && u.alive) everSeen.add(u.id);
-    v.group.visible = show; v.berm.visible = show && u.dug && u.alive && !v.path;
-    if (!u.alive && !v.wreck && show) makeWreck(v);
+    v.group.visible = show; v.berm.visible = show && u.dug && upYet(v) && !v.path;
+    if (!u.alive && !v.wreck && !v.held && show) makeWreck(v);
   }
 }
 
@@ -312,6 +347,7 @@ function shot(a, b, kind, side) {             // -> promise that resolves when t
 }
 const fxKind = (ty, tgt) => tgt && tgt.air ? (ty.cls === 'aa' ? 'autocannon' : ty === R.TYPES.BMP2 ? 'autocannon' : 'missile') : ty.air && tgt && tgt.arm < 1 ? 'autocannon' : ty.indirect ? (ty.body === 'gun' ? 'howitzer' : 'mortar') : ty.missile ? 'missile' : ty.cls === 'tank' ? 'tank' : 'autocannon';
 function makeWreck(v, quiet) {               // the whole platoon is gone
+  if (v.ship) { sinkShip(v, quiet); return; }
   v.wreck = true; v.berm.visible = false; v.sp.visible = false; if (v.squad) v.squad.visible = false;
   while (v.mem.length) loseVehicle(v, v.mem[0], quiet);
 }
@@ -346,16 +382,18 @@ function tickFx(dt) {
       while (e.acc > 0.7) { e.acc -= 0.7; puff(e.x + (Math.random() - 0.5) * 8, standY(e.x, e.z) + 1.2 + Math.random() * 2, e.z + (Math.random() - 0.5) * 8, { color: 0xe6e6df, size: 5, life: 7, grow: 1.3, rise: 0.3, op: 0.8, drift: 0.7 }); }
     }
   }
-  { const k = Math.max(0, Math.min(1, (62 - cam.dist) / 20)); NFX.focus(cam.tx, standY(cam.tx, cam.tz) + 1.2, cam.tz, k); }
+  { const k = Math.max(0, Math.min(1, (105 - cam.dist) / 35)); NFX.focus(cam.tx, standY(cam.tx, cam.tz) + 1.2, cam.tz, k); }
   hlMat.opacity += ((S.busy || S.phase === 'enemy' ? Math.max(0, Math.min(1, (cam.dist - 45) / 30)) : 1) - hlMat.opacity) * Math.min(1, dt * 6);      // marked areas fade out in close battle views
   NFX.update(dt);
-  const taken = [], top0 = floats.length ? Math.max(104, gObj.getBoundingClientRect().bottom) : 0; if (floats.length && +gBanner.style.opacity > 0) { const b = gBanner.getBoundingClientRect(); taken.push({ x: (b.left + b.right) / 2, w: b.width, top: b.top, y: b.bottom, ban: 1 }); }      // texts never cover each other or the banner
+  const taken = [], top0 = floats.length ? Math.max(104, gObj.getBoundingClientRect().bottom) : 0; if (floats.length && +gBanner.style.opacity > 0) { const b = gBanner.getBoundingClientRect(); taken.push({ x: (b.left + b.right) / 2, w: b.width, top: b.top, y: b.bottom, ban: 1 }); }      // texts never cover each other, the banner, the place signs or the buttons at the top
+  if (floats.length) for (const e of [gTurn, gPause, gAir, gQuay]) { const b = e.getBoundingClientRect(); if (b.width) taken.push({ x: (b.left + b.right) / 2, w: b.width + 8, top: b.top - 4, y: b.bottom + 4, ban: 1 }); }
+  if (floats.length && !FXS.cine) for (const t of objTags) if (t.el.style.display === 'block' && t.el.style.opacity !== '0') { const b = t.el.getBoundingClientRect(); taken.push({ x: (b.left + b.right) / 2, w: b.width, top: b.top - 2, y: b.bottom, ban: 1 }); }
   for (let i = floats.length - 1; i >= 0; i--) {
     const f = floats[i]; f.t += dt * Math.min(2, spd());
     const p = f.p.clone(); p.y += f.t * 2.2; p.project(camera);
     f.w = f.w || f.el.offsetWidth + 8; f.h = f.h || f.el.offsetHeight + 5;
     const x = Math.max(f.w / 2 + 6, Math.min(innerWidth - f.w / 2 - 6, (p.x * 0.5 + 0.5) * innerWidth)), y0 = Math.max(top0 + f.h, Math.min(innerHeight - 84, (-p.y * 0.5 + 0.5) * innerHeight)); let y = y0;
-    for (let n = 0; n < 6; n++) { const o = taken.find((q) => Math.abs(q.x - x) < (q.w + f.w) / 2 && y > q.top && y - f.h < q.y); if (!o) break; y = o.y + f.h; }      // the newest text keeps its place, older ones move down
+    for (let n = 0; n < 10; n++) { const o = taken.find((q) => Math.abs(q.x - x) < (q.w + f.w) / 2 && y > q.top && y - f.h < q.y); if (!o) break; y = o.y + f.h; }      // the newest text keeps its place, older ones move down
     f.dy = f.dy === undefined ? y - y0 : f.dy + (y - y0 - f.dy) * Math.min(1, dt * 12); taken.push({ x, w: f.w, top: y - f.h, y });
     f.el.style.transform = `translate(${x}px, ${y0 + f.dy}px) translate(-50%, -100%)`;      // never cut off at the edge
     f.el.style.opacity = String(Math.min(1, 2.2 - f.t));
@@ -370,7 +408,7 @@ function setHighlights(list) {      // list of {r, c, col:[r,g,b,a], ring?, flat
   const pos = [], colr = [], RAD = 5.1, idx = [];
   for (const h of list) {
     const ctr = HX.hexCenter(h.r, h.c);
-    const SUB = h.ring ? 9 : 3;      // a ring is only its outer edge, so it needs more points to lie on the ground without gaps
+    const SUB = h.ring ? 9 : h.line ? 6 : 3;      // a ring is only its outer edge, so it needs more points to lie on the ground without gaps
     const corner = (k) => [ctr.x + Math.cos(Math.PI / 6 + k * Math.PI / 3) * RAD, ctr.z + Math.sin(Math.PI / 6 + k * Math.PI / 3) * RAD];
     for (let k = 0; k < 6; k++) {
       const a = corner(k), b = corner((k + 1) % 6), o = [ctr.x, ctr.z], b0 = pos.length / 3;
@@ -379,7 +417,7 @@ function setHighlights(list) {      // list of {r, c, col:[r,g,b,a], ring?, flat
         const x = o[0] * w1 + a[0] * u1 + b[0] * v1, z = o[1] * w1 + a[1] * u1 + b[1] * v1;
         pos.push(x, Math.max(standY(x, z), waterAt(x, z)) + 0.12, z);
         const edge = u1 + v1;
-        const al = h.ring ? h.col[3] * Math.pow(edge, 9) : h.flat ? h.col[3] : h.col[3] * (0.55 + 0.45 * edge);
+        const al = h.line ? h.col[3] * (edge > (WINTER ? 0.8 : 0.99) ? 1 : h.line) : h.ring ? h.col[3] * Math.pow(edge, 9) : h.flat ? h.col[3] : h.col[3] * (0.55 + 0.45 * edge);
         colr.push(h.col[0], h.col[1], h.col[2], al);
       }
       const id = (i, j) => b0 + (i * (SUB + 1) - (i * (i - 1)) / 2) + j;
@@ -425,8 +463,9 @@ function refreshHighlights() {
   const list = [];
   if (S.look) { setHighlights(S.look); return; }
   if (!G) { setHighlights(list); return; }
+  if (naval()) { setHighlights(navHexes()); return; }
   for (const o of G.objectives) for (const h of o.hexes) list.push({ r: h.r, c: h.c, col: OBJCOL[o.owner], ring: true });
-  list.push(...eventHexes());
+  list.push(...eventHexes(), ...beachHexes());
   const u = S.sel;
   if (S.air) for (const e of seenUS) if (R.strikeOdds('US', e)) list.push({ r: e.r, c: e.c, col: S.airAim === e ? [1, 0.25, 0.15, 0.9] : [1, 0.55, 0.1, 0.6] });
   if (S.phase === 'place') { if (u) list.push(...coverView(u), { r: u.r, c: u.c, col: [0.9, 0.55, 0.05, 0.75] }); setHighlights(list); return; }
@@ -434,10 +473,10 @@ function refreshHighlights() {
   if (u && S.phase === 'player') {
     if (S.mode === 'move' && S.reach) {
       const lof = lineOfFire(u);
-      for (const [k] of S.reach.best) { const [r, c] = k.split(',').map(Number); const f = lof.get(k); list.push({ r, c, col: f === 'now' ? [1, 0.36, 0.06, 0.62] : f === 'later' ? [1, 0.86, 0.3, 0.55] : [0.97, 0.97, 0.93, 0.5] }); }
+      for (const [k] of S.reach.best) { const [r, c] = k.split(',').map(Number); const f = lof.get(k); list.push({ r, c, col: f === 'now' ? [1, 0.36, 0.06, 0.62] : f === 'later' ? (WINTER ? [0.86, 0.58, 0, 0.75] : [1, 0.86, 0.3, 0.6]) : WINTER ? [0.01, 0.08, 0.3, 0.85] : [0.98, 0.98, 0.93, 0.8], line: f === 'now' ? 0.62 : f === 'later' ? 0.55 : WINTER ? 0.17 : 0.2 }); }      // a clear edge and a thin fill: dark blue on snow, where white was invisible
       const t = S.target;
       if (t) for (const e of shotsFrom(u, t).map((x) => x.e)) list.push({ r: e.r, c: e.c, col: [1, 0.2, 0.15, 0.95], ring: true });
-      if (t) for (const p of t.path.slice(1)) list.push({ r: p.r, c: p.c, col: p === t.path[t.path.length - 1] ? [0.25, 0.9, 0.35, 0.9] : [0.9, 0.9, 0.9, 0.6] });
+      if (t) for (const p of t.path.slice(1)) list.push({ r: p.r, c: p.c, col: p === t.path[t.path.length - 1] ? [0.25, 0.9, 0.35, 0.9] : WINTER ? [0.02, 0.13, 0.36, 0.45] : [0.9, 0.9, 0.9, 0.6] });
     }
     if (S.mode === 'attack' && S.fire === 'smoke' && R.canSmoke(u)) { if (S.smokeAim) for (const h of HX.hexesWithin(S.smokeAim.r, S.smokeAim.c, 1)) list.push({ r: h.r, c: h.c, col: [0.95, 0.95, 0.95, 0.55] }); }
     else if (R.canAttack(u)) for (const e of seenUS) { const o = R.odds(u, e); if (o) list.push({ r: e.r, c: e.c, col: S.aim && S.aim.t === e ? [1, 0.25, 0.15, 0.9] : [1, 0.3, 0.2, 0.55] }); }
@@ -504,24 +543,30 @@ gCard.innerHTML = `<button class="hd" aria-expanded="false"><span><span class="n
 const cHd = gCard.querySelector('.hd'), cNm = gCard.querySelector('.nm'), cSt = gCard.querySelector('.st'), cInf = gCard.querySelector('.inf'), cL3 = gCard.querySelector('.l3'), cCmds = gCard.querySelector('.cmds'), cBtn = {};
 gCard.querySelectorAll('.cmds button').forEach((b) => { cBtn[b.dataset.c] = b; b.addEventListener('click', (e) => { e.stopPropagation(); command(b.dataset.c); }); });
 cHd.addEventListener('click', () => { S.info = !S.info; hud(); });
-let fast = false; try { fast = localStorage.getItem('af-fast') === '1'; } catch (e) {}
-gFast.classList.toggle('on', fast);
+/* Fast: the button speeds up this Soviet turn only and is off again at the next one (the owner, 24 Dec: "hard to turn off"). The switch in the pause menu makes every Soviet turn start fast. */
+let fast = false, fastAll = false; try { fastAll = localStorage.getItem('af-fastall') === '1'; } catch (e) {}
+function setFast(on) { fast = on; gFast.classList.toggle('on', on); gFast.textContent = on ? 'Fast on ▸▸' : 'Fast ▸▸'; }
+function fastButton(on) { gFast.style.display = on ? 'block' : 'none'; setFast(on && fastAll); }      // shown during the Soviet turn
 /* what the switches in the pause menu do (tools/menu_screens.js) */
 const HOME = false, gameOpt = {
   snd: () => SND.toggle(),
   cine: () => { cinema = !cinema; try { localStorage.setItem('af-cine', cinema ? '1' : '0'); } catch (e) {} },
-  fast: () => { fast = !fast; gFast.classList.toggle('on', fast); try { localStorage.setItem('af-fast', fast ? '1' : '0'); } catch (e) {} },
+  fast: () => { fastAll = !fastAll; try { localStorage.setItem('af-fastall', fastAll ? '1' : '0'); } catch (e) {} },
 };
-gFast.addEventListener('click', gameOpt.fast);
+gFast.addEventListener('click', () => setFast(!fast));
 gPause.addEventListener('click', () => pauseMenu());
 gUndo.addEventListener('click', () => doUndo());
 /* Next unit (the owner, 21 Dec): jump to the next of your units that can still act */
+function canAct(u) {                          // it can still drive somewhere or shoot at something (the owner, 24 Dec); the sea battle too
+  if (u.done || u.ty.ship && !u.ty.naval) return false; if (!u.moved && R.reach(u).best.size) return true;
+  return R.canAttack(u) && [...seenUS].some((e) => e.alive && R.odds(u, e));
+}
 gNext.addEventListener('click', () => {
   if (S.phase !== 'player' || S.busy) return;
-  const ready = R.alive('US').filter((u) => !u.done);
-  if (!ready.length) { banner('All units done'); return; }
+  const ready = R.alive('US').filter(canAct);
+  if (!ready.length) { banner('All units done', 'Nobody left who can move or shoot'); return; }
   const i = S.sel ? ready.indexOf(S.sel) : -1, u = ready[(i + 1) % ready.length];
-  const v = V(u); flyTo({ tx: v.x, tz: v.z + 8, dist: Math.min(cam.dist, 90) }, 0.6); select(u);
+  const v = V(u); flyTo({ tx: v.x, tz: v.z + 8, dist: Math.min(cam.dist, naval() ? 200 : 90) }, 0.6); select(u);
 });
 /* pace of the Soviet turn: with 40 platoons on the map only the big moments get the battle camera (the first three fights, then
    up to three more that could really hurt); drives and small fights play quicker on the map */
@@ -534,6 +579,7 @@ function hud() {
   gPause.style.display = S.phase === 'player' ? 'grid' : 'none'; gPause.disabled = S.busy;
   hudPlace();
   if (!G) { gCard.style.display = gAir.style.display = 'none'; gUndo.style.display = 'none'; return; }
+  if (naval()) { navHud(); return; }
   gTurn.innerHTML = `Turn ${Math.min(G.turn, G.maxTurn)}/${G.maxTurn}<small>${clock()}${S.phase === 'enemy' ? ' · Soviet turn' : ''}</small>`;
   if (G.mission.type === 'destroy') {
     const s = R.score(), tot = G.units.filter((u) => u.side === 'SU').length;
@@ -542,22 +588,23 @@ function hud() {
     const us = G.units.filter((u) => u.side === 'US' && !u.ty.air && !u.late);
     gObj.innerHTML = `<div>Out ${us.filter((u) => u.escaped).length} · need ${outNeed()}</div><div>Lost ${us.filter((u) => !u.alive).length}</div>`;
   } else gObj.innerHTML = G.objectives.map((o) => `<div><i style="background:${o.owner === 'US' ? '#5fa6ff' : '#ff5a4d'}"></i>${o.name} · ${o.pts}</div>`).join('');
-  gObj.innerHTML += taskHud();
+  gObj.innerHTML += taskHud(); updateBeaches();
   gEnd.disabled = S.phase !== 'player' || S.busy;
   gUndo.style.display = S.undo && S.phase === 'player' && !S.busy ? 'block' : 'none';
-  const nReady = G ? R.alive('US').filter((x) => !x.done).length : 0;
-  gNext.style.display = S.phase === 'player' ? 'block' : 'none'; gNext.textContent = nReady ? `Next ▸ ${nReady}` : 'All done';
+  const nReady = S.phase === 'player' && !S.busy ? R.alive('US').filter(canAct).length : 0;
+  gNext.style.display = S.phase === 'player' ? 'block' : 'none'; if (!S.busy) gNext.textContent = nReady ? `Next ▸ ${nReady}` : 'All done';
   const u = S.sel, planes = G.strikes.US.length, flew = G.struck.US === G.turn;
-  gAir.style.display = S.phase === 'player' && planes ? 'block' : 'none'; gAir.classList.toggle('on', !!S.air); gAir.disabled = S.busy || flew; gAir.textContent = flew ? 'A-10 next turn' : S.air ? 'Cancel A-10' : `A-10${planes > 1 ? ' ×' + planes : ''}`;
+  gAir.style.display = S.phase === 'player' && planes ? 'block' : 'none'; gAir.classList.toggle('on', !!S.air); gAir.disabled = S.busy || flew; const pn = planes ? R.STRIKES[G.strikes.US[0]].short : ''; gAir.textContent = flew ? pn + ' next turn' : S.air ? 'Cancel ' + pn : `${pn}${planes > 1 ? ' ×' + planes : ''}`;
   if (S.air && S.phase === 'player') { hudStrike(); return; }
   if (!u || S.phase !== 'player') { gCard.style.display = 'none'; return; }
   const cls = R.CLASSES[u.ty.cls], mine = u.side === 'US', ms = R.morState(u), foes = [...seenUS], lost = u.ty.n - u.hp;
-  const noun = u.ty.cls === 'tank' ? 'Tanks' : u.ty.truck ? 'Trucks' : u.ty.air ? 'Helos' : u.ty.foot ? 'Teams' : 'Vehicles', num = (t, low) => `<span${low ? ' class="low"' : ''}>${t}</span>`;
+  const noun = u.ty.ship ? 'Hull' : u.ty.cls === 'tank' ? 'Tanks' : u.ty.truck ? 'Trucks' : u.ty.air ? 'Helos' : u.ty.foot ? 'Teams' : 'Vehicles', num = (t, low) => `<span${low ? ' class="low"' : ''}>${t}</span>`;
   // only what is out of the ordinary gets a chip; its meaning is one tap away in the details
   const chips = [], chip = (c, t, why) => chips.push({ c, t, why });
   if (ms === 'shaken') chip('y', 'Shaken', 'less accurate, half move'); else if (ms === 'broken') chip('r', 'Broken', 'falls back, cannot attack');
-  if (u.ty.ammo && !R.supplyFor(u)) chip('r', 'No supply', `no truck within ${R.SUP_RANGE} hexes`);
-  if (!u.ty.hq && !R.inCommand(u)) chip('r', 'No HQ', `none within ${R.CMD_RANGE} hexes, so no accuracy or morale bonus`);
+  if (u.ty.ammo && !R.supplyFor(u)) chip(u.ammo < u.ty.ammo ? 'r' : '', u.ammo < u.ty.ammo ? 'No supply' : 'No truck near', `no truck within ${R.SUP_RANGE} hexes`);
+  if (u.wet) chip('g', 'Just landed', 'cannot shoot and has no cover until its next turn');
+  if (!u.ty.hq && !u.ty.ship && !R.inCommand(u)) chip('r', 'No HQ', `none within ${R.CMD_RANGE} hexes, so no accuracy or morale bonus`);
   if (u.dug) chip('g', 'Dug in', 'harder to see and hit until it moves');
   if (u.ty.inf && !u.dug && !R.dismounted(u)) chip('y', 'Mounted', 'dismounts next turn');
   if (mine && u.done) chip('', 'Done');
@@ -572,11 +619,12 @@ function hud() {
   const confirm = (c, t) => { cBtn[c].textContent = t; cBtn[c].classList.add('go'); };
   cBtn.move.textContent = 'Move'; cBtn.attack.textContent = 'Attack'; cBtn.smoke.textContent = 'Smoke';
   let l3 = '';
-  if (!mine) l3 = `Weak: ${u.ty.weak || cls.weak}`;
+  if (u.ty.ship) l3 = shipText(u); else if (!mine) l3 = `Weak: ${u.ty.weak || cls.weak}`;
+  if (!mine) { }
   else if (lit === 'smoke' && can.smoke) { l3 = S.smokeAim ? 'Blocks sight until the end of next turn.' : 'Pick a hex.'; if (S.smokeAim) confirm('smoke', 'Fire'); }
   else if (S.aim) {
     const o = S.aim.o, t = S.aim.t, bk = R.wouldReturn(u, t);
-    l3 = `<b>${t.ty.short}</b> · ${o.n > 1 ? `${o.n} shots at ` : ''}${Math.round(o.p * 100)}%${o.side !== 'front' ? ` · <span class="warm">${o.side} armor</span>` : ''} · ${o.hi ? `kills ${span(o.lo, o.hi)} of ${t.hp}` : o.ev < 0.25 ? 'armor too thick' : 'kill unlikely'}<br>${bk ? `<span class="bad">Return fire: ${bk.hi ? `you lose ${span(bk.lo, bk.hi)}` : 'low risk'}</span>` : 'No return fire'}`;
+    l3 = `<b>${t.ty.short}</b> · ${o.n > 1 ? `${o.n} shots at ` : ''}${Math.round(o.p * 100)}%${o.side !== 'front' ? ` · <span class="warm">${o.side} armor</span>` : ''} · ${o.hi ? t.ty.ship ? `hull damage ${span(o.lo, o.hi)} of ${t.hp}` : `kills ${span(o.lo, o.hi)} of ${t.hp}` : o.ev < 0.25 ? 'armor too thick' : 'kill unlikely'}<br>${bk ? `<span class="bad">Return fire: ${bk.hi ? `you lose ${span(bk.lo, bk.hi)}` : 'low risk'}</span>` : 'No return fire'}`;
     confirm('attack', 'Fire');
   } else if (S.target) {
     const sh = shotsFrom(u, S.target), best = sh.filter((x) => x.o).sort((a, b) => b.o.ev - a.o.ev);
@@ -620,14 +668,25 @@ function pinTag(t, p) {
   t.el.lastChild.style.transform = `rotate(${Math.round(Math.atan2(dx, -dy) * 57.3)}deg)`; t.el.style.display = 'block';
   t.el.style.transform = `translate(${cx + dx * k}px, ${cy + dy * k}px) translate(-50%, -50%)`; return true;
 }
+/* the signs never hide under the panels, cover each other or run off the side of the screen */
+let hudBox = null, hudBoxT = 0;
+function underHud(x, y, w, h) {              // a sign that would slide under a panel is hidden, not cut in half
+  if (!hudBox || --hudBoxT < 0) { hudBoxT = 12; hudBox = [gTurn, gObj, gCard, gNext, gEnd, gPause, gAir].map((e) => e.getBoundingClientRect()).filter((b) => b.width); }
+  return hudBox.some((b) => y - h / 2 < b.bottom + 6 && y + h / 2 > b.top - 6 && x + w / 2 > b.left && x - w / 2 < b.right);
+}
 function tickObjTags() {
+  const put = [];
   for (const t of objTags) {
     const k = t.o.owner; if (k !== t.key) { t.key = k; t.el.textContent = `${t.o.name} · ${k === 'US' ? 'yours' : 'Soviet'}`; t.el.style.background = k === 'US' ? '#9fcbff' : '#ff9a8c'; }
     const p = t.p.clone().project(camera);
     if (t.pin && pinTag(t, p)) continue;
-    if (p.z > 1 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05 || S.look) { t.el.style.display = 'none'; continue; }
-    t.el.style.display = 'block';
-    t.el.style.transform = `translate(${(p.x * 0.5 + 0.5) * innerWidth}px, ${(-p.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, 40%)`;
+    if (p.z > 1 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05 || S.look) { t.el.style.display = 'none'; t.dy = undefined; continue; }
+    t.el.style.display = 'block'; if (t.wt !== t.el.textContent) { t.wt = t.el.textContent; t.w = t.el.offsetWidth; t.h = t.el.offsetHeight; }
+    const w = t.w, h = t.h, x = Math.max(w / 2 + 6, Math.min(innerWidth - w / 2 - 6, (p.x * 0.5 + 0.5) * innerWidth)), y0 = (-p.y * 0.5 + 0.5) * innerHeight + h * 0.9; let y = y0;
+    for (let n = 0; n < 5; n++) { const o = put.find((q) => Math.abs(q.x - x) < (q.w + w) / 2 + 3 && Math.abs(q.y - y) < (q.h + h) / 2 + 2); if (!o) break; y = o.y + (o.h + h) / 2 + 3; }
+    t.dy = t.dy === undefined ? y - y0 : t.dy + (y - y0 - t.dy) * 0.2;
+    const hid = !t.pin && underHud(x, y, w, h); t.el.style.opacity = hid ? 0 : 1; if (!hid) put.push({ x, y, w, h });
+    t.el.style.transform = `translate(${x}px, ${y0 + t.dy}px) translate(-50%, -50%)`;
   }
 }
 
@@ -641,6 +700,7 @@ function select(u) {
 }
 function command(c) {
   if (S.busy || S.phase !== 'player') return;
+  if (naval()) { navCommand(c); return; }
   if (S.air) { if (c === 'attack' && S.airAim) strikeAt(S.airAim); return; }
   const u = S.sel; if (!u) return;
   if (c === 'move' && S.target) { const t = S.target; playerMove(u, t, t.path); return; }      // the lit button confirms, like a second tap on the map
@@ -662,7 +722,7 @@ function aimTurret(v, x, z) {                // turn the turret (or the whole ve
   const face = Math.atan2(z - v.z, x - v.x);
   if (v.air) v.turn = face;
   else if (v.hasTurret) { const rel = face - v.yaw; v.tYawGoal = Math.atan2(Math.sin(rel), Math.cos(rel)); }
-  else { v.yaw = face; placeVis(v); }
+  else if (Math.abs(Math.atan2(Math.sin(face - v.yaw), Math.cos(face - v.yaw))) > 0.02) { v.yaw = face; v.easing = v.quick = true; }      // swings round instead of jumping (easeStand)
 }
 /* battle camera (the owner, 21 Dec: "it just stops between the two units"): first look over the shooter's shoulder toward
    the target, then cut to the target as the round flies, so you see both the shot and the hit */
@@ -670,18 +730,17 @@ function battleYaw(a, b) { const y = Math.atan2(a.z - b.z, a.x - b.x); return ca
 function camOnShooter(a, b, secs = 0.8) {
   if (!cinema) return null;
   const save = { yaw: cam.yaw, pitchOff: cam.pitchOff, dist: cam.dist, tx: cam.tx, tz: cam.tz };
-  const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / d, uz = (b.z - a.z) / d, ahead = a.air ? 1 : Math.min(9, d * 0.3);
-  flyTo({ lift: a.air ? 5 : b.air ? 1.6 : 0, tx: a.x + ux * ahead, tz: a.z + uz * ahead, dist: 24, yaw: battleYaw(a, b), pitchOff: 0.1 }, secs / Math.min(2, spd()));
+  const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, ahead = a.air ? 1 : Math.min(9, d * 0.3);
+  flyTo(bestView(a, battleYaw(a, b), { offs: [0, 0.2, -0.2, 0.4, -0.4, 0.65, -0.65, 1, -1], ahead: a.air ? [1] : [ahead, ahead * 0.65, ahead * 0.3], along: [(b.x - a.x) / d, (b.z - a.z) / d], dist: a.air ? 22 : a.u.ty.foot ? 12 : 17, lift: a.air ? 5 : b.air ? 1.6 : 0 }), secs / Math.min(2, spd()));      // bestView: tools/visual/battle.js
   return save;
 }
 function camOnTarget(a, b, dur) {
-  const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / d, uz = (b.z - a.z) / d;
-  flyTo({ tx: b.x - ux * 3, tz: b.z - uz * 3, dist: 24, yaw: battleYaw(a, b), pitchOff: 0.14 }, dur);
+  flyTo(bestView(b, battleYaw(a, b), { offs: b.ship ? [0.5, -0.5, 0.9, -0.9] : [0.5, -0.5, 0.15, 0.9, -0.9, 1.4, -1.4, 2.1, -2.1], ahead: [1.5], dist: b.ship ? 34 : b.air ? 25 : 16, lift: b.air ? 3.2 : b.ship ? 1.5 : 0, pitch: 0.05 }), dur);      // aim a little past the subject, so it sits low in the frame with its smoke above it
 }
 /* one side's volley: every running vehicle fires, each round lands where it lands, and each vehicle knocked out burns on its own */
 async function volley(att, tgt, react, cine) {
   const a = V(att), b = V(tgt), sm = Math.min(2, spd());
-  const targets = b.mem.slice(), guns = a.mem.slice(), res = R.attack(att, tgt, react); if (!res) return null;
+  const targets = b.mem.slice(), guns = a.mem.slice(), res = R.attack(att, tgt, react); if (!res) return null; holdHit(b); for (const s of res.splash || []) holdHit(V(s.tgt));
   if (att.ty.area) return rockets(att, tgt, res, targets, guns, cine);
   const kind = res.gm ? 'missile' : fxKind(att.ty, tgt.ty), base = att.ty.indirect ? 260 : kind === 'missile' ? 420 : 210;
   const face = Math.atan2(b.z - a.z, b.x - a.x), lastKill = res.shots.map((s) => s.kill).lastIndexOf(true); let alive = targets.slice(), cutDone = false;
@@ -691,12 +750,12 @@ async function volley(att, tgt, react, cine) {
   if (react === 'over' && att.side === 'US') SND.radio('contact', att, tank && ['contactTank']);
   else if (heard(att) && att.ty.cls !== 'supply') SND.radio('fire', att, res.gm ? ['missile'] : tank && ['fireTank']);
   const aims = res.shots.map((sh, i) => { const pool = alive.length ? alive : targets, m = sh.kill ? pool[Math.floor(Math.random() * pool.length)] : targets[(i + (sh.hit ? 0 : 1)) % targets.length]; if (sh.kill) alive = alive.filter((q) => q !== m); return m; });
-  const star = aims[lastKill >= 0 ? lastKill : Math.max(0, res.shots.findIndex((q) => q.hit))] || { ox: 0, oz: 0 }, look = { x: b.x + star.ox * 0.85, z: b.z + star.oz * 0.85, air: b.air };
+  const star = aims[lastKill >= 0 ? lastKill : Math.max(0, res.shots.findIndex((q) => q.hit))] || { ox: 0, oz: 0 }, look = { x: b.x + star.ox * 0.85, z: b.z + star.oz * 0.85, air: b.air, ship: b.ship, fly: b.fly, of: b };
   const shots = res.shots.map(async (sh, i) => {
     await wait(i * base + Math.random() * 110);
     const g = guns[i % guns.length], gx = a.x + g.ox, gz = a.z + g.oz, gy = memY(a, g) - (a.air ? 0.5 : 0);
     const m = aims[i];
-    const tx = b.x + m.ox, tz = b.z + m.oz, pa = new THREE.Vector3(gx + Math.cos(face) * 2.0, gy + 0.85, gz + Math.sin(face) * 2.0), pb = new THREE.Vector3(tx, b.air ? b.fly + 0.5 : Math.max(standY(tx, tz), waterAt(tx, tz)) + 0.7, tz);
+    const tx = b.x + m.ox, tz = b.z + m.oz, pa = new THREE.Vector3(gx + Math.cos(face) * 2.0, gy + 0.85, gz + Math.sin(face) * 2.0), pb = new THREE.Vector3(tx, b.air ? b.fly + 0.5 : Math.max(standY(tx, tz), waterAt(tx, tz)) + (b.ship ? b.ship.s.up : 0.7), tz);
     const mz = g.hull.userData.lod && g.hull.userData.lod.muz; if (mz && !(att.ty.inf && kind === 'missile')) { const k = g.g.scale.x, o = g.hull.userData.lod.tX * k; pa.set(gx + Math.cos(g.yaw) * o + Math.cos(face) * mz[0] * k, gy + mz[1] * k, gz + Math.sin(g.yaw) * o + Math.sin(face) * mz[0] * k); }      // the shot leaves the end of the real barrel
     if (!sh.hit) { pb.x += (Math.random() - 0.5) * 6; pb.z += (Math.random() - 0.5) * 6; pb.y = b.air ? pb.y + 1 + Math.random() * 2.5 : standY(pb.x, pb.z) + 0.2; }
     NFX.setScale(0.6);
@@ -717,9 +776,9 @@ async function volley(att, tgt, react, cine) {
     if (sh.hit && !sh.kill) b.shake = 0.35;
     if (sh.kill) { everSeen.add(tgt.id); loseVehicle(b, m); refreshBadge(b); }
   });
-  await Promise.all(shots); NFX.setScale(1);
+  await Promise.all(shots); NFX.setScale(1); holdHit(b, false);
   if (res.killed) makeWreck(b);
-  const n0 = targets.length, word = res.killed ? (tgt.ty.n > 1 ? 'Platoon destroyed' : 'Destroyed') : res.dmg ? `${res.dmg} of ${n0} ${b.air ? 'shot down' : 'knocked out'}` : res.hit ? (b.air ? 'Damaged, still flying' : tgt.ty.arm < 1 ? 'Hit, no kill' : 'Hit, armor held') : n0 && res.shots.length > 1 ? 'All missed' : 'Missed';
+  const n0 = targets.length, word = b.ship ? shipWord(tgt, res) : res.killed ? (tgt.ty.n > 1 ? 'Platoon destroyed' : 'Destroyed') : res.dmg ? `${res.dmg} of ${n0} ${b.air ? 'shot down' : 'knocked out'}` : res.hit ? (b.air ? 'Damaged, still flying' : tgt.ty.arm < 1 ? 'Hit, no kill' : 'Hit, armor held') : n0 && res.shots.length > 1 ? 'All missed' : 'Missed';
   if (b.group.visible || tgt.side === 'US') floatText(look.x, standY(look.x, look.z) + 3.4, look.z, word + (res.dmg && res.side !== 'front' ? ` (${res.side} hit)` : ''), res.killed ? 'kill' : res.hit ? 'hit' : 'miss');
   refreshBadge(a); refreshBadge(b);
   calls(att, tgt, res, callKill, tank);
@@ -739,7 +798,7 @@ function calls(att, tgt, res, kind = 'kill', tank = false) {
 /* a destroyed platoon is heard once more, then the HQ (or battalion, when the HQ itself is gone) */
 function lastWords(u) { if (!u.ty.hq) SND.radio('dead', u); if (u.side === 'US') setTimeout(() => SND.radio(u.ty.hq ? 'hqdown' : 'lostAll', u.ty.hq ? 'bn' : undefined), u.ty.hq ? 0 : 3200); }
 /* vehicles lost to something that hits several units at once (rockets, bombs) */
-function takeOut(v, n, killed) { for (let i = 0; i < n; i++) if (v.mem.length) loseVehicle(v, v.mem[Math.floor(Math.random() * v.mem.length)]); if (killed) makeWreck(v); everSeen.add(v.u.id); refreshBadge(v); }
+function takeOut(v, n, killed) { holdHit(v, false); for (let i = 0; i < n; i++) if (v.mem.length) loseVehicle(v, v.mem[Math.floor(Math.random() * v.mem.length)]); if (killed) makeWreck(v); everSeen.add(v.u.id); refreshBadge(v); }
 /* BM-21: a ripple of rockets climbs away, then the whole area around the target goes up */
 async function rockets(att, tgt, res, targets, guns, cine) {
   const a = V(att), b = V(tgt), face = Math.atan2(b.z - a.z, b.x - a.x), N = 6 * guns.length, sm = Math.min(2, spd());
@@ -758,7 +817,7 @@ async function rockets(att, tgt, res, targets, guns, cine) {
     NFX.setScale(0.6); NFX.impact(p, kill ? 'kill' : 'miss'); onImpact(p, { killed: kill, hit: false }, b, cine && kill && !left); SND.boom(kill ? 'kill' : 'miss', x, z); if (kill) loseVehicle(b, m); else b.shake = 0.3;
     await wait(70 + Math.random() * 60);
   }
-  NFX.setScale(1); takeOut(b, left, res.killed);
+  NFX.setScale(1); takeOut(b, left, res.killed); holdHit(b, false); refreshBadge(b);
   for (const s of splash) { takeOut(s.v, s.n, s.s.killed); if (s.n && (s.v.group.visible || s.s.tgt.side === 'US')) floatText(s.v.x, standY(s.v.x, s.v.z) + 3.4, s.v.z, `${s.n} lost to rockets`, 'hit'); }
   floatText(b.x, standY(b.x, b.z) + 3.4, b.z, res.killed ? 'Platoon destroyed' : res.dmg ? `${res.dmg} of ${targets.length} knocked out` : 'Rockets missed', res.killed ? 'kill' : res.dmg ? 'hit' : 'miss');
   refreshBadge(a); refreshBadge(b); if ((res.dmg || splash.some((s) => s.n)) && tgt.side === 'US') calls(att, tgt, res); return res;
@@ -776,15 +835,15 @@ function tickJet(dt) {
   if (j.on) { const pitch = Math.atan2(y - py, mv); j.pitch += (pitch - j.pitch) * Math.min(1, dt * 6); j.yaw = Math.atan2(nz - g.position.z, nx - g.position.x); } else { j.on = true; j.pitch = -0.2; j.yaw = Math.atan2(j.uz, j.ux); }
   j.bank += ((away > 0 ? (j.broken ? 1.1 : 0.55) : 0) - j.bank) * Math.min(1, dt * 3);
   g.position.set(nx, y, nz); g.rotation.set(j.bank, -j.yaw, j.pitch, 'YXZ');
-  if (j.broken && away > 0 && away < 60 && Math.random() < dt * 14) puff(nx, y - 0.5, nz, { color: 0xfff0c0, add: true, size: 1.6, life: 1.4, grow: 0.2, rise: -5, op: 1, must: true });      // flares
+  if (j.broken && !j.calm && away > 0 && away < 60 && Math.random() < dt * 14) puff(nx, y - 0.5, nz, { color: 0xfff0c0, add: true, size: 1.6, life: 1.4, grow: 0.2, rise: -5, op: 1, must: true });      // flares
   if (j.d > j.L + 190) { scene.remove(g); jet = null; }
 }
 async function doStrike(side, tgt) {
-  if (!R.strikeOdds(side, tgt)) return null;
+  if (!R.strikeOdds(side, tgt)) return null; if (R.STRIKES[R.strikeOdds(side, tgt).id].ship) return doBoatStrike(side, tgt);
   const b = V(tgt); S.busy = true; S.air = false; S.airAim = null; b.forceShow = true; refreshFog();
-  const res = R.strike(side, tgt); hud();
+  const res = R.strike(side, tgt); holdHit(b); hud();
   const y = R.STRIKES[res.strike], from = { x: b.x + (Math.random() < 0.5 ? -1 : 1) * 30, z: b.z + (side === 'US' ? 104 : -104) }, targets = b.mem.slice(), sm = Math.min(2, spd());
-  banner(side === 'US' ? 'A-10 inbound' : 'Su-25 inbound', '', 1500);
+  banner(`${y.short} inbound`, '', 1500);
   let save = null;
   if (cinema) {                                 // stand back and to one side of the run, high enough to have the jet and the target in one picture
     save = { yaw: cam.yaw, pitchOff: cam.pitchOff, dist: cam.dist, tx: cam.tx, tz: cam.tz }; camGoal = null; FXS.cine = true; FXS.focus = b;
@@ -808,11 +867,11 @@ async function doStrike(side, tgt) {
       const x = b.x + m.ox + (sh.hit ? 0 : (Math.random() - 0.5) * 7), z = b.z + m.oz + (sh.hit ? 0 : (Math.random() - 0.5) * 7), p = new THREE.Vector3(x, Math.max(standY(x, z), waterAt(x, z)) + 0.6, z);
       NFX.setScale(0.62); NFX.impact(p, sh.kill ? 'kill' : sh.hit ? 'hit' : 'miss'); NFX.setScale(1); onImpact(p, { killed: sh.kill, hit: sh.hit }, b, !!save && i === last); SND.boom(sh.kill ? 'kill' : sh.hit ? 'hit' : 'miss', x, z); if (sh.kill) loseVehicle(b, m); await wait(110);
     }
-    if (res.killed) makeWreck(b); everSeen.add(tgt.id);
+    holdHit(b, false); if (res.killed) makeWreck(b); everSeen.add(tgt.id);
     floatText(b.x, standY(b.x, b.z) + 3.6, b.z, res.killed ? 'Platoon destroyed' : res.dmg ? `${res.dmg} of ${targets.length} knocked out` : 'Missed', res.killed ? 'kill' : res.dmg ? 'hit' : 'miss');
     if (side === 'US') SND.radio(res.dmg ? 'kill' : 'miss', flyer); else if (res.killed) lastWords(tgt); else if (res.dmg) SND.radio('lost', tgt); await wait(res.dmg ? 2000 : 1300);
   }
-  b.forceShow = false; b.sp.visible = !b.wreck; FXS.dofGoal = 0; FXS.cine = false; for (const v of vis.values()) refreshBadge(v); refreshFog();
+  holdHit(b, false); b.forceShow = false; b.sp.visible = !b.wreck; FXS.dofGoal = 0; FXS.cine = false; for (const v of vis.values()) refreshBadge(v); refreshFog();
   if (save) { camGoal = null; flyTo(save, 0.9 / sm); await wait(500); }
   S.busy = false; return res;
 }
@@ -853,7 +912,7 @@ async function drive(u, path, show) {
     const occ = R.unitAt(path[i].r, path[i].c); if (occ && occ !== u) continue;
     R.stepTo(u, path, i);
     const ws = n < 3 ? R.watchers(u) : []; if (!ws.length) continue;
-    show = true; await leg(i, false); v.halt = true; placeVis(v); refreshFog();
+    show = true; await leg(i, i === end); v.halt = i < end; placeVis(v); refreshFog();      // stopped by fire on the way: they stay in column. At the goal everyone takes his place first, else two platoons can end up in each other
     for (const w of ws) { if (!u.alive || n >= 3 || G.over) break; n++; await doFire(w, u, 'over'); }
     S.busy = true;
     if (!u.alive || R.morState(u) === 'broken') { end = i; break; }
@@ -907,14 +966,39 @@ function unitAtScreen(sx, sy, any) {
   let hit = null, bd = 34;
   for (const v of vis.values()) {
     if (!v.group.visible || !v.u.alive || (!any && v.u.side !== 'US')) continue;
-    _v.set(v.x, v.air ? v.fly + 0.4 : standY(v.x, v.z) + 1.2, v.z).project(camera);
+    _v.set(v.x, v.air ? v.fly + 0.4 : v.ship ? 2.4 : standY(v.x, v.z) + 1.2, v.z).project(camera);
     if (_v.z > 1) continue;
     const d = Math.hypot((_v.x * 0.5 + 0.5) * innerWidth - sx, (-_v.y * 0.5 + 0.5) * innerHeight - sy);
     if (d < bd) { bd = d; hit = v.u; }
   }
   return hit;
 }
+/* What did this tap mean? Everything it could mean gets a distance on the screen, and the closest wins: a lit hex, a unit, or the thing
+   you already picked, which needs the least aim because the second tap only confirms it (the owner, 24 Dec: "my taps are tapping on the wrong hex").
+   hexes = lit hexes [{r,c}], can(u) = a unit this tap may pick, picked = {r,c} or a unit that the next tap confirms.
+   -> { hex } or { unit } or null. 1 = the edge of the hex, or a finger's width around a unit. */
+function tapMeans(sx, sy, hexes, can, picked) {
+  const scr = (x, y, z) => { _v.set(x, y, z).project(camera); return _v.z > 1 ? null : [(_v.x * 0.5 + 0.5) * innerWidth, (-_v.y * 0.5 + 0.5) * innerHeight]; };
+  const g = pickGround(sx, sy), gh = g && HX.pointToHex(g.x, g.z), same = (a, b) => !!a && !!b && a.r === b.r && a.c === b.c, c = Math.cos(cam.yaw), s = Math.sin(cam.yaw), out = [];
+  for (const h of hexes) {
+    const p = HX.hexCenter(h.r, h.c), y = Math.max(standY(p.x, p.z), waterAt(p.x, p.z)), o = scr(p.x, y, p.z); if (!o || Math.abs(o[0] - sx) > 160 || Math.abs(o[1] - sy) > 160) continue;
+    const a = scr(p.x - s * 5, y, p.z + c * 5), b = scr(p.x + c * 5, y, p.z + s * 5); if (!a || !b) continue; const rx = Math.max(22, Math.hypot(a[0] - o[0], a[1] - o[1])), ry = Math.max(20, Math.hypot(b[0] - o[0], b[1] - o[1]));
+    let d = Math.hypot((sx - o[0]) / rx, (sy - o[1]) / ry); if (same(h, gh)) d = Math.min(d, 0.9); else if (d > 1.3) continue;
+    out.push({ d: same(h, picked) ? d * 0.6 : d, hex: { r: h.r, c: h.c }, o, y });
+  }
+  for (const v of vis.values()) {
+    if (!v.group.visible || !v.u.alive || !can(v.u)) continue; const o = scr(v.x, v.air ? v.fly + 0.4 : v.ship ? 2.4 : standY(v.x, v.z) + 1.2, v.z); if (!o) continue;
+    let d = Math.hypot(o[0] - sx, o[1] - sy) / 30; if (same(v.u, gh)) d = Math.min(d, 0.8);
+    if (v.sp.visible) { const w = v.group.position, k = v.sp.scale, m = scr(w.x, w.y + v.sp.position.y, w.z), t = m && scr(w.x, w.y + v.sp.position.y + k.y / 2, w.z); if (t) { const hh = Math.max(9, Math.abs(m[1] - t[1])), hw = hh * k.x / k.y; const off = Math.max(Math.abs(sx - m[0]) / hw, Math.abs(sy - m[1]) / hh); if (off < 1) d = Math.min(d, v.u === S.sel ? 0.95 : 0.1 + off * 0.8); } }      // on its sign: the nearer its middle the surer, so a big sign does not swallow the hex behind it
+    if (v.u === picked) d *= 0.55; else if (v.u === S.sel) d *= 1.5; if (d < 1.13) out.push({ d, unit: v.u });
+  }
+  out.sort((a, b) => a.d - b.d);
+  for (const q of out) { if (q.unit || same(q.hex, gh) || same(q.hex, picked)) return q; const p = pickGround(q.o[0], q.o[1]), m = HX.hexCenter(q.hex.r, q.hex.c); if (p && Math.hypot(p.x - m.x, p.z - m.z) < 6) return q; }      // a hex behind a hill does not count
+  return null;
+}
+const litHexes = () => (S.reach ? [...S.reach.best.keys()].map((k) => { const [r, c] = k.split(',').map(Number); return { r, c }; }) : []);
 function lookView(u) {                       // shade the ground this unit cannot see (within its sight range)
+  if (naval()) return navLook(u);
   const list = [];
   for (const h of HX.hexesWithin(u.r, u.c, u.ty.sight)) {
     const t = terrAt(h.r, h.c); if (!t) continue;
@@ -936,13 +1020,13 @@ canvas.addEventListener('pointerdown', (e) => {
     }
   }
 });
-canvas.addEventListener('pointermove', (e) => { if (tapStart && Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) > 10) clearTimeout(holdTimer); });
+canvas.addEventListener('pointermove', (e) => { if (tapStart && Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) > 14) clearTimeout(holdTimer); });
 addEventListener('pointerup', (e) => {
   clearTimeout(holdTimer);
   if (S.look) { S.look = null; refreshHighlights(); tapStart = null; return; }
   if (e.target !== canvas) return;
   if (!tapStart || tapBad) { tapStart = null; return; }
-  const ok = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) < 10 && performance.now() - tapStart.t < 450;
+  const ok = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) < 14 && performance.now() - tapStart.t < 600;      // a finger rolls a little
   tapStart = null; if (ok) onTap(e.clientX, e.clientY);
 });
 async function playerMove(u, h, path) {
@@ -963,25 +1047,27 @@ async function playerMove(u, h, path) {
 async function onTap(sx, sy) {
   if (S.phase === 'place') { placeTap(sx, sy); return; }
   if (S.busy || S.phase !== 'player') return;
-  const hit = unitAtScreen(sx, sy, true);
-  const u = S.sel;
+  if (naval()) { navTap(sx, sy); return; }
+  const u = S.sel, mine = u && u.side === 'US';
   if (S.air) {                                 // picking a target for the A-10
+    const q = tapMeans(sx, sy, [], (e) => e.side === 'SU' && !!R.strikeOdds('US', e), S.airAim), hit = q && q.unit;
     if (hit && hit.side === 'SU' && R.strikeOdds('US', hit)) { if (S.airAim === hit) { await strikeAt(hit); return; } S.airAim = hit; }
     else { S.air = false; S.airAim = null; }
     refreshHighlights(); hud(); return;
   }
   // mortar smoke: pick a hex, tap again to fire
   if (u && u.side === 'US' && S.mode === 'attack' && S.fire === 'smoke' && R.canSmoke(u)) {
-    const p = pickGround(sx, sy);
+    const p = pickGround(sx, sy), q = S.smokeAim && tapMeans(sx, sy, [S.smokeAim], () => false, S.smokeAim);
     if (p) {
-      const h = HX.pointToHex(p.x, p.z);
+      const h = q ? S.smokeAim : HX.pointToHex(p.x, p.z);
       if (R.smokeTargetsOk(u, h)) {
         if (S.smokeAim && S.smokeAim.r === h.r && S.smokeAim.c === h.c) { await smokeAt(u, h); return; }
         S.smokeAim = h; refreshHighlights(); hud(); return;
       }
     }
   }
-  if (hit && hit.side === 'SU' && u && u.side === 'US') {
+  const q = tapMeans(sx, sy, mine && S.mode === 'move' ? litHexes() : [], () => true, S.aim ? S.aim.t : S.target), hit = q && q.unit;
+  if (hit && hit.side === 'SU' && mine) {
     const o = R.canAttack(u) ? R.odds(u, hit) : null;
     if (o) {
       if (S.aim && S.aim.t === hit) { await fireAt(u, hit); return; }
@@ -989,10 +1075,8 @@ async function onTap(sx, sy) {
     }
   }
   if (hit) { select(hit === S.sel ? null : hit); return; }
-  const p = pickGround(sx, sy); if (!p) { select(null); return; }
-  const h = HX.pointToHex(p.x, p.z), k = HXK(h.r, h.c);
-  if (u && u.side === 'US' && S.mode === 'move' && S.reach && S.reach.best.has(k)) {
-    const t = S.target;
+  if (q && q.hex) {
+    const h = q.hex, t = S.target;
     if (t && t.r === h.r && t.c === h.c) { await playerMove(u, h, t.path); return; }
     S.target = { r: h.r, c: h.c, path: R.pathTo(S.reach, h.r, h.c) }; S.aim = null;
     refreshHighlights(); hud(); return;
@@ -1002,24 +1086,27 @@ async function onTap(sx, sy) {
 gAir.addEventListener('click', () => {
   if (S.phase !== 'player' || S.busy) return; S.airAim = null;
   if (S.air) { S.air = false; refreshHighlights(); hud(); return; }
-  if (![...seenUS].some((e) => R.strikeOdds('US', e))) { banner('No target in sight'); return; }
+  { const w = (R.WEATHER || {})[G.sky], y = R.STRIKES[G.strikes.US[0]]; if (w && w.grounded) { banner(y.ship ? 'No strike now' : 'Planes cannot fly now', `They cannot find a target in ${w.grounded}. Try again when it clears.`, 2800); return; } }
+  if (![...seenUS].some((e) => R.strikeOdds('US', e))) { banner(R.STRIKES[G.strikes.US[0]].ship ? 'No ship in sight' : 'No target in sight'); return; }
   select(null); S.air = true; refreshHighlights(); hud();
+  if (R.STRIKES[G.strikes.US[0]].ship) { const s = [...seenUS].filter((e) => R.strikeOdds('US', e)).map((e) => V(e)).sort((a, b) => Math.hypot(a.x - cam.tx, a.z - cam.tz) - Math.hypot(b.x - cam.tx, b.z - cam.tz))[0]; glideTo(s.x, s.z + 14); }      // show the ships
 });
 function hudStrike() {
   const t = S.airAim, o = t && R.strikeOdds('US', t);
-  cNm.innerHTML = '<b>A-10 strike</b>one pass'; cSt.innerHTML = o ? '' : 'Pick an orange enemy';
-  setCard(['Cannot hit helicopters. Anti-aircraft guns near the target can drive it off.', o && o.why.length ? `<b>Odds:</b> ${o.why.join(', ')}.` : '']);
+  const Y = R.STRIKES[G.strikes.US[0]]; cNm.innerHTML = Y.ship ? '<b>Missile boat</b>two missiles' : `<b>${Y.short} strike</b>one pass`; cSt.innerHTML = o ? '' : Y.ship ? 'Pick an orange ship' : 'Pick an orange enemy';
+  setCard([Y.ship ? 'Ships only. A hit usually sinks a landing ship.' : 'Cannot hit helicopters. Anti-aircraft guns near the target can drive it off.', o && o.why.length ? `<b>Odds:</b> ${o.why.join(', ')}.` : '']);
   cCmds.style.display = o ? '' : 'none'; for (const [c, b] of Object.entries(cBtn)) b.style.display = c === 'attack' ? '' : 'none';
   cBtn.attack.disabled = false; cBtn.attack.textContent = 'Strike'; cBtn.attack.classList.remove('on'); cBtn.attack.classList.add('go');
-  cL3.innerHTML = o ? `<b>${t.ty.short}</b> · ${o.hi ? `kills ${span(o.lo, o.hi)} of ${t.hp}` : 'poor target'}<br>${o.flak > 0.02 ? `<span class="bad">${Math.round(o.flak * 100)}% chance ${[...new Set(o.flakBy.map((e) => e.ty.short))].join(', ')} drives it off</span>` : 'No anti-aircraft guns seen'}` : '';
+  cL3.innerHTML = o ? `<b>${t.ty.short}</b> · ${o.hi ? t.ty.ship ? `hull damage ${span(o.lo, o.hi)} of ${t.hp}` : `kills ${span(o.lo, o.hi)} of ${t.hp}` : 'poor target'}<br>${o.flak > 0.02 ? `<span class="bad">${Math.round(o.flak * 100)}% chance ${[...new Set(o.flakBy.map((e) => e.ty.short))].join(', ')} drives it off</span>` : t.ty.ship ? shipText(t) : 'No anti-aircraft guns seen'}` : '';
 }
 function afterAction() { refreshHighlights(); hud(); if (G.over) finish(); else saveBattle(); }
 
 /* ---- turns ---- */
 gEnd.addEventListener('click', () => { if (S.phase === 'player' && !S.busy) endPlayerTurn(); });
 async function endPlayerTurn() {
-  const owned = G.objectives.map((o) => o.owner);
-  S.phase = 'enemy'; cineLeft = 3; extraLeft = 3; S.undo = null; select(null); hud(); gFast.style.display = 'block';
+  if (naval()) return navEndTurn();
+  const owned = G.objectives.map((o) => o.owner), home = { tx: cam.tx, tz: cam.tz, dist: cam.dist, yaw: cam.yaw, pitchOff: cam.pitchOff };
+  S.phase = 'enemy'; S.air = false; S.airAim = null; cineLeft = 3; extraLeft = 3; S.undo = null; select(null); hud(); fastButton(true);
   const shells = R.endSide();                          // US -> SU: shells announced a turn ago land now
   refreshSmokeVis(); if (shells.length) await playEvents(shells);
   if (G.over) return finish();
@@ -1032,16 +1119,23 @@ async function endPlayerTurn() {
   for (const e of ev) if (e.kind === 'arrive') { const v = V(e.u), p = spotOf(e.u.r, e.u.c); v.x = p.x; v.z = p.z; placeVis(v); if (e.u.side === 'US') { banner('New supply trucks', 'South edge', 2000); SND.radio('arrive', 'log1'); } }
   refreshFog(); refreshSmokeVis();
   if (G.over) return finish();
-  gFast.style.display = 'none';
+  fastButton(false);
   const arrivals = ev.filter((e) => e.kind === 'arrive' && e.u.side === 'SU').length;
   const flip = G.objectives.find((o, i) => o.owner !== owned[i]);
-  if (arrivals) SND.radio('wave'); else if (flip) SND.radio(flip.owner === 'US' ? 'taken' : 'gone'); else if (G.turn % 2 === 0) SND.radio('turn', G.turn % 6 === 0 ? 'bn' : undefined);
+  if (arrivals) MUSIC.soviets(); if (arrivals) SND.radio('wave'); else if (flip) SND.radio(flip.owner === 'US' ? 'taken' : 'gone'); else if (G.turn % 2 === 0) SND.radio('turn', G.turn % 6 === 0 ? 'bn' : undefined);
   banner(`Turn ${G.turn}`, G.mission.type === 'breakout' ? `${outUnits().filter((u) => u.escaped).length} out, need ${outNeed()}` : arrivals ? 'Soviet reinforcements reported' : '', G.mission.type === 'breakout' ? 2200 : 1400);
   if (ev.some((e) => e.kind !== 'arrive' && e.kind !== 'smokeGone')) { await wait(900); await playEvents(ev); }
   await sideStart('US');
   if (G.over) return finish();
-  S.phase = 'player'; hud(); refreshHighlights(); saveBattle();
+  S.phase = 'player'; hud(); refreshHighlights(); saveBattle(); turnView(home);
   if (AUTO) { await wait(700); await runSide('US'); endPlayerTurn(); }
+}
+/* your turn opens on your own platoon closest to the enemy, with that enemy in the picture; nobody in sight: where you were looking before */
+function turnView(home) {
+  const foes = [...seenUS].filter((e) => e.alive).map(V); let b = null, bd = 1e9;
+  for (const u of R.alive('US')) { if (u.offboard || u.ty.truck || !canAct(u)) continue; const v = V(u); for (const f of foes) { const d = Math.hypot(f.x - v.x, f.z - v.z); if (d < bd) { bd = d; b = [v, f]; } } }
+  camGoal = null; if (!b) { flyTo(home, 0.8); return; } const [v, f] = b, k = Math.min(0.4, 14 / (bd || 1));
+  flyTo({ tx: v.x + (f.x - v.x) * k, tz: v.z + (f.z - v.z) * k + 4, dist: Math.max(80, Math.min(130, bd * 1.6)), yaw: home.yaw, pitchOff: Math.max(0, home.pitchOff || 0) }, 0.9);
 }
 /* start of a side's turn: show automatic resupply and rallies, then broken units fall back on their own */
 async function sideStart(side) {
@@ -1061,7 +1155,8 @@ async function sideStart(side) {
   for (const v of vis.values()) refreshBadge(v);
 }
 async function runSide(side) {               // the computer plays one side, one unit at a time, with animation
-  if (side === 'SU') await sideStart('SU');
+  if (naval()) return navSide(side);
+  if (side === 'SU') { await sideStart('SU'); await playFleet(); } else if (G.landing && R.LAND.blowPlan()) await doBlow();
   for (const e of R.command(side)) {         // the Soviet commander thinks (tools/commander.js); your HQ's radio operators catch some of it
     if (typeof FILM !== 'undefined' && FILM.note) FILM.note(e);
     if (e.heard && R.alive('US').some((u) => u.ty.hq)) { SND.radio('order', 'ru_hq', [e.kind]); banner('Radio intercept', e.heard, 4200); await wait(2600); }
@@ -1109,33 +1204,34 @@ function modal(html) {
 }
 function finish() {
   if (S.phase === 'over') return;
-  S.phase = 'over'; select(null); hud(); gFast.style.display = 'none'; gEnd.disabled = true; gUndo.style.display = 'none';
+  S.phase = 'over'; select(null); hud(); fastButton(false); gEnd.disabled = true; gUndo.style.display = 'none';
+  if (naval()) { navFinish(); return; }
   R.updateObjectives();
   const s = R.score();
   const why = G.over === 'Time' ? 'Out of time.' : G.over === 'US wiped out' ? 'Your force was destroyed.' : G.over === 'Soviet force destroyed' ? 'The Soviet force was destroyed.' : G.over === 'Soviet column gone' ? 'The column is gone.' : '', usGround = G.units.filter((u) => u.side === 'US' && !u.ty.air && !u.late).length;
   dropSave(campRun ? 'camp' : 'single'); pageUrl(campRun ? { camp: 1, m: G.mission.id } : { m: G.mission.id, menu: 1 });
-  if (campRun) { SND.radio(s.grade > 0 ? 'win' : 'lose'); window.__result = { over: G.over, mission: G.mission.id, grade: s.grade }; campFinish(s); return; }
+  if (campRun) { if (!s.draw) SND.radio(s.grade > 0 ? 'win' : 'lose'); window.__result = { over: G.over, mission: G.mission.id, grade: s.grade }; campFinish(s); return; }
   window.__result = Object.assign({ over: G.over, turn: G.turn, mission: G.mission.id, diff: G.diff }, s);
-  noteBest(G.mission.id, s.grade); SND.radio(s.grade > 0 ? 'win' : 'lose');
+  noteBest(G.mission.id, s.draw ? 0.5 : s.grade); if (!s.draw) SND.radio(s.grade > 0 ? 'win' : 'lose');
   const col = G.mission.type === 'destroy' ? [s.escaped, 'units escaped'] : G.mission.type === 'breakout' ? [`${s.out} of ${usGround}`, 'of your units got out'] : [`${s.held} of ${G.objectives.length}`, 'objectives held'];
   const rows = [G.objectives.length && ['Objectives', '+' + s.objPts], s.taskPts && ['Side objectives', '+' + s.taskPts], [`Units destroyed (${s.kills})`, '+' + s.killPts], ['Units surviving', '+' + s.alivePts], [`Units lost (${s.lost})`, '−' + s.lostPts], s.escPts && [`Enemy escaped (${s.escaped})`, '−' + s.escPts]].filter(Boolean);
-  endScreen({ win: s.grade > 0, sub: s.grade > 0 ? s.gradeName : why.replace(/\.$/, '') || 'Mission failed', nums: [[vehiclesLost('SU'), 'enemy vehicles destroyed'], [vehiclesLost('US'), 'of yours lost'], col], rows, total: String(s.total).replace('-', '−'), plan: enemyPlan() });
+  endScreen({ win: s.grade > 0 && !s.draw, draw: s.draw, sub: s.draw ? s.drawWhy : s.grade > 0 ? s.gradeName : why.replace(/\.$/, '') || 'Mission failed', nums: [[vehiclesLost('SU'), 'enemy vehicles destroyed'], [vehiclesLost('US'), 'of yours lost'], col], rows, total: String(s.total).replace('-', '−'), plan: enemyPlan() });
 }
 
 /* ---- start a mission ---- */
 function startGame(mId, diff, placing, force, saved) {      // saved: go on with that battle (tools/save_page.js)
   let M = campRun ? CAMPAIGN.missionOf(campRun) : MISSIONS.find((x) => x.id === mId) || MISSIONS[0];
-  clearGame(); gEnd.disabled = false; R = makeRules(HX, TERR); G = R.G;
-  setupMission(R, M, HX, diff, Math.random, force); if (saved) { restoreRules(saved); M = G.mission; } else if (campRun) CAMPAIGN.man(campRun, G); S.phase = placing && !AUTO ? 'place' : 'menu';
+  clearGame(); gEnd.disabled = false; const sea = M.type === 'naval'; R = sea ? makeNaval(HX, TERR) : makeRules(HX, TERR); G = R.G;
+  if (sea) R.setup(M, diff); else setupMission(R, M, HX, diff, Math.random, force); if (saved) { restoreRules(saved); M = G.mission; } else if (campRun) CAMPAIGN.man(campRun, G); S.phase = placing && !AUTO ? 'place' : 'menu';
   for (const u of G.units) makeVis(u);
   for (const v of vis.values()) { placeVis(v); refreshBadge(v); }
-  makeObjTags(); startEvents(); if (M.type === 'breakout') { const c = G.exitList.filter((h) => h.r === M.exitRow).sort((a, b) => Math.abs(a.c + 6) - Math.abs(b.c + 6))[0]; const t = objTagOf({ name: 'Way out', hexes: [c], owner: null }); t.key = null; t.pin = true; t.el.textContent = 'Way out'; t.el.style.setProperty('background', '#8fe0a0', 'important'); t.el.style.setProperty('color', '#12240f', 'important'); objTags.push(t); } S.way = null; tourRun = 0; if (saved) restoreScene(saved);
+  if (sea) navStart(saved); makeObjTags(); startEvents(); startBeaches(); if (M.type === 'breakout') { const c = G.exitList.filter((h) => h.r === M.exitRow).sort((a, b) => Math.abs(a.c + 6) - Math.abs(b.c + 6))[0]; const t = objTagOf({ name: 'Way out', hexes: [c], owner: null }); t.key = null; t.pin = true; t.el.textContent = 'Way out'; t.el.style.setProperty('background', '#8fe0a0', 'important'); t.el.style.setProperty('color', '#12240f', 'important'); objTags.push(t); } S.way = null; tourRun = 0; if (saved) restoreScene(saved);
   refreshFog(); refreshHighlights();
-  const focus = M.type === 'breakout' ? spotOf(M.start[0] + 4, M.start[1]) : M.type === 'capture' ? spotOf(8, -2) : M.type === 'destroy' ? spotOf(-2, 0) : spotOf(2, 0);
-  flyTo({ tx: focus.x, tz: focus.z + 20, dist: 150, yaw: 1.75, pitchOff: 0, ...(saved ? saved.cam : {}) }, saved ? 0.01 : 1.2);
+  const focus = sea ? spotOf(-3, 0) : M.type === 'breakout' ? spotOf(M.start[0] + 4, M.start[1]) : M.type === 'capture' ? spotOf(8, -2) : M.type === 'destroy' ? spotOf(-2, 0) : M.landing ? M.landing.ferry ? spotOf(-2, 3) : spotOf(-5, -1) : spotOf(2, 0);
+  flyTo({ tx: focus.x, tz: focus.z + 20, dist: sea ? 360 : 150, yaw: 1.75, pitchOff: 0, ...(saved ? saved.cam : {}) }, saved ? 0.01 : 1.2);
   Object.assign(window.__lt.game, { R, G });
   const go = () => {
-    S.phase = 'player'; banner(`Turn ${G.turn}`); hud(); refreshHighlights(); pageUrl({ m: G.mission.id, menu: 1 }); if (!saved) saveBattle();
+    S.phase = 'player'; banner(`Turn ${G.turn}`); hud(); refreshHighlights(); pageUrl({ m: G.mission.id, menu: 1 }); if (!saved) saveBattle(); if (sea && !saved) navOrders();
     if (AUTO) { (async () => { await wait(600); await runSide('US'); endPlayerTurn(); })(); }
   };
   if (S.phase !== 'place') { go(); return; }
@@ -1147,9 +1243,10 @@ function startGame(mId, diff, placing, force, saved) {      // saved: go on with
 //@@FORCE_SCREEN@@
 //@@CAMPAIGN@@
 //@@SAVE@@
+//@@NAVAL@@
 window.__lt.setGrid(false);
 window.__lt.camera = camera; window.__lt.hl = hlMesh;
-window.__lt.snd = SND; window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud, playerMove, makeVis, placeTap, pauseMenu, doStrike, doFire, drive, saveBattle, savedBattle, resumeBattle, everSeen, fallen };
+window.__lt.snd = SND; window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud, playerMove, makeVis, placeTap, pauseMenu, doStrike, doFire, playFleet, beachTags, drive, skyTo, playEvents, saveBattle, savedBattle, resumeBattle, everSeen, fallen, lotGap };
 hud();
 if (params.has('camp')) { if (params.get('camp') === 'fight') campFight(); else campScreen(); }
 else if (params.has('resume')) resumeBattle(params.get('resume') === 'camp' ? 'camp' : 'single');
@@ -1170,7 +1267,7 @@ function tickAir(v, dt) {
 let vehT = 0;
 function gameTick(dt) {
   townTick();
-  if (++vehT % 5 === 0) { if (VEH.queue.length) VEH.tick(); else if (vehT % 300 === 0 && G) { if (G.strikes.US.length) VEH.model('a10', 'US'); if (G.strikes.SU.length) VEH.model('su25', 'SU'); } }      // close-up models are made one by one after the first picture, so loading is short
+  if (++vehT % 5 === 0) { if (VEH.queue.length) VEH.tick(); else if (vehT % 300 === 0 && G) { for (const s of ['A10', 'F16']) if (G.strikes.US.includes(s)) VEH.model(R.STRIKES[s].body, 'US'); if (G.strikes.SU.length) VEH.model('su25', 'SU'); } }      // close-up models are made one by one after the first picture, so loading is short
   camera.updateMatrixWorld();                  // so labels use this frame's camera, not last frame's
   for (const v of vis.values()) {
     const P = v.path;
@@ -1189,7 +1286,7 @@ function gameTick(dt) {
         else { const a = P.pts[P.i], b = P.pts[P.i + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, k = P.seg / L; v.x = a.x + (b.x - a.x) * k; v.z = a.z + (b.z - a.z) * k; }
         there = P.i >= P.pts.length - 1;
       }
-      if (Math.random() < dt * 12 * Math.min(2, spd()) && v.group.visible && !v.air && !v.u.ty.foot) NFX.dust((() => { const m = v.mem[Math.floor(Math.random() * v.mem.length)] || { ox: 0, oz: 0, yaw: v.yaw }, x = v.x + m.ox - Math.cos(m.yaw) * 1.3, z = v.z + m.oz - Math.sin(m.yaw) * 1.3; return { x, y: standY(x, z) + 0.3, z }; })(), { x: Math.cos(v.yaw), y: 0, z: Math.sin(v.yaw) }, roadDistAt(v.x, v.z) < 0.5);
+      if (Math.random() < dt * 12 * Math.min(2, spd()) && v.group.visible && !v.air && !v.u.ty.foot) NFX.dust((() => { const m = v.mem[Math.floor(Math.random() * v.mem.length)] || { ox: 0, oz: 0, yaw: v.yaw }, x = v.x + m.ox - Math.cos(m.yaw) * 1.05, z = v.z + m.oz - Math.sin(m.yaw) * 1.3; return { x, y: standY(x, z) + 0.3, z }; })(), { x: Math.cos(v.yaw), y: 0, z: Math.sin(v.yaw) }, roadDistAt(v.x, v.z) < 0.5);
       if (FENCES.length && !v.air && v.group.visible) for (const m of v.mem) { const x = v.x + m.ox, z = v.z + m.oz; if (nBord.dist(x, z) < 0.9 && breachFence(x, z)) for (let k = 0; k < 4; k++) NFX.dust({ x: x + (Math.random() - 0.5) * 1.6, y: height(x, z) + 0.3, z: z + (Math.random() - 0.5) * 1.6 }, { x: 0, y: 0, z: 1 }); }
       if (there) { v.path = null; if (!P.last) v.halt = true; placeVis(v); P.done(); }
       else placeVis(v);
@@ -1216,11 +1313,11 @@ function gameTick(dt) {
     cam.tx += (camGoal.x - cam.tx) * k; cam.tz += (camGoal.z - cam.tz) * k;
     if (Math.hypot(camGoal.x - cam.tx, camGoal.z - cam.tz) < 0.5) camGoal = null;
   }
-  tickFalling(dt); tickOutlines(); tickFx(dt); tickWrecks(); tickCrashes(dt); tickJet(dt); SND.tick(dt);
+  tickFalling(dt); tickOutlines(); tickFx(dt); tickWrecks(); tickRolling(dt); tickPyres(dt); tickCrashes(dt); tickJet(dt); tickShips(dt); SND.tick(dt);
   tickObjTags();
   const bw = Math.max(1.5, Math.min(5, cam.dist * 0.034));
   for (const v of vis.values()) {
-    v.sp.scale.set(bw * 1.9, bw * 1.9 * 0.4375, 1); v.sp.position.y = (v.air ? v.fly - v.group.position.y + 1.6 : 2.0) + bw * 0.55;
+    v.sp.scale.set(bw * 1.9, bw * 1.9 * 0.4375, 1); v.sp.position.y = (v.air ? v.fly - v.group.position.y + 1.6 : v.ship ? v.ship.s.tall : 2.0) + bw * 0.55;
     const idle = v.u.side === 'US' && S.phase === 'player' && v.u.done;
     v.sp.material.opacity = idle ? 0.5 : 1;
   }

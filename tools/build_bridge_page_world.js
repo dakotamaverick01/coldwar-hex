@@ -8,6 +8,9 @@ const MAP_OF = //@@MAP_OF@@;
 const MAP_ID = (() => { const q = new URLSearchParams(location.search); let last = null; try { last = localStorage.getItem('af-battle-m'); } catch (e) {} return q.get('map') || MAP_OF[q.get('m') || last] || 'saale'; })();
 const [MAPJ, HB, FB] = await Promise.all([fetch(`./data/maps/${MAP_ID}.json`).then((r) => r.json()),
   fetch(`./data/maps/${MAP_ID}_h.bin`).then((r) => r.arrayBuffer()).then((b) => new Uint16Array(b)), fetch(`./data/maps/${MAP_ID}_f.bin`).then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b))]);
+const WINTER = !!MAPJ.winter, FJORD = !!MAPJ.fjord, NORWAY = MAPJ.nation === 'NO';      // a snowy map (tools/visual/winter.py), a fjord with mountains around it, Norwegian houses (tools/world_norway.js)
+const DISTM = FJORD ? new Uint16Array(await fetch(`./data/maps/${MAP_ID}_d.bin`).then((r) => r.arrayBuffer())) : null;
+if (FJORD) U.uFarV.value.set(1500, 570, 690);
 const GN = MAPJ.size, GS = MAPJ.spacing, GR = MAPJ.half, MPU = MAPJ.mpu, VEX = MAPJ.vex;     // VEX: hills are stretched so they read from a tabletop camera
 const BOARD = { hx: (MAPJ.board || [160, 177])[0], hz: (MAPJ.board || [160, 177])[1], hexW: 10 };   // 41 rows x 31-32 hexes (see tools/hex.js), hex = 10 units = 125 m
 const gridV = (i, j) => HB[Math.max(0, Math.min(GN - 1, j)) * GN + Math.max(0, Math.min(GN - 1, i))] * 0.1 + MAPJ.base_m;
@@ -47,14 +50,20 @@ function nearLines(lines, step = 1) {
 }
 const RIVERS = MAPJ.rivers, RHALF = RIVERS.length ? RIVERS[0].half : 1, W0 = RHALF - 1;      // W0: how much wider than a 2-unit river
 const nRiv = nearLines(RIVERS.map((r) => r.pts)), nStr = nearLines(MAPJ.streams), nAuto = nearLines(MAPJ.autobahn), nRail = nearLines(MAPJ.rail), nBord = nearLines(MAPJ.border.length ? [MAPJ.border] : []), RUNWAY = MAPJ.runway || [], nRun = nearLines(RUNWAY);
-const riverDist = (x, z) => Math.max(0, nRiv.dist(x, z) - W0), streamDist = nStr.dist, autoDist = nAuto.dist, railDist = nRail.dist, borderDist = nBord.dist;     // riverDist is measured as if every river were 2 units wide
+const SEA = MAPJ.sea !== undefined, SEAY = 0, SANDB = SEA ? new Uint8Array(await fetch(`./data/maps/${MAP_ID}_s.bin`).then((r) => r.arrayBuffer())) : null;
+const sandAt = (x, z) => { if (!SEA) return 0; const a = Math.max(0, Math.min(418, x + 209.5)), b = Math.max(0, Math.min(458, z + 229.5)), i = Math.floor(a), j = Math.floor(b), u = a - i, v = b - j, q = (p, r) => SANDB[(j + r) * 420 + i + p] / 255; return mix(mix(q(0, 0), q(1, 0), u), mix(q(0, 1), q(1, 1), u), v); };
+const riverDist = (x, z) => SEA ? (Yraw(Math.max(-GR + 1, Math.min(GR - 1, x)), Math.max(-GR + 1, Math.min(GR - 1, z))) < 0 ? 0 : 99) : Math.max(0, nRiv.dist(x, z) - W0), streamDist = nStr.dist, autoDist = nAuto.dist, railDist = nRail.dist, borderDist = nBord.dist;     // riverDist is measured as if every river were 2 units wide
 const airfield = (x, z, pad = 0) => RUNWAY.length && (nRun.dist(x, z) < 6.5 + pad || (MAPJ.apron || []).some((P) => inPoly(P, x, z)) || nTaxi.dist(x, z) < 2.5 + pad);      // mown grass and asphalt: no crops, bales or fences
 const nTaxi = nearLines(MAPJ.taxi || []);
 const inPoly = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
 const PONDS = MAPJ.ponds.map((P) => { const xs = P.map((p) => p[0]), zs = P.map((p) => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2; return { P, cx, cz, r: Math.max(...P.map((p) => Math.hypot(p[0] - cx, p[1] - cz))), y: Math.min(...P.map((p) => Yraw(p[0], p[1]))) - 0.05 }; });
 const pondAt = (x, z, pad = 0) => PONDS.find((p) => Math.hypot(x - p.cx, z - p.cz) < p.r + pad && (inPoly(p.P, x, z) || pad && p.P.some((q) => Math.hypot(q[0] - x, q[1] - z) < pad)));
+const pondEdge = (x, z) => {          // distance to the nearest pond's shore (negative on the water) and that pond, or nothing further than 3 out
+  let best = 9, at = null; for (const p of PONDS) { if (Math.hypot(x - p.cx, z - p.cz) > p.r + 3) continue; let d = 9; for (let i = 0, j = p.P.length - 1; i < p.P.length; j = i++) { const [ax, az] = p.P[j], ux = p.P[i][0] - ax, uz = p.P[i][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz || 1))); d = Math.min(d, Math.hypot(ax + ux * t - x, az + uz * t - z)); } if (inPoly(p.P, x, z)) d = -d; if (d < best) { best = d; at = p; } }
+  return at && best < 3 ? [best, at] : null;
+};
 const MARSH = MAPJ.marsh || [], marshAt = (x, z) => MARSH.some((P) => inPoly(P, x, z));
-const waterY = (x, z) => (RIVERS.length ? nRiv.y(x, z) - 0.2 : -99);       // level of the nearest river, wherever you ask
+const waterY = (x, z) => SEA ? SEAY : (RIVERS.length ? nRiv.y(x, z) - 0.2 : -99);       // level of the nearest river, wherever you ask
 const waterAt = (x, z) => { const p = PONDS.length && pondAt(x, z); return p ? p.y : riverDist(x, z) < 1.8 ? waterY(x, z) : -99; };     // water surface right here, or nothing
 
 /* bridges: a straight deck from a to b. deckAt tells whether a point is on one, and how high it is. */
@@ -74,7 +83,7 @@ function heightBase(x, z) {
   if (MAPJ.autobahn.length) { nAuto.both(x, z, _g); if (_g.d < 4.5) { let w = 1 - smooth(1.5, 4.5, _g.d); for (const b of BRIDGES) if (b.kind === 'autobahn') { const [s, o] = alongBridge(b, x, z); if (Math.abs(o) < 7) w *= Math.max(1 - smooth(0, 0.8, s), smooth(b.len - 0.8, b.len, s)); } h = mix(h, _g.y, w); } }
   if (MAPJ.rail.length) { nRail.both(x, z, _g); if (_g.d < 1.7) h = mix(h, _g.y + 0.25, 1 - smooth(0.45, 1.7, _g.d)); }
   if (RUNWAY.length) { nRun.both(x, z, _g); if (_g.d < 7) h = mix(h, _g.y, 1 - smooth(2.4, 7, _g.d)); }
-  if (PONDS.length) { const p = pondAt(x, z, 1.5); if (p) h = mix(h, p.y - 0.25, inPoly(p.P, x, z) ? 1 : 0.5); }
+  if (PONDS.length) { const e = pondEdge(x, z); if (e) h = mix(h, e[1].y - 0.06 - 0.24 * smooth(0, 1.2, -e[0]) + 0.3 * smooth(0, 1.6, e[0]), 1 - smooth(0.8, 3, e[0])); }      // a low bank all around: the water never stands above the ground beside it
   return h;
 }
 const RX0 = -200, RZ0 = -220, RW_U = 400, RH_U = 440, RRES = 3;     // texture covers 400 x 440 units at 3 texels per unit
@@ -120,7 +129,7 @@ function height(x, z) {
   for (const t of FLAT) h = mix(h, t.y, 1 - smooth(t.r * 0.55, t.r * 1.15, Math.hypot(x - t.x, z - t.z)));
   return h;
 }
-for (const b of BRIDGES) { b.ya = height(b.a[0], b.a[1]); b.yb = height(b.b[0], b.b[1]); if (b.kind === 'stone') { b.ya = b.yb = Math.max(waterY(b.x, b.z) + 1.0, b.ya + 0.12, b.yb + 0.12); } }
+for (const b of BRIDGES) { b.ya = height(b.a[0], b.a[1]); b.yb = height(b.b[0], b.b[1]); if (b.kind === 'stone' || b.kind === 'fjord') { b.ya = b.yb = Math.max(waterY(b.x, b.z) + 1.0, b.ya + 0.12, b.yb + 0.12); } }
 const deckAt = (x, z) => { for (const b of BRIDGES) { const [s, o] = alongBridge(b, x, z); if (s >= -0.2 && s <= b.len + 0.2 && Math.abs(o) < b.width / 2 + 0.6) return mix(b.ya, b.yb, Math.max(0, Math.min(1, s / b.len))); } return -99; };
 const standY = (x, z) => Math.max(height(x, z), BRIDGES.length ? deckAt(x, z) : -99);          // where a vehicle's tracks are: the ground, or the bridge deck
 const slopeAt = (x, z) => { const e = 0.8; return Math.hypot(height(x + e, z) - height(x - e, z), height(x, z + e) - height(x, z - e)) / (2 * e); };
@@ -155,7 +164,7 @@ const forestGrid = new Float32Array(FG_W * FG_H), REAL = !!MAPJ.centre;
   }
 }
 function forestAmount(x, z) {
-  const i = Math.floor(x - FG_X0), j = Math.floor(z - FG_Z0);
+  const i = Math.floor(x - FG_X0), j = Math.floor(z - FG_Z0); if (SEA && riverDist(x, z) < 1) return 0;
   if (i < 0 || j < 0 || i >= FG_W || j >= FG_H) return smooth(0.3, 0.5, vnoise(x * 0.05, z * 0.05)) * 0.9;   // far land: mostly wooded
   return forestGrid[j * FG_W + i];
 }

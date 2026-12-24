@@ -4,7 +4,7 @@ import * as HX from './hex.js';
 import fs from 'fs';
 import assert from 'assert';
 const read = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
-const src = [read('../neon/missions.js').replace('export const ', 'const '), ...['order_of_battle', 'events', 'commander', 'game_rules', 'save_battle'].map((f) => read(`./${f}.js`))].join('\n');
+const src = [read('../neon/missions.js').replace('export const ', 'const '), ...['order_of_battle', 'events', 'landing', 'commander', 'game_rules', 'save_battle'].map((f) => read(`./${f}.js`))].join('\n');
 /* Two shortcuts in the rules keep whichever answer was asked for first (sight from a to b also serves b to a; one driving distance serves fast and slow vehicles).
    They are not part of the battle and a loaded game starts them afresh, which can tip a close call. Here both games work every answer out, so only the save is tested. */
 const exact = (s) => { for (const [a, b] of [["if (!la && !lb) losCache.set(b.r", "if (false) losCache.set(b.r"], ["key = kind + goal.hexes", "key = kind + !!u.ty.fast + !!u.ty.inf + goal.hexes"]]) { assert(s.includes(a), 'rules changed, update this test: ' + a); s = s.replace(a, b); } return s; };
@@ -30,7 +30,7 @@ function halfTurn(R) {
     else if (a.kind === 'fire' && a.t.alive) R.attack(u, a.t); else if (a.kind === 'smoke') R.fireSmoke(u, a); else if (a.kind === 'dig') R.digIn(u); else if (a.kind === 'rest') R.rest(u);
   }
 }
-for (const M of MISSIONS.filter((m) => which === 'all' || String(m.id) === which)) for (const [diff, stop] of [['normal', 3], ['hard', 7]]) {
+for (const M of MISSIONS.filter((m) => m.type !== 'naval').filter((m) => which === 'all' || String(m.id) === which)) for (const [diff, stop] of [['normal', 3], ['hard', 7]]) {
   seed = 4000 + M.id * 31 + stop; const A = rulesFor(M); setupMission(A, M, HX, diff, rand);
   while (!A.G.over && A.G.turn < stop) round(A);
   if (A.G.over) continue;

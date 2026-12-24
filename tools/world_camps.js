@@ -33,7 +33,7 @@ const CAMPS = [];      // { side, x, z }: for the pictures and the checks
   };
   camp(US, 1, 2.4, 0.78); camp(SU, -1, 2.4, 0.78); camp(USE, 1, 3.6, 0.95, 'eng'); camp(SUE, -1, 3.6, 0.95, 'eng');
   /* civilians: short columns pulled over on the right-hand verge of a main road, all pointing south, away from the border */
-  const S = pieceSink(), COL = [['police_van', 'loaded_car', 'coach', 'loaded_car', 'loaded_van', 'cart', 'loaded_car'], ['fire_engine', 'loaded_van', 'loaded_car', 'tractor_trailer', 'loaded_car', 'suitcases']], used = []; const LEN = { coach: 1.35, fire_engine: 1.15, tractor_trailer: 1.3, cart: 0.5, suitcases: 0.35 };
+  const S = pieceSink(), COL = NORWAY ? [['loaded_car', 'loaded_van', 'loaded_car', 'cart'], ['loaded_van', 'loaded_car', 'suitcases']] : [['police_van', 'loaded_car', 'coach', 'loaded_car', 'loaded_van', 'cart', 'loaded_car'], ['fire_engine', 'loaded_van', 'loaded_car', 'tractor_trailer', 'loaded_car', 'suitcases']], used = []; const LEN = { coach: 1.35, fire_engine: 1.15, tractor_trailer: 1.3, cart: 0.5, suitcases: 0.35 };
   for (const names of COL) {
     let best = null;
     for (const l0 of MAPJ.main) {      // walk back along the road from every few points, longest vehicle room first come first served

@@ -1,17 +1,18 @@
 """Builds the menu page index.html (no 3D). tools/assemble_bridge_page.py runs it last; the shared parts are also used there."""
 import json, re
 
-def scoped(css):      # puts #gMenu in front of every selector of tools/menu.css
+def scoped(css):      # puts the two menu layers in front of every selector of tools/menu.css
     css = re.sub(r'/\*.*?\*/', '', css, flags=re.S)
     def rule(m):
         sel = m.group(1).strip()
-        if sel.startswith((':root', '@', '#gMenu', 'from', 'to')): return m.group(0)
-        return ','.join('#gMenu ' + s.strip() for s in sel.split(',')) + '{'
+        if sel.startswith((':root', '@', '#gMenu', 'from', 'to{')) or sel == 'to': return m.group(0)
+        return ','.join(':is(#gMenu,#gCamp) ' + s.strip() for s in sel.split(',')) + '{'
     return re.sub(r'([^{}]+)\{', rule, css)
 
 read = lambda p: open(p).read()
 def menu_part():      # goes into both pages
-    return 'const MENU_CSS = ' + json.dumps(scoped(read('tools/menu.css'))) + ';\nconst PLACES = ' + json.dumps(json.loads(read('data/places.json')), ensure_ascii=False) + ';\n' + read('tools/menu_screens.js')
+    after = {int(a): [b, c] for a, b, c in re.findall(r"\n    (\d+): \{ day:.*?\bwin: '([^']*)', lose: '([^']*)'", read('tools/briefing/briefs.js'), flags=re.S)}      # one line for a win, one for a loss
+    return 'const AFTERWORDS = ' + json.dumps(after, ensure_ascii=False) + ';\nconst MENU_CSS = ' + json.dumps(scoped(read('tools/menu.css'))) + ';\nconst PLACES = ' + json.dumps(json.loads(read('data/places.json')), ensure_ascii=False) + ';\n' + read('tools/briefing/grease.js') + read('tools/briefing/map_view.js') + read('tools/campaign_core.js') + read('tools/menu_screens.js') + '\n' + read('tools/music.js')
 
 def titles():         # mission id -> title, for the loading screen
     out = {int(a): b for a, b in re.findall(r"\bid: (\d+),[^\n]*?title: '([^']*)'", read('tools/game_rules.js'))}
@@ -21,8 +22,8 @@ def titles():         # mission id -> title, for the loading screen
     return out
 
 def build(neon, hexjs, warm):
-    rules = ''.join(read(f'tools/{f}.js') + '\n' for f in ('order_of_battle', 'commander', 'events', 'game_rules', 'save_battle', 'campaign_rules', 'story'))
-    parts = neon + hexjs + rules + read('tools/save_page.js') + '\n' + read('tools/campaign_screens.js') + '\n' + menu_part() + '\nconst planHtml = ' + re.search(r'const planHtml = (.*)', read('tools/build_bridge_page_units.js')).group(1) + '\nconst WARM = ' + json.dumps(warm) + ';\nconst MAP_OF = ' + json.dumps(json.load(open('data/maps/index.json'))) + ';\n'
+    rules = ''.join(read(f'tools/{f}.js') + '\n' for f in ('order_of_battle', 'landing', 'commander', 'events', 'naval_rules', 'game_rules', 'save_battle', 'campaign_rules', 'story', 'story_baltic', 'story_norway'))
+    parts = neon + hexjs + rules + read('tools/save_page.js') + '\n' + menu_part() + '\nconst BPLACES = ' + json.dumps(json.loads(read('data/briefing.json')), ensure_ascii=False) + ';\n' + ''.join(read(f'tools/{f}.js') + '\n' for f in ('briefing/briefs', 'briefing/brief_screen', 'campaign_screens')) + '\nconst WARM = ' + json.dumps(warm) + ';\nconst MAP_OF = ' + json.dumps(json.load(open('data/maps/index.json'))) + ';\n'
     html = f"""<!doctype html>
 <html lang="en">
 <head>
@@ -38,9 +39,10 @@ def build(neon, hexjs, warm):
 <link rel="apple-touch-icon" href="./assets/menu/icon-180.png">
 <link rel="icon" type="image/png" href="./assets/menu/icon-180.png">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="preload" as="image" href="./assets/menu/title.webp">
-<link rel="preload" as="font" type="font/woff2" href="./assets/fonts/BarlowCondensed-Bold.woff2" crossorigin>
-<style>html,body{{margin:0;height:100%;background:#171c12;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}.plan h3{{margin:14px 0 6px;font-size:16px}}.plan ul{{list-style:none;margin:0;padding:0}}.plan li{{font-size:14px;line-height:1.4;padding:7px 0;border-top:1px solid rgba(128,128,110,.35)}}.plan li b{{display:block;font-size:12px;opacity:.75}}</style>
+<link rel="preload" as="image" href="./assets/briefing/title_p.webp" media="(max-width:819px)">
+<link rel="preload" as="image" href="./assets/briefing/title_l.webp" media="(min-width:820px)">
+<link rel="preload" as="font" type="font/woff2" href="./assets/fonts/OverpassMono-Bold.woff2" crossorigin>
+<style>html,body{{margin:0;height:100%;background:#171c12;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}</style>
 </head>
 <body>
 <script type="module">

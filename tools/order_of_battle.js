@@ -53,8 +53,26 @@ const OOB = (() => {
     URAL: sec('Truck Section', '116th Supply Brigade'),
     BMPK: () => ['Battalion HQ', `247th Guards Motor Rifle Regiment, ${G79}`],
   };
-  function name(type, side, i) { const f = (side === 'US' ? US : SU)[type]; return f ? f(i) : [type, '']; }
-  function nameAll(units) { const n = {}; for (const u of units) { const k = u.side + u.type, i = n[k] = (n[k] ?? -1) + 1; [u.call, u.unit] = name(u.type, u.side, i); } }
+  /* Denmark: the army on Zealand in 1989 (en.wikipedia.org, Structure of the Danish Armed Forces in 1989): 2nd Zealand Brigade and the scouts of the Guard Hussars.
+     Soviet side: 336th Guards Naval Infantry Brigade, Baltiysk (en.wikipedia.org). Its battalion numbers in 1985 are not known to us, so they are left out. */
+  const ZLR = '2nd Battalion, Zealand Life Regiment', DLR = '1st Battalion, Danish Life Regiment', NAV = '336th Guards Naval Infantry Brigade, Baltiysk';
+  const DK = {
+    M577: () => ['Battalion HQ', ZLR], CENT: three(['1st Squadron', '2nd Squadron', '3rd Squadron'], ZLR), INF: three(['1st Company', '2nd Company', '3rd Company'], DLR),
+    M41: (i) => [plt(i % 3 + 1, 'Recon Squadron'), '3rd Battalion, Guard Hussar Regiment'], TOW: (i) => [`${th(i + 1)} TOW Section`, '2nd Zealand Brigade'], M106: (i) => [`${th(i + 1)} Mortar Section`, DLR], M35: (i) => [`${th(i + 1)} Truck Section`, '2nd Zealand Brigade'],
+  };
+  const SEA = { T55N: co(1, NAV), BTR: co(1, NAV), LST: (i) => [`Ship ${i + 1}`, 'Baltic Fleet'], HOV: (i) => [`Hovercraft ${i + 1}`, 'Baltic Fleet'], FERRY: (i) => [`Ferry ${i + 1}`, 'Taken over by the Baltic Fleet'], S2S1: sec('Howitzer Plt', NAV), BMPK: () => ['Battalion HQ', NAV], URAL: sec('Truck Section', NAV), BRDM: co(1, NAV), ZSU: sec('Shilka Section', NAV), ATGM: sec('Missile Plt', NAV) };
+  /* Arctic Norway: Brigade North in the 1980s (en.wikipedia.org, Allied Forces North Norway) and the 4th Marine Amphibious Brigade, whose 2nd Marines trained here in the winter of 1985.
+     Soviet side: 6th Army. 131st Motor Rifle Division from Pechenga on the coast road, 54th from Alakurtti by way of Finland. Which tanks they had in 1985 is our guess. */
+  const N1 = '1st Armored Infantry Battalion, Brigade North, Setermoen', N2 = '2nd Infantry Battalion, Brigade North, Øverbygd', MARINES = '1st Battalion, 2nd Marines', D131 = '131st Motor Rifle Division, Pechenga', D54 = '54th Motor Rifle Division, Alakurtti', VD76 = '76th Guards Airborne Division, Pskov';
+  const NO = {
+    M577: () => ['Battalion HQ', N1], NLEO: three(['Tank Squadron'], N1), INF: three(['1st Company', '2nd Company', '3rd Company'], N2), NM116: (i) => [`${th(i + 1)} Light Tank Section`, 'Anti-Tank Company, Brigade North, Setermoen'],
+    TOW: (i) => [`${th(i + 1)} TOW Section`, 'Anti-Tank Company, Brigade North, Setermoen'], M106: (i) => [`${th(i + 1)} Mortar Section`, N2], BV: (i) => [`${th(i + 1)} Supply Section`, 'Supply Company, Brigade North, Heggelia'],
+    MAR: three(['A Company', 'B Company', 'C Company'], MARINES), M60M: (i) => [plt(i % 3 + 1, 'Tank Company'), '2nd Tank Battalion, US Marines'], AH1: (i) => [`${th(i + 1)} Cobra Section`, '4th Marine Amphibious Brigade'],
+  };
+  const ARC = { BRDM: co(1, D131), T55N: co(1, D131), MTLB: co(1, D131), BMPK: () => ['Regiment HQ', D131], S2S1: sec('Howitzer Plt', D131), ZSU: sec('Shilka Section', D131), T72: co(1, '338th Guards Tank Regiment, ' + D54), BMP: co(1, '221st Guards Motor Rifle Regiment, ' + D54), MI24: sec('Hind Section', '88th Helicopter Squadron, Apatity'), VDV: co(1, VD76), BMD: co(4, VD76) };
+  let home = '';
+  function name(type, side, i, nation) { const at = nation || home, own = at === 'DK' ? (side === 'US' ? DK : SEA)[type] : at === 'NO' ? (side === 'US' ? NO : ARC)[type] : null, f = own || (side === 'US' ? US : SU)[type]; return f ? f(i) : [type, '']; }
+  function nameAll(units, nation) { home = nation; const n = {}; for (const u of units) { const k = u.side + u.type, i = n[k] = (n[k] ?? -1) + 1; [u.call, u.unit] = name(u.type, u.side, i); } }
   /* platoons that arrive during a battle carry on the numbering */
   function nameLate(all, late) { for (const u of late) { const i = all.filter((q) => q.side === u.side && q.type === u.type && q !== u && !late.includes(q)).length + late.filter((q) => q.type === u.type).indexOf(u); [u.call, u.unit] = name(u.type, u.side, i); } }
   return { name, nameAll, nameLate };

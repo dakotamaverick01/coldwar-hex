@@ -52,13 +52,13 @@ sub(r"const bermMat = \(\(\) => \{.*?return m; \}\)\(\);", r"""const bermMat = (
       float e = 0.006; bmpG = vec3(texture(uGTex, vec3(pu + vec2(e, 0.0), 1.0)).a - texture(uGTex, vec3(pu, 1.0)).a, 0.0, texture(uGTex, vec3(pu + vec2(0.0, e), 1.0)).a - texture(uGTex, vec3(pu, 1.0)).a) * 3.4 * (1.0 - turf * 0.5); }`)
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal - (viewMatrix * vec4(clamp(bmpG, -0.7, 0.7), 0.0)).xyz);').replace('uniform mediump sampler2DArray uGTex;', 'uniform mediump sampler2DArray uGTex; uniform float uRainy;'); };
   return m; })();""")
-rep("const S0 = 0.86, src = bermGeo.attributes, N = src.position.count, P = new Float32Array(v.mem.length * N * 3), C = new Float32Array(v.mem.length * N * 3)", "const S0 = v.u.ty.foot ? 0.52 : 0.90, src = bermGeo.attributes, N = src.position.count, P = new Float32Array(v.mem.length * N * 3), C = new Float32Array(v.mem.length * N * 4)")
+rep("const S0 = 0.86, src = bermGeo.attributes, N = src.position.count, P = new Float32Array(v.mem.length * N * 3), C = new Float32Array(v.mem.length * N * 3)", "const S0 = v.u.ty.foot ? 0.52 : 0.74, src = bermGeo.attributes, N = src.position.count, P = new Float32Array(v.mem.length * N * 3), C = new Float32Array(v.mem.length * N * 4)")
 rep("P[o + 2] = wz; C[o] = src.color.getX(i); C[o + 1] = src.color.getY(i); C[o + 2] = src.color.getZ(i); }", "P[o + 2] = wz; C.set([src.color.getX(i), src.color.getY(i), src.color.getZ(i), src.color.getW(i)], (q * N + i) * 4); }")
 rep("g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(idx); g.computeVertexNormals();\n  v.berm", "g.setAttribute('color', new THREE.BufferAttribute(C, 4)); g.setIndex(idx); g.computeVertexNormals();\n  v.berm")
 
 # ---------- 5. light: a clear, bright October morning; haze only near the horizon, never when looking straight down ----------
 rep("max(dist - 150.0, 0.0)", "max(dist - max(150.0, cameraPosition.y * 1.7), 0.0)")
-rep("pow(dist/680.0, 4.0)", "pow(max(dist - cameraPosition.y * 0.9, 0.0)/600.0, 4.0)")
+rep("pow(dist/uFarV.x, 4.0)", "pow(max(dist - cameraPosition.y * 0.9, 0.0)/uFarV.x, 4.0)")
 rep("exposure: 1.35, sat: 1.24, contrast: 1.0, vig: 0.20", "exposure: 1.85, sat: 1.30, contrast: 1.15, vig: 0.16")
 
 # ---------- 6. vehicles: real paint colours, worn edges, shaded gaps, dust and mud from the photo-scanned soil (see vehicle_finish.js) ----------
@@ -79,7 +79,8 @@ sub(r"        if \(vCamo > 0\.5\) \{\n.*?diffuseColor\.rgb \*= 0\.88 \+ 0\.24 \*
             cm = mix(cm, br, smoothstep(-w1, w1, f1 - (su ? 0.80 : 0.56))); cm = mix(cm, vec3(0.020, 0.021, 0.021), smoothstep(-w2, w2, f2 - (su ? 2.0 : 0.71)));
             if (vCamo > 2.5) {      // aircraft: 3 = Soviet green and sand over blue, 4 = US helicopter green, 5 = A-10 dark greens and grey
               float f3 = lt_noise(q * 0.8 + 5.0), w3 = fwidth(f3) + 0.02;
-              if (vCamo > 5.5) {     // 6 = US woodland cloth, small blotches
+              if (vCamo > 6.5) cm = mix(vec3(0.150, 0.168, 0.185), vec3(0.235, 0.252, 0.268), smoothstep(-w3, w3, f3 - 0.62 + 0.5 * step(vON.y, -0.1)));      // 7 = Norwegian F-16, two greys
+              else if (vCamo > 5.5) {     // 6 = US woodland cloth, small blotches
                 vec2 c = vec2(vOP.x + vOP.y * 0.6, vOP.z - vOP.y * 0.8) * 13.0; c += (vec2(lt_noise(c * 1.9), lt_noise(c * 1.9 + 9.0)) - 0.5) * 0.9; float a1 = lt_noise(c), a2 = lt_noise(c * 1.1 + 17.0), a3 = lt_noise(c * vec2(1.7, 1.2) + 40.0), wc = fwidth(c.x) * 0.6 + 0.02;
                 cm = mix(vec3(0.075, 0.100, 0.044), vec3(0.190, 0.165, 0.098), smoothstep(-wc, wc, a1 - 0.60)); cm = mix(cm, vec3(0.098, 0.064, 0.038), smoothstep(-wc, wc, a2 - 0.58)); cm = mix(cm, vec3(0.022, 0.023, 0.020), smoothstep(-wc, wc, a3 - 0.74)); }
               else if (vCamo < 3.5) { cm = mix(vec3(0.062, 0.084, 0.040), vec3(0.175, 0.142, 0.088), smoothstep(-w3, w3, f3 - 0.52)); cm = mix(cm, vec3(0.200, 0.275, 0.330), smoothstep(-0.30, -0.50, vON.y)); }
@@ -170,8 +171,6 @@ rep("for (const k of ix) idx.push(q * N + k); });", "if (fl > 0) for (const k of
 rep("if (!seen.has(r) && Math.hypot(r.x - x, r.z - z) < 0.9 && height(r.x, r.z) + 1.9 > ly) { seen.add(r); s += d < 5 ? 1.6 : 1; }", "if (!r.down && !seen.has(r) && Math.hypot(r.x - x, r.z - z) < 1.0 && height(r.x, r.z) + 2.9 > ly) { seen.add(r); s += d < 5 ? 1.8 : 1.1; }")
 rep("for (const up of [0, 0.2]) for (const off of offs) {", "for (const up of [0, 0.2, 0.42]) for (const off of offs) {")
 rep("s = Math.abs(off) * 0.8 + (up ? 2.5 : 0)", "s = Math.abs(off) * 0.8 + up * 12")
-rep("[0, 0.22, -0.22, 0.45, -0.45]", "[0, 0.2, -0.2, 0.4, -0.4, 0.65, -0.65]")
-rep("tx: b.x - Math.cos(cy) * 3.2, tz: b.z - Math.sin(cy) * 3.2,", "tx: b.x - Math.cos(cy) * 1.5, tz: b.z - Math.sin(cy) * 1.5,")
 rep("reeds.visible = cam.dist < 60;", "reeds.visible = cam.dist < 60; propsVis.traverse((o) => { if (o.name === 'fence') o.visible = cam.dist < 80; });")
 rep("sunCol: [1.0, 0.86, 0.66], sunI: 7.6,", "sunCol: [1.0, 0.86, 0.64], sunI: 8.6,")
 # the shadow picture is redrawn every second or third frame (at once when the view moves): nothing on the map moves fast enough to show it

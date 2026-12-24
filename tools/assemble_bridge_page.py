@@ -12,7 +12,7 @@ looks_post = sl(991, 1146)
 import json as _j
 world = open('tools/build_bridge_page_world.js').read().replace('//@@MAP_OF@@', _j.dumps(_j.load(open('data/maps/index.json'))))      # which mission is fought on which map
 _bk = open('tools/world_buildings.js').read().split('//@@END_PLAN@@')
-scene = open('tools/build_bridge_page_scene.js').read().replace('//@@DETAIL_TREES@@', open('tools/world_trees_detail.js').read()).replace('//@@VILLAGE_PLAN@@', _bk[0]).replace('//@@BUILDINGS@@', _bk[1].replace('//@@TOWN@@', open('tools/world_town.js').read())).replace('//@@BRIDGES@@', open('tools/world_bridges.js').read())
+scene = open('tools/build_bridge_page_scene.js').read().replace('//@@DETAIL_TREES@@', open('tools/world_trees_detail.js').read()).replace('//@@VILLAGE_PLAN@@', _bk[0]).replace('//@@BUILDINGS@@', _bk[1].replace('//@@TOWN@@', open('tools/world_town.js').read())).replace('//@@BRIDGES@@', open('tools/world_norway.js').read() + open('tools/world_bridges.js').read())
 cam = open('tools/build_bridge_page_cam.js').read()
 _hx = open('tools/hex.js').read().replace('export const ', 'const ').replace('export function ', 'function ')
 hexjs = 'const HX = (() => {\n' + _hx + '\nreturn { HEX_W, ROW_DZ, BOARD, hexCenter, hexKey, pointToHex, neighbors, hexDistance, onBoard, boardHexes, hexesWithin, hexRing, line };\n})();\nObject.assign(HX.BOARD, { hx: BOARD.hx, hz: BOARD.hz });      // small and big maps\n'
@@ -30,7 +30,7 @@ neon = ('const NEON_PROPS = ' + _neon('neon/props.js', ['buildPropGeo']) + ';\n'
         + 'const NEON_HUD_CSS = ' + _json.dumps(open('neon/hud.css').read()) + ';\n')
 neon += ('const NEON_CAMP_ART = ' + _neon('neon/campaign_art.js', ['platoonArt', 'rankBadge', 'medal', 'stamp']) + ';\n'
         + 'const NEON_CAMP_TEXT = ' + _neon('neon/campaign_text.js', ['LEADERS', 'RADIO', 'CITATIONS']) + ';\n')
-units = neon + open('tools/order_of_battle.js').read() + '\n' + open('tools/commander.js').read() + '\n' + open('tools/events.js').read() + '\n' + open('tools/game_rules.js').read() + '\n' + open('tools/save_battle.js').read() + '\n' + open('tools/campaign_rules.js').read() + '\n' + open('tools/story.js').read() + '\n' + open('tools/sound.js').read() + '\n' + ''.join(open('tools/vehicles/' + f + '.js').read() for f in ('kit', 'nato', 'air', 'soviet', 'soldier')) + '\n' + open('tools/build_bridge_page_units.js').read().replace('//@@GROUND_MOVES@@', open('tools/world_camps.js').read() + open('tools/ground_moves.js').read()).replace('//@@EVENTS@@', open('tools/event_show.js').read()).replace('//@@MENU@@', build_home.menu_part()).replace('//@@FORCE_SCREEN@@', open('tools/force_screen.js').read()).replace('//@@CAMPAIGN@@', open('tools/campaign_screens.js').read()).replace('//@@SAVE@@', open('tools/save_page.js').read())
+units = neon + open('tools/order_of_battle.js').read() + '\n' + open('tools/landing.js').read() + '\n' + open('tools/commander.js').read() + '\n' + open('tools/events.js').read() + '\n' + open('tools/naval_rules.js').read() + '\n' + open('tools/game_rules.js').read() + '\n' + open('tools/save_battle.js').read() + '\n' + open('tools/campaign_rules.js').read() + '\n' + open('tools/story.js').read() + '\n' + open('tools/story_baltic.js').read() + '\n' + open('tools/story_norway.js').read() + '\n' + open('tools/sound.js').read() + '\n' + ''.join(open('tools/vehicles/' + f + '.js').read() for f in ('kit', 'nato', 'air', 'soviet', 'norway', 'soldier')) + '\n' + open('tools/build_bridge_page_units.js').read().replace('//@@GROUND_MOVES@@', open('tools/world_camps.js').read() + open('tools/ground_moves.js').read()).replace('//@@SHIPS@@', open('tools/ship_show.js').read()).replace('//@@EVENTS@@', open('tools/event_show.js').read()).replace('//@@MENU@@', build_home.menu_part()).replace('//@@FORCE_SCREEN@@', open('tools/force_screen.js').read()).replace('//@@SAVE@@', open('tools/save_page.js').read()).replace('//@@NAVAL@@', open('tools/naval_show.js').read())
 
 # ---- render section edits ----
 render = render.replace("new THREE.PerspectiveCamera(50, 1, 0.05, 420)", "new THREE.PerspectiveCamera(35, 1, 0.2, 1400)")
@@ -92,8 +92,11 @@ scene = 'const NEON_TOWN = ' + _neon('neon/town.js', ['buildShell', 'buildExtras
 scene = scene.replace('const NEON_TOWN_PROPS = ', '''const NEON_HOF = ''' + _neon('neon/hof.js', ['KINDS', 'buildShell', 'buildExtras', 'buildDamaged']) + ''';
 for (const f of ['buildShell', 'buildExtras', 'buildDamaged']) { const own = NEON_TOWN[f]; NEON_TOWN[f] = (K, o, a) => (NEON_HOF.KINDS.includes(o.kind) ? NEON_HOF[f](K, o, a) : own(K, o, a)); }      // city buildings come from their own file
 const NEON_TOWN_PROPS = ''', 1)
+scene = 'const NEON_COAST = ' + _neon('neon/coast.js', ['buildCoastGeo']) + ';\n' + scene      # the Baltic coast and its ships
+scene = 'const NEON_WARSHIPS = ' + _neon('neon/warships.js', ['WARSHIP_LIMITS', 'buildWarshipGeo']) + ';\n' + scene      # Soviet and Polish warships
 scene = 'const NEON_FIELD = ' + _neon('neon/field.js', ['buildFieldGeo']) + ';\n' + scene
 scene = 'const NEON_BORDER = ' + _neon('neon/border.js', ['buildBorderGeo']) + ';\nconst NEON_RAIL = ' + _neon('neon/rail.js', ['buildRailGeo']) + ';\n' + scene
+scene = 'const NEON_WINTER = ' + _neon('neon/winter.js', ['SNOW_GLSL', 'WHITEWASH_GLSL', 'buildWinterTreeGeo', 'buildWinterGeo']) + ';\nconst NEON_NORWAY = ' + _neon('neon/norway.js', ['buildNorwayGeo']) + ';\nconst NEON_AIRFIELD = ' + _neon('neon/airfield.js', ['AIRFIELD_LIMITS', 'buildAirfieldGeo']) + ';\n' + scene      # the snow and Arctic Norway
 scene = 'const NEON_SCENE = ' + _neon('neon/scenery.js', ['buildStoneBridge', 'buildBorderStrip', 'buildRoadSign']) + ';\n' + scene
 out = head + noise + '\n' + render + '\n' + world + '\n' + helpers + '\n' + maketrees + '\n' + roof + '\n' + scene + '\n' + lp + '\n' + cam.replace('renderer.setAnimationLoop(frame);', hexjs + units + '\nrenderer.setAnimationLoop(frame);', 1)
 open('mission-bridge.html', 'w').write(out)

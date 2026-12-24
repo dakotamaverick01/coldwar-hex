@@ -163,7 +163,7 @@ function createParticleLayer(THREE, capacity, extra, atlas, additive, look, came
       if (!p.alive) continue; const k = p.age / p.life; let a = p.alpha; if (p.fadeIn > 0 && k < p.fadeIn) a *= k / p.fadeIn; a *= Math.min(1, (1 - k) * 1.6);
       const sz = p.s0 + (p.s1 - p.s0) * Math.pow(k, 0.62); if (!additive) { const q = Math.min(1, Math.max(0, (sz / Math.max(0.1, Math.hypot(p.x - cx, p.y - cy, p.z - cz)) - 0.26) / 0.6)); a *= 1 - q * q * (3 - 2 * q); if (FOCUS.k > 0) {      // smoke between the camera and what it looks at thins out too
           const fx = FOCUS.x - cx, fy = FOCUS.y - cy, fz = FOCUS.z - cz, L2 = fx * fx + fy * fy + fz * fz || 1, qx = p.x - cx, qy = p.y - cy, qz = p.z - cz, t = Math.max(0, Math.min(1, (qx * fx + qy * fy + qz * fz) / L2)), off = Math.hypot(qx - fx * t, qy - fy * t, qz - fz * t);
-          a *= 1 - 0.82 * FOCUS.k * Math.min(1, Math.max(0, (1.04 - t) / 0.12)) * Math.min(1, Math.max(0, 1.8 - off / (sz * 0.55 + 1.6)));
+          a *= 1 - 0.965 * FOCUS.k * Math.min(1, Math.max(0, (1.04 - t) / 0.12)) * Math.min(1, Math.max(0, 2.1 - off / (sz * 0.55 + 1.6)));
         } if (a < 0.004) continue; }      // a puff right in front of the camera thins out, so the camera never sits inside a white wall
       let ax = p.ax, ay = p.ay, az = p.az, len = p.len;
       if (p.streak) { const v = Math.hypot(p.vx, p.vy, p.vz) || 1; ax = p.vx / v; ay = p.vy / v; az = p.vz / v; len = Math.max(sz * 1.2, v * p.streak); }
@@ -216,8 +216,8 @@ export function createFx({ THREE, scene, camera, height, look }) {
       flash(p, _vUp, 2.6, 1.3, 0.1, 5); glow(p.x, p.y, p.z, 5, 0.14, 0.22);
       for (let i = 0; i < 7; i++) { const a = R() * 6.283; smoke.spawn({ x: p.x, y: p.y + 0.2, z: p.z, vx: Math.cos(a) * 1.6, vy: rr(2, 7), vz: Math.sin(a) * 1.6, life: rr(1.5, 2.6), s0: 0.6, s1: rr(2.4, 3.6), c0: 0xdad7cf, c1: 0xb8b4ac, alpha: 0.5, fadeIn: 0.06, drag: 2.1, wind: 0.6, gy, priority: 1 }); }
     } else {                                            // howitzer: long flash, two side jets from the muzzle brake, heavy dust
-      flash(p, d, 6.4, 2.6, 0.16, 6); star(p, 1.8, 3.4, 0.1, 4); glow(p.x + d.x, p.y, p.z + d.z, 12, 0.2, 0.25); jet(4, 6, 20, 0.9, 4.2, 2.2, 0.5);
-      for (const sgn of [-1, 1]) { const s = _vRight.clone().multiplyScalar(sgn); flash(p, s, 2.8, 1.3, 0.12, 5); for (let i = 0; i < 3; i++) { const v = rr(4, 12); smoke.spawn({ x: p.x + s.x * 0.5, y: p.y, z: p.z + s.z * 0.5, vx: s.x * v, vy: rr(0.4, 1.4), vz: s.z * v, life: rr(1.8, 3), s0: 0.9, s1: rr(3.6, 5), c0: 0xd0cac0, c1: 0xada79b, alpha: 0.5, fadeIn: 0.06, drag: 2.3, wind: 0.6, gy, priority: 1 }); } }
+      flash(p, d, 3.6, 3.2, 0.13, 5); star(p, 2.2, 4.4, 0.11, 4.5); glow(p.x + d.x, p.y, p.z + d.z, 12, 0.2, 0.25); jet(4, 6, 20, 0.9, 4.2, 2.2, 0.5);
+      for (const sgn of [-1, 1]) { const s = _vRight.clone().multiplyScalar(sgn).addScaledVector(d, -0.75).normalize(); flash(p, s, 1.5, 1.5, 0.09, 3.5); for (let i = 0; i < 3; i++) { const v = rr(4, 12); smoke.spawn({ x: p.x + s.x * 0.5, y: p.y, z: p.z + s.z * 0.5, vx: s.x * v, vy: rr(0.4, 1.4), vz: s.z * v, life: rr(1.8, 3), s0: 0.9, s1: rr(3.6, 5), c0: 0xd0cac0, c1: 0xada79b, alpha: 0.5, fadeIn: 0.06, drag: 2.3, wind: 0.6, gy, priority: 1 }); } }
       ring(14, p.x, p.z, 2.2, 6, 1.3, 4.6, 2.5, 0.4);
     }
   }
