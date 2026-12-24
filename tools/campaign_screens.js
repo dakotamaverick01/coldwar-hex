@@ -27,12 +27,12 @@ const MEDAL_ID = { 'Silver Star': 'silver_star', 'Bronze Star': 'bronze_star' };
 const campForce = (C, M) => { const on = CAMPAIGN.picked(C), up = C.p.filter((p) => p.n), n = on.reduce((s, i) => s + C.p[i].n, 0); return (up.length > on.length ? `There is only room for ${on.length} of your ${up.length} platoons.` : `Your ${on.length} platoons, ${n} vehicles.`) + (CAMPAIGN.fit(C) < 0.8 ? ' The Soviet force is smaller to match your losses.' : ''); };
 /* The front: arrows drawn while a battle is the next one. Percent of the map picture. r = seen, m = guessed, b = ours, t = [x, y, words, color] */
 const FRONT = {
-  a: { r: [[[43, -6], [37, 4], [33, 11]]], m: [[[30, 17], [29, 30], [34, 42], [47, 48]], [[63, 6], [56, 20], [57, 32], [60, 41]]], t: [[60, 58, 'HOF, 9,000 refugees', 'b']] },
+  a: { r: [[[43, -6], [37, 4], [33, 11]]], m: [[[30, 17], [29, 30], [34, 42], [47, 48]], [[63, 6], [56, 20], [57, 32], [60, 41]]], t: [[4, 58, '9,000 refugees\nin Hof', 'b']] },
   b: { r: [[[21, -6], [17, 14], [22, 34], [36, 48]]], m: [[[63, 6], [57, 20], [58, 40]]], t: [[4, 34, 'around the bridge', 'r']] }, h: { r: [[[43, -6], [38, 6], [36, 17]]], m: [[[28, 14], [24, 34], [44, 48]]], b: [[[34, 26], [38, 36], [48, 44]]], t: [] },
   i: { r: [[[62, -4], [57, 14], [54, 31]]], b: [[[56, 50], [55, 45], [53.6, 40]]], t: [[66, 47, 'hospital, 60 beds', 'k']] }, c: { r: [[[30, -4], [27, 22], [31, 42], [38, 52]]], m: [[[44, 58], [54, 66], [62, 74]]], t: [[58, 82, 'the camps', 'k']] },
-  d: { r: [[[66, -4], [61, 14], [62, 34]]], m: [[[84, 14], [78, 32], [68, 42]]], t: [[4, 30, 'main attack, one road', 'r']] }, e: { r: [[[84, 14], [78, 38], [69, 54]]], m: [[[62, 30], [60, 44], [64, 54]]], t: [[70, 78, '3 trains, noon', 'k']] },
+  d: { r: [[[66, -4], [61, 14], [62, 34]]], m: [[[84, 14], [78, 32], [68, 42]]], t: [[4, 34.5, 'main attack, one road', 'r']] }, e: { r: [[[84, 14], [78, 38], [69, 54]]], m: [[[62, 30], [60, 44], [64, 54]]], t: [[70, 78, '3 trains, noon', 'k']] },
   f: { r: [[[84, 14], [80, 38], [69, 55]]], b: [[[60, 78], [62, 70], [65, 62]]], t: [[70, 78, 'railway cut', 'r']] }, j: { r: [[[98, 46], [95, 62], [89, 78]]], m: [[[74, 60], [78, 72], [84, 80]]], t: [[52, 97, '6 hours of tape', 'k']] }, k: { r: [[[98, 46], [95, 62], [89, 78]]], b: [[[66, 94], [74, 92], [83, 86]]], t: [] },
-  l: { r: [[[26, 30], [29, 52], [32, 72]]], m: [[[52, 56], [46, 68], [38, 76]]], t: [[4, 96, 'Nuremberg, 90 km', 'k']] }, m: { r: [[[26, 30], [29, 52], [32, 70]]], b: [[[22, 98], [26, 90], [31, 82]]], t: [] }, g: { b: [[[52, 36], [52, 26], [54.4, 15]]], m: [[[78, 2], [70, 6], [60, 10]]], t: [[4, 40, 'the first morning forward', 'b']] },
+  l: { r: [[[26, 30], [29, 52], [32, 72]]], m: [[[52, 56], [46, 68], [38, 76]]], t: [[4, 96, 'Nuremberg, 90 km', 'k']] }, m: { r: [[[26, 30], [29, 52], [32, 70]]], b: [[[22, 98], [26, 90], [31, 82]]], t: [] }, g: { b: [[[52, 36], [52, 26], [54.4, 15]]], m: [[[78, 2], [70, 6], [60, 10]]], t: [[4, 48, 'the first morning forward', 'b']] },
   ba: { r: [[[104, 66], [90, 60], [73, 53]]], m: [], b: [[[84, 27], [80, 38], [71, 48]]], t: [[70, 74, '9 landing ships', 'r']] }, bb: { r: [[[50, 92], [47, 82], [44.5, 70]]], m: [[[100, 62], [70, 52], [40, 37]]], t: [[66, 66, 'dawn, Sunday', 'r']] },
   bc: { r: [[[42, 88], [36, 83], [30, 78]]], m: [], t: [[62, 60, 'a ferry, 9 tanks', 'r']] }, bd: { b: [[[3, 47], [10, 52], [17, 57]]], m: [[[104, 72], [84, 60], [60, 50]]], t: [[64, 70, 'second fleet,\ntomorrow', 'r']] },
   na: { m: [[[70, 64], [44, 74], [12, 80]]], b: [[[-4, 52], [0, 62], [4, 74]]], t: [[4, 48, '4,000 Marines', 'b']] }, nb: { r: [[[104, 2], [99, 12], [93.5, 23]]], m: [[[104, 48], [100, 40], [94, 32]]], t: [[58, 60, 'two divisions,\nfor Tromsø', 'r']] },
@@ -46,7 +46,7 @@ function frontDraw(C, titleOf) {             // -> [already there, drawn now]
   if (done.length > 1 || (done.length && cur)) old.unshift({ k: 'line', c: 'b', w: 2.4, dash: 1, p: at([...done, ...(cur ? [cur] : [])].map((b) => [b.x, b.y])) });
   if (!cur) return [[], old.length ? old : [gp.tx('k', 0, 0, '')]]; const F = FRONT[C.at] || {}, side = cur.x > 58 ? -1 : 1;
   for (const p of F.r || []) now.push(gp.ar('r', 28, at(p), { b: 10, head: 17, from: 0.05 })); for (const p of F.m || []) now.push(gp.may('r', 22, at(p), { b: 9, head: 16 })); for (const p of F.b || []) now.push(gp.ar('b', 24, at(p), { b: 10, head: 16 }));
-  now.push(gp.ov('k', X(cur.x), Z(cur.y), 15, 13, { w: 3.2 }), gp.tx('k', X(cur.x) + 19 * side, Z(cur.y) + 7, `${cur.n}. ${titleOf(C.at)}`, { s: 20, a: side < 0 ? 'right' : 'left' })); for (const [x, y, t, c] of F.t || []) now.push(gp.tx(c, X(x), Z(y), t, { s: 18 })); return [old, now];
+  now.push(gp.ov('k', X(cur.x), Z(cur.y), 15, 13, { w: 3.2 }), gp.tx('k', X(cur.x) + 19 * side, Z(cur.y) + 7, `${cur.n}`, { s: 26, a: side < 0 ? 'right' : 'left' })); for (const [x, y, t, c] of F.t || []) now.push(gp.tx(c, X(x), Z(y), t, { s: 18 })); return [old, now];
 }
 
 function campScreen(view = 'map', arg = null, keep = false) {
@@ -100,7 +100,7 @@ function campScreen(view = 'map', arg = null, keep = false) {
   };
   if (!V[view] || ((view === 'brief' || view === 'pick') && !cur) || (view === 'result' && !C.last)) view = 'map';
   const el = mk('div', 'gCamp', V[view]()), $ = (s) => el.querySelector(s); if (keep) { el.firstElementChild.style.animation = 'none'; if ($('.paper')) $('.paper').scrollTop = y0; }
-  if (view === 'map') { const [was, now] = frontDraw(C, titleOf), v = mapView($('.map'), `./assets/briefing/front_${FM[0]}.webp`, 420, 485, 4, FM[1]); if (keep) { v.look(now); penReady.then(() => mapNow === v && v.board.finish(was.concat(now))); } else v.draw(now, 1500, was, true); }
+  if (view === 'map') { const [was, now] = frontDraw(C, titleOf), v = mapView($('.map'), `./assets/briefing/front_${FM[0]}.webp`, 420, 485, 4, FM[1]); v.wide = 330; if (keep) { v.look(now); penReady.then(() => mapNow === v && v.board.finish(was.concat(now))); } else v.draw(now, 1500, was, true); }
   if (view === 'result') { const L = C.last, m = B[L.id].m; if (L.marks) sheetOf(L.marks.map, $('.map'), 'The map after the battle').draw(afterDraw(L.marks), 1100, [], true); else sheetOf(BPLACES[m].map, $('.map'), 'Map').look([]); }
   if (view === 'brief') {
     const M = CAMPAIGN.missionOf(C), choose = armed.length > CAMPAIGN.room(C);
