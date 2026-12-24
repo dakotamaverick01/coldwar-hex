@@ -16,6 +16,13 @@ export const AIRFIELD_LIMITS = {
   radar_mobile: 350,
   windsock: 40,
   runway_crater: 160,
+  // Part 2: Parked aircraft (wheels/skids down, no unit names/numbers) & wrecks
+  c130_parked: 1400,
+  uh1_parked: 900,
+  f16_parked: 1200,
+  an12_parked: 1400,
+  c130_parked_wreck: 700,
+  an12_parked_wreck: 700,
 };
 
 export const AIRFIELD_NAMES = Object.keys(AIRFIELD_LIMITS);
@@ -60,6 +67,18 @@ const C = {
   YELLOW_MUTE: 0xa89042,
   WOOD: 0x6b5642,
   WOOD_D: 0x4c3d2e,
+  // Aircraft muted 1985 finishes (no markings/numbers)
+  AIR_GRY_D: 0x5c6469,
+  AIR_GRY_M: 0x7a8286,
+  AIR_GRY_L: 0x9aa2a6,
+  AIR_SU_TOP: 0x899499,
+  AIR_SU_BOT: 0x748088,
+  AIR_NOSE: 0x393d40,
+  CANOPY: 0x273540,
+  PROP_BLK: 0x2a2d30,
+  CHAR_BLK: 0x222120,
+  CHAR_ASH: 0x43413d,
+  CHAR_RUST: 0x573b2c,
 };
 
 function makeBuilder(THREE) {
@@ -226,6 +245,78 @@ function makeBuilder(THREE) {
     }
   }
 
+  // Loft elliptical cross-sections along +Z (sections MUST be ordered with increasing z).
+  // Each section: { z, cx?, cy, rx, ry, hex? }
+  function loftZ(sections, segs, defaultHex, capStart = true, capEnd = true) {
+    const ring = (s) => {
+      const pts = [];
+      const cx = s.cx ?? 0;
+      for (let i = 0; i < segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        pts.push([cx + Math.cos(a) * s.rx, s.cy + Math.sin(a) * s.ry, s.z]);
+      }
+      return pts;
+    };
+    const rings = sections.map(ring);
+    for (let k = 0; k < sections.length - 1; k++) {
+      const r0 = rings[k], r1 = rings[k + 1];
+      const hex = sections[k].hex ?? defaultHex;
+      for (let i = 0; i < segs; i++) {
+        const j = (i + 1) % segs;
+        quad(r0[i], r0[j], r1[j], r1[i], hex);
+      }
+    }
+    if (capStart && sections[0].rx > 1e-4 && sections[0].ry > 1e-4) {
+      const s = sections[0], r = rings[0], c = [s.cx ?? 0, s.cy, s.z];
+      for (let i = 0; i < segs; i++) tri(c, r[(i + 1) % segs], r[i], s.hex ?? defaultHex);
+    }
+    const last = sections[sections.length - 1];
+    if (capEnd && last.rx > 1e-4 && last.ry > 1e-4) {
+      const r = rings[rings.length - 1], c = [last.cx ?? 0, last.cy, last.z];
+      for (let i = 0; i < segs; i++) tri(c, r[i], r[(i + 1) % segs], last.hex ?? defaultHex);
+    }
+  }
+
+  // Horizontal/dihedral wing or tailplane slab (works for both +X and -X wings, strictly outward-wound)
+  // rLE/rTE = [x, y, z] at root (LE has larger z than TE); tLE/tTE = [x, y, z] at tip
+  function slabWing(rLE, rTE, tLE, tTE, hRoot, hTip, hexTop, hexBot = null) {
+    const hb = hexBot ?? hexTop;
+    const hr = hRoot * 0.5, ht = hTip * 0.5;
+    const rt0 = [rLE[0], rLE[1] + hr, rLE[2]], rt1 = [rTE[0], rTE[1] + hr, rTE[2]];
+    const tt0 = [tLE[0], tLE[1] + ht, tLE[2]], tt1 = [tTE[0], tTE[1] + ht, tTE[2]];
+    const rb0 = [rLE[0], rLE[1] - hr, rLE[2]], rb1 = [rTE[0], rTE[1] - hr, rTE[2]];
+    const tb0 = [tLE[0], tLE[1] - ht, tLE[2]], tb1 = [tTE[0], tTE[1] - ht, tTE[2]];
+    if (tLE[0] >= rLE[0]) {
+      // +X wing (right)
+      quad(rt0, tt0, tt1, rt1, hexTop); // top (+Y)
+      quad(rb1, tb1, tb0, rb0, hb);     // bottom (-Y)
+      quad(rb0, tb0, tt0, rt0, hexTop); // leading edge (+Z)
+      quad(tb1, rb1, rt1, tt1, hb);     // trailing edge (-Z)
+      quad(tb0, tb1, tt1, tt0, hexTop); // tip (+X)
+    } else {
+      // -X wing (left)
+      quad(tt0, rt0, rt1, tt1, hexTop); // top (+Y)
+      quad(tb1, rb1, rb0, tb0, hb);     // bottom (-Y)
+      quad(tb0, rb0, rt0, tt0, hexTop); // leading edge (+Z)
+      quad(rb1, tb1, tt1, rt1, hb);     // trailing edge (-Z)
+      quad(tb1, tb0, tt0, tt1, hexTop); // tip (-X)
+    }
+  }
+
+  // Vertical tail fin / rudder / ventral fin panel (bLE/bTE at base, tLE/tTE at tip; strictly outward-wound)
+  function finPanel(bLE, bTE, tLE, tTE, wBase, wTop, hex, cx = 0) {
+    const wb = wBase * 0.5, wt = wTop * 0.5;
+    const bL0 = [cx - wb, bLE[0], bLE[1]], bR0 = [cx + wb, bLE[0], bLE[1]];
+    const bL1 = [cx - wb, bTE[0], bTE[1]], bR1 = [cx + wb, bTE[0], bTE[1]];
+    const tL0 = [cx - wt, tLE[0], tLE[1]], tR0 = [cx + wt, tLE[0], tLE[1]];
+    const tL1 = [cx - wt, tTE[0], tTE[1]], tR1 = [cx + wt, tTE[0], tTE[1]];
+    quad(bR1, bR0, tR0, tR1, hex); // +X side
+    quad(bL0, bL1, tL1, tL0, hex); // -X side
+    quad(bL0, tL0, tR0, bR0, hex); // leading edge (+Z)
+    quad(bR1, tR1, tL1, bL1, hex); // trailing edge (-Z)
+    quad(tL0, tL1, tR1, tR0, hex); // top cap (+Y)
+  }
+
   function finish() {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -235,7 +326,7 @@ function makeBuilder(THREE) {
     return geo;
   }
 
-  return { tri, quad, box, rotBox, frustumBox, cylY, cylX, cylZ, tube, faceQuad, windowGrid, finish };
+  return { tri, quad, box, rotBox, frustumBox, cylY, cylX, cylZ, tube, faceQuad, windowGrid, loftZ, slabWing, finPanel, finish };
 }
 
 // ---------------------------------------------------------------------------
@@ -636,6 +727,488 @@ function buildRunwayCrater(b) {
   return b.finish();
 }
 
+// ---------------------------------------------------------------------------
+// PART 2: PARKED AIRCRAFT (WHEELS/SKIDS DOWN, NO UNIT NAMES OR NUMBERS) & WRECKS
+// ---------------------------------------------------------------------------
+
+// Helper: 4-bladed stationary turboprop propeller at (cx, cy, cz) facing +Z
+function addProp4(b, cx, cy, cz, rBlade, tiltAng = 0.35) {
+  b.cylZ(cx, cy, cz + 0.16, 0.24, 0.06, 0.56, 6, C.PROP_BLK, true, true);
+  for (let i = 0; i < 4; i++) {
+    const ang = tiltAng + (i * Math.PI) / 2;
+    const dx = Math.cos(ang), dy = Math.sin(ang);
+    b.rotBox(cx + dx * (rBlade * 0.52), cy + dy * (rBlade * 0.52), cz + 0.12, rBlade, 0.20, 0.05, 0, 0, ang, C.PROP_BLK);
+  }
+}
+
+// 9. C130_PARKED — Lockheed C-130H Hercules (RNoAF/NATO 1985, wheels down, <= 1400 tris)
+//    Real dims: length 29.79 m, wingspan 40.41 m, height 11.66 m.
+function buildC130Parked(b) {
+  // Fuselage lofted along +Z (-15.2 .. +14.6 = 29.8 m), circular/flattened belly, upswept rear ramp
+  b.loftZ([
+    { z: -15.2, cy: 3.95, rx: 0.32, ry: 0.38, hex: C.AIR_GRY_D },
+    { z: -12.8, cy: 3.60, rx: 0.85, ry: 1.05, hex: C.AIR_GRY_M },
+    { z: -8.6,  cy: 3.15, rx: 1.55, ry: 1.75, hex: C.AIR_GRY_M },
+    { z: -4.2,  cy: 2.95, rx: 2.10, ry: 2.08, hex: C.AIR_GRY_M },
+    { z:  7.8,  cy: 2.95, rx: 2.12, ry: 2.08, hex: C.AIR_GRY_M },
+    { z: 10.6,  cy: 2.72, rx: 1.92, ry: 1.82, hex: C.AIR_GRY_M },
+    { z: 12.6,  cy: 2.28, rx: 1.32, ry: 1.24, hex: C.AIR_GRY_D },
+    { z: 13.8,  cy: 2.08, rx: 0.78, ry: 0.72, hex: C.AIR_NOSE },
+    { z: 14.6,  cy: 2.02, rx: 0.24, ry: 0.22, hex: C.AIR_NOSE },
+  ], 10, C.AIR_GRY_M, true, true);
+
+  // Stepped cockpit flight-deck glazing wrap (+Z nose eyebrow)
+  b.rotBox(0, 3.62, 11.65, 2.2, 0.72, 1.35, 0.42, 0, 0, C.CANOPY);
+  b.rotBox(-1.12, 3.45, 11.15, 0.42, 0.66, 1.35, 0.16, -0.35, 0, C.CANOPY);
+  b.rotBox( 1.12, 3.45, 11.15, 0.42, 0.66, 1.35, 0.16,  0.35, 0, C.CANOPY);
+  // Lower chin observation windows + fuselage portholes
+  b.faceQuad(-0.95, 2.55, 12.2, 0.65, 0.42, '+z', C.CANOPY);
+  b.faceQuad( 0.95, 2.55, 12.2, 0.65, 0.42, '+z', C.CANOPY);
+  for (const s of [-1, 1]) {
+    for (const pz of [-2.0, 1.5, 5.0]) {
+      b.faceQuad(s * 2.12, 3.15, pz, 0.55, 0.48, s > 0 ? '+x' : '-x', C.CANOPY);
+    }
+  }
+
+  // Wingbox fairing on top of fuselage
+  b.box(0, 4.45, 2.2, 4.4, 0.72, 5.2, C.AIR_GRY_D, true);
+
+  // High straight-center / tapered-outer wings (40.4 m span: x = -20.2 .. +20.2)
+  for (const s of [-1, 1]) {
+    // Inner constant-chord center wing (x: 1.8 .. 8.8)
+    b.slabWing([s * 1.8, 4.65, 4.65], [s * 1.8, 4.65, 0.15], [s * 8.8, 4.82, 4.60], [s * 8.8, 4.82, 0.35], 0.72, 0.54, C.AIR_GRY_M, C.AIR_GRY_L);
+    // Outer tapered wing panel (x: 8.8 .. 20.2)
+    b.slabWing([s * 8.8, 4.82, 4.60], [s * 8.8, 4.82, 0.35], [s * 20.2, 5.25, 3.35], [s * 20.2, 5.25, 1.40], 0.54, 0.22, C.AIR_GRY_M, C.AIR_GRY_L);
+    // Underwing external fuel tank between inboard & outboard engines
+    b.loftZ([
+      { z: 0.4, cx: s * 7.6, cy: 3.72, rx: 0.14, ry: 0.14 },
+      { z: 1.4, cx: s * 7.6, cy: 3.72, rx: 0.42, ry: 0.42 },
+      { z: 4.4, cx: s * 7.6, cy: 3.72, rx: 0.42, ry: 0.42 },
+      { z: 5.5, cx: s * 7.6, cy: 3.72, rx: 0.12, ry: 0.12 },
+    ], 6, C.AIR_GRY_D, true, true);
+    // Pylon for external tank
+    b.box(s * 7.6, 4.10, 2.9, 0.22, 0.65, 2.1, C.AIR_GRY_D, true);
+  }
+
+  // 4 underslung Allison T56 turboprop nacelles + 4-bladed stationary propellers
+  for (const ex of [-10.4, -5.1, 5.1, 10.4]) {
+    const ey = Math.abs(ex) > 7 ? 4.45 : 4.35;
+    b.loftZ([
+      { z: 0.35, cx: ex, cy: ey + 0.08, rx: 0.46, ry: 0.42 },
+      { z: 2.6,  cx: ex, cy: ey,        rx: 0.62, ry: 0.66 },
+      { z: 5.6,  cx: ex, cy: ey,        rx: 0.58, ry: 0.62 },
+      { z: 6.45, cx: ex, cy: ey + 0.04, rx: 0.38, ry: 0.38 },
+    ], 8, C.AIR_GRY_D, true, true);
+    // Chin oil-cooler scoop under each nacelle
+    b.box(ex, ey - 0.72, 5.4, 0.46, 0.28, 1.35, C.STEEL_D, true);
+    addProp4(b, ex, ey + 0.04, 6.52, 2.05, ex > 0 ? 0.32 : 0.78);
+  }
+
+  // Tall swept vertical tail fin (y = 4.2 .. 11.66 m) + dorsal fillet + horizontal stabilizers
+  b.finPanel([4.45, -8.0], [4.1, -14.8], [11.66, -12.6], [11.66, -15.0], 0.58, 0.24, C.AIR_GRY_M);
+  b.finPanel([4.75, -5.6], [4.45, -8.2], [5.85, -8.8], [4.45, -8.8], 0.44, 0.24, C.AIR_GRY_D);
+  for (const s of [-1, 1]) {
+    b.slabWing([s * 0.45, 4.15, -11.4], [s * 0.45, 4.15, -14.8], [s * 8.0, 4.25, -13.0], [s * 8.0, 4.25, -14.9], 0.42, 0.18, C.AIR_GRY_M, C.AIR_GRY_L);
+  }
+
+  // Iconic bulbous side main landing gear sponsons + tandem main wheels touching y = 0
+  for (const s of [-1, 1]) {
+    b.loftZ([
+      { z: -2.4, cx: s * 2.15, cy: 1.85, rx: 0.28, ry: 0.38 },
+      { z: -0.6, cx: s * 2.15, cy: 1.85, rx: 0.68, ry: 0.82 },
+      { z:  5.0, cx: s * 2.15, cy: 1.85, rx: 0.68, ry: 0.82 },
+      { z:  6.8, cx: s * 2.15, cy: 1.85, rx: 0.26, ry: 0.36 },
+    ], 6, C.AIR_GRY_D, true, true);
+    // Tandem main gear struts + 2 big rubber tires per side (r = 0.68, bottom at y = 0)
+    for (const wz of [1.1, 2.95]) {
+      b.box(s * 2.18, 0.68, wz, 0.22, 0.95, 0.22, C.STEEL_L, true);
+      b.cylX(s * 2.18, 0.68, wz, 0.68, 0.68, 0.48, 8, C.RUBBER, true, true);
+    }
+  }
+  // Twin nose landing gear strut + wheels touching y = 0
+  b.box(0, 0.46, 11.2, 0.22, 1.15, 0.24, C.STEEL_L, true);
+  b.cylX(-0.30, 0.46, 11.2, 0.46, 0.46, 0.24, 8, C.RUBBER, true, true);
+  b.cylX( 0.30, 0.46, 11.2, 0.46, 0.46, 0.24, 8, C.RUBBER, true, true);
+  return b.finish();
+}
+
+// 10. UH1_PARKED — Norwegian Bell UH-1B Iroquois (RNoAF 1985, skids down, <= 900 tris)
+//     Real dims: fuselage length 12.08 m, main rotor diameter 13.41 m, height ~3.9 m.
+function buildUh1Parked(b) {
+  // Short-cabin UH-1B (Model 204) fuselage lofted along +Z (-1.35 .. +4.60, 12-sided for smooth Huey nose)
+  b.loftZ([
+    { z: -1.35, cy: 1.48, rx: 0.72, ry: 0.66, hex: C.ARMY_OD_D },
+    { z: -0.60, cy: 1.45, rx: 1.16, ry: 0.86, hex: C.ARMY_OD },
+    { z:  0.85, cy: 1.44, rx: 1.18, ry: 0.86, hex: C.ARMY_OD },
+    { z:  2.25, cy: 1.42, rx: 1.18, ry: 0.86, hex: C.ARMY_OD },
+    { z:  3.35, cy: 1.24, rx: 1.02, ry: 0.72, hex: C.ARMY_OD },
+    { z:  4.25, cy: 1.02, rx: 0.62, ry: 0.42, hex: C.ARMY_OD_D },
+    { z:  4.60, cy: 0.98, rx: 0.24, ry: 0.20, hex: C.ARMY_OD_D },
+  ], 12, C.ARMY_OD, true, true);
+
+  // Angled dual cockpit windscreen + center pillar + chin glazing + roof eyebrow windows + side door windows
+  b.rotBox(-0.46, 1.66, 3.25, 0.78, 0.84, 0.14, -0.68, -0.14, 0, C.CANOPY);
+  b.rotBox( 0.46, 1.66, 3.25, 0.78, 0.84, 0.14, -0.68,  0.14, 0, C.CANOPY);
+  b.rotBox( 0.00, 1.68, 3.32, 0.10, 0.86, 0.14, -0.68,  0.00, 0, C.ARMY_OD_D);
+  b.faceQuad(-0.42, 0.78, 3.92, 0.48, 0.34, '+z', C.CANOPY);
+  b.faceQuad( 0.42, 0.78, 3.92, 0.48, 0.34, '+z', C.CANOPY);
+  for (const s of [-1, 1]) {
+    // Cockpit door window + sliding troop door frame & window + rear quarter window
+    b.faceQuad(s * 1.18, 1.22, 2.35, 0.78, 0.72, s > 0 ? '+x' : '-x', C.CANOPY);
+    b.faceQuad(s * 1.18, 1.26, 0.95, 1.12, 0.68, s > 0 ? '+x' : '-x', C.CANOPY);
+    b.faceQuad(s * 1.17, 1.28, -0.18, 0.44, 0.56, s > 0 ? '+x' : '-x', C.CANOPY);
+    // Sliding door external track rail & step bar
+    b.box(s * 1.22, 1.02, 0.75, 0.06, 0.06, 2.1, C.STEEL_D, true);
+    b.box(s * 1.18, 0.52, 1.15, 0.24, 0.05, 1.65, C.STEEL, true);
+  }
+
+  // Overhead transmission pylon cowling, Lycoming T53 engine housing, side cooling grilles & exhaust tailpipe
+  b.box(0, 2.12, 0.55, 1.12, 0.76, 2.75, C.ARMY_OD_D, true, C.ARMY_OD);
+  b.box(0, 2.24, 1.98, 0.88, 0.48, 0.55, C.STEEL_D, true);
+  for (const s of [-1, 1]) {
+    b.faceQuad(s * 0.57, 2.26, 0.35, 1.35, 0.42, s > 0 ? '+x' : '-x', C.STEEL_D);
+  }
+  b.cylZ(0, 2.42, -1.25, 0.30, 0.24, 0.95, 8, C.STEEL_D, true, false);
+
+  // Main rotor mast + swashplate + pitch links + 2-blade teetering main rotor (13.4 m dia) + stabilizer bar
+  b.cylY(0, 2.86, 0.95, 0.14, 0.12, 0.96, 8, C.STEEL_D, true, true);
+  b.cylY(0, 3.28, 0.95, 0.26, 0.26, 0.10, 8, C.STEEL_L, true, true);
+  b.cylY(0, 3.68, 0.95, 0.28, 0.28, 0.18, 8, C.STEEL_L, true, true);
+  const rYaw = 0.22;
+  const cd = Math.cos(rYaw), sd = Math.sin(rYaw);
+  b.rotBox( sd * 3.35, 3.74, 0.95 + cd * 3.35, 0.44, 0.06, 6.70, 0.02, rYaw, 0, C.PROP_BLK);
+  b.rotBox(-sd * 3.35, 3.74, 0.95 - cd * 3.35, 0.44, 0.06, 6.70, -0.02, rYaw, 0, C.PROP_BLK);
+  // Stabilizer bar + tip weights
+  b.rotBox(0, 3.60, 0.95, 2.85, 0.06, 0.08, 0, rYaw, 0, C.STEEL_L);
+  b.rotBox( cd * 1.42, 3.60, 0.95 - sd * 1.42, 0.22, 0.12, 0.14, 0, rYaw, 0, C.STEEL_D);
+  b.rotBox(-cd * 1.42, 3.60, 0.95 + sd * 1.42, 0.22, 0.12, 0.14, 0, rYaw, 0, C.STEEL_D);
+
+  // Tapered tail boom (-7.45 .. -1.25 -> total fuselage ~12.05 m) + dorsal driveshaft cover
+  b.loftZ([
+    { z: -7.45, cy: 1.72, rx: 0.22, ry: 0.28, hex: C.ARMY_OD_D },
+    { z: -5.20, cy: 1.66, rx: 0.34, ry: 0.42, hex: C.ARMY_OD },
+    { z: -2.90, cy: 1.58, rx: 0.50, ry: 0.56, hex: C.ARMY_OD },
+    { z: -1.20, cy: 1.48, rx: 0.72, ry: 0.66, hex: C.ARMY_OD_D },
+  ], 10, C.ARMY_OD, true, false);
+  b.box(0, 2.02, -4.3, 0.16, 0.14, 5.6, C.ARMY_OD_D, true);
+
+  // Synchronized horizontal tail elevators (at z = -5.4)
+  for (const s of [-1, 1]) {
+    b.slabWing([s * 0.30, 1.64, -5.05], [s * 0.30, 1.64, -5.75], [s * 1.48, 1.64, -5.18], [s * 1.48, 1.64, -5.72], 0.14, 0.09, C.ARMY_OD_L, C.ARMY_OD_D);
+  }
+  // Swept vertical tail fin + tail rotor hub & 2-blade tail rotor on -X side (dia 2.4 m) + tail skid
+  b.finPanel([1.68, -6.55], [1.62, -7.45], [3.28, -7.40], [3.28, -7.98], 0.26, 0.14, C.ARMY_OD);
+  b.cylX(-0.24, 2.98, -7.64, 0.14, 0.12, 0.30, 8, C.STEEL_D, true, true);
+  b.rotBox(-0.36, 2.98, -7.64, 0.05, 2.36, 0.20, 0.45, 0, 0, C.PROP_BLK);
+  b.tube([0, 1.48, -6.85], [0, 0.88, -7.25], 0.035, 0.035, 6, C.STEEL_D);
+
+  // Tubular landing skids resting cleanly at y = 0 + 2 curved cross-tubes + skid shoes
+  for (const sx of [-1, 1]) {
+    b.cylZ(sx * 1.24, 0.075, 1.25, 0.075, 0.075, 4.45, 8, C.STEEL_D, true, true);
+    b.tube([sx * 1.24, 0.075, 3.45], [sx * 1.24, 0.28, 3.92], 0.07, 0.06, 6, C.STEEL_D, false, true);
+    b.tube([sx * 1.24, 0.075, 2.15], [sx * 0.72, 0.72, 2.15], 0.065, 0.065, 8, C.STEEL);
+    b.tube([sx * 1.24, 0.075, 0.15], [sx * 0.72, 0.72, 0.15], 0.065, 0.065, 8, C.STEEL);
+  }
+  // Roof VHF whip + nose pitot + belly UHF blade antenna
+  b.box(0, 2.86, 1.45, 0.06, 0.45, 0.06, C.STEEL_L, true);
+  b.box(0, 2.28, 2.85, 0.04, 0.14, 0.42, C.STEEL_L, true);
+  b.box(0, 0.42, -0.35, 0.04, 0.26, 0.18, C.STEEL_D, true);
+  return b.finish();
+}
+
+// 11. F16_PARKED — General Dynamics F-16A Fighting Falcon (RNoAF 1985, wheels down, <= 1200 tris)
+//     Real dims: length 15.05 m, wingspan 9.96 m (over rails), height 5.05 m.
+function buildF16Parked(b) {
+  // Sleek blended fuselage lofted along +Z (-6.45 .. +7.60, 12-sided for smooth fighter profile)
+  b.loftZ([
+    { z: -6.45, cy: 1.72, rx: 0.62, ry: 0.60, hex: C.AIR_GRY_D },
+    { z: -4.80, cy: 1.76, rx: 0.88, ry: 0.72, hex: C.AIR_GRY_D },
+    { z: -2.20, cy: 1.78, rx: 1.08, ry: 0.76, hex: C.AIR_GRY_M },
+    { z:  1.40, cy: 1.76, rx: 1.04, ry: 0.74, hex: C.AIR_GRY_M },
+    { z:  3.85, cy: 1.72, rx: 0.80, ry: 0.66, hex: C.AIR_GRY_M },
+    { z:  5.65, cy: 1.66, rx: 0.56, ry: 0.48, hex: C.AIR_NOSE },
+    { z:  7.05, cy: 1.60, rx: 0.24, ry: 0.22, hex: C.AIR_NOSE },
+    { z:  7.60, cy: 1.58, rx: 0.04, ry: 0.04, hex: C.AIR_NOSE },
+  ], 12, C.AIR_GRY_M, true, true);
+  // Nose pitot probe
+  b.cylZ(0, 1.58, 7.85, 0.025, 0.012, 0.55, 6, C.STEEL_L, false, true);
+
+  // F100-PW-200 afterburner turkey-feather exhaust nozzle (-7.40 .. -6.45)
+  b.loftZ([
+    { z: -7.40, cy: 1.72, rx: 0.48, ry: 0.48, hex: C.STEEL_D },
+    { z: -6.95, cy: 1.72, rx: 0.58, ry: 0.58, hex: C.STEEL },
+    { z: -6.45, cy: 1.72, rx: 0.63, ry: 0.61, hex: C.STEEL_D },
+  ], 12, C.STEEL_D, true, false);
+
+  // Iconic frameless teardrop bubble canopy (10-sided) + ACES II seat headrest + dorsal spine
+  b.loftZ([
+    { z: 0.55, cy: 2.30, rx: 0.36, ry: 0.32, hex: C.AIR_GRY_D },
+    { z: 1.65, cy: 2.40, rx: 0.48, ry: 0.46, hex: C.CANOPY },
+    { z: 3.15, cy: 2.46, rx: 0.52, ry: 0.52, hex: C.CANOPY },
+    { z: 4.35, cy: 2.34, rx: 0.42, ry: 0.38, hex: C.CANOPY },
+    { z: 5.10, cy: 2.08, rx: 0.22, ry: 0.16, hex: C.CANOPY },
+  ], 10, C.CANOPY, true, true);
+  b.box(0, 2.25, -2.0, 0.62, 0.42, 5.2, C.AIR_GRY_D, true);
+  // Dorsal UHF blade antenna + aft fuselage fairing pods
+  b.box(0, 2.66, -1.6, 0.05, 0.32, 0.34, C.STEEL_D, true);
+  b.box(-0.78, 1.56, -6.15, 0.24, 0.22, 1.35, C.AIR_GRY_D, true);
+  b.box( 0.78, 1.56, -6.15, 0.24, 0.22, 1.35, C.AIR_GRY_D, true);
+
+  // Iconic chin-mounted ventral air intake scoop beneath forward fuselage (10-sided)
+  b.loftZ([
+    { z: -1.80, cy: 1.15, rx: 0.62, ry: 0.40, hex: C.AIR_GRY_L },
+    { z:  1.45, cy: 1.10, rx: 0.68, ry: 0.42, hex: C.AIR_GRY_L },
+    { z:  3.05, cy: 1.10, rx: 0.64, ry: 0.38, hex: C.AIR_GRY_L },
+    { z:  3.25, cy: 1.12, rx: 0.58, ry: 0.34, hex: C.SCORCH },
+  ], 10, C.AIR_GRY_L, true, true);
+
+  // Blended wing-body LERX strakes + cropped delta wings + wingtip Sidewinder rails & AIM-9L missiles
+  for (const s of [-1, 1]) {
+    b.slabWing([s * 0.68, 1.78, 4.35], [s * 0.68, 1.78, 1.05], [s * 1.48, 1.76, 1.85], [s * 1.48, 1.76, 0.65], 0.32, 0.24, C.AIR_GRY_D, C.AIR_GRY_L);
+    b.slabWing([s * 1.35, 1.76, 1.85], [s * 1.35, 1.76, -2.65], [s * 4.78, 1.72, -1.15], [s * 4.78, 1.72, -2.65], 0.26, 0.10, C.AIR_GRY_M, C.AIR_GRY_L);
+    // Wingtip missile launch rail + AIM-9L Sidewinder body & rear fins
+    b.box(s * 4.88, 1.66, -1.80, 0.16, 0.14, 2.35, C.STEEL_L, true);
+    b.cylZ(s * 5.02, 1.72, -1.65, 0.065, 0.065, 2.65, 6, C.WHITE_MUTE, true, true);
+    b.box(s * 5.02, 1.56, -2.75, 0.32, 0.32, 0.22, C.STEEL_D, true);
+    // Underwing 370-gal external fuel tank + pylon (standard Norwegian CAP loadout)
+    b.box(s * 2.35, 1.28, -0.65, 0.12, 0.42, 1.45, C.AIR_GRY_L, true);
+    b.loftZ([
+      { z: -2.65, cx: s * 2.35, cy: 1.04, rx: 0.06, ry: 0.06 },
+      { z: -1.65, cx: s * 2.35, cy: 1.04, rx: 0.26, ry: 0.26 },
+      { z:  0.85, cx: s * 2.35, cy: 1.04, rx: 0.26, ry: 0.26 },
+      { z:  1.75, cx: s * 2.35, cy: 1.04, rx: 0.05, ry: 0.05 },
+    ], 8, C.AIR_GRY_L, true, true);
+    // Outboard stores pylon
+    b.box(s * 3.45, 1.38, -1.35, 0.10, 0.32, 1.15, C.AIR_GRY_L, true);
+    // All-moving swept horizontal stabilators (-3.75 .. -6.45)
+    b.slabWing([s * 0.78, 1.72, -3.75], [s * 0.78, 1.72, -6.15], [s * 2.85, 1.66, -5.25], [s * 2.85, 1.66, -6.45], 0.18, 0.08, C.AIR_GRY_M, C.AIR_GRY_L);
+    // Twin angled ventral fins under aft fuselage
+    b.rotBox(s * 0.56, 0.96, -4.95, 0.08, 0.52, 1.85, 0, 0, s * 0.24, C.AIR_GRY_D);
+  }
+
+  // Tall swept vertical tail fin (y = 2.2 .. 5.05 m) + Norwegian F-16A extended drag-chute housing!
+  b.finPanel([2.25, -2.75], [2.20, -6.15], [5.05, -5.25], [5.05, -6.45], 0.34, 0.12, C.AIR_GRY_D);
+  b.box(0, 2.25, -6.25, 0.34, 0.42, 1.65, C.AIR_GRY_M, true);
+
+  // Tricycle landing gear DOWN, touching y = 0:
+  b.cylY(0, 0.28, 2.35, 0.07, 0.08, 0.76, 8, C.WHITE_MUTE, true, true);
+  b.cylX(0, 0.28, 2.35, 0.28, 0.28, 0.18, 10, C.RUBBER, true, true);
+  b.cylX(0, 0.28, 2.35, 0.12, 0.12, 0.21, 6, C.WHITE_MUTE, true, true);
+  b.box(0.22, 0.52, 2.35, 0.05, 0.52, 0.72, C.WHITE_MUTE, true);
+  for (const s of [-1, 1]) {
+    b.tube([s * 0.62, 1.32, -0.85], [s * 1.18, 0.36, -0.95], 0.075, 0.065, 8, C.WHITE_MUTE);
+    b.tube([s * 0.68, 1.25, -1.65], [s * 1.08, 0.48, -0.95], 0.045, 0.045, 6, C.STEEL_L);
+    b.cylX(s * 1.24, 0.36, -0.95, 0.36, 0.36, 0.24, 10, C.RUBBER, true, true);
+    b.cylX(s * 1.24, 0.36, -0.95, 0.16, 0.16, 0.27, 6, C.WHITE_MUTE, true, true);
+    b.box(s * 0.72, 0.68, -0.95, 0.06, 0.55, 0.95, C.WHITE_MUTE, true);
+  }
+  return b.finish();
+}
+
+// 12. AN12_PARKED — Soviet Antonov An-12 Cub transport (VTA 1985, wheels down, <= 1400 tris)
+//     Real dims: length 33.10 m, wingspan 38.00 m, height 10.53 m.
+//     Distinct silhouette vs C-130: sleeker longer fuselage, glazed navigator nose, drooping outer wings,
+//     in-line/overwing engine nacelles, tall angular fin, manned twin-23mm tail gunner turret.
+function buildAn12Parked(b) {
+  // Circular-section sleek fuselage lofted along +Z (-16.8 .. +16.3 = 33.1 m)
+  b.loftZ([
+    { z: -16.8, cy: 3.72, rx: 0.42, ry: 0.46, hex: C.CANOPY },     // glazed tail gunner turret
+    { z: -15.4, cy: 3.65, rx: 0.78, ry: 0.92, hex: C.AIR_SU_TOP },
+    { z: -10.5, cy: 3.25, rx: 1.48, ry: 1.62, hex: C.AIR_SU_TOP },
+    { z: -5.5,  cy: 2.95, rx: 2.02, ry: 2.05, hex: C.AIR_SU_TOP },
+    { z:  8.5,  cy: 2.95, rx: 2.04, ry: 2.05, hex: C.AIR_SU_TOP },
+    { z: 11.8,  cy: 2.80, rx: 1.82, ry: 1.78, hex: C.AIR_SU_TOP },
+    { z: 14.2,  cy: 2.52, rx: 1.24, ry: 1.20, hex: C.AIR_SU_TOP },
+    { z: 15.5,  cy: 2.38, rx: 0.74, ry: 0.70, hex: C.CANOPY },     // glazed navigator nose
+    { z: 16.3,  cy: 2.34, rx: 0.24, ry: 0.22, hex: C.CANOPY },
+  ], 10, C.AIR_SU_TOP, true, true);
+
+  // Under-nose weather radar bulge (classic An-12 chin radome) + stepped cockpit glazing
+  b.loftZ([
+    { z: 12.2, cy: 1.68, rx: 0.55, ry: 0.34, hex: C.AIR_SU_BOT },
+    { z: 14.3, cy: 1.72, rx: 0.62, ry: 0.38, hex: C.AIR_NOSE },
+    { z: 15.2, cy: 1.82, rx: 0.24, ry: 0.20, hex: C.AIR_NOSE },
+  ], 6, C.AIR_NOSE, true, true);
+  b.rotBox(0, 3.82, 13.0, 2.0, 0.68, 1.30, 0.38, 0, 0, C.CANOPY);
+  b.rotBox(-1.02, 3.68, 12.4, 0.38, 0.60, 1.30, 0.14, -0.32, 0, C.CANOPY);
+  b.rotBox( 1.02, 3.68, 12.4, 0.38, 0.60, 1.30, 0.14,  0.32, 0, C.CANOPY);
+
+  // Tail gunner twin 23 mm NR-23 cannon barrels projecting aft from tail turret (-Z)
+  b.cylZ(-0.18, 3.66, -17.35, 0.04, 0.03, 1.15, 4, C.STEEL_D, true, false);
+  b.cylZ( 0.18, 3.66, -17.35, 0.04, 0.03, 1.15, 4, C.STEEL_D, true, false);
+
+  // Center wingbox fairing atop fuselage + high wings (38.0 m span: x = -19.0 .. +19.0) with outer-wing anhedral droop
+  b.box(0, 4.45, 2.4, 4.0, 0.68, 4.8, C.AIR_SU_BOT, true);
+  for (const s of [-1, 1]) {
+    // Inner straight wing anchored cleanly into fuselage centerline (x: 0.0 .. 8.4)
+    b.slabWing([0, 4.78, 4.55], [0, 4.78, 0.25], [s * 8.4, 4.78, 4.25], [s * 8.4, 4.78, 0.55], 0.68, 0.52, C.AIR_SU_TOP, C.AIR_SU_BOT);
+    // Outer tapered wing with noticeable downward anhedral droop (y: 4.78 -> 4.18)
+    b.slabWing([s * 8.4, 4.78, 4.25], [s * 8.4, 4.78, 0.55], [s * 19.0, 4.18, 2.95], [s * 19.0, 4.18, 1.25], 0.52, 0.20, C.AIR_SU_TOP, C.AIR_SU_BOT);
+  }
+
+  // 4 long slender Ivchenko AI-20 turboprop nacelles mounted IN-LINE/ABOVE the wing + 4-bladed props
+  for (const ex of [-9.8, -4.8, 4.8, 9.8]) {
+    const ey = Math.abs(ex) > 7 ? 4.76 : 4.88;
+    b.loftZ([
+      { z: -0.1, cx: ex, cy: ey,        rx: 0.40, ry: 0.42 },
+      { z:  2.4, cx: ex, cy: ey + 0.05, rx: 0.56, ry: 0.62 },
+      { z:  5.8, cx: ex, cy: ey + 0.05, rx: 0.52, ry: 0.56 },
+      { z:  6.8, cx: ex, cy: ey + 0.02, rx: 0.34, ry: 0.34 },
+    ], 8, C.AIR_SU_BOT, true, true);
+    addProp4(b, ex, ey + 0.02, 6.86, 2.15, ex > 0 ? 0.20 : 0.65);
+  }
+
+  // Tall broad angular vertical tail fin (y = 4.2 .. 10.53 m) + long dorsal fillet + dihedral tailplanes
+  b.finPanel([4.35, -9.8], [4.05, -16.1], [10.53, -13.6], [10.53, -16.4], 0.54, 0.22, C.AIR_SU_TOP);
+  b.finPanel([4.65, -5.8], [4.35, -10.0], [5.95, -10.4], [4.35, -10.4], 0.42, 0.22, C.AIR_SU_BOT);
+  for (const s of [-1, 1]) {
+    b.slabWing([s * 0.55, 4.12, -12.6], [s * 0.55, 4.12, -16.0], [s * 7.2, 4.68, -14.1], [s * 7.2, 4.68, -16.1], 0.38, 0.16, C.AIR_SU_TOP, C.AIR_SU_BOT);
+  }
+
+  // Side main landing gear fairings + 4-wheel main bogies touching y = 0
+  for (const s of [-1, 1]) {
+    b.loftZ([
+      { z: -1.8, cx: s * 2.08, cy: 1.82, rx: 0.26, ry: 0.34 },
+      { z:  0.0, cx: s * 2.08, cy: 1.82, rx: 0.64, ry: 0.74 },
+      { z:  4.6, cx: s * 2.08, cy: 1.82, rx: 0.64, ry: 0.74 },
+      { z:  6.4, cx: s * 2.08, cy: 1.82, rx: 0.24, ry: 0.32 },
+    ], 6, C.AIR_SU_BOT, true, true);
+    for (const wz of [1.25, 2.85]) {
+      b.box(s * 2.12, 0.62, wz, 0.20, 0.92, 0.22, C.STEEL_L, true);
+      b.cylX(s * 2.12, 0.62, wz, 0.62, 0.62, 0.46, 8, C.RUBBER, true, true);
+    }
+  }
+  // Twin nose landing gear touching y = 0
+  b.box(0, 0.46, 12.6, 0.22, 1.18, 0.24, C.STEEL_L, true);
+  b.cylX(-0.28, 0.46, 12.6, 0.46, 0.46, 0.22, 8, C.RUBBER, true, true);
+  b.cylX( 0.28, 0.46, 12.6, 0.46, 0.46, 0.22, 8, C.RUBBER, true, true);
+  return b.finish();
+}
+
+// 13. C130_PARKED_WRECK — Burned, broken C-130 fuselage lying on the ground (<= 700 tris)
+function buildC130Wreck(b) {
+  // Scorched ash & debris ground mound (strictly y >= 0)
+  b.cylY(0, 0, 0.5, 11.8, 9.4, 0.22, 12, C.SCORCH, true, false, C.CHAR_BLK);
+  b.cylY(-2.0, 0, 2.5, 6.2, 3.8, 0.42, 8, C.CHAR_ASH, true, false, C.CHAR_BLK);
+
+  // Forward broken charred fuselage resting on its belly (z: -1.6 .. +12.8, strictly >= 0)
+  b.loftZ([
+    { z: -1.6, cy: 1.62, rx: 1.95, ry: 1.52, hex: C.CHAR_BLK },
+    { z:  2.2, cy: 1.72, rx: 2.08, ry: 1.68, hex: C.CHAR_ASH },
+    { z:  6.2, cy: 1.74, rx: 2.08, ry: 1.70, hex: C.CHAR_ASH },
+    { z:  9.2, cy: 1.64, rx: 1.85, ry: 1.55, hex: C.AIR_GRY_D },
+    { z: 11.4, cy: 1.32, rx: 1.20, ry: 1.05, hex: C.CHAR_BLK },
+    { z: 12.8, cy: 1.18, rx: 0.45, ry: 0.40, hex: C.CHAR_BLK },
+  ], 10, C.CHAR_ASH, true, true);
+  // Melted/charred cockpit glazing frame + broken nose wheel tire on ground
+  b.rotBox(0, 2.40, 10.1, 2.0, 0.60, 1.2, 0.42, 0, 0, C.SCORCH);
+  b.cylX(-0.9, 0.44, 11.8, 0.44, 0.44, 0.26, 8, C.RUBBER, true, true);
+
+  // Rear snapped tapered round tail fuselage skewed off to +X and resting solidly on ground
+  b.loftZ([
+    { z: -13.2, cx: 3.1, cy: 1.55, rx: 0.36, ry: 0.42, hex: C.CHAR_BLK },
+    { z: -10.4, cx: 2.5, cy: 1.48, rx: 1.02, ry: 1.12, hex: C.AIR_GRY_D },
+    { z:  -6.4, cx: 1.7, cy: 1.52, rx: 1.58, ry: 1.48, hex: C.CHAR_ASH },
+    { z:  -2.6, cx: 0.9, cy: 1.52, rx: 1.82, ry: 1.50, hex: C.CHAR_BLK },
+  ], 8, C.CHAR_ASH, true, true);
+  // Tapered broken vertical tail fin (swept, sheared off near mid-height) + bent horizontal stabilizer
+  b.finPanel([2.4, -7.8], [2.1, -12.6], [6.4, -10.8], [6.4, -12.8], 0.48, 0.22, C.AIR_GRY_D, 2.7);
+  b.slabWing([2.2, 2.15, -10.2], [2.2, 2.15, -12.8], [-3.8, 1.15, -11.4], [-3.8, 1.15, -13.0], 0.34, 0.16, C.CHAR_ASH, C.CHAR_BLK);
+
+  // Collapsed/drooping left (-X) wing lying across the ground with 2 charred engine nacelles & bent prop blades
+  b.slabWing([-1.2, 2.85, 4.0], [-1.2, 2.85, -0.2], [-15.2, 0.65, 2.6], [-15.2, 0.65, 0.4], 0.62, 0.24, C.CHAR_BLK, C.CHAR_ASH);
+  b.cylZ(-5.2, 1.95, 3.6, 0.56, 0.44, 4.6, 8, C.CHAR_RUST, true, true);
+  b.rotBox(-5.2, 2.55, 5.95, 1.85, 0.20, 0.06, 0.15, 0.25, 0.65, C.PROP_BLK);
+  b.rotBox(-5.9, 1.45, 5.95, 1.45, 0.20, 0.06, -0.10, -0.20, -0.80, C.PROP_BLK);
+  b.cylZ(-10.0, 1.22, 3.2, 0.52, 0.40, 4.2, 8, C.CHAR_BLK, true, true);
+  b.rotBox(-10.0, 1.85, 5.35, 1.65, 0.18, 0.06, 0.12, 0.18, 0.42, C.PROP_BLK);
+  // Torn-off short right (+X) wing stub + detached burnt nacelle & charred tire lying beside fuselage
+  b.slabWing([1.2, 2.85, 4.0], [1.2, 2.85, -0.2], [7.2, 1.75, 3.4], [7.2, 1.75, 0.6], 0.62, 0.34, C.AIR_GRY_D, C.CHAR_BLK);
+  b.rotBox(6.8, 0.55, 6.2, 1.15, 0.95, 3.8, 0.02, 0.48, 0.10, C.CHAR_RUST, C.CHAR_BLK);
+  b.cylY(4.4, 0.04, 3.2, 0.64, 0.64, 0.42, 8, C.RUBBER, true, false);
+
+  // Scattered burned aluminum skin panels, charred frames & debris chunks (all y >= 0.02)
+  const chunks = [
+    [-4.2, 0.22,  7.6, 2.4, 0.18, 1.6,  0.35],
+    [ 4.6, 0.25,  1.2, 2.8, 0.22, 1.4, -0.52],
+    [-6.5, 0.20, -4.5, 2.2, 0.16, 1.5,  0.80],
+    [ 5.8, 0.24, -5.2, 2.6, 0.20, 1.8, -0.20],
+    [-2.4, 0.26, -3.4, 1.8, 0.36, 2.2,  0.40],
+    [ 1.2, 0.20,  8.8, 1.6, 0.16, 1.2, -0.65],
+    [-8.8, 0.22,  0.4, 2.6, 0.18, 1.3,  0.18],
+    [ 8.2, 0.24, -1.6, 2.2, 0.20, 1.5, -0.70],
+    [-1.2, 0.26, -7.8, 2.1, 0.22, 1.4,  0.48],
+    [ 3.8, 0.22,  8.4, 1.9, 0.18, 1.3, -0.30],
+  ];
+  for (let i = 0; i < chunks.length; i++) {
+    const [x, y, z, w, h, d, ry] = chunks[i];
+    b.rotBox(x, y, z, w, h, d, 0.05, ry, 0.04 * (i % 2 ? 1 : -1), i % 2 === 0 ? C.CHAR_BLK : C.CHAR_RUST);
+  }
+  return b.finish();
+}
+
+// 14. AN12_PARKED_WRECK — Burned, broken An-12 fuselage lying on the ground (<= 700 tris)
+function buildAn12Wreck(b) {
+  // Scorched ash & debris ground mound (strictly y >= 0)
+  b.cylY(0, 0, -0.5, 12.0, 9.6, 0.22, 12, C.SCORCH, true, false, C.CHAR_BLK);
+  b.cylY(2.0, 0, 1.8, 6.0, 3.6, 0.40, 8, C.CHAR_ASH, true, false, C.CHAR_BLK);
+
+  // Main rear/mid charred fuselage lying tilted on belly (z: -14.8 .. +3.8, strictly >= 0)
+  b.loftZ([
+    { z: -14.8, cy: 1.95, rx: 0.42, ry: 0.44, hex: C.CHAR_BLK },
+    { z: -11.5, cy: 1.72, rx: 1.05, ry: 1.15, hex: C.AIR_SU_BOT },
+    { z: -6.5,  cy: 1.68, rx: 1.82, ry: 1.60, hex: C.CHAR_ASH },
+    { z: -1.5,  cy: 1.70, rx: 1.95, ry: 1.65, hex: C.CHAR_ASH },
+    { z:  3.8,  cy: 1.68, rx: 1.95, ry: 1.62, hex: C.CHAR_BLK },
+  ], 10, C.CHAR_ASH, true, true);
+
+  // Snapped forward cockpit/navigator nose section lofted as a broken cylinder skewed to -X, resting on y = 0
+  b.loftZ([
+    { z:  4.6, cx: -0.9, cy: 1.54, rx: 1.86, ry: 1.50, hex: C.CHAR_BLK },
+    { z:  8.2, cx: -1.8, cy: 1.48, rx: 1.72, ry: 1.44, hex: C.AIR_SU_TOP },
+    { z: 11.4, cx: -2.6, cy: 1.24, rx: 1.26, ry: 1.18, hex: C.AIR_SU_TOP },
+    { z: 13.4, cx: -3.1, cy: 0.92, rx: 0.72, ry: 0.72, hex: C.SCORCH },
+    { z: 14.3, cx: -3.3, cy: 0.78, rx: 0.24, ry: 0.24, hex: C.SCORCH },
+  ], 8, C.AIR_SU_TOP, true, true);
+  b.rotBox(-2.1, 2.38, 9.8, 1.8, 0.56, 1.15, 0.36, 0.24, 0, C.SCORCH);
+
+  // Tapered angular An-12 vertical tail fin (sheared) + bent right horizontal stabilizer
+  b.finPanel([2.4, -9.2], [2.1, -14.4], [6.8, -12.4], [6.8, -14.6], 0.46, 0.20, C.AIR_SU_BOT, 0.0);
+  b.slabWing([0.4, 2.20, -11.6], [0.4, 2.20, -14.4], [6.2, 1.15, -12.8], [6.2, 1.15, -14.5], 0.32, 0.14, C.CHAR_ASH, C.CHAR_BLK);
+
+  // Collapsed drooping right (+X) An-12 wing touching ground + 2 charred in-line engine nacelles & bent props
+  b.slabWing([1.2, 2.90, 3.2], [1.2, 2.90, -0.6], [15.4, 0.55, 1.8], [15.4, 0.55, -0.2], 0.58, 0.22, C.CHAR_BLK, C.AIR_SU_BOT);
+  b.cylZ(5.2, 2.35, 3.1, 0.52, 0.40, 4.8, 8, C.CHAR_RUST, true, true);
+  b.rotBox(5.2, 2.95, 5.55, 1.85, 0.20, 0.06, 0.12, -0.20, -0.62, C.PROP_BLK);
+  b.rotBox(5.9, 1.85, 5.55, 1.45, 0.20, 0.06, -0.10, 0.18, 0.78, C.PROP_BLK);
+  b.cylZ(9.8, 1.58, 2.8, 0.48, 0.38, 4.4, 8, C.CHAR_BLK, true, true);
+  b.rotBox(9.8, 2.15, 5.05, 1.60, 0.18, 0.06, 0.10, -0.15, -0.45, C.PROP_BLK);
+  // Broken short left (-X) wing stub + torn engine & charred tire lying forward
+  b.slabWing([-1.2, 2.90, 3.2], [-1.2, 2.90, -0.6], [-6.8, 1.85, 2.6], [-6.8, 1.85, 0.0], 0.58, 0.32, C.AIR_SU_TOP, C.CHAR_BLK);
+  b.rotBox(-6.5, 0.54, 5.4, 1.1, 0.92, 4.0, 0.02, -0.45, -0.10, C.CHAR_RUST, C.CHAR_BLK);
+  b.cylY(-4.6, 0.04, 2.8, 0.60, 0.60, 0.40, 8, C.RUBBER, true, false);
+
+  // Scattered burnt wreckage & wing skin chunks (all y >= 0.02)
+  const chunks = [
+    [ 4.4, 0.22,  7.4, 2.5, 0.18, 1.6, -0.40],
+    [-4.8, 0.24,  1.6, 2.6, 0.20, 1.5,  0.55],
+    [ 6.2, 0.20, -4.8, 2.4, 0.16, 1.5, -0.75],
+    [-5.4, 0.24, -6.2, 2.5, 0.20, 1.7,  0.25],
+    [ 2.2, 0.26,  4.8, 1.9, 0.36, 2.0, -0.35],
+    [-1.4, 0.20, -9.2, 1.8, 0.18, 1.3,  0.60],
+    [ 8.6, 0.22, -0.8, 2.4, 0.18, 1.4, -0.22],
+    [-8.0, 0.24, -2.2, 2.3, 0.20, 1.5,  0.68],
+    [ 1.6, 0.26, -8.4, 2.0, 0.22, 1.4, -0.45],
+    [-3.6, 0.22,  7.8, 1.8, 0.18, 1.3,  0.32],
+    [ 5.6, 0.22,  2.8, 2.0, 0.18, 1.4,  0.15],
+  ];
+  for (let i = 0; i < chunks.length; i++) {
+    const [x, y, z, w, h, d, ry] = chunks[i];
+    b.rotBox(x, y, z, w, h, d, 0.05, ry, 0.04 * (i % 2 ? 1 : -1), i % 2 === 0 ? C.CHAR_BLK : C.CHAR_RUST);
+  }
+  return b.finish();
+}
+
 const BUILDERS = {
   hangar_large: buildHangarLarge,
   terminal_small: buildTerminalSmall,
@@ -645,6 +1218,12 @@ const BUILDERS = {
   radar_mobile: buildRadarMobile,
   windsock: buildWindsockExact,
   runway_crater: buildRunwayCrater,
+  c130_parked: buildC130Parked,
+  uh1_parked: buildUh1Parked,
+  f16_parked: buildF16Parked,
+  an12_parked: buildAn12Parked,
+  c130_parked_wreck: buildC130Wreck,
+  an12_parked_wreck: buildAn12Wreck,
 };
 
 export function buildAirfieldGeo(THREE, name) {
