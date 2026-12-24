@@ -152,7 +152,7 @@ async function navTap(sx, sy) {
   const u = S.sel, mine = u && u.side === 'US';
   if (S.air) { const q = tapMeans(sx, sy, [], (e) => e.side === 'SU' && !!R.strikeOdds('US', e), S.airAim), hit = q && q.unit; if (hit && hit.side === 'SU' && R.strikeOdds('US', hit)) { if (S.airAim === hit) { navCommand('attack'); return; } S.airAim = hit; } else { S.air = false; S.airAim = null; } refreshHighlights(); hud(); return; }
   const q = tapMeans(sx, sy, mine && S.mode === 'move' ? litHexes() : [], () => true, S.aim ? S.aim.t : S.target), hit = q && q.unit;
-  if (hit && hit.side === 'SU' && mine && R.odds(u, hit)) { if (S.aim && S.aim.t === hit) { navShoot(u, hit, 4); return; } S.aim = { t: hit }; S.target = null; S.mode = 'attack'; refreshHighlights(); hud(); return; }
+  if (hit && hit.side === 'SU' && mine && R.odds(u, hit)) { if (S.aim && S.aim.t === hit) { navShoot(u, hit, 4); return; } const z = R.odds(u, hit); S.aim = { t: hit, o: { p: z.dmg, side: 'Fire ' + z.n, hi: 1 } }; S.target = null; S.mode = 'attack'; refreshHighlights(); hud(); return; }
   if (hit) { select(hit === u ? null : hit); return; }
   if (q && q.hex) { const h = q.hex, t = S.target; if (t && t.r === h.r && t.c === h.c) { navMove(u, t.path); return; } S.target = { r: h.r, c: h.c, path: R.pathTo(S.reach, h.r, h.c) }; S.aim = null; refreshHighlights(); hud(); return; }
   select(null);

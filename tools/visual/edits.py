@@ -106,10 +106,6 @@ rep("  downMat.uniforms.tSrc.value = rtScene.texture; fsPass(downMat, rtA);", ""
 # ---------- 8. screen: no debug line, quiet labels, small objective flags ----------
 rep("</style>\n</head>", "  #stats { display:none !important; }\n  .objTag { background:rgba(18,24,20,.62) !important; color:#f3ead0 !important; font-size:10px !important; padding:5px 8px 5px 7px !important; border-radius:3px !important; border-left:3px solid var(--oc,#6fb1ff); box-shadow:none !important; }\n</style>\n</head>")
 rep("t.el.textContent = `${t.o.name} · ${k === 'US' ? 'yours' : 'Soviet'}`;", "t.el.textContent = t.o.name; t.el.style.setProperty('--oc', k === 'US' ? '#6fb1ff' : '#ff6a55');")
-rep("x.fillStyle = 'rgba(15,20,24,0.88)'; x.beginPath(); x.roundRect(146, 22, 106, 68, 12); x.fill();", "x.shadowColor = '#000'; x.shadowBlur = 5; x.fillStyle = '#fff';")
-rep("x.textAlign = 'center'; x.textBaseline = 'middle';\n    x.fillText(u.ty.short, 199, 46);", "x.textAlign = 'left'; x.textBaseline = 'middle';\n    x.lineWidth = 7; x.lineJoin = 'round'; x.strokeStyle = 'rgba(12,18,22,.85)'; { const sn = u.ty.naval && u.side === 'US' ? u.call : u.ty.short, mw = u.ty.naval ? 118 : 999; x.strokeText(sn, 134, 50, mw); x.fillText(sn, 134, 50, mw); } x.shadowBlur = 0;")
-rep("x.fillText(st.trim(), 199, 74);", "x.textAlign = 'left'; x.fillText(st.trim(), 134, 78);")
-rep("const bw = Math.max(1.5, Math.min(5, cam.dist * 0.034));", "const bw = G && naval() ? Math.max(1.2, Math.min(7.5, cam.dist * 0.03)) : Math.max(0.9, Math.min(4.2, cam.dist * 0.029));")
 # ---------- 9. camouflage painted per pixel with crisp edges, dust on the lower hull ----------
 rep("${opt.tuft ? 'uniform float uTuftFar;' : ''}`)", "${opt.tuft ? 'uniform float uTuftFar;' : ''}\n        ${opt.unit ? 'attribute float aCamo; varying float vCamo; varying vec3 vOP;' : ''}`)")
 rep("${opt.ground ? 'vKind = aKind;' : ''}", "${opt.ground ? 'vKind = aKind;' : ''}\n        ${opt.unit ? 'vCamo = aCamo; vOP = position;' : ''}")
@@ -133,9 +129,8 @@ rep("  U.uTime.value += dt;\n  applyLook();", "  const rawDt = dt; dt *= FXS.ts;
 rep("  updateCamera(dt);\n  gameTick(dt);", "  updateCamera(rawDt); battleCamera(); battleTick(dt, rawDt);\n  gameTick(dt);")
 rep("(window.__battle ? 0.85 : 0)", "FXS.dof")
 rep("  if (!cinema) return null;\n", "  if (!cinema) return null;\n  camGoal = null; FXS.cine = true; FXS.focus = a;      // stop the map camera from pulling the view back to the last unit that moved\n")
-rep("    v.sp.material.opacity = idle ? 0.5 : 1;", "    v.sp.material.opacity = FXS.cine ? 0 : idle ? 0.5 : 1;")
 rep("Math.abs(p.y) > 1.05 || S.look)", "Math.abs(p.y) > 1.05 || S.look || FXS.cine)")
-rep("  tickObjTags();\n  const bw", "  tickObjTags(); hlMesh.visible = !FXS.cine;\n  const bw")
+rep("  tickObjTags();\n  tickSigns", "  tickObjTags(); hlMesh.visible = !FXS.cine;\n  tickSigns")
 rep("const FADE_S = 0.7;", "const FADE_S = 0.3;")
 rep("      else placeVis(v);\n", "      else placeVis(v);\n      if (v.path && v.group.visible) trackMark(v);\n")
 rep("if (!P.last) v.halt = true; placeVis(v); P.done(); }", "if (!P.last) v.halt = true; placeVis(v); trackMark(v); trackEnd(v); P.done(); }")
@@ -169,9 +164,8 @@ rep("const bermMat = patch(new THREE.MeshStandardMaterial({ color: 0x5b4a33, rou
 rep("  const c = MODEL_CACHE.get(key);\n  const hull = new THREE.Mesh(c.hull, UMV);", """  const c = MODEL_CACHE.get(key);
   if (c.hi === undefined) c.hi = null;
   const hull = new THREE.Mesh(c.hull, UMV); hull.userData.lod = c;""")
-rep("    v.sp.scale.set(bw * 1.9,", """    const lod = v.mem[0] && v.mem[0].hull.userData.lod;
-    if (lod && (lod.hi || lod.mkHi)) { const d = camera.position.distanceTo(v.group.position), near = d < (v.near ? 32 : 29); if (near !== !!v.near) { v.near = near; if (near && !lod.hi) lod.mkHi(); for (const m of v.mem) { const l = m.hull.userData.lod || lod; if (near && !l.hi) l.mkHi(); const s = near ? l.hi : l; m.hull.geometry = s.hull; if (m.turret) m.turret.geometry = s.turret; } if (v.squadC) { if (near) v.squadC.mkHi(); v.squad.geometry = near ? v.squadC.hi.hull : v.squadC.hull; } } }
-    v.sp.scale.set(bw * 1.9,""")
+rep("    //@@LOD@@", """    const lod = v.mem[0] && v.mem[0].hull.userData.lod;
+    if (lod && (lod.hi || lod.mkHi)) { const d = camera.position.distanceTo(v.group.position), near = d < (v.near ? 32 : 29); if (near !== !!v.near) { v.near = near; if (near && !lod.hi) lod.mkHi(); for (const m of v.mem) { const l = m.hull.userData.lod || lod; if (near && !l.hi) l.mkHi(); const s = near ? l.hi : l; m.hull.geometry = s.hull; if (m.turret) m.turret.geometry = s.turret; } if (v.squadC) { if (near) v.squadC.mkHi(); v.squad.geometry = near ? v.squadC.hi.hull : v.squadC.hull; } } }""")
 
 # ---------- 15. burnt-out wrecks: soot, rust and ash instead of flat black ----------
 rep("const UMW = patch(new THREE.MeshStandardMaterial({ color: 0x1d1b18, roughness: 1 }));", """const UMW = (() => { const m = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), { wreck: true }), prev = m.onBeforeCompile;
@@ -195,9 +189,8 @@ rep("function camOnTarget(a, b, dur) {\n", "function camOnTarget(a, b, dur) {\n 
 
 # ---------- 17. battle camera always cuts to the target (the melt into the ground now lives in neon/fx.js) ----------
 
-# ---------- 18. highlights are see-through in the middle with a firm edge; badges near the camera stay a normal size ----------
+# ---------- 18. highlights are see-through in the middle with a firm edge; unit signs: tools/unit_signs.js ----------
 rep("h.col[3] * (0.55 + 0.45 * edge)", "h.col[3] * (0.34 + 0.86 * Math.pow(edge, 4))")
-rep("    v.sp.scale.set(bw * 1.9, bw * 1.9 * 0.4375, 1); v.sp.position.y = (v.air ? v.fly - v.group.position.y + 1.6 : v.ship ? v.ship.s.tall : 2.0) + bw * 0.55;", "    const bs = Math.min(bw, Math.max(0.5, camera.position.distanceTo(v.group.position) * 0.036)) * 1.24;\n    v.sp.scale.set(bs * 1.9, bs * 1.9 * 0.4375, 1); v.sp.position.y = (v.air ? v.fly - v.group.position.y + 1.6 : v.ship ? v.ship.s.tall : 2.0) + bs * 0.55;")
 rep("  v.berm.visible = dug && v.group.visible;", "  v.berm.visible = dug && v.group.visible && !(t && (t.kind === 'bridge' || t.kind === 'village'));      // on a bridge or between houses there is no earth to pile up; the badge still says DUG")
 
 # ---------- 19. river: real ripples, mirrored banks, muddy edges ----------

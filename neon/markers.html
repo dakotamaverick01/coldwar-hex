@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>Unit marker designs</title>
+<meta name="claude:search" content="A phone mock-up comparing three designs, A, B and C, for army map symbols in a 1985 turn-based tank game. Zoom, drag and tap platoons on a flat autumn valley map to compare how crowded markers and hit chances read. Has a symbol key and a note box.">
+<style>
+  :root {
+    --paper: #efe8d4;
+    --paper-hi: #f7f2e4;
+    --khaki: #d7cca8;
+    --olive: #3a462c;
+    --olive-dk: #232b1a;
+    --olive-lt: #556442;
+    --ink: #141812;
+    --ink-dim: #464e3c;
+    --ochre: #b84a1f;
+    --brass: #b88c2e;
+    --us: #1f5f99;
+    --su: #a83228;
+    --edge: #2f3726;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #1c2217;
+    color: var(--ink);
+    font-family: "Courier New", Courier, ui-monospace, Menlo, monospace;
+  }
+
+  /* Phone-first 402x874 frame on desktop; edge-to-edge on phone */
+  #shell {
+    position: relative;
+    width: 100vw;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    background: var(--paper);
+    overflow: hidden;
+  }
+
+  @media (min-width: 500px) {
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background:
+        repeating-linear-gradient(
+          0deg,
+          rgba(255,255,255,0.02) 0px,
+          rgba(255,255,255,0.02) 1px,
+          transparent 1px,
+          transparent 24px
+        ),
+        repeating-linear-gradient(
+          90deg,
+          rgba(255,255,255,0.02) 0px,
+          rgba(255,255,255,0.02) 1px,
+          transparent 1px,
+          transparent 24px
+        ),
+        #1b2116;
+    }
+    #shell {
+      width: 402px;
+      height: min(874px, 96dvh);
+      border: 3px solid #0f130c;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+    #shell.wide {
+      width: min(1100px, 96vw);
+      height: min(874px, 94dvh);
+    }
+  }
+
+  /* ---- Top bar: Design A / B / C ---- */
+  #topbar {
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 4px;
+    padding: calc(env(safe-area-inset-top, 0px) + 5px) 6px 5px;
+    background: var(--olive-dk);
+    border-bottom: 2px solid var(--ink);
+  }
+
+  .design-btn {
+    min-height: 46px;
+    min-width: 44px;
+    border: 2px solid var(--ink);
+    background: var(--khaki);
+    color: var(--ink);
+    font-family: "Helvetica Neue", Arial, sans-serif;
+    font-weight: 900;
+    font-size: 20px;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 8px;
+    border-radius: 0;
+  }
+
+  .design-btn span.tag {
+    font-family: "Courier New", Courier, monospace;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    opacity: 0.78;
+    text-transform: uppercase;
+  }
+
+  .design-btn.active {
+    background: var(--paper-hi);
+    color: var(--ink);
+    border-color: var(--ink);
+    box-shadow: inset 0 -4px 0 var(--ochre);
+  }
+
+  .design-btn:active {
+    background: #c7ba91;
+  }
+
+  /* ---- Map Canvas Stage ---- */
+  #stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    background: #9aa072;
+    overflow: hidden;
+    touch-action: none;
+  }
+
+  #map {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+  }
+
+  #map:active {
+    cursor: grabbing;
+  }
+
+  /* Tiny desktop-only viewport toggle */
+  #wideBtn {
+    display: none;
+  }
+
+  @media (min-width: 500px) {
+    #wideBtn {
+      display: flex;
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      min-width: 44px;
+      min-height: 44px;
+      align-items: center;
+      justify-content: center;
+      background: var(--paper);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      font-family: "Courier New", Courier, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0 6px;
+      z-index: 4;
+    }
+  }
+
+  /* ---- Bottom bar: Zoom snaps + Odds presets + Slider ---- */
+  #controls {
+    flex: 0 0 auto;
+    background: var(--paper);
+    border-top: 2px solid var(--ink);
+    padding: 6px 6px calc(env(safe-area-inset-bottom, 0px) + 6px);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .btn-row {
+    display: flex;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .btn-group {
+    display: flex;
+    gap: 3px;
+  }
+
+  .ctrl-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 8px;
+    border: 2px solid var(--ink);
+    background: var(--khaki);
+    color: var(--ink);
+    font-family: "Helvetica Neue", Arial, sans-serif;
+    font-weight: 900;
+    font-size: 12px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-radius: 0;
+  }
+
+  .ctrl-btn.active {
+    background: var(--olive);
+    color: var(--paper-hi);
+  }
+
+  .ctrl-btn.odds-btn.active {
+    background: var(--ochre);
+    color: var(--paper-hi);
+  }
+
+  .ctrl-btn:active {
+    filter: brightness(0.92);
+  }
+
+  /* Zoom slider row */
+  .slider-wrap {
+    position: relative;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    padding: 0 4px;
+    background: var(--khaki);
+    border: 2px solid var(--ink);
+  }
+
+  .slider-ticks {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    top: 4px;
+    bottom: 4px;
+    pointer-events: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+
+  .slider-ticks i {
+    display: block;
+    width: 2px;
+    height: 7px;
+    background: var(--ink-dim);
+  }
+
+  #zoomSlider {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 44px;
+    margin: 0;
+    background: transparent;
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
+  }
+
+  #zoomSlider::-webkit-slider-runnable-track {
+    height: 4px;
+    background: var(--ink);
+    border: 0;
+  }
+
+  #zoomSlider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 28px;
+    height: 30px;
+    margin-top: -13px;
+    background: var(--olive);
+    border: 2px solid var(--ink);
+    box-shadow: inset 0 0 0 2px var(--paper-hi);
+    border-radius: 0;
+  }
+
+  #zoomSlider::-moz-range-track {
+    height: 4px;
+    background: var(--ink);
+    border: 0;
+  }
+
+  #zoomSlider::-moz-range-thumb {
+    width: 28px;
+    height: 30px;
+    background: var(--olive);
+    border: 2px solid var(--ink);
+    box-shadow: inset 0 0 0 2px var(--paper-hi);
+    border-radius: 0;
+  }
+
+  .ctrl-btn { padding: 0 6px; }
+  .design-btn { padding: 0 4px; }
+  #panel { position: absolute; inset: auto 0 0; z-index: 9; background: var(--paper); border-top: 3px solid var(--ink); padding: 12px 12px calc(env(safe-area-inset-bottom, 0px) + 12px); }
+  #panel[hidden] { display: none; }
+  #key { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; font-weight: 700; font-size: 15px; }
+  #key div { display: flex; align-items: center; gap: 8px; }
+  #key canvas { width: 34px; height: 30px; flex: none; }
+  #note { display: block; width: 100%; height: 96px; margin: 10px 0; padding: 8px; font: 16px/1.35 "Courier New", Courier, monospace; background: var(--paper-hi); color: var(--ink); border: 2px solid var(--ink); border-radius: 0; resize: none; user-select: text; -webkit-user-select: text; }
+  .foot { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="shell">
+  <header id="topbar" role="tablist" aria-label="Marker designs">
+    <button class="design-btn active" data-design="A" role="tab" aria-selected="true">A <span class="tag">SPREAD</span></button>
+    <button class="design-btn" data-design="B" role="tab" aria-selected="false">B <span class="tag">STACK</span></button>
+    <button class="design-btn" data-design="C" role="tab" aria-selected="false">C <span class="tag">READY</span></button>
+  </header>
+
+  <main id="stage">
+    <canvas id="map" aria-label="1985 autumn valley tactical map"></canvas>
+    <button id="wideBtn" type="button" title="Toggle phone / wide view">402</button>
+  </main>
+
+  <footer id="controls">
+    <div class="btn-row">
+      <div class="btn-group" role="group" aria-label="Zoom presets">
+        <button class="ctrl-btn zoom-btn active" data-zoom="0">FAR</button>
+        <button class="ctrl-btn zoom-btn" data-zoom="52">MID</button>
+        <button class="ctrl-btn zoom-btn" data-zoom="92">CLOSE</button>
+      </div>
+      <button class="ctrl-btn" id="noteBtn" type="button">KEY</button>
+      <div class="btn-group" role="group" aria-label="Target hit odds">
+        <button class="ctrl-btn odds-btn active" data-odds="good">70%</button>
+        <button class="ctrl-btn odds-btn" data-odds="med">47%</button>
+        <button class="ctrl-btn odds-btn" data-odds="poor">15%</button>
+      </div>
+    </div>
+    <div class="slider-wrap">
+      <div class="slider-ticks" aria-hidden="true">
+        <i></i><i></i><i></i><i></i><i></i>
+      </div>
+      <input id="zoomSlider" type="range" min="0" max="100" step="1" value="0" aria-label="Map zoom">
+    </div>
+  </footer>
+  <section id="panel" hidden aria-label="Key and note">
+    <div id="key">
+      <div><canvas data-k="low"></canvas>Low ammo</div><div><canvas data-k="watch"></canvas>On watch</div>
+      <div><canvas data-k="shaken"></canvas>Shaken</div><div><canvas data-k="broken"></canvas>Broken</div>
+      <div><canvas data-k="lost"></canvas>3 of 4 left</div><div><canvas data-k="moved"></canvas>Done this turn</div>
+    </div>
+    <textarea id="note" placeholder="Notes" aria-label="Notes"></textarea>
+    <div class="foot"><span id="saved" role="status"></span><button class="ctrl-btn" id="closeBtn" type="button">CLOSE</button></div>
+  </section>
+</div>
+
+<script type="module" src="./markers.js"></script>
+</body>
+</html>

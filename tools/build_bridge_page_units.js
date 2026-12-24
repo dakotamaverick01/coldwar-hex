@@ -125,25 +125,7 @@ function buildModel(type, side, i = 0) {    // -> { hull, turret|null, rotor?, t
 const bermGeo = (() => { const g = new THREE.TorusGeometry(1.75, 0.42, 5, 18); g.rotateX(Math.PI / 2); g.scale(1.25, 0.55, 0.95); return g; })();
 const bermMat = patch(new THREE.MeshStandardMaterial({ color: 0x5b4a33, roughness: 1 }));
 
-/* ---- badges: short name, side colour, health pips and status marks ---- */
-function drawBadge(cv, u) {                  // NATO map symbol (Neon, neon/nato.js) + short name; the SVG loads async
-  const ms = u.alive ? R.morState(u) : 'steady';
-  const svg = NEON_NATO.natoSymbol(u.type, u.side, { health: u.hp, healthMax: u.ty.n, morale: ms, ammo: u.ty.truck ? Math.ceil(u.loads / 2) : u.ammo, ammoMax: u.ty.truck ? 6 : Math.max(1, u.ty.ammo), width: 146, height: 112, icon: u.ty.ship ? SHIP_ICON : NEON_NATO_AIR.airIcon(u.type) });
-  const img = new Image(), token = (cv._tok = (cv._tok || 0) + 1);
-  img.onload = () => {
-    if (token !== cv._tok) return;
-    const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height);
-    x.globalAlpha = u.alive ? 1 : 0.45; x.drawImage(img, 0, 0, 146, 112);
-    x.fillStyle = 'rgba(15,20,24,0.88)'; x.beginPath(); x.roundRect(146, 22, 106, 68, 12); x.fill();
-    x.fillStyle = !u.alive ? '#999' : u.side === 'US' ? '#bfe0ff' : '#ffc0b0'; x.font = '800 30px -apple-system, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText(u.ty.short, 199, 46);
-    const st = (u.dug ? 'DUG' : '') + (ms === 'broken' ? ' ⚑' : '');
-    if (st) { x.font = '800 20px -apple-system, system-ui, sans-serif'; x.fillStyle = ms === 'broken' ? '#ff9b90' : '#d8e6c8'; x.fillText(st.trim(), 199, 74); }
-    x.globalAlpha = 1;
-    const v = vis.get(u.id); if (v) v.tex.needsUpdate = true;
-  };
-  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-}
+//@@SIGNS@@
 const SQUAD_CACHE = new Map();
 /* a squad (tools/vehicles/soldier.js) in a loose line in front of the carriers, with a gap in the middle for the leading one */
 function squadGeo(side, pose) {
@@ -171,9 +153,9 @@ function makeVis(u) {
   group.add(body);
   if (!u.ty.ship) for (let i = 0; i < u.hp; i++) { const m = makeMem(u, i); body.add(m.g); mem.push(m); }
   const berm = new THREE.Mesh(new THREE.BufferGeometry(), bermMat); berm.receiveShadow = true; berm.visible = false; berm.matrixAutoUpdate = false; scene.add(berm);
-  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 112;
+  const cv = signCanvas();
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, color: new THREE.Color(1.12, 1.12, 1.12) }));
   sp.renderOrder = 20; group.add(sp);
   scene.add(group);
   const c = spotOf(u.r, u.c);
@@ -285,15 +267,36 @@ function tickPyres(dt) {
 }
 /* where vehicles burned out, for the save (tools/save_page.js) */
 const fallen = [];
-function charMem(m) {
-  m.hull.geometry = m.hull.userData.lod ? m.hull.userData.lod.hull : m.hull.geometry; if (m.turret && m.hull.userData.lod) m.turret.geometry = m.hull.userData.lod.turret;
+/* Burnt-out vehicles. Trucks and the Bv 206 burn down to other shapes (neon/wrecks.js: bare hoops, melted cabs), with a quarter of the triangles.
+   Tanks and carriers keep their own far model, only burnt: beside it Neon's shapes are too coarse up close (no wheels, flat turrets). Scrap lies beside three wrecks in four.
+   All of it follows from the unit and the vehicle's number, so a saved battle gets the same wrecks back. */
+const WRECK_OF = { m35: 'truck_us_wreck', ural: 'truck_su_wreck', bv206: 'bv206_wreck' };
+const SCRAP = [null, ['track_strip', 2.6, -0.6, 0.3], ['road_wheels', -2.5, 1.7, 0.8], ['hull_plate', 2.7, 1.5, 0.5]], WRECK_GEO = new Map();
+const wreckBit = (name, s) => NEON_WRECKS.buildWreckGeo(THREE, name).rotateY(Math.PI / 2).scale(s, s, s);      // metres, facing +z -> map units, facing +x
+function joinGeo(list) { const o = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'color']) { const A = list.map((g) => (g.index ? g.toNonIndexed() : g).attributes[k].array), F = new Float32Array(A.reduce((s, a) => s + a.length, 0)); let n = 0; for (const a of A) { F.set(a, n); n += a.length; } o.setAttribute(k, new THREE.BufferAttribute(F, 3)); } o.computeBoundingSphere(); return o; }
+function charMem(m, u, blown) {               // blown: the turret has been thrown off (T-72, T-64, T-80)
+  const c = m.hull.userData.lod;
+  if (c && c.s && !u.ty.air && !u.ty.foot) {
+    const w = WRECK_OF[u.ty.body], n = Math.floor(hash2(u.id * 7 + m.i, 41) * 997), q = SCRAP[n % 4], wheels = u.ty.body === 'm35' || u.ty.body === 'ural' || u.ty.body === 'bm21' || u.ty.body.startsWith('brdm') || u.ty.body === 'btr', bit = q && !(wheels && n % 4 < 3), key = u.ty.body + u.side + (bit ? n % 4 : 0) + !!blown;
+    if (!WRECK_GEO.has(key)) {
+      const L = [w ? wreckBit(w, c.s) : c.hull];
+      if (bit) L.push(wreckBit(q[0], c.s).rotateY(q[3]).translate(q[2] * c.s, 0, -q[1] * c.s));
+      if (blown) L.push(wreckBit('turret_ring', c.s).translate(c.tX, c.tY - 0.01, 0));
+      WRECK_GEO.set(key, L.length > 1 ? joinGeo(L) : L[0]);
+    }
+    m.hull.geometry = WRECK_GEO.get(key); m.hull.material = UMW; m.hull.position.y = -0.03; delete m.hull.userData.lod;
+    if (!m.turret) return; if (w) { m.g.remove(m.turret); m.turret = null; return; }
+    m.turret.geometry = c.turret; m.turret.material = UMW; if (blown) return;
+    m.turret.rotation.z = -0.045; m.turret.rotation.y += n % 2 ? 0.5 : -0.7; m.turret.position.y -= 0.03; return;      // the gun hangs down
+  }
+  m.hull.geometry = c ? c.hull : m.hull.geometry; if (m.turret && c) m.turret.geometry = c.turret;
   if (m.rotor) { m.rotor.material = UMW; m.tail.material = UMW; m.rotor.rotation.set(0.12, m.rotor.rotation.y, 0.1); m.rotor.userData.disc.visible = false; }
   m.hull.material = UMW; if (m.turret) { m.turret.material = UMW; m.turret.rotation.z = 0.12; m.turret.rotation.y += 0.5; m.turret.position.y -= 0.05; }
 }
 function burnOut(v, m, quiet) {
-  if (SEA) { const p = m.g.position; if (height(p.x, p.z) < SEAY - 0.35) { if (quiet) { scene.remove(m.g); return; } charMem(m); sinking.push({ g: m.g, t: 0, y: p.y, fire: NFX.burn({ x: p.x, y: p.y + 0.6, z: p.z }) }); return; } }      // out at sea nothing burns for long: it goes under
-  if (!quiet) rollClear(v, m); charMem(m); m.g.rotation.z += 0.05; m.g.rotation.x += 0.04; fallen.push({ id: v.u.id, i: m.i, p: m.g.position.toArray(), q: m.g.rotation.toArray().slice(0, 3) });
-  if (!quiet) tossTurret(v, m);
+  if (SEA) { const p = m.g.position; if (height(p.x, p.z) < SEAY - 0.35) { if (quiet) { scene.remove(m.g); return; } charMem(m, v.u); sinking.push({ g: m.g, t: 0, y: p.y, fire: NFX.burn({ x: p.x, y: p.y + 0.6, z: p.z }) }); return; } }      // out at sea nothing burns for long: it goes under
+  if (!quiet) rollClear(v, m); const blown = !quiet && turretBlows(v, m); charMem(m, v.u, blown); m.g.rotation.z += 0.05; m.g.rotation.x += 0.04; const f = { id: v.u.id, i: m.i, p: m.g.position.toArray(), q: m.g.rotation.toArray().slice(0, 3) }; fallen.push(f);
+  if (blown) tossTurret(m, f);
   const p = m.g.position, live = emitters.filter((e) => e.kind === 'wreck'); if (live.length > 9) live[0].until = 0;      // at most ten fires at once
   emitters.push({ kind: 'wreck', v, fire: NFX.burn({ x: p.x, y: p.y + 0.6, z: p.z }), until: U.uTime.value + 75 });
   wrecks.push({ m, t: U.uTime.value + 9 });
@@ -314,7 +317,7 @@ function tickWrecks() {
 function refreshBadge(v) {
   if (v.held) return;
   const u = v.u, k = [u.hp, u.dug, u.alive && R.morState(u), u.ammo <= 1, u.loads, u.alive].join();
-  if (k !== v.key) { v.key = k; drawBadge(v.cv, u); v.tex.needsUpdate = true; placeVis(v); }
+  if (k !== v.key) { v.key = k; placeVis(v); }      // the sign itself: tools/unit_signs.js
 }
 
 /* ---- fog of war: you see only what your units see. Wrecks you saw stay on the map. ---- */
@@ -675,6 +678,7 @@ function underHud(x, y, w, h) {              // a sign that would slide under a 
   if (!hudBox || --hudBoxT < 0) { hudBoxT = 12; hudBox = [gTurn, gObj, gCard, gNext, gEnd, gPause, gAir, gTut, gTutSkip].map((e) => e.getBoundingClientRect()).filter((b) => b.width); }
   return hudBox.some((b) => y - h / 2 < b.bottom + 6 && y + h / 2 > b.top - 6 && x + w / 2 > b.left && x - w / 2 < b.right);
 }
+const TAG_SPOTS = []; for (let x = -110; x <= 110; x += 22) for (let y = -128; y <= 128; y += 16) TAG_SPOTS.push([x, y]); TAG_SPOTS.sort((a, b) => Math.hypot(a[0] * 1.3, a[1]) - Math.hypot(b[0] * 1.3, b[1]));      // nearest first
 function tickObjTags() {
   const put = [];
   for (const t of objTags) {
@@ -685,9 +689,13 @@ function tickObjTags() {
     t.el.style.display = 'block'; if (t.wt !== t.el.textContent) { t.wt = t.el.textContent; t.w = t.el.offsetWidth; t.h = t.el.offsetHeight; }
     const w = t.w, h = t.h, x = Math.max(w / 2 + 6, Math.min(innerWidth - w / 2 - 6, (p.x * 0.5 + 0.5) * innerWidth)), y0 = (-p.y * 0.5 + 0.5) * innerHeight + h * 0.9; let y = y0;
     for (let n = 0; n < 5; n++) { const o = put.find((q) => Math.abs(q.x - x) < (q.w + w) / 2 + 3 && Math.abs(q.y - y) < (q.h + h) / 2 + 2); if (!o) break; y = o.y + (o.h + h) / 2 + 3; }
+    const hit = (dx, dy) => { const a = x + dx, b = y + dy; if (a < w / 2 + 6 || a > innerWidth - w / 2 - 6) return true; for (const v of vis.values()) { const s = v.rect; if (s && Math.abs(s.x - a) < (s.w + w) / 2 + 2 && Math.abs(s.y - b) < (s.h + h) / 2 + 2) return true; }
+      return put.some((o) => Math.abs(o.x - a) < (o.w + w) / 2 + 3 && Math.abs(o.y - b) < (o.h + h) / 2 + 2); };      // beside the unit signs, not on them; it keeps its spot while that is free
+    const at = !hit(0, 0) ? TAG_SPOTS[0] : t.at && !hit(...t.at) ? t.at : TAG_SPOTS.find((k) => !hit(...k)) || TAG_SPOTS[0]; t.at = at; y += at[1];
+    t.dx = t.dx === undefined || t.dy === undefined ? at[0] : t.dx + (at[0] - t.dx) * 0.2;
     t.dy = t.dy === undefined ? y - y0 : t.dy + (y - y0 - t.dy) * 0.2;
-    const hid = !t.pin && underHud(x, y, w, h); t.el.style.opacity = hid ? 0 : 1; if (!hid) put.push({ x, y, w, h });
-    t.el.style.transform = `translate(${x}px, ${y0 + t.dy}px) translate(-50%, -50%)`;
+    const hid = !t.pin && underHud(x + at[0], y, w, h); t.el.style.opacity = hid ? 0 : 1; if (!hid) put.push({ x: x + at[0], y, w, h });
+    t.el.style.transform = `translate(${x + t.dx}px, ${y0 + t.dy}px) translate(-50%, -50%)`;
   }
 }
 
@@ -977,7 +985,7 @@ function unitAtScreen(sx, sy, any) {
 /* What did this tap mean? Everything it could mean gets a distance on the screen, and the closest wins: a lit hex, a unit, or the thing
    you already picked, which needs the least aim because the second tap only confirms it (the owner, 24 Dec: "my taps are tapping on the wrong hex").
    hexes = lit hexes [{r,c}], can(u) = a unit this tap may pick, picked = {r,c} or a unit that the next tap confirms.
-   -> { hex } or { unit } or null. 1 = the edge of the hex, or a finger's width around a unit. */
+   -> { hex } or { unit } or { stack: [units] } or null. 1 = the edge of the hex, or a finger's width around a unit. */
 function tapMeans(sx, sy, hexes, can, picked) {
   const scr = (x, y, z) => { _v.set(x, y, z).project(camera); return _v.z > 1 ? null : [(_v.x * 0.5 + 0.5) * innerWidth, (-_v.y * 0.5 + 0.5) * innerHeight]; };
   const g = pickGround(sx, sy), gh = g && HX.pointToHex(g.x, g.z), same = (a, b) => !!a && !!b && a.r === b.r && a.c === b.c, c = Math.cos(cam.yaw), s = Math.sin(cam.yaw), out = [];
@@ -987,14 +995,19 @@ function tapMeans(sx, sy, hexes, can, picked) {
     let d = Math.hypot((sx - o[0]) / rx, (sy - o[1]) / ry); if (same(h, gh)) d = Math.min(d, 0.9); else if (d > 1.3) continue;
     out.push({ d: same(h, picked) ? d * 0.6 : d, hex: { r: h.r, c: h.c }, o, y });
   }
+  const onSign = [...vis.values()].find((v) => v.rect && v.grp && Math.abs(sx - v.rect.x) < v.rect.w / 2 && Math.abs(sy - v.rect.y) < v.rect.h / 2);
   for (const v of vis.values()) {
-    if (!v.group.visible || !v.u.alive || !can(v.u)) continue; const o = scr(v.x, v.air ? v.fly + 0.4 : v.ship ? 2.4 : standY(v.x, v.z) + 1.2, v.z); if (!o) continue;
+    if (!v.group.visible || !v.u.alive || !can(v.u) || (onSign && (v.under || v) === onSign)) continue; const o = scr(v.x, v.air ? v.fly + 0.4 : v.ship ? 2.4 : standY(v.x, v.z) + 1.2, v.z); if (!o) continue;
     let d = Math.hypot(o[0] - sx, o[1] - sy) / 30; if (same(v.u, gh)) d = Math.min(d, 0.8);
-    if (v.sp.visible) { const w = v.group.position, k = v.sp.scale, m = scr(w.x, w.y + v.sp.position.y, w.z), t = m && scr(w.x, w.y + v.sp.position.y + k.y / 2, w.z); if (t) { const hh = Math.max(9, Math.abs(m[1] - t[1])), hw = hh * k.x / k.y; const off = Math.max(Math.abs(sx - m[0]) / hw, Math.abs(sy - m[1]) / hh); if (off < 1) d = Math.min(d, v.u === S.sel ? 0.95 : 0.1 + off * 0.8); } }      // on its sign: the nearer its middle the surer, so a big sign does not swallow the hex behind it
+    if (v.rect && !v.grp) { const off = Math.max(Math.abs(sx - v.rect.x) / (v.rect.w / 2), Math.abs(sy - v.rect.y) / (v.rect.h / 2)); if (off < 1) d = Math.min(d, v.u === S.sel ? 0.95 : 0.1 + off * 0.8); }      // on its sign: the nearer its middle the surer, so a big sign does not swallow the hex behind it
     if (v.u === picked) d *= 0.55; else if (v.u === S.sel) d *= 1.5; if (d < 1.13) out.push({ d, unit: v.u });
   }
+  for (const v of vis.values()) if (v.grp && v.rect) {      // a counter with several platoons: a tap opens it, or confirms the one already picked
+    const m = v.grp.map((q) => q.u).filter(can), off = Math.max(Math.abs(sx - v.rect.x) / (v.rect.w / 2), Math.abs(sy - v.rect.y) / (v.rect.h / 2)), pick = m.find((q) => q === picked); if (!m.length || off >= 1) continue;
+    out.push(pick ? { d: (0.1 + off * 0.8) * 0.55, unit: pick } : m.length === 1 ? { d: 0.1 + off * 0.8, unit: m[0] } : { d: 0.1 + off * 0.8, stack: m });
+  }
   out.sort((a, b) => a.d - b.d);
-  for (const q of out) { if (q.unit || same(q.hex, gh) || same(q.hex, picked)) return q; const p = pickGround(q.o[0], q.o[1]), m = HX.hexCenter(q.hex.r, q.hex.c); if (p && Math.hypot(p.x - m.x, p.z - m.z) < 6) return q; }      // a hex behind a hill does not count
+  for (const q of out) { if (q.unit || q.stack || same(q.hex, gh) || same(q.hex, picked)) return q; const p = pickGround(q.o[0], q.o[1]), m = HX.hexCenter(q.hex.r, q.hex.c); if (p && Math.hypot(p.x - m.x, p.z - m.z) < 6) return q; }      // a hex behind a hill does not count
   return null;
 }
 const litHexes = () => (S.reach ? [...S.reach.best.keys()].map((k) => { const [r, c] = k.split(',').map(Number); return { r, c }; }) : []);
@@ -1045,13 +1058,26 @@ async function playerMove(u, h, path) {
   select(u.done || !u.alive || u.offboard ? null : u); if (S.sel) S.mode = 'attack';
   afterAction();
 }
+async function pickUnit(hit) {                // a unit was tapped, on the map or in an opened counter
+  const u = S.sel, mine = u && u.side === 'US';
+  if (hit && hit.side === 'SU' && mine) {
+    const o = R.canAttack(u) ? R.odds(u, hit) : null;
+    if (o) {
+      if (S.aim && S.aim.t === hit) { await fireAt(u, hit); return; }
+      S.aim = { t: hit, o }; S.target = null; S.mode = 'attack'; S.fire = 'he'; refreshHighlights(); hud(); return;
+    }
+  }
+  select(hit === S.sel ? null : hit);
+}
 async function onTap(sx, sy) {
   if (S.phase === 'place') { placeTap(sx, sy); return; }
   if (S.busy || S.phase !== 'player') return;
   if (naval()) { navTap(sx, sy); return; }
+  if (closeTray()) return;
   const u = S.sel, mine = u && u.side === 'US';
   if (S.air) {                                 // picking a target for the A-10
     const q = tapMeans(sx, sy, [], (e) => e.side === 'SU' && !!R.strikeOdds('US', e), S.airAim), hit = q && q.unit;
+    if (q && q.stack) { openTray(q.stack, (e) => { S.airAim = e; refreshHighlights(); hud(); }); return; }
     if (hit && hit.side === 'SU' && R.strikeOdds('US', hit)) { if (S.airAim === hit) { await strikeAt(hit); return; } S.airAim = hit; }
     else { S.air = false; S.airAim = null; }
     refreshHighlights(); hud(); return;
@@ -1068,14 +1094,8 @@ async function onTap(sx, sy) {
     }
   }
   const q = tapMeans(sx, sy, mine && S.mode === 'move' ? litHexes() : [], () => true, S.aim ? S.aim.t : S.target), hit = q && q.unit;
-  if (hit && hit.side === 'SU' && mine) {
-    const o = R.canAttack(u) ? R.odds(u, hit) : null;
-    if (o) {
-      if (S.aim && S.aim.t === hit) { await fireAt(u, hit); return; }
-      S.aim = { t: hit, o }; S.target = null; S.mode = 'attack'; S.fire = 'he'; refreshHighlights(); hud(); return;
-    }
-  }
-  if (hit) { select(hit === S.sel ? null : hit); return; }
+  if (q && q.stack) { openTray(q.stack, pickUnit); return; }
+  if (hit) { await pickUnit(hit); return; }
   if (q && q.hex) {
     const h = q.hex, t = S.target;
     if (t && t.r === h.r && t.c === h.c) { await playerMove(u, h, t.path); return; }
@@ -1319,10 +1339,8 @@ function gameTick(dt) {
   }
   tickFalling(dt); tickOutlines(); tickFx(dt); tickWrecks(); tickRolling(dt); tickPyres(dt); tickCrashes(dt); tickJet(dt); tickShips(dt); SND.tick(dt);
   tickObjTags();
-  const bw = Math.max(1.5, Math.min(5, cam.dist * 0.034));
+  tickSigns(dt);
   for (const v of vis.values()) {
-    v.sp.scale.set(bw * 1.9, bw * 1.9 * 0.4375, 1); v.sp.position.y = (v.air ? v.fly - v.group.position.y + 1.6 : v.ship ? v.ship.s.tall : 2.0) + bw * 0.55;
-    const idle = v.u.side === 'US' && S.phase === 'player' && v.u.done;
-    v.sp.material.opacity = idle ? 0.5 : 1;
+    //@@LOD@@
   }
 }

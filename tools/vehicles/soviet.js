@@ -173,7 +173,7 @@ const VEH_SU = {
 };
 /* one vehicle in both versions, shrunk to map units */
 const VEH = (() => {
-  const make = (R, side, type, near) => { const air = R === VEH_AIR, camo = air ? VEH_AIR._camo[type] : side === 'SU' ? 2 : 1, mb = (up) => new MB(near, camo, up), H = mb(air), T = mb(true), Q = mb(true), L = mb(true), o = R[type](H, T, Q, L) || {}, S = air ? o.s : VEH_S * (o.s || 1), t = T.geo(S), m = { hull: H.geo(S), turret: t, tX: (o.tX || 0) * S, tY: (o.tY || 0) * S, muz: o.muz ? [o.muz[0] * S, ((o.tY || 0) + o.muz[1]) * S] : null, air };
+  const make = (R, side, type, near) => { const air = R === VEH_AIR, camo = air ? VEH_AIR._camo[type] : side === 'SU' ? 2 : 1, mb = (up) => new MB(near, camo, up), H = mb(air), T = mb(true), Q = mb(true), L = mb(true), o = R[type](H, T, Q, L) || {}, S = air ? o.s : VEH_S * (o.s || 1), t = T.geo(S), m = { s: S, hull: H.geo(S), turret: t, tX: (o.tX || 0) * S, tY: (o.tY || 0) * S, muz: o.muz ? [o.muz[0] * S, ((o.tY || 0) + o.muz[1]) * S] : null, air };
     if (o.disc && !near) Object.assign(m, { rotor: Q.geo(S), tail: L.geo(S), rX: o.rX * S, rY: o.rY * S, lX: o.lX * S, lY: o.lY * S, lZ: o.lZ * S, disc: o.disc * S }); return m; };
   const cache = new Map();
   const has = (t) => t[0] === '_' ? null : VEH_US[t] || VEH_SU[t] || (t !== 'disc' && VEH_AIR[t]) || null, set = (type) => VEH_US[type] ? VEH_US : VEH_SU[type] ? VEH_SU : VEH_AIR;
