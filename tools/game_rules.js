@@ -1104,7 +1104,7 @@ MISSIONS.push({ id: 25, map: 'evenes', type: 'capture', turns: 14, nation: 'NO',
 MISSIONS.push({ id: 26, map: 'oteren', type: 'destroy', turns: 12, nation: 'NO', title: 'Ambush at Oteren', short: 'Destroy', where: 'Oteren',
   brief: 'The road south squeezes past the end of the fjord at Oteren, between the water and the mountain. A Soviet column has to come through here. Stop as much of it as you can before it leaves the valley.',
   history: 'In the 1980s Norway began to build a line of bunkers here. Every road from the north meets at the end of this fjord.',
-  roles: { US: 'defend', SU: 'run' }, focus: [-2, 0], entry: 14, high: 0, exit: [16, -15], track: [[-17, 15], [-13, 12], [-10, 8], [-9, 5], [-6, 3], [-3, 1], [0, -2], [4, -7], [9, -10], [13, -12], [16, -15]], objectives: [], us: [], su: [] });
+  roles: { US: 'ambush', SU: 'run' }, focus: [-2, 0], entry: 14, high: 0, exit: [16, -15], track: [[-17, 15], [-13, 12], [-10, 8], [-9, 5], [-6, 3], [-3, 1], [0, -2], [4, -7], [9, -10], [13, -12], [16, -15]], objectives: [], us: [], su: [] });
 MISSIONS.push({ id: 27, map: 'bardufoss', type: 'hold', turns: 14, nation: 'NO', title: 'The last airfield', short: 'Hold', where: 'Bardufoss',
   brief: 'Bardufoss is the last airfield in the north. The Soviets are coming down the road from Oteren. Hold the crossroads, the airfield and the south road for 14 turns.',
   history: 'The first plane landed at Bardufoss in 1938. No air station in Norway has been in use for longer.',
@@ -1177,14 +1177,14 @@ const ROSTERS = {
     us: L({ M577: 1, NLEO: 4, NM116: 2, TOW: 2, INF: 6, M106: 2, BV: 2 }), suStrikes: [],
     su: L({ 'BRDM@1': 2, 'T55N@1': 5, 'MTLB@1': 5, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'T72@3': 4, 'BMP@3': 4, 'BM21@4': 1, 'MTLB@6': 4, 'T55N@6': 4 }), easyDrop: 7, hardAdd: L({ 'T72@4': 3, 'BMP@4': 2, 'MI24@5': 1, 'T72@7': 3, 'BMP@7': 2 }) },
   25: { intel: 'Paratroopers with BMD carriers. No tanks, but plenty of missiles. More transport planes were seen over Finland.',
-    us: L({ M577: 1, NLEO: 4, NM116: 2, TOW: 1, INF: 6, M106: 2, BV: 2, F16: 1 }), suStrikes: [],
-    su: L({ 'VDV@0': 6, 'BMD@0': 6, 'BRDM@0': 1, 'ATGM@0': 1, 'BMPK@0': 1, 'MI24@4': 1, 'BMD@6': 3 }), easyDrop: 4, hardAdd: L({ 'BMD@0': 2, 'VDV@0': 1 }) },
+    us: L({ M577: 1, NLEO: 5, NM116: 2, TOW: 1, INF: 7, M106: 2, BV: 2, F16: 1 }), suStrikes: [],
+    su: L({ 'VDV@0': 4, 'BMD@0': 4, 'BRDM@0': 1, 'BMPK@0': 1, 'BMD@6': 3 }), easyDrop: 3, hardAdd: L({ 'BMD@0': 2, 'VDV@0': 1, 'MI24@4': 1 }) },
   26: { intel: 'Scouts in front, then T-72s, infantry carriers and trucks, close together on the shore road. Shilka guns ride with them.',
     us: L({ M577: 1, NLEO: 4, NM116: 2, TOW: 3, INF: 4, M106: 2, M60M: 1, BV: 1, F16: 1 }), suStrikes: [],
-    su: L({ 'BRDM@1': 2, 'T72@1': 5, 'MTLB@1': 3, 'ZSU@1': 1, 'BMPK@1': 1, 'BMP@2': 4, 'T72@3': 4, 'URAL@3': 2, 'MTLB@4': 3, 'T55N@4': 4, 'BM21@4': 1, 'URAL@5': 1 }), easyDrop: 5, hardAdd: L({ 'T72@4': 2, 'BMP@4': 1, 'MI24@4': 1 }) },
+    su: L({ 'BRDM@1': 2, 'T72@1': 5, 'MTLB@1': 3, 'ZSU@1': 1, 'BMPK@1': 1, 'BMP@2': 4, 'T72@3': 4, 'URAL@3': 2, 'MTLB@4': 3, 'T55N@4': 2, 'BM21@4': 1, 'URAL@5': 1 }), easyDrop: 5, hardAdd: L({ 'BMP@4': 1 }) },
   27: { intel: 'Everything that got through the valley: T-72s, BMPs and rocket trucks. Transport planes are waiting for a break in the clouds.',
-    us: L({ M577: 1, NLEO: 4, NM116: 2, TOW: 2, INF: 5, MAR: 2, M60M: 2, M106: 2, BV: 2, F16: 1 }), suStrikes: [],
-    su: L({ 'BRDM@1': 2, 'T72@1': 5, 'BMP@1': 5, 'MTLB@1': 2, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'T55N@3': 4, 'MTLB@3': 3, 'MI24@4': 1, 'BM21@4': 1, 'T72@6': 4, 'BMP@6': 4 }), easyDrop: 7, hardAdd: L({ 'T72@7': 3, 'BMP@7': 2, 'MI24@6': 1 }) },
+    us: L({ M577: 1, NLEO: 3, NM116: 2, TOW: 2, INF: 5, MAR: 1, M60M: 1, M106: 2, BV: 2, F16: 1 }), suStrikes: [],
+    su: L({ 'BRDM@1': 2, 'T72@1': 6, 'BMP@1': 6, 'MTLB@1': 2, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'T72@2': 3, 'BMP@2': 3, 'BM21@3': 1, 'MI24@4': 1, 'T55N@4': 4, 'MTLB@4': 4, 'T72@6': 4, 'BMP@6': 4 }), easyDrop: 7, hardAdd: L({ 'T72@7': 3, 'BMP@7': 2, 'MI24@6': 1 }) },
 };
 for (const M of MISSIONS) Object.assign(M, ROSTERS[M.id], MISSION_EVENTS[M.id]);      // events and side objectives: tools/events.js
 const MISSION_1 = MISSIONS[0];

@@ -5,7 +5,7 @@
 # ---------- snow on everything that has a surface: by the direction it faces, no extra triangles ----------
 rep("const NEON_RAIL = ", """if (WINTER) {
   const sn = (s) => s.replaceAll('lt_noise', 'snN');
-  THREE.ShaderChunk.common = '#define WINTER\\n' + (MAPJ.fjord ? '#define FJORD\\n' : '') + THREE.ShaderChunk.common + `
+  THREE.ShaderChunk.common = '#define WINTER\\n' + (MAPJ.fjord && !MAPJ.inland ? '#define FJORD\\n' : '') + THREE.ShaderChunk.common + `
   float snH(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
   float snN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(snH(i), snH(i + vec2(1.0, 0.0)), f.x), mix(snH(i + vec2(0.0, 1.0)), snH(i + vec2(1.0, 1.0)), f.x), f.y); }
   #ifdef SNOW_K

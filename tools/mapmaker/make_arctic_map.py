@@ -12,7 +12,7 @@ MAPS={
  # the runway of 1973; today's hangars for the F-35 and the P-8 in the south-west corner are left out
  'evenes':dict(name='Evenes airfield',lon=16.6781,lat=68.4900,box='16.52,68.43,16.84,68.55',tiles=['N68_00_E016'],ref=20,runway=['17','35'],towns=[('Evenes',16.6960,68.4950),('Airfield',16.6850,68.4885)],cut=[(16.655,68.468,16.678,68.4795)]),
  'oteren':dict(name='Oteren, at the end of the Storfjord',lon=19.8840,lat=69.2520,box='19.72,69.19,20.06,69.32',tiles=['N69_00_E019','N69_00_E020'],ref=0,towns=[('Oteren',19.8810,69.2555)],cut=[]),
- 'bardufoss':dict(name='Bardufoss airfield',lon=18.5404,lat=69.0550,box='18.36,68.99,18.72,69.12',tiles=['N69_00_E018'],ref=34,fords=[(-23.0,-104.0),(40.0,-112.0)],runway=['10','28'],towns=[('Andselv',18.5010,69.0640),('Bardufoss',18.4950,69.0480),('Airfield',18.5450,69.0590)],cut=[]),
+ 'bardufoss':dict(widen=1.1,name='Bardufoss airfield',lon=18.5404,lat=69.0550,box='18.36,68.99,18.72,69.12',tiles=['N69_00_E018'],ref=34,fords=[(-23.0,-104.0),(40.0,-112.0)],runway=['10','28'],towns=[('Andselv',18.5010,69.0640),('Bardufoss',18.4950,69.0480),('Airfield',18.5450,69.0590)],cut=[]),
 }
 ID=sys.argv[1];M=MAPS[ID];TOP='/tmp/raw/';RAW=TOP+ID+'/';D='data/maps/'+ID;LON,LAT,REF=M['lon'],M['lat'],M['ref'];MPU=12.5;VEX=1.4;BHX,BHZ=160,177
 mx,my=111320*math.cos(math.radians(LAT)),111500
@@ -38,6 +38,7 @@ def elev(x,z,a=S1): lo,la=LL(np.asarray(x,float),np.asarray(z,float));return map
 wat=load('water');sea=unary_union([p for r in wat if r['class'] in('ocean','bay','sea') and REF==0 for p in polys(r['g'])]).buffer(0)      # only where the sea is the water level of the map
 none=Polygon()
 river=unary_union([p for r in wat if r['class']=='river' for p in polys(r['g']) if p.area>40]).buffer(.5).buffer(-.3) if ID!='evenes' else none
+if not river.is_empty and M.get('widen'): river=unary_union([river]+[p.buffer(M['widen']) for p in polys(river.difference(river.buffer(-2.4).buffer(2.6))) if p.area>2]).buffer(.4).buffer(-.4)      # a 25 m river is drawn about twice as wide, or the 25 m height grid would swallow it
 wet=unary_union([sea,river]).buffer(0);wet=unary_union([p for p in polys(wet) if p.area>30] or [none])
 print('sea',round(sea.area),'river area',round(river.area))
 R,S=250,2.0;n=251;ax=np.linspace(-R,R,n);GX,GZ=np.meshgrid(ax,ax);P=shapely.points(GX.ravel(),GZ.ravel())

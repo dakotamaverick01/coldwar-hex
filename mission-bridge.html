@@ -5035,7 +5035,7 @@ return { buildBorderGeo };
 })();
 if (WINTER) {
   const sn = (s) => s.replaceAll('lt_noise', 'snN');
-  THREE.ShaderChunk.common = '#define WINTER\n' + (MAPJ.fjord ? '#define FJORD\n' : '') + THREE.ShaderChunk.common + `
+  THREE.ShaderChunk.common = '#define WINTER\n' + (MAPJ.fjord && !MAPJ.inland ? '#define FJORD\n' : '') + THREE.ShaderChunk.common + `
   float snH(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
   float snN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(snH(i), snH(i + vec2(1.0, 0.0)), f.x), mix(snH(i + vec2(0.0, 1.0)), snH(i + vec2(1.0, 1.0)), f.x), f.y); }
   #ifdef SNOW_K
@@ -15877,7 +15877,7 @@ scene.add(terrain);
 const farM = (x, z) => { const q = (v, e) => { const a = Math.abs(v); return Math.sign(v) * Math.min(958, a < e ? a : e + (a - e) * 1.55) / 16 + 60; }, a = Math.min(119.99, q(x, 206)), b = Math.min(119.99, q(z, 224)), i = Math.floor(a), j = Math.floor(b), g = (m, n) => DISTM[(j + n) * 121 + i + m]; return mix(mix(g(0, 0), g(1, 0), a - i), mix(g(0, 1), g(1, 1), a - i), b - j); };
 const farPeak = (x, z) => { const m = farM(x, z); return m < 4 ? (MAPJ.inland ? 0.5 : -1.2) : m / MPU * VEX * (1 + 0.34 * (fbm(x * 0.021 + 3, z * 0.021 - 8) - 0.5) * smooth(60, 500, m)); };
 const farWood = (x, z) => { if (FJORD) { const e = Math.max(Math.abs(x) - 200, Math.abs(z) - 218); return mix(Math.min(1, forestAmount(Math.max(-209, Math.min(209, x)), Math.max(-229, Math.min(229, z))) * 1.4), smooth(420, 300, farM(x, z) + 260 * (fbm(x * 0.013 + 40, z * 0.013 - 20) - 0.45)) * (farM(x, z) > 8 ? 1 : 0), smooth(4, 26, e)); } const e = Math.max(Math.abs(x) - 200, Math.abs(z) - 218); const n = fbm(x * 0.0105 + 40, z * 0.0105 - 20) + 0.0009 * Math.max(0, e - 120), near = Math.min(1, forestAmount(Math.max(-209, Math.min(209, x)), Math.max(-229, Math.min(229, z))) * 1.4); return mix(near, smooth(0.505, 0.525, n), smooth(4, 26, e)) * smooth(2, 6, riverDist(x, z)) * (SEA && height(Math.max(-246, Math.min(246, x)), Math.max(-246, Math.min(246, z))) < 0.02 ? 0 : 1); };
-const farHeight = (x, z) => { const c = GR - 3, qx = Math.max(-c, Math.min(c, x)), qz = Math.max(-c, Math.min(c, z)), h = height(qx, qz), out = Math.max(Math.abs(x) - 206, Math.abs(z) - 224, 0), w = smooth(10, 170, out); if (FJORD) { const f = farPeak(x, z), k = smooth(14, 44, out); return h < 0.05 && f < 0 ? -1.2 : mix(h < 0.05 ? -1.2 : h, f, k); } if (SEA && h < 0.05) return -1.2; return mix(h, SEA ? 0.6 + 9 * Math.pow(fbm(x * 0.0062 + 11, z * 0.0062 + 5), 1.6) : 4 + 30 * Math.pow(fbm(x * 0.0062 + 11, z * 0.0062 + 5), 1.6) + out * 0.022, w * 0.92); };
+const farHeight = (x, z) => { const c = GR - 3, qx = Math.max(-c, Math.min(c, x)), qz = Math.max(-c, Math.min(c, z)), h = height(qx, qz), out = Math.max(Math.abs(x) - 206, Math.abs(z) - 224, 0), w = smooth(10, 170, out); if (FJORD) { const f = farPeak(x, z), k = smooth(14, 44, out); if (MAPJ.inland) return mix(h, f, k); return h < 0.05 && f < 0 ? -1.2 : mix(h < 0.05 ? -1.2 : h, f, k); } if (SEA && h < 0.05) return -1.2; return mix(h, SEA ? 0.6 + 9 * Math.pow(fbm(x * 0.0062 + 11, z * 0.0062 + 5), 1.6) : 4 + 30 * Math.pow(fbm(x * 0.0062 + 11, z * 0.0062 + 5), 1.6) + out * 0.022, w * 0.92); };
 const farLand = (() => {
   const NA = 460, NR = 46, pos = [], col = [], idx = [];
   for (let j = 0; j <= NR; j++) { const t = j / NR, r = Math.pow(t, 1.55);
@@ -16597,7 +16597,7 @@ function mendFences() { BREACH.clear(); for (const f of FENCES) if (f.keep) { f.
     for (const T of MAPJ.taxi || []) for (let i = 0; i + 1 < T.length; i++) { if ((MAPJ.apron || []).some((P) => inPoly(P, (T[i][0] + T[i + 1][0]) / 2, (T[i][1] + T[i + 1][1]) / 2))) continue; const [ax, az] = T[i], [bx, bz] = T[i + 1], L = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / L * 0.55, nz = (bx - ax) / L * 0.55, ex = (bx - ax) / L * 0.2, ez = (bz - az) / L * 0.2, c = [[ax - ex + nx, az - ez + nz], [bx + ex + nx, bz + ez + nz], [bx + ex - nx, bz + ez - nz], [ax - ex - nx, az - ez - nz]], v = []; for (const k of [0, 1, 2, 0, 2, 3]) v.push(c[k][0], height(c[k][0], c[k][1]) + 0.065, c[k][1]); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3)); col(g, 0x646154); }
     { const [x, z] = at(len - 14, 4.4), y = height(x, z), pole = new THREE.CylinderGeometry(0.03, 0.04, 1.1, 6), sock = new THREE.ConeGeometry(0.14, 0.75, 8, 1, true); pole.translate(x, y + 0.55, z); col(pole, 0xe8e4d8); sock.rotateZ(-Math.PI / 2 - 0.25); sock.translate(x + 0.4, y + 1.0, z); col(sock, 0xe0632a); }      // windsock
     for (const P of MAPJ.apron || []) { const xs = P.map((p) => p[0]), zs = P.map((p) => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;      // three parked light aircraft
-      let n = 0; for (let k = 0; k < 60 && n < 3; k++) { const x = cx + ((k * 7) % 11 - 5) * 1.6, z = cz + ((k * 5) % 9 - 4) * 1.9; if (!inPoly(P, x, z) || nearLot(x, z, 1.2) || (n && [...Array(n)].some((_, i) => Math.hypot(x - PLANES[i][0], z - PLANES[i][1]) < 2.4))) continue; PLANES[n++] = [x, z]; const y = height(x, z) + 0.09, yaw = 0.6 + n * 0.25, red = n === 2 ? 0x2f5f9e : 0xb63a2c;
+      let n = 0; if (!NORWAY) for (let k = 0; k < 60 && n < 3; k++) { const x = cx + ((k * 7) % 11 - 5) * 1.6, z = cz + ((k * 5) % 9 - 4) * 1.9; if (!inPoly(P, x, z) || nearLot(x, z, 1.2) || (n && [...Array(n)].some((_, i) => Math.hypot(x - PLANES[i][0], z - PLANES[i][1]) < 2.4))) continue; PLANES[n++] = [x, z]; const y = height(x, z) + 0.09, yaw = 0.6 + n * 0.25, red = n === 2 ? 0x2f5f9e : 0xb63a2c;
         const put = (g, c) => { g.rotateY(yaw); g.translate(x, y, z); col(g, c); planes.push(parts.pop()); };
         const loft = (R, c, n = 8, wing) => { const v = [], pt = ([px, py, h, w], i) => { const t = (i + 0.5) / n * Math.PI * 2, q = Math.cos(t), r = Math.sin(t); return wing ? [px + q * h, py + r * w * 0.5, 0] : [px, py + r * h, q * w]; };      // a skin stretched over cross-sections: body (x, y, half height, half width) or wing (chord, thickness, at z)
           for (let k = 0; k + 1 < R.length; k++) for (let i = 0; i < n; i++) { const p = [pt(R[k], i), pt(R[k], i + 1), pt(R[k + 1], i + 1), pt(R[k + 1], i)]; if (wing) { p[0][2] = p[1][2] = R[k][4]; p[2][2] = p[3][2] = R[k + 1][4]; } for (const j of wing ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) v.push(...p[j]); }
@@ -16612,7 +16612,8 @@ function mendFences() { BREACH.clear(); for (const f of FENCES) if (f.keep) { f.
         for (const e of [-1, 1]) { box(0.02, 0.24, 0.012, 0.06, 0.265, e * 0.19, white, e * 1.02); box(0.025, 0.012, 0.13, 0.0, 0.115, e * 0.1, 0xd6d2c6, e * 0.55); const t = new THREE.CylinderGeometry(0.038, 0.038, 0.025, 10); t.rotateX(Math.PI / 2); t.translate(0, 0.038, e * 0.165); put(t, 0x26262a); }
         { const t = new THREE.CylinderGeometry(0.032, 0.032, 0.022, 10); t.rotateX(Math.PI / 2); t.translate(0.3, 0.032, 0); put(t, 0x26262a); } box(0.015, 0.13, 0.015, 0.3, 0.1, 0, 0x8a8a88); box(0.01, 0.26, 0.022, 0.415, 0.205, 0, 0x2c2c2a, 0.5); box(0.03, 0.03, 0.03, 0.42, 0.205, 0, red); } }
     for (const P of MAPJ.apron || []) { const g0 = new THREE.ShapeGeometry(new THREE.Shape(P.map((p) => new THREE.Vector2(p[0], -p[1])))); g0.rotateX(-Math.PI / 2); const p = g0.attributes.position; let top = -99; for (let i = 0; i < p.count; i++) top = Math.max(top, height(p.getX(i), p.getZ(i))); for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i)) + 0.09); col(g0.index ? g0.toNonIndexed() : g0, 0x6e6b5c); }
-    const m = new THREE.Mesh(merge(parts), stone); { const c = new Float32Array(m.geometry.attributes.position.count * 3); let o = 0; for (const q of parts) { c.set(q.attributes.color.array, o); o += q.attributes.color.array.length; } m.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
+    let tar = stone; if (WINTER) { tar = stone.clone(); tar.onBeforeCompile = stone.onBeforeCompile; tar.customProgramCacheKey = () => 'tarmac'; tar.defines = { ...stone.defines, SNOW_K: '0.36' }; tar.color.setRGB(0.50, 0.54, 0.62); }      // in winter the runway is ploughed: dark wet asphalt with blown snow on it
+    const m = new THREE.Mesh(merge(parts), tar); { const c = new Float32Array(m.geometry.attributes.position.count * 3); let o = 0; for (const q of parts) { c.set(q.attributes.color.array, o); o += q.attributes.color.array.length; } m.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
     m.receiveShadow = true; scene.add(m);
     if (planes.length) { const pm = new THREE.Mesh(merge(planes), stone), c = new Float32Array(pm.geometry.attributes.position.count * 3); let o = 0; for (const q of planes) { c.set(q.attributes.color.array, o); o += q.attributes.color.array.length; } pm.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); pm.castShadow = pm.receiveShadow = true; scene.add(pm); }
   }
@@ -21845,7 +21846,7 @@ MISSIONS.push({ id: 25, map: 'evenes', type: 'capture', turns: 14, nation: 'NO',
 MISSIONS.push({ id: 26, map: 'oteren', type: 'destroy', turns: 12, nation: 'NO', title: 'Ambush at Oteren', short: 'Destroy', where: 'Oteren',
   brief: 'The road south squeezes past the end of the fjord at Oteren, between the water and the mountain. A Soviet column has to come through here. Stop as much of it as you can before it leaves the valley.',
   history: 'In the 1980s Norway began to build a line of bunkers here. Every road from the north meets at the end of this fjord.',
-  roles: { US: 'defend', SU: 'run' }, focus: [-2, 0], entry: 14, high: 0, exit: [16, -15], track: [[-17, 15], [-13, 12], [-10, 8], [-9, 5], [-6, 3], [-3, 1], [0, -2], [4, -7], [9, -10], [13, -12], [16, -15]], objectives: [], us: [], su: [] });
+  roles: { US: 'ambush', SU: 'run' }, focus: [-2, 0], entry: 14, high: 0, exit: [16, -15], track: [[-17, 15], [-13, 12], [-10, 8], [-9, 5], [-6, 3], [-3, 1], [0, -2], [4, -7], [9, -10], [13, -12], [16, -15]], objectives: [], us: [], su: [] });
 MISSIONS.push({ id: 27, map: 'bardufoss', type: 'hold', turns: 14, nation: 'NO', title: 'The last airfield', short: 'Hold', where: 'Bardufoss',
   brief: 'Bardufoss is the last airfield in the north. The Soviets are coming down the road from Oteren. Hold the crossroads, the airfield and the south road for 14 turns.',
   history: 'The first plane landed at Bardufoss in 1938. No air station in Norway has been in use for longer.',
@@ -21918,14 +21919,14 @@ const ROSTERS = {
     us: L({ M577: 1, NLEO: 4, NM116: 2, TOW: 2, INF: 6, M106: 2, BV: 2 }), suStrikes: [],
     su: L({ 'BRDM@1': 2, 'T55N@1': 5, 'MTLB@1': 5, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'T72@3': 4, 'BMP@3': 4, 'BM21@4': 1, 'MTLB@6': 4, 'T55N@6': 4 }), easyDrop: 7, hardAdd: L({ 'T72@4': 3, 'BMP@4': 2, 'MI24@5': 1, 'T72@7': 3, 'BMP@7': 2 }) },
   25: { intel: 'Paratroopers with BMD carriers. No tanks, but plenty of missiles. More transport planes were seen over Finland.',
-    us: L({ M577: 1, NLEO: 4, NM116: 2, TOW: 1, INF: 6, M106: 2, BV: 2, F16: 1 }), suStrikes: [],
-    su: L({ 'VDV@0': 6, 'BMD@0': 6, 'BRDM@0': 1, 'ATGM@0': 1, 'BMPK@0': 1, 'MI24@4': 1, 'BMD@6': 3 }), easyDrop: 4, hardAdd: L({ 'BMD@0': 2, 'VDV@0': 1 }) },
+    us: L({ M577: 1, NLEO: 5, NM116: 2, TOW: 1, INF: 7, M106: 2, BV: 2, F16: 1 }), suStrikes: [],
+    su: L({ 'VDV@0': 4, 'BMD@0': 4, 'BRDM@0': 1, 'BMPK@0': 1, 'BMD@6': 3 }), easyDrop: 3, hardAdd: L({ 'BMD@0': 2, 'VDV@0': 1, 'MI24@4': 1 }) },
   26: { intel: 'Scouts in front, then T-72s, infantry carriers and trucks, close together on the shore road. Shilka guns ride with them.',
     us: L({ M577: 1, NLEO: 4, NM116: 2, TOW: 3, INF: 4, M106: 2, M60M: 1, BV: 1, F16: 1 }), suStrikes: [],
-    su: L({ 'BRDM@1': 2, 'T72@1': 5, 'MTLB@1': 3, 'ZSU@1': 1, 'BMPK@1': 1, 'BMP@2': 4, 'T72@3': 4, 'URAL@3': 2, 'MTLB@4': 3, 'T55N@4': 4, 'BM21@4': 1, 'URAL@5': 1 }), easyDrop: 5, hardAdd: L({ 'T72@4': 2, 'BMP@4': 1, 'MI24@4': 1 }) },
+    su: L({ 'BRDM@1': 2, 'T72@1': 5, 'MTLB@1': 3, 'ZSU@1': 1, 'BMPK@1': 1, 'BMP@2': 4, 'T72@3': 4, 'URAL@3': 2, 'MTLB@4': 3, 'T55N@4': 2, 'BM21@4': 1, 'URAL@5': 1 }), easyDrop: 5, hardAdd: L({ 'BMP@4': 1 }) },
   27: { intel: 'Everything that got through the valley: T-72s, BMPs and rocket trucks. Transport planes are waiting for a break in the clouds.',
-    us: L({ M577: 1, NLEO: 4, NM116: 2, TOW: 2, INF: 5, MAR: 2, M60M: 2, M106: 2, BV: 2, F16: 1 }), suStrikes: [],
-    su: L({ 'BRDM@1': 2, 'T72@1': 5, 'BMP@1': 5, 'MTLB@1': 2, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'T55N@3': 4, 'MTLB@3': 3, 'MI24@4': 1, 'BM21@4': 1, 'T72@6': 4, 'BMP@6': 4 }), easyDrop: 7, hardAdd: L({ 'T72@7': 3, 'BMP@7': 2, 'MI24@6': 1 }) },
+    us: L({ M577: 1, NLEO: 3, NM116: 2, TOW: 2, INF: 5, MAR: 1, M60M: 1, M106: 2, BV: 2, F16: 1 }), suStrikes: [],
+    su: L({ 'BRDM@1': 2, 'T72@1': 6, 'BMP@1': 6, 'MTLB@1': 2, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'T72@2': 3, 'BMP@2': 3, 'BM21@3': 1, 'MI24@4': 1, 'T55N@4': 4, 'MTLB@4': 4, 'T72@6': 4, 'BMP@6': 4 }), easyDrop: 7, hardAdd: L({ 'T72@7': 3, 'BMP@7': 2, 'MI24@6': 1 }) },
 };
 for (const M of MISSIONS) Object.assign(M, ROSTERS[M.id], MISSION_EVENTS[M.id]);      // events and side objectives: tools/events.js
 const MISSION_1 = MISSIONS[0];
@@ -25098,7 +25099,7 @@ let skyLook = null, skyRun = 0;
 const SKY = {                                  // what each kind of weather adds to the mission's own look
   fog:  (k) => ({ fogDens: Math.max(k.fogDens, 0.0052), hA: Math.max(k.hA, 0.012), hB: 0.35, hH: Math.max(k.hH, 1), sunI: k.sunI * 0.35, hemiI: k.hemiI * 1.12, bloom: k.bloom * 0.6, cover: Math.max(k.cover || 0, 0.25), cloud: 0 }),
   rain: (k) => ({ fogDens: Math.max(k.fogDens, 0.0016), hA: Math.min(Math.max(k.hA, 0.0012), 0.0016), sunI: k.sunI * 0.3, hemiI: k.hemiI * 1.15, cover: Math.max(k.cover || 0, 0.38), rain: 1, cloud: 0, wind: 1.7, fogCol: [0.50, 0.56, 0.61], horizon: [0.54, 0.59, 0.64], zenith: [0.33, 0.38, 0.45] }),
-  snow: (k) => ({ fogDens: Math.max(k.fogDens, 0.0034), hA: Math.max(k.hA, 0.004), sunI: k.sunI * 0.3, hemiI: k.hemiI * 1.15, bloom: k.bloom * 0.7, cover: Math.max(k.cover || 0, 0.34), snow: 1, cloud: 0, wind: 1.3, fogCol: [0.66, 0.70, 0.75], horizon: [0.68, 0.72, 0.77], zenith: [0.52, 0.57, 0.64] }),
+  snow: (k) => ({ fogDens: Math.max(k.fogDens, 0.0034), hA: Math.max(k.hA, 0.004), sunI: k.sunI * 0.3, hemiI: k.hemiI * 1.15, bloom: k.bloom * 0.7, cover: Math.max(k.cover || 0, 0.34), snow: 1, cloud: 0, wind: 1.3, fogCol: [0.66, 0.70, 0.75], horizon: [0.68, 0.72, 0.77], zenith: [0.52, 0.57, 0.64], ...(k.snowSky || {}) }),
   clear: () => ({ rain: 0 }),
 };
 function skyTo(name, secs = 5) {               // the weather rolls in over a few seconds
@@ -26113,6 +26114,10 @@ MISSION_LOOK[21] = { ...MISSION_LOOK[3], t: 15 * 60 + 40, sunEl: 15, sunAz: 62, 
 MISSION_LOOK[22] = { ...MISSION_LOOK[20], t: 9 * 60 + 10, sunEl: 24, sunAz: -38, sunCol: [0.94, 0.95, 1.0], sunI: 3.6, hemiSky: [0.56, 0.64, 0.76], hemiGnd: [0.36, 0.34, 0.30], hemiI: 2.3, fogCol: [0.62, 0.67, 0.72], fogDens: 0.0006, zenith: [0.30, 0.37, 0.46], horizon: [0.70, 0.75, 0.80], contrast: 1.12, exposure: 2.5, bloom: 0.12, cover: 0.42, cloud: 0.7 };      // a grey morning, the day after
 MISSION_LOOK[23] = { ...MISSION_LOOK[20], t: 5 * 60 + 10 };      // the same dawn, out in the bay
 MISSION_LOOK[24] = { t: 11 * 60 + 20, sunEl: 11, sunAz: 148, sunCol: [1.0, 0.78, 0.58], sunI: 4.8, hemiSky: [0.46, 0.60, 0.92], hemiGnd: [0.44, 0.50, 0.62], hemiI: 1.5, fogCol: [0.60, 0.70, 0.86], fogDens: 0.00035, hA: 0.0012, hB: 0.8, hH: 0.8, zenith: [0.17, 0.32, 0.64], horizon: [0.86, 0.80, 0.82], exposure: 1.9, sat: 1.08, contrast: 1.12, bloom: 0.14, cover: 0.10, cloud: 0.18 };      // Troms in November: the sun barely clears the mountains at noon
+/* Chapter 3, Norway in November: the airfield at dawn, the fjord under a low sun, the last airfield after sunset */
+MISSION_LOOK[25] = { ...MISSION_LOOK[24], t: 8 * 60 + 20, sunEl: 7, sunAz: 122, sunCol: [1.0, 0.60, 0.40], sunI: 4.6, hemiSky: [0.46, 0.56, 0.90], hemiI: 1.6, fogCol: [0.66, 0.64, 0.78], zenith: [0.16, 0.26, 0.56], horizon: [1.0, 0.72, 0.60], exposure: 2.1, bloom: 0.2, cover: 0.04 };
+MISSION_LOOK[26] = { ...MISSION_LOOK[24], t: 13 * 60 + 10, sunEl: 10, sunAz: -150, sunCol: [1.0, 0.72, 0.48], sunI: 4.9, cloud: 0.3, cover: 0.06 };
+MISSION_LOOK[27] = { ...MISSION_LOOK[24], t: 15 * 60 + 40, sunEl: 6, sunAz: -112, sunCol: [0.86, 0.62, 0.72], sunI: 2.6, hemiSky: [0.40, 0.50, 0.92], hemiGnd: [0.36, 0.40, 0.58], hemiI: 1.8, fogCol: [0.44, 0.48, 0.70], fogDens: 0.0005, zenith: [0.08, 0.13, 0.34], horizon: [0.78, 0.56, 0.62], exposure: 2.3, bloom: 0.26, cover: 0.04, dusk: 1, snowSky: { fogCol: [0.29, 0.35, 0.49], horizon: [0.33, 0.39, 0.53], zenith: [0.17, 0.22, 0.34], fogDens: 0.0026 } };
 function missionLook(id) {
   const k = { ...LOOK_BASE, cloud: 0.46, cover: 0, rain: 0, dusk: 0, ...(MISSION_LOOK[id] || {}) };
   Object.assign(cur, JSON.parse(JSON.stringify(k)));
