@@ -21,6 +21,7 @@
 #st button.two{background:none;color:#3d4a2c;border:2px solid #3d4a2c;margin-top:10px}#st textarea{width:100%;height:70px;font-size:16px;margin-bottom:10px}
 #st .pill{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 18px);background:rgba(18,24,20,.85);color:#f3ead0;font-size:15px;padding:8px 14px;border-radius:4px;white-space:nowrap}`;
   document.head.append(css); const box = document.createElement('div'); box.id = 'st'; document.body.append(box);
+  box.style.setProperty('opacity', '1', 'important'); box.style.setProperty('pointer-events', 'auto', 'important');      // the battle camera hides everything else on the page: without this the last card stayed hidden when the test ended in a close-up
   for (const e of ['pointerdown', 'pointermove', 'touchstart', 'wheel']) box.addEventListener(e, (x) => x.stopPropagation());      // touches never move the game's camera
   const card = (title, text, btn) => new Promise((ok) => { box.innerHTML = '<div class="card"><h1></h1><p></p><button id="stGo"></button></div>'; box.querySelector('h1').textContent = title; box.querySelector('p').textContent = text; const b = box.querySelector('button'); b.textContent = btn; b.onclick = ok; });
   const pill = (t) => { box.innerHTML = '<div class="pill"></div>'; box.firstChild.textContent = t; };
