@@ -14,6 +14,6 @@ Each task file has everything the AI needs. Do them in order: H1, H2, H3. The ar
 ## Rules for every task (the AI must follow these)
 - Work on the branch named in the task, never on main. Never force-push.
 - Do not edit mission-bridge.html, look-test.html or anything in tools/build_bridge_page_* or tools/world_*.
-- Do not change any LOCKED decision in START_HERE.md.
+- Do not change any LOCKED decision under "Rules that stay" in START_HERE.md.
 - If something fails twice, stop and report what happened instead of trying more fixes.
 - Finish with: what was done, the branch name, and one line telling the builder how to check it.

@@ -1,0 +1,311 @@
+# How the game works, part by part
+
+Moved here unchanged from START_HERE.md on 24 Dec 2026. Do not read it all: find the part you work on with `grep -n "^## " docs/GAME_NOTES.md` and read only that. Oldest first: where two parts differ, the later one is right (for example tools/new_vehicles.js became tools/vehicles/). Sentences like "not live yet" or "open" describe the day they were written; START_HERE.md has the current state.
+
+## Firefight stage (21 Dec)
+- Each unit is a platoon: `n` in TYPES = vehicles, `hp` = vehicles still running, each fires (`attack` in tools/game_rules.js). Return fire (`canReturn`), overwatch (`watchers`, `advance` headless, `drive` on the page), facing and side/rear armor (`aspect`, `faceEnemies`).
+- On the page: `v.mem` = running vehicles with their own places (`slotAt`, `pathAt`); `loseVehicle` leaves a burning wreck; `volley` + `doFire` play the exchange. Old wrecks are merged by `tickWrecks`.
+- Sound: tools/sound.js (`SND`), files in assets/snd/. Soldiers from neon/infantry_hi.js, close-up vehicles from vehicles_hi.js and vehicles_hi2.js.
+- Balance was redone in the pick-your-force stage (below).
+- neon/air.js is wired in since the pick-your-force stage (below).
+
+## Pick-your-force stage (live 21 Dec, backup/before-force)
+- 11 new units, attack helicopters, rockets, one-pass air strikes (`STRIKES`), prices and rosters in tools/game_rules.js; budgets come from `budgetOf`. New models: tools/new_vehicles.js, neon/air.js.
+- tools/force_screen.js: placement on the map (the points screen and how-to moved to tools/menu_screens.js). The assembler inserts it at `//@@FORCE_SCREEN@@`. Saved force: localStorage `af-force2-<mission>`.
+- Ammo: Rest refills 3 near a truck, 2 without; units in HQ range get 1 per turn when no truck is left; new trucks arrive 3 turns after the last one is lost.
+- Soviet turn: battle camera for the first 3 fights and up to 3 more big ones, the rest play faster on the map (`cineLeft`, `extraLeft`, `quick`).
+- Balance, computer as US, 12 games each on normal: 67, 83, 67, 75, 92, 75%. Tank-heavy lists are still the strongest. `node tools/sim.mjs 12 all normal M1:6,INF:3,A10:1` tests a list.
+- Test links: `?m=1&d=normal` straight in, `&place=1` placement; the points screen is `/?force=1&d=normal` on the menu page, `&auto=1` computer plays.
+
+## Map maker stage (21-22 Dec)
+- Each battlefield is a set of files in data/maps/: <id>.json (rivers, streams, ponds, autobahn, rail, main and side roads, bridges, fords, marsh, towns, lots = buildings, border), <id>_h.bin (heights), <id>_f.bin (woods). Old valley = saale; new = rudolphstein.
+- New map: 1) tools/mapmaker/fetch_overture.py downloads the raw data, 2) add an entry to MAPS in tools/mapmaker/make_map.py (centre, towns, 1985 corrections, fords, marsh), run it, 3) python3 tools/assemble_bridge_page.py, look at it with ?map=<id>, 4) node tools/dump_terrain.cjs <id> (terrain for the balance test), 5) add a mission with map: '<id>' in MISSIONS (tools/game_rules.js) plus its forces in ROSTERS, and the line in data/maps/index.json (mission number: map).
+- One page load holds one map; picking a mission on another map in the menu reloads the page.
+- New ground rules (tools/game_rules.js stepCost, hit chances): ford = whole move, easier to hit; marsh = whole move for tracks, closed to wheels; stream costs extra off-road; autobahn faster than a road; hedgerow and railway bank = light cover and block some views. The Saale map has none of these, so missions 1-6 play as before.
+- The computer measures the real driving distance on new maps (goalDist), so it finds bridges and fords.
+- 1985 corrections at Rudolphstein: roads over the border river are cut, only the autobahn bridge stands. The two fords are our invention for the game, not surveyed. Buildings and woods are today's.
+
+## Richer look (22 Dec)
+- tools/visual/rich.py runs after tools/visual/edits.py (same rep(old, new) rules): thin objective outlines, stronger sun and cloud shadows, valley mist and its own morning light for mission 7, real soil on foxholes, 18,000 grass plants in a fixed 42-unit patch, brighter camouflage, broken-up river ripples, trees beyond the board, beech stands in the spruce, clearer sky, light sharpening of the picture.
+- Trim after the owner's phone test (21 Dec, "slowing a bit"): the grass patch size (uW) must stay constant. It used to grow with the zoom, which slid the plants across the ground. Zoom now only changes uShow (plants sink into the ground from distance 44 to 58). Also fewer beech stands, 5,000 instead of 9,000 candidate trees beyond the board (drawn in big groups), sharpening with two reads instead of four.
+- Triangles, first richer look to trimmed: close-up and mid views down 9 to 41%, whole-map view about the same.
+- Cost of the first richer look against the version before it: 2-65% more triangles depending on the view (worst: low views near the ground), about 5-20% more draw calls. The page still lowers tree detail and sharpness by itself when a phone falls under about 53 fps.
+
+## Campaign stage (22 Dec)
+- Eight battles in one week, Saturday to Friday (order and texts: BATTLES in tools/campaign_rules.js). A win leads to one battle, a loss to the other: M7; M8 or M17; M2 or M9; M1; M10 or M11; M13 or M14; M15 or M16; M12. The ids a to m are stored in saved campaigns: never rename or reuse one. A campaign started when there were five battles carries on from its battle.
+- The Kornberg map has room for 12 platoons and two truck sections: the player picks them (`room`, `picked`, C.pick; screen `pick`). The others sit it out.
+- `foe` in BATTLES raises the Soviet force in later battles, when your platoons are veterans. 15 test campaigns on normal, computer against computer: 6.9 of 8 battles won on average, lowest 5; the last battle was won 10 of 15 times.
+- Map: `tools/campaign_map.py` draws assets/campaign/map.jpg and prints the pin positions. The A72 and A93 are left out, as on the first map: the A72 was cut at the border, and we have not checked how much of either was open in 1985.
+- Test one campaign battle on screen: `node tools/visual/playthrough.cjs <out> <mission> 12 900 <battle id>`.
+- 17 platoons carry over with losses, experience, leaders and medals; HQ, trucks and A-10s always come. Saved in localStorage `af-campaign`. A battle in progress is saved too: "Autosave and Resume" below.
+- Files: tools/campaign_rules.js (rules, no screen code), tools/campaign_screens.js (map, briefing, result, repair yard, platoons), neon/campaign_art.js and neon/campaign_text.js (badges, medals, leaders, radio lines), assets/campaign/ (pictures).
+- Rules: 1 experience per battle and 1 per vehicle knocked out; ranks at 5, 14, 28 (+4% to hit each; veterans shake less, elite recover faster). A new vehicle dilutes experience. Win: half the lost vehicles come back; loss: none. 45 supply either way. The Soviet force is sized to what you have left, so a bad start does not snowball.
+- Unit names: tools/order_of_battle.js, sources in its header. The units and garrisons are real; who fought whom is invented.
+- Balance check: `node tools/sim_campaign.mjs [runs] [difficulty] [seed]`. Test entry: `/?camp=1` (screens) or `?camp=fight&m=7` (straight to a battle).
+- neon/yard.js is only used for the repair yard picture. neon/battlefields.md holds five ideas for new maps; check places and facts before building one.
+
+## Battlefields around Hof (22 Dec)
+- Three maps for the campaign: pirk (Hof airfield; missions 8 Convoy, 9 Ambush), oberkotzau (missions 10 The railway town, 11 Street by street), moedlareuth (mission 12 Through the wall). BATTLES: b=8, c=9, e=10, f=11, g=12; a and d stay on the older maps.
+- Real: places, terrain, roads, rail, the 700 m wall of 1966 (Bavarian memorial leaflet), sand strip, patrol track and BT-11 type towers. Not certain: the 1985 length of the runway (opened with 720 m in 1968, today's 1,480 m is drawn), exact tower and lamp positions, today's buildings. The battles are invented.
+- Map maker additions (tools/mapmaker/make_map.py): border fence and wall, runway, taxiways, apron, airfield buildings (kinds tower, hangar), yards = one open yard per built-up hex so vehicles never stand in houses, min_lot. Vehicles drive around houses: streetWay() in build_bridge_page_units.js.
+- Ground rules: fence = whole move to break (breachFence, mendFences in tools/world_bridges.js), runway = fast and no cover.
+- tools/world_bridges.js also draws the strip behind the wall, rails, sleepers, ballast and goods wagons (only maps with yards), runway numbers, light aircraft. Trees between houses are thinned to garden trees and none stand in ponds, on rails or by the wall (build_bridge_page_scene.js, builtUp()).
+- Fixed for every map: windows with holes in them (whole-number codes were not rounded in the building shader), low mist that vanished below its floor and left a hard line at eye level (edits.py), craters that glowed at dusk (battle.js), objective outlines painted over house walls.
+- Campaign pictures: tools/visual/pictures.cjs (see "Menu screens"). Balance, computer against computer on normal (20 games each): US wins M8 75%, M9 70%, M10 80%, M11 80%, M12 75%; campaigns about 4 of 5 battles.
+
+## Events, new units, small and big maps (live 22 Dec, backup/before-more-missions)
+
+Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instruction, so escape missions now open with orders (`orders` in tools/event_show.js), a look along the route (`showWay`), a green trail (`wayHexes`), a "Way out" sign that stays on screen with an arrow (`pinTag`), "Way out: N turns" on the unit card (`R.wayOut`) and "Out N, need N" at the top right.
+- tools/events.js: event engine (makeEvents) and all event data (MISSION_EVENTS, by mission id). Format is at the top of that file: reinforcements, barrages (warned at the start of your turn, land when you end it), weather (fog 55% sight and no strikes, rain 80%), extra strikes, ammo, longer battle, new objective. `tasks` = side objectives with points and a reward event (`when: { done: id }`). tools/event_show.js draws them (red area, radio line, arrivals, sky). `hard: true` = not on easy.
+- New units: M2 Bradley infantry, LEO West German Leopards (you can buy both), VDV Soviet paratroopers (events only). Guesses: 1-15 Infantry with M2s already in 1985, and which Leopard type Panzerbataillon 104 had.
+- Board size: `board=(hx, hz)` in tools/mapmaker/make_map.py goes into the map json (default 160, 177). The page, tests, shader and mission setup read it. kornberg = small (595 hexes), muenchberg = big (1,837 hexes, default is 1,291).
+- Missions 13 The listening post, 14 Retake the tower (kornberg), 15 The road to Nuremberg, 16 Counterattack at Münchberg (muenchberg). Mission data: `turns` = length, `base` = how far north the defense stands.
+- Mission type `breakout` (17 Back over the Saale): you start in the north (`start` = [row, col]) and leave over the green hexes (`exitRow`). Win = share of your own ground units out: 50% / 65% / 80%. G.exitSide says whose units may leave.
+- Unit limit in the picker: capOf(M) in tools/menu_screens.js (14 on small maps, 22 normal, more for the big battles).
+- Balance, computer against computer on normal, 8 to 12 games each (3 to 6 for 15 and 16, so rough): US wins between 50% and 90% everywhere. Lowest: 9 and 14 (about 60%). Highest: 2 and 8 (about 90%). Two test campaigns: 4 of 5 battles each.
+- Real: tower on the Großer Kornberg (in use 1976 to 1994), ski lift, Münchberg and its villages, the autobahn. Ours: the tower's height and shape in detail, the felled patches in the forest.
+- Smoke: a puff close to the camera thins out (neon/fx.js step), so the battle camera never sits in a white wall. Floating texts move apart and stay off the banner (tickFx).
+- Unit pictures in assets/units are now photographs of the game's own models.
+
+## Soviet commander stage (22 Dec)
+- tools/commander.js thinks once at the start of each Soviet turn (R.command('SU')) and gives every platoon a job; goalFor() in game_rules.js asks it first (CO.order). It only knows what Soviet platoons have seen. It works out crossings and approaches from the map, so a new map needs no data for it.
+- Attack: main attack plus feint, picked partly by chance; first echelon masses, then crosses; second echelon follows; the weight shifts if the attack stalls. Defend: garrison, tank reserve, counterattack. Column: tanks pin the ambush, the rest look for a way around. Easy makes one plain plan and never changes it.
+- G.plan.log holds each decision { turn, side, kind, text, r, c, heard }. `heard` lines show as "Radio intercept" while your HQ is alive; all texts show after the battle.
+- Check: `PLANS=1 node tools/sim.mjs 12 1 normal` prints decisions, `NOPLAN=1` plays without the commander, `MAIN=west|center|east` forces the main attack.
+
+## Short unit card (22 Dec)
+- The owner: the unit card took too much screen, and the wording was wordy. The card is now two lines plus buttons (104 px, was 253), and one short strip when the unit is done (70 px, was 280). Code: hud(), setCard() and hudStrike() in tools/build_bridge_page_units.js; its CSS is there too, no longer in neon/hud.css.
+- Only problems get a chip (Shaken, Broken, No supply, No HQ, Mounted). Steady, supplied and in command say nothing. Meanings, strong / weak and the list of odds factors are behind the (i).
+- The lit button confirms: Move turns into Go, Attack into Fire, Smoke into Fire, the A-10 into Strike. A second tap on the map still works.
+- Wording rule for new text: name the thing, give the number, stop. No instructions for what the screen already shows, no jokes, no drama, one word for one thing (objective, kill, capture, rifle platoon, HQ).
+- Hex colors are explained once, in How to play.
+
+## Autosave and Resume (22 Dec)
+- The owner picked "Autosave + Resume" (no save slots, no save code yet). The battle is saved in the browser when it starts, after each of your moves, attacks and orders, and at the start of each of your turns. The menu and the campaign map show "Resume battle". A refresh during a drive, a fight or the Soviet turn goes back to the last save.
+- tools/save_battle.js: the whole of G to plain data and back. It walks everything reachable from G, so new rules fields are saved by themselves, but they must be plain data, Map, Set or a pointer to a unit type or a hex; functions are not saved (setupMission makes them). State kept outside G is lost: put new battle state on G. Raise SAVE_V if old saves can no longer be played.
+- tools/save_page.js: when to save, the two places (`af-battle` single mission, `af-battle-camp` campaign), and what only the picture knows (wrecks, craters, fences, camera). `af-battle-m` = mission of the newest save, so its map loads first. 12 to 56 KB, 1 to 2 ms.
+- Check after every rules change: `node tools/save_battle.test.mjs [mission]` saves in the middle of a turn, loads, plays both games to the end with the same dice and compares them.
+- Not saved: Undo, track marks, burning fires on wrecks. While a campaign battle is saved the repair yard is closed. Safari can clear a site's storage after about a week without a visit.
+- `?auto=1` does not save unless `&save=1`.
+
+## AAA look (22 Dec)
+- tools/visual/aaa.py runs after rich.py, same rep(old, new) rules (stops with NOT FOUND). It holds the light (sun, exposure, AgX film response), vehicle paint, water, hills beyond the map, bridge, wrecks, and section 12 = the pass after an outside critique.
+- Trees: tools/art/make_trees.py (photo-scanned CC0 twigs, own shapes) writes foliage.webp, bark.webp, trees.bin. impostors.js photographs them at start-up; far trees are one card each, cut to the tree's width. Woods are filled to about 31,000 trees on the Saale map. A tree between the battle camera and its subject steps aside (selectGhosts).
+- Ground: tools/art/make_ground.py packs five scanned soils; ground.glsl draws fields, roads, tracks; bake.js paints the map once for far views and tree shade; grass.js and reeds.js read the real shadow picture.
+- Shadows: tree cards need shadowSide DoubleSide or they cast nothing (that bug hid for days). The shadow picture is redrawn every 2nd or 3rd frame, at once when the view moves (shTick).
+- vehicle_finish.js gives every model edge wear, gap shade and dirt. water.js mirrors the banks. farland.js draws the land beyond the map. bridge.js is the stone arch bridge.
+- New weather looks: exposure is on the AgX scale (2.4 to 3.0), about twice the old numbers.
+- Weight in a software test at the same views: start 1,290 ms before, about 1,180 now; mid zoom 1,800 and 1,660. Start-up is about 2 s longer in that test (9 to 11.5 s).
+- Rejected: a closed roof over the woods (hides units), crossed grass quads (look like stars).
+
+## New vehicles (22 Dec)
+- tools/vehicles/ holds all 23 ground vehicles: kit.js (the shape builder, 0.45 map units per metre before platoon scale), nato.js, soviet.js, plus air.js (AH-1, Mi-24, A-10, Su-25) and soldier.js (all infantry and Dragon teams). tools/new_vehicles.js is gone; neon/vehicles*.js, neon/air.js and neon/infantry*.js are no longer in the page.
+- Each type has a far model, built at start, and a near one (c.mkHi) built later from a queue (VEH.tick) or the moment the camera gets close. That took about 1 s off loading in the software test.
+- Weight: far 800 to 2,100 triangles, near 8,000 to 13,600. Keep to that; the owner's phone is at its limit. Same views old and new measured equal.
+- On the autobahn bridge two tanks stand abreast 1.1 apart. Wider, and the tilt probe misses the deck and the tanks lean over.
+- References: 10 of the 23 vehicles checked against the Army's Desert Shield vehicle recognition book (1990) and FM 100-2-3; M60A3, Bradley and M113 corrected. Aircraft measured off the three-view drawings in FM 44-80. The other 13 vehicles and the soldiers' gear are from knowledge.
+- Soldiers: weapon placed first, arms and legs bent to fit (`joint`), so there are no gaps. Far about 350 triangles each, near about 900, swapped together with their carriers. aCamo 3 Soviet aircraft, 4 US helicopter, 5 A-10, 6 US woodland cloth.
+- A tree in the way now thins out by leaf clumps fixed to the tree (aaa.py, `lt_n3`), not by screen dots.
+- assets/units/*.webp are all renders of these models.
+
+## Loading screen (22 Dec)
+- tools/visual/boot.js + boot.py (last step of the page build): all files download at once, the bar counts bytes (first 60%) and then building steps (`await BOOT.step(share)` between big blocks). It goes away after the first picture is drawn. A failed download is tried twice, then "Tap to try again".
+- A new file the page needs at start: add it to the list in boot.py, or it loads late and is not counted.
+- Tried without gain: preparing the graphics programs early (compileAsync).
+
+## Menu screens and briefings (command post look, 24 Dec)
+- LIVE since 24 Dec 07:15 UTC. Backup branch from before: backup/before-command-post.
+- Two pages. index.html is the menu (no 3D, about 275 KB, opens at once); mission-bridge.html is the battle. Both are built by `python3 tools/assemble_bridge_page.py` (it runs tools/build_home.py last). Never edit the built pages.
+- Look (approved 24 Dec, "Outstanding all around"): a cavalry command post in 1985. Everything on screen is a thing on the table: folder, army map sheet, grease pencil, typed orders, label tape for buttons (red = the main one), stamp, photo with a clip. Style: tools/menu.css (the build puts `:is(#gMenu,#gCamp)` in front of every rule).
+- Both pages: tools/menu_screens.js (`HOME` is true on the menu page), tools/campaign_core.js (saving, start and end of a campaign battle), tools/briefing/grease.js (the pencil; `lay` moves a label that would sit on another one), tools/briefing/map_view.js (sheet you can push and zoom, map after the battle). Menu page only: tools/briefing/briefs.js, brief_screen.js, tools/campaign_screens.js. tools/home_page.js is the frame of the menu page: links, browser Back, loading the next map ahead.
+- A new mission needs an entry in tools/briefing/briefs.js (format at the top of the file; write only what the rules do not know, no surprises, and check every "you can see" against `losU`), then `node tools/briefing/places.mjs` (objective places and map reference, data/briefing.json). A new battlefield needs a sheet: tools/briefing/topo.py. Vehicle cards: tools/briefing/vehicles.cjs. Photos and front maps: tools/briefing/pictures.py. Title picture: tools/briefing/scene.py (Blender).
+- After a win or a loss the end page shows `win` / `lose` from briefs.js (the build copies them to the battle page as AFTERWORDS) and the map with every lost platoon crossed out.
+- data/places.json: the battlefields with picture, one true line for the loading screen, and mission ids. A new mission must be added there or it does not show in the picker.
+- Pictures: assets/menu/, 780 x 1688, renders of the game. All menu, campaign and repair yard pictures are shot by `node tools/visual/pictures.cjs <out folder> [names] [scale]` from the shot list tools/visual/pictures.json (needs `python3 -m http.server 8123`); after a change to models, towns or light, run it again and shrink the results. Keep sky behind the title, Victory and Defeat words, and the subject in the upper half of the campaign pictures. tools/visual/boot.js shows the battlefield picture while loading.
+- Links: `/?brief=7`, `/?force=7&d=easy`, `/?camp=1`. The old `menu=1`, `pick=1` and `camp=1` links on mission-bridge.html, and the bare page, go to the menu page.
+- Stored in the browser: `af-best` (best medal per mission, single battles only, counted from this version on), `af-cine`, `af-fast`.
+- The pause button replaces the camera and sound buttons. "Save and quit" uses the autosave.
+
+## Platoons in the terrain (live 22 Dec, backup/before-platoons-terrain)
+- Looks only: tools/game_rules.js is untouched, so hexes, move distances, cover and hit chances are the same. Code: tools/ground_moves.js (inlined at `//@@GROUND_MOVES@@`).
+- Every vehicle drives its own route: joins the road in column, goes round houses, parked friends and wrecks (`planWay`, `planDrive`, `walkDrive`), then stops at the wood edge, in a street or on the verge (`standFor`). The place is `u.stand` (plain data on the unit, so the autosave keeps it).
+- Trees in the way fall and stay down (`crushTrees`; saved as `down`, undo stands them up again). Infantry lines walls, wood edges and ditches (`squadSpots`).
+- A vehicle behind a tree or a house gets a thin outline in its side's color (`tickOutlines`); map view only, never in the battle camera.
+- New solid things in a town: put houses in `lots`, other solid pieces in `STREET_SOLIDS` as `{x, z, r}`, and vehicles go round them.
+- Known: in tight streets a hull can touch a wall by up to 0.2 units (2.5 m on the map scale); hidden vehicles are found by a check every 10 frames.
+- Open ground (live 22 Dec, backup/before-open-ground): across fields a platoon spreads into a wedge where there is room (`WEDGE`, `roomBeside`), in column again on roads, bridges, at the border fence and between trees. It stops in a dip, behind a row of trees or a railway bank if the hex has one (`coverAt`, used by `standFor`), else in the plain wedge. The hull keeps the heading of the move, because the rules use it for side shots.
+- Not in this stage: settling in (tracks, dust, grass). Tests: project files test-tools/platoons/.
+
+## Towns (22 Dec)
+- Battle damage (22 Dec, Neon round 2, brief handoff/NEON_BATTLE_TOWN_BRIEF.md): a shell that lands within about 20 m of a house damages it, a second one burns it out. hitTown/ruinHouse in tools/world_town.js, called by townHit in tools/visual/battle.js. At most 80 houses a battle, four burning at once. Picture only: cover and hit chances don't change. The save keeps it (ruin in tools/save_page.js).
+- Border wall, towers and fences (neon/border.js) and railway pieces (neon/rail.js) are placed in tools/world_bridges.js; test page neon/pieces.html. A tank swaps a wall panel for the broken one. Left out: level-crossing barriers (vehicles would drive through them), Neon's Kornberg tower (shape unsure, the older one stays), Neon's hangars.
+- Shapes: Neon's neon/town.js (15 kinds; test page neon/town_lab.html) and neon/town_props.js (21 street and garden pieces). tools/world_town.js decides what stands where: kind by size, distance from the town center, size of the town and side of the border (north of it = East German look). One town hall, school, station (needs a railway), fire station and inn per town.
+- Three layers: shells for every house (about 37 triangles each, as many as before), gutters and sills for the 20 houses nearest the camera (one mesh), gardens and street pieces per 24-unit cell, built one at a time when the camera first comes within 46 units.
+- Footprints that ran into each other are cut back at load in the village plan (tools/world_buildings.js); about 9 of 2,000 houses per map are dropped. `lot.area`, `mx`, `mz` keep the mapped size and place for the rules, so hexes and balance did not change.
+- Ground in towns: tools/visual/ground.glsl reads the distance to the nearest wall from the fourth channel of uGAO (bake.js): paving toward the street, lawn and beds behind, no crop rows.
+- Solid street pieces go in STREET_SOLIDS { x, z, r }; vehicles drive around them (tools/ground_moves.js).
+- Neon's colors are toned down in the building shader (GLSL_BUILDING in flushBuildings), because the game's picture is stronger in color than the test page.
+- Not certain: which kind of house stood on a lot in 1985 (chosen by rule), today's footprints, exact shelter and well shapes (UNSURE notes in Neon's files).
+
+## Music (23 Dec)
+- tools/music.js, inlined in both pages after menu_screens.js. Nine free tracks (CC BY 4.0, assets/snd/music/, about 15 MB, streamed one at a time). Kevin MacLeod and Scott Buckley must stay on the Credits screen.
+- What plays: Americana on the menu page, Crossing the Divide on the campaign screens, The Parting in story scenes (low under the voices), Fanfare for Space after a win, Taps after a defeat. Battles start with Uprising or At Launch, attacks (`capture`) with Long Road Ahead; then silence for at least 4 minutes. Volga Boatmen once a battle, at the first Soviet reinforcements.
+- The owner's rule: appropriate but not annoying. No paid music without his OK for a stated price.
+- Switch "Music" in Settings and the pause menu (`af-music`); "Sound" off also stops the music. Self-playing battles (?auto=1) are silent unless ?music=1. Check: `__music.stats()`.
+
+## Voices (22 Dec)
+- 22 voices, all words and voice descriptions in tools/voice/lines.py. The owner (22 Dec): generic lines for select, move, attack, hit, destroyed; nothing written for one mission. US units speak English, Leopards and East Germans German, Soviets Russian.
+- After changing a line: `python3 tools/voice/make_voices.py record`, then `check` (a speech recognizer reads every line back), then `pack`. Needs the Google key (see the top of that file).
+- In the game: SND.radio(kind, unit) makes a call: ack (selected), move, fire, hurt (hit, nothing lost), lost, dead (last words), kill, and so on. A platoon keeps one voice for the battle, picked by its type and id. One voice at a time; losses cut off small talk (PRIO, GAP and ODDS in tools/sound.js). When your HQ is gone, battalion speaks instead.
+- Lines must fit what is on screen: `foot` = infantry was hit, `air` = aircraft, `fireTank` / `killTank` / `contactTank` = only against tanks, `missile` = only when a missile flies. No counts or directions the game does not know.
+- Google limits on the first paid tier: 100 requests a day and 10 a minute per model, so make_voices.py puts up to 8 lines in one request and cuts them apart by listening for the words. The first 110 lines were made with gemini-3.8-flash-tts one at a time, the rest with gemini-3.8-flash-lite-tts. Raw recordings, voice ids and skip.json (garbled lines left out of the game, empty now): project files voices/ (use a copy as VOICE_WORK).
+
+## The city of Hof (23 Dec)
+- Map `hof` (board 105 x 122, 2,840 lots) with missions 18 "The city of Hof" (hold) and 19 "House by house" (capture). Not in the campaign. Autumn, no snow.
+- New options in tools/mapmaker/make_map.py: `marks` (landmarks on their real spots), `rows` (houses that stand wall to wall become one closed row, kind `cityrow`), `yard`, `max_lot`, `far_lot`, `reach`, `parts` (names of the quarters), `gaps` (28 houses removed because platoons had no way through).
+- A lot can have a 9th field: the kind of building to draw (`cityrow`, or a landmark from neon/hof.js such as `michaelis`, `rathaus`, `marien`, `hbf`). `CITY` is on when a map has such lots: other mix of houses, paved ground (4th channel of aKind), fewer trees.
+- tools/dump_terrain.cjs must be run again after every change of the map, before tools/sim.mjs.
+- Left out: both railway viaducts and the Neuhof mill (outside the board), the gasworks tower (spot not known), the Freiheitshalle (rebuilt 2009 to 2012, its 1985 look is not known). The engine shed's 1985 shape is a guess. Houses are today's footprints.
+- Known weak: a platoon ordered straight across the main station drives through the building. Balance is only roughly set; the owner wants the balance pass after the visuals pass.
+
+## Field camps, civilians and obstacles (23 Dec, live)
+- tools/world_camps.js places Neon's pieces from neon/field.js once per map: a camp for each side, an engineer park for each side near the map edge (bridge layer, engineer tank, pontoon trucks, mine layer; drawn as large as the platoons' vehicles), and two columns of civilian vehicles on the verge of a main road, all pointing south. The places come from the ground alone, so a camp gives away nothing about platoons. Hof has no room for the Soviet engineer park.
+- Scenery only: the owner chose looks first. Bridging, mines and roadblocks as rules come with the balance pass.
+- Up to five meshes per map. Solid pieces are in STREET_SOLIDS. `CAMPS` lists the places.
+- roadDistAt only knows about one unit beside a road; use roadIn in this file for wider gaps.
+- Obstacles, same file: three roadblocks beside main roads (steel posts, or felled trees next to woods; the lane stays open), three marked minefields with wire, two dug-in positions per map. Vehicles drive around them; no road or hex rule changes. About 1% more triangles. Kornberg has room for one roadblock only.
+- Not used yet: laid bridges, pontoon bridges, road craters (they need the engineer rules, they would close a road), the large camouflage net (looks like a folded sheet up close), the warming barrel (neon/winter.js).
+
+## Living battlefield (23 Dec)
+- Picked by the owner from a mock-up ("All four, exactly as pictured"). Code and shaders: tools/visual/living.js; tools/visual/living.py patches them in after aaa.py. Markings are listed in tools/vehicles/marks.js, drawn into one 1024 x 1024 picture at start.
+- Distant war: painted in the sky shader, always toward -z (the enemy side): three guns that flash every 11, 18 and 27 seconds (LV_GUNS), four smoke columns, three jet trails when the sky is clear. SND.rumble plays the howitzer recording slowed down, 2.6 to 4.4 s after a flash, from the side where it was seen.
+- Battle camera: lvShooter / lvTarget write the caption (LV_GUN: name, gun, missile). Setting FXS.cine to false takes the bars away. Result texts (`.flt`) and the banner stay visible. New unit types need a line in LV_GUN.
+- Rain (all of it hangs on uRainy, so it follows weather changes): roads, autobahn, town paving, city ground and bridge decks mirror. lvMirror is cut out of tools/visual/water.js at build time (12 steps); the six nearest vehicles mirror as boxes (uLvB, set in livingTick). Mist fades out when the camera is high.
+- Vehicles: the third number in VMAT (tools/vehicles/kit.js) marks bare steel, gun steel and glass; aCamo below 0 carries it to the shader, -4 = painted marking (MB.mark, close-up version only). US codes follow the order of battle, vehicle numbers are ours; all vehicles of a type carry the same number. No V marks: those are from 1991.
+- Cost in the software browser against the page before it: dry missions about 5%, a wet town street that fills the lower half of the picture about 23%, nearly all of it the mirror. Not measured on an iPhone.
+
+## The story at Hof (23 Dec, live)
+- The owner (23 Dec): a full war storyline over several places; the war starts with "the regiment that refused"; missions keep their rules, only the plot around them changes; "Build it as shown" for the scenes. Whole plot, later chapters and people: the story doc linked in the project memory (story.md).
+- tools/story.js: the words (STORY, by battle id), who speaks, and the scene screen (portrait, two or three spoken lines, Skip). It goes into both pages. campaign_screens.js shows a scene before the first look at a briefing and after the last battle; C.seen in the saved campaign remembers which. Older saved campaigns work and get the scenes from their next battle on.
+- Portraits: neon/portraits/ (Neon, `<name>_<mood>.webp`). Recordings: assets/snd/story/, made by tools/voice/make_story.py from story.js. A missing recording only means silence.
+- New unit DDR, Colonel Wendt's East German T-55s: one platoon joins after battle d (join() in campaign_rules.js), with rebuilt crews under German names. It has the T-55's model and values, on your side, and the German voice "ddr". Not sold in single missions.
+- The briefing texts are b in BATTLES (campaign_rules.js).
+
+## The beach at Faxe (missions 20, 21 and 22, single missions only; 21 live 23 Dec, backup/before-harbor, phone test passed; 20 live 23 Dec, backup/before-faxe, phone test passed the same evening)
+- The first coast battle. Faxe Ladeplads on Zealand, Danish army against Soviet naval infantry. The owner agreed the rules from a mock-up; the harbor battle is mission 21, the counterattack is mission 22. Later wish: a mission where the player commands ships.
+- Rules (tools/landing.js, the ships' part of a Soviet turn is LAND.sail): only the enemy uses the sea. A ship shows its beach and turn, carries two platoons (hovercraft one) and takes them down when it sinks. Steel obstacles hold a landing ship one turn, not a hovercraft. A platoon just ashore cannot shoot and has no cover until its next turn. Waves and beaches: `landing` in mission 20 (tools/game_rules.js), events in tools/events.js. The west road beach belongs to the turn 5 wave alone.
+- Strike BOAT: a missile boat, two Harpoons, ships only. Holding the west road to turn 6 gives another one.
+- On screen (tools/ship_show.js): SHIPS table, ships and wakes, sinking, signs over the beaches, landings, the missile boat, "They come by sea" before turn 1. A saved battle leaves ships that sank at sea out of the picture when it is resumed. Models: neon/coast.js.
+- Map: tools/mapmaker/make_coast_map.py (sea and coast lines, sand mask faxe_s.bin, `nation: 'DK'` removes US markings). Shore, harbor and surf: tools/world_coast.js. Rules cache for the tests: tools/dump_terrain.cjs.
+- New units: CENT (Centurion), M41, TOW team for the player; T55N, LST, HOV for the enemy. They borrow voices (AS in tools/sound.js): no Danish or naval lines are recorded.
+- Tests 23 Dec, computer against computer, few games: easy 12 of 12, normal 13 of 14, hard 8 of 14 won. Missions 1, 7, 9, 18 gave identical results before and after. Saving tested in missions 1 to 7 and 20.
+- Open: frame time of the sea on an iPhone not measured; balance waits for the pass after the visuals; paratroopers in woods can hide the battle camera (old).
+- Mission 21, the harbor, afternoon of the same day. The Soviets start ashore in the west (`landing.ashore`). `landing.ferry` in tools/landing.js: while they hold the harbor and the quay stands, a car ferry with three T-72 platoons comes into sight, docks a turn later, and the next one follows two turns after it. If you sink it or take the harbor back, it does not land. A platoon of yours in the harbor can blow up the quay (LAND.blow, the button gQuay in tools/ship_show.js): no more ferries, and the harbor is worth 75 points less.
+- The computer in your place blows the quay when the Soviets near the harbor are stronger (LAND.blowPlan). `NOBLOW=1` and `QUAY=1` in tools/sim.mjs switch that off and print what happened. 23 Dec, 14 games each: easy 14, normal 11, hard 6 won.
+- Mission 22, the counterattack, the next morning: type capture, you attack from the south (start 9). `ferry.first` and `ferry.every` set the ferries (turns 3, 7, 11), `landing.wrecks` puts burnt-out landing ships on the beach. In a capture mission with a landing, late helicopters come in over the sea. 23 Dec, computer against computer: easy 13 of 14, normal 9 of 10, hard 4 of 10 won.
+- Harbor scenery: tools/world_coast.js; the ferry berth, whole and broken: berthMeshes there. A new mission on a map also needs its number in data/maps/index.json and data/places.json.
+
+## The battle in Faxe Bay (mission 23, single missions only; live 23 Dec, backup/before-naval, phone test: "Plays pretty well")
+- The player commands six Danish missile boats against a landing fleet, the hours before mission 20. The owner agreed the rules from a mock-up. Computer players for both sides.
+- Mission `type: 'naval'`: its own rule book, tools/naval_rules.js (makeNaval, the same names as makeRules: G, alive, spotted, reach, score), chosen in makeRules' place when the mission starts. The land rules are untouched. tools/build_bridge_page_units.js asks `naval()` early and hands over to tools/naval_show.js (cards, taps, shots, Tornado, Soviet turn, result).
+- Rules: a hex is 2 km, a turn 10 minutes, 12 turns. Missiles reach every ship that one of your boats sees. Radar on sees 10 hexes and is seen, off 3. Beside the coast a boat is found only from the next hex, and missiles hit it half as often. Ships shoot down a few missiles a turn, a frigate helps within 3 hexes (and is seen when it does), so fire several boats at one ship. Firing shows the boat until your next turn. One Tornado strike. Sink 3 of 9 landing ships to win, 4 tactical, 5 decisive.
+- Balance is in NAVAL and NAVAL_TYPES at the top of naval_rules.js. `node tools/sim_naval.mjs [games] [easy|normal|hard|all] [seed]`, 23 Dec, 300 games each: easy 100%, normal 91%, hard 47% won. It also saves and reloads every tenth game and compares.
+- Map: tools/mapmaker/make_bay_map.py (faxebay, `bay: true`): Stevns left, Møn right, the enemy comes from the east. The scale is squeezed, ships are drawn far too large. Models: neon/warships.js (Osa, Krivak, Polnocny and their wrecks, by Neon) and neon/coast.js (Danish boats, Project 771 landing ship, Tornado). Every second landing ship is drawn as `other` in SHIPS.
+- Tests 23 Dec: missions 1 to 22 give the same result as before for the same seed (one game each); full playthrough without errors; save and resume the same.
+- Open: frame time on an iPhone; no naval voice lines; ships sunk here do not yet weaken the landing in mission 20.
+
+## Arctic Norway, first battle (mission 24 "The road junction at Skibotn"; live since 23 Dec)
+- Place: Skibotn in Troms, where the road from Finland (E8) meets the coast road (E6). Real: the place, the roads, the mountains, the German Lyngen line of 1944-45 and the later Norwegian line. Invented: the battle and the Marines' arrival. Roads, houses and bridge are today's, not those of 1985. Which tanks the Soviet 6th Army had here is a guess.
+- Map: tools/mapmaker/make_fjord_map.py (heights Copernicus GLO-30, roads and houses Overture). New fields in the map json: `winter`, `fjord`, `nation: 'NO'`; skibotn_d.bin = heights of the mountains outside the board (tools/visual/farland.js draws them, tools/world_coast.js mirrors them in the fjord). Flags in the page: WINTER, FJORD, NORWAY (tools/build_bridge_page_world.js). Every other map draws as before.
+- Snow: tools/visual/winter.py, between aaa.py and living.py. Snow is worked out in the shader by the way a surface faces (SNOW_K per material), so it adds no triangles. Vehicles get worn white paint, soldiers of both sides white oversuits, broadleaf trees lose their leaves (birches in Norway), brooks are frozen, lakes are ice. Falling snow: tools/visual/snowfall.js, flakes at fixed places in the world (three boxes around the camera, up to 45 units above the ground) plus drifting squalls when zoomed out; `uSnow` holds how much falls. Weather `snow` in tools/events.js cuts sight to 65% for both sides, hit chance is unchanged. Weather with `grounded` (fog and snow) stops air strikes and the button says why; helicopters still fly. Nobody has jets in mission 24.
+- Houses: tools/world_norway.js (painted timber houses, church, boathouses, fish racks, boats). They burn and collapse like the German ones (norHurt).
+- Vehicles: tools/vehicles/norway.js: NM-116 light tank, Bv 206, MT-LB. New unit types NLEO, NM116, BV, MAR (Marine riflemen on foot), M60M, MTLB. Shop list SHOP_NO, names in tools/order_of_battle.js (NO, ARC).
+- Battle: the Soviets come down the coast road; on turn 4 a second column comes from Finland, behind you; Marines on turns 5 and 7; snowfall turns 6 to 9. Mission fields new here: `south`, `east` (where you may place units), `high` (how much tanks look for high ground; low here, or they would sit on the mountains).
+- Balance, computer against computer, 23 Dec, 8 games each: normal 75%, hard 38% won. Rough: the balance pass comes at the end of the visuals stage.
+- Voices: Norwegians and Marines borrow the American voices, Soviet T-55s now the Soviet tank voice instead of the East German one (also in missions 20 to 22).
+- Private test copy of one battle: `python3 tools/make_testpage.py 24 <folder> "<title>" "<line>"`, then publish the folder as a private claude.ai page.
+- Open: frame time on an iPhone; deep snow does not slow anybody down yet; Norwegian voices. Next places proposed: Bardufoss airfield, Evenes airfield, Nordkjosbotn and the Oteren valley, Setermoen.
+
+## The Baltic campaign, chapter 2 (23 Dec, live)
+
+Phone test before going live: `python3 tools/test_copy.py <new folder> camp=1 baltic` makes a copy of the whole game that runs as a private claude.ai page (publish every file in that folder).
+- The campaign has two chapters: Hof (battles a to m) and the Baltic coast (ba, bb, bc, bd = missions 23, 20, 21, 22). CHAPTERS in tools/campaign_rules.js holds first battle, force, fresh platoons, leaders. Each chapter has its own save (`af-campaign`, `af-campaign-baltic`) and its own battle in progress (`af-battle-camp`, `af-battle-baltic`); `af-chapter` = the one looked at last. Old Hof saves are untouched: a save without `ch` is Hof.
+- Always all four battles. What carries over is in C.sea: `sunk` (each of the nine landing ships is one ship of FLEET at the beach, so a sunk one is missing there with its load), `boats` and `names` (4 or more boats left = 2 missile strikes in each Faxe battle, 1 to 3 = one, none = none), `quay` (held or blown up in bc: no ferry in bd, landing.ferry.cut). Losing the beach brings one more landing ship in bc. The 13 Danish platoons keep losses, experience and leaders; 2 join before bc, 4 before bd.
+- The variants are made in coastal() (campaign_rules.js); the single missions 20 to 23 are unchanged.
+- Scenes: tools/story_baltic.js (Captain Holm), recorded by tools/voice/make_story.py like the Hof scenes. The briefing shows what earlier battles mean (campCarry in campaign_screens.js).
+- Map: tools/campaign_map_baltic.py. Pictures ba to bd: tools/visual/pictures.json.
+- Balance: `node tools/sim_campaign.mjs 10 normal 5000 baltic`; `SEA=3:5` skips the sea battle with 3 ships sunk and 5 boats left; `FOE=bb=1.2` tries another strength. 23 Dec, normal, 9 to 10 campaigns each, with foe 1.3 in all three land battles: beach won 6 of 9 with no ship sunk, 9 of 10 with three, 10 of 10 with five. The harbor and the counterattack were set a little easier after that (1.25, 1.2).
+- One battle on screen: `node tools/visual/playthrough.cjs <out> 20 9 2500 bb '{"sea":{"sunk":[0,1],"boats":3,"names":["Bille"]}}'`.
+
+## Bug hunt (night of 23 Dec, live)
+All missions were played start to end by the computer with automatic checks (vehicles in walls, in water, on top of each other, camera in a house, texts covering each other) plus a "restless player" that taps everything.
+- Rules (`game_rules.js`): `fallBacks()` hands out one broken platoon at a time, so two can't pick the same hex. Artillery stops at zero shells.
+- Where platoons stand (`build_bridge_page_units.js`, terrain table): a hex whose middle is inside a house gets its spot moved to the most open point. On a short bridge the platoon stands nose to tail on the road (`t.line`, `bridgeLine()` in `ground_moves.js`); before, the column always pointed north and stood in the river wherever the road ran another way.
+- Driving (`ground_moves.js`): routes look further out when no gap fits (`planWay`), slide off walls (`offWalls`), and never leave a high bridge sideways.
+- Battle camera (`visual/battle.js`, `bestView`): tries about 100 places and takes the one with most of the platoon really in the picture. `clearPitch` keeps the camera out of houses. Smoke in front of the subject thins out (`neon/fx.js`).
+- Place signs (`tickObjTags`) never cover each other, hide under panels or run off the side.
+- Water (`visual/water.js`): the sun's mirror spreads out with distance, else ponds went pure white.
+- Ponds: round shore with a muddy bank (`pondEdge()` in `build_bridge_page_world.js`); before, flat sheets with straight sides stood above the grass.
+- Known and left: a few alleys in Hof are narrower than a tank, so a hull corner can brush a wall.
+- Tested on the final version: missions 1 to 23 and one campaign battle to the end without errors, restless player on seven battles, save_battle.test on 12 missions, resume in the page (missions 7, 10, 23), campaign and naval simulations.
+- Tools: project files test-tools/bughunt (hunt.cjs, occ.cjs, monkey.cjs, frame.cjs, scan.cjs, fall.cjs).
+
+## Neon's night work (LIVE on main since 23 Dec; backup/before-neon-ships)
+Four parts on neon/design, all inside the triangle limits, no inside-out faces.
+- In the game: Osa, Krivak and Polnocny with their burnt wrecks in the Faxe Bay battle, instead of the plain first versions (removed from neon/coast.js). Claude repaired the hull numbers, made the masts thicker, and after comparing with photos (Osa, Nanuchka) gave the Osa its pole mast, all ships a raked bow (rakeBow) and grey roofs. Sizes agree with Wikipedia. Krivak and Polnocny were compared by size only, their photos could not be loaded. Rules unchanged.
+- In the game: neon/portraits/holm_hard.webp (Neon hit its picture limit, Claude made it with Google's image model from holm_calm) on two of Holm's lines, bc and bd. The recordings are still the calm ones; make_story.py would record those two again in the harder tone.
+- Kept for later: aamodt_hard (no Aamodt scene exists yet), nanuchka and minesweeper_su (no such unit in the rules), all `_far` versions, neon/atlantic.js (convoy chapter), neon/plauen.js (Plauen chapter).
+- To mend before Plauen is built: the arch of stone_arch_bridge spans 76 m, the real Friedensbruecke 90 m (structurae.net); heights of the church and town hall towers are not checked against a source.
+
+## Arctic Norway, chapter 3 (live since 24 Dec)
+- Four battles, always all four, own save (af-campaign-norway): na Evenes (mission 25, retake the airfield), nb Skibotn (24, unchanged), nc Oteren (26, ambush on the shore road), nd Bardufoss (27, hold the last airfield, starts in snow). The three new ones are single missions too.
+- Carry-over: `northern()` and `jets()` in tools/campaign_rules.js. Evenes won: Marines join and F-16s fly (1 at Oteren, 2 at Bardufoss). Skibotn lost: 3 more platoons in the column. Every platoon that gets past Oteren (C.no.esc, at most 6) attacks at Bardufoss. Texts for the briefing: `campCarry` in campaign_screens.js.
+- New in the rules: unit BMD (airborne infantry, 76th Guards), strike F16, `exit: [row, col]` and `high` for destroy missions.
+- Maps: tools/mapmaker/make_arctic_map.py <evenes|oteren|bardufoss>. `inland: true` in the json = no sea on this map (no tide line, land below 0 is land). `runnum` = the runway's numbers. The Andselva is drawn about twice as wide as it is.
+- Airfields: pieces from neon/airfield.js. Lots of kind hangar become hall, terminal or fire station, and AIRBASE in tools/world_norway.js lists aircraft, trucks and bunkers, which move to a free corner between hexes.
+- Story: tools/story_norway.js, `mute: true` = text only. To record the lines, ask the owner first (Google credit), then remove mute.
+- Real: places, roads, runways, the evacuation of 1944, the dates in the history lines. Invented: the battles, the Soviet landing at Evenes, Major Aamodt.
+
+## Quality pass (24 Dec)
+The owner picked 20 fixes and 2 skips (tank tracks, tank size) after all 14 maps were played. Do not let these come back:
+- Taps: a lit hex or marked unit next to the finger wins (`tapMeans`). 142 of 144 right in a real-touch test.
+- Tornado button; Next counts only units that can act (`canAct`); Fast lasts one Soviet turn, a pause-menu switch (`af-fastall`) keeps it on; a turn opens on the fight (`turnView`).
+- Wrecks only after the hit (`holdHit`, `v.held`): land, ships, barrages. New wrecks roll clear of old ones (`rollClear`), one smoke column per hex (`tickPyres`).
+- Trucks start near the platoons (`parkTrucks`). Red "No supply" only when ammo is below full.
+- US barrages aim at the thickest known group, never on our own platoons, wait when there is none (`aimAt`). `fixed: true` = exact place (avalanche, mission 26).
+- Battle camera counts trees and tries every side (`bestView`). Station and houses are solid for drivers (`lotGap` never below 0).
+- Move hexes on snow: dark blue edge. Forest map 13 lighter. Runways, ponds, vehicle rears (`gear` in kit.js), softer horizon, muzzle flash, close-up outlines, trees at parked tanks.
+- Blank frame: resize only just before drawing (`sizeDue`), never after.
+- Draw (`draw`, `drawWhy` in `score`): under half the places held, more enemies got away than destroyed, or points below zero. Campaign: the story goes on as after a win, no free repairs.
+- Vehicles at 80% of the old size (`VEH_S` 0.36), dug-in positions and tracks to match.
+- Unit icons 24% bigger; a tap on a sign counts by how near its middle it is (`tapMeans`), 23,700 of 23,700 hex taps right.
+Phone test passed 24 Dec, live since then (backup/before-quality-pass).
+
+## Unit signs (live 24 Dec, backup/before-unit-signs; the owner picked "B: Stack" from the mock-up neon/markers.html)
+- `tools/unit_signs.js` holds the whole system: paper counters with the army symbol, vehicle boxes on the left (black = lost), name on the morale color, DUG, low ammo, on watch, done = beige and hatched. A flat plate close up.
+- Zoomed out, same-side signs that would cover each other join into one counter with ×N (`joinSigns`). A tap opens a tray with each platoon and your hit chance. Never joined at sea, while placing, or while moving.
+- The hit chance on the target is a big label (`tickOdds`, reads `S.aim.o`: p, side, hi). At sea it shows the 4-missile chance.
+- A sign must never tell what the player cannot know: enemies that moved, are done or hold fire look the same as others.
+- Taps go by `v.rect`, the sign's place on the screen. After any change of size or place, repeat the tap test (project files test-tools/markers/taps.txt).
+- Place names look for a free spot beside the signs (`TAG_SPOTS`).
+
+## Wrecks (24 Dec)
+- `charMem` in tools/build_bridge_page_units.js. Trucks and the Bv 206 burn down to other shapes from neon/wrecks.js (`WRECK_OF`). Tanks and carriers keep their own far model, burnt: beside it Neon's tank and carrier wrecks were too coarse up close, so those are kept in the file but not used.
+- A blown-off turret (T-72, T-64, T-80) leaves a black ring in the deck and lies upside down where it fell; the place is saved (`t` in `fallen`), so it is still off after Resume. Other guns hang down.
+- Scrap (track, road wheels, plate) lies beside about three wrecks in four (wheeled vehicles: plate only). Which one follows from unit and vehicle number.
+- The wreck shader (tools/visual/aaa.py, section 11) now uses the part's own colour: rusted panels, dark tracks, a little paint left on trucks.
+- Test page for all of Neon's wrecks: neon/wrecks.html. Test scripts: project files test-tools/wrecks/.
+
+## Tutorial: "The last quiet morning" (24 Dec)
+Mission 28 at Mödlareuth: four platoons, 6 turns, one lesson per turn (move and see, dig in, overwatch, side shot, pull back). No force choice, no placing, always easy, never saved.
+- `tools/tutorial_rules.js`: the script for both sides up to turn 4 (from turn 5 the normal computer plays), all state on `G.tut` and `G.peace`. Until turn 5 only the platoon in the lesson takes orders. The first missile on overwatch and the first side shot always knock out one tank, so the lesson cannot fail.
+- `tools/tutorial_show.js`: the box with the radio line and the next tap, Skip, the camera, the end. Positions and routes: `tut` on mission 28 in `tools/game_rules.js`.
+- A new Hof campaign (`C.pro`) offers it before the first battle, until it was played or skipped once (`af-tut` in the browser). Campaigns saved before have no `pro` and do not change. It is also under Missions, Mödlareuth, and on How to play. It counts for nothing in the campaign.
+
+## Steady 30 in battles (live 24 Dec, backup/before-steady-30)
+- The game draws at most 30 pictures a second (tools/build_bridge_page_cam.js, `frame()`, at least 29 ms apart; off in links with ?pr=, which the test scripts use). Unlocked, a warm iPhone swung between 60 and 21.
+- When pictures come late, sharpness goes down first (2.0 to 1.5), then trees, then sharpness to 1.25. It reacts in about a second, steps back up after 20 s of calm, and waits longer after a step up that was too much.
+- Shadows are redrawn only when the camera or something that casts one moves (tools/visual/aaa.py `castersMoved`). Glow and far blur are made at an eighth of the size, one round.
+- MEASURED on the owner's iPhone, of a 31 ms close-up: sharpness 2.0 instead of 1.5 costs 8 ms, the land shader 6, 4x edge smoothing 5, glow and blur 4-5 (before they were made lighter); trees, their shadows, houses and smoke 1 or less each. The software browser ranks these wrongly: do not use it to decide what to trim.
+- Phone runs before the 29 ms gap (it was 25): 29-30 on average, one weak second per battle (23-24). The 29 ms gap itself is not phone-tested yet.
+- Speed test page: `python3 tools/make_speedtest.py <out> <version name> [cost | battles]`.
