@@ -11,9 +11,9 @@ function warm(map) {
   for (const f of [...WARM.all, ...(map ? WARM.map.map((n) => n.replace('@', map)) : [])]) if (!warmed.has(f)) { warmed.add(f); fetch('./' + f, { priority: 'low' }).then((r) => r.blob()).catch(() => warmed.delete(f)); }
 }
 function route(st) {
-  for (const id of ['gMenu', 'gCamp']) { const e = document.getElementById(id); if (e) e.remove(); }
+  mapDrop(); for (const id of ['gMenu', 'gCamp']) { const e = document.getElementById(id); if (e) e.remove(); }
   if (st && st.m) { if (MN.m !== st.m) MN.c = null; MN.m = st.m; MN.place = st.place; }
-  if (st && st.v === 'camp') campScreen(); else mnShow(st && MENU[st.v] && !['pause', 'again', 'end'].includes(st.v) ? st.v : 'title');
+  if (st && st.v === 'camp') campScreen(st.at || 'map'); else mnShow(st && MENU[st.v] && !['pause', 'again', 'end'].includes(st.v) ? st.v : 'title');
 }
 addEventListener('popstate', (e) => route(e.state));
 addEventListener('pageshow', (e) => { if (e.persisted) { MN.v = ''; route(history.state); } });      // back from a battle: the saves may have changed
@@ -21,6 +21,6 @@ addEventListener('pageshow', (e) => { if (e.persisted) { MN.v = ''; route(histor
   const id = +(params.get('brief') || params.get('force') || 0), v = params.has('camp') ? 'camp' : id && MISSIONS.some((m) => m.id === id) ? (params.has('force') ? 'force' : 'brief') : 'title';
   if (id) { MN.m = id; } if (params.has('d')) MN.diff = params.get('d'); MN.place = PLACES.indexOf(placeOf(MN.m));
   const note = store.get('af-note'); if (note) { MN.note = note; store.drop('af-note'); }
-  const st = { v, m: MN.m, place: MN.place }; try { history.replaceState(st, '', location.pathname + (params.has('fps') ? '?fps=' + (params.get('fps') || 1) : '')); } catch (e) {}
-  route(st); setTimeout(() => warm(v === 'title' || v === 'camp' ? '' : placeOf(MN.m).map), 1500);
+  const st = { v, m: MN.m, place: MN.place, at: params.get('camp') }; try { history.replaceState(st, '', location.pathname + (params.has('fps') ? '?fps=' + (params.get('fps') || 1) : '')); } catch (e) {}
+  route(st); if (st.at) try { history.replaceState({ v: 'camp', m: MN.m, place: MN.place }, ''); } catch (e) {} setTimeout(() => warm(v === 'title' || v === 'camp' ? '' : placeOf(MN.m).map), 1500);
 }
