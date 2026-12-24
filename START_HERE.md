@@ -432,3 +432,17 @@ Four parts on neon/design, all inside the triangle limits, no inside-out faces.
 - Airfields: pieces from neon/airfield.js. Lots of kind hangar become hall, terminal or fire station, and AIRBASE in tools/world_norway.js lists aircraft, trucks and bunkers, which move to a free corner between hexes.
 - Story: tools/story_norway.js, `mute: true` = text only. To record the lines, ask John first (Google credit), then remove mute.
 - Real: places, roads, runways, the evacuation of 1944, the dates in the history lines. Invented: the battles, the Soviet landing at Evenes, Major Aamodt.
+
+## Quality pass (24 Dec, on branch claude/project-thread-49tbz2, NOT live yet)
+The owner picked 20 fixes and 2 skips (tank tracks, tank size) after all 14 maps were played. Do not let these come back:
+- Taps: a lit hex or marked unit next to the finger wins (`tapMeans`). 142 of 144 right in a real-touch test.
+- Tornado button; Next counts only units that can act (`canAct`); Fast lasts one Soviet turn, a pause-menu switch (`af-fastall`) keeps it on; a turn opens on the fight (`turnView`).
+- Wrecks only after the hit (`holdHit`, `v.held`): land, ships, barrages. New wrecks roll clear of old ones (`rollClear`), one smoke column per hex (`tickPyres`).
+- Trucks start near the platoons (`parkTrucks`). Red "No supply" only when ammo is below full.
+- US barrages aim at the thickest known group, never on our own platoons, wait when there is none (`aimAt`). `fixed: true` = exact place (avalanche, mission 26).
+- Battle camera counts trees and tries every side (`bestView`). Station and houses are solid for drivers (`lotGap` never below 0).
+- Move hexes on snow: dark blue edge. Forest map 13 lighter. Runways, ponds, vehicle rears (`gear` in kit.js), softer horizon, muzzle flash, close-up outlines, trees at parked tanks.
+- Blank frame: resize only just before drawing (`sizeDue`), never after.
+- Draw (`draw`, `drawWhy` in `score`): under half the places held, more enemies got away than destroyed, or points below zero. Campaign: the story goes on as after a win, no free repairs.
+- Vehicles at 80% of the old size (`VEH_S` 0.36), dug-in positions and tracks to match.
+Still open: phone test, then going live.

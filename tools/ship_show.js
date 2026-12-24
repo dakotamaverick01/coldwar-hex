@@ -134,7 +134,7 @@ async function playFleet() {
 }
 /* two missiles from the boat outside the harbor */
 async function doBoatStrike(side, tgt) {
-  const b = V(tgt), sm = Math.min(2, spd()); S.busy = true; S.air = false; S.airAim = null; b.forceShow = true; refreshFog(); const res = R.strike(side, tgt); hud();
+  const b = V(tgt), sm = Math.min(2, spd()); S.busy = true; S.air = false; S.airAim = null; b.forceShow = true; refreshFog(); const res = R.strike(side, tgt); holdHit(b); hud();
   const save = cinema ? { yaw: cam.yaw, pitchOff: cam.pitchOff, dist: cam.dist, tx: cam.tx, tz: cam.tz } : null, from = boat ? boat.position : { x: 84, z: -41 };
   if (!save) banner('Harpoon missiles', `At the ${tgt.ty.label.toLowerCase()}`, 1800); else lvSay('Missile boat ' + ((G.mission.boats || [])[G.strikes.US.length] || 'Sehested'), 'Harpoon \u00b7 ' + lvFar(from, b)); SND.radio('inbound', 'bn');
   if (save) { camGoal = null; FXS.cine = true; FXS.focus = b; b.sp.visible = false; flyTo({ tx: from.x, tz: from.z, dist: 30, lift: 1.5, pitchOff: 0.05, yaw: battleYaw(from, b) + 0.5 }, 0.8 / sm); await wait(1100); } else glideTo(b.x, b.z);
@@ -144,7 +144,7 @@ async function doBoatStrike(side, tgt) {
     if (!i && save) { await wait(420); lvTarget(b); flyTo({ tx: b.x, tz: b.z, dist: 34, lift: 1, pitchOff: 0.06, yaw: battleYaw(from, b) + 0.35 }, 0.5 / sm); }
     await fl; NFX.setScale(1); NFX.impact(pb, sh.hit ? 'kill' : 'miss'); SND.boom(sh.hit ? 'kill' : 'miss', pb.x, pb.z); if (sh.hit) onImpact(pb, { killed: sh.kill, hit: true }, b, false); return sh;
   });
-  await Promise.all(fly); everSeen.add(tgt.id); while (b.mem.length > tgt.hp) shipHurt(b, b.mem[0]); if (res.killed) makeWreck(b);
+  await Promise.all(fly); holdHit(b, false); everSeen.add(tgt.id); while (b.mem.length > tgt.hp) shipHurt(b, b.mem[0]); if (res.killed) makeWreck(b);
   floatText(b.x, 4.5, b.z, shipWord(tgt, res), res.killed ? 'kill' : res.dmg ? 'hit' : 'miss'); await wait(res.killed ? 2600 : 1500);
   lvOff(); b.forceShow = false; b.sp.visible = !b.wreck; FXS.dofGoal = 0; FXS.cine = false; for (const v of vis.values()) refreshBadge(v); refreshFog(); if (save) { camGoal = null; flyTo(save, 0.9 / sm); await wait(500); }
   S.busy = false; return res;

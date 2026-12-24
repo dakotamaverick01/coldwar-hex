@@ -52,7 +52,7 @@ sub(r"const bermMat = \(\(\) => \{.*?return m; \}\)\(\);", r"""const bermMat = (
       float e = 0.006; bmpG = vec3(texture(uGTex, vec3(pu + vec2(e, 0.0), 1.0)).a - texture(uGTex, vec3(pu, 1.0)).a, 0.0, texture(uGTex, vec3(pu + vec2(0.0, e), 1.0)).a - texture(uGTex, vec3(pu, 1.0)).a) * 3.4 * (1.0 - turf * 0.5); }`)
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal - (viewMatrix * vec4(clamp(bmpG, -0.7, 0.7), 0.0)).xyz);').replace('uniform mediump sampler2DArray uGTex;', 'uniform mediump sampler2DArray uGTex; uniform float uRainy;'); };
   return m; })();""")
-rep("const S0 = 0.86, src = bermGeo.attributes, N = src.position.count, P = new Float32Array(v.mem.length * N * 3), C = new Float32Array(v.mem.length * N * 3)", "const S0 = v.u.ty.foot ? 0.52 : 0.90, src = bermGeo.attributes, N = src.position.count, P = new Float32Array(v.mem.length * N * 3), C = new Float32Array(v.mem.length * N * 4)")
+rep("const S0 = 0.86, src = bermGeo.attributes, N = src.position.count, P = new Float32Array(v.mem.length * N * 3), C = new Float32Array(v.mem.length * N * 3)", "const S0 = v.u.ty.foot ? 0.52 : 0.74, src = bermGeo.attributes, N = src.position.count, P = new Float32Array(v.mem.length * N * 3), C = new Float32Array(v.mem.length * N * 4)")
 rep("P[o + 2] = wz; C[o] = src.color.getX(i); C[o + 1] = src.color.getY(i); C[o + 2] = src.color.getZ(i); }", "P[o + 2] = wz; C.set([src.color.getX(i), src.color.getY(i), src.color.getZ(i), src.color.getW(i)], (q * N + i) * 4); }")
 rep("g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(idx); g.computeVertexNormals();\n  v.berm", "g.setAttribute('color', new THREE.BufferAttribute(C, 4)); g.setIndex(idx); g.computeVertexNormals();\n  v.berm")
 

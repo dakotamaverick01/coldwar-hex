@@ -20,9 +20,10 @@ const WATER_FRAG = /* glsl */`
     }
     return sky; }
   void main(){
-    vec2 q = vec2(vUv.x, (vUv.y - 0.5) * 2.0); float edge = abs(q.y), dist = distance(cameraPosition, vWPos), fw = length(fwidth(vWPos.xz));
+    bool pond = vUv.y > 5.0; vec2 q = pond ? vWPos.xz * vec2(1.0, 0.87) : vec2(vUv.x, (vUv.y - 0.5) * 2.0);      // a pond has no bank to measure from: how shallow it is tells how near the shore
+    float edge = pond ? 1.0 - clamp((vWPos.y - textureLod(uLand, uvM(vWPos.xz), 0.0).r + 0.01) / 0.27, 0.0, 1.0) : abs(q.y), dist = distance(cameraPosition, vWPos), fw = length(fwidth(vWPos.xz));
     // surface: broad slow swells, then small wind ripples in patches with glassy water between them; the middle runs faster than the edges
-    float t = uTime * (1.0 - 0.6 * edge * edge); vec2 w = vec2(q.x - t * 0.30, q.y * 1.15), g = vec2(0.0), e = vec2(0.09, 0.0);
+    float t = uTime * (pond ? 0.12 : 1.0 - 0.6 * edge * edge); vec2 w = vec2(q.x - t * 0.30, q.y * 1.15), g = vec2(0.0), e = vec2(0.09, 0.0);
     float gust = smoothstep(0.30, 0.75, lt_noise(vec2(q.x * 0.16 - uTime * 0.05, q.y * 0.6 + 3.0)) * 0.65 + lt_noise(vWPos.xz * 0.9 + uTime * 0.12) * 0.35);
     { vec2 p = w * vec2(1.1, 1.6); float a = lt_noise(p); g += vec2(a - lt_noise(p + e), a - lt_noise(p + e.yx)) * 0.55 * (1.0 - smoothstep(0.25, 0.9, fw)); }
     { vec2 p = mat2(0.8, 0.6, -0.6, 0.8) * w * vec2(3.1, 4.2) + vec2(-uTime * 0.25, uTime * 0.18); float a = lt_noise(p); g += vec2(a - lt_noise(p + e), a - lt_noise(p + e.yx)) * (0.12 + 0.55 * gust) * (1.0 - smoothstep(0.10, 0.36, fw)); }
@@ -31,6 +32,7 @@ const WATER_FRAG = /* glsl */`
     float fres = 0.025 + 0.975 * pow(1.0 - clamp(dot(-v, nrm), 0.0, 1.0), 5.0); fres = mix(fres, 0.05 + 0.5 * fres, smoothstep(0.15, 0.8, fw) * 0.6);
     vec3 sky = mix(fogColAt(r), mix(uHorizon, uZenith * 1.15, pow(r.y, 0.55)), smoothstep(0.0, 0.3, r.y));
     vec3 mir = dist < 190.0 ? mix(mirrored(vWPos + vec3(0.0, 0.02, 0.0), r, sky), sky, smoothstep(140.0, 190.0, dist)) : sky;
+    if (pond) { mir *= mix(0.34, 1.0, smoothstep(0.04, 0.55, r.y)); fres = min(fres, 0.72); }      // a small pond lies in the shelter of its banks and trees: low down it mirrors those, not the bright horizon
     // body: clear brown-green water, the bed showing through near the bank
     float n = lt_noise(vec2(q.x * 1.3, q.y * 2.0)), shore = smoothstep(0.30, 0.84, edge + (n - 0.5) * 0.34); vec3 light = uSunCol * (0.30 + 0.45 * max(uSunDir.y, 0.0)) + uWAmb;
     vec3 body = mix(vec3(0.016, 0.026, 0.018), vec3(0.074, 0.060, 0.034) * (0.75 + 0.5 * lt_noise(vWPos.xz * 4.0)), shore) * light;

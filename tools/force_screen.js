@@ -7,7 +7,7 @@
 const zoneMesh = new THREE.Mesh(new THREE.BufferGeometry(), hlMat); zoneMesh.frustumCulled = false; zoneMesh.renderOrder = 6; zoneMesh.visible = false; scene.add(zoneMesh);
 let placing = null;
 function clearGame() {                       // take the last battle off the map
-  for (const v of vis.values()) { scene.remove(v.group); scene.remove(v.berm); } vis.clear(); raiseAll(); for (const t of objTags) t.el.remove(); objTags = []; everSeen.clear(); fallen.length = 0;
+  for (const v of vis.values()) { scene.remove(v.group); scene.remove(v.berm); } vis.clear(); raiseAll(); for (const t of objTags) t.el.remove(); objTags = []; everSeen.clear(); fallen.length = rolling.length = 0; pyreN = -1;
   Object.assign(S, { sel: null, target: null, aim: null, undo: null, look: null, air: false, airAim: null, reach: null, busy: false }); G = null; placing = null; zoneMesh.visible = false; setHighlights([]);
 }
 function drawZone() {                        // one bright line around your own area, nothing over the ground inside it
@@ -42,10 +42,10 @@ function hudPlace() {
 }
 function settle(u) { const v = V(u), p = spotOf(u.r, u.c); v.x = p.x; v.z = p.z; v.halt = v.easing = false; v.bermKey = ''; unfell(v); if (v.air) v.fly = standY(p.x, p.z) + 4.4; placeVis(v); }
 function placeTap(sx, sy) {
-  const hit = unitAtScreen(sx, sy, false), u = S.sel;
+  const u = S.sel, p = u && pickGround(sx, sy), h = p && HX.pointToHex(p.x, p.z), free = h && terrAt(h.r, h.c) && G.zone(terrAt(h.r, h.c)) && !R.unitAt(h.r, h.c), q = tapMeans(sx, sy, free ? [h] : [], (x) => x.side === 'US', null), hit = q && q.unit;
   if (hit) S.sel = hit === u ? null : hit;
   else if (u) {
-    const p = pickGround(sx, sy); if (!p) return; const h = HX.pointToHex(p.x, p.z), o = R.place(u, h.r, h.c);
+    if (!p) return; const o = R.place(u, h.r, h.c);
     if (!o) { banner('Outside your area', terrAt(h.r, h.c) && terrAt(h.r, h.c).kind === 'river' ? 'Not in the river' : ''); return; }
     settle(u); if (o !== true) settle(o); placing.moved = true;
   }
