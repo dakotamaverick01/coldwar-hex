@@ -13,13 +13,17 @@ Live on `main`: the balance pass (25 Dec; the version before it is `backup/befor
 - Three campaigns: Hof, Baltic, Arctic Norway. Battles save themselves (Resume), except the tutorial.
 - Last put live, all 24 Dec: Norway chapter, new menus, 20-point quality pass (phone test passed), burnt-out wrecks, stacked unit signs, tutorial, steady 30 frames a second.
 
+## Make decisions matter (25 Dec, on branch `claude/project-thread-hf1ufy`, not live yet)
+Built: "Zeroed in", Soviet guns on groups that sit still, a computer player that changes position, team orders, Hof starts with 9 platoons (then 13, then 17). How it works: `docs/GAME_NOTES.md`, same title.
+Next: automated playthroughs, phone test, card to go live.
+
 ## The balance pass (live 25 Dec)
 Built: something to see on turn 1, start inside HQ range, engineers with mines and roadblocks, 155 mm strikes, infantry hidden in cover, fixed core force plus attachments, campaign attachments on loan for one battle, supply trucks that never run out.
 The owner's phone test of mission 2 felt good. All missions and campaigns are balanced with the computer playing both sides; numbers are in `STRENGTH` (`tools/game_rules.js`) and `BATTLES[x].foe` (`tools/campaign_rules.js`):
 - Targets: Easy about 90% wins, Normal 60%, Hard 40%. Campaign on Normal: 70% in the first battles down to 50% in the last; Easy and Hard follow the same curve.
 - Tables: `node tools/balance.mjs 16 all normal mix` and `node tools/sim_campaign.mjs 12 normal 1000 hof`. `IDLE=1` in front plays a player who does nothing.
 - A rule change moves these numbers: measure again after every change to rules or the commander.
-Force sizes stay (13 to 32 platoons). Win rates in the notes from before 25 Dec are out of date.
+Force sizes stay (13 to 32 platoons), except the first two Hof campaign battles. Win rates in the notes from before 25 Dec are out of date.
 
 ## Open bug list (recheck every run; remove a line only when it is fixed and tested)
 0. On Normal, only ending turns still wins 30 to 50% on missions 1, 13, 18 and 24. Meant for the stage "Make decisions matter".

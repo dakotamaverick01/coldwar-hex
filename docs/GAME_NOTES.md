@@ -321,3 +321,13 @@ Owner's choices: a computer playing both sides wins about 90% on Easy ("Forgivin
 - **Soviet infantry:** vehicles leave an untaken objective hex to the infantry, and infantry no longer waits at a crossroads that is already taken (`across` in `tools/commander.js`).
 - **Campaign:** same maps and goals, but its own strength numbers (`BATTLES[x].foe` = [easy, normal, hard]) times the strength of the player's platoons that are left. Attachments are on loan for one battle (`LOAN`).
 - **How to measure again** (copy `tools`, `neon` and `data` to another folder first, editing during a run breaks it): `node tools/balance.mjs 24 <missions> <level> mix` for win rates; `FIT=0.6:1.8 node tools/balance.mjs 56 <missions> <level> mix` for the strength that gives the target; the same `FIT` with `tools/sim_campaign.mjs 64 <level> 1000 <chapter>`. 24 games are good to about 10 points either way.
+
+## Make decisions matter (25 Dec; plan and mock-up approved by the owner)
+Before this, a player who only pressed End turn did about as well as the computer player on four Hold missions. Now standing still costs something.
+- Zeroed in (`SIT`, `zeroed`, `sitting` in `tools/game_rules.js`): a platoon that fired from the same hex two turns running is hit 1.5 times as often until it leaves that hex. Both sides. Yellow crosshair on the sign, line on the unit card, reason in the odds.
+- Soviet guns (`huntSitters`): every second turn from turn 4 they announce shells on two or more platoons they know of that have stood close together for two turns. The longer those stand there, the more guns (2 up to 5). One turn of warning, never within two hexes of Soviet troops, never while another Soviet barrage is announced. The scripted shellings in `tools/events.js` stay.
+- Unit fields: `spot` (hex at the start of your last turn), `stay` (turns there), `shotsHere` (turns it fired from there), `team`. They save themselves; older saves start counting afresh. The tutorial has none of these rules.
+- The computer player leaves a hex when it is zeroed in or part of a group that sits still (`posValue`).
+- Team orders (`tools/team_orders.js`): Team on the unit card gives Move, Dig in or Rest to the 3 to 5 platoons of a team. Attack stays with one platoon. Green hexes show where everyone will stop. Fire or a mine stops the rest. Undo takes back the whole move. Next goes team by team.
+- Hof campaign: 9 platoons of your own in battle 1, 13 in battle 2, 17 from battle 3 (`HOF_2`, `HOF_3`, `C.grow` in `tools/campaign_rules.js`). Campaigns saved earlier have no `grow` and keep all 17.
+- Measuring: `FIT=x0.5:1.35 node tools/balance.mjs 56 all normal mix` tries strengths around the ones each mission has now (6 minutes a level).

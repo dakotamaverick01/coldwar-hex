@@ -1390,11 +1390,11 @@ const CORES = {
 /* M.foe = [easy, normal, hard]: how many of the Soviets in ROSTERS come (hardAdd included on Hard). Measured on 25 Dec with FIT in tools/balance.mjs: the computer playing both sides, the player's points spent at random.
    Targets: 90% wins on Easy, 60% on Normal, 40% on Hard. Change a mission, a price or a unit, and these have to be measured again. */
 const STRENGTH = {
-  1: [0.76, 0.9, 0.92], 2: [1.15, 1.28, 1.09], 3: [0.9, 1.13, 1.03], 4: [0.91, 1.05, 0.98], 5: [0.97, 1.05, 0.88], 6: [0.96, 1.06, 0.98],
-  7: [1.02, 1.04, 0.99], 8: [1.15, 1.3, 1.09], 9: [1, 1.19, 1.05], 10: [0.9, 0.99, 0.9], 11: [1.24, 1.37, 1.22], 12: [1.06, 1.16, 1.07],
-  13: [0.88, 1.02, 1], 14: [1, 1.25, 1.3], 15: [0.9, 0.95, 0.84], 16: [0.8, 0.88, 0.84], 17: [1.4, 1.53, 1.65], 18: [0.52, 0.67, 0.64],
-  19: [1.5, 1.9, 1.75], 20: [1.15, 1.23, 1.05], 21: [1.1, 1.2, 0.92], 22: [0.72, 0.86, 0.6], 24: [0.85, 0.78, 0.63], 25: [1.2, 1.42, 1],
-  26: [1, 1.15, 1.12], 27: [0.6, 0.7, 0.54],
+  1: [0.71, 0.84, 0.8], 2: [1.26, 1.33, 1.17], 3: [1.21, 1.12, 1.06], 4: [0.88, 0.97, 0.95], 5: [1.24, 1.13, 0.9], 6: [0.95, 0.95, 0.93],
+  7: [0.93, 0.98, 0.91], 8: [1.24, 1.28, 1.08], 9: [1.09, 1.16, 1.11], 10: [0.83, 0.9, 0.82], 11: [1.36, 1.53, 1.18], 12: [1.11, 1.25, 1.11],
+  13: [0.81, 0.93, 1.03], 14: [0.72, 1.29, 1.54], 15: [0.85, 0.85, 0.81], 16: [0.98, 0.99, 0.89], 17: [1.49, 1.43, 1.7], 18: [0.43, 0.57, 0.55],
+  19: [1.5, 2.43, 2.06], 20: [1.2, 0.84, 0.85], 21: [1.26, 1.11, 0.78], 22: [0.72, 0.98, 0.71], 24: [0.59, 0.63, 0.52], 25: [1.6, 1.7, 1.13],
+  26: [0.94, 1.07, 1.07], 27: [0.37, 0.62, 0.57],
 };
 /* The tutorial (the owner, 24 Dec): the first hour of the war, before the autobahn bridge. Played by the script in tools/tutorial_rules.js.
    us: [type, row, column]. su: where each platoon starts and the hex it drives to in that turn's Soviet move. look: the scouts' hex on turn 1. exitRow: from this row south the hexes turn green on turn 5. */
