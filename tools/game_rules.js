@@ -1191,8 +1191,8 @@ MISSIONS.push(
     history: 'Hof lies on the Saale, close to the old border. Its town hall was built from 1563 to 1566.',
     roles: { US: 'defend', SU: 'attack' }, usBank: false, owner: 'US', focus: [-3, -2], entry: -3, north: -8, base: -4,
     objectives: [{ name: 'Town hall', hexes: [[-6, -2], [-6, -1], [-5, -2]], pts: 125 }, { name: 'St. Mary’s Church', hexes: [[0, -3], [0, -4], [-1, -4]], pts: 100 }, { name: 'Main station', hexes: [[8, 1], [8, 2], [7, 0]], pts: 100 }], us: [], su: [] },
-  { id: 19, map: 'hof', type: 'capture', turns: 14, title: 'House by house', short: 'Capture', where: 'Hof',
-    brief: 'Attack from the south. Take the main station, St. Mary’s Church and the town hall within 14 turns.',
+  { id: 19, map: 'hof', type: 'capture', turns: 12, title: 'House by house', short: 'Capture', where: 'Hof',
+    brief: 'Attack from the south. Take the main station, St. Mary’s Church and the town hall within 12 turns.',
     history: 'The main station opened in 1880. The border between the Bavarian and the Saxon railways ran through the middle of the building.',
     roles: { US: 'attack', SU: 'defend' }, owner: 'SU', focus: [0, -1], entry: -3, start: 9,
     objectives: [{ name: 'Main station', hexes: [[8, 1], [8, 2], [7, 0]], pts: 100 }, { name: 'St. Mary’s Church', hexes: [[0, -3], [0, -4], [-1, -4]], pts: 100 }, { name: 'Town hall', hexes: [[-6, -2], [-6, -1], [-5, -2]], pts: 125 }], us: [], su: [] },
@@ -1248,8 +1248,8 @@ MISSIONS.push({ id: 26, map: 'oteren', type: 'destroy', turns: 12, nation: 'NO',
   brief: 'The road south squeezes past the end of the fjord at Oteren, between the water and the mountain. A Soviet column has to come through here. Stop as much of it as you can before it leaves the valley.',
   history: 'In the 1980s Norway began to build a line of bunkers here. Every road from the north meets at the end of this fjord.',
   roles: { US: 'ambush', SU: 'run' }, focus: [-2, 0], entry: 14, high: 0, exit: [16, -15], track: [[-17, 15], [-13, 12], [-10, 8], [-9, 5], [-6, 3], [-3, 1], [0, -2], [4, -7], [9, -10], [13, -12], [16, -15]], objectives: [], us: [], su: [] });
-MISSIONS.push({ id: 27, map: 'bardufoss', type: 'hold', turns: 14, nation: 'NO', title: 'The last airfield', short: 'Hold', where: 'Bardufoss',
-  brief: 'Bardufoss is the last airfield in the north. The Soviets are coming down the road from Oteren. Hold the crossroads, the airfield and the south road for 14 turns.',
+MISSIONS.push({ id: 27, map: 'bardufoss', type: 'hold', turns: 15, nation: 'NO', title: 'The last airfield', short: 'Hold', where: 'Bardufoss',
+  brief: 'Bardufoss is the last airfield in the north. The Soviets are coming down the road from Oteren. Hold the crossroads, the airfield and the south road for 15 turns.',
   history: 'The first plane landed at Bardufoss in 1938. No air station in Norway has been in use for longer.',
   roles: { US: 'defend', SU: 'attack' }, owner: 'US', focus: [-6, -2], base: -5, north: -9, south: 14, high: 0.3, entry: 2,
   objectives: [{ name: 'Crossroads', hexes: [[-8, -8], [-8, -7], [-7, -8]], pts: 75 }, { name: 'Airfield', hexes: [[-4, 0], [-4, 1], [-3, 0]], pts: 150 }, { name: 'South road', hexes: [[6, -10], [7, -10], [7, -11]], pts: 100 }], us: [], su: [] });
@@ -1290,11 +1290,11 @@ const ROSTERS = {
     su: L({ 'T64@0': 3, 'T72@0': 2, 'BMP2@0': 2, 'BMP@0': 3, 'ATGM@0': 1, 'BRDM@0': 1, 'S2S1@0': 1, 'BM21@0': 1, 'ZSU@0': 1, 'URAL@0': 1, 'MI24@3': 1, 'T64@6': 2, 'BMP@6': 3 }), hardAdd: L({ 'T80@5': 2, 'BMP2@5': 2 }) },
   13: { intel: 'Infantry in BMPs and T-72s. The woods and the fog hide them until they are close. Jets cannot fly in the fog.', us: L({ M577: 1, M60: 2, M3: 1, INF: 5, DRAG: 2, M106: 1, M35: 1 }), suStrikes: [],
     su: L({ 'BRDM@1': 2, 'BMP@1': 6, 'T72@1': 4, 'BMPK@1': 1, 'S2S1@1': 2, 'ATGM@1': 1, 'BTR@2': 5, 'T72@3': 3, 'BMP2@3': 4, 'T64@5': 2, 'BMP@5': 2 }), hardAdd: L({ 'BMP2@5': 2 }) },
-  14: { intel: 'Infantry around the tower and tanks on the ski slope. The forest road is blocked and mined.', us: L({ M577: 1, M1: 2, M60: 2, M3: 1, INF: 4, M2: 1, M106: 1, M35: 1 }), suStrikes: [],
+  14: { intel: 'Infantry around the tower and tanks on the ski slope. The forest road is blocked and mined.', us: L({ M577: 1, M1: 2, M60: 2, M3: 1, INF: 4, M2: 1, M106: 1, M35: 1 }), budget: 115, suStrikes: [],
     su: L({ 'BMP@0': 4, 'BTR@0': 1, 'T72@0': 2, 'ATGM@0': 1, 'BRDM@0': 1, 'URAL@0': 1, 'BMP@4': 1, 'T72@4': 1 }), hardAdd: L({ 'T64@4': 1, 'BMP2@4': 1 }) },
   15: { intel: 'A full regiment. T-72s come first, T-80s follow around turn 4, and more come later. Expect jets and gunships.',
-    us: L({ M577: 1, M1: 4, M60: 4, M3: 2, ITV: 2, DRAG: 2, INF: 5, M106: 2, M163: 1, AH1: 1, A10: 1, M35: 3 }), suStrikes: ['SU25'],
-    su: L({ 'BRDM@1': 3, 'T72@1': 10, 'BMP@1': 8, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'URAL@1': 1, 'T80@4': 6, 'BMP2@4': 6, 'ATGM@5': 2, 'MI24@5': 2, 'BM21@5': 1, 'URAL@5': 1, 'T72@8': 6, 'BTR@8': 5, 'ZSU@8': 1, 'T64@11': 5, 'BMP@11': 5 }), hardAdd: L({ 'T80@9': 3, 'BMP2@9': 2 }) },
+    us: L({ M577: 1, M1: 4, M60: 4, M3: 2, ITV: 2, DRAG: 2, INF: 5, M106: 2, M163: 1, AH1: 1, A10: 1, M35: 3 }), budget: 260, suStrikes: ['SU25'],
+    su: L({ 'BRDM@1': 3, 'T72@1': 10, 'BMP@1': 8, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'URAL@1': 1, 'T80@4': 6, 'BMP2@4': 6, 'ATGM@5': 2, 'MI24@5': 2, 'BM21@5': 1, 'URAL@5': 1, 'T80@8': 6, 'BTR@8': 5, 'ZSU@8': 1, 'T64@11': 5, 'BMP@11': 5 }), hardAdd: L({ 'T80@9': 3, 'BMP2@9': 2 }) },
   16: { intel: 'Infantry in every town, tanks between them, mines on the roads and rocket launchers behind. T-64s are on their way.',
     us: L({ M577: 1, M1: 6, M60: 5, M3: 3, ITV: 2, INF: 5, M2: 3, M106: 2, M163: 1, AH1: 1, A10: 2, M35: 3 }), suStrikes: ['SU25'],
     su: L({ 'T72@0': 5, 'T55@0': 4, 'BMP@0': 8, 'BMP2@0': 2, 'ATGM@0': 3, 'BRDM@0': 2, 'S2S1@0': 1, 'BM21@0': 1, 'ZSU@0': 2, 'URAL@0': 1, 'T64@6': 5, 'BMP@6': 5, 'URAL@6': 1, 'T80@10': 3, 'BMP2@10': 3 }), hardAdd: L({ 'T80@10': 3, 'BMP2@10': 2 }) },
@@ -1302,7 +1302,7 @@ const ROSTERS = {
     us: L({ M577: 1, M1: 3, M60: 3, M3: 3, ITV: 2, INF: 3, M106: 1, M163: 1, A10: 1, M35: 3 }), suStrikes: [],
     su: L({ 'BRDM@1': 3, 'T72@1': 7, 'BMP@1': 5, 'BMPK@1': 1, 'ZSU@1': 1, 'T80@2': 6, 'BMP2@2': 4, 'MI24@3': 2, 'S2S1@2': 1, 'T72@4': 4, 'BMP@4': 3 }), hardAdd: L({ 'T80@3': 2, 'BMP2@3': 1 }) },
   18: { intel: 'T-72s with a lot of infantry, on both sides of the river. In the streets they will be on you before you see them.',
-    us: L({ M577: 1, M1: 2, M60: 2, M3: 1, INF: 6, DRAG: 1, M106: 1, M163: 1, M35: 1 }), suStrikes: [],
+    us: L({ M577: 1, M1: 2, M60: 2, M3: 1, INF: 6, DRAG: 1, M106: 1, M163: 1, M35: 1 }), budget: 170, suStrikes: [],
     su: L({ 'BRDM@1': 2, 'BMP@1': 7, 'T72@1': 7, 'BMPK@1': 1, 'S2S1@1': 2, 'BTR@2': 5, 'T72@2': 3, 'BMP2@2': 4, 'ZSU@2': 1, 'T64@4': 4, 'BMP@4': 4 }), hardAdd: L({ 'T80@6': 2, 'BMP2@6': 2 }) },
   19: { intel: 'Infantry with missiles in the houses and tanks at the crossings. The streets are mined. More are on the way from the north.',
     us: L({ M577: 1, M1: 4, M60: 3, M3: 2, INF: 5, M2: 1, M106: 2, M163: 1, A10: 1, M35: 1 }), suStrikes: [],
@@ -1326,8 +1326,8 @@ const ROSTERS = {
     us: L({ M577: 1, NLEO: 4, NM116: 2, TOW: 3, INF: 4, M106: 2, M60M: 1, BV: 1, F16: 1 }), suStrikes: [],
     su: L({ 'BRDM@1': 2, 'T72@1': 5, 'MTLB@1': 3, 'ZSU@1': 1, 'BMPK@1': 1, 'BMP@2': 4, 'T72@3': 4, 'URAL@3': 2, 'MTLB@4': 3, 'T55N@4': 2, 'BM21@4': 1, 'URAL@5': 1 }), hardAdd: L({ 'BMP@4': 1 }) },
   27: { intel: 'Everything that got through the valley: T-72s, BMPs and rocket trucks. Transport planes are waiting for a break in the clouds.',
-    us: L({ M577: 1, NLEO: 3, NM116: 2, TOW: 2, INF: 5, MAR: 1, M60M: 1, M106: 2, BV: 2, F16: 1 }), suStrikes: [],
-    su: L({ 'BRDM@1': 2, 'T72@1': 6, 'BMP@1': 6, 'MTLB@1': 2, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'T72@2': 3, 'BMP@2': 3, 'BM21@3': 1, 'MI24@4': 1, 'T55N@4': 4, 'MTLB@4': 4, 'T72@6': 4, 'BMP@6': 4 }), hardAdd: L({ 'T72@7': 3, 'BMP@7': 2, 'MI24@6': 1 }) },
+    us: L({ M577: 1, NLEO: 3, NM116: 2, TOW: 2, INF: 5, MAR: 1, M60M: 1, M106: 2, BV: 2, F16: 1 }), budget: 150, suStrikes: [],
+    su: L({ 'BRDM@1': 2, 'T72@1': 6, 'BMP@1': 6, 'MTLB@1': 2, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'T72@2': 3, 'BMP@2': 3, 'BM21@3': 3, 'MI24@4': 3, 'T72@4': 4, 'MTLB@4': 4, 'T72@6': 4, 'BMP@6': 4 }), hardAdd: L({ 'T72@7': 3, 'BMP@7': 2, 'MI24@2': 2, 'BM21@2': 2 }) },
 };
 /* THE CORE FORCE (the owner, 24 Dec: "more honest about what you can customize"): the platoons your commander gives you, about two thirds of the points.
    The rest of the points buy attachments; the screen starts empty. us above = a full suggested force, for the computer and the campaign's strength sum. HQ always comes along. */
@@ -1359,6 +1359,15 @@ const CORES = {
   26: L({ NLEO: 3, NM116: 2, TOW: 2, INF: 3, M106: 1, BV: 1 }),
   27: L({ NLEO: 3, NM116: 2, TOW: 1, INF: 4, M106: 1, BV: 2 }),
 };
+/* M.foe = [easy, normal, hard]: how many of the Soviets in ROSTERS come (hardAdd included on Hard). Measured on 25 Dec with FIT in tools/balance.mjs: the computer playing both sides, the player's points spent at random.
+   Targets: 90% wins on Easy, 60% on Normal, 40% on Hard. Change a mission, a price or a unit, and these have to be measured again. */
+const STRENGTH = {
+  1: [0.88, 1.03, 1.37], 2: [1.2, 1.34, 1.21], 3: [0.95, 1.31, 1.11], 4: [1.19, 1.29, 1.31], 5: [0.97, 1.05, 1.02], 6: [0.96, 1.09, 1.07],
+  7: [1.07, 1.16, 1.11], 8: [1.25, 1.37, 1.22], 9: [1.07, 1.16, 1.18], 10: [0.93, 1.01, 0.95], 11: [1.24, 1.41, 1.33], 12: [1.06, 1.32, 1.11],
+  13: [0.98, 1.07, 1.3], 14: [1, 1.45, 1.45], 15: [1.1, 1.3, 1.3], 16: [0.91, 0.99, 0.86], 17: [1.32, 1.43, 1.58], 18: [0.7, 0.9, 0.85],
+  19: [1.5, 1.8, 1.7], 20: [1.19, 1.29, 1.21], 21: [1.09, 1.19, 0.83], 22: [0.9, 0.98, 0.7], 24: [0.97, 1.45, 1.26], 25: [1.3, 1.5, 1.2],
+  26: [1.01, 1.1, 1.2], 27: [0.85, 1, 1],
+};
 /* The tutorial (the owner, 24 Dec): the first hour of the war, before the autobahn bridge. Played by the script in tools/tutorial_rules.js.
    us: [type, row, column]. su: where each platoon starts and the hex it drives to in that turn's Soviet move. look: the scouts' hex on turn 1. exitRow: from this row south the hexes turn green on turn 5. */
 MISSIONS.push({ id: 28, map: 'moedlareuth', type: 'tutorial', turns: 6, exitRow: 13, title: 'The last quiet morning', short: 'Tutorial', where: 'Mödlareuth',
@@ -1368,7 +1377,7 @@ MISSIONS.push({ id: 28, map: 'moedlareuth', type: 'tutorial', turns: 6, exitRow:
     su: [{ type: 'T72', at: [-6, 9], 1: [-1, 8], 2: [1, 8], 3: [2, 8], fire: 1 }, { type: 'T72', at: [-7, 8], 1: [-1, 9], 2: [1, 9], 3: [2, 9], fire: 1 }, { type: 'BMP', at: [0, 5], 2: [1, 6] },
       { type: 'T80', at: [-9, 8], 4: [-1, 8] }, { type: 'T72', at: [-10, 9], 4: [0, 10] }, { type: 'BMP', at: [-8, 9], 4: [0, 8] }],
   } });
-for (const M of MISSIONS) Object.assign(M, ROSTERS[M.id], CORES[M.id] && { core: CORES[M.id] }, MISSION_EVENTS[M.id]);      // events and side objectives: tools/events.js
+for (const M of MISSIONS) Object.assign(M, ROSTERS[M.id], CORES[M.id] && { core: CORES[M.id] }, STRENGTH[M.id] && { foe: STRENGTH[M.id] }, MISSION_EVENTS[M.id]);      // events and side objectives: tools/events.js
 const MISSION_1 = MISSIONS[0];
 /* The sea battle in the hours before "The beach at Faxe" (23 Dec). Its rules are not in this file but in tools/naval_rules.js: 1 hex = 2 km, 1 turn = 10 minutes.
    boats: [row, column, name, number]. hunt: the coast each half of their missile boats searches. */
