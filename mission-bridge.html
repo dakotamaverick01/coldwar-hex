@@ -25604,6 +25604,7 @@ function unpackBattle(R, data) {
     if (e.a) for (const v of e.a) x.push(get(v)); else if (e.m) for (const [k, v] of e.m) x.set(get(k), get(v)); else if (e.s) for (const v of e.s) x.add(get(v));
     else for (const [k, v] of Object.entries(e.o)) x[k] = get(v);
   });
+  G.mines ||= new Map();                       // battles saved before there were mines (25 Dec)
 }
 
 /* ============================================================
