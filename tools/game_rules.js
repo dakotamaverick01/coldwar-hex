@@ -223,7 +223,11 @@ function makeRules(HX, TERR, opts = {}) {
     if (d > spotRange(viewer, tgt)) return false;
     return losU(viewer, viewer, tgt);
   }
+  let still = null;                           // while the computer weighs one platoon's options nothing on the map changes: who sees whom is worked out once
   function spotted(side) {                    // enemy units this side can see now
+    if (still) return still[side] ||= look(side); return look(side);
+  }
+  function look(side) {
     const mine = alive(side), out = new Set();
     for (const e of alive(enemyOf(side))) if (mine.some((m) => sees(m, e))) out.add(e);
     return out;
@@ -765,7 +769,8 @@ function makeRules(HX, TERR, opts = {}) {
     }
     return best;
   }
-  function planUnit(u) {                       // -> list of actions [{kind:'move', path}, {kind:'fire', t}] or [{kind:'dig'}]...
+  function planUnit(u) { still = {}; try { return planNow(u); } finally { still = null; } }
+  function planNow(u) {                        // -> list of actions [{kind:'move', path}, {kind:'fire', t}] or [{kind:'dig'}]...
     if (G.tut) { const p = TUT.plan(u); if (p) return p; }      // the tutorial's script (tools/tutorial_rules.js)
     if (u.done || u.ty.ship || morState(u) === 'broken') return [];     // broken units only fall back (fallBacks), nothing else
     const kn = known(u.side), goal = goalFor(u);
