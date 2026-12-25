@@ -8,12 +8,12 @@ Turn-based Cold War strategy game for the iPhone, in the browser. Read this file
 - Old decisions, not true any more in places: `docs/archive/`.
 
 ## Status (25 Dec 2026)
-Live on `main`: 9952300 plus notes. The balance pass is on a branch, see Next.
+Live on `main`: the balance pass (25 Dec; the version before it is `backup/before-balance`).
 - 28 missions on 14 maps: Hof area 1-19, Faxe beach and bay 20-23, Arctic Norway 24-27, tutorial at Mödlareuth 28.
 - Three campaigns: Hof, Baltic, Arctic Norway. Battles save themselves (Resume), except the tutorial.
 - Last put live, all 24 Dec: Norway chapter, new menus, 20-point quality pass (phone test passed), burnt-out wrecks, stacked unit signs, tutorial, steady 30 frames a second.
 
-## Next: the balance pass (on branch claude/project-thread-oqjavh, not live)
+## The balance pass (live 25 Dec)
 Built: something to see on turn 1, start inside HQ range, engineers with mines and roadblocks, 155 mm strikes, infantry hidden in cover, fixed core force plus attachments, campaign attachments on loan for one battle, supply trucks that never run out.
 The owner's phone test of mission 2 felt good. All missions and campaigns are balanced with the computer playing both sides; numbers are in `STRENGTH` (`tools/game_rules.js`) and `BATTLES[x].foe` (`tools/campaign_rules.js`):
 - Targets: Easy about 90% wins, Normal 60%, Hard 40%. Campaign on Normal: 70% in the first battles down to 50% in the last; Easy and Hard follow the same curve.
@@ -22,6 +22,7 @@ The owner's phone test of mission 2 felt good. All missions and campaigns are ba
 Force sizes stay (13 to 32 platoons). Win rates in the notes from before 25 Dec are out of date.
 
 ## Open bug list (recheck every run; remove a line only when it is fixed and tested)
+0. On Normal, only ending turns still wins 30 to 50% on missions 1, 13, 18 and 24. Meant for the stage "Make decisions matter".
 1. Steady 30: before the last change battles averaged 29-30 with one weak second each (23-24). The last change (29 ms gap) is not phone-tested.
 2. Stacked signs, wrecks and tutorial: no phone test result noted yet.
 3. Narrow alleys in Hof: a tank's corner can brush a wall.
