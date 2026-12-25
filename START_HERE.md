@@ -7,7 +7,7 @@ Turn-based Cold War strategy game for the iPhone, in the browser. Read this file
 - Sources and licences: `ASSET_CREDITS.md`. Briefs for Neon (Gemini): `handoff/NEON_*.md`.
 - Old decisions, not true any more in places: `docs/archive/`.
 
-## Status (24 Dec 2026)
+## Status (25 Dec 2026)
 Live on `main`: 9952300 plus notes. The balance pass is on a branch, see Next.
 - 28 missions on 14 maps: Hof area 1-19, Faxe beach and bay 20-23, Arctic Norway 24-27, tutorial at Mödlareuth 28.
 - Three campaigns: Hof, Baltic, Arctic Norway. Battles save themselves (Resume), except the tutorial.
@@ -15,10 +15,10 @@ Live on `main`: 9952300 plus notes. The balance pass is on a branch, see Next.
 
 ## Next: the balance pass (on branch claude/project-thread-oqjavh, not live)
 Built: something to see on turn 1, start inside HQ range, engineers with mines and roadblocks, 155 mm strikes, infantry hidden in cover, fixed core force plus attachments, campaign attachments on loan for one battle, supply trucks that never run out.
-Waiting for the owner's phone test of mission 2. Then balance once, all missions, with the computer playing both sides:
-- Easy about 90% wins, Normal 60%, Hard 40%. Campaign on Normal: 70% in the first battles down to 50% in the last; Easy and Hard follow the same curve.
-- The briefings lead: change numbers and timing first, a briefing only where the mission must change.
-- Tables: `node tools/balance.mjs 16 all normal mix` and `node tools/sim_campaign.mjs 12 normal 1000 hof`.
+The owner's phone test of mission 2 felt good. All missions and campaigns are balanced with the computer playing both sides; numbers are in `STRENGTH` (`tools/game_rules.js`) and `BATTLES[x].foe` (`tools/campaign_rules.js`):
+- Targets: Easy about 90% wins, Normal 60%, Hard 40%. Campaign on Normal: 70% in the first battles down to 50% in the last; Easy and Hard follow the same curve.
+- Tables: `node tools/balance.mjs 16 all normal mix` and `node tools/sim_campaign.mjs 12 normal 1000 hof`. `IDLE=1` in front plays a player who does nothing.
+- A rule change moves these numbers: measure again after every change to rules or the commander.
 Force sizes stay (13 to 32 platoons). Win rates in the notes from before 25 Dec are out of date.
 
 ## Open bug list (recheck every run; remove a line only when it is fixed and tested)
