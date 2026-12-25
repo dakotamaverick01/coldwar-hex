@@ -17,7 +17,7 @@ function symbolOf(u) {
 }
 /* what one platoon has to tell */
 function signState(u) {
-  return { hp: u.hp, n: Math.min(6, u.ty.n), mor: u.alive ? R.morState(u) : 'steady', low: u.ty.truck ? !u.loads : !!u.ty.ammo && u.ammo < 2, dug: !!u.dug,
+  return { hp: u.hp, n: Math.min(6, u.ty.n), mor: u.alive ? R.morState(u) : 'steady', low: !!u.ty.ammo && u.ammo < 2, dug: !!u.dug,
     done: u.side === 'US' && S.phase === 'player' && !!u.done, watch: u.side === 'US' && (S.phase === 'enemy' || !!u.done) && !u.ty.hq && !!R.onWatch && R.onWatch(u) };
 }
 function signCanvas() { const c = document.createElement('canvas'); c.width = SG.W * SG.TEX; c.height = SG.H * SG.TEX; return c; }
