@@ -18,10 +18,11 @@ function makeRules(HX, TERR, opts = {}) {
     at:    { name: 'Anti-tank', good: 'Kills tanks from far away', weak: 'Close range' },
     inf:   { name: 'Infantry', good: 'The only unit that can capture ground', weak: 'Artillery, open ground' },
     arty:  { name: 'Artillery', good: 'Hits anything your side can see; can fire smoke', weak: 'Anything that reaches it' },
-    hq:    { name: 'HQ', good: 'Units within 4 hexes shoot better and steady faster', weak: 'Light armor' },
+    hq:    { name: 'HQ', good: 'Units within 6 hexes shoot better and steady faster', weak: 'Light armor' },
     heli:  { name: 'Helicopter', good: 'Flies over anything and fires after moving', weak: 'Anti-aircraft guns. Cannot hold ground' },
     aa:    { name: 'Anti-aircraft', good: 'Shoots down helicopters and drives off air strikes', weak: 'Tanks' },
     ship:  { name: 'Ship', good: 'Brings troops ashore', weak: 'Any gun that can see it' },
+    eng:   { name: 'Engineers', good: 'Clear mines and roadblocks; lay mines', weak: 'Tanks. Cannot capture ground' },
     supply: { name: 'Supply', good: 'Refills ammo for units within 2 hexes', weak: 'No armor, no weapons' },
   };
   /* Every unit has a character (the owner, 21 Dec: "a lot more unit diversity"). good/weak = the lines the player reads.
@@ -39,9 +40,9 @@ function makeRules(HX, TERR, opts = {}) {
              tip: 'Sees farthest', good: 'Longest sight of any US unit.', weak: 'Tanks. Light armor.' },
     ITV:   { side: 'US', cls: 'at',    label: 'M901 missile carriers', n: 2, short: 'ITV', body: 'itv', cost: 9, fast: false, arm: 1, at: 5.5, sa: 1, range: 20, min: 2, acc: 0.78, fall: 0.0, sight: 12, ammo: 4, value: 9, still: true, missile: true,
              tip: 'Long-range tank killer', good: 'Hits tanks at 20 hexes.', weak: 'Cannot fire after moving, or at an adjacent hex.' },
-    INF:   { side: 'US', cls: 'inf',   label: 'Rifle platoon', n: 4, short: 'INF', body: 'm113', cost: 8, fast: false, arm: 0, at: 3, sa: 3, range: 4, acc: 0.70, fall: 0.40, sight: 10, ammo: 6, value: 8, inf: true, aa: 1.2, aaRange: 8, aaAcc: 0.22,
+    INF:   { side: 'US', cls: 'inf',   label: 'Rifle platoon', n: 4, short: 'INF', body: 'm113', cost: 8, fast: false, arm: 0, at: 4, sa: 3, range: 6, acc: 0.70, fall: 0.40, sight: 10, ammo: 6, value: 8, inf: true, hide: 0.55, aa: 1.2, aaRange: 8, aaAcc: 0.22,
              tip: 'Captures objectives', good: 'The only US unit that can capture. Stingers against helicopters.', weak: 'Artillery. Open ground.' },
-    M2:    { side: 'US', cls: 'inf',   label: 'Bradley infantry', n: 4, short: 'M2', body: 'bradley', cost: 13, fast: true, arm: 1, at: 3.5, sa: 4, range: 8, acc: 0.74, fall: 0.42, sight: 12, ammo: 6, value: 12, inf: true, aa: 1.2, aaRange: 8, aaAcc: 0.22,
+    M2:    { side: 'US', cls: 'inf',   label: 'Bradley infantry', n: 4, short: 'M2', body: 'bradley', cost: 13, fast: true, arm: 1, at: 3.5, sa: 4, range: 8, acc: 0.74, fall: 0.42, sight: 12, ammo: 6, value: 12, inf: true, hide: 0.75, aa: 1.2, aaRange: 8, aaAcc: 0.22,
              tip: 'Fast infantry with a cannon', good: 'Captures objectives. Twice the speed and range of a rifle platoon.', weak: 'Tanks. Costs more than a rifle platoon.' },
     LEO:   { side: 'US', cls: 'tank',  label: 'West German Leopards', n: 3, short: 'LEO', body: 'leo1', cost: 12, fast: true, arm: 1.5, at: 4.5, sa: 3, range: 14, acc: 0.86, fall: 0.36, stab: 0.85, sight: 12, ammo: 6, value: 11,
              tip: 'Fast, long gun, thin armor', good: 'Fast. Accurate at long range.', weak: 'Thin armor. Three tanks to a platoon.' },
@@ -55,8 +56,10 @@ function makeRules(HX, TERR, opts = {}) {
              tip: 'Flying tank killer', good: 'Ignores terrain. Kills tanks at 20 hexes, even after moving.', weak: 'Shilkas and infantry missiles. Cannot capture.' },
     M35:   { side: 'US', cls: 'supply', label: 'M35 supply trucks', n: 2, short: 'SUP', body: 'm35', cost: 4, fast: true, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 8, ammo: 0, loads: 12, value: 4, truck: true,
              tip: 'Refills ammo', good: 'Units within 2 hexes get 2 ammo a turn.', weak: 'No armor, no weapons.' },
+    ENG:   { side: 'US', cls: 'eng',   label: 'Combat engineers', n: 3, short: 'ENG', body: 'm113', cost: 8, fast: false, arm: 0.5, at: 3, sa: 3, range: 3, acc: 0.66, fall: 0.4, sight: 10, ammo: 6, value: 8, eng: true, mines: 3, hide: 0.75,
+             tip: 'Clears and lays mines', good: 'Rest next to mines or a roadblock: cleared. Dig in: mines in the hex ahead, 3 times.', weak: 'Tanks. Cannot capture.' },
     M577:  { side: 'US', cls: 'hq',    label: 'Command post', n: 1, short: 'HQ', body: 'm577', cost: 0, fast: false, arm: 1, at: 0, sa: 1, range: 3, acc: 0.40, fall: 0.5, sight: 12, ammo: 4, value: 15, hq: true,
-             good: 'Units within 4 hexes shoot better and recover morale faster.', weak: 'Light armor. Losing it hurts morale everywhere.' },
+             good: 'Units within 6 hexes shoot better and recover morale faster.', weak: 'Light armor. Losing it hurts morale everywhere.' },
     // Danish: the army on Zealand in 1985 had Centurions with the 105 mm gun, M41 light tanks for its scouts, and TOW missiles
     CENT:  { side: 'US', cls: 'tank',  label: 'Centurion tanks', n: 3, short: 'CENT', body: 'cent', cost: 11, fast: false, arm: 2, at: 4.5, sa: 3, range: 13, acc: 0.82, fall: 0.40, sight: 12, ammo: 6, value: 10,
              tip: 'Good gun, slow', good: 'The same gun as the M60. Thick front armor for its age.', weak: 'Slow. Three tanks to a platoon.' },
@@ -71,14 +74,14 @@ function makeRules(HX, TERR, opts = {}) {
              tip: 'Sees far, 90 mm gun', good: 'Longest sight of the Norwegian units. Its gun can kill a T-55.', weak: 'Thin armor. Two tanks to a section.' },
     BV:    { side: 'US', cls: 'supply', label: 'Bv 206 band wagons', n: 2, short: 'SUP', body: 'bv206', cost: 4, fast: true, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 8, ammo: 0, loads: 12, value: 4, truck: true, swim: true,
              tip: 'Refills ammo, swims', good: 'Units within 2 hexes get 2 ammo a turn. Swims across water.', weak: 'No armor, no weapons.' },
-    MAR:   { side: 'US', cls: 'inf',   label: 'Marine rifle platoon', n: 4, short: 'USMC', body: 'm113', cost: 9, fast: false, arm: 0, at: 3.5, sa: 3.5, range: 5, acc: 0.72, fall: 0.35, sight: 10, ammo: 6, value: 9, inf: true, foot: true, stealth: 0.75, aa: 1.4, aaRange: 8, aaAcc: 0.26,
+    MAR:   { side: 'US', cls: 'inf',   label: 'Marine rifle platoon', n: 4, short: 'USMC', body: 'm113', cost: 9, fast: false, arm: 0, at: 3.5, sa: 3.5, range: 5, acc: 0.72, fall: 0.35, sight: 10, ammo: 6, value: 9, inf: true, foot: true, stealth: 0.75, hide: 0.75, aa: 1.4, aaRange: 8, aaAcc: 0.26,
              tip: 'Captures objectives, on foot', good: 'Captures objectives. Hard to spot in cover. Stingers and Dragons.', weak: 'On foot. Artillery, open ground.' },
     M60M:  { side: 'US', cls: 'tank',  label: 'Marine M60A1 tanks', n: 4, short: 'M60', body: 'm60', cost: 12, fast: false, arm: 2, at: 4.5, sa: 3, range: 13, acc: 0.80, fall: 0.40, stab: 0.75, sight: 11, ammo: 6, value: 11,
              tip: 'Heavy, four to a platoon', good: 'Thick front armor. Four tanks to a platoon.', weak: 'Slow. No thermal sight.' },
     // Soviet
-    MTLB:  { side: 'SU', cls: 'inf',   label: 'MT-LB infantry', n: 3, short: 'MTLB', body: 'mtlb', fast: true, arm: 0.3, at: 2.5, sa: 2.5, range: 5, acc: 0.6, fall: 0.5, sight: 10, ammo: 6, value: 7, inf: true, swim: true, aa: 1, aaRange: 7, aaAcc: 0.18,
+    MTLB:  { side: 'SU', cls: 'inf',   label: 'MT-LB infantry', n: 3, short: 'MTLB', body: 'mtlb', fast: true, arm: 0.3, at: 2.5, sa: 2.5, range: 5, acc: 0.6, fall: 0.5, sight: 10, ammo: 6, value: 7, inf: true, hide: 0.8, swim: true, aa: 1, aaRange: 7, aaAcc: 0.18,
              good: 'Swims rivers. Captures ground. Wide tracks for snow.', weak: 'Paper-thin armor. A machine gun is its only weapon.' },
-    BMD:   { side: 'SU', cls: 'inf',   label: 'BMD airborne infantry', n: 3, short: 'BMD', body: 'bmd', fast: true, arm: 0.5, at: 3, sa: 3, range: 6, acc: 0.62, fall: 0.5, sight: 10, ammo: 5, value: 8, inf: true, swim: true, aa: 1.2, aaRange: 7, aaAcc: 0.2,
+    BMD:   { side: 'SU', cls: 'inf',   label: 'BMD airborne infantry', n: 3, short: 'BMD', body: 'bmd', fast: true, arm: 0.5, at: 3, sa: 3, range: 6, acc: 0.62, fall: 0.5, sight: 10, ammo: 5, value: 8, inf: true, hide: 0.8, swim: true, aa: 1.2, aaRange: 7, aaAcc: 0.2,
              good: 'Dropped by parachute. Fast. Captures ground.', weak: 'Aluminum armor. Far from its supplies.' },
     T80:   { side: 'SU', cls: 'tank',  label: 'T-80 tanks', n: 3, short: 'T-80', body: 't80', fast: true, arm: 3.5, at: 5, sa: 3, range: 12, acc: 0.78, fall: 0.42, stab: 0.85, sight: 11, ammo: 6, value: 16, gm: { range: 18, acc: 0.6, at: 5 },
              good: 'Fast, heavy armor, fires missiles from its gun.', weak: 'TOW missiles. Side shots.' },
@@ -102,11 +105,11 @@ function makeRules(HX, TERR, opts = {}) {
              good: 'Fast. Swims rivers.', weak: 'No real armor.' },
     ATGM:  { side: 'SU', cls: 'at',    label: '9P148 missile carriers', n: 3, short: 'ATGM', body: 'brdmat', fast: true, arm: 0, at: 5, sa: 1, range: 16, min: 2, acc: 0.66, fall: 0.0, sight: 10, ammo: 4, value: 9, still: true, swim: true, missile: true,
              good: 'Long-range tank killer.', weak: 'No armor. Cannot fire after moving.' },
-    BMP2:  { side: 'SU', cls: 'inf',   label: 'BMP-2 infantry', n: 3, short: 'BMP2', body: 'bmp2', fast: true, arm: 1, at: 3.5, sa: 4, range: 8, acc: 0.68, fall: 0.45, sight: 11, ammo: 6, value: 11, inf: true, swim: true, aa: 1.6, aaRange: 9, aaAcc: 0.3,
+    BMP2:  { side: 'SU', cls: 'inf',   label: 'BMP-2 infantry', n: 3, short: 'BMP2', body: 'bmp2', fast: true, arm: 1, at: 3.5, sa: 4, range: 8, acc: 0.68, fall: 0.45, sight: 11, ammo: 6, value: 11, inf: true, hide: 0.8, swim: true, aa: 1.6, aaRange: 9, aaAcc: 0.3,
              good: 'Cannon beats infantry and light vehicles, can hit helicopters.', weak: 'Tanks.' },
-    BMP:   { side: 'SU', cls: 'inf',   label: 'BMP-1 infantry', n: 3, short: 'BMP', body: 'bmp', fast: true, arm: 1, at: 3, sa: 3, range: 6, acc: 0.62, fall: 0.5, sight: 10, ammo: 6, value: 9, inf: true, swim: true, aa: 1, aaRange: 7, aaAcc: 0.18,
+    BMP:   { side: 'SU', cls: 'inf',   label: 'BMP-1 infantry', n: 3, short: 'BMP', body: 'bmp', fast: true, arm: 1, at: 3, sa: 3, range: 6, acc: 0.62, fall: 0.5, sight: 10, ammo: 6, value: 9, inf: true, hide: 0.8, swim: true, aa: 1, aaRange: 7, aaAcc: 0.18,
              good: 'Captures ground. Swims rivers.', weak: 'Thin armor.' },
-    BTR:   { side: 'SU', cls: 'inf',   label: 'BTR-60 infantry', n: 3, short: 'BTR', body: 'btr', fast: true, arm: 0, at: 2, sa: 2.5, range: 5, acc: 0.6, fall: 0.5, sight: 10, ammo: 6, value: 6, inf: true, swim: true, aa: 1, aaRange: 7, aaAcc: 0.18,
+    BTR:   { side: 'SU', cls: 'inf',   label: 'BTR-60 infantry', n: 3, short: 'BTR', body: 'btr', fast: true, arm: 0, at: 2, sa: 2.5, range: 5, acc: 0.6, fall: 0.5, sight: 10, ammo: 6, value: 6, inf: true, hide: 0.8, swim: true, aa: 1, aaRange: 7, aaAcc: 0.18,
              good: 'Captures ground. Fast on roads.', weak: 'No armor.' },
     VDV:   { side: 'SU', cls: 'inf',   label: 'Paratroopers', n: 4, short: 'PARA', body: 'bmp', fast: false, arm: 0, at: 3, sa: 3.5, range: 4, acc: 0.66, fall: 0.4, sight: 10, ammo: 5, value: 8, inf: true, foot: true, stealth: 0.75, aa: 1.2, aaRange: 7, aaAcc: 0.2,
              good: 'Land behind your lines. Capture ground.', weak: 'On foot. Artillery, cannon, open ground.' },
@@ -129,6 +132,13 @@ function makeRules(HX, TERR, opts = {}) {
             tip: 'One air strike', good: 'Can destroy a platoon in the open.', weak: 'Shilkas can drive it off. Cannot hit helicopters.' },
     F16:  { side: 'US', label: 'F-16 air strike', short: 'F-16', body: 'f16', cost: 13, runs: 5, acc: 0.62, power: 4,
             tip: 'One air strike', good: 'Can destroy a platoon in the open.', weak: 'Cannot fly in snow. Shilkas can drive it off.' },
+    /* 155 mm howitzers behind the lines (an M109 battery with each cavalry squadron): one salvo each. gun = no Shilka can stop it, flies in any weather */
+    CLUS: { side: 'US', label: 'Cluster shells', short: 'Cluster', body: 'gun', cost: 8, runs: 7, acc: 0.5, power: 3, gun: true, area: true,
+            tip: 'One salvo on a group', good: 'Also hits the six hexes around the target. Works in fog.', weak: 'Weak against platoons that stand alone or dug in.' },
+    COPP: { side: 'US', label: 'Copperhead shells', short: 'Copperhead', body: 'gun', cost: 10, runs: 3, acc: 0.75, power: 7, gun: true, laser: true,
+            tip: 'Guided shells for tanks', good: 'Three laser-guided shells on one tank platoon.', weak: 'One of your ground platoons must see the target. Not in rain, fog or snow.' },
+    RAAM: { side: 'US', label: 'Mine shells', short: 'Mines', body: 'gun', cost: 7, gun: true, lay: true,
+            tip: 'Mines, anywhere', good: 'Scatters mines over seven hexes.', weak: 'Not on your own platoons. Each hex stops two platoons, then it is clear.' },
     BOAT: { side: 'US', label: 'Missile boat strike', short: 'Missile boat', body: 'patrol_boat', cost: 12, runs: 2, acc: 0.8, power: 9, ship: true,
             tip: 'One strike on a ship', good: 'Two Harpoon missiles. Usually sinks a landing ship.', weak: 'Ships only.' },
     SU25: { side: 'SU', label: 'Su-25 air strike', short: 'Su-25', body: 'su25', runs: 5, acc: 0.5, power: 3.5 },
@@ -139,7 +149,7 @@ function makeRules(HX, TERR, opts = {}) {
   const kpAt = (net) => { const x = Math.max(0, Math.min(5, net)), i = Math.min(4, Math.floor(x)); return KP[i] + (KP[i + 1] - KP[i]) * (x - i); };
   const FRONT = Math.PI / 3, REAR = Math.PI * 2 / 3;      // within 60 degrees of the nose = front armor, beyond 120 = rear
   const REACTS = 2;                                        // how often a unit can shoot back or fire on overwatch in one enemy turn (missiles: once)
-  const MOVE = 2, MOR_MAX = 10, CMD_RANGE = 4, SUP_RANGE = 2;
+  const MOVE = 2, MOR_MAX = 10, CMD_RANGE = 6, SUP_RANGE = 2;
   const DIFF = { easy: { su: 0.82, name: 'Easy' }, normal: { su: 1, name: 'Normal' }, hard: { su: 1.12, name: 'Hard' } };
 
   /* ---- terrain helpers ---- */
@@ -183,10 +193,10 @@ function makeRules(HX, TERR, opts = {}) {
 
   /* ---- the game state ---- */
   const G = { turn: 1, maxTurn: 12, side: 'US', units: [], log: [], mem: { US: new Map(), SU: new Map() }, over: null, nextId: 0,
-    objectives: [], strikes: { US: [], SU: [] }, struck: {}, smoke: new Map(), diff: 'normal', mission: null, role: { US: 'defend', SU: 'attack' }, exit: null, exitSide: 'SU', escaped: 0 };
+    objectives: [], strikes: { US: [], SU: [] }, struck: {}, smoke: new Map(), mines: new Map(), diff: 'normal', mission: null, role: { US: 'defend', SU: 'attack' }, exit: null, exitSide: 'SU', escaped: 0 };
   function addUnit(type, side, r, c, extra = {}) {
     const ty = TYPES[type];
-    const u = Object.assign({ id: G.nextId++, type, ty, side, r, c, hp: ty.n, face: side === 'SU' ? Math.PI / 2 : -Math.PI / 2, react: 0, rested: false, ammo: ty.ammo, loads: ty.loads || 0, smokeLeft: ty.smoke || 0, supp: 0, mor: MOR_MAX, dug: false, moved: false, fired: false, done: false, firedTurn: 0, alive: true }, extra);
+    const u = Object.assign({ id: G.nextId++, type, ty, side, r, c, hp: ty.n, face: side === 'SU' ? Math.PI / 2 : -Math.PI / 2, react: 0, rested: false, ammo: ty.ammo, loads: ty.loads || 0, smokeLeft: ty.smoke || 0, mines: ty.mines || 0, supp: 0, mor: MOR_MAX, dug: false, moved: false, fired: false, done: false, firedTurn: 0, alive: true }, extra);
     G.units.push(u); return u;
   }
   const alive = (side) => G.units.filter((u) => u.alive && (!side || u.side === side) && !u.offboard);
@@ -213,6 +223,7 @@ function makeRules(HX, TERR, opts = {}) {
     if (covered(t) && !tgt.ty.air && !tgt.wet) s *= viewer.ty.thermal ? 0.6 : 0.45;
     if (tgt.dug) s *= 0.6;
     if (tgt.ty.stealth) s *= tgt.ty.stealth;
+    if (tgt.ty.hide && covered(t) && !tgt.moved) s *= tgt.ty.hide;          // a squad on foot in houses or trees: you find it when it fires
     if (tgt.firedTurn === G.turn) s = Math.max(s, viewer.ty.sight * 0.8);   // muzzle flash gives you away
     if (t.kind === 'river' && !tgt.ty.air) s = viewer.ty.sight;
     return Math.max(EV.see() < 1 ? 2 : 1, s);
@@ -229,11 +240,11 @@ function makeRules(HX, TERR, opts = {}) {
   }
   function look(side) {
     const mine = alive(side), out = new Set();
-    for (const e of alive(enemyOf(side))) if (mine.some((m) => sees(m, e))) out.add(e);
+    for (const e of alive(enemyOf(side))) if (e.shown >= G.turn && side === 'US' || mine.some((m) => sees(m, e))) out.add(e);
     return out;
   }
   function remember(side) {                   // keep a short memory (3 turns) of where enemies were last seen
-    const mem = G.mem[side];
+    const mem = G.mem[side]; findMines(side);
     for (const e of spotted(side)) mem.set(e.id, { r: e.r, c: e.c, turn: G.turn, u: e });
     for (const [id, m] of mem) if (!m.u.alive || m.u.offboard || G.turn - m.turn > 3) mem.delete(id);
   }
@@ -242,6 +253,10 @@ function makeRules(HX, TERR, opts = {}) {
   function stepCost(u, from, to) {
     if (!to) return Infinity;
     if (u.ty.air) return MOVE / 10;                                // helicopters fly 10 hexes over anything
+    if (G.mines && G.mines.size) { const m = G.mines.get(K(to.r, to.c)); if (m && m.side !== u.side && m.known) { const c = plainCost(u, from, to); return c === Infinity ? c : MOVE; } }      // known mines or a roadblock: the whole move, carefully
+    return plainCost(u, from, to);
+  }
+  function plainCost(u, from, to) {
     if (to.kind === 'ford') return MOVE;                           // wading through a ford takes the whole move, for everyone
     if (to.fence) return G.tut && u.side === 'US' ? Infinity : MOVE;                                     // breaking through the border fence or wall takes the whole move, for everyone
     if (to.kind === 'marsh') return u.ty.foot ? 1 : WHEELS.has(u.type) ? Infinity : MOVE;
@@ -357,7 +372,7 @@ function makeRules(HX, TERR, opts = {}) {
     p = Math.max(0.03, Math.min(0.95, p));
     let power = w.power;
     const closeAT = !fromHex && !!att.ty.inf && dismounted(att) && tgt.ty.arm >= 1 && d <= 2;     // Dragon / RPG-7 teams up close
-    if (closeAT) { power += 1; p = Math.min(0.95, p * 1.15); why.push(att.side === 'US' ? 'Dragon at close range' : 'RPG at close range'); }
+    if (closeAT) { power += covered(T(att.r, att.c)) ? 1.5 : 1; p = Math.min(0.95, p * 1.15); why.push(att.side === 'US' ? 'Dragon at close range' : 'RPG at close range'); }
     const side = att.ty.indirect || tgt.ty.arm < 1 || tgt.ty.air || tgt.ty.ship || att.ty.air ? 'front' : aspect(tgt, a);
     if (side === 'side') { power += 1; why.push('side armor'); } else if (side === 'rear') { power += 2; why.push('rear armor'); }
     if (att.ty.air && tgt.ty.arm >= 1) { power += 0.5; why.push('from above'); }
@@ -408,39 +423,54 @@ function makeRules(HX, TERR, opts = {}) {
     return killed;
   }
   /* ---- air strikes: one-use planes. Anti-aircraft guns and shoulder-fired missiles near the target may drive them off ---- */
-  function strikeOdds(side, tgt) {
-    const id = G.strikes[side].find((s) => (tgt.ty.ship ? STRIKES[s].ship : !STRIKES[s].ship)) || (tgt.ty.ship && G.strikes[side][0]); if (!id || G.struck[side] === G.turn || G.over || (WEATHER[G.sky] || {}).grounded) return null;
+  const fits = (id, tgt) => { const y = STRIKES[id]; return !y.lay && !!tgt.ty.ship === !!y.ship && !(y.laser && tgt.ty.arm < 1); };
+  function strikeOdds(side, tgt, want) {
+    const id = want ? (G.strikes[side].includes(want) && fits(want, tgt) ? want : null) : G.strikes[side].find((s) => fits(s, tgt)); if (!id || G.struck[side] === G.turn || G.over) return null;
+    const y = STRIKES[id], W = WEATHER[G.sky] || {}; if (y.gun ? y.laser && W.see < 1 : W.grounded) return null;
     if (!tgt.alive || tgt.offboard || tgt.ty.air || !spotted(side).has(tgt)) return null;
-    const y = STRIKES[id], t = T(tgt.r, tgt.c), why = [];
+    if (y.laser && !alive(side).some((u) => !u.ty.air && !u.ty.truck && !u.ty.indirect && sees(u, tgt))) return null;      // somebody has to hold the laser on it
+    const t = T(tgt.r, tgt.c), why = [];
     let safe = 1; const flakBy = [];
-    if (!y.ship) for (const e of alive(tgt.side)) if (e.ty.aa && dist(e, tgt) <= e.ty.aaRange * 0.7) { safe *= 1 - (e.ty.cls === 'aa' ? 0.24 : 0.05) * e.hp / e.ty.n * (e.ty.cls === 'aa' ? 2 : 1); flakBy.push(e); }
+    if (!y.ship && !y.gun) for (const e of alive(tgt.side)) if (e.ty.aa && dist(e, tgt) <= e.ty.aaRange * 0.7) { safe *= 1 - (e.ty.cls === 'aa' ? 0.24 : 0.05) * e.hp / e.ty.n * (e.ty.cls === 'aa' ? 2 : 1); flakBy.push(e); }
     let p = y.acc;
-    if (covered(t)) { p *= 0.6; why.push('target in ' + t.kind); }
-    if (tgt.dug) { p *= 0.75; why.push('target dug in'); }
+    if (covered(t)) { p *= y.laser ? 0.75 : 0.6; why.push('target in ' + t.kind); }
+    if (tgt.dug) { p *= y.laser ? 0.9 : 0.75; why.push('target dug in'); }
     if (G.smoke.has(K(tgt.r, tgt.c))) { p *= 0.6; why.push('smoke'); }
+    if (y.laser && alive(side).some((u) => u.ty.cls === 'scout' && sees(u, tgt))) { p = Math.min(0.92, p * 1.2); why.push('scouts hold the laser'); }
     if (side === 'SU') p *= DIFF[G.diff].su;
     const k = Math.min(0.9, kpAt(y.power - tgt.ty.arm * 0.5) * 1.1), each = y.ship ? 3 : 1, mean = y.runs * p * k * each, sd = Math.sqrt(y.runs * p * k * (1 - p * k)) * each;
-    return { id, y, p, k, flak: Math.min(0.85, 1 - safe), flakBy, why, ev: Math.min(tgt.hp, mean), lo: Math.max(0, Math.min(tgt.hp, Math.round(mean - sd * 0.8))), hi: Math.min(tgt.hp, Math.round(mean + sd * 0.8)) };
+    return { id, y, p, k, flak: Math.min(0.85, 1 - safe), flakBy, why, ev: Math.min(tgt.hp, mean), lo: Math.max(0, Math.min(tgt.hp, Math.round(mean - sd * 0.8))), hi: Math.min(tgt.hp, Math.round(mean + sd * 0.8)), near: y.area ? around(side, tgt) : [] };
   }
-  function strike(side, tgt) {
-    const o = strikeOdds(side, tgt); if (!o) return null;
+  const around = (side, tgt) => alive(tgt.side).filter((e) => e !== tgt && !e.ty.air && dist(e, tgt) === 1);
+  const edgeKp = (y, p, e) => p * 0.75 * kpAt(y.power - e.ty.arm * 0.5) * (e.dug ? 0.7 : 1) * (covered(T(e.r, e.c)) ? 0.7 : 1);      // cluster shells on the hexes around the target, per vehicle
+  function strike(side, tgt, want) {
+    const o = strikeOdds(side, tgt, want); if (!o) return null;
     G.strikes[side].splice(G.strikes[side].indexOf(o.id), 1); G.struck[side] = G.turn;
     const big = o.flakBy.slice().sort((a, b) => b.ty.aa - a.ty.aa)[0], aborted = rnd() < o.flak;
     for (const e of o.flakBy) if (e.ty.cls === 'aa') e.firedTurn = G.turn;
-    const res = { strike: o.id, side, tgt, flakBy: big || null, aborted, dmg: 0, hits: 0, killed: false, shots: [] };
+    const res = { strike: o.id, side, tgt, flakBy: big || null, aborted, dmg: 0, hits: 0, killed: false, shots: [], splash: [] };
     if (!aborted) {
       for (let i = 0; i < o.y.runs; i++) { const hit = rnd() < o.p, kill = hit && res.dmg < tgt.hp && rnd() < o.k; if (hit) res.hits++; if (kill) res.dmg = Math.min(tgt.hp, res.dmg + (o.y.ship ? 3 : 1)); res.shots.push({ hit, kill }); }
       res.killed = takeLoss(tgt, res.dmg, true); shake(tgt, 2);
+      for (const e of o.near) { let d = 0; const kp = edgeKp(o.y, o.p, e); for (let i = 0; i < e.hp; i++) if (rnd() < kp) d++; res.splash.push({ tgt: e, dmg: d, killed: takeLoss(e, d, true) }); }
       for (const f of alive(tgt.side)) if (f !== tgt && dist(f, tgt) <= 1) shake(f, 1);
     }
     G.log.push({ turn: G.turn, kind: 'strike', side, t: tgt.id, dmg: res.dmg, killed: res.killed, aborted });
     checkOver(); return res;
   }
-  function strikePlan(side) {                  // the computer sends its planes at something worth it, not into a wall of guns
-    if (!G.strikes[side].length || G.turn < 2) return null;
+  /* mine shells: seven hexes, wherever none of your own platoons stand */
+  function mineOk(side, h) { const y = G.strikes[side].find((s) => STRIKES[s].lay); if (!y || G.struck[side] === G.turn || G.over || !T(h.r, h.c)) return null; const hx = HX.hexesWithin(h.r, h.c, 1).filter((x) => { const t = T(x.r, x.c); return t && t.kind !== 'river' && t.kind !== 'ford' && !G.mines.has(K(x.r, x.c)); }); return hx.length && !hx.some((x) => { const u = unitAt(x.r, x.c); return u && u.side === side; }) ? { id: y, hexes: hx } : null; }
+  function mineShells(side, h) { const o = mineOk(side, h); if (!o) return null; G.strikes[side].splice(G.strikes[side].indexOf(o.id), 1); G.struck[side] = G.turn; for (const x of o.hexes) layMine(side, x.r, x.c, false, false, 2); G.log.push({ turn: G.turn, kind: 'mines', side, r: h.r, c: h.c }); return o.hexes; }
+  function minePlan(side) {                    // the computer drops them across the way of the thickest group that is still coming
+    if (!G.strikes[side].some((s) => STRIKES[s].lay)) return null; const kn = known(side).filter((k) => !k.u.ty.air && !k.u.ty.truck); if (kn.length < 3) return null; const goal = G.objectives.length ? G.objectives : [{ hexes: G.exitList || [] }]; let b = null;
+    for (const k of kn) { const g = goal.flatMap((o) => o.hexes).reduce((x, h) => (!x || dist(h, k) < dist(x, k) ? h : x), null); if (!g || dist(g, k) < 4) continue; const h = HX.line(k, g)[3]; if (!h || !mineOk(side, h)) continue; const n = kn.filter((q) => dist(q, h) >= 1 && dist(q, h) <= 5 && dist(q, g) > dist(h, g)).length; if (n >= 3 && (!b || n > b.n)) b = { n, r: h.r, c: h.c }; }
+    return b;
+  }
+  function strikePlan(side) {                  // the computer sends its planes and salvos at something worth it, not into a wall of guns -> { t, id } or null
+    if (!G.strikes[side].length || G.struck[side] === G.turn || G.turn < 2) return null;
     let best = null;
-    for (const e of spotted(side)) { const o = strikeOdds(side, e); if (!o) continue; const v = o.ev / e.ty.n * e.ty.value * (1 - o.flak); if (v > 3.2 && (!best || v > best.v)) best = { t: e, v }; }
-    return best && best.t;
+    for (const id of new Set(G.strikes[side])) for (const e of spotted(side)) { const o = strikeOdds(side, e, id); if (!o) continue; const near = o.near.reduce((s, x) => s + edgeKp(o.y, o.p, x) * x.hp / x.ty.n * x.ty.value, 0), v = (o.ev / e.ty.n * e.ty.value + near) * (1 - o.flak) - (o.y.cost ? (o.y.cost - 8) * 0.15 : 0); if (v > 3.2 && (!best || v > best.v)) best = { t: e, id, v }; }
+    return best;
   }
   /* ---- return fire and overwatch: happen by themselves, nothing to command ---- */
   function canReact(u) {
@@ -467,6 +497,31 @@ function makeRules(HX, TERR, opts = {}) {
     }
     return out.sort((a, b) => b.ev - a.ev).slice(0, 2).map((x) => x.u);
   }
+  /* ---- MINES AND ROADBLOCKS (the owner, 24 Dec: "Mines and roadblocks only"). G.mines: hex -> { side who laid it, block, n: platoons it still stops, known to the other side }.
+     Your own fields have a marked lane, you drive through freely. Everybody else is stopped in the hex, and mines may knock out vehicles.
+     Engineers next to an obstacle clear it when they Rest, and lay mines in the hex ahead when they Dig in. ---- */
+  const MINE_HIT = 0.36, MINE_TANK = 0.24;      // chance per vehicle; tanks push plows and rollers
+  function layMine(side, r, c, block = false, known = false, n = 2) { const t = T(r, c), k = K(r, c); if (!t || t.kind === 'river' || t.kind === 'ford' || G.mines.has(k)) return null; const m = { side, block, n: block ? 1 : n, known }; G.mines.set(k, m); return m; }
+  const foeMine = (side, r, c) => { const m = G.mines && G.mines.get(K(r, c)); return m && m.side !== side ? m : null; };
+  function trip(u) {                           // u just drove into a hex -> what happened there, or null
+    if (u.ty.air || u.ty.ship || !u.alive) return null; const m = foeMine(u.side, u.r, u.c); if (!m) return null;
+    const was = m.known, p = m.block ? 0 : (u.ty.cls === 'tank' ? MINE_TANK : u.ty.foot ? 0.15 : MINE_HIT) * (was ? 0.6 : 1); let dmg = 0;
+    m.known = true; for (let i = 0; i < u.hp && dmg < 2; i++) if (rnd() < p) dmg++;
+    if (--m.n <= 0) G.mines.delete(K(u.r, u.c));
+    const killed = m.block ? false : takeLoss(u, dmg, true); G.log.push({ turn: G.turn, kind: 'mine', t: u.id, block: m.block, dmg, killed }); checkOver();
+    return { u, r: u.r, c: u.c, block: m.block, dmg, killed, gone: m.n <= 0 };
+  }
+  function findMines(side) {                   // mines are found from the next hex, scouts and engineers find them two hexes away; a roadblock is seen like anything else
+    if (!G.mines || !G.mines.size) return; const mine = alive(side);
+    for (const [k, m] of G.mines) { if (m.known || m.side === side) continue; const [r, c] = k.split(',').map(Number), h = { r, c };
+      if (mine.some((u) => !u.ty.air && dist(u, h) <= (m.block ? Math.min(10, u.ty.sight) : u.ty.eng || u.ty.cls === 'scout' ? 2 : 1) && (dist(u, h) <= 1 || los(u, h)))) m.known = true; }
+  }
+  function clearable(u) { if (!u.ty.eng || u.moved || u.fired || u.done || !G.mines) return null; for (const h of [{ r: u.r, c: u.c }, ...HX.neighbors(u.r, u.c)]) { const m = foeMine(u.side, h.r, h.c); if (m && m.known) return h; } return null; }
+  function mineSpot(u) {                       // where engineers would lay the next field: the neighbour hex the enemy is most likely to drive through
+    if (!u.ty.eng || !(u.mines > 0) || u.moved || u.fired || u.done) return null; const kn = known(u.side), near = kn.length ? kn.reduce((b, k) => (dist(k, u) < dist(b, u) ? k : b)) : { r: u.r - 9, c: u.c }; let b = null;
+    for (const h of HX.neighbors(u.r, u.c)) { const t = T(h.r, h.c); if (!t || ['river', 'ford', 'village', 'marsh'].includes(t.kind) || t.fence || G.mines.has(K(h.r, h.c)) || unitAt(h.r, h.c)) continue; const v = -dist(h, near) * 2 + (t.kind === 'road' || t.kind === 'bridge' || t.auto ? 1.5 : 0) - (t.kind === 'woods' ? 1 : 0); if (!b || v > b.v) b = { v, r: h.r, c: h.c }; }
+    return b;
+  }
   /* drive a path hex by hex; at the first hex where someone has a good shot, they take it. -> the hexes where fire came in (for the page) */
   function advance(u, path, onFire) {
     let end = path.length - 1, shotAt = 0;
@@ -474,6 +529,7 @@ function makeRules(HX, TERR, opts = {}) {
       const h = path[i], occ = unitAt(h.r, h.c);
       if (occ && occ !== u) continue;                                   // only passing through a friend's hex
       u.face = angleTo(path[i - 1], h); u.r = h.r; u.c = h.c; u.dug = false;
+      const boom = trip(u); if (boom) { if (onFire) onFire({ i, shots: [], boom }); if (!u.alive) return i; end = i; }     // mines or a roadblock: the drive ends here
       if (shotAt >= 3) continue;
       const ws = watchers(u); if (!ws.length) continue;
       const step = { i, shots: [] };
@@ -501,13 +557,14 @@ function makeRules(HX, TERR, opts = {}) {
     if (!canAttack(u)) u.done = true;
     if (G.exit && u.side === G.exitSide && G.exit.has(K(r, c))) { u.offboard = true; u.escaped = true; u.done = true; if (u.side === 'SU') G.escaped++; checkOver(); }
   }
-  function canDig(u) { return u.alive && !(G.tut && G.turn < 5 && u.type !== 'INF') && !u.ty.air && !u.done && !u.moved && !u.fired && !u.dug && !u.wet && T(u.r, u.c).kind !== 'river'; }
-  function digIn(u) { if (!canDig(u)) return false; u.dug = true; u.done = true; return true; }
+  function canDig(u) { return u.alive && !(G.tut && G.turn < 5 && u.type !== 'INF') && !u.ty.air && !u.done && !u.moved && !u.fired && (!u.dug || !!mineSpot(u)) && !u.wet && T(u.r, u.c).kind !== 'river'; }
+  function digIn(u) { if (!canDig(u)) return false; const h = mineSpot(u); if (h) { layMine(u.side, h.r, h.c); u.mines--; } u.dug = true; u.done = true; return true; }
   function nearEnemy(u, n) { return alive(enemyOf(u.side)).some((e) => dist(e, u) <= n && G.mem[u.side].has(e.id)); }
   // Rest: steadies the unit (+4 morale) and refills 3 ammo from a truck in reach, or 2 from what the crews carry (the owner, 21 Dec: losing the truck starved everyone)
-  function canRest(u) { return u.alive && !u.done && !u.moved && !u.fired && !nearEnemy(u, 2) && (T(u.r, u.c).kind !== 'river' || u.ty.air) && (u.mor < MOR_MAX || u.ammo < u.ty.ammo); }
+  function canRest(u) { return !!clearable(u) || u.alive && !u.done && !u.moved && !u.fired && !nearEnemy(u, 2) && (T(u.r, u.c).kind !== 'river' || u.ty.air) && (u.mor < MOR_MAX || u.ammo < u.ty.ammo); }
   function rest(u) {
     if (!canRest(u)) return false;
+    const ob = clearable(u); if (ob) { G.mines.delete(K(ob.r, ob.c)); G.log.push({ turn: G.turn, kind: 'cleared', a: u.id, r: ob.r, c: ob.c }); u.done = true; u.rested = true; return true; }
     u.mor = Math.min(MOR_MAX, u.mor + 4);
     const tr = u.ammo < u.ty.ammo ? supplyFor(u) : null;
     if (tr) { u.ammo = Math.min(u.ty.ammo, u.ammo + 3); tr.loads--; } else u.ammo = Math.min(u.ty.ammo, u.ammo + 2);
@@ -750,6 +807,11 @@ function makeRules(HX, TERR, opts = {}) {
     if (u.ty.cls === 'arty' || u.ty.hq) v -= kn.filter((k) => dist(k, h) <= 4).length * 6;
     if (role !== 'attack' && role !== 'run' && u.ty.cls !== 'arty') for (const k of kn) if (dist(k, h) <= reachOf(u, k.u) && los(h, k)) v += 1.5;
     if (EV.danger(u.side, h)) v -= 14;
+    if (G.mines.size) { const m = foeMine(u.side, h.r, h.c); if (m && m.known && !(h.r === u.r && h.c === u.c)) v -= m.block ? 1 : u.ty.value * 0.5; }
+    if (u.ty.eng) {                                                 // engineers: to the obstacle nearest to where everybody wants to go
+      let b = 99; for (const [k, m] of G.mines) if (m.side !== u.side && m.known) { const [r, c] = k.split(',').map(Number); b = Math.min(b, Math.max(1, dist({ r, c }, h)) + Math.min(...goal.hexes.map((g) => dist(g, { r, c }))) * 0.3); }
+      if (b < 99) v -= b * 5;
+    }
     if (G.smoke.has(K(h.r, h.c)) && role === 'attack') v += 2;
     return v;
   }
@@ -797,13 +859,15 @@ function makeRules(HX, TERR, opts = {}) {
       opts.push({ v, acts });
     }
     const quiet = !nearEnemy(u, 2), role = G.role[u.side];
+    if (clearable(u)) return [{ kind: 'rest' }];
+    if (u.ty.eng && role !== 'attack' && role !== 'run' && mineSpot(u) && canDig(u)) opts.push({ v: stay + 9, acts: [{ kind: 'dig' }] });
     if (canRest(u) && (u.mor <= 6 || u.ammo <= 1 || (u.ammo <= 2 && supplyFor(u)))) opts.push({ v: stay + 8 + (MOR_MAX - u.mor) * 1.5, acts: [{ kind: 'rest' }] });
     if (canDig(u)) opts.push({ v: stay + (role === 'attack' || role === 'run' ? AIW.dig * 0.3 : AIW.dig) * (quiet ? 1 : 0.6), acts: [{ kind: 'dig' }] });
     opts.push({ v: stay, acts: [] });
     opts.sort((a, b) => b.v - a.v);
     return opts[0].acts;
   }
-  const AI_ORDER = { scout: 0, arty: 1, heli: 1.5, tank: 2, inf: 3, at: 4, aa: 4.5, hq: 5, supply: 6, ship: 7 };
+  const AI_ORDER = { scout: 0, arty: 1, heli: 1.5, tank: 2, inf: 3, at: 4, eng: 2.5, aa: 4.5, hq: 5, supply: 6, ship: 7 };
   function aiUnits(side) { return alive(side).sort((a, b) => AI_ORDER[a.ty.cls] - AI_ORDER[b.ty.cls]); }
 
   /* run one AI side-turn headless (for the node test); the page runs the same plan step by step with animation */
@@ -816,7 +880,7 @@ function makeRules(HX, TERR, opts = {}) {
   function command(side) { return side === 'SU' && !G.noPlan ? CO.think() : []; }     // the page calls this before the Soviet platoons move
   function aiTurnHeadless(side) {
     if (side === 'SU') LAND.sail(); else if (G.landing && !G.noBlow && LAND.blowPlan()) LAND.blow(); command(side); for (const fb of fallBacks(side)) applyFallBack(fb);
-    remember(side); { const st = strikePlan(side); if (st) { strike(side, st); remember(side); } }
+    remember(side); { const st = strikePlan(side), mp = st ? null : minePlan(side); if (st) { strike(side, st.t, st.id); remember(side); } else if (mp) mineShells(side, mp); }
     for (const u of aiUnits(side)) {
       if (!u.alive || u.offboard || G.over) continue;
       remember(side);
@@ -834,7 +898,7 @@ function makeRules(HX, TERR, opts = {}) {
     }
   }
 
-  return { G, EV, LAND, TUT, WEATHER, CLASSES, TYPES, STRIKES, strikeOdds, strike, strikePlan, reachOf, weapon, losU, popped, freeNear, inZone, place, begin, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, wayOut, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
+  return { G, EV, LAND, TUT, WEATHER, CLASSES, TYPES, STRIKES, strikeOdds, strike, strikePlan, minePlan, mineOk, mineShells, layMine, foeMine, trip, clearable, mineSpot, reachOf, weapon, losU, popped, freeNear, inZone, place, begin, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, wayOut, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
     canSmoke, smokeTargetsOk, fireSmoke, addUnit, alive, unitAt, updateObjectives, score, startSide, endSide, planUnit, command, aiUnits, aiTurnHeadless, enemyOf, covered,
     groundLos, setRandom: (f) => { rnd = f; } };
 }
@@ -872,6 +936,14 @@ const MISSIONS = [
 /* force = what the player bought: a list of type ids, 'A10' for each air strike. Left out = the suggested force. HQ always comes along. */
 const priceOf = (R, id) => (R.STRIKES[id] || R.TYPES[id]).cost;
 const budgetOf = (R, M) => M.budget || Math.ceil(M.us.reduce((s, [t]) => s + priceOf(R, t), 0) / 5) * 5;
+const coreOf = (M) => (M.core || M.us).map((x) => x[0]).filter((t) => t !== 'M577');
+const freeOf = (R, M) => budgetOf(R, M) - coreOf(M).reduce((s, t) => s + priceOf(R, t), 0);
+/* Easy: every wave comes, each a little thinner (the owner, 25 Dec: the briefings must stay true). keep = share that comes; at least one of each kind in each wave */
+function thinOut(su, keep) {
+  const left = new Map(), out = []; for (const x of su) { const k = x.join(); left.set(k, (left.get(k) || 0) + 1); }
+  let carry = 0; for (const [k, n] of left) { const [t, w] = k.split(','), want = n * keep + carry, m = Math.max(1, Math.min(n, Math.round(want))); carry = want - m; for (let i = 0; i < m; i++) out.push([t, +w]); }
+  return out;
+}
 function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = null) {
   const usList = (force ? ['M577', ...force] : M.us.map((x) => x[0]));
   R.G.strikes = { US: usList.filter((t) => R.STRIKES[t]), SU: (diff === 'easy' ? [] : M.suStrikes || []).slice() }; R.G.struck = {};
@@ -903,7 +975,7 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
   const j = () => rand() * 0.3;
   const B = M.focus ? { r: M.focus[0], c: M.focus[1] } : mid, ownBank = (t) => (M.map ? t.bank === 'US' && t.r >= (M.north ?? -99) && t.c >= (M.west ?? -99) && t.c <= (M.east ?? 99) && t.r <= (M.south ?? bottom - 5) : t.r >= 2 && t.r <= 16);
   let su = M.su.slice();
-  if (diff === 'easy') su = su.slice(0, su.length - (M.easyDrop || 0));
+  if (diff === 'easy') su = thinOut(su, M.easy || 1 - (M.easyDrop || 0) / (su.length || 1));
   if (diff === 'hard') su = su.concat(M.hardAdd || []);
   const edge = hexes.filter((t) => t.r <= top + 2 && t.kind !== 'river').sort((a, b) => Math.abs(a.c - (M.entry ?? 2)) - Math.abs(b.c - (M.entry ?? 2)));
   let ei = 0;
@@ -991,12 +1063,50 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
     for (const [type, r, c] of M.tut.us) R.addUnit(type, 'US', r, c); for (const x of M.tut.su) R.addUnit(x.type, 'SU', x.at[0], x.at[1]);
     R.TUT.setup();
   }
+  if (!M.tut) { postHQ(R, used); firstLook(R, M, diff); if (M.type === 'capture') layObstacles(R, M, HX, rand); }
   parkTrucks(R, used);
   OOB.nameAll(G.units, M.nation);                      // real 1985 units: tools/order_of_battle.js
   R.startSide('US');
 }
 /* the supply trucks are parked last, each at the hex that serves the most platoons no other truck reaches yet, a little to the rear and out of
    sight if it can. They used to stand in one heap behind the hill: 135 of 174 platoons began the battle out of supply (quality pass, 24 Dec). */
+/* the command post stands where it reaches the most platoons, a little behind them */
+function postHQ(R, used) {
+  const G = R.G, hq = G.units.find((u) => u.side === 'US' && u.ty.hq); if (!hq) return; const mine = G.units.filter((u) => u.side === 'US' && u !== hq && !u.ty.air && !u.ty.truck && !u.offboard); let b = null, bs = -1e9;
+  const front = Math.min(...mine.map((u) => u.r));
+  for (const t of R_TERR_VALUES(R)) { if (['river', 'bridge', 'ford'].includes(t.kind) || t.fence || !G.zone(t) || (used.has(t.r + ',' + t.c) && !(t.r === hq.r && t.c === hq.c))) continue;
+    let s = R.covered(t) ? 1 : 0; for (const u of mine) if (R.dist(u, t) <= R.CMD_RANGE) s += u.ty.cls === 'scout' ? 1.5 : 2; s -= Math.max(0, front + 3 - t.r) * 1.2; if (s > bs) { bs = s; b = t; } }
+  if (b) { used.delete(hq.r + ',' + hq.c); hq.r = b.r; hq.c = b.c; used.add(b.r + ',' + b.c); }
+}
+/* SOMETHING TO SEE ON TURN 1 (the owner, 24 Dec). Hold and Destroy: their scouts are already in sight, the rest is not. Capture: you know where one or two of them are.
+   quiet: true on a mission = nothing, on purpose; its briefing says so. */
+function firstLook(R, M, diff) {
+  const G = R.G; if (M.quiet || M.landing && !M.landing.ashore && M.type !== 'capture') return; const us = R.alive('US').filter((u) => !u.ty.air), su = R.alive('SU');
+  const near = (h) => Math.min(...us.map((u) => R.dist(u, h)));
+  if (M.type === 'capture') { const l = su.filter((u) => !u.ty.truck && !u.ty.hq && !u.ty.air && u.ty.cls !== 'arty').sort((a, b) => near(a) - near(b)); const a = l[0], b = l.find((u) => a && R.dist(u, a) >= 3 && u.ty.cls === 'tank') || l[1]; for (const u of [a, b]) if (u) u.shown = 2; return; }
+  if (M.type === 'breakout' || R.spotted('US').size) return;
+  const scouts = su.filter((u) => u.ty.cls === 'scout').slice(0, 2), at = scouts.map((u) => ({ r: u.r, c: u.c }));
+  scouts.forEach((u, i) => {
+    let b = null; for (const t of R_TERR_VALUES(R)) { if (t.kind === 'river' || t.kind === 'village' || t.kind === 'marsh' || t.fence || R.unitAt(t.r, t.c)) continue; const d = near(t); if (d < 6 || t.r > Math.min(...us.map((x) => x.r)) + 6) continue;
+      const o = at[i], apart = scouts.some((x) => x !== u && R.dist(x, t) < 4); const s = -R.dist(o, t) * 0.5 - Math.abs(d - 9) - (apart ? 6 : 0) + (t.kind === 'road' ? 1 : 0); if (b && s <= b.s) continue;
+      u.r = t.r; u.c = t.c; const n = us.filter((x) => R.sees(x, u)).length; u.r = o.r; u.c = o.c; if (n) b = { s, r: t.r, c: t.c }; }
+    if (b) { u.r = b.r; u.c = b.c; }
+  });
+}
+/* Capture: the defenders had a night for mines and roadblocks on the ways in. mines, blocks on the mission = how many of each. A few are known from the start, so you can plan. */
+function layObstacles(R, M, HX, rand) {
+  const G = R.G, us = R.alive('US').filter((u) => !u.ty.air && !u.ty.truck), nM = M.mines ?? 5, nB = M.blocks ?? 2; let mines = nM, blocks = nB; if (!us.length) return;
+  const mid = { r: Math.round(us.reduce((s, u) => s + u.r, 0) / us.length), c: Math.round(us.reduce((s, u) => s + u.c, 0) / us.length) }, spots = new Map();
+  for (const t of R_TERR_VALUES(R)) {
+    if (['river', 'ford', 'village', 'bridge', 'marsh'].includes(t.kind) || t.fence || R.unitAt(t.r, t.c) || (G.zone && G.zone(t)) || us.some((u) => R.dist(u, t) <= 3)) continue;
+    for (const o of G.objectives) { const g = o.hexes[0], d = R.dist(g, t), way = R.dist(g, mid); if (d < 2 || d > 5) continue; const off = d + R.dist(t, mid) - way; if (off > 3) continue;       // on the way from you to the place
+      const road = t.kind === 'road' || !!t.auto, s = -off * 0.8 - Math.abs(d - 3) * 0.5 + (road ? 2 : 0) + rand() * 2.5, k = t.r + ',' + t.c; if (!spots.has(k) || spots.get(k).s < s) spots.set(k, { s, t, road }); }
+  }
+  const laid = []; for (const x of [...spots.values()].sort((a, b) => b.s - a.s)) {
+    if (laid.some((h) => R.dist(h, x.t) < 2)) continue; const block = x.road && blocks > 0; if (!block && mines <= 0) continue;
+    const m = R.layMine('SU', x.t.r, x.t.c, block, laid.length % 3 === 0); if (!m) continue; laid.push(x.t); if (block) blocks--; else mines--; if (!mines && !blocks) break;
+  }
+}
 function parkTrucks(R, used) {
   const G = R.G, mine = G.units.filter((u) => u.side === 'US' && !u.offboard), trucks = mine.filter((u) => u.ty.truck), need = new Set(mine.filter((u) => u.ty.ammo)), eats = [...need];
   if (!trucks.length || !eats.length) return; for (const t of trucks) used.delete(t.r + ',' + t.c); const zone = R_TERR_VALUES(R).filter((t) => t.kind !== 'river' && t.kind !== 'bridge' && !t.fence && (!G.zone || G.zone(t)));
@@ -1043,7 +1153,7 @@ MISSIONS.push(
 );
 /* A small map and a big one (22 Dec): the Kornberg and Münchberg. turns = length of the battle, base = how far the defense sits from the middle row. */
 MISSIONS.push(
-  { id: 13, map: 'kornberg', size: 'Small', type: 'hold', turns: 8, title: 'The listening post', short: 'Hold', where: 'Großer Kornberg',
+  { id: 13, map: 'kornberg', size: 'Small', type: 'hold', turns: 8, quiet: true, title: 'The listening post', short: 'Hold', where: 'Großer Kornberg',
     brief: 'Hold the listening post and the ski lift for 8 turns. The hill is in fog.',
     history: 'From 1976 to 1994 the West German army listened to Eastern radio traffic from a tower on this 827 m hill.',
     roles: { US: 'defend', SU: 'attack' }, usBank: false, owner: 'US', focus: [-3, -2], entry: 2, north: -5, base: -5,
@@ -1215,6 +1325,36 @@ const ROSTERS = {
     us: L({ M577: 1, NLEO: 3, NM116: 2, TOW: 2, INF: 5, MAR: 1, M60M: 1, M106: 2, BV: 2, F16: 1 }), suStrikes: [],
     su: L({ 'BRDM@1': 2, 'T72@1': 6, 'BMP@1': 6, 'MTLB@1': 2, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'T72@2': 3, 'BMP@2': 3, 'BM21@3': 1, 'MI24@4': 1, 'T55N@4': 4, 'MTLB@4': 4, 'T72@6': 4, 'BMP@6': 4 }), easyDrop: 7, hardAdd: L({ 'T72@7': 3, 'BMP@7': 2, 'MI24@6': 1 }) },
 };
+/* THE CORE FORCE (the owner, 24 Dec: "more honest about what you can customize"): the platoons your commander gives you, about two thirds of the points.
+   The rest of the points buy attachments; the screen starts empty. us above = a full suggested force, for the computer and the campaign's strength sum. HQ always comes along. */
+const CORES = {
+  1: L({ M1: 2, M60: 2, M3: 1, ITV: 1, DRAG: 1, INF: 3, M106: 1, M35: 2 }),
+  2: L({ M1: 2, M60: 3, M3: 2, ITV: 1, INF: 3, M106: 1, M35: 2 }),
+  3: L({ M1: 2, M60: 1, ITV: 1, DRAG: 2, M3: 2, INF: 1, M106: 1, M35: 1 }),
+  4: L({ M1: 2, M60: 1, M3: 2, ITV: 1, DRAG: 1, INF: 3, M106: 1, M35: 1 }),
+  5: L({ M1: 3, M60: 2, M3: 2, INF: 4, M106: 1, M35: 2 }),
+  6: L({ M1: 2, M60: 1, DRAG: 2, ITV: 1, M3: 2, INF: 1, M106: 1, M35: 1 }),
+  7: L({ M1: 3, M60: 3, M3: 1, ITV: 1, DRAG: 1, INF: 4, M106: 1, M35: 2 }),
+  8: L({ M1: 2, M60: 1, DRAG: 2, ITV: 1, M3: 2, INF: 1, M106: 1, M35: 1 }),
+  9: L({ M1: 2, M60: 1, ITV: 1, DRAG: 2, M3: 2, INF: 1, M106: 1, M35: 1 }),
+  10: L({ M1: 2, M60: 2, M3: 2, DRAG: 1, INF: 4, M106: 1, M35: 1 }),
+  11: L({ M1: 2, M60: 3, M3: 2, INF: 4, M106: 1, M35: 2 }),
+  12: L({ M1: 3, M60: 2, M3: 2, INF: 4, M106: 1, M35: 2 }),
+  13: L({ M60: 1, M3: 1, INF: 3, DRAG: 1, M106: 1, M35: 1 }),
+  14: L({ M1: 1, M60: 1, M3: 1, INF: 3, M106: 1, M35: 1 }),
+  15: L({ M1: 3, M60: 3, M3: 2, ITV: 1, DRAG: 1, INF: 4, M106: 1, M35: 3 }),
+  16: L({ M1: 5, M60: 4, M3: 2, ITV: 1, INF: 3, M2: 2, M106: 1, A10: 1, M35: 3 }),
+  17: L({ M1: 2, M60: 2, M3: 3, ITV: 1, INF: 2, M106: 1, M35: 3 }),
+  18: L({ M1: 1, M60: 1, M3: 1, INF: 5, M106: 1, M35: 1 }),
+  19: L({ M1: 3, M60: 2, M3: 2, INF: 4, M106: 1, M35: 1 }),
+  20: L({ CENT: 2, M41: 1, TOW: 1, INF: 4, M106: 1, M35: 1 }),
+  21: L({ CENT: 3, M41: 1, TOW: 1, INF: 5, M106: 1, M35: 1 }),
+  22: L({ CENT: 5, M41: 2, TOW: 1, INF: 3, M106: 1, M35: 2 }),
+  24: L({ NLEO: 3, NM116: 1, TOW: 1, INF: 4, M106: 1, BV: 2 }),
+  25: L({ NLEO: 3, NM116: 1, TOW: 1, INF: 5, M106: 1, BV: 2 }),
+  26: L({ NLEO: 3, NM116: 2, TOW: 2, INF: 3, M106: 1, BV: 1 }),
+  27: L({ NLEO: 3, NM116: 2, TOW: 1, INF: 4, M106: 1, BV: 2 }),
+};
 /* The tutorial (the owner, 24 Dec): the first hour of the war, before the autobahn bridge. Played by the script in tools/tutorial_rules.js.
    us: [type, row, column]. su: where each platoon starts and the hex it drives to in that turn's Soviet move. look: the scouts' hex on turn 1. exitRow: from this row south the hexes turn green on turn 5. */
 MISSIONS.push({ id: 28, map: 'moedlareuth', type: 'tutorial', turns: 6, exitRow: 13, title: 'The last quiet morning', short: 'Tutorial', where: 'Mödlareuth',
@@ -1224,7 +1364,7 @@ MISSIONS.push({ id: 28, map: 'moedlareuth', type: 'tutorial', turns: 6, exitRow:
     su: [{ type: 'T72', at: [-6, 9], 1: [-1, 8], 2: [1, 8], 3: [2, 8], fire: 1 }, { type: 'T72', at: [-7, 8], 1: [-1, 9], 2: [1, 9], 3: [2, 9], fire: 1 }, { type: 'BMP', at: [0, 5], 2: [1, 6] },
       { type: 'T80', at: [-9, 8], 4: [-1, 8] }, { type: 'T72', at: [-10, 9], 4: [0, 10] }, { type: 'BMP', at: [-8, 9], 4: [0, 8] }],
   } });
-for (const M of MISSIONS) Object.assign(M, ROSTERS[M.id], MISSION_EVENTS[M.id]);      // events and side objectives: tools/events.js
+for (const M of MISSIONS) Object.assign(M, ROSTERS[M.id], CORES[M.id] && { core: CORES[M.id] }, MISSION_EVENTS[M.id]);      // events and side objectives: tools/events.js
 const MISSION_1 = MISSIONS[0];
 /* The sea battle in the hours before "The beach at Faxe" (23 Dec). Its rules are not in this file but in tools/naval_rules.js: 1 hex = 2 km, 1 turn = 10 minutes.
    boats: [row, column, name, number]. hunt: the coast each half of their missile boats searches. */

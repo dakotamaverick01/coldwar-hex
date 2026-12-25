@@ -10,7 +10,17 @@ import * as HX from './hex.js';
 import fs from 'fs';
 const rd = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
 const src = rd('../neon/missions.js').replace('export const ', 'const ') + '\n' + ['order_of_battle', 'events', 'landing', 'commander', 'tutorial_rules', 'game_rules'].map((f) => rd(`./${f}.js`)).join('\n');
-const X = new Function('HX', src + '\nreturn { makeRules, MISSIONS, setupMission, coreOf: typeof coreOf === "undefined" ? null : coreOf, freeOf: typeof freeOf === "undefined" ? null : freeOf, TESTS: typeof TEST_PICKS === "undefined" ? {} : TEST_PICKS, mixPick: typeof mixPick === "undefined" ? null : mixPick, spend: typeof spend === "undefined" ? null : spend };')(HX);
+const X = new Function('HX', src + '\nreturn { makeRules, MISSIONS, setupMission, coreOf, freeOf, priceOf };')(HX);
+/* ways to spend the free points. The computer buys down the list, over and over, until nothing fits. At most three strikes */
+const SWAP = { DK: { M1: 'CENT', M60: 'CENT', M3: 'M41', ITV: 'TOW', DRAG: 'TOW', M2: 'INF', AH1: 'INF', A10: 'BOAT', COPP: 'CLUS', RAAM: 'ENG', M163: 'M106' }, NO: { M1: 'NLEO', M60: 'M60M', M3: 'NM116', ITV: 'TOW', DRAG: 'TOW', M2: 'MAR', A10: 'F16', COPP: 'CLUS', RAAM: 'ENG', M163: 'AH1' } };
+const TESTS = { tanks: ['M1', 'M60'], infantry: ['INF', 'M2'], missiles: ['ITV', 'DRAG'], guns: ['CLUS', 'COPP', 'M106'], air: ['AH1', 'A10', 'M163'], mines: ['ENG', 'RAAM', 'DRAG'], allround: ['M1', 'INF', 'CLUS', 'ENG', 'ITV', 'COPP', 'M60'] };
+function spend(R, M, list) {
+  const core = X.coreOf(M), sw = SWAP[M.nation] || {}, want = list.map((t) => sw[t] || t), out = []; let left = X.freeOf(R, M), n = 0, i = 0, miss = 0, strikes = 0;
+  while (miss < want.length * 2 && n < 40) { const t = want[i++ % want.length], c = X.priceOf(R, t); if (c > left || (R.STRIKES[t] && strikes >= 3)) { miss++; continue; } miss = 0; n++; left -= c; if (R.STRIKES[t]) strikes++; out.push(t); }
+  if (left >= 8) for (const t of [sw.M60 || 'M60', 'INF']) while (X.priceOf(R, t) <= left) { out.push(t); left -= X.priceOf(R, t); }
+  return core.concat(out);
+}
+function mixPick(R, M, rand) { const l = Object.values(TESTS).slice(0, 6).flat(); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return spend(R, M, l); }
 const terr = {}, terrOf = (m) => terr[m || ''] ||= JSON.parse(rd(m ? `./terr_cache_${m}.json` : './terr_cache.json'));
 
 function play({ id, diff, force, g, seed0 }) {
@@ -18,7 +28,7 @@ function play({ id, diff, force, g, seed0 }) {
   Object.assign(HX.BOARD, { hx: (board || [160, 177])[0], hz: (board || [160, 177])[1] });
   let seed = seed0 + g * 7919; const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647); for (let i = 0; i < 5; i++) rand();
   const R = X.makeRules(HX, new Map(terrOf(M.map).map((t) => [t.r + ',' + t.c, { ...t, kind: t.k, woods: t.k === 'woods', forest: t.f }])), { random: rand });
-  const list = force === 'suggested' ? null : force === 'mix' ? X.mixPick(R, M, rand) : X.TESTS[force] ? X.spend(R, M, X.TESTS[force]) : force.split(',').flatMap((x) => { const [t, n] = x.split(':'); return Array(+n || 1).fill(t); });
+  const list = force === 'suggested' ? null : force === 'mix' ? mixPick(R, M, rand) : TESTS[force] ? spend(R, M, TESTS[force]) : force.split(',').flatMap((x) => { const [t, n] = x.split(':'); return Array(+n || 1).fill(t); });
   X.setupMission(R, M, HX, diff, rand, list);
   const G = R.G, o = { id, diff, force, see: R.spotted('US').size > 0 ? 1 : 0, fight: 0, t: {} }, mine = R.alive('US').filter((u) => !u.ty.hq && !u.ty.air); o.hq = mine.filter((u) => R.inCommand(u)).length / mine.length; o.nUS = R.alive('US').length;
   let guard = 0;
@@ -33,7 +43,7 @@ function play({ id, diff, force, g, seed0 }) {
 if (!isMainThread) { parentPort.on('message', (job) => { try { parentPort.postMessage(play(job)); } catch (e) { parentPort.postMessage({ ...job, err: e.stack }); } }); parentPort.postMessage(null); }
 else {
   const N = +process.argv[2] || 40, ids = (process.argv[3] || 'all') === 'all' ? X.MISSIONS.filter((m) => m.type !== 'naval' && m.type !== 'tutorial').map((m) => m.id) : process.argv[3].split(',').map(Number);
-  const diffs = (process.argv[4] || 'normal').split(','), arg = process.argv[5] || 'suggested', forces = arg === 'tests' ? Object.keys(X.TESTS) : arg.includes(':') ? [arg] : arg.split(','), seed0 = +process.env.SEED || 1000;
+  const diffs = (process.argv[4] || 'normal').split(','), arg = process.argv[5] || 'suggested', forces = arg === 'tests' ? Object.keys(TESTS) : arg.includes(':') ? [arg] : arg.split(','), seed0 = +process.env.SEED || 1000;
   const jobs = []; for (let g = 0; g < N; g++) for (const id of ids) for (const diff of diffs) for (const force of forces) jobs.push({ id, diff, force, g, seed0 });
   const out = [], t0 = Date.now(), nw = Math.min(os.cpus().length, jobs.length); let next = 0, live = nw;
   for (let i = 0; i < nw; i++) { const w = new Worker(new URL(import.meta.url)); w.on('message', (o) => { if (o) { if (o.err) { console.log(o.id, o.force, o.g, o.err); } else out.push(o); } if (next < jobs.length) w.postMessage(jobs[next++]); else { w.terminate(); if (!--live) report(); } }); }
