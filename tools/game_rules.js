@@ -689,7 +689,7 @@ function makeRules(HX, TERR, opts = {}) {
      Honest fog: it only uses enemies its side can see now, plus a 3-turn memory. Scores every option, picks the best.
      Attackers: scouts go first, artillery fires before the assault, smoke blinds the worst threat, the main body
      waits behind the recon until it knows where you are (or turn 3), then pushes. Defenders hold ground and cover. */
-  const AIW = { kill: 1.6, progress: 6, cover: 5, exposure: 1.0, hold: 14, dig: 4 };
+  const AIW = { kill: 1.6, progress: 6, cover: 5, exposure: 1.0, hold: 14, dig: 4, stand: 4 };
   function known(side) { return [...G.mem[side].values()].filter((m) => m.u.alive && !m.u.offboard).map((m) => ({ r: m.r, c: m.c, u: m.u })); }
   function expDamage(att, tgt, fromHex) {
     const o = odds(att, tgt, fromHex); if (!o) return 0;
@@ -851,6 +851,7 @@ function makeRules(HX, TERR, opts = {}) {
     for (const [k] of rc.best) {
       const [r, c] = k.split(',').map(Number), h = { r, c };
       let v = posValue(u, h, kn, goal), acts = [{ kind: 'move', r, c, path: pathTo(rc, r, c) }];
+      if (G.role[u.side] === 'defend' && !goal.charge && !u.ty.air && !u.ty.truck) v -= AIW.stand * (u.dug ? 2 : 1);      // defenders leave a good place, and a dug-in one most of all, only for a clearly better one
       const exits = G.exit && G.exit.has(k);
       if (!u.ty.still && u.ammo > 0 && !u.fired && !u.wet && (T(r, c).kind !== 'river' || u.ty.air) && !exits) {
         let shot = null;
@@ -1362,11 +1363,11 @@ const CORES = {
 /* M.foe = [easy, normal, hard]: how many of the Soviets in ROSTERS come (hardAdd included on Hard). Measured on 25 Dec with FIT in tools/balance.mjs: the computer playing both sides, the player's points spent at random.
    Targets: 90% wins on Easy, 60% on Normal, 40% on Hard. Change a mission, a price or a unit, and these have to be measured again. */
 const STRENGTH = {
-  1: [0.84, 1.01, 1], 2: [1.15, 1.39, 1.17], 3: [0.9, 1.13, 1.03], 4: [0.94, 1.03, 1.05], 5: [0.97, 1.05, 0.95], 6: [0.96, 1.09, 1.02],
-  7: [1.05, 1.21, 1.1], 8: [1.15, 1.37, 1.09], 9: [1, 1.17, 1.1], 10: [0.86, 0.94, 0.92], 11: [1.24, 1.41, 1.33], 12: [1.06, 1.2, 1.11],
-  13: [0.72, 0.97, 1.05], 14: [1, 1.45, 1.45], 15: [0.72, 0.83, 0.78], 16: [0.86, 0.93, 0.86], 17: [1.4, 1.53, 1.65], 18: [0.55, 0.68, 0.66],
-  19: [1.5, 1.8, 1.7], 20: [1.15, 1.29, 1.01], 21: [1.1, 1.27, 0.95], 22: [0.72, 0.81, 0.55], 24: [0.95, 1.13, 0.93], 25: [1.3, 1.5, 1.1],
-  26: [1, 1.15, 1.12], 27: [0.59, 0.73, 0.63],
+  1: [0.76, 0.96, 1], 2: [1.15, 1.39, 1.17], 3: [0.9, 1.13, 1.03], 4: [0.91, 1.02, 1.03], 5: [0.97, 1.05, 0.95], 6: [0.96, 1.09, 1.02],
+  7: [1.02, 1.07, 1.09], 8: [1.15, 1.37, 1.09], 9: [1, 1.17, 1.1], 10: [0.9, 0.97, 1], 11: [1.24, 1.41, 1.33], 12: [1.06, 1.18, 1.09],
+  13: [0.88, 1.2, 1.25], 14: [1, 1.45, 1.45], 15: [0.9, 0.98, 0.84], 16: [0.8, 0.88, 0.84], 17: [1.4, 1.53, 1.65], 18: [0.52, 0.78, 0.76],
+  19: [1.5, 1.9, 1.75], 20: [1.15, 1.23, 1.05], 21: [1.1, 1.26, 0.96], 22: [0.72, 0.81, 0.55], 24: [0.85, 1.03, 0.7], 25: [1.2, 1.45, 1.1],
+  26: [1, 1.15, 1.12], 27: [0.6, 0.78, 0.52],
 };
 /* The tutorial (the owner, 24 Dec): the first hour of the war, before the autobahn bridge. Played by the script in tools/tutorial_rules.js.
    us: [type, row, column]. su: where each platoon starts and the hex it drives to in that turn's Soviet move. look: the scouts' hex on turn 1. exitRow: from this row south the hexes turn green on turn 5. */

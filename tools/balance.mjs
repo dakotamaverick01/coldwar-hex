@@ -3,6 +3,7 @@
 //   mix   = the core force plus a different sensible pick of attachments each game (what a player might do). The normal way to balance.
 //   plus:CLUS:3 = an average force without its last 21 points, then with those points spent on this (plus:none = nothing): what is a thing worth?
 //   tests = the core force with the free points spent on one kind of thing only, one line each: shows whether one answer beats all others.
+// IDLE=1: the player does nothing at all, only return fire. Nobody should win a Hold mission that way on Normal: with FIT it gives the strength where that happens in 1 game of 4.
 // win = marginal victory or better. A draw counts as neither. see = share of games with an enemy in sight on turn 1; fight = the average first turn with a shot at an enemy
 // in reach of your guns at the start of your turn; hq = share of your platoons that start inside the command range.
 import { Worker, isMainThread, parentPort, workerData } from 'worker_threads';
@@ -35,7 +36,7 @@ function play({ id, diff, force, g, seed0, k }) {
   let guard = 0;
   while (!G.over && guard++ < 40) {
     if (!o.fight) { const see = R.spotted('US'); if (R.alive('US').some((u) => R.canAttack(u) && [...see].some((e) => { const p = R.odds(u, e); return p && p.ev >= 0.15; }))) o.fight = G.turn; }
-    R.aiTurnHeadless('US'); R.endSide(); if (G.over) break; R.aiTurnHeadless('SU'); R.endSide();
+    if (!process.env.IDLE) R.aiTurnHeadless('US'); R.endSide(); if (G.over) break; R.aiTurnHeadless('SU'); R.endSide();
   }
   const s = R.score(); o.res = s.draw ? 'draw' : s.grade > 0 ? 'win' : 'loss'; o.grade = s.grade; o.pts = s.total; o.lost = s.lost / G.units.filter((u) => u.side === 'US').length; o.kills = s.kills / G.units.filter((u) => u.side === 'SU').length; o.held = s.held; o.fight ||= G.turn;
   for (const l of G.log) if (l.kind === 'strike' && l.side === 'US') { const x = o.t['*' + l.id] ||= [0, 0, 0]; x[0]++; x[1] += l.dmg + l.near; } else if (l.kind === 'mine' && G.units.find((u) => u.id === l.t).side === 'SU') { const x = o.t['*mine'] ||= [0, 0, 0]; x[0]++; x[1] += l.dmg; }
@@ -52,7 +53,7 @@ else {
   for (let i = 0; i < nw; i++) { const w = new Worker(new URL(import.meta.url)); w.on('message', (o) => { if (o) { if (o.err) { console.log(o.id, o.force, o.g, o.err); } else out.push(o); } if (next < jobs.length) w.postMessage(jobs[next++]); else { w.terminate(); if (!--live) report(); } }); }
   /* logistic curve through the games: chance to win against strength. A draw counts as half a win */
   function fitAll() {
-    const TARGET = { easy: 0.9, normal: 0.6, hard: 0.4 };
+    const TARGET = process.env.IDLE ? { easy: 0.6, normal: 0.25, hard: 0.1 } : { easy: 0.9, normal: 0.6, hard: 0.4 };
     for (const id of ids) for (const diff of diffs) { const a = out.filter((o) => o.id === id && o.diff === diff), y = (o) => (o.res === 'win' ? 1 : o.res === 'draw' ? 0.5 : 0); let b0 = 0, b1 = 0;
       for (let it = 0; it < 4000; it++) { let g0 = 0, g1 = 0; for (const o of a) { const x = o.k - 1, p = 1 / (1 + Math.exp(-b0 - b1 * x)); g0 += y(o) - p; g1 += (y(o) - p) * x; } b0 += g0 / a.length; b1 += (g1 / a.length - b1 * 0.0008) * 8; }
       const L = Math.log(TARGET[diff] / (1 - TARGET[diff])), at = b1 < -0.2 ? 1 + (L - b0) / b1 : NaN, h = a.length >> 1, s = a.slice().sort((p, q) => p.k - q.k), w = (l) => (l.reduce((q, o) => q + y(o), 0) / l.length * 100).toFixed(0);

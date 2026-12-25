@@ -1936,6 +1936,7 @@ const MISSION_EVENTS = {
       { id: 'guns', when: { turn: 3 }, from: 'Scouts', say: 'Guns firing to the north. Shells are coming down on the village.', do: [{ barrage: 'Village', by: 'SU' }] },
       { id: 'air', when: { done: 'east' }, from: 'Battalion', say: 'Good view from that wood. We are sending you an A-10.', do: [{ strike: 'A10' }] },
       { id: 'leo', when: { turn: 5 }, from: 'Battalion', say: 'Four West German Leopard platoons are coming up from the south.', do: [{ units: ['LEO', 'LEO', 'LEO', 'LEO'], at: 'S' }] },
+      { id: 'guns2', when: { turn: 7 }, from: 'Scouts', say: 'Their guns have found you. Move out of the red area.', do: [{ barrage: 'front', by: 'SU', guns: 2, wide: 3 }] },
     ] },
   2: { tasks: [{ id: 'ford', name: 'West wood', hexes: [[5, -7], [5, -6], [5, -5]], by: 3, pts: 40, win: 'Our guns fire on the village.' }],
     events: [
@@ -2017,6 +2018,7 @@ const MISSION_EVENTS = {
       { id: 'guns', when: { turn: 3 }, from: 'Listening post', say: 'We hear their gunners. The tower is the target.', do: [{ barrage: 'Listening post', by: 'SU' }] },
       { id: 'para', when: { turn: 4 }, hard: true, from: 'Trains', say: 'Helicopters south of the hill. Paratroopers are landing.', do: [{ units: ['VDV', 'VDV'], side: 'SU', at: [6, -3], drop: true }] },
       { id: 'sun', when: { turn: 5 }, from: 'Listening post', say: 'The fog is lifting. An A-10 can fly.', do: [{ weather: 'clear' }, { strike: 'A10' }] },
+      { id: 'guns2', when: { turn: 5 }, from: 'Listening post', say: 'Now they can see the hill, and their guns are firing again. Move out of the red area.', do: [{ barrage: 'front', by: 'SU', guns: 2, wide: 3 }] },
       { id: 'brad', when: { turn: 6 }, from: 'Battalion', say: 'Two Bradley platoons are coming up the forest road.', do: [{ units: ['M2', 'M2'], at: [13, 6] }] },
     ] },
   14: { events: [
@@ -2058,7 +2060,7 @@ const MISSION_EVENTS = {
       { id: 'air', when: { done: 'bridge' }, from: 'Battalion', say: 'The bridge held them up. An A-10 is on the way.', do: [{ strike: 'A10' }] },
       { id: 'para', when: { turn: 5 }, hard: true, from: 'Trains', say: 'Helicopters over the rail yard. Paratroopers are landing.', do: [{ units: ['VDV', 'VDV'], side: 'SU', at: [10, 4], drop: true }] },
       { id: 'brad', when: { turn: 6 }, from: 'Battalion', say: 'Two Bradley platoons are coming in from the south.', do: [{ units: ['M2', 'M2'], at: 'S' }] },
-      { id: 'guns2', when: { turn: 7 }, from: 'Scouts', say: 'Rockets on St. Mary’s Church. Get off the square.', do: [{ barrage: 'St. Mary’s Church', by: 'SU' }] },
+      { id: 'guns2', when: { turn: 7 }, from: 'Scouts', say: 'Rockets on St. Mary’s Church. Get off the square.', do: [{ barrage: 'St. Mary’s Church', by: 'SU', guns: 2, wide: 3 }] },
     ] },
   19: { events: [
       { id: 'prep', when: { turn: 2 }, from: 'Artillery', say: 'We are firing on the main station before you go in.', do: [{ barrage: 'Main station', by: 'US' }] },
@@ -2100,6 +2102,7 @@ const MISSION_EVENTS = {
       { id: 'air', when: { turn: 5 }, from: 'Marines', say: 'Marine helicopters coming in low over the junction. Two rifle platoons on the ground.', do: [{ units: ['MAR', 'MAR'], at: [6, 4], drop: true }] },
       { id: 'cobra', when: { done: 'coast' }, from: 'Marines', say: 'You kept the coast road. Two Cobras are with you.', do: [{ units: ['AH1'], at: 'Road junction' }] },
       { id: 'snow', when: { turn: 6 }, from: 'Brigade', say: 'Snow is coming in from the fjord. You will not see as far, and nor will they.', do: [{ weather: 'snow' }] },
+      { id: 'guns2', when: { turn: 6 }, from: 'Scouts', say: 'Rocket trucks are firing. Move out of the red area.', do: [{ barrage: 'front', by: 'SU', guns: 2, wide: 3 }] },
       { id: 'tanks', when: { turn: 7 }, from: 'Marines', say: 'Marine tanks are crossing the bridge. Two platoons of M60s.', do: [{ units: ['M60M', 'M60M'], at: [17, -2] }] },
       { id: 'finland2', when: { turn: 8 }, hard: true, from: 'Scouts', say: 'More of them on the road from Finland.', do: [{ units: ['T72', 'BMP', 'MTLB'], side: 'SU', at: [19, 9] }] },
       { id: 'clear', when: { turn: 10 }, from: 'Brigade', say: 'The snow is letting up.', do: [{ weather: 'clear' }, { barrage: 'front', by: 'US' }] },
@@ -3021,7 +3024,7 @@ function makeRules(HX, TERR, opts = {}) {
      Honest fog: it only uses enemies its side can see now, plus a 3-turn memory. Scores every option, picks the best.
      Attackers: scouts go first, artillery fires before the assault, smoke blinds the worst threat, the main body
      waits behind the recon until it knows where you are (or turn 3), then pushes. Defenders hold ground and cover. */
-  const AIW = { kill: 1.6, progress: 6, cover: 5, exposure: 1.0, hold: 14, dig: 4 };
+  const AIW = { kill: 1.6, progress: 6, cover: 5, exposure: 1.0, hold: 14, dig: 4, stand: 4 };
   function known(side) { return [...G.mem[side].values()].filter((m) => m.u.alive && !m.u.offboard).map((m) => ({ r: m.r, c: m.c, u: m.u })); }
   function expDamage(att, tgt, fromHex) {
     const o = odds(att, tgt, fromHex); if (!o) return 0;
@@ -3183,6 +3186,7 @@ function makeRules(HX, TERR, opts = {}) {
     for (const [k] of rc.best) {
       const [r, c] = k.split(',').map(Number), h = { r, c };
       let v = posValue(u, h, kn, goal), acts = [{ kind: 'move', r, c, path: pathTo(rc, r, c) }];
+      if (G.role[u.side] === 'defend' && !goal.charge && !u.ty.air && !u.ty.truck) v -= AIW.stand * (u.dug ? 2 : 1);      // defenders leave a good place, and a dug-in one most of all, only for a clearly better one
       const exits = G.exit && G.exit.has(k);
       if (!u.ty.still && u.ammo > 0 && !u.fired && !u.wet && (T(r, c).kind !== 'river' || u.ty.air) && !exits) {
         let shot = null;
@@ -3694,11 +3698,11 @@ const CORES = {
 /* M.foe = [easy, normal, hard]: how many of the Soviets in ROSTERS come (hardAdd included on Hard). Measured on 25 Dec with FIT in tools/balance.mjs: the computer playing both sides, the player's points spent at random.
    Targets: 90% wins on Easy, 60% on Normal, 40% on Hard. Change a mission, a price or a unit, and these have to be measured again. */
 const STRENGTH = {
-  1: [0.84, 1.01, 1], 2: [1.15, 1.39, 1.17], 3: [0.9, 1.13, 1.03], 4: [0.94, 1.03, 1.05], 5: [0.97, 1.05, 0.95], 6: [0.96, 1.09, 1.02],
-  7: [1.05, 1.21, 1.1], 8: [1.15, 1.37, 1.09], 9: [1, 1.17, 1.1], 10: [0.86, 0.94, 0.92], 11: [1.24, 1.41, 1.33], 12: [1.06, 1.2, 1.11],
-  13: [0.72, 0.97, 1.05], 14: [1, 1.45, 1.45], 15: [0.72, 0.83, 0.78], 16: [0.86, 0.93, 0.86], 17: [1.4, 1.53, 1.65], 18: [0.55, 0.68, 0.66],
-  19: [1.5, 1.8, 1.7], 20: [1.15, 1.29, 1.01], 21: [1.1, 1.27, 0.95], 22: [0.72, 0.81, 0.55], 24: [0.95, 1.13, 0.93], 25: [1.3, 1.5, 1.1],
-  26: [1, 1.15, 1.12], 27: [0.59, 0.73, 0.63],
+  1: [0.76, 0.96, 1], 2: [1.15, 1.39, 1.17], 3: [0.9, 1.13, 1.03], 4: [0.91, 1.02, 1.03], 5: [0.97, 1.05, 0.95], 6: [0.96, 1.09, 1.02],
+  7: [1.02, 1.07, 1.09], 8: [1.15, 1.37, 1.09], 9: [1, 1.17, 1.1], 10: [0.9, 0.97, 1], 11: [1.24, 1.41, 1.33], 12: [1.06, 1.18, 1.09],
+  13: [0.88, 1.2, 1.25], 14: [1, 1.45, 1.45], 15: [0.9, 0.98, 0.84], 16: [0.8, 0.88, 0.84], 17: [1.4, 1.53, 1.65], 18: [0.52, 0.78, 0.76],
+  19: [1.5, 1.9, 1.75], 20: [1.15, 1.23, 1.05], 21: [1.1, 1.26, 0.96], 22: [0.72, 0.81, 0.55], 24: [0.85, 1.03, 0.7], 25: [1.2, 1.45, 1.1],
+  26: [1, 1.15, 1.12], 27: [0.6, 0.78, 0.52],
 };
 /* The tutorial (the owner, 24 Dec): the first hour of the war, before the autobahn bridge. Played by the script in tools/tutorial_rules.js.
    us: [type, row, column]. su: where each platoon starts and the hex it drives to in that turn's Soviet move. look: the scouts' hex on turn 1. exitRow: from this row south the hexes turn green on turn 5. */
@@ -3783,29 +3787,29 @@ function unpackBattle(R, data) {
    ============================================================ */
 const CAMPAIGN = (() => {
   const BATTLES = {                           // x, y: percent of assets/campaign/map.jpg (tools/campaign_map.py prints them)
-    a: { place: 'Rudolphstein', foe: [0.95, 1.09, 0.98], m: 7, n: 1, x: 32.1, y: 13, when: 'Saturday, 07:40', bg: 'a', b: 'The 48 hours are up, and the last refugees are still on the road behind you. Hold the bridge and the villages for 12 turns.', win: 'b', lose: 'h' },
-    b: { place: 'the airfield at Pirk', foe: [1.3, 1.7, 1.34], m: 8, n: 2, x: 49.2, y: 51, when: 'Saturday, 17:15', bg: 'b', b: 'The bridge held, so their tanks went around you, west of Hof. Ambush the supply convoy that follows them.', win: 'i', lose: 'c' },
-    h: { place: 'Rudolphstein', foe: [1.4, 1.75, 1.5], m: 17, n: 2, x: 34.5, y: 23, when: 'Saturday, 17:15', bg: 'h', b: 'The bridge is lost and you are cut off north of the river. Get half your units back over the Saale.', win: 'i', lose: 'c' },
-    i: { place: 'the Saale crossing', foe: [1.15, 1.38, 1.22], m: 2, n: 3, x: 53, y: 37, when: 'Sunday, 06:40', bg: 'i', b: 'They took the crossing north of Hof in the night, and the hospital is still being emptied. Take the bridge and the village back.', win: 'd', lose: 'd' },
-    c: { place: 'the airfield at Pirk', foe: [1.15, 1.4, 1.3], m: 9, n: 3, x: 41, y: 55, when: 'Sunday, 16:30', bg: 'c', b: 'A tank column is past Hof and heading for the refugee camps. Ambush it at the airfield.', win: 'd', lose: 'd' },
-    d: { place: 'the Saale crossing', foe: [0.95, 1.13, 1.25], m: 1, n: 4, x: 63.1, y: 41.3, when: 'Monday, 08:30', bg: 'd', b: 'Wendt offered to give himself up. Moscow sent its main attack instead. Hold the bridge, the village and the hill road.', win: 'e', lose: 'f' },
-    e: { place: 'Oberkotzau', foe: [0.9, 1.03, 1.14], m: 10, n: 5, x: 66.2, y: 58.4, when: 'Monday, 11:00', bg: 'e', b: 'The crossing held. The last trains out of Hof run through Oberkotzau, and new T-80s are coming for the line. Keep it open.', win: 'j', lose: 'k' },
-    f: { place: 'Oberkotzau', foe: [1.3, 1.55, 1.41], m: 11, n: 5, x: 66.2, y: 58.4, when: 'Tuesday, 06:40', bg: 'f', b: 'They got past Hof in the night and cut the railway. Two trains are stuck in the city. Drive them out of Oberkotzau.', win: 'j', lose: 'k' },
-    j: { place: 'the Kornberg', foe: [1.4, 1.8, 1.6], m: 13, n: 6, x: 87.2, y: 83.5, when: 'Wednesday, 06:40', bg: 'j', b: 'The listening post on the Kornberg has picked up something big. Hold it and the ski lift for 8 turns, until the message is out.', win: 'l', lose: 'm' },
-    k: { place: 'the Kornberg', foe: [1.4, 1.8, 1.65], m: 14, n: 6, x: 87.2, y: 83.5, when: 'Wednesday, 16:30', bg: 'k', b: 'They have the listening post, and the tapes are still inside. Take the tower back.', win: 'l', lose: 'm' },
-    l: { place: 'Münchberg', foe: [1.35, 1.65, 1.6], m: 15, n: 7, x: 33.6, y: 78.5, when: 'Thursday, 11:00', bg: 'l', b: 'A fresh regiment is coming down the autobahn. Behind you there is nothing but road. Hold Münchberg for 16 turns.', win: 'g', lose: 'g' },
-    m: { place: 'Münchberg', foe: [0.85, 1, 0.9], m: 16, n: 7, x: 33.6, y: 78.5, when: 'Thursday, 08:30', bg: 'm', b: 'They have reached Münchberg, and the camps have to move again. Attack from the south and take the town back.', win: 'g', lose: 'g' },
-    g: { place: 'Mödlareuth', foe: [1.2, 1.45, 1.32], m: 12, n: 8, x: 55.1, y: 11.6, when: 'Friday, 07:10', bg: 'g', b: 'People are trapped behind the wall at Mödlareuth, and Wendt knows the way in. Go through the wall and take the village.' },
+    a: { place: 'Rudolphstein', foe: [0.88, 0.98, 0.92], m: 7, n: 1, x: 32.1, y: 13, when: 'Saturday, 07:40', bg: 'a', b: 'The 48 hours are up, and the last refugees are still on the road behind you. Hold the bridge and the villages for 12 turns.', win: 'b', lose: 'h' },
+    b: { place: 'the airfield at Pirk', foe: [1.3, 1.42, 1.15], m: 8, n: 2, x: 49.2, y: 51, when: 'Saturday, 17:15', bg: 'b', b: 'The bridge held, so their tanks went around you, west of Hof. Ambush the supply convoy that follows them.', win: 'i', lose: 'c' },
+    h: { place: 'Rudolphstein', foe: [2, 2.8, 2.7], m: 17, n: 2, x: 34.5, y: 23, when: 'Saturday, 17:15', bg: 'h', b: 'The bridge is lost and you are cut off north of the river. Get half your units back over the Saale.', win: 'i', lose: 'c' },
+    i: { place: 'the Saale crossing', foe: [1.08, 1.22, 1.13], m: 2, n: 3, x: 53, y: 37, when: 'Sunday, 06:40', bg: 'i', b: 'They took the crossing north of Hof in the night, and the hospital is still being emptied. Take the bridge and the village back.', win: 'd', lose: 'd' },
+    c: { place: 'the airfield at Pirk', foe: [1.1, 1.33, 1.25], m: 9, n: 3, x: 41, y: 55, when: 'Sunday, 16:30', bg: 'c', b: 'A tank column is past Hof and heading for the refugee camps. Ambush it at the airfield.', win: 'd', lose: 'd' },
+    d: { place: 'the Saale crossing', foe: [0.82, 0.98, 0.93], m: 1, n: 4, x: 63.1, y: 41.3, when: 'Monday, 08:30', bg: 'd', b: 'Wendt offered to give himself up. Moscow sent its main attack instead. Hold the bridge, the village and the hill road.', win: 'e', lose: 'f' },
+    e: { place: 'Oberkotzau', foe: [0.85, 0.95, 0.88], m: 10, n: 5, x: 66.2, y: 58.4, when: 'Monday, 11:00', bg: 'e', b: 'The crossing held. The last trains out of Hof run through Oberkotzau, and new T-80s are coming for the line. Keep it open.', win: 'j', lose: 'k' },
+    f: { place: 'Oberkotzau', foe: [1.25, 1.47, 1.38], m: 11, n: 5, x: 66.2, y: 58.4, when: 'Tuesday, 06:40', bg: 'f', b: 'They got past Hof in the night and cut the railway. Two trains are stuck in the city. Drive them out of Oberkotzau.', win: 'j', lose: 'k' },
+    j: { place: 'the Kornberg', foe: [1.5, 2.3, 1.65], m: 13, n: 6, x: 87.2, y: 83.5, when: 'Wednesday, 06:40', bg: 'j', b: 'The listening post on the Kornberg has picked up something big. Hold it and the ski lift for 8 turns, until the message is out.', win: 'l', lose: 'm' },
+    k: { place: 'the Kornberg', foe: [1.7, 2.4, 2], m: 14, n: 6, x: 87.2, y: 83.5, when: 'Wednesday, 16:30', bg: 'k', b: 'They have the listening post, and the tapes are still inside. Take the tower back.', win: 'l', lose: 'm' },
+    l: { place: 'Münchberg', foe: [0.9, 1.05, 0.95], m: 15, n: 7, x: 33.6, y: 78.5, when: 'Thursday, 11:00', bg: 'l', b: 'A fresh regiment is coming down the autobahn. Behind you there is nothing but road. Hold Münchberg for 16 turns.', win: 'g', lose: 'g' },
+    m: { place: 'Münchberg', foe: [0.78, 0.92, 0.68], m: 16, n: 7, x: 33.6, y: 78.5, when: 'Thursday, 08:30', bg: 'm', b: 'They have reached Münchberg, and the camps have to move again. Attack from the south and take the town back.', win: 'g', lose: 'g' },
+    g: { place: 'Mödlareuth', foe: [1.1, 1.42, 1.2], m: 12, n: 8, x: 55.1, y: 11.6, when: 'Friday, 07:10', bg: 'g', b: 'People are trapped behind the wall at Mödlareuth, and Wendt knows the way in. Go through the wall and take the village.' },
     /* the Baltic coast: always all four battles, but what you did decides how strong the next one is */
     ba: { ch: 'baltic', place: 'Faxe Bay', m: 23, n: 1, x: 66.9, y: 51.8, when: 'Saturday, 05:10', bg: 'ba', b: 'Nine landing ships are on their way to Faxe. Your six missile boats wait under the cliffs. Every ship you sink stays away from the beach tomorrow.', win: 'bb', lose: 'bb' },
-    bb: { ch: 'baltic', place: 'the beach at Faxe', foe: [1.35, 1.6, 1.5], m: 20, n: 2, x: 44.2, y: 65.7, when: 'Sunday, 06:50', bg: 'bb', b: 'The rest of the fleet lands at dawn. Hold the harbor, the beach houses and the station for 12 turns.', win: 'bc', lose: 'bc' },
-    bc: { ch: 'baltic', place: 'the harbor at Faxe', foe: [1.25, 1.4, 1.08], m: 21, n: 3, x: 27.3, y: 76.2, when: 'Sunday, 15:40', bg: 'bc', b: 'They have a foothold in the west and want the harbor for their ferries. Hold the harbor, the station and the town for 12 turns.', win: 'bd', lose: 'bd' },
-    bd: { ch: 'baltic', place: 'Faxe', foe: [1.25, 1.43, 1.04], m: 22, n: 4, x: 20.4, y: 59.4, when: 'Monday, 09:10', bg: 'bd', b: 'They took the harbor and the town in the night. Your brigade is here. Drive them back into the sea before the next fleet arrives.' },
+    bb: { ch: 'baltic', place: 'the beach at Faxe', foe: [1.5, 1.6, 1.28], m: 20, n: 2, x: 44.2, y: 65.7, when: 'Sunday, 06:50', bg: 'bb', b: 'The rest of the fleet lands at dawn. Hold the harbor, the beach houses and the station for 12 turns.', win: 'bc', lose: 'bc' },
+    bc: { ch: 'baltic', place: 'the harbor at Faxe', foe: [1.2, 1.2, 0.93], m: 21, n: 3, x: 27.3, y: 76.2, when: 'Sunday, 15:40', bg: 'bc', b: 'They have a foothold in the west and want the harbor for their ferries. Hold the harbor, the station and the town for 12 turns.', win: 'bd', lose: 'bd' },
+    bd: { ch: 'baltic', place: 'Faxe', foe: [1.25, 1.32, 1.02], m: 22, n: 4, x: 20.4, y: 59.4, when: 'Monday, 09:10', bg: 'bd', b: 'They took the harbor and the town in the night. Your brigade is here. Drive them back into the sea before the next fleet arrives.' },
     /* Arctic Norway: always all four battles too. foe: how strong the Soviets are for your force */
-    na: { ch: 'norway', place: 'Evenes', foe: [1.1, 1.37, 0.9], m: 25, n: 1, x: 6.2, y: 79.4, when: 'Wednesday, 08:20', bg: 'na', b: 'Paratroopers hold the airfield at Evenes, and the Marines have nowhere to land. Take it back within 14 turns.', win: 'nb', lose: 'nb' },
-    nb: { ch: 'norway', place: 'Skibotn', foe: [1.15, 1.45, 0.94], m: 24, n: 2, x: 91.7, y: 27.6, when: 'Thursday, 11:20', bg: 'nb', b: 'Their tanks are coming down the coast road. Hold Skibotn, where the road from Finland meets it, for 12 turns.', win: 'nc', lose: 'nc' },
-    nc: { ch: 'norway', place: 'Oteren', foe: [1.1, 1.34, 0.93], m: 26, n: 3, x: 82.4, y: 35.5, when: 'Friday, 13:10', bg: 'nc', b: 'A long column is on the shore road. At Oteren it has to pass between the water and the mountain. Stop what you can.', win: 'nd', lose: 'nd' },
-    nd: { ch: 'norway', place: 'Bardufoss', foe: [1.2, 1.6, 1.2], m: 27, n: 4, x: 50.5, y: 46.8, when: 'Saturday, 15:40', bg: 'nd', b: 'Bardufoss is the last airfield in the north, and what got past Oteren is on its way. Hold it for 12 turns.' },
+    na: { ch: 'norway', place: 'Evenes', foe: [1.2, 1.3, 0.85], m: 25, n: 1, x: 6.2, y: 79.4, when: 'Wednesday, 08:20', bg: 'na', b: 'Paratroopers hold the airfield at Evenes, and the Marines have nowhere to land. Take it back within 14 turns.', win: 'nb', lose: 'nb' },
+    nb: { ch: 'norway', place: 'Skibotn', foe: [0.9, 1.02, 0.76], m: 24, n: 2, x: 91.7, y: 27.6, when: 'Thursday, 11:20', bg: 'nb', b: 'Their tanks are coming down the coast road. Hold Skibotn, where the road from Finland meets it, for 12 turns.', win: 'nc', lose: 'nc' },
+    nc: { ch: 'norway', place: 'Oteren', foe: [1, 1.12, 1.02], m: 26, n: 3, x: 82.4, y: 35.5, when: 'Friday, 13:10', bg: 'nc', b: 'A long column is on the shore road. At Oteren it has to pass between the water and the mountain. Stop what you can.', win: 'nd', lose: 'nd' },
+    nd: { ch: 'norway', place: 'Bardufoss', foe: [0.68, 0.78, 0.66], m: 27, n: 4, x: 50.5, y: 46.8, when: 'Saturday, 15:40', bg: 'nd', b: 'Bardufoss is the last airfield in the north, and what got past Oteren is on its way. Hold it for 12 turns.' },
   };
   const CHAPTERS = {                          // first battle, number of battles, id of the closing scene (tools/story.js), the platoons, truck sections per battle (0 = as many as the mission has), leaders
     hof: { no: 1, name: 'Hof', title: 'Autumn Forge campaign', first: 'a', last: 8, end: 'end', force: [['M1', 3], ['M60', 3], ['M3', 2], ['ITV', 2], ['INF', 3], ['DRAG', 1], ['M106', 1], ['M163', 1], ['AH1', 1]], trucks: 2 },
