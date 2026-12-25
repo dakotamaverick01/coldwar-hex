@@ -38,3 +38,6 @@ if pick: files += [f'assets/briefing/{f}' for f in sorted(os.listdir('assets/bri
 for d in ('assets/fonts', 'assets/tex', 'assets/snd', 'assets/snd/voices', 'assets/units', 'vendor'): files += [f'{d}/{f}' for f in sorted(os.listdir(d)) if os.path.isfile(f'{d}/{f}')]
 for f in files: os.makedirs(os.path.dirname(f'{out}/{f}'), exist_ok=True); shutil.copyfile(f, f'{out}/{f}')
 print(out, len(files) + 2, 'files', sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(out) for f in fs) // 1024, 'KB')
+# the result screen and the music
+for f in ['assets/briefing/' + x for x in ('table.webp', 'paper.webp', 'stamp.png', f'sheets/{mp}.webp', f'sheets/{mp}_t.webp', 'photos/win.webp', 'photos/lose.webp')] + ['assets/snd/music/' + x for x in sorted(os.listdir('assets/snd/music'))]:
+    if os.path.exists(f): os.makedirs(os.path.dirname(f'{out}/{f}'), exist_ok=True); shutil.copyfile(f, f'{out}/{f}')
