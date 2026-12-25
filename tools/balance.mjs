@@ -47,8 +47,8 @@ if (!isMainThread) { parentPort.on('message', (job) => { try { parentPort.postMe
 else {
   const N = +process.argv[2] || 40, ids = (process.argv[3] || 'all') === 'all' ? X.MISSIONS.filter((m) => m.type !== 'naval' && m.type !== 'tutorial').map((m) => m.id) : process.argv[3].split(',').map(Number);
   const diffs = (process.argv[4] || 'normal').split(','), arg = process.argv[5] || 'suggested', forces = arg === 'tests' ? Object.keys(TESTS) : arg.includes(':') && !arg.startsWith('plus:') ? [arg] : arg.split(','), seed0 = +process.env.SEED || 1000;
-  const FIT = process.env.FIT && process.env.FIT.split(':').map(Number);      // FIT=0.6:1.5 : every game with a random strength in between, then the strength that gives the target win rate (90, 60, 40%)
-  const jobs = []; for (let g = 0; g < N; g++) for (const id of ids) for (const diff of diffs) for (const force of forces) jobs.push({ id, diff, force, g, seed0, k: FIT && +(FIT[0] + (FIT[1] - FIT[0]) * (g + 0.5) / N).toFixed(3) });
+  const FIT = process.env.FIT && process.env.FIT.replace('x', '').split(':').map(Number), rel = FIT && process.env.FIT[0] === 'x';      // FIT=0.6:1.5 : every game with a random strength in between, then the strength that gives the target win rate (90, 60, 40%). FIT=x0.6:1.4 : times the strength each mission has now
+  const jobs = []; for (let g = 0; g < N; g++) for (const id of ids) for (const diff of diffs) for (const force of forces) jobs.push({ id, diff, force, g, seed0, k: FIT && +((FIT[0] + (FIT[1] - FIT[0]) * (g + 0.5) / N) * (rel ? (X.MISSIONS.find((m) => m.id === id).foe || [0.85, 1, 1])[['easy', 'normal', 'hard'].indexOf(diff)] : 1)).toFixed(3) });
   const out = [], t0 = Date.now(), nw = Math.min(os.cpus().length, jobs.length); let next = 0, live = nw;
   for (let i = 0; i < nw; i++) { const w = new Worker(new URL(import.meta.url)); w.on('message', (o) => { if (o) { if (o.err) { console.log(o.id, o.force, o.g, o.err); } else out.push(o); } if (next < jobs.length) w.postMessage(jobs[next++]); else { w.terminate(); if (!--live) report(); } }); }
   /* logistic curve through the games: chance to win against strength. A draw counts as half a win */

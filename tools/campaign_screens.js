@@ -12,6 +12,7 @@ function campCarry(C) {
     if (C.at !== 'nb') out.push(j ? `<b>F-16 strikes: ${j}.</b> They fly from Evenes.` : '<b>No F-16 strikes.</b> Evenes is theirs.');
     out.push(campNew(C)); return out;
   }
+  if (!C.ch) return C.at && C.done.length && CAMPAIGN.moreAt(C, C.at) ? [campNew(C)] : [];
   if (C.ch !== 'baltic' || !C.done.length || !C.at) return []; const s = C.sea, n = CAMPAIGN.strikes(C), out = [], lost = !C.done[C.done.length - 1][1], q = s.sunk.length;
   if (C.at === 'bb') out.push(q ? `<b>You sank ${q} ship${q > 1 ? 's' : ''} in the bay:</b> ${9 - q} landing ships reach the beach instead of 9.` : '<b>No ship was sunk in the bay:</b> all 9 landing ships reach the beach.');
   if (C.at === 'bc') out.push(lost ? '<b>You lost the beach:</b> one more landing ship gets ashore.' : '<b>You held the beach:</b> they start with less.');

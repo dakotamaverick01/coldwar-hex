@@ -469,6 +469,7 @@ function refreshHighlights() {
   if (naval()) { setHighlights(navHexes()); return; }
   for (const o of G.objectives) for (const h of o.hexes) list.push({ r: h.r, c: h.c, col: OBJCOL[o.owner], ring: true });
   list.push(...mineHexes(), ...eventHexes(), ...beachHexes());
+  if (teamOn()) { list.push(...teamHexes()); setHighlights(list); return; }
   const u = S.sel;
   if (S.air && S.mineAim) for (const h of R.mineOk('US', S.mineAim)?.hexes || []) list.push({ r: h.r, c: h.c, col: [1, 0.55, 0.1, 0.6] });
   if (S.air) for (const e of seenUS) if (R.strikeOdds('US', e, S.strike)) list.push({ r: e.r, c: e.c, col: S.airAim === e ? [1, 0.25, 0.15, 0.9] : [1, 0.55, 0.1, 0.6] });
@@ -569,9 +570,9 @@ function canAct(u) {                          // it can still drive somewhere or
 }
 gNext.addEventListener('click', () => {
   if (S.phase !== 'player' || S.busy) return;
-  const ready = R.alive('US').filter(canAct);
+  const ready = nextList(R.alive('US').filter(canAct));
   if (!ready.length) { banner('All units done', 'Nobody left who can move or shoot'); return; }
-  const i = S.sel ? ready.indexOf(S.sel) : -1, u = ready[(i + 1) % ready.length];
+  const u = nextFrom(ready, S.sel);
   const v = V(u); flyTo({ tx: v.x, tz: v.z + 8, dist: Math.min(cam.dist, naval() ? 200 : 90) }, 0.6); select(u);
 });
 /* pace of the Soviet turn: with 40 platoons on the map only the big moments get the battle camera (the first three fights, then
@@ -579,7 +580,7 @@ gNext.addEventListener('click', () => {
 let cineLeft = 0, extraLeft = 0, quick = false;
 const spd = () => SPEED * (fast ? 3 : 1) * (S.phase === 'enemy' && (quick || !FXS.cine) ? 1.7 : 1);
 function clock() { const m = 6 * 60 + (G.turn - 1) * 3, hh = String(Math.floor(m / 60)).padStart(2, '0'), mm = String(m % 60).padStart(2, '0'); return `${hh}:${mm}`; }
-function hud() { hudDraw(); tutHud(); }
+function hud() { hudDraw(); tutHud(); teamHud(); }
 function hudDraw() {
   const playing = S.phase === 'player' || S.phase === 'enemy' || S.phase === 'over';
   for (const el of [gTurn, gObj, gEnd]) el.style.display = playing ? '' : 'none';
@@ -598,7 +599,7 @@ function hudDraw() {
   gObj.innerHTML += taskHud(); updateBeaches();
   gEnd.disabled = S.phase !== 'player' || S.busy;
   gUndo.style.display = S.undo && S.phase === 'player' && !S.busy ? 'block' : 'none';
-  const nReady = S.phase === 'player' && !S.busy ? R.alive('US').filter(canAct).length : 0;
+  const nReady = S.phase === 'player' && !S.busy ? nextList(R.alive('US').filter(canAct)).length : 0;
   gNext.style.display = S.phase === 'player' ? 'block' : 'none'; if (!S.busy) gNext.textContent = nReady ? `Next ▸ ${nReady}` : 'All done';
   const u = S.sel, planes = G.strikes.US.length, flew = G.struck.US === G.turn;
   gAir.style.display = S.phase === 'player' && planes ? 'block' : 'none'; gAir.classList.toggle('on', !!S.air); gAir.disabled = S.busy || flew; const pk = strikeKinds(), pn = pk.length > 1 ? 'Strikes' : planes ? R.STRIKES[pk[0]].short : ''; gAir.textContent = flew ? 'Strikes next turn'.replace('Strikes', pn) : S.air ? 'Cancel' : `${pn}${planes > 1 ? ' ×' + planes : ''}`;
@@ -612,6 +613,7 @@ function hudDraw() {
   if (u.ty.ammo && !G.tut && !R.supplyFor(u)) chip(u.ammo < u.ty.ammo ? 'r' : '', u.ammo < u.ty.ammo ? 'No supply' : 'No truck near', `no truck within ${R.SUP_RANGE} hexes`);
   if (u.wet) chip('g', 'Just landed', 'cannot shoot and has no cover until its next turn');
   if (!u.ty.hq && !u.ty.ship && !G.tut && !R.inCommand(u)) chip('r', 'No HQ', `none within ${R.CMD_RANGE} hexes, so no accuracy or morale bonus`);
+  if (zeroed(u)) chip('y', 'Zeroed in', 'it fired from this hex two turns running, so shots at it hit more often until it moves');
   if (u.dug) chip('g', 'Dug in', 'harder to see and hit until it moves');
   if (u.ty.inf && !u.dug && !R.dismounted(u)) chip('y', 'Mounted', 'dismounts next turn');
   if (mine && u.done) chip('', G.tut && R.onWatch(u) && !u.moved && !u.dug ? 'On watch' : 'Done');
@@ -706,7 +708,7 @@ function tickObjTags() {
 
 /* ---- the commands ---- */
 function select(u) {
-  S.sel = u; S.info = false; S.target = null; S.aim = null; S.smokeAim = null; S.fire = 'he';
+  S.solo = false; S.plan = null; S.sel = u; S.info = false; S.target = null; S.aim = null; S.smokeAim = null; S.fire = 'he';
   const fresh = u && u.side === 'US' && !u.moved && !u.done;
   S.mode = fresh ? 'move' : 'attack';
   S.reach = fresh ? R.reach(u) : null;
@@ -715,6 +717,7 @@ function select(u) {
 function command(c) {
   if (S.busy || S.phase !== 'player') return;
   if (naval()) { navCommand(c); return; }
+  if (teamOn()) { teamCommand(c); return; }
   if (S.air) { if (c === 'attack' && S.airAim) strikeAt(S.airAim); else if (c === 'attack' && S.mineAim) mineAt(S.mineAim); return; }
   const u = S.sel; if (!u) return;
   if (c === 'move' && S.target) { const t = S.target; playerMove(u, t, t.path); return; }      // the lit button confirms, like a second tap on the map
@@ -969,6 +972,7 @@ function animateMove(u, path, last = true) {      // on the ground: tools/ground
 }
 /* undo: take back your last move, as long as it showed you no new enemy and the unit has not fired */
 function doUndo() {
+  if (S.undo && S.undo.team) { undoTeam(); return; }
   const s = S.undo; if (!s || S.busy || S.phase !== 'player') return;
   const u = s.u; if (u.fired) { S.undo = null; hud(); return; }
   Object.assign(u, s.snap);
@@ -1072,7 +1076,7 @@ async function pickUnit(hit) {                // a unit was tapped, on the map o
     const o = R.canAttack(u) ? R.odds(u, hit) : null;
     if (o) {
       if (S.aim && S.aim.t === hit) { await fireAt(u, hit); return; }
-      S.aim = { t: hit, o }; S.target = null; S.mode = 'attack'; S.fire = 'he'; refreshHighlights(); hud(); return;
+      S.solo = true; S.plan = null; S.aim = { t: hit, o }; S.target = null; S.mode = 'attack'; S.fire = 'he'; refreshHighlights(); hud(); return;
     }
   }
   select(hit === S.sel ? null : hit);
@@ -1112,8 +1116,8 @@ async function onTap(sx, sy) {
   if (hit) { await pickUnit(hit); return; }
   if (q && q.hex) {
     const h = q.hex, t = S.target;
-    if (t && t.r === h.r && t.c === h.c) { await playerMove(u, h, t.path); return; }
-    S.target = { r: h.r, c: h.c, path: R.pathTo(S.reach, h.r, h.c) }; S.aim = null;
+    if (t && t.r === h.r && t.c === h.c) { if (teamOn() && S.plan) await teamMove(); else await playerMove(u, h, t.path); return; }
+    S.target = { r: h.r, c: h.c, path: R.pathTo(S.reach, h.r, h.c) }; S.aim = null; if (teamOn()) S.plan = planTeam(u, h);
     refreshHighlights(); hud(); return;
   }
   select(null);
@@ -1154,11 +1158,11 @@ async function endPlayerTurn() {
   for (const e of ev) if (e.kind === 'arrive') { const v = V(e.u), p = spotOf(e.u.r, e.u.c); v.x = p.x; v.z = p.z; placeVis(v); if (e.u.side === 'US') { banner('New supply trucks', 'South edge', 2000); SND.radio('arrive', 'log1'); } }
   refreshFog(); refreshSmokeVis();
   if (G.over) return finish();
-  fastButton(false);
+  makeTeams(); fastButton(false);
   const arrivals = ev.filter((e) => e.kind === 'arrive' && e.u.side === 'SU').length;
   const flip = G.objectives.find((o, i) => o.owner !== owned[i]);
   if (arrivals) MUSIC.soviets(); if (arrivals) SND.radio('wave'); else if (flip) SND.radio(flip.owner === 'US' ? 'taken' : 'gone'); else if (G.turn % 2 === 0) SND.radio('turn', G.turn % 6 === 0 ? 'bn' : undefined);
-  banner(`Turn ${G.turn}`, tutLeave() ? `${outUnits().filter((u) => u.escaped).length} out, need ${outNeed()}` : arrivals ? 'Soviet reinforcements reported' : '', G.mission.type === 'breakout' ? 2200 : 1400);
+  banner(`Turn ${G.turn}`, tutLeave() ? `${outUnits().filter((u) => u.escaped).length} out, need ${outNeed()}` : arrivals ? 'Soviet reinforcements reported' : ((n) => n ? `${n} platoon${n > 1 ? 's' : ''} zeroed in` : '')(R.alive('US').filter(zeroed).length), G.mission.type === 'breakout' ? 2200 : 1400);
   if (ev.some((e) => e.kind !== 'arrive' && e.kind !== 'smokeGone')) { await wait(900); await playEvents(ev); }
   await sideStart('US');
   if (G.over) return finish();
@@ -1261,7 +1265,7 @@ function startGame(mId, diff, placing, force, saved) {      // saved: go on with
   clearGame(); gEnd.disabled = false; const sea = M.type === 'naval'; R = sea ? makeNaval(HX, TERR) : makeRules(HX, TERR); G = R.G;
   if (sea) R.setup(M, diff); else setupMission(R, M, HX, diff, Math.random, force); if (saved) { restoreRules(saved); M = G.mission; } else if (campRun) CAMPAIGN.man(campRun, G); S.phase = placing && !AUTO ? 'place' : 'menu';
   for (const u of G.units) makeVis(u);
-  for (const v of vis.values()) { placeVis(v); refreshBadge(v); }
+  for (const v of vis.values()) { placeVis(v); refreshBadge(v); } makeTeams();
   if (sea) navStart(saved); makeObjTags(); startEvents(); startBeaches(); if (M.type === 'breakout') { const c = G.exitList.filter((h) => h.r === M.exitRow).sort((a, b) => Math.abs(a.c + 6) - Math.abs(b.c + 6))[0]; const t = objTagOf({ name: 'Way out', hexes: [c], owner: null }); t.key = null; t.pin = true; t.el.textContent = 'Way out'; t.el.style.setProperty('background', '#8fe0a0', 'important'); t.el.style.setProperty('color', '#12240f', 'important'); objTags.push(t); } S.way = null; tourRun = 0; if (saved) restoreScene(saved);
   refreshFog(); refreshHighlights();
   const focus = sea ? spotOf(-3, 0) : M.type === 'breakout' ? spotOf(M.start[0] + 4, M.start[1]) : M.type === 'capture' ? spotOf(8, -2) : M.type === 'destroy' ? spotOf(-2, 0) : M.landing ? M.landing.ferry ? spotOf(-2, 3) : spotOf(-5, -1) : spotOf(2, 0);
@@ -1283,6 +1287,7 @@ function startGame(mId, diff, placing, force, saved) {      // saved: go on with
 //@@TUTORIAL@@
 //@@SAVE@@
 //@@NAVAL@@
+//@@TEAM@@
 window.__lt.setGrid(false);
 window.__lt.camera = camera; window.__lt.hl = hlMesh;
 window.__lt.snd = SND; window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud, playerMove, makeVis, placeTap, pauseMenu, doStrike, doFire, playFleet, beachTags, drive, skyTo, playEvents, saveBattle, savedBattle, resumeBattle, everSeen, fallen, lotGap };

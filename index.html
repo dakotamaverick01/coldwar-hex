@@ -2677,6 +2677,29 @@ function makeRules(HX, TERR, opts = {}) {
     return null;
   }
   const reachOf = (u, tgt) => (tgt && tgt.ty.air ? u.ty.aaRange || 0 : u.ty.gm && !u.moved ? u.ty.gm.range : u.ty.range);
+  /* ---- STANDING STILL (the owner, 25 Dec: "Make decisions matter"). Two things find a platoon that never moves:
+     zeroed in: it fired from the same hex two turns running, so shots at it hit more often until it leaves that hex (both sides);
+     Soviet guns: where two or more platoons they know about have stood together for two turns, shells are announced a turn ahead. The longer they stay, the more guns fire.
+     u.spot = the hex it stood in at the start of your last turn, u.stay = turns there, u.shotsHere = turns it fired from there. ---- */
+  const SIT = { zero: 1.5, shots: 2, first: 4, every: 2, stay: 2, guns: 2, more: 2, most: 5 };
+  const zeroed = (u) => u.shotsHere >= SIT.shots && u.spot === K(u.r, u.c);
+  function sitting() {
+    for (const u of G.units) {
+      if (!u.alive || u.offboard) continue; const k = K(u.r, u.c);
+      if (u.spot === k) u.stay = (u.stay || 0) + 1; else { u.spot = k; u.stay = u.shotsHere = 0; }
+      if (u.firedTurn === G.turn - 1) u.shotsHere++;
+    }
+  }
+  function huntSitters(ev) {
+    if (G.turn < SIT.first || G.turn % SIT.every || G.barrages.some((b) => b.by === 'SU')) return; let best = null;
+    const kn = [...G.mem.SU.values()].filter((m) => m.u.alive && !m.u.offboard && !m.u.ty.air && m.u.stay >= SIT.stay && m.r === m.u.r && m.c === m.u.c);
+    for (const k of kn) for (const h of HX.hexesWithin(k.r, k.c, 1)) {
+      const near = kn.filter((q) => dist(q, h) <= 1), v = near.reduce((n, q) => n + q.u.stay, 0);
+      if (near.length > 1 && (!best || v > best.v) && T(h.r, h.c) && !alive('SU').some((e) => dist(e, h) <= 2)) best = { v, r: h.r, c: h.c, stay: Math.max(...near.map((q) => q.u.stay)) };      // never on their own troops
+    }
+    if (!best) return; const guns = Math.min(SIT.most, SIT.guns + Math.floor((best.stay - SIT.stay) / 2) * SIT.more);
+    const b = { by: 'SU', r: best.r, c: best.c, hexes: HX.hexesWithin(best.r, best.c, 1).filter((h) => T(h.r, h.c)), guns, turn: G.turn }; G.barrages.push(b); ev.push({ kind: 'warn', b });
+  }
   function odds(att, tgt, fromHex, reacting) {   // -> { p: hit chance per gun, k: chance a hit knocks one out, n: guns, ev: expected losses, lo, hi, side, why[] } or null
     const a = fromHex || att, d = dist(a, tgt);
     const w = weapon(att, tgt, d, reacting ? false : fromHex ? true : att.moved); if (!w || G.tut && !reacting && TUT.barred(att, tgt)) return null;
@@ -2694,6 +2717,7 @@ function makeRules(HX, TERR, opts = {}) {
     if (t.kind === 'ford') { p *= 1.2; why.push('target in the ford'); }
     if (screen(t)) { p *= tgt.ty.inf ? 0.75 : 0.85; why.push('target ' + screen(t)); }
     if (tgt.dug) { p *= 0.7; why.push('target dug in'); }
+    if (zeroed(tgt)) { p *= SIT.zero; why.push('target zeroed in'); }
     if (dismounted(tgt) && t.kind !== 'woods' && t.kind !== 'village' && !tgt.dug) { p *= 0.85; why.push('target on foot'); }
     const moved = reacting ? false : fromHex ? true : att.moved;
     if (moved && att.ty.stab !== 1) { p *= att.ty.stab || 0.75; why.push(att.ty.stab ? 'steady gun on the move' : 'fired after moving'); }
@@ -2995,7 +3019,7 @@ function makeRules(HX, TERR, opts = {}) {
       for (const u of G.units) if (u.offboard && !u.escaped && u.arrive <= G.turn) {     // reinforcements enter at their edge hex (or the nearest free one)
         const spot = u.ty.air ? (unitAt(u.r, u.c) ? null : { r: u.r, c: u.c }) || freeNear(u.r, u.c) : freeNear(u.r, u.c); if (spot) { u.r = spot.r; u.c = spot.c; u.offboard = false; ev.push({ kind: 'arrive', u }); }
       }
-      if (!G.over) EV.turn(ev);
+      if (!G.over) { if (!G.tut) sitting(); EV.turn(ev); if (!G.tut) huntSitters(ev); }
       startSide('US');
     } else startSide('SU');
     checkOver();
@@ -3140,7 +3164,10 @@ function makeRules(HX, TERR, opts = {}) {
     if (t.kind === 'river' || t.kind === 'ford') v -= 8;
     if (wrongBank(u, h)) v -= 25;    // defenders stay on their own bank
     const careful = role === 'attack' ? 0.6 * (u.side === 'US' ? late() : 1) : role === 'run' ? 0.25 : 2.2;
-    v -= threatAt(u, h, kn) * AIW.exposure * (u.ty.value / 10) * careful;
+    v -= threatAt(u, h, kn) * AIW.exposure * (u.ty.value / 10) * careful * (zeroed(u) && h.r === u.r && h.c === u.c ? SIT.zero : 1);
+    if (role !== 'attack' && role !== 'run' && h.r === u.r && h.c === u.c && u.spot === K(u.r, u.c)) {      // time to change position: the enemy has the range, or the guns will find a group that sits still
+      if (zeroed(u)) v -= 6; if (u.side === 'US' && u.stay >= 1 && kn.length && alive('US').some((m) => m !== u && m.stay >= 1 && dist(m, u) <= 2)) v -= 4;
+    }
     if (u.ty.cls === 'arty' || u.ty.hq) v -= kn.filter((k) => dist(k, h) <= 4).length * 6;
     if (role !== 'attack' && role !== 'run' && u.ty.cls !== 'arty') for (const k of kn) if (dist(k, h) <= reachOf(u, k.u) && los(h, k)) v += 1.5;
     if (EV.danger(u.side, h)) v -= 14;
@@ -3186,7 +3213,7 @@ function makeRules(HX, TERR, opts = {}) {
     for (const [k] of rc.best) {
       const [r, c] = k.split(',').map(Number), h = { r, c };
       let v = posValue(u, h, kn, goal), acts = [{ kind: 'move', r, c, path: pathTo(rc, r, c) }];
-      if (G.role[u.side] === 'defend' && !goal.charge && !u.ty.air && !u.ty.truck) v -= AIW.stand * (u.dug ? 2 : 1);      // defenders leave a good place, and a dug-in one most of all, only for a clearly better one
+      if (G.role[u.side] === 'defend' && !goal.charge && !u.ty.air && !u.ty.truck && !zeroed(u)) v -= AIW.stand * (u.dug ? 2 : 1);      // defenders leave a good place, and a dug-in one most of all, only for a clearly better one
       const exits = G.exit && G.exit.has(k);
       if (!u.ty.still && u.ammo > 0 && !u.fired && !u.wet && (T(r, c).kind !== 'river' || u.ty.air) && !exits) {
         let shot = null;
@@ -3236,7 +3263,7 @@ function makeRules(HX, TERR, opts = {}) {
     }
   }
 
-  return { G, EV, LAND, TUT, WEATHER, CLASSES, TYPES, STRIKES, strikeOdds, strike, strikePlan, minePlan, mineOk, mineShells, layMine, foeMine, trip, clearable, mineSpot, reachOf, weapon, losU, popped, freeNear, inZone, place, begin, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, wayOut, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
+  return { SIT, zeroed, G, EV, LAND, TUT, WEATHER, CLASSES, TYPES, STRIKES, strikeOdds, strike, strikePlan, minePlan, mineOk, mineShells, layMine, foeMine, trip, clearable, mineSpot, reachOf, weapon, losU, popped, freeNear, inZone, place, begin, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, wayOut, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
     canSmoke, smokeTargetsOk, fireSmoke, addUnit, alive, unitAt, updateObjectives, score, startSide, endSide, planUnit, command, aiUnits, aiTurnHeadless, enemyOf, covered,
     groundLos, setRandom: (f) => { rnd = f; } };
 }
@@ -3779,7 +3806,7 @@ function unpackBattle(R, data) {
 }
 
 /* ============================================================
-   CAMPAIGN RULES (no screens here, so tools/sim_campaign.mjs can play whole campaigns): eight battles in a week, the same 17 platoons.
+   CAMPAIGN RULES (no screens here, so tools/sim_campaign.mjs can play whole campaigns): eight battles in a week. Hof starts with 9 platoons, 13 from the second battle and 17 from the third (the owner, 25 Dec: "Yes, with smaller first battles").
    A win leads to one battle, a loss to another. Ids are kept in saved campaigns: never rename or reuse one.
    Three chapters: Hof (battles a to m), the Baltic coast (ba to bd) and Arctic Norway (na to nd). Each has its own force, map and saved campaign (CHAPTERS); C.ch says which one, a save without it is Hof.
    What the Baltic chapter carries over is in C.sea: { sunk: [numbers of the landing ships sunk], boats: missile boats left } from battle ba, quay: true when no ferry can use the harbor any more.
@@ -3812,8 +3839,10 @@ const CAMPAIGN = (() => {
     nc: { ch: 'norway', place: 'Oteren', foe: [1.08, 1.15, 1], m: 26, n: 3, x: 82.4, y: 35.5, when: 'Friday, 13:10', bg: 'nc', b: 'A long column is on the shore road. At Oteren it has to pass between the water and the mountain. Stop what you can.', win: 'nd', lose: 'nd' },
     nd: { ch: 'norway', place: 'Bardufoss', foe: [0.68, 0.78, 0.71], m: 27, n: 4, x: 50.5, y: 46.8, when: 'Saturday, 15:40', bg: 'nd', b: 'Bardufoss is the last airfield in the north, and what got past Oteren is on its way. Hold it for 12 turns.' },
   };
+  const HOF_2 = [['M60', 1], ['M3', 1], ['DRAG', 1], ['M163', 1]], HOF_3 = [['M1', 1], ['M60', 1], ['ITV', 1], ['AH1', 1]];
   const CHAPTERS = {                          // first battle, number of battles, id of the closing scene (tools/story.js), the platoons, truck sections per battle (0 = as many as the mission has), leaders
-    hof: { no: 1, name: 'Hof', title: 'Autumn Forge campaign', first: 'a', last: 8, end: 'end', force: [['M1', 3], ['M60', 3], ['M3', 2], ['ITV', 2], ['INF', 3], ['DRAG', 1], ['M106', 1], ['M163', 1], ['AH1', 1]], trucks: 2 },
+    hof: { no: 1, name: 'Hof', title: 'Autumn Forge campaign', first: 'a', last: 8, end: 'end', force: [['M1', 2], ['M60', 1], ['M3', 1], ['ITV', 1], ['INF', 3], ['M106', 1]], trucks: 2,
+      more: { b: HOF_2, h: HOF_2, i: HOF_3, c: HOF_3 } },
     baltic: { no: 2, name: 'Baltic coast', tab: 'Baltic', title: 'The Baltic coast', first: 'ba', last: 4, end: 'bend', nation: 'DK', force: [['CENT', 3], ['M41', 1], ['TOW', 2], ['INF', 5], ['M106', 2]], trucks: 0,
       more: { bc: [['CENT', 1], ['INF', 1]], bd: [['CENT', 3], ['M41', 1]] },      // fresh platoons that join before a battle
       leaders: ['Madsen', 'Kjær', 'Lund', 'Østergaard', 'Bech', 'Winther', 'Krogh', 'Skov', 'Mikkelsen', 'Juhl', 'Friis', 'Toft', 'Bruun', 'Dahl', 'Nygaard', 'Holst', 'Riis', 'Kofoed', 'Lauridsen', 'Vestergaard', 'Berg', 'Thygesen', 'Buch', 'Damgaard'] },
@@ -3825,7 +3854,7 @@ const CAMPAIGN = (() => {
   const NAMES = typeof NEON_CAMP_TEXT !== 'undefined' ? NEON_CAMP_TEXT.LEADERS.map((l) => (l.rank === 'SFC' ? 'Sgt. ' : 'Lt. ') + l.last) : null;
   const DK_LEADERS = CHAPTERS.baltic.leaders.map((n, i) => (i % 3 === 2 ? 'Sgt. ' : 'Lt. ') + n), NO_LEADERS = CHAPTERS.norway.leaders.map((n, i) => (i % 3 === 2 ? 'Sgt. ' : 'Lt. ') + n), MARINES = new Set(['MAR', 'M60M', 'AH1']);
   const leadersOf = (C, ty) => (C.ch === 'baltic' ? DK_LEADERS : C.ch === 'norway' && !MARINES.has(ty) ? NO_LEADERS : LEADERS), wonAt = (C) => (id) => C.done.some((d) => d[0] === id && d[1]);
-  const moreAt = (C, at) => { const m = (chapter(C).more || {})[at]; return typeof m === 'function' ? m(wonAt(C)) : m; };      // the platoons that join before a battle
+  const moreAt = (C, at) => { const m = C.ch || C.grow ? (chapter(C).more || {})[at] : null; return typeof m === 'function' ? m(wonAt(C)) : m; };      // the platoons that join before a battle
   const LEADERS = NAMES || ['Reyes', 'Lindqvist', 'Okafor', 'Brandt', 'Hollis', 'Pruitt', 'Tanaka', 'Delgado', 'Whitcomb', 'Marsh', 'Kowalski', 'Boone', 'Ferrante', 'Yates', 'Sorensen', 'Gaines', 'McCray', 'Aldridge', 'Castellano', 'Hobbs', 'Varga', 'Strand', 'Pickett', 'Romero', 'Eklund', 'Dunn', 'Abbott', 'Ruiz', 'Fairchild', 'Lonergan'];
   const RANK = ['Green', 'Seasoned', 'Veteran', 'Elite'], NEED = [0, 5, 14, 28];      // experience: 1 for a battle, 1 for each vehicle knocked out
   const EFFECT = ['No bonus.', '+4% to hit.', '+8% to hit. Harder to shake.', '+12% to hit. Hard to shake, recovers faster.'];
@@ -3836,7 +3865,7 @@ const CAMPAIGN = (() => {
     for (const [ty, n] of list) for (let j = 0; j < n; j++) { const [name, unit] = OOB.name(ty, 'US', C.p.filter((p) => p.ty === ty).length, chapter(C).nation || 'US'), L = leadersOf(C, ty); C.p.push({ ty, name, unit, who: L[C.next++ % L.length], n: TY[ty].n, xp: 0, kills: 0, lost: 0, medals: [], log: [], r: null }); }
   }
   function fresh(diff = 'normal', ch = 'hof') {
-    const C = { v: 1, diff, at: CHAPTERS[ch].first, done: [], pts: SUPPLY.start, p: [], next: 0, last: null }; if (ch === 'hof') C.pro = 1;      // pro: offer the tutorial first (campaign_screens.js)
+    const C = { v: 1, diff, at: CHAPTERS[ch].first, done: [], pts: SUPPLY.start, p: [], next: 0, last: null }; if (ch === 'hof') C.pro = C.grow = 1;      // pro: offer the tutorial first (campaign_screens.js). grow: platoons join before battles 2 and 3; Hof campaigns saved before 25 Dec had all 17 from the start
     if (ch !== 'hof') C.ch = ch; if (ch === 'baltic') C.sea = { sunk: [], boats: 6, quay: false }; if (ch === 'norway') C.no = { esc: 0 };
     recruit(C, CHAPTERS[ch].force); return C;
   }
@@ -3853,7 +3882,7 @@ const CAMPAIGN = (() => {
   /* The missions are balanced for a full force. The Soviets are cut to match what you have left (experience not counted), so losses hurt but one bad battle does not end the campaign. */
   /* Attachments (the owner, 25 Dec: "On loan for one battle"): your surviving platoons are the core, and for every battle the commander lends you a few points of extra units and strikes.
      They go home afterwards; the choice is made afresh each time. C.loan = { at, ids }. The Soviets are measured against the points, not against what you picked. */
-  const LOAN = { hof: 40, baltic: 30, norway: 30 }, loanPts = (C) => (atSea(C) ? 0 : base(C).size === 'Small' ? 25 : base(C).size === 'Big' ? 55 : LOAN[C.ch || 'hof']);
+  const LOAN = { hof: 40, baltic: 30, norway: 30 }, loanPts = (C) => (atSea(C) ? 0 : C.at === 'a' && C.grow ? 20 : base(C).size === 'Small' ? 25 : base(C).size === 'Big' ? 55 : LOAN[C.ch || 'hof']);
   const loan = (C) => (C.loan && C.loan.at === C.at ? C.loan.ids : []);
   const TRUCKS = ['M35', 'BV'], STRIKE = ['BOAT', 'F16'];      // the strikes earlier battles have earned you; an A-10 is an attachment
   const worth = (list) => list.reduce((s, t) => s + (TY[t] ? TY[t].cost : 14), 0);
@@ -3927,7 +3956,7 @@ const CAMPAIGN = (() => {
   }
   /* Colonel Wendt's East German T-55s join after the main attack (battle d), once. The story says so: tools/story.js */
   function join(C) {
-    if (chapter(C).more) { recruit(C, moreAt(C, C.at) || []); return; }
+    recruit(C, moreAt(C, C.at) || []); if (C.ch) return;
     if (!C.at || !C.done.some((d) => d[0] === 'd') || C.p.some((p) => p.ty === 'DDR')) return; const [name, unit] = OOB.name('DDR', 'US', 0);
     C.p.push({ ty: 'DDR', name, unit, who: 'Capt. Albrecht', n: TY.DDR.n, xp: NEED[1], kills: 0, lost: 0, medals: [], log: [], r: null });
   }
@@ -4400,7 +4429,7 @@ const MENU = {
   },
   settings: () => mnForm(mnBack('title', 'Menu'), `<h1>Settings</h1><div>${Object.keys(OPTS).map(mnSwitch).join('')}</div>${campAny() ? '<button class="lnk" data-go="erase">Erase all campaigns</button>' : ''}`),
   erase: () => mnForm(mnBack('settings', 'Settings'), '<h1>Erase all campaigns?</h1><p>You lose every platoon, all experience and all medals, in all three chapters.</p>', '<button class="tape" data-erase="1">Erase</button><button class="tape red" data-go="settings">Keep them</button>'),
-  how: () => mnForm(MN.then ? '' : mnBack(MN.back, MN.back === 'pause' ? 'Battle' : 'Menu'), `<h1>How to play</h1>${HOME ? '<button class="row" data-tut="1">Play the tutorial, 5 minutes<span>▸</span></button>' : ''}${!HOME && naval() ? navHow() : `<p>Tap a unit, then a hex or an enemy. Tap again to confirm.</p><h2>Hex colors</h2>${[['#f7f7ed', 'Move (dark blue on snow)'], ['#ff7a2a', 'Move, then fire this turn'], ['#ffdb4d', 'Move, then fire missiles next turn'], ['#e8452f', 'Attack']].map((k) => `<div class="key"><i style="background:${k[0]}"></i>${k[1]}</div>`).join('')}<h2>In battle</h2><p><b>Side and rear hits</b> do the most damage.</p><p><b>Hold fire</b> and a unit shoots at enemies that drive into view.</p><p><b>Only infantry</b> captures objectives.</p><p><b>Yellow side objectives</b> bring extra help. Any ground unit counts.</p><p><b>Rifle platoons</b> in woods and villages are hard to spot.</p><p><b>Mines and roadblocks</b> stop anyone who drives in. Engineers clear them with Rest and lay mines with Dig in.</p><p><b>Press and hold</b> a unit to see its view.</p>`}`, MN.then ? '<button class="tape red" data-then="1">Start<span>▸</span></button>' : ''),
+  how: () => mnForm(MN.then ? '' : mnBack(MN.back, MN.back === 'pause' ? 'Battle' : 'Menu'), `<h1>How to play</h1>${HOME ? '<button class="row" data-tut="1">Play the tutorial, 5 minutes<span>▸</span></button>' : ''}${!HOME && naval() ? navHow() : `<p>Tap a unit, then a hex or an enemy. Tap again to confirm.</p><h2>Hex colors</h2>${[['#f7f7ed', 'Move (dark blue on snow)'], ['#ff7a2a', 'Move, then fire this turn'], ['#ffdb4d', 'Move, then fire missiles next turn'], ['#e8452f', 'Attack']].map((k) => `<div class="key"><i style="background:${k[0]}"></i>${k[1]}</div>`).join('')}<h2>In battle</h2><p><b>Side and rear hits</b> do the most damage.</p><p><b>Hold fire</b> and a unit shoots at enemies that drive into view.</p><p><b>Zeroed in:</b> a unit that fires from the same hex two turns running is hit more often until it moves.</p><p><b>Soviet guns</b> shell units that stay close together. You get one turn of warning.</p><p><b>Team</b> on the unit card gives one order to the whole team.</p><p><b>Only infantry</b> captures objectives.</p><p><b>Yellow side objectives</b> bring extra help. Any ground unit counts.</p><p><b>Rifle platoons</b> in woods and villages are hard to spot.</p><p><b>Mines and roadblocks</b> stop anyone who drives in. Engineers clear them with Rest and lay mines with Dig in.</p><p><b>Press and hold</b> a unit to see its view.</p>`}`, MN.then ? '<button class="tape red" data-then="1">Start<span>▸</span></button>' : ''),
   credits: () => mnForm(mnBack('title', 'Menu'), `<h1>Credits</h1><p>The places and units are real. The battles and the people are invented.</p><h3>Maps</h3><p>© OpenStreetMap contributors (ODbL), Overture Maps Foundation. Woods: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (CC BY 4.0). Heights: AWS Terrain Tiles, Copernicus EU-DEM, USGS SRTM. Norway: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.</p><h3>Music</h3><p>Kevin MacLeod (incompetech.com): “Americana”, “At Launch”, “Crossing the Divide”, “Fanfare for Space”, “Long Road Ahead”, “Song of the Volga Boatmen”, “Taps v2”, “The Parting”. Scott Buckley (www.scottbuckley.com.au): “Uprising”. All licensed under Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0), volume adjusted.</p><h3>Command post</h3><p>Lettering: Courier Prime, Covered By Your Grace, Overpass Mono, Sofia Sans, Barlow (SIL Open Font License). Objects on the table: Poly Haven (CC0).</p>`),
 
   /* ---- in the battle ---- */
@@ -4658,7 +4687,7 @@ const BRIEFS = (() => {
       seen: ['T-72s, nose to tail on the autobahn at Lehesten. 1st Platoon, F Troop, 06:50.', 'Infantry in BMPs in the woods above Sparnberg. Howitzers behind them, and a Shilka.'], guess: ['T-80s further back. We hear them. Nobody has seen one.', 'Hind gunships and rocket trucks, once he knows where you are.'],
       plan: ['Major General Andrei Sorokin has two divisions north of the river. He needs a hard road for his tanks, and this is the only one.', 'Tanks down the autobahn and over the bridge. Infantry swims at Sparnberg at the same time. If the bridge costs him too much, he will try the eastern ford.'], penE: 'Ask Wendt how he would cross.',
       ground: ['The Saale is the border. The valley is steep and wooded, and the autobahn bridge is the only one left standing.', '<b>You cannot see the bridge from the heights.</b> From the edge of the wood east of the autobahn you can see the road behind it, 1,000 m away across the valley. Whoever wants to fire on the bridge itself has to go down to it.', 'Tanks need the bridge or one of two fords: Sparnberg, and the river bend 1.2 km east of the bridge. BMPs swim anywhere.'], penG: 'Dragons in the trees by the bridge?',
-      side: ['Your squadron has watched this border for years and knows every track in it. The tanks of 3-35 Armor and the rifle platoons of 1-54 Infantry came up from Bamberg on Friday night.'], penS: 'Only the rifle platoons can take ground. Don’t waste them.',
+      side: ['Your squadron has watched this border for years and knows every track in it. The tanks of 3-35 Armor and the rifle platoons of 1-54 Infantry came up from Bamberg on Friday night.'], camp: ['The rest of the squadron is still on the road. Hold until it comes.'], penS: 'Only the rifle platoons can take ground. Don’t waste them.',
       order: 'Hold the autobahn bridge, Rudolphstein and Moos for {T} turns.', win: 'Nine thousand people reach Hof.', lose: 'You are cut off on the wrong side of the river.', lab: [[44, -18], [-112, 74], [2, 114]], task: [26, 14],
       m: { story: [ln('k', [[60, -60], [22, -24], [-5, 15], [-26, 60], [-57, 90], [-88, 116], [-91, 150]], { w: 3, dash: 1 }), ln('k', [[-99, 139], [-91, 153], [-81, 141]], { w: 3 }), tx('k', -56, 132, '9,000 people\nto Hof, on foot'), ov('k', 21, -24, 15, 12), tx('k', 40, -8, 'Wendt crossed here\nThursday 07:40')],
         enemy: [ar('r', 34, [[112, -150], [84, -112], [57, -58], [16, -14], [-14, 38]], { b: 9, head: 20, from: 0.22, w: 2.8 }), ar('r', 22, [[-28, -96], [-44, -52], [-49, -8], [-51, 34]], { dash: 1 }), may('r', 18, [[136, -96], [132, -52], [118, -2], [92, 48]]), sy('r', 'tank', '||', 74, -140, 'T-72s', { tx: 34, tz: -146, s: 1.15 }), sy('r', 'mech', '||', -28, -112, 'BMPs, they swim', { tx: -72, tz: -130, s: 1.15 }), sy('r', 'tank', '||', 128, -178, 'T-80?', { dash: 1, tx: 90, tz: -174 }), sy('r', 'arty', '|', 34, -96, ''), sy('r', 'recon', '•••', 86, -62, '')],
@@ -5008,6 +5037,7 @@ function campCarry(C) {
     if (C.at !== 'nb') out.push(j ? `<b>F-16 strikes: ${j}.</b> They fly from Evenes.` : '<b>No F-16 strikes.</b> Evenes is theirs.');
     out.push(campNew(C)); return out;
   }
+  if (!C.ch) return C.at && C.done.length && CAMPAIGN.moreAt(C, C.at) ? [campNew(C)] : [];
   if (C.ch !== 'baltic' || !C.done.length || !C.at) return []; const s = C.sea, n = CAMPAIGN.strikes(C), out = [], lost = !C.done[C.done.length - 1][1], q = s.sunk.length;
   if (C.at === 'bb') out.push(q ? `<b>You sank ${q} ship${q > 1 ? 's' : ''} in the bay:</b> ${9 - q} landing ships reach the beach instead of 9.` : '<b>No ship was sunk in the bay:</b> all 9 landing ships reach the beach.');
   if (C.at === 'bc') out.push(lost ? '<b>You lost the beach:</b> one more landing ship gets ashore.' : '<b>You held the beach:</b> they start with less.');

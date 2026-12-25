@@ -342,6 +342,29 @@ function makeRules(HX, TERR, opts = {}) {
     return null;
   }
   const reachOf = (u, tgt) => (tgt && tgt.ty.air ? u.ty.aaRange || 0 : u.ty.gm && !u.moved ? u.ty.gm.range : u.ty.range);
+  /* ---- STANDING STILL (the owner, 25 Dec: "Make decisions matter"). Two things find a platoon that never moves:
+     zeroed in: it fired from the same hex two turns running, so shots at it hit more often until it leaves that hex (both sides);
+     Soviet guns: where two or more platoons they know about have stood together for two turns, shells are announced a turn ahead. The longer they stay, the more guns fire.
+     u.spot = the hex it stood in at the start of your last turn, u.stay = turns there, u.shotsHere = turns it fired from there. ---- */
+  const SIT = { zero: 1.5, shots: 2, first: 4, every: 2, stay: 2, guns: 2, more: 2, most: 5 };
+  const zeroed = (u) => u.shotsHere >= SIT.shots && u.spot === K(u.r, u.c);
+  function sitting() {
+    for (const u of G.units) {
+      if (!u.alive || u.offboard) continue; const k = K(u.r, u.c);
+      if (u.spot === k) u.stay = (u.stay || 0) + 1; else { u.spot = k; u.stay = u.shotsHere = 0; }
+      if (u.firedTurn === G.turn - 1) u.shotsHere++;
+    }
+  }
+  function huntSitters(ev) {
+    if (G.turn < SIT.first || G.turn % SIT.every || G.barrages.some((b) => b.by === 'SU')) return; let best = null;
+    const kn = [...G.mem.SU.values()].filter((m) => m.u.alive && !m.u.offboard && !m.u.ty.air && m.u.stay >= SIT.stay && m.r === m.u.r && m.c === m.u.c);
+    for (const k of kn) for (const h of HX.hexesWithin(k.r, k.c, 1)) {
+      const near = kn.filter((q) => dist(q, h) <= 1), v = near.reduce((n, q) => n + q.u.stay, 0);
+      if (near.length > 1 && (!best || v > best.v) && T(h.r, h.c) && !alive('SU').some((e) => dist(e, h) <= 2)) best = { v, r: h.r, c: h.c, stay: Math.max(...near.map((q) => q.u.stay)) };      // never on their own troops
+    }
+    if (!best) return; const guns = Math.min(SIT.most, SIT.guns + Math.floor((best.stay - SIT.stay) / 2) * SIT.more);
+    const b = { by: 'SU', r: best.r, c: best.c, hexes: HX.hexesWithin(best.r, best.c, 1).filter((h) => T(h.r, h.c)), guns, turn: G.turn }; G.barrages.push(b); ev.push({ kind: 'warn', b });
+  }
   function odds(att, tgt, fromHex, reacting) {   // -> { p: hit chance per gun, k: chance a hit knocks one out, n: guns, ev: expected losses, lo, hi, side, why[] } or null
     const a = fromHex || att, d = dist(a, tgt);
     const w = weapon(att, tgt, d, reacting ? false : fromHex ? true : att.moved); if (!w || G.tut && !reacting && TUT.barred(att, tgt)) return null;
@@ -359,6 +382,7 @@ function makeRules(HX, TERR, opts = {}) {
     if (t.kind === 'ford') { p *= 1.2; why.push('target in the ford'); }
     if (screen(t)) { p *= tgt.ty.inf ? 0.75 : 0.85; why.push('target ' + screen(t)); }
     if (tgt.dug) { p *= 0.7; why.push('target dug in'); }
+    if (zeroed(tgt)) { p *= SIT.zero; why.push('target zeroed in'); }
     if (dismounted(tgt) && t.kind !== 'woods' && t.kind !== 'village' && !tgt.dug) { p *= 0.85; why.push('target on foot'); }
     const moved = reacting ? false : fromHex ? true : att.moved;
     if (moved && att.ty.stab !== 1) { p *= att.ty.stab || 0.75; why.push(att.ty.stab ? 'steady gun on the move' : 'fired after moving'); }
@@ -660,7 +684,7 @@ function makeRules(HX, TERR, opts = {}) {
       for (const u of G.units) if (u.offboard && !u.escaped && u.arrive <= G.turn) {     // reinforcements enter at their edge hex (or the nearest free one)
         const spot = u.ty.air ? (unitAt(u.r, u.c) ? null : { r: u.r, c: u.c }) || freeNear(u.r, u.c) : freeNear(u.r, u.c); if (spot) { u.r = spot.r; u.c = spot.c; u.offboard = false; ev.push({ kind: 'arrive', u }); }
       }
-      if (!G.over) EV.turn(ev);
+      if (!G.over) { if (!G.tut) sitting(); EV.turn(ev); if (!G.tut) huntSitters(ev); }
       startSide('US');
     } else startSide('SU');
     checkOver();
@@ -805,7 +829,10 @@ function makeRules(HX, TERR, opts = {}) {
     if (t.kind === 'river' || t.kind === 'ford') v -= 8;
     if (wrongBank(u, h)) v -= 25;    // defenders stay on their own bank
     const careful = role === 'attack' ? 0.6 * (u.side === 'US' ? late() : 1) : role === 'run' ? 0.25 : 2.2;
-    v -= threatAt(u, h, kn) * AIW.exposure * (u.ty.value / 10) * careful;
+    v -= threatAt(u, h, kn) * AIW.exposure * (u.ty.value / 10) * careful * (zeroed(u) && h.r === u.r && h.c === u.c ? SIT.zero : 1);
+    if (role !== 'attack' && role !== 'run' && h.r === u.r && h.c === u.c && u.spot === K(u.r, u.c)) {      // time to change position: the enemy has the range, or the guns will find a group that sits still
+      if (zeroed(u)) v -= 6; if (u.side === 'US' && u.stay >= 1 && kn.length && alive('US').some((m) => m !== u && m.stay >= 1 && dist(m, u) <= 2)) v -= 4;
+    }
     if (u.ty.cls === 'arty' || u.ty.hq) v -= kn.filter((k) => dist(k, h) <= 4).length * 6;
     if (role !== 'attack' && role !== 'run' && u.ty.cls !== 'arty') for (const k of kn) if (dist(k, h) <= reachOf(u, k.u) && los(h, k)) v += 1.5;
     if (EV.danger(u.side, h)) v -= 14;
@@ -851,7 +878,7 @@ function makeRules(HX, TERR, opts = {}) {
     for (const [k] of rc.best) {
       const [r, c] = k.split(',').map(Number), h = { r, c };
       let v = posValue(u, h, kn, goal), acts = [{ kind: 'move', r, c, path: pathTo(rc, r, c) }];
-      if (G.role[u.side] === 'defend' && !goal.charge && !u.ty.air && !u.ty.truck) v -= AIW.stand * (u.dug ? 2 : 1);      // defenders leave a good place, and a dug-in one most of all, only for a clearly better one
+      if (G.role[u.side] === 'defend' && !goal.charge && !u.ty.air && !u.ty.truck && !zeroed(u)) v -= AIW.stand * (u.dug ? 2 : 1);      // defenders leave a good place, and a dug-in one most of all, only for a clearly better one
       const exits = G.exit && G.exit.has(k);
       if (!u.ty.still && u.ammo > 0 && !u.fired && !u.wet && (T(r, c).kind !== 'river' || u.ty.air) && !exits) {
         let shot = null;
@@ -901,7 +928,7 @@ function makeRules(HX, TERR, opts = {}) {
     }
   }
 
-  return { G, EV, LAND, TUT, WEATHER, CLASSES, TYPES, STRIKES, strikeOdds, strike, strikePlan, minePlan, mineOk, mineShells, layMine, foeMine, trip, clearable, mineSpot, reachOf, weapon, losU, popped, freeNear, inZone, place, begin, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, wayOut, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
+  return { SIT, zeroed, G, EV, LAND, TUT, WEATHER, CLASSES, TYPES, STRIKES, strikeOdds, strike, strikePlan, minePlan, mineOk, mineShells, layMine, foeMine, trip, clearable, mineSpot, reachOf, weapon, losU, popped, freeNear, inZone, place, begin, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, wayOut, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
     canSmoke, smokeTargetsOk, fireSmoke, addUnit, alive, unitAt, updateObjectives, score, startSide, endSide, planUnit, command, aiUnits, aiTurnHeadless, enemyOf, covered,
     groundLos, setRandom: (f) => { rnd = f; } };
 }

@@ -1,5 +1,5 @@
 /* ============================================================
-   CAMPAIGN RULES (no screens here, so tools/sim_campaign.mjs can play whole campaigns): eight battles in a week, the same 17 platoons.
+   CAMPAIGN RULES (no screens here, so tools/sim_campaign.mjs can play whole campaigns): eight battles in a week. Hof starts with 9 platoons, 13 from the second battle and 17 from the third (the owner, 25 Dec: "Yes, with smaller first battles").
    A win leads to one battle, a loss to another. Ids are kept in saved campaigns: never rename or reuse one.
    Three chapters: Hof (battles a to m), the Baltic coast (ba to bd) and Arctic Norway (na to nd). Each has its own force, map and saved campaign (CHAPTERS); C.ch says which one, a save without it is Hof.
    What the Baltic chapter carries over is in C.sea: { sunk: [numbers of the landing ships sunk], boats: missile boats left } from battle ba, quay: true when no ferry can use the harbor any more.
@@ -32,8 +32,10 @@ const CAMPAIGN = (() => {
     nc: { ch: 'norway', place: 'Oteren', foe: [1.08, 1.15, 1], m: 26, n: 3, x: 82.4, y: 35.5, when: 'Friday, 13:10', bg: 'nc', b: 'A long column is on the shore road. At Oteren it has to pass between the water and the mountain. Stop what you can.', win: 'nd', lose: 'nd' },
     nd: { ch: 'norway', place: 'Bardufoss', foe: [0.68, 0.78, 0.71], m: 27, n: 4, x: 50.5, y: 46.8, when: 'Saturday, 15:40', bg: 'nd', b: 'Bardufoss is the last airfield in the north, and what got past Oteren is on its way. Hold it for 12 turns.' },
   };
+  const HOF_2 = [['M60', 1], ['M3', 1], ['DRAG', 1], ['M163', 1]], HOF_3 = [['M1', 1], ['M60', 1], ['ITV', 1], ['AH1', 1]];
   const CHAPTERS = {                          // first battle, number of battles, id of the closing scene (tools/story.js), the platoons, truck sections per battle (0 = as many as the mission has), leaders
-    hof: { no: 1, name: 'Hof', title: 'Autumn Forge campaign', first: 'a', last: 8, end: 'end', force: [['M1', 3], ['M60', 3], ['M3', 2], ['ITV', 2], ['INF', 3], ['DRAG', 1], ['M106', 1], ['M163', 1], ['AH1', 1]], trucks: 2 },
+    hof: { no: 1, name: 'Hof', title: 'Autumn Forge campaign', first: 'a', last: 8, end: 'end', force: [['M1', 2], ['M60', 1], ['M3', 1], ['ITV', 1], ['INF', 3], ['M106', 1]], trucks: 2,
+      more: { b: HOF_2, h: HOF_2, i: HOF_3, c: HOF_3 } },
     baltic: { no: 2, name: 'Baltic coast', tab: 'Baltic', title: 'The Baltic coast', first: 'ba', last: 4, end: 'bend', nation: 'DK', force: [['CENT', 3], ['M41', 1], ['TOW', 2], ['INF', 5], ['M106', 2]], trucks: 0,
       more: { bc: [['CENT', 1], ['INF', 1]], bd: [['CENT', 3], ['M41', 1]] },      // fresh platoons that join before a battle
       leaders: ['Madsen', 'Kjær', 'Lund', 'Østergaard', 'Bech', 'Winther', 'Krogh', 'Skov', 'Mikkelsen', 'Juhl', 'Friis', 'Toft', 'Bruun', 'Dahl', 'Nygaard', 'Holst', 'Riis', 'Kofoed', 'Lauridsen', 'Vestergaard', 'Berg', 'Thygesen', 'Buch', 'Damgaard'] },
@@ -45,7 +47,7 @@ const CAMPAIGN = (() => {
   const NAMES = typeof NEON_CAMP_TEXT !== 'undefined' ? NEON_CAMP_TEXT.LEADERS.map((l) => (l.rank === 'SFC' ? 'Sgt. ' : 'Lt. ') + l.last) : null;
   const DK_LEADERS = CHAPTERS.baltic.leaders.map((n, i) => (i % 3 === 2 ? 'Sgt. ' : 'Lt. ') + n), NO_LEADERS = CHAPTERS.norway.leaders.map((n, i) => (i % 3 === 2 ? 'Sgt. ' : 'Lt. ') + n), MARINES = new Set(['MAR', 'M60M', 'AH1']);
   const leadersOf = (C, ty) => (C.ch === 'baltic' ? DK_LEADERS : C.ch === 'norway' && !MARINES.has(ty) ? NO_LEADERS : LEADERS), wonAt = (C) => (id) => C.done.some((d) => d[0] === id && d[1]);
-  const moreAt = (C, at) => { const m = (chapter(C).more || {})[at]; return typeof m === 'function' ? m(wonAt(C)) : m; };      // the platoons that join before a battle
+  const moreAt = (C, at) => { const m = C.ch || C.grow ? (chapter(C).more || {})[at] : null; return typeof m === 'function' ? m(wonAt(C)) : m; };      // the platoons that join before a battle
   const LEADERS = NAMES || ['Reyes', 'Lindqvist', 'Okafor', 'Brandt', 'Hollis', 'Pruitt', 'Tanaka', 'Delgado', 'Whitcomb', 'Marsh', 'Kowalski', 'Boone', 'Ferrante', 'Yates', 'Sorensen', 'Gaines', 'McCray', 'Aldridge', 'Castellano', 'Hobbs', 'Varga', 'Strand', 'Pickett', 'Romero', 'Eklund', 'Dunn', 'Abbott', 'Ruiz', 'Fairchild', 'Lonergan'];
   const RANK = ['Green', 'Seasoned', 'Veteran', 'Elite'], NEED = [0, 5, 14, 28];      // experience: 1 for a battle, 1 for each vehicle knocked out
   const EFFECT = ['No bonus.', '+4% to hit.', '+8% to hit. Harder to shake.', '+12% to hit. Hard to shake, recovers faster.'];
@@ -56,7 +58,7 @@ const CAMPAIGN = (() => {
     for (const [ty, n] of list) for (let j = 0; j < n; j++) { const [name, unit] = OOB.name(ty, 'US', C.p.filter((p) => p.ty === ty).length, chapter(C).nation || 'US'), L = leadersOf(C, ty); C.p.push({ ty, name, unit, who: L[C.next++ % L.length], n: TY[ty].n, xp: 0, kills: 0, lost: 0, medals: [], log: [], r: null }); }
   }
   function fresh(diff = 'normal', ch = 'hof') {
-    const C = { v: 1, diff, at: CHAPTERS[ch].first, done: [], pts: SUPPLY.start, p: [], next: 0, last: null }; if (ch === 'hof') C.pro = 1;      // pro: offer the tutorial first (campaign_screens.js)
+    const C = { v: 1, diff, at: CHAPTERS[ch].first, done: [], pts: SUPPLY.start, p: [], next: 0, last: null }; if (ch === 'hof') C.pro = C.grow = 1;      // pro: offer the tutorial first (campaign_screens.js). grow: platoons join before battles 2 and 3; Hof campaigns saved before 25 Dec had all 17 from the start
     if (ch !== 'hof') C.ch = ch; if (ch === 'baltic') C.sea = { sunk: [], boats: 6, quay: false }; if (ch === 'norway') C.no = { esc: 0 };
     recruit(C, CHAPTERS[ch].force); return C;
   }
@@ -73,7 +75,7 @@ const CAMPAIGN = (() => {
   /* The missions are balanced for a full force. The Soviets are cut to match what you have left (experience not counted), so losses hurt but one bad battle does not end the campaign. */
   /* Attachments (the owner, 25 Dec: "On loan for one battle"): your surviving platoons are the core, and for every battle the commander lends you a few points of extra units and strikes.
      They go home afterwards; the choice is made afresh each time. C.loan = { at, ids }. The Soviets are measured against the points, not against what you picked. */
-  const LOAN = { hof: 40, baltic: 30, norway: 30 }, loanPts = (C) => (atSea(C) ? 0 : base(C).size === 'Small' ? 25 : base(C).size === 'Big' ? 55 : LOAN[C.ch || 'hof']);
+  const LOAN = { hof: 40, baltic: 30, norway: 30 }, loanPts = (C) => (atSea(C) ? 0 : C.at === 'a' && C.grow ? 20 : base(C).size === 'Small' ? 25 : base(C).size === 'Big' ? 55 : LOAN[C.ch || 'hof']);
   const loan = (C) => (C.loan && C.loan.at === C.at ? C.loan.ids : []);
   const TRUCKS = ['M35', 'BV'], STRIKE = ['BOAT', 'F16'];      // the strikes earlier battles have earned you; an A-10 is an attachment
   const worth = (list) => list.reduce((s, t) => s + (TY[t] ? TY[t].cost : 14), 0);
@@ -147,7 +149,7 @@ const CAMPAIGN = (() => {
   }
   /* Colonel Wendt's East German T-55s join after the main attack (battle d), once. The story says so: tools/story.js */
   function join(C) {
-    if (chapter(C).more) { recruit(C, moreAt(C, C.at) || []); return; }
+    recruit(C, moreAt(C, C.at) || []); if (C.ch) return;
     if (!C.at || !C.done.some((d) => d[0] === 'd') || C.p.some((p) => p.ty === 'DDR')) return; const [name, unit] = OOB.name('DDR', 'US', 0);
     C.p.push({ ty: 'DDR', name, unit, who: 'Capt. Albrecht', n: TY.DDR.n, xp: NEED[1], kills: 0, lost: 0, medals: [], log: [], r: null });
   }

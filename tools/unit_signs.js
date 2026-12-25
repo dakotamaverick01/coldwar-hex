@@ -17,7 +17,7 @@ function symbolOf(u) {
 }
 /* what one platoon has to tell */
 function signState(u) {
-  return { hp: u.hp, n: Math.min(6, u.ty.n), mor: u.alive ? R.morState(u) : 'steady', low: !!u.ty.ammo && u.ammo < 2, dug: !!u.dug,
+  return { zero: u.alive && zeroed(u), hp: u.hp, n: Math.min(6, u.ty.n), mor: u.alive ? R.morState(u) : 'steady', low: !!u.ty.ammo && u.ammo < 2, dug: !!u.dug,
     done: u.side === 'US' && S.phase === 'player' && !!u.done, watch: u.side === 'US' && (S.phase === 'enemy' || !!u.done) && !u.ty.hq && !!R.onWatch && R.onWatch(u) };
 }
 function signCanvas() { const c = document.createElement('canvas'); c.width = SG.W * SG.TEX; c.height = SG.H * SG.TEX; return c; }
@@ -51,6 +51,7 @@ function drawSign(cv, u, t) {
   if (t.low) { mark(X, Y, '#ffd23c'); g.beginPath(); g.moveTo(0, -7); g.lineTo(7, 5.5); g.lineTo(-7, 5.5); g.closePath(); g.fill(); g.stroke(); g.fillStyle = SG.ink; g.fillRect(-1, -2.6, 2, 4.4); g.fillRect(-1, 2.7, 2, 1.7); g.restore(); }
   if (t.watch) { mark(X, P ? Y + h : Y + 28, SG.paper); g.fillRect(-6, -4.5, 12, 9); g.strokeRect(-6, -4.5, 12, 9); g.beginPath(); g.moveTo(-4.3, 0); g.quadraticCurveTo(0, -4.6, 4.3, 0); g.quadraticCurveTo(0, 4.6, -4.3, 0); g.stroke(); g.fillStyle = SG.ink; g.beginPath(); g.arc(0, 0, 1.6, 0, 7); g.fill(); g.restore(); }
   if (col) { mark(X + w, P ? Y + h : Y + 18, col); g.fillRect(-5.5, -5.5, 11, 11); g.strokeRect(-5.5, -5.5, 11, 11); g.lineWidth = 1.8; g.strokeStyle = ink; g.beginPath(); if (t.mor === 'broken') { g.moveTo(-3, -3); g.lineTo(3, 3); g.moveTo(3, -3); g.lineTo(-3, 3); } else { g.moveTo(-3.7, 1.4); g.lineTo(-1, -2.6); g.lineTo(1, 2.6); g.lineTo(3.7, -1.4); } g.stroke(); g.restore(); }
+  if (t.zero) { mark(X + w / 2 - 2, P ? Y - 3 : Y, '#ffc01e'); g.beginPath(); g.arc(0, 0, 7.2, 0, 7); g.fill(); g.lineWidth = 1.6; g.stroke(); g.beginPath(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(a * 2.4, b * 2.4); g.lineTo(a * 8.6, b * 8.6); } g.stroke(); g.fillStyle = SG.ink; g.beginPath(); g.arc(0, 0, 1.3, 0, 7); g.fill(); g.restore(); }
   if (t.count > 1) { box(X + w - 11, Y - 8, 19, 13, SG.ink, 1); g.strokeStyle = SG.paper; g.lineWidth = 1; g.strokeRect(X + w - 11, Y - 8, 19, 13); text('×' + t.count, X + w - 1.5, Y - 1, 10.5, SG.paper, 17, 'center'); }
   return sym.ok;
 }
@@ -76,14 +77,14 @@ function tickSigns(dt) {
     v.ox = (v.ox || 0) + ((v.gx || 0) - (v.ox || 0)) * mix; v.oy = (v.oy || 0) + ((v.gy || 0) - (v.oy || 0)) * mix;
     const dx = x - v.ax + v.ox, dy = y - v.ay + v.oy + (v.plate ? Math.min(90, 1.5 / v.wpp) : 0);
     const t = { ...v.st, plate: v.plate, count: n, sel: m.some((q) => q.u === S.sel), tgt: !!aim && m.some((q) => q.u === aim) };
-    if (n > 1) { const any = (f) => m.some((q) => f(q.st)); t.low = any((q) => q.low); t.watch = any((q) => q.watch); t.done = !any((q) => !q.done); t.mor = any((q) => q.mor === 'broken') ? 'broken' : any((q) => q.mor === 'shaken') ? 'shaken' : 'steady'; }
+    if (n > 1) { const any = (f) => m.some((q) => f(q.st)); t.low = any((q) => q.low); t.zero = any((q) => q.zero); t.watch = any((q) => q.watch); t.done = !any((q) => !q.done); t.mor = any((q) => q.mor === 'broken') ? 'broken' : any((q) => q.mor === 'shaken') ? 'shaken' : 'steady'; }
     const key = Object.values(t).join(); if (key !== v.sKey) { if (drawSign(v.cv, v.u, t)) v.sKey = key; v.tex.needsUpdate = true; }
     const P = v.plate, k = v.k, cx = P ? SG.PX + SG.pw / 2 : SG.X + SG.w / 2, cy = P ? SG.PY : SG.Y + SG.h;      // the point of the picture that sits on the platoon
     v.sp.center.set((cx - dx / k) / SG.W, 1 - (cy - dy / k) / SG.H); v.sp.position.set(0, v.up, 0); v.sp.scale.set(SG.W * k * v.wpp, SG.H * k * v.wpp, 1);
     v.sp.renderOrder = t.tgt ? 23 : t.sel ? 22 : 20; v.sp.material.visible = true;
     const w = (P ? SG.pw : SG.w) * k, h = (P ? SG.ph : SG.h) * k, by = v.ay - (P ? Math.min(90, 1.5 / v.wpp) : 0) + dy; v.rect = { x: v.ax + dx, y: P ? by + h / 2 : by - h / 2, w, h };
   }
-  tickTray(); tickOdds(dt);
+  tickTray(); tickOdds(dt); tickEnds();
 }
 /* which signs share a counter, and small steps aside for the rest. Joined signs stay joined until they are well clear, so nothing flickers while the map moves. */
 function joinSigns(list, sea) {

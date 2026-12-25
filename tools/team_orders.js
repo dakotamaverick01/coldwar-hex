@@ -1,8 +1,9 @@
 /* ============================================================
-   TEAM ORDERS: one Move, Dig in or Rest for a whole company team (MOCK-UP, 25 Dec; put into a page copy by tools/make_team_mockup.py, not in the game).
+   TEAM ORDERS: one Move, Dig in or Rest for a whole company team (the owner, 25 Dec: "Yes, build it like this"). Attack stays an order for one platoon.
    u.team = the team's letter. S.team = team orders are switched on (stays on until switched off), S.solo = off for this one selection.
    S.plan = [{ u, r, c, path, stay }]: where everybody ends up, in driving order, worked out before the player confirms.
    ============================================================ */
+const zeroed = (u) => !!R.zeroed && R.zeroed(u);      // the sea battle has its own rules without it
 Object.assign(S, { team: false, solo: false, plan: null });
 const TEAM_MAX = 5, teamName = (t) => (t === 'HQ' ? 'HQ team' : `Team ${t}`);
 /* platoons that stand together form a team of three to five, with no more than two of a kind where that is possible; HQ, trucks and artillery form their own */
@@ -72,7 +73,7 @@ function teamHud() {
   const on = teamOn(), all = teamOf(u); gTeam.classList.toggle('on', on); gTeam.textContent = `Team ${all.length}`; gTeam.setAttribute('aria-pressed', on); if (!on) return;
   const kinds = new Map(); for (const m of all) kinds.set(m.ty.short, (kinds.get(m.ty.short) || 0) + 1);
   cNm.innerHTML = `<b>${teamName(u.team)}</b>${all.length} platoons`; cSt.textContent = [...kinds].map(([k, n]) => (n > 1 ? `${n} ${k}` : k)).join(', ');
-  cInf.innerHTML = all.map((m) => `<div><b>${m.ty.label}</b> ${m.hp}/${m.ty.n}${m.ty.ammo ? `, ammo ${m.ammo}` : ''}${m.dug ? ', dug in' : ''}${R.zeroed(m) ? ', zeroed in' : ''}</div>`).join('');
+  cInf.innerHTML = all.map((m) => `<div><b>${m.ty.label}</b> ${m.hp}/${m.ty.n}${m.ty.ammo ? `, ammo ${m.ammo}` : ''}${m.dug ? ', dug in' : ''}${zeroed(m) ? ', zeroed in' : ''}</div>`).join('');
   cCmds.style.display = S.busy ? 'none' : ''; for (const [c, b] of Object.entries(cBtn)) { b.style.display = ['move', 'dig', 'rest'].includes(c) ? '' : 'none'; b.classList.remove('go'); b.classList.toggle('on', c === 'move' && !S.plan); }
   cBtn.move.disabled = false; cBtn.dig.disabled = !all.some(R.canDig); cBtn.rest.disabled = !all.some(R.canRest); cBtn.move.textContent = 'Move';
   if (S.plan) { const go = S.plan.filter((p) => !p.stay), cov = S.plan.filter((p) => R.covered(R.T(p.r, p.c))).length, sh = S.plan.filter((p) => shotsFrom(p.u, p).some((x) => x.o)).length; cL3.textContent = `${go.length} move, ${cov} in cover${sh ? `, ${sh} can shoot after` : ''}.`; cBtn.move.textContent = 'Go'; cBtn.move.classList.add('go'); }

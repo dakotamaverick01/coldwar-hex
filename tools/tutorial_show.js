@@ -19,7 +19,7 @@ function tutText() {
   if (G.turn === 2) return p.dug ? 'Dug in, it is hit 30% less often until it moves. Tap <b>End turn</b>.' : u !== p ? 'Tap the infantry.' : 'Tap <b>Dig in</b>.';
   if (G.turn === 3) return 'A platoon that has not fired keeps watch. When an enemy drives into view, it fires by itself. Tap <b>End turn</b>.';
   if (G.turn === 4) {
-    if (!p.alive || p.fired) return 'Armor is thinnest at the side and rear. Tap <b>End turn</b>.';
+    if (!p.alive || p.fired) return 'Armor is thinnest at the side and rear. Don’t fire from the same hex for long: their gunners zero in. Tap <b>End turn</b>.';
     if (!p.moved) return u !== p ? 'Tap the tanks.' : S.target ? 'Tap the same hex again, or <b>Go</b>.' : 'Tap a lit hex. From there you hit the side of a T-72.';
     return u !== p ? 'Tap the tanks.' : S.aim ? 'Tap <b>Fire</b>.' : 'Tap a T-72.';
   }
