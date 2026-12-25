@@ -56,6 +56,7 @@ const ROLE = {
   BMPK: 'hq',
   M35:  'supply',
   URAL: 'supply',
+  ENG:  'eng',
 };
 
 const MORALE_COLOR = {
@@ -108,6 +109,7 @@ export function natoSymbol(type, side = 'US', opts = {}) {
   let icon = '';
   const sw = isUS ? 2.4 : 2.2;
   if (opts.icon) icon = opts.icon;           // aircraft and anti-aircraft guns (neon/nato_air.js)
+  else if (role === 'eng') icon = `<path d="M22 31V17H46V31M34 17V29" fill="none" stroke="${ink}" stroke-width="${sw + 0.4}"/>`;      // combat engineers: the bridge
   else if (role === 'rocket') {              // rocket artillery: a dot under a double chevron
     icon = `<circle cx="34" cy="29.5" r="3" fill="${ink}"/><polyline points="27,22 34,16.5 41,22" fill="none" stroke="${ink}" stroke-width="${sw}"/><polyline points="27,26.5 34,21 41,26.5" fill="none" stroke="${ink}" stroke-width="${sw}"/>`;
   } else if (role === 'armour') {

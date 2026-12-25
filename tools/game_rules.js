@@ -56,7 +56,7 @@ function makeRules(HX, TERR, opts = {}) {
              tip: 'Flying tank killer', good: 'Ignores terrain. Kills tanks at 20 hexes, even after moving.', weak: 'Shilkas and infantry missiles. Cannot capture.' },
     M35:   { side: 'US', cls: 'supply', label: 'M35 supply trucks', core: 'supply truck', n: 2, short: 'SUP', body: 'm35', cost: 4, fast: true, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 8, ammo: 0, loads: 12, value: 4, truck: true,
              tip: 'Refills ammo', good: 'Units within 2 hexes get 2 ammo a turn.', weak: 'No armor, no weapons.' },
-    ENG:   { side: 'US', cls: 'eng',   label: 'Combat engineers', n: 3, short: 'ENG', body: 'm113', cost: 7, fast: false, arm: 0.5, at: 3, sa: 3, range: 3, acc: 0.66, fall: 0.4, sight: 10, ammo: 6, value: 8, eng: true, mines: 3, hide: 0.75,
+    ENG:   { side: 'US', cls: 'eng',   label: 'Combat engineers', n: 3, short: 'ENG', body: 'm113e', cost: 7, fast: false, arm: 0.5, at: 3, sa: 3, range: 3, acc: 0.66, fall: 0.4, sight: 10, ammo: 6, value: 8, eng: true, mines: 3, hide: 0.75,
              tip: 'Clears and lays mines', good: 'Rest next to mines or a roadblock: cleared. Dig in: mines in the hex ahead, 3 times.', weak: 'Tanks. Cannot capture.' },
     M577:  { side: 'US', cls: 'hq',    label: 'Command post', core: 'command post', n: 1, short: 'HQ', body: 'm577', cost: 0, fast: false, arm: 1, at: 0, sa: 1, range: 3, acc: 0.40, fall: 0.5, sight: 12, ammo: 4, value: 15, hq: true,
              good: 'Units within 6 hexes shoot better and recover morale faster.', weak: 'Light armor. Losing it hurts morale everywhere.' },

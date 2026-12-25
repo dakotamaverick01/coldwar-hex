@@ -324,7 +324,7 @@ function refreshBadge(v) {
 let seenUS = new Set();
 const everSeen = new Set();
 function refreshFog() {
-  R.remember('US');
+  R.remember('US'); refreshMines();
   seenUS = S.phase === 'place' ? new Set() : R.spotted('US');
   for (const v of vis.values()) {
     const u = v.u;
@@ -468,9 +468,10 @@ function refreshHighlights() {
   if (!G) { setHighlights(list); return; }
   if (naval()) { setHighlights(navHexes()); return; }
   for (const o of G.objectives) for (const h of o.hexes) list.push({ r: h.r, c: h.c, col: OBJCOL[o.owner], ring: true });
-  list.push(...eventHexes(), ...beachHexes());
+  list.push(...mineHexes(), ...eventHexes(), ...beachHexes());
   const u = S.sel;
-  if (S.air) for (const e of seenUS) if (R.strikeOdds('US', e)) list.push({ r: e.r, c: e.c, col: S.airAim === e ? [1, 0.25, 0.15, 0.9] : [1, 0.55, 0.1, 0.6] });
+  if (S.air && S.mineAim) for (const h of R.mineOk('US', S.mineAim)?.hexes || []) list.push({ r: h.r, c: h.c, col: [1, 0.55, 0.1, 0.6] });
+  if (S.air) for (const e of seenUS) if (R.strikeOdds('US', e, S.strike)) list.push({ r: e.r, c: e.c, col: S.airAim === e ? [1, 0.25, 0.15, 0.9] : [1, 0.55, 0.1, 0.6] });
   if (S.phase === 'place') { if (u) list.push(...coverView(u), { r: u.r, c: u.c, col: [0.9, 0.55, 0.05, 0.75] }); setHighlights(list); return; }
   if (tutLeave() && S.phase === 'player' && !S.target && !(u && (u.ty.air || u.side !== 'US'))) list.push(...wayHexes(u));
   if (u && S.phase === 'player') {
@@ -484,6 +485,7 @@ function refreshHighlights() {
     if (S.mode === 'attack' && S.fire === 'smoke' && R.canSmoke(u)) { if (S.smokeAim) for (const h of HX.hexesWithin(S.smokeAim.r, S.smokeAim.c, 1)) list.push({ r: h.r, c: h.c, col: [0.95, 0.95, 0.95, 0.55] }); }
     else if (R.canAttack(u)) for (const e of seenUS) { const o = R.odds(u, e); if (o) list.push({ r: e.r, c: e.c, col: S.aim && S.aim.t === e ? [1, 0.25, 0.15, 0.9] : [1, 0.3, 0.2, 0.55] }); }
     if (u.ty.truck || u.ty.hq) for (const h of HX.hexRing(u.r, u.c, u.ty.truck ? R.SUP_RANGE : R.CMD_RANGE)) if (terrAt(h.r, h.c)) list.push({ r: h.r, c: h.c, col: u.ty.truck ? [1, 0.8, 0.25, 0.75] : [0.55, 0.4, 1, 0.6], flat: true });   // edge of supply / command reach
+    if (u.side === 'US' && u.ty.eng) { const cl = R.clearable(u), ms = cl ? null : R.mineSpot(u); if (cl) list.push({ ...cl, col: [0.25, 0.9, 0.35, 0.8] }); else if (ms) list.push({ r: ms.r, c: ms.c, col: [0.3, 0.62, 1, 0.55] }); }      // what Rest clears, where Dig in lays mines
     list.push({ r: u.r, c: u.c, col: [0.9, 0.55, 0.05, 0.7] });
   }
   setHighlights(list);
@@ -532,6 +534,7 @@ const neonCss = document.createElement('style'); neonCss.textContent = NEON_HUD_
 #gCard .i { width:24px; height:24px; border-radius:50%; border:1.5px solid var(--af-ink-dim); color:var(--af-ink-dim); display:grid; place-items:center; font:italic 700 14px/1 Georgia,serif; } #gCard.open .i { background:var(--af-olive); border-color:var(--af-olive); color:#fff; }
 #gCard .l3 { padding:5px 2px 6px; border-top:1px solid var(--af-khaki); font-weight:600; } #gCard .l3:empty, #gCard .inf { display:none; } #gCard .warm { color:#a8480f; } #gCard .bad { color:var(--af-bad); }
 #gCard.open .inf { display:block; padding:5px 2px 7px; border-top:1px solid var(--af-khaki); color:var(--af-ink-dim); } #gCard .inf div + div { margin-top:3px; } #gCard .inf b { color:var(--af-ink); }
+.kinds { display:flex; gap:6px; margin:1px 0 6px; } .kinds button { flex:1; min-height:44px; padding:0 4px; border-radius:5px; border:1.5px solid var(--af-edge); background:var(--af-paper-hi); color:var(--af-ink); font:700 13px/1.1 -apple-system,system-ui,sans-serif; } .kinds button.on { background:var(--af-olive); color:var(--af-paper-hi); border-color:var(--af-olive-dk); }
 #gCard .cmds { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:6px; padding:0 0 8px; } #gCard .cmds button { min-height:44px; padding:0; border-radius:5px; border:1.5px solid var(--af-edge); background:var(--af-paper-hi); color:var(--af-ink); font:700 14px/1 -apple-system,system-ui,sans-serif; }
 #gCard .cmds button.on { background:var(--af-olive); color:var(--af-paper-hi); border-color:var(--af-olive-dk); } #gCard .cmds button.go { background:var(--af-accent); color:#fff; border-color:var(--af-olive-dk); } #gCard .cmds button:disabled { opacity:.38; }
 #gPlace { position:fixed; left:10px; right:10px; bottom:calc(env(safe-area-inset-bottom,0px) + 10px); max-width:560px; margin:auto; background:var(--af-paper-hi); color:var(--af-ink); border:2px solid var(--af-olive-dk); border-radius:4px; padding:10px 12px; display:none; z-index:5; font:15px/1.35 -apple-system,system-ui,sans-serif; }
@@ -598,7 +601,7 @@ function hudDraw() {
   const nReady = S.phase === 'player' && !S.busy ? R.alive('US').filter(canAct).length : 0;
   gNext.style.display = S.phase === 'player' ? 'block' : 'none'; if (!S.busy) gNext.textContent = nReady ? `Next ▸ ${nReady}` : 'All done';
   const u = S.sel, planes = G.strikes.US.length, flew = G.struck.US === G.turn;
-  gAir.style.display = S.phase === 'player' && planes ? 'block' : 'none'; gAir.classList.toggle('on', !!S.air); gAir.disabled = S.busy || flew; const pn = planes ? R.STRIKES[G.strikes.US[0]].short : ''; gAir.textContent = flew ? pn + ' next turn' : S.air ? 'Cancel ' + pn : `${pn}${planes > 1 ? ' ×' + planes : ''}`;
+  gAir.style.display = S.phase === 'player' && planes ? 'block' : 'none'; gAir.classList.toggle('on', !!S.air); gAir.disabled = S.busy || flew; const pk = strikeKinds(), pn = pk.length > 1 ? 'Strikes' : planes ? R.STRIKES[pk[0]].short : ''; gAir.textContent = flew ? 'Strikes next turn'.replace('Strikes', pn) : S.air ? 'Cancel' : `${pn}${planes > 1 ? ' ×' + planes : ''}`;
   if (S.air && S.phase === 'player') { hudStrike(); return; }
   if (!u || S.phase !== 'player') { gCard.style.display = 'none'; return; }
   const cls = R.CLASSES[u.ty.cls], mine = u.side === 'US', ms = R.morState(u), foes = [...seenUS], lost = u.ty.n - u.hp;
@@ -613,7 +616,7 @@ function hudDraw() {
   if (u.ty.inf && !u.dug && !R.dismounted(u)) chip('y', 'Mounted', 'dismounts next turn');
   if (mine && u.done) chip('', G.tut && R.onWatch(u) && !u.moved && !u.dug ? 'On watch' : 'Done');
   cNm.innerHTML = `<b>${u.ty.label}</b>${u.call || cls.name}`;
-  cSt.innerHTML = (u.ty.n > 1 ? num(`${noun} ${u.hp}/${u.ty.n}`, lost * 2 >= u.ty.n) : '') + (u.ty.truck ? num(`Loads ${u.loads}`, !u.loads) : u.ty.ammo ? num(`Ammo ${u.ammo}/${u.ty.ammo}`, u.ammo < 2) : '') + (u.ty.smoke ? num(`Smoke ${u.smokeLeft}`) : '') + chips.map((x) => `<span class="ch ${x.c}">${x.t}</span>`).join('');
+  cSt.innerHTML = (u.ty.n > 1 ? num(`${noun} ${u.hp}/${u.ty.n}`, lost * 2 >= u.ty.n) : '') + (u.ty.truck ? num(`Loads ${u.loads}`, !u.loads) : u.ty.ammo ? num(`Ammo ${u.ammo}/${u.ty.ammo}`, u.ammo < 2) : '') + (u.ty.smoke ? num(`Smoke ${u.smokeLeft}`) : '') + (u.ty.eng ? num(`Mines ${u.mines}`, !u.mines) : '') + chips.map((x) => `<span class="ch ${x.c}">${x.t}</span>`).join('');
   const watch = !mine || u.ty.truck || u.ty.indirect || u.ty.hq ? '' : R.onWatch(u) ? 'On overwatch: fires at enemies that drive into view.' : u.fired ? 'Fired this turn: no overwatch.' : '';
   setCard([[u.vet !== undefined ? CAMPAIGN.RANK[u.vet] : '', u.unit].filter(Boolean).join(' · '), `<b>Strong:</b> ${u.ty.good || cls.good}`, mine ? `<b>Weak:</b> ${u.ty.weak || cls.weak}` : '', ...chips.filter((x) => x.why).map((x) => `<b>${x.t}:</b> ${x.why}.`), watch, S.aim ? `<b>Odds:</b> ${S.aim.o.why.join(', ')}.` : '']);
   const can = { move: !u.done && !u.moved, attack: R.canAttack(u) && foes.some((e) => R.odds(u, e)), smoke: R.canSmoke(u), dig: R.canDig(u), rest: R.canRest(u) };
@@ -635,6 +638,7 @@ function hudDraw() {
     l3 = GROUND(R.T(S.target.r, S.target.c)) + (best.length ? `Shots: ${best.slice(0, 3).map((x) => `${x.e.ty.short} ${Math.round(x.o.p * 100)}%${x.o.side !== 'front' ? ` (${x.o.side})` : ''}`).join(', ')}` : sh.length ? `${sh.length} in sight, ${u.ty.still ? 'can fire next turn' : 'no shot this turn'}` : 'No enemy in sight from there');
     confirm('move', 'Go');
   }
+  if (mine && !l3 && u.ty.eng && !u.moved && !u.done) { const cl = R.clearable(u); l3 = cl ? `Rest clears the ${G.mines.get(cl.r + ',' + cl.c).block ? 'roadblock' : 'mines'} (green).` : R.mineSpot(u) ? 'Dig in lays mines on the blue hex.' : u.mines ? 'No room for mines here.' : ''; }
   if (mine && !l3) l3 = wayText(u);
   cL3.innerHTML = l3;
 }
@@ -710,7 +714,7 @@ function select(u) {
 function command(c) {
   if (S.busy || S.phase !== 'player') return;
   if (naval()) { navCommand(c); return; }
-  if (S.air) { if (c === 'attack' && S.airAim) strikeAt(S.airAim); return; }
+  if (S.air) { if (c === 'attack' && S.airAim) strikeAt(S.airAim); else if (c === 'attack' && S.mineAim) mineAt(S.mineAim); return; }
   const u = S.sel; if (!u) return;
   if (c === 'move' && S.target) { const t = S.target; playerMove(u, t, t.path); return; }      // the lit button confirms, like a second tap on the map
   if (c === 'attack' && S.aim) { fireAt(u, S.aim.t); return; }
@@ -718,13 +722,14 @@ function command(c) {
   S.target = S.smokeAim = null;
   if (c === 'move') { S.mode = 'move'; S.reach = R.reach(u); S.aim = null; }
   else if (c === 'attack' || c === 'smoke') { S.mode = 'attack'; S.fire = c === 'smoke' ? 'smoke' : 'he'; S.aim = null; }
-  else if (c === 'dig') { if (R.digIn(u)) { S.undo = null; banner('Dug in'); SND.radio('dig', u); refreshBadge(V(u)); dust(V(u)); select(null); saveBattle(); return; } }
-  else if (c === 'rest') { if (R.rest(u)) { S.undo = null; banner('Rested', `Ammo ${u.ammo}/${u.ty.ammo}`); SND.radio('rest', u); refreshBadge(V(u)); select(null); saveBattle(); return; } }
+  else if (c === 'dig') { const n = u.mines; if (R.digIn(u)) { S.undo = null; refreshMines(); banner(u.mines < n ? 'Mines laid' : 'Dug in', u.mines < n ? `${u.mines} left` : ''); SND.radio('dig', u); refreshBadge(V(u)); dust(V(u)); select(null); saveBattle(); return; } }
+  else if (c === 'rest') { const cl = R.clearable(u), was = cl && G.mines.get(cl.r + ',' + cl.c); if (R.rest(u)) { S.undo = null; refreshMines(); if (was) banner(was.block ? 'Roadblock cleared' : 'Mines cleared'); else banner('Rested', `Ammo ${u.ammo}/${u.ty.ammo}`); SND.radio('rest', u); refreshBadge(V(u)); select(null); saveBattle(); return; } }
   refreshHighlights(); hud();
 }
 async function fireAt(u, t) { S.aim = null; S.target = null; S.undo = null; setHighlights([]); await doFire(u, t); if (u.alive && u.ty.ammo && u.ammo < 1) SND.radio('dry', u); select(null); afterAction(); }
 async function smokeAt(u, h) { S.smokeAim = null; S.undo = null; await doSmoke(u, h); select(null); afterAction(); }
-async function strikeAt(t) { S.undo = null; setHighlights([]); await doStrike('US', t); select(null); afterAction(); }
+async function strikeAt(t) { S.undo = null; setHighlights([]); await doStrike('US', t, S.strike); select(null); afterAction(); }
+async function mineAt(h) { S.undo = null; setHighlights([]); await doMineShells('US', h); select(null); afterAction(); }
 function dust(v) { for (let i = 0; i < 6; i++) puff(v.x + (Math.random() - 0.5) * 4, standY(v.x, v.z) + 0.4, v.z + (Math.random() - 0.5) * 4, { color: 0x8a7458, size: 1.8, life: 1.8, grow: 1.5, rise: 0.6, op: 0.6 }); }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms / spd()));
 function aimTurret(v, x, z) {                // turn the turret (or the whole vehicle when it has none) toward a point
@@ -847,10 +852,10 @@ function tickJet(dt) {
   if (j.broken && !j.calm && away > 0 && away < 60 && Math.random() < dt * 14) puff(nx, y - 0.5, nz, { color: 0xfff0c0, add: true, size: 1.6, life: 1.4, grow: 0.2, rise: -5, op: 1, must: true });      // flares
   if (j.d > j.L + 190) { scene.remove(g); jet = null; }
 }
-async function doStrike(side, tgt) {
-  if (!R.strikeOdds(side, tgt)) return null; if (R.STRIKES[R.strikeOdds(side, tgt).id].ship) return doBoatStrike(side, tgt);
+async function doStrike(side, tgt, id) {
+  const o0 = R.strikeOdds(side, tgt, id); if (!o0) return null; if (o0.y.gun) return doSalvo(side, tgt, o0.id); if (o0.y.ship) return doBoatStrike(side, tgt);
   const b = V(tgt); S.busy = true; S.air = false; S.airAim = null; b.forceShow = true; refreshFog();
-  const res = R.strike(side, tgt); holdHit(b); hud();
+  const res = R.strike(side, tgt, o0.id); holdHit(b); hud();
   const y = R.STRIKES[res.strike], from = { x: b.x + (Math.random() < 0.5 ? -1 : 1) * 30, z: b.z + (side === 'US' ? 104 : -104) }, targets = b.mem.slice(), sm = Math.min(2, spd());
   banner(`${y.short} inbound`, '', 1500);
   let save = null;
@@ -920,6 +925,8 @@ async function drive(u, path, show) {
   for (let i = 1; i <= end; i++) {
     const occ = R.unitAt(path[i].r, path[i].c); if (occ && occ !== u) continue;
     R.stepTo(u, path, i);
+    const boom = R.trip(u);                   // mines or a roadblock: the drive ends here (tools/mine_show.js)
+    if (boom) { v.tripped = boom; end = i; if (u.side === 'US' || boom.dmg || seenUS.has(u)) { show = true; holdHit(v); await leg(i, true); placeVis(v); await showTrip(u, boom); holdHit(v, false); refreshFog(); } else refreshMines(); if (!u.alive) return end; }
     const ws = n < 3 ? R.watchers(u) : []; if (!ws.length) continue;
     show = true; await leg(i, i === end); v.halt = i < end; placeVis(v); refreshFog();      // stopped by fire on the way: they stay in column. At the goal everyone takes his place first, else two platoons can end up in each other
     for (const w of ws) { if (!u.alive || n >= 3 || G.over) break; n++; await doFire(w, u, 'over'); }
@@ -928,7 +935,7 @@ async function drive(u, path, show) {
   }
   if (!u.alive) return end;
   if (from < end) await leg(end, true);
-  const h = path[end]; R.moveUnit(u, h.r, h.c); if (end < path.length - 1) { u.done = true; if (u.side === 'US') banner(`${u.call} halted`, 'Hit by overwatch fire', 2000); }
+  const h = path[end]; R.moveUnit(u, h.r, h.c); if (end < path.length - 1) { u.done = true; if (u.side === 'US' && !v.tripped) banner(`${u.call} halted`, 'Hit by overwatch fire', 2000); }
   v.overwatched = n; return end;
 }
 async function doSmoke(u, h) {
@@ -1049,7 +1056,7 @@ async function playerMove(u, h, path) {
   const snap = { u, x: v.x, z: v.z, yaw: v.yaw, snap: { r: u.r, c: u.c, moved: u.moved, dug: u.dug, done: u.done, face: u.face, stand: u.stand }, fYaw: v.fYaw }; v.felled = [];
   const end = await drive(u, path, true); if (u.alive) placeVis(v); refreshBadge(v); refreshFog();   // moving leaves the foxholes behind (the owner, 21 Dec)
   const revealed = [...seenUS].some((e) => !before.has(e.id));
-  const hitBy = v.overwatched || !u.alive; v.overwatched = 0;
+  const hitBy = v.overwatched || v.tripped || !u.alive; v.overwatched = 0; v.tripped = null;
   S.undo = revealed || hitBy || u.escaped ? null : snap; if (u.escaped) floatText(v.x, standY(v.x, v.z) + 5, v.z, 'Out', 'amb');
   if (hitBy) { /* the firefight itself told the story */ }
   else if (revealed) { banner('Enemy spotted', 'This move stands'); SND.radio('spot', u); }
@@ -1076,9 +1083,15 @@ async function onTap(sx, sy) {
   if (closeTray()) return;
   const u = S.sel, mine = u && u.side === 'US';
   if (S.air) {                                 // picking a target for the A-10
-    const q = tapMeans(sx, sy, [], (e) => e.side === 'SU' && !!R.strikeOdds('US', e), S.airAim), hit = q && q.unit;
+    if (R.STRIKES[S.strike].lay) {             // mine shells: pick a hex, tap again to fire
+      const p = pickGround(sx, sy), again = S.mineAim && tapMeans(sx, sy, [S.mineAim], () => false, S.mineAim), h = again ? S.mineAim : p && HX.pointToHex(p.x, p.z);
+      if (!h) return; if (S.mineAim && S.mineAim.r === h.r && S.mineAim.c === h.c) { await mineAt(h); return; }
+      if (R.mineOk('US', h)) S.mineAim = { r: h.r, c: h.c }; else { S.mineAim = null; banner('Not there', 'Too close to your own platoon', 1600); }
+      refreshHighlights(); hud(); return;
+    }
+    const q = tapMeans(sx, sy, [], (e) => e.side === 'SU' && !!R.strikeOdds('US', e, S.strike), S.airAim), hit = q && q.unit;
     if (q && q.stack) { openTray(q.stack, (e) => { S.airAim = e; refreshHighlights(); hud(); }); return; }
-    if (hit && hit.side === 'SU' && R.strikeOdds('US', hit)) { if (S.airAim === hit) { await strikeAt(hit); return; } S.airAim = hit; }
+    if (hit && hit.side === 'SU' && R.strikeOdds('US', hit, S.strike)) { if (S.airAim === hit) { await strikeAt(hit); return; } S.airAim = hit; }
     else { S.air = false; S.airAim = null; }
     refreshHighlights(); hud(); return;
   }
@@ -1105,20 +1118,20 @@ async function onTap(sx, sy) {
   select(null);
 }
 gAir.addEventListener('click', () => {
-  if (S.phase !== 'player' || S.busy) return; S.airAim = null;
+  if (S.phase !== 'player' || S.busy) return; S.airAim = S.mineAim = null;
   if (S.air) { S.air = false; refreshHighlights(); hud(); return; }
-  { const w = (R.WEATHER || {})[G.sky], y = R.STRIKES[G.strikes.US[0]]; if (w && w.grounded) { banner(y.ship ? 'No strike now' : 'Planes cannot fly now', `They cannot find a target in ${w.grounded}. Try again when it clears.`, 2800); return; } }
-  if (![...seenUS].some((e) => R.strikeOdds('US', e))) { banner(R.STRIKES[G.strikes.US[0]].ship ? 'No ship in sight' : 'No target in sight'); return; }
-  select(null); S.air = true; refreshHighlights(); hud();
-  if (R.STRIKES[G.strikes.US[0]].ship) { const s = [...seenUS].filter((e) => R.strikeOdds('US', e)).map((e) => V(e)).sort((a, b) => Math.hypot(a.x - cam.tx, a.z - cam.tz) - Math.hypot(b.x - cam.tx, b.z - cam.tz))[0]; glideTo(s.x, s.z + 14); }      // show the ships
+  const k = strikeKinds(); if (!k.some(strikeUses)) { banner(k.length > 1 ? 'No target for a strike' : strikeWhy(k[0])); return; }
+  openStrikes();
+  if (R.STRIKES[S.strike].ship) { const s = [...seenUS].filter((e) => R.strikeOdds('US', e, S.strike)).map((e) => V(e)).sort((a, b) => Math.hypot(a.x - cam.tx, a.z - cam.tz) - Math.hypot(b.x - cam.tx, b.z - cam.tz))[0]; glideTo(s.x, s.z + 14); }      // show the ships
 });
+cL3.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (b) { e.stopPropagation(); pickStrike(b.dataset.k); } });
 function hudStrike() {
-  const t = S.airAim, o = t && R.strikeOdds('US', t);
-  const Y = R.STRIKES[G.strikes.US[0]]; cNm.innerHTML = Y.ship ? '<b>Missile boat</b>two missiles' : `<b>${Y.short} strike</b>one pass`; cSt.innerHTML = o ? '' : Y.ship ? 'Pick an orange ship' : 'Pick an orange enemy';
-  setCard([Y.ship ? 'Ships only. A hit usually sinks a landing ship.' : 'Cannot hit helicopters. Anti-aircraft guns near the target can drive it off.', o && o.why.length ? `<b>Odds:</b> ${o.why.join(', ')}.` : '']);
-  cCmds.style.display = o ? '' : 'none'; for (const [c, b] of Object.entries(cBtn)) b.style.display = c === 'attack' ? '' : 'none';
-  cBtn.attack.disabled = false; cBtn.attack.textContent = 'Strike'; cBtn.attack.classList.remove('on'); cBtn.attack.classList.add('go');
-  cL3.innerHTML = o ? `<b>${t.ty.short}</b> · ${o.hi ? t.ty.ship ? `hull damage ${span(o.lo, o.hi)} of ${t.hp}` : `kills ${span(o.lo, o.hi)} of ${t.hp}` : 'poor target'}<br>${o.flak > 0.02 ? `<span class="bad">${Math.round(o.flak * 100)}% chance ${[...new Set(o.flakBy.map((e) => e.ty.short))].join(', ')} drives it off</span>` : t.ty.ship ? shipText(t) : 'No anti-aircraft guns seen'}` : '';
+  const Y = R.STRIKES[S.strike], t = S.airAim, o = t && R.strikeOdds('US', t, S.strike), aim = o || S.mineAim, can = strikeUses(S.strike);
+  cNm.innerHTML = Y.ship ? '<b>Missile boat</b>two missiles' : Y.gun ? `<b>${Y.label}</b>one salvo` : `<b>${Y.short} strike</b>one pass`; cSt.innerHTML = aim ? '' : !can ? strikeWhy(S.strike) : Y.lay ? 'Pick a hex' : Y.ship ? 'Pick an orange ship' : 'Pick an orange enemy';
+  setCard([Y.ship ? 'Ships only. A hit usually sinks a landing ship.' : Y.gun ? `<b>Strong:</b> ${Y.good}` : 'Cannot hit helicopters. Anti-aircraft guns near the target can drive it off.', Y.gun ? `<b>Weak:</b> ${Y.weak}` : '', o && o.why.length ? `<b>Odds:</b> ${o.why.join(', ')}.` : '']);
+  cCmds.style.display = aim ? '' : 'none'; for (const [c, b] of Object.entries(cBtn)) b.style.display = c === 'attack' ? '' : 'none';
+  cBtn.attack.disabled = false; cBtn.attack.textContent = Y.gun ? 'Fire' : 'Strike'; cBtn.attack.classList.remove('on'); cBtn.attack.classList.add('go');
+  cL3.innerHTML = strikePicks() + (S.mineAim ? 'Mines on the orange hexes. Your own platoons know the way through.' : o ? `<b>${t.ty.short}</b> · ${o.hi ? t.ty.ship ? `hull damage ${span(o.lo, o.hi)} of ${t.hp}` : `kills ${span(o.lo, o.hi)} of ${t.hp}` : 'poor target'}${o.near.length ? ` · ${o.near.length} more in the blast` : ''}<br>${o.flak > 0.02 ? `<span class="bad">${Math.round(o.flak * 100)}% chance ${[...new Set(o.flakBy.map((e) => e.ty.short))].join(', ')} drives it off</span>` : t.ty.ship ? shipText(t) : Y.gun ? '' : 'No anti-aircraft guns seen'}` : '');
 }
 function afterAction() { refreshHighlights(); hud(); if (G.over) finish(); else saveBattle(); }
 
@@ -1182,7 +1195,7 @@ async function runSide(side) {               // the computer plays one side, one
     if (typeof FILM !== 'undefined' && FILM.note) FILM.note(e);
     if (e.heard && R.alive('US').some((u) => u.ty.hq)) { SND.radio('order', 'ru_hq', [e.kind]); banner('Radio intercept', e.heard, 4200); await wait(2600); }
   }
-  R.remember(side); { const st = R.strikePlan(side); if (st) { await doStrike(side, st); hud(); if (G.over) return; } }
+  R.remember(side); { const st = R.strikePlan(side), mp = st ? null : R.minePlan(side); if (st) await doStrike(side, st.t, st.id); else if (mp) await doMineShells(side, mp); hud(); if (G.over) return; }
   for (const u of R.aiUnits(side)) {
     if (!u.alive || u.offboard || G.over) continue;
     R.remember(side);
@@ -1194,7 +1207,7 @@ async function runSide(side) {               // the computer plays one side, one
       showMe = side === 'US' || seenUS.has(u);
       if (a.kind === 'move') {
         const endSeen = side === 'US' || R.alive('US').some((m) => R.sees(m, { r: a.r, c: a.c, ty: u.ty, dug: false, firedTurn: 0 }));
-        const end = await drive(u, a.path, showMe || endSeen); v.overwatched = 0; S.busy = false;
+        const end = await drive(u, a.path, showMe || endSeen); v.overwatched = 0; v.tripped = null; S.busy = false;
         if (u.alive) placeVis(v); refreshBadge(v); refreshFog();
         if (!u.alive || end < a.path.length - 1) break;
       } else if (a.kind === 'fire') {
@@ -1204,8 +1217,8 @@ async function runSide(side) {               // the computer plays one side, one
         if (side === 'SU') { const c = spotOf(a.r, a.c); glideTo(c.x, c.z); }
         await doSmoke(u, a);
         if (side === 'SU') banner('Soviet smoke', '', 1600);
-      } else if (a.kind === 'dig') { R.digIn(u); refreshBadge(v); if (showMe) dust(v); }
-      else if (a.kind === 'rest') { R.rest(u); refreshBadge(v); }
+      } else if (a.kind === 'dig') { R.digIn(u); refreshMines(); refreshBadge(v); if (showMe) dust(v); }
+      else if (a.kind === 'rest') { R.rest(u); refreshMines(); refreshBadge(v); }
       R.remember(side);
     }
     hud(); refreshHighlights();
@@ -1261,6 +1274,7 @@ function startGame(mId, diff, placing, force, saved) {      // saved: go on with
   startPlacing(M, go);
 }
 
+//@@MINES@@
 //@@EVENTS@@
 //@@MENU@@
 //@@FORCE_SCREEN@@

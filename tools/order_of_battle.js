@@ -30,6 +30,7 @@ const OOB = (() => {
     LEO: (i) => [`${i % 3 + 1}. Zug, ${2 + Math.floor(i / 3)}. Kompanie`, 'West German Panzerbataillon 104, Pfreimd'],
     DDR: (i) => [`${th(i + 1)} Plt, Wendt`, 'Colonel Wendt’s East German regiment'],
     DRAG: (i) => [`Dragons, ${['A', 'B', 'C', 'D'][i % 4]} Company`, RIFLE],
+    ENG: (i) => [plt(i % 3 + 1, 'B Company'), '16th Engineer Battalion, 1st Armored Division'],
     M163: (i) => [`${th(i + 1)} Vulcan Section`, '2nd Armored Cavalry Regiment'],
     AH1: (i) => [`${th(i + 1)} Cobra Section`, '4th Squadron, 2nd Armored Cavalry'],
     M35: (i) => [`${th(i + 1)} Truck Section`, 'Support Squadron, 2nd Armored Cavalry'],
@@ -58,7 +59,7 @@ const OOB = (() => {
   const ZLR = '2nd Battalion, Zealand Life Regiment', DLR = '1st Battalion, Danish Life Regiment', NAV = '336th Guards Naval Infantry Brigade, Baltiysk';
   const DK = {
     M577: () => ['Battalion HQ', ZLR], CENT: three(['1st Squadron', '2nd Squadron', '3rd Squadron'], ZLR), INF: three(['1st Company', '2nd Company', '3rd Company'], DLR),
-    M41: (i) => [plt(i % 3 + 1, 'Recon Squadron'), '3rd Battalion, Guard Hussar Regiment'], TOW: (i) => [`${th(i + 1)} TOW Section`, '2nd Zealand Brigade'], M106: (i) => [`${th(i + 1)} Mortar Section`, DLR], M35: (i) => [`${th(i + 1)} Truck Section`, '2nd Zealand Brigade'],
+    M41: (i) => [plt(i % 3 + 1, 'Recon Squadron'), '3rd Battalion, Guard Hussar Regiment'], TOW: (i) => [`${th(i + 1)} TOW Section`, '2nd Zealand Brigade'], ENG: (i) => [plt(i % 3 + 1, 'Engineers'), '5th Armored Engineer Company, 2nd Zealand Brigade'], M106: (i) => [`${th(i + 1)} Mortar Section`, DLR], M35: (i) => [`${th(i + 1)} Truck Section`, '2nd Zealand Brigade'],
   };
   const SEA = { T55N: co(1, NAV), BTR: co(1, NAV), LST: (i) => [`Ship ${i + 1}`, 'Baltic Fleet'], HOV: (i) => [`Hovercraft ${i + 1}`, 'Baltic Fleet'], FERRY: (i) => [`Ferry ${i + 1}`, 'Taken over by the Baltic Fleet'], S2S1: sec('Howitzer Plt', NAV), BMPK: () => ['Battalion HQ', NAV], URAL: sec('Truck Section', NAV), BRDM: co(1, NAV), ZSU: sec('Shilka Section', NAV), ATGM: sec('Missile Plt', NAV) };
   /* Arctic Norway: Brigade North in the 1980s (en.wikipedia.org, Allied Forces North Norway) and the 4th Marine Amphibious Brigade, whose 2nd Marines trained here in the winter of 1985.
@@ -67,7 +68,7 @@ const OOB = (() => {
   const NO = {
     M577: () => ['Battalion HQ', N1], NLEO: three(['Tank Squadron'], N1), INF: three(['1st Company', '2nd Company', '3rd Company'], N2), NM116: (i) => [`${th(i + 1)} Light Tank Section`, 'Anti-Tank Company, Brigade North, Setermoen'],
     TOW: (i) => [`${th(i + 1)} TOW Section`, 'Anti-Tank Company, Brigade North, Setermoen'], M106: (i) => [`${th(i + 1)} Mortar Section`, N2], BV: (i) => [`${th(i + 1)} Supply Section`, 'Supply Company, Brigade North, Heggelia'],
-    MAR: three(['A Company', 'B Company', 'C Company'], MARINES), M60M: (i) => [plt(i % 3 + 1, 'Tank Company'), '2nd Tank Battalion, US Marines'], AH1: (i) => [`${th(i + 1)} Cobra Section`, '4th Marine Amphibious Brigade'],
+    ENG: (i) => [plt(i % 3 + 1, 'Engineers'), 'Engineer Company, Brigade North, Øverbygd'], MAR: three(['A Company', 'B Company', 'C Company'], MARINES), M60M: (i) => [plt(i % 3 + 1, 'Tank Company'), '2nd Tank Battalion, US Marines'], AH1: (i) => [`${th(i + 1)} Cobra Section`, '4th Marine Amphibious Brigade'],
   };
   const ARC = { BRDM: co(1, D131), T55N: co(1, D131), MTLB: co(1, D131), BMPK: () => ['Regiment HQ', D131], S2S1: sec('Howitzer Plt', D131), ZSU: sec('Shilka Section', D131), T72: co(1, '338th Guards Tank Regiment, ' + D54), BMP: co(1, '221st Guards Motor Rifle Regiment, ' + D54), MI24: sec('Hind Section', '88th Helicopter Squadron, Apatity'), VDV: co(1, VD76), BMD: co(4, VD76) };
   let home = '';
