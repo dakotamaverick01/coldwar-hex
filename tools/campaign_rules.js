@@ -92,7 +92,7 @@ const CAMPAIGN = (() => {
     if (C.at === 'bb') L.waves = FLEET.map((s, i) => ({ ...s, no: i })).filter((s) => s.no > 8 || !C.sea.sunk.includes(s.no)).sort((a, b) => a.turn - b.turn);
     if (C.at === 'bc' && lost) L.waves = L.waves.concat({ turn: 3, beach: 'West beach', ship: 'LST', load: ['T72', 'BTR'] });      // the beach is theirs: one more ship gets through
     if (C.at === 'bd' && C.sea.quay) L.ferry = { ...L.ferry, cut: true };
-    const intel = C.at === 'bd' && C.sea.quay ? 'Naval infantry in the houses, T-55s and T-72s behind them.' : M.intel, events = M.events.map((e) => (e.id === 'boat' ? { ...e, say: e.say.replace('Sehested', 'Norby') } : e));      // a boat that was not in the bay
+    const intel = C.at === 'bd' && C.sea.quay ? 'Naval infantry in the houses, T-55s and T-72s behind them, mines on the roads.' : M.intel, events = M.events.map((e) => (e.id === 'boat' ? { ...e, say: e.say.replace('Sehested', 'Norby') } : e));      // a boat that was not in the bay
     return { ...M, intel, events, boats: (C.sea.names || []).slice(0, strikes(C)).concat('Norby'), landing: L, us: M.us.filter((x) => x[0] !== 'BOAT').concat(Array(strikes(C)).fill(['BOAT', ''])) };
   }
   /* the Norwegian missions as the battles before have left them */

@@ -8,17 +8,18 @@ Turn-based Cold War strategy game for the iPhone, in the browser. Read this file
 - Old decisions, not true any more in places: `docs/archive/`.
 
 ## Status (24 Dec 2026)
-Live on `main`: 9952300 plus notes. No unfinished game work on any branch.
+Live on `main`: 9952300 plus notes. The balance pass is on a branch, see Next.
 - 28 missions on 14 maps: Hof area 1-19, Faxe beach and bay 20-23, Arctic Norway 24-27, tutorial at Mödlareuth 28.
 - Three campaigns: Hof, Baltic, Arctic Norway. Battles save themselves (Resume), except the tutorial.
 - Last put live, all 24 Dec: Norway chapter, new menus, 20-point quality pass (phone test passed), burnt-out wrecks, stacked unit signs, tutorial, steady 30 frames a second.
 
-## Next: the balance pass (decided by the owner 24 Dec, nothing pushed yet)
-1. First contact earlier; platoons start inside the HQ's range.
-2. Engineers: mines and roadblocks only. No bridging, no new button: move next to the obstacle and rest there.
-3. Fixed core force; about a third of the points free, nothing preselected, hints from the scouts' report.
-4. Then balance once, all missions. Target with the computer playing both sides: the player's side wins about 60% on Normal, 80% on Easy, 40% on Hard.
-Force sizes stay (13 to 32 platoons). Earlier win rates in the notes are out of date.
+## Next: the balance pass (on branch claude/project-thread-oqjavh, not live)
+Built: something to see on turn 1, start inside HQ range, engineers with mines and roadblocks, 155 mm strikes, infantry hidden in cover, fixed core force plus attachments, campaign attachments on loan for one battle, supply trucks that never run out.
+Waiting for the owner's phone test of mission 2. Then balance once, all missions, with the computer playing both sides:
+- Easy about 90% wins, Normal 60%, Hard 40%. Campaign on Normal: 70% in the first battles down to 50% in the last; Easy and Hard follow the same curve.
+- The briefings lead: change numbers and timing first, a briefing only where the mission must change.
+- Tables: `node tools/balance.mjs 16 all normal mix` and `node tools/sim_campaign.mjs 12 normal 1000 hof`.
+Force sizes stay (13 to 32 platoons). Win rates in the notes from before 25 Dec are out of date.
 
 ## Open bug list (recheck every run; remove a line only when it is fixed and tested)
 1. Steady 30: before the last change battles averaged 29-30 with one weak second each (23-24). The last change (29 ms gap) is not phone-tested.
