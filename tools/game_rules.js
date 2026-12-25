@@ -799,7 +799,7 @@ function makeRules(HX, TERR, opts = {}) {
       const hold = staging(u, goal);
       v -= Math.max(dg, hold) * AIW.progress * (role === 'run' ? 1.6 : 1) * (u.ty.cls === 'arty' ? 0.15 : u.ty.cls === 'at' ? 0.6 : u.ty.cls === 'aa' ? 0.5 : 1);
     } else v -= Math.max(0, dg - (u.ty.cls === 'scout' ? 6 : u.ty.cls === 'arty' ? 8 : u.ty.cls === 'aa' ? 4 : u.ty.inf ? 0 : 3)) * AIW.progress * 0.8;
-    if (role !== 'run' && goal.hexes.some((g) => g.r === h.r && g.c === h.c)) v += AIW.hold * (u.ty.inf ? (role === 'attack' ? 2.5 : 1.5) : role === 'attack' ? (goal.pts && objTaken(goal, u.side) === false ? -1.5 : 0.3) : 1);   // attacking vehicles leave the objective hexes free for the infantry
+    if (role !== 'run' && goal.hexes.some((g) => g.r === h.r && g.c === h.c)) v += AIW.hold * (u.ty.inf ? (role === 'attack' ? 2.5 : 1.5) : role === 'attack' ? (objTaken(goal, u.side) === false ? -1.5 : 0.3) : 1);   // attacking vehicles leave the objective hexes free for the infantry
     if (covered(t)) v += AIW.cover * (u.ty.inf ? 1.6 : 0.8) * (role === 'run' ? 0.2 : 1);
     if (screen(t)) v += AIW.cover * 0.3;
     if (t.kind === 'river' || t.kind === 'ford') v -= 8;

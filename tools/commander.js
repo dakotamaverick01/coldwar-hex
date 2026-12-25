@@ -84,7 +84,7 @@ function makeCommander(X) {
     }
   }
   const jobs = (k) => alive(SIDE).filter((u) => (P().job.get(u.id) || {}).k === k);
-  const across = (u, ax) => { const g = { hexes: G.objectives.flatMap((o) => o.hexes) }; return goalDist(u, u, g) <= goalDist(u, ax.via, g) + 0.5; };
+  const across = (u, ax) => { const open = G.objectives.filter((o) => o.owner !== SIDE), g = { hexes: (open.length ? open : G.objectives).flatMap((o) => o.hexes) }; return dist(u, ax.via) <= 2 || goalDist(u, u, g) <= goalDist(u, ax.via, g) + 0.5; };
 
   function thinkAttack() {
     const p = P(), first = jobs('main'), n = first.length, near = first.filter((u) => dist(u, p.main.via) <= 9 || across(u, p.main)).length;
