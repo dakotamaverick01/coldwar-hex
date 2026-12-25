@@ -3835,9 +3835,13 @@ const CAMPAIGN = (() => {
     return up.sort((a, b) => val(b) - val(a)).slice(0, max).sort((a, b) => a - b);
   }
   /* The missions are balanced for a full force. The Soviets are cut to match what you have left (experience not counted), so losses hurt but one bad battle does not end the campaign. */
-  const TRUCKS = ['M35', 'BV'], STRIKE = ['A10', 'BOAT', 'F16'];
+  /* Attachments (the owner, 25 Dec: "On loan for one battle"): your surviving platoons are the core, and for every battle the commander lends you a few points of extra units and strikes.
+     They go home afterwards; the choice is made afresh each time. C.loan = { at, ids }. The Soviets are measured against the points, not against what you picked. */
+  const LOAN = { hof: 40, baltic: 30, norway: 30 }, loanPts = (C) => (atSea(C) ? 0 : base(C).size === 'Small' ? 25 : base(C).size === 'Big' ? 55 : LOAN[C.ch || 'hof']);
+  const loan = (C) => (C.loan && C.loan.at === C.at ? C.loan.ids : []);
+  const TRUCKS = ['M35', 'BV'], STRIKE = ['BOAT', 'F16'];      // the strikes earlier battles have earned you; an A-10 is an attachment
   const worth = (list) => list.reduce((s, t) => s + (TY[t] ? TY[t].cost : 14), 0);
-  const strength = (C) => { const M = base(C); return (picked(C).reduce((s, i) => s + TY[C.p[i].ty].cost * C.p[i].n / full(C.p[i]), 0) + worth(M.us.map((x) => x[0]).filter((t) => TRUCKS.includes(t) || STRIKE.includes(t)))) / worth(M.us.map((x) => x[0])); };
+  const strength = (C) => { const M = base(C); return (picked(C).reduce((s, i) => s + TY[C.p[i].ty].cost * C.p[i].n / full(C.p[i]), 0) + worth(M.us.map((x) => x[0]).filter((t) => TRUCKS.includes(t) || STRIKE.includes(t))) + loanPts(C)) / worth(M.us.map((x) => x[0])); };
   const fit = (C) => C.p.reduce((s, p) => s + p.n, 0) / C.p.reduce((s, p) => s + full(p), 0);      // share of your vehicles still running
   function missionOf(C) {
     if (atSea(C)) return base(C);
@@ -3872,13 +3876,15 @@ const CAMPAIGN = (() => {
     { turn: 3, beach: 'main', ship: 'HOV', load: ['BTR', 'BTR'] }, { turn: 5, beach: 'West road', ship: 'HOV', load: ['BTR', 'BTR'], skip: 'easy' }, { turn: 6, beach: 'side', ship: 'HOV', load: ['BTR', 'BTR'] },
   ];
   /* what goes on the map: every platoon with vehicles left, two truck sections, and the mission's air strikes. HQ is added by setupMission */
-  const force = (C) => picked(C).map((i) => C.p[i].ty).concat(Array(chapter(C).trucks || base(C).us.filter((x) => TRUCKS.includes(x[0])).length).fill(C.ch === 'norway' ? 'BV' : 'M35'), missionOf(C).us.map((x) => x[0]).filter((t) => STRIKE.includes(t)));
+  const force = (C) => picked(C).map((i) => C.p[i].ty).concat(Array(chapter(C).trucks || base(C).us.filter((x) => TRUCKS.includes(x[0])).length).fill(C.ch === 'norway' ? 'BV' : 'M35'), missionOf(C).us.map((x) => x[0]).filter((t) => STRIKE.includes(t)), loan(C));
   function man(C, G) {                        // hands each unit on the map to its platoon. Call right after setupMission
     const left = picked(C).map((i) => ({ p: C.p[i], i }));
     for (const u of G.units) {
       if (u.side !== 'US') continue; const k = left.findIndex((x) => x.p.ty === u.type); if (k < 0) continue;
       const { p, i } = left.splice(k, 1)[0]; Object.assign(u, { pid: i, hp: p.n, hp0: p.n, vet: level(p.xp), call: p.name, unit: p.unit, who: p.who });
     }
+    const seen = {};                          // the rest is on loan: numbered on from your own platoons, so no name comes twice
+    for (const u of G.units) if (u.side === 'US' && u.pid === undefined && !u.ty.hq && !u.ty.truck) { const [name, unit] = OOB.name(u.type, 'US', C.p.filter((p) => p.ty === u.type).length + (seen[u.type] = (seen[u.type] || 0) + 1) - 1, chapter(C).nation || 'US'); Object.assign(u, { call: name, unit, loan: true }); }
   }
   function next(C, win) { C.at = BATTLES[C.at][win ? 'win' : 'lose'] || null; join(C); }
   function settleSea(C, G, score) {           // after the battle in the bay: the ships that will be missing tomorrow, and the boats that come home
@@ -3917,7 +3923,7 @@ const CAMPAIGN = (() => {
     else { p.n = full(p); p.xp = 0; p.medals = []; p.who = p.ty === 'DDR' ? 'Lt. Brandt' : leadersOf(C, p.ty)[C.next++ % leadersOf(C, p.ty).length]; p.log.push(['Repair yard', `Rebuilt with new crews under ${p.who}`]); }
     return true;
   }
-  return { BATTLES, CHAPTERS, FLEET, chapter, atSea, strikes, jets, moreAt, room, picked, RANK, NEED, EFFECT, SUPPLY, TY, level, full, fresh, missionOf, strength, fit, force, man, settle, fix, fixCost };
+  return { BATTLES, CHAPTERS, FLEET, loanPts, loan, chapter, atSea, strikes, jets, moreAt, room, picked, RANK, NEED, EFFECT, SUPPLY, TY, level, full, fresh, missionOf, strength, fit, force, man, settle, fix, fixCost };
 })();
 
 /* ============================================================
@@ -4328,6 +4334,18 @@ function savedPick(M) { try { const f = JSON.parse(store.get('af-pick-' + M.id))
 function savedForce(M) { const p = savedPick(M); return p ? coreOf(M).concat(p) : null; }
 const unitTy = (id) => shopR.STRIKES[id] || shopR.TYPES[id];
 
+/* the shop: scouts' report, every unit with + and -, and the points left. Used by the single missions and by the campaign (tools/campaign_screens.js) */
+function shopPage(M, c, points, cap, strikes, open) {
+    const list = shopList(M, c), left = points - list.reduce((s, t) => s + priceOf(shopR, t), 0), n = onMap(list);
+    const row = (id) => { const y = unitTy(id), k = c[id] || 0, one = shopR.STRIKES[id], full = one ? list.length - n >= strikes : n >= cap;
+      const what = one ? (y.lay ? 'One salvo, on any hex.' : y.gun ? 'One salvo, on any enemy in sight.' : y.ship ? 'One strike, on any ship in sight.' : 'One strike, on any enemy in sight.') : `${y.n} ${y.air ? 'helicopters' : y.foot ? (id === 'MAR' ? 'squads' : id === 'TOW' ? 'missile teams' : 'two-man teams') : 'vehicles'}.`;
+      return `<div class="u ${k ? '' : 'z'}"><button class="nm" data-open="${id}" aria-expanded="${open === id}"><img src="./assets/units/${id}.webp" alt=""><span><b>${y.label}</b><small>${plural(y.cost, 'point')}. ${y.tip}</small></span></button><div><button data-u="${id}" data-d="-1" aria-label="Remove one ${y.label}" ${k ? '' : 'disabled'}>−</button><b>${k}</b><button data-u="${id}" data-d="1" aria-label="Add one ${y.label}" ${y.cost > left || full ? 'disabled' : ''}>+</button></div>
+        ${open === id ? `<section class="more"><p>${what}</p><p><b>Strong:</b> ${y.good}</p><p><b>Weak:</b> ${y.weak}</p></section>` : ''}</div>`; };
+    return { list, left, html: `<p class="rep"><b>Scouts’ report</b>${M.intel}</p><div class="shop">${shopOf(M).map(([t, us]) => `<section><h3>${t}</h3>${us.map(row).join('')}</section>`).join('')}</div>`,
+      sum: `<div class="sum"><b>${left}</b><span>${left === 1 ? 'point' : 'points'} left</span><p role="status">${n >= cap ? 'No room for more units' : ''}</p></div>` };
+}
+const shopList = (M, c) => shopOf(M).flatMap((g) => g[1]).flatMap((t) => Array(c[t] || 0).fill(t));
+
 /* ---- state and helpers ---- */
 const MN = { v: '', place: 0, m: +(store.get('af-m') || 1), diff: store.get('af-d') || 'normal', c: null, open: '', back: 'title', note: '', end: null, then: null, step: 0 };
 const OPTS = {
@@ -4360,17 +4378,10 @@ const MENU = {
   },
   brief: () => briefHtml(briefPages(missionOfId(MN.m), null), '<button class="tape back" data-go="missions">◂ Missions</button>'),
   force() {                                  // the core force, the scouts' report, then the attachments
-    const M = missionOfId(MN.m), FREE = freeOf(shopR, M); if (!MN.c) MN.c = {};
-    const c = MN.c, list = forceList(), left = FREE - list.reduce((s, t) => s + priceOf(shopR, t), 0), n = onMap(list), last = savedPick(M);
-    const row = (id) => { const y = unitTy(id), k = c[id] || 0, one = shopR.STRIKES[id], full = one ? list.length - n >= MAX_STRIKES : n >= capOf(M);
-      const what = one ? (y.lay ? 'One salvo, on any hex.' : y.gun ? 'One salvo, on any enemy in sight.' : y.ship ? 'One strike, on any ship in sight.' : 'One strike, on any enemy in sight.') : `${y.n} ${y.air ? 'helicopters' : y.foot ? (id === 'MAR' ? 'squads' : id === 'TOW' ? 'missile teams' : 'two-man teams') : 'vehicles'}.`;
-      return `<div class="u ${k ? '' : 'z'}"><button class="nm" data-open="${id}" aria-expanded="${MN.open === id}"><img src="./assets/units/${id}.webp" alt=""><span><b>${y.label}</b><small>${plural(y.cost, 'point')}. ${y.tip}</small></span></button><div><button data-u="${id}" data-d="-1" aria-label="Remove one ${y.label}" ${k ? '' : 'disabled'}>−</button><b>${k}</b><button data-u="${id}" data-d="1" aria-label="Add one ${y.label}" ${y.cost > left || full ? 'disabled' : ''}>+</button></div>
-        ${MN.open === id ? `<section class="more"><p>${what}</p><p><b>Strong:</b> ${y.good}</p><p><b>Weak:</b> ${y.weak}</p></section>` : ''}</div>`; };
-    const core = Object.entries(tally(['M577', ...coreOf(M)]));
+    const M = missionOfId(MN.m), FREE = freeOf(shopR, M); if (!MN.c) MN.c = {}; const list = forceList(), last = savedPick(M), core = Object.entries(tally(['M577', ...coreOf(M)])), Z = shopPage(M, MN.c, FREE, capOf(M), MAX_STRIKES, MN.open);
     return mnForm(mnBack('brief', 'Briefing'), `<h1>Attachments</h1><div class="hd"><span>${M.title}</span><span>${FREE} points</span></div>
-      <section class="core"><h3>Your core force</h3><div class="cg">${core.map(([t, k]) => `<div><img src="./assets/units/${t}.webp" alt=""><span><b>${k}×</b> ${unitTy(t).core || unitTy(t).label}</span></div>`).join('')}</div></section>
-      <p class="rep"><b>Scouts’ report</b>${M.intel}</p><div class="shop">${shopOf(M).map(([t, us]) => `<section><h3>${t}</h3>${us.map(row).join('')}</section>`).join('')}</div>`,
-      `<div class="sum"><b>${left}</b><span>${left === 1 ? 'point' : 'points'} left</span><p role="status">${n >= capOf(M) ? 'No room for more units' : ''}</p></div>${last && last.length && !list.length ? '<button class="tape" data-last="1">Same as last time</button>' : list.length ? '<button class="tape" data-none="1">Clear</button>' : ''}<button class="tape red" data-place="1">Place units<span>▸</span></button>`);
+      <section class="core"><h3>Your core force</h3><div class="cg">${core.map(([t, k]) => `<div><img src="./assets/units/${t}.webp" alt=""><span><b>${k}×</b> ${unitTy(t).core || unitTy(t).label}</span></div>`).join('')}</div></section>${Z.html}`,
+      `${Z.sum}${last && last.length && !list.length ? '<button class="tape" data-last="1">Same as last time</button>' : list.length ? '<button class="tape" data-none="1">Clear</button>' : ''}<button class="tape red" data-place="1">Place units<span>▸</span></button>`);
   },
   settings: () => mnForm(mnBack('title', 'Menu'), `<h1>Settings</h1><div>${Object.keys(OPTS).map(mnSwitch).join('')}</div>${campAny() ? '<button class="lnk" data-go="erase">Erase all campaigns</button>' : ''}`),
   erase: () => mnForm(mnBack('settings', 'Settings'), '<h1>Erase all campaigns?</h1><p>You lose every platoon, all experience and all medals, in all three chapters.</p>', '<button class="tape" data-erase="1">Erase</button><button class="tape red" data-go="settings">Keep them</button>'),
@@ -4392,7 +4403,7 @@ const MENU = {
   },
 };
 const plural = (n, one, many = one + 's') => `${n} ${+n === 1 ? one : many}`;
-const forceList = () => shopOf(missionOfId(MN.m)).flatMap((g) => g[1]).flatMap((t) => Array(MN.c[t] || 0).fill(t));
+const forceList = () => shopList(missionOfId(MN.m), MN.c);
 const nextMission = (id) => { if (id === TUTORIAL) return 7; const a = PLACES.flatMap((p) => p.ids).filter((i) => i !== TUTORIAL); return a[(a.indexOf(id) + 1) % a.length]; };
 const OVERLAY = new Set(['pause', 'again']);
 
@@ -4994,6 +5005,8 @@ const DK_MEDAL = '<svg viewBox="0 0 48 80" aria-hidden="true"><rect x="13" y="2"
 const NO_MEDAL = DK_MEDAL.replace('<rect x="22" y="2" width="4" height="38" fill="#f7f2e4"/>', '<rect x="20.5" y="2" width="7" height="38" fill="#f7f2e4"/><rect x="22.5" y="2" width="3" height="38" fill="#23356b"/>');
 const MEDAL_ID = { 'Silver Star': 'silver_star', 'Bronze Star': 'bronze_star' };
 
+/* room for attachments: platoons on the map, and at most three strikes with the ones you have earned */
+const loanCap = (C) => (CAMPAIGN.room(C) < 99 ? 3 : Math.max(3, 24 - CAMPAIGN.picked(C).length)), loanStrikes = (C, M) => Math.max(1, MAX_STRIKES - M.us.filter((x) => ['BOAT', 'F16'].includes(x[0])).length);
 const campForce = (C, M) => { const on = CAMPAIGN.picked(C), up = C.p.filter((p) => p.n), n = on.reduce((s, i) => s + C.p[i].n, 0); return (up.length > on.length ? `There is only room for ${on.length} of your ${up.length} platoons.` : `Your ${on.length} platoons, ${n} vehicles.`) + (CAMPAIGN.fit(C) < 0.8 ? ' The Soviet force is smaller to match your losses.' : ''); };
 /* The front: arrows drawn while a battle is the next one. Percent of the map picture. r = seen, m = guessed, b = ours, t = [x, y, words, color] */
 const FRONT = {
@@ -5047,7 +5060,12 @@ function campScreen(view = 'map', arg = null, keep = false) {
     brief: () => briefHtml(briefPages(CAMPAIGN.missionOf(C), C), '<button class="tape back" data-v="map">◂ Map</button>'),
     pick() {                                 // small battlefields: who goes
       const on = CAMPAIGN.picked(C), max = CAMPAIGN.room(C), rifles = on.some((i) => C.p[i].ty === 'INF');
-      return form('Who goes?', `<span id="room">${on.length} of ${max} picked</span>`, `<p>There is room for ${max} platoons. The others sit this one out.</p>${rifles ? '' : '<p class="pen red">No rifle platoon. Only they take objectives.</p>'}<div>${C.p.map((p, i) => (p.n ? row(p, `${TY[p.ty].label}, ${RANK[level(p.xp)].toLowerCase()}`, `<i class="tick ${on.includes(i) ? 'on' : ''}"></i>`, `data-pick="${i}" aria-pressed="${on.includes(i)}"`) : '')).join('')}</div>`, `<button class="tape red" data-x="fight" ${on.length ? '' : 'disabled'}>Place units<span>▸</span></button>`, ['data-v="brief"', 'Briefing']);
+      return form('Who goes?', `<span id="room">${on.length} of ${max} picked</span>`, `<p>There is room for ${max} platoons. The others sit this one out.</p>${rifles ? '' : '<p class="pen red">No rifle platoon. Only they take objectives.</p>'}<div>${C.p.map((p, i) => (p.n ? row(p, `${TY[p.ty].label}, ${RANK[level(p.xp)].toLowerCase()}`, `<i class="tick ${on.includes(i) ? 'on' : ''}"></i>`, `data-pick="${i}" aria-pressed="${on.includes(i)}"`) : '')).join('')}</div>`, `<button class="tape red" data-v="loan" ${on.length ? '' : 'disabled'}>Attachments<span>▸</span></button>`, ['data-v="brief"', 'Briefing']);
+    },
+    loan() {                                 // attachments: extra units and strikes for this battle only
+      const M = CAMPAIGN.missionOf(C), P = CAMPAIGN.loanPts(C), Z = shopPage(M, tally(CAMPAIGN.loan(C)), P, loanCap(C), loanStrikes(C, M), (arg && arg.open) || ''), own = CAMPAIGN.picked(C);
+      return `<section class="scr form"><div class="bar"><button class="tape" data-v="${armed.length > CAMPAIGN.room(C) ? 'pick">◂ Platoons' : 'brief">◂ Briefing'}</button></div><article class="paper"><h1>Attachments</h1><div class="hd"><span>${M.title}</span><span>${P} points</span></div><p>On loan for this battle. They go back afterwards.</p>
+        <section class="core"><h3>Your platoons</h3><div class="cg">${Object.entries(tally(own.map((i) => C.p[i].ty))).map(([t, k]) => `<div><img src="./assets/units/${t}.webp" alt=""><span><b>${k}×</b> ${TY[t].core || TY[t].label}</span></div>`).join('')}</div></section>${Z.html}</article><div class="foot">${Z.sum}${Z.list.length ? '<button class="tape" data-x="noloan">Clear</button>' : ''}<button class="tape red" data-x="fight">Place units<span>▸</span></button></div></section>`;
     },
     result() {
       const L = C.last, M = MISSIONS.find((m) => m.id === B[L.id].m), n = L.sea ? CAMPAIGN.strikes(C) : 0, show = L.sea ? [] : C.p.filter((p) => p.r && (p.r.dead || p.r.up || p.r.md || p.r.k > 2)).sort((a, b) => !!b.r.md - !!a.r.md || b.r.dead - a.r.dead || b.r.k - a.r.k);
@@ -5068,13 +5086,13 @@ function campScreen(view = 'map', arg = null, keep = false) {
         ${p.medals.map((m) => `<div class="medal">${MEDAL_ID[m.t] ? NEON_CAMP_ART.medal(MEDAL_ID[m.t]) : C.ch === 'norway' ? NO_MEDAL : DK_MEDAL}<span><b>${m.t}, ${m.who}</b><br>${m.text}</span></div>`).join('')}<h3>Record</h3>${p.log.length ? `<table class="wrap">${p.log.map((x) => `<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join('')}</table>` : '<p>No battles yet.</p>'}`, `<button class="tape red" data-v="${arg.from}">Back</button>`, [`data-v="${arg.from}"`, 'Back']);
     },
   };
-  if (!V[view] || ((view === 'brief' || view === 'pick') && !cur) || (view === 'result' && !C.last)) view = 'map';
+  if (!V[view] || ((view === 'brief' || view === 'pick' || view === 'loan') && !cur) || (view === 'loan' && sea) || (view === 'result' && !C.last)) view = 'map';
   const el = mk('div', 'gCamp', V[view]()), $ = (s) => el.querySelector(s); if (keep) { el.firstElementChild.style.animation = 'none'; if ($('.paper')) $('.paper').scrollTop = y0; }
   if (view === 'map') { const [was, now] = pro ? [[], [gp.ov('k', (B.g.x - 50) * 4.2, (B.g.y - 50) * 4.85, 15, 13, { w: 3.2 }), gp.tx('k', (B.g.x - 50) * 4.2 + 19, (B.g.y - 50) * 4.85 + 7, 'your patrol', { s: 18 })]] : frontDraw(C, titleOf), v = mapView($('.map'), `./assets/briefing/front_${FM[0]}.webp`, 420, 485, 4, FM[1]); v.wide = 330; if (keep) { v.look(now); penReady.then(() => mapNow === v && v.board.finish(was.concat(now))); } else v.draw(now, 1500, was, true); }
   if (view === 'result') { const L = C.last, m = B[L.id].m; if (L.marks) sheetOf(L.marks.map, $('.map'), 'The map after the battle').draw(afterDraw(L.marks), 1100, [], true); else sheetOf(BPLACES[m].map, $('.map'), 'Map').look([]); }
   if (view === 'brief') {
     const M = CAMPAIGN.missionOf(C), choose = armed.length > CAMPAIGN.room(C);
-    briefShow(el, briefPages(M, C), '', sv ? `<button class="tape" data-x="fight">Restart</button><button class="tape red" data-x="resume">Resume<small>Turn ${sv.turn}/${sv.maxTurn}</small></button>` : choose ? '<button class="tape red" data-v="pick">Choose platoons<span>▸</span></button>' : `<button class="tape red" data-x="fight" ${armed.length || sea ? '' : 'disabled'}>${sea ? 'To sea' : 'Place units'}<span>▸</span></button>`, arg && arg.s || 0);
+    briefShow(el, briefPages(M, C), '', sv ? `<button class="tape" ${sea ? 'data-x="fight"' : 'data-v="loan"'}>Restart</button><button class="tape red" data-x="resume">Resume<small>Turn ${sv.turn}/${sv.maxTurn}</small></button>` : choose ? '<button class="tape red" data-v="pick">Choose platoons<span>▸</span></button>' : `<button class="tape red" ${sea ? 'data-x="fight">To sea' : `data-v="loan" ${armed.length ? '' : 'disabled'}>Choose attachments`}<span>▸</span></button>`, arg && arg.s || 0);
     warm(MAP_OF[M.id] || 'saale');
   }
   el.addEventListener('click', (e) => {
@@ -5085,6 +5103,9 @@ function campScreen(view = 'map', arg = null, keep = false) {
       if (k >= 0) on.splice(k, 1); else if (on.length < CAMPAIGN.room(C)) on.push(i); else { $('#room').textContent = `${on.length} is the limit. Take one out first.`; return; }
       C.pick = { at: C.at, ids: on.sort((a, b) => a - b) }; campSave(C); campScreen('pick', null, true);
     }
+    else if (d.u) { const l = CAMPAIGN.loan(C).slice(), k = l.indexOf(d.u); if (+d.d > 0) l.push(d.u); else if (k >= 0) l.splice(k, 1); C.loan = { at: C.at, ids: l }; campSave(C); campScreen('loan', arg, true); }
+    else if (d.open) campScreen('loan', { open: arg && arg.open === d.open ? '' : d.open }, true);
+    else if (d.x === 'noloan') { C.loan = null; campSave(C); campScreen('loan', arg, true); }
     else if (d.one !== undefined) campScreen('one', { i: +d.one, from: view });
     else if (d.v) campScreen(d.v);
     else if (d.diff) { C.diff = d.diff; campSave(C); for (const x of b.parentNode.children) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); } }

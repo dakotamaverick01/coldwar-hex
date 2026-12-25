@@ -71,9 +71,13 @@ const CAMPAIGN = (() => {
     return up.sort((a, b) => val(b) - val(a)).slice(0, max).sort((a, b) => a - b);
   }
   /* The missions are balanced for a full force. The Soviets are cut to match what you have left (experience not counted), so losses hurt but one bad battle does not end the campaign. */
-  const TRUCKS = ['M35', 'BV'], STRIKE = ['A10', 'BOAT', 'F16'];
+  /* Attachments (the owner, 25 Dec: "On loan for one battle"): your surviving platoons are the core, and for every battle the commander lends you a few points of extra units and strikes.
+     They go home afterwards; the choice is made afresh each time. C.loan = { at, ids }. The Soviets are measured against the points, not against what you picked. */
+  const LOAN = { hof: 40, baltic: 30, norway: 30 }, loanPts = (C) => (atSea(C) ? 0 : base(C).size === 'Small' ? 25 : base(C).size === 'Big' ? 55 : LOAN[C.ch || 'hof']);
+  const loan = (C) => (C.loan && C.loan.at === C.at ? C.loan.ids : []);
+  const TRUCKS = ['M35', 'BV'], STRIKE = ['BOAT', 'F16'];      // the strikes earlier battles have earned you; an A-10 is an attachment
   const worth = (list) => list.reduce((s, t) => s + (TY[t] ? TY[t].cost : 14), 0);
-  const strength = (C) => { const M = base(C); return (picked(C).reduce((s, i) => s + TY[C.p[i].ty].cost * C.p[i].n / full(C.p[i]), 0) + worth(M.us.map((x) => x[0]).filter((t) => TRUCKS.includes(t) || STRIKE.includes(t)))) / worth(M.us.map((x) => x[0])); };
+  const strength = (C) => { const M = base(C); return (picked(C).reduce((s, i) => s + TY[C.p[i].ty].cost * C.p[i].n / full(C.p[i]), 0) + worth(M.us.map((x) => x[0]).filter((t) => TRUCKS.includes(t) || STRIKE.includes(t))) + loanPts(C)) / worth(M.us.map((x) => x[0])); };
   const fit = (C) => C.p.reduce((s, p) => s + p.n, 0) / C.p.reduce((s, p) => s + full(p), 0);      // share of your vehicles still running
   function missionOf(C) {
     if (atSea(C)) return base(C);
@@ -108,13 +112,15 @@ const CAMPAIGN = (() => {
     { turn: 3, beach: 'main', ship: 'HOV', load: ['BTR', 'BTR'] }, { turn: 5, beach: 'West road', ship: 'HOV', load: ['BTR', 'BTR'], skip: 'easy' }, { turn: 6, beach: 'side', ship: 'HOV', load: ['BTR', 'BTR'] },
   ];
   /* what goes on the map: every platoon with vehicles left, two truck sections, and the mission's air strikes. HQ is added by setupMission */
-  const force = (C) => picked(C).map((i) => C.p[i].ty).concat(Array(chapter(C).trucks || base(C).us.filter((x) => TRUCKS.includes(x[0])).length).fill(C.ch === 'norway' ? 'BV' : 'M35'), missionOf(C).us.map((x) => x[0]).filter((t) => STRIKE.includes(t)));
+  const force = (C) => picked(C).map((i) => C.p[i].ty).concat(Array(chapter(C).trucks || base(C).us.filter((x) => TRUCKS.includes(x[0])).length).fill(C.ch === 'norway' ? 'BV' : 'M35'), missionOf(C).us.map((x) => x[0]).filter((t) => STRIKE.includes(t)), loan(C));
   function man(C, G) {                        // hands each unit on the map to its platoon. Call right after setupMission
     const left = picked(C).map((i) => ({ p: C.p[i], i }));
     for (const u of G.units) {
       if (u.side !== 'US') continue; const k = left.findIndex((x) => x.p.ty === u.type); if (k < 0) continue;
       const { p, i } = left.splice(k, 1)[0]; Object.assign(u, { pid: i, hp: p.n, hp0: p.n, vet: level(p.xp), call: p.name, unit: p.unit, who: p.who });
     }
+    const seen = {};                          // the rest is on loan: numbered on from your own platoons, so no name comes twice
+    for (const u of G.units) if (u.side === 'US' && u.pid === undefined && !u.ty.hq && !u.ty.truck) { const [name, unit] = OOB.name(u.type, 'US', C.p.filter((p) => p.ty === u.type).length + (seen[u.type] = (seen[u.type] || 0) + 1) - 1, chapter(C).nation || 'US'); Object.assign(u, { call: name, unit, loan: true }); }
   }
   function next(C, win) { C.at = BATTLES[C.at][win ? 'win' : 'lose'] || null; join(C); }
   function settleSea(C, G, score) {           // after the battle in the bay: the ships that will be missing tomorrow, and the boats that come home
@@ -153,5 +159,5 @@ const CAMPAIGN = (() => {
     else { p.n = full(p); p.xp = 0; p.medals = []; p.who = p.ty === 'DDR' ? 'Lt. Brandt' : leadersOf(C, p.ty)[C.next++ % leadersOf(C, p.ty).length]; p.log.push(['Repair yard', `Rebuilt with new crews under ${p.who}`]); }
     return true;
   }
-  return { BATTLES, CHAPTERS, FLEET, chapter, atSea, strikes, jets, moreAt, room, picked, RANK, NEED, EFFECT, SUPPLY, TY, level, full, fresh, missionOf, strength, fit, force, man, settle, fix, fixCost };
+  return { BATTLES, CHAPTERS, FLEET, loanPts, loan, chapter, atSea, strikes, jets, moreAt, room, picked, RANK, NEED, EFFECT, SUPPLY, TY, level, full, fresh, missionOf, strength, fit, force, man, settle, fix, fixCost };
 })();

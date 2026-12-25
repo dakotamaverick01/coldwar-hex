@@ -24,6 +24,8 @@ const DK_MEDAL = '<svg viewBox="0 0 48 80" aria-hidden="true"><rect x="13" y="2"
 const NO_MEDAL = DK_MEDAL.replace('<rect x="22" y="2" width="4" height="38" fill="#f7f2e4"/>', '<rect x="20.5" y="2" width="7" height="38" fill="#f7f2e4"/><rect x="22.5" y="2" width="3" height="38" fill="#23356b"/>');
 const MEDAL_ID = { 'Silver Star': 'silver_star', 'Bronze Star': 'bronze_star' };
 
+/* room for attachments: platoons on the map, and at most three strikes with the ones you have earned */
+const loanCap = (C) => (CAMPAIGN.room(C) < 99 ? 3 : Math.max(3, 24 - CAMPAIGN.picked(C).length)), loanStrikes = (C, M) => Math.max(1, MAX_STRIKES - M.us.filter((x) => ['BOAT', 'F16'].includes(x[0])).length);
 const campForce = (C, M) => { const on = CAMPAIGN.picked(C), up = C.p.filter((p) => p.n), n = on.reduce((s, i) => s + C.p[i].n, 0); return (up.length > on.length ? `There is only room for ${on.length} of your ${up.length} platoons.` : `Your ${on.length} platoons, ${n} vehicles.`) + (CAMPAIGN.fit(C) < 0.8 ? ' The Soviet force is smaller to match your losses.' : ''); };
 /* The front: arrows drawn while a battle is the next one. Percent of the map picture. r = seen, m = guessed, b = ours, t = [x, y, words, color] */
 const FRONT = {
@@ -77,7 +79,12 @@ function campScreen(view = 'map', arg = null, keep = false) {
     brief: () => briefHtml(briefPages(CAMPAIGN.missionOf(C), C), '<button class="tape back" data-v="map">◂ Map</button>'),
     pick() {                                 // small battlefields: who goes
       const on = CAMPAIGN.picked(C), max = CAMPAIGN.room(C), rifles = on.some((i) => C.p[i].ty === 'INF');
-      return form('Who goes?', `<span id="room">${on.length} of ${max} picked</span>`, `<p>There is room for ${max} platoons. The others sit this one out.</p>${rifles ? '' : '<p class="pen red">No rifle platoon. Only they take objectives.</p>'}<div>${C.p.map((p, i) => (p.n ? row(p, `${TY[p.ty].label}, ${RANK[level(p.xp)].toLowerCase()}`, `<i class="tick ${on.includes(i) ? 'on' : ''}"></i>`, `data-pick="${i}" aria-pressed="${on.includes(i)}"`) : '')).join('')}</div>`, `<button class="tape red" data-x="fight" ${on.length ? '' : 'disabled'}>Place units<span>▸</span></button>`, ['data-v="brief"', 'Briefing']);
+      return form('Who goes?', `<span id="room">${on.length} of ${max} picked</span>`, `<p>There is room for ${max} platoons. The others sit this one out.</p>${rifles ? '' : '<p class="pen red">No rifle platoon. Only they take objectives.</p>'}<div>${C.p.map((p, i) => (p.n ? row(p, `${TY[p.ty].label}, ${RANK[level(p.xp)].toLowerCase()}`, `<i class="tick ${on.includes(i) ? 'on' : ''}"></i>`, `data-pick="${i}" aria-pressed="${on.includes(i)}"`) : '')).join('')}</div>`, `<button class="tape red" data-v="loan" ${on.length ? '' : 'disabled'}>Attachments<span>▸</span></button>`, ['data-v="brief"', 'Briefing']);
+    },
+    loan() {                                 // attachments: extra units and strikes for this battle only
+      const M = CAMPAIGN.missionOf(C), P = CAMPAIGN.loanPts(C), Z = shopPage(M, tally(CAMPAIGN.loan(C)), P, loanCap(C), loanStrikes(C, M), (arg && arg.open) || ''), own = CAMPAIGN.picked(C);
+      return `<section class="scr form"><div class="bar"><button class="tape" data-v="${armed.length > CAMPAIGN.room(C) ? 'pick">◂ Platoons' : 'brief">◂ Briefing'}</button></div><article class="paper"><h1>Attachments</h1><div class="hd"><span>${M.title}</span><span>${P} points</span></div><p>On loan for this battle. They go back afterwards.</p>
+        <section class="core"><h3>Your platoons</h3><div class="cg">${Object.entries(tally(own.map((i) => C.p[i].ty))).map(([t, k]) => `<div><img src="./assets/units/${t}.webp" alt=""><span><b>${k}×</b> ${TY[t].core || TY[t].label}</span></div>`).join('')}</div></section>${Z.html}</article><div class="foot">${Z.sum}${Z.list.length ? '<button class="tape" data-x="noloan">Clear</button>' : ''}<button class="tape red" data-x="fight">Place units<span>▸</span></button></div></section>`;
     },
     result() {
       const L = C.last, M = MISSIONS.find((m) => m.id === B[L.id].m), n = L.sea ? CAMPAIGN.strikes(C) : 0, show = L.sea ? [] : C.p.filter((p) => p.r && (p.r.dead || p.r.up || p.r.md || p.r.k > 2)).sort((a, b) => !!b.r.md - !!a.r.md || b.r.dead - a.r.dead || b.r.k - a.r.k);
@@ -98,13 +105,13 @@ function campScreen(view = 'map', arg = null, keep = false) {
         ${p.medals.map((m) => `<div class="medal">${MEDAL_ID[m.t] ? NEON_CAMP_ART.medal(MEDAL_ID[m.t]) : C.ch === 'norway' ? NO_MEDAL : DK_MEDAL}<span><b>${m.t}, ${m.who}</b><br>${m.text}</span></div>`).join('')}<h3>Record</h3>${p.log.length ? `<table class="wrap">${p.log.map((x) => `<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join('')}</table>` : '<p>No battles yet.</p>'}`, `<button class="tape red" data-v="${arg.from}">Back</button>`, [`data-v="${arg.from}"`, 'Back']);
     },
   };
-  if (!V[view] || ((view === 'brief' || view === 'pick') && !cur) || (view === 'result' && !C.last)) view = 'map';
+  if (!V[view] || ((view === 'brief' || view === 'pick' || view === 'loan') && !cur) || (view === 'loan' && sea) || (view === 'result' && !C.last)) view = 'map';
   const el = mk('div', 'gCamp', V[view]()), $ = (s) => el.querySelector(s); if (keep) { el.firstElementChild.style.animation = 'none'; if ($('.paper')) $('.paper').scrollTop = y0; }
   if (view === 'map') { const [was, now] = pro ? [[], [gp.ov('k', (B.g.x - 50) * 4.2, (B.g.y - 50) * 4.85, 15, 13, { w: 3.2 }), gp.tx('k', (B.g.x - 50) * 4.2 + 19, (B.g.y - 50) * 4.85 + 7, 'your patrol', { s: 18 })]] : frontDraw(C, titleOf), v = mapView($('.map'), `./assets/briefing/front_${FM[0]}.webp`, 420, 485, 4, FM[1]); v.wide = 330; if (keep) { v.look(now); penReady.then(() => mapNow === v && v.board.finish(was.concat(now))); } else v.draw(now, 1500, was, true); }
   if (view === 'result') { const L = C.last, m = B[L.id].m; if (L.marks) sheetOf(L.marks.map, $('.map'), 'The map after the battle').draw(afterDraw(L.marks), 1100, [], true); else sheetOf(BPLACES[m].map, $('.map'), 'Map').look([]); }
   if (view === 'brief') {
     const M = CAMPAIGN.missionOf(C), choose = armed.length > CAMPAIGN.room(C);
-    briefShow(el, briefPages(M, C), '', sv ? `<button class="tape" data-x="fight">Restart</button><button class="tape red" data-x="resume">Resume<small>Turn ${sv.turn}/${sv.maxTurn}</small></button>` : choose ? '<button class="tape red" data-v="pick">Choose platoons<span>▸</span></button>' : `<button class="tape red" data-x="fight" ${armed.length || sea ? '' : 'disabled'}>${sea ? 'To sea' : 'Place units'}<span>▸</span></button>`, arg && arg.s || 0);
+    briefShow(el, briefPages(M, C), '', sv ? `<button class="tape" ${sea ? 'data-x="fight"' : 'data-v="loan"'}>Restart</button><button class="tape red" data-x="resume">Resume<small>Turn ${sv.turn}/${sv.maxTurn}</small></button>` : choose ? '<button class="tape red" data-v="pick">Choose platoons<span>▸</span></button>' : `<button class="tape red" ${sea ? 'data-x="fight">To sea' : `data-v="loan" ${armed.length ? '' : 'disabled'}>Choose attachments`}<span>▸</span></button>`, arg && arg.s || 0);
     warm(MAP_OF[M.id] || 'saale');
   }
   el.addEventListener('click', (e) => {
@@ -115,6 +122,9 @@ function campScreen(view = 'map', arg = null, keep = false) {
       if (k >= 0) on.splice(k, 1); else if (on.length < CAMPAIGN.room(C)) on.push(i); else { $('#room').textContent = `${on.length} is the limit. Take one out first.`; return; }
       C.pick = { at: C.at, ids: on.sort((a, b) => a - b) }; campSave(C); campScreen('pick', null, true);
     }
+    else if (d.u) { const l = CAMPAIGN.loan(C).slice(), k = l.indexOf(d.u); if (+d.d > 0) l.push(d.u); else if (k >= 0) l.splice(k, 1); C.loan = { at: C.at, ids: l }; campSave(C); campScreen('loan', arg, true); }
+    else if (d.open) campScreen('loan', { open: arg && arg.open === d.open ? '' : d.open }, true);
+    else if (d.x === 'noloan') { C.loan = null; campSave(C); campScreen('loan', arg, true); }
     else if (d.one !== undefined) campScreen('one', { i: +d.one, from: view });
     else if (d.v) campScreen(d.v);
     else if (d.diff) { C.diff = d.diff; campSave(C); for (const x of b.parentNode.children) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); } }

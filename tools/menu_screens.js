@@ -29,6 +29,18 @@ function savedPick(M) { try { const f = JSON.parse(store.get('af-pick-' + M.id))
 function savedForce(M) { const p = savedPick(M); return p ? coreOf(M).concat(p) : null; }
 const unitTy = (id) => shopR.STRIKES[id] || shopR.TYPES[id];
 
+/* the shop: scouts' report, every unit with + and -, and the points left. Used by the single missions and by the campaign (tools/campaign_screens.js) */
+function shopPage(M, c, points, cap, strikes, open) {
+    const list = shopList(M, c), left = points - list.reduce((s, t) => s + priceOf(shopR, t), 0), n = onMap(list);
+    const row = (id) => { const y = unitTy(id), k = c[id] || 0, one = shopR.STRIKES[id], full = one ? list.length - n >= strikes : n >= cap;
+      const what = one ? (y.lay ? 'One salvo, on any hex.' : y.gun ? 'One salvo, on any enemy in sight.' : y.ship ? 'One strike, on any ship in sight.' : 'One strike, on any enemy in sight.') : `${y.n} ${y.air ? 'helicopters' : y.foot ? (id === 'MAR' ? 'squads' : id === 'TOW' ? 'missile teams' : 'two-man teams') : 'vehicles'}.`;
+      return `<div class="u ${k ? '' : 'z'}"><button class="nm" data-open="${id}" aria-expanded="${open === id}"><img src="./assets/units/${id}.webp" alt=""><span><b>${y.label}</b><small>${plural(y.cost, 'point')}. ${y.tip}</small></span></button><div><button data-u="${id}" data-d="-1" aria-label="Remove one ${y.label}" ${k ? '' : 'disabled'}>−</button><b>${k}</b><button data-u="${id}" data-d="1" aria-label="Add one ${y.label}" ${y.cost > left || full ? 'disabled' : ''}>+</button></div>
+        ${open === id ? `<section class="more"><p>${what}</p><p><b>Strong:</b> ${y.good}</p><p><b>Weak:</b> ${y.weak}</p></section>` : ''}</div>`; };
+    return { list, left, html: `<p class="rep"><b>Scouts’ report</b>${M.intel}</p><div class="shop">${shopOf(M).map(([t, us]) => `<section><h3>${t}</h3>${us.map(row).join('')}</section>`).join('')}</div>`,
+      sum: `<div class="sum"><b>${left}</b><span>${left === 1 ? 'point' : 'points'} left</span><p role="status">${n >= cap ? 'No room for more units' : ''}</p></div>` };
+}
+const shopList = (M, c) => shopOf(M).flatMap((g) => g[1]).flatMap((t) => Array(c[t] || 0).fill(t));
+
 /* ---- state and helpers ---- */
 const MN = { v: '', place: 0, m: +(store.get('af-m') || 1), diff: store.get('af-d') || 'normal', c: null, open: '', back: 'title', note: '', end: null, then: null, step: 0 };
 const OPTS = {
@@ -61,17 +73,10 @@ const MENU = {
   },
   brief: () => briefHtml(briefPages(missionOfId(MN.m), null), '<button class="tape back" data-go="missions">◂ Missions</button>'),
   force() {                                  // the core force, the scouts' report, then the attachments
-    const M = missionOfId(MN.m), FREE = freeOf(shopR, M); if (!MN.c) MN.c = {};
-    const c = MN.c, list = forceList(), left = FREE - list.reduce((s, t) => s + priceOf(shopR, t), 0), n = onMap(list), last = savedPick(M);
-    const row = (id) => { const y = unitTy(id), k = c[id] || 0, one = shopR.STRIKES[id], full = one ? list.length - n >= MAX_STRIKES : n >= capOf(M);
-      const what = one ? (y.lay ? 'One salvo, on any hex.' : y.gun ? 'One salvo, on any enemy in sight.' : y.ship ? 'One strike, on any ship in sight.' : 'One strike, on any enemy in sight.') : `${y.n} ${y.air ? 'helicopters' : y.foot ? (id === 'MAR' ? 'squads' : id === 'TOW' ? 'missile teams' : 'two-man teams') : 'vehicles'}.`;
-      return `<div class="u ${k ? '' : 'z'}"><button class="nm" data-open="${id}" aria-expanded="${MN.open === id}"><img src="./assets/units/${id}.webp" alt=""><span><b>${y.label}</b><small>${plural(y.cost, 'point')}. ${y.tip}</small></span></button><div><button data-u="${id}" data-d="-1" aria-label="Remove one ${y.label}" ${k ? '' : 'disabled'}>−</button><b>${k}</b><button data-u="${id}" data-d="1" aria-label="Add one ${y.label}" ${y.cost > left || full ? 'disabled' : ''}>+</button></div>
-        ${MN.open === id ? `<section class="more"><p>${what}</p><p><b>Strong:</b> ${y.good}</p><p><b>Weak:</b> ${y.weak}</p></section>` : ''}</div>`; };
-    const core = Object.entries(tally(['M577', ...coreOf(M)]));
+    const M = missionOfId(MN.m), FREE = freeOf(shopR, M); if (!MN.c) MN.c = {}; const list = forceList(), last = savedPick(M), core = Object.entries(tally(['M577', ...coreOf(M)])), Z = shopPage(M, MN.c, FREE, capOf(M), MAX_STRIKES, MN.open);
     return mnForm(mnBack('brief', 'Briefing'), `<h1>Attachments</h1><div class="hd"><span>${M.title}</span><span>${FREE} points</span></div>
-      <section class="core"><h3>Your core force</h3><div class="cg">${core.map(([t, k]) => `<div><img src="./assets/units/${t}.webp" alt=""><span><b>${k}×</b> ${unitTy(t).core || unitTy(t).label}</span></div>`).join('')}</div></section>
-      <p class="rep"><b>Scouts’ report</b>${M.intel}</p><div class="shop">${shopOf(M).map(([t, us]) => `<section><h3>${t}</h3>${us.map(row).join('')}</section>`).join('')}</div>`,
-      `<div class="sum"><b>${left}</b><span>${left === 1 ? 'point' : 'points'} left</span><p role="status">${n >= capOf(M) ? 'No room for more units' : ''}</p></div>${last && last.length && !list.length ? '<button class="tape" data-last="1">Same as last time</button>' : list.length ? '<button class="tape" data-none="1">Clear</button>' : ''}<button class="tape red" data-place="1">Place units<span>▸</span></button>`);
+      <section class="core"><h3>Your core force</h3><div class="cg">${core.map(([t, k]) => `<div><img src="./assets/units/${t}.webp" alt=""><span><b>${k}×</b> ${unitTy(t).core || unitTy(t).label}</span></div>`).join('')}</div></section>${Z.html}`,
+      `${Z.sum}${last && last.length && !list.length ? '<button class="tape" data-last="1">Same as last time</button>' : list.length ? '<button class="tape" data-none="1">Clear</button>' : ''}<button class="tape red" data-place="1">Place units<span>▸</span></button>`);
   },
   settings: () => mnForm(mnBack('title', 'Menu'), `<h1>Settings</h1><div>${Object.keys(OPTS).map(mnSwitch).join('')}</div>${campAny() ? '<button class="lnk" data-go="erase">Erase all campaigns</button>' : ''}`),
   erase: () => mnForm(mnBack('settings', 'Settings'), '<h1>Erase all campaigns?</h1><p>You lose every platoon, all experience and all medals, in all three chapters.</p>', '<button class="tape" data-erase="1">Erase</button><button class="tape red" data-go="settings">Keep them</button>'),
@@ -93,7 +98,7 @@ const MENU = {
   },
 };
 const plural = (n, one, many = one + 's') => `${n} ${+n === 1 ? one : many}`;
-const forceList = () => shopOf(missionOfId(MN.m)).flatMap((g) => g[1]).flatMap((t) => Array(MN.c[t] || 0).fill(t));
+const forceList = () => shopList(missionOfId(MN.m), MN.c);
 const nextMission = (id) => { if (id === TUTORIAL) return 7; const a = PLACES.flatMap((p) => p.ids).filter((i) => i !== TUTORIAL); return a[(a.indexOf(id) + 1) % a.length]; };
 const OVERLAY = new Set(['pause', 'again']);
 

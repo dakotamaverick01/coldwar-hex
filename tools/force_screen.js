@@ -37,7 +37,7 @@ function hudPlace() {
   gPlace.innerHTML = u ? `<b>${u.ty.label}</b> ${u.call}<p>${u.ty.hq ? `Leads units within ${R.CMD_RANGE} hexes.` : u.ty.truck ? 'Yellow ring: supply range.' : u.ty.indirect ? 'Fires over hills. Keep it back.' : 'Light hexes: in its line of fire. Dark: hidden.'}</p>`
     : `<b>Place your units</b><p>Tap a unit, then a hex inside the line.${def ? ' Ground units start dug in.' : ''}</p>`;
   const row = document.createElement('div'); row.className = 'row'; gPlace.appendChild(row);
-  for (const [t, cls, f] of [[campRun ? 'Briefing' : 'Attachments', '', () => { if (campRun) { campRun = null; clearGame(); campScreen('brief'); return; } const M = placing.M, d = G.diff; toHome(`force=${M.id}&d=${d}`); }],
+  for (const [t, cls, f] of [['Attachments', '', () => { if (campRun) { campRun = null; clearGame(); campScreen('loan'); return; } const M = placing.M, d = G.diff; toHome(`force=${M.id}&d=${d}`); }],
     ['Reset', '', () => { for (const [id, p] of placing.start) { const x = G.units.find((q) => q.id === id); x.r = p.r; x.c = p.c; settle(x); } placing.moved = false; S.sel = null; refreshHighlights(); hud(); }], ['Start', 'st', beginBattle]]) { const b = document.createElement('button'); b.textContent = t; b.className = cls; b.addEventListener('click', f); if (t === 'Reset' && !placing.moved) b.disabled = true, b.style.opacity = 0.45; row.appendChild(b); }
 }
 function settle(u) { const v = V(u), p = spotOf(u.r, u.c); v.x = p.x; v.z = p.z; v.halt = v.easing = false; v.bermKey = ''; unfell(v); if (v.air) v.fly = standY(p.x, p.z) + 4.4; placeVis(v); }
