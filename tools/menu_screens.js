@@ -17,15 +17,16 @@ const GRADE = ['Defeat', 'Marginal victory', 'Tactical victory', 'Decisive victo
 const best = () => { try { return JSON.parse(store.get('af-best')) || {}; } catch (e) { return {}; } };      // mission id -> best grade so far, 0 to 3, 0.5 for a draw
 const noteBest = (id, g) => { const b = best(); if (!(b[id] >= g)) { b[id] = g; store.set('af-best', JSON.stringify(b)); } };
 
-/* ---- choose units: what may be bought ---- */
-const SHOP = [['Tanks', ['M1', 'M60', 'LEO']], ['Scouts and missiles', ['M3', 'ITV']], ['Infantry', ['INF', 'M2', 'DRAG']], ['Support', ['M106', 'M163', 'M35']], ['Air', ['AH1', 'A10']]];
-const SHOP_DK = [['Tanks', ['CENT']], ['Scouts and missiles', ['M41', 'TOW']], ['Infantry', ['INF']], ['Support', ['M106', 'M35']], ['Navy', ['BOAT']]], SHOP_NO = [['Tanks', ['NLEO', 'M60M']], ['Scouts and missiles', ['NM116', 'TOW']], ['Infantry', ['INF', 'MAR']], ['Support', ['M106', 'BV']], ['Air', ['AH1', 'F16']]], shopOf = (M) => (M.nation === 'DK' ? SHOP_DK : M.nation === 'NO' ? SHOP_NO : SHOP);
-const MAX_STRIKES = 2, shopR = makeRules(HX, new Map());
-const capOf = (M) => Math.max(M.size === 'Small' ? 14 : 22, M.us.filter(([t]) => !shopR.STRIKES[t]).length + 1);
-const suggested = (M) => M.us.map((x) => x[0]).filter((t) => t !== 'M577');
+/* ---- attachments: what the free third of the points may buy. The core force is fixed (CORES in tools/game_rules.js); nothing is picked for you (the owner, 24 Dec) ---- */
+const SHOP = [['Tanks', ['M1', 'M60', 'LEO']], ['Infantry and engineers', ['INF', 'M2', 'ENG']], ['Missiles', ['ITV', 'DRAG']], ['155 mm howitzers', ['CLUS', 'COPP', 'RAAM']], ['Air', ['AH1', 'A10']], ['Support', ['M3', 'M106', 'M163', 'M35']]];
+const SHOP_DK = [['Tanks', ['CENT']], ['Infantry and engineers', ['INF', 'ENG']], ['Missiles', ['TOW']], ['155 mm howitzers', ['CLUS']], ['Navy', ['BOAT']], ['Support', ['M41', 'M106', 'M35']]], SHOP_NO = [['Tanks', ['NLEO', 'M60M']], ['Infantry and engineers', ['INF', 'MAR', 'ENG']], ['Missiles', ['TOW']], ['155 mm howitzers', ['CLUS']], ['Air', ['AH1', 'F16']], ['Support', ['NM116', 'M106', 'BV']]], shopOf = (M) => (M.nation === 'DK' ? SHOP_DK : M.nation === 'NO' ? SHOP_NO : SHOP);
+const MAX_STRIKES = 3, shopR = makeRules(HX, new Map()), onMap = (l) => l.filter((t) => !shopR.STRIKES[t]).length;
+const capOf = (M) => Math.max(M.size === 'Small' ? 14 : 22, onMap(M.us.map(([t]) => t)) + 1) - onMap(coreOf(M));      // room on the map for so many attachments
 const tally = (list) => list.reduce((o, t) => ((o[t] = (o[t] || 0) + 1), o), {});
-const legalForce = (M, list) => Array.isArray(list) && list.length > 0 && list.every((t) => shopOf(M).some((g) => g[1].includes(t))) && list.reduce((s, t) => s + priceOf(shopR, t), 0) <= budgetOf(shopR, M) && list.filter((t) => !shopR.STRIKES[t]).length <= capOf(M) && list.filter((t) => shopR.STRIKES[t]).length <= MAX_STRIKES && list.some((t) => !shopR.STRIKES[t]);
-function savedForce(M) { try { const f = JSON.parse(store.get('af-force2-' + M.id)); return legalForce(M, f) ? f : null; } catch (e) { return null; } }
+const legalPick = (M, list) => Array.isArray(list) && list.every((t) => shopOf(M).some((g) => g[1].includes(t))) && list.reduce((s, t) => s + priceOf(shopR, t), 0) <= freeOf(shopR, M) && onMap(list) <= capOf(M) && list.length - onMap(list) <= MAX_STRIKES;
+function savedPick(M) { try { const f = JSON.parse(store.get('af-pick-' + M.id)); return legalPick(M, f) ? f : null; } catch (e) { return null; } }
+/* the whole force for the battle: core, then attachments */
+function savedForce(M) { const p = savedPick(M); return p ? coreOf(M).concat(p) : null; }
 const unitTy = (id) => shopR.STRIKES[id] || shopR.TYPES[id];
 
 /* ---- state and helpers ---- */
@@ -59,15 +60,18 @@ const MENU = {
     return `<section class="scr draw">${mnBack('title', 'Menu')}<div class="folds">${PLACES.map((p, i) => `<div class="fold ${i === MN.place ? 'open' : ''}" style="--x:${[8, 90, 170][i % 3]}px"><button data-fold="${i}" aria-expanded="${i === MN.place}">${p.name}</button><div><p class="ln">${p.line}</p><div class="in"><div class="clip"><img src="./assets/briefing/sheets/${p.map}_s.webp" alt="Map of ${p.name}" loading="lazy"></div>${p.ids.map(missionOfId).map((M) => `<button class="ms" data-m="${M.id}"><b>${M.title}</b><small>${M.short}, ${turnsOf(M)}</small>${b[M.id] === undefined ? '' : `<i class="${b[M.id] >= 1 ? 'w' : ''}">${b[M.id] === 0.5 ? 'Draw' : b[M.id] ? GRADE[b[M.id]].replace(' victory', '') : 'Lost'}</i>`}</button>`).join('')}</div></div></div>`).join('')}</div></section>`;
   },
   brief: () => briefHtml(briefPages(missionOfId(MN.m), null), '<button class="tape back" data-go="missions">◂ Missions</button>'),
-  force() {
-    const M = missionOfId(MN.m), BUD = budgetOf(shopR, M), foe = new Set(M.su.map((x) => x[0])); if (!MN.c) MN.c = tally(savedForce(M) || suggested(M));
-    const c = MN.c, list = forceList(), left = BUD - list.reduce((s, t) => s + priceOf(shopR, t), 0), n = list.filter((t) => !shopR.STRIKES[t]).length;
-    const row = (id) => { const y = unitTy(id), k = c[id] || 0, full = shopR.STRIKES[id] ? k >= MAX_STRIKES : n >= capOf(M);
-      return `<div class="u ${k ? '' : 'z'}"><button class="nm" data-open="${id}" aria-expanded="${MN.open === id}"><img src="./assets/units/${id}.webp" alt=""><span><b>${y.label}</b><small>${plural(y.cost, 'point')}. ${y.tip}</small></span></button><div><button data-u="${id}" data-d="-1" aria-label="Remove one ${y.label}" ${k ? '' : 'disabled'}>−</button><b>${k}</b><button data-u="${id}" data-d="1" aria-label="Add one ${y.label}" ${priceOf(shopR, id) > left || full ? 'disabled' : ''}>+</button></div>
-        ${MN.open === id ? `<section class="more"><p>${shopR.STRIKES[id] ? shopR.STRIKES[id].ship ? 'Call it in once, on any ship in sight.' : 'Call it in once, on any enemy in sight.' : `${y.n} ${y.air ? 'helicopters' : y.foot ? (id === 'MAR' ? 'squads' : id === 'TOW' ? 'missile teams' : 'two-man teams') : 'vehicles'}.`}</p><p><b>Strong:</b> ${y.good}</p><p><b>Weak:</b> ${y.weak}</p></section>` : ''}</div>`; };
-    const warn = !c.INF && !c.M2 && !c.MAR && M.objectives.length ? 'No infantry: you can’t take objectives.' : foe.has('MI24') && !c.M163 && !M.nation ? (c.INF || c.M2 ? 'No Vulcan: only infantry can hit their helicopters.' : 'Nothing here can hit their helicopters.') : !c.M35 && !c.BV ? 'No supply trucks: less ammo.' : !c.M3 && !c.M41 && !c.NM116 ? 'No scouts: you will spot them late.' : '';
-    return mnForm(mnBack('brief', 'Briefing'), `<h1>Choose units</h1><div class="hd"><span>${M.title}</span><span>${n} of ${capOf(M)} units</span></div><div class="shop">${shopOf(M).map(([t, us]) => `<section><h3>${t}</h3>${us.map(row).join('')}</section>`).join('')}</div>`,
-      `<div class="sum"><b>${left}</b><span>${left === 1 ? 'point' : 'points'} left</span><p role="status">${warn}</p></div><button class="tape" data-sug="1">Suggested</button><button class="tape red" data-place="1" ${n ? '' : 'disabled'}>Place units<span>▸</span></button>`);
+  force() {                                  // the core force, the scouts' report, then the attachments
+    const M = missionOfId(MN.m), FREE = freeOf(shopR, M); if (!MN.c) MN.c = {};
+    const c = MN.c, list = forceList(), left = FREE - list.reduce((s, t) => s + priceOf(shopR, t), 0), n = onMap(list), last = savedPick(M);
+    const row = (id) => { const y = unitTy(id), k = c[id] || 0, one = shopR.STRIKES[id], full = one ? list.length - n >= MAX_STRIKES : n >= capOf(M);
+      const what = one ? (y.lay ? 'One salvo, on any hex.' : y.gun ? 'One salvo, on any enemy in sight.' : y.ship ? 'One strike, on any ship in sight.' : 'One strike, on any enemy in sight.') : `${y.n} ${y.air ? 'helicopters' : y.foot ? (id === 'MAR' ? 'squads' : id === 'TOW' ? 'missile teams' : 'two-man teams') : 'vehicles'}.`;
+      return `<div class="u ${k ? '' : 'z'}"><button class="nm" data-open="${id}" aria-expanded="${MN.open === id}"><img src="./assets/units/${id}.webp" alt=""><span><b>${y.label}</b><small>${plural(y.cost, 'point')}. ${y.tip}</small></span></button><div><button data-u="${id}" data-d="-1" aria-label="Remove one ${y.label}" ${k ? '' : 'disabled'}>−</button><b>${k}</b><button data-u="${id}" data-d="1" aria-label="Add one ${y.label}" ${y.cost > left || full ? 'disabled' : ''}>+</button></div>
+        ${MN.open === id ? `<section class="more"><p>${what}</p><p><b>Strong:</b> ${y.good}</p><p><b>Weak:</b> ${y.weak}</p></section>` : ''}</div>`; };
+    const core = Object.entries(tally(['M577', ...coreOf(M)]));
+    return mnForm(mnBack('brief', 'Briefing'), `<h1>Attachments</h1><div class="hd"><span>${M.title}</span><span>${FREE} points</span></div>
+      <section class="core"><h3>Your core force</h3><div class="cg">${core.map(([t, k]) => `<div><img src="./assets/units/${t}.webp" alt=""><span><b>${k}×</b> ${unitTy(t).core || unitTy(t).label}</span></div>`).join('')}</div></section>
+      <p class="rep"><b>Scouts’ report</b>${M.intel}</p><div class="shop">${shopOf(M).map(([t, us]) => `<section><h3>${t}</h3>${us.map(row).join('')}</section>`).join('')}</div>`,
+      `<div class="sum"><b>${left}</b><span>${left === 1 ? 'point' : 'points'} left</span><p role="status">${n >= capOf(M) ? 'No room for more units' : ''}</p></div>${last && last.length && !list.length ? '<button class="tape" data-last="1">Same as last time</button>' : list.length ? '<button class="tape" data-none="1">Clear</button>' : ''}<button class="tape red" data-place="1">Place units<span>▸</span></button>`);
   },
   settings: () => mnForm(mnBack('title', 'Menu'), `<h1>Settings</h1><div>${Object.keys(OPTS).map(mnSwitch).join('')}</div>${campAny() ? '<button class="lnk" data-go="erase">Erase all campaigns</button>' : ''}`),
   erase: () => mnForm(mnBack('settings', 'Settings'), '<h1>Erase all campaigns?</h1><p>You lose every platoon, all experience and all medals, in all three chapters.</p>', '<button class="tape" data-erase="1">Erase</button><button class="tape red" data-go="settings">Keep them</button>'),
@@ -100,7 +104,7 @@ function mnShow(v, keep = false) {
   if (keep) { el.firstElementChild.style.animation = 'none'; const l = el.querySelector('.paper'); if (l) l.scrollTop = y; }
   if (v === 'missions') { const f = el.querySelector('.fold.open'); if (f && MN.place > 1) f.scrollIntoView({ block: 'center' }); }
   if (v === 'brief') {
-    const M = missionOfId(MN.m), sv = savedBattle('single'), mine = sv && sv.m === M.id, go = M.tut ? 'data-sail="1">Start' : M.type === 'naval' ? 'data-sail="1">To sea' : 'data-go="force">Choose units';
+    const M = missionOfId(MN.m), sv = savedBattle('single'), mine = sv && sv.m === M.id, go = M.tut ? 'data-sail="1">Start' : M.type === 'naval' ? 'data-sail="1">To sea' : 'data-go="force">Choose attachments';
     briefShow(el, briefPages(M, null), (M.tut ? '' : mnSeg()) + (sv && !M.tut ? `<p class="small">${mine ? 'Starting again' : 'Starting'} replaces your saved battle${mine ? '' : `, ${missionOfId(sv.m).title}`}.</p>` : ''), mine ? `<button class="tape" ${go}</button><button class="tape red" data-resume="single">Resume<small>Turn ${sv.turn}/${sv.maxTurn}</small></button>` : `<button class="tape red" ${go}<span>▸</span></button>`, MN.step, (i) => { MN.step = i; });
   }
   if (v === 'end') {
@@ -120,8 +124,9 @@ function mnClick(e) {
   else if (d.opt) { OPTS[d.opt][3](); const on = OPTS[d.opt][2](); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }
   else if (d.open) { MN.open = MN.open === d.open ? '' : d.open; mnShow('force', true); }
   else if (d.u) { MN.c[d.u] = (MN.c[d.u] || 0) + +d.d; mnShow('force', true); }
-  else if (d.sug) { MN.c = tally(suggested(missionOfId(MN.m))); mnShow('force', true); }
-  else if (d.place) { store.set('af-force2-' + MN.m, JSON.stringify(forceList())); toGame(`m=${MN.m}&d=${MN.diff}&place=1`); }
+  else if (d.last) { MN.c = tally(savedPick(missionOfId(MN.m)) || []); mnShow('force', true); }
+  else if (d.none) { MN.c = {}; mnShow('force', true); }
+  else if (d.place) { store.set('af-pick-' + MN.m, JSON.stringify(forceList())); toGame(`m=${MN.m}&d=${MN.diff}&place=1`); }
   else if (d.tut) toGame(`m=${TUTORIAL}`);
   else if (d.sail) toGame(`m=${MN.m}&d=${MN.diff}`);
   else if (d.resume) { const s = savedBattle(d.resume); if (s) toGame(`m=${s.m}&resume=${d.resume}`); else mnShow('title'); }

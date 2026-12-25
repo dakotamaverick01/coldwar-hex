@@ -1,0 +1,4 @@
+// node tools/visual/unit_icons.cjs <out folder>   (page served on port 8123). Writes ENG, CLUS, COPP, RAAM as png, 960 x 600; shrink to 480 x 300 webp for assets/units.
+const { chromium } = require('playwright'), fs = require('fs'), out = process.argv[2];
+(async () => { const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage(); p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => m.type() === 'error' && console.log(m.text()));
+  await p.goto('http://localhost:8123/tools/visual/unit_icons.html'); await p.waitForFunction(() => window.ready, null, { timeout: 20000 }); for (const n of ['ENG', 'CLUS', 'COPP', 'RAAM']) fs.writeFileSync(`${out}/${n}.png`, Buffer.from((await p.evaluate((n) => shoot(n), n)).split(',')[1], 'base64')); await b.close(); })();
