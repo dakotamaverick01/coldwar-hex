@@ -24904,7 +24904,7 @@ function makeRules(HX, TERR, opts = {}) {
     return null;
   }
   /* how far it really is to drive to the goal, around rivers and over bridges, in hexes. Maps with more than one way across
-     need this: in a straight line a tank would sit at the river bank for ever. Worked out once per goal and kind of vehicle. */
+     need this: in a straight line a tank would sit at the river bank for ever. Worked out once per goal and kind of vehicle, so without mines: those come and go. */
   const roadField = new Map();
   function goalDist(u, h, goal) {
     if (!(G.mission && G.mission.map) && !(u.side !== 'US' && G.plan)) return Math.min(...goal.hexes.map((g) => dist(g, h)));
@@ -24915,7 +24915,7 @@ function makeRules(HX, TERR, opts = {}) {
       while (q.length) {
         let bi = 0; for (let i = 1; i < q.length; i++) if (q[i][0] < q[bi][0]) bi = i;
         const [d, r, c] = q.splice(bi, 1)[0], to = T(r, c); if (d > F.get(K(r, c))) continue;
-        for (const n of HX.neighbors(r, c)) { const from = T(n.r, n.c); if (!from) continue; const s = stepCost(u, from, to); if (s === Infinity) continue; const nd = d + Math.max(0.5, Math.min(4, s * 2)), k = K(n.r, n.c); if (!F.has(k) || nd < F.get(k) - 1e-9) { F.set(k, nd); q.push([nd, n.r, n.c]); } }
+        for (const n of HX.neighbors(r, c)) { const from = T(n.r, n.c); if (!from) continue; const s = plainCost(u, from, to); if (s === Infinity) continue; const nd = d + Math.max(0.5, Math.min(4, s * 2)), k = K(n.r, n.c); if (!F.has(k) || nd < F.get(k) - 1e-9) { F.set(k, nd); q.push([nd, n.r, n.c]); } }
       }
       roadField.set(key, F);
     }
@@ -24928,7 +24928,7 @@ function makeRules(HX, TERR, opts = {}) {
     if (G.turn >= 3 || known(u.side).length >= 2) return 0;
     return 7;                                    // hold about 7 hexes short of the goal
   }
-  const objTaken = (goal, side) => { const o = G.objectives.find((x) => x.hexes === goal.hexes); return o ? o.owner === side : null; };
+  const objTaken = (goal, side) => { const o = goal.hexes.length && G.objectives.find((x) => x.hexes.length === goal.hexes.length && x.hexes[0].r === goal.hexes[0].r && x.hexes[0].c === goal.hexes[0].c); return o ? o.owner === side : null; };
   const late = () => Math.max(0.15, Math.min(1, 1.5 - 1.6 * G.turn / G.maxTurn));      // the computer playing the owner's side attacks harder as the clock runs down (balance tests only)
   function truckValue(u, h, kn) {             // supply trucks: stay out of sight, a little behind, close to whoever needs ammo
     let v = 0; const t = T(h.r, h.c), mine = alive(u.side).filter((m) => m !== u && !m.ty.truck);
@@ -25523,11 +25523,11 @@ const CORES = {
 /* M.foe = [easy, normal, hard]: how many of the Soviets in ROSTERS come (hardAdd included on Hard). Measured on 25 Dec with FIT in tools/balance.mjs: the computer playing both sides, the player's points spent at random.
    Targets: 90% wins on Easy, 60% on Normal, 40% on Hard. Change a mission, a price or a unit, and these have to be measured again. */
 const STRENGTH = {
-  1: [0.88, 1.03, 1.37], 2: [1.2, 1.34, 1.21], 3: [0.95, 1.31, 1.11], 4: [1.19, 1.29, 1.31], 5: [0.97, 1.05, 1.02], 6: [0.96, 1.09, 1.07],
-  7: [1.07, 1.16, 1.11], 8: [1.25, 1.37, 1.22], 9: [1.07, 1.16, 1.18], 10: [0.93, 1.01, 0.95], 11: [1.24, 1.41, 1.33], 12: [1.06, 1.32, 1.11],
-  13: [0.98, 1.07, 1.3], 14: [1, 1.45, 1.45], 15: [1.1, 1.3, 1.3], 16: [0.91, 0.99, 0.86], 17: [1.32, 1.43, 1.58], 18: [0.7, 0.9, 0.85],
-  19: [1.5, 1.8, 1.7], 20: [1.19, 1.29, 1.21], 21: [1.09, 1.19, 0.83], 22: [0.9, 0.98, 0.7], 24: [0.97, 1.45, 1.26], 25: [1.3, 1.5, 1.2],
-  26: [1.01, 1.1, 1.2], 27: [0.85, 1, 1],
+  1: [0.88, 1.03, 1.37], 2: [1.1, 1.22, 1.15], 3: [0.95, 1.31, 1.11], 4: [1.19, 1.29, 1.31], 5: [0.97, 1.05, 0.95], 6: [0.96, 1.09, 1.02],
+  7: [1.02, 1.1, 1.02], 8: [1.25, 1.37, 1.14], 9: [1.07, 1.16, 1.18], 10: [0.93, 1.01, 0.95], 11: [1.24, 1.41, 1.33], 12: [1.06, 1.2, 1.11],
+  13: [1.05, 1.16, 1.15], 14: [1, 1.45, 1.45], 15: [1.1, 1.3, 1.3], 16: [0.86, 0.93, 0.86], 17: [1.4, 1.53, 1.65], 18: [0.7, 0.78, 0.85],
+  19: [1.5, 1.8, 1.7], 20: [1.25, 1.38, 1.21], 21: [1.09, 1.19, 1], 22: [0.82, 0.89, 0.7], 24: [0.97, 1.45, 1.26], 25: [1.3, 1.5, 1.1],
+  26: [1.01, 1.1, 1.08], 27: [0.85, 1, 1],
 };
 /* The tutorial (the owner, 24 Dec): the first hour of the war, before the autobahn bridge. Played by the script in tools/tutorial_rules.js.
    us: [type, row, column]. su: where each platoon starts and the hex it drives to in that turn's Soviet move. look: the scouts' hex on turn 1. exitRow: from this row south the hexes turn green on turn 5. */
