@@ -21992,7 +21992,6 @@ const NEON_MISSIONS = [
       ['T72', 7], ['URAL', 7],
       ['T72', 1], ['T72', 1], ['T64', 4], ['T64', 4], ['BMP', 4], ['ATGM', 4], ['BMP', 1], ['BMP', 1], ['T64', 7], ['T64', 7], ['BMP', 4], ['BMP', 7], ['BMP', 7],   // Claude: balance (was 100% US wins)
     ],
-    easyDrop: 3,
     hardAdd: [['T64', 6], ['BMP', 6], ['ATGM', 6]],
   },
   {
@@ -22030,7 +22029,6 @@ const NEON_MISSIONS = [
       ['ATGM', 0], ['ATGM', 0], ['BRDM', 0], ['S2S1', 0], ['URAL', 0],
       ['T64', 6], ['T64', 6], ['T64', 6], ['BMP', 6], ['BMP', 6],
     ],
-    easyDrop: 3,
     hardAdd: [['T64', 5], ['BMP', 5], ['ATGM', 5]],
   },
   {
@@ -22060,7 +22058,6 @@ const NEON_MISSIONS = [
       ['T64', 3], ['T64', 3], ['BMP', 3], ['BMP', 3], ['URAL', 3], ['URAL', 3], ['ATGM', 3],
       ['T72', 5],
     ],
-    easyDrop: 3,
     hardAdd: [['T64', 4], ['BMP', 4], ['URAL', 5]],
   },
 ];
@@ -23327,13 +23324,14 @@ function makeLanding(X) {
     G.landing = { beaches: B, main: main.name, side: side.name };
     if (M.landing.ferry) G.landing.ferry = { ...M.landing.ferry, cut: false, next: (M.landing.ferry.first || 1) - 1 };
     if (M.landing.ferry && M.landing.ferry.cut) { G.landing.ferry.cut = true; harbor().pts -= G.landing.ferry.cost; }      // the campaign: the quay was blown up in the battle before
-    const n = new Map();
+    const n = new Map(), k = foeOf(M, diff); let due = 0;      // k: how much each ship carries, 1 = as written
     for (const w of M.landing.waves) {
       if (w.skip === diff || (w.only && w.only !== diff)) continue;
       const b = w.beach === 'main' ? main : w.beach === 'side' ? side : B.find((x) => x.name === w.beach), hov = w.ship === 'HOV', key = b.name + w.turn, i = n.get(key) || 0; n.set(key, i + 1);
       const lanes = [0, 1, -1, 2, -2], at = [b.at[0], b.at[1] + lanes[i % 5]], land = water(at[0], at[1]) || { r: at[0], c: at[1] };
       const s = addUnit(w.ship || 'LST', 'SU', land.r, land.c, { offboard: true, beach: b.name, slot: [land.r, land.c], due: w.turn, hold: b.steel && !hov ? 1 : 0, state: 'sea' });
-      for (const t of w.load) addUnit(t, 'SU', land.r, land.c, { offboard: true, aboard: s.id });
+      due += w.load.length * k; const m = Math.max(1, Math.min(w.load.length + 2, Math.round(due))); due -= m;
+      for (const t of Array.from({ length: m }, (_, i) => w.load[i % w.load.length])) addUnit(t, 'SU', land.r, land.c, { offboard: true, aboard: s.id });
       place(s, true);
     }
   }
@@ -24291,14 +24289,14 @@ function makeRules(HX, TERR, opts = {}) {
   };
   /* air strikes: not units but one-use assets. arm for strikes counts half, because they hit the thin top armor */
   const STRIKES = {
-    A10:  { side: 'US', label: 'A-10 air strike', short: 'A-10', body: 'a10', cost: 14, runs: 6, acc: 0.62, power: 4,
+    A10:  { side: 'US', label: 'A-10 air strike', short: 'A-10', body: 'a10', cost: 9, runs: 6, acc: 0.62, power: 4,
             tip: 'One air strike', good: 'Can destroy a platoon in the open.', weak: 'Shilkas can drive it off. Cannot hit helicopters.' },
-    F16:  { side: 'US', label: 'F-16 air strike', short: 'F-16', body: 'f16', cost: 13, runs: 5, acc: 0.62, power: 4,
+    F16:  { side: 'US', label: 'F-16 air strike', short: 'F-16', body: 'f16', cost: 9, runs: 5, acc: 0.62, power: 4,
             tip: 'One air strike', good: 'Can destroy a platoon in the open.', weak: 'Cannot fly in snow. Shilkas can drive it off.' },
     /* 155 mm howitzers behind the lines (an M109 battery with each cavalry squadron): one salvo each. gun = no Shilka can stop it, flies in any weather */
     CLUS: { side: 'US', label: 'Cluster shells', short: 'Cluster', body: 'gun', cost: 7, runs: 7, acc: 0.5, power: 3, gun: true, area: true,
             tip: 'One salvo on a group', good: 'Also hits the six hexes around the target. Works in fog.', weak: 'Weak against platoons that stand alone or dug in.' },
-    COPP: { side: 'US', label: 'Copperhead shells', short: 'Copperhead', body: 'gun', cost: 8, runs: 3, acc: 0.75, power: 7, gun: true, laser: true,
+    COPP: { side: 'US', label: 'Copperhead shells', short: 'Copperhead', body: 'gun', cost: 7, runs: 3, acc: 0.75, power: 7, gun: true, laser: true,
             tip: 'Guided shells for tanks', good: 'Three laser-guided shells on one tank platoon.', weak: 'One of your ground platoons must see the target. Not in rain, fog or snow.' },
     RAAM: { side: 'US', label: 'Mine shells', short: 'Mines', body: 'gun', cost: 5, gun: true, lay: true,
             tip: 'Mines, anywhere', good: 'Scatters mines over seven hexes.', weak: 'Not on your own platoons. Each hex stops two platoons, then it is clear.' },
@@ -24618,7 +24616,7 @@ function makeRules(HX, TERR, opts = {}) {
       for (const e of o.near) { let d = 0; const kp = edgeKp(o.y, o.p, e); for (let i = 0; i < e.hp; i++) if (rnd() < kp) d++; res.splash.push({ tgt: e, dmg: d, killed: takeLoss(e, d, true) }); }
       for (const f of alive(tgt.side)) if (f !== tgt && dist(f, tgt) <= 1) shake(f, 1);
     }
-    G.log.push({ turn: G.turn, kind: 'strike', side, t: tgt.id, dmg: res.dmg, killed: res.killed, aborted });
+    G.log.push({ turn: G.turn, kind: 'strike', id: o.id, side, t: tgt.id, dmg: res.dmg, near: res.splash.reduce((n, x) => n + x.dmg, 0), killed: res.killed, aborted });
     checkOver(); return res;
   }
   /* mine shells: seven hexes, wherever none of your own platoons stand */
@@ -24663,7 +24661,7 @@ function makeRules(HX, TERR, opts = {}) {
   /* ---- MINES AND ROADBLOCKS (the owner, 24 Dec: "Mines and roadblocks only"). G.mines: hex -> { side who laid it, block, n: platoons it still stops, known to the other side }.
      Your own fields have a marked lane, you drive through freely. Everybody else is stopped in the hex, and mines may knock out vehicles.
      Engineers next to an obstacle clear it when they Rest, and lay mines in the hex ahead when they Dig in. ---- */
-  const MINE_HIT = 0.36, MINE_TANK = 0.24;      // chance per vehicle; tanks push plows and rollers
+  const MINE_HIT = 0.45, MINE_TANK = 0.34;      // chance per vehicle; tanks push plows and rollers
   function layMine(side, r, c, block = false, known = false, n = 2) { const t = T(r, c), k = K(r, c); if (!t || t.kind === 'river' || t.kind === 'ford' || G.mines.has(k)) return null; const m = { side, block, n: block ? 1 : n, known }; G.mines.set(k, m); return m; }
   const foeMine = (side, r, c) => { const m = G.mines && G.mines.get(K(r, c)); return m && m.side !== side ? m : null; };
   function trip(u) {                           // u just drove into a hex -> what happened there, or null
@@ -24680,9 +24678,9 @@ function makeRules(HX, TERR, opts = {}) {
       if (mine.some((u) => !u.ty.air && dist(u, h) <= (m.block ? Math.min(10, u.ty.sight) : u.ty.eng || u.ty.cls === 'scout' ? 2 : 1) && (dist(u, h) <= 1 || los(u, h)))) m.known = true; }
   }
   function clearable(u) { if (!u.ty.eng || u.moved || u.fired || u.done || !G.mines) return null; for (const h of [{ r: u.r, c: u.c }, ...HX.neighbors(u.r, u.c)]) { const m = foeMine(u.side, h.r, h.c); if (m && m.known) return h; } return null; }
-  function mineSpot(u) {                       // where engineers would lay the next field: the neighbour hex the enemy is most likely to drive through
+  function mineSpot(u, want = null) {          // where engineers lay the next field: the hex the player tapped (want), or else the neighbour hex the enemy is most likely to drive through
     if (!u.ty.eng || !(u.mines > 0) || u.moved || u.fired || u.done) return null; const kn = known(u.side), near = kn.length ? kn.reduce((b, k) => (dist(k, u) < dist(b, u) ? k : b)) : { r: u.r - 9, c: u.c }; let b = null;
-    for (const h of HX.neighbors(u.r, u.c)) { const t = T(h.r, h.c); if (!t || ['river', 'ford', 'village', 'marsh'].includes(t.kind) || t.fence || G.mines.has(K(h.r, h.c)) || unitAt(h.r, h.c)) continue; const v = -dist(h, near) * 2 + (t.kind === 'road' || t.kind === 'bridge' || t.auto ? 1.5 : 0) - (t.kind === 'woods' ? 1 : 0); if (!b || v > b.v) b = { v, r: h.r, c: h.c }; }
+    for (const h of HX.neighbors(u.r, u.c)) { const t = T(h.r, h.c); if (!t || ['river', 'ford', 'village', 'marsh'].includes(t.kind) || t.fence || G.mines.has(K(h.r, h.c)) || unitAt(h.r, h.c)) continue; if (want && want.r === h.r && want.c === h.c) return { r: h.r, c: h.c }; const v = -dist(h, near) * 2 + (t.kind === 'road' || t.kind === 'bridge' || t.auto ? 1.5 : 0) - (t.kind === 'woods' ? 1 : 0); if (!b || v > b.v) b = { v, r: h.r, c: h.c }; }
     return b;
   }
   /* drive a path hex by hex; at the first hex where someone has a good shot, they take it. -> the hexes where fire came in (for the page) */
@@ -24721,7 +24719,7 @@ function makeRules(HX, TERR, opts = {}) {
     if (G.exit && u.side === G.exitSide && G.exit.has(K(r, c))) { u.offboard = true; u.escaped = true; u.done = true; if (u.side === 'SU') G.escaped++; checkOver(); }
   }
   function canDig(u) { return u.alive && !(G.tut && G.turn < 5 && u.type !== 'INF') && !u.ty.air && !u.done && !u.moved && !u.fired && (!u.dug || !!mineSpot(u)) && !u.wet && T(u.r, u.c).kind !== 'river'; }
-  function digIn(u) { if (!canDig(u)) return false; const h = mineSpot(u); if (h) { layMine(u.side, h.r, h.c); u.mines--; } u.dug = true; u.done = true; return true; }
+  function digIn(u, want = null) { if (!canDig(u)) return false; const h = mineSpot(u, want); if (h) { layMine(u.side, h.r, h.c); u.mines--; } u.dug = true; u.done = true; return true; }
   function nearEnemy(u, n) { return alive(enemyOf(u.side)).some((e) => dist(e, u) <= n && G.mem[u.side].has(e.id)); }
   // Rest: steadies the unit (+4 morale) and refills 3 ammo from a truck in reach, or 2 from what the crews carry (the owner, 21 Dec: losing the truck starved everyone)
   function canRest(u) { return !!clearable(u) || u.alive && !u.done && !u.moved && !u.fired && !nearEnemy(u, 2) && (T(u.r, u.c).kind !== 'river' || u.ty.air) && (u.mor < MOR_MAX || u.ammo < u.ty.ammo); }
@@ -25078,7 +25076,7 @@ const MISSIONS = [
     us: [['M577', 'Black 6'], ['M1', 'Red 1'], ['M60', 'Red 2'], ['M60', 'Red 3'], ['M60', 'Red 4'], ['M3', 'White 1'], ['M3', 'White 2'], ['M3', 'White 3'], ['ITV', 'Blue 1'], ['ITV', 'Blue 2'], ['INF', 'Rifles 1'], ['INF', 'Rifles 2'], ['M106', 'Mortar 1'], ['M35', 'Trains 1']],
     su: [['BRDM', 1], ['BRDM', 1], ['T72', 1], ['T72', 1], ['T72', 1], ['T72', 1], ['BMP', 1], ['BMP', 1], ['BMP', 1], ['BMPK', 1], ['S2S1', 1], ['URAL', 1],
       ['T64', 5], ['T64', 5], ['T64', 5], ['BMP', 5], ['BMP', 5], ['ATGM', 5], ['ATGM', 5], ['URAL', 5], ['T72', 5], ['BMP', 5], ['BMP', 5], ['BMP', 7]],
-    easyDrop: 3, hardAdd: [['T64', 7], ['T64', 7], ['BMP', 7]] },
+   hardAdd: [['T64', 7], ['T64', 7], ['BMP', 7]] },
   { id: 2, type: 'capture', title: 'Retake the village', short: 'Capture',
     brief: 'Take the bridge and the village and hold them at the end. Soviet reinforcements arrive on turn 6.',
     roles: { US: 'attack', SU: 'defend' }, owner: 'SU',
@@ -25086,7 +25084,7 @@ const MISSIONS = [
     us: [['M577', 'Black 6'], ['M1', 'Red 1'], ['M1', 'Red 2'], ['M60', 'Red 3'], ['M60', 'Red 4'], ['M3', 'White 1'], ['M3', 'White 2'], ['ITV', 'Blue 1'], ['ITV', 'Blue 2'], ['INF', 'Rifles 1'], ['INF', 'Rifles 2'], ['INF', 'Rifles 3'], ['M106', 'Mortar 1'], ['M35', 'Trains 1']],
     su: [['T72', 0], ['T72', 0], ['T72', 0], ['BMP', 0], ['BMP', 0], ['BMP', 0], ['ATGM', 0], ['ATGM', 0], ['BRDM', 0], ['S2S1', 0], ['URAL', 0],
       ['T64', 6], ['T64', 6], ['T64', 6], ['BMP', 6], ['BMP', 6], ['BMP', 6], ['URAL', 6]],
-    easyDrop: 3, hardAdd: [['T64', 4], ['T64', 4], ['BMP', 4]] },
+   hardAdd: [['T64', 4], ['T64', 4], ['BMP', 4]] },
   { id: 3, type: 'destroy', title: 'Ambush on the Hof road', short: 'Destroy',
     brief: 'Destroy a Soviet column coming over the bridge before it leaves the south edge.',
     roles: { US: 'ambush', SU: 'run' }, usBank: false, owner: 'US',
@@ -25094,19 +25092,21 @@ const MISSIONS = [
     us: [['M577', 'Black 6'], ['M1', 'Red 1'], ['M60', 'Red 2'], ['ITV', 'Blue 1'], ['ITV', 'Blue 2'], ['M3', 'White 1'], ['INF', 'Rifles 1'], ['M106', 'Mortar 1'], ['M35', 'Trains 1']],
     su: [['BRDM', 1], ['T72', 1], ['T72', 1], ['BMP', 1], ['BMP', 1], ['BMPK', 1], ['T72', 1], ['BMP', 1],
       ['T64', 3], ['T64', 3], ['BMP', 3], ['BMP', 3], ['ATGM', 3], ['URAL', 3], ['BMP', 4], ['URAL', 4]],
-    easyDrop: 3, hardAdd: [['T64', 5], ['T64', 5], ['BMP', 5]] },
+   hardAdd: [['T64', 5], ['T64', 5], ['BMP', 5]] },
 ];
 /* force = what the player bought: a list of type ids, 'A10' for each air strike. Left out = the suggested force. HQ always comes along. */
 const priceOf = (R, id) => (R.STRIKES[id] || R.TYPES[id]).cost;
-const budgetOf = (R, M) => M.budget || Math.ceil(M.us.reduce((s, [t]) => s + priceOf(R, t), 0) / 5) * 5;
+const budgetOf = (R, M) => M.budget || Math.ceil(M.us.reduce((s, [t]) => s + (t === 'A10' || t === 'F16' ? 14 : priceOf(R, t)), 0) / 5) * 5;      // planes got cheaper on 25 Dec (a strike knocks out about 1.6 vehicles, an M60 platoon 5 in a battle); the points stayed the same
 const coreOf = (M) => (M.core || M.us).map((x) => x[0]).filter((t) => t !== 'M577');
 const freeOf = (R, M) => budgetOf(R, M) - coreOf(M).reduce((s, t) => s + priceOf(R, t), 0);
-/* Easy: every wave comes, each a little thinner (the owner, 25 Dec: the briefings must stay true). keep = share that comes; at least one of each kind in each wave */
-function thinOut(su, keep) {
-  const left = new Map(), out = []; for (const x of su) { const k = x.join(); left.set(k, (left.get(k) || 0) + 1); }
-  let carry = 0; for (const [k, n] of left) { const [t, w] = k.split(','), want = n * keep + carry, m = Math.max(1, Math.min(n, Math.round(want))); carry = want - m; for (let i = 0; i < m; i++) out.push([t, +w]); }
+/* How strong the Soviets are: M.foe = [easy, normal, hard], measured by the computer playing both sides (STRENGTH, below ROSTERS). Every wave a briefing warns of still comes (the owner, 25 Dec: the briefings must stay true),
+   only thinner or thicker: k = share of each kind in each wave, at least one of each. Command posts are never doubled. */
+function scaleForce(R, su, k) {
+  if (k === 1) return su; const left = new Map(), out = []; for (const x of su) { const key = x[0] + ',' + x[1]; left.set(key, (left.get(key) || 0) + 1); }
+  let carry = 0; for (const [key, n] of left) { const [t, w] = key.split(','); if (R.TYPES[t].hq) { for (let i = 0; i < n; i++) out.push([t, +w]); continue; } const want = n * k + carry, m = Math.max(1, Math.round(want)); carry = Math.max(-1, Math.min(1, want - m)); for (let i = 0; i < m; i++) out.push([t, +w]); }
   return out;
 }
+const foeOf = (M, diff) => (M.foe || [0.85, 1, 1])[{ easy: 0, normal: 1, hard: 2 }[diff]] || 1;
 function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = null) {
   const usList = (force ? ['M577', ...force] : M.us.map((x) => x[0]));
   R.G.strikes = { US: usList.filter((t) => R.STRIKES[t]), SU: (diff === 'easy' ? [] : M.suStrikes || []).slice() }; R.G.struck = {};
@@ -25138,8 +25138,8 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
   const j = () => rand() * 0.3;
   const B = M.focus ? { r: M.focus[0], c: M.focus[1] } : mid, ownBank = (t) => (M.map ? t.bank === 'US' && t.r >= (M.north ?? -99) && t.c >= (M.west ?? -99) && t.c <= (M.east ?? 99) && t.r <= (M.south ?? bottom - 5) : t.r >= 2 && t.r <= 16);
   let su = M.su.slice();
-  if (diff === 'easy') su = thinOut(su, M.easy || 1 - (M.easyDrop || 0) / (su.length || 1));
   if (diff === 'hard') su = su.concat(M.hardAdd || []);
+  su = scaleForce(R, su, foeOf(M, diff));
   const edge = hexes.filter((t) => t.r <= top + 2 && t.kind !== 'river').sort((a, b) => Math.abs(a.c - (M.entry ?? 2)) - Math.abs(b.c - (M.entry ?? 2)));
   let ei = 0;
   const edgeNext = () => edge[ei++ % edge.length];
@@ -25418,75 +25418,75 @@ const L = (o) => Object.entries(o).flatMap(([k, n]) => { const [t, w] = k.split(
 const ROSTERS = {
   1: { intel: 'Many T-72s are coming, with East German T-55s behind them. We hear helicopters to the north.',
     us: L({ M577: 1, M1: 3, M60: 4, M3: 2, ITV: 2, DRAG: 2, INF: 3, M106: 1, M163: 1, M35: 2 }), suStrikes: [],
-    su: L({ 'BRDM@1': 3, 'T72@1': 6, 'BMP@1': 5, 'BMPK@1': 1, 'S2S1@1': 2, 'URAL@1': 1, 'ZSU@1': 1, 'MI24@3': 2, 'T55@3': 6, 'BTR@3': 4, 'ATGM@4': 2, 'T72@5': 5, 'BMP@5': 4, 'URAL@5': 1, 'BM21@5': 1, 'T64@7': 4 }), easyDrop: 7, hardAdd: L({ 'T64@6': 3, 'BMP2@6': 1 }) },
+    su: L({ 'BRDM@1': 3, 'T72@1': 6, 'BMP@1': 5, 'BMPK@1': 1, 'S2S1@1': 2, 'URAL@1': 1, 'ZSU@1': 1, 'MI24@3': 2, 'T55@3': 6, 'BTR@3': 4, 'ATGM@4': 2, 'T72@5': 5, 'BMP@5': 4, 'URAL@5': 1, 'BM21@5': 1, 'T64@7': 4 }), hardAdd: L({ 'T64@6': 3, 'BMP2@6': 1 }) },
   2: { intel: 'Dug-in tanks and infantry with missiles, and mines on the roads in. Expect rockets once they spot you.',
     us: L({ M577: 1, M1: 3, M60: 4, M3: 2, ITV: 2, INF: 4, M106: 2, A10: 1, M35: 2 }), suStrikes: [],
-    su: L({ 'T72@0': 4, 'T55@0': 2, 'BMP@0': 3, 'BMP2@0': 1, 'ATGM@0': 2, 'BRDM@0': 1, 'BM21@0': 1, 'ZSU@0': 1, 'URAL@0': 1, 'T64@6': 4, 'BMP@6': 5, 'URAL@6': 1 }), easyDrop: 4, hardAdd: L({ 'T64@4': 2, 'BMP@4': 2 }) },
+    su: L({ 'T72@0': 4, 'T55@0': 2, 'BMP@0': 3, 'BMP2@0': 1, 'ATGM@0': 2, 'BRDM@0': 1, 'BM21@0': 1, 'ZSU@0': 1, 'URAL@0': 1, 'T64@6': 4, 'BMP@6': 5, 'URAL@6': 1 }), hardAdd: L({ 'T64@4': 2, 'BMP@4': 2 }) },
   3: { intel: 'A long column, nose to tail on the road: tanks, infantry carriers and trucks. Shilka guns ride with them.',
     us: L({ M577: 1, M1: 3, M60: 2, ITV: 2, DRAG: 3, M3: 2, INF: 1, M106: 1, M163: 1, M35: 1, A10: 1 }), suStrikes: [],
-    su: L({ 'BRDM@1': 2, 'T72@1': 6, 'BMP@1': 4, 'ZSU@1': 1, 'BMPK@1': 1, 'BTR@1': 2, 'T64@3': 4, 'BMP@3': 4, 'ATGM@3': 2, 'URAL@3': 2, 'BTR@4': 3, 'T55@4': 5, 'URAL@4': 1, 'MI24@4': 1 }), easyDrop: 5, hardAdd: L({ 'T64@5': 2, 'BMP@5': 1 }) },
+    su: L({ 'BRDM@1': 2, 'T72@1': 6, 'BMP@1': 4, 'ZSU@1': 1, 'BMPK@1': 1, 'BTR@1': 2, 'T64@3': 4, 'BMP@3': 4, 'ATGM@3': 2, 'URAL@3': 2, 'BTR@4': 3, 'T55@4': 5, 'URAL@4': 1, 'MI24@4': 1 }), hardAdd: L({ 'T64@5': 2, 'BMP@5': 1 }) },
   4: { intel: 'New T-80s, the best they have, with BMP-2s. Soviet jets have been seen over the border.',
     us: L({ M577: 1, M1: 3, M60: 2, M3: 2, ITV: 2, DRAG: 2, INF: 3, M106: 1, M163: 1, AH1: 1, M35: 1 }), suStrikes: ['SU25'],
-    su: L({ 'BRDM@1': 3, 'T72@1': 6, 'BMP@1': 5, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'T80@3': 4, 'BMP2@3': 3, 'ATGM@4': 2, 'URAL@4': 1, 'MI24@4': 2, 'BM21@4': 1, 'T80@6': 4, 'BMP2@6': 3, 'ZSU@6': 1 }), easyDrop: 7, hardAdd: L({ 'T80@6': 2, 'BMP2@6': 2 }) },
+    su: L({ 'BRDM@1': 3, 'T72@1': 6, 'BMP@1': 5, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'T80@3': 4, 'BMP2@3': 3, 'ATGM@4': 2, 'URAL@4': 1, 'MI24@4': 2, 'BM21@4': 1, 'T80@6': 4, 'BMP2@6': 3, 'ZSU@6': 1 }), hardAdd: L({ 'T80@6': 2, 'BMP2@6': 2 }) },
   5: { intel: 'T-64s that fire missiles through their guns are covering the bridge, behind mines and roadblocks. Gunships are on call.',
     us: L({ M577: 1, M1: 4, M60: 3, M3: 2, INF: 5, M106: 2, M163: 1, AH1: 1, A10: 1, M35: 2 }), suStrikes: [],
-    su: L({ 'T64@0': 4, 'T72@0': 3, 'BMP2@0': 2, 'BMP@0': 3, 'ATGM@0': 1, 'BRDM@0': 1, 'S2S1@0': 1, 'BM21@0': 1, 'ZSU@0': 1, 'URAL@0': 1, 'MI24@3': 1, 'T64@6': 5, 'BMP@6': 5 }), easyDrop: 4, hardAdd: L({ 'T80@5': 2, 'BMP2@5': 2 }) },
+    su: L({ 'T64@0': 4, 'T72@0': 3, 'BMP2@0': 2, 'BMP@0': 3, 'ATGM@0': 1, 'BRDM@0': 1, 'S2S1@0': 1, 'BM21@0': 1, 'ZSU@0': 1, 'URAL@0': 1, 'MI24@3': 1, 'T64@6': 5, 'BMP@6': 5 }), hardAdd: L({ 'T80@5': 2, 'BMP2@5': 2 }) },
   6: { intel: 'A supply convoy with a light escort in front, and tanks closing up behind it.',
     us: L({ M577: 1, M1: 3, M60: 2, DRAG: 3, ITV: 2, M3: 2, INF: 1, M106: 1, A10: 1, M163: 1, M35: 1 }), suStrikes: [],
-    su: L({ 'BRDM@1': 2, 'T55@1': 4, 'BTR@1': 4, 'URAL@1': 3, 'BMPK@1': 1, 'ZSU@1': 1, 'BM21@3': 1, 'T64@3': 4, 'BMP@3': 4, 'URAL@3': 3, 'MI24@4': 1, 'T80@4': 6, 'BMP2@4': 2, 'T72@5': 2 }), easyDrop: 5, hardAdd: L({ 'T80@4': 2, 'BMP2@4': 1, 'URAL@5': 1 }) },
+    su: L({ 'BRDM@1': 2, 'T55@1': 4, 'BTR@1': 4, 'URAL@1': 3, 'BMPK@1': 1, 'ZSU@1': 1, 'BM21@3': 1, 'T64@3': 4, 'BMP@3': 4, 'URAL@3': 3, 'MI24@4': 1, 'T80@4': 6, 'BMP2@4': 2, 'T72@5': 2 }), hardAdd: L({ 'T80@4': 2, 'BMP2@4': 1, 'URAL@5': 1 }) },
   7: { intel: 'Tanks are lined up on the autobahn, and T-80s are behind them. BMPs can swim the river anywhere. Tanks need the bridge or a ford.',
     us: L({ M577: 1, M1: 4, M60: 4, M3: 2, ITV: 2, DRAG: 2, INF: 5, M106: 1, M163: 1, A10: 1, M35: 2 }), suStrikes: [],
-    su: L({ 'BRDM@1': 3, 'T72@1': 7, 'BMP@1': 6, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'URAL@1': 1, 'BMP2@3': 4, 'T80@3': 3, 'MI24@3': 2, 'ATGM@4': 1, 'BTR@4': 3, 'BM21@5': 1, 'T72@5': 3, 'BMP@6': 3, 'T80@7': 3 }), easyDrop: 7, hardAdd: L({ 'T80@5': 2, 'BMP2@5': 2 }) },
+    su: L({ 'BRDM@1': 3, 'T72@1': 7, 'BMP@1': 6, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'URAL@1': 1, 'BMP2@3': 4, 'T80@3': 3, 'MI24@3': 2, 'ATGM@4': 1, 'BTR@4': 3, 'BM21@5': 1, 'T72@5': 3, 'BMP@6': 3, 'T80@7': 3 }), hardAdd: L({ 'T80@5': 2, 'BMP2@5': 2 }) },
   8: { intel: 'A supply convoy with a light escort in front, and tanks closing up behind it.', us: L({ M577: 1, M1: 3, M60: 2, DRAG: 3, ITV: 2, M3: 2, INF: 1, M106: 1, A10: 1, M163: 1, M35: 1 }), suStrikes: [],
-    su: L({ 'BRDM@1': 2, 'T55@1': 4, 'BTR@1': 4, 'URAL@1': 3, 'BMPK@1': 1, 'ZSU@1': 1, 'BM21@3': 1, 'T64@3': 4, 'BMP@3': 4, 'URAL@3': 3, 'MI24@4': 1, 'T80@4': 2, 'BMP2@4': 2, 'T72@5': 1 }), easyDrop: 4, hardAdd: L({ 'T80@4': 2, 'BMP2@4': 1, 'URAL@5': 1 }) },
+    su: L({ 'BRDM@1': 2, 'T55@1': 4, 'BTR@1': 4, 'URAL@1': 3, 'BMPK@1': 1, 'ZSU@1': 1, 'BM21@3': 1, 'T64@3': 4, 'BMP@3': 4, 'URAL@3': 3, 'MI24@4': 1, 'T80@4': 2, 'BMP2@4': 2, 'T72@5': 1 }), hardAdd: L({ 'T80@4': 2, 'BMP2@4': 1, 'URAL@5': 1 }) },
   9: { intel: 'A long column of tanks and infantry carriers, close together. Shilka guns ride with them.', us: L({ M577: 1, M1: 3, M60: 2, ITV: 2, DRAG: 3, M3: 2, INF: 1, M106: 1, M163: 1, M35: 1, A10: 1 }), suStrikes: [],
-    su: L({ 'BRDM@1': 2, 'T72@1': 6, 'BMP@1': 4, 'ZSU@1': 1, 'BMPK@1': 1, 'BTR@1': 2, 'T64@3': 4, 'BMP@3': 4, 'ATGM@3': 2, 'URAL@3': 2, 'BTR@4': 3, 'T55@4': 4, 'URAL@4': 1, 'MI24@4': 1 }), easyDrop: 5, hardAdd: L({ 'T64@5': 2, 'BMP@5': 1 }) },
+    su: L({ 'BRDM@1': 2, 'T72@1': 6, 'BMP@1': 4, 'ZSU@1': 1, 'BMPK@1': 1, 'BTR@1': 2, 'T64@3': 4, 'BMP@3': 4, 'ATGM@3': 2, 'URAL@3': 2, 'BTR@4': 3, 'T55@4': 4, 'URAL@4': 1, 'MI24@4': 1 }), hardAdd: L({ 'T64@5': 2, 'BMP@5': 1 }) },
   10: { intel: 'New T-80s with a lot of infantry in BMP-2s, coming down both banks. Soviet jets have been seen over the border.', us: L({ M577: 1, M1: 3, M60: 2, M3: 2, ITV: 1, DRAG: 2, INF: 5, M106: 1, M163: 1, AH1: 1, M35: 1 }), suStrikes: ['SU25'],
-    su: L({ 'BRDM@1': 3, 'T72@1': 5, 'BMP@1': 6, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'T80@3': 3, 'BMP2@3': 3, 'ATGM@4': 1, 'URAL@4': 1, 'MI24@4': 1, 'BM21@4': 1, 'T80@6': 2, 'BMP2@6': 3, 'ZSU@6': 1 }), easyDrop: 7, hardAdd: L({ 'T80@6': 2, 'BMP2@6': 2 }) },
+    su: L({ 'BRDM@1': 3, 'T72@1': 5, 'BMP@1': 6, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'T80@3': 3, 'BMP2@3': 3, 'ATGM@4': 1, 'URAL@4': 1, 'MI24@4': 1, 'BM21@4': 1, 'T80@6': 2, 'BMP2@6': 3, 'ZSU@6': 1 }), hardAdd: L({ 'T80@6': 2, 'BMP2@6': 2 }) },
   11: { intel: 'Infantry in the houses with missiles, and a few tanks at the bridges. The roads are mined. Expect rockets once they spot you.', us: L({ M577: 1, M1: 3, M60: 4, M3: 2, ITV: 1, INF: 5, M106: 2, A10: 1, M35: 2 }), suStrikes: [],
-    su: L({ 'T72@0': 3, 'T55@0': 2, 'BMP@0': 5, 'BMP2@0': 1, 'ATGM@0': 2, 'BRDM@0': 1, 'BM21@0': 1, 'ZSU@0': 1, 'URAL@0': 1, 'T64@6': 3, 'BMP@6': 5, 'URAL@6': 1 }), easyDrop: 4, hardAdd: L({ 'T64@4': 2, 'BMP@4': 2 }) },
+    su: L({ 'T72@0': 3, 'T55@0': 2, 'BMP@0': 5, 'BMP2@0': 1, 'ATGM@0': 2, 'BRDM@0': 1, 'BM21@0': 1, 'ZSU@0': 1, 'URAL@0': 1, 'T64@6': 3, 'BMP@6': 5, 'URAL@6': 1 }), hardAdd: L({ 'T64@4': 2, 'BMP@4': 2 }) },
   12: { intel: 'T-64s and infantry are dug in behind the wall, with mines on the way there. Gunships are on call.', us: L({ M577: 1, M1: 4, M60: 3, M3: 2, INF: 5, M106: 2, M163: 1, AH1: 1, A10: 1, M35: 2 }), suStrikes: [],
-    su: L({ 'T64@0': 3, 'T72@0': 2, 'BMP2@0': 2, 'BMP@0': 3, 'ATGM@0': 1, 'BRDM@0': 1, 'S2S1@0': 1, 'BM21@0': 1, 'ZSU@0': 1, 'URAL@0': 1, 'MI24@3': 1, 'T64@6': 2, 'BMP@6': 3 }), easyDrop: 4, hardAdd: L({ 'T80@5': 2, 'BMP2@5': 2 }) },
+    su: L({ 'T64@0': 3, 'T72@0': 2, 'BMP2@0': 2, 'BMP@0': 3, 'ATGM@0': 1, 'BRDM@0': 1, 'S2S1@0': 1, 'BM21@0': 1, 'ZSU@0': 1, 'URAL@0': 1, 'MI24@3': 1, 'T64@6': 2, 'BMP@6': 3 }), hardAdd: L({ 'T80@5': 2, 'BMP2@5': 2 }) },
   13: { intel: 'Infantry in BMPs and T-72s. The woods and the fog hide them until they are close. Jets cannot fly in the fog.', us: L({ M577: 1, M60: 2, M3: 1, INF: 5, DRAG: 2, M106: 1, M35: 1 }), suStrikes: [],
-    su: L({ 'BRDM@1': 2, 'BMP@1': 6, 'T72@1': 4, 'BMPK@1': 1, 'S2S1@1': 2, 'ATGM@1': 1, 'BTR@2': 5, 'T72@3': 3, 'BMP2@3': 4, 'T64@5': 2, 'BMP@5': 2 }), easyDrop: 3, hardAdd: L({ 'BMP2@5': 2 }) },
+    su: L({ 'BRDM@1': 2, 'BMP@1': 6, 'T72@1': 4, 'BMPK@1': 1, 'S2S1@1': 2, 'ATGM@1': 1, 'BTR@2': 5, 'T72@3': 3, 'BMP2@3': 4, 'T64@5': 2, 'BMP@5': 2 }), hardAdd: L({ 'BMP2@5': 2 }) },
   14: { intel: 'Infantry around the tower and tanks on the ski slope. The forest road is blocked and mined.', us: L({ M577: 1, M1: 2, M60: 2, M3: 1, INF: 4, M2: 1, M106: 1, M35: 1 }), suStrikes: [],
-    su: L({ 'BMP@0': 4, 'BTR@0': 1, 'T72@0': 2, 'ATGM@0': 1, 'BRDM@0': 1, 'URAL@0': 1, 'BMP@4': 1, 'T72@4': 1 }), easyDrop: 2, hardAdd: L({ 'T64@4': 1, 'BMP2@4': 1 }) },
+    su: L({ 'BMP@0': 4, 'BTR@0': 1, 'T72@0': 2, 'ATGM@0': 1, 'BRDM@0': 1, 'URAL@0': 1, 'BMP@4': 1, 'T72@4': 1 }), hardAdd: L({ 'T64@4': 1, 'BMP2@4': 1 }) },
   15: { intel: 'A full regiment. T-72s come first, T-80s follow around turn 4, and more come later. Expect jets and gunships.',
     us: L({ M577: 1, M1: 4, M60: 4, M3: 2, ITV: 2, DRAG: 2, INF: 5, M106: 2, M163: 1, AH1: 1, A10: 1, M35: 3 }), suStrikes: ['SU25'],
-    su: L({ 'BRDM@1': 3, 'T72@1': 10, 'BMP@1': 8, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'URAL@1': 1, 'T80@4': 6, 'BMP2@4': 6, 'ATGM@5': 2, 'MI24@5': 2, 'BM21@5': 1, 'URAL@5': 1, 'T72@8': 6, 'BTR@8': 5, 'ZSU@8': 1, 'T64@11': 5, 'BMP@11': 5 }), easyDrop: 6, hardAdd: L({ 'T80@9': 3, 'BMP2@9': 2 }) },
+    su: L({ 'BRDM@1': 3, 'T72@1': 10, 'BMP@1': 8, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'URAL@1': 1, 'T80@4': 6, 'BMP2@4': 6, 'ATGM@5': 2, 'MI24@5': 2, 'BM21@5': 1, 'URAL@5': 1, 'T72@8': 6, 'BTR@8': 5, 'ZSU@8': 1, 'T64@11': 5, 'BMP@11': 5 }), hardAdd: L({ 'T80@9': 3, 'BMP2@9': 2 }) },
   16: { intel: 'Infantry in every town, tanks between them, mines on the roads and rocket launchers behind. T-64s are on their way.',
     us: L({ M577: 1, M1: 6, M60: 5, M3: 3, ITV: 2, INF: 5, M2: 3, M106: 2, M163: 1, AH1: 1, A10: 2, M35: 3 }), suStrikes: ['SU25'],
-    su: L({ 'T72@0': 5, 'T55@0': 4, 'BMP@0': 8, 'BMP2@0': 2, 'ATGM@0': 3, 'BRDM@0': 2, 'S2S1@0': 1, 'BM21@0': 1, 'ZSU@0': 2, 'URAL@0': 1, 'T64@6': 5, 'BMP@6': 5, 'URAL@6': 1, 'T80@10': 3, 'BMP2@10': 3 }), easyDrop: 6, hardAdd: L({ 'T80@10': 3, 'BMP2@10': 2 }) },
+    su: L({ 'T72@0': 5, 'T55@0': 4, 'BMP@0': 8, 'BMP2@0': 2, 'ATGM@0': 3, 'BRDM@0': 2, 'S2S1@0': 1, 'BM21@0': 1, 'ZSU@0': 2, 'URAL@0': 1, 'T64@6': 5, 'BMP@6': 5, 'URAL@6': 1, 'T80@10': 3, 'BMP2@10': 3 }), hardAdd: L({ 'T80@10': 3, 'BMP2@10': 2 }) },
   17: { intel: 'A tank regiment is coming down the autobahn behind you. The bridge is open, for now. There are two fords.',
     us: L({ M577: 1, M1: 3, M60: 3, M3: 3, ITV: 2, INF: 3, M106: 1, M163: 1, A10: 1, M35: 3 }), suStrikes: [],
-    su: L({ 'BRDM@1': 3, 'T72@1': 7, 'BMP@1': 5, 'BMPK@1': 1, 'ZSU@1': 1, 'T80@2': 6, 'BMP2@2': 4, 'MI24@3': 2, 'S2S1@2': 1, 'T72@4': 4, 'BMP@4': 3 }), easyDrop: 4, hardAdd: L({ 'T80@3': 2, 'BMP2@3': 1 }) },
+    su: L({ 'BRDM@1': 3, 'T72@1': 7, 'BMP@1': 5, 'BMPK@1': 1, 'ZSU@1': 1, 'T80@2': 6, 'BMP2@2': 4, 'MI24@3': 2, 'S2S1@2': 1, 'T72@4': 4, 'BMP@4': 3 }), hardAdd: L({ 'T80@3': 2, 'BMP2@3': 1 }) },
   18: { intel: 'T-72s with a lot of infantry, on both sides of the river. In the streets they will be on you before you see them.',
     us: L({ M577: 1, M1: 2, M60: 2, M3: 1, INF: 6, DRAG: 1, M106: 1, M163: 1, M35: 1 }), suStrikes: [],
-    su: L({ 'BRDM@1': 2, 'BMP@1': 7, 'T72@1': 7, 'BMPK@1': 1, 'S2S1@1': 2, 'BTR@2': 5, 'T72@2': 3, 'BMP2@2': 4, 'ZSU@2': 1, 'T64@4': 4, 'BMP@4': 4 }), easyDrop: 4, hardAdd: L({ 'T80@6': 2, 'BMP2@6': 2 }) },
+    su: L({ 'BRDM@1': 2, 'BMP@1': 7, 'T72@1': 7, 'BMPK@1': 1, 'S2S1@1': 2, 'BTR@2': 5, 'T72@2': 3, 'BMP2@2': 4, 'ZSU@2': 1, 'T64@4': 4, 'BMP@4': 4 }), hardAdd: L({ 'T80@6': 2, 'BMP2@6': 2 }) },
   19: { intel: 'Infantry with missiles in the houses and tanks at the crossings. The streets are mined. More are on the way from the north.',
     us: L({ M577: 1, M1: 4, M60: 3, M3: 2, INF: 5, M2: 1, M106: 2, M163: 1, A10: 1, M35: 1 }), suStrikes: [],
-    su: L({ 'BMP@0': 5, 'BTR@0': 2, 'T72@0': 3, 'T55@0': 2, 'ATGM@0': 1, 'BRDM@0': 1, 'ZSU@0': 1, 'URAL@0': 1, 'T64@5': 2, 'BMP@5': 2 }), easyDrop: 5, hardAdd: L({ 'T64@5': 2, 'BMP2@5': 2 }) },
+    su: L({ 'BMP@0': 5, 'BTR@0': 2, 'T72@0': 3, 'T55@0': 2, 'ATGM@0': 1, 'BRDM@0': 1, 'ZSU@0': 1, 'URAL@0': 1, 'T64@5': 2, 'BMP@5': 2 }), hardAdd: L({ 'T64@5': 2, 'BMP2@5': 2 }) },
   20: { intel: 'Landing ships with T-55s, hovercraft, and infantry in BTRs that swim ashore. T-72s are on the later ships. A sign over each beach shows where and when.',
     us: L({ M577: 1, CENT: 3, M41: 1, TOW: 2, INF: 5, M106: 2, M35: 1, BOAT: 1 }), suStrikes: [],
-    su: L({ 'BTR@1': 3, 'MI24@3': 1, 'MI24@6': 1 }), easyDrop: 1, hardAdd: L({ 'BTR@1': 2 }) },
+    su: L({ 'BTR@1': 3, 'MI24@3': 1, 'MI24@6': 1 }), hardAdd: L({ 'BTR@1': 2 }) },
   21: { intel: 'Naval infantry with T-55s in the houses to the west. T-72s are on the ships behind them. A ferry full of tanks is waiting for the harbor.',
     us: L({ M577: 1, CENT: 4, M41: 1, TOW: 2, INF: 7, M106: 2, M35: 1, BOAT: 1 }), suStrikes: [],
-    su: L({ 'T55N@1': 2, 'BTR@1': 5, 'BRDM@1': 1, 'BMPK@1': 1, 'S2S1@1': 1, 'MI24@3': 1, 'ZSU@1': 1, 'MI24@6': 1 }), easyDrop: 2, hardAdd: L({ 'BTR@1': 2, 'T55N@1': 1 }) },
+    su: L({ 'T55N@1': 2, 'BTR@1': 5, 'BRDM@1': 1, 'BMPK@1': 1, 'S2S1@1': 1, 'MI24@3': 1, 'ZSU@1': 1, 'MI24@6': 1 }), hardAdd: L({ 'BTR@1': 2, 'T55N@1': 1 }) },
   22: { intel: 'Naval infantry in the houses, T-55s and T-72s behind them, mines on the roads. A ferry with more tanks is on its way to the harbor.',
     us: L({ M577: 1, CENT: 7, M41: 2, TOW: 1, INF: 6, M106: 2, M35: 2, BOAT: 1 }), suStrikes: [],
-    su: L({ 'BTR@0': 6, 'T55N@0': 3, 'T72@0': 2, 'BMPK@0': 1, 'S2S1@0': 1, 'ZSU@0': 1, 'BRDM@0': 1, 'ATGM@0': 1, 'MI24@4': 1, 'BMP@0': 1 }), easyDrop: 2, hardAdd: L({ 'BTR@0': 2, 'T72@0': 1 }) },
+    su: L({ 'BTR@0': 6, 'T55N@0': 3, 'T72@0': 2, 'BMPK@0': 1, 'S2S1@0': 1, 'ZSU@0': 1, 'BRDM@0': 1, 'ATGM@0': 1, 'MI24@4': 1, 'BMP@0': 1 }), hardAdd: L({ 'BTR@0': 2, 'T72@0': 1 }) },
   24: { intel: 'T-55s and infantry in MT-LBs on the coast road, with howitzers behind them. Aircraft have seen tracks in the snow on the road from Finland.',
     us: L({ M577: 1, NLEO: 4, NM116: 2, TOW: 2, INF: 6, M106: 2, BV: 2 }), suStrikes: [],
-    su: L({ 'BRDM@1': 2, 'T55N@1': 5, 'MTLB@1': 5, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'T72@3': 4, 'BMP@3': 4, 'BM21@4': 1, 'MTLB@6': 4, 'T55N@6': 4 }), easyDrop: 7, hardAdd: L({ 'T72@4': 3, 'BMP@4': 2, 'MI24@5': 1, 'T72@7': 3, 'BMP@7': 2 }) },
+    su: L({ 'BRDM@1': 2, 'T55N@1': 5, 'MTLB@1': 5, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'T72@3': 4, 'BMP@3': 4, 'BM21@4': 1, 'MTLB@6': 4, 'T55N@6': 4 }), hardAdd: L({ 'T72@4': 3, 'BMP@4': 2, 'MI24@5': 1, 'T72@7': 3, 'BMP@7': 2 }) },
   25: { intel: 'Paratroopers with BMD carriers. No tanks, but plenty of missiles, and mines around the airfield. More transport planes were seen over Finland.',
     us: L({ M577: 1, NLEO: 5, NM116: 2, TOW: 1, INF: 7, M106: 2, BV: 2, F16: 1 }), suStrikes: [],
-    su: L({ 'VDV@0': 4, 'BMD@0': 4, 'BRDM@0': 1, 'BMPK@0': 1, 'BMD@6': 3 }), easyDrop: 3, hardAdd: L({ 'BMD@0': 2, 'VDV@0': 1, 'MI24@4': 1 }) },
+    su: L({ 'VDV@0': 4, 'BMD@0': 4, 'BRDM@0': 1, 'BMPK@0': 1, 'BMD@6': 3 }), hardAdd: L({ 'BMD@0': 2, 'VDV@0': 1, 'MI24@4': 1 }) },
   26: { intel: 'Scouts in front, then T-72s, infantry carriers and trucks, close together on the shore road. Shilka guns ride with them.',
     us: L({ M577: 1, NLEO: 4, NM116: 2, TOW: 3, INF: 4, M106: 2, M60M: 1, BV: 1, F16: 1 }), suStrikes: [],
-    su: L({ 'BRDM@1': 2, 'T72@1': 5, 'MTLB@1': 3, 'ZSU@1': 1, 'BMPK@1': 1, 'BMP@2': 4, 'T72@3': 4, 'URAL@3': 2, 'MTLB@4': 3, 'T55N@4': 2, 'BM21@4': 1, 'URAL@5': 1 }), easyDrop: 5, hardAdd: L({ 'BMP@4': 1 }) },
+    su: L({ 'BRDM@1': 2, 'T72@1': 5, 'MTLB@1': 3, 'ZSU@1': 1, 'BMPK@1': 1, 'BMP@2': 4, 'T72@3': 4, 'URAL@3': 2, 'MTLB@4': 3, 'T55N@4': 2, 'BM21@4': 1, 'URAL@5': 1 }), hardAdd: L({ 'BMP@4': 1 }) },
   27: { intel: 'Everything that got through the valley: T-72s, BMPs and rocket trucks. Transport planes are waiting for a break in the clouds.',
     us: L({ M577: 1, NLEO: 3, NM116: 2, TOW: 2, INF: 5, MAR: 1, M60M: 1, M106: 2, BV: 2, F16: 1 }), suStrikes: [],
-    su: L({ 'BRDM@1': 2, 'T72@1': 6, 'BMP@1': 6, 'MTLB@1': 2, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'T72@2': 3, 'BMP@2': 3, 'BM21@3': 1, 'MI24@4': 1, 'T55N@4': 4, 'MTLB@4': 4, 'T72@6': 4, 'BMP@6': 4 }), easyDrop: 7, hardAdd: L({ 'T72@7': 3, 'BMP@7': 2, 'MI24@6': 1 }) },
+    su: L({ 'BRDM@1': 2, 'T72@1': 6, 'BMP@1': 6, 'MTLB@1': 2, 'BMPK@1': 1, 'S2S1@1': 2, 'ZSU@1': 1, 'T72@2': 3, 'BMP@2': 3, 'BM21@3': 1, 'MI24@4': 1, 'T55N@4': 4, 'MTLB@4': 4, 'T72@6': 4, 'BMP@6': 4 }), hardAdd: L({ 'T72@7': 3, 'BMP@7': 2, 'MI24@6': 1 }) },
 };
 /* THE CORE FORCE (the owner, 24 Dec: "more honest about what you can customize"): the platoons your commander gives you, about two thirds of the points.
    The rest of the points buy attachments; the screen starts empty. us above = a full suggested force, for the computer and the campaign's strength sum. HQ always comes along. */
@@ -25642,7 +25642,7 @@ const CAMPAIGN = (() => {
   const LEADERS = NAMES || ['Reyes', 'Lindqvist', 'Okafor', 'Brandt', 'Hollis', 'Pruitt', 'Tanaka', 'Delgado', 'Whitcomb', 'Marsh', 'Kowalski', 'Boone', 'Ferrante', 'Yates', 'Sorensen', 'Gaines', 'McCray', 'Aldridge', 'Castellano', 'Hobbs', 'Varga', 'Strand', 'Pickett', 'Romero', 'Eklund', 'Dunn', 'Abbott', 'Ruiz', 'Fairchild', 'Lonergan'];
   const RANK = ['Green', 'Seasoned', 'Veteran', 'Elite'], NEED = [0, 5, 14, 28];      // experience: 1 for a battle, 1 for each vehicle knocked out
   const EFFECT = ['No bonus.', '+4% to hit.', '+8% to hit. Harder to shake.', '+12% to hit. Hard to shake, recovers faster.'];
-  const SUPPLY = { start: 30, win: 45, lose: 45 }, FOE = { floor: 0.45, edge: 1.0, top: 1.3 };      // foe in BATTLES: later battles are harder, because by then your platoons are veterans
+  const SUPPLY = { start: 30, win: 45, lose: 45 }, FOE = { floor: 0.4, top: 1.7 };      // foe in BATTLES: later battles are harder, because by then your platoons are veterans
   const level = (xp) => (xp >= NEED[3] ? 3 : xp >= NEED[2] ? 2 : xp >= NEED[1] ? 1 : 0);
   const TY = makeRules(HX, new Map()).TYPES, full = (p) => TY[p.ty].n, unitCost = (p) => Math.max(1, Math.round(TY[p.ty].cost / TY[p.ty].n));
   function recruit(C, list) {                 // new platoons at full strength, numbered on from the ones already there
@@ -25670,13 +25670,12 @@ const CAMPAIGN = (() => {
   const loan = (C) => (C.loan && C.loan.at === C.at ? C.loan.ids : []);
   const TRUCKS = ['M35', 'BV'], STRIKE = ['BOAT', 'F16'];      // the strikes earlier battles have earned you; an A-10 is an attachment
   const worth = (list) => list.reduce((s, t) => s + (TY[t] ? TY[t].cost : 14), 0);
-  const strength = (C) => { const M = base(C); return (picked(C).reduce((s, i) => s + TY[C.p[i].ty].cost * C.p[i].n / full(C.p[i]), 0) + worth(M.us.map((x) => x[0]).filter((t) => TRUCKS.includes(t) || STRIKE.includes(t))) + loanPts(C)) / worth(M.us.map((x) => x[0])); };
+  const foeAt = (C) => { const f = BATTLES[C.at].foe || 1; return Array.isArray(f) ? f[['easy', 'normal', 'hard'].indexOf(C.diff)] : f; }, strength = (C) => { const M = base(C); return (picked(C).reduce((s, i) => s + TY[C.p[i].ty].cost * C.p[i].n / full(C.p[i]), 0) + worth(M.us.map((x) => x[0]).filter((t) => TRUCKS.includes(t) || STRIKE.includes(t))) + loanPts(C)) / worth(M.us.map((x) => x[0])); };
   const fit = (C) => C.p.reduce((s, p) => s + p.n, 0) / C.p.reduce((s, p) => s + full(p), 0);      // share of your vehicles still running
   function missionOf(C) {
     if (atSea(C)) return base(C);
-    const M = C.ch === 'baltic' ? coastal(C) : C.ch === 'norway' ? northern(C) : base(C), keep = Math.max(FOE.floor, Math.min(FOE.top, strength(C) * FOE.edge * (BATTLES[C.at].foe || 1))), su = []; let acc = 0;
-    for (const x of M.su) { if (TY[x[0]].hq || TY[x[0]].truck) { su.push(x); continue; } const was = Math.floor(acc + 1e-6); acc += keep; for (let i = was; i < Math.floor(acc + 1e-6); i++) su.push(x); }
-    return { ...M, su, easyDrop: Math.round((M.easyDrop || 0) * keep) };
+    const M = C.ch === 'baltic' ? coastal(C) : C.ch === 'norway' ? northern(C) : base(C), keep = Math.max(FOE.floor, Math.min(FOE.top, strength(C) * foeAt(C)));
+    return { ...M, foe: [keep, keep, keep] };      // every wave thinner or thicker: scaleForce in tools/game_rules.js
   }
   /* the Faxe missions as the battles before have left them */
   const strikes = (C) => (C.sea.boats > 3 ? 2 : C.sea.boats > 0 ? 1 : 0);
@@ -28226,7 +28225,7 @@ function refreshHighlights() {
     if (S.mode === 'attack' && S.fire === 'smoke' && R.canSmoke(u)) { if (S.smokeAim) for (const h of HX.hexesWithin(S.smokeAim.r, S.smokeAim.c, 1)) list.push({ r: h.r, c: h.c, col: [0.95, 0.95, 0.95, 0.55] }); }
     else if (R.canAttack(u)) for (const e of seenUS) { const o = R.odds(u, e); if (o) list.push({ r: e.r, c: e.c, col: S.aim && S.aim.t === e ? [1, 0.25, 0.15, 0.9] : [1, 0.3, 0.2, 0.55] }); }
     if (u.ty.truck || u.ty.hq) for (const h of HX.hexRing(u.r, u.c, u.ty.truck ? R.SUP_RANGE : R.CMD_RANGE)) if (terrAt(h.r, h.c)) list.push({ r: h.r, c: h.c, col: u.ty.truck ? [1, 0.8, 0.25, 0.75] : [0.55, 0.4, 1, 0.6], flat: true });   // edge of supply / command reach
-    if (u.side === 'US' && u.ty.eng) { const cl = R.clearable(u), ms = cl ? null : R.mineSpot(u); if (cl) list.push({ ...cl, col: [0.25, 0.9, 0.35, 0.8] }); else if (ms) list.push({ r: ms.r, c: ms.c, col: [0.3, 0.62, 1, 0.55] }); }      // what Rest clears, where Dig in lays mines
+    if (u.side === 'US' && u.ty.eng) { const cl = R.clearable(u), ms = cl ? null : R.mineSpot(u, S.target); if (cl) list.push({ ...cl, col: [0.25, 0.9, 0.35, 0.8] }); else if (ms) list.push({ r: ms.r, c: ms.c, col: [0.3, 0.62, 1, 0.55] }); }      // what Rest clears, where Dig in lays mines
     list.push({ r: u.r, c: u.c, col: [0.9, 0.55, 0.05, 0.7] });
   }
   setHighlights(list);
@@ -28377,9 +28376,10 @@ function hudDraw() {
   } else if (S.target) {
     const sh = shotsFrom(u, S.target), best = sh.filter((x) => x.o).sort((a, b) => b.o.ev - a.o.ev);
     l3 = GROUND(R.T(S.target.r, S.target.c)) + (best.length ? `Shots: ${best.slice(0, 3).map((x) => `${x.e.ty.short} ${Math.round(x.o.p * 100)}%${x.o.side !== 'front' ? ` (${x.o.side})` : ''}`).join(', ')}` : sh.length ? `${sh.length} in sight, ${u.ty.still ? 'can fire next turn' : 'no shot this turn'}` : 'No enemy in sight from there');
+    const ms = u.ty.eng && can.dig && !R.clearable(u) && R.mineSpot(u, S.target); if (ms && ms.r === S.target.r && ms.c === S.target.c) l3 = 'Go drives there. Dig in lays mines there and stays put.';
     confirm('move', 'Go');
   }
-  if (mine && !l3 && u.ty.eng && !u.moved && !u.done) { const cl = R.clearable(u); l3 = cl ? `Rest clears the ${G.mines.get(cl.r + ',' + cl.c).block ? 'roadblock' : 'mines'} (green).` : R.mineSpot(u) ? 'Dig in lays mines on the blue hex.' : u.mines ? 'No room for mines here.' : ''; }
+  if (mine && !l3 && u.ty.eng && !u.moved && !u.done) { const cl = R.clearable(u); l3 = cl ? `Rest clears the ${G.mines.get(cl.r + ',' + cl.c).block ? 'roadblock' : 'mines'} (green).` : R.mineSpot(u) ? 'Dig in lays mines on the blue hex. Tap another hex next to them to move it.' : u.mines ? 'No room for mines here.' : ''; }
   if (mine && !l3) l3 = wayText(u);
   cL3.innerHTML = l3;
 }
@@ -28460,10 +28460,10 @@ function command(c) {
   if (c === 'move' && S.target) { const t = S.target; playerMove(u, t, t.path); return; }      // the lit button confirms, like a second tap on the map
   if (c === 'attack' && S.aim) { fireAt(u, S.aim.t); return; }
   if (c === 'smoke' && S.smokeAim) { smokeAt(u, S.smokeAim); return; }
-  S.target = S.smokeAim = null;
+  const spot = S.target; S.target = S.smokeAim = null;
   if (c === 'move') { S.mode = 'move'; S.reach = R.reach(u); S.aim = null; }
   else if (c === 'attack' || c === 'smoke') { S.mode = 'attack'; S.fire = c === 'smoke' ? 'smoke' : 'he'; S.aim = null; }
-  else if (c === 'dig') { const n = u.mines; if (R.digIn(u)) { S.undo = null; refreshMines(); banner(u.mines < n ? 'Mines laid' : 'Dug in', u.mines < n ? `${u.mines} left` : ''); SND.radio('dig', u); refreshBadge(V(u)); dust(V(u)); select(null); saveBattle(); return; } }
+  else if (c === 'dig') { const n = u.mines; if (R.digIn(u, spot)) { S.undo = null; refreshMines(); banner(u.mines < n ? 'Mines laid' : 'Dug in', u.mines < n ? `${u.mines} left` : ''); SND.radio('dig', u); refreshBadge(V(u)); dust(V(u)); select(null); saveBattle(); return; } }
   else if (c === 'rest') { const cl = R.clearable(u), was = cl && G.mines.get(cl.r + ',' + cl.c); if (R.rest(u)) { S.undo = null; refreshMines(); if (was) banner(was.block ? 'Roadblock cleared' : 'Mines cleared'); else banner('Rested', `Ammo ${u.ammo}/${u.ty.ammo}`); SND.radio('rest', u); refreshBadge(V(u)); select(null); saveBattle(); return; } }
   refreshHighlights(); hud();
 }

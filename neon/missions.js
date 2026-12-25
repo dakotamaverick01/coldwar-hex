@@ -42,7 +42,6 @@ export const NEON_MISSIONS = [
       ['T72', 7], ['URAL', 7],
       ['T72', 1], ['T72', 1], ['T64', 4], ['T64', 4], ['BMP', 4], ['ATGM', 4], ['BMP', 1], ['BMP', 1], ['T64', 7], ['T64', 7], ['BMP', 4], ['BMP', 7], ['BMP', 7],   // Claude: balance (was 100% US wins)
     ],
-    easyDrop: 3,
     hardAdd: [['T64', 6], ['BMP', 6], ['ATGM', 6]],
   },
   {
@@ -80,7 +79,6 @@ export const NEON_MISSIONS = [
       ['ATGM', 0], ['ATGM', 0], ['BRDM', 0], ['S2S1', 0], ['URAL', 0],
       ['T64', 6], ['T64', 6], ['T64', 6], ['BMP', 6], ['BMP', 6],
     ],
-    easyDrop: 3,
     hardAdd: [['T64', 5], ['BMP', 5], ['ATGM', 5]],
   },
   {
@@ -110,7 +108,6 @@ export const NEON_MISSIONS = [
       ['T64', 3], ['T64', 3], ['BMP', 3], ['BMP', 3], ['URAL', 3], ['URAL', 3], ['ATGM', 3],
       ['T72', 5],
     ],
-    easyDrop: 3,
     hardAdd: [['T64', 4], ['BMP', 4], ['URAL', 5]],
   },
 ];

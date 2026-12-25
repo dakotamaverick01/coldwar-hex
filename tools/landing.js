@@ -28,13 +28,14 @@ function makeLanding(X) {
     G.landing = { beaches: B, main: main.name, side: side.name };
     if (M.landing.ferry) G.landing.ferry = { ...M.landing.ferry, cut: false, next: (M.landing.ferry.first || 1) - 1 };
     if (M.landing.ferry && M.landing.ferry.cut) { G.landing.ferry.cut = true; harbor().pts -= G.landing.ferry.cost; }      // the campaign: the quay was blown up in the battle before
-    const n = new Map();
+    const n = new Map(), k = foeOf(M, diff); let due = 0;      // k: how much each ship carries, 1 = as written
     for (const w of M.landing.waves) {
       if (w.skip === diff || (w.only && w.only !== diff)) continue;
       const b = w.beach === 'main' ? main : w.beach === 'side' ? side : B.find((x) => x.name === w.beach), hov = w.ship === 'HOV', key = b.name + w.turn, i = n.get(key) || 0; n.set(key, i + 1);
       const lanes = [0, 1, -1, 2, -2], at = [b.at[0], b.at[1] + lanes[i % 5]], land = water(at[0], at[1]) || { r: at[0], c: at[1] };
       const s = addUnit(w.ship || 'LST', 'SU', land.r, land.c, { offboard: true, beach: b.name, slot: [land.r, land.c], due: w.turn, hold: b.steel && !hov ? 1 : 0, state: 'sea' });
-      for (const t of w.load) addUnit(t, 'SU', land.r, land.c, { offboard: true, aboard: s.id });
+      due += w.load.length * k; const m = Math.max(1, Math.min(w.load.length + 2, Math.round(due))); due -= m;
+      for (const t of Array.from({ length: m }, (_, i) => w.load[i % w.load.length])) addUnit(t, 'SU', land.r, land.c, { offboard: true, aboard: s.id });
       place(s, true);
     }
   }

@@ -49,7 +49,7 @@ const CAMPAIGN = (() => {
   const LEADERS = NAMES || ['Reyes', 'Lindqvist', 'Okafor', 'Brandt', 'Hollis', 'Pruitt', 'Tanaka', 'Delgado', 'Whitcomb', 'Marsh', 'Kowalski', 'Boone', 'Ferrante', 'Yates', 'Sorensen', 'Gaines', 'McCray', 'Aldridge', 'Castellano', 'Hobbs', 'Varga', 'Strand', 'Pickett', 'Romero', 'Eklund', 'Dunn', 'Abbott', 'Ruiz', 'Fairchild', 'Lonergan'];
   const RANK = ['Green', 'Seasoned', 'Veteran', 'Elite'], NEED = [0, 5, 14, 28];      // experience: 1 for a battle, 1 for each vehicle knocked out
   const EFFECT = ['No bonus.', '+4% to hit.', '+8% to hit. Harder to shake.', '+12% to hit. Hard to shake, recovers faster.'];
-  const SUPPLY = { start: 30, win: 45, lose: 45 }, FOE = { floor: 0.45, edge: 1.0, top: 1.3 };      // foe in BATTLES: later battles are harder, because by then your platoons are veterans
+  const SUPPLY = { start: 30, win: 45, lose: 45 }, FOE = { floor: 0.4, top: 1.7 };      // foe in BATTLES: later battles are harder, because by then your platoons are veterans
   const level = (xp) => (xp >= NEED[3] ? 3 : xp >= NEED[2] ? 2 : xp >= NEED[1] ? 1 : 0);
   const TY = makeRules(HX, new Map()).TYPES, full = (p) => TY[p.ty].n, unitCost = (p) => Math.max(1, Math.round(TY[p.ty].cost / TY[p.ty].n));
   function recruit(C, list) {                 // new platoons at full strength, numbered on from the ones already there
@@ -77,13 +77,12 @@ const CAMPAIGN = (() => {
   const loan = (C) => (C.loan && C.loan.at === C.at ? C.loan.ids : []);
   const TRUCKS = ['M35', 'BV'], STRIKE = ['BOAT', 'F16'];      // the strikes earlier battles have earned you; an A-10 is an attachment
   const worth = (list) => list.reduce((s, t) => s + (TY[t] ? TY[t].cost : 14), 0);
-  const strength = (C) => { const M = base(C); return (picked(C).reduce((s, i) => s + TY[C.p[i].ty].cost * C.p[i].n / full(C.p[i]), 0) + worth(M.us.map((x) => x[0]).filter((t) => TRUCKS.includes(t) || STRIKE.includes(t))) + loanPts(C)) / worth(M.us.map((x) => x[0])); };
+  const foeAt = (C) => { const f = BATTLES[C.at].foe || 1; return Array.isArray(f) ? f[['easy', 'normal', 'hard'].indexOf(C.diff)] : f; }, strength = (C) => { const M = base(C); return (picked(C).reduce((s, i) => s + TY[C.p[i].ty].cost * C.p[i].n / full(C.p[i]), 0) + worth(M.us.map((x) => x[0]).filter((t) => TRUCKS.includes(t) || STRIKE.includes(t))) + loanPts(C)) / worth(M.us.map((x) => x[0])); };
   const fit = (C) => C.p.reduce((s, p) => s + p.n, 0) / C.p.reduce((s, p) => s + full(p), 0);      // share of your vehicles still running
   function missionOf(C) {
     if (atSea(C)) return base(C);
-    const M = C.ch === 'baltic' ? coastal(C) : C.ch === 'norway' ? northern(C) : base(C), keep = Math.max(FOE.floor, Math.min(FOE.top, strength(C) * FOE.edge * (BATTLES[C.at].foe || 1))), su = []; let acc = 0;
-    for (const x of M.su) { if (TY[x[0]].hq || TY[x[0]].truck) { su.push(x); continue; } const was = Math.floor(acc + 1e-6); acc += keep; for (let i = was; i < Math.floor(acc + 1e-6); i++) su.push(x); }
-    return { ...M, su, easyDrop: Math.round((M.easyDrop || 0) * keep) };
+    const M = C.ch === 'baltic' ? coastal(C) : C.ch === 'norway' ? northern(C) : base(C), keep = Math.max(FOE.floor, Math.min(FOE.top, strength(C) * foeAt(C)));
+    return { ...M, foe: [keep, keep, keep] };      // every wave thinner or thicker: scaleForce in tools/game_rules.js
   }
   /* the Faxe missions as the battles before have left them */
   const strikes = (C) => (C.sea.boats > 3 ? 2 : C.sea.boats > 0 ? 1 : 0);
