@@ -44,11 +44,11 @@ rep("    if (opt.hex) {\n", """    if (opt.wind) sh.fragmentShader = sh.fragment
         float back = pow(max(dot(-Vv, Lv), 0.0), 3.0), wrap = 0.5 + 0.5 * dot(normal, Lv);
         reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunCol * (0.10 + 0.22 * wrap * wrap + 0.30 * back); }`);
     if (opt.unit) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-        diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.86)) * 1.25;
+        diffuseColor.rgb = pow(max(diffuseColor.rgb, 0.0), vec3(0.86)) * 1.25;
         diffuseColor.rgb *= 0.88 + 0.24 * lt_noise(vWPos.xz * 9.0 + vWPos.y * 7.0);`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       { vec3 Vv = normalize(vViewPosition), up = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-        float rim = pow(1.0 - max(dot(normal, Vv), 0.0), 3.0) * (0.45 + 0.55 * dot(normal, up));
+        float rim = pow(1.0 - clamp(dot(normal, Vv), 0.0, 1.0), 3.0) * (0.45 + 0.55 * dot(normal, up));
         reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.17, 0.20, 0.25) + vec3(0.50, 0.58, 0.72) * rim * 0.12; }`);
     if (opt.hex) {
 """)
@@ -110,13 +110,13 @@ rep("t.el.textContent = `${t.o.name} · ${k === 'US' ? 'yours' : 'Soviet'}`;", "
 rep("${opt.tuft ? 'uniform float uTuftFar;' : ''}`)", "${opt.tuft ? 'uniform float uTuftFar;' : ''}\n        ${opt.unit ? 'attribute float aCamo; varying float vCamo; varying vec3 vOP;' : ''}`)")
 rep("${opt.ground ? 'vKind = aKind;' : ''}", "${opt.ground ? 'vKind = aKind;' : ''}\n        ${opt.unit ? 'vCamo = aCamo; vOP = position;' : ''}")
 rep("${opt.wind ? 'varying float vTH;' : ''}\n        ${opt.wet ? 'varying", "${opt.unit ? 'varying float vCamo; varying vec3 vOP;' : ''}\n        ${opt.wind ? 'varying float vTH;' : ''}\n        ${opt.wet ? 'varying")
-rep("diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.86)) * 1.25;", '''if (vCamo > 0.5) {
+rep("diffuseColor.rgb = pow(max(diffuseColor.rgb, 0.0), vec3(0.86)) * 1.25;", '''if (vCamo > 0.5) {
           vec2 q = vec2(vOP.x * 1.25 + vOP.y * 0.9, vOP.z * 1.5 - vOP.y * 1.1) + 11.0; q += (vec2(lt_noise(q * 1.7), lt_noise(q * 1.7 + 9.0)) - 0.5) * 0.9;
           float f1 = lt_noise(q * 1.15), f2 = lt_noise(q * vec2(1.0, 1.9) + 31.0), w1 = fwidth(f1) + 0.006, w2 = fwidth(f2) + 0.006;
           vec3 cm = vec3(0.050, 0.085, 0.032), brown = vCamo > 1.5 ? vec3(0.125, 0.092, 0.045) : vec3(0.120, 0.066, 0.034);
           cm = mix(cm, brown, smoothstep(-w1, w1, f1 - 0.60)); cm = mix(cm, vec3(0.018, 0.019, 0.017), smoothstep(-w2, w2, f2 - 0.72));
           diffuseColor.rgb *= cm; }
-        diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.95)) * 1.05;
+        diffuseColor.rgb = pow(max(diffuseColor.rgb, 0.0), vec3(0.95)) * 1.05;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.155, 0.095), step(fract(vCamo + 0.01), 0.1) * (1.0 - smoothstep(0.08, 0.55, vOP.y)) * (0.12 + 0.5 * lt_noise(vOP.xz * 6.0 + vOP.y * 9.0)));''')
 rep("window.__lt.game = {", "window.__lt.stage = { setPR: (v) => { pr = v; resize(); }, setLook: (n) => Object.assign(cur, JSON.parse(JSON.stringify(LOOKS[n]))), NFX, camOnShooter, camOnTarget, placeVis, aimTurret, makeWreck }; window.__lt.game = {")
 
