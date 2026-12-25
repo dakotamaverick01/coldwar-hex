@@ -128,9 +128,9 @@ function makeRules(HX, TERR, opts = {}) {
   };
   /* air strikes: not units but one-use assets. arm for strikes counts half, because they hit the thin top armor */
   const STRIKES = {
-    A10:  { side: 'US', label: 'A-10 air strike', short: 'A-10', body: 'a10', cost: 9, runs: 6, acc: 0.62, power: 4,
+    A10:  { side: 'US', label: 'A-10 air strike', short: 'A-10', body: 'a10', cost: 9, runs: 8, acc: 0.68, power: 4,
             tip: 'One air strike', good: 'Can destroy a platoon in the open.', weak: 'Shilkas can drive it off. Cannot hit helicopters.' },
-    F16:  { side: 'US', label: 'F-16 air strike', short: 'F-16', body: 'f16', cost: 9, runs: 5, acc: 0.62, power: 4,
+    F16:  { side: 'US', label: 'F-16 air strike', short: 'F-16', body: 'f16', cost: 9, runs: 7, acc: 0.68, power: 4,
             tip: 'One air strike', good: 'Can destroy a platoon in the open.', weak: 'Cannot fly in snow. Shilkas can drive it off.' },
     /* 155 mm howitzers behind the lines (an M109 battery with each cavalry squadron): one salvo each. gun = no Shilka can stop it, flies in any weather */
     CLUS: { side: 'US', label: 'Cluster shells', short: 'Cluster', body: 'gun', cost: 7, runs: 7, acc: 0.5, power: 3, gun: true, area: true,
@@ -767,6 +767,8 @@ function makeRules(HX, TERR, opts = {}) {
     if (G.turn >= 3 || known(u.side).length >= 2) return 0;
     return 7;                                    // hold about 7 hexes short of the goal
   }
+  const objTaken = (goal, side) => { const o = G.objectives.find((x) => x.hexes === goal.hexes); return o ? o.owner === side : null; };
+  const late = () => Math.max(0.15, Math.min(1, 1.5 - 1.6 * G.turn / G.maxTurn));      // the computer playing the owner's side attacks harder as the clock runs down (balance tests only)
   function truckValue(u, h, kn) {             // supply trucks: stay out of sight, a little behind, close to whoever needs ammo
     let v = 0; const t = T(h.r, h.c), mine = alive(u.side).filter((m) => m !== u && !m.ty.truck);
     for (const m of mine) { const d = dist(m, h); if (d <= SUP_RANGE) v += 2 + (m.ty.ammo - m.ammo) * 1.5; else v -= Math.min(d - SUP_RANGE, 6) * 0.25; }
@@ -797,12 +799,12 @@ function makeRules(HX, TERR, opts = {}) {
       const hold = staging(u, goal);
       v -= Math.max(dg, hold) * AIW.progress * (role === 'run' ? 1.6 : 1) * (u.ty.cls === 'arty' ? 0.15 : u.ty.cls === 'at' ? 0.6 : u.ty.cls === 'aa' ? 0.5 : 1);
     } else v -= Math.max(0, dg - (u.ty.cls === 'scout' ? 6 : u.ty.cls === 'arty' ? 8 : u.ty.cls === 'aa' ? 4 : u.ty.inf ? 0 : 3)) * AIW.progress * 0.8;
-    if (role !== 'run' && goal.hexes.some((g) => g.r === h.r && g.c === h.c)) v += AIW.hold * (u.ty.inf ? (role === 'attack' ? 2.5 : 1.5) : role === 'attack' ? 0.3 : 1);   // attacking vehicles leave the objective hexes free for the infantry
+    if (role !== 'run' && goal.hexes.some((g) => g.r === h.r && g.c === h.c)) v += AIW.hold * (u.ty.inf ? (role === 'attack' ? 2.5 : 1.5) : role === 'attack' ? (goal.pts && objTaken(goal, u.side) === false ? -1.5 : 0.3) : 1);   // attacking vehicles leave the objective hexes free for the infantry
     if (covered(t)) v += AIW.cover * (u.ty.inf ? 1.6 : 0.8) * (role === 'run' ? 0.2 : 1);
     if (screen(t)) v += AIW.cover * 0.3;
     if (t.kind === 'river' || t.kind === 'ford') v -= 8;
     if (wrongBank(u, h)) v -= 25;    // defenders stay on their own bank
-    const careful = role === 'attack' ? 0.6 : role === 'run' ? 0.25 : 2.2;
+    const careful = role === 'attack' ? 0.6 * (u.side === 'US' ? late() : 1) : role === 'run' ? 0.25 : 2.2;
     v -= threatAt(u, h, kn) * AIW.exposure * (u.ty.value / 10) * careful;
     if (u.ty.cls === 'arty' || u.ty.hq) v -= kn.filter((k) => dist(k, h) <= 4).length * 6;
     if (role !== 'attack' && role !== 'run' && u.ty.cls !== 'arty') for (const k of kn) if (dist(k, h) <= reachOf(u, k.u) && los(h, k)) v += 1.5;
