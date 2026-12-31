@@ -34,15 +34,20 @@ MAPS = {
       (14.1, 70.8, 2.65, 139, 47, 'hbf'), (-53.3, -62.4, 2.51, 37, 21, 'brewery'),
       # the railway works is there today; the shapes of 1985 (a curved engine shed) are not known to us in detail
       (47.4, 89.0, -0.49, 60, 30, 'engine_shed'), (53.6, 92.2, -0.49, 24, 24, 'turntable'), (16.0, 74.3, 2.65, 100, 8, 'platform_roof'), (17.2, 76.7, 2.65, 100, 8, 'platform_roof')]),
+  # the open heath of the Soltau-Lueneburg training area (Red Areas 1 and 2), where British tanks trained from the 1950s until 1994. Top of the board = north-east.
+  'heath': dict(name='The heath at Wulfsberg', lon=9.8875, lat=53.1227, turn=40, tiles=['N53E009', 'N53E010'], smooth=1.6, cover='wcv.tif', heath=True, nation='UK', vex=2.2, river_half=1.0, river_names=['-'],
+    towns=['Niederhaverbeck', 'Oberhaverbeck', 'Tütsberg', 'Wulfsberg', 'Bockheber', 'Benninghöfen', 'Barrl', 'Hof Möhr'], board=(170, 191), min_lot=60, yards=True),
 }
 mid, raw = sys.argv[1], sys.argv[2].rstrip('/') + '/'; M = MAPS[mid]
 MPU, HX, HZ = 12.5, 215, 235
 mx, my = 111320 * math.cos(math.radians(M['lat'])), 111250
-def W(g): return shapely.transform(g, lambda p: np.column_stack([(p[:, 0] - M['lon']) * mx / MPU, (M['lat'] - p[:, 1]) * my / MPU]))
-def LL(x, z): return M['lon'] + x * MPU / mx, M['lat'] - z * MPU / my
+TC, TS = math.cos(math.radians(M.get('turn', 0))), math.sin(math.radians(M.get('turn', 0)))      # turn = compass direction that lies at the top of the board
+def _w(p): dx, dz = (p[:, 0] - M['lon']) * mx / MPU, (M['lat'] - p[:, 1]) * my / MPU; return np.column_stack([dx * TC + dz * TS, -dx * TS + dz * TC])
+def W(g): return shapely.transform(g, _w)
+def LL(x, z): return M['lon'] + (x * TC - z * TS) * MPU / mx, M['lat'] - (x * TS + z * TC) * MPU / my
 AREA = box(-HX, -HZ, HX, HZ)
 def load(kind):
-    t = pq.read_table(raw + kind + '.parquet'); lo0, la0 = LL(-HX, HZ); lo1, la1 = LL(HX, -HZ); out = []
+    t = pq.read_table(raw + kind + '.parquet'); C4 = [LL(a, b) for a in (-HX, HX) for b in (-HZ, HZ)]; lo0, lo1, la0, la1 = min(c[0] for c in C4), max(c[0] for c in C4), min(c[1] for c in C4), max(c[1] for c in C4); out = []
     for r in t.to_pylist():
         g = shapely.from_wkb(r['geometry']); b = g.bounds
         if b[2] < lo0 or b[0] > lo1 or b[3] < la0 or b[1] > la1: continue
@@ -60,9 +65,10 @@ rnd = lambda v, n=2: round(float(v), n)
 
 # ---- heights ----
 hgt = lambda n: np.fromfile(raw + n + '.hgt', '>i2').reshape(3601, 3601).astype('f4')
-DEM = np.hstack([hgt('N50E011')[:, :-1], hgt('N50E012')])
-DEM = gaussian_filter(DEM, 0.7)
-def elev(x, z): lo, la = LL(np.asarray(x, float), np.asarray(z, float)); return map_coordinates(DEM, [(51 - la) * 3600, (lo - 11) * 3600], order=3, mode='nearest')
+TL = M.get('tiles', ['N50E011', 'N50E012']); N1, E0 = int(TL[0][1:3]) + 1, int(TL[0][4:])      # two height tiles side by side
+DEM = np.hstack([hgt(TL[0])[:, :-1], hgt(TL[1])])
+DEM = gaussian_filter(DEM, M.get('smooth', 0.7))
+def elev(x, z): lo, la = LL(np.asarray(x, float), np.asarray(z, float)); return map_coordinates(DEM, [(N1 - la) * 3600, (lo - E0) * 3600], order=3, mode='nearest')
 R, S = 250, 2.0; n = int(2 * R / S) + 1; ax = np.linspace(-R, R, n); GX, GZ = np.meshgrid(ax, ax)
 hm = elev(GX.ravel(), GZ.ravel()).reshape(n, n); base = float(np.floor(hm.min()))
 np.round((hm - base) * 10).astype('<u2').tofile(f'data/maps/{mid}_h.bin')
@@ -233,8 +239,13 @@ if M.get('parts'): towns = [dict(name=a, x=b, z=c) for a, b, c in M['parts']]; M
 towns.sort(key=lambda t: M['towns'].index(t['name'])); print('towns', [(t['name'], round(t['x']), round(t['z'])) for t in towns])
 
 # ---- woods, one value per 1-unit cell ----
-WC = np.load(raw + 'wc.npy'); fx, fz = np.meshgrid(-210 + np.arange(420) + .5, -230 + np.arange(460) + .5); lo, la = LL(fx.ravel(), fz.ravel())
-tree = gaussian_filter((WC == 10).astype('f4'), 0.8); f = map_coordinates(tree, [(50.52 - la) * 12000 - .5, (lo - 11.5) * 12000 - .5], order=1).reshape(460, 420)
+fx, fz = np.meshgrid(-210 + np.arange(420) + .5, -230 + np.arange(460) + .5); lo, la = LL(fx.ravel(), fz.ravel())
+if M.get('cover'):      # the ESA file itself: north and west edge in degrees come from the file
+    import rasterio; from rasterio.windows import from_bounds
+    with rasterio.open(raw + M['cover']) as d: win = from_bounds(lo.min() - .01, la.min() - .01, lo.max() + .01, la.max() + .01, d.transform).round_offsets().round_lengths(); WC = d.read(1, window=win); wW, wN = d.transform * (win.col_off, win.row_off)
+else: WC = np.load(raw + 'wc.npy'); wW, wN = 11.5, 50.52
+layer = lambda m, s=0.8: map_coordinates(gaussian_filter(m.astype('f4'), s), [(wN - la) * 12000 - .5, (lo - wW) * 12000 - .5], order=1).reshape(460, 420)
+f = layer(WC == 10)
 
 # ---- the border: fence line a little way behind it on the East German side ----
 border, wall = [], []
@@ -268,10 +279,13 @@ if M.get('runway'):
         if r['class'] == 'apron': apron = [[[rnd(a), rnd(b)] for a, b in p.exterior.coords] for p in polys(r['g'])]
     zone = unary_union([LineString(l).buffer(3) for l in taxi] + [Polygon(a).buffer(2) for a in apron] + [LineString([(p[0], p[1]) for p in l]).buffer(4) for l in runway]); f[shapely.contains_xy(zone, fx, fz)] = 0
 np.clip(f * 255, 0, 255).astype('u1').tofile(f'data/maps/{mid}_f.bin')
+if M.get('heath'):      # open heath: neither trees, fields nor houses; farmland on the map of today is left out
+    fl = unary_union([p for r in load('land_use') if r['class'] in ('farmland', 'meadow', 'farmyard', 'residential') for p in polys(r['g'])] + [Point(9999, 9999)]); hz = layer((WC == 20) | (WC == 30) | (WC == 60), 1.2); hz[shapely.contains_xy(fl, fx, fz).reshape(hz.shape)] = 0
+    hz = gaussian_filter(hz, 1.5); np.clip(hz * 1.15 * 255, 0, 255).astype('u1').tofile(f'data/maps/{mid}_e.bin'); print('heath share', (hz > .45).mean())
 json.dump(dict(id=mid, name=M['name'], centre=[M['lon'], M['lat']], size=n, spacing=S, half=R, mpu=MPU, base_m=base, ref_m=rnd(refM, 2), vex=M['vex'],
     rivers=[dict(half=M['river_half'], pts=[[rnd(a), rnd(b), rnd(Y(c), 3)] for a, b, c in zip(*r)]) for r in RIV],
     streams=[pts(l) for l in streams], ponds=[[[rnd(a), rnd(b)] for a, b in p.exterior.coords] for p in ponds],
     autobahn=autoG, rail=railG, main=[pts(l) for l in mainr], side=[pts(l, 2.0) for l in side], bridges=bridges, fords=M.get('fords', []), marsh=M.get('marsh', []),
-    towns=towns, lots=lots, border=border, **(dict(board=list(M['board'])) if M.get('board') else {}), **(dict(wall=wall) if wall else {}), **(dict(yards=yards) if yards else {}), **(dict(runway=runway, apron=apron, taxi=taxi) if runway else {}), credit='Roads, water, buildings, borders: Overture Maps (c) OpenStreetMap contributors, ODbL. Woods: ESA WorldCover 2021, CC BY 4.0. Heights: AWS Terrain Tiles.'),
+    towns=towns, lots=lots, border=border, **(dict(board=list(M['board'])) if M.get('board') else {}), **(dict(wall=wall) if wall else {}), **(dict(yards=yards) if yards else {}), **(dict(runway=runway, apron=apron, taxi=taxi) if runway else {}), **(dict(heath=1, nation=M['nation'], turn=M['turn']) if M.get('heath') else {}), credit='Roads, water, buildings, borders: Overture Maps (c) OpenStreetMap contributors, ODbL. Woods: ESA WorldCover 2021, CC BY 4.0. Heights: AWS Terrain Tiles.'),
     open(f'data/maps/{mid}.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 print('heights', hm.min(), hm.max(), 'ref', refM, 'river pts', [len(r[0]) for r in RIV], 'streams', len(streams), 'ponds', len(ponds), 'main', len(mainr), 'side', len(side), 'rail', len(rail), 'border', len(border), 'woods', (f > .45).mean())
