@@ -49,7 +49,7 @@ const AF_OWN = (() => {
     house_af_d: (o) => { o.block(-2.6, -1.4, 4.4, 5.6, 3.3); o.block(2.4, -2.6, 5.0, 3.4, 4.4, o.M2); o.door(2.2, -0.88); o.hole(4.0, 2.4, -0.88); o.hole(-2.6, 1.5, 1.42, 1.0); o.sideHole(-4.82, 1.6, -1); yard(o, -0.4, 5.0, -0.9, 3.4, 3.4); o.heap(-2.8, 3.66, -1.6, 2.4, 2.6, 1.0, STRAW); if (o.K) o.heap(1.0, 0, 2.2, 1.5, 1.2, 1.3, 0x5d4b30); },
     tower_house_af: (o) => { const K = o.K; K.box(0, -4, 0, 6.4, 5, 6.4, STONE); K.box(0, 1, 0, 6.1, 8.2, 6.1, o.M, 0.86); K.box(0, 9.2, 0, 5.9, 0.4, 5.9, 0x7d6a50); K.box(0, 9.6, 0, 5.2, 1.0, 5.2, o.M2, 0.97); for (const x of [-1.5, 0, 1.5]) for (const y of [4.4, 7.2]) o.hole(x, y, 2.92 - (y - 1) * 0.052, 0.45, 0.8); o.sideHole(2.86, 4.4, 0, 0.5, 0.8); o.sideHole(-2.86, 4.4, 0, 0.5, 0.8); o.door(-0.2, 3.02, 1.0); o.block(5.0, -0.6, 3.8, 4.4, 3.2, o.M2); o.hole(5.0, 1.4, 1.62); } };
   /* rock: the same dark layers as the slope, the layers lean one way everywhere */
-  const RK = [0x52463a, 0x463c32, 0x5f5344, 0x3d352d];
+  const RK = [0x62554a, 0x564b40, 0x6d6051, 0x4d433a];
   const crag = (seed, far) => {
     const K = afMake(), g = new THREE.IcosahedronGeometry(1, far ? 0 : 1).toNonIndexed(), p = g.attributes.position, R = (x, y, z, k) => hash2(Math.round(x * 50) + seed * 31 + k * 7, Math.round(y * 50) * 3 + Math.round(z * 50) * 5), V = [];
     for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const k = 0.72 + 0.5 * R(x, y, z, 0), st = Math.round((y * k + x * 0.25) * 3) / 3; V.push([(x * k * 1.25 + (R(x, y, z, 2) - 0.5) * 0.2) * 6, (y * k * 0.55 + (st - x * 0.25) * 0.4) * 5.5 + 0.6, z * k * 5 - Math.max(0, y) * 1.4]); }
@@ -59,7 +59,7 @@ const AF_OWN = (() => {
   const ledge = (seed) => {
     const K = afMake(), n = 9, L = 44, R = (i, k) => hash2(seed * 97 + i * 13, k * 29 + seed * 3), V = [];
     for (let i = 0; i <= n; i++) { const u = i / n, e = Math.sin(Math.PI * u) ** 0.6, H = 0.4 + 5.6 * e * (0.35 + 0.8 * R(i, 1)), x = (u - 0.5) * L + (R(i, 2) - 0.5) * 3, o = (R(i, 3) - 0.5) * 5, w = 0.4 + 0.6 * e, sk = (y) => x + y * 0.5;
-      V.push([[sk(-4), -4, 9 * w + o], [sk(H * 0.45), H * 0.45, 4.6 * w + o + (R(i, 4) - 0.5) * 2], [sk(H * 0.55), H * 0.55, 3 * w + o], [sk(H), H, 1.6 * w + o + (R(i, 5) - 0.5) * 1.6], [sk(H * 0.8), H * 0.8, -2.4 * w + o + (R(i, 6) - 0.5) * 2], [sk(-4), -4, -9.5 * w + o]]); }
+      V.push([[sk(-10), -10, 10 * w + o], [sk(H * 0.45), H * 0.45, 4.6 * w + o + (R(i, 4) - 0.5) * 2], [sk(H * 0.55), H * 0.55, 3 * w + o], [sk(H), H, 1.6 * w + o + (R(i, 5) - 0.5) * 1.6], [sk(H * 0.8), H * 0.8, -2.4 * w + o + (R(i, 6) - 0.5) * 2], [sk(-10), -10, -11 * w + o]]); }
     for (let i = 0; i < n; i++) for (let k = 0; k < 5; k++) { const a = V[i][k], b = V[i + 1][k], c = V[i + 1][k + 1], d = V[i][k + 1], col = k === 4 ? 0x5f5242 : RK[Math.floor(R(i, 10 + k) * 4)], q = [0.86, 1.04, 0.92, 1.12, 0.94][k]; if (R(i, 20 + k) < 0.5) { K.tri(a, b, c, col, q); K.tri(a, c, d, col, q * 0.9); } else { K.tri(a, b, d, col, q * 0.94); K.tri(b, c, d, col, q); } }
     return K; };
   const o = { crag_a: (f) => crag(0, f), crag_b: (f) => crag(1, f), crag_c: (f) => crag(2, f), ledge_a: () => ledge(1), ledge_b: () => ledge(2), ledge_c: () => ledge(3),
