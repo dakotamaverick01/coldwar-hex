@@ -25,6 +25,19 @@ body.nowOn #gBanner { top:52%; }
 .news { margin:12px 0 10px; padding:10px 0 9px; border-top:3px double #1d1a17; border-bottom:1px solid #1d1a17; } .news b { display:block; font-size:22px; line-height:1.12; margin-bottom:5px; } .news small { display:block; letter-spacing:.04em; margin-bottom:5px; } .did { margin:8px 0 12px; padding-left:18px; } .did li { margin:4px 0; }`; document.head.appendChild(st); }
 
 /* ---- bridges that are gone ---- */
+function brokenAutobahn(b) {      // the long arch bridge: three spans are gone, cut off at uneven edges, rubble in the river
+  const src = b.mesh.geometry, A = ['position', 'normal', 'color'].map((n) => src.attributes[n].array), out = [[], [], []], L = b.len, n = src.attributes.position.count, a0 = L * 0.36, a1 = L * 0.72;
+  const get = (i) => A.flatMap((a) => Array.from(a.slice(i * 3, i * 3 + 3))), put = (v) => { for (let k = 0; k < 3; k++) out[k].push(v[k * 3], v[k * 3 + 1], v[k * 3 + 2]); };
+  for (const s of [-1, 1]) { const cut = (v) => (s < 0 ? a0 - v[0] : v[0] - a1) + 0.3 * Math.sin(v[2] * 5 + v[1] * 2 + s);
+    for (let i = 0; i < n; i += 3) { let poly = [get(i), get(i + 1), get(i + 2)]; const D = poly.map(cut); if (D.every((d) => d <= 0)) continue;
+      if (D.some((d) => d < 0)) { const q = []; for (let k = 0; k < 3; k++) { const p = poly[k], c = poly[(k + 1) % 3], da = D[k], dc = D[(k + 1) % 3]; if (da > 0) q.push(p); if (da > 0 !== dc > 0) { const t = da / (da - dc); q.push(p.map((x, j) => x + (c[j] - x) * t)); } } poly = q; }
+      for (let k = 1; k + 1 < poly.length; k++) for (const v of [poly[0], poly[k], poly[k + 1]]) put(v); } }
+  const add = (g, hex, x, y, z, rx, ry, rz) => { g = g.index ? g.toNonIndexed() : g; g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1))); g.computeVertexNormals(); const p = g.attributes.position.array, m = g.attributes.normal.array, c = lin(hex); for (let i = 0; i < p.length; i += 3) put([p[i], p[i + 1], p[i + 2], m[i], m[i + 1], m[i + 2], c.r, c.g, c.b]); };
+  const Rn = (i) => { const v = Math.sin(i * 127.1 + L) * 43758.5; return v - Math.floor(v); }, low = (x) => { const px = b.a[0] + b.ux * x, pz = b.a[1] + b.uz * x; return Math.max(height(px, pz), waterY(px, pz)); };
+  for (const s of [-1, 1]) for (const [e, tip] of [[a0 + 1.1, -0.75], [a1 - 1.1, 0.75]]) add(new THREE.BoxGeometry(3, 0.16, b.width * 0.42), 0x77756e, e, mix(b.ya, b.yb, e / L) - 1.15, s * b.width * 0.26, 0, 0, tip);      // slabs of the roadway hang down
+  for (let i = 0; i < 90; i++) { const x = a0 + Rn(i) * (a1 - a0), k = 0.14 + Rn(i + 40) * 0.42; add(i % 3 ? new THREE.DodecahedronGeometry(k) : new THREE.BoxGeometry(k * 2.4, k * 0.9, k * 1.5), i % 4 ? 0x9a9284 : 0x77756e, x, low(x) + k * 0.35, (Rn(i + 80) - 0.5) * b.width * 1.9, Rn(i) * 3, Rn(i + 5) * 3, Rn(i + 9)); }
+  const q = new THREE.BufferGeometry(); ['position', 'normal', 'color'].forEach((k, i) => q.setAttribute(k, new THREE.Float32BufferAttribute(out[i], 3))); const m = new THREE.Mesh(q, b.mesh.material); m.castShadow = m.receiveShadow = true; m.position.copy(b.mesh.position); m.rotation.copy(b.mesh.rotation); scene.add(m); return m;
+}
 function brokenBridge(b) {      // the same sandstone bridge (tools/visual/bridge.js) with its middle torn out: every triangle is cut at a slanted, uneven edge
   const g = b.mesh, src = g.geometry.index ? g.geometry.toNonIndexed() : g.geometry, A = ['position', 'normal', 'aM', 'aQ'].map((n) => src.attributes[n]), out = [[], [], [], []], L = b.len, W = b.width, Y = b.ya - g.position.y, count = A[0].count;
   const get = (i) => A.flatMap((a) => Array.from(a.array.slice(i * a.itemSize, (i + 1) * a.itemSize))), put = (v) => { out[0].push(v[0], v[1], v[2]); out[1].push(v[3], v[4], v[5]); out[2].push(v[6]); out[3].push(v[7], v[8]); };
@@ -47,15 +60,15 @@ function brokenBridge(b) {      // the same sandstone bridge (tools/visual/bridg
 const bridgeKey = (b) => { const h = HX.pointToHex(b.x, b.z); return HXK(h.r, h.c); };
 function showBridges() {      // every bridge as it is now: whole or gone
   const gone = new Set(G && G.blown || []); let n = 0;
-  for (const b of BRIDGES) { const out = gone.has(bridgeKey(b)); if (!b.mesh || !!b.out === out) continue; b.out = out; n++; if (out && !b.ruin) b.ruin = brokenBridge(b); b.mesh.visible = !out; if (b.ruin) b.ruin.visible = out;
-    for (let z = b.z - 6; z <= b.z + 6; z += WC) for (let x = b.x - 6; x <= b.x + 6; x += WC) wayCost[wIdx(x, z)] = 0;
+  for (const b of BRIDGES) { const out = gone.has(bridgeKey(b)); if (!b.mesh || !!b.out === out) continue; b.out = out; n++; if (out && !b.ruin) b.ruin = b.kind === 'autobahn' ? brokenAutobahn(b) : brokenBridge(b); b.mesh.visible = !out; if (b.ruin) b.ruin.visible = out;
+    const far = Math.max(6, b.len / 2 + 3); for (let z = b.z - far; z <= b.z + far; z += WC) for (let x = b.x - far; x <= b.x + far; x += WC) wayCost[wIdx(x, z)] = 0;
     const t = TERR.get(bridgeKey(b)); if (t) { if (out && t.line) { t.line0 = t.line; t.line = null; } else if (!out && t.line0) { t.line = t.line0; t.line0 = null; } } }
   return n;
 }
 async function showBlow(e) {
   const bs = BRIDGES.filter((b) => e.at.some(([r, c]) => bridgeKey(b) === HXK(r, c))); if (!bs.length) return;
   const b = bs[0], seen = (b) => { const h = HX.pointToHex(b.x, b.z); return h; }; seen(b);
-  camGoal = null; flyTo({ tx: b.x, tz: b.z, dist: 21, yaw: 1.62, pitchOff: 0.03 }, 1.3); await wait(1700);
+  camGoal = null; flyTo({ tx: b.x, tz: b.z, dist: b.kind === 'autobahn' ? 50 : 21, yaw: b.kind === 'autobahn' ? 0.7 : 1.62, pitchOff: b.kind === 'autobahn' ? 0.22 : 0.03 }, 1.3); await wait(1700);
   for (const [i, q] of bs.entries()) {
     const y = q.ya, at = (s, h = 0) => new THREE.Vector3(q.x + q.ux * s, y + h, q.z + q.uz * s);
     if (i) { camGoal = null; flyTo({ tx: (b.x + q.x) / 2 + 2, tz: q.z - 6, dist: 74, yaw: 1.4, pitchOff: 0 }, 1.1); await wait(500); }
@@ -73,8 +86,9 @@ function setBlaze(hexes, quiet) {
     const near = TOWN_LOTS.map((l) => [Math.hypot(l.x - c.x, l.z - c.z), l]).filter((q) => q[0] < 5.2).sort((a, b) => a[0] - b[0]);
     for (const [, l] of near) { if (n >= 3) break; n++; if (!quiet) hitTown(l.x, l.z, 1.2, true); const e = { kind: 'wreck', fire: NFX.burn({ x: l.x, y: l.y + 1.1, z: l.z }), until: 1e9 }; emitters.push(e); blaze.push(e); } }
 }
+const blazeSpot = (name) => { const o = [...(G.mission.objectives || []), ...G.objectives, ...G.tasks].find((o) => o.name === name); return o && o.hexes ? o.hexes.map((h) => (Array.isArray(h) ? { r: h[0], c: h[1] } : h)) : []; };      // the hexes of the place that burns
 function blazeNow() { const f = (G.mission.events || []).find((e) => (e.do || []).some((a) => a.burn)), at = f && G.fired && G.fired.get(f.id); return at && G.turn < at + 4 ? f.do.find((a) => a.burn).burn : null; }
-const inBlaze = (e) => G && G.mission && blazeNow() && (G.mission.objectives.find((o) => o.name === blazeNow()) || { hexes: [] }).hexes.some(([r, c]) => { const p = HX.hexCenter(r, c); return Math.hypot(p.x - e.x, p.z - e.z) < 12; });      // smoke of burning houses is dark
+const inBlaze = (e) => G && G.mission && blazeNow() && blazeSpot(blazeNow()).some(({ r, c }) => { const p = HX.hexCenter(r, c); return Math.hypot(p.x - e.x, p.z - e.z) < 12; });      // smoke of burning houses is dark
 function tickBlaze() { if (blaze.length && (!G || !G.mission || !blazeNow())) { for (const e of blaze) e.until = 0; blaze = []; } }
 
 /* ---- the train, and the people on the platform ---- */
@@ -133,7 +147,7 @@ function crowdShow() {      // who is still on the platform
 function startHappenings() {      // called by startGame, before the platoons are drawn: this battle's bridges, train and people
   for (const e of blaze) e.until = 0; blaze = []; TRAIN.run = null; trainShow(false); askSheet.n = 0; const a = document.getElementById('gAsk'); if (a) a.remove(); S.asking = S.quiet = false; nowSeen = ''; document.body.classList.remove('asking');
   showBridges(); crowdShow(); if (G.people && G.people.train === 'in') { trainWay(); trainShow(true); trainPlace(TSTOP); }
-  const b = G.mission.type !== 'naval' && G.fired && blazeNow(); if (b) setBlaze((G.mission.objectives.find((o) => o.name === b) || { hexes: [] }).hexes.map(([r, c]) => ({ r, c })), true);
+  const b = G.mission.type !== 'naval' && G.fired && blazeNow(); if (b) setBlaze(blazeSpot(b), true);
 }
 function happenTick(dt) {
   const q = TRAIN.run; if (q) { q.t += dt * Math.min(3, spd()); const f = Math.min(1, q.t / q.secs), e = q.in ? 1 - (1 - f) ** 2.2 : f ** 2.2; trainPlace(q.from + (q.end - q.from) * e);
@@ -144,28 +158,28 @@ function happenTick(dt) {
 /* before turn 1: the job, the danger and the first move, each seen where it is. The last picture stays, so the first tap is already in view */
 async function hello(M) {
   S.busy = true; hud(); await wait(400);
-  for (const [i, q] of M.hello.entries()) { S.quiet = q.at === 'train' ? 2 : q.at === 'Boone' ? 0 : 1;      // 2: no signs in the picture yet, 1: no green trail yet
+  for (const [i, q] of M.hello.entries()) { S.quiet = q.at === 'train' ? 2 : typeof q.at === 'string' ? 0 : 1;      // 2: no signs in the picture yet, 1: no green trail yet
     const u = typeof q.at === 'string' && G.units.find((x) => x.name === q.at); refreshHighlights();
-    if (u) lookBoone(1.4, 7); else if (q.at === 'train') { trainWay(); stationView(1.6, 2.4); for (const [t, s, side, up] of q.signs) { const p = trainAt(TSTOP + s); spotTag('hello', 0, t, [{ r: 0, c: 0 }], '#ffe08a'); spotTags[spotTags.length - 1].p.set(p[0], standY(p[0], p[1]) + up, p[1] + side); } }
-    else { const p = spotOf(q.at[0], q.at[1]); camGoal = null; flyTo({ tx: p.x - 4, tz: p.z + 14, dist: 112, yaw: 1.62, pitchOff: 0.05 }, 1.6); for (const [t, r, c, red] of q.signs) { spotTag('hello', 0, t, [{ r, c }], '#ffe08a'); if (red) spotTags[spotTags.length - 1].el.style.setProperty('background', '#c9402c', 'important'); } }
+    if (u) lookHero(1.4, 7); else if (q.at === 'train') { trainWay(); stationView(1.6, 2.4); for (const [t, s, side, up] of q.signs) { const p = trainAt(TSTOP + s); spotTag('hello', 0, t, [{ r: 0, c: 0 }], '#ffe08a'); spotTags[spotTags.length - 1].p.set(p[0], standY(p[0], p[1]) + up, p[1] + side); } }
+    else { const p = spotOf(q.at[0], q.at[1]); camGoal = null; flyTo({ tx: p.x - 4, tz: p.z + (q.dist || 112) / 8, dist: q.dist || 112, yaw: 1.62, pitchOff: 0.05 }, 1.6); for (const [t, r, c, red] of q.signs) { if (G.objectives.some((o) => o.hexes.some((h) => h.r === r && h.c === c))) continue; spotTag('hello', 0, t, [{ r, c }], '#ffe08a'); if (red) spotTags[spotTags.length - 1].el.style.setProperty('background', '#c9402c', 'important'); } }
     await wait(1500); await askSheet(`${i + 1} of ${M.hello.length} · ${q.from}`, q); dropTags((t) => t.kind === 'hello');
   }
   S.quiet = false; S.busy = false; refreshHighlights(); hud();
 }
 
 /* ---- "Do this now": one line that always says the next thing to do. A tap on it shows where ---- */
-const gNow = mk('button', 'gNow'); gNow.addEventListener('click', () => { if (tutOn()) { if (!S.busy) tutLook(); return; } const n = S.busy ? null : nowStep(); if (n && n.at) { if (n.boone) lookBoone(0.9, 0); else if (S.sel && S.sel.side === 'US' && shotAt(S.sel)) lookShot(S.sel, 0.9); else { const p = spotOf(n.at[0], n.at[1]); camGoal = null; flyTo({ tx: p.x, tz: p.z + 4, dist: 75, yaw: cam.yaw }, 0.9); } } });
-const booneOf = () => G && G.people && G.units.find((u) => u.name === 'Boone' && u.alive && terrAt(u.r, u.c).bank !== 'US');      // only while he is still across
+const gNow = mk('button', 'gNow'); gNow.addEventListener('click', () => { if (tutOn()) { if (!S.busy) tutLook(); return; } const n = S.busy ? null : nowStep(); if (n && n.at) { if (n.hero) lookHero(0.9, 0); else if (S.sel && S.sel.side === 'US' && shotAt(S.sel)) lookShot(S.sel, 0.9); else { const p = spotOf(n.at[0], n.at[1]); camGoal = null; flyTo({ tx: p.x, tz: p.z + 4, dist: 75, yaw: cam.yaw }, 0.9); } } });
+const heroOf = () => (G && G.mission && NOW[G.mission.id] && R.hero ? R.hero() || null : null);      // the platoon of the story that is still on its way: `to` in M.extra (tools/game_rules.js)
 let leadKey = '', lead = null;
-function booneWay() {      // -> { path, stop, turns }: his way home, and how far he gets this turn
-  const u = booneOf(); if (!u) return null; const key = [u.r, u.c, u.moved, G.turn, G.blown.length, G.units.filter((x) => x.alive).length].join(); if (key === leadKey) return lead; leadKey = key;
-  const w = R.wayOut(u, new Set([...TERR.values()].filter((t) => t.bank === 'US' && t.kind !== 'river').map((t) => t.r + ',' + t.c))); if (!w) return lead = null;
+function heroWay() {      // -> { path, stop, turns }: his way home, and how far he gets this turn
+  const u = heroOf(); if (!u) return null; const key = [u.r, u.c, u.moved, G.turn, G.blown.length, G.units.filter((x) => x.alive).length].join(); if (key === leadKey) return lead; leadKey = key;
+  const w = R.wayOut(u, R.homeHexes(u)); if (!w) return lead = null;
   const rc = u.moved ? null : R.reach(u).best; let stop = null; if (rc) for (const h of w.path) if (rc.has(h.r + ',' + h.c)) stop = h;
   return lead = { path: w.path, turns: w.turns, stop };
 }
-function lookBoone(secs, up) { const u = booneOf(), w = booneWay(); if (!u) return; const p = spotOf(u.r, u.c), e = w && w.path.length < 9 ? w.path[w.path.length - 1] : w && w.stop || u, q = spotOf(e.r, e.c); camGoal = null; flyTo({ tx: (p.x + q.x) / 2, tz: (p.z + q.z) / 2 + 3 + up, dist: Math.max(84, Math.hypot(p.x - q.x, p.z - q.z) * 3.1), yaw: 1.62, pitchOff: 0.08 }, secs); }
+function lookHero(secs, up) { const u = heroOf(), w = heroWay(); if (!u) return; const p = spotOf(u.r, u.c), e = w && w.path.length < 9 ? w.path[w.path.length - 1] : w && w.stop || u, q = spotOf(e.r, e.c); camGoal = null; flyTo({ tx: (p.x + q.x) / 2, tz: (p.z + q.z) / 2 + 3 + up, dist: Math.max(84, Math.hypot(p.x - q.x, p.z - q.z) * 3.1), yaw: 1.62, pitchOff: 0.08 }, secs); }
 function nowHexes() {      // Boone's way home and where he can stop this turn
-  const w = !AUTO && !S.quiet && G && G.turn < 8 && S.phase === 'player' && booneWay(), u = w && booneOf(); if (!w || (S.sel && S.sel !== u)) return [];
+  const w = !AUTO && !S.quiet && G && !(G.mission.id === 18 && G.turn > 7) && S.phase === 'player' && heroWay(), u = w && heroOf(); if (!w || (S.sel && S.sel !== u)) return outHexes();
   const G1 = [0.25, 0.9, 0.35], out = S.sel === u ? [] : w.path.slice(1).map((h) => ({ r: h.r, c: h.c, col: [...G1, 0.16], flat: 1 }));
   if (w.stop) out.push({ r: w.stop.r, c: w.stop.c, col: [...G1, 0.95] }); if (!u.moved && S.sel !== u) out.push({ r: u.r, c: u.c, col: [1, 0.8, 0.1, 1], ring: true }, { r: u.r, c: u.c, col: [1, 0.8, 0.1, 0.45] });
   return out;
@@ -181,43 +195,84 @@ async function tellWatch() {
   if (AUTO || !G.mission.hello || G.flags.told || G.turn > 1) return; G.flags.told = true; learn('over', 1); const was = S.busy; S.busy = true; hud();
   await askSheet('Good to know', { title: 'Overwatch', text: 'A platoon that hasn’t fired shoots by itself when an enemy drives into view. Theirs do too, so moving in sight is risky.', options: [{ label: 'OK' }] }); S.busy = was; hud();
 }
-const nowStop = (u) => { const w = !AUTO && u === booneOf() && booneWay(); return w && w.stop ? w.stop.r + ',' + w.stop.c : ''; };
+const nowStop = (u) => { const o = outStop(u); if (o && u !== heroOf()) return o.r + ',' + o.c; const w = !AUTO && u === heroOf() && heroWay(); return w && w.stop ? w.stop.r + ',' + w.stop.c : ''; };
+/* Everybody drives (Escape): the hex on the trail where the selected platoon can stop this turn */
+let outKey = '', outTo = null;
+function outStop(u) {
+  if (!G || !tutLeave() || !NOW[G.mission.id] || AUTO || !u || u.side !== 'US' || u.ty.air || u.moved || u.done || S.phase !== 'player') return null; const k = [u.id, u.r, u.c, G.turn, G.blown.length, G.units.filter((x) => x.alive && !x.offboard).map((x) => x.r + '.' + x.c)].join(); if (k === outKey) return outTo; outKey = k; outTo = null;
+  const w = R.wayOut(u), best = w && R.reach(u).best; if (w) for (const h of w.path.slice(1)) if (best.has(h.r + ',' + h.c) && !R.unitAt(h.r, h.c)) outTo = h; return outTo;
+}
+function outHexes() { const h = outStop(S.sel); return h ? [{ r: h.r, c: h.c, col: [0.25, 0.9, 0.35, 0.95] }] : []; }
+const ownerOf = (name) => (G.objectives.find((o) => o.name === name) || {}).owner, spotFor = (name) => { const o = G.objectives.find((o) => o.name === name) || G.tasks.find((t) => t.name === name); return o && [o.hexes[0].r, o.hexes[0].c]; };
+const holdLine = (name, words) => (ownerOf(name) !== 'US' ? { at: spotFor(name), t: `Take back ${words}.` } : { at: spotFor(name), t: shotLine(`Hold ${words}.`) });
+/* what to do now, battle by battle. A battle without an entry has no box */
+const NOW = {
+  7: () => (G.turn === 1 ? { t: 'The others are dug in. Tap End turn.' } : ownerOf('Bridge') !== 'US' || !G.fired.has('ford') ? holdLine('Bridge', 'the bridge') : holdLine('West ford', 'the west ford')),
+  8: () => {
+    if (G.turn === 1) return { t: 'Let the convoy come. Tap End turn.' }; const t = G.tasks.find((x) => x.id === 'tower' && x.state === 'open'), in1 = t && R.alive('US').some((u) => !u.ty.air && t.hexes.some((h) => h.r === u.r && h.c === u.c));
+    if (t && !in1) return { at: spotFor('Tower'), t: S.sel && shotAt(S.sel) ? shotLine('') : `Move a platoon to the tower by turn ${t.by - 1}. Anna is there.` };
+    const e = [...seenUS].find((u) => u.name === 'Listening truck'); if (e) return { at: [e.r, e.c], t: S.sel && shotAt(S.sel) ? shotLine('') : 'Destroy the listening truck.' };
+    return { t: shotLine(in1 ? 'Stay at the tower.' : 'Hit the trucks.') };
+  },
+  17: () => {
+    const f = G.fired, u = S.sel && S.sel.side === 'US' ? S.sel : null, stop = outStop(u), left = R.alive('US').filter((x) => !x.ty.air && !x.moved && !x.done && !(x.pin > G.turn)).length;
+    if (stop) return { t: S.target ? 'Tap it again to go.' : 'Tap the green hex.' };
+    const why = f.has('down') ? 'The bridge is gone. Use a ford.' : f.has('warn') ? `Cross the bridge by turn 6.` : 'Drive south.';
+    return { t: left ? `${why} ${left} can still move: tap Next.` : `${why} Tap End turn.` };
+  },
+  18: () => {
+    const T = G.turn, f = G.fired, st = G.objectives.find((o) => o.name === G.people.name), hall = G.objectives.find((o) => o.name === 'Town hall'), at = (o) => [o.hexes[0].r, o.hexes[0].c];
+    if (T === 1) return { t: 'The others are dug in. Tap End turn.' };
+    if (!f.has('orders')) return hall && hall.owner !== 'US' ? { at: at(hall), t: 'Take back the town hall.' } : { at: hall && at(hall), t: shotLine('Hold the town hall.') };
+    if (!st) return null; const foe = [...seenUS].some((u) => st.hexes.some((h) => h.r === u.r && h.c === u.c)), ours = st.owner === 'US' && !foe, left = G.maxTurn - T + 1;
+    if (G.flags.train) return { at: at(st), t: !ours ? 'Clear the station this turn, or the train leaves.' : left < 2 ? shotLine('Hold the station one more turn.') : shotLine(`Hold the station ${left} more turns.`) };
+    if (T >= 10) return { at: at(st), t: 'Clear the station. The train waits until turn 11.' };
+    if (!ours) return { at: at(st), t: 'Clear the station. The train comes on turn 10.' };
+    return { at: at(st), t: T >= 8 ? 'Guard the station. Infantry is swimming over.' : `Move back to the station. The train comes in ${10 - T} turns.` };
+  },
+};
 function nowStep() {      // -> { t: what to do, at: where }
-  if (!G || !G.people || S.phase !== 'player') return null; const T = G.turn, f = G.fired, b = booneOf(), w = b && booneWay(), st = G.objectives.find((o) => o.name === G.people.name), hall = G.objectives.find((o) => o.name === 'Town hall'), at = (o) => [o.hexes[0].r, o.hexes[0].c], mineIn = (o) => R.alive('US').filter((u) => o.hexes.some((h) => h.r === u.r && h.c === u.c));
-  const hit = (G.barrages || []).filter((q) => q.by === 'SU').flatMap((q) => q.hexes), red = R.alive('US').find((u) => !u.moved && !u.done && !u.ty.air && hit.some((h) => h.r === u.r && h.c === u.c));
-  if (T < 8 && b && !b.moved && !b.done && w && w.stop) {
-    const at = [b.r, b.c];
-    return { boone: 1, at, t: S.sel !== b ? G.blown.includes('-7,0') ? 'Drive Boone south to the next bridge. Tap him.' : 'Tap Boone.' : S.target ? 'Tap it again to go.' : 'Tap the green hex.' };
+  if (!G || !G.mission || !NOW[G.mission.id] || !G.flags || S.phase !== 'player') return null; const T = G.turn, b = heroOf(), w = b && heroWay();
+  const hit = (G.barrages || []).filter((q) => q.by === 'SU').flatMap((q) => q.hexes), red = R.alive('US').find((u) => !u.moved && !u.done && !(u.pin > T) && !u.ty.air && hit.some((h) => h.r === u.r && h.c === u.c));
+  if (b && !b.moved && !b.done && w && w.stop && !(b.pin > T) && !(G.mission.id === 18 && T > 7)) {
+    const at = [b.r, b.c], who = b.name.replace(/^The/, 'the');
+    return { hero: 1, at, t: S.sel !== b ? G.mission.id === 18 && G.blown.includes('-7,0') ? 'Drive Boone south to the next bridge. Tap him.' : `Tap ${who}.` : S.target ? 'Tap it again to go.' : 'Tap the green hex.' };
   }
   if (red) return { t: 'Shells will hit the red area. Move out.', at: [red.r, red.c] };
-  if (T === 1) return { t: 'The others are dug in. Tap End turn.' };
-  const jet = G.strikes.US.length && G.struck.US !== T && [...seenUS].find((e) => strikeKinds().some((k) => R.strikeOdds('US', e, k))); if (jet) return { t: `Air strike ready. Tap ${gAir.textContent.replace(/ ×.*/, '')}, then an enemy.`, at: [jet.r, jet.c] };
-  if (!f.has('orders')) return hall && hall.owner !== 'US' ? { at: at(hall), t: 'Take back the town hall.' } : { at: hall && at(hall), t: shotLine('Hold the town hall.') };
-  if (!st) return null; const foe = [...seenUS].some((u) => st.hexes.some((h) => h.r === u.r && h.c === u.c)), ours = st.owner === 'US' && !foe, left = G.maxTurn - T + 1;
-  if (G.flags.train) return { at: at(st), t: !ours ? 'Clear the station this turn, or the train leaves.' : left < 2 ? shotLine('Hold the station one more turn.') : shotLine(`Hold the station ${left} more turns.`) };
-  if (T >= 10) return { at: at(st), t: 'Clear the station. The train waits until turn 11.' };
-  if (!ours) return { at: at(st), t: 'Clear the station. The train comes on turn 10.' };
-  return { at: at(st), t: T >= 8 ? 'Guard the station. Infantry is swimming over.' : `Move back to the station. The train comes in ${10 - T} turns.` };
+  const tower = G.tasks.some((t) => t.id === 'tower' && t.state === 'open' && !R.alive('US').some((u) => !u.ty.air && t.hexes.some((h) => h.r === u.r && h.c === u.c)));      // Anna comes before the planes
+  const jet = T > 1 && !tower && G.strikes.US.length && G.struck.US !== T && [...seenUS].find((e) => strikeKinds().some((k) => R.strikeOdds('US', e, k))); if (jet && !tutLeave()) return { t: `Air strike ready. Tap ${gAir.textContent.replace(/ ×.*/, '')}, then an enemy.`, at: [jet.r, jet.c] };
+  return NOW[G.mission.id]();
 }
 let nowSeen = '';
 function nowHud() {      // called at the end of hud()
   gTutSkip.style.display = 'none'; if (tutOn()) { tutBox(); return; } const n = AUTO || S.asking || S.busy || S.air ? null : nowStep(); gNow.style.display = n ? 'block' : 'none'; document.body.classList.toggle('nowOn', !!n); if (!n) return;
-  const k = n.boone ? [G.mission.id, G.turn, G.blown.length, S.sel === booneOf(), booneOf().r, booneOf().c].join() : ''; if (k && k !== nowSeen) lookBoone(0.9, 0); nowSeen = k;      // his next step is always in view
-  gNow.innerHTML = `<small>Now</small>${n.t}${n.at && (n.boone || !S.sel || shotAt(S.sel)) ? ' <u>Show me</u>' : ''}`; gNow.style.top = Math.round(Math.max(gObj.getBoundingClientRect().bottom, gAir.getBoundingClientRect().bottom) + 8) + 'px';
+  const k = n.hero ? [G.mission.id, G.turn, G.blown.length, S.sel === heroOf(), heroOf().r, heroOf().c].join() : ''; if (k && k !== nowSeen) lookHero(0.9, 0); nowSeen = k;      // his next step is always in view
+  gNow.innerHTML = `<small>Now</small>${n.t}${n.at && (n.hero || !S.sel || shotAt(S.sel)) ? ' <u>Show me</u>' : ''}`; gNow.style.top = Math.round(Math.max(gObj.getBoundingClientRect().bottom, gAir.getBoundingClientRect().bottom) + 8) + 'px';
 }
 /* the platoon the story is about carries its name on the map until it is safe */
-function followTags() { for (const t of spotTags) if (t.kind === 'who') { const u = t.id, v = vis.get(u.id); if (!u.alive || terrAt(u.r, u.c).bank === 'US' || !v) { dropTags((q) => q === t); return; } t.p.set(v.x, standY(v.x, v.z) + 1, v.z + 2.4); } }
+function followTags() { for (const t of spotTags) if (t.kind === 'who') { const u = t.id, v = vis.get(u.id); if (!u.alive || R.isHome(u) || !v) { dropTags((q) => q === t); return; } t.p.set(v.x, standY(v.x, v.z) + 1, v.z + 2.4); } }
 
 /* ---- afterwards: what the papers say, and what your choices did ---- */
-const NEWS = { 18: (s) => { const Q = G.people, c = G.chose.train, away = 'The town hall burned down in the fighting.';
+const unitOf = (name) => G.units.find((u) => u.name === name);
+const NEWS = {
+  7: (s) => { const b = unitOf('The buses'), n = b && b.escaped ? b.hp * 40 + (G.flags.walkers ? 40 : 0) : 0, br = ownerOf('Bridge') === 'US' ? 'The bridge at Rudolphstein held.' : 'Soviet tanks took the bridge at Rudolphstein.';
+    return n ? [`${n} refugees reach Bavaria`, `Marta Vogel brought the last buses over the Saale under fire. ${br}`] : ['The last buses never came', `Marta Vogel and 120 refugees did not reach Bavaria. ${br}`]; },
+  8: (s) => { const t = unitOf('Listening truck'), got = t && !t.alive, a = G.fired.has('saved') ? 'The controller Anna Reiter guided the guns to the end and is safe.' : G.fired.has('taken') ? 'The controller Anna Reiter was captured in the burning tower.' : G.flags.annaout ? 'The controller Anna Reiter got out in time.' : '';
+    return [s.grade > 0 && !s.draw ? 'Soviet convoy smashed at Hof airfield' : 'Convoy breaks through at Hof airfield', `${got ? 'Their listening truck is a wreck beside the road.' : 'Their listening truck got through.'} ${a}`]; },
+  17: (s) => { const a = unitOf('The ambulances'), r = unitOf('Ruiz'); return [s.grade > 0 ? `${s.out} platoons get back over the Saale` : 'Trapped north of the Saale', `${a && a.escaped ? `Medic Hale brought ${a.hp * 8} wounded out.` : 'The ambulances with the wounded did not get out.'} ${G.flags.ruiz ? r.escaped ? 'Sergeant Ruiz held the bridge, then came home.' : 'Sergeant Ruiz held the bridge and did not come back.' : ''}`]; },
+  18: (s) => { const Q = G.people, c = G.chose.train, away = 'The town hall burned down in the fighting.';
   return Q.out >= Q.all ? ['All 400 are out of Hof', `Two trains left the main station under fire. The nurse Katrin Wendt was the last to board. ${away}`]
     : G.flags.half ? ['Half a train leaves Hof', `Soviet troops reached the platform while people were still boarding. ${Q.out} got away. ${away}`]
     : c === 0 && Q.out ? ['Hospital train leaves Hof', `All sixty patients are safe. 260 people who gave up their places are still in the city. ${away}`]
     : c === 1 && Q.out ? ['330 leave Hof on the last train', `Sixty patients stayed behind. The nurse Katrin Wendt refused to leave them. ${away}`]
     : c === 2 && Q.out ? ['The second train never came', `330 people got out of Hof. Sixty patients and their nurse, Katrin Wendt, waited for a train that turned back. ${away}`]
     : ['No train leaves Hof', `Four hundred people waited at the main station. Nobody came for them. ${away}`]; } };
-const DID = { 18: () => { const f = G.fired, c = G.chose, boone = G.units.find((u) => u.name === 'Boone'), kept = G.tasks.some((t) => t.id.startsWith('kept') && t.state === 'done');
+const DID = {
+  7: () => { const c = G.chose, b = unitOf('The buses'); return [!b ? '' : b.escaped ? `${b.hp} of 3 buses got over the bridge.` : 'The buses were lost.', c.walk === 0 ? 'You waited for the forty on foot.' : c.walk === 1 ? 'You left forty people on the road.' : '', c.leo === 0 ? 'You sent the Leopards to the bridge.' : c.leo === 1 ? 'You sent the Leopards to Rudolphstein.' : '', G.fired.has('ford') ? ownerOf('West ford') === 'US' ? 'You held the west ford.' : 'You lost the west ford.' : ''].filter(Boolean); },
+  8: () => { const t = unitOf('Listening truck'); return [G.flags.annaout ? 'You sent Anna away before they came.' : G.chose.anna === 1 ? 'You asked Anna to stay.' : '', G.fired.has('saved') ? 'You reached the tower in time.' : G.fired.has('taken') ? 'Nobody reached the tower in time.' : '', !t ? '' : t.alive ? 'The listening truck got through.' : 'You destroyed the listening truck.'].filter(Boolean); },
+  17: () => { const a = unitOf('The ambulances'), f = G.fired; return [a ? a.escaped ? `${a.hp} of 3 ambulances got out.` : 'The ambulances were lost.' : '', G.chose.ruiz === 0 ? 'Ruiz stayed to cover you.' : G.chose.ruiz === 1 ? 'You told Ruiz to drive.' : '', f.has('down') ? 'The autobahn bridge fell on turn 7.' : ''].filter(Boolean); },
+  18: () => { const f = G.fired, c = G.chose, boone = G.units.find((u) => u.name === 'Boone'), kept = G.tasks.some((t) => t.id.startsWith('kept') && t.state === 'done');
   return [G.blown.includes('-7,0') ? 'You blew St. Michael’s bridge.' : G.flags.lost ? 'They took St. Michael’s bridge before you blew it.' : 'You left St. Michael’s bridge standing.',
     !boone ? '' : f.has('map') || f.has('maplate') ? `Boone brought the officer’s map home${boone.alive ? '' : ', and fell later'}.` : !boone.alive ? 'Boone’s scouts did not come back.' : 'Boone is alive, but his map came too late.',
     c.map === 0 ? 'Your guns burned the rocket launchers.' : G.flags.road ? 'Your guns broke up the second wave.' : '', kept ? 'You held the town hall until the orders changed.' : 'You lost the town hall early.'].filter(Boolean); } };
-function newsHtml(s) { const n = NEWS[G.mission.id]; if (!n || !G.people) return ''; const [h, t] = n(s); return `<div class="news"><small>The next morning</small><b>${h}</b>${t}</div><ul class="did">${DID[G.mission.id]().map((x) => `<li>${x}</li>`).join('')}</ul>`; }
+function newsHtml(s) { const n = NEWS[G.mission.id]; if (!n || !G.flags) return ''; const [h, t] = n(s); return `<div class="news"><small>The next morning</small><b>${h}</b>${t}</div><ul class="did">${DID[G.mission.id]().map((x) => `<li>${x}</li>`).join('')}</ul>`; }

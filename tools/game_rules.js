@@ -126,6 +126,15 @@ function makeRules(HX, TERR, opts = {}) {
     BMPK:  { side: 'SU', cls: 'hq',    label: 'Command BMP', n: 1, short: 'HQ', body: 'bmp', fast: true, arm: 1, at: 1, sa: 2, range: 4, acc: 0.45, fall: 0.5, sight: 10, ammo: 4, value: 15, hq: true, swim: true,
              good: 'Units near it shoot better and recover faster.', weak: 'Losing it hurts morale everywhere.' },
   };
+  /* people and vehicles that belong to a story (31 Dec). civ: no weapons, `auto` = hexes per move point on the autobahn, and the enemy shoots at them last. Not in any shop */
+  Object.assign(TYPES, {
+    BUS:   { side: 'US', cls: 'supply', label: 'Refugee buses', n: 3, short: 'BUS', body: 'coach', sym: 'M35', noun: 'Buses', civ: true, auto: 2.5, fast: false, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 6, ammo: 0, value: 10,
+             good: 'Forty people on each bus.', weak: 'No weapons, no armor.' },
+    AMB:   { side: 'US', cls: 'supply', label: 'Ambulances', n: 3, short: 'MED', body: 'amb', sym: 'M35', noun: 'Ambulances', civ: true, cross: true, auto: 5.5, fast: false, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 6, ammo: 0, value: 10,
+             good: 'Eight wounded in each.', weak: 'No weapons, no armor.' },
+    SPY:   { side: 'SU', cls: 'supply', label: 'Listening truck', n: 2, short: 'EAR', body: 'radiovan', sym: 'URAL', civ: true, fast: true, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 8, ammo: 0, value: 30,
+             good: 'Hears your radio.', weak: 'No armor, no weapons.' },
+  });
   /* air strikes: not units but one-use assets. arm for strikes counts half, because they hit the thin top armor */
   const STRIKES = {
     A10:  { side: 'US', label: 'A-10 air strike', short: 'A-10', body: 'a10', cost: 9, runs: 8, acc: 0.68, power: 4,
@@ -155,7 +164,7 @@ function makeRules(HX, TERR, opts = {}) {
   /* ---- terrain helpers ---- */
   const covered = (t) => t && (t.kind === 'woods' || t.kind === 'village');
   const canopy = (t) => !t ? 0 : t.kind === 'woods' ? 1.6 : t.kind === 'village' ? 1.1 : t.hedge ? 0.5 : t.rail ? 0.35 : 0;
-  const WHEELS = new Set(['BRDM', 'BTR', 'URAL', 'M35', 'BM21', 'ATGM']);          // too heavy on their tires for marsh
+  const WHEELS = new Set(['BRDM', 'BTR', 'URAL', 'M35', 'BM21', 'ATGM', 'BUS', 'AMB', 'SPY']);          // too heavy on their tires for marsh
   const screen = (t) => (t && t.kind !== 'woods' && t.kind !== 'village' && t.kind !== 'bridge' && (t.hedge || t.rail)) ? (t.rail ? 'behind the railway bank' : 'behind a hedgerow') : null;      // light cover
   const EYE = 0.35, TGT = 0.25;
   const losCache = new Map(), lineCache = new Map();
@@ -266,14 +275,14 @@ function makeRules(HX, TERR, opts = {}) {
     if (to.kind === 'woods' || to.kind === 'village') return u.ty.inf ? 0.5 : 1;
     const road = to.kind === 'road' || to.kind === 'bridge', fromRoad = from.kind === 'road' || from.kind === 'bridge';
     if (to.stream && !road) return u.ty.inf ? 0.67 : 1;             // down into the stream bed and up again
-    if (to.auto && from.auto) return 1 / (u.ty.fast ? 7 : 6);       // the autobahn: fast, and nowhere to hide
+    if (to.auto && from.auto) return 1 / (u.ty.auto || (u.ty.fast ? 7 : 6));       // the autobahn: fast, and nowhere to hide
     const rate = u.ty.fast ? (road && fromRoad ? 5 : 3) : (road && fromRoad ? 4 : 2);
     return 1 / rate;
   }
   function reach(u) {
     const budget = morState(u) === 'shaken' ? MOVE / 2 : MOVE;
     const best = new Map(), prev = new Map(), start = K(u.r, u.c);
-    best.set(start, 0);
+    best.set(start, 0); if (u.pin > G.turn) return { best, prev };      // ordered to stay until that turn ({ pin } in tools/events.js)
     const open = [[0, u.r, u.c]];
     const foes = alive(enemyOf(u.side)).filter((e) => G.mem[u.side].has(e.id));
     while (open.length) {
@@ -513,7 +522,7 @@ function makeRules(HX, TERR, opts = {}) {
   const onWatch = (u) => !u.fired && !u.rested && u.alive && !u.ty.truck && !u.ty.indirect && u.ammo > 0 && (u.ty.at > 0 || u.ty.sa > 1) && morState(u) !== 'broken';
   function stepTo(u, path, i) { const h = path[i]; u.face = angleTo(path[i - 1], h); u.r = h.r; u.c = h.c; u.dug = false; }
   function watchers(mover) {                   // enemies of the mover that fire as it drives into view: they did not shoot or rest in their own turn
-    const out = [];
+    const out = []; if (mover.ty.cross) return out;      // nobody fires at a red cross driving by
     for (const u of alive(enemyOf(mover.side))) {
       if (u.fired || u.rested || !canReact(u) || dist(u, mover) > reachOf(u, mover) || !sees(u, mover) || G.tut && !TUT.reacts(u, mover, 'over')) continue;
       const o = odds(u, mover, null, 'over');
@@ -580,6 +589,7 @@ function makeRules(HX, TERR, opts = {}) {
     u.r = r; u.c = c; u.moved = true; u.dug = false;
     if (!canAttack(u)) u.done = true;
     if (G.exit && u.side === G.exitSide && G.exit.has(K(r, c))) { u.offboard = true; u.escaped = true; u.done = true; if (u.side === 'SU') G.escaped++; checkOver(); }
+    if (u.ty.civ && u.extra && !u.offboard && homeHexes(u) && homeHexes(u).has(K(r, c))) { u.offboard = true; u.escaped = true; u.done = true; checkOver(); }      // safe: off the board, nobody can hurt them any more
   }
   function canDig(u) { return u.alive && !u.ty.air && !u.done && !u.moved && !u.fired && (!u.dug || !!mineSpot(u)) && !u.wet && T(u.r, u.c).kind !== 'river'; }
   function digIn(u, want = null) { if (!canDig(u)) return false; const h = mineSpot(u, want); if (h) { layMine(u.side, h.r, h.c); u.mines--; } u.dug = true; u.done = true; return true; }
@@ -626,12 +636,14 @@ function makeRules(HX, TERR, opts = {}) {
     const objPts = held.reduce((s, o) => s + o.pts, 0);
     const escPts = G.escaped * 15;
     const taskPts = (G.tasks || []).filter((t) => t.state === 'done').reduce((s, t) => s + (t.pts || 0), 0);
-    const total = objPts + taskPts + (G.people ? Math.round(G.people.out / 2) : 0) + killPts + alivePts - lostPts - escPts;
+    const saved = usAll.filter((u) => u.extra && u.ty.civ && u.escaped).reduce((s, u) => s + u.hp, 0);
+    const total = objPts + taskPts + (G.people ? Math.round(G.people.out / 2) : 0) + saved * 20 + killPts + alivePts - lostPts - escPts;
     let grade;
     if (G.mission && G.mission.type === 'destroy') {
       const suAll = G.units.filter((u) => u.side === 'SU').length, f = kills.length / suAll;
       grade = f >= 0.75 ? 3 : f >= 0.5 ? 2 : f >= 0.3 ? 1 : 0;
       if (G.escaped >= suAll * 0.4) grade = Math.min(grade, 1);
+      if (G.mission.prize) { const p = G.units.find((u) => u.name === G.mission.prize); if (p && !p.alive && f >= 0.2) grade = Math.min(3, grade + 1); else if (p && p.escaped) grade = Math.min(grade, 1); }      // the one target that counts more than the rest
     } else if (G.mission && G.mission.type === 'breakout') {      // how many of your ground units got away
       const f = out.filter((u) => !u.late).length / (usAll.filter((u) => !u.ty.air && !u.late).length || 1); grade = f >= 0.8 ? 3 : f >= 0.65 ? 2 : f >= 0.5 ? 1 : 0;
     } else {
@@ -643,9 +655,9 @@ function makeRules(HX, TERR, opts = {}) {
     if (alive('US').length === 0 && !out.length) grade = 0;
     if (grade > (Q ? 1 : 0) && lost.length > usAll.length / 2) grade--;
     /* neither side won (the owner, 24 Dec): under half the places held, more enemies got away than were destroyed, or points below zero */
-    const type = G.mission && G.mission.type, drawWhy = grade < 1 ? '' : Q ? (G.flags.half ? 'Only half of them got out' : '') : type === 'destroy' && G.escaped > kills.length ? 'More of them got away than you destroyed' : type !== 'destroy' && type !== 'breakout' && G.objectives.length && held.length / G.objectives.length < 0.5 ? `You hold only ${held.length} of ${G.objectives.length}` : total < 0 ? 'It cost more than it gained' : '';
+    const type = G.mission && G.mission.type, drawWhy = grade < 1 ? '' : Q ? (G.flags.half ? 'Only half of them got out' : '') : type === 'destroy' && G.escaped > kills.length && !(G.mission.prize && grade > 1) ? 'More of them got away than you destroyed' : type !== 'destroy' && type !== 'breakout' && G.objectives.length && held.length / G.objectives.length < 0.5 ? `You hold only ${held.length} of ${G.objectives.length}` : total < 0 ? 'It cost more than it gained' : '';
     if (drawWhy) grade = 1;
-    return { people: Q ? Q.out : 0, out: out.filter((u) => !u.late).length, total, taskPts, objPts, killPts, alivePts, lostPts, escPts, escaped: G.escaped, held: held.length, kills: kills.length, lost: lost.length, grade, draw: !!drawWhy, drawWhy, gradeName: drawWhy ? 'Draw' : GRADES[grade] };
+    return { saved, people: Q ? Q.out : 0, out: out.filter((u) => !u.late).length, total, taskPts, objPts, killPts, alivePts, lostPts, escPts, escaped: G.escaped, held: held.length, kills: kills.length, lost: lost.length, grade, draw: !!drawWhy, drawWhy, gradeName: drawWhy ? 'Draw' : GRADES[grade] };
   }
   function checkOver() {
     if (G.over) return;
@@ -720,7 +732,7 @@ function makeRules(HX, TERR, opts = {}) {
   function expDamage(att, tgt, fromHex) {
     const o = odds(att, tgt, fromHex); if (!o) return 0;
     const ev = o.ev * 3 / tgt.ty.n;                             // on the old 3-point scale, so the weights below still fit
-    const prize = tgt.ty.ship ? 1.7 : tgt.ty.truck || tgt.ty.hq ? 1.5 : 1;          // trucks and command posts are worth going after
+    const prize = tgt.ty.cross ? 0.08 : tgt.ty.civ && tgt.side === 'US' ? 0.25 : tgt.ty.ship ? 1.7 : tgt.ty.truck || tgt.ty.hq ? 1.5 : 1;          // trucks and command posts are worth going after
     return (ev + (o.ev >= tgt.hp * 0.6 ? Math.min(1, o.ev / tgt.hp) * o.p * tgt.ty.value * 0.15 * AIW.kill : 0) + o.p * 0.3) * prize;
   }
   function threatAt(u, h, kn) {               // how much the known enemies could hurt u standing at h
@@ -751,6 +763,11 @@ function makeRules(HX, TERR, opts = {}) {
     }
     return objs.reduce((b, o) => (dist(u, o.hexes[0]) - o.pts / 30 < dist(u, b.hexes[0]) - b.pts / 30 ? o : b), objs[0]);
   }
+  /* a platoon of the story and where it has to go: `to` in M.extra. 'bank' = your side of the river (from row `row` on), 'exit' = off the map */
+  const spec = (u) => u.extra && (G.mission.extra || []).find((x) => x.name === u.name);
+  function homeHexes(u) { const x = spec(u); return !x || !x.to ? null : x.to === 'exit' ? G.exit : new Set([...TERR.values()].filter((t) => t.bank === 'US' && t.kind !== 'river' && t.r >= (x.row ?? -99)).map((t) => K(t.r, t.c))); }
+  const isHome = (u) => u.escaped || (u.alive && !!spec(u) && spec(u).to === 'bank' && T(u.r, u.c).bank === 'US' && u.r >= (spec(u).row ?? -99));
+  const hero = () => G.units.find((u) => u.alive && u.extra && spec(u) && spec(u).to && !isHome(u));      // the one on its way
   /* the quickest way off the map for one unit, turn by turn at its real speed (other units are ignored): how many turns, and the hexes */
   function wayOut(u, goals) {                  // goals: other hexes to get to, as a Set of keys
     if (!goals && (!G.exit || u.side !== G.exitSide)) return null; goals = goals || G.exit;
@@ -866,6 +883,8 @@ function makeRules(HX, TERR, opts = {}) {
     if (G.tut) { const p = TUT.plan(u); if (p) return p; }      // the tutorial's script (tools/tutorial_rules.js)
     if (u.done || u.ty.ship || morState(u) === 'broken') return [];     // broken units only fall back (fallBacks), nothing else
     const kn = known(u.side), goal = goalFor(u);
+    if (u.extra && u === hero() && !u.moved) {      // drives home by itself when the computer plays your side
+      const w = wayOut(u, homeHexes(u)), rc = reach(u); let to = null; if (w) for (const h of w.path.slice(1)) if (rc.best.has(K(h.r, h.c)) && !unitAt(h.r, h.c)) to = h; if (to) return [{ kind: 'move', r: to.r, c: to.c, path: pathTo(rc, to.r, to.c) }]; if (u.ty.civ) return []; }
     if (u.ty.indirect) {
       const s = canAttack(u) ? bestShot(u) : null, sm = smokePlan(u);      // no shells left, no fire mission
       if (sm && (!s || s.v < 0.9)) return [{ kind: 'smoke', r: sm.h.r, c: sm.h.c }];
@@ -904,7 +923,7 @@ function makeRules(HX, TERR, opts = {}) {
   /* run one AI side-turn headless (for the node test); the page runs the same plan step by step with animation */
   function* fallBacks(side) { for (const u of aiUnits(side)) { const fb = fallBackPlan(u); if (fb) yield fb; } }      // one at a time: the caller moves each platoon before the next one looks for a place, or two would pick the same hex
   function applyFallBack(fb) { moveUnit(fb.u, fb.r, fb.c); fb.u.done = true; fb.u.dug = false; }
-  const EV = makeEvents({ newRoads: () => roadField.clear(), G, T, K, HX, dist, alive, known, addUnit, freeNear, takeLoss, shake, covered, checkOver, unitAt, all: () => TERR.values(), rnd: () => rnd() });
+  const EV = makeEvents({ isHome: (u) => isHome(u),  newRoads: () => roadField.clear(), G, T, K, HX, dist, alive, known, addUnit, freeNear, takeLoss, shake, covered, checkOver, unitAt, all: () => TERR.values(), rnd: () => rnd() });
   const LAND = makeLanding({ G, T, HX, dist, addUnit, unitAt, checkOver, rnd: () => rnd() });
   const CO = makeCommander({ G, T, K, HX, dist, alive, known, goalDist, covered, rnd: () => rnd() });
   const TUT = makeTutorial({ G, K, alive, reach, pathTo, line: HX.line });
@@ -930,7 +949,7 @@ function makeRules(HX, TERR, opts = {}) {
     }
   }
 
-  return { SIT, zeroed, G, EV, LAND, TUT, WEATHER, CLASSES, TYPES, STRIKES, strikeOdds, strike, strikePlan, minePlan, mineOk, mineShells, layMine, foeMine, trip, clearable, mineSpot, reachOf, weapon, losU, popped, freeNear, inZone, place, begin, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, wayOut, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
+  return { hero, isHome, homeHexes, spec, SIT, zeroed, G, EV, LAND, TUT, WEATHER, CLASSES, TYPES, STRIKES, strikeOdds, strike, strikePlan, minePlan, mineOk, mineShells, layMine, foeMine, trip, clearable, mineSpot, reachOf, weapon, losU, popped, freeNear, inZone, place, begin, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, wayOut, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
     goalDist, canSmoke, smokeTargetsOk, fireSmoke, addUnit, alive, unitAt, updateObjectives, score, startSide, endSide, planUnit, command, aiUnits, aiTurnHeadless, enemyOf, covered,
     groundLos, setRandom: (f) => { rnd = f; } };
 }
@@ -1099,7 +1118,7 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
   }
   if (!M.tut) { postHQ(R, used); firstLook(R, M, diff); if (M.type === 'capture') layObstacles(R, M, HX, rand); }
   if (!M.tut) parkTrucks(R, used);
-  for (const x of M.extra || []) R.addUnit(x.type, 'US', x.at[0], x.at[1], { late: true, extra: true });      // platoons that belong to the story, on top of your force
+  for (const x of M.extra || []) R.addUnit(x.type, 'US', x.at[0], x.at[1], { late: true, extra: true, ...(x.pin ? { pin: x.pin } : {}) });      // platoons that belong to the story, on top of your force
   OOB.nameAll(G.units, M.nation); (M.extra || []).forEach((x, i) => { Object.assign(G.units.filter((u) => u.extra)[i], { name: x.name, call: x.name, unit: x.unit }); });                     // real 1985 units: tools/order_of_battle.js
   R.startSide('US');
 }
@@ -1156,15 +1175,22 @@ function R_TERR_VALUES(R) { const out = []; for (let r = -25; r <= 25; r++) for 
 if (typeof NEON_MISSIONS !== 'undefined') MISSIONS.push(...NEON_MISSIONS);   // missions 4-6, designed by Neon (neon/missions.js)
 /* missions on their own maps: map = file in data/maps, focus = [row, col] the defense gathers around, entry = column where the Soviets come on */
 MISSIONS.push({ id: 7, map: 'rudolphstein', type: 'hold', title: 'The autobahn bridge', short: 'Hold', where: 'Rudolphstein',
-  brief: 'Hold the autobahn bridge and the villages of Rudolphstein and Moos for 12 turns. The river has two fords.',
+  brief: 'Hold the autobahn bridge and the villages of Rudolphstein and Moos for 12 turns. Three buses with 120 people are still north of the river. The river has two fords.',
   history: 'The bridge was built in 1936, blown up in 1945 and reopened in December 1966. In 1985 it carried the main road between Bavaria and Berlin.',
   roles: { US: 'defend', SU: 'attack' }, usBank: true, owner: 'US', focus: [3, 0], entry: 8,
+  hello: [{ from: 'Your job', at: [3, -1], dist: 150, signs: [['Autobahn bridge', -3, 2], ['Rudolphstein', 5, -6], ['Moos', 11, -2]], title: 'Hold the bridge', text: 'Hold it for 12 turns, and both villages behind it.', options: [{ label: 'Next' }] },
+    { from: 'The danger', at: [-8, 5], dist: 165, signs: [['Soviet tanks', -14, 7, 1]], title: 'Tanks on the autobahn', text: 'They come from the north. This bridge is their only fast way over the river.', options: [{ label: 'Next' }] },
+    { from: 'Your first move', at: 'The buses', title: 'Bring the last buses home', text: 'Marta Vogel is driving 120 refugees south. Move her three buses along the green hexes and over the bridge.', options: [{ label: 'Start' }] }],
+  extra: [{ type: 'BUS', at: [-9, 5], name: 'The buses', unit: 'Marta Vogel and 120 refugees', to: 'bank', row: 2 }],
   objectives: ['bridge', { town: 'Rudolphstein', pts: 100 }, { town: 'Moos', pts: 75 }], us: [], su: [] });
 /* The battlefields around Hof (22 Dec): Pirk airfield, Oberkotzau and Moedlareuth. The places are real, the battles are invented. */
 MISSIONS.push(
   { id: 8, map: 'pirk', type: 'destroy', title: 'Convoy at the airfield', short: 'Destroy', where: 'Hof airfield, Pirk',
-    brief: 'Destroy a Soviet supply convoy crossing the airfield before it leaves the south edge.',
+    brief: 'Destroy a Soviet supply convoy crossing the airfield before it leaves the south edge. Anna Reiter is still in the control tower.', prize: 'Listening truck',
     history: 'Hof airfield opened at Pirk in 1968 with a 720 m runway. The map shows today’s longer one.',
+    hello: [{ from: 'Your job', at: [2, 6], dist: 270, signs: [['Convoy', -13, 5, 1], ['Airfield', -1, 4], ['They leave here', 15, 9]], title: 'Destroy the convoy', text: 'Soviet supply trucks cross the airfield from north to south. Stop them before they leave.', options: [{ label: 'Next' }] },
+      { from: 'The danger', at: [-10, 4], dist: 120, signs: [['Tanks', -17, 1, 1], ['Trucks', -13, 5, 1]], title: 'Tanks guard the trucks', text: 'More tanks follow on turn 3. Hit the trucks first.', options: [{ label: 'Next' }] },
+      { from: 'Your first move', at: [-2, 4], dist: 110, signs: [], title: 'Stay hidden', text: 'Your platoons are dug in. They fire by themselves when the convoy drives into range.', options: [{ label: 'Start' }] }],
     roles: { US: 'ambush', SU: 'run' }, usBank: false, owner: 'US', track: [[-18, 0], [-13, 5], [-7, 8], [-1, 9], [5, 11], [12, 11], [20, 9]], objectives: [], us: [], su: [] },
   { id: 9, map: 'pirk', type: 'destroy', title: 'Ambush at the airfield', short: 'Destroy', where: 'Hof airfield, Pirk',
     brief: 'Destroy a Soviet tank column crossing the airfield before it leaves the south edge.',
@@ -1211,9 +1237,13 @@ MISSIONS.push(
 );
 /* Getting away: your force starts deep in the north and has to leave over the south edge. */
 MISSIONS.push({ id: 17, map: 'rudolphstein', type: 'breakout', turns: 10, title: 'Back over the Saale', short: 'Escape', where: 'Rudolphstein',
-  brief: 'You are cut off north of the river. Drive south over the Saale to the green area within 10 turns. Half your units out wins. The Soviets are right behind you.',
+  brief: 'You are cut off north of the river. Drive south over the Saale to the green area within 10 turns. Half your units out wins. The Soviets are right behind you, and three ambulances with 24 wounded drive with you.',
   history: 'The bridge was built in 1936, blown up in 1945 and reopened in December 1966. In 1985 it carried the main road between Bavaria and Berlin.',
   roles: { US: 'run', SU: 'attack' }, usBank: false, owner: 'US', focus: [-3, 3], entry: 9, start: [-13, 6], exitRow: 14,
+  hello: [{ from: 'Your job', at: [0, 2], dist: 250, signs: [['You', -12, 6], ['Autobahn bridge', -3, 2], ['Way out', 14, -5]], title: 'Get out over the river', text: 'You win if half your platoons reach the green area in the south by turn 10.', options: [{ label: 'Next' }] },
+    { from: 'The danger', at: [-13, 6], dist: 120, signs: [['Soviet tanks', -18, 9, 1], ['You', -11, 6]], title: 'They are right behind you', text: 'Their tanks are faster than your slowest platoons. Keep driving.', options: [{ label: 'Next' }] },
+    { from: 'Your first move', at: 'The ambulances', title: 'Send the wounded first', text: 'Medic Hale has 24 wounded in three ambulances. Move them along the green hexes.', options: [{ label: 'Start' }] }],
+  extra: [{ type: 'AMB', at: [-9, 6], name: 'The ambulances', unit: 'Medic Hale and 24 wounded', to: 'exit' }, { type: 'M1', at: [-7, 6], name: 'Ruiz', unit: 'Sergeant Ruiz’s tanks', pin: 2 }],
   objectives: [{ name: 'Autobahn bridge', hexes: [[-4, 3], [-3, 2], [-2, 1], [-2, 2]], pts: 75 }], us: [], su: [] });
 /* The city of Hof (23 Dec): the first map with a whole city on it. Real streets, river and landmarks; the battles are invented. */
 MISSIONS.push(
@@ -1224,7 +1254,7 @@ MISSIONS.push(
     hello: [{ from: 'Your job', face: 'Katrin', at: 'train', signs: [['400 people', 1.5, 0.8, 1.3], ['Main station', 3.5, -4.5, 1.6]], title: 'Get these people out', text: 'They need a train. It can only stop while you hold the station.', options: [{ label: 'Next' }] },
       { from: 'The danger', at: [-8, 0], signs: [['St. Michael’s bridge', -7, 0], ['Soviet tanks', -12, 2, 1]], title: 'Tanks from the north', text: 'You hold the town hall, left of the river. Stop them at the bridge.', options: [{ label: 'Next' }] },
       { from: 'Your first move', at: 'Boone', title: 'Bring Boone home', text: 'His scouts captured a Soviet map. Drive them along the green hexes and over the bridge. It takes two turns.', options: [{ label: 'Start' }] }],
-    extra: [{ type: 'M3', at: [-7, 4], name: 'Boone', unit: 'Lieutenant Boone’s scouts, with a captured officer' }],
+    extra: [{ type: 'M3', at: [-7, 4], name: 'Boone', unit: 'Lieutenant Boone’s scouts, with a captured officer', to: 'bank' }],
     objectives: [{ name: 'Town hall', hexes: [[-6, -2], [-6, -1], [-5, -2]], pts: 125 }, { name: 'St. Mary’s Church', hexes: [[0, -3], [0, -4], [-1, -4]], pts: 100 }, { name: 'Main station', hexes: [[8, 1], [8, 2], [7, 0]], pts: 100 }], us: [], su: [] },
   { id: 19, map: 'hof', type: 'capture', turns: 12, title: 'House by house', short: 'Capture', where: 'Hof',
     brief: 'Attack from the south. Take the main station, St. Mary’s Church and the town hall within 12 turns.',

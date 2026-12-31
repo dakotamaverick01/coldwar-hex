@@ -9,7 +9,7 @@ const VEH_S = 0.36;                            // map units per metre
 const VMAT = {                                 // [colour, takes camouflage paint, kind of bare surface: -1 gun steel, -2 glass, -3 bare steel (see LV_UNIT in tools/visual/living.js)]
   p: [0xededed, 1], p2: [0xd6d6d6, 1], p3: [0xbcbcbc, 1], pd: [0x969696, 1],
   trk: [0x35322c, 0, -3], rub: [0x1d1e1b, 0], st: [0x3a3c37, 0, -3], blk: [0x0d0e0c, 0], grl: [0x23251f, 0], gun: [0x34372f, 0, -1],
-  gls: [0x2b383b, 0, -2], lens: [0xc9c4a6, 0], red: [0x6e1712, 0], cnv: [0x5f5b3f, 0], cnv2: [0x4c4a35, 0], wood: [0x6f5233, 0], bark: [0x4d3b28, 0], wht: [0xe4e2d6, 0],
+  gls: [0x2b383b, 0, -2], lens: [0xc9c4a6, 0], red: [0x6e1712, 0], cnv: [0x5f5b3f, 0], cnv2: [0x4c4a35, 0], wood: [0x6f5233, 0], bark: [0x4d3b28, 0], wht: [0xe4e2d6, 0], crm: [0xd9cba6, 0], blu: [0x2c5478, 0], crs: [0xb3231c, 0],
   net: [0x465030, 0], uni: [0x474f33, 0], uniS: [0x2b2d28, 0], skin: [0xb98c6c, 0], drum: [0xcfcfcf, 1], sand: [0x8c7b57, 0],
 };
 class MB {

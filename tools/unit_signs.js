@@ -12,7 +12,7 @@ const sgSym = new Map();                     // the army symbol per kind and sid
 function symbolOf(u) {
   const k = u.type + u.side; let s = sgSym.get(k); if (s) return s;
   s = { img: new Image(), ok: false }; sgSym.set(k, s); s.img.onload = () => { s.ok = true; };
-  s.img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(NEON_NATO.natoSymbol(u.type, u.side, { width: 272, height: 208, icon: u.ty.ship ? SHIP_ICON : NEON_NATO_AIR.airIcon(u.type) }).replaceAll('#7cc4fa', '#4aa6f5').replaceAll('#f4867c', '#f0604f'));      // stronger than on paper: the game's picture washes colors out
+  s.img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(NEON_NATO.natoSymbol(u.ty.sym || u.type, u.side, { width: 272, height: 208, icon: u.ty.ship ? SHIP_ICON : NEON_NATO_AIR.airIcon(u.type) }).replaceAll('#7cc4fa', '#4aa6f5').replaceAll('#f4867c', '#f0604f'));      // stronger than on paper: the game's picture washes colors out
   return s;
 }
 /* what one platoon has to tell */

@@ -18161,7 +18161,7 @@ const onTrainWay = (x, z) => [8, 2].some((i) => MAPJ.rail[i].some((p, k, l) => {
     }
     const g = merge(parts.map((q) => { const p = q.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + (p.getY(i) > deep + 0.01 ? yAt(Math.max(0, Math.min(b.len, p.getX(i)))) : Math.min(b.ya, b.yb))); q.computeVertexNormals(); return q; }));
     { const c = new Float32Array(g.attributes.position.count * 3); let o = 0; for (const q of parts) { c.set(q.attributes.color.array, o); o += q.attributes.color.array.length; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
-    const m = new THREE.Mesh(g, stone); m.position.set(b.a[0], 0, b.a[1]); m.rotation.y = -Math.atan2(b.uz, b.ux); m.castShadow = m.receiveShadow = true; scene.add(m);
+    const m = new THREE.Mesh(g, stone); m.position.set(b.a[0], 0, b.a[1]); m.rotation.y = -Math.atan2(b.uz, b.ux); m.castShadow = m.receiveShadow = true; scene.add(m); b.mesh = m;
   }
   // fords: gravel bars and stones just breaking the water, with a pair of marker posts on each bank
   for (const f of MAPJ.fords) {
@@ -23619,7 +23619,7 @@ function makeTutorial({ G, reach, pathTo, K, line, alive }) {
      when (all must hold): turn: n (or later) | before: n | taken: 'Place', by: 'SU' | killed: share of the Soviet force | lost: share of yours |
                            after: event id, wait: turns | done: task id | failed: task id | ifNot: event id that must not have fired
                            chose: ['event id', n]: your answer to its question | notChose: the same, not given | held: 'Place' yours, no enemy on it (unheld: the opposite) |
-                           clear: [[r, c], ...] no Soviet ground platoon within one hex | near: the opposite | home: 'call' that platoon is on the west bank and alive |
+                           clear: [[r, c], ...] no Soviet ground platoon within one hex | near: the opposite | home: 'call' that platoon of M.extra is where it has to go | away: 'call' alive and still on its way | lostUnit: 'call' destroyed | gone: 'call' left the map | here: 'call' alive and on the map |
                            on: 'flag' | off: 'flag' | is a flag set by { flag }
      say = the radio line you hear. hard: true = not on easy
    actions:
@@ -23633,6 +23633,9 @@ function makeTutorial({ G, reach, pathTo, K, line, alive }) {
      { drop: 'Place', pts, name }                                     that objective is given up; still yours = pts as a side objective
      { blow: [[r, c], ...] }   { burn: 'Place', keep: n }             a bridge falls: river from now on. Houses burn: smoke hides everything there
      { out: n | 'half', katrin: true }   { train: 'in' | 'out' | 'back' }      people brought out; the train, for the picture
+     { task: {...} }   { pin: 'call', until: turn }                   a new side objective (as in M.tasks); that platoon does not move before that turn
+     { spot: [r, c], within: n, turns: n }                            you see every enemy near that place for so many turns
+     { units: [...], name: 'call' }                                   the first of them carries this name, for lostUnit and gone
      { flag: 'name' }   { last: n }                                   remember something; the battle ends after n more turns (0 = at once)
    ask = { title, text, options: [{ label, note, say, ai, do }] }     a question on the event: the battle waits for your answer. ai = how often the computer picks it in tests
    M.people = { all, beds, name }: the battle is about getting them out, see score() in tools/game_rules.js. M.blown = bridges that are gone from the start
@@ -23651,7 +23654,7 @@ function makeEvents(X) {
   /* a bridge that is gone is river. The ground is shared by every battle on the page, so a new battle puts the bridges back first */
   function cut(r, c) { const t = T(r, c); if (!t || t.kind !== 'bridge') return; t.was = t.kind; t.kind = 'river'; if (!G.blown.includes(K(r, c))) G.blown.push(K(r, c)); X.newRoads(); }
   function mendBridges() { let n = 0; for (const t of X.all()) if (t.was) { t.kind = t.was; delete t.was; n++; } if (n) X.newRoads(); }
-  function recut() { mendBridges(); for (const k of G.blown || []) { const [r, c] = k.split(',').map(Number), t = T(r, c); if (t && t.kind === 'bridge') { t.was = t.kind; t.kind = 'river'; } } X.newRoads(); }      // after loading a saved battle
+  function recut() { G.flags ||= {}; G.chose ||= {}; G.asks ||= []; mendBridges(); for (const k of G.blown || []) { const [r, c] = k.split(',').map(Number), t = T(r, c); if (t && t.kind === 'bridge') { t.was = t.kind; t.kind = 'river'; } } X.newRoads(); }      // after loading a saved battle
   const ground = (side) => alive(side).filter((u) => !u.ty.air), close = (l) => ground('SU').some((u) => l.some(([r, c]) => dist(u, { r, c }) <= 1));
   function mine(name) { const o = G.objectives.find((o) => o.name === name); return !!o && o.owner === 'US' && !o.hexes.some((h) => { const u = X.unitAt(h.r, h.c); return u && u.side === 'SU' && !u.ty.air; }); }
   function edge(at) {                         // a spot on the edge of the board, or at a named place
@@ -23675,7 +23678,10 @@ function makeEvents(X) {
     if (w.clear && close(w.clear) || w.near && !close(w.near)) return false;
     if (w.lostUnit && !G.units.some((u) => u.name === w.lostUnit && !u.alive)) return false;
     if (w.on && !G.flags[w.on] || w.off && G.flags[w.off]) return false;
-    if (w.home && !G.units.some((u) => u.name === w.home && u.alive && T(u.r, u.c).bank === 'US')) return false;
+    if (w.home && !G.units.some((u) => u.name === w.home && u.alive && X.isHome(u))) return false;
+    if (w.away && !G.units.some((u) => u.name === w.away && u.alive && !X.isHome(u))) return false;
+    if (w.here && !G.units.some((u) => u.name === w.here && u.alive && !u.escaped)) return false;
+    if (w.gone && !G.units.some((u) => u.name === w.gone && u.escaped)) return false;
     for (const [k, s] of [['done', 'done'], ['failed', 'failed']]) if (w[k] && !G.tasks.some((t) => t.id === w[k] && t.state === s)) return false;
     return true;
   }
@@ -23701,7 +23707,7 @@ function makeEvents(X) {
     if (a.units) {
       const side = a.side || 'US', at = edge(a.at || (side === 'US' ? 'S' : 'N')), got = [];
       for (const type of a.units) { const h = freeNear(at.r, at.c); if (!h) continue; const u = addUnit(type, side, h.r, h.c, { late: true }); got.push(u); }
-      if (typeof OOB !== 'undefined') OOB.nameLate(G.units, got);
+      if (typeof OOB !== 'undefined') OOB.nameLate(G.units, got); if (a.name && got[0]) Object.assign(got[0], { name: a.name, call: a.name, unit: '' });
       if (got.length) ev.push({ kind: 'reinforce', side, units: got, drop: !!a.drop, r: at.r, c: at.c });
     } else if (a.barrage) {
       const by = a.by || 'SU', at = a.barrage === 'front' ? front(by) : edge(a.barrage); if (!at || !T(at.r, at.c)) return;
@@ -23717,6 +23723,9 @@ function makeEvents(X) {
     else if (a.train) { G.people.train = a.train; ev.push({ kind: 'train', to: a.train }); }
     else if (a.out !== undefined) { const n = a.out === 'half' ? (G.chose.train ? 165 : 70) : a.out; G.people.out += n; if (a.katrin) G.people.katrin = true; ev.push({ kind: 'out', n }); }
     else if (a.flag) G.flags[a.flag] = true;
+    else if (a.task) { const t = { ...a.task, hexes: G.objOf(a.task).hexes.map((h) => ({ r: h.r, c: h.c })), state: 'open' }; G.tasks.push(t); ev.push({ kind: 'newtask', t }); }
+    else if (a.pin) { const u = G.units.find((x) => x.name === a.pin && x.alive); if (u) { u.pin = a.until; if (a.dig) u.dug = true; } }
+    else if (a.spot) { for (const u of alive('SU')) if (dist(u, { r: a.spot[0], c: a.spot[1] }) <= a.within) u.shown = G.turn + (a.turns || 1) - 1; ev.push({ kind: 'spot' }); }
     else if (a.last !== undefined) { if (a.last) { G.maxTurn = G.turn + a.last; ev.push({ kind: 'last', n: a.last }); } else G.over = G.people && G.people.out ? 'Done' : 'No train'; }
   }
   function tasks(ev) {
@@ -23807,18 +23816,35 @@ const MISSION_EVENTS = {
       { id: 'para', when: { killed: 0.3 }, hard: true, from: 'Scouts', say: 'Paratroopers are landing beside the road to clear a way for the trucks.', do: [{ units: ['VDV', 'VDV'], side: 'SU', at: [4, 3], drop: true }] },
       { id: 'fog', when: { turn: 9 }, from: 'Battalion', say: 'Evening fog is coming up from the river. No air strikes in fog.', do: [{ weather: 'fog' }] },
     ] },
+  /* The first three battles of the campaign, in the style of the city of Hof (31 Dec). Marta Vogel, Anna Reiter, Hale, Ruiz and everything that happens are invented; the places are real. */
   7: { tasks: [{ id: 'north', name: 'Sachsenvorwerk', town: 'Sachsenvorwerk', by: 7, hold: true, pts: 50, win: 'An A-10 is yours.' }],
     events: [
-      { id: 'guns', when: { turn: 3 }, from: 'Scouts', say: 'Rockets are coming. The target is Rudolphstein.', do: [{ barrage: 'Rudolphstein', by: 'SU' }] },
+      { id: 'walk', when: { turn: 2, before: 4, away: 'The buses' }, from: 'Marta Vogel', ask: { at: 'The buses', title: 'Wait for them?', text: 'Forty people are coming down the road on foot. Soviet tanks are close.',
+        options: [{ label: 'Wait one turn', note: 'The buses stand still. Forty more people get on.', ai: 1, say: 'Thank you. We’ll be quick.', do: [{ flag: 'walkers' }, { pin: 'The buses', until: 3 }] },
+          { label: 'Drive on', note: 'The buses can move now. The forty stay behind.', ai: 1, say: 'God forgive us. Driving.' }] } },
+      { id: 'guns', when: { turn: 3 }, from: 'Scouts', say: 'Rockets are coming for Sachsenvorwerk. Move out of the red area.', do: [{ barrage: 'Sachsenvorwerk', by: 'SU' }] },
+      { id: 'fire', when: { turn: 4 }, from: 'Operations', say: 'Sachsenvorwerk is burning. Only M1s see through the smoke.', do: [{ burn: 'Sachsenvorwerk', keep: 3 }] },
+      { id: 'safe', when: { home: 'The buses' }, from: 'Marta Vogel', say: 'We are over! Thank you.', do: [{ flag: 'clear' }] },
+      { id: 'lostbus', when: { lostUnit: 'The buses' }, from: 'Operations', say: 'We lost the buses.' },
       { id: 'air', when: { done: 'north' }, from: 'Battalion', say: 'Sachsenvorwerk held. An A-10 is on the way.', do: [{ strike: 'A10' }] },
-      { id: 'para', when: { turn: 5 }, hard: true, from: 'Trains', say: 'Helicopters over the autobahn behind you. Paratroopers are landing near Moos.', do: [{ units: ['VDV', 'VDV'], side: 'SU', at: [9, 3], drop: true }] },
-      { id: 'leo', when: { turn: 6 }, from: 'Battalion', say: 'Two West German Leopard platoons are coming up the autobahn.', do: [{ units: ['LEO', 'LEO'], at: 'S' }] },
+      { id: 'para', when: { turn: 5 }, hard: true, from: 'Trains', say: 'Helicopters behind you. Paratroopers are landing near Moos.', do: [{ units: ['VDV', 'VDV'], side: 'SU', at: [9, 3], drop: true }] },
+      { id: 'leo', when: { turn: 6 }, from: 'Battalion', ask: { at: [6, -2], sign: 'Leopards', title: 'Where do the Leopards go?', text: 'Two West German tank platoons are here.',
+        options: [{ label: 'The bridge', note: 'Most of their tanks are there.', ai: 1, say: 'Leopards to the bridge.', do: [{ units: ['LEO', 'LEO'], at: [3, 1] }] },
+          { label: 'Rudolphstein', note: 'The west ford is next to it. Few of us guard it.', ai: 1, say: 'Leopards to Rudolphstein.', do: [{ units: ['LEO', 'LEO'], at: [6, -5] }] }] } },
+      { id: 'ford', when: { turn: 7 }, from: 'Scouts', say: 'They are crossing at the west ford! Forget Moos. Hold the ford.', do: [{ drop: 'Moos', pts: 40, name: 'Moos held' }, { place: { name: 'West ford', hexes: [[4, -5], [4, -4], [3, -6]], pts: 100 }, owner: 'US' }, { units: ['BMP2', 'BTR', 'BTR'], side: 'SU', at: [0, -8] }] },
       { id: 'guns2', when: { turn: 9 }, hard: true, from: 'Scouts', say: 'They are shelling our tanks. Move out of the red area.', do: [{ barrage: 'front', by: 'SU' }] },
     ] },
-  8: { tasks: [{ id: 'tower', name: 'Tower', hexes: [[1, 4], [1, 5], [0, 5]], by: 4, pts: 40, win: 'An A-10 is yours.' }],
-    events: [
-      { id: 'air', when: { done: 'tower' }, from: 'Control tower', say: 'We have our radio back. An A-10 is on the way.', do: [{ strike: 'A10' }] },
-      { id: 'fire', when: { turn: 3 }, from: 'Artillery', say: 'Our guns are laid on the village of Pirk. Shells land when you end the turn.', do: [{ barrage: [0, 8], by: 'US' }] },
+  8: { events: [
+      { id: 'anna', when: { turn: 2 }, from: 'Anna Reiter', ask: { at: [1, 4], sign: 'Tower', title: 'Anna is still in the tower', text: 'She runs the control tower. She can see the whole convoy, and they will find her.',
+        options: [{ label: 'Get out now', note: 'She is safe. You lose her eyes.', ai: 1, say: 'Leaving. Good luck.', do: [{ flag: 'annaout' }] },
+          { label: 'Stay and guide our guns', note: 'We shell the convoy on turns 2 and 4. Reach the tower by turn 5, or they take her.', ai: 2, say: 'I see them all. Fire when I say.', do: [{ spot: [-8, 5], within: 16, turns: 2 }, { barrage: 'front', by: 'US', guns: 1.5 }, { task: { id: 'tower', name: 'Tower', hexes: [[1, 4], [1, 5], [0, 5]], by: 5, pts: 60, win: 'Anna is safe with you.', lose: 'They have taken Anna.' } }] }] } },
+      { id: 'guns4', when: { turn: 4, chose: ['anna', 1], ifNot: 'taken' }, from: 'Anna Reiter', say: 'Second group on the runway. Fire now.', do: [{ spot: [-4, 6], within: 16, turns: 2 }, { barrage: 'front', by: 'US', guns: 1.5 }] },
+      { id: 'fire', when: { turn: 3, chose: ['anna', 0] }, from: 'Artillery', say: 'We fire at the first group we see.', do: [{ barrage: [0, 8], by: 'US' }] },
+      { id: 'saved', when: { done: 'tower' }, from: 'Anna Reiter', say: 'I’m in your truck. I got you an A-10.', do: [{ strike: 'A10' }] },
+      { id: 'taken', when: { failed: 'tower' }, from: 'Operations', say: 'The tower is burning. They have Anna.', do: [{ burn: 'Tower', keep: 3 }] },
+      { id: 'spy', when: { turn: 4 }, from: 'Scouts', say: 'A truck full of antennas is coming in. That’s how they hear us. Get that one.', do: [{ units: ['SPY', 'BMP2'], side: 'SU', at: [-17, 0], name: 'Listening truck' }, { flag: 'spy' }] },
+      { id: 'gotspy', when: { lostUnit: 'Listening truck' }, from: 'Operations', say: 'Listening truck destroyed. They are deaf now.' },
+      { id: 'lostspy', when: { gone: 'Listening truck' }, from: 'Operations', say: 'The listening truck got away.' },
       { id: 'late', when: { lost: 0.3 }, from: 'Battalion', say: 'We are sending you two Bradley platoons.', do: [{ units: ['M2', 'M2'], at: [18, 4] }] },
     ] },
   9: { tasks: [{ id: 'tower', name: 'Tower', hexes: [[1, 4], [1, 5], [0, 5]], by: 7, hold: true, pts: 40, win: 'An A-10 is yours.' }],
@@ -23883,12 +23909,21 @@ const MISSION_EVENTS = {
       { id: 'air', when: { taken: 'Autobahn exit' }, from: 'Battalion', say: 'You have the exit. An A-10 is on the way.', do: [{ strike: 'A10' }] },
       { id: 'para', when: { turn: 10 }, hard: true, from: 'Trains', say: 'Paratroopers are landing south of Münchberg.', do: [{ units: ['VDV', 'VDV', 'VDV'], side: 'SU', at: [15, 4], drop: true }] },
     ] },
-  17: { tasks: [{ id: 'moos', name: 'Moos', town: 'Moos', by: 5, pts: 40, win: 'Leopards come to meet you.' }],
+  17: { tasks: [{ id: 'moos', name: 'Moos', town: 'Moos', by: 6, pts: 40, win: 'Leopards come to meet you.' }],
     events: [
-      { id: 'para', when: { turn: 3 }, hard: true, from: 'Scouts', say: 'Paratroopers are landing at the south end of the bridge.', do: [{ units: ['VDV', 'VDV', 'VDV'], side: 'SU', at: [2, 2], drop: true }] },
-      { id: 'cover', when: { turn: 4 }, from: 'Artillery', say: 'We are covering you. Shells land behind you when you end the turn.', do: [{ barrage: 'front', by: 'US' }] },
+      { id: 'ruiz', when: { turn: 2, here: 'Ruiz' }, from: 'Ruiz', ask: { at: 'Ruiz', title: 'Who holds them back?', text: 'Sergeant Ruiz offers to guard this end of the bridge with his tanks.',
+        options: [{ label: 'Ruiz stays', note: 'He cannot move until turn 5. Our guns fire around him on turns 2 to 4.', ai: 1, say: 'Go. I’ll catch up.', do: [{ flag: 'ruiz' }, { pin: 'Ruiz', until: 5, dig: true }, { barrage: 'front', by: 'US', guns: 1.3 }] },
+          { label: 'Everyone drives', note: 'Ruiz comes along. No covering fire.', ai: 1, say: 'Understood. Right behind you.' }] } },
+      { id: 'cover', when: { turn: 3, on: 'ruiz' }, from: 'Artillery', say: 'Covering Ruiz. Shells land when you end the turn.', do: [{ barrage: 'front', by: 'US', guns: 1.3 }] },
+      { id: 'cover2', when: { turn: 4, on: 'ruiz' }, from: 'Artillery', say: 'Last salvo for Ruiz.', do: [{ barrage: 'front', by: 'US', guns: 1.3 }] },
+      { id: 'free', when: { turn: 5, on: 'ruiz', here: 'Ruiz' }, from: 'Ruiz', say: 'That’s all we can do. Coming now.' },
+      { id: 'para', when: { turn: 3 }, hard: true, from: 'Scouts', say: 'Paratroopers are landing south of the bridge.', do: [{ units: ['VDV', 'VDV', 'VDV'], side: 'SU', at: [5, 5], drop: true }] },
       { id: 'leo', when: { done: 'moos' }, from: 'Battalion', say: 'Two West German Leopard platoons are holding the way out for you.', do: [{ units: ['LEO', 'LEO'], at: [8, -1] }] },
-      { id: 'guns', when: { turn: 6 }, from: 'Scouts', say: 'They are shelling the bridge. Get off it.', do: [{ barrage: 'Autobahn bridge', by: 'SU' }] },
+      { id: 'warn', when: { turn: 4 }, from: 'Engineers', say: 'They are aiming rockets at the bridge. It falls after turn 6. Cross before that.', do: [{ flag: 'warn' }] },
+      { id: 'guns', when: { turn: 6 }, from: 'Scouts', say: 'Rockets on the bridge! Get off it.', do: [{ barrage: 'Autobahn bridge', by: 'SU' }] },
+      { id: 'down', when: { turn: 7 }, from: 'Engineers', say: 'The bridge is down. Whoever is still north must use a ford.', do: [{ blow: [[-4, 3], [-3, 2], [-2, 1], [-2, 2]] }, { place: { name: 'West ford', hexes: [[3, -5], [4, -5], [2, -5]], pts: 75 }, owner: 'SU' }, { drop: 'Autobahn bridge' }] },
+      { id: 'hale', when: { home: 'The ambulances' }, from: 'Medic Hale', say: 'All my wounded are across. Thank you.' },
+      { id: 'halelost', when: { lostUnit: 'The ambulances' }, from: 'Operations', say: 'We lost the ambulances.' },
     ] },
   /* The battle where things happen (31 Dec): the last bridge, a prisoner's map, the burning town hall, a train. The people and the battle are invented, the places are real.
      Two bridges further west were blown in the night, so tanks need St. Michael's bridge, the small one beside it or the one at St. Mary's Church. */
@@ -24327,6 +24362,15 @@ function makeRules(HX, TERR, opts = {}) {
     BMPK:  { side: 'SU', cls: 'hq',    label: 'Command BMP', n: 1, short: 'HQ', body: 'bmp', fast: true, arm: 1, at: 1, sa: 2, range: 4, acc: 0.45, fall: 0.5, sight: 10, ammo: 4, value: 15, hq: true, swim: true,
              good: 'Units near it shoot better and recover faster.', weak: 'Losing it hurts morale everywhere.' },
   };
+  /* people and vehicles that belong to a story (31 Dec). civ: no weapons, `auto` = hexes per move point on the autobahn, and the enemy shoots at them last. Not in any shop */
+  Object.assign(TYPES, {
+    BUS:   { side: 'US', cls: 'supply', label: 'Refugee buses', n: 3, short: 'BUS', body: 'coach', sym: 'M35', noun: 'Buses', civ: true, auto: 2.5, fast: false, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 6, ammo: 0, value: 10,
+             good: 'Forty people on each bus.', weak: 'No weapons, no armor.' },
+    AMB:   { side: 'US', cls: 'supply', label: 'Ambulances', n: 3, short: 'MED', body: 'amb', sym: 'M35', noun: 'Ambulances', civ: true, cross: true, auto: 5.5, fast: false, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 6, ammo: 0, value: 10,
+             good: 'Eight wounded in each.', weak: 'No weapons, no armor.' },
+    SPY:   { side: 'SU', cls: 'supply', label: 'Listening truck', n: 2, short: 'EAR', body: 'radiovan', sym: 'URAL', civ: true, fast: true, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 8, ammo: 0, value: 30,
+             good: 'Hears your radio.', weak: 'No armor, no weapons.' },
+  });
   /* air strikes: not units but one-use assets. arm for strikes counts half, because they hit the thin top armor */
   const STRIKES = {
     A10:  { side: 'US', label: 'A-10 air strike', short: 'A-10', body: 'a10', cost: 9, runs: 8, acc: 0.68, power: 4,
@@ -24356,7 +24400,7 @@ function makeRules(HX, TERR, opts = {}) {
   /* ---- terrain helpers ---- */
   const covered = (t) => t && (t.kind === 'woods' || t.kind === 'village');
   const canopy = (t) => !t ? 0 : t.kind === 'woods' ? 1.6 : t.kind === 'village' ? 1.1 : t.hedge ? 0.5 : t.rail ? 0.35 : 0;
-  const WHEELS = new Set(['BRDM', 'BTR', 'URAL', 'M35', 'BM21', 'ATGM']);          // too heavy on their tires for marsh
+  const WHEELS = new Set(['BRDM', 'BTR', 'URAL', 'M35', 'BM21', 'ATGM', 'BUS', 'AMB', 'SPY']);          // too heavy on their tires for marsh
   const screen = (t) => (t && t.kind !== 'woods' && t.kind !== 'village' && t.kind !== 'bridge' && (t.hedge || t.rail)) ? (t.rail ? 'behind the railway bank' : 'behind a hedgerow') : null;      // light cover
   const EYE = 0.35, TGT = 0.25;
   const losCache = new Map(), lineCache = new Map();
@@ -24467,14 +24511,14 @@ function makeRules(HX, TERR, opts = {}) {
     if (to.kind === 'woods' || to.kind === 'village') return u.ty.inf ? 0.5 : 1;
     const road = to.kind === 'road' || to.kind === 'bridge', fromRoad = from.kind === 'road' || from.kind === 'bridge';
     if (to.stream && !road) return u.ty.inf ? 0.67 : 1;             // down into the stream bed and up again
-    if (to.auto && from.auto) return 1 / (u.ty.fast ? 7 : 6);       // the autobahn: fast, and nowhere to hide
+    if (to.auto && from.auto) return 1 / (u.ty.auto || (u.ty.fast ? 7 : 6));       // the autobahn: fast, and nowhere to hide
     const rate = u.ty.fast ? (road && fromRoad ? 5 : 3) : (road && fromRoad ? 4 : 2);
     return 1 / rate;
   }
   function reach(u) {
     const budget = morState(u) === 'shaken' ? MOVE / 2 : MOVE;
     const best = new Map(), prev = new Map(), start = K(u.r, u.c);
-    best.set(start, 0);
+    best.set(start, 0); if (u.pin > G.turn) return { best, prev };      // ordered to stay until that turn ({ pin } in tools/events.js)
     const open = [[0, u.r, u.c]];
     const foes = alive(enemyOf(u.side)).filter((e) => G.mem[u.side].has(e.id));
     while (open.length) {
@@ -24714,7 +24758,7 @@ function makeRules(HX, TERR, opts = {}) {
   const onWatch = (u) => !u.fired && !u.rested && u.alive && !u.ty.truck && !u.ty.indirect && u.ammo > 0 && (u.ty.at > 0 || u.ty.sa > 1) && morState(u) !== 'broken';
   function stepTo(u, path, i) { const h = path[i]; u.face = angleTo(path[i - 1], h); u.r = h.r; u.c = h.c; u.dug = false; }
   function watchers(mover) {                   // enemies of the mover that fire as it drives into view: they did not shoot or rest in their own turn
-    const out = [];
+    const out = []; if (mover.ty.cross) return out;      // nobody fires at a red cross driving by
     for (const u of alive(enemyOf(mover.side))) {
       if (u.fired || u.rested || !canReact(u) || dist(u, mover) > reachOf(u, mover) || !sees(u, mover) || G.tut && !TUT.reacts(u, mover, 'over')) continue;
       const o = odds(u, mover, null, 'over');
@@ -24781,6 +24825,7 @@ function makeRules(HX, TERR, opts = {}) {
     u.r = r; u.c = c; u.moved = true; u.dug = false;
     if (!canAttack(u)) u.done = true;
     if (G.exit && u.side === G.exitSide && G.exit.has(K(r, c))) { u.offboard = true; u.escaped = true; u.done = true; if (u.side === 'SU') G.escaped++; checkOver(); }
+    if (u.ty.civ && u.extra && !u.offboard && homeHexes(u) && homeHexes(u).has(K(r, c))) { u.offboard = true; u.escaped = true; u.done = true; checkOver(); }      // safe: off the board, nobody can hurt them any more
   }
   function canDig(u) { return u.alive && !u.ty.air && !u.done && !u.moved && !u.fired && (!u.dug || !!mineSpot(u)) && !u.wet && T(u.r, u.c).kind !== 'river'; }
   function digIn(u, want = null) { if (!canDig(u)) return false; const h = mineSpot(u, want); if (h) { layMine(u.side, h.r, h.c); u.mines--; } u.dug = true; u.done = true; return true; }
@@ -24827,12 +24872,14 @@ function makeRules(HX, TERR, opts = {}) {
     const objPts = held.reduce((s, o) => s + o.pts, 0);
     const escPts = G.escaped * 15;
     const taskPts = (G.tasks || []).filter((t) => t.state === 'done').reduce((s, t) => s + (t.pts || 0), 0);
-    const total = objPts + taskPts + (G.people ? Math.round(G.people.out / 2) : 0) + killPts + alivePts - lostPts - escPts;
+    const saved = usAll.filter((u) => u.extra && u.ty.civ && u.escaped).reduce((s, u) => s + u.hp, 0);
+    const total = objPts + taskPts + (G.people ? Math.round(G.people.out / 2) : 0) + saved * 20 + killPts + alivePts - lostPts - escPts;
     let grade;
     if (G.mission && G.mission.type === 'destroy') {
       const suAll = G.units.filter((u) => u.side === 'SU').length, f = kills.length / suAll;
       grade = f >= 0.75 ? 3 : f >= 0.5 ? 2 : f >= 0.3 ? 1 : 0;
       if (G.escaped >= suAll * 0.4) grade = Math.min(grade, 1);
+      if (G.mission.prize) { const p = G.units.find((u) => u.name === G.mission.prize); if (p && !p.alive && f >= 0.2) grade = Math.min(3, grade + 1); else if (p && p.escaped) grade = Math.min(grade, 1); }      // the one target that counts more than the rest
     } else if (G.mission && G.mission.type === 'breakout') {      // how many of your ground units got away
       const f = out.filter((u) => !u.late).length / (usAll.filter((u) => !u.ty.air && !u.late).length || 1); grade = f >= 0.8 ? 3 : f >= 0.65 ? 2 : f >= 0.5 ? 1 : 0;
     } else {
@@ -24844,9 +24891,9 @@ function makeRules(HX, TERR, opts = {}) {
     if (alive('US').length === 0 && !out.length) grade = 0;
     if (grade > (Q ? 1 : 0) && lost.length > usAll.length / 2) grade--;
     /* neither side won (the owner, 24 Dec): under half the places held, more enemies got away than were destroyed, or points below zero */
-    const type = G.mission && G.mission.type, drawWhy = grade < 1 ? '' : Q ? (G.flags.half ? 'Only half of them got out' : '') : type === 'destroy' && G.escaped > kills.length ? 'More of them got away than you destroyed' : type !== 'destroy' && type !== 'breakout' && G.objectives.length && held.length / G.objectives.length < 0.5 ? `You hold only ${held.length} of ${G.objectives.length}` : total < 0 ? 'It cost more than it gained' : '';
+    const type = G.mission && G.mission.type, drawWhy = grade < 1 ? '' : Q ? (G.flags.half ? 'Only half of them got out' : '') : type === 'destroy' && G.escaped > kills.length && !(G.mission.prize && grade > 1) ? 'More of them got away than you destroyed' : type !== 'destroy' && type !== 'breakout' && G.objectives.length && held.length / G.objectives.length < 0.5 ? `You hold only ${held.length} of ${G.objectives.length}` : total < 0 ? 'It cost more than it gained' : '';
     if (drawWhy) grade = 1;
-    return { people: Q ? Q.out : 0, out: out.filter((u) => !u.late).length, total, taskPts, objPts, killPts, alivePts, lostPts, escPts, escaped: G.escaped, held: held.length, kills: kills.length, lost: lost.length, grade, draw: !!drawWhy, drawWhy, gradeName: drawWhy ? 'Draw' : GRADES[grade] };
+    return { saved, people: Q ? Q.out : 0, out: out.filter((u) => !u.late).length, total, taskPts, objPts, killPts, alivePts, lostPts, escPts, escaped: G.escaped, held: held.length, kills: kills.length, lost: lost.length, grade, draw: !!drawWhy, drawWhy, gradeName: drawWhy ? 'Draw' : GRADES[grade] };
   }
   function checkOver() {
     if (G.over) return;
@@ -24921,7 +24968,7 @@ function makeRules(HX, TERR, opts = {}) {
   function expDamage(att, tgt, fromHex) {
     const o = odds(att, tgt, fromHex); if (!o) return 0;
     const ev = o.ev * 3 / tgt.ty.n;                             // on the old 3-point scale, so the weights below still fit
-    const prize = tgt.ty.ship ? 1.7 : tgt.ty.truck || tgt.ty.hq ? 1.5 : 1;          // trucks and command posts are worth going after
+    const prize = tgt.ty.cross ? 0.08 : tgt.ty.civ && tgt.side === 'US' ? 0.25 : tgt.ty.ship ? 1.7 : tgt.ty.truck || tgt.ty.hq ? 1.5 : 1;          // trucks and command posts are worth going after
     return (ev + (o.ev >= tgt.hp * 0.6 ? Math.min(1, o.ev / tgt.hp) * o.p * tgt.ty.value * 0.15 * AIW.kill : 0) + o.p * 0.3) * prize;
   }
   function threatAt(u, h, kn) {               // how much the known enemies could hurt u standing at h
@@ -24952,6 +24999,11 @@ function makeRules(HX, TERR, opts = {}) {
     }
     return objs.reduce((b, o) => (dist(u, o.hexes[0]) - o.pts / 30 < dist(u, b.hexes[0]) - b.pts / 30 ? o : b), objs[0]);
   }
+  /* a platoon of the story and where it has to go: `to` in M.extra. 'bank' = your side of the river (from row `row` on), 'exit' = off the map */
+  const spec = (u) => u.extra && (G.mission.extra || []).find((x) => x.name === u.name);
+  function homeHexes(u) { const x = spec(u); return !x || !x.to ? null : x.to === 'exit' ? G.exit : new Set([...TERR.values()].filter((t) => t.bank === 'US' && t.kind !== 'river' && t.r >= (x.row ?? -99)).map((t) => K(t.r, t.c))); }
+  const isHome = (u) => u.escaped || (u.alive && !!spec(u) && spec(u).to === 'bank' && T(u.r, u.c).bank === 'US' && u.r >= (spec(u).row ?? -99));
+  const hero = () => G.units.find((u) => u.alive && u.extra && spec(u) && spec(u).to && !isHome(u));      // the one on its way
   /* the quickest way off the map for one unit, turn by turn at its real speed (other units are ignored): how many turns, and the hexes */
   function wayOut(u, goals) {                  // goals: other hexes to get to, as a Set of keys
     if (!goals && (!G.exit || u.side !== G.exitSide)) return null; goals = goals || G.exit;
@@ -25067,6 +25119,8 @@ function makeRules(HX, TERR, opts = {}) {
     if (G.tut) { const p = TUT.plan(u); if (p) return p; }      // the tutorial's script (tools/tutorial_rules.js)
     if (u.done || u.ty.ship || morState(u) === 'broken') return [];     // broken units only fall back (fallBacks), nothing else
     const kn = known(u.side), goal = goalFor(u);
+    if (u.extra && u === hero() && !u.moved) {      // drives home by itself when the computer plays your side
+      const w = wayOut(u, homeHexes(u)), rc = reach(u); let to = null; if (w) for (const h of w.path.slice(1)) if (rc.best.has(K(h.r, h.c)) && !unitAt(h.r, h.c)) to = h; if (to) return [{ kind: 'move', r: to.r, c: to.c, path: pathTo(rc, to.r, to.c) }]; if (u.ty.civ) return []; }
     if (u.ty.indirect) {
       const s = canAttack(u) ? bestShot(u) : null, sm = smokePlan(u);      // no shells left, no fire mission
       if (sm && (!s || s.v < 0.9)) return [{ kind: 'smoke', r: sm.h.r, c: sm.h.c }];
@@ -25105,7 +25159,7 @@ function makeRules(HX, TERR, opts = {}) {
   /* run one AI side-turn headless (for the node test); the page runs the same plan step by step with animation */
   function* fallBacks(side) { for (const u of aiUnits(side)) { const fb = fallBackPlan(u); if (fb) yield fb; } }      // one at a time: the caller moves each platoon before the next one looks for a place, or two would pick the same hex
   function applyFallBack(fb) { moveUnit(fb.u, fb.r, fb.c); fb.u.done = true; fb.u.dug = false; }
-  const EV = makeEvents({ newRoads: () => roadField.clear(), G, T, K, HX, dist, alive, known, addUnit, freeNear, takeLoss, shake, covered, checkOver, unitAt, all: () => TERR.values(), rnd: () => rnd() });
+  const EV = makeEvents({ isHome: (u) => isHome(u),  newRoads: () => roadField.clear(), G, T, K, HX, dist, alive, known, addUnit, freeNear, takeLoss, shake, covered, checkOver, unitAt, all: () => TERR.values(), rnd: () => rnd() });
   const LAND = makeLanding({ G, T, HX, dist, addUnit, unitAt, checkOver, rnd: () => rnd() });
   const CO = makeCommander({ G, T, K, HX, dist, alive, known, goalDist, covered, rnd: () => rnd() });
   const TUT = makeTutorial({ G, K, alive, reach, pathTo, line: HX.line });
@@ -25131,7 +25185,7 @@ function makeRules(HX, TERR, opts = {}) {
     }
   }
 
-  return { SIT, zeroed, G, EV, LAND, TUT, WEATHER, CLASSES, TYPES, STRIKES, strikeOdds, strike, strikePlan, minePlan, mineOk, mineShells, layMine, foeMine, trip, clearable, mineSpot, reachOf, weapon, losU, popped, freeNear, inZone, place, begin, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, wayOut, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
+  return { hero, isHome, homeHexes, spec, SIT, zeroed, G, EV, LAND, TUT, WEATHER, CLASSES, TYPES, STRIKES, strikeOdds, strike, strikePlan, minePlan, mineOk, mineShells, layMine, foeMine, trip, clearable, mineSpot, reachOf, weapon, losU, popped, freeNear, inZone, place, begin, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, wayOut, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
     goalDist, canSmoke, smokeTargetsOk, fireSmoke, addUnit, alive, unitAt, updateObjectives, score, startSide, endSide, planUnit, command, aiUnits, aiTurnHeadless, enemyOf, covered,
     groundLos, setRandom: (f) => { rnd = f; } };
 }
@@ -25300,7 +25354,7 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
   }
   if (!M.tut) { postHQ(R, used); firstLook(R, M, diff); if (M.type === 'capture') layObstacles(R, M, HX, rand); }
   if (!M.tut) parkTrucks(R, used);
-  for (const x of M.extra || []) R.addUnit(x.type, 'US', x.at[0], x.at[1], { late: true, extra: true });      // platoons that belong to the story, on top of your force
+  for (const x of M.extra || []) R.addUnit(x.type, 'US', x.at[0], x.at[1], { late: true, extra: true, ...(x.pin ? { pin: x.pin } : {}) });      // platoons that belong to the story, on top of your force
   OOB.nameAll(G.units, M.nation); (M.extra || []).forEach((x, i) => { Object.assign(G.units.filter((u) => u.extra)[i], { name: x.name, call: x.name, unit: x.unit }); });                     // real 1985 units: tools/order_of_battle.js
   R.startSide('US');
 }
@@ -25357,15 +25411,22 @@ function R_TERR_VALUES(R) { const out = []; for (let r = -25; r <= 25; r++) for 
 if (typeof NEON_MISSIONS !== 'undefined') MISSIONS.push(...NEON_MISSIONS);   // missions 4-6, designed by Neon (neon/missions.js)
 /* missions on their own maps: map = file in data/maps, focus = [row, col] the defense gathers around, entry = column where the Soviets come on */
 MISSIONS.push({ id: 7, map: 'rudolphstein', type: 'hold', title: 'The autobahn bridge', short: 'Hold', where: 'Rudolphstein',
-  brief: 'Hold the autobahn bridge and the villages of Rudolphstein and Moos for 12 turns. The river has two fords.',
+  brief: 'Hold the autobahn bridge and the villages of Rudolphstein and Moos for 12 turns. Three buses with 120 people are still north of the river. The river has two fords.',
   history: 'The bridge was built in 1936, blown up in 1945 and reopened in December 1966. In 1985 it carried the main road between Bavaria and Berlin.',
   roles: { US: 'defend', SU: 'attack' }, usBank: true, owner: 'US', focus: [3, 0], entry: 8,
+  hello: [{ from: 'Your job', at: [3, -1], dist: 150, signs: [['Autobahn bridge', -3, 2], ['Rudolphstein', 5, -6], ['Moos', 11, -2]], title: 'Hold the bridge', text: 'Hold it for 12 turns, and both villages behind it.', options: [{ label: 'Next' }] },
+    { from: 'The danger', at: [-8, 5], dist: 165, signs: [['Soviet tanks', -14, 7, 1]], title: 'Tanks on the autobahn', text: 'They come from the north. This bridge is their only fast way over the river.', options: [{ label: 'Next' }] },
+    { from: 'Your first move', at: 'The buses', title: 'Bring the last buses home', text: 'Marta Vogel is driving 120 refugees south. Move her three buses along the green hexes and over the bridge.', options: [{ label: 'Start' }] }],
+  extra: [{ type: 'BUS', at: [-9, 5], name: 'The buses', unit: 'Marta Vogel and 120 refugees', to: 'bank', row: 2 }],
   objectives: ['bridge', { town: 'Rudolphstein', pts: 100 }, { town: 'Moos', pts: 75 }], us: [], su: [] });
 /* The battlefields around Hof (22 Dec): Pirk airfield, Oberkotzau and Moedlareuth. The places are real, the battles are invented. */
 MISSIONS.push(
   { id: 8, map: 'pirk', type: 'destroy', title: 'Convoy at the airfield', short: 'Destroy', where: 'Hof airfield, Pirk',
-    brief: 'Destroy a Soviet supply convoy crossing the airfield before it leaves the south edge.',
+    brief: 'Destroy a Soviet supply convoy crossing the airfield before it leaves the south edge. Anna Reiter is still in the control tower.', prize: 'Listening truck',
     history: 'Hof airfield opened at Pirk in 1968 with a 720 m runway. The map shows today’s longer one.',
+    hello: [{ from: 'Your job', at: [2, 6], dist: 270, signs: [['Convoy', -13, 5, 1], ['Airfield', -1, 4], ['They leave here', 15, 9]], title: 'Destroy the convoy', text: 'Soviet supply trucks cross the airfield from north to south. Stop them before they leave.', options: [{ label: 'Next' }] },
+      { from: 'The danger', at: [-10, 4], dist: 120, signs: [['Tanks', -17, 1, 1], ['Trucks', -13, 5, 1]], title: 'Tanks guard the trucks', text: 'More tanks follow on turn 3. Hit the trucks first.', options: [{ label: 'Next' }] },
+      { from: 'Your first move', at: [-2, 4], dist: 110, signs: [], title: 'Stay hidden', text: 'Your platoons are dug in. They fire by themselves when the convoy drives into range.', options: [{ label: 'Start' }] }],
     roles: { US: 'ambush', SU: 'run' }, usBank: false, owner: 'US', track: [[-18, 0], [-13, 5], [-7, 8], [-1, 9], [5, 11], [12, 11], [20, 9]], objectives: [], us: [], su: [] },
   { id: 9, map: 'pirk', type: 'destroy', title: 'Ambush at the airfield', short: 'Destroy', where: 'Hof airfield, Pirk',
     brief: 'Destroy a Soviet tank column crossing the airfield before it leaves the south edge.',
@@ -25412,9 +25473,13 @@ MISSIONS.push(
 );
 /* Getting away: your force starts deep in the north and has to leave over the south edge. */
 MISSIONS.push({ id: 17, map: 'rudolphstein', type: 'breakout', turns: 10, title: 'Back over the Saale', short: 'Escape', where: 'Rudolphstein',
-  brief: 'You are cut off north of the river. Drive south over the Saale to the green area within 10 turns. Half your units out wins. The Soviets are right behind you.',
+  brief: 'You are cut off north of the river. Drive south over the Saale to the green area within 10 turns. Half your units out wins. The Soviets are right behind you, and three ambulances with 24 wounded drive with you.',
   history: 'The bridge was built in 1936, blown up in 1945 and reopened in December 1966. In 1985 it carried the main road between Bavaria and Berlin.',
   roles: { US: 'run', SU: 'attack' }, usBank: false, owner: 'US', focus: [-3, 3], entry: 9, start: [-13, 6], exitRow: 14,
+  hello: [{ from: 'Your job', at: [0, 2], dist: 250, signs: [['You', -12, 6], ['Autobahn bridge', -3, 2], ['Way out', 14, -5]], title: 'Get out over the river', text: 'You win if half your platoons reach the green area in the south by turn 10.', options: [{ label: 'Next' }] },
+    { from: 'The danger', at: [-13, 6], dist: 120, signs: [['Soviet tanks', -18, 9, 1], ['You', -11, 6]], title: 'They are right behind you', text: 'Their tanks are faster than your slowest platoons. Keep driving.', options: [{ label: 'Next' }] },
+    { from: 'Your first move', at: 'The ambulances', title: 'Send the wounded first', text: 'Medic Hale has 24 wounded in three ambulances. Move them along the green hexes.', options: [{ label: 'Start' }] }],
+  extra: [{ type: 'AMB', at: [-9, 6], name: 'The ambulances', unit: 'Medic Hale and 24 wounded', to: 'exit' }, { type: 'M1', at: [-7, 6], name: 'Ruiz', unit: 'Sergeant Ruiz’s tanks', pin: 2 }],
   objectives: [{ name: 'Autobahn bridge', hexes: [[-4, 3], [-3, 2], [-2, 1], [-2, 2]], pts: 75 }], us: [], su: [] });
 /* The city of Hof (23 Dec): the first map with a whole city on it. Real streets, river and landmarks; the battles are invented. */
 MISSIONS.push(
@@ -25425,7 +25490,7 @@ MISSIONS.push(
     hello: [{ from: 'Your job', face: 'Katrin', at: 'train', signs: [['400 people', 1.5, 0.8, 1.3], ['Main station', 3.5, -4.5, 1.6]], title: 'Get these people out', text: 'They need a train. It can only stop while you hold the station.', options: [{ label: 'Next' }] },
       { from: 'The danger', at: [-8, 0], signs: [['St. Michael’s bridge', -7, 0], ['Soviet tanks', -12, 2, 1]], title: 'Tanks from the north', text: 'You hold the town hall, left of the river. Stop them at the bridge.', options: [{ label: 'Next' }] },
       { from: 'Your first move', at: 'Boone', title: 'Bring Boone home', text: 'His scouts captured a Soviet map. Drive them along the green hexes and over the bridge. It takes two turns.', options: [{ label: 'Start' }] }],
-    extra: [{ type: 'M3', at: [-7, 4], name: 'Boone', unit: 'Lieutenant Boone’s scouts, with a captured officer' }],
+    extra: [{ type: 'M3', at: [-7, 4], name: 'Boone', unit: 'Lieutenant Boone’s scouts, with a captured officer', to: 'bank' }],
     objectives: [{ name: 'Town hall', hexes: [[-6, -2], [-6, -1], [-5, -2]], pts: 125 }, { name: 'St. Mary’s Church', hexes: [[0, -3], [0, -4], [-1, -4]], pts: 100 }, { name: 'Main station', hexes: [[8, 1], [8, 2], [7, 0]], pts: 100 }], us: [], su: [] },
   { id: 19, map: 'hof', type: 'capture', turns: 12, title: 'House by house', short: 'Capture', where: 'Hof',
     brief: 'Attack from the south. Take the main station, St. Mary’s Church and the town hall within 12 turns.',
@@ -25692,9 +25757,9 @@ function unpackBattle(R, data) {
    ============================================================ */
 const CAMPAIGN = (() => {
   const BATTLES = {                           // x, y: percent of assets/campaign/map.jpg (tools/campaign_map.py prints them)
-    a: { place: 'Rudolphstein', foe: [0.96, 0.96, 0.9], m: 7, n: 1, x: 32.1, y: 13, when: 'Saturday, 07:40', bg: 'a', b: 'The 48 hours are up, and the last refugees are still on the road behind you. Hold the bridge and the villages for 12 turns.', win: 'b', lose: 'h' },
-    b: { place: 'the airfield at Pirk', foe: [1.19, 1.31, 1.08], m: 8, n: 2, x: 49.2, y: 51, when: 'Saturday, 17:15', bg: 'b', b: 'The bridge held, so their tanks went around you, west of Hof. Ambush the supply convoy that follows them.', win: 'i', lose: 'c' },
-    h: { place: 'Rudolphstein', foe: [1.81, 1.75, 2.07], m: 17, n: 2, x: 34.5, y: 23, when: 'Saturday, 17:15', bg: 'h', b: 'The bridge is lost and you are cut off north of the river. Get half your units back over the Saale.', win: 'i', lose: 'c' },
+    a: { place: 'Rudolphstein', foe: [0.96, 0.96, 0.9], m: 7, n: 1, x: 32.1, y: 13, when: 'Saturday, 07:40', bg: 'a', b: 'The 48 hours are up, and the last buses of refugees are still north of the river. Bring them over. Hold the bridge and the villages for 12 turns.', win: 'b', lose: 'h' },
+    b: { place: 'the airfield at Pirk', foe: [1.19, 1.31, 1.08], m: 8, n: 2, x: 49.2, y: 51, when: 'Saturday, 17:15', bg: 'b', b: 'The bridge held, so their tanks went around you, west of Hof. Ambush the supply convoy that follows them. The controller is still in the tower.', win: 'i', lose: 'c' },
+    h: { place: 'Rudolphstein', foe: [1.81, 1.75, 2.07], m: 17, n: 2, x: 34.5, y: 23, when: 'Saturday, 17:15', bg: 'h', b: 'The bridge is lost and you are cut off north of the river. Get half your units back over the Saale, and the ambulances with them.', win: 'i', lose: 'c' },
     i: { place: 'the Saale crossing', foe: [1.33, 1.32, 1.08], m: 2, n: 3, x: 53, y: 37, when: 'Sunday, 06:40', bg: 'i', b: 'They took the crossing north of Hof in the night, and the hospital is still being emptied. Take the bridge and the village back.', win: 'd', lose: 'd' },
     c: { place: 'the airfield at Pirk', foe: [1.05, 1.24, 1.08], m: 9, n: 3, x: 41, y: 55, when: 'Sunday, 16:30', bg: 'c', b: 'A tank column is past Hof and heading for the refugee camps. Ambush it at the airfield.', win: 'd', lose: 'd' },
     d: { place: 'the Saale crossing', foe: [0.73, 0.81, 0.81], m: 1, n: 4, x: 63.1, y: 41.3, when: 'Monday, 08:30', bg: 'd', b: 'Wendt offered to give himself up. Moscow sent its main attack instead. Hold the bridge, the village and the hill road.', win: 'e', lose: 'f' },
@@ -25801,11 +25866,11 @@ const CAMPAIGN = (() => {
   function man(C, G) {                        // hands each unit on the map to its platoon. Call right after setupMission
     const left = picked(C).map((i) => ({ p: C.p[i], i }));
     for (const u of G.units) {
-      if (u.side !== 'US') continue; const k = left.findIndex((x) => x.p.ty === u.type); if (k < 0) continue;
+      if (u.side !== 'US' || u.extra) continue; const k = left.findIndex((x) => x.p.ty === u.type); if (k < 0) continue;
       const { p, i } = left.splice(k, 1)[0]; Object.assign(u, { pid: i, hp: p.n, hp0: p.n, vet: level(p.xp), call: p.name, unit: p.unit, who: p.who });
     }
     const seen = {};                          // the rest is on loan: numbered on from your own platoons, so no name comes twice
-    for (const u of G.units) if (u.side === 'US' && u.pid === undefined && !u.ty.hq && !u.ty.truck) { const [name, unit] = OOB.name(u.type, 'US', C.p.filter((p) => p.ty === u.type).length + (seen[u.type] = (seen[u.type] || 0) + 1) - 1, chapter(C).nation || 'US'); Object.assign(u, { call: name, unit, loan: true }); }
+    for (const u of G.units) if (u.side === 'US' && u.pid === undefined && !u.extra && !u.ty.hq && !u.ty.truck) { const [name, unit] = OOB.name(u.type, 'US', C.p.filter((p) => p.ty === u.type).length + (seen[u.type] = (seen[u.type] || 0) + 1) - 1, chapter(C).nation || 'US'); Object.assign(u, { call: name, unit, loan: true }); }
   }
   function next(C, win) { C.at = BATTLES[C.at][win ? 'win' : 'lose'] || null; join(C); }
   function settleSea(C, G, score) {           // after the battle in the bay: the ships that will be missing tomorrow, and the boats that come home
@@ -26115,7 +26180,7 @@ const VEH_S = 0.36;                            // map units per metre
 const VMAT = {                                 // [colour, takes camouflage paint, kind of bare surface: -1 gun steel, -2 glass, -3 bare steel (see LV_UNIT in tools/visual/living.js)]
   p: [0xededed, 1], p2: [0xd6d6d6, 1], p3: [0xbcbcbc, 1], pd: [0x969696, 1],
   trk: [0x35322c, 0, -3], rub: [0x1d1e1b, 0], st: [0x3a3c37, 0, -3], blk: [0x0d0e0c, 0], grl: [0x23251f, 0], gun: [0x34372f, 0, -1],
-  gls: [0x2b383b, 0, -2], lens: [0xc9c4a6, 0], red: [0x6e1712, 0], cnv: [0x5f5b3f, 0], cnv2: [0x4c4a35, 0], wood: [0x6f5233, 0], bark: [0x4d3b28, 0], wht: [0xe4e2d6, 0],
+  gls: [0x2b383b, 0, -2], lens: [0xc9c4a6, 0], red: [0x6e1712, 0], cnv: [0x5f5b3f, 0], cnv2: [0x4c4a35, 0], wood: [0x6f5233, 0], bark: [0x4d3b28, 0], wht: [0xe4e2d6, 0], crm: [0xd9cba6, 0], blu: [0x2c5478, 0], crs: [0xb3231c, 0],
   net: [0x465030, 0], uni: [0x474f33, 0], uniS: [0x2b2d28, 0], skin: [0xb98c6c, 0], drum: [0xcfcfcf, 1], sand: [0x8c7b57, 0],
 };
 class MB {
@@ -26473,6 +26538,20 @@ const VEH_US = {
     return { s: 1.1, tX: -0.45, tY: 1.88, muz: [2.25, 0.58] };
   },
   /* M35 "deuce and a half": six driven wheels, canvas cover over bows, tailgate, mud flaps */
+  /* a 1970s touring coach, cream and blue: tools/events.js, "The autobahn bridge" */
+  coach(H) {
+    both((s) => { for (const x of [3.2, -2.6]) H.wheel(x, 0.48, s * 1.02, 0.48, 0.28, { rim: 'p3', dish: 0.2 }); H.box('blu', 0, 0.95, s * 1.23, 11.0, 0.62, 0.05, 0.02); H.box('gls', 0.1, 1.95, s * 1.235, 10.2, 0.78, 0.03, 0.01); for (let i = 0; i < 8; i++) H.box('crm', -4.95 + i * 1.44, 1.95, s * 1.25, 0.12, 0.8, 0.03, 0); H.lamp(5.62, 0.92, s * 0.85, 0.13); H.tail(-5.6, 0.95, s * 0.95); });
+    H.box('crm', 0, 1.6, 0, 11.1, 1.9, 2.44, 0.12); H.box('wht', 0, 2.68, 0, 10.7, 0.34, 2.2, 0.12); H.box('gls', 5.57, 1.95, 0, 0.05, 1.0, 2.2, 0.02); H.box('gls', -5.57, 2.0, 0, 0.05, 0.66, 1.9, 0.02); H.box('blk', 0, 0.55, 0, 10.4, 0.3, 2.1, 0.02); H.box('p3', 5.62, 0.6, 0, 0.12, 0.2, 2.3, 0.03);
+    for (const x of [-3.4, -1.0, 1.8]) H.box(x > 0 ? 'cnv' : 'wood', x, 2.98, 0.1, 1.7, 0.34, 1.3, 0.05);      // luggage on the roof
+    return {};
+  },
+  /* M1010 field ambulance: box body with red crosses */
+  amb(H) {
+    both((s) => { for (const x of [1.75, -1.6]) H.wheel(x, 0.42, s * 0.92, 0.42, 0.26, { rim: 'p3', dish: 0.2 }); H.lamp(2.72, 0.95, s * 0.7, 0.11); H.tail(-2.8, 0.85, s * 0.95); H.box('wht', -1.1, 1.85, s * 1.155, 1.25, 1.25, 0.03, 0); H.box('crs', -1.1, 1.85, s * 1.175, 0.95, 0.3, 0.03, 0); H.box('crs', -1.1, 1.85, s * 1.18, 0.3, 0.95, 0.03, 0); H.box('gls', 0.95, 1.5, s * 1.0, 0.8, 0.4, 0.03, 0); });
+    H.box('p', -1.1, 1.72, 0, 3.3, 1.9, 2.3, 0.05); H.box('p', 0.95, 1.2, 0, 1.0, 1.15, 1.98, 0.05); H.box('p', 2.05, 0.98, 0, 1.4, 0.62, 1.9, 0.06); H.box('gls', 1.46, 1.55, 0, 0.05, 0.42, 1.7, 0, [0, 0, 0.35]); H.box('blk', 2.74, 0.9, 0, 0.04, 0.3, 1.1, 0); H.box('pd', 0, 0.52, 0, 5.2, 0.16, 1.5, 0.02);
+    H.box('wht', -1.1, 2.69, 0, 1.7, 0.03, 1.7, 0); H.box('crs', -1.1, 2.71, 0, 1.35, 0.03, 0.42, 0); H.box('crs', -1.1, 2.715, 0, 0.42, 0.03, 1.35, 0);
+    return {};
+  },
   m35(H) {
     const tyre = (x, z, dual) => { for (const e of dual ? [0, -0.27] : [0]) H.wheel(x, 0.5, z + Math.sign(z) * e, 0.5, 0.24, { rim: 'p3', dish: dual ? -0.1 : 0.42 }); };
     both((s) => { tyre(2.2, s * 0.98); tyre(-1.35, s * 1.02, true); tyre(-2.5, s * 1.02, true); H.box('pd', -0.2, 0.86, s * 0.42, 6.3, 0.2, 0.09, 0.01);
@@ -26773,6 +26852,12 @@ const VEH_SU = {
     VEH_SU._ural(H); H.turn(['rub', 'rub', 'p3'], 'x', [0.34, 1.75, 0.0], [[-0.17, 0.5], [0.17, 0.5], [0.17, 0.3], [0.05, 0.2]], 18); H.box('p2', -1.7, 1.26, 0, 3.75, 0.12, 2.4, 0.02);
     both((s) => { H.box('p', -1.7, 1.56, s * 1.18, 3.72, 0.5, 0.05, 0.015); H.fine(() => { for (let i = 0; i < 6; i++) H.box('p3', 0.0 - i * 0.68, 1.56, s * 1.22, 0.06, 0.52, 0.05, 0.01); H.box('p3', -1.7, 1.56, s * 1.21, 3.72, 0.04, 0.03); }); }); VEH_US._cover(H, 0.14, -3.55, 1.78, 2.86, 1.19, 'cnv');
     H.box('p', -3.58, 1.56, 0, 0.06, 0.52, 2.34, 0.015); H.fine(() => { for (const z of [-0.78, 0, 0.78]) H.box('p3', -3.62, 1.56, z, 0.05, 0.5, 0.07, 0.01); H.box('p3', -3.62, 1.56, 0, 0.04, 0.05, 2.3); H.box('pd', -3.58, 0.92, 0, 0.14, 0.2, 0.5, 0.02); H.cyl('st', 'y', -3.68, 0.9, 0, 0.055, 0.16, 8); });
+    return {};
+  },
+  /* a radio intercept truck: box body on the Ural, dish, two whips and a tall mast */
+  radiovan(H) {
+    VEH_SU._ural(H); H.box('p', -1.75, 2.05, 0, 3.7, 1.75, 2.4, 0.06); H.box('p2', -1.75, 2.96, 0, 3.4, 0.1, 2.1, 0.02); both((s) => { for (const x of [-0.7, -2.6]) H.box('gls', x, 2.25, s * 1.21, 0.5, 0.35, 0.03, 0); H.cyl('st', 'y', -0.2, 4.2, s * 0.9, 0.03, 2.5, 6); });
+    H.cyl('st', 'y', -3.0, 4.6, 0, 0.07, 3.3, 8); H.cyl('st', 'z', -3.0, 6.0, 0, 0.035, 2.2, 6); H.cyl('st', 'z', -3.0, 5.5, 0, 0.035, 1.6, 6); H.cyl('st', 'y', -1.4, 3.3, 0, 0.09, 0.7, 8); H.turn(['p3', 'p3'], 'x', [-1.3, 3.75, 0], [[0, 0.1], [0.12, 0.45], [0.3, 0.75]], 14);
     return {};
   },
   bm21(H, T) {
@@ -27185,7 +27270,7 @@ const sgSym = new Map();                     // the army symbol per kind and sid
 function symbolOf(u) {
   const k = u.type + u.side; let s = sgSym.get(k); if (s) return s;
   s = { img: new Image(), ok: false }; sgSym.set(k, s); s.img.onload = () => { s.ok = true; };
-  s.img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(NEON_NATO.natoSymbol(u.type, u.side, { width: 272, height: 208, icon: u.ty.ship ? SHIP_ICON : NEON_NATO_AIR.airIcon(u.type) }).replaceAll('#7cc4fa', '#4aa6f5').replaceAll('#f4867c', '#f0604f'));      // stronger than on paper: the game's picture washes colors out
+  s.img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(NEON_NATO.natoSymbol(u.ty.sym || u.type, u.side, { width: 272, height: 208, icon: u.ty.ship ? SHIP_ICON : NEON_NATO_AIR.airIcon(u.type) }).replaceAll('#7cc4fa', '#4aa6f5').replaceAll('#f4867c', '#f0604f'));      // stronger than on paper: the game's picture washes colors out
   return s;
 }
 /* what one platoon has to tell */
@@ -28455,23 +28540,24 @@ function hudDraw() {
   if (!u || S.phase !== 'player') { gCard.style.display = 'none'; return; }
   const cls = R.CLASSES[u.ty.cls], mine = u.side === 'US', ms = R.morState(u), foes = [...seenUS], lost = u.ty.n - u.hp;
   const word = (t) => (WORDS[t] && !G.tut ? ` data-w="${t}"` : '');      // a tap explains it (tools/lessons.js)
-  const noun = u.ty.ship ? 'Hull' : u.ty.cls === 'tank' ? 'Tanks' : u.ty.truck ? 'Trucks' : u.ty.air ? 'Helos' : u.ty.foot ? 'Teams' : 'Vehicles', num = (t, low, w = '') => `<span${low ? ` class="low"${word(w)}` : ''}>${t}</span>`;
+  const noun = u.ty.noun ? u.ty.noun : u.ty.ship ? 'Hull' : u.ty.cls === 'tank' ? 'Tanks' : u.ty.truck ? 'Trucks' : u.ty.air ? 'Helos' : u.ty.foot ? 'Teams' : 'Vehicles', num = (t, low, w = '') => `<span${low ? ` class="low"${word(w)}` : ''}>${t}</span>`;
   // only what is out of the ordinary gets a chip; its meaning is one tap away in the details
   const chips = [], chip = (c, t, why) => chips.push({ c, t, why });
   if (ms === 'shaken') chip('y', 'Shaken', 'less accurate, half move'); else if (ms === 'broken') chip('r', 'Broken', 'falls back, cannot attack');
   if (u.ty.ammo && !G.tut && !R.supplyFor(u)) chip(u.ammo < u.ty.ammo ? 'r' : '', u.ammo < u.ty.ammo ? 'No supply' : 'No truck near', `no truck within ${R.SUP_RANGE} hexes`);
   if (u.wet) chip('g', 'Just landed', 'cannot shoot and has no cover until its next turn');
-  if (!u.ty.hq && !u.ty.ship && !G.tut && !R.inCommand(u)) chip('r', 'No HQ', `none within ${R.CMD_RANGE} hexes, so no accuracy or morale bonus`);
+  if (!u.ty.hq && !u.ty.ship && !u.ty.civ && !G.tut && !R.inCommand(u)) chip('r', 'No HQ', `none within ${R.CMD_RANGE} hexes, so no accuracy or morale bonus`);
   if (zeroed(u)) chip('y', 'Zeroed in', 'it fired from this hex two turns running, so shots at it hit more often until it moves');
   if (u.dug) chip('g', 'Dug in', 'harder to see and hit until it moves or attacks');
+  if (mine && u.pin > G.turn) chip('y', 'Stays put', `ordered to stay until turn ${u.pin}`);
   if (u.ty.inf && !u.dug && !R.dismounted(u)) chip('y', 'Mounted', 'dismounts next turn');
   if (mine && u.done) chip('', 'Done');
   cNm.innerHTML = `<b>${u.ty.label}</b>${u.call || cls.name}`;
   cSt.innerHTML = (u.ty.n > 1 ? num(`${noun} ${u.hp}/${u.ty.n}`, lost * 2 >= u.ty.n, 'Losses') : '') + (u.ty.ammo ? num(`Ammo ${u.ammo}/${u.ty.ammo}`, u.ammo < 2, 'Ammo') : '') + (u.ty.smoke ? num(`Smoke ${u.smokeLeft}`) : '') + (u.ty.eng ? num(`Mines ${u.mines}`, !u.mines) : '') + chips.map((x) => `<span class="ch ${x.c}"${word(x.t)}>${x.t}</span>`).join('');
-  const watch = !mine || u.ty.truck || u.ty.indirect || u.ty.hq ? '' : R.onWatch(u) ? 'On overwatch: fires at enemies that drive into view.' : u.fired ? 'Fired this turn: no overwatch.' : '';
+  const watch = !mine || u.ty.truck || u.ty.civ || u.ty.indirect || u.ty.hq ? '' : R.onWatch(u) ? 'On overwatch: fires at enemies that drive into view.' : u.fired ? 'Fired this turn: no overwatch.' : '';
   setCard([[u.vet !== undefined ? CAMPAIGN.RANK[u.vet] : u.loan ? 'On loan' : '', u.unit].filter(Boolean).join(' · '), `<b>Strong:</b> ${u.ty.good || cls.good}`, mine ? `<b>Weak:</b> ${u.ty.weak || cls.weak}` : '', ...chips.filter((x) => x.why).map((x) => `<b>${x.t}:</b> ${x.why}.`), watch, S.aim ? `<b>Odds:</b> ${S.aim.o.why.join(', ')}.` : '']);
-  const can = { move: !u.done && !u.moved, attack: R.canAttack(u) && foes.some((e) => R.odds(u, e)), smoke: R.canSmoke(u), dig: R.canDig(u), rest: R.canRest(u) };
-  const has = { move: true, attack: !u.ty.truck, smoke: !!u.ty.smoke, dig: true, rest: true }, lit = S.mode === 'attack' && S.fire === 'smoke' ? 'smoke' : S.mode;
+  const can = { move: !u.done && !u.moved && !(u.pin > G.turn), attack: R.canAttack(u) && foes.some((e) => R.odds(u, e)), smoke: R.canSmoke(u), dig: R.canDig(u), rest: R.canRest(u) };
+  const has = { move: true, attack: !u.ty.truck && !u.ty.civ, smoke: !!u.ty.smoke, dig: !u.ty.civ, rest: true }, lit = S.mode === 'attack' && S.fire === 'smoke' ? 'smoke' : S.mode;
   cCmds.style.display = mine && Object.values(can).some(Boolean) ? '' : 'none';
   for (const [c, b] of Object.entries(cBtn)) { b.style.display = has[c] ? '' : 'none'; b.disabled = !can[c]; b.classList.toggle('on', lit === c && can[c]); b.classList.remove('go'); }
   const confirm = (c, t) => { cBtn[c].textContent = t; cBtn[c].classList.add('go'); };
@@ -28508,9 +28594,12 @@ function makeObjTags() {
   objTags = G.objectives.map(objTagOf);
   for (const f of MAPJ.fords) {      // fords matter as much as bridges, so they get a sign too
     const el = document.createElement('div'); el.className = 'objTag'; el.textContent = 'Ford'; el.style.background = '#d8e6ea'; el.style.color = '#1d1a12'; document.body.appendChild(el);
-    objTags.push({ o: { owner: null }, el, p: new THREE.Vector3(f.x, waterY(f.x, f.z) + 1, f.z), key: null });
+    objTags.push({ o: { owner: null }, el, p: new THREE.Vector3(f.x, waterY(f.x, f.z) + 1, f.z), key: null, ford: spotHex(f.x, f.z) });
   }
+  fordTags();
 }
+function spotHex(x, z) { const h = HX.pointToHex(x, z); return h; }
+function fordTags() { for (let i = objTags.length; i--;) { const f = objTags[i].ford; if (f && G.objectives.some((o) => /ford/i.test(o.name) && o.hexes.some((h) => HX.hexDistance(h, f) < 3))) { objTags[i].el.remove(); objTags.splice(i, 1); } } }      // one sign is enough where the ford is a goal
 function newObjTag(o) { objTags.push(objTagOf(o)); }
 function objTagOf(o) {
     const el = document.createElement('div'); el.className = 'objTag'; document.body.appendChild(el);
@@ -29028,7 +29117,7 @@ async function endPlayerTurn() {
 }
 /* your turn opens on your own platoon closest to the enemy, with that enemy in the picture; nobody in sight: where you were looking before */
 function turnView(home) {
-  const now = AUTO ? null : nowStep(); if (now && now.boone) { lookBoone(0.9, 0); return; }      // the platoon you are asked to move comes first
+  const now = AUTO ? null : nowStep(); if (now && now.hero) { lookHero(0.9, 0); return; }      // the platoon you are asked to move comes first
   const foes = [...seenUS].filter((e) => e.alive).map(V); let b = null, bd = 1e9;
   for (const u of R.alive('US')) { if (u.offboard || u.ty.truck || !canAct(u)) continue; const v = V(u); for (const f of foes) { const d = Math.hypot(f.x - v.x, f.z - v.z); if (d < bd) { bd = d; b = [v, f]; } } }
   camGoal = null; if (!b) { flyTo(home, 0.8); return; } const [v, f] = b, k = Math.min(0.4, 14 / (bd || 1));
@@ -29043,7 +29132,7 @@ async function sideStart(side) {
     const u = fb.u, v = V(u), show = shown(u); R.applyFallBack(fb);      // first the rules, so the drive knows where the platoon ends up
     if (show) {
       if (side === 'US') SND.radio('fallback', u);
-      if (side === 'US') banner(`${u.call || u.ty.short} falls back`, 'Rest it near the HQ', 1600);
+      if (side === 'US') banner(u.ty.civ ? `${u.name} fall back` : `${u.call || u.ty.short} falls back`, u.ty.civ ? 'Rest them, then drive on' : 'Rest it near the HQ', 1600);
       v.forceShow = true; glideTo(v.x, v.z); floatText(v.x, standY(v.x, v.z) + 4, v.z, 'Falling back', 'hit');
       await animateMove(u, fb.path); v.forceShow = false;
     } else { const e = spotOf(fb.r, fb.c); v.x = e.x; v.z = e.z; v.halt = false; }
@@ -29113,7 +29202,7 @@ function finish() {
   noteBest(G.mission.id, s.draw ? 0.5 : s.grade); if (!s.draw) SND.radio(s.grade > 0 ? 'win' : 'lose');
   const col = G.mission.type === 'destroy' ? [s.escaped, 'units escaped'] : G.mission.type === 'breakout' ? [`${s.out} of ${usGround}`, 'of your units got out'] : [`${s.held} of ${G.objectives.length}`, 'objectives held'];
   if (G.people) col.splice(0, 2, G.people.out, `of ${G.people.all} people got out`);
-  const rows = [G.people && G.people.out && ['People out', '+' + Math.round(G.people.out / 2)], G.objectives.length && ['Objectives', '+' + s.objPts], s.taskPts && ['Side objectives', '+' + s.taskPts], [`Units destroyed (${s.kills})`, '+' + s.killPts], ['Units surviving', '+' + s.alivePts], [`Units lost (${s.lost})`, '−' + s.lostPts], s.escPts && [`Enemy escaped (${s.escaped})`, '−' + s.escPts]].filter(Boolean);
+  const rows = [G.people && G.people.out && ['People out', '+' + Math.round(G.people.out / 2)], G.objectives.length && ['Objectives', '+' + s.objPts], s.saved && ['Rescued', '+' + s.saved * 20], s.taskPts && ['Side objectives', '+' + s.taskPts], [`Units destroyed (${s.kills})`, '+' + s.killPts], ['Units surviving', '+' + s.alivePts], [`Units lost (${s.lost})`, '−' + s.lostPts], s.escPts && [`Enemy escaped (${s.escaped})`, '−' + s.escPts]].filter(Boolean);
   endScreen({ win: s.grade > 0 && !s.draw, draw: s.draw, sub: s.draw ? s.drawWhy : s.grade > 0 ? s.gradeName : why.replace(/\.$/, '') || 'Mission failed', nums: [[vehiclesLost('SU'), 'enemy vehicles destroyed'], [vehiclesLost('US'), 'of yours lost'], col], rows, total: String(s.total).replace('-', '−'), plan: enemyPlan(), news: newsHtml(s) });
 }
 
@@ -29266,7 +29355,7 @@ function startEvents() {                       // called by startGame, after mak
   spotTags.length = 0; skyLook = null; skyRun++; S.barr = null;
   for (const t of G.tasks) if (t.state === 'open') spotTag('task', t.id, t.name, t.hexes, '#ffe08a');
   if (G.sky !== 'clear') skyTo(G.sky, 0);
-  for (const u of G.units) if (u.extra && u.alive && terrAt(u.r, u.c).bank !== 'US') spotTag('who', u, u.name, [u], '#ffe08a');
+  for (const u of G.units) if (u.extra && u.alive && !R.isHome(u)) spotTag('who', u, u.name.replace(/^The /, ''), [u], '#ffe08a');
 }
 const barrTag = (b) => spotTag('barr', 0, b.by === 'US' ? 'Our artillery' : 'Incoming', [{ r: b.r + 2, c: b.c }], b.by === 'US' ? '#9fcbff' : '#ff9a8c');
 const eventHexes = () => [...tutHexes(), ...nowHexes(),                     // drawn by refreshHighlights
@@ -29315,21 +29404,24 @@ async function playEvents(ev) {
   for (const e of ev) if (e.kind === 'barrage') for (const h of e.hits) holdHit(V(h.u));
   const slow = (ms) => wait(AUTO ? Math.min(ms, 1200) : ms);
   for (const e of ev) {
-    if (G.over && e.kind !== 'barrage' && !G.people) return;
-    if (e.kind === 'radio') { SND.radio('note', e.from === 'Scouts' ? 'scout1' : 'bn'); banner(e.from || 'Radio', e.text, 5600, faceOf(e.from, /cellar|jumping|platform|waited|cannot/.test(e.text))); await slow(e.text.length > 90 ? 4600 : 3400); }
+    if (G.over && e.kind !== 'barrage' && !NOW[G.mission.id]) return;
+    if (e.kind === 'newtask') { spotTag('task', e.t.id, e.t.name, e.t.hexes, '#ffe08a'); refreshHighlights(); hud(); }
+    else if (e.kind === 'spot') { refreshFog(); refreshHighlights(); }
+    else if (e.kind === 'radio') { SND.radio('note', e.from === 'Scouts' ? 'scout1' : 'bn'); banner(e.from || 'Radio', e.text, 5600, faceOf(e.from, /cellar|jumping|platform|waited|cannot/.test(e.text))); await slow(e.text.length > 90 ? 4600 : 3400); }
     else if (e.kind === 'task') { dropTags((t) => t.kind === 'task' && t.id === e.t.id); refreshHighlights(); banner(e.t.state === 'done' ? `${e.t.name}: done` : `${e.t.name}: failed`, e.t.state === 'done' ? e.t.win || '' : e.t.lose || '', 3000); if (e.t.state === 'done') SND.radio('taken'); await slow(2200); }
     else if (e.kind === 'weather') { skyTo(e.to); refreshFog(); banner({ fog: 'Fog', rain: 'Rain', snow: 'Snowfall', clear: 'The weather clears' }[e.to], { fog: 'Everyone sees half as far. No air strikes.', rain: 'Everyone sees a little less.', snow: 'Everyone sees a third less.' + (G.strikes.US.length + G.strikes.SU.length ? ' Planes cannot find targets: no air strikes.' : ''), clear: 'Sight is back to normal' }[e.to], 3200); await slow(2600); }
     else if (e.kind === 'strikes') { const y = R.STRIKES[G.strikes.US[0]] || R.STRIKES.A10; banner(`${y.short} ready`, y.ship ? 'One more strike on a ship' : 'One more air strike', 2400); hud(); await slow(1600); }
     else if (e.kind === 'ammo') { for (const v of vis.values()) refreshBadge(v); banner('Ammo delivered', 'All units resupplied', 2400); await slow(1600); }
     else if (e.kind === 'turns') { banner('More time', `The battle now runs to turn ${G.maxTurn}`, 3000); hud(); await slow(2000); }
-    else if (e.kind === 'place') { const h = e.o.hexes, m = h[h.length >> 1], p = spotOf(m.r, m.c); newObjTag(e.o); refreshHighlights(); hud(); glideTo(p.x, p.z); banner('New objective', e.o.name, 3200); await slow(2600); }
+    else if (e.kind === 'place') { const h = e.o.hexes, m = h[h.length >> 1], p = spotOf(m.r, m.c); newObjTag(e.o); refreshHighlights(); hud(); glideTo(p.x, p.z); fordTags(); tutLeave() ? banner('Cross here', e.o.name, 3200) : banner('New goal', `Hold: ${e.o.name}`, 3200); await slow(2600); }
     else if (e.kind === 'ask') {
       if (e.ask.at === 'train') { S.quiet = 2; stationView(0.9, 7.5); await slow(900); }
-      const h = e.ask.at === 'train' ? null : e.ask.at === 'Boone' ? G.units.find((u) => u.name === 'Boone') : e.ask.at && { r: e.ask.at[0], c: e.ask.at[1] }; if (h) { const p = spotOf(h.r, h.c); camGoal = null; flyTo({ tx: p.x, tz: p.z + 9, dist: 92, yaw: cam.yaw }, 1); await slow(900); }
-      const i = await askSheet(e.from, e.ask); S.quiet = false; hud(); await playEvents(R.EV.answer(e.id, i)); }
+      const h = e.ask.at === 'train' ? null : typeof e.ask.at === 'string' ? G.units.find((u) => u.name === e.ask.at) : e.ask.at && { r: e.ask.at[0], c: e.ask.at[1] }; if (h) { const p = spotOf(h.r, h.c); camGoal = null; flyTo({ tx: p.x, tz: p.z + 9, dist: 92, yaw: cam.yaw }, 1); await slow(900); }
+      if (e.ask.sign && h) spotTag('ask', 0, e.ask.sign, [h], '#ffe08a');
+      const i = await askSheet(e.from, e.ask); dropTags((t) => t.kind === 'ask'); S.quiet = false; hud(); await playEvents(R.EV.answer(e.id, i)); }
     else if (e.kind === 'blow') { await showBlow(e); refreshFog(); refreshHighlights(); hud(); banner('Bridge down', 'Tanks cannot cross here any more', 2600); await slow(2000); }
     else if (e.kind === 'burn') { const m = e.hexes[0], p = spotOf(m.r, m.c); camGoal = null; flyTo({ tx: p.x + 3, tz: p.z + 4, dist: 44, yaw: 1.75, pitchOff: 0 }, 1); await slow(1000); setBlaze(e.hexes); refreshSmokeVis(); refreshFog(); SND.boom('kill', p.x, p.z); await slow(2600); }
-    else if (e.kind === 'drop') { const i = objTags.findIndex((t) => t.o === e.o); if (i >= 0) { objTags[i].el.remove(); objTags.splice(i, 1); } refreshHighlights(); hud(); banner('New goal', `${e.o.name} no longer counts${e.kept ? '. You held it to the end.' : '.'}`, 3000); await slow(2200); }
+    else if (e.kind === 'drop') { const i = objTags.findIndex((t) => t.o === e.o); if (i >= 0) { objTags[i].el.remove(); objTags.splice(i, 1); } refreshHighlights(); hud(); if (!tutLeave()) { banner('New goal', `${e.o.name} no longer counts.`, 3000); await slow(2200); } }
     else if (e.kind === 'train') { if (e.to !== 'in' && !TRAIN.cars.some((c) => c.m.parent)) await trainRun('in'); if (e.to !== 'in') crowdShow(); await trainRun(e.to === 'in' ? 'in' : 'out'); }
     else if (e.kind === 'out') { hud(); crowdShow(); banner(`${G.people.out} people out`, G.people.out >= G.people.all ? 'Everybody' : `of ${G.people.all}`, 2600); await slow(2200); }
     else if (e.kind === 'last') { hud(); banner(e.n === 1 ? 'One more turn' : `${e.n} more turns`, 'Hold the main station', 2600); await slow(2000); }
@@ -29391,6 +29483,19 @@ body.nowOn #gBanner { top:52%; }
 .news { margin:12px 0 10px; padding:10px 0 9px; border-top:3px double #1d1a17; border-bottom:1px solid #1d1a17; } .news b { display:block; font-size:22px; line-height:1.12; margin-bottom:5px; } .news small { display:block; letter-spacing:.04em; margin-bottom:5px; } .did { margin:8px 0 12px; padding-left:18px; } .did li { margin:4px 0; }`; document.head.appendChild(st); }
 
 /* ---- bridges that are gone ---- */
+function brokenAutobahn(b) {      // the long arch bridge: three spans are gone, cut off at uneven edges, rubble in the river
+  const src = b.mesh.geometry, A = ['position', 'normal', 'color'].map((n) => src.attributes[n].array), out = [[], [], []], L = b.len, n = src.attributes.position.count, a0 = L * 0.36, a1 = L * 0.72;
+  const get = (i) => A.flatMap((a) => Array.from(a.slice(i * 3, i * 3 + 3))), put = (v) => { for (let k = 0; k < 3; k++) out[k].push(v[k * 3], v[k * 3 + 1], v[k * 3 + 2]); };
+  for (const s of [-1, 1]) { const cut = (v) => (s < 0 ? a0 - v[0] : v[0] - a1) + 0.3 * Math.sin(v[2] * 5 + v[1] * 2 + s);
+    for (let i = 0; i < n; i += 3) { let poly = [get(i), get(i + 1), get(i + 2)]; const D = poly.map(cut); if (D.every((d) => d <= 0)) continue;
+      if (D.some((d) => d < 0)) { const q = []; for (let k = 0; k < 3; k++) { const p = poly[k], c = poly[(k + 1) % 3], da = D[k], dc = D[(k + 1) % 3]; if (da > 0) q.push(p); if (da > 0 !== dc > 0) { const t = da / (da - dc); q.push(p.map((x, j) => x + (c[j] - x) * t)); } } poly = q; }
+      for (let k = 1; k + 1 < poly.length; k++) for (const v of [poly[0], poly[k], poly[k + 1]]) put(v); } }
+  const add = (g, hex, x, y, z, rx, ry, rz) => { g = g.index ? g.toNonIndexed() : g; g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1))); g.computeVertexNormals(); const p = g.attributes.position.array, m = g.attributes.normal.array, c = lin(hex); for (let i = 0; i < p.length; i += 3) put([p[i], p[i + 1], p[i + 2], m[i], m[i + 1], m[i + 2], c.r, c.g, c.b]); };
+  const Rn = (i) => { const v = Math.sin(i * 127.1 + L) * 43758.5; return v - Math.floor(v); }, low = (x) => { const px = b.a[0] + b.ux * x, pz = b.a[1] + b.uz * x; return Math.max(height(px, pz), waterY(px, pz)); };
+  for (const s of [-1, 1]) for (const [e, tip] of [[a0 + 1.1, -0.75], [a1 - 1.1, 0.75]]) add(new THREE.BoxGeometry(3, 0.16, b.width * 0.42), 0x77756e, e, mix(b.ya, b.yb, e / L) - 1.15, s * b.width * 0.26, 0, 0, tip);      // slabs of the roadway hang down
+  for (let i = 0; i < 90; i++) { const x = a0 + Rn(i) * (a1 - a0), k = 0.14 + Rn(i + 40) * 0.42; add(i % 3 ? new THREE.DodecahedronGeometry(k) : new THREE.BoxGeometry(k * 2.4, k * 0.9, k * 1.5), i % 4 ? 0x9a9284 : 0x77756e, x, low(x) + k * 0.35, (Rn(i + 80) - 0.5) * b.width * 1.9, Rn(i) * 3, Rn(i + 5) * 3, Rn(i + 9)); }
+  const q = new THREE.BufferGeometry(); ['position', 'normal', 'color'].forEach((k, i) => q.setAttribute(k, new THREE.Float32BufferAttribute(out[i], 3))); const m = new THREE.Mesh(q, b.mesh.material); m.castShadow = m.receiveShadow = true; m.position.copy(b.mesh.position); m.rotation.copy(b.mesh.rotation); scene.add(m); return m;
+}
 function brokenBridge(b) {      // the same sandstone bridge (tools/visual/bridge.js) with its middle torn out: every triangle is cut at a slanted, uneven edge
   const g = b.mesh, src = g.geometry.index ? g.geometry.toNonIndexed() : g.geometry, A = ['position', 'normal', 'aM', 'aQ'].map((n) => src.attributes[n]), out = [[], [], [], []], L = b.len, W = b.width, Y = b.ya - g.position.y, count = A[0].count;
   const get = (i) => A.flatMap((a) => Array.from(a.array.slice(i * a.itemSize, (i + 1) * a.itemSize))), put = (v) => { out[0].push(v[0], v[1], v[2]); out[1].push(v[3], v[4], v[5]); out[2].push(v[6]); out[3].push(v[7], v[8]); };
@@ -29413,15 +29518,15 @@ function brokenBridge(b) {      // the same sandstone bridge (tools/visual/bridg
 const bridgeKey = (b) => { const h = HX.pointToHex(b.x, b.z); return HXK(h.r, h.c); };
 function showBridges() {      // every bridge as it is now: whole or gone
   const gone = new Set(G && G.blown || []); let n = 0;
-  for (const b of BRIDGES) { const out = gone.has(bridgeKey(b)); if (!b.mesh || !!b.out === out) continue; b.out = out; n++; if (out && !b.ruin) b.ruin = brokenBridge(b); b.mesh.visible = !out; if (b.ruin) b.ruin.visible = out;
-    for (let z = b.z - 6; z <= b.z + 6; z += WC) for (let x = b.x - 6; x <= b.x + 6; x += WC) wayCost[wIdx(x, z)] = 0;
+  for (const b of BRIDGES) { const out = gone.has(bridgeKey(b)); if (!b.mesh || !!b.out === out) continue; b.out = out; n++; if (out && !b.ruin) b.ruin = b.kind === 'autobahn' ? brokenAutobahn(b) : brokenBridge(b); b.mesh.visible = !out; if (b.ruin) b.ruin.visible = out;
+    const far = Math.max(6, b.len / 2 + 3); for (let z = b.z - far; z <= b.z + far; z += WC) for (let x = b.x - far; x <= b.x + far; x += WC) wayCost[wIdx(x, z)] = 0;
     const t = TERR.get(bridgeKey(b)); if (t) { if (out && t.line) { t.line0 = t.line; t.line = null; } else if (!out && t.line0) { t.line = t.line0; t.line0 = null; } } }
   return n;
 }
 async function showBlow(e) {
   const bs = BRIDGES.filter((b) => e.at.some(([r, c]) => bridgeKey(b) === HXK(r, c))); if (!bs.length) return;
   const b = bs[0], seen = (b) => { const h = HX.pointToHex(b.x, b.z); return h; }; seen(b);
-  camGoal = null; flyTo({ tx: b.x, tz: b.z, dist: 21, yaw: 1.62, pitchOff: 0.03 }, 1.3); await wait(1700);
+  camGoal = null; flyTo({ tx: b.x, tz: b.z, dist: b.kind === 'autobahn' ? 50 : 21, yaw: b.kind === 'autobahn' ? 0.7 : 1.62, pitchOff: b.kind === 'autobahn' ? 0.22 : 0.03 }, 1.3); await wait(1700);
   for (const [i, q] of bs.entries()) {
     const y = q.ya, at = (s, h = 0) => new THREE.Vector3(q.x + q.ux * s, y + h, q.z + q.uz * s);
     if (i) { camGoal = null; flyTo({ tx: (b.x + q.x) / 2 + 2, tz: q.z - 6, dist: 74, yaw: 1.4, pitchOff: 0 }, 1.1); await wait(500); }
@@ -29439,8 +29544,9 @@ function setBlaze(hexes, quiet) {
     const near = TOWN_LOTS.map((l) => [Math.hypot(l.x - c.x, l.z - c.z), l]).filter((q) => q[0] < 5.2).sort((a, b) => a[0] - b[0]);
     for (const [, l] of near) { if (n >= 3) break; n++; if (!quiet) hitTown(l.x, l.z, 1.2, true); const e = { kind: 'wreck', fire: NFX.burn({ x: l.x, y: l.y + 1.1, z: l.z }), until: 1e9 }; emitters.push(e); blaze.push(e); } }
 }
+const blazeSpot = (name) => { const o = [...(G.mission.objectives || []), ...G.objectives, ...G.tasks].find((o) => o.name === name); return o && o.hexes ? o.hexes.map((h) => (Array.isArray(h) ? { r: h[0], c: h[1] } : h)) : []; };      // the hexes of the place that burns
 function blazeNow() { const f = (G.mission.events || []).find((e) => (e.do || []).some((a) => a.burn)), at = f && G.fired && G.fired.get(f.id); return at && G.turn < at + 4 ? f.do.find((a) => a.burn).burn : null; }
-const inBlaze = (e) => G && G.mission && blazeNow() && (G.mission.objectives.find((o) => o.name === blazeNow()) || { hexes: [] }).hexes.some(([r, c]) => { const p = HX.hexCenter(r, c); return Math.hypot(p.x - e.x, p.z - e.z) < 12; });      // smoke of burning houses is dark
+const inBlaze = (e) => G && G.mission && blazeNow() && blazeSpot(blazeNow()).some(({ r, c }) => { const p = HX.hexCenter(r, c); return Math.hypot(p.x - e.x, p.z - e.z) < 12; });      // smoke of burning houses is dark
 function tickBlaze() { if (blaze.length && (!G || !G.mission || !blazeNow())) { for (const e of blaze) e.until = 0; blaze = []; } }
 
 /* ---- the train, and the people on the platform ---- */
@@ -29499,7 +29605,7 @@ function crowdShow() {      // who is still on the platform
 function startHappenings() {      // called by startGame, before the platoons are drawn: this battle's bridges, train and people
   for (const e of blaze) e.until = 0; blaze = []; TRAIN.run = null; trainShow(false); askSheet.n = 0; const a = document.getElementById('gAsk'); if (a) a.remove(); S.asking = S.quiet = false; nowSeen = ''; document.body.classList.remove('asking');
   showBridges(); crowdShow(); if (G.people && G.people.train === 'in') { trainWay(); trainShow(true); trainPlace(TSTOP); }
-  const b = G.mission.type !== 'naval' && G.fired && blazeNow(); if (b) setBlaze((G.mission.objectives.find((o) => o.name === b) || { hexes: [] }).hexes.map(([r, c]) => ({ r, c })), true);
+  const b = G.mission.type !== 'naval' && G.fired && blazeNow(); if (b) setBlaze(blazeSpot(b), true);
 }
 function happenTick(dt) {
   const q = TRAIN.run; if (q) { q.t += dt * Math.min(3, spd()); const f = Math.min(1, q.t / q.secs), e = q.in ? 1 - (1 - f) ** 2.2 : f ** 2.2; trainPlace(q.from + (q.end - q.from) * e);
@@ -29510,28 +29616,28 @@ function happenTick(dt) {
 /* before turn 1: the job, the danger and the first move, each seen where it is. The last picture stays, so the first tap is already in view */
 async function hello(M) {
   S.busy = true; hud(); await wait(400);
-  for (const [i, q] of M.hello.entries()) { S.quiet = q.at === 'train' ? 2 : q.at === 'Boone' ? 0 : 1;      // 2: no signs in the picture yet, 1: no green trail yet
+  for (const [i, q] of M.hello.entries()) { S.quiet = q.at === 'train' ? 2 : typeof q.at === 'string' ? 0 : 1;      // 2: no signs in the picture yet, 1: no green trail yet
     const u = typeof q.at === 'string' && G.units.find((x) => x.name === q.at); refreshHighlights();
-    if (u) lookBoone(1.4, 7); else if (q.at === 'train') { trainWay(); stationView(1.6, 2.4); for (const [t, s, side, up] of q.signs) { const p = trainAt(TSTOP + s); spotTag('hello', 0, t, [{ r: 0, c: 0 }], '#ffe08a'); spotTags[spotTags.length - 1].p.set(p[0], standY(p[0], p[1]) + up, p[1] + side); } }
-    else { const p = spotOf(q.at[0], q.at[1]); camGoal = null; flyTo({ tx: p.x - 4, tz: p.z + 14, dist: 112, yaw: 1.62, pitchOff: 0.05 }, 1.6); for (const [t, r, c, red] of q.signs) { spotTag('hello', 0, t, [{ r, c }], '#ffe08a'); if (red) spotTags[spotTags.length - 1].el.style.setProperty('background', '#c9402c', 'important'); } }
+    if (u) lookHero(1.4, 7); else if (q.at === 'train') { trainWay(); stationView(1.6, 2.4); for (const [t, s, side, up] of q.signs) { const p = trainAt(TSTOP + s); spotTag('hello', 0, t, [{ r: 0, c: 0 }], '#ffe08a'); spotTags[spotTags.length - 1].p.set(p[0], standY(p[0], p[1]) + up, p[1] + side); } }
+    else { const p = spotOf(q.at[0], q.at[1]); camGoal = null; flyTo({ tx: p.x - 4, tz: p.z + (q.dist || 112) / 8, dist: q.dist || 112, yaw: 1.62, pitchOff: 0.05 }, 1.6); for (const [t, r, c, red] of q.signs) { if (G.objectives.some((o) => o.hexes.some((h) => h.r === r && h.c === c))) continue; spotTag('hello', 0, t, [{ r, c }], '#ffe08a'); if (red) spotTags[spotTags.length - 1].el.style.setProperty('background', '#c9402c', 'important'); } }
     await wait(1500); await askSheet(`${i + 1} of ${M.hello.length} · ${q.from}`, q); dropTags((t) => t.kind === 'hello');
   }
   S.quiet = false; S.busy = false; refreshHighlights(); hud();
 }
 
 /* ---- "Do this now": one line that always says the next thing to do. A tap on it shows where ---- */
-const gNow = mk('button', 'gNow'); gNow.addEventListener('click', () => { if (tutOn()) { if (!S.busy) tutLook(); return; } const n = S.busy ? null : nowStep(); if (n && n.at) { if (n.boone) lookBoone(0.9, 0); else if (S.sel && S.sel.side === 'US' && shotAt(S.sel)) lookShot(S.sel, 0.9); else { const p = spotOf(n.at[0], n.at[1]); camGoal = null; flyTo({ tx: p.x, tz: p.z + 4, dist: 75, yaw: cam.yaw }, 0.9); } } });
-const booneOf = () => G && G.people && G.units.find((u) => u.name === 'Boone' && u.alive && terrAt(u.r, u.c).bank !== 'US');      // only while he is still across
+const gNow = mk('button', 'gNow'); gNow.addEventListener('click', () => { if (tutOn()) { if (!S.busy) tutLook(); return; } const n = S.busy ? null : nowStep(); if (n && n.at) { if (n.hero) lookHero(0.9, 0); else if (S.sel && S.sel.side === 'US' && shotAt(S.sel)) lookShot(S.sel, 0.9); else { const p = spotOf(n.at[0], n.at[1]); camGoal = null; flyTo({ tx: p.x, tz: p.z + 4, dist: 75, yaw: cam.yaw }, 0.9); } } });
+const heroOf = () => (G && G.mission && NOW[G.mission.id] && R.hero ? R.hero() || null : null);      // the platoon of the story that is still on its way: `to` in M.extra (tools/game_rules.js)
 let leadKey = '', lead = null;
-function booneWay() {      // -> { path, stop, turns }: his way home, and how far he gets this turn
-  const u = booneOf(); if (!u) return null; const key = [u.r, u.c, u.moved, G.turn, G.blown.length, G.units.filter((x) => x.alive).length].join(); if (key === leadKey) return lead; leadKey = key;
-  const w = R.wayOut(u, new Set([...TERR.values()].filter((t) => t.bank === 'US' && t.kind !== 'river').map((t) => t.r + ',' + t.c))); if (!w) return lead = null;
+function heroWay() {      // -> { path, stop, turns }: his way home, and how far he gets this turn
+  const u = heroOf(); if (!u) return null; const key = [u.r, u.c, u.moved, G.turn, G.blown.length, G.units.filter((x) => x.alive).length].join(); if (key === leadKey) return lead; leadKey = key;
+  const w = R.wayOut(u, R.homeHexes(u)); if (!w) return lead = null;
   const rc = u.moved ? null : R.reach(u).best; let stop = null; if (rc) for (const h of w.path) if (rc.has(h.r + ',' + h.c)) stop = h;
   return lead = { path: w.path, turns: w.turns, stop };
 }
-function lookBoone(secs, up) { const u = booneOf(), w = booneWay(); if (!u) return; const p = spotOf(u.r, u.c), e = w && w.path.length < 9 ? w.path[w.path.length - 1] : w && w.stop || u, q = spotOf(e.r, e.c); camGoal = null; flyTo({ tx: (p.x + q.x) / 2, tz: (p.z + q.z) / 2 + 3 + up, dist: Math.max(84, Math.hypot(p.x - q.x, p.z - q.z) * 3.1), yaw: 1.62, pitchOff: 0.08 }, secs); }
+function lookHero(secs, up) { const u = heroOf(), w = heroWay(); if (!u) return; const p = spotOf(u.r, u.c), e = w && w.path.length < 9 ? w.path[w.path.length - 1] : w && w.stop || u, q = spotOf(e.r, e.c); camGoal = null; flyTo({ tx: (p.x + q.x) / 2, tz: (p.z + q.z) / 2 + 3 + up, dist: Math.max(84, Math.hypot(p.x - q.x, p.z - q.z) * 3.1), yaw: 1.62, pitchOff: 0.08 }, secs); }
 function nowHexes() {      // Boone's way home and where he can stop this turn
-  const w = !AUTO && !S.quiet && G && G.turn < 8 && S.phase === 'player' && booneWay(), u = w && booneOf(); if (!w || (S.sel && S.sel !== u)) return [];
+  const w = !AUTO && !S.quiet && G && !(G.mission.id === 18 && G.turn > 7) && S.phase === 'player' && heroWay(), u = w && heroOf(); if (!w || (S.sel && S.sel !== u)) return outHexes();
   const G1 = [0.25, 0.9, 0.35], out = S.sel === u ? [] : w.path.slice(1).map((h) => ({ r: h.r, c: h.c, col: [...G1, 0.16], flat: 1 }));
   if (w.stop) out.push({ r: w.stop.r, c: w.stop.c, col: [...G1, 0.95] }); if (!u.moved && S.sel !== u) out.push({ r: u.r, c: u.c, col: [1, 0.8, 0.1, 1], ring: true }, { r: u.r, c: u.c, col: [1, 0.8, 0.1, 0.45] });
   return out;
@@ -29547,46 +29653,87 @@ async function tellWatch() {
   if (AUTO || !G.mission.hello || G.flags.told || G.turn > 1) return; G.flags.told = true; learn('over', 1); const was = S.busy; S.busy = true; hud();
   await askSheet('Good to know', { title: 'Overwatch', text: 'A platoon that hasn’t fired shoots by itself when an enemy drives into view. Theirs do too, so moving in sight is risky.', options: [{ label: 'OK' }] }); S.busy = was; hud();
 }
-const nowStop = (u) => { const w = !AUTO && u === booneOf() && booneWay(); return w && w.stop ? w.stop.r + ',' + w.stop.c : ''; };
+const nowStop = (u) => { const o = outStop(u); if (o && u !== heroOf()) return o.r + ',' + o.c; const w = !AUTO && u === heroOf() && heroWay(); return w && w.stop ? w.stop.r + ',' + w.stop.c : ''; };
+/* Everybody drives (Escape): the hex on the trail where the selected platoon can stop this turn */
+let outKey = '', outTo = null;
+function outStop(u) {
+  if (!G || !tutLeave() || !NOW[G.mission.id] || AUTO || !u || u.side !== 'US' || u.ty.air || u.moved || u.done || S.phase !== 'player') return null; const k = [u.id, u.r, u.c, G.turn, G.blown.length, G.units.filter((x) => x.alive && !x.offboard).map((x) => x.r + '.' + x.c)].join(); if (k === outKey) return outTo; outKey = k; outTo = null;
+  const w = R.wayOut(u), best = w && R.reach(u).best; if (w) for (const h of w.path.slice(1)) if (best.has(h.r + ',' + h.c) && !R.unitAt(h.r, h.c)) outTo = h; return outTo;
+}
+function outHexes() { const h = outStop(S.sel); return h ? [{ r: h.r, c: h.c, col: [0.25, 0.9, 0.35, 0.95] }] : []; }
+const ownerOf = (name) => (G.objectives.find((o) => o.name === name) || {}).owner, spotFor = (name) => { const o = G.objectives.find((o) => o.name === name) || G.tasks.find((t) => t.name === name); return o && [o.hexes[0].r, o.hexes[0].c]; };
+const holdLine = (name, words) => (ownerOf(name) !== 'US' ? { at: spotFor(name), t: `Take back ${words}.` } : { at: spotFor(name), t: shotLine(`Hold ${words}.`) });
+/* what to do now, battle by battle. A battle without an entry has no box */
+const NOW = {
+  7: () => (G.turn === 1 ? { t: 'The others are dug in. Tap End turn.' } : ownerOf('Bridge') !== 'US' || !G.fired.has('ford') ? holdLine('Bridge', 'the bridge') : holdLine('West ford', 'the west ford')),
+  8: () => {
+    if (G.turn === 1) return { t: 'Let the convoy come. Tap End turn.' }; const t = G.tasks.find((x) => x.id === 'tower' && x.state === 'open'), in1 = t && R.alive('US').some((u) => !u.ty.air && t.hexes.some((h) => h.r === u.r && h.c === u.c));
+    if (t && !in1) return { at: spotFor('Tower'), t: S.sel && shotAt(S.sel) ? shotLine('') : `Move a platoon to the tower by turn ${t.by - 1}. Anna is there.` };
+    const e = [...seenUS].find((u) => u.name === 'Listening truck'); if (e) return { at: [e.r, e.c], t: S.sel && shotAt(S.sel) ? shotLine('') : 'Destroy the listening truck.' };
+    return { t: shotLine(in1 ? 'Stay at the tower.' : 'Hit the trucks.') };
+  },
+  17: () => {
+    const f = G.fired, u = S.sel && S.sel.side === 'US' ? S.sel : null, stop = outStop(u), left = R.alive('US').filter((x) => !x.ty.air && !x.moved && !x.done && !(x.pin > G.turn)).length;
+    if (stop) return { t: S.target ? 'Tap it again to go.' : 'Tap the green hex.' };
+    const why = f.has('down') ? 'The bridge is gone. Use a ford.' : f.has('warn') ? `Cross the bridge by turn 6.` : 'Drive south.';
+    return { t: left ? `${why} ${left} can still move: tap Next.` : `${why} Tap End turn.` };
+  },
+  18: () => {
+    const T = G.turn, f = G.fired, st = G.objectives.find((o) => o.name === G.people.name), hall = G.objectives.find((o) => o.name === 'Town hall'), at = (o) => [o.hexes[0].r, o.hexes[0].c];
+    if (T === 1) return { t: 'The others are dug in. Tap End turn.' };
+    if (!f.has('orders')) return hall && hall.owner !== 'US' ? { at: at(hall), t: 'Take back the town hall.' } : { at: hall && at(hall), t: shotLine('Hold the town hall.') };
+    if (!st) return null; const foe = [...seenUS].some((u) => st.hexes.some((h) => h.r === u.r && h.c === u.c)), ours = st.owner === 'US' && !foe, left = G.maxTurn - T + 1;
+    if (G.flags.train) return { at: at(st), t: !ours ? 'Clear the station this turn, or the train leaves.' : left < 2 ? shotLine('Hold the station one more turn.') : shotLine(`Hold the station ${left} more turns.`) };
+    if (T >= 10) return { at: at(st), t: 'Clear the station. The train waits until turn 11.' };
+    if (!ours) return { at: at(st), t: 'Clear the station. The train comes on turn 10.' };
+    return { at: at(st), t: T >= 8 ? 'Guard the station. Infantry is swimming over.' : `Move back to the station. The train comes in ${10 - T} turns.` };
+  },
+};
 function nowStep() {      // -> { t: what to do, at: where }
-  if (!G || !G.people || S.phase !== 'player') return null; const T = G.turn, f = G.fired, b = booneOf(), w = b && booneWay(), st = G.objectives.find((o) => o.name === G.people.name), hall = G.objectives.find((o) => o.name === 'Town hall'), at = (o) => [o.hexes[0].r, o.hexes[0].c], mineIn = (o) => R.alive('US').filter((u) => o.hexes.some((h) => h.r === u.r && h.c === u.c));
-  const hit = (G.barrages || []).filter((q) => q.by === 'SU').flatMap((q) => q.hexes), red = R.alive('US').find((u) => !u.moved && !u.done && !u.ty.air && hit.some((h) => h.r === u.r && h.c === u.c));
-  if (T < 8 && b && !b.moved && !b.done && w && w.stop) {
-    const at = [b.r, b.c];
-    return { boone: 1, at, t: S.sel !== b ? G.blown.includes('-7,0') ? 'Drive Boone south to the next bridge. Tap him.' : 'Tap Boone.' : S.target ? 'Tap it again to go.' : 'Tap the green hex.' };
+  if (!G || !G.mission || !NOW[G.mission.id] || !G.flags || S.phase !== 'player') return null; const T = G.turn, b = heroOf(), w = b && heroWay();
+  const hit = (G.barrages || []).filter((q) => q.by === 'SU').flatMap((q) => q.hexes), red = R.alive('US').find((u) => !u.moved && !u.done && !(u.pin > T) && !u.ty.air && hit.some((h) => h.r === u.r && h.c === u.c));
+  if (b && !b.moved && !b.done && w && w.stop && !(b.pin > T) && !(G.mission.id === 18 && T > 7)) {
+    const at = [b.r, b.c], who = b.name.replace(/^The/, 'the');
+    return { hero: 1, at, t: S.sel !== b ? G.mission.id === 18 && G.blown.includes('-7,0') ? 'Drive Boone south to the next bridge. Tap him.' : `Tap ${who}.` : S.target ? 'Tap it again to go.' : 'Tap the green hex.' };
   }
   if (red) return { t: 'Shells will hit the red area. Move out.', at: [red.r, red.c] };
-  if (T === 1) return { t: 'The others are dug in. Tap End turn.' };
-  const jet = G.strikes.US.length && G.struck.US !== T && [...seenUS].find((e) => strikeKinds().some((k) => R.strikeOdds('US', e, k))); if (jet) return { t: `Air strike ready. Tap ${gAir.textContent.replace(/ ×.*/, '')}, then an enemy.`, at: [jet.r, jet.c] };
-  if (!f.has('orders')) return hall && hall.owner !== 'US' ? { at: at(hall), t: 'Take back the town hall.' } : { at: hall && at(hall), t: shotLine('Hold the town hall.') };
-  if (!st) return null; const foe = [...seenUS].some((u) => st.hexes.some((h) => h.r === u.r && h.c === u.c)), ours = st.owner === 'US' && !foe, left = G.maxTurn - T + 1;
-  if (G.flags.train) return { at: at(st), t: !ours ? 'Clear the station this turn, or the train leaves.' : left < 2 ? shotLine('Hold the station one more turn.') : shotLine(`Hold the station ${left} more turns.`) };
-  if (T >= 10) return { at: at(st), t: 'Clear the station. The train waits until turn 11.' };
-  if (!ours) return { at: at(st), t: 'Clear the station. The train comes on turn 10.' };
-  return { at: at(st), t: T >= 8 ? 'Guard the station. Infantry is swimming over.' : `Move back to the station. The train comes in ${10 - T} turns.` };
+  const tower = G.tasks.some((t) => t.id === 'tower' && t.state === 'open' && !R.alive('US').some((u) => !u.ty.air && t.hexes.some((h) => h.r === u.r && h.c === u.c)));      // Anna comes before the planes
+  const jet = T > 1 && !tower && G.strikes.US.length && G.struck.US !== T && [...seenUS].find((e) => strikeKinds().some((k) => R.strikeOdds('US', e, k))); if (jet && !tutLeave()) return { t: `Air strike ready. Tap ${gAir.textContent.replace(/ ×.*/, '')}, then an enemy.`, at: [jet.r, jet.c] };
+  return NOW[G.mission.id]();
 }
 let nowSeen = '';
 function nowHud() {      // called at the end of hud()
   gTutSkip.style.display = 'none'; if (tutOn()) { tutBox(); return; } const n = AUTO || S.asking || S.busy || S.air ? null : nowStep(); gNow.style.display = n ? 'block' : 'none'; document.body.classList.toggle('nowOn', !!n); if (!n) return;
-  const k = n.boone ? [G.mission.id, G.turn, G.blown.length, S.sel === booneOf(), booneOf().r, booneOf().c].join() : ''; if (k && k !== nowSeen) lookBoone(0.9, 0); nowSeen = k;      // his next step is always in view
-  gNow.innerHTML = `<small>Now</small>${n.t}${n.at && (n.boone || !S.sel || shotAt(S.sel)) ? ' <u>Show me</u>' : ''}`; gNow.style.top = Math.round(Math.max(gObj.getBoundingClientRect().bottom, gAir.getBoundingClientRect().bottom) + 8) + 'px';
+  const k = n.hero ? [G.mission.id, G.turn, G.blown.length, S.sel === heroOf(), heroOf().r, heroOf().c].join() : ''; if (k && k !== nowSeen) lookHero(0.9, 0); nowSeen = k;      // his next step is always in view
+  gNow.innerHTML = `<small>Now</small>${n.t}${n.at && (n.hero || !S.sel || shotAt(S.sel)) ? ' <u>Show me</u>' : ''}`; gNow.style.top = Math.round(Math.max(gObj.getBoundingClientRect().bottom, gAir.getBoundingClientRect().bottom) + 8) + 'px';
 }
 /* the platoon the story is about carries its name on the map until it is safe */
-function followTags() { for (const t of spotTags) if (t.kind === 'who') { const u = t.id, v = vis.get(u.id); if (!u.alive || terrAt(u.r, u.c).bank === 'US' || !v) { dropTags((q) => q === t); return; } t.p.set(v.x, standY(v.x, v.z) + 1, v.z + 2.4); } }
+function followTags() { for (const t of spotTags) if (t.kind === 'who') { const u = t.id, v = vis.get(u.id); if (!u.alive || R.isHome(u) || !v) { dropTags((q) => q === t); return; } t.p.set(v.x, standY(v.x, v.z) + 1, v.z + 2.4); } }
 
 /* ---- afterwards: what the papers say, and what your choices did ---- */
-const NEWS = { 18: (s) => { const Q = G.people, c = G.chose.train, away = 'The town hall burned down in the fighting.';
+const unitOf = (name) => G.units.find((u) => u.name === name);
+const NEWS = {
+  7: (s) => { const b = unitOf('The buses'), n = b && b.escaped ? b.hp * 40 + (G.flags.walkers ? 40 : 0) : 0, br = ownerOf('Bridge') === 'US' ? 'The bridge at Rudolphstein held.' : 'Soviet tanks took the bridge at Rudolphstein.';
+    return n ? [`${n} refugees reach Bavaria`, `Marta Vogel brought the last buses over the Saale under fire. ${br}`] : ['The last buses never came', `Marta Vogel and 120 refugees did not reach Bavaria. ${br}`]; },
+  8: (s) => { const t = unitOf('Listening truck'), got = t && !t.alive, a = G.fired.has('saved') ? 'The controller Anna Reiter guided the guns to the end and is safe.' : G.fired.has('taken') ? 'The controller Anna Reiter was captured in the burning tower.' : G.flags.annaout ? 'The controller Anna Reiter got out in time.' : '';
+    return [s.grade > 0 && !s.draw ? 'Soviet convoy smashed at Hof airfield' : 'Convoy breaks through at Hof airfield', `${got ? 'Their listening truck is a wreck beside the road.' : 'Their listening truck got through.'} ${a}`]; },
+  17: (s) => { const a = unitOf('The ambulances'), r = unitOf('Ruiz'); return [s.grade > 0 ? `${s.out} platoons get back over the Saale` : 'Trapped north of the Saale', `${a && a.escaped ? `Medic Hale brought ${a.hp * 8} wounded out.` : 'The ambulances with the wounded did not get out.'} ${G.flags.ruiz ? r.escaped ? 'Sergeant Ruiz held the bridge, then came home.' : 'Sergeant Ruiz held the bridge and did not come back.' : ''}`]; },
+  18: (s) => { const Q = G.people, c = G.chose.train, away = 'The town hall burned down in the fighting.';
   return Q.out >= Q.all ? ['All 400 are out of Hof', `Two trains left the main station under fire. The nurse Katrin Wendt was the last to board. ${away}`]
     : G.flags.half ? ['Half a train leaves Hof', `Soviet troops reached the platform while people were still boarding. ${Q.out} got away. ${away}`]
     : c === 0 && Q.out ? ['Hospital train leaves Hof', `All sixty patients are safe. 260 people who gave up their places are still in the city. ${away}`]
     : c === 1 && Q.out ? ['330 leave Hof on the last train', `Sixty patients stayed behind. The nurse Katrin Wendt refused to leave them. ${away}`]
     : c === 2 && Q.out ? ['The second train never came', `330 people got out of Hof. Sixty patients and their nurse, Katrin Wendt, waited for a train that turned back. ${away}`]
     : ['No train leaves Hof', `Four hundred people waited at the main station. Nobody came for them. ${away}`]; } };
-const DID = { 18: () => { const f = G.fired, c = G.chose, boone = G.units.find((u) => u.name === 'Boone'), kept = G.tasks.some((t) => t.id.startsWith('kept') && t.state === 'done');
+const DID = {
+  7: () => { const c = G.chose, b = unitOf('The buses'); return [!b ? '' : b.escaped ? `${b.hp} of 3 buses got over the bridge.` : 'The buses were lost.', c.walk === 0 ? 'You waited for the forty on foot.' : c.walk === 1 ? 'You left forty people on the road.' : '', c.leo === 0 ? 'You sent the Leopards to the bridge.' : c.leo === 1 ? 'You sent the Leopards to Rudolphstein.' : '', G.fired.has('ford') ? ownerOf('West ford') === 'US' ? 'You held the west ford.' : 'You lost the west ford.' : ''].filter(Boolean); },
+  8: () => { const t = unitOf('Listening truck'); return [G.flags.annaout ? 'You sent Anna away before they came.' : G.chose.anna === 1 ? 'You asked Anna to stay.' : '', G.fired.has('saved') ? 'You reached the tower in time.' : G.fired.has('taken') ? 'Nobody reached the tower in time.' : '', !t ? '' : t.alive ? 'The listening truck got through.' : 'You destroyed the listening truck.'].filter(Boolean); },
+  17: () => { const a = unitOf('The ambulances'), f = G.fired; return [a ? a.escaped ? `${a.hp} of 3 ambulances got out.` : 'The ambulances were lost.' : '', G.chose.ruiz === 0 ? 'Ruiz stayed to cover you.' : G.chose.ruiz === 1 ? 'You told Ruiz to drive.' : '', f.has('down') ? 'The autobahn bridge fell on turn 7.' : ''].filter(Boolean); },
+  18: () => { const f = G.fired, c = G.chose, boone = G.units.find((u) => u.name === 'Boone'), kept = G.tasks.some((t) => t.id.startsWith('kept') && t.state === 'done');
   return [G.blown.includes('-7,0') ? 'You blew St. Michael’s bridge.' : G.flags.lost ? 'They took St. Michael’s bridge before you blew it.' : 'You left St. Michael’s bridge standing.',
     !boone ? '' : f.has('map') || f.has('maplate') ? `Boone brought the officer’s map home${boone.alive ? '' : ', and fell later'}.` : !boone.alive ? 'Boone’s scouts did not come back.' : 'Boone is alive, but his map came too late.',
     c.map === 0 ? 'Your guns burned the rocket launchers.' : G.flags.road ? 'Your guns broke up the second wave.' : '', kept ? 'You held the town hall until the orders changed.' : 'You lost the town hall early.'].filter(Boolean); } };
-function newsHtml(s) { const n = NEWS[G.mission.id]; if (!n || !G.people) return ''; const [h, t] = n(s); return `<div class="news"><small>The next morning</small><b>${h}</b>${t}</div><ul class="did">${DID[G.mission.id]().map((x) => `<li>${x}</li>`).join('')}</ul>`; }
+function newsHtml(s) { const n = NEWS[G.mission.id]; if (!n || !G.flags) return ''; const [h, t] = n(s); return `<div class="news"><small>The next morning</small><b>${h}</b>${t}</div><ul class="did">${DID[G.mission.id]().map((x) => `<li>${x}</li>`).join('')}</ul>`; }
 
 const AFTERWORDS = {"1": ["Hof has time to empty the hospital.", "They will be in the city tonight."], "2": ["The ambulances can drive.", "The hospital has to be carried out on foot."], "3": ["Hof gets another night.", "They are in the suburbs before dark."], "4": ["The corps gets its trains unloaded.", "The first tanks off the trains go straight into the fight."], "5": ["The river is a line again.", "The bridgehead is there for good."], "6": ["Their tanks in front of Hof are out of fuel by morning.", "They fill up tonight and drive on tomorrow."], "7": ["Nine thousand people reach Hof.", "You are cut off on the wrong side of the river."], "17": ["The squadron fights on tomorrow.", "There is no squadron tomorrow."], "8": ["His tanks west of Hof run dry in the night.", "His tanks west of Hof fill up."], "9": ["The camps stay where they are.", "The camps have to move tonight."], "10": ["All three trains get out.", "The third train does not get out."], "11": ["The trains roll again.", "The train stays where it is."], "28": ["You know now what is coming. The squadron is moving to the autobahn bridge.", "The patrol is gone. The squadron still has to hold the autobahn bridge."], "12": ["Four hundred people walk home through the hole you made.", "The wall still stands, and the line stays where it is."], "13": ["The tapes reach Brussels tonight.", "Nobody hears the last two hours."], "14": ["The tapes come down the hill with you.", "The tapes are on their way to Moscow."], "15": ["He stops. His regiment is used up.", "The road to Nuremberg is open."], "16": ["The camps can stop moving.", "The camps move again, tonight."], "18": ["He pulls back to the river.", "There is a Soviet flag on the town hall by noon."], "19": ["The bedsheets come down.", "They stay in the cellars."], "23": ["The landing is in trouble before it starts.", "They will be on the beach at dawn."], "20": ["All they have is a corner of the beach.", "They have the beach. Now they want the harbor."], "21": ["The ferry turns around.", "The ferry ties up, and tanks roll off it."], "22": ["The second fleet sees the smoke and turns around.", "We dig in at the next village."], "25": ["The Marines land this afternoon.", "The Marines come by sea, and most of them do not come at all."], "24": ["The column stops at the fjord.", "The road to Oteren is open."], "26": ["What reaches Bardufoss is half a division.", "All of it reaches Bardufoss."], "27": ["The north still has a runway.", "The last airfield in the north is theirs."]};
 const MENU_CSS = "\n@font-face{font-family:\"Courier Prime\";font-weight:400;font-display:swap;src:url(./assets/fonts/CourierPrime-Regular.woff2) format(\"woff2\")}\n@font-face{font-family:\"Courier Prime\";font-weight:700;font-display:swap;src:url(./assets/fonts/CourierPrime-Bold.woff2) format(\"woff2\")}\n@font-face{font-family:\"Covered By Your Grace\";font-display:swap;src:url(./assets/fonts/CoveredByYourGrace.woff2) format(\"woff2\")}\n@font-face{font-family:\"Overpass Mono\";font-weight:700;font-display:swap;src:url(./assets/fonts/OverpassMono-Bold.woff2) format(\"woff2\")}\n@font-face{font-family:\"Sofia Sans Extra Condensed\";font-weight:700;font-display:swap;src:url(./assets/fonts/SofiaXC-Bold.woff2) format(\"woff2\")}\n@font-face{font-family:\"Sofia Sans Extra Condensed\";font-weight:800;font-display:swap;src:url(./assets/fonts/SofiaXC-ExtraBold.woff2) format(\"woff2\")}\n@font-face{font-family:\"Barlow Condensed\";font-weight:700;font-display:swap;src:url(./assets/fonts/BarlowCondensed-Bold.woff2) format(\"woff2\")}\n:root{--mn-sb:env(safe-area-inset-bottom,0px);--mn-st:env(safe-area-inset-top,0px);--type:\"Courier Prime\",\"Courier New\",monospace;--print:\"Sofia Sans Extra Condensed\",\"Arial Narrow\",sans-serif;--hand:\"Covered By Your Grace\",\"Bradley Hand\",cursive;--tapef:\"Overpass Mono\",\"Courier New\",monospace}\n#gMenu,#gCamp{--ink:#1d1a17;--pen:#123f9c;--red:#a5180f;--sb:var(--mn-sb);--st:var(--mn-st);position:fixed;inset:0;z-index:70;overflow:hidden;background:#11140f;font:16px/1.42 var(--type);color:var(--ink);overscroll-behavior:none;-webkit-tap-highlight-color:transparent}\n#gMenu.clear{background:none}:is(#gMenu,#gCamp) *{box-sizing:border-box;min-width:0}:is(#gMenu,#gCamp) button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation;text-align:inherit}:is(#gMenu,#gCamp) button:focus-visible{outline:3px solid #ffd84d;outline-offset:2px}:is(#gMenu,#gCamp) button:disabled{opacity:.4;cursor:default}:is(#gMenu,#gCamp) h1,:is(#gMenu,#gCamp) h2,:is(#gMenu,#gCamp) h3,:is(#gMenu,#gCamp) p,:is(#gMenu,#gCamp) figure,:is(#gMenu,#gCamp) dl,:is(#gMenu,#gCamp) dd{margin:0}:is(#gMenu,#gCamp) .paper p{overflow-wrap:anywhere}:is(#gMenu,#gCamp) .scr{position:absolute;inset:0;animation:mnIn .28s ease-out}@keyframes mnIn{from{opacity:0}}:is(#gMenu,#gCamp) .tape{display:inline-flex;align-items:center;justify-content:space-between;gap:14px;min-height:46px;padding:3px 16px 1px;font:700 18px/1 var(--tapef);letter-spacing:.07em;text-transform:uppercase;color:#f7f5ee;background:linear-gradient(#2f3130,#191b1a 14%,#151716 84%,#070807);text-shadow:0 1px 0 #fff6,0 0 2px #fff5,0 -1px 0 #0009;box-shadow:0 1px 0 #fff3 inset,0 3px 7px #000a;border-radius:1.5px;text-align:left;clip-path:polygon(0 0,100% 0,calc(100% - 3px) 17%,100% 34%,calc(100% - 3px) 50%,100% 67%,calc(100% - 3px) 84%,100% 100%,0 100%,3px 84%,0 67%,3px 50%,0 34%,3px 17%)}:is(#gMenu,#gCamp) .tape small{font:700 13px/1.1 var(--tapef);letter-spacing:.03em;opacity:.82;text-align:right}:is(#gMenu,#gCamp) .tape.red{background:linear-gradient(#c9372a,#a81f15 14%,#9c1a11 84%,#6d0f09)}:is(#gMenu,#gCamp) .tape.blue{background:linear-gradient(#2d5b9f,#1c437f 14%,#183b72 84%,#0d254b)}:is(#gMenu,#gCamp) .tape:active{transform:translateY(1px) scale(.99)}:is(#gMenu,#gCamp) .title{background:#0f120d url(./assets/briefing/title_p.webp) 50% 0/cover}:is(#gMenu,#gCamp) .title h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}:is(#gMenu,#gCamp) .title nav{position:absolute;inset:auto 0 0;padding:0 26px calc(var(--sb) + 26px);display:grid;gap:12px;justify-items:start;max-width:470px}:is(#gMenu,#gCamp) .title .big{min-height:54px;font-size:21px;min-width:min(76%,290px)}:is(#gMenu,#gCamp) .title .big:nth-child(1){transform:rotate(-1.1deg)}:is(#gMenu,#gCamp) .title .big:nth-child(2){transform:rotate(.7deg);margin-left:10px}:is(#gMenu,#gCamp) .title .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}:is(#gMenu,#gCamp) .title .row .tape{min-height:44px;font-size:13.5px;padding-inline:10px;letter-spacing:.04em}:is(#gMenu,#gCamp) .title .row{gap:8px}:is(#gMenu,#gCamp) .draw{background:#171b14 url(./assets/briefing/table.webp) 50%/cover;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(var(--st) + 12px) 0 calc(var(--sb) + 60px)}:is(#gMenu,#gCamp) .bar{position:sticky;top:0;z-index:5;width:max-content;display:flex;gap:10px;align-items:center;padding:0 14px 16px}:is(#gMenu,#gCamp) .bar .tape{font-size:14px;min-height:44px}:is(#gMenu,#gCamp) .fold{position:relative;max-width:560px;margin:0 auto -50px;filter:drop-shadow(0 -4px 6px #0008)}:is(#gMenu,#gCamp) .fold>button{position:relative;display:block;width:190px;height:48px;padding:7px 14px 0;margin-left:var(--x);background:url(./assets/briefing/manila.webp);clip-path:polygon(7% 0,93% 0,100% 100%,0 100%);font:800 25px/1.1 var(--print);text-align:center;white-space:nowrap}:is(#gMenu,#gCamp) .fold>div{background:url(./assets/briefing/manila.webp);padding:11px 16px 66px;box-shadow:0 1px 0 #fff8 inset}:is(#gMenu,#gCamp) .fold .ln{font-size:15px;display:flex;justify-content:space-between;gap:12px}:is(#gMenu,#gCamp) .fold .in{display:none;grid-template-columns:minmax(0,1fr);gap:4px;margin-top:12px}:is(#gMenu,#gCamp) .fold.open .in{display:grid}:is(#gMenu,#gCamp) .clip{position:relative;background:#f1ecdf;padding:7px;box-shadow:0 2px 6px #0006;margin:0 0 10px;transform:rotate(-.6deg)}:is(#gMenu,#gCamp) .clip img{display:block;width:100%;aspect-ratio:720/446}:is(#gMenu,#gCamp) .clip:before,:is(#gMenu,#gCamp) figure:before{content:\"\";position:absolute;z-index:2;top:-12px;left:28px;width:15px;height:46px;border:2.5px solid #8b8f92;border-radius:9px;box-shadow:inset 0 0 0 1px #5d6163,1px 1px 2px #0006;transform:rotate(4deg)}:is(#gMenu,#gCamp) .ms{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;text-align:left;width:100%;min-height:54px;padding:8px 0;border-top:1.5px solid #0004}:is(#gMenu,#gCamp) .ms b{font:700 17px/1.2 var(--type)}:is(#gMenu,#gCamp) .ms small{font-size:14px;grid-column:1}:is(#gMenu,#gCamp) .ms i{grid-area:1/2/3/3;font:26px/1 var(--hand);color:var(--red);transform:rotate(-5deg);padding-right:4px}:is(#gMenu,#gCamp) .brief{display:grid;grid-template:minmax(0,50%) minmax(0,1fr)/minmax(0,1fr);background:#11140f}:is(#gMenu,#gCamp) .map{position:relative;overflow:hidden;background:#171b14 url(./assets/briefing/table.webp) 50%/cover;touch-action:none;cursor:grab}:is(#gMenu,#gCamp) .sheet{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;box-shadow:0 2px 14px #000c}:is(#gMenu,#gCamp) .sheet>*{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-drag:none}:is(#gMenu,#gCamp) .map:after{content:\"\";position:absolute;inset:0;pointer-events:none;background:linear-gradient(118deg,transparent 30%,#ffffff1c 38%,#ffffff05 47%,transparent 48%),radial-gradient(120% 110% at 62% 30%,transparent 45%,#1a120640 100%);box-shadow:inset 0 -14px 16px -10px #0008}:is(#gMenu,#gCamp) .map .back{position:absolute;z-index:3;left:12px;top:calc(var(--st) + 12px);font-size:14px;min-height:44px}:is(#gMenu,#gCamp) .stampd{position:absolute;z-index:3;left:12px;bottom:16px;background:#efe9d9ee;border:2px solid var(--ink);padding:4px 9px 3px;font:700 14px/1.25 var(--type);transform:rotate(-1deg);pointer-events:none}:is(#gMenu,#gCamp) .doc{position:relative;display:flex;flex-direction:column;min-height:0;background:#11140f url(./assets/briefing/table.webp) 50% 100%/cover}:is(#gMenu,#gCamp) .tabs{display:flex;position:relative;z-index:2;margin:-22px 6px 0}:is(#gMenu,#gCamp) .tabs button{flex:1 1 auto;height:44px;padding:7px 2px 0;margin:0 -3px;background:url(./assets/briefing/manila.webp);clip-path:polygon(9% 0,91% 0,100% 100%,0 100%);font:700 20px/1 var(--print);text-align:center;filter:brightness(.74)}:is(#gMenu,#gCamp) .tabs button.on{background:url(./assets/briefing/paper.webp);filter:none;z-index:2;font-weight:800;color:var(--red)}:is(#gMenu,#gCamp) .paper{position:relative;flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin:0 6px;padding:18px 18px 34px;background:url(./assets/briefing/paper.webp) local;box-shadow:0 3px 10px #0009}:is(#gMenu,#gCamp) .paper>*+*{margin-top:12px}:is(#gMenu,#gCamp) .paper h1{font:800 34px/1 var(--print)}:is(#gMenu,#gCamp) .paper .hd{display:flex;justify-content:space-between;gap:10px;border-bottom:2px solid var(--ink);padding-bottom:7px;font-size:14px;line-height:1.3}:is(#gMenu,#gCamp) .paper .hd span:last-child{text-align:right}:is(#gMenu,#gCamp) .paper h3{font:700 16px/1.3 var(--type);text-decoration:underline;text-underline-offset:3px}:is(#gMenu,#gCamp) .paper dl{display:grid;grid-template-columns:88px minmax(0,1fr);gap:8px 0}:is(#gMenu,#gCamp) .paper dt{font-weight:700;grid-column:1}:is(#gMenu,#gCamp) .paper dd{grid-column:2}:is(#gMenu,#gCamp) .paper table{width:100%;border-collapse:collapse}:is(#gMenu,#gCamp) .paper td{padding:5px 0 3px;border-bottom:1px dotted #0008;vertical-align:bottom}:is(#gMenu,#gCamp) .paper td:last-child{text-align:right;white-space:nowrap;padding-left:10px}:is(#gMenu,#gCamp) .pen{font:27px/1.02 var(--hand);color:var(--pen);transform:rotate(-2deg);transform-origin:0 50%;padding:4px 0 0 14px}:is(#gMenu,#gCamp) .order{font-weight:700;font-size:18px;border:2px solid var(--ink);padding:11px 12px 9px}:is(#gMenu,#gCamp) .wire{background:#f3e7a9;padding:10px 12px 8px;font-size:15px;line-height:1.35;box-shadow:0 1px 4px #0006;transform:rotate(.7deg);border-block:2px dashed #0003}:is(#gMenu,#gCamp) .sig{font:46px/.9 var(--hand);color:var(--pen);transform:rotate(-3deg);padding-top:14px}:is(#gMenu,#gCamp) .sig small{display:block;font:14px/1.4 var(--type);color:var(--ink);transform:rotate(3deg);border-top:1px solid;margin-top:4px;width:fit-content;padding-top:4px}:is(#gMenu,#gCamp) figure{position:relative;background:#f6f4ec;padding:8px 8px 7px;box-shadow:0 3px 9px #0007;transform:rotate(var(--r,-1deg));cursor:zoom-in}:is(#gMenu,#gCamp) figure img{display:block;width:100%}:is(#gMenu,#gCamp) figcaption{font-size:14px;line-height:1.3;padding:7px 2px 0}:is(#gMenu,#gCamp) .cards{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:-18px;padding:6px 18px 12px}:is(#gMenu,#gCamp) .card{flex:none;width:238px;scroll-snap-align:center;background:#f4efdf;border:1px solid #0005;box-shadow:0 2px 6px #0005;padding:9px 11px 10px;font-size:14px;line-height:1.3}:is(#gMenu,#gCamp) .card b{font:800 28px/1 var(--print);display:block}:is(#gMenu,#gCamp) .card div{display:grid;grid-template-columns:minmax(0,1fr) 54px;gap:10px;align-items:end;height:66px;margin:4px 0 8px;border-bottom:1.5px solid var(--ink)}:is(#gMenu,#gCamp) .card img{display:block;width:100%;max-height:64px;object-fit:contain;object-position:50% 100%;filter:contrast(1.25) brightness(.8)}:is(#gMenu,#gCamp) .foot{display:flex;gap:10px;align-items:center;padding:10px 12px calc(var(--sb) + 10px)}:is(#gMenu,#gCamp) .foot .tape{flex:1 1 auto;min-height:52px;white-space:nowrap}@media(max-width:480px){:is(#gMenu,#gCamp) .foot .tape+.tape,:is(#gMenu,#gCamp) .foot .tape:not(:last-child){font-size:16px;letter-spacing:.02em}}:is(#gMenu,#gCamp) .seg{display:flex;gap:0;margin-top:14px}:is(#gMenu,#gCamp) .seg button{flex:1;min-height:44px;border:2px solid var(--ink);margin-left:-2px;font-weight:700;text-align:center}:is(#gMenu,#gCamp) .seg .on{background:var(--ink);color:#f2ecdc}:is(#gMenu,#gCamp) .nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;border-bottom:2px solid var(--ink);padding:10px 0 6px;font-size:14px;line-height:1.2}:is(#gMenu,#gCamp) .nums b{display:block;font:800 44px/.95 var(--print)}:is(#gMenu,#gCamp) .stamp{position:absolute;right:16px;top:14px;text-transform:uppercase;border:4px solid var(--red);color:var(--red);font:800 36px/1 var(--print);padding:3px 16px 1px;transform:rotate(-9deg);-webkit-mask:url(./assets/briefing/stamp.png) 0 0/200px;mask:url(./assets/briefing/stamp.png) 0 0/200px;pointer-events:none;animation:mnSt .3s .9s both cubic-bezier(.2,1.6,.5,1)}@keyframes mnSt{from{opacity:0;transform:rotate(-9deg) scale(1.9)}}:is(#gMenu,#gCamp) .light{position:fixed;inset:0;z-index:30;background:#0b0d09e8;display:grid;place-items:center;padding:20px;cursor:zoom-out}:is(#gMenu,#gCamp) .light figure{max-width:900px;transform:none;cursor:inherit}:is(#gMenu,#gCamp) .form{display:flex;flex-direction:column;background:#171b14 url(./assets/briefing/table.webp) 50%/cover}:is(#gMenu,#gCamp) .form .bar{position:relative;top:0;padding:calc(var(--st) + 12px) 12px 10px;width:100%;max-width:640px;margin-inline:auto}:is(#gMenu,#gCamp) .form .paper,:is(#gMenu,#gCamp) .form .foot{width:calc(100% - 12px);max-width:628px;margin-inline:auto}:is(#gMenu,#gCamp) .form .foot{padding-inline:6px;flex-wrap:wrap}:is(#gMenu,#gCamp) .paper h2{font:800 24px/1 var(--print);margin-top:20px}:is(#gMenu,#gCamp) .small{font-size:14px;line-height:1.35}:is(#gMenu,#gCamp) .lnk{min-height:44px;text-decoration:underline;text-underline-offset:3px;font-size:15px}:is(#gMenu,#gCamp) .note{border:1.5px solid var(--ink);padding:9px 12px;display:grid;gap:7px;font-size:15px;line-height:1.35}:is(#gMenu,#gCamp) .won{color:#17603a;font-weight:700}:is(#gMenu,#gCamp) .lost{color:var(--red);font-weight:700}:is(#gMenu,#gCamp) .pen.red{color:var(--red)}:is(#gMenu,#gCamp) .wrap td:last-child{white-space:normal}:is(#gMenu,#gCamp) .row{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;min-height:52px;border-bottom:1px dotted #0008;font-size:17px;padding-top:3px}:is(#gMenu,#gCamp) .title .row{border:0;padding:0}:is(#gMenu,#gCamp) .tick{position:relative;flex:none;width:26px;height:26px;border:2px solid var(--ink);font-style:normal}:is(#gMenu,#gCamp) .on>.tick:after,:is(#gMenu,#gCamp) .tick.on:after{content:\"X\";position:absolute;left:50%;top:50%;transform:translate(-46%,-56%) rotate(4deg);font:44px/1 var(--hand);color:var(--pen)}:is(#gMenu,#gCamp) .key{display:flex;gap:12px;align-items:center;padding:4px 0}:is(#gMenu,#gCamp) .key i{width:24px;height:24px;flex:none;border:1.5px solid var(--ink)}:is(#gMenu,#gCamp) .core{border:2px solid #0009;padding:8px 10px 10px;margin:4px 0 14px}:is(#gMenu,#gCamp) .cg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px;text-align:center}:is(#gMenu,#gCamp) .cg img{width:100%;max-width:76px;height:auto;display:block;margin:0 auto}:is(#gMenu,#gCamp) .cg span{display:block;font-size:13px;line-height:1.15}:is(#gMenu,#gCamp) .cg b{font-size:14px}:is(#gMenu,#gCamp) .rep{background:#f3e7a9;padding:10px 12px;margin:0 0 16px;box-shadow:0 2px 5px #0005;transform:rotate(-.6deg)}:is(#gMenu,#gCamp) .rep b{display:block;font:800 17px/1.2 var(--print)}:is(#gMenu,#gCamp) .shop{display:grid;gap:18px}:is(#gMenu,#gCamp) .shop h3{margin-bottom:2px}:is(#gMenu,#gCamp) .u{display:grid;grid-template-columns:minmax(0,1fr) 124px;gap:8px;align-items:center;border-bottom:1px dotted #0008;padding:5px 0}:is(#gMenu,#gCamp) .u .nm{display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px;align-items:center;text-align:left;min-height:58px}:is(#gMenu,#gCamp) .u img{width:84px;height:54px;object-fit:contain}:is(#gMenu,#gCamp) .u.z img{opacity:.45}:is(#gMenu,#gCamp) .u b{display:block;font-size:16px;line-height:1.15}:is(#gMenu,#gCamp) .u small{font-size:14px;line-height:1.2;display:block;margin-top:2px}:is(#gMenu,#gCamp) .u>div{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center}:is(#gMenu,#gCamp) .u>div button{height:44px;border:2px solid var(--ink);font:700 24px/1 var(--type);text-align:center;padding-top:2px}:is(#gMenu,#gCamp) .u>div b{font:34px/1 var(--hand);color:var(--pen)}:is(#gMenu,#gCamp) .u.z>div b{opacity:.45}:is(#gMenu,#gCamp) .u .more{grid-column:1/3;font-size:15px;line-height:1.35;padding:2px 0 8px;display:grid;gap:3px}:is(#gMenu,#gCamp) .u .more b{display:inline;font-size:15px}:is(#gMenu,#gCamp) .sum{flex:1 0 100%;display:flex;align-items:baseline;gap:7px;background:#f3e7a9;padding:5px 12px 3px;min-height:44px}:is(#gMenu,#gCamp) .sum b{font:800 34px/1 var(--print)}:is(#gMenu,#gCamp) .sum p{margin-left:auto;font-size:14px;line-height:1.2;text-align:right;color:var(--red);font-weight:700;align-self:center;max-width:62%}:is(#gMenu,#gCamp) .pl{display:grid;grid-template-columns:86px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;padding:7px 0;border-bottom:1px dotted #0008;text-align:left;min-height:64px}:is(#gMenu,#gCamp) .pl img{width:86px;height:54px;object-fit:contain;display:block}:is(#gMenu,#gCamp) .pl b{display:block;font-size:16px;line-height:1.2}:is(#gMenu,#gCamp) .pl small{font-size:14px;display:block;line-height:1.25}:is(#gMenu,#gCamp) .pl em{font:23px/1 var(--hand);color:var(--pen)}:is(#gMenu,#gCamp) .pl em.lost{color:var(--red)}:is(#gMenu,#gCamp) .gone img{filter:grayscale(1);opacity:.45}:is(#gMenu,#gCamp) .men{display:flex;gap:4px;margin-top:5px}:is(#gMenu,#gCamp) .men i{width:16px;height:9px;background:var(--ink)}:is(#gMenu,#gCamp) .men i.x{background:none;border:1.5px solid var(--red)}:is(#gMenu,#gCamp) .fixrow{display:grid;grid-template-columns:minmax(0,1fr) 88px;gap:8px;align-items:center;border-bottom:1px dotted #0008}:is(#gMenu,#gCamp) .fixrow .pl{border:0}:is(#gMenu,#gCamp) .box{border:2px solid var(--ink);min-height:48px;text-align:center;font-weight:700;line-height:1.15;padding-top:2px}:is(#gMenu,#gCamp) .box small{display:block;font-size:14px;font-weight:400}:is(#gMenu,#gCamp) .port img{height:150px;object-fit:contain}:is(#gMenu,#gCamp) .medal{display:grid;grid-template-columns:42px minmax(0,1fr);gap:12px;font-size:15px;line-height:1.35}:is(#gMenu,#gCamp) .medal svg{width:42px;height:70px}:is(#gMenu,#gCamp) .slip{display:flex;align-items:flex-end;justify-content:center}:is(#gMenu,#gCamp) .shade{position:absolute;inset:0;background:#0b0d0999}:is(#gMenu,#gCamp) .slip .paper{flex:0 1 auto;max-height:92%;width:100%;max-width:520px;margin:0;padding-bottom:calc(var(--sb) + 14px);animation:mnUp .25s ease-out}:is(#gMenu,#gCamp) .slip .foot{padding:4px 0 0;flex-wrap:wrap}:is(#gMenu,#gCamp) .slip .wide{flex:1 0 100%}@keyframes mnUp{from{transform:translateY(40%)}}:is(#gMenu,#gCamp) .end .stamp,:is(#gMenu,#gCamp) .brief .stamp{z-index:2}\n\n@media(max-width:819px){:is(#gMenu,#gCamp) .stampd{display:none}}\n@media(min-width:820px){:is(#gMenu,#gCamp) .title{background-image:url(./assets/briefing/title_l.webp);background-position:50% 50%}:is(#gMenu,#gCamp) .title nav{left:12.2%;bottom:12%;padding:0;gap:16px;width:29vw;max-width:none}:is(#gMenu,#gCamp) .title .big{min-height:60px;font-size:clamp(20px,1.8vw,28px);min-width:22vw}:is(#gMenu,#gCamp) .brief{grid-template:minmax(0,1fr)/minmax(0,1fr) clamp(430px,34vw,540px)}:is(#gMenu,#gCamp) .doc{padding-top:62px}:is(#gMenu,#gCamp) .tabs{margin:0 14px 0 8px}:is(#gMenu,#gCamp) .tabs button{font-size:23px}:is(#gMenu,#gCamp) .paper{margin:0 14px 0 8px;padding:24px 30px 40px;font-size:17px}:is(#gMenu,#gCamp) .cards{margin-inline:-30px;padding-inline:30px}:is(#gMenu,#gCamp) .foot{padding:14px 14px 18px 8px}:is(#gMenu,#gCamp) .draw{padding-inline:4vw}:is(#gMenu,#gCamp) .folds{position:relative;max-width:1240px;margin:auto;padding-bottom:40px}:is(#gMenu,#gCamp) .fold{position:static;filter:none;width:360px;margin:0 0 -56px}:is(#gMenu,#gCamp) .fold>button{position:relative}:is(#gMenu,#gCamp) .fold>div{box-shadow:0 1px 0 #fff8 inset,0 -3px 8px #0006}:is(#gMenu,#gCamp) .fold>div{padding-bottom:72px}:is(#gMenu,#gCamp) .fold>button{filter:brightness(1.1)}:is(#gMenu,#gCamp) .fold>div{background-color:#0000}:is(#gMenu,#gCamp) .fold>div>.ln{opacity:.9}:is(#gMenu,#gCamp) .fold.open>button{background-image:url(./assets/briefing/paper.webp);color:var(--red)}:is(#gMenu,#gCamp) .fold .in{position:absolute;left:400px;right:0;top:48px;margin:0;padding:26px 28px 20px;background:url(./assets/briefing/manila.webp);box-shadow:0 8px 26px #000a}:is(#gMenu,#gCamp) .ms b{font-size:19px}:is(#gMenu,#gCamp) .fold .clip{max-width:820px}\n}\n@media(min-width:820px){:is(#gMenu,#gCamp) .slip{align-items:center}:is(#gMenu,#gCamp) .form .paper{max-width:760px;padding:28px 40px 40px;margin-inline:auto;font-size:17px}:is(#gMenu,#gCamp) .form .bar,:is(#gMenu,#gCamp) .form .foot{max-width:760px}:is(#gMenu,#gCamp) .form .foot{padding-inline:0}:is(#gMenu,#gCamp) .shop{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 40px}:is(#gMenu,#gCamp) .form:has(.shop) .paper,:is(#gMenu,#gCamp) .form:has(.shop) .bar,:is(#gMenu,#gCamp) .form:has(.shop) .foot{max-width:1120px}:is(#gMenu,#gCamp) .sum{flex:1 1 auto}:is(#gMenu,#gCamp) .slip .paper{margin:0;padding:26px 30px}}\n@media(prefers-reduced-motion:reduce){:is(#gMenu,#gCamp) *,:is(#gMenu,#gCamp) *:after{animation-duration:.01s!important;transition:none!important}}\n@media(max-height:640px) and (max-width:819px){:is(#gMenu,#gCamp) .title .big{min-height:48px;font-size:19px}:is(#gMenu,#gCamp) .title nav{gap:9px;padding-bottom:calc(var(--sb) + 14px)}}\n\n@media(max-height:480px) and (min-width:560px){:is(#gMenu,#gCamp) .map .back,:is(#gMenu,#gCamp) .form .bar{padding-block:4px}:is(#gMenu,#gCamp) .doc{padding-top:8px}:is(#gMenu,#gCamp) .paper{padding-top:12px}:is(#gMenu,#gCamp) .foot{padding-block:6px 8px}:is(#gMenu,#gCamp) .map .back{top:8px}:is(#gMenu,#gCamp) .title nav{bottom:10px;gap:7px;width:44vw}:is(#gMenu,#gCamp) .title .big{min-height:44px;font-size:18px;min-width:30vw}:is(#gMenu,#gCamp) .title .row{flex-wrap:nowrap;margin:0}}\n@media(max-width:379px){:is(#gMenu,#gCamp) .u .nm{grid-template-columns:60px minmax(0,1fr)}:is(#gMenu,#gCamp) .u img{width:60px}}\n@media(min-width:820px) and (min-height:481px){:is(#gMenu,#gCamp) .form>.paper{flex:0 1 auto;min-height:min(56vh,480px)}}:is(#gMenu,#gCamp) .row em{flex:none;font:14px var(--type);color:#4f4738;white-space:nowrap}:is(#gMenu,#gCamp) .row em.won{color:#17603a;font-weight:700}:is(#gMenu,#gCamp) .topics .row{min-height:48px;font-weight:700}:is(#gMenu,#gCamp) .lad{border-left:7px solid #2f6b3a;padding:2px 0 2px 11px}:is(#gMenu,#gCamp) .lad.s{border-color:#c48a0c}:is(#gMenu,#gCamp) .lad.b{border-color:var(--red)}:is(#gMenu,#gCamp) .lad b{display:block}\n";
@@ -29751,8 +29898,9 @@ function campFight() {                       // puts the campaign's platoons on 
 function campFinish(score) {                 // called by finish(): the battle's losses and kills go home with the platoons
   const C = campRun; campRun = null; const L = CAMPAIGN.settle(C, G, score, NEON_CAMP_TEXT.CITATIONS); L.plan = L.sea ? [] : enemyPlan(); L.marks = afterMarks(G); if (!campSave(C)) banner('Not saved', 'Storage is blocked. Closing the page ends the campaign.', 4000);
   if (L.sea) { endScreen({ sea: true, win: L.win, sub: L.win ? score.gradeName : 'Defeat', nums: [[L.sunk, 'landing ships sunk'], [L.left, 'on their way to Faxe'], [L.boats, 'of your 6 boats left']], text: `${L.sunk} landing ship${L.sunk === 1 ? '' : 's'} sunk. The other ${L.left} will be at the beach tomorrow.`, then: () => campScreen('result') }); return; }
-  if (L.draw) { endScreen({ draw: true, sub: score.drawWhy, text: 'Neither side won. Your lost vehicles are not repaired for free.', nums: [[L.kills, 'enemy vehicles destroyed'], [L.hit, 'of yours lost']], then: () => campScreen('result') }); return; }
-  endScreen({ win: L.win, sub: L.win ? score.gradeName : 'Defeat', text: AFTERWORDS[G.mission.id][L.win ? 0 : 1] + (L.win ? ' Half your lost vehicles will be repaired.' : ' Your wrecks stay behind.'), nums: [[L.kills, 'enemy vehicles destroyed'], [L.hit, 'of yours lost'], [L.back, 'can be repaired']], then: () => campScreen('result') });
+  const news = newsHtml(score);
+  if (L.draw) { endScreen({ draw: true, sub: score.drawWhy, news, text: 'Neither side won. Your lost vehicles are not repaired for free.', nums: [[L.kills, 'enemy vehicles destroyed'], [L.hit, 'of yours lost']], then: () => campScreen('result') }); return; }
+  endScreen({ win: L.win, sub: L.win ? score.gradeName : 'Defeat', news, text: AFTERWORDS[G.mission.id][L.win ? 0 : 1] + (L.win ? ' Half your lost vehicles will be repaired.' : ' Your wrecks stay behind.'), nums: [[L.kills, 'enemy vehicles destroyed'], [L.hit, 'of yours lost'], [L.back, 'can be repaired']], then: () => campScreen('result') });
 }
 /* ============================================================
    MENU SCREENS (the owner, 24 Dec, on the mock-up of the command post: "Outstanding all around. Build it.").
@@ -30659,7 +30807,7 @@ function lesClose() { if (!les) return; les = null; lesHud(); }
 function lesOpen(x) { les = { t0: performance.now(), was: x.u && x.u.moved, ...x }; gBanner.style.opacity = 0; lesHud(); }
 /* the platoon ends up in the upper half of the screen, above the cards */
 function lesLook(p, far) { const v = p.ty ? V(p) : spotOf(p.r, p.c), dist = far ? 190 : 85, k = far ? 34 : 13; camGoal = null; flyTo({ tx: v.x + Math.cos(cam.yaw) * k, tz: v.z + Math.sin(cam.yaw) * k, dist, pitchOff: Math.max(0, cam.pitchOff || 0) }, 0.9); }
-const lesFree = () => S.phase === 'player' && !S.busy && !S.sel && !S.air && !S.look && !tourRun && !les && !document.getElementById('gModal') && !mnRoot();
+const lesFree = () => !(G.mission.hello && G.turn === 1) && !(heroOf() && (nowStep() || {}).hero) && S.phase === 'player' && !S.busy && !S.sel && !S.air && !S.look && !tourRun && !les && !document.getElementById('gModal') && !mnRoot();
 /* called when your turn starts, and after Resume: waits until you are not in the middle of something */
 async function lessonTurn() {
   if (!lessonsOn() || (AUTO && !params.has('lessons')) || G.tut || naval() || G.lesTurn === G.turn) return;
@@ -31026,7 +31174,7 @@ function wakeMesh(len, wid) { const gg = new THREE.PlaneGeometry(wid * 3.4, len 
 window.__lt.missionLook = missionLook; window.__lt.fxs = FXS;
 window.__lt.setGrid(false);
 window.__lt.camera = camera; window.__lt.hl = hlMesh;
-window.__lt.snd = SND; window.__lt.stage = { setPR: (v) => { pr = v; resize(); }, setLook: (n) => Object.assign(cur, JSON.parse(JSON.stringify(LOOKS[n]))), NFX, camOnShooter, camOnTarget, placeVis, aimTurret, makeWreck }; window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud, playerMove, makeVis, placeTap, pauseMenu, doStrike, doFire, playFleet, beachTags, drive, skyTo, playEvents, saveBattle, savedBattle, resumeBattle, everSeen, fallen, lotGap, now: { nowStep, booneWay } };
+window.__lt.snd = SND; window.__lt.stage = { setPR: (v) => { pr = v; resize(); }, setLook: (n) => Object.assign(cur, JSON.parse(JSON.stringify(LOOKS[n]))), NFX, camOnShooter, camOnTarget, placeVis, aimTurret, makeWreck }; window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud, playerMove, makeVis, placeTap, pauseMenu, doStrike, doFire, playFleet, beachTags, drive, skyTo, playEvents, saveBattle, savedBattle, resumeBattle, everSeen, fallen, lotGap, now: { nowStep, booneWay: heroWay } };
 hud();
 await BOOT.step(0.68);
 if (params.has('camp')) { if (params.get('camp') === 'fight') campFight(); else campScreen(); }
