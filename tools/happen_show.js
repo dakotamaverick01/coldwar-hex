@@ -260,7 +260,7 @@ const NOW = {
     if (!oursIs('Bockheber woods')) return { at: spotFor('Bockheber woods'), t: 'Take Bockheber woods back with infantry.' };
     if (T < 10 && !R.alive('US').some((u) => u.ty.inf && G.objectives.find((o) => o.name === 'Bockheber woods').hexes.some((h) => h.r === u.r && h.c === u.c))) return { at: spotFor('Bockheber woods'), t: shotLine('Send infantry back to Bockheber woods.') };
     if (!oursIs('Tank crossing')) return { at: spotFor('Tank crossing'), t: shotLine('Hold Bockheber woods.') };
-    return { t: shotLine(T < 10 ? `Hold on. The Dutch come on turn 10.` : 'Hold with the Dutch until the end.') };
+    return { t: shotLine(T < 10 ? 'Hold on. The Dutch are on their way.' : 'Hold with the Dutch until the end.') };
   },
   2: () => { const t = inTask('ford'), u = S.sel && S.sel.side === 'US' ? S.sel : null;
     if (t && G.turn < 3) return { at: [6, -3], t: goLine('Fire at the missiles.') }; if (t && !(u && shotAt(u))) return { at: spotFor('West wood'), t: `Bonus: reach the west wood by turn ${t.by} for ${t.get}.` };

@@ -433,18 +433,17 @@ A trial battle, the autobahn bridge seen from the north. In the code the player 
 - A timed extra goal is a bonus and says so everywhere: list, sign, Now line, card, briefing, start screens. Its task needs `get` (the reward in a few words). A task where people wait has `save` instead and is called Rescue.
 - The Now line offers the bonus only when nobody has a shot left.
 
-## The Elbe chapter: "Tanks on the heath" (mission 31, DRAFT, 31 Dec)
-State: the ground and the British units are done, the battle is not. `draft: true` on the mission keeps it off the mission list; open it with `?m=31`. The computer wins 6 of 6 on Normal with the placeholder forces.
+## The Elbe chapter: "Tanks on the heath" (mission 31, 31 Dec)
+State: built and playable (single battle, place "Lüneburg Heath"). Computer wins about Easy 93%, Normal 63%, Hard 46%. Checked: saves, two whole computer playthroughs with pictures, the first three turns with real taps at phone size. Not checked: a real phone, phone speed with the fire burning.
 **Place:** Lüneburg Heath near Wulfsberg (lon 9.8875, lat 53.1227, turned 40 degrees), a real British training ground. Map: `python3 tools/mapmaker/make_map.py heath <raw data folder>`; `heath_e.bin` holds where heath grows. Look: `tools/visual/heath.py` (ground, paint), `tools/world_heath.js` (houses, junipers). Towns: Wulfsberg (row -7), Tütsberg (east edge, row -3), Bockheber (row 18).
 **Units:** `CHAL CHIEF SCIM STRIK UKINF MILAN UKMOR RAP LYNX BED UKHQ` in `tools/game_rules.js`, models `neon/british.js`, names in `tools/order_of_battle.js`, shop `SHOP_UK`, pictures `UK=1 node tools/visual/foot_icons.cjs <out>`. `nation: 'UK'` switches all of it on.
 **True:** British armour trained here from about 1950 to 1994; Royal Hussars and 2nd Royal Tank Regiment at Fallingbostel, Queen's Own Hussars at Hohne; the Dutch corps that should have held this sector needed at least 48 hours. **Guess or invented:** the Soviet divisions and their tanks, who had Challengers that autumn, Major Rennie, Corporal Baker, the battle.
-**The battle as designed (12 turns, hold, October 1985, dawn fog):**
+**The battle (12 turns, hold, October 1985, dawn fog):**
 1. Opening cards: your job (hold the heath until the Dutch come), the danger (they come out of the fog), first move: Baker's Scimitars (`extra` with `to`) drive to the edge of the fog.
-2. Turn 2, "Shapes in the fog": three tanks, no radio. Fire / Hold fire / Green flare. It is always Major Rennie's Chieftains. Fire: he arrives one tank short. Hold: he arrives whole, T-80s close behind. Flare: whole, but Soviet guns shell your front. If Baker is in place he gives a hint ("one engine is coughing"), never the answer.
+2. Turn 2, "Shapes in the fog": three tanks, no radio. Fire / Hold fire / Green flare. It is always Major Rennie's Chieftains. Fire: he arrives one tank short. Hold: he arrives whole, a T-64 platoon close behind. Flare: whole, but Soviet guns shell your front. If Baker is in place he gives a hint ("one engine is coughing"), never the answer.
 3. Turn 3: the fog lifts and the whole heath is full of tanks (`weather: clear` and a wide `spot`).
-4. Turn 4: set the heath on fire? Three turns of smoke only Challengers see through; the ground stays black.
-5. Turn 6: new orders: give up Wulfsberg (`drop`), hold Bockheber (`place`); a second column from the Tütsberg side.
+4. Turn 4: set the heath on fire? `burn` with a list of hexes (`HEATH_FIRE`): three turns, nobody drives through, only Challengers see through the smoke; the ground stays black (`G.burnt`, mask texture `uBurn`, shader in `tools/visual/living.js`).
+5. Turn 6: new orders: give up Wulfsberg (`drop`), hold Bockheber woods (`place`); a second column from the Tütsberg side.
 6. Turn 7: Rennie's engines won't start: leave the tanks (he comes back on turn 10 with fresh ones) or stay (can shoot, can't move until turn 9).
 7. Turn 10: the first Dutch Leopards arrive.
-**Left to build:** events, memo and news texts; `burn` for a list of hexes with burnt ground (today it takes a place name); `hp` for a reinforced platoon; the three dark shapes; sky and light (`MISSION_LOOK[31]`); briefing with map sheet and photos; place on the menu map (`data/places.json`); balance; save test; full playthrough; first two minutes by touch; phone speed on open ground.
-**Seen in the first autopilot run (31 Dec, six turns, no page errors in the views taken):** Wulfsberg does not show up as an objective, only Bockheber does: give it `hexes` instead of `town`. Junipers still look like spinning tops from above, redo the shape. British troops crowd together on the open ground: spread the start positions.
+The three dark shapes are in `tools/heath_show.js`. `{ view: [r, c], far }` is a new event action: the camera looks somewhere. BRDMs come on turn 2 so that nobody shoots at Baker's first move, which the game asks for.

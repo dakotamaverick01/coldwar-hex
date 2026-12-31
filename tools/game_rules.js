@@ -1475,8 +1475,8 @@ MISSIONS.push({ id: 29, map: 'salang', type: 'destroy', turns: 12, nation: 'AF',
   extra: [{ type: 'MUJ', at: [13, 6], name: 'Yusuf', unit: 'Yusuf, schoolteacher, and his fighters', to: [[14, 8]], off: 'cliff' }] });
 /* DRAFT, not a finished battle (31 Dec): Lüneburg Heath near Wulfsberg, the British Army. The map and the units are real work, the battle itself (events, briefing, balance) is still to be built.
    The design is in docs/GAME_NOTES.md "The Elbe chapter". draft: true keeps it off the mission list. */
-MISSIONS.push({ id: 31, map: 'heath', type: 'hold', turns: 12, nation: 'UK', draft: true, title: 'Tanks on the heath', short: 'Hold', where: 'Wulfsberg, Lüneburg Heath',
-  brief: 'The Soviets are over the Elbe and the Dutch are two days away. Hold the heath.',
+MISSIONS.push({ id: 31, map: 'heath', type: 'hold', turns: 12, nation: 'UK', title: 'Tanks on the heath', short: 'Hold', where: 'Wulfsberg, Lüneburg Heath',
+  brief: 'Hold Lüneburg Heath with British tanks until the Dutch arrive. The morning starts in fog.',
   roles: { US: 'defend', SU: 'attack' }, owner: 'US', base: -6, north: -9, focus: [-3, 0], entry: 0, high: 0.3, star: 'Rennie',
   hello: [{ from: 'Your job', at: [-2, 1], dist: 200, signs: [['You', -3, -1]], title: 'Hold the heath', text: 'Dutch tanks are on their way. Until then you are alone. Hold Wulfsberg and the tank crossing.', options: [{ label: 'Next' }] },
     { from: 'The danger', at: [-11, 0], dist: 150, signs: [['Soviet tanks', -14, 0, 1]], title: 'They are in the fog', text: 'In the fog everyone sees half as far. They will be close before you can fire.', options: [{ label: 'Next' }] },
@@ -1564,9 +1564,9 @@ const ROSTERS = {
   30: { intel: 'Abrams and M60 tanks above the river, missile carriers behind them, infantry in both villages. Gunships are close.',
     us: L({ BMPK: 1, T80: 1, T72: 6, BMP2: 2, BMP: 5, BRDM: 2, ATGM: 1, S2S1: 2, ZSU: 1, URAL: 2, SU25: 1 }), suStrikes: ['A10'],
     su: L({ 'M1@0': 2, 'M60@0': 3, 'M3@0': 2, 'ITV@0': 2, 'INF@0': 4, 'DRAG@0': 1, 'M106@0': 1, 'M163@0': 1, 'M577@0': 1, 'M35@0': 1, 'M1@6': 2, 'M2@6': 2, 'AH1@5': 1 }), hardAdd: L({ 'M1@6': 1, 'M2@8': 2 }) },
-  31: { intel: 'Tanks and infantry carriers coming across the open heath.',      // draft, not balanced
+  31: { intel: 'T-64s and infantry carriers coming out of the fog. T-80s behind them.',
     us: L({ UKHQ: 1, CHAL: 3, CHIEF: 2, SCIM: 1, STRIK: 2, UKINF: 4, MILAN: 2, UKMOR: 1, RAP: 1, LYNX: 1, BED: 2 }), suStrikes: [],
-    su: L({ 'BRDM@1': 2, 'T64@1': 5, 'BMP@1': 4, 'BMPK@1': 1, 'S2S1@1': 1, 'ZSU@1': 1, 'T64@3': 4, 'BMP2@3': 3, 'MI24@4': 1, 'T80@6': 3, 'BMP2@6': 2 }) },
+    su: L({ 'BRDM@2': 2, 'T64@1': 5, 'BMP@1': 4, 'BMPK@1': 1, 'S2S1@1': 1, 'ZSU@1': 1, 'T64@3': 4, 'BMP2@3': 3, 'MI24@4': 1, 'T80@6': 3, 'BMP2@6': 2 }) },
 };
 /* THE CORE FORCE (the owner, 24 Dec: "more honest about what you can customize"): the platoons your commander gives you, about two thirds of the points.
    The rest of the points buy attachments; the screen starts empty. us above = a full suggested force, for the computer and the campaign's strength sum. HQ always comes along. */
@@ -1609,7 +1609,7 @@ const STRENGTH = {
   13: [0.81, 0.93, 1.03], 14: [0.72, 1.29, 1.54], 15: [0.85, 0.85, 0.81], 16: [0.98, 0.99, 0.89], 17: [1.49, 1.43, 1.7], 18: [0.6, 0.78, 1],
   19: [1.5, 2.43, 2.06], 20: [1.2, 0.84, 0.85], 21: [1.26, 1.11, 0.78], 22: [0.72, 0.98, 0.71], 24: [0.59, 0.63, 0.52], 25: [1.6, 1.7, 1.13],
   26: [0.94, 1.07, 1.07], 27: [0.37, 0.62, 0.57],
-  30: [0.78, 0.88, 0.8],  31: [0.93, 1.01, 1.0],
+  30: [0.78, 0.88, 0.8],  31: [0.95, 1.01, 1.0],
 };
 /* The tutorial (rebuilt 31 Dec). Played by the script in tools/tutorial_rules.js.
    us: [type, row, column]. go: the hex each platoon is sent to, by turn. su: where each platoon starts and the way it drives in that turn's Soviet move, or 'fire' (at the infantry). */
