@@ -400,3 +400,18 @@ Hof, Denmark and Norway as one war of 14 days. Rules and numbers: `tools/war_rul
 
 ### What playing the Soviets needs
 The computer can already play either side. The screen cannot: about 200 places in the code take "US" for the player (orders, fog, events, shops, reports), and every mission, text, voice and picture is written for NATO. The way in: keep "US" as the name for the player inside, and give the player Soviet platoons. Needed: missions turned around (attack instead of hold), Soviet command radius, artillery and attachments, a commander for the NATO computer, colors and signs, briefings and story with Sorokin and Akhmetov, voices. Start with one battle.
+
+## The Elbe chapter: "Tanks on the heath" (mission 30, DRAFT, 31 Dec)
+State: the ground and the British units are done, the battle is not. `draft: true` on the mission keeps it off the mission list; open it with `?m=30`. The computer wins 6 of 6 on Normal with the placeholder forces.
+**Place:** Lüneburg Heath near Wulfsberg (lon 9.8875, lat 53.1227, turned 40 degrees), a real British training ground. Map: `python3 tools/mapmaker/make_map.py heath <raw data folder>`; `heath_e.bin` holds where heath grows. Look: `tools/visual/heath.py` (ground, paint), `tools/world_heath.js` (houses, junipers). Towns: Wulfsberg (row -7), Tütsberg (east edge, row -3), Bockheber (row 18).
+**Units:** `CHAL CHIEF SCIM STRIK UKINF MILAN UKMOR RAP LYNX BED UKHQ` in `tools/game_rules.js`, models `neon/british.js`, names in `tools/order_of_battle.js`, shop `SHOP_UK`, pictures `UK=1 node tools/visual/foot_icons.cjs <out>`. `nation: 'UK'` switches all of it on.
+**True:** British armour trained here from about 1950 to 1994; Royal Hussars and 2nd Royal Tank Regiment at Fallingbostel, Queen's Own Hussars at Hohne; the Dutch corps that should have held this sector needed at least 48 hours. **Guess or invented:** the Soviet divisions and their tanks, who had Challengers that autumn, Major Rennie, Corporal Baker, the battle.
+**The battle as designed (12 turns, hold, October 1985, dawn fog):**
+1. Opening cards: your job (hold the heath until the Dutch come), the danger (they come out of the fog), first move: Baker's Scimitars (`extra` with `to`) drive to the edge of the fog.
+2. Turn 2, "Shapes in the fog": three tanks, no radio. Fire / Hold fire / Green flare. It is always Major Rennie's Chieftains. Fire: he arrives one tank short. Hold: he arrives whole, T-80s close behind. Flare: whole, but Soviet guns shell your front. If Baker is in place he gives a hint ("one engine is coughing"), never the answer.
+3. Turn 3: the fog lifts and the whole heath is full of tanks (`weather: clear` and a wide `spot`).
+4. Turn 4: set the heath on fire? Three turns of smoke only Challengers see through; the ground stays black.
+5. Turn 6: new orders: give up Wulfsberg (`drop`), hold Bockheber (`place`); a second column from the Tütsberg side.
+6. Turn 7: Rennie's engines won't start: leave the tanks (he comes back on turn 10 with fresh ones) or stay (can shoot, can't move until turn 9).
+7. Turn 10: the first Dutch Leopards arrive.
+**Left to build:** events, memo and news texts; `burn` for a list of hexes with burnt ground (today it takes a place name); `hp` for a reinforced platoon; the three dark shapes; sky and light (`MISSION_LOOK[30]`); briefing with map sheet and photos; place on the menu map (`data/places.json`); balance; save test; full playthrough; first two minutes by touch; phone speed on open ground.

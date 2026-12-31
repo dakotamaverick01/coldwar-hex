@@ -93,6 +93,29 @@ function makeRules(HX, TERR, opts = {}) {
              tip: 'Hits what others can see', good: 'Fires over ridges. Lays smoke once.', weak: 'Direct fire. Cannot fire after moving.' },
     MULE:  { side: 'US', sym: 'M35', cls: 'supply', label: 'Mule train', core: 'mule train', n: 2, short: 'SUP', body: 'mule', cost: 3, fast: false, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 8, ammo: 0, value: 4, truck: true, foot: true, climb: true, stealth: 0.8, look: 'muj',
              tip: 'Refills ammo, climbs', good: 'Units within 2 hexes get 2 ammo a turn. Goes where no truck can.', weak: 'No armor, no weapons.' },
+    // The British Army of the Rhine on Lüneburg Heath, autumn 1985 (31 Dec). Models: neon/british.js. Three tanks to a troop; Challenger with its thermal sight since 1983
+    CHAL:  { side: 'US', sym: 'M1', cls: 'tank',  label: 'Challenger tanks', core: 'Challenger', n: 3, short: 'CHAL', body: 'challenger', cost: 17, fast: false, arm: 4.5, at: 5, sa: 3, range: 15, acc: 0.86, fall: 0.35, stab: 0.85, sight: 14, ammo: 6, value: 15, thermal: true,
+             tip: 'Sees through smoke', good: 'The thickest armor here. Thermal sight sees through smoke.', weak: 'Side and rear armor. Three tanks to a troop.' },
+    CHIEF: { side: 'US', sym: 'M60', cls: 'tank',  label: 'Chieftain tanks', core: 'Chieftain', n: 3, short: 'CHF', body: 'chieftain', cost: 12, fast: false, arm: 3, at: 5, sa: 3, range: 15, acc: 0.82, fall: 0.38, stab: 0.7, sight: 12, ammo: 6, value: 11,
+             tip: 'Big gun, weak engine', good: '120 mm gun, the longest reach of any tank here.', weak: 'Slow. Can’t see through smoke.' },
+    SCIM:  { side: 'US', sym: 'M3', cls: 'scout', label: 'Scimitar scouts', core: 'Scimitar scout', n: 4, short: 'SCIM', body: 'scimitar', cost: 7, fast: true, arm: 0.5, at: 2, sa: 3.5, range: 8, acc: 0.74, fall: 0.45, sight: 16, ammo: 6, value: 7,
+             tip: 'Sees farthest', good: 'Longest sight. Fast on soft ground.', weak: 'Thin armor. Its gun can’t hurt a tank from the front.' },
+    STRIK: { side: 'US', sym: 'ITV', cls: 'at',    label: 'Striker missile carriers', core: 'missile carrier', n: 2, short: 'STR', body: 'striker', cost: 9, fast: true, arm: 0.5, at: 5.5, sa: 1, range: 20, min: 2, acc: 0.76, fall: 0.0, sight: 12, ammo: 5, value: 9, still: true, missile: true,
+             tip: 'Long-range tank killer', good: 'Swingfire missiles hit tanks at 20 hexes.', weak: 'Can’t fire after moving. Thin armor.' },
+    UKINF: { side: 'US', sym: 'INF', cls: 'inf',   label: 'British rifle platoon', core: 'rifle platoon', n: 4, short: 'INF', body: 'fv432', cost: 8, fast: false, arm: 0, at: 3.5, sa: 3.2, range: 6, acc: 0.72, fall: 0.40, sight: 10, ammo: 6, value: 8, inf: true, hide: 0.55, aa: 1, aaRange: 7, aaAcc: 0.2, look: 'uk',
+             tip: 'Captures objectives', good: 'The only British unit that can capture.', weak: 'Artillery. Open ground.' },
+    MILAN: { side: 'US', sym: 'DRAG', cls: 'at',    label: 'MILAN teams', core: 'MILAN team', n: 3, short: 'MIL', body: 'team', cost: 7, fast: false, arm: 0, at: 5, sa: 1, range: 15, min: 1, acc: 0.72, fall: 0.05, sight: 11, ammo: 4, value: 6, still: true, missile: true, foot: true, stealth: 0.6, look: 'uk',
+             tip: 'Hidden tank killer', good: 'Hard to spot in cover. Kills tanks at 15 hexes.', weak: 'On foot. Can’t fire after moving, can’t capture.' },
+    UKMOR: { side: 'US', sym: 'M106', cls: 'arty',  label: 'FV432 mortars', core: 'mortars', n: 2, short: 'MOR', body: 'fv432_mortar', cost: 8, fast: false, arm: 1, at: 1.5, sa: 3.2, range: 28, min: 3, acc: 0.44, fall: 0.0, sight: 8, ammo: 5, value: 8, indirect: true, smoke: 2,
+             tip: 'Hits what others can see', good: 'Fires over hills. Lays smoke.', weak: 'Direct fire.' },
+    RAP:   { side: 'US', sym: 'M163', cls: 'aa',    label: 'Tracked Rapiers', n: 2, short: 'RAP', body: 'tracked_rapier', cost: 7, fast: false, arm: 0.5, at: 0, sa: 0.5, range: 3, acc: 0.4, fall: 0.4, sight: 13, ammo: 4, value: 8, aa: 4.5, aaRange: 16, aaAcc: 0.6,
+             tip: 'Shoots down helicopters', good: 'Shoots down helicopters at 16 hexes.', weak: 'Useless against anything on the ground.' },
+    LYNX:  { side: 'US', sym: 'AH1', cls: 'heli',  label: 'Lynx helicopters', n: 2, short: 'LYNX', body: 'lynx_tow', cost: 16, fast: true, air: true, arm: 0, at: 5.5, sa: 0.5, range: 20, min: 2, acc: 0.74, fall: 0.1, stab: 1, sight: 14, ammo: 4, value: 17, missile: true,
+             tip: 'Flying tank killer', good: 'Ignores terrain. TOW missiles hit tanks at 20 hexes, even after moving.', weak: 'Shilkas and infantry missiles. No gun. Can’t capture.' },
+    BED:   { side: 'US', sym: 'M35', cls: 'supply', label: 'Bedford supply trucks', core: 'supply truck', n: 2, short: 'SUP', body: 'bedford_mk', cost: 4, fast: true, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 8, ammo: 0, value: 4, truck: true,
+             tip: 'Refills ammo', good: 'Units within 2 hexes get 2 ammo a turn. Never runs out.', weak: 'No armor, no weapons.' },
+    UKHQ:  { side: 'US', sym: 'M577', cls: 'hq',    label: 'Sultan command post', core: 'command post', n: 1, short: 'HQ', body: 'sultan', cost: 0, fast: true, arm: 0.5, at: 0, sa: 1, range: 3, acc: 0.40, fall: 0.5, sight: 12, ammo: 4, value: 15, hq: true,
+             good: 'Units within 6 hexes shoot better and recover morale faster.', weak: 'Thin armor. Losing it hurts morale everywhere.' },
     // Soviet
     T62:   { side: 'SU', sym: 'T72', cls: 'tank',  label: 'T-62 tanks', n: 3, short: 'T-62', body: 't62', fast: false, arm: 2, at: 4.5, sa: 3, range: 11, acc: 0.68, fall: 0.5, sight: 9, ammo: 6, value: 9, elev: 16,
              good: 'Strong gun, thick front.', weak: 'Its gun can’t aim up a steep slope. Thin roof.' },
@@ -187,7 +210,7 @@ function makeRules(HX, TERR, opts = {}) {
   /* ---- terrain helpers ---- */
   const covered = (t) => t && (t.kind === 'woods' || t.kind === 'village');
   const canopy = (t) => !t ? 0 : t.kind === 'woods' ? 1.6 : t.kind === 'village' ? 1.1 : t.hedge ? 0.5 : t.rail ? 0.35 : 0;
-  const WHEELS = new Set(['BRDM', 'BTR', 'URAL', 'M35', 'BM21', 'ATGM', 'BTR70', 'ZU23', 'FUEL', 'BUS', 'AMB', 'SPY']);          // too heavy on their tires for marsh
+  const WHEELS = new Set(['BRDM', 'BTR', 'URAL', 'M35', 'BM21', 'ATGM', 'BTR70', 'ZU23', 'FUEL', 'BUS', 'AMB', 'SPY', 'BED']);          // too heavy on their tires for marsh
   const screen = (t) => (t && t.kind !== 'woods' && t.kind !== 'village' && t.kind !== 'bridge' && (t.hedge || t.rail || t.rock)) ? (t.rail ? 'behind the railway bank' : t.rock ? 'among the rocks' : 'behind a hedgerow') : null;      // light cover
   /* ---- MOUNTAINS (31 Dec, M.steep): 1 = 12.5 m. Vehicles stay on the road and on gentle ground; men on foot climb, slowly. A tank gun can't be raised far enough to hit someone high above it, and from above you shoot at its thin roof ---- */
   const MTN = { drive: 3.2, road: 5, climb: 2.6, hard: 6, wall: 12, down: 5.5 };
@@ -486,7 +509,7 @@ function makeRules(HX, TERR, opts = {}) {
       tgt.alive = false; tgt.hp = 0; if (tgt.ty.ship) LAND.sink(tgt);
       for (const f of alive(tgt.side)) if (dist(f, tgt) <= 2) shake(f, 2);       // watching a neighbour brew up
       if (tgt.ty.truck && tgt.side === 'US' && !G.units.some((x) => x.side === 'US' && x.ty.truck && x.alive)) {      // battalion sends up new trucks three turns later
-        const af = tgt.type === 'MULE'; addUnit(af ? 'MULE' : 'M35', 'US', af ? 14 : 22, 0, { offboard: true, arrive: G.turn + 3, call: af ? 'New mules' : 'New trucks', unit: af ? 'Yusuf’s cousins' : 'Support Squadron, 2nd Armored Cavalry' }); G.log.push({ turn: G.turn, kind: 'newTrucks' });
+        const af = tgt.type === 'MULE', uk = tgt.type === 'BED'; addUnit(af ? 'MULE' : uk ? 'BED' : 'M35', 'US', af ? 14 : 22, 0, { offboard: true, arrive: G.turn + 3, call: af ? 'New mules' : 'New trucks', unit: af ? 'Yusuf’s cousins' : uk ? 'Royal Corps of Transport' : 'Support Squadron, 2nd Armored Cavalry' }); G.log.push({ turn: G.turn, kind: 'newTrucks' });
       }
       if (tgt.ty.hq) { for (const f of alive(tgt.side)) shake(f, 2); G.log.push({ turn: G.turn, kind: 'hqLost', side: tgt.side }); }
     }
@@ -1038,7 +1061,7 @@ const MISSIONS = [
 /* force = what the player bought: a list of type ids, 'A10' for each air strike. Left out = the suggested force. HQ always comes along. */
 const priceOf = (R, id) => (R.STRIKES[id] || R.TYPES[id]).cost;
 const budgetOf = (R, M) => M.budget || Math.ceil(M.us.reduce((s, [t]) => s + (t === 'A10' || t === 'F16' ? 14 : priceOf(R, t)), 0) / 5) * 5;      // planes got cheaper on 25 Dec (a strike knocks out about 1.6 vehicles, an M60 platoon 5 in a battle); the points stayed the same
-const coreOf = (M) => (M.core || M.us).map((x) => x[0]).filter((t) => t !== 'M577' && t !== 'SFHQ'), hqOf = (M) => (M.nation === 'AF' ? 'SFHQ' : 'M577');
+const HQS = ['M577', 'SFHQ', 'UKHQ'], coreOf = (M) => (M.core || M.us).map((x) => x[0]).filter((t) => !HQS.includes(t)), hqOf = (M) => ({ AF: 'SFHQ', UK: 'UKHQ' }[M.nation] || 'M577');
 const freeOf = (R, M) => budgetOf(R, M) - coreOf(M).reduce((s, t) => s + priceOf(R, t), 0);
 /* How strong the Soviets are: M.foe = [easy, normal, hard], measured by the computer playing both sides (STRENGTH, below ROSTERS). Every wave a briefing warns of still comes (the owner, 25 Dec: the briefings must stay true),
    only thinner or thicker: k = share of each kind in each wave, at least one of each. Command posts are never doubled. */
@@ -1388,6 +1411,11 @@ MISSIONS.push({ id: 29, map: 'salang', type: 'destroy', turns: 12, nation: 'AF',
     { from: 'The danger', at: [3, 3], dist: 120, road: 1, signs: [['Their road', 3, 4, 1]], title: 'Stay high', text: 'Tank guns can’t aim this far up. From above you hit their thin roofs. Down on the road they win.', options: [{ label: 'Next' }] },
     { from: 'Your first move', at: 'Yusuf', title: 'Send Yusuf to the wire', text: 'There is a charge in the cliff over the last bend. The wire to set it off is at the green hex.', options: [{ label: 'Start' }] }],
   extra: [{ type: 'MUJ', at: [13, 6], name: 'Yusuf', unit: 'Yusuf, schoolteacher, and his fighters', to: [[14, 8]], off: 'cliff' }] });
+/* DRAFT, not a finished battle (31 Dec): Lüneburg Heath near Wulfsberg, the British Army. The map and the units are real work, the battle itself (events, briefing, balance) is still to be built.
+   The design is in docs/GAME_NOTES.md "The Elbe chapter". draft: true keeps it off the mission list. */
+MISSIONS.push({ id: 30, map: 'heath', type: 'hold', turns: 12, nation: 'UK', draft: true, title: 'Tanks on the heath', short: 'Hold', where: 'Wulfsberg, Lüneburg Heath',
+  brief: 'The Soviets are over the Elbe and the Dutch are two days away. Hold the heath.',
+  roles: { US: 'defend', SU: 'attack' }, owner: 'US', base: -6, north: -9, focus: [-1, 2], entry: 6, high: 0.3, objectives: [{ name: 'Wulfsberg', town: 'Wulfsberg', pts: 100 }, { name: 'Bockheber', town: 'Bockheber', pts: 100 }], us: [], su: [] });
 /* Rosters for the pick-your-force stage: us = the suggested force, intel = the scouts' report, suStrikes = Soviet planes.
    Kept in one place for all six missions so the balance run only touches this table. */
 const L = (o) => Object.entries(o).flatMap(([k, n]) => { const [t, w] = k.split('@'); return Array.from({ length: n }, () => (w === undefined ? [t] : [t, +w])); });
@@ -1466,6 +1494,9 @@ const ROSTERS = {
   29: { intel: 'A tank and gun truck escort, then the fuel. More of it follows a few turns behind. Helicopters are never far away.',
     us: L({ SFHQ: 1, SF: 3, MUJ: 5, DRAG: 2, TOW: 1, STNG: 2, DSHK: 2, MORT: 1, MULE: 2 }), suStrikes: [],
     su: L({ 'BRDM@1': 1, 'T62@1': 2, 'ZU23@1': 1, 'BTR70@1': 2, 'FUEL@1': 4, 'BTR70@2': 1, 'FUEL@4': 4, 'T62@4': 1, 'ZU23@4': 1, 'BTR70@4': 2 }), hardAdd: L({ 'T62@1': 1, 'BTR70@4': 1 }) },
+  30: { intel: 'Tanks and infantry carriers coming across the open heath.',      // draft, not balanced
+    us: L({ UKHQ: 1, CHAL: 3, CHIEF: 3, SCIM: 2, STRIK: 2, UKINF: 4, MILAN: 2, UKMOR: 1, RAP: 1, LYNX: 1, BED: 2 }), suStrikes: [],
+    su: L({ 'BRDM@1': 2, 'T64@1': 5, 'BMP@1': 4, 'BMPK@1': 1, 'S2S1@1': 1, 'ZSU@1': 1, 'T64@3': 4, 'BMP2@3': 3, 'MI24@4': 1, 'T80@6': 3, 'BMP2@6': 2 }) },
 };
 /* THE CORE FORCE (the owner, 24 Dec: "more honest about what you can customize"): the platoons your commander gives you, about two thirds of the points.
    The rest of the points buy attachments; the screen starts empty. us above = a full suggested force, for the computer and the campaign's strength sum. HQ always comes along. */
@@ -1497,6 +1528,7 @@ const CORES = {
   26: L({ NLEO: 3, NM116: 2, TOW: 2, INF: 3, M106: 1, BV: 1 }),
   27: L({ NLEO: 3, NM116: 2, TOW: 1, INF: 4, M106: 1, BV: 2 }),
   29: L({ SF: 2, MUJ: 4, DRAG: 1, STNG: 1, DSHK: 1, MORT: 1, MULE: 1 }),
+  30: L({ CHAL: 2, CHIEF: 2, SCIM: 1, STRIK: 1, UKINF: 3, MILAN: 1, UKMOR: 1, BED: 2 }),
 };
 /* M.foe = [easy, normal, hard]: how many of the Soviets in ROSTERS come (hardAdd included on Hard). Measured on 25 Dec with FIT in tools/balance.mjs: the computer playing both sides, the player's points spent at random.
    Targets: 90% wins on Easy, 60% on Normal, 40% on Hard. Change a mission, a price or a unit, and these have to be measured again. */

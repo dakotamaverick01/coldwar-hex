@@ -54,7 +54,7 @@ body.lvc > *:not(canvas):not(#app):not(#lvT):not(#lvB):not(.flt):not(#gBanner) {
    The bar slides in CSS, so it keeps moving while the page is busy. tools/visual/boot.py fills in the file sizes. */
 window.BOOT = (() => {
   const MAPS = {"7": "rudolphstein", "8": "pirk", "9": "pirk", "10": "oberkotzau", "11": "oberkotzau", "12": "moedlareuth", "13": "kornberg", "14": "kornberg", "15": "muenchberg", "16": "muenchberg", "17": "rudolphstein", "18": "hof", "19": "hof", "20": "faxe", "21": "faxe", "22": "faxe", "23": "faxebay", "24": "skibotn", "25": "evenes", "26": "oteren", "27": "bardufoss", "28": "moedlareuth", "29": "salang", "30": "heath"}, SIZES = {"vendor/three.module.js": [662772, 131399], "vendor/three.core.js": [1458113, 288292], "assets/tex/ground.webp": [1067998, 1068346], "assets/tex/foliage.webp": [1104828, 1105181], "assets/tex/bark.webp": [175692, 175765], "assets/tex/tufts.webp": [60846, 60845], "data/trees.json": [2515, 822], "data/trees.bin": [547164, 349281], "data/maps/@.json": [16201, 6423], "data/maps/@_h.bin": [157922, 100018], "data/maps/@_f.bin": [193200, 53798]}, NET = 0.6;      // the downloads own the first 60% of the bar
-  const q = new URLSearchParams(location.search), PLACES = [{"map": "saale", "pic": "saale", "name": "Saale valley", "line": "North of Hof", "fact": "Camp Hof was the border camp of the 2nd Armored Cavalry Regiment.", "ids": [1, 2, 3, 4, 5, 6]}, {"map": "rudolphstein", "pic": "auto", "name": "Rudolphstein", "line": "Autobahn bridge over the border river", "fact": "The bridge was built in 1936, blown up in 1945 and reopened in 1966.", "ids": [7, 17]}, {"map": "pirk", "pic": "pirk", "name": "Pirk", "line": "Hof airfield", "fact": "Hof airfield opened at Pirk in 1968 with a 720 m runway.", "ids": [8, 9]}, {"map": "oberkotzau", "pic": "ober", "name": "Oberkotzau", "line": "Railway town south of Hof", "fact": "The railways from Bamberg and Weiden meet at Oberkotzau.", "ids": [10, 11]}, {"map": "moedlareuth", "pic": "wall", "name": "Mödlareuth", "line": "The village split by the wall", "fact": "From 1966 a 700 m concrete wall cut Mödlareuth in two. American soldiers called it Little Berlin.", "ids": [28, 12]}, {"map": "kornberg", "pic": "korn", "name": "Großer Kornberg", "line": "Listening post, small map", "fact": "From 1976 to 1994 the West German army listened to Eastern radio from this hill.", "ids": [13, 14]}, {"map": "muenchberg", "pic": "muen", "name": "Münchberg", "line": "Autobahn to Nuremberg, big map", "fact": "Münchberg lies on the autobahn from Berlin to Nuremberg, 15 km south-west of Hof.", "ids": [15, 16]}, {"map": "hof", "pic": "hof", "name": "Hof", "line": "The city on the Saale, street fighting", "fact": "The border between the Bavarian and Saxon railways ran through the middle of Hof's main station.", "ids": [18, 19]}, {"map": "faxe", "pic": "faxe", "name": "Baltic coast", "line": "Faxe Ladeplads, Denmark", "fact": "Warsaw Pact plans from the 1970s put a landing in Faxe Bay, on the way to Copenhagen.", "ids": [20, 21, 22]}, {"map": "faxebay", "pic": "bay", "name": "Faxe Bay", "line": "At sea between Stevns and Møn", "fact": "NATO planned to stop a landing here with missile boats waiting under the cliffs, radios and radars off.", "ids": [23]}, {"map": "skibotn", "pic": "skibotn", "name": "Arctic Norway", "line": "Skibotn, on the Lyngen fjord", "fact": "The Germans dug the Lyngen line here in 1944. Norway used the same mountains for its own line in the Cold War.", "ids": [24]}, {"map": "evenes", "pic": "evenes", "name": "Evenes airfield", "line": "Between the lakes, west of Narvik", "fact": "The runway opened in 1973. NATO planned to fly help into the north through here.", "ids": [25]}, {"map": "oteren", "pic": "oteren", "name": "Oteren", "line": "The end of the Storfjord", "fact": "Every road from Finnmark and Finland to the south meets at the end of this fjord.", "ids": [26]}, {"map": "bardufoss", "pic": "bardufoss", "name": "Bardufoss", "line": "The air station in the Målselv valley", "fact": "The first plane landed here in 1938. No air station in Norway has been in use for longer.", "ids": [27]}, {"map": "salang", "pic": "salang", "name": "The Salang road", "line": "Hindu Kush, Afghanistan", "fact": "In the 1980s most Soviet supplies for Kabul came down this road, through a tunnel more than 3,000 m up.", "ids": [29]}], TITLES = {"1": "Hold the Saale crossing", "2": "Retake the village", "3": "Ambush on the Hof road", "7": "The autobahn bridge", "8": "Convoy at the airfield", "9": "Ambush at the airfield", "10": "The railway town", "11": "Street by street", "12": "Through the wall", "13": "The listening post", "14": "Retake the tower", "15": "The road to Nuremberg", "16": "Counterattack at Münchberg", "17": "Back over the Saale", "18": "The city of Hof", "19": "House by house", "20": "The beach at Faxe", "21": "The harbor at Faxe", "22": "The counterattack at Faxe", "24": "The road junction at Skibotn", "25": "The airfield at Evenes", "26": "Ambush at Oteren", "27": "The last airfield", "29": "The Salang road", "28": "The last quiet morning", "23": "The battle in Faxe Bay", "4": "Screen at the Saale bend", "5": "Clear the Töpen bridgehead", "6": "Cut the B2 supply column"};
+  const q = new URLSearchParams(location.search), PLACES = [{"map": "saale", "pic": "saale", "name": "Saale valley", "line": "North of Hof", "fact": "Camp Hof was the border camp of the 2nd Armored Cavalry Regiment.", "ids": [1, 2, 3, 4, 5, 6]}, {"map": "rudolphstein", "pic": "auto", "name": "Rudolphstein", "line": "Autobahn bridge over the border river", "fact": "The bridge was built in 1936, blown up in 1945 and reopened in 1966.", "ids": [7, 17]}, {"map": "pirk", "pic": "pirk", "name": "Pirk", "line": "Hof airfield", "fact": "Hof airfield opened at Pirk in 1968 with a 720 m runway.", "ids": [8, 9]}, {"map": "oberkotzau", "pic": "ober", "name": "Oberkotzau", "line": "Railway town south of Hof", "fact": "The railways from Bamberg and Weiden meet at Oberkotzau.", "ids": [10, 11]}, {"map": "moedlareuth", "pic": "wall", "name": "Mödlareuth", "line": "The village split by the wall", "fact": "From 1966 a 700 m concrete wall cut Mödlareuth in two. American soldiers called it Little Berlin.", "ids": [28, 12]}, {"map": "kornberg", "pic": "korn", "name": "Großer Kornberg", "line": "Listening post, small map", "fact": "From 1976 to 1994 the West German army listened to Eastern radio from this hill.", "ids": [13, 14]}, {"map": "muenchberg", "pic": "muen", "name": "Münchberg", "line": "Autobahn to Nuremberg, big map", "fact": "Münchberg lies on the autobahn from Berlin to Nuremberg, 15 km south-west of Hof.", "ids": [15, 16]}, {"map": "hof", "pic": "hof", "name": "Hof", "line": "The city on the Saale, street fighting", "fact": "The border between the Bavarian and Saxon railways ran through the middle of Hof's main station.", "ids": [18, 19]}, {"map": "faxe", "pic": "faxe", "name": "Baltic coast", "line": "Faxe Ladeplads, Denmark", "fact": "Warsaw Pact plans from the 1970s put a landing in Faxe Bay, on the way to Copenhagen.", "ids": [20, 21, 22]}, {"map": "faxebay", "pic": "bay", "name": "Faxe Bay", "line": "At sea between Stevns and Møn", "fact": "NATO planned to stop a landing here with missile boats waiting under the cliffs, radios and radars off.", "ids": [23]}, {"map": "skibotn", "pic": "skibotn", "name": "Arctic Norway", "line": "Skibotn, on the Lyngen fjord", "fact": "The Germans dug the Lyngen line here in 1944. Norway used the same mountains for its own line in the Cold War.", "ids": [24]}, {"map": "evenes", "pic": "evenes", "name": "Evenes airfield", "line": "Between the lakes, west of Narvik", "fact": "The runway opened in 1973. NATO planned to fly help into the north through here.", "ids": [25]}, {"map": "oteren", "pic": "oteren", "name": "Oteren", "line": "The end of the Storfjord", "fact": "Every road from Finnmark and Finland to the south meets at the end of this fjord.", "ids": [26]}, {"map": "bardufoss", "pic": "bardufoss", "name": "Bardufoss", "line": "The air station in the Målselv valley", "fact": "The first plane landed here in 1938. No air station in Norway has been in use for longer.", "ids": [27]}, {"map": "salang", "pic": "salang", "name": "The Salang road", "line": "Hindu Kush, Afghanistan", "fact": "In the 1980s most Soviet supplies for Kabul came down this road, through a tunnel more than 3,000 m up.", "ids": [29]}], TITLES = {"1": "Hold the Saale crossing", "2": "Retake the village", "3": "Ambush on the Hof road", "7": "The autobahn bridge", "8": "Convoy at the airfield", "9": "Ambush at the airfield", "10": "The railway town", "11": "Street by street", "12": "Through the wall", "13": "The listening post", "14": "Retake the tower", "15": "The road to Nuremberg", "16": "Counterattack at Münchberg", "17": "Back over the Saale", "18": "The city of Hof", "19": "House by house", "20": "The beach at Faxe", "21": "The harbor at Faxe", "22": "The counterattack at Faxe", "24": "The road junction at Skibotn", "25": "The airfield at Evenes", "26": "Ambush at Oteren", "27": "The last airfield", "29": "The Salang road", "30": "Tanks on the heath", "28": "The last quiet morning", "23": "The battle in Faxe Bay", "4": "Screen at the Saale bend", "5": "Clear the Töpen bridgehead", "6": "Cut the B2 supply column"};
   /* Menus live on their own page (index.html): old links and a refresh in the middle of a battle end up there. */
   if (!(q.has('auto') || q.has('resume') || q.has('map') || q.get('camp') === 'fight' || (q.has('m') && !q.has('menu') && !q.has('pick') && !q.has('camp')))) {
     const to = q.has('camp') ? ['camp=1'] : q.has('pick') ? [`force=${q.get('m') || 1}`, `d=${q.get('d') || 'normal'}`] : []; if (q.has('fps')) to.push('fps=' + (q.get('fps') || 1));
@@ -346,7 +346,7 @@ function livingTick() {
   }
 }
 /* ---- battle camera: film bars and a caption; the buttons come back when the camera lets go ---- */
-const LV_GUN = { M1: ['M1 Abrams', '105 mm'], M60: ['M60A3', '105 mm'], LEO: ['Leopard 1', '105 mm'], DDR: ['T-55', '100 mm'], CENT: ['Centurion', '105 mm'], M41: ['M41 Walker Bulldog', '76 mm'], TOW: ['TOW team', 'TOW', 'TOW'], T55N: ['T-55', '100 mm'], NLEO: ['Leopard 1', '105 mm'], NM116: ['NM-116', '90 mm'], BV: ['Bv 206', ''], MAR: ['Marine riflemen', 'M60 machine gun', 'Dragon'], M60M: ['M60A1', '105 mm'], MTLB: ['MT-LB', '7.62 mm'], BMD: ['BMD-1', '73 mm'], LST: ['Landing ship', ''], HOV: ['Hovercraft', ''], FERRY: ['Ferry', ''], M3: ['M3 Bradley', '25 mm', 'TOW'], M2: ['M2 Bradley', '25 mm', 'TOW'], ITV: ['M901', 'TOW', 'TOW'], INF: ['Rifle platoon', '.50 cal'], DRAG: ['Dragon team', 'Dragon', 'Dragon'], M106: ['M106', '107 mm mortar'], M163: ['M163 Vulcan', '20 mm'], AH1: ['AH-1 Cobra', '20 mm', 'TOW'], M35: ['M35 truck', ''], M577: ['M577', ''],
+const LV_GUN = { CHAL: ['Challenger', '120 mm'], CHIEF: ['Chieftain', '120 mm'], SCIM: ['Scimitar', '30 mm'], STRIK: ['Striker', 'Swingfire', 'Swingfire'], UKINF: ['Rifle platoon', 'machine gun', 'Carl Gustaf'], MILAN: ['MILAN team', 'MILAN', 'MILAN'], RAP: ['Tracked Rapier', 'Rapier', 'Rapier'], LYNX: ['Lynx', 'TOW', 'TOW'], M1: ['M1 Abrams', '105 mm'], M60: ['M60A3', '105 mm'], LEO: ['Leopard 1', '105 mm'], DDR: ['T-55', '100 mm'], CENT: ['Centurion', '105 mm'], M41: ['M41 Walker Bulldog', '76 mm'], TOW: ['TOW team', 'TOW', 'TOW'], T55N: ['T-55', '100 mm'], NLEO: ['Leopard 1', '105 mm'], NM116: ['NM-116', '90 mm'], BV: ['Bv 206', ''], MAR: ['Marine riflemen', 'M60 machine gun', 'Dragon'], M60M: ['M60A1', '105 mm'], MTLB: ['MT-LB', '7.62 mm'], BMD: ['BMD-1', '73 mm'], LST: ['Landing ship', ''], HOV: ['Hovercraft', ''], FERRY: ['Ferry', ''], M3: ['M3 Bradley', '25 mm', 'TOW'], M2: ['M2 Bradley', '25 mm', 'TOW'], ITV: ['M901', 'TOW', 'TOW'], INF: ['Rifle platoon', '.50 cal'], DRAG: ['Dragon team', 'Dragon', 'Dragon'], M106: ['M106', '107 mm mortar'], M163: ['M163 Vulcan', '20 mm'], AH1: ['AH-1 Cobra', '20 mm', 'TOW'], M35: ['M35 truck', ''], M577: ['M577', ''],
   T80: ['T-80', '125 mm'], T64: ['T-64', '125 mm'], T72: ['T-72', '125 mm'], T55: ['T-55', '100 mm'], BMP: ['BMP-1', '73 mm'], BMP2: ['BMP-2', '30 mm', 'Missile'], BTR: ['BTR-60', '14.5 mm'], BRDM: ['BRDM-2', '14.5 mm'], ATGM: ['9P148', 'Missile', 'Missile'], VDV: ['Paratroopers', 'RPG-7'], S2S1: ['2S1', '122 mm'], BM21: ['BM-21', '122 mm rockets'], ZSU: ['ZSU-23-4', '23 mm'], MI24: ['Mi-24 Hind', 'Rockets', 'Missile'], URAL: ['Ural-375', ''], T62: ['T-62', '115 mm'], BTR70: ['BTR-70', '14.5 mm'], ZU23: ['Gun truck', '23 mm twin'], FUEL: ['Fuel truck', ''], SF: ['Green Berets', 'M16', 'Dragon'], MUJ: ['Afghan fighters', 'RPG-7'], DSHK: ['Heavy machine gun', '12.7 mm'], STNG: ['Stinger team', 'Stinger', 'Stinger'], MORT: ['Mortar', '82 mm'], MULE: ['Mules', ''], SFHQ: ['Captain Cole', 'M16'], BMPK: ['Command BMP', '73 mm'] };
 const lvTop = document.createElement('div'), lvBar = document.createElement('div'); lvTop.id = 'lvT'; lvBar.id = 'lvB'; document.body.append(lvTop, lvBar);
 function lvSay(name, line) { const b = document.createElement('b'), i = document.createElement('i'); b.textContent = name; i.textContent = line; lvBar.replaceChildren(b, i); document.body.classList.add('lvc'); }
@@ -460,11 +460,11 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
     #ifdef HEATH
     if (vKind.w > 0.02) {      // October: the blossom is over, rust and purple brown; straw-colored moor grass in the hollows; pale sand where thirty years of tanks have turned
       float a1 = lt_noise(xz * 0.045 + 9.0), b1 = lt_noise(xz * 0.16 - 4.0), hw = smoothstep(0.15, 0.55, vKind.w + (n1 - 0.5) * 0.4);
-      vec3 hea = mix(vec3(0.100, 0.052, 0.050), vec3(0.142, 0.074, 0.086), smoothstep(0.35, 0.65, b1 * 0.6 + m3 * 0.4)); hea = mix(hea, vec3(0.074, 0.062, 0.034), smoothstep(0.60, 0.80, n1 * 0.5 + m3 * 0.5) * 0.7); hea *= 0.72 + 0.34 * n2 + 0.26 * n1;
+      vec3 hea = mix(vec3(0.098, 0.060, 0.046), vec3(0.128, 0.074, 0.066), smoothstep(0.35, 0.65, b1 * 0.6 + m3 * 0.4)); hea = mix(hea, vec3(0.074, 0.062, 0.034), smoothstep(0.60, 0.80, n1 * 0.5 + m3 * 0.5) * 0.7); hea *= 0.72 + 0.34 * n2 + 0.26 * n1;
       vec3 moor = mix(vec3(0.205, 0.160, 0.082), vec3(0.150, 0.128, 0.056), n1) * (0.84 + 0.28 * n2);
       vec3 sand = mix(vec3(0.330, 0.268, 0.182), vec3(0.262, 0.204, 0.134), m3) * (0.88 + 0.16 * n2 + 0.10 * n1);
-      float gr = smoothstep(0.50, 0.62, a1 * 0.62 + m3 * 0.38 + (n1 - 0.5) * 0.10); vec3 hc = mix(hea, moor, gr * 0.85);
-      float sdT = texture2D(uRoadTex, guv).g, open = smoothstep(0.55, 0.68, lt_noise(xz * 0.055 + 31.0) * 0.60 + b1 * 0.25 + m3 * 0.15 + (n1 - 0.5) * 0.10);
+      float gr = smoothstep(0.54, 0.66, a1 * 0.62 + m3 * 0.38 + (n1 - 0.5) * 0.10); vec3 hc = mix(hea, moor, gr * 0.85);
+      float sdT = texture2D(uRoadTex, guv).g, open = smoothstep(0.64, 0.74, lt_noise(xz * 0.055 + 31.0) * 0.60 + b1 * 0.25 + m3 * 0.15 + (n1 - 0.5) * 0.10);
       open = max(open, 1.0 - smoothstep(0.25, 1.3, sdT + (m3 - 0.5) * 1.4 + (n1 - 0.5) * 0.5));
       float ruts = 0.0; for (int i = 0; i < 4; i++) {      // twin tracks along the level lines of a slow noise: long, curved, never crossing themselves
         float s = 0.018 + 0.007 * float(i); vec2 q = xz * s + vec2(17.3, -9.1) * float(i); float v = lt_noise(q), e = 0.5; vec2 g = vec2(lt_noise(q + vec2(e * s, 0.0)) - v, lt_noise(q + vec2(0.0, e * s)) - v) / e;
@@ -629,7 +629,7 @@ ${opt.ground && !opt.bake || lvDeck(opt) ? LV_MIRROR : ''}`)
             vec2 q = vec2(vOP.x * 1.05 + vOP.y * 0.8, vOP.z * 1.3 - vOP.y * 1.0) + 11.0; q += (vec2(lt_noise(q * 1.7), lt_noise(q * 1.7 + 9.0)) - 0.5) * 1.1;
             float f1 = lt_noise(q * 1.05), f2 = lt_noise(q * vec2(1.0, 1.9) + 31.0), w1 = fwidth(f1) + 0.012, w2 = fwidth(f2) + 0.012; bool su = vCamo > 1.5;
             vec3 cm = su ? vec3(0.080, 0.100, 0.044) : vec3(0.060, 0.080, 0.046), br = su ? vec3(0.170, 0.138, 0.084) : vec3(0.118, 0.078, 0.053);      // 4BO green and sand; NATO green, brown, black
-            cm = mix(cm, br, smoothstep(-w1, w1, f1 - (su ? 0.80 : 0.56))); cm = mix(cm, vec3(0.020, 0.021, 0.021), smoothstep(-w2, w2, f2 - (su ? 2.0 : 0.71)));
+            ${HEATH ? 'if (!su) br = vec3(0.020, 0.021, 0.021);' : ''} cm = mix(cm, br, smoothstep(-w1, w1, f1 - (su ? 0.80 : ${HEATH ? '0.52' : '0.56'}))); cm = mix(cm, vec3(0.020, 0.021, 0.021), smoothstep(-w2, w2, f2 - (su ? 2.0 : 0.71)));
             if (vCamo > 2.5) {      // aircraft: 3 = Soviet green and sand over blue, 4 = US helicopter green, 5 = A-10 dark greens and grey
               float f3 = lt_noise(q * 0.8 + 5.0), w3 = fwidth(f3) + 0.02;
               if (vCamo > 6.5) cm = mix(vec3(0.150, 0.168, 0.185), vec3(0.235, 0.252, 0.268), smoothstep(-w3, w3, f3 - 0.62 + 0.5 * step(vON.y, -0.1)));      // 7 = Norwegian F-16, two greys
@@ -19329,10 +19329,11 @@ if (HEATH) {
   }
   for (const c of NOR.cells.values()) c.far = norCell(c, true);
   /* junipers stand in loose groups; none on tracks or on the middle of a hex, where platoons drive */
+  norPiece('juniper').scale(1.75, 1, 1.75);      // Neon's juniper is a thin spindle; from above it has to read as a bush
   const cells = new Map(); for (let i = 0; i < 5200; i++) {
     const x = (hash2(i, 311) - 0.5) * 396, z = (hash2(i, 733) - 0.5) * 436, g = vnoise(x * 0.05 + 40, z * 0.05 - 12); if (g < 0.60 || hash2(i, 91) > (g - 0.56) * 4.4) continue;
     if (heathAt(x, z) < 0.6 || forestAmount(x, z) > 0.25 || roadDistAt(x, z) < 0.8 || nearLot(x, z, 1) || streamDist(x, z) < 0.8) continue;
-    const ck = Math.floor(x / 80) + ',' + Math.floor(z / 80); if (!cells.has(ck)) cells.set(ck, pieceSink()); cells.get(ck).put(norPiece('juniper'), x, height(x, z) - 0.02, z, hash2(i, 7) * 6.28, 0.9 + hash2(i, 17) * 1.1); }
+    const ck = Math.floor(x / 80) + ',' + Math.floor(z / 80); if (!cells.has(ck)) cells.set(ck, pieceSink()); cells.get(ck).put(norPiece('juniper'), x, height(x, z) - 0.02, z, hash2(i, 7) * 6.28, 1.35 + hash2(i, 17) * 1.5); }
   for (const S of cells.values()) { const M = S.mesh(NOR.mat); if (M) { M.name = 'junipers'; M.castShadow = true; } }
   { const S = pieceSink(); for (const [x, z, yaw] of [[22, -47, 0.7], [70, 148, 2.2], [150, -14, 1.2]]) S.put(norPiece('beehive_shelter'), x, height(x, z) - 0.02, z, yaw, 1.4); const M = S.mesh(NOR.mat); if (M) M.name = 'beehives'; }
 }
@@ -26120,8 +26121,14 @@ const OOB = (() => {
   const AF = { SFHQ: () => ['Captain Cole', ODA], SF: word(['Harris’s team', 'Mendez’s team', 'Doyle’s team', 'Price’s team'], ODA), DRAG: word(['Dragon team A', 'Dragon team B', 'Dragon team C'], ODA), TOW: word(['TOW team A', 'TOW team B'], ODA), STNG: word(['Stinger team A', 'Stinger team B', 'Stinger team C'], ODA),
     MUJ: word(['Karim’s men', 'Daoud’s men', 'Rahim’s men', 'Sher’s men', 'Nabi’s men'], FT), DSHK: word(['Gul’s machine gun', 'Hakim’s machine gun', 'Zia’s machine gun'], FT), MORT: word(['Aziz’s mortars', 'Omar’s mortars'], FT), MULE: word(['First mule train', 'Second mule train', 'Third mule train'], FT) };
   const S40 = { T62: co(1, D108), BTR70: co(1, D108), BMP2: co(4, D108), BRDM: co(1, D108), ZU23: sec('Gun Truck Section', D108), FUEL: (i) => [`${th(i + 1)} Fuel Section`, 'Supply column from the Soviet border'], URAL: sec('Truck Section', 'Supply column from the Soviet border'), MI24: sec('Hind Section', 'Helicopters from Bagram'), VDV: co(1, 'Paratroopers from Bagram') };
+  /* Lüneburg Heath: Fallingbostel had the Royal Hussars and the 2nd Royal Tank Regiment in 1985, Hohne the Queen's Own Hussars (baor-locations.org); 7th Armoured Brigade sat in Soltau. Which of them had Challengers that autumn,
+     and the Soviet side (2nd Guards Tank Army came this way in most accounts), is our guess. */
+  const B7 = '7th Armoured Brigade, Soltau', D94 = '94th Guards Motor Rifle Division, Schwerin', D16 = '16th Guards Tank Division, Neustrelitz', troop = (l, unit) => (i) => [`${th(i % 3 + 1)} Troop, ${l[Math.floor(i / 3) % l.length]} Squadron`, unit];
+  const UK = { UKHQ: () => ['Battlegroup HQ', B7], CHAL: troop(['A', 'B', 'C'], 'Royal Hussars, Fallingbostel'), CHIEF: troop(['A', 'B', 'C'], 'Queen’s Own Hussars, Hohne'), SCIM: (i) => [`Recce Section ${i + 1}`, B7], STRIK: (i) => [`Swingfire Section ${i + 1}`, 'Royal Artillery'], UKINF: three(['A Company', 'B Company', 'C Company'], B7), MILAN: (i) => [`MILAN Section ${i + 1}`, B7],
+    UKMOR: (i) => [`Mortar Section ${i + 1}`, B7], RAP: (i) => [`Rapier Section ${i + 1}`, 'Royal Artillery'], LYNX: (i) => [`Lynx Section ${i + 1}`, 'Army Air Corps'], BED: (i) => [`Truck Section ${i + 1}`, 'Royal Corps of Transport'] };
+  const GT2 = { BRDM: co(1, D94), T64: co(1, D94), BMP: co(1, D94), BMP2: co(4, D94), BMPK: () => ['Regiment HQ', D94], S2S1: sec('Howitzer Plt', D94), ZSU: sec('Shilka Section', D94), T80: co(1, D16), T72: co(4, D16), BTR: co(7, D94), BM21: sec('Rocket Section', D94), ATGM: sec('Missile Plt', D94), URAL: sec('Truck Section', D94), MI24: sec('Hind Section', '2nd Guards Tank Army'), VDV: co(1, '35th Guards Air Assault Brigade, Cottbus') };
   let home = '';
-  function name(type, side, i, nation) { const at = nation || home, own = at === 'DK' ? (side === 'US' ? DK : SEA)[type] : at === 'NO' ? (side === 'US' ? NO : ARC)[type] : at === 'AF' ? (side === 'US' ? AF : S40)[type] : null, f = own || (side === 'US' ? US : SU)[type]; return f ? f(i) : [type, '']; }
+  function name(type, side, i, nation) { const at = nation || home, own = at === 'DK' ? (side === 'US' ? DK : SEA)[type] : at === 'NO' ? (side === 'US' ? NO : ARC)[type] : at === 'AF' ? (side === 'US' ? AF : S40)[type] : at === 'UK' ? (side === 'US' ? UK : GT2)[type] : null, f = own || (side === 'US' ? US : SU)[type]; return f ? f(i) : [type, '']; }
   function nameAll(units, nation) { home = nation; const n = {}; for (const u of units) { const k = u.side + u.type, i = n[k] = (n[k] ?? -1) + 1; [u.call, u.unit] = name(u.type, u.side, i); } }
   /* platoons that arrive during a battle carry on the numbering */
   function nameLate(all, late) { for (const u of late) { const i = all.filter((q) => q.side === u.side && q.type === u.type && q !== u && !late.includes(q)).length + late.filter((q) => q.type === u.type).indexOf(u); [u.call, u.unit] = name(u.type, u.side, i); } }
@@ -27199,6 +27206,29 @@ function makeRules(HX, TERR, opts = {}) {
              tip: 'Hits what others can see', good: 'Fires over ridges. Lays smoke once.', weak: 'Direct fire. Cannot fire after moving.' },
     MULE:  { side: 'US', sym: 'M35', cls: 'supply', label: 'Mule train', core: 'mule train', n: 2, short: 'SUP', body: 'mule', cost: 3, fast: false, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 8, ammo: 0, value: 4, truck: true, foot: true, climb: true, stealth: 0.8, look: 'muj',
              tip: 'Refills ammo, climbs', good: 'Units within 2 hexes get 2 ammo a turn. Goes where no truck can.', weak: 'No armor, no weapons.' },
+    // The British Army of the Rhine on Lüneburg Heath, autumn 1985 (31 Dec). Models: neon/british.js. Three tanks to a troop; Challenger with its thermal sight since 1983
+    CHAL:  { side: 'US', sym: 'M1', cls: 'tank',  label: 'Challenger tanks', core: 'Challenger', n: 3, short: 'CHAL', body: 'challenger', cost: 17, fast: false, arm: 4.5, at: 5, sa: 3, range: 15, acc: 0.86, fall: 0.35, stab: 0.85, sight: 14, ammo: 6, value: 15, thermal: true,
+             tip: 'Sees through smoke', good: 'The thickest armor here. Thermal sight sees through smoke.', weak: 'Side and rear armor. Three tanks to a troop.' },
+    CHIEF: { side: 'US', sym: 'M60', cls: 'tank',  label: 'Chieftain tanks', core: 'Chieftain', n: 3, short: 'CHF', body: 'chieftain', cost: 12, fast: false, arm: 3, at: 5, sa: 3, range: 15, acc: 0.82, fall: 0.38, stab: 0.7, sight: 12, ammo: 6, value: 11,
+             tip: 'Big gun, weak engine', good: '120 mm gun, the longest reach of any tank here.', weak: 'Slow. Can’t see through smoke.' },
+    SCIM:  { side: 'US', sym: 'M3', cls: 'scout', label: 'Scimitar scouts', core: 'Scimitar scout', n: 4, short: 'SCIM', body: 'scimitar', cost: 7, fast: true, arm: 0.5, at: 2, sa: 3.5, range: 8, acc: 0.74, fall: 0.45, sight: 16, ammo: 6, value: 7,
+             tip: 'Sees farthest', good: 'Longest sight. Fast on soft ground.', weak: 'Thin armor. Its gun can’t hurt a tank from the front.' },
+    STRIK: { side: 'US', sym: 'ITV', cls: 'at',    label: 'Striker missile carriers', core: 'missile carrier', n: 2, short: 'STR', body: 'striker', cost: 9, fast: true, arm: 0.5, at: 5.5, sa: 1, range: 20, min: 2, acc: 0.76, fall: 0.0, sight: 12, ammo: 5, value: 9, still: true, missile: true,
+             tip: 'Long-range tank killer', good: 'Swingfire missiles hit tanks at 20 hexes.', weak: 'Can’t fire after moving. Thin armor.' },
+    UKINF: { side: 'US', sym: 'INF', cls: 'inf',   label: 'British rifle platoon', core: 'rifle platoon', n: 4, short: 'INF', body: 'fv432', cost: 8, fast: false, arm: 0, at: 3.5, sa: 3.2, range: 6, acc: 0.72, fall: 0.40, sight: 10, ammo: 6, value: 8, inf: true, hide: 0.55, aa: 1, aaRange: 7, aaAcc: 0.2, look: 'uk',
+             tip: 'Captures objectives', good: 'The only British unit that can capture.', weak: 'Artillery. Open ground.' },
+    MILAN: { side: 'US', sym: 'DRAG', cls: 'at',    label: 'MILAN teams', core: 'MILAN team', n: 3, short: 'MIL', body: 'team', cost: 7, fast: false, arm: 0, at: 5, sa: 1, range: 15, min: 1, acc: 0.72, fall: 0.05, sight: 11, ammo: 4, value: 6, still: true, missile: true, foot: true, stealth: 0.6, look: 'uk',
+             tip: 'Hidden tank killer', good: 'Hard to spot in cover. Kills tanks at 15 hexes.', weak: 'On foot. Can’t fire after moving, can’t capture.' },
+    UKMOR: { side: 'US', sym: 'M106', cls: 'arty',  label: 'FV432 mortars', core: 'mortars', n: 2, short: 'MOR', body: 'fv432_mortar', cost: 8, fast: false, arm: 1, at: 1.5, sa: 3.2, range: 28, min: 3, acc: 0.44, fall: 0.0, sight: 8, ammo: 5, value: 8, indirect: true, smoke: 2,
+             tip: 'Hits what others can see', good: 'Fires over hills. Lays smoke.', weak: 'Direct fire.' },
+    RAP:   { side: 'US', sym: 'M163', cls: 'aa',    label: 'Tracked Rapiers', n: 2, short: 'RAP', body: 'tracked_rapier', cost: 7, fast: false, arm: 0.5, at: 0, sa: 0.5, range: 3, acc: 0.4, fall: 0.4, sight: 13, ammo: 4, value: 8, aa: 4.5, aaRange: 16, aaAcc: 0.6,
+             tip: 'Shoots down helicopters', good: 'Shoots down helicopters at 16 hexes.', weak: 'Useless against anything on the ground.' },
+    LYNX:  { side: 'US', sym: 'AH1', cls: 'heli',  label: 'Lynx helicopters', n: 2, short: 'LYNX', body: 'lynx_tow', cost: 16, fast: true, air: true, arm: 0, at: 5.5, sa: 0.5, range: 20, min: 2, acc: 0.74, fall: 0.1, stab: 1, sight: 14, ammo: 4, value: 17, missile: true,
+             tip: 'Flying tank killer', good: 'Ignores terrain. TOW missiles hit tanks at 20 hexes, even after moving.', weak: 'Shilkas and infantry missiles. No gun. Can’t capture.' },
+    BED:   { side: 'US', sym: 'M35', cls: 'supply', label: 'Bedford supply trucks', core: 'supply truck', n: 2, short: 'SUP', body: 'bedford_mk', cost: 4, fast: true, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 8, ammo: 0, value: 4, truck: true,
+             tip: 'Refills ammo', good: 'Units within 2 hexes get 2 ammo a turn. Never runs out.', weak: 'No armor, no weapons.' },
+    UKHQ:  { side: 'US', sym: 'M577', cls: 'hq',    label: 'Sultan command post', core: 'command post', n: 1, short: 'HQ', body: 'sultan', cost: 0, fast: true, arm: 0.5, at: 0, sa: 1, range: 3, acc: 0.40, fall: 0.5, sight: 12, ammo: 4, value: 15, hq: true,
+             good: 'Units within 6 hexes shoot better and recover morale faster.', weak: 'Thin armor. Losing it hurts morale everywhere.' },
     // Soviet
     T62:   { side: 'SU', sym: 'T72', cls: 'tank',  label: 'T-62 tanks', n: 3, short: 'T-62', body: 't62', fast: false, arm: 2, at: 4.5, sa: 3, range: 11, acc: 0.68, fall: 0.5, sight: 9, ammo: 6, value: 9, elev: 16,
              good: 'Strong gun, thick front.', weak: 'Its gun can’t aim up a steep slope. Thin roof.' },
@@ -27293,7 +27323,7 @@ function makeRules(HX, TERR, opts = {}) {
   /* ---- terrain helpers ---- */
   const covered = (t) => t && (t.kind === 'woods' || t.kind === 'village');
   const canopy = (t) => !t ? 0 : t.kind === 'woods' ? 1.6 : t.kind === 'village' ? 1.1 : t.hedge ? 0.5 : t.rail ? 0.35 : 0;
-  const WHEELS = new Set(['BRDM', 'BTR', 'URAL', 'M35', 'BM21', 'ATGM', 'BTR70', 'ZU23', 'FUEL', 'BUS', 'AMB', 'SPY']);          // too heavy on their tires for marsh
+  const WHEELS = new Set(['BRDM', 'BTR', 'URAL', 'M35', 'BM21', 'ATGM', 'BTR70', 'ZU23', 'FUEL', 'BUS', 'AMB', 'SPY', 'BED']);          // too heavy on their tires for marsh
   const screen = (t) => (t && t.kind !== 'woods' && t.kind !== 'village' && t.kind !== 'bridge' && (t.hedge || t.rail || t.rock)) ? (t.rail ? 'behind the railway bank' : t.rock ? 'among the rocks' : 'behind a hedgerow') : null;      // light cover
   /* ---- MOUNTAINS (31 Dec, M.steep): 1 = 12.5 m. Vehicles stay on the road and on gentle ground; men on foot climb, slowly. A tank gun can't be raised far enough to hit someone high above it, and from above you shoot at its thin roof ---- */
   const MTN = { drive: 3.2, road: 5, climb: 2.6, hard: 6, wall: 12, down: 5.5 };
@@ -27592,7 +27622,7 @@ function makeRules(HX, TERR, opts = {}) {
       tgt.alive = false; tgt.hp = 0; if (tgt.ty.ship) LAND.sink(tgt);
       for (const f of alive(tgt.side)) if (dist(f, tgt) <= 2) shake(f, 2);       // watching a neighbour brew up
       if (tgt.ty.truck && tgt.side === 'US' && !G.units.some((x) => x.side === 'US' && x.ty.truck && x.alive)) {      // battalion sends up new trucks three turns later
-        const af = tgt.type === 'MULE'; addUnit(af ? 'MULE' : 'M35', 'US', af ? 14 : 22, 0, { offboard: true, arrive: G.turn + 3, call: af ? 'New mules' : 'New trucks', unit: af ? 'Yusuf’s cousins' : 'Support Squadron, 2nd Armored Cavalry' }); G.log.push({ turn: G.turn, kind: 'newTrucks' });
+        const af = tgt.type === 'MULE', uk = tgt.type === 'BED'; addUnit(af ? 'MULE' : uk ? 'BED' : 'M35', 'US', af ? 14 : 22, 0, { offboard: true, arrive: G.turn + 3, call: af ? 'New mules' : 'New trucks', unit: af ? 'Yusuf’s cousins' : uk ? 'Royal Corps of Transport' : 'Support Squadron, 2nd Armored Cavalry' }); G.log.push({ turn: G.turn, kind: 'newTrucks' });
       }
       if (tgt.ty.hq) { for (const f of alive(tgt.side)) shake(f, 2); G.log.push({ turn: G.turn, kind: 'hqLost', side: tgt.side }); }
     }
@@ -28144,7 +28174,7 @@ const MISSIONS = [
 /* force = what the player bought: a list of type ids, 'A10' for each air strike. Left out = the suggested force. HQ always comes along. */
 const priceOf = (R, id) => (R.STRIKES[id] || R.TYPES[id]).cost;
 const budgetOf = (R, M) => M.budget || Math.ceil(M.us.reduce((s, [t]) => s + (t === 'A10' || t === 'F16' ? 14 : priceOf(R, t)), 0) / 5) * 5;      // planes got cheaper on 25 Dec (a strike knocks out about 1.6 vehicles, an M60 platoon 5 in a battle); the points stayed the same
-const coreOf = (M) => (M.core || M.us).map((x) => x[0]).filter((t) => t !== 'M577' && t !== 'SFHQ'), hqOf = (M) => (M.nation === 'AF' ? 'SFHQ' : 'M577');
+const HQS = ['M577', 'SFHQ', 'UKHQ'], coreOf = (M) => (M.core || M.us).map((x) => x[0]).filter((t) => !HQS.includes(t)), hqOf = (M) => ({ AF: 'SFHQ', UK: 'UKHQ' }[M.nation] || 'M577');
 const freeOf = (R, M) => budgetOf(R, M) - coreOf(M).reduce((s, t) => s + priceOf(R, t), 0);
 /* How strong the Soviets are: M.foe = [easy, normal, hard], measured by the computer playing both sides (STRENGTH, below ROSTERS). Every wave a briefing warns of still comes (the owner, 25 Dec: the briefings must stay true),
    only thinner or thicker: k = share of each kind in each wave, at least one of each. Command posts are never doubled. */
@@ -28494,6 +28524,11 @@ MISSIONS.push({ id: 29, map: 'salang', type: 'destroy', turns: 12, nation: 'AF',
     { from: 'The danger', at: [3, 3], dist: 120, road: 1, signs: [['Their road', 3, 4, 1]], title: 'Stay high', text: 'Tank guns can’t aim this far up. From above you hit their thin roofs. Down on the road they win.', options: [{ label: 'Next' }] },
     { from: 'Your first move', at: 'Yusuf', title: 'Send Yusuf to the wire', text: 'There is a charge in the cliff over the last bend. The wire to set it off is at the green hex.', options: [{ label: 'Start' }] }],
   extra: [{ type: 'MUJ', at: [13, 6], name: 'Yusuf', unit: 'Yusuf, schoolteacher, and his fighters', to: [[14, 8]], off: 'cliff' }] });
+/* DRAFT, not a finished battle (31 Dec): Lüneburg Heath near Wulfsberg, the British Army. The map and the units are real work, the battle itself (events, briefing, balance) is still to be built.
+   The design is in docs/GAME_NOTES.md "The Elbe chapter". draft: true keeps it off the mission list. */
+MISSIONS.push({ id: 30, map: 'heath', type: 'hold', turns: 12, nation: 'UK', draft: true, title: 'Tanks on the heath', short: 'Hold', where: 'Wulfsberg, Lüneburg Heath',
+  brief: 'The Soviets are over the Elbe and the Dutch are two days away. Hold the heath.',
+  roles: { US: 'defend', SU: 'attack' }, owner: 'US', base: -6, north: -9, focus: [-1, 2], entry: 6, high: 0.3, objectives: [{ name: 'Wulfsberg', town: 'Wulfsberg', pts: 100 }, { name: 'Bockheber', town: 'Bockheber', pts: 100 }], us: [], su: [] });
 /* Rosters for the pick-your-force stage: us = the suggested force, intel = the scouts' report, suStrikes = Soviet planes.
    Kept in one place for all six missions so the balance run only touches this table. */
 const L = (o) => Object.entries(o).flatMap(([k, n]) => { const [t, w] = k.split('@'); return Array.from({ length: n }, () => (w === undefined ? [t] : [t, +w])); });
@@ -28572,6 +28607,9 @@ const ROSTERS = {
   29: { intel: 'A tank and gun truck escort, then the fuel. More of it follows a few turns behind. Helicopters are never far away.',
     us: L({ SFHQ: 1, SF: 3, MUJ: 5, DRAG: 2, TOW: 1, STNG: 2, DSHK: 2, MORT: 1, MULE: 2 }), suStrikes: [],
     su: L({ 'BRDM@1': 1, 'T62@1': 2, 'ZU23@1': 1, 'BTR70@1': 2, 'FUEL@1': 4, 'BTR70@2': 1, 'FUEL@4': 4, 'T62@4': 1, 'ZU23@4': 1, 'BTR70@4': 2 }), hardAdd: L({ 'T62@1': 1, 'BTR70@4': 1 }) },
+  30: { intel: 'Tanks and infantry carriers coming across the open heath.',      // draft, not balanced
+    us: L({ UKHQ: 1, CHAL: 3, CHIEF: 3, SCIM: 2, STRIK: 2, UKINF: 4, MILAN: 2, UKMOR: 1, RAP: 1, LYNX: 1, BED: 2 }), suStrikes: [],
+    su: L({ 'BRDM@1': 2, 'T64@1': 5, 'BMP@1': 4, 'BMPK@1': 1, 'S2S1@1': 1, 'ZSU@1': 1, 'T64@3': 4, 'BMP2@3': 3, 'MI24@4': 1, 'T80@6': 3, 'BMP2@6': 2 }) },
 };
 /* THE CORE FORCE (the owner, 24 Dec: "more honest about what you can customize"): the platoons your commander gives you, about two thirds of the points.
    The rest of the points buy attachments; the screen starts empty. us above = a full suggested force, for the computer and the campaign's strength sum. HQ always comes along. */
@@ -28603,6 +28641,7 @@ const CORES = {
   26: L({ NLEO: 3, NM116: 2, TOW: 2, INF: 3, M106: 1, BV: 1 }),
   27: L({ NLEO: 3, NM116: 2, TOW: 1, INF: 4, M106: 1, BV: 2 }),
   29: L({ SF: 2, MUJ: 4, DRAG: 1, STNG: 1, DSHK: 1, MORT: 1, MULE: 1 }),
+  30: L({ CHAL: 2, CHIEF: 2, SCIM: 1, STRIK: 1, UKINF: 3, MILAN: 1, UKMOR: 1, BED: 2 }),
 };
 /* M.foe = [easy, normal, hard]: how many of the Soviets in ROSTERS come (hardAdd included on Hard). Measured on 25 Dec with FIT in tools/balance.mjs: the computer playing both sides, the player's points spent at random.
    Targets: 90% wins on Easy, 60% on Normal, 40% on Hard. Change a mission, a price or a unit, and these have to be measured again. */
@@ -29225,7 +29264,7 @@ const SND = (() => {
   const VDIR = './assets/snd/voices/';
   async function openBook() { try { book = await (await fetch('./data/voices.json')).json(); } catch (e) { return; } for (const v of cast()) pack(v); }
   const pack = (v) => packs[v] || (packs[v] = fetch(VDIR + book.voices[v].file).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(() => { delete packs[v]; return null; }));
-  const AS = { CENT: 'M60', M41: 'M3', TOW: 'ITV', T55N: 'T72', NLEO: 'M60', M60M: 'M60', NM116: 'M3', MAR: 'INF', BV: 'M35', MTLB: 'BMP', BMD: 'BMP' };      // units without voices of their own borrow these
+  const AS = { CENT: 'M60', M41: 'M3', TOW: 'ITV', T55N: 'T72', NLEO: 'M60', M60M: 'M60', NM116: 'M3', MAR: 'INF', BV: 'M35', CHAL: 'M1', CHIEF: 'M60', SCIM: 'M3', STRIK: 'ITV', UKINF: 'INF', MILAN: 'DRAG', UKMOR: 'M106', RAP: 'M163', LYNX: 'AH1', BED: 'M35', UKHQ: 'M577', MTLB: 'BMP', BMD: 'BMP' };      // units without voices of their own borrow these
   const voicesFor = (u) => u.type === 'DDR' ? ['ddr'] : Object.keys(book.voices).filter((v) => { const q = book.voices[v]; return q.side === u.side && (q.types || []).includes(AS[u.type] || u.type); });
   const voiceOf = (u) => { if (u.ty.hq && u.side === 'US') return 'six'; const l = voicesFor(u); return l.length ? l[u.id % l.length] : ''; };
   const net = () => (typeof G !== 'undefined' && G && !R.alive('US').some((u) => u.ty.hq) ? 'bn' : 'six');       // battalion takes over when your HQ is gone
@@ -30134,6 +30173,7 @@ const SOLDIER = (() => {
   }
   /* one soldier into H, feet on y = 0 */
   function build(H, side, role, pose, seed) {
+    if (side === 'UK') return INF_UK.build(H, role, pose, seed);      // neon/british.js
     if (role === 'dshk' || role === 'mortar' || role.startsWith('mule')) return prop(H, role);
     const muj = side === 'MUJ', sf = side === 'SF', loc = muj || sf, su = side === 'SU' || muj, near = H.near, p = POSE[pose], rnd = (i) => hash2(seed * 1.7 + i, i * 3.1 + 5) - 0.5, pick = (l, i) => l[Math.floor((rnd(i) + 0.5) * 3.999) % l.length], U = muj ? pick(['shA', 'shB', 'shC', 'shD'], 7) : su ? 'khk' : 'bdu', G = su ? 'bag' : 'alc', hs = 1.07;
     const sway = rnd(1) * 0.05, hip = p.hip, sh = add(p.sh, [0, 0, sway]), head = add(p.head, [0, 0, sway]);
@@ -30183,6 +30223,1329 @@ const SOLDIER = (() => {
   make(side, list) { const c = { hull: this.group(side, list, false), turret: null, hi: null, mkHi: () => { if (!c.hi) c.hi = { hull: this.group(side, list, true), turret: null }; } }; VEH.queue.push(c); return c; } };
 })();
 
+/* ============================================================
+   BRITISH ARMY OF THE RHINE (BAOR), OCTOBER 1985
+   Plain script for tools/vehicles/kit.js (no import/export).
+   Metres, x forward, y up, z right, ground at y = 0.
+   Turret T has its own zero point on the turret ring.
+   ============================================================ */
+Object.assign(VMAT, {
+  uk_smock: [0x505a3c, 1],
+  uk_web: [0x4c4d34, 0],
+  uk_web2: [0x3e402b, 0],
+  uk_helm: [0x3c442d, 0],
+  uk_scrim: [0x565c38, 0],
+  uk_wood: [0x5b3b22, 0],
+  uk_boot: [0x1a1917, 0],
+  uk_gun: [0x242624, 0],
+  uk_msl: [0x4c5433, 0],
+});
+
+const VEH_UK = {
+  /* Chieftain Mk 10 (pre-Stillbrew, Oct 1985): 7.50 m hull, 3.66 m wide over skirts, 2.90 m tall, 10.8 m gun forward.
+     Mantletless pointed cast turret, large searchlight box on left side, L11A5 120 mm gun with thermal sleeve & fume extractor,
+     6 Horstmann-paired road wheels behind flat side-skirt plates. */
+  chieftain(H, T) {
+    both((s) => {
+      const z = s * 1.46;
+      // 6 road wheels in 3 Horstmann bogie pairs, front idler, rear drive sprocket, 3 return rollers
+      const wx = [2.26, 1.50, 0.42, -0.34, -1.42, -2.18];
+      H.track(z, 0.61, [[3.04, 0.78, 0.28], [2.26, 0.37, 0.33], [-2.18, 0.37, 0.33], [-3.08, 0.79, 0.30]], [[1.45, 1.02, 0.08], [0.05, 1.02, 0.08], [-1.35, 1.02, 0.08]], { pads: true, hide: [-2.65, 2.65] });
+      for (const x of wx) H.wheel(x, 0.37, z, 0.33, 0.54, { seg: 12 });
+      H.drum(3.04, 0.78, z, 0.28, 0.50);
+      H.drum(-3.08, 0.79, z, 0.30, 0.54, 11);
+      // Flat Bazooka side-skirt plates (4 main hinged panels) covering upper suspension
+      for (let i = 0; i < 4; i++) {
+        const x0 = 3.16 - i * 1.58, x1 = x0 - 1.54;
+        H.prism(i % 2 ? 'p2' : 'p', [[x0, 1.24], [x1, 1.24], [x1, 0.60], [x0, 0.60]], s * 1.78, s * 1.83, 0.014);
+        H.fine(() => {
+          H.box('pd', (x0 + x1) / 2, 1.18, s * 1.835, 0.14, 0.06, 0.03);
+          H.box('pd', x1 + 0.03, 0.92, s * 1.832, 0.04, 0.56, 0.02);
+        });
+      }
+      // Trackguards, front splash fenders, stowage bins along both flanks
+      H.box('p', 0.0, 1.25, z, 6.9, 0.04, 0.68, 0.01);
+      H.box('p', 3.55, 1.12, z, 0.44, 0.04, 0.66, 0.01, [0, 0, -0.62]);
+      H.box('rub', -3.62, 0.92, z, 0.03, 0.42, 0.62, 0, [0, 0, -0.1]);
+      H.box('p2', 1.25, 1.41, s * 1.48, 1.65, 0.28, 0.54, 0.03);
+      H.box('p', -0.65, 1.41, s * 1.48, 1.75, 0.28, 0.54, 0.03);
+      H.box('p2', -2.42, 1.40, s * 1.48, 1.45, 0.26, 0.54, 0.03);
+      H.fine(() => {
+        for (const x of [1.75, 0.75, -0.15, -1.15, -2.05, -2.75]) H.box('pd', x, 1.44, s * 1.76, 0.09, 0.09, 0.03);
+      });
+      H.lamp(3.32, 1.32, s * 1.32, 0.10);
+      H.tail(-3.72, 1.34, s * 1.38);
+      H.hook(-3.76, 0.70, s * 0.70);
+      // Rear exhaust silencers tucked along lower rear corners
+      H.box('st', -3.62, 0.98, s * 1.44, 0.22, 0.26, 0.46, 0.02);
+    });
+    // Lower hull tub & sharply sloped 72-deg glacis (7.50 m total: -3.75 to +3.75)
+    H.prism('p', [[3.72, 0.94], [3.02, 0.46], [-3.42, 0.46], [-3.74, 0.70], [-3.74, 1.22], [3.35, 1.22]], -1.12, 1.12, 0.02);
+    H.prism('p', [[3.75, 0.96], [2.15, 1.48], [-1.05, 1.48], [-3.58, 1.42], [-3.75, 1.24], [3.50, 0.90]], -1.16, 1.16, 0.03);
+    // Engine deck grilles (Leyland L60) and rear plate louvres + tow cable / stowage
+    H.grilleY(1.46, -3.35, -2.25, -0.96, -0.08, 10);
+    H.grilleY(1.46, -3.35, -2.25, 0.08, 0.96, 10);
+    H.grilleY(1.48, -2.05, -1.25, -0.82, 0.82, 7);
+    H.louvreX(-3.75, 0.80, 1.34, -0.95, 0.95, 8, { mid: 1 });
+    H.gear(-3.76, { cable: [0.90, 0.82, 0.14], cans: [[1.18, 0.95]], links: [1.08, -0.78, 3] });
+    H.fine(() => {
+      // Reclined driver's hatch & periscope hood in centre front
+      H.hatch(2.05, 1.48, 0, 0.30, { scopes: 3 });
+      H.box('p2', 2.48, 1.40, 0, 0.32, 0.10, 0.56, 0.02, [0, 0, -0.28]);
+      H.box('pd', -3.78, 0.66, 0, 0.18, 0.14, 0.22, 0.02);
+      H.cyl('st', 'y', -3.86, 0.64, 0, 0.055, 0.16, 8);
+      H.box('p2', -3.76, 1.18, -1.06, 0.12, 0.30, 0.22, 0.02);
+    });
+
+    // Mantletless long pointed cast turret (tX = 0.22, tY = 1.48)
+    const lay = (y, fx, fz, fb) => [y, sym([
+      [2.18 * fx, 0.22 * fz],
+      [1.55 * fx, 0.78 * fz],
+      [0.65 * fx, 1.16 * fz],
+      [-0.55, 1.24 * fz],
+      [-1.55 * fb, 1.06 * fz],
+      [-2.25 * fb, 0.74 * fz],
+    ])];
+    T.skin('p', [
+      lay(0.02, 0.86, 0.86, 0.80),
+      lay(0.24, 1.00, 1.00, 0.98),
+      lay(0.56, 0.95, 0.96, 1.00),
+      lay(0.84, 0.76, 0.78, 0.94),
+      lay(0.98, 0.54, 0.64, 0.84),
+    ].map(([y, p]) => p.map(([x, z]) => [x, y, z])), { cr: 52 });
+    T.cyl('pd', 'y', 0, 0.0, 0, 1.10, 0.12, 22);
+
+    // Narrow mantletless gun slot & canvas collar
+    T.box('pd', 1.98, 0.44, 0, 0.34, 0.44, 0.38, 0.04);
+    T.box('cnv2', 2.15, 0.44, 0, 0.14, 0.36, 0.32, 0.03);
+
+    // L11A5 120 mm rifled gun: reaches x = 6.83 from turret ring (tX 0.22 + 6.83 = +7.05; hull back -3.75 => 10.80 m overall)
+    // Thermal sleeve (p2/p3) + prominent cylindrical fume extractor + bare muzzle + MRS
+    T.turn(['pd', 'p2', 'p2', 'p3', 'p3', 'p2', 'p2', 'gun', 'gun', 'blk'], 'x', [2.18, 0.44, 0], [
+      [0.00, 0.145], [0.40, 0.125], [1.65, 0.115],
+      [1.72, 0.165], [2.42, 0.165],
+      [2.50, 0.105], [4.18, 0.095],
+      [4.22, 0.082], [4.65, 0.082], [4.64, 0.056],
+    ], 14);
+    T.fine(() => {
+      // Thermal sleeve clamping bands & muzzle reference sensor
+      for (const x of [2.8, 3.4, 4.9, 5.6, 6.2]) T.cyl('pd', 'x', x, 0.44, 0, 0.118, 0.04, 10);
+      T.box('st', 6.76, 0.56, 0, 0.06, 0.12, 0.04);
+    });
+
+    // Large armoured IR/white searchlight box on LEFT side of turret (z < 0 is left in x-fwd, y-up, z-right!)
+    T.box('p2', -0.05, 0.54, -1.46, 0.96, 0.54, 0.52, 0.04);
+    T.box('pd', 0.44, 0.54, -1.46, 0.06, 0.44, 0.42, 0.01);
+    T.fine(() => {
+      T.box('p3', 0.46, 0.54, -1.56, 0.03, 0.42, 0.19);
+      T.box('p3', 0.46, 0.54, -1.36, 0.03, 0.42, 0.19);
+      T.box('st', -0.05, 0.24, -1.34, 0.52, 0.08, 0.26);
+    });
+
+    // Right-side turret stowage bin (balances profile without mimicking searchlight)
+    T.box('p2', -0.82, 0.50, 1.32, 1.15, 0.42, 0.26, 0.03, [0, -0.08, 0]);
+    T.box('p2', -1.22, 0.50, -1.24, 0.88, 0.40, 0.24, 0.03, [0, 0.14, 0]);
+
+    // Commander's tall rotating cupola (right side, z > 0) bringing height to 2.90 m (1.48 + 1.42)
+    T.turn(['p', 'p2', 'p'], 'y', [-0.35, 0.96, 0.48], [[0, 0.42], [0.22, 0.41], [0.34, 0.34], [0.38, 0.16]], 14);
+    T.box('p3', 0.02, 1.24, 0.48, 0.30, 0.18, 0.26, 0.02); // commander's sight hood
+    T.mg(0.18, 1.38, 0.34, 1.05);
+    T.hatch(-0.42, 0.98, -0.46, 0.30, { scopes: 1 });
+    T.crew(-0.35, 1.18, 0.48);
+
+    // 6-barrel smoke dischargers on each turret cheek, rear turret basket with cam net roll
+    both((s) => {
+      T.smoke(1.18, 0.48, s * 1.04, s, 6, { rows: 2 });
+      T.fine(() => {
+        for (let i = 0; i < 6; i++) {
+          const a = i / 6 * 6.28;
+          if (s > 0) T.box('gls', -0.35 + Math.cos(a) * 0.41, 1.14, 0.48 + Math.sin(a) * 0.41, 0.02, 0.07, 0.14, 0, [0, -a, 0]);
+        }
+      });
+    });
+    T.rack(-2.78, -2.22, 0.26, 0.78, 0.84);
+    T.roll(-2.50, 0.46, 0.22, 0.17, 0.96, 'z', 'net');
+    T.fine(() => {
+      T.can(-2.48, 0.50, -0.52);
+      T.aerial(-1.85, 0.96, 0.58, 2.3);
+      T.aerial(-1.85, 0.96, -0.58, 2.1);
+    });
+    return { tX: 0.22, tY: 1.48, muz: [6.83, 0.44] };
+  },
+
+  /* Challenger Mk 1 (BAOR, Oct 1985): 8.33 m hull, 3.51 m wide, 2.95 m to commander sight, 11.56 m gun forward.
+     Large flat slab-sided Chobham armour blocks, wide low angular turret, TOGS thermal sight box on RIGHT side of turret,
+     6 hydrogas road wheels behind heavy angular side skirts, twin rear jettisonable fuel drums. */
+  challenger(H, T) {
+    both((s) => {
+      const z = s * 1.38;
+      // 6 evenly-spaced hydrogas road wheels, front idler, rear drive sprocket
+      H.track(z, 0.65, [[3.35, 0.78, 0.29], [2.42, 0.39, 0.36], [-2.38, 0.39, 0.36], [-3.42, 0.80, 0.31]], [[1.6, 1.06, 0.08], [0.0, 1.06, 0.08], [-1.6, 1.06, 0.08]], { pads: true, hide: [-2.95, 2.95] });
+      for (let i = 0; i < 6; i++) H.wheel(2.42 - i * 0.96, 0.39, z, 0.36, 0.56, { seg: 12 });
+      H.drum(3.35, 0.78, z, 0.29, 0.52);
+      H.drum(-3.42, 0.80, z, 0.31, 0.56, 11);
+      // Heavy angular Chobham side-skirt blocks (6 segments, thicker forward)
+      for (let i = 0; i < 6; i++) {
+        const x0 = 3.74 - i * 1.24, x1 = x0 - 1.20, thick = i < 2 ? 1.755 : 1.735;
+        H.prism(i % 2 ? 'p2' : 'p', i === 0 ? [[x0 - 0.14, 1.32], [x1, 1.32], [x1, 0.64], [x0 - 0.34, 0.64], [x0, 0.98]] : i === 5 ? [[x0, 1.32], [x1 + 0.12, 1.32], [x1 + 0.12, 1.06], [x0 - 0.4, 0.94], [x0, 0.64]] : [[x0, 1.32], [x1, 1.32], [x1, 0.64], [x0, 0.64]], s * 1.66, s * thick, 0.018);
+        H.fine(() => {
+          H.box('pd', (x0 + x1) / 2, 1.24, s * (thick + 0.01), 0.16, 0.05, 0.03);
+          H.box('pd', x1 + 0.02, 0.96, s * (thick + 0.008), 0.04, 0.54, 0.02);
+        });
+      }
+      // Sponson bins, front mudguards, rear mudflaps
+      H.box('p', 0.0, 1.34, s * 1.38, 7.6, 0.05, 0.68, 0.015);
+      H.box('p', 3.92, 1.18, s * 1.38, 0.44, 0.05, 0.66, 0.015, [0, 0, -0.58]);
+      H.box('rub', -3.96, 0.92, z, 0.03, 0.44, 0.64, 0, [0, 0, -0.1]);
+      H.box('p2', -0.95, 1.48, s * 1.44, 2.2, 0.24, 0.52, 0.03);
+      H.box('p', -2.85, 1.48, s * 1.44, 1.35, 0.24, 0.52, 0.03);
+      H.lamp(3.72, 1.34, s * 1.36, 0.10);
+      H.tail(-4.12, 1.42, s * 1.42);
+      H.hook(-4.12, 0.72, s * 0.74);
+      // Twin jettisonable rear auxiliary fuel drums (classic Challenger 1 rear silhouette)
+      H.cyl('drum', 'z', -4.28, 1.12, s * 0.76, 0.26, 0.88, 12);
+      H.fine(() => {
+        for (const dz of [-0.28, 0.28]) H.cyl('blk', 'z', -4.28, 1.12, s * 0.76 + dz, 0.268, 0.04, 10);
+        H.box('pd', -4.16, 0.90, s * 0.76, 0.26, 0.06, 0.66);
+      });
+    });
+
+    // Long, wide slab-sided Chobham hull (8.33 m: -4.16 to +4.17)
+    H.prism('p', [[4.12, 1.00], [3.40, 0.50], [-3.76, 0.50], [-4.14, 0.74], [-4.14, 1.32], [3.75, 1.32]], -1.08, 1.08, 0.02);
+    // Thick angular Chobham glacis & stepped rear engine deck (Rolls-Royce Condor V12)
+    H.prism('p', [[4.17, 1.04], [3.95, 1.18], [2.15, 1.50], [-0.95, 1.50], [-1.25, 1.62], [-4.02, 1.60], [-4.16, 1.48], [-4.16, 1.26], [3.90, 0.98]], -1.66, 1.66, 0.03);
+    // Engine deck grilles & rear louvres
+    H.grilleY(1.615, -3.72, -2.55, -1.10, -0.08, 10);
+    H.grilleY(1.615, -3.72, -2.55, 0.08, 1.10, 10);
+    H.grilleY(1.615, -2.30, -1.45, -0.90, 0.90, 7);
+    H.louvreX(-4.16, 0.88, 1.46, -1.28, 1.28, 8, { mid: 1 });
+    H.fine(() => {
+      H.hatch(2.38, 1.48, 0, 0.32, { scopes: 3 });
+      H.box('pd', -4.18, 0.70, 0, 0.18, 0.14, 0.22, 0.02);
+      H.cyl('st', 'y', -4.26, 0.68, 0, 0.055, 0.16, 8);
+      H.tube('st', [[-1.35, 1.66, -1.35], [-2.5, 1.66, -1.38], [-3.7, 1.65, -1.32]], 0.024, 5);
+    });
+
+    // Wide, low, flat-faced slab-sided Chobham turret (tX = 0.28, tY = 1.52)
+    // Very distinct from Chieftain's narrow pointed cast turret: broad angled cheeks + flat vertical sides + big flat bustle
+    const b0 = sym([[2.18, 0.42], [1.62, 1.44], [-1.72, 1.44], [-2.42, 1.22]]);
+    const b1 = sym([[2.36, 0.44], [1.68, 1.58], [-1.78, 1.54], [-2.52, 1.28]]);
+    const t0 = sym([[1.42, 0.42], [0.98, 1.34], [-1.72, 1.34], [-2.44, 1.18]]);
+    const hy = (x) => 0.82 + Math.min(1, Math.max(0, (1.4 - x) / 1.5)) * 0.16;
+    T.skin('p', [
+      b0.map(([x, z]) => [x, 0.04, z]),
+      b1.map(([x, z]) => [x, 0.20, z]),
+      t0.map(([x, z]) => [x, hy(x) - 0.04, z]),
+      t0.map(([x, z]) => [x * 0.985, hy(x), z * 0.98]),
+    ], { cr: 24 });
+    T.cyl('pd', 'y', 0, 0.02, 0, 1.18, 0.12, 22);
+
+    // Recessed mantlet block between the two massive flat Chobham cheeks
+    T.box('p3', 1.96, 0.46, 0, 0.64, 0.50, 0.72, 0.04);
+
+    // L11A5 120 mm gun: tX 0.28 + 7.12 = +7.40; hull back -4.16 => 11.56 m overall!
+    T.turn(['pd', 'p2', 'p2', 'p3', 'p3', 'p2', 'p2', 'gun', 'gun', 'blk'], 'x', [2.25, 0.46, 0], [
+      [0.00, 0.150], [0.42, 0.128], [1.75, 0.118],
+      [1.82, 0.168], [2.52, 0.168],
+      [2.60, 0.106], [4.38, 0.096],
+      [4.42, 0.082], [4.87, 0.082], [4.86, 0.056],
+    ], 14);
+    T.fine(() => {
+      for (const x of [2.9, 3.6, 5.1, 5.9, 6.5]) T.cyl('pd', 'x', x, 0.46, 0, 0.12, 0.04, 10);
+      T.box('st', 7.04, 0.58, 0, 0.06, 0.12, 0.04);
+    });
+
+    // Armoured TOGS thermal sight barbette box on RIGHT side of turret (z > 0)
+    // UNSURE: TOGS retrofit began ~1985-86 on Challenger 1; included here per brief for Oct 1985 silhouette
+    T.box('p2', 0.52, 0.56, 1.68, 0.88, 0.46, 0.36, 0.03);
+    T.box('pd', 0.97, 0.56, 1.68, 0.05, 0.34, 0.26, 0.01);
+    T.box('gls', 0.99, 0.56, 1.68, 0.02, 0.22, 0.18);
+
+    // Side turret stowage bins (angular flat boxes)
+    T.box('p2', -0.88, 0.52, 1.56, 1.50, 0.42, 0.24, 0.02);
+    T.box('p2', -0.78, 0.52, -1.56, 1.75, 0.42, 0.24, 0.02);
+
+    // Low-profile commander's cupola (right side) & sight hood bringing total height to 2.95 m (1.52 + 1.43)
+    T.turn(['p2', 'pd', 'p2'], 'y', [-0.30, 0.98, 0.56], [[0, 0.40], [0.18, 0.40], [0.24, 0.34], [0.28, 0.22]], 14);
+    T.box('p3', 0.14, 1.24, 0.56, 0.34, 0.24, 0.32, 0.03);
+    T.box('gls', 0.315, 1.27, 0.56, 0.02, 0.14, 0.22);
+    T.mg(0.10, 1.38, 0.82, 1.05);
+    T.hatch(-0.34, 0.98, -0.56, 0.32, { scopes: 1 });
+    T.crew(-0.30, 1.16, 0.56);
+
+    // 5-barrel smoke dischargers on each front cheek
+    both((s) => {
+      T.smoke(1.48, 0.48, s * 1.44, s, 5, { rows: 1 });
+      T.fine(() => {
+        T.aerial(-2.15, 0.98, s * 0.95, 2.3);
+      });
+    });
+
+    // Large angular rear bustle basket & cam net roll
+    T.rack(-3.10, -2.48, 0.24, 0.80, 1.18);
+    T.roll(-2.80, 0.48, 0.36, 0.18, 1.15, 'z', 'net');
+    T.fine(() => {
+      T.roll(-2.78, 0.44, -0.68, 0.15, 0.82, 'z', 'cnv2');
+      T.can(-2.68, 0.52, -1.06);
+      T.box('p3', -2.74, 0.46, -0.10, 0.38, 0.34, 0.30, 0.02);
+    });
+    return { tX: 0.28, tY: 1.52, muz: [7.12, 0.46] };
+  },
+
+  /* Shared CVR(T) tracked chassis (Scimitar, Scorpion, Striker, Spartan, Sultan, Samaritan):
+     ~4.80 m hull, 2.24 m wide, 5 road wheels a side, front drive sprocket, rear idler, front-right engine deck. */
+  _cvrt(H, o = {}) {
+    const xF = o.long ? 2.52 : 2.38, xB = o.long ? -2.56 : -2.40;
+    both((s) => {
+      const z = s * 0.88;
+      H.track(z, 0.43, [[1.96, 0.66, 0.23], [1.34, 0.32, 0.28], [-1.30, 0.32, 0.28], [-1.96, 0.58, 0.21]], [1.34, 0.68, 0.02, -0.64, -1.30].map((x) => [x, 0.32, 0.28]), { pads: true, lie: true, pitch: 0.16 });
+      for (let i = 0; i < 5; i++) H.wheel(1.34 - i * 0.66, 0.32, z, 0.28, 0.38, { seg: 12 });
+      H.drum(1.96, 0.66, z, 0.23, 0.38, 10);
+      H.drum(-1.96, 0.58, z, 0.21, 0.36);
+      // Trackguard fenders & mudflaps
+      H.box('p', (xF + xB) / 2, 0.98, s * 0.90, xF - xB - 0.18, 0.04, 0.46, 0.01);
+      H.box('p', xF - 0.05, 0.88, s * 0.90, 0.30, 0.04, 0.45, 0.01, [0, 0, -0.6]);
+      H.box('rub', xB + 0.04, 0.68, z, 0.03, 0.34, 0.42);
+      H.lamp(xF - 0.14, 1.06, s * 0.88, 0.08);
+      H.tail(xB - 0.02, 1.06, s * 0.90);
+      H.hook(xB - 0.04, 0.56, s * 0.56);
+    });
+    // Lower hull tub
+    H.prism('p', [[xF - 0.06, 0.86], [1.92, 0.36], [-2.12, 0.36], [xB + 0.02, 0.58], [xB + 0.02, 0.98], [xF - 0.12, 0.98]], -0.66, 0.66, 0.02);
+    if (!o.boxHull) {
+      // Low sloping glacis & deck for turreted Scimitar/Scorpion
+      H.prism('p', [[xF, 0.88], [1.05, 1.24], [xB + 0.04, 1.24], [xB, 1.02], [xF - 0.08, 0.82]], -1.10, 1.10, 0.025);
+      // Front-right Jaguar engine louvre grille & front-left driver's hatch
+      H.grilleY(1.245, 0.98, 1.78, 0.16, 0.94, 7);
+      H.hatch(1.26, 1.24, -0.58, 0.25, { scopes: 3 });
+      // Side stowage bins along rear hull flanks
+      both((s) => H.box('p2', -0.95, 1.14, s * 1.06, 1.75, 0.24, 0.22, 0.02));
+      // Exhaust pipe running along left side (z < 0)
+      H.cyl('st', 'x', -0.55, 1.08, -1.12, 0.06, 1.85, 9);
+      H.gear(xB - 0.02, { cable: [0.80, 0.62, 0.10], cans: [[1.04, 0.64]] });
+    }
+  },
+
+  /* FV107 Scimitar (CVR(T)): ~4.90 x 2.24 x 2.10 m, low scout tank with long thin 30 mm RARDEN cannon. */
+  scimitar(H, T) {
+    VEH_UK._cvrt(H);
+    // Angular welded aluminium turret offset aft (tX = -0.58, tY = 1.24)
+    const lo = sym([[1.12, 0.36], [0.76, 0.82], [-0.45, 0.92], [-1.18, 0.78], [-1.42, 0.56]]);
+    const up = sym([[0.72, 0.30], [0.46, 0.64], [-0.45, 0.74], [-1.12, 0.64], [-1.34, 0.48]]);
+    T.skin('p', [
+      lo.map(([x, z]) => [x * 0.92, 0.02, z * 0.92]),
+      lo.map(([x, z]) => [x, 0.18, z]),
+      up.map(([x, z]) => [x, 0.68, z]),
+    ], { cr: 34 });
+    T.cyl('pd', 'y', -0.1, 0, 0, 0.76, 0.08, 18);
+    // Narrow rectangular mantlet + long thin 30 mm RARDEN gun (barrel sticks out ~2.4 m from turret front)
+    T.box('p3', 1.10, 0.34, 0, 0.30, 0.30, 0.40, 0.03);
+    T.turn(['pd', 'gun', 'gun', 'gun', 'gun', 'blk'], 'x', [1.22, 0.36, 0], [
+      [0.00, 0.062], [0.34, 0.050], [0.36, 0.028], [2.28, 0.022], [2.42, 0.036], [2.41, 0.016],
+    ], 10);
+    // Commander & gunner cupolas, 4-barrel smoke launchers each side, rear stowage bin & cam net
+    T.hatch(-0.35, 0.69, 0.34, 0.25, { scopes: 4 });
+    T.hatch(-0.28, 0.69, -0.34, 0.24, { scopes: 2 });
+    T.box('p3', 0.45, 0.74, 0.32, 0.24, 0.14, 0.24, 0.02);
+    both((s) => T.smoke(0.84, 0.36, s * 0.78, s, 4, { rows: 1 }));
+    T.box('p2', -1.52, 0.38, 0, 0.36, 0.38, 1.04, 0.02);
+    T.roll(-1.54, 0.64, 0, 0.12, 0.92, 'z', 'net');
+    T.fine(() => {
+      T.aerial(-1.18, 0.68, 0.48, 2.0);
+      T.aerial(-1.18, 0.68, -0.48, 1.8);
+      T.box('gls', 0.575, 0.74, 0.32, 0.015, 0.08, 0.16);
+    });
+    return { tX: -0.58, tY: 1.24, muz: [3.64, 0.36] };
+  },
+
+  /* FV101 Scorpion (CVR(T)): same chassis & turret as Scimitar, armed with short, thick 76 mm L23A1 gun. */
+  scorpion(H, T) {
+    VEH_UK._cvrt(H);
+    const lo = sym([[1.12, 0.36], [0.76, 0.82], [-0.45, 0.92], [-1.18, 0.78], [-1.42, 0.56]]);
+    const up = sym([[0.72, 0.30], [0.46, 0.64], [-0.45, 0.74], [-1.12, 0.64], [-1.34, 0.48]]);
+    T.skin('p', [
+      lo.map(([x, z]) => [x * 0.92, 0.02, z * 0.92]),
+      lo.map(([x, z]) => [x, 0.18, z]),
+      up.map(([x, z]) => [x, 0.68, z]),
+    ], { cr: 34 });
+    T.cyl('pd', 'y', -0.1, 0, 0, 0.76, 0.08, 18);
+    // Wider cylindrical mantlet collar & noticeably short, thick 76 mm L23A1 barrel
+    T.box('p3', 1.12, 0.36, 0, 0.42, 0.38, 0.64, 0.04);
+    T.turn(['pd', 'p3', 'gun', 'gun', 'blk'], 'x', [1.26, 0.36, 0], [
+      [0.00, 0.135], [0.44, 0.110], [0.46, 0.088], [1.34, 0.078], [1.33, 0.048],
+    ], 12);
+    T.hatch(-0.35, 0.69, 0.34, 0.25, { scopes: 4 });
+    T.hatch(-0.28, 0.69, -0.34, 0.24, { scopes: 2 });
+    both((s) => T.smoke(0.84, 0.36, s * 0.78, s, 4, { rows: 1 }));
+    T.box('p2', -1.52, 0.38, 0, 0.36, 0.38, 1.04, 0.02);
+    T.roll(-1.54, 0.64, 0, 0.12, 0.92, 'z', 'net');
+    T.fine(() => {
+      T.aerial(-1.18, 0.68, 0.48, 2.0);
+      T.aerial(-1.18, 0.68, -0.48, 1.8);
+    });
+    return { tX: -0.58, tY: 1.24, muz: [2.60, 0.36] };
+  },
+
+  /* FV102 Striker (CVR(T)): ~4.82 x 2.24 x 2.22 m (stowed), box hull with 5-tube Swingfire missile launcher
+     at the back of the roof, shown raised to fire at ~35 deg. No traversing turret; everything in H, muz = launcher mouth. */
+  striker(H) {
+    VEH_UK._cvrt(H, { boxHull: true });
+    const q = (y, w, a, b) => [[a, y, -w], [a, y, w], [b, y, w], [b, y, -w]];
+    // Forward-sloping boxy superstructure with stepped rear deck for the Swingfire bin
+    H.skin('p', [
+      q(0.92, 1.10, 2.38, -2.40),
+      q(1.04, 1.12, 2.34, -2.40),
+      q(1.76, 1.08, 0.85, -2.40),
+      q(1.82, 0.98, 0.75, -2.32),
+    ]);
+    H.grilleY(1.38, 1.25, 2.05, 0.18, 0.94, 7);
+    H.cyl('st', 'x', -0.4, 1.14, -1.14, 0.06, 1.9, 9);
+    // Driver front left, commander cupola + sight + 7.62 mm GPMG on forward roof
+    H.hatch(0.45, 1.82, -0.52, 0.25, { scopes: 3 });
+    H.hatch(0.35, 1.82, 0.44, 0.28, { scopes: 5 });
+    H.mg(0.62, 2.18, 0.44, 0.95);
+    both((s) => H.smoke(1.65, 1.30, s * 0.98, s, 4, { rows: 1 }));
+    // 5-tube Swingfire armoured launcher box at back of roof, RAISED to fire (+35 deg pitch)
+    const ang = 0.61; // ~35 deg upward
+    const bx = -1.15, by = 2.18;
+    H.box('p2', bx, by, 0, 1.48, 0.44, 1.56, 0.03, [0, 0, ang]);
+    // Hydraulic elevating struts under launcher box
+    both((s) => {
+      H.tube('st', [[-0.68, 1.80, s * 0.62], [-0.82, 2.28, s * 0.62]], 0.032, 6);
+      H.box('pd', -1.82, 1.82, s * 0.68, 0.20, 0.18, 0.12, 0.01); // rear hinge brackets
+    });
+    // 5 missile launch mouths across the front face of the raised box
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    for (let i = 0; i < 5; i++) {
+      const mz = -0.58 + i * 0.29;
+      H.box('blk', bx + ca * 0.74, by + sa * 0.74, mz, 0.04, 0.26, 0.22, 0, [0, 0, ang]);
+      H.fine(() => H.box('p3', bx - ca * 0.74, by - sa * 0.74, mz, 0.04, 0.24, 0.22, 0, [0, 0, ang]));
+    }
+    H.gear(-2.42, { cable: [0.84, 0.68, 0.12], cans: [[1.26, 0.74]] });
+    H.fine(() => {
+      H.aerial(-2.15, 1.82, 0.88, 2.1);
+      H.aerial(-2.15, 1.82, -0.88, 1.9);
+      H.box('p3', 0.85, 1.86, 0.0, 0.24, 0.18, 0.22, 0.02); // Swingfire sight periscope hood
+    });
+    return { tX: 0, tY: 0, muz: [+(bx + ca * 0.76).toFixed(2), +(by + sa * 0.76).toFixed(2)] };
+  },
+
+  /* FV103 Spartan (CVR(T)): ~5.12 x 2.25 x 2.26 m, small tracked troop carrier on CVR(T) chassis. */
+  spartan(H) {
+    VEH_UK._cvrt(H, { boxHull: true, long: true });
+    const q = (y, w, a, b) => [[a, y, -w], [a, y, w], [b, y, w], [b, y, -w]];
+    H.skin('p', [
+      q(0.92, 1.10, 2.52, -2.56),
+      q(1.04, 1.12, 2.48, -2.56),
+      q(1.88, 1.08, 0.85, -2.56),
+      q(1.94, 0.98, 0.76, -2.48),
+    ]);
+    H.grilleY(1.42, 1.32, 2.14, 0.18, 0.94, 7);
+    H.cyl('st', 'x', -0.45, 1.14, -1.14, 0.06, 2.1, 9);
+    // Single rear troop door with hinges & vision block
+    H.box('p2', -2.59, 1.36, 0, 0.07, 1.08, 0.92, 0.025);
+    H.fine(() => {
+      H.box('st', -2.63, 1.36, 0.36, 0.04, 0.18, 0.05);
+      for (const y of [1.04, 1.66]) H.cyl('st', 'y', -2.62, y, -0.46, 0.03, 0.14, 7);
+      H.box('gls', -2.63, 1.66, 0, 0.02, 0.08, 0.22);
+    });
+    // Driver front left, commander cupola with 7.62 mm GPMG, rear roof troop hatches & cam net
+    H.hatch(0.45, 1.94, -0.52, 0.25, { scopes: 3 });
+    H.hatch(0.32, 1.94, 0.42, 0.28, { scopes: 5 });
+    H.mg(0.58, 2.28, 0.42, 0.95);
+    H.box('p2', -1.25, 1.97, 0, 1.18, 0.06, 1.24, 0.02);
+    H.roll(-2.10, 2.10, 0.0, 0.14, 1.45, 'z', 'net');
+    both((s) => {
+      H.smoke(1.75, 1.34, s * 0.98, s, 4, { rows: 1 });
+      H.box('p2', -1.25, 1.48, s * 1.14, 1.55, 0.34, 0.16, 0.02);
+    });
+    H.gear(-2.58, { cable: [0.84, 0.72, 0.12], cans: [[1.36, 0.78]] });
+    H.fine(() => {
+      H.aerial(-2.22, 1.94, 0.86, 2.1);
+      H.aerial(-2.22, 1.94, -0.86, 1.9);
+      H.can(-2.10, 2.16, -0.84);
+    });
+    return { tX: 0, tY: 0, muz: [1.08, 2.28] };
+  },
+
+  /* Daimler Ferret Mk 2/3 Scout Car (in BAOR service until 1991): 3.84 m long, 1.91 m wide, 1.88 m tall.
+     4x4 armoured hull with faceted boat-shaped sides, spare wheel on left flank, small 1-man MG turret. */
+  ferret(H, T) {
+    // 4 large off-road 9.00x16 tyres (r = 0.44, wheelbase 2.29 m, track 1.54 m)
+    both((s) => {
+      for (const x of [1.14, -1.15]) H.wheel(x, 0.44, s * 0.79, 0.44, 0.28, { rim: 'p3', dish: 0.32, seg: 14 });
+      // Wheel-arch mudguards + side stowage bins between wheels
+      H.prism('p', [[1.76, 0.86], [1.46, 1.02], [0.82, 1.02], [0.58, 0.82]], s * 0.62, s * 0.96, 0.015);
+      H.prism('p', [[-0.56, 0.82], [-0.82, 1.02], [-1.46, 1.02], [-1.78, 0.82]], s * 0.62, s * 0.96, 0.015);
+      H.box('p2', 0.0, 0.82, s * 0.84, 1.08, 0.28, 0.24, 0.02);
+      H.lamp(1.66, 1.08, s * 0.74, 0.08);
+      H.smoke(1.48, 1.08, s * 0.82, s, 3, { rows: 1 });
+      H.tail(-1.90, 0.92, s * 0.72);
+      H.hook(-1.90, 0.54, s * 0.42);
+    });
+    // Spare wheel mounted on the LEFT side of the hull (classic Ferret identifier!)
+    H.wheel(-0.08, 0.96, -0.92, 0.42, 0.24, { rim: 'p3', dish: 0.25, seg: 12 });
+    // Faceted boat-like monocoque hull (3.84 m: -1.92 to +1.92)
+    H.prism('p', [[1.92, 0.76], [1.66, 0.40], [-1.66, 0.40], [-1.92, 0.72], [-1.92, 1.04], [1.82, 1.04]], -0.64, 0.64, 0.02);
+    const q = (y, w, a, b) => [[a, y, -w], [a, y, w], [b, y, w], [b, y, -w]];
+    H.skin('p', [
+      q(0.96, 0.66, 1.84, -1.90),
+      q(1.22, 0.72, 1.24, -1.86),
+      q(1.40, 0.58, 0.68, -1.05),
+    ]);
+    // Rear sloping engine deck & louvres (Rolls-Royce B60)
+    H.grilleY(1.26, -1.78, -1.12, -0.52, 0.52, 7);
+    H.louvreX(-1.90, 0.74, 1.12, -0.52, 0.52, 5);
+    // Driver's armoured visor hood in front
+    H.box('p2', 0.88, 1.32, 0, 0.42, 0.22, 0.58, 0.02, [0, 0, -0.25]);
+    H.box('gls', 1.09, 1.34, 0, 0.02, 0.08, 0.32);
+    H.fine(() => {
+      H.aerial(-1.55, 1.24, 0.54, 1.9);
+      H.box('pd', 1.90, 0.56, 0, 0.14, 0.14, 0.84, 0.02);
+      H.can(-1.62, 1.26, -0.56);
+    });
+    // Small 1-man round-faceted turret (tX = -0.10, tY = 1.40; roof ~1.88 m)
+    T.turn(['p', 'p', 'p2'], 'y', [0, 0, 0], [[0.0, 0.54], [0.16, 0.54], [0.40, 0.44], [0.46, 0.32]], 12);
+    T.box('p3', 0.48, 0.24, 0, 0.22, 0.20, 0.26, 0.02);
+    T.turn(['gun', 'gun', 'blk'], 'x', [0.58, 0.25, 0], [[0, 0.032], [0.56, 0.024], [0.76, 0.022], [0.75, 0.012]], 8);
+    T.fine(() => {
+      T.box('p2', 0, 0.48, 0, 0.48, 0.05, 0.52, 0.015);
+      T.box('gls', 0.42, 0.36, 0.18, 0.02, 0.06, 0.12);
+    });
+    return { tX: -0.10, tY: 1.40, muz: [1.34, 0.25] };
+  },
+
+  /* FV430-series road wheel with distinctive radial strengthening ribs (near only) */
+  _fv430Wheel(H, x, y, z, r, w) {
+    H.wheel(x, y, z, r, w, { seg: 12 });
+    H.fine(() => {
+      const s = Math.sign(z), zo = z + s * w * 0.43;
+      for (let k = 0; k < 3; k++) {
+        const a = k * Math.PI / 3;
+        H.box('p3', x, y, zo, r * 1.38, 0.032, 0.024, 0, [0, 0, a]);
+      }
+      H.cyl('pd', 'z', x, y, z + s * w * 0.46, r * 0.24, 0.04, 8);
+    });
+  },
+
+  /* Shared FV432 Mk 2/1 chassis: 5.25 m long, 2.55 m hull width (2.80 m with later Bulldog/side kits; we use 2.55 m hull + exhaust),
+     2.28 m roof/cupola height, 5 road wheels a side, front drive sprocket, exhaust pipe along LEFT side, large single rear door. */
+  _fv432(H, o = {}) {
+    both((s) => {
+      const z = s * 1.07;
+      H.track(z, 0.38, [[2.06, 0.72, 0.25], [1.46, 0.34, 0.31], [-1.42, 0.34, 0.31], [-2.06, 0.58, 0.22]], [[0.85, 0.90, 0.07], [-0.75, 0.90, 0.07]], { pads: true, sag: 0.03, pitch: 0.17 });
+      for (let i = 0; i < 5; i++) VEH_UK._fv430Wheel(H, 1.46 - i * 0.72, 0.34, z, 0.31, 0.35);
+      for (const x of [0.85, -0.75]) H.cyl('p3', 'z', x, 0.90, z, 0.07, 0.34, 8);
+      H.drum(2.06, 0.72, z, 0.25, 0.34, 10);
+      H.drum(-2.06, 0.58, z, 0.22, 0.32);
+      // Track side-skirt flap & mudflaps
+      H.box('rub', -0.05, 0.98, s * 1.275, 4.4, 0.18, 0.02);
+      H.box('p2', -0.05, 1.07, s * 1.28, 4.65, 0.04, 0.04);
+      H.box('rub', -2.58, 0.76, z, 0.03, 0.38, 0.38);
+      H.lamp(2.44, 1.32, s * 0.96, 0.09);
+      H.smoke(2.26, 1.48, s * 1.04, s, 3, { rows: 1 });
+      H.tail(-2.62, 1.62, s * 1.08);
+      H.hook(-2.62, 0.62, s * 0.78);
+    });
+    // Lower hull tub & boxy FV432 welded body (5.25 m: -2.62 to +2.63, 2.55 m wide: +/-1.275)
+    H.prism('p', [[2.50, 0.92], [2.02, 0.44], [-2.38, 0.44], [-2.60, 0.62], [-2.60, 1.10], [2.56, 1.10]], -0.88, 0.88, 0.02);
+    const q = (y, w, a, b) => [[a, y, -w], [a, y, w], [b, y, w], [b, y, -w]];
+    H.skin('p', [
+      q(1.04, 1.27, 2.62, -2.62),
+      q(1.14, 1.275, 2.60, -2.62),
+      q(1.88, 1.26, 1.62, -2.62),
+      q(1.94, 1.18, 1.54, -2.56),
+    ]);
+    // Sloped front nose access plate (trim vane / glacis panel)
+    H.box('p2', 2.12, 1.52, 0, 1.02, 0.05, 2.02, 0.015, [0, 0, -0.64]);
+    // Front-left engine grille (Rolls-Royce K60) & prominent exhaust pipe + muffler along LEFT side (z < 0)
+    H.grilleY(1.945, 0.76, 1.46, -1.06, -0.20, 7);
+    H.cyl('st', 'x', 0.25, 1.52, -1.33, 0.085, 1.25, 10); // muffler box/cylinder
+    H.tube('st', [[1.15, 1.72, -1.18], [0.95, 1.56, -1.33], [-1.95, 1.56, -1.33], [-2.42, 1.48, -1.32]], 0.042, 6);
+    H.fine(() => {
+      H.box('pd', 0.25, 1.52, -1.39, 1.15, 0.20, 0.02); // perforated heat shield
+      for (const x of [-0.5, -1.3, -2.0]) H.box('pd', x, 1.56, -1.31, 0.06, 0.14, 0.06);
+    });
+    // Driver's hatch on front-right (z > 0, British RHD)
+    H.hatch(1.12, 1.94, 0.64, 0.29, { scopes: 3 });
+    // Large SINGLE rear troop door (hinged on right, distinctive vs M113's ramp!)
+    H.box('p2', -2.65, 1.26, 0, 0.08, 1.24, 1.26, 0.03);
+    H.fine(() => {
+      H.box('st', -2.70, 1.26, -0.48, 0.04, 0.22, 0.05); // door handle on left
+      for (const y of [0.92, 1.58]) H.cyl('st', 'y', -2.69, y, 0.64, 0.035, 0.16, 7); // hinges on right
+      H.box('pd', -2.69, 1.62, 0, 0.03, 0.14, 0.30, 0.01);
+      H.box('gls', -2.71, 1.62, 0, 0.02, 0.08, 0.22);
+      H.box('p3', -2.64, 1.22, -0.95, 0.12, 0.48, 0.42, 0.02); // rear left stowage box
+    });
+    H.gear(-2.64, { cable: [0.88, 0.88, 0.14], cans: [[1.32, 0.96]], links: [1.82, 0.92, 3] });
+  },
+
+  /* FV432 Mk 2/1 Infantry APC: pintle-mounted 7.62 mm GPMG on commander's hatch, closed troop roof hatch. */
+  fv432(H, T) {
+    VEH_UK._fv432(H);
+    // Large 4-part folding troop roof hatch (closed) + cam net & stowage
+    H.box('p2', -1.25, 1.965, 0, 1.52, 0.06, 1.48, 0.02);
+    H.roll(-2.22, 2.12, 0.0, 0.15, 1.42, 'z', 'net');
+    H.fine(() => {
+      H.box('pd', -1.25, 2.00, 0, 1.48, 0.02, 0.04);
+      H.box('pd', -1.25, 2.00, 0, 0.04, 0.02, 1.44);
+      H.aerial(-2.35, 1.94, 1.02, 2.2);
+      H.aerial(-2.35, 1.94, -1.02, 2.0);
+      H.can(-2.25, 2.16, 0.95);
+    });
+    // Commander's rotating cupola with pintle 7.62 mm GPMG (tX = 0.05, tY = 1.94)
+    T.turn(['p2', 'pd', 'p2'], 'y', [0, 0, 0], [[-0.02, 0.40], [0.14, 0.39], [0.22, 0.34], [0.26, 0.24]], 14);
+    T.mg(0.36, 0.44, 0, 1.12);
+    T.crew(-0.04, 0.18, 0);
+    T.fine(() => {
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * 6.28;
+        T.box('gls', Math.cos(a) * 0.39, 0.12, Math.sin(a) * 0.39, 0.025, 0.07, 0.14, 0, [0, -a, 0]);
+      }
+    });
+    return { tX: 0.05, tY: 1.94, muz: [1.34, 0.46] };
+  },
+
+  /* FV432 with Peak Engineering 1-man MG turret on the roof. */
+  fv432_peak(H, T) {
+    VEH_UK._fv432(H);
+    H.box('p2', -1.25, 1.965, 0, 1.52, 0.06, 1.48, 0.02);
+    H.roll(-2.22, 2.12, 0.0, 0.15, 1.42, 'z', 'net');
+    H.fine(() => {
+      H.aerial(-2.35, 1.94, 1.02, 2.2);
+      H.aerial(-2.35, 1.94, -1.02, 2.0);
+    });
+    // Small angular Peak Engineering 1-man GPMG turret (octagonal/sloped walls, MG mantlet, top hatch)
+    const lo = sym([[0.58, 0.24], [0.36, 0.56], [-0.40, 0.56], [-0.62, 0.32]]);
+    const up = sym([[0.36, 0.20], [0.22, 0.42], [-0.36, 0.44], [-0.52, 0.24]]);
+    T.skin('p', [
+      lo.map(([x, z]) => [x, 0.0, z]),
+      lo.map(([x, z]) => [x, 0.16, z]),
+      up.map(([x, z]) => [x, 0.56, z]),
+    ], { cr: 30 });
+    T.cyl('pd', 'y', 0, 0, 0, 0.54, 0.08, 16);
+    T.box('p3', 0.54, 0.28, 0, 0.24, 0.22, 0.28, 0.03);
+    T.turn(['gun', 'gun', 'blk'], 'x', [0.64, 0.29, 0], [[0, 0.032], [0.66, 0.022], [0.84, 0.020], [0.83, 0.012]], 8);
+    T.hatch(-0.10, 0.57, 0, 0.26, { scopes: 4 });
+    both((s) => T.smoke(0.30, 0.32, s * 0.52, s, 3, { rows: 1 }));
+    return { tX: 0.05, tY: 1.94, muz: [1.48, 0.29] };
+  },
+
+  /* FV432 81 mm Mortar Carrier: large round/4-piece roof hatch OPEN, 81 mm L16 mortar and crew visible. */
+  fv432_mortar(H, T) {
+    VEH_UK._fv432(H);
+    // Open mortar hatch well on rear roof with folding doors swung open vertically/outward
+    H.box('blk', -1.20, 1.94, 0, 1.56, 0.04, 1.52);
+    H.cyl('pd', 'y', -1.20, 1.96, 0, 0.68, 0.05, 18);
+    both((s) => {
+      H.box('p2', -1.20, 2.26, s * 0.94, 1.50, 0.54, 0.05, 0.015, [s * 0.42, 0, 0]);
+      H.fine(() => H.box('pd', -1.20, 2.28, s * 0.92, 1.32, 0.05, 0.06, 0, [s * 0.42, 0, 0]));
+    });
+    // Mortar baseplate stowed on right hull side
+    H.cyl('gun', 'z', -0.45, 1.52, 1.33, 0.34, 0.08, 14);
+    H.hatch(0.08, 1.94, 0.28, 0.30, { scopes: 3 });
+    H.fine(() => {
+      H.mg(0.42, 2.34, 0.28, 1.05);
+      H.aerial(-2.35, 1.94, 1.02, 2.2);
+    });
+    // 81 mm L16 mortar on turntable (T at tX = -1.20, tY = 1.96) + crew visible in open well
+    T.turn(['gun', 'gun', 'gun', 'blk'], 'x', [-0.15, 0.05, 0], [[0, 0.075], [0.42, 0.062], [1.32, 0.052], [1.31, 0.036]], 12, { r: [0, 0, 1.02] });
+    both((s) => T.tube('st', [[0.20, 0.64, s * 0.04], [0.52, 0.0, s * 0.28]], 0.024, 5));
+    T.box('st', 0.22, 0.62, 0, 0.14, 0.14, 0.20, 0.02);
+    T.crew(-0.34, -0.02, -0.44);
+    T.crew(-0.28, -0.04, 0.44);
+    T.fine(() => {
+      for (let i = 0; i < 4; i++) T.cyl('cnv2', 'y', -0.58, 0.12, -0.36 + i * 0.24, 0.055, 0.38, 7);
+    });
+    return { tX: -1.20, tY: 1.96, muz: [0.54, 1.18] };
+  },
+
+  /* FV105 Sultan (CVR(T) Command Vehicle): ~4.82 x 2.26 x 2.55 m, higher boxy rear roof,
+     penthouse tent rolled up at the back, two tall aerials. */
+  sultan(H) {
+    VEH_UK._cvrt(H, { boxHull: true });
+    const q = (y, w, a, b) => [[a, y, -w], [a, y, w], [b, y, w], [b, y, -w]];
+    // Lower forward deck + tall boxy command compartment roof (steps up to y = 2.48 m!)
+    H.skin('p', [
+      q(0.92, 1.10, 2.38, -2.40),
+      q(1.04, 1.12, 2.34, -2.40),
+      q(1.66, 1.08, 1.05, -2.40),
+    ]);
+    H.skin('p', [
+      q(1.62, 1.08, 0.96, -2.40),
+      q(2.42, 1.04, 0.66, -2.40),
+      q(2.48, 0.94, 0.58, -2.32),
+    ]);
+    H.grilleY(1.36, 1.25, 2.02, 0.18, 0.94, 7);
+    H.cyl('st', 'x', -0.40, 1.14, -1.14, 0.06, 1.9, 9);
+    // Driver front left, commander cupola with GPMG on front of raised roof
+    H.hatch(1.22, 1.66, -0.52, 0.25, { scopes: 3 });
+    H.hatch(0.18, 2.48, 0.36, 0.27, { scopes: 4 });
+    H.mg(0.46, 2.82, 0.36, 0.95);
+    // Large contrasty rolled command penthouse tent mounted across the upper rear above the door
+    H.roll(-2.58, 2.28, 0, 0.25, 2.04, 'z', 'sand');
+    H.box('p3', -1.25, 2.55, 0, 1.25, 0.14, 1.32, 0.02);
+    H.roll(-1.25, 2.68, -0.35, 0.14, 1.05, 'x', 'net');
+    H.fine(() => {
+      both((s) => H.tube('st', [[-2.40, 2.48, s * 0.96], [-2.78, 2.44, s * 0.96], [-2.78, 2.06, s * 0.96]], 0.022, 5));
+    });
+    // Single rear access door, side stowage bins, TWO tall radio aerials (with visible bases even in far)
+    H.box('p2', -2.43, 1.46, 0, 0.07, 1.18, 0.94, 0.025);
+    both((s) => {
+      H.smoke(1.70, 1.30, s * 0.98, s, 4, { rows: 1 });
+      H.box('p2', -0.95, 1.96, s * 1.12, 1.85, 0.36, 0.14, 0.02);
+      H.cyl('blk', 'y', -2.12, 2.56, s * 0.84, 0.055, 0.18, 6);
+      H.aerial(-2.12, 2.48, s * 0.84, 3.0);
+    });
+    H.gear(-2.42, { cable: [0.82, 0.68, 0.12] });
+    return { tX: 0, tY: 0, muz: [0.96, 2.82] };
+  },
+
+  /* FV104 Samaritan (CVR(T) Armoured Ambulance): ~4.82 x 2.26 x 2.48 m, same high boxy roof as Sultan,
+     plain (no emblem), unarmed, smooth ambulance roof and wide rear stretcher doors. */
+  samaritan(H) {
+    VEH_UK._cvrt(H, { boxHull: true });
+    const q = (y, w, a, b) => [[a, y, -w], [a, y, w], [b, y, w], [b, y, -w]];
+    H.skin('p', [
+      q(0.92, 1.10, 2.38, -2.40),
+      q(1.04, 1.12, 2.34, -2.40),
+      q(1.66, 1.08, 1.05, -2.40),
+    ]);
+    H.skin('p', [
+      q(1.62, 1.08, 0.96, -2.40),
+      q(2.42, 1.04, 0.66, -2.40),
+      q(2.48, 0.94, 0.58, -2.32),
+    ]);
+    H.grilleY(1.36, 1.25, 2.02, 0.18, 0.94, 7);
+    H.cyl('st', 'x', -0.40, 1.14, -1.14, 0.06, 1.9, 9);
+    // Driver front left, unarmed commander observation cupola on forward roof
+    H.hatch(1.22, 1.66, -0.52, 0.25, { scopes: 3 });
+    H.hatch(0.20, 2.48, 0.32, 0.26, { scopes: 4 });
+    // Smooth ambulance roof with clean ventilator domes (plain, unarmed, no rear tent roll)
+    for (const x of [-0.70, -1.62]) H.cyl('p2', 'y', x, 2.52, 0, 0.18, 0.09, 8);
+    // Wide twin rear stretcher doors (plain, no emblem) + folding rear step
+    both((s) => {
+      H.box('p2', -2.43, 1.54, s * 0.42, 0.07, 1.32, 0.78, 0.02);
+      H.smoke(1.70, 1.30, s * 0.98, s, 4, { rows: 1 });
+    });
+    H.fine(() => {
+      H.box('pd', -2.48, 0.80, 0, 0.18, 0.06, 1.44, 0.01); // rear loading step
+      H.aerial(-2.12, 2.48, 0.82, 2.0);
+    });
+    H.gear(-2.42, { cable: [0.80, 0.68, 0.10] });
+    return { tX: 0, tY: 0, muz: [0, 0] };
+  },
+
+  /* FV433 Abbot 105 mm Self-Propelled Gun: 5.80 m overall (gun forward), 2.60 m wide, 2.50 m tall.
+     FV430 5-wheel chassis, front engine & driver, BIG square turret mounted at the back, 105 mm L13A1 gun with fume extractor & muzzle brake. */
+  abbot(H, T) {
+    both((s) => {
+      const z = s * 1.10;
+      H.track(z, 0.38, [[2.08, 0.72, 0.25], [1.48, 0.34, 0.31], [-1.42, 0.34, 0.31], [-2.08, 0.58, 0.22]], [[0.85, 0.90, 0.07], [-0.75, 0.90, 0.07]], { pads: true, sag: 0.03, pitch: 0.17 });
+      for (let i = 0; i < 5; i++) VEH_UK._fv430Wheel(H, 1.48 - i * 0.725, 0.34, z, 0.31, 0.35);
+      for (const x of [0.85, -0.75]) H.cyl('p3', 'z', x, 0.90, z, 0.07, 0.34, 8);
+      H.drum(2.08, 0.72, z, 0.25, 0.34, 10);
+      H.drum(-2.08, 0.58, z, 0.22, 0.32);
+      H.box('rub', -0.05, 0.98, s * 1.30, 4.4, 0.18, 0.02);
+      H.box('p2', -0.05, 1.07, s * 1.305, 4.7, 0.04, 0.04);
+      H.box('rub', -2.56, 0.74, z, 0.03, 0.36, 0.38);
+      H.lamp(2.40, 1.24, s * 0.98, 0.09);
+      H.smoke(2.18, 1.38, s * 1.06, s, 3, { rows: 1 });
+      H.tail(-2.58, 1.26, s * 1.10);
+      H.hook(-2.58, 0.62, s * 0.78);
+    });
+    // Lower hull & low front deck (5.20 m hull: -2.58 to +2.62, 2.60 m wide)
+    H.prism('p', [[2.52, 0.92], [2.04, 0.44], [-2.36, 0.44], [-2.58, 0.64], [-2.58, 1.10], [2.56, 1.10]], -0.90, 0.90, 0.02);
+    const q = (y, w, a, b) => [[a, y, -w], [a, y, w], [b, y, w], [b, y, -w]];
+    H.skin('p', [
+      q(1.04, 1.29, 2.62, -2.58),
+      q(1.14, 1.30, 2.58, -2.58),
+      q(1.44, 1.28, 1.95, -2.58),
+      q(1.48, 1.22, 1.88, -2.52),
+    ]);
+    // Front-left engine louvres, front-right driver hood, barrel travel lock on front deck
+    H.grilleY(1.485, 0.78, 1.76, -1.08, -0.18, 8);
+    H.hatch(1.22, 1.48, 0.64, 0.28, { scopes: 3 });
+    H.cyl('st', 'x', 0.42, 1.32, -1.34, 0.08, 1.15, 9);
+    H.fine(() => {
+      // Folded barrel travel crutch on front glacis
+      H.tube('st', [[2.24, 1.36, -0.22], [2.24, 1.54, 0], [2.24, 1.36, 0.22]], 0.022, 5);
+    });
+    H.gear(-2.58, { cable: [0.84, 0.86, 0.14], cans: [[1.18, 0.96]] });
+
+    // BIG square turret mounted at the back (tX = -0.78, tY = 1.48; roof at 2.48 m!)
+    const lo = sym([[1.12, 1.06], [-1.72, 1.12]]);
+    const up = sym([[0.82, 0.96], [-1.66, 1.02]]);
+    T.skin('p', [
+      lo.map(([x, z]) => [x, 0.02, z]),
+      lo.map(([x, z]) => [x, 0.18, z]),
+      up.map(([x, z]) => [x, 0.96, z]),
+      up.map(([x, z]) => [x * 0.98, 1.00, z * 0.98]),
+    ], { cr: 24 });
+    T.cyl('pd', 'y', 0, 0.0, 0, 1.02, 0.10, 20);
+    // Heavy box mantlet & 105 mm L13A1 gun (reaches tX -0.78 + 4.00 = +3.22; hull back -2.58 => 5.80 m overall!)
+    T.box('p3', 1.10, 0.46, 0, 0.56, 0.48, 0.64, 0.04);
+    T.turn(['pd', 'gun', 'gun', 'gun', 'gun', 'gun', 'gun', 'blk'], 'x', [1.34, 0.48, 0], [
+      [0.00, 0.135], [0.58, 0.105], [1.18, 0.095],
+      [1.22, 0.138], [1.68, 0.138], // fume extractor
+      [1.72, 0.082], [2.42, 0.076], [2.41, 0.052],
+    ], 14);
+    // Double-baffle muzzle brake at tip
+    T.box('gun', 3.86, 0.48, 0, 0.28, 0.24, 0.26, 0.02);
+    T.box('blk', 4.00, 0.48, 0, 0.02, 0.12, 0.12);
+    // Turret hatches, GPMG on right cupola, large rear ammunition loading door & side stowage bins
+    T.hatch(-0.20, 1.00, 0.48, 0.30, { scopes: 4 });
+    T.hatch(-0.25, 1.00, -0.48, 0.28, { scopes: 2 });
+    T.mg(0.10, 1.38, 0.48, 1.05);
+    T.box('p2', -1.72, 0.52, 0, 0.08, 0.78, 0.96, 0.025);
+    both((s) => T.box('p2', -0.55, 0.46, s * 1.18, 1.65, 0.44, 0.22, 0.02));
+    T.fine(() => {
+      T.aerial(-1.42, 1.00, 0.82, 2.2);
+      T.aerial(-1.42, 1.00, -0.82, 2.0);
+      T.roll(-1.46, 1.14, 0, 0.14, 1.4, 'z', 'net');
+    });
+    return { tX: -0.78, tY: 1.48, muz: [4.00, 0.48] };
+  },
+
+  /* RCM 748 Tracked Rapier (in BAOR since 1983): ~6.40 m long, 2.74 m wide, 2.78 m tall.
+     M548 5-wheel tracked cargo carrier chassis, armored cab in front with optical tracker dome,
+     turning launcher mount at back with 8 Rapier missiles in two armored boxes (4 per side) & radar dome. */
+  tracked_rapier(H, T) {
+    both((s) => {
+      const z = s * 1.13;
+      H.track(z, 0.38, [[2.38, 0.72, 0.24], [1.74, 0.33, 0.30], [-1.70, 0.33, 0.30], [-2.42, 0.56, 0.21]], [1.74, 0.88, 0.02, -0.84, -1.70].map((x) => [x, 0.33, 0.30]), { pads: true, lie: true, pitch: 0.17 });
+      for (let i = 0; i < 5; i++) H.wheel(1.74 - i * 0.86, 0.33, z, 0.30, 0.34, { seg: 12 });
+      H.drum(2.38, 0.72, z, 0.24, 0.34, 10);
+      H.drum(-2.42, 0.56, z, 0.21, 0.30);
+      H.box('rub', -0.05, 0.96, s * 1.335, 5.2, 0.18, 0.02);
+      H.box('p2', -0.05, 1.05, s * 1.34, 5.4, 0.04, 0.04);
+      H.box('rub', -2.96, 0.76, z, 0.03, 0.38, 0.38);
+      H.lamp(2.92, 1.24, s * 1.04, 0.09);
+      H.tail(-3.04, 1.26, s * 1.16);
+      H.hook(-3.04, 0.62, s * 0.82);
+    });
+    // Low M548 flatbed chassis (-3.04 to +3.04 = 6.08 m hull, plus overhanging missile boxes ~6.4 m)
+    H.prism('p', [[2.96, 0.94], [2.42, 0.44], [-2.74, 0.44], [-3.02, 0.64], [-3.02, 1.40], [2.98, 1.40]], -0.94, 0.94, 0.02);
+    H.box('p', 0.0, 1.24, 0, 6.06, 0.36, 2.68, 0.03);
+    // Armored cab in front (+1.05 to +2.98) with sloped windscreen & armored side panels
+    const q = (y, w, a, b) => [[a, y, -w], [a, y, w], [b, y, w], [b, y, -w]];
+    H.skin('p', [
+      q(1.38, 1.32, 3.00, 1.00),
+      q(1.78, 1.30, 2.94, 1.00),
+      q(2.26, 1.22, 2.46, 1.04),
+      q(2.32, 1.14, 2.38, 1.10),
+    ]);
+    // Armored cab windshield (sloped glass + central pillar) & side windows
+    H.box('gls', 2.71, 2.02, 0, 0.04, 0.42, 1.92, 0, [0, 0, -0.78]);
+    both((s) => H.box('gls', 1.88, 1.98, s * 1.26, 0.86, 0.34, 0.03, 0, [s * -0.14, 0, 0]));
+    // Optical tracker dome on the cab roof (key Tracked Rapier feature!)
+    H.turn(['p2', 'p2', 'gls', 'p2'], 'y', [1.72, 2.32, 0], [[0, 0.34], [0.16, 0.34], [0.34, 0.28], [0.46, 0.14]], 12);
+    // Blast shield & generator housing between cab and rear launcher deck
+    H.box('p2', 0.72, 1.88, 0, 0.44, 0.92, 2.52, 0.03);
+    H.grilleY(1.43, -0.15, 0.48, -1.05, 1.05, 7);
+    H.fine(() => {
+      H.box('p', 2.72, 2.02, 0, 0.06, 0.46, 0.08, 0, [0, 0, -0.78]);
+      H.aerial(1.16, 2.32, 1.04, 2.1);
+      H.aerial(1.16, 2.32, -1.04, 2.1);
+      H.gear(-3.04, { cable: [0.84, 0.86, 0.14], cans: [[1.18, 0.96]] });
+    });
+
+    // Turning Rapier 8-missile launcher mount at the back (tX = -1.28, tY = 1.44)
+    T.turn(['pd', 'p2', 'p'], 'y', [0, 0, 0], [[0, 0.78], [0.18, 0.76], [0.54, 0.62], [0.68, 0.50]], 14);
+    // Central armored pedestal + surveillance radar dome on top (distinctive mushroom/radome silhouette)
+    T.box('p', 0, 0.78, 0, 0.98, 0.66, 0.88, 0.04);
+    T.turn(['p2', 'p', 'p3'], 'y', [0, 1.10, 0], [[0, 0.34], [0.12, 0.44], [0.28, 0.42], [0.38, 0.22]], 14);
+    // Two large armored 4-missile boxes, one on each side (8 missiles total), pitched slightly upward (+14 deg)
+    const ang = 0.24;
+    both((s) => {
+      // Elevating arm + heavy rectangular armored missile pod
+      T.box('p3', 0, 0.86, s * 0.62, 0.44, 0.36, 0.38, 0.02);
+      T.box('p2', 0.05, 0.96, s * 1.12, 2.24, 0.66, 0.62, 0.03, [0, 0, ang]);
+      // 4 missile nosecones / launch ports per box (2x2 grid)
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      for (const dy of [-0.15, 0.15]) for (const dz of [-0.15, 0.15]) {
+        T.cyl('blk', 'x', 0.05 + ca * 1.12 - sa * dy, 0.96 + sa * 1.12 + ca * dy, s * 1.12 + dz, 0.095, 0.04, 8, 0.095, [0, 0, ang]);
+        T.fine(() => T.cyl('wht', 'x', 0.05 + ca * 1.15 - sa * dy, 0.96 + sa * 1.15 + ca * dy, s * 1.12 + dz, 0.055, 0.10, 7, 0.015, [0, 0, ang]));
+      }
+    });
+    return { tX: -1.28, tY: 1.44, muz: [1.18, 1.24] };
+  },
+
+  /* Bedford MK 4-tonne 4x4 Army Truck: 6.58 m long, 2.46 m wide, ~3.15 m tall over canvas tilt.
+     Flat-fronted forward-control cab, 4 large single off-road tyres, cargo body with canvas cover over bows. */
+  bedford_mk(H) {
+    both((s) => {
+      // 4 large single 12.00x20 tyres (r = 0.54, wheelbase 3.96 m: +1.76 and -2.20)
+      H.wheel(1.76, 0.54, s * 0.98, 0.54, 0.32, { rim: 'p3', dish: 0.36, seg: 14 });
+      H.wheel(-2.20, 0.54, s * 0.98, 0.54, 0.32, { rim: 'p3', dish: 0.36, seg: 14 });
+      // Chassis rails, fuel tank, battery box, mudflaps, headlights, tail lights
+      H.box('pd', -0.05, 0.92, s * 0.44, 6.25, 0.22, 0.10, 0.01);
+      H.cyl('p2', 'x', -0.25, 0.86, s * 0.86, 0.24, 0.96, 12);
+      H.box('rub', -2.86, 0.64, s * 0.98, 0.03, 0.54, 0.42);
+      H.box('st', 1.98, 0.72, s * 1.12, 0.56, 0.05, 0.22, 0.01); // cab step
+      H.lamp(3.26, 1.18, s * 0.84, 0.11);
+      H.tail(-3.26, 1.06, s * 0.96);
+      H.hook(-3.26, 0.90, s * 0.46);
+      // Drop-side steel cargo bed walls
+      H.box('p', -1.04, 1.56, s * 1.18, 4.40, 0.56, 0.06, 0.015);
+      H.fine(() => {
+        for (let i = 0; i < 6; i++) H.box('p3', 0.92 - i * 0.78, 1.56, s * 1.22, 0.06, 0.58, 0.04, 0.01);
+        H.tube('st', [[2.68, 1.72, s * 1.14], [2.74, 1.82, s * 1.38], [2.74, 2.08, s * 1.38]], 0.014, 4);
+        H.box('st', 2.74, 1.98, s * 1.40, 0.03, 0.26, 0.16, 0.01); // wing mirror
+      });
+    });
+    // Flat-fronted forward-control Bedford MK cab (+1.38 to +3.24 = 1.86 m long, 2.26 m wide)
+    H.box('p2', 3.28, 0.90, 0, 0.14, 0.26, 2.24, 0.025); // front bumper
+    const R = (x, w, y0, y1) => [[x, y0, -w], [x, y0, w], [x, y1, w * 0.94], [x, y1, -w * 0.94]];
+    H.skin('p', [
+      R(1.38, 1.12, 1.02, 2.52),
+      R(2.86, 1.13, 1.02, 2.54),
+      R(3.16, 1.12, 1.02, 2.46),
+      R(3.24, 1.08, 1.04, 1.78),
+    ], { cr: 34 });
+    // Flat front radiator grille & divided flat windshield
+    H.box('blk', 3.245, 1.38, 0, 0.03, 0.42, 1.18);
+    H.fine(() => {
+      for (let i = 0; i < 6; i++) H.box('p2', 3.26, 1.24 + i * 0.06, 0, 0.03, 0.024, 1.16);
+      H.box('p', 3.20, 2.08, 0, 0.06, 0.56, 0.07, 0, [0, 0, 0.12]); // windshield centre pillar
+    });
+    H.box('gls', 3.19, 2.08, 0, 0.04, 0.52, 1.94, 0, [0, 0, 0.12]);
+    both((s) => H.box('gls', 2.24, 2.08, s * 1.13, 0.94, 0.48, 0.03));
+    H.hatch(2.05, 2.54, -0.45, 0.30); // cab roof observation hatch
+    // Cargo deck, canvas tilt cover (using VEH_US._cover), rear tailgate & spare wheel under bed
+    H.box('p2', -1.04, 1.24, 0, 4.44, 0.12, 2.38, 0.02);
+    VEH_US._cover(H, 1.16, -3.22, 1.82, 3.12, 1.18);
+    H.box('p', -3.26, 1.56, 0, 0.06, 0.56, 2.36, 0.015);
+    H.wheel(-0.55, 0.88, -0.82, 0.48, 0.26, { rim: 'p3', dish: 0.2, seg: 10 }); // spare under bed
+    H.fine(() => {
+      for (const z of [-0.75, 0, 0.75]) H.box('p3', -3.30, 1.56, z, 0.05, 0.52, 0.07, 0.01);
+      H.box('pd', -3.28, 0.88, 0, 0.14, 0.16, 0.44, 0.02);
+    });
+    return { tX: 0, tY: 0, muz: [0, 0] };
+  },
+
+  /* Land Rover Series III 109" LWB (3/4-tonne Army GS/FFR): 4.45 m long, 1.68 m wide, 2.05 m tall.
+     Boxy bonnet with recessed grille, flat split windshield, canvas tilt over rear body, two tall radio aerials. */
+  land_rover(H) {
+    both((s) => {
+      // 4 tyres 7.50x16 (r = 0.38, wheelbase 2.77 m: +1.36 and -1.41)
+      H.wheel(1.36, 0.38, s * 0.70, 0.38, 0.22, { rim: 'p3', dish: 0.28, seg: 12 });
+      H.wheel(-1.41, 0.38, s * 0.70, 0.38, 0.22, { rim: 'p3', dish: 0.28, seg: 12 });
+      H.box('pd', 0.0, 0.56, s * 0.38, 4.28, 0.14, 0.08, 0.01);
+      // Front wings with recessed Series III headlamps
+      H.box('p', 1.46, 0.94, s * 0.64, 1.42, 0.42, 0.38, 0.02);
+      H.lamp(2.18, 0.94, s * 0.64, 0.09, false);
+      // Lower body side panels & front doors
+      H.box('p', -0.72, 0.94, s * 0.81, 2.94, 0.64, 0.05, 0.015);
+      H.tail(-2.22, 0.84, s * 0.68);
+      H.hook(-2.24, 0.56, s * 0.36);
+      H.fine(() => {
+        H.box('gls', 0.22, 1.46, s * 0.81, 0.72, 0.36, 0.03); // cab side door window
+        H.box('p2', 0.22, 1.46, s * 0.82, 0.76, 0.04, 0.03);
+        H.box('p3', 0.22, 1.66, s * 0.82, 0.78, 0.04, 0.03);
+      });
+    });
+    // Front bumper, central bonnet & recessed radiator grille
+    H.box('pd', 2.24, 0.58, 0, 0.12, 0.14, 1.66, 0.015);
+    H.box('p', 1.40, 1.04, 0, 1.38, 0.42, 0.96, 0.03);
+    H.box('blk', 2.09, 0.92, 0, 0.03, 0.36, 0.78);
+    // Spare wheel mounted flat on the bonnet (classic British Army Land Rover feature!)
+    H.turn(['rub', 'rub', 'p3', 'pd'], 'y', [1.42, 1.34, 0], [[-0.09, 0.35], [0.09, 0.35], [0.095, 0.20], [0.04, 0.10]], 12);
+    // Cab floor, bulkhead, split flat windshield
+    H.box('p2', -0.72, 0.66, 0, 2.96, 0.10, 1.62, 0.02);
+    H.box('p', 0.72, 0.96, 0, 0.10, 0.58, 1.64, 0.02);
+    H.box('gls', 0.68, 1.50, 0, 0.04, 0.44, 1.46, 0, [0, 0, 0.08]);
+    H.fine(() => {
+      for (const z of [-0.75, 0, 0.75]) H.box('p', 0.69, 1.50, z, 0.05, 0.48, 0.05, 0, [0, 0, 0.08]);
+      H.box('p', 0.66, 1.74, 0, 0.07, 0.06, 1.54);
+    });
+    // Canvas top over cab & rear load bed (y = 1.24 to 2.04 m) + rear tailgate
+    VEH_US._cover(H, 0.64, -2.18, 1.26, 2.04, 0.81);
+    H.box('p', -2.20, 0.94, 0, 0.06, 0.58, 1.62, 0.015);
+    // TWO tall radio aerials (FFR — Fitted For Radio, classic BAOR Land Rover)
+    both((s) => H.aerial(1.94, 1.15, s * 0.76, 2.2));
+    return { tX: 0, tY: 0, muz: [0, 0] };
+  },
+};
+
+/* ============================================================
+   PART 5A: BRITISH ARMY AIR CORPS HELICOPTERS (1985)
+   Built like ah1 in tools/vehicles/air.js: (H, T, Q, L)
+   x = 0 at rotor mast, y = 0 at skid bottoms, metres.
+   ============================================================ */
+const AIR_UK = {
+  /* Westland Lynx AH.1 (TOW): on skids, 4 TOW tubes each side (8 total), roof-mounted TOW sight,
+     12.8 m 4-blade main rotor (disc 6.4), fuselage ~11.9 m, height ~3.48 m. */
+  lynx_tow(H, T, Q, L) {
+    const B = VEH_AIR._body, F = VEH_AIR._foil;
+    // Sleek Lynx fuselage & tapering tailboom (x = +4.15 nose to -7.65 tail)
+    B(H, 'p', [
+      [4.15, 0.78, 1.16, 0.24, 0.3],
+      [3.60, 0.56, 1.48, 0.58, 0.4],
+      [2.65, 0.48, 2.28, 0.86, 0.55],
+      [1.20, 0.46, 2.34, 0.94, 0.65],
+      [-1.35, 0.48, 2.34, 0.92, 0.65],
+      [-2.35, 0.82, 2.22, 0.68, 0.45],
+      [-3.20, 1.24, 2.02, 0.36, 0.25],
+      [-5.60, 1.44, 1.90, 0.24, 0.15],
+      [-7.45, 1.56, 1.84, 0.15, 0.1],
+    ], 12);
+    // Forward cockpit wrap-around windshield & side doors
+    B(H, 'glass', [
+      [3.62, 1.14, 1.48, 0.56, 0.35],
+      [2.95, 1.14, 2.18, 0.82, 0.45],
+      [2.15, 1.18, 2.28, 0.88, 0.55],
+    ], 10, { cr: 26 });
+    both((s) => {
+      // Side cabin windows & sliding door track
+      H.box('glass', 1.45, 1.62, s * 0.94, 0.88, 0.62, 0.04, 0.01);
+      H.box('glass', 0.20, 1.62, s * 0.94, 1.12, 0.62, 0.04, 0.01);
+      // Tubular landing skids + cross-struts
+      H.tube('p3', [[2.45, 0.16, s * 1.02], [2.15, 0.06, s * 1.02], [-1.75, 0.06, s * 1.02]], 0.048, 6);
+      for (const x of [1.45, -1.05]) H.tube('p3', [[x, 0.56, s * 0.68], [x, 0.36, s * 0.86], [x, 0.06, s * 1.02]], 0.046, 6);
+      // Side TOW missile outrigger beam + FOUR TOW tubes per side (2x2 quad launcher)
+      H.box('p3', 0.18, 1.06, s * 1.30, 0.42, 0.14, 0.78, 0.015);
+      for (const a of [0, 1]) for (const b of [0, 1]) {
+        H.turn(['msl', 'msl', 'blk'], 'x', [0.22, 0.92 + a * 0.24, s * (1.42 + b * 0.24)], [[-0.86, 0.078], [0.86, 0.078], [0.86, 0.065], [0.82, 0.052]], 8);
+      }
+      for (const x of [-0.30, 0.68]) H.box('p3', x, 1.04, s * 1.54, 0.07, 0.44, 0.46, 0.01);
+    });
+    // Twin Rolls-Royce Gem turbine cowling on top + twin exhaust ducts
+    B(H, 'p', [
+      [1.25, 2.24, 2.74, 0.52, 0.55],
+      [0.45, 2.24, 2.86, 0.72, 0.55],
+      [-1.55, 2.22, 2.82, 0.72, 0.55],
+      [-2.55, 2.08, 2.54, 0.52, 0.4],
+    ], 10);
+    both((s) => {
+      H.turn(['bare', 'bare', 'blk'], 'x', [-2.68, 2.38, s * 0.34], [[0.24, 0.21], [-0.26, 0.20], [-0.22, 0.14]], 9);
+      H.box('blk', 1.18, 2.48, s * 0.36, 0.24, 0.24, 0.28, 0.02);
+    });
+    // Roof-mounted Hughes TOW sight above left cockpit (classic Lynx TOW silhouette!)
+    H.box('p2', 2.02, 2.48, -0.38, 0.72, 0.42, 0.40, 0.05);
+    H.cyl('glass', 'x', 2.38, 2.48, -0.38, 0.13, 0.04, 10);
+    H.cyl('gun', 'y', 0, 3.04, 0, 0.12, 0.56, 8); // rotor mast
+    // Swept vertical tail fin + half-tailplane on RIGHT side (Lynx AH.1 layout)
+    F(H, 'p', [[-6.85, -7.75, 1.72, 0, 0.14], [-7.55, -8.35, 3.38, 0, 0.09]], true);
+    F(H, 'p', [[-6.85, -7.50, 1.98, 0.12, 0.09], [-7.00, -7.52, 1.98, 1.15, 0.06]]);
+    H.fine(() => {
+      H.tube('st', [[2.6, 2.32, 0.4], [2.9, 2.32, 0.4]], 0.015, 4);
+      H.box('p2', -4.2, 1.95, 0, 1.4, 0.05, 0.09, 0.01);
+      H.cyl('red', 'y', -2.4, 2.64, 0, 0.045, 0.10, 6);
+    });
+    // 4-blade main rotor, 12.8 m diameter (radius 6.4 m)
+    Q.cyl('gun', 'y', 0, 0, 0, 0.24, 0.20, 10);
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2 + 0.35, c = Math.cos(a), s = Math.sin(a);
+      Q.box('gun', c * 3.25, 0.04, s * 3.25, 6.0, 0.045, 0.40, 0.01, [0, -a, 0]);
+      Q.box('yel', c * 6.26, 0.04, s * 6.26, 0.26, 0.05, 0.405, 0, [0, -a, 0]);
+    }
+    // 4-blade tail rotor on LEFT side of fin (z < 0), 2.2 m diameter
+    L.cyl('gun', 'z', 0, 0, 0, 0.09, 0.22, 8);
+    for (let i = 0; i < 2; i++) {
+      const a = i * Math.PI / 2;
+      L.box('gun', 0, 0, -0.09, 2.20, 0.18, 0.03, 0, [0, 0, a]);
+    }
+    return { s: 0.29, tX: 2.38, tY: 2.48, rX: 0, rY: 3.34, lX: -7.95, lY: 3.06, lZ: -0.14, disc: 6.4 };
+  },
+
+  /* Westland/Aerospatiale Gazelle AH.1: large rounded glass nose, sleek tailboom,
+     Fenestron tail rotor inside a round shrouded fin, 10.5 m 3-blade main rotor (disc 5.25). */
+  gazelle(H, T, Q, L) {
+    const B = VEH_AIR._body, F = VEH_AIR._foil;
+    // Lower cabin belly & slender tapering tailboom (x = +2.85 to -6.55 = 9.40 m fuselage)
+    B(H, 'p', [
+      [2.82, 0.72, 1.02, 0.42, 0.2],
+      [2.35, 0.56, 1.18, 0.68, 0.25],
+      [1.35, 0.52, 1.24, 0.76, 0.3],
+      [-0.65, 0.54, 1.88, 0.74, 0.35],
+      [-1.55, 0.88, 1.86, 0.52, 0.25],
+      [-2.35, 1.18, 1.66, 0.30, 0.15],
+      [-4.60, 1.30, 1.58, 0.20, 0.1],
+      [-6.05, 1.36, 1.56, 0.15, 0.1],
+    ], 12);
+    // LARGE egg-shaped glass nose & bubble cabin (signature Gazelle look!)
+    B(H, 'glass', [
+      [2.85, 0.86, 1.16, 0.40, 0.15],
+      [2.35, 0.82, 1.72, 0.68, 0.2],
+      [1.55, 0.84, 2.04, 0.76, 0.25],
+      [0.45, 0.90, 2.12, 0.76, 0.25],
+      [-0.55, 1.00, 2.08, 0.72, 0.25],
+    ], 12, { cr: 42 });
+    // Cabin roof fairing + Turbomeca Astazou engine pod & long exhaust jetpipe behind mast
+    B(H, 'p', [
+      [0.85, 1.98, 2.34, 0.46, 0.35],
+      [0.10, 1.94, 2.52, 0.54, 0.4],
+      [-1.25, 1.82, 2.48, 0.48, 0.35],
+      [-2.15, 1.76, 2.28, 0.32, 0.25],
+    ], 10);
+    H.turn(['bare', 'bare', 'blk'], 'x', [-2.35, 2.02, 0], [[0.32, 0.17], [-0.42, 0.16], [-0.38, 0.11]], 10);
+    H.cyl('gun', 'y', 0, 2.74, 0, 0.09, 0.52, 8);
+    // Skids & struts
+    both((s) => {
+      H.tube('p3', [[2.15, 0.14, s * 0.92], [1.90, 0.05, s * 0.92], [-1.35, 0.05, s * 0.92]], 0.042, 6);
+      for (const x of [1.15, -0.80]) H.tube('p3', [[x, 0.60, s * 0.58], [x, 0.36, s * 0.78], [x, 0.05, s * 0.92]], 0.040, 6);
+      // Horizontal tail stabiliser with small vertical endplate fins
+      F(H, 'p', [[-5.15, -5.68, 1.48, s * 0.12, 0.07], [-5.22, -5.66, 1.48, s * 0.96, 0.05]]);
+      H.box('p', -5.44, 1.48, s * 0.96, 0.46, 0.36, 0.04, 0.01);
+    });
+    // FENESTRON round shrouded tail fin: smooth continuous airfoil duct ring + swept upper fin
+    const fx = -6.38, fy = 1.62, rIn = 0.37, rOut = 0.55, nS = H.near ? 20 : 10;
+    const ductProf = [
+      [rIn, 0.0],
+      [rIn + 0.035, 0.095],
+      [rOut - 0.045, 0.11],
+      [rOut, 0.0],
+      [rOut - 0.045, -0.11],
+      [rIn + 0.035, -0.095],
+    ];
+    const ductRings = [];
+    for (let i = 0; i <= nS; i++) {
+      const a = (i % nS) / nS * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      ductRings.push(ductProf.map(([r, z]) => [fx + ca * r, fy + sa * r, z]));
+    }
+    H.skin('p', ductRings, { open: true, cr: 58 });
+    // Upper swept fin rising above the Fenestron shroud + small lower bumper skeg
+    F(H, 'p', [[-6.02, -6.78, 2.08, 0, 0.14], [-6.58, -7.12, 3.04, 0, 0.08]], true);
+    H.box('p', -6.38, 1.00, 0, 0.42, 0.24, 0.06, 0.01);
+    H.fine(() => {
+      // Cockpit roof observation sight / pillar frames
+      H.tube('p2', [[2.35, 1.06, -0.68], [1.55, 2.04, -0.44], [0.45, 2.12, -0.46]], 0.022, 4);
+      H.tube('p2', [[2.35, 1.06, 0.68], [1.55, 2.04, 0.44], [0.45, 2.12, 0.46]], 0.022, 4);
+      H.turn('uni', 'y', [1.25, 1.56, 0.34], [[-0.28, 0.18], [0, 0.12], [0.16, 0.09]], 7);
+      H.turn('uni', 'y', [1.25, 1.56, -0.34], [[-0.28, 0.18], [0, 0.12], [0.16, 0.09]], 7);
+    });
+    // 3-blade main rotor, 10.5 m diameter (radius 5.25 m)
+    Q.cyl('gun', 'y', 0, 0, 0, 0.18, 0.18, 9);
+    for (let i = 0; i < 3; i++) {
+      const a = i / 3 * Math.PI * 2 + 0.2, c = Math.cos(a), s = Math.sin(a);
+      Q.box('gun', c * 2.68, 0.04, s * 2.68, 4.95, 0.04, 0.30, 0.01, [0, -a, 0]);
+      Q.box('yel', c * 5.14, 0.04, s * 5.14, 0.22, 0.045, 0.305, 0, [0, -a, 0]);
+    }
+    // Fenestron shrouded multi-blade fan inside the round fin
+    L.cyl('gun', 'z', 0, 0, 0, 0.11, 0.16, 8);
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2;
+      L.box('gun', Math.cos(a) * 0.22, Math.sin(a) * 0.22, 0, 0.26, 0.06, 0.025, 0, [0, 0, a]);
+    }
+    return { s: 0.29, tX: 0, tY: 0, rX: 0, rY: 3.00, lX: fx, lY: fy, lZ: 0, disc: 5.25 };
+  },
+};
+
+/* ============================================================
+   PART 5B: BRITISH ARMY INFANTRY (BAOR, OCTOBER 1985)
+   Dress: DPM smock & trousers (uk_smock, painted), 58-pattern webbing
+   with square front ammo pouches and rolled poncho/cape at the back,
+   black boots, round shallow Mk 4 "turtle" steel helmet with net & scrim.
+   Weapons: L1A1 SLR, L7A2 GPMG, Carl Gustav 84 mm, MILAN ATGM (prone),
+   Clansman radio + tall aerial (leader).
+   ============================================================ */
+const INF_UK = (() => {
+  const ukAdd = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+  const ukSub = (a, b) => ukAdd(a, b, -1);
+  const ukDot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const ukLen = (a) => Math.hypot(...a);
+  const ukUnit = (a) => { const l = ukLen(a) || 1; return a.map((v) => v / l); };
+  const ukCross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const ukMix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  const ukHash2 = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+
+  const ukJoint = (a, b, l1, l2, pole) => {
+    const v = ukSub(b, a), D = Math.min(ukLen(v), (l1 + l2) * 0.995), u = ukUnit(v);
+    const k = (l1 * l1 - l2 * l2 + D * D) / (2 * D), h = Math.sqrt(Math.max(0, l1 * l1 - k * k));
+    const p = ukUnit(ukSub(pole, u.map((q) => q * ukDot(pole, u))));
+    return [ukAdd(ukAdd(a, u, k), p, h), ukAdd(a, u, D)];
+  };
+  const ukLimb = (H, mat, pts, rad, n) => {
+    let ref = null;
+    return H.skin(mat, pts.map((p, i) => {
+      const d = ukUnit(ukSub(pts[Math.min(pts.length - 1, i + 1)], pts[Math.max(0, i - 1)]));
+      let u = ref ? ukSub(ref, d.map((q) => q * ukDot(ref, d))) : Math.abs(d[2]) > 0.9 ? ukCross(d, [0, 1, 0]) : ukCross(d, [0, 0, 1]);
+      u = ukUnit(u); ref = u;
+      const w = ukCross(d, u), r = rad[i];
+      return Array.from({ length: n }, (_, j) => {
+        const a = (j + 0.5) / n * Math.PI * 2;
+        return ukAdd(ukAdd(p, u, Math.cos(a) * r), w, Math.sin(a) * r);
+      });
+    }), { cr: 75 });
+  };
+  const ukBar = (H, mat, a, b, h, w, up = [0, 1, 0]) => {
+    const d = ukUnit(ukSub(b, a));
+    let s = ukCross(d, up); if (ukLen(s) < 0.05) s = [0, 0, 1]; s = ukUnit(s);
+    const u = ukCross(s, d);
+    const R = (p) => [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => ukAdd(ukAdd(p, u, i * h / 2), s, j * w / 2));
+    return H.skin(mat, [R(a), R(b)]);
+  };
+
+  const UK_POSE = {
+    stand: { hip: [-0.03, 0.96, 0], sh: [0.05, 1.42, 0], head: [0.13, 1.64, 0.03], la: [0.27, 0.10, -0.15], ra: [-0.24, 0.10, 0.17], butt: [0.14, 1.43, 0.15], pitch: 0 },
+    kneel: { hip: [-0.12, 0.54, 0], sh: [0.00, 0.99, 0], head: [0.09, 1.21, 0.03], la: [0.34, 0.10, -0.14], ra: [-0.55, 0.12, 0.16], butt: [0.10, 1.00, 0.15], pitch: 0, rk: [0.05, -1, 0.1] },
+    prone: { hip: [-0.50, 0.15, 0], sh: [-0.04, 0.25, 0], head: [0.13, 0.40, 0.03], la: [-1.33, 0.09, -0.27], ra: [-1.30, 0.09, 0.30], butt: [0.09, 0.27, 0.15], pitch: 0.02, flat: 1 },
+    run: { hip: [-0.02, 0.93, 0], sh: [0.17, 1.36, 0], head: [0.31, 1.56, 0], la: [0.42, 0.16, -0.10], ra: [-0.56, 0.42, 0.11], butt: [0.20, 1.06, 0.22], pitch: 0.42, yaw: -0.75 },
+  };
+
+  function ukWeapon(H, role, P, near, flat) {
+    const B = (m, a, b, h, w) => ukBar(H, m, P(...a), P(...b), h, w);
+    const rod = (m, a, b, r, n = 5) => ukLimb(H, m, [P(...a), P(...b)], [r, r], n);
+    if (role === 'at') {
+      // Carl Gustav 84 mm L14A1 MAW recoilless rifle: straight tube + wide flared rear Venturi cone + left optical sight
+      ukLimb(H, 'uk_msl', [P(-0.56, 0, 0), P(-0.42, 0, 0), P(-0.34, 0, 0), P(0.56, 0, 0)], [0.092, 0.048, 0.052, 0.052], near ? 7 : 5);
+      B('uk_gun', [0.06, -0.04, 0], [0.04, -0.14, 0], 0.045, 0.03);
+      B('uk_gun', [0.26, -0.04, 0], [0.24, -0.14, 0], 0.045, 0.03);
+      if (near) B('uk_gun', [0.06, 0.06, -0.07], [0.22, 0.06, -0.07], 0.06, 0.05);
+      return;
+    }
+    if (role === 'milan') {
+      // MILAN ATGM firing post on low tripod resting on y = 0 (always prone)
+      const cx = 0.42, cy = 0.34, cz = 0.06;
+      // Low 3-leg tripod to ground (y = 0)
+      ukLimb(H, 'uk_gun', [[cx, cy - 0.08, cz], [cx + 0.30, 0.01, cz]], [0.014, 0.012], 4);
+      ukLimb(H, 'uk_gun', [[cx, cy - 0.08, cz], [cx - 0.22, 0.01, cz - 0.24]], [0.014, 0.012], 4);
+      ukLimb(H, 'uk_gun', [[cx, cy - 0.08, cz], [cx - 0.22, 0.01, cz + 0.24]], [0.014, 0.012], 4);
+      // Firing post box & optical sight on left
+      ukBar(H, 'uk_msl', [cx - 0.14, cy, cz - 0.04], [cx + 0.14, cy, cz - 0.04], 0.14, 0.16);
+      // Long 1.26 m MILAN missile launch tube on top of firing post
+      ukLimb(H, 'uk_msl', [[cx - 0.52, cy + 0.13, cz + 0.04], [cx + 0.72, cy + 0.13, cz + 0.04]], [0.068, 0.068], near ? 7 : 5);
+      if (near) ukBar(H, 'uk_gun', [cx - 0.08, cy + 0.06, cz - 0.14], [cx + 0.16, cy + 0.06, cz - 0.14], 0.08, 0.07);
+      return;
+    }
+    if (role === 'mg') {
+      // L7A2 GPMG (FN MAG): wooden/dark butt, long boxy receiver, long barrel, folding bipod, ammo box on left
+      B('uk_wood', [0, -0.02, 0], [0.28, 0, 0], 0.10, 0.042);
+      B('uk_gun', [0.28, 0, 0], [0.66, 0, 0], 0.095, 0.065);
+      rod('uk_gun', [0.66, 0.01, 0], [1.22, 0.01, 0], 0.015, near ? 5 : 4);
+      B('uk_msl', [0.40, -0.10, -0.08], [0.56, -0.10, -0.08], 0.14, 0.08);
+      for (const s of [-1, 1]) rod('uk_gun', [0.96, flat ? 0 : -0.02, s * 0.01], flat ? [1.00, -0.25, s * 0.14] : [0.68, -0.04, s * 0.025], 0.011, 3);
+      if (near) B('uk_gun', [0.34, -0.04, 0], [0.30, -0.14, 0], 0.04, 0.03);
+      return;
+    }
+    // L1A1 SLR (7.62 mm FAL): long, slim battle rifle (~1.14 m), straight 20-rd magazine, long forend & flash hider
+    B('uk_gun', [0, -0.035, 0], [0.28, -0.005, 0], 0.095, 0.038);
+    B('uk_gun', [0.28, 0, 0], [0.54, 0, 0], 0.075, 0.042);
+    B('uk_gun', [0.54, 0.0, 0], [0.82, 0.005, 0], 0.056, 0.042);
+    rod('uk_gun', [0.82, 0.005, 0], [1.14, 0.005, 0], 0.012, near ? 5 : 3);
+    B('uk_gun', [0.44, -0.03, 0], [0.46, -0.18, 0], 0.058, 0.026); // straight 20-rd mag
+    if (near) {
+      B('uk_gun', [0.30, -0.03, 0], [0.26, -0.13, 0], 0.035, 0.03);
+      B('uk_gun', [0.84, 0, 0], [0.84, 0.065, 0], 0.022, 0.012);
+    }
+  }
+
+  function build(H, role, pose, seed = 1) {
+    const usePose = role === 'milan' ? 'prone' : (UK_POSE[pose] ? pose : 'stand');
+    const near = H.near, p = UK_POSE[usePose];
+    const rnd = (i) => ukHash2(seed * 1.7 + i, i * 3.1 + 5) - 0.5;
+    const U = 'uk_smock', G = 'uk_web';
+    const sway = rnd(1) * 0.04, hip = p.hip, sh = ukAdd(p.sh, [0, 0, sway]), head = ukAdd(p.head, [0, 0, sway]);
+
+    // Weapon first, then hands follow it
+    const yaw = (p.yaw || 0) + rnd(2) * 0.06;
+    const pit = p.pitch + rnd(3) * 0.04 + (role === 'at' && usePose !== 'prone' ? 0.08 : 0);
+    const d = [Math.cos(pit) * Math.cos(yaw), Math.sin(pit), Math.cos(pit) * Math.sin(yaw)];
+    const s = ukUnit(ukCross(d, [0, 1, 0])), u = ukCross(s, d);
+    const at = role === 'at';
+    const o = at ? ukAdd(p.butt, [0.0, usePose === 'prone' ? 0.16 : 0.13, 0.04]) : ukAdd(p.butt, [0, 0, sway]);
+    const P = (t, y = 0, z = 0) => ukAdd(ukAdd(ukAdd(o, d, t), u, y), s, z);
+    ukWeapon(H, role, P, near, p.flat);
+
+    const rh = role === 'milan' ? [0.34, 0.28, 0.02]
+      : at ? P(0.06, -0.10)
+      : P(role === 'mg' ? 0.34 : 0.28, -0.09);
+    const lh = role === 'milan' ? [0.36, 0.30, -0.16]
+      : at ? P(0.25, -0.10)
+      : role === 'mg' && usePose === 'prone' ? P(0.14, -0.08, -0.04)
+      : P(role === 'mg' ? 0.68 : 0.62, -0.05);
+
+    // Body torso (DPM smock)
+    const sp = ukSub(sh, hip), up = ukUnit(sp), L = ukLen(sp), zz = [0, 0, 1], fw = ukUnit(ukCross(up, zz));
+    const N = near ? 7 : 5;
+    const sec = (t, w, dp, off = 0) => Array.from({ length: N }, (_, i) => {
+      const a = (i + 0.5) / N * Math.PI * 2;
+      return ukAdd(ukAdd(ukAdd(hip, up, t * L), fw, Math.cos(a) * dp + off), zz, Math.sin(a) * w);
+    });
+    H.skin(U, near
+      ? [sec(-0.22, 0.13, 0.11), sec(-0.04, 0.185, 0.14), sec(0.26, 0.172, 0.13), sec(0.66, 0.198, 0.142, 0.01), sec(0.94, 0.20, 0.125), sec(1.12, 0.11, 0.08)]
+      : [sec(-0.20, 0.14, 0.11), sec(0.22, 0.175, 0.132), sec(0.88, 0.205, 0.13), sec(1.12, 0.08, 0.08)], { cr: 75 });
+
+    const on = (t, f, z) => ukAdd(ukAdd(ukAdd(hip, up, t * L), fw, f), zz, z);
+    const box = (m, t, f, z, h, l, w) => ukBar(H, m, on(t, f, z), ukAdd(on(t, f, z), up, h), l, w, fw);
+
+    // Arms
+    for (const [k, h] of [[-1, lh], [1, rh]]) {
+      const a = ukAdd(ukAdd(sh, up, -0.03), zz, k * 0.20);
+      const [e, w] = ukJoint(a, h, 0.29, 0.27, usePose === 'prone' ? [0.1, -1, k * 0.7] : [-0.15, -1, k * 0.75]);
+      ukLimb(H, U, near ? [ukAdd(a, up, 0.035), e, ukMix(e, w, 0.93)] : [ukAdd(a, up, 0.03), e, ukMix(e, w, 0.93)], [0.072, 0.056, 0.038], near ? 5 : 4);
+      const hd = ukUnit(ukSub(w, e));
+      ukBar(H, 'skin', ukAdd(w, hd, -0.03), ukAdd(w, hd, 0.065), 0.058, 0.048);
+    }
+
+    // Legs & black DMS boots
+    for (const [k, a0] of [[-1, p.la], [1, p.ra]]) {
+      const a = ukAdd(hip, [0, p.flat ? 0 : -0.02, k * 0.095]);
+      const pole = p.flat ? [0, -0.25, k] : k > 0 && p.rk ? p.rk : [1, 0.15, k * 0.22];
+      const [kn, an] = ukJoint(a, a0, 0.45, 0.45, pole), bt = 0.72, top = ukMix(kn, an, bt);
+      ukLimb(H, U, near ? [a, kn, ukMix(kn, an, bt + 0.04)] : [a, kn, ukMix(kn, an, bt + 0.04)], [0.10, 0.07, 0.065], near ? 5 : 4);
+      ukLimb(H, 'uk_boot', [top, an], [0.055, 0.050], near ? 5 : 4);
+      const sn = ukUnit(ukSub(an, kn)), down = p.flat || (k > 0 && (p.rk || usePose === 'run'));
+      const f = down ? ukUnit(ukAdd(sn, [0.15, -0.9, 0])) : [0.99, 0, k * 0.1];
+      const heel = down ? sn : [0, -1, 0], q = ukAdd(an, heel, 0.045);
+      ukBar(H, 'uk_boot', ukAdd(q, f, -0.07), ukAdd(q, f, 0.19), 0.09, 0.085, heel);
+    }
+
+    // Head & ROUND, SHALLOW Mk 4 "turtle" steel helmet with net and scrim (distinct from US PASGT!)
+    const hy = p.yaw ? 0 : rnd(4) * 0.4, c = Math.cos(hy), sn = Math.sin(hy), tip = p.flat ? -0.05 : 0.06;
+    const hp = (x, y, z) => { const X = x - y * tip, Y = y - x * tip; return ukAdd(head, [X * c - z * sn, Y, X * sn + z * c]); };
+    ukLimb(H, 'skin', [ukAdd(sh, up, 0.02), ukAdd(head, [-0.03, -0.04, 0])], [0.065, 0.058], near ? 5 : 4);
+    const hr = (list, m, k) => H.skin(m, list.map(([y, l, w, x = 0]) => Array.from({ length: k }, (_, i) => {
+      const a = (i + 0.5) / k * Math.PI * 2;
+      return hp(x + Math.cos(a) * l, y, Math.sin(a) * w);
+    })), { cr: 75 });
+    hr(near ? [[-0.12, 0.055, 0.048, 0.02], [-0.02, 0.098, 0.076, 0.005], [0.06, 0.095, 0.075]] : [[-0.12, 0.06, 0.05, 0.02], [0.05, 0.10, 0.076]], 'skin', near ? 6 : 5);
+    // Mk 4 "turtle" helmet: wide horizontal flared brim (no ear-flaps!), shallow rounded dome
+    hr(near
+      ? [[0.032, 0.168, 0.158, 0.0], [0.058, 0.150, 0.142, 0.0], [0.105, 0.128, 0.122, 0.0], [0.144, 0.082, 0.078, 0.0], [0.156, 0.028, 0.026, 0.0]]
+      : [[0.035, 0.168, 0.158, 0.0], [0.098, 0.132, 0.126, 0.0], [0.154, 0.045, 0.042, 0.0]],
+      'uk_helm', near ? 8 : 6);
+    // Helmet net band & scrim foliage tufts (broken-up silhouette on near version)
+    if (near) {
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * Math.PI * 2 + 0.3;
+        const p0 = hp(Math.cos(a) * 0.135, 0.068, Math.sin(a) * 0.128);
+        const p1 = hp(Math.cos(a) * 0.162, 0.092, Math.sin(a) * 0.154);
+        ukBar(H, i % 2 ? 'uk_scrim' : 'net', p0, p1, 0.038, 0.046);
+      }
+    }
+
+    // 58-pattern webbing: belt, square front ammo pouches, rear kidney pouches + rolled poncho/cape at the back
+    if (near) H.skin(G, [sec(0.05, 0.188, 0.146), sec(0.17, 0.184, 0.142)], { cr: 75 });
+    if (!p.flat) {
+      // Classic 58-pattern big square front ammo pouches (distinctive rectangular blocks on chest/waist)
+      for (const z of [-0.11, 0.11]) box(G, 0.02, 0.15, z, 0.17, 0.085, 0.11);
+    }
+    if (role === 'leader') {
+      // Clansman PRC-351/352 radio pack on back + tall whip aerial
+      box('uk_web2', 0.24, -0.21, 0, 0.34, 0.13, 0.26);
+      const q = on(0.95, -0.21, -0.09);
+      ukLimb(H, 'blk', [q, ukAdd(q, [-0.04, 0.52, 0]), ukAdd(q, [-0.12, 1.02, 0])], [0.007, 0.006, 0.004], 3);
+    } else {
+      // 58-pattern kidney pouches + iconic ROLLED PONCHO/CAPE horizontally across the small of the back!
+      const cL = on(0.06, -0.20, -0.17), cR = on(0.06, -0.20, 0.17);
+      ukLimb(H, 'uk_web2', [cL, cR], [0.068, 0.068], near ? 6 : 4);
+      if (near) {
+        box(G, 0.22, -0.19, -0.08, 0.16, 0.10, 0.12);
+        box(G, 0.22, -0.19, 0.08, 0.16, 0.10, 0.12);
+      }
+    }
+  }
+
+  return { build };
+})();
+
+
+
+
+
+VMAT.uk_smock[0] = 0xf2f2f2; Object.assign(VEH_US, VEH_UK); Object.assign(VEH_AIR, AIR_UK); Object.assign(VEH_AIR._camo, { lynx_tow: 4, gazelle: 4 });      // the smock is painted by the shader like the US cloth
 /* ============================================================
    16. GAME LAYER: mission menu, three missions, units, fog of war, the four commands (+ smoke for mortars),
    undo, the enemy turn, battle effects, battle camera, unit states, "what can it see" view, end screen.
@@ -30364,6 +31727,7 @@ const CREW = {      // men with a weapon that stands on the ground, and the mule
   MORT: (i) => [['mortar', 'kneel', 0.3, 0, 0, 1], ['rifle', 'kneel', -0.25, -0.3, 0.6, i * 5 + 2], ['leader', 'stand', -0.55, 0.45, 0.2, i * 5 + 3]],
   STNG: (i) => [['stinger', 'stand', 0.4, -0.3, 0, i * 5 + 1], ['rifle', 'kneel', -0.35, 0.5, 0.4, i * 5 + 4]],
   MULE: (i) => [['mule', 'stand', 0.5, -0.45, 0, 1], ['mule2', 'stand', -0.45, 0.35, 0.1, 2], ['rifle', 'stand', 1.05, 0.1, 0, i * 5 + 3]],
+  MILAN: (i) => [['milan', 'prone', 0.3, 0, 0, i * 5 + 1], ['rifle', 'prone', 0.1, 0.62, 0.1, i * 5 + 4]],
   SFHQ: (i) => [['leader', 'kneel', 0.3, -0.35, 0, i * 5 + 1], ['rifle', 'stand', -0.35, 0.4, 0.3, i * 5 + 4]],
 };
 function buildModel(type, side, i = 0) {    // -> { hull, turret|null, rotor?, tail? }
@@ -33117,7 +34481,7 @@ const noteBest = (id, g) => { const b = best(); if (!(b[id] >= g)) { b[id] = g; 
 
 /* ---- attachments: what the free third of the points may buy. The core force is fixed (CORES in tools/game_rules.js); nothing is picked for you (the owner, 24 Dec) ---- */
 const SHOP = [['Tanks', ['M1', 'M60', 'LEO']], ['Infantry and engineers', ['INF', 'M2', 'ENG']], ['Missiles', ['ITV', 'DRAG']], ['155 mm howitzers', ['CLUS', 'COPP', 'RAAM']], ['Air', ['AH1', 'A10']], ['Support', ['M3', 'M106', 'M163', 'M35']]];
-const SHOP_DK = [['Tanks', ['CENT']], ['Infantry and engineers', ['INF', 'ENG']], ['Missiles', ['TOW']], ['155 mm howitzers', ['CLUS']], ['Navy', ['BOAT']], ['Support', ['M41', 'M106', 'M35']]], SHOP_NO = [['Tanks', ['NLEO', 'M60M']], ['Infantry and engineers', ['INF', 'MAR', 'ENG']], ['Missiles', ['TOW']], ['155 mm howitzers', ['CLUS']], ['Air', ['AH1', 'F16']], ['Support', ['NM116', 'M106', 'BV']]], SHOP_AF = [['On foot', ['SF', 'MUJ']], ['Missiles', ['DRAG', 'TOW', 'STNG']], ['Support', ['DSHK', 'MORT', 'MULE']]], shopOf = (M) => (M.nation === 'AF' ? SHOP_AF : M.nation === 'DK' ? SHOP_DK : M.nation === 'NO' ? SHOP_NO : SHOP);
+const SHOP_DK = [['Tanks', ['CENT']], ['Infantry and engineers', ['INF', 'ENG']], ['Missiles', ['TOW']], ['155 mm howitzers', ['CLUS']], ['Navy', ['BOAT']], ['Support', ['M41', 'M106', 'M35']]], SHOP_NO = [['Tanks', ['NLEO', 'M60M']], ['Infantry and engineers', ['INF', 'MAR', 'ENG']], ['Missiles', ['TOW']], ['155 mm howitzers', ['CLUS']], ['Air', ['AH1', 'F16']], ['Support', ['NM116', 'M106', 'BV']]], SHOP_AF = [['On foot', ['SF', 'MUJ']], ['Missiles', ['DRAG', 'TOW', 'STNG']], ['Support', ['DSHK', 'MORT', 'MULE']]], SHOP_UK = [['Tanks', ['CHAL', 'CHIEF']], ['Infantry', ['UKINF']], ['Missiles', ['STRIK', 'MILAN']], ['155 mm howitzers', ['CLUS']], ['Air', ['LYNX', 'A10']], ['Support', ['SCIM', 'UKMOR', 'RAP', 'BED']]], shopOf = (M) => (M.nation === 'UK' ? SHOP_UK : M.nation === 'AF' ? SHOP_AF : M.nation === 'DK' ? SHOP_DK : M.nation === 'NO' ? SHOP_NO : SHOP);
 const MAX_STRIKES = 3, shopR = makeRules(HX, new Map()), onMap = (l) => l.filter((t) => !shopR.STRIKES[t]).length;
 const capOf = (M) => Math.max(M.size === 'Small' ? 14 : 22, onMap(M.us.map(([t]) => t)) + 1) - onMap(coreOf(M));      // room on the map for so many attachments
 const tally = (list) => list.reduce((o, t) => ((o[t] = (o[t] || 0) + 1), o), {});
@@ -33131,7 +34495,7 @@ const unitTy = (id) => shopR.STRIKES[id] || shopR.TYPES[id];
 function shopPage(M, c, points, cap, strikes, open) {
     const list = shopList(M, c), left = points - list.reduce((s, t) => s + priceOf(shopR, t), 0), n = onMap(list);
     const row = (id) => { const y = unitTy(id), k = c[id] || 0, one = shopR.STRIKES[id], full = one ? list.length - n >= strikes : n >= cap;
-      const what = one ? (y.lay ? 'One salvo, on any hex.' : y.gun ? 'One salvo, on any enemy in sight.' : y.ship ? 'One strike, on any ship in sight.' : 'One strike, on any enemy in sight.') : `${y.n} ${y.air ? 'helicopters' : y.foot ? (id === 'MULE' ? 'strings of mules' : ['MAR', 'SF', 'MUJ'].includes(id) ? 'squads' : id === 'TOW' ? 'missile teams' : 'two-man teams') : 'vehicles'}.`;
+      const what = one ? (y.lay ? 'One salvo, on any hex.' : y.gun ? 'One salvo, on any enemy in sight.' : y.ship ? 'One strike, on any ship in sight.' : 'One strike, on any enemy in sight.') : `${y.n} ${y.air ? 'helicopters' : y.foot ? (id === 'MULE' ? 'strings of mules' : ['MAR', 'SF', 'MUJ'].includes(id) ? 'squads' : ['TOW', 'MILAN'].includes(id) ? 'missile teams' : 'two-man teams') : 'vehicles'}.`;
       return `<div class="u ${k ? '' : 'z'}"><button class="nm" data-open="${id}" aria-expanded="${open === id}"><img src="./assets/units/${id}.webp" alt=""><span><b>${y.label}</b><small>${plural(y.cost, 'point')}. ${y.tip}</small></span></button><div><button data-u="${id}" data-d="-1" aria-label="Remove one ${y.label}" ${k ? '' : 'disabled'}>−</button><b>${k}</b><button data-u="${id}" data-d="1" aria-label="Add one ${y.label}" ${y.cost > left || full ? 'disabled' : ''}>+</button></div>
         ${open === id ? `<section class="more"><p>${what}</p><p><b>Strong:</b> ${y.good}</p><p><b>Weak:</b> ${y.weak}</p></section>` : ''}</div>`; };
     return { list, left, html: `<p class="rep"><b>Scouts’ report</b>${M.intel}</p><div class="shop">${shopOf(M).map(([t, us]) => `<section><h3>${t}</h3>${us.map(row).join('')}</section>`).join('')}</div>`,
@@ -33162,7 +34526,7 @@ const MENU = {
     const kind = sv.camp && sv.single ? (sv.single.m === last && sv.camp.m !== last ? 'single' : 'camp') : sv.camp ? 'camp' : sv.single ? 'single' : '', s = sv[kind];
     const w = warLoad(), campTxt = !w ? '14 days' : w.stage === 'talks' ? 'Over' : `Day ${WAR.dayOf(w.r)} of ${WAR.LAST}`;
     return `<section class="scr title"><h1>Autumn Forge. Hof Gap, October 1985</h1><nav>${MN.note ? `<p class="wire">${MN.note}</p>` : ''}${s ? `<button class="tape red big" data-resume="${kind}">Resume<small>${missionOfId(s.m).title}<br>Turn ${s.turn} of ${s.maxTurn}</small></button>` : ''}
-      <button class="tape big ${s ? '' : 'red'}" data-camp="1">The war<small>${campTxt}</small></button><button class="tape big" data-go="missions">Single battles<small>${MISSIONS.length}</small></button>
+      <button class="tape big ${s ? '' : 'red'}" data-camp="1">The war<small>${campTxt}</small></button><button class="tape big" data-go="missions">Single battles<small>${MISSIONS.filter((m) => !m.draft).length}</small></button>
       <div class="row"><button class="tape" data-go="how">Field manual</button><button class="tape" data-go="settings">Settings</button><button class="tape" data-go="credits">Credits</button></div></nav></section>`;
   },
   missions() {                               // one folder for each battlefield
