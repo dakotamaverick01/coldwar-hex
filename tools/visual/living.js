@@ -127,6 +127,6 @@ const LV_GUN = { M1: ['M1 Abrams', '105 mm'], M60: ['M60A3', '105 mm'], LEO: ['L
 const lvTop = document.createElement('div'), lvBar = document.createElement('div'); lvTop.id = 'lvT'; lvBar.id = 'lvB'; document.body.append(lvTop, lvBar);
 function lvSay(name, line) { const b = document.createElement('b'), i = document.createElement('i'); b.textContent = name; i.textContent = line; lvBar.replaceChildren(b, i); document.body.classList.add('lvc'); }
 const lvFar = (a, b) => (Math.round(Math.hypot(b.x - a.x, b.z - a.z) * 12.5 / 10) * 10).toLocaleString('en-US') + ' m';
-function lvShooter(a, b) { const g = LV_GUN[a.u.type] || [a.u.ty.short, ''], w = b.u && fxKind(a.u.ty, b.u.ty) === 'missile' && g[2] || g[1]; lvSay(g[0], (w ? w + ' \u00b7 ' : '') + lvFar(a, b)); }
-function lvTarget(b) { lvSay((LV_GUN[b.u.type] || [b.u.ty.short])[0], b.u.call || ''); }
+function lvShooter(a, b) { const g = LV_GUN[a.u.type] || [a.u.ty.label, ''], w = b.u && fxKind(a.u.ty, b.u.ty) === 'missile' && g[2] || g[1]; lvSay(g[0], (w ? w + ' \u00b7 ' : '') + lvFar(a, b)); }
+function lvTarget(b) { const n = (LV_GUN[b.u.type] || [b.u.ty.label])[0]; lvSay(n, b.u.call && b.u.call !== n ? b.u.call : ''); }
 const lvOff = () => document.body.classList.remove('lvc');
