@@ -66,7 +66,7 @@ const lesTopic = (L) => L.topic || L.id, lesSeen = (L) => { const k = learned();
 function lesClose() { if (!les) return; les = null; lesHud(); }
 function lesOpen(x) { les = { t0: performance.now(), was: x.u && x.u.moved, ...x }; gBanner.style.opacity = 0; lesHud(); }
 /* the platoon ends up in the upper half of the screen, above the cards */
-function lesLook(p, far) { const v = p.ty ? V(p) : spotOf(p.r, p.c), dist = far ? 190 : 85, k = far ? 34 : 13; camGoal = null; flyTo({ tx: v.x + Math.cos(cam.yaw) * k, tz: v.z + Math.sin(cam.yaw) * k, dist, pitchOff: Math.max(0, cam.pitchOff || 0) }, 0.9); }
+function lesLook(p, far) { const v = p.ty ? V(p) : spotOf(p.r, p.c); camGoal = null; flyTo(fitView([v], far ? 190 : 85, { pitchOff: Math.max(0, cam.pitchOff || 0) }), 0.9); }
 const lesFree = () => !(G.mission.hello && G.turn === 1) && !(heroOf() && (nowStep() || {}).hero) && S.phase === 'player' && !S.busy && !S.sel && !S.air && !S.look && !tourRun && !les && !document.getElementById('gModal') && !mnRoot();
 /* called when your turn starts, and after Resume: waits until you are not in the middle of something */
 async function lessonTurn() {
@@ -79,9 +79,9 @@ async function lessonTurn() {
   }
 }
 function lesShow(x) {
-  if (x.foe) { const a = V(x.u), b = V(x.foe); camGoal = null; flyTo({ tx: (a.x + b.x) / 2, tz: (a.z + b.z) / 2 + 10, dist: Math.max(90, Math.min(330, Math.hypot(a.x - b.x, a.z - b.z) * 4)), yaw: cam.yaw }, 0.9); } else if (x.u || x.at) lesLook(x.u || x.at, x.far);
   if (x.u) select(x.u); if (x.ring) { S.mode = 'attack'; refreshHighlights(); }      // only the ring, no hexes to drive to
-  lesOpen(x);
+  lesOpen(x);      // first, so that the picture is framed above it
+  if (x.foe) { camGoal = null; flyTo(fitView([V(x.u), V(x.foe)], 90), 0.9); } else if (x.u || x.at) lesLook(x.u || x.at, x.far);
 }
 /* overwatch is told right after your very first move: from then on it can hit you */
 function lesMoved() {

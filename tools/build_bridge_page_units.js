@@ -594,13 +594,13 @@ function shotsLeft() { if (naval()) return []; if (offered.turn !== G.turn || of
 function willFire(u, path) {                 // known enemies on overwatch along this way, by the same rule the drive uses
   const o = [u.r, u.c, u.dug, u.face], out = new Set(); path.forEach((h, i) => { if (!i) return; R.stepTo(u, path, i); for (const w of R.watchers(u)) if (seenUS.has(w)) out.add(w); }); [u.r, u.c, u.dug, u.face] = o; return [...out];
 }
-function lookShot(u, secs) { const a = V(u), b = V(shotAt(u)); camGoal = null; flyTo({ tx: (a.x + b.x) / 2, tz: (a.z + b.z) / 2 + 4, dist: Math.max(90, Math.min(330, Math.hypot(a.x - b.x, a.z - b.z) * 4)), yaw: cam.yaw }, secs); }      // the platoon and what it can hit, both in view
+function lookShot(u, secs) { camGoal = null; flyTo(fitView([V(u), V(shotAt(u))], 90), secs); }      // the platoon and what it can hit, both in view
 gNext.addEventListener('click', () => {
   if (S.phase !== 'player' || S.busy) return;
   const ready = nextList(R.alive('US').filter(canAct));
   if (!ready.length) { banner('All units done', 'Nobody left who can move or shoot'); return; }
   const shots = shotsLeft(); if (S.sel) offered.ids.add(S.sel.id); const u = shots[0] || nextFrom(ready, S.sel); offered.ids.add(u.id);
-  if (shots.length) lookShot(u, 0.6); else { const v = V(u); flyTo({ tx: v.x, tz: v.z + 8, dist: Math.min(cam.dist, naval() ? 200 : 90) }, 0.6); } select(u);
+  select(u); if (shots.length) lookShot(u, 0.6); else { camGoal = null; flyTo(fitView([V(u)], Math.min(cam.dist, naval() ? 200 : 90)), 0.6); }
 });
 /* pace of the Soviet turn: with 40 platoons on the map only the big moments get the battle camera (the first three fights, then
    up to three more that could really hurt); drives and small fights play quicker on the map */
@@ -749,6 +749,7 @@ function select(u) {
   S.mode = fresh ? 'move' : 'attack';
   S.reach = fresh ? R.reach(u) : null;
   refreshHighlights(); hud(); if (fresh && S.phase === 'player' && !S.busy && !AUTO) SND.radio('ack', u);
+  if (u && S.phase === 'player' && !S.busy && !AUTO && !camAnim && !naval() && !inFree(V(u).x, V(u).z)) { camGoal = null; flyTo(fitView([V(u)], cam.dist), 0.45); }      // the card must not cover the platoon it is about
 }
 function command(c) {
   if (S.busy || S.phase !== 'player') return;
@@ -1213,8 +1214,8 @@ function turnView(home) {
   const now = AUTO ? null : nowStep(); if (now && now.hero) { lookHero(0.9, 0); return; }      // the platoon you are asked to move comes first
   const foes = [...seenUS].filter((e) => e.alive).map(V); let b = null, bd = 1e9;
   for (const u of R.alive('US')) { if (u.offboard || u.ty.truck || !canAct(u)) continue; const v = V(u); for (const f of foes) { const d = Math.hypot(f.x - v.x, f.z - v.z); if (d < bd) { bd = d; b = [v, f]; } } }
-  camGoal = null; if (!b) { flyTo(home, 0.8); return; } const [v, f] = b, k = Math.min(0.4, 14 / (bd || 1));
-  flyTo({ tx: v.x + (f.x - v.x) * k, tz: v.z + (f.z - v.z) * k + 4, dist: Math.max(80, Math.min(130, bd * 1.6)), yaw: home.yaw, pitchOff: Math.max(0, home.pitchOff || 0) }, 0.9);
+  camGoal = null; if (!b) { flyTo(home, 0.8); return; }
+  flyTo(fitView(b, 80, { yaw: home.yaw, pitchOff: Math.max(0, home.pitchOff || 0), max: 150 }), 0.9);
 }
 /* start of a side's turn: show automatic resupply and rallies, then broken units fall back on their own */
 async function sideStart(side) {

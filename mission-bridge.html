@@ -19074,6 +19074,39 @@ function updateCamera(dt) {
   sun.position.copy(sunDir).multiplyScalar(160).add(sun.target.position);
 }
 function flyTo(to, dur = 1.6) { camAnim = { t: 0, dur, from: { ...cam }, to: { ...cam, lift: 0, ...to } }; }
+/* the part of the screen that no card, box or button covers. Boxes in the upper half push the top down, the others push the bottom up */
+function freeBox() {
+  const H = innerHeight, W = innerWidth, box = { l: 34, r: W - 34, t: 70, b: H - 76 };
+  for (const id of ['gCard', 'gLes', 'gNow', 'gAsk', 'gObj']) {
+    const e = document.getElementById(id), r = e && e.getBoundingClientRect(); if (!r || !r.width || !r.height || getComputedStyle(e).visibility === 'hidden') continue;
+    if (id === 'gObj' ? r.width > W * 0.4 : r.width > W * 0.55) { if ((r.top + r.bottom) / 2 < H * 0.45) box.t = Math.max(box.t, r.bottom); else box.b = Math.min(box.b, r.top); }
+  }
+  box.t += 52; box.b -= 20; if (box.b - box.t < 90) box.t = Math.max(60, box.b - 90);      // the sign stands above its platoon
+  return box;
+}
+const fitCam = new THREE.PerspectiveCamera(), fitV = new THREE.Vector3();
+/* Camera that shows all of `pts` ([{x, z}], the most important one first) in the free part of the screen. dist = as close as it
+   may get. When even the widest view cannot hold them all, the first one wins. */
+function fitView(pts, dist, o = {}) {
+  const box = freeBox(), W = innerWidth, H = innerHeight, yaw = o.yaw === undefined ? cam.yaw : o.yaw, pitchOff = o.pitchOff === undefined ? cam.pitchOff : o.pitchOff, far = Math.min(DMAX, o.max || 330);
+  const at = (tx, tz, D, list) => {
+    const pit = Math.max(0.04, Math.min(1.35, autoPitch(D) + pitchOff)), ty = standY(tx, tz) + 0.3, R = D * cur.distMul, cp = Math.cos(pit);
+    fitCam.fov = cur.fov; fitCam.aspect = W / H; fitCam.near = 0.2; fitCam.far = 1400; fitCam.updateProjectionMatrix();
+    fitCam.position.set(tx + Math.cos(yaw) * cp * R, ty + Math.sin(pit) * R, tz + Math.sin(yaw) * cp * R); fitCam.lookAt(tx, ty, tz); fitCam.updateMatrixWorld();
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const p of list) { fitV.set(p.x, standY(p.x, p.z) + 0.8, p.z).project(fitCam); const x = (fitV.x + 1) / 2 * W, y = (1 - fitV.y) / 2 * H; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    return { x0, x1, y0, y1, s: 2 * R * Math.tan(cur.fov * Math.PI / 360) / H, pit };
+  };
+  const solve = (list, D) => {
+    let tx = list.reduce((a, p) => a + p.x, 0) / list.length, tz = list.reduce((a, p) => a + p.z, 0) / list.length, m;
+    for (let i = 0; i < 7; i++) { m = at(tx, tz, D, list); const ex = ((m.x0 + m.x1) - (box.l + box.r)) / 2 * m.s, ey = ((m.y0 + m.y1) - (box.t + box.b)) / 2 * m.s / Math.max(0.25, Math.sin(m.pit)) * 0.85; tx += Math.sin(yaw) * ex + Math.cos(yaw) * ey; tz += -Math.cos(yaw) * ex + Math.sin(yaw) * ey; tx = Math.max(-BOARD.hx, Math.min(BOARD.hx, tx)); tz = Math.max(-BOARD.hz, Math.min(BOARD.hz, tz)); }
+    m = at(tx, tz, D, list); return { tx, tz, dist: D, yaw, pitchOff, ok: m.x0 > box.l - 14 && m.x1 < box.r + 14 && m.y0 > box.t - 8 && m.y1 < box.b + 8 };
+  };
+  for (let list = pts; ; list = list.slice(0, -1)) {
+    for (let D = Math.min(dist, far); ; D = Math.min(far, D * 1.12)) { const v = solve(list, D); if (v.ok || (list.length === 1 && D >= far)) { delete v.ok; return v; } if (D >= far) break; }
+  }
+}
+/* is this place in the free part of the screen right now? */
+function inFree(x, z) { const b = freeBox(); fitV.set(x, standY(x, z) + 0.8, z).project(camera); const X = (fitV.x + 1) / 2 * innerWidth, Y = (1 - fitV.y) / 2 * innerHeight; return fitV.z < 1 && X > b.l - 14 && X < b.r + 14 && Y > b.t - 30 && Y < b.b + 8; }
 const VIEWS = {
   over: { dist: 120, pitchOff: 0, tx: 0, tz: 4, yaw: 1.75 },
   low:  { dist: 15, pitchOff: -0.08, tx: BX, tz: BZ - 1.5, yaw: 1.05 },
@@ -30465,13 +30498,13 @@ function shotsLeft() { if (naval()) return []; if (offered.turn !== G.turn || of
 function willFire(u, path) {                 // known enemies on overwatch along this way, by the same rule the drive uses
   const o = [u.r, u.c, u.dug, u.face], out = new Set(); path.forEach((h, i) => { if (!i) return; R.stepTo(u, path, i); for (const w of R.watchers(u)) if (seenUS.has(w)) out.add(w); }); [u.r, u.c, u.dug, u.face] = o; return [...out];
 }
-function lookShot(u, secs) { const a = V(u), b = V(shotAt(u)); camGoal = null; flyTo({ tx: (a.x + b.x) / 2, tz: (a.z + b.z) / 2 + 4, dist: Math.max(90, Math.min(330, Math.hypot(a.x - b.x, a.z - b.z) * 4)), yaw: cam.yaw }, secs); }      // the platoon and what it can hit, both in view
+function lookShot(u, secs) { camGoal = null; flyTo(fitView([V(u), V(shotAt(u))], 90), secs); }      // the platoon and what it can hit, both in view
 gNext.addEventListener('click', () => {
   if (S.phase !== 'player' || S.busy) return;
   const ready = nextList(R.alive('US').filter(canAct));
   if (!ready.length) { banner('All units done', 'Nobody left who can move or shoot'); return; }
   const shots = shotsLeft(); if (S.sel) offered.ids.add(S.sel.id); const u = shots[0] || nextFrom(ready, S.sel); offered.ids.add(u.id);
-  if (shots.length) lookShot(u, 0.6); else { const v = V(u); flyTo({ tx: v.x, tz: v.z + 8, dist: Math.min(cam.dist, naval() ? 200 : 90) }, 0.6); } select(u);
+  select(u); if (shots.length) lookShot(u, 0.6); else { camGoal = null; flyTo(fitView([V(u)], Math.min(cam.dist, naval() ? 200 : 90)), 0.6); }
 });
 /* pace of the Soviet turn: with 40 platoons on the map only the big moments get the battle camera (the first three fights, then
    up to three more that could really hurt); drives and small fights play quicker on the map */
@@ -30620,6 +30653,7 @@ function select(u) {
   S.mode = fresh ? 'move' : 'attack';
   S.reach = fresh ? R.reach(u) : null;
   refreshHighlights(); hud(); if (fresh && S.phase === 'player' && !S.busy && !AUTO) SND.radio('ack', u);
+  if (u && S.phase === 'player' && !S.busy && !AUTO && !camAnim && !naval() && !inFree(V(u).x, V(u).z)) { camGoal = null; flyTo(fitView([V(u)], cam.dist), 0.45); }      // the card must not cover the platoon it is about
 }
 function command(c) {
   if (S.busy || S.phase !== 'player') return;
@@ -31087,8 +31121,8 @@ function turnView(home) {
   const now = AUTO ? null : nowStep(); if (now && now.hero) { lookHero(0.9, 0); return; }      // the platoon you are asked to move comes first
   const foes = [...seenUS].filter((e) => e.alive).map(V); let b = null, bd = 1e9;
   for (const u of R.alive('US')) { if (u.offboard || u.ty.truck || !canAct(u)) continue; const v = V(u); for (const f of foes) { const d = Math.hypot(f.x - v.x, f.z - v.z); if (d < bd) { bd = d; b = [v, f]; } } }
-  camGoal = null; if (!b) { flyTo(home, 0.8); return; } const [v, f] = b, k = Math.min(0.4, 14 / (bd || 1));
-  flyTo({ tx: v.x + (f.x - v.x) * k, tz: v.z + (f.z - v.z) * k + 4, dist: Math.max(80, Math.min(130, bd * 1.6)), yaw: home.yaw, pitchOff: Math.max(0, home.pitchOff || 0) }, 0.9);
+  camGoal = null; if (!b) { flyTo(home, 0.8); return; }
+  flyTo(fitView(b, 80, { yaw: home.yaw, pitchOff: Math.max(0, home.pitchOff || 0), max: 150 }), 0.9);
 }
 /* start of a side's turn: show automatic resupply and rallies, then broken units fall back on their own */
 async function sideStart(side) {
@@ -32812,7 +32846,7 @@ const lesTopic = (L) => L.topic || L.id, lesSeen = (L) => { const k = learned();
 function lesClose() { if (!les) return; les = null; lesHud(); }
 function lesOpen(x) { les = { t0: performance.now(), was: x.u && x.u.moved, ...x }; gBanner.style.opacity = 0; lesHud(); }
 /* the platoon ends up in the upper half of the screen, above the cards */
-function lesLook(p, far) { const v = p.ty ? V(p) : spotOf(p.r, p.c), dist = far ? 190 : 85, k = far ? 34 : 13; camGoal = null; flyTo({ tx: v.x + Math.cos(cam.yaw) * k, tz: v.z + Math.sin(cam.yaw) * k, dist, pitchOff: Math.max(0, cam.pitchOff || 0) }, 0.9); }
+function lesLook(p, far) { const v = p.ty ? V(p) : spotOf(p.r, p.c); camGoal = null; flyTo(fitView([v], far ? 190 : 85, { pitchOff: Math.max(0, cam.pitchOff || 0) }), 0.9); }
 const lesFree = () => !(G.mission.hello && G.turn === 1) && !(heroOf() && (nowStep() || {}).hero) && S.phase === 'player' && !S.busy && !S.sel && !S.air && !S.look && !tourRun && !les && !document.getElementById('gModal') && !mnRoot();
 /* called when your turn starts, and after Resume: waits until you are not in the middle of something */
 async function lessonTurn() {
@@ -32825,9 +32859,9 @@ async function lessonTurn() {
   }
 }
 function lesShow(x) {
-  if (x.foe) { const a = V(x.u), b = V(x.foe); camGoal = null; flyTo({ tx: (a.x + b.x) / 2, tz: (a.z + b.z) / 2 + 10, dist: Math.max(90, Math.min(330, Math.hypot(a.x - b.x, a.z - b.z) * 4)), yaw: cam.yaw }, 0.9); } else if (x.u || x.at) lesLook(x.u || x.at, x.far);
   if (x.u) select(x.u); if (x.ring) { S.mode = 'attack'; refreshHighlights(); }      // only the ring, no hexes to drive to
-  lesOpen(x);
+  lesOpen(x);      // first, so that the picture is framed above it
+  if (x.foe) { camGoal = null; flyTo(fitView([V(x.u), V(x.foe)], 90), 0.9); } else if (x.u || x.at) lesLook(x.u || x.at, x.far);
 }
 /* overwatch is told right after your very first move: from then on it can hit you */
 function lesMoved() {
