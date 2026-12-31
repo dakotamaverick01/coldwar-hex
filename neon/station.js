@@ -37,6 +37,18 @@ export const STATION_LIMITS = {
   man_lookout: 170,
   railwayman: 200,
   policeman_by: 200,
+  // Part 3: The station around them
+  platform_wait_12: 90,
+  platform_end: 40,
+  station_clock: 90,
+  platform_bench: 50,
+  luggage_trolley: 140,
+  luggage_heap: 100,
+  pram: 100,
+  platform_lamp: 60,
+  blank_sign: 40,
+  ambulance_de: 420,
+  field_table: 80,
 };
 
 export const STATION_NAMES = Object.keys(STATION_LIMITS);
@@ -119,6 +131,33 @@ const C = {
   JEANS: 0x3c5068,
   HAT_DARK: 0x322e2c,
   HEADSCARF: 0x764044,      // muted wine/burgundy headscarf
+
+  // Station architecture, props & 1985 West German ambulance
+  PLAT_TOP: 0x5a5c59,       // dark paved platform asphalt/slabs
+  PLAT_TOP_ALT: 0x626460,   // subtle paving band contrast
+  PLAT_EDGE: 0xb2afa4,      // pale concrete/stone platform coping
+  PLAT_WALL: 0x4b4d4a,      // vertical concrete platform face
+  SAFE_LINE: 0xdcdad0,      // crisp white safety line
+  DB_SIGN_BLUE: 0x26446b,   // 1985 DB dark blue station sign enamel
+  CLOCK_CASE: 0x36424d,     // DB station clock housing
+  CLOCK_FACE: 0xe2e0d6,     // bright clock dial
+  CLOCK_HAND: 0x1a1c1e,     // bold black clock hands
+  LAMP_GLOW: 0xe0d9be,      // warm diffuser underside
+  WOOD_BENCH: 0x6d523a,     // station bench slats
+  WOOD_BENCH_D: 0x543e2c,
+  BRASS: 0x9c8444,          // birdcage wires/dome
+  CARD_BOX: 0x8e7654,       // tied cardboard parcel
+  PRAM_NAVY: 0x2c3c52,      // 1980s Kinderwagen body
+  AMB_WHITE: 0xd4d2c6,      // Elfenbein (muted ivory-white) 1985 RTW/KTW
+  AMB_WHITE_D: 0xb6b4a8,
+  AMB_ORANGE: 0xc24828,     // Leuchtrot (muted orange-red) wide ambulance stripe
+  AMB_BLUE: 0x285ea0,       // Blaulicht rotating beacon
+  AMB_INTERIOR: 0x323638,   // dark interior cabin
+  GLASS: 0x233038,
+  HEADLIGHT: 0xd4d0be,
+  RED_LIGHT: 0x8e2e28,
+  URN_STEEL: 0x8a9092,      // metal tea/soup urn
+  CUP_WHT: 0xd4d2c8,
 };
 
 // Variant palettes (0..3) for people: coat, trousers, hair, luggage, blanket
@@ -407,6 +446,32 @@ function makeBuilder(THREE) {
     }
   }
 
+  function panelZ(cx, cy, z, sx, sy, dirZ, hex) {
+    const x0 = cx - sx / 2, x1 = cx + sx / 2, y0 = cy - sy / 2, y1 = cy + sy / 2;
+    if (dirZ >= 0) quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], hex);
+    else quad([x1, y0, z], [x0, y0, z], [x0, y1, z], [x1, y1, z], hex);
+  }
+
+  function panelX(x, cy, cz, sy, sz, dirX, hex) {
+    const y0 = cy - sy / 2, y1 = cy + sy / 2, z0 = cz - sz / 2, z1 = cz + sz / 2;
+    if (dirX >= 0) quad([x, y0, z1], [x, y0, z0], [x, y1, z0], [x, y1, z1], hex);
+    else quad([x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0], hex);
+  }
+
+  function wheel(cx, cy, cz, r, w, n, tireHex, hubHex) {
+    const side = cx >= 0 ? 1 : -1;
+    cylX(cx, cy, cz, r, w, n, tireHex, side > 0, side < 0);
+    const xh = cx + side * (w * 0.5 + 0.008), rh = r * 0.54;
+    const step = Math.PI * 2 / n;
+    for (let i = 0; i < n; i++) {
+      const a0 = i * step, a1 = (i + 1) * step;
+      const p0 = [xh, cy + rh * Math.cos(a0), cz + rh * Math.sin(a0)];
+      const p1 = [xh, cy + rh * Math.cos(a1), cz + rh * Math.sin(a1)];
+      if (side > 0) tri([xh, cy, cz], p0, p1, hubHex);
+      else tri([xh, cy, cz], p1, p0, hubHex);
+    }
+  }
+
   function finish() {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -415,7 +480,7 @@ function makeBuilder(THREE) {
     return geo;
   }
 
-  return { tri, quad, box, rotBox, ellipY, limb, oval, cylX, cylZ, loftArchZ, transformed, finish };
+  return { tri, quad, box, rotBox, ellipY, limb, oval, cylX, cylZ, loftArchZ, panelX, panelZ, wheel, transformed, finish };
 }
 
 // ============================================================================
@@ -1178,6 +1243,253 @@ function buildPolicemanBy(b, v) {
 }
 
 // ============================================================================
+// PART 3: THE STATION AROUND THEM
+// ============================================================================
+
+// 28. platform_wait_12 (limit 90): 12 m DB low platform (0.38 m high, 6 m deep), paved top,
+// pale stone coping edge and crisp white safety line on +z side; joins seamlessly along x.
+function buildPlatformWait12(b) {
+  const halfL = 6.0, h = 0.38, halfD = 3.0;
+  // Vertical front/back/end walls (flush at x = +/-6 for gapless joining)
+  b.panelZ(0, h * 0.5, -halfD, halfL * 2, h, -1, C.PLAT_WALL);
+  b.panelZ(0, (h - 0.06) * 0.5, halfD, halfL * 2, h - 0.06, 1, C.PLAT_WALL);
+  b.panelX(halfL, h * 0.5, 0, h, halfD * 2, 1, C.PLAT_WALL);
+  b.panelX(-halfL, h * 0.5, 0, h, halfD * 2, -1, C.PLAT_WALL);
+
+  // Paved top split into 6x2 grid of tonal paving slabs (z: -2.72 .. +2.36)
+  for (let i = 0; i < 6; i++) {
+    const x0 = -halfL + i * 2.0, x1 = x0 + 2.0;
+    const cA = i % 2 === 0 ? C.PLAT_TOP : C.PLAT_TOP_ALT;
+    const cB = i % 2 === 0 ? C.PLAT_TOP_ALT : C.PLAT_TOP;
+    b.quad([x0, h, 2.36], [x1, h, 2.36], [x1, h, -0.20], [x0, h, -0.20], cA);
+    b.quad([x0, h, -0.20], [x1, h, -0.20], [x1, h, -2.72], [x0, h, -2.72], cB);
+  }
+  // Pale stone coping slabs along +z trackside edge (z: +2.54 .. +3.00)
+  for (let i = 0; i < 6; i++) {
+    const x0 = -halfL + i * 2.0, x1 = x0 + 2.0;
+    b.quad([x0, h + 0.004, halfD], [x1, h + 0.004, halfD], [x1, h + 0.004, 2.54], [x0, h + 0.004, 2.54], C.PLAT_EDGE);
+    b.quad([x0, h - 0.06, halfD], [x1, h - 0.06, halfD], [x1, h + 0.004, halfD], [x0, h + 0.004, halfD], C.PLAT_EDGE);
+  }
+  // Crisp white safety line along +z side (z: +2.36 .. +2.54)
+  for (let i = 0; i < 3; i++) {
+    const x0 = -halfL + i * 4.0, x1 = x0 + 4.0;
+    b.quad([x0, h + 0.006, 2.54], [x1, h + 0.006, 2.54], [x1, h + 0.006, 2.36], [x0, h + 0.006, 2.36], C.SAFE_LINE);
+  }
+  // Rear concrete curb strip along -z (-3.00 .. -2.72)
+  for (let i = 0; i < 3; i++) {
+    const x0 = -halfL + i * 4.0, x1 = x0 + 4.0;
+    b.quad([x0, h + 0.003, -2.72], [x1, h + 0.003, -2.72], [x1, h + 0.003, -halfD], [x0, h + 0.003, -halfD], C.PLAT_WALL);
+  }
+}
+
+// 29. platform_end (limit 40): 4 m sloped ramp joining 0.38 m platform at x = -2 to ground at x = +2
+// UNSURE: exact DB Hof Hauptbahnhof low-platform end ramp slope (1:10 to 1:12 typical; built at 4.0 m length).
+function buildPlatformEnd(b) {
+  const x0 = -2.0, x1 = 2.0, h = 0.38, z0 = -3.0, z1 = 3.0;
+  // 3 stepped paving ramp strips for clean visual texture
+  for (let i = 0; i < 3; i++) {
+    const t0 = i / 3, t1 = (i + 1) / 3;
+    const xa = x0 + (x1 - x0) * t0, xb = x0 + (x1 - x0) * t1;
+    const ya = h * (1 - t0) + 0.01 * t0, yb = h * (1 - t1) + 0.01 * t1;
+    const col = i % 2 === 0 ? C.PLAT_TOP : C.PLAT_TOP_ALT;
+    b.quad([xa, ya, 2.36], [xb, yb, 2.36], [xb, yb, -2.72], [xa, ya, -2.72], col);
+    b.quad([xa, ya + 0.004, z1], [xb, yb + 0.004, z1], [xb, yb + 0.004, 2.54], [xa, ya + 0.004, 2.54], C.PLAT_EDGE);
+    b.quad([xa, ya + 0.006, 2.54], [xb, yb + 0.006, 2.54], [xb, yb + 0.006, 2.36], [xa, ya + 0.006, 2.36], C.SAFE_LINE);
+    b.quad([xa, ya + 0.003, -2.72], [xb, yb + 0.003, -2.72], [xb, yb + 0.003, z0], [xa, ya + 0.003, z0], C.PLAT_WALL);
+  }
+  // Side triangles & vertical end cap at x = -2
+  b.tri([x0, 0, z1], [x1, 0, z1], [x0, h, z1], C.PLAT_WALL);
+  b.tri([x1, 0, z0], [x0, 0, z0], [x0, h, z0], C.PLAT_WALL);
+  b.panelX(x0, h * 0.5, 0, h, z1 - z0, -1, C.PLAT_WALL);
+  b.panelX(x1, 0.007, 0, 0.014, z1 - z0, 1, C.PLAT_WALL);
+}
+
+// 30. station_clock (limit 90): Double-faced round DB station clock on a tall post, 1.0 m wide,
+// black hands set to five to twelve (11:55), readable from 68 m away.
+function buildStationClock(b) {
+  const cy = 3.85, r = 0.50;
+  // Steel post (y = 0 .. 3.40)
+  b.box(0, 0, 0, 0.14, 3.40, 0.14, C.CLOCK_CASE, true);
+  // Double-faced round dark housing (1.0 m wide, 10-sided)
+  b.cylZ(0, cy, 0, r, r, 0.26, 10, C.CLOCK_CASE, true, true);
+  // Bright white clock faces on BOTH +z and -z as flat 10-tri disks (20 tris total)
+  const rFace = 0.44, step = Math.PI * 2 / 10;
+  for (const dir of [1, -1]) {
+    const zf = dir * 0.136;
+    for (let i = 0; i < 10; i++) {
+      const a0 = i * step, a1 = (i + 1) * step;
+      const p0 = [rFace * Math.cos(a0), cy + rFace * Math.sin(a0), zf];
+      const p1 = [rFace * Math.cos(a1), cy + rFace * Math.sin(a1), zf];
+      if (dir > 0) b.tri([0, cy, zf], p0, p1, C.CLOCK_FACE);
+      else b.tri([0, cy, zf], p1, p0, C.CLOCK_FACE);
+    }
+    // Bold black hands at FIVE TO TWELVE (11:55) + 12 o'clock marker on BOTH faces
+    const zh = dir * 0.144;
+    b.panelZ(0, cy + 0.36, zh, 0.055, 0.11, dir, C.CLOCK_HAND);
+    const addHand = (ang, len, hw) => {
+      const dx = Math.sin(ang), dy = Math.cos(ang);
+      const px = dy * hw, py = -dx * hw;
+      const p0 = [-px, cy - py, zh + dir * 0.002];
+      const p1 = [px, cy + py, zh + dir * 0.002];
+      const p2 = [dx * len + px * 0.7, cy + dy * len + py * 0.7, zh + dir * 0.002];
+      const p3 = [dx * len - px * 0.7, cy + dy * len - py * 0.7, zh + dir * 0.002];
+      if (dir > 0) b.quad(p0, p1, p2, p3, C.CLOCK_HAND);
+      else b.quad(p1, p0, p3, p2, C.CLOCK_HAND);
+    };
+    addHand(-dir * 0.10, 0.27, 0.032); // hour hand near 12
+    addHand(-dir * 0.56, 0.39, 0.026); // minute hand at 11 (five to twelve)
+  }
+}
+
+// 31. platform_bench (limit 50): 1980s DB wooden-slat station bench (2.0 m wide)
+function buildPlatformBench(b) {
+  // 2 dark steel end leg frames
+  b.box(-0.78, 0, 0, 0.07, 0.44, 0.50, C.STEEL_DARK, true);
+  b.box(0.78, 0, 0, 0.07, 0.44, 0.50, C.STEEL_DARK, true);
+  // Wooden seat slab + angled backrest slab
+  b.box(0, 0.43, 0.03, 2.00, 0.06, 0.44, C.WOOD_BENCH, false);
+  b.rotBox(0, 0.72, -0.22, 2.00, 0.34, 0.055, -0.18, 0, 0, C.WOOD_BENCH_D);
+}
+
+// 32. luggage_trolley (limit 140): 1980s station luggage cart piled high with suitcases & bundles
+function buildLuggageTrolley(b) {
+  // 4 small trolley wheels (6-sided so bottom touches y=0) + steel flatbed deck
+  for (const sx of [-0.28, 0.28]) {
+    for (const sz of [-0.46, 0.46]) {
+      b.cylX(sx, 0.09, sz, 0.09, 0.04, 6, C.TIRE, false, false);
+    }
+  }
+  b.box(0, 0.17, 0, 0.64, 0.05, 1.18, C.STEEL, true);
+  // Tubular push-bar upright at -z end
+  b.box(-0.30, 0.22, -0.56, 0.035, 0.82, 0.035, C.CHROME, true);
+  b.box(0.30, 0.22, -0.56, 0.035, 0.82, 0.035, C.CHROME, true);
+  b.box(0, 1.02, -0.56, 0.64, 0.04, 0.04, C.STEEL_DARK, true);
+  // Piled high with 4 suitcases, a cardboard box, and a folded blanket on top!
+  b.box(-0.04, 0.22, 0.18, 0.58, 0.26, 0.68, 0x5e3c26, true);
+  b.box(0.02, 0.22, -0.34, 0.54, 0.34, 0.34, 0x3a4652, true);
+  b.box(-0.02, 0.48, 0.20, 0.50, 0.24, 0.56, 0x683a36, true);
+  b.box(0.04, 0.72, 0.14, 0.44, 0.28, 0.44, C.CARD_BOX, true);
+  b.box(-0.02, 1.00, 0.12, 0.42, 0.14, 0.34, 0x3a5268, true);
+}
+
+// 33. luggage_heap (limit 100): Cluster of suitcases, cloth bundle, and a brass birdcage
+function buildLuggageHeap(b) {
+  b.box(-0.22, 0, 0.08, 0.68, 0.24, 0.46, 0x5e3c26, true);
+  b.rotBox(0.30, 0.29, -0.10, 0.22, 0.54, 0.48, 0, 0.28, -0.06, 0x3a4652);
+  b.rotBox(-0.26, 0.34, 0.04, 0.46, 0.20, 0.34, 0, -0.22, 0, 0x683a36);
+  b.oval(0.18, 0.16, 0.32, 0.24, 0.16, 0.20, 5, 3, 0x465442);
+  // Brass/wire birdcage perched on top of stacked suitcases
+  const bx = -0.24, by = 0.44, bz = 0.04;
+  b.ellipY(bx, by, bz, 0.13, 0.13, 0.13, 0.13, 0.05, 5, C.SHOE_BROWN, true, false);
+  b.ellipY(bx, by + 0.05, bz, 0.12, 0.12, 0.11, 0.11, 0.22, 5, C.BRASS, false, false);
+  b.ellipY(bx, by + 0.27, bz, 0.11, 0.11, 0.03, 0.03, 0.10, 5, C.BRASS, true, false);
+}
+
+// 34. pram (limit 100): 1980s West German Kinderwagen baby carriage with hood and pale blanket
+function buildPram(b) {
+  // 4 slender wheels (6-sided treads)
+  for (const sx of [-0.26, 0.26]) {
+    for (const sz of [-0.34, 0.34]) {
+      b.cylX(sx, 0.15, sz, 0.15, 0.03, 6, C.TIRE, false, false);
+    }
+  }
+  b.box(0, 0.44, 0.02, 0.48, 0.30, 0.88, C.PRAM_NAVY, true);
+  b.quad([-0.21, 0.745, 0.42], [0.21, 0.745, 0.42], [0.21, 0.745, 0.00], [-0.21, 0.745, 0.00], C.BABY_WRAP);
+  b.box(0, 0.74, -0.22, 0.48, 0.34, 0.42, C.PRAM_NAVY, true);
+  // Chrome push-handle extending backward (-z)
+  b.limb([-0.24, 0.56, -0.36], [-0.24, 0.96, -0.64], 0.016, 0.016, 3, C.CHROME, false, false);
+  b.limb([0.24, 0.56, -0.36], [0.24, 0.96, -0.64], 0.016, 0.016, 3, C.CHROME, false, false);
+  b.box(0, 0.95, -0.65, 0.52, 0.035, 0.035, C.STEEL_DARK, true);
+}
+
+// 35. platform_lamp (limit 60): 1980s DB double-arm station platform lamp post (~5.2 m high)
+function buildPlatformLamp(b) {
+  b.ellipY(0, 0, 0, 0.095, 0.095, 0.055, 0.055, 5.00, 5, C.STEEL, true, false);
+  b.box(0, 4.94, 0, 1.80, 0.07, 0.07, C.STEEL_DARK, false);
+  for (const sx of [-0.88, 0.88]) {
+    b.box(sx, 4.86, 0, 0.46, 0.14, 0.82, C.CLOCK_CASE, false);
+    b.quad([sx - 0.19, 4.855, -0.36], [sx + 0.19, 4.855, -0.36], [sx + 0.19, 4.855, 0.36], [sx - 0.19, 4.855, 0.36], C.LAMP_GLOW);
+  }
+}
+
+// 36. blank_sign (limit 40): 1985 DB dark-blue enamel station name board on two posts, no writing
+function buildBlankSign(b) {
+  b.box(-0.92, 0, 0, 0.08, 2.75, 0.08, C.STEEL_DARK, true);
+  b.box(0.92, 0, 0, 0.08, 2.75, 0.08, C.STEEL_DARK, true);
+  b.box(0, 2.08, 0, 2.28, 0.62, 0.06, C.SAFE_LINE, false);
+  b.panelZ(0, 2.39, 0.036, 2.16, 0.50, 1, C.DB_SIGN_BLUE);
+  b.panelZ(0, 2.39, -0.036, 2.16, 0.50, -1, C.DB_SIGN_BLUE);
+}
+
+// 37. ambulance_de (limit 420): Early 1980s West German ambulance van (Mercedes-Benz T1 207D/309D style)
+// Ivory-white with wide orange-red stripe, blue roof beacons, rear double doors swung open, stretcher rails inside.
+// Real dimensions: L ~5.00 m, W ~1.98 m, H ~2.46 m, wheelbase ~3.05 m.
+function buildAmbulanceDe(b) {
+  const rW = 0.36, wW = 0.21, zF = 1.56, zR = -1.42, xW = 0.88;
+  for (const sx of [-1, 1]) {
+    b.wheel(sx * xW, rW, zF, rW, wW, 8, C.TIRE, C.CHROME);
+    b.wheel(sx * xW, rW, zR, rW, wW, 8, C.TIRE, C.CHROME);
+  }
+  b.box(0, 0.36, -0.04, 1.90, 0.16, 4.86, C.STEEL_DARK, false);
+  b.box(0, 0.52, 1.74, 1.96, 0.72, 1.48, C.AMB_WHITE, true);
+  b.panelZ(0, 0.94, 2.488, 1.96, 0.24, 1, C.AMB_ORANGE);
+  b.panelZ(0, 0.74, 2.488, 1.48, 0.26, 1, C.STEEL_DARK);
+  for (const sx of [-1, 1]) {
+    b.panelZ(sx * 0.74, 0.74, 2.494, 0.28, 0.18, 1, C.HEADLIGHT);
+  }
+  b.box(0, 0.40, 2.51, 2.00, 0.14, 0.12, C.STEEL_DARK, false);
+
+  b.box(0, 1.24, 1.48, 1.90, 0.94, 1.04, C.AMB_WHITE, true);
+  b.rotBox(0, 1.66, 2.12, 1.84, 0.86, 0.08, -0.28, 0, 0, C.AMB_WHITE);
+  b.rotBox(0, 1.68, 2.16, 1.66, 0.68, 0.03, -0.28, 0, 0, C.GLASS);
+  for (const sx of [-1, 1]) {
+    b.panelX(sx * 0.958, 1.68, 1.48, 0.58, 0.78, sx, C.GLASS);
+  }
+
+  for (const sx of [-1, 1]) {
+    b.box(sx * 0.94, 0.52, -0.71, 0.10, 1.90, 3.42, C.AMB_WHITE, true);
+    b.panelX(sx * 0.996, 1.12, -0.18, 0.34, 4.46, sx, C.AMB_ORANGE);
+    b.panelX(sx * 0.996, 1.76, -0.58, 0.52, 1.28, sx, C.GLASS);
+  }
+  b.box(0, 2.34, -0.60, 1.98, 0.12, 3.64, C.AMB_WHITE, false);
+  b.box(0, 0.52, 0.96, 1.78, 1.82, 0.08, C.AMB_INTERIOR, true);
+  b.quad([-0.88, 0.53, 0.92], [0.88, 0.53, 0.92], [0.88, 0.53, -2.42], [-0.88, 0.53, -2.42], C.AMB_INTERIOR);
+
+  // Visible stretcher table & twin chrome guide rails inside open rear compartment
+  b.box(-0.24, 0.53, -0.82, 0.72, 0.34, 2.48, C.STEEL, true);
+  b.box(-0.50, 0.87, -0.82, 0.07, 0.06, 2.66, C.CHROME, true);
+  b.box(0.02, 0.87, -0.82, 0.07, 0.06, 2.66, C.CHROME, true);
+  b.box(0.56, 0.53, -0.82, 0.38, 0.42, 2.10, C.AMB_WHITE_D, true);
+
+  // Rear double doors swung wide open outward at z = -2.42
+  b.rotBox(-1.14, 1.44, -2.84, 0.08, 1.82, 0.92, 0, -0.42, 0, C.AMB_WHITE);
+  b.rotBox(1.14, 1.44, -2.84, 0.08, 1.82, 0.92, 0, 0.42, 0, C.AMB_WHITE);
+  b.rotBox(-1.18, 1.12, -2.84, 0.09, 0.32, 0.88, 0, -0.42, 0, C.AMB_ORANGE);
+  b.rotBox(1.18, 1.12, -2.84, 0.09, 0.32, 0.88, 0, 0.42, 0, C.AMB_ORANGE);
+  b.box(0, 0.34, -2.50, 1.98, 0.10, 0.18, C.STEEL_DARK, false);
+
+  for (const sx of [-0.56, 0.56]) {
+    b.ellipY(sx, 2.46, 1.38, 0.105, 0.105, 0.085, 0.085, 0.19, 6, C.AMB_BLUE, true, false);
+  }
+  b.ellipY(0, 2.46, -2.14, 0.095, 0.095, 0.075, 0.075, 0.17, 6, C.AMB_BLUE, true, false);
+}
+
+// 38. field_table (limit 80): Folding aid table with metal tea/soup urn and cups
+function buildFieldTable(b) {
+  b.box(0, 0.73, 0, 1.60, 0.05, 0.76, C.WOOD_BENCH, false);
+  for (const sx of [-0.70, 0.70]) {
+    for (const sz of [-0.30, 0.30]) {
+      b.limb([sx, 0, sz], [sx, 0.73, sz], 0.022, 0.022, 4, C.STEEL_DARK, false, false);
+    }
+  }
+  // Cylindrical metal tea/soup urn on left-center + 2 cups on right
+  b.ellipY(-0.34, 0.78, -0.02, 0.19, 0.19, 0.19, 0.19, 0.44, 6, C.URN_STEEL, true, false);
+  for (const [cx, cz] of [[0.20, 0.08], [0.46, -0.06]]) {
+    b.ellipY(cx, 0.78, cz, 0.045, 0.045, 0.048, 0.048, 0.11, 4, C.CUP_WHT, false, false);
+  }
+}
+
+// ============================================================================
 // DISPATCH
 // ============================================================================
 
@@ -1211,6 +1523,18 @@ const BUILDERS = {
   man_lookout: buildManLookout,
   railwayman: buildRailwayman,
   policeman_by: buildPolicemanBy,
+  // Part 3: The station around them
+  platform_wait_12: buildPlatformWait12,
+  platform_end: buildPlatformEnd,
+  station_clock: buildStationClock,
+  platform_bench: buildPlatformBench,
+  luggage_trolley: buildLuggageTrolley,
+  luggage_heap: buildLuggageHeap,
+  pram: buildPram,
+  platform_lamp: buildPlatformLamp,
+  blank_sign: buildBlankSign,
+  ambulance_de: buildAmbulanceDe,
+  field_table: buildFieldTable,
 };
 
 export function buildStationGeo(THREE, name, variant = 0) {
