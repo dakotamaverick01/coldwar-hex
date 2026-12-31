@@ -237,7 +237,7 @@ const oursIs = (name) => ownerOf(name) === 'US';
 /* what to do now, battle by battle. A battle without an entry has no box */
 const NOW = {
   2: () => { const t = inTask('ford'), u = S.sel && S.sel.side === 'US' ? S.sel : null;
-    if (t && G.turn < 3) return { at: [6, -3], t: goLine('Fire at the missiles.') }; if (t && !(u && shotAt(u))) return { at: spotFor('West wood'), t: `Move a platoon into the west wood by turn ${t.by}.` };
+    if (t && G.turn < 3) return { at: [6, -3], t: goLine('Fire at the missiles.') }; if (t && !(u && shotAt(u))) return { at: spotFor('West wood'), t: `Bonus: reach the west wood by turn ${t.by} for ${t.get}.` };
     if (!oursIs('Village')) return { at: spotFor('Village'), t: goLine('Get infantry into the village.') };
     if (!oursIs('Bridge')) return { at: spotFor('Bridge'), t: goLine('Get infantry onto the bridge.') };
     return { at: spotFor('Bridge'), t: shotLine('Hold the bridge and the village.') }; },

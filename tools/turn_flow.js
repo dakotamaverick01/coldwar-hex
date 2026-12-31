@@ -61,7 +61,8 @@ function anyNow() {
   if (u && (S.aim || shotAt(u))) return { t: shotLine('') };
   if (kind === 'hold' && lost.length) return { at: at(lost[0]), t: `${lost[0].name} is lost. Send infantry to take it back.` };
   if (kind === 'capture' && lost.length) { const mine = R.alive('US').filter((x) => x.ty.inf || x.ty.foot), near = lost.slice().sort((a, b) => Math.min(...mine.map((x) => HX.hexDistance(x, a.hexes[0]))) - Math.min(...mine.map((x) => HX.hexDistance(x, b.hexes[0]))))[0]; return { at: at(near), t: `Take ${near.name}. Only infantry can.` }; }
-  if (t) return { at: at(t), t: t.hold ? `Put a platoon in ${t.name}. Hold it to turn ${t.by}.` : `Move a platoon to ${t.name} by turn ${t.by}.` };
+  if (t && t.get && !shotsLeft().length) return { at: at(t), t: `Bonus: ${t.hold ? `hold ${t.name} until` : `reach ${t.name} by`} turn ${t.by} for ${t.get}.` };
+  if (t && !t.get) return { at: at(t), t: t.hold ? `Put a platoon in ${t.name}. Hold it to turn ${t.by}.` : `Move a platoon to ${t.name} by turn ${t.by}.` };
   if (kind === 'destroy') return { t: shotLine('Stop the column before it gets away.') };
   return { t: shotLine(T >= G.maxTurn - 1 ? `Hold ${T === G.maxTurn ? 'one' : 'two'} more turn${T === G.maxTurn ? '' : 's'}.` : 'Hold what you have.') };
 }

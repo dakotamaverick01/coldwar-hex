@@ -427,3 +427,8 @@ A trial battle, the autobahn bridge seen from the north. In the code the player 
 - One box at a time: an open lesson hides the Now line in those battles.
 - Fire: `fire: 1` on a particle in `neon/fx.js` draws moving flames in the smoke layer, sorted with the smoke, so near smoke covers far fire.
 - Film captions: `lvSay(name, line, side, wait)` shows Yours or Enemy; `wait` holds the words until the camera arrives.
+
+## Which places win (31 Dec, after the owner's test)
+- The list on the map starts with what wins ("Hold 2 of 3 to win"), then the places. Points are only in the briefing and the result.
+- A timed extra goal is a bonus and says so everywhere: list, sign, Now line, card, briefing, start screens. Its task needs `get` (the reward in a few words). A task where people wait has `save` instead and is called Rescue.
+- The Now line offers the bonus only when nobody has a shot left.

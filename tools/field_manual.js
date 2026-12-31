@@ -21,7 +21,7 @@ const MANUAL = [
   { id: 'smoke', t: 'Smoke', b: '<p>Mortars can fire smoke twice. It blocks the view over 7 hexes until the end of the next turn.</p><p>M60 tanks see through it.</p>' },
   { id: 'air', t: 'Aircraft', b: '<p>Helicopters fly over anything, but cannot take or block a place. Vulcans, Shilkas and infantry can shoot them down.</p><p>An air strike is used up after one pass. Shilkas or Vulcans near the target can drive it off, so destroy them first.</p>' },
   { id: 'mines', t: 'Mines and roadblocks', b: '<p>They stop whoever drives in, and mines can destroy vehicles.</p><p>Engineers clear them from the next hex with <b>Rest</b>, and lay mines with <b>Dig in</b>.</p>' },
-  { id: 'task', t: 'Side objectives', b: '<p>Yellow places bring extra help or points. Any ground platoon counts there.</p>' },
+  { id: 'task', t: 'Bonus places', b: '<p>Yellow places bring extra help or points. Any ground platoon counts there. They never count toward winning.</p>' },
   { id: 'team', t: 'Teams', b: '<p><b>Team</b> on the unit card gives one Move, Dig in or Rest to a whole team. Attacks stay an order for one platoon.</p>' },
   { id: 'weather', t: 'Weather', b: '<p>In fog everyone sees about half as far, in snowfall a third less, in rain a little less.</p><p>No air strikes in fog or snowfall.</p>' },
 ];

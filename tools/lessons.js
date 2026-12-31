@@ -20,10 +20,11 @@ const ofUs = (f, by = () => 0) => ours().filter(f).sort((a, b) => by(b) - by(a))
 const lostOf = (u) => u.ty.n - u.hp;
 const REST_OK = (u) => R.canRest(u) && !(u.ty.eng && R.clearable(u));
 const placesNeed = () => Math.ceil(G.objectives.length / 2);
+const winHead = () => { const n = G.objectives.length, w = G.mission.type === 'capture' ? 'Take' : 'Hold'; return n < 2 ? `${w} it to win` : `${w} ${placesNeed()} of ${n} to win`; };      // above the list on the map
 function winText() {
-  const T = G.mission.type; if (T === 'breakout') return null;
+  const T = G.mission.type; if (T === 'breakout' || G.people || G.mission.fuel) return null;
   if (T === 'destroy') { const n = G.units.filter((u) => u.side === 'SU').length; return `Destroy at least ${Math.ceil(n * 0.3)} of their ${n} platoons, and more than get away. ${Math.ceil(n * 0.75)} is a decisive victory.`; }
-  const n = G.objectives.length, k = placesNeed(); return n < 2 ? `Hold ${G.objectives[0].name} when turn ${G.maxTurn} ends. Only infantry can take it.` : `${T === 'capture' ? 'Take' : 'Hold'} at least ${k} of the ${n} marked places when turn ${G.maxTurn} ends. Only infantry can take one.`;
+  const n = G.objectives.length, k = placesNeed(); return n < 2 ? `Hold ${G.objectives[0].name} when turn ${G.maxTurn} ends. Only infantry can take it.` : `${T === 'capture' ? 'Take' : 'Hold'} ${k} of these ${n} places when turn ${G.maxTurn} ends: ${G.objectives.map((o) => o.name).join(', ')}. All ${n} is a decisive victory. Only infantry can take one.`;
 }
 /* in order of importance. now: it is happening and matters this turn. find() -> false, or { u: the platoon (it gets selected), at: a hex to look at, foe: also in the picture, far, hot: the button to tap, h, p }.
    The words: name the thing, one number, what to tap. No button to put a card away is ever needed: whatever you tap next counts, and the card is gone. */
@@ -48,7 +49,7 @@ const LESSONS = [
   { id: 'win', intro: 1, find() {
     const p = winText(), o = G.objectives[0]; return p && { at: o ? o.hexes[o.hexes.length >> 1] : null, far: 1, h: 'How you win', p }; } },
   { id: 'hq', intro: 1, find: () => { const u = ofUs((x) => x.ty.hq); return u && { u, far: 1, ring: 1, h: 'Command post', p: 'Platoons inside its purple ring hit 10% more often and recover faster.' }; } },
-  { id: 'task', find() { const t = (G.tasks || []).find((x) => x.state === 'open'); return t && { at: t.hexes[0], far: 1, h: 'Side objective', p: `${t.hold ? 'Hold' : 'Reach'} ${t.name} ${t.hold ? 'until' : 'by'} turn ${t.by}${t.win ? `: ${t.win}` : '.'}` }; } },
+  { id: 'task', find() { const t = (G.tasks || []).find((x) => x.state === 'open'); return t && { at: t.hexes[0], far: 1, h: t.save ? 'Rescue' : 'Bonus', p: `${t.hold ? 'Hold' : 'Reach'} ${t.name} ${t.hold ? 'until' : 'by'} turn ${t.by}${t.win ? `: ${t.win}` : '.'}${t.save ? '' : ' You can win without it.'}` }; } },
   { id: 'dig', find: () => { const u = foesSeen().length && ofUs((x) => R.canDig(x) && !x.dug && !x.ty.truck && !x.ty.eng); return u && { u, h: 'Dig in', p: 'If it stays here, tap <b>Dig in</b>: it is hit 30% less often until it moves or attacks.', hot: cBtn.dig }; } },
   { id: 'side', find() {
     for (const u of ours()) if (R.canAttack(u)) for (const e of seenUS) { const o = e.alive && R.odds(u, e); if (o && o.side !== 'front' && o.hi) return { u, foe: e, h: 'Side shot', p: `It can hit the ${e.ty.short} in the ${o.side}, where armor is thin. Tap that enemy, then <b>Fire</b>.` }; } return false; } },

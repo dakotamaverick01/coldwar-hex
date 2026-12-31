@@ -173,7 +173,7 @@ function landingOrders() {
     <p><b>1.</b> Only infantry can take the harbor, the town and the beach houses.</p>
     ${F.cut ? '<p><b>2.</b> The quay is gone, so no ferry can bring them tanks. Landing ships still reach the beach.</p>' : `<p><b>2.</b> A ferry with 3 tank platoons unloads on turn ${F.first}, and then every ${F.every} turns. Take the harbor and no ferry can land.</p>`}
     ${G.strikes.US.length ? `<p><b>3.</b> ${boatLine()}${F.cut ? '' : ' The ferry is the best target.'}</p>` : ''}
-    ${t ? `<p><b>${t.name}</b> (yellow), take it by turn ${t.by}: ${t.win}</p>` : ''}<button class="go">Start</button>`);
+    ${t ? `<p><b>Bonus:</b> take ${t.name} by turn ${t.by}. ${t.win}</p>` : ''}<button class="go">Start</button>`);
     m.querySelector('.go').addEventListener('click', () => m.remove()); return;
   }
   if (G.landing.ferry) {
@@ -182,7 +182,7 @@ function landingOrders() {
     <p><b>2.</b> You see each ferry one turn before it lands. Sink it, or take the harbor back and it turns away.</p>
     <p><b>3.</b> With a platoon in the harbor you can blow up the quay. Then no ferry can land, but the harbor is worth ${o.pts - F.cost} points instead of ${o.pts}.</p>
     ${G.strikes.US.length ? `<p><b>4.</b> ${boatLine()}</p>` : ''}
-    ${t ? `<p><b>${t.name}</b> (yellow), hold to turn ${t.by}: ${t.win}</p>` : ''}<button class="go">Start</button>`);
+    ${t ? `<p><b>Bonus:</b> hold ${t.name} to turn ${t.by}. ${t.win}</p>` : ''}<button class="go">Start</button>`);
     m.querySelector('.go').addEventListener('click', () => m.remove()); return;
   }
   const t = G.tasks.find((x) => x.state === 'open'), m = modal(`<h2>They come by sea</h2>
@@ -190,6 +190,6 @@ function landingOrders() {
     <p><b>2.</b> Sink a ship and everyone aboard is lost with it. Tanks and TOW teams do it best.</p>
     <p><b>3.</b> A platoon that has just landed cannot shoot until its next turn. Hit it then.</p>
     ${G.strikes.US.length ? `<p><b>4.</b> ${boatLine()}</p>` : ''}
-    ${t ? `<p><b>${t.name}</b> (yellow), hold to turn ${t.by}: ${t.win}</p>` : ''}<button class="go">Start</button>`);
+    ${t ? `<p><b>Bonus:</b> hold ${t.name} to turn ${t.by}. ${t.win}</p>` : ''}<button class="go">Start</button>`);
   m.querySelector('.go').addEventListener('click', () => m.remove());
 }
