@@ -19,6 +19,24 @@ export const STATION_LIMITS = {
   nurse_walk: 200,
   nurse_katrin: 240,
   doctor: 200,
+  // Part 2: People waiting
+  man_stand: 160,
+  woman_stand: 160,
+  man_suitcase: 180,
+  woman_suitcase: 180,
+  man_old: 180,
+  woman_old: 180,
+  teenager: 160,
+  mother_child: 260,
+  father_shoulders: 260,
+  mother_baby: 200,
+  sit_suitcase: 180,
+  couple_hug: 260,
+  family_blanket: 360,
+  child_stand: 120,
+  man_lookout: 170,
+  railwayman: 200,
+  policeman_by: 200,
 };
 
 export const STATION_NAMES = Object.keys(STATION_LIMITS);
@@ -81,6 +99,26 @@ const C = {
   ROBE_BURG: 0x68343a,
   ROBE_GRN: 0x385242,
   ROBE_BRN: 0x5c4230,
+
+  // 1985 DB Railwayman & Bavarian Police uniforms
+  DB_BLUE: 0x243348,        // Deutsche Bundesbahn dark blue uniform
+  DB_BLUE_D: 0x1b2636,
+  DB_CAP_RED: 0x9c2e2c,     // iconic red Aufsicht/Fahrdienstleiter cap
+  DB_DISC_WHT: 0xdad8ce,    // signal disc rim
+  DB_DISC_GRN: 0x2f7044,    // signal disc green center (Zp9)
+  POL_GRN: 0x355c3e,        // 1985 Bavarian Polizei moss-green jacket
+  POL_GRN_D: 0x284730,
+  POL_BEIGE: 0xa69672,      // 1985 Bavarian Polizei beige/sand trousers
+  POL_CAP_WHT: 0xd4d3c9,    // white-topped police peaked cap
+
+  // Civilian accessories
+  SCARF_RED: 0x86423c,
+  SCARF_OCHRE: 0x9e7e40,
+  BABY_WRAP: 0xdad4c4,      // pale cream baby blanket
+  TOY_BEAR: 0x8c603a,       // warm brown stuffed toy
+  JEANS: 0x3c5068,
+  HAT_DARK: 0x322e2c,
+  HEADSCARF: 0x764044,      // muted wine/burgundy headscarf
 };
 
 // Variant palettes (0..3) for people: coat, trousers, hair, luggage, blanket
@@ -795,6 +833,351 @@ function buildDoctor(b, v) {
 }
 
 // ============================================================================
+// PART 2: PEOPLE WAITING
+// ============================================================================
+
+// 11. man_stand (limit 160): Adult man in autumn winter coat, legs apart, one hand tucked / arms natural
+function buildManStand(b, v) {
+  b.limb([-0.11, 0.04, 0.03], [-0.10, 0.72, 0.0], 0.062, 0.078, 4, v.trouser, false, false);
+  b.limb([0.11, 0.04, -0.03], [0.10, 0.72, 0.0], 0.062, 0.078, 4, v.trouser, false, false);
+  b.box(-0.11, 0, 0.07, 0.10, 0.06, 0.21, C.SHOE_DARK, true);
+  b.box(0.11, 0, 0.01, 0.10, 0.06, 0.21, C.SHOE_DARK, true);
+  // Winter coat widening downward + upper torso + sloping shoulders
+  b.ellipY(0, 0.64, 0, 0.25, 0.165, 0.205, 0.135, 0.42, 5, v.coat, false, true);
+  b.ellipY(0, 1.05, 0, 0.205, 0.135, 0.235, 0.135, 0.34, 5, v.coat, false, false);
+  b.ellipY(0, 1.39, 0, 0.235, 0.13, 0.095, 0.085, 0.10, 5, v.coat, true, false);
+  // Warm scarf around collar
+  b.ellipY(0, 1.41, 0.02, 0.12, 0.10, 0.11, 0.09, 0.08, 4, C.SCARF_OCHRE, false, false);
+  addHead(b, 0, 1.61, 0.01, v.skin, v.hair, { segs: 5, rings: 3 });
+  // Left arm hanging with slight bend; right arm tucked into coat pocket
+  b.limb([-0.23, 1.37, 0.0], [-0.27, 1.06, 0.02], 0.052, 0.044, 4, v.coat, false, false);
+  b.limb([-0.27, 1.06, 0.02], [-0.23, 0.80, 0.06], 0.042, 0.032, 4, v.skin, false, true);
+  b.limb([0.23, 1.37, 0.0], [0.22, 0.88, 0.05], 0.052, 0.038, 4, v.coat, false, true);
+}
+
+// 12. woman_stand (limit 160): Adult woman in flared A-line winter coat, boots, handbag over arm
+function buildWomanStand(b, v) {
+  b.limb([-0.09, 0.04, 0.03], [-0.08, 0.56, 0.0], 0.048, 0.056, 4, C.SHOE_DARK, false, false);
+  b.limb([0.09, 0.04, -0.03], [0.08, 0.56, 0.0], 0.048, 0.056, 4, C.SHOE_DARK, false, false);
+  b.box(-0.09, 0, 0.06, 0.09, 0.055, 0.19, C.SHOE_DARK, true);
+  b.box(0.09, 0, 0.00, 0.09, 0.055, 0.19, C.SHOE_DARK, true);
+  // Flared winter coat widening downward to below knee
+  b.ellipY(0, 0.48, 0, 0.27, 0.19, 0.165, 0.125, 0.52, 5, v.coat2, false, false);
+  b.ellipY(0, 0.99, 0, 0.165, 0.125, 0.205, 0.125, 0.36, 5, v.coat2, false, false);
+  b.ellipY(0, 1.35, 0, 0.205, 0.12, 0.085, 0.08, 0.09, 5, v.coat2, true, false);
+  // Scarf
+  b.ellipY(0, 1.38, 0.02, 0.11, 0.095, 0.10, 0.085, 0.07, 4, C.SCARF_RED, false, false);
+  addHead(b, 0, 1.56, 0.01, v.skin, v.hair, { segs: 5, rings: 3 });
+  // Left arm bent in front; right arm holding handbag
+  b.limb([-0.20, 1.33, 0.0], [-0.23, 1.05, 0.05], 0.046, 0.038, 4, v.coat2, false, false);
+  b.limb([-0.23, 1.05, 0.05], [-0.08, 0.94, 0.15], 0.036, 0.028, 4, v.skin, false, true);
+  b.limb([0.20, 1.33, 0.0], [0.23, 0.84, 0.07], 0.046, 0.032, 4, v.coat2, false, true);
+  b.box(0.26, 0.62, 0.08, 0.09, 0.22, 0.24, v.luggage, true);
+}
+
+// 13. man_suitcase (limit 180): Man in winter coat carrying a 1980s hard-shell suitcase
+function buildManSuitcase(b, v) {
+  b.limb([-0.12, 0.04, 0.04], [-0.10, 0.72, 0.0], 0.062, 0.078, 4, v.trouser, true, false);
+  b.limb([0.11, 0.04, -0.04], [0.10, 0.72, 0.0], 0.062, 0.078, 4, v.trouser, true, false);
+  b.box(-0.12, 0, 0.08, 0.10, 0.06, 0.21, C.SHOE_DARK, true);
+  b.box(0.11, 0, 0.00, 0.10, 0.06, 0.21, C.SHOE_DARK, true);
+  b.ellipY(-0.01, 0.64, 0, 0.25, 0.165, 0.205, 0.135, 0.42, 6, v.coat, false, true);
+  b.ellipY(-0.02, 1.05, 0, 0.205, 0.135, 0.235, 0.135, 0.34, 6, v.coat, false, false);
+  b.ellipY(-0.02, 1.39, 0, 0.235, 0.13, 0.095, 0.085, 0.10, 5, v.coat, true, false);
+  addHead(b, -0.02, 1.61, 0.01, v.skin, v.hair, { segs: 5, rings: 3 });
+  b.limb([-0.24, 1.37, 0.0], [-0.30, 1.06, 0.03], 0.052, 0.042, 4, v.coat, false, false);
+  b.limb([-0.30, 1.06, 0.03], [-0.27, 0.80, 0.07], 0.040, 0.030, 4, v.skin, false, true);
+  b.limb([0.22, 1.36, 0.0], [0.29, 0.72, 0.02], 0.052, 0.036, 4, v.coat, false, true);
+  b.box(0.35, 0.16, 0.02, 0.18, 0.48, 0.62, v.luggage, false);
+  b.box(0.34, 0.64, 0.02, 0.05, 0.07, 0.16, C.SHOE_DARK, true);
+}
+
+// 14. woman_suitcase (limit 180): Woman in winter coat carrying a suitcase in hand
+function buildWomanSuitcase(b, v) {
+  b.limb([-0.10, 0.04, 0.04], [-0.09, 0.56, 0.0], 0.048, 0.056, 4, C.SHOE_DARK, true, false);
+  b.limb([0.10, 0.04, -0.04], [0.09, 0.56, 0.0], 0.048, 0.056, 4, C.SHOE_DARK, true, false);
+  b.box(-0.10, 0, 0.08, 0.09, 0.055, 0.19, C.SHOE_DARK, true);
+  b.box(0.10, 0, 0.00, 0.09, 0.055, 0.19, C.SHOE_DARK, true);
+  b.ellipY(0, 0.48, 0, 0.27, 0.19, 0.165, 0.125, 0.52, 6, v.coat2, false, true);
+  b.ellipY(0, 0.99, 0, 0.165, 0.125, 0.205, 0.125, 0.36, 6, v.coat2, false, false);
+  b.ellipY(0, 1.35, 0, 0.205, 0.12, 0.085, 0.08, 0.09, 5, v.coat2, true, false);
+  addHead(b, 0, 1.56, 0.01, v.skin, v.hair, { segs: 5, rings: 3 });
+  b.limb([-0.20, 1.33, 0.0], [-0.23, 1.08, 0.08], 0.046, 0.038, 4, v.coat2, false, false);
+  b.limb([-0.23, 1.08, 0.08], [-0.06, 1.14, 0.16], 0.035, 0.028, 4, v.skin, false, true);
+  b.limb([0.20, 1.33, 0.0], [0.29, 0.70, 0.02], 0.046, 0.032, 4, v.coat2, false, true);
+  b.box(0.35, 0.18, 0.02, 0.17, 0.44, 0.56, v.luggage, false);
+  b.box(0.34, 0.62, 0.02, 0.05, 0.07, 0.15, C.SHOE_DARK, true);
+}
+
+// 15. man_old (limit 180): Older man in long coat, brimmed felt hat, and wooden walking stick
+function buildManOld(b, v) {
+  b.limb([-0.10, 0.04, 0.02], [-0.09, 0.60, 0.0], 0.058, 0.070, 4, v.trouser, false, false);
+  b.limb([0.10, 0.04, -0.02], [0.09, 0.60, 0.0], 0.058, 0.070, 4, v.trouser, false, false);
+  b.box(-0.10, 0, 0.06, 0.10, 0.06, 0.20, C.SHOE_DARK, true);
+  b.box(0.10, 0, 0.02, 0.10, 0.06, 0.20, C.SHOE_DARK, true);
+  // Long overcoat widening downward, slight elderly stoop (+z tilt)
+  b.ellipY(0, 0.52, 0, 0.26, 0.175, 0.20, 0.135, 0.48, 5, v.coat, false, true);
+  b.ellipY(0, 0.99, 0.01, 0.20, 0.135, 0.22, 0.13, 0.34, 5, v.coat, false, false, 0.14);
+  b.ellipY(0, 1.32, 0.06, 0.22, 0.125, 0.09, 0.08, 0.09, 5, v.coat, true, false);
+  // Head + classic 1980s German felt brimmed hat (Hut)
+  addHead(b, 0, 1.51, 0.09, C.SKIN_PALE, null, { segs: 5, rings: 3 });
+  b.ellipY(0, 1.58, 0.09, 0.165, 0.185, 0.155, 0.175, 0.022, 5, C.HAT_DARK, true, true);
+  b.ellipY(0, 1.60, 0.09, 0.105, 0.115, 0.088, 0.095, 0.09, 5, C.HAT_DARK, true, false);
+  // Left arm resting at side; right arm leaning forward on wooden walking stick
+  b.limb([-0.21, 1.30, 0.05], [-0.24, 0.84, 0.08], 0.048, 0.034, 4, v.coat, false, true);
+  b.limb([0.21, 1.30, 0.05], [0.27, 0.88, 0.20], 0.048, 0.034, 4, v.coat, false, true);
+  b.limb([0.28, 0.88, 0.22], [0.30, 0.0, 0.26], 0.016, 0.014, 4, C.WOOD_POLE, false, false);
+  b.box(0.28, 0.87, 0.19, 0.03, 0.03, 0.10, C.SHOE_BROWN, true);
+}
+
+// 16. woman_old (limit 180): Older woman in long dark coat, draped headscarf (Kopftuch), and handbag
+function buildWomanOld(b, v) {
+  b.limb([-0.08, 0.04, 0.02], [-0.08, 0.48, 0.0], 0.048, 0.055, 4, C.SHOE_DARK, true, false);
+  b.limb([0.08, 0.04, -0.02], [0.08, 0.48, 0.0], 0.048, 0.055, 4, C.SHOE_DARK, true, false);
+  b.box(-0.08, 0, 0.05, 0.09, 0.055, 0.18, C.SHOE_DARK, true);
+  b.box(0.08, 0, 0.01, 0.09, 0.055, 0.18, C.SHOE_DARK, true);
+  b.ellipY(0, 0.42, 0, 0.28, 0.20, 0.19, 0.14, 0.54, 6, v.coat, false, true);
+  b.ellipY(0, 0.95, 0.01, 0.19, 0.14, 0.20, 0.13, 0.34, 5, v.coat, false, false, 0.15);
+  b.ellipY(0, 1.28, 0.06, 0.20, 0.12, 0.09, 0.08, 0.08, 5, v.coat, true, false);
+  b.oval(0, 1.46, 0.09, 0.09, 0.105, 0.098, 5, 3, C.SKIN_PALE);
+  b.ellipY(0, 1.35, 0.07, 0.135, 0.125, 0.105, 0.105, 0.22, 6, C.HEADSCARF, true, false);
+  b.limb([-0.19, 1.27, 0.05], [-0.22, 0.98, 0.14], 0.044, 0.036, 4, v.coat, false, false);
+  b.limb([-0.22, 0.98, 0.14], [-0.10, 0.92, 0.22], 0.034, 0.028, 4, C.SKIN_PALE, false, true);
+  b.limb([0.19, 1.27, 0.05], [0.22, 0.98, 0.14], 0.044, 0.036, 4, v.coat, false, false);
+  b.limb([0.22, 0.98, 0.14], [0.10, 0.92, 0.22], 0.034, 0.028, 4, C.SKIN_PALE, false, true);
+  b.box(0, 0.68, 0.24, 0.26, 0.22, 0.10, v.luggage, false);
+}
+
+// 17. teenager (limit 160): 1985 teenager in padded parka, jeans, trainers, sports bag on shoulder
+function buildTeenager(b, v) {
+  b.limb([-0.11, 0.04, 0.05], [-0.09, 0.78, 0.0], 0.056, 0.068, 4, C.JEANS, false, false);
+  b.limb([0.11, 0.04, -0.05], [0.09, 0.78, 0.0], 0.056, 0.068, 4, C.JEANS, false, false);
+  b.box(-0.11, 0, 0.09, 0.095, 0.055, 0.21, C.SHOE_WHITE, true);
+  b.box(0.11, 0, -0.01, 0.095, 0.055, 0.21, C.SHOE_WHITE, true);
+  // Padded 1980s parka + hood resting on upper back
+  b.ellipY(0, 0.74, 0, 0.23, 0.165, 0.215, 0.145, 0.56, 5, v.coat, false, true);
+  b.ellipY(0, 1.30, 0, 0.215, 0.135, 0.085, 0.08, 0.09, 5, v.coat, true, false);
+  b.box(0, 1.29, -0.15, 0.18, 0.12, 0.11, v.coat, true);
+  addHead(b, 0, 1.50, 0.01, v.skin, v.hair, { segs: 5, rings: 3 });
+  b.limb([-0.22, 1.28, 0.0], [-0.25, 0.90, 0.04], 0.050, 0.036, 4, v.coat, false, true);
+  b.limb([0.22, 1.28, 0.0], [0.26, 1.04, 0.06], 0.050, 0.038, 4, v.coat, false, true);
+  // Cylindrical 1980s sports duffel bag slung over right shoulder
+  b.cylZ(0.28, 0.86, -0.06, 0.11, 0.11, 0.44, 5, v.luggage, true, true);
+}
+
+// 18. mother_child (limit 260): Mother holding hand of small child who holds a stuffed teddy bear
+function buildMotherChild(b, v) {
+  b.transformed(-0.22, 0, 0, 0.06, () => {
+    b.limb([-0.08, 0.03, 0.02], [-0.08, 0.54, 0.0], 0.046, 0.054, 4, C.SHOE_DARK, false, false);
+    b.limb([0.08, 0.03, -0.02], [0.08, 0.54, 0.0], 0.046, 0.054, 4, C.SHOE_DARK, false, false);
+    b.box(-0.08, 0, 0.05, 0.085, 0.05, 0.18, C.SHOE_DARK, true);
+    b.box(0.08, 0, 0.01, 0.085, 0.05, 0.18, C.SHOE_DARK, true);
+    b.ellipY(0, 0.48, 0, 0.25, 0.18, 0.16, 0.12, 0.52, 5, v.coat2, false, true);
+    b.ellipY(0, 0.99, 0, 0.16, 0.12, 0.20, 0.12, 0.36, 5, v.coat2, false, false);
+    b.ellipY(0, 1.35, 0, 0.20, 0.115, 0.08, 0.075, 0.09, 5, v.coat2, true, false);
+    addHead(b, 0, 1.55, 0.01, v.skin, v.hair, { segs: 5, rings: 3 });
+    b.limb([-0.19, 1.33, 0.0], [-0.22, 0.84, 0.05], 0.044, 0.030, 4, v.coat2, false, true);
+    b.limb([0.19, 1.33, 0.0], [0.29, 0.78, 0.06], 0.044, 0.030, 4, v.coat2, false, true);
+  });
+
+  // Small child at x = +0.26 (~1.04 m tall)
+  b.transformed(0.26, 0, 0.04, -0.08, () => {
+    b.limb([-0.06, 0.0, 0.02], [-0.05, 0.42, 0.0], 0.038, 0.046, 4, v.trouser, false, false);
+    b.limb([0.06, 0.0, -0.02], [0.05, 0.42, 0.0], 0.038, 0.046, 4, v.trouser, false, false);
+    b.ellipY(0, 0.38, 0, 0.16, 0.12, 0.135, 0.10, 0.42, 5, v.coat, true, true);
+    addHead(b, 0, 0.93, 0.01, v.skin, v.hair, { rx: 0.082, ry: 0.095, rz: 0.088, segs: 5, rings: 3 });
+    b.limb([-0.13, 0.76, 0.0], [-0.20, 0.78, 0.02], 0.032, 0.026, 4, v.coat, false, true);
+    b.limb([0.13, 0.76, 0.0], [0.16, 0.56, 0.09], 0.032, 0.026, 4, v.coat, false, true);
+    // Stuffed teddy bear
+    b.ellipY(0.18, 0.44, 0.12, 0.06, 0.05, 0.05, 0.045, 0.15, 4, C.TOY_BEAR, true, true);
+    b.box(0.18, 0.59, 0.12, 0.08, 0.08, 0.08, C.TOY_BEAR, true);
+  });
+}
+
+// 19. father_shoulders (limit 260): Father in winter coat with small child sitting on his shoulders
+function buildFatherShoulders(b, v) {
+  b.limb([-0.14, 0.04, 0.02], [-0.11, 0.72, 0.0], 0.064, 0.080, 4, v.trouser, true, false);
+  b.limb([0.14, 0.04, -0.02], [0.11, 0.72, 0.0], 0.064, 0.080, 4, v.trouser, true, false);
+  b.box(-0.14, 0, 0.06, 0.10, 0.06, 0.21, C.SHOE_DARK, true);
+  b.box(0.14, 0, 0.02, 0.10, 0.06, 0.21, C.SHOE_DARK, true);
+  b.ellipY(0, 0.64, 0, 0.26, 0.17, 0.21, 0.135, 0.42, 5, v.coat, false, true);
+  b.ellipY(0, 1.05, 0, 0.21, 0.135, 0.24, 0.14, 0.36, 5, v.coat, true, false);
+  addHead(b, 0, 1.56, 0.04, v.skin, v.hair, { segs: 5, rings: 3 });
+  for (const sx of [-1, 1]) {
+    b.limb([sx * 0.23, 1.38, 0.0], [sx * 0.28, 1.18, 0.10], 0.050, 0.042, 4, v.coat, false, false);
+    b.limb([sx * 0.28, 1.18, 0.10], [sx * 0.17, 1.24, 0.18], 0.038, 0.030, 4, v.skin, false, true);
+  }
+  for (const sx of [-1, 1]) {
+    b.limb([sx * 0.15, 1.46, 0.02], [sx * 0.16, 1.18, 0.16], 0.042, 0.034, 4, C.JEANS, false, true);
+  }
+  b.ellipY(0, 1.44, -0.04, 0.14, 0.10, 0.13, 0.095, 0.38, 5, v.coat2, true, true);
+  addHead(b, 0, 1.94, -0.02, v.skin, C.SCARF_RED, { rx: 0.082, ry: 0.092, rz: 0.086, segs: 5, rings: 3 });
+  b.limb([-0.13, 1.76, -0.03], [-0.09, 1.66, 0.08], 0.032, 0.026, 4, v.coat2, false, true);
+  b.limb([0.13, 1.76, -0.03], [0.09, 1.66, 0.08], 0.032, 0.026, 4, v.coat2, false, true);
+}
+
+// 20. mother_baby (limit 200): Mother cradling a baby wrapped in a pale blanket
+function buildMotherBaby(b, v) {
+  b.limb([-0.09, 0.04, 0.02], [-0.08, 0.54, 0.0], 0.048, 0.056, 4, C.SHOE_DARK, true, false);
+  b.limb([0.09, 0.04, -0.02], [0.08, 0.54, 0.0], 0.048, 0.056, 4, C.SHOE_DARK, true, false);
+  b.box(-0.09, 0, 0.05, 0.09, 0.055, 0.18, C.SHOE_DARK, true);
+  b.box(0.09, 0, 0.01, 0.09, 0.055, 0.18, C.SHOE_DARK, true);
+  b.ellipY(0, 0.48, 0, 0.27, 0.19, 0.165, 0.125, 0.52, 6, v.coat2, false, true);
+  b.ellipY(0, 0.99, 0, 0.165, 0.125, 0.205, 0.125, 0.36, 6, v.coat2, false, false);
+  b.ellipY(0, 1.35, 0, 0.205, 0.12, 0.085, 0.08, 0.09, 5, v.coat2, true, false);
+  addHead(b, 0, 1.54, 0.04, v.skin, v.hair, { segs: 5, rings: 3 });
+  b.limb([-0.20, 1.33, 0.0], [-0.23, 1.08, 0.12], 0.046, 0.038, 4, v.coat2, false, false);
+  b.limb([-0.23, 1.08, 0.12], [-0.04, 1.06, 0.24], 0.038, 0.030, 4, v.coat2, false, true);
+  b.limb([0.20, 1.33, 0.0], [0.23, 1.08, 0.12], 0.046, 0.038, 4, v.coat2, false, false);
+  b.limb([0.23, 1.08, 0.12], [0.06, 1.12, 0.22], 0.038, 0.030, 4, v.coat2, false, true);
+  b.rotBox(0.0, 1.13, 0.20, 0.42, 0.16, 0.15, 0.12, 0.0, 0.28, C.BABY_WRAP);
+  b.oval(0.16, 1.21, 0.21, 0.062, 0.064, 0.060, 5, 3, C.SKIN_PALE);
+}
+
+// 21. sit_suitcase (limit 180): Woman sitting on her suitcase, bent forward
+function buildSitSuitcase(b, v) {
+  b.box(0, 0, -0.06, 0.62, 0.34, 0.44, v.luggage, true);
+  b.box(0, 0.16, 0.17, 0.16, 0.05, 0.04, C.SHOE_DARK, true);
+  b.limb([-0.11, 0.36, 0.04], [-0.12, 0.38, 0.30], 0.068, 0.058, 4, v.coat2, false, false);
+  b.limb([0.11, 0.36, 0.04], [0.12, 0.38, 0.30], 0.068, 0.058, 4, v.coat2, false, false);
+  b.limb([-0.12, 0.38, 0.30], [-0.11, 0.04, 0.32], 0.052, 0.044, 4, C.SHOE_DARK, false, false);
+  b.limb([0.12, 0.38, 0.30], [0.11, 0.04, 0.32], 0.052, 0.044, 4, C.SHOE_DARK, false, false);
+  b.box(-0.11, 0, 0.37, 0.09, 0.055, 0.18, C.SHOE_DARK, true);
+  b.box(0.11, 0, 0.37, 0.09, 0.055, 0.18, C.SHOE_DARK, true);
+  b.ellipY(0, 0.34, -0.04, 0.22, 0.18, 0.19, 0.14, 0.22, 5, v.coat2, false, true);
+  b.ellipY(0, 0.54, -0.02, 0.18, 0.13, 0.20, 0.125, 0.44, 5, v.coat2, true, false, 0.45);
+  addHead(b, 0, 1.04, 0.24, v.skin, v.hair, { segs: 5, rings: 3 });
+  b.limb([-0.19, 0.90, 0.14], [-0.15, 0.54, 0.28], 0.044, 0.036, 4, v.coat2, false, false);
+  b.limb([-0.15, 0.54, 0.28], [-0.04, 0.64, 0.32], 0.034, 0.028, 4, v.skin, false, true);
+  b.limb([0.19, 0.90, 0.14], [0.15, 0.54, 0.28], 0.044, 0.036, 4, v.coat2, false, false);
+  b.limb([0.15, 0.54, 0.28], [0.04, 0.64, 0.32], 0.034, 0.028, 4, v.skin, false, true);
+}
+
+// 22. couple_hug (limit 260): Man and woman standing face-to-face in a calm, sad embrace
+function buildCoupleHug(b, v) {
+  b.transformed(0, 0, -0.15, 0, () => {
+    b.limb([-0.10, 0.0, 0.0], [-0.09, 0.70, 0.0], 0.060, 0.074, 4, v.trouser, true, false);
+    b.limb([0.10, 0.0, 0.0], [0.09, 0.70, 0.0], 0.060, 0.074, 4, v.trouser, true, false);
+    b.ellipY(0, 0.64, 0, 0.24, 0.155, 0.20, 0.13, 0.40, 5, v.coat, false, true);
+    b.ellipY(0, 1.04, 0, 0.20, 0.13, 0.23, 0.13, 0.36, 5, v.coat, true, false, 0.08);
+    addHead(b, -0.04, 1.54, 0.06, v.skin, v.hair, { segs: 5, rings: 3 });
+    b.limb([-0.22, 1.34, 0.03], [-0.20, 1.12, 0.26], 0.048, 0.036, 4, v.coat, false, true);
+    b.limb([0.22, 1.34, 0.03], [0.20, 1.14, 0.26], 0.048, 0.036, 4, v.coat, false, true);
+  });
+  b.transformed(0, 0, 0.16, Math.PI, () => {
+    b.limb([-0.08, 0.0, 0.0], [-0.08, 0.52, 0.0], 0.046, 0.054, 4, C.SHOE_DARK, true, false);
+    b.limb([0.08, 0.0, 0.0], [0.08, 0.52, 0.0], 0.046, 0.054, 4, C.SHOE_DARK, true, false);
+    b.ellipY(0, 0.46, 0, 0.25, 0.175, 0.16, 0.12, 0.50, 5, v.coat2, false, true);
+    b.ellipY(0, 0.96, 0, 0.16, 0.12, 0.195, 0.12, 0.36, 5, v.coat2, true, false, 0.10);
+    addHead(b, -0.05, 1.46, 0.07, C.SKIN_PALE, C.HAIR_BROWN, { segs: 5, rings: 3 });
+    b.limb([-0.19, 1.28, 0.04], [-0.18, 1.22, 0.28], 0.042, 0.032, 4, v.coat2, false, true);
+    b.limb([0.19, 1.28, 0.04], [0.18, 1.20, 0.28], 0.042, 0.032, 4, v.coat2, false, true);
+  });
+}
+
+// 23. family_blanket (limit 360): Two adults and a child sitting on the ground around a blanket and bags
+function buildFamilyBlanket(b, v) {
+  b.box(0, 0, 0, 1.75, 0.025, 1.35, v.blanket, true);
+  b.box(-0.76, 0, -0.42, 0.24, 0.42, 0.56, v.luggage, true);
+  b.box(0.74, 0, -0.38, 0.36, 0.26, 0.28, C.SHOE_BROWN, true);
+
+  b.transformed(-0.36, 0.02, -0.22, 0.35, () => {
+    b.limb([-0.12, 0.10, 0.04], [-0.14, 0.32, 0.30], 0.068, 0.058, 4, v.trouser, false, true);
+    b.limb([0.12, 0.10, 0.04], [0.14, 0.32, 0.30], 0.068, 0.058, 4, v.trouser, false, true);
+    b.ellipY(0, 0.04, 0, 0.22, 0.16, 0.21, 0.13, 0.62, 5, v.coat, true, false, 0.12);
+    addHead(b, 0, 0.78, 0.09, v.skin, v.hair, { segs: 5, rings: 3 });
+    b.limb([-0.20, 0.60, 0.06], [-0.15, 0.36, 0.28], 0.044, 0.032, 4, v.coat, false, true);
+    b.limb([0.20, 0.60, 0.06], [0.15, 0.36, 0.28], 0.044, 0.032, 4, v.coat, false, true);
+  });
+
+  b.transformed(0.34, 0.02, -0.18, -0.45, () => {
+    b.ellipY(0, 0.02, 0.10, 0.26, 0.24, 0.18, 0.14, 0.24, 5, v.coat2, false, false);
+    b.ellipY(0, 0.22, 0, 0.18, 0.13, 0.19, 0.12, 0.44, 5, v.coat2, true, false, 0.16);
+    addHead(b, 0, 0.76, 0.08, C.SKIN_PALE, C.HAIR_BROWN, { segs: 5, rings: 3 });
+    b.limb([-0.18, 0.60, 0.06], [-0.22, 0.34, 0.24], 0.040, 0.030, 4, v.coat2, false, true);
+    b.limb([0.18, 0.60, 0.06], [0.12, 0.32, 0.26], 0.040, 0.030, 4, v.coat2, false, true);
+  });
+
+  b.transformed(0.02, 0.02, 0.28, 0.10, () => {
+    b.ellipY(0, 0.02, 0.06, 0.16, 0.18, 0.12, 0.10, 0.16, 4, C.JEANS, false, false);
+    b.ellipY(0, 0.15, 0, 0.13, 0.10, 0.13, 0.09, 0.32, 5, C.SCARF_OCHRE, true, false, 0.10);
+    addHead(b, 0, 0.57, 0.04, v.skin, v.hair, { rx: 0.078, ry: 0.088, rz: 0.082, segs: 5, rings: 3 });
+    b.limb([-0.12, 0.44, 0.02], [-0.10, 0.22, 0.18], 0.032, 0.024, 4, C.SCARF_OCHRE, false, true);
+    b.limb([0.12, 0.44, 0.02], [0.10, 0.22, 0.18], 0.032, 0.024, 4, C.SCARF_OCHRE, false, true);
+  });
+}
+
+// 24. child_stand (limit 120): Small child (~1.08 m) in warm jacket and knit cap
+function buildChildStand(b, v) {
+  b.limb([-0.07, 0.03, 0.02], [-0.06, 0.44, 0.0], 0.040, 0.048, 4, C.JEANS, false, false);
+  b.limb([0.07, 0.03, -0.02], [0.06, 0.44, 0.0], 0.040, 0.048, 4, C.JEANS, false, false);
+  b.box(-0.07, 0, 0.05, 0.075, 0.045, 0.14, C.SHOE_DARK, true);
+  b.box(0.07, 0, 0.01, 0.075, 0.045, 0.14, C.SHOE_DARK, true);
+  b.ellipY(0, 0.38, 0, 0.175, 0.13, 0.15, 0.11, 0.44, 5, v.coat2, true, true);
+  addHead(b, 0, 0.94, 0.01, v.skin, C.SCARF_RED, { rx: 0.084, ry: 0.095, rz: 0.090, segs: 5, rings: 3 });
+  b.limb([-0.15, 0.78, 0.0], [-0.20, 0.48, 0.04], 0.036, 0.028, 4, v.coat2, false, true);
+  b.limb([0.15, 0.78, 0.0], [0.20, 0.48, 0.04], 0.036, 0.028, 4, v.coat2, false, true);
+}
+
+// 25. man_lookout (limit 170): Leans forward and shades his eyes, looking down the track for the train
+function buildManLookout(b, v) {
+  b.limb([-0.10, 0.04, 0.16], [-0.09, 0.72, 0.04], 0.060, 0.076, 4, v.trouser, true, false);
+  b.limb([0.10, 0.04, -0.14], [0.09, 0.72, -0.02], 0.060, 0.076, 4, v.trouser, true, false);
+  b.box(-0.10, 0, 0.20, 0.10, 0.06, 0.21, C.SHOE_DARK, true);
+  b.box(0.10, 0, -0.10, 0.10, 0.06, 0.21, C.SHOE_DARK, true);
+  b.ellipY(0, 0.64, 0.01, 0.24, 0.165, 0.20, 0.135, 0.40, 5, v.coat, false, true, 0.14);
+  b.ellipY(0, 1.03, 0.06, 0.20, 0.135, 0.23, 0.135, 0.34, 5, v.coat, false, false, 0.24);
+  b.ellipY(0, 1.36, 0.14, 0.23, 0.13, 0.095, 0.085, 0.10, 5, v.coat, true, false);
+  addHead(b, 0, 1.56, 0.19, v.skin, v.hair, { segs: 5, rings: 3 });
+  b.limb([-0.22, 1.35, 0.12], [-0.26, 0.90, 0.02], 0.050, 0.036, 4, v.coat, false, true);
+  b.limb([0.22, 1.35, 0.12], [0.30, 1.48, 0.24], 0.050, 0.042, 4, v.coat, false, false);
+  b.limb([0.30, 1.48, 0.24], [0.06, 1.63, 0.29], 0.038, 0.028, 4, v.skin, false, true);
+}
+
+// 26. railwayman (limit 200): 1985 DB Aufsicht — dark blue uniform, red peaked cap, signal disc in hand
+function buildRailwayman(b, v) {
+  b.limb([-0.11, 0.04, 0.02], [-0.10, 0.74, 0.0], 0.062, 0.076, 4, C.DB_BLUE_D, false, false);
+  b.limb([0.11, 0.04, -0.02], [0.10, 0.74, 0.0], 0.062, 0.076, 4, C.DB_BLUE_D, false, false);
+  b.box(-0.11, 0, 0.06, 0.10, 0.06, 0.21, C.SHOE_DARK, true);
+  b.box(0.11, 0, 0.02, 0.10, 0.06, 0.21, C.SHOE_DARK, true);
+  b.ellipY(0, 0.66, 0, 0.24, 0.16, 0.20, 0.13, 0.40, 5, C.DB_BLUE, false, true);
+  b.ellipY(0, 1.05, 0, 0.20, 0.13, 0.23, 0.135, 0.35, 5, C.DB_BLUE, false, false);
+  b.ellipY(0, 1.40, 0, 0.23, 0.13, 0.095, 0.085, 0.10, 5, C.DB_BLUE_D, true, false);
+  // Head + bright RED peaked DB dispatcher cap (rote Mütze) + black visor
+  addHead(b, 0, 1.61, 0.01, v.skin, null, { segs: 5, rings: 3 });
+  b.ellipY(0, 1.68, 0.01, 0.102, 0.112, 0.125, 0.135, 0.095, 5, C.DB_CAP_RED, true, false);
+  b.box(0, 1.67, 0.11, 0.15, 0.022, 0.09, C.SHOE_DARK, true);
+  // Left arm at side; right arm holding DB departure signal disc (Befehlsstab / Zp9 Kelle)
+  b.limb([-0.22, 1.38, 0.0], [-0.25, 0.86, 0.04], 0.050, 0.036, 4, C.DB_BLUE, false, true);
+  b.limb([0.22, 1.38, 0.0], [0.28, 1.24, 0.26], 0.050, 0.034, 4, C.DB_BLUE, false, true);
+  // Signal disc handle + white outer rim + green center disc
+  b.limb([0.28, 1.18, 0.26], [0.28, 1.46, 0.28], 0.014, 0.014, 4, C.STEEL_DARK, false, false);
+  b.cylZ(0.28, 1.54, 0.28, 0.12, 0.12, 0.022, 6, C.DB_DISC_WHT, true, true);
+  b.cylZ(0.28, 1.54, 0.28, 0.082, 0.082, 0.028, 5, C.DB_DISC_GRN, true, true);
+}
+
+// 27. policeman_by (limit 200): 1985 Bavarian police — moss-green jacket, beige trousers, peaked cap
+function buildPolicemanBy(b, v) {
+  b.limb([-0.11, 0.04, 0.02], [-0.10, 0.78, 0.0], 0.062, 0.078, 4, C.POL_BEIGE, false, false);
+  b.limb([0.11, 0.04, -0.02], [0.10, 0.78, 0.0], 0.062, 0.078, 4, C.POL_BEIGE, false, false);
+  b.box(-0.11, 0, 0.06, 0.10, 0.06, 0.21, C.SHOE_DARK, true);
+  b.box(0.11, 0, 0.02, 0.10, 0.06, 0.21, C.SHOE_DARK, true);
+  b.ellipY(0, 0.74, 0, 0.23, 0.155, 0.205, 0.135, 0.28, 5, C.POL_GRN, false, true);
+  b.ellipY(0, 0.94, 0, 0.215, 0.145, 0.215, 0.145, 0.055, 5, C.SHOE_DARK, false, false);
+  b.ellipY(0, 1.00, 0, 0.205, 0.135, 0.235, 0.135, 0.39, 5, C.POL_GRN, false, false);
+  b.ellipY(0, 1.39, 0, 0.235, 0.13, 0.095, 0.085, 0.10, 5, C.POL_GRN_D, true, false);
+  // Head + white-topped Polizei peaked cap with moss-green band & black visor
+  addHead(b, 0, 1.60, 0.01, v.skin, null, { segs: 5, rings: 3 });
+  b.ellipY(0, 1.67, 0.01, 0.102, 0.110, 0.108, 0.116, 0.035, 5, C.POL_GRN_D, false, false);
+  b.ellipY(0, 1.70, 0.01, 0.110, 0.118, 0.128, 0.138, 0.068, 5, C.POL_CAP_WHT, true, false);
+  b.box(0, 1.67, 0.11, 0.15, 0.022, 0.09, C.SHOE_DARK, true);
+  b.limb([-0.23, 1.37, 0.0], [-0.28, 1.12, -0.02], 0.050, 0.042, 4, C.POL_GRN, false, false);
+  b.limb([-0.28, 1.12, -0.02], [-0.20, 0.96, 0.06], 0.038, 0.030, 4, v.skin, false, true);
+  b.limb([0.23, 1.37, 0.0], [0.27, 1.12, 0.10], 0.050, 0.042, 4, C.POL_GRN, false, false);
+  b.limb([0.27, 1.12, 0.10], [0.24, 1.06, 0.28], 0.038, 0.030, 4, v.skin, false, true);
+}
+
+// ============================================================================
 // DISPATCH
 // ============================================================================
 
@@ -810,6 +1193,24 @@ const BUILDERS = {
   nurse_walk: buildNurseWalk,
   nurse_katrin: buildNurseKatrin,
   doctor: buildDoctor,
+  // Part 2: People waiting
+  man_stand: buildManStand,
+  woman_stand: buildWomanStand,
+  man_suitcase: buildManSuitcase,
+  woman_suitcase: buildWomanSuitcase,
+  man_old: buildManOld,
+  woman_old: buildWomanOld,
+  teenager: buildTeenager,
+  mother_child: buildMotherChild,
+  father_shoulders: buildFatherShoulders,
+  mother_baby: buildMotherBaby,
+  sit_suitcase: buildSitSuitcase,
+  couple_hug: buildCoupleHug,
+  family_blanket: buildFamilyBlanket,
+  child_stand: buildChildStand,
+  man_lookout: buildManLookout,
+  railwayman: buildRailwayman,
+  policeman_by: buildPolicemanBy,
 };
 
 export function buildStationGeo(THREE, name, variant = 0) {
