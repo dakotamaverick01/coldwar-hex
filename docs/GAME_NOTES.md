@@ -389,8 +389,8 @@ Invented battle on a real road, October 1985: Green Berets (Captain Cole) and Af
 - Green Berets (`charge: true`): Dig in becomes **Mine road** when a road is within two hexes, one mine a team (`chargeSpot`). New actions in tools/events.js: `fall` (closes hexes for vehicles, `G.fallen`), `back` (new exit), `stay`, `leave`. A platoon of the story may have hexes as its goal: `to: [[r, c]]`, `off: 'flag'`.
 - The fuel drives on along the road whatever happens (planNow), piles up at `jam` when the road is closed.
 - Map: tools/mapmaker/make_mountain_map.py. After a change: `node tools/dump_terrain.cjs salang`. Look: tools/world_afghan.js, tools/visual/arid.py. Pictures of men on foot: tools/visual/foot_icons.cjs.
-- Checked 31 Dec, 20 computer games each: Easy 100%, Normal 65%, Hard 45% wins (`FUEL=1 node tools/sim.mjs 20 29` shows fuel and choices). Lighter to draw than Hof and Oteren (about 290,000 to 355,000 triangles, 59 to 66 draw calls). Not measured on a phone.
-- Open: the slopes look like dunes; a tried idea for rock ledges is outside the repo (project files, salang/rock_bands.py, never seen on screen); better houses.
+- Checked 31 Dec, 20 computer games each: Easy 95%, Normal 77% (60 games), Hard 55% wins on the gullied map (`FUEL=1 node tools/sim.mjs 20 29` shows fuel and choices). Lighter to draw than Hof and Oteren (about 290,000 to 355,000 triangles, 59 to 66 draw calls). Not measured on a phone.
+- Look (31 Dec, second round): `tools/mapmaker/erode_mountains.py` runs once after make_mountain_map.py and cuts gullies into the heights (map file: `eroded`). tools/world_afghan.js: colors by ribs and gullies, rock ribs along the spurs (`ledge_*`, never in the middle of a hex), mud-brick farms in 5 shapes and 4 colors (`AF_OWN`), stone field walls. After new heights: dump_terrain, topo.py + pictures.py (map sheet), pictures.cjs salang (menu picture).
 - Open: Neon's models (crags, mud houses, portraits of Cole and Yusuf, neon/salang.js) are not made yet; the 108th division's name is unverified; one war campaign: see WAR in the campaign thread, winning here should weaken Hof.
 
 ## One war (31 Dec 2026)
