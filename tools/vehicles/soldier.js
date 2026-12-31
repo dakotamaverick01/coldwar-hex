@@ -58,6 +58,7 @@ const SOLDIER = (() => {
   }
   /* one soldier into H, feet on y = 0 */
   function build(H, side, role, pose, seed) {
+    if (side === 'UK') return INF_UK.build(H, role, pose, seed);      // neon/british.js
     if (role === 'dshk' || role === 'mortar' || role.startsWith('mule')) return prop(H, role);
     const muj = side === 'MUJ', sf = side === 'SF', loc = muj || sf, su = side === 'SU' || muj, near = H.near, p = POSE[pose], rnd = (i) => hash2(seed * 1.7 + i, i * 3.1 + 5) - 0.5, pick = (l, i) => l[Math.floor((rnd(i) + 0.5) * 3.999) % l.length], U = muj ? pick(['shA', 'shB', 'shC', 'shD'], 7) : su ? 'khk' : 'bdu', G = su ? 'bag' : 'alc', hs = 1.07;
     const sway = rnd(1) * 0.05, hip = p.hip, sh = add(p.sh, [0, 0, sway]), head = add(p.head, [0, 0, sway]);

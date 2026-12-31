@@ -19,6 +19,7 @@
      { place: objective, owner }                                      a new objective
      { drop: 'Place', pts, name }                                     that objective is given up; still yours = pts as a side objective
      { blow: [[r, c], ...] }   { burn: 'Place', keep: n }             a bridge falls: river from now on. Houses burn: smoke hides everything there
+                                                                      burn: [[r, c], ...] = open ground burns: smoke on exactly these hexes (not on yours), nobody drives through, black for the rest of the battle (G.burnt)
      { out: n | 'half', katrin: true }   { train: 'in' | 'out' | 'back' }      people brought out; the train, for the picture
      { task: {...} }   { pin: 'call', until: turn }                   a new side objective (as in M.tasks); that platoon does not move before that turn
      { spot: [r, c], within: n, turns: n }                            you see every enemy near that place for so many turns
@@ -26,13 +27,14 @@
      { fall: [[r, c], ...], jam: [[r, c], ...] }                      a cliff comes down: nothing on wheels or tracks passes these hexes again; the column piles up at jam
      { back: [r, c] }                                                 the column turns round and leaves the map at this place
      { stay: true }   { leave: 'call', way: [[r, c], ...], sub: 'words' }      Soviet waves that have not arrived turn back (they count as gone); that platoon leaves you
-     { story: 'name', at, hp, pin }                                   a platoon of M.extra marked `wait` comes into play
+     { story: 'name', at, hp, pin, dig }                              a platoon of M.extra marked `wait` comes into play
      { span: [[r, c], ...] }   { quit: 'band' }                       a pontoon bridge over that river hex; the Soviet platoons of that band go home. On { units }: band, calm: n = they neither move nor fire until turn n is over, stay = they never move, shown: n
      { rail: 'pass' | 'stop' | 'go' | 'back' }                        a train on the map's railway: runs through, comes in and stops, leaves again (back = the way it came). Way and place: RAILWAY in tools/hof_now.js
      { gap: [[r, c], ...] }   { walk: [[r, c], [r, c]] }              the border wall is open there; a crowd walks from one hex to the other
      { truce: n }   { more: n }                                       nobody fires and the Soviets stand still for n more turns after this one; at least n more turns are left. A task can have turns: n instead of by. On { story }: hold: n
      { halt: n, at: [r, c], within: n }                               every Soviet ground platoon near that place stands still for n turns, and you see them
      { send: 'Place', n: 4 }                                          the nearest Soviet platoons turn to that place. On { units }: send: 'Place' or chase: 'call'
+     { view: [r, c], far: n }                                         the camera looks at this place from that far (nothing else happens)
      { flag: 'name' }   { last: n }                                   remember something; the battle ends after n more turns (0 = at once)
    ask = { title, text, options: [{ label, note, say, ai, do }] }     a question on the event: the battle waits for your answer. ai = how often the computer picks it in tests
    M.people = { all, beds, name }: the battle is about getting them out, see score() in tools/game_rules.js. M.blown = bridges that are gone from the start
@@ -48,7 +50,7 @@ function makeEvents(X) {
   const unitAs = (name) => G.units.find((u) => u.name === name && u.alive && !u.offboard);
   const hexesOf = (name) => { const o = G.objectives.find((o) => o.name === name) || G.tasks.find((t) => t.name === name); return o ? o.hexes : null; };
   function setup(objOf) {                    // called once by setupMission
-    G.fired = new Map(); G.asks = []; G.chose = {}; G.flags = {}; G.blown = []; G.spans = []; G.gaps = []; G.truce = 0; G.rail = M().rail || ''; G.fallen = null; for (const t of X.all()) delete t.fall; mendBridges(); for (const [r, c] of M().blown || []) cut(r, c); G.people = M().people ? { ...M().people, out: 0, katrin: false, train: '' } : null; G.barrages = []; G.objOf = objOf; G.sky = WEATHER[M().sky] ? M().sky : 'clear';
+    G.fired = new Map(); G.asks = []; G.chose = {}; G.flags = {}; G.blown = []; G.spans = []; G.gaps = []; G.truce = 0; G.rail = M().rail || ''; G.fallen = null; G.burnt = null; for (const t of X.all()) { delete t.fall; delete t.fire; } mendBridges(); for (const [r, c] of M().blown || []) cut(r, c); G.people = M().people ? { ...M().people, out: 0, katrin: false, train: '' } : null; G.barrages = []; G.objOf = objOf; G.sky = WEATHER[M().sky] ? M().sky : 'clear';
     G.tasks = (M().tasks || []).map((t) => ({ ...t, hexes: objOf(t).hexes.map((h) => ({ r: h.r, c: h.c })), state: 'open' }));
   }
   /* a bridge that is gone is river. The ground is shared by every battle on the page, so a new battle puts the bridges back first */
@@ -59,8 +61,9 @@ function makeEvents(X) {
   const gap = (r, c) => { const t = T(r, c); if (t && t.fence) { t.wasFence = 1; t.fence = 0; } };      // the border wall is open there
   /* a cliff on the road (mountain battles) */
   function rocks(l) { for (const [r, c] of l) { const t = T(r, c); if (t) t.fall = 1; } X.newRoads(); }
+  function lit() { for (const k of G.burnt || []) { const [r, c] = k.split(',').map(Number), t = T(r, c); if (t) { if (G.smoke.has(k)) t.fire = 1; else delete t.fire; } } X.newRoads(); }      // burning heath: nobody drives through it
   function newExit(at) { G.exitList = [...X.all()].filter((t) => t.kind !== 'river' && dist(t, { r: at[0], c: at[1] }) <= 1).map((t) => ({ r: t.r, c: t.c })); G.exit = new Set(G.exitList.map((t) => K(t.r, t.c))); }
-  function recut() { G.flags ||= {}; G.chose ||= {}; G.asks ||= []; for (const t of X.all()) delete t.fall; if (G.fallen) { rocks(G.fallen.hexes); if (G.fallen.back) newExit(G.fallen.back); } mendBridges(); for (const k of G.blown || []) { const [r, c] = k.split(',').map(Number), t = T(r, c); if (t && t.kind === 'bridge') { t.was = t.kind; t.kind = 'river'; } } for (const k of G.gaps ||= []) gap(...k.split(',').map(Number)); for (const k of G.spans ||= []) span(...k.split(',').map(Number)); X.newRoads(); }      // after loading a saved battle
+  function recut() { G.flags ||= {}; G.chose ||= {}; G.asks ||= []; for (const t of X.all()) { delete t.fall; delete t.fire; } lit(); if (G.fallen) { rocks(G.fallen.hexes); if (G.fallen.back) newExit(G.fallen.back); } mendBridges(); for (const k of G.blown || []) { const [r, c] = k.split(',').map(Number), t = T(r, c); if (t && t.kind === 'bridge') { t.was = t.kind; t.kind = 'river'; } } for (const k of G.gaps ||= []) gap(...k.split(',').map(Number)); for (const k of G.spans ||= []) span(...k.split(',').map(Number)); X.newRoads(); }      // after loading a saved battle
   const ground = (side) => alive(side).filter((u) => !u.ty.air), close = (l) => ground('SU').some((u) => l.some(([r, c]) => dist(u, { r, c }) <= 1));
   function mine(name) { const o = G.objectives.find((o) => o.name === name); return !!o && o.owner === 'US' && !o.hexes.some((h) => { const u = X.unitAt(h.r, h.c); return u && u.side === 'SU' && !u.ty.air; }); }
   /* the crest that looks down on most of our platoons, near them but not on top of them: where helicopters put paratroopers down in the mountains */
@@ -132,11 +135,13 @@ function makeEvents(X) {
       const b = { by, r: at.r, c: at.c, hexes: HX.hexesWithin(at.r, at.c, a.wide || 2).filter((h) => T(h.r, h.c)), guns: a.guns || 1, turn: G.turn }; G.barrages.push(b); ev.push({ kind: 'warn', b });
     } else if (a.weather) { G.sky = a.weather; ev.push({ kind: 'weather', to: a.weather }); }
     else if (a.strike) { G.strikes[a.side || 'US'].push(a.strike); ev.push({ kind: 'strikes' }); }
+    else if (a.view) ev.push({ kind: 'view', at: a.view, far: a.far });
     else if (a.ammo) { for (const u of alive(a.ammo)) u.ammo = u.ty.ammo; ev.push({ kind: 'ammo', side: a.ammo }); }
     else if (a.turns && !a.spot) { G.maxTurn += a.turns; ev.push({ kind: 'turns', n: a.turns }); }
     else if (a.place) { const o = G.objOf(a.place), n = { name: o.name, hexes: o.hexes.map((t) => ({ r: t.r, c: t.c })), pts: o.pts, owner: a.owner || 'SU' }; if (n.hexes.length) { G.objectives.push(n); ev.push({ kind: 'place', o: n }); } }
     else if (a.drop) { const i = G.objectives.findIndex((o) => o.name === a.drop); if (i < 0) return; const [o] = G.objectives.splice(i, 1), kept = o.owner === 'US'; if (kept && a.pts) G.tasks.push({ id: 'kept-' + i, name: a.name || o.name, hexes: o.hexes, pts: a.pts, state: 'done' }); ev.push({ kind: 'drop', o, kept }); }
     else if (a.blow) { const off = a.blow.map(([r, c]) => X.unitAt(r, c)).filter((u) => u && !u.ty.air); for (const [r, c] of a.blow) cut(r, c); for (const u of off) { const h = freeNear(u.r, u.c); if (h) { u.r = h.r; u.c = h.c; } } ev.push({ kind: 'blow', at: a.blow, off }); }      // whoever stands on it gets off first
+    else if (Array.isArray(a.burn)) { const l = a.burn.filter(([r, c]) => { const t = T(r, c), u = X.unitAt(r, c); return t && t.kind !== 'river' && t.kind !== 'village' && !(u && u.side === 'US' && !u.ty.air); }).map(([r, c]) => ({ r, c })); for (const h of l) { G.smoke.set(K(h.r, h.c), G.turn + (a.keep || 3)); (G.burnt = G.burnt || []).push(K(h.r, h.c)); } lit(); ev.push({ kind: 'burn', hexes: l, all: l, open: true }); }
     else if (a.burn) { const o = hexesOf(a.burn) || [], hx = new Map(); for (const h of o) for (const n of HX.hexesWithin(h.r, h.c, 1)) if (T(n.r, n.c)) hx.set(K(n.r, n.c), n); for (const k of hx.keys()) G.smoke.set(k, G.turn + (a.keep || 3)); ev.push({ kind: 'burn', hexes: o, all: [...hx.values()] }); }
     else if (a.train) { G.people.train = a.train; ev.push({ kind: 'train', to: a.train }); }
     else if (a.out !== undefined) { const n = a.out === 'half' ? (G.chose.train ? 165 : 70) : a.out; G.people.out += n; if (a.katrin) G.people.katrin = true; ev.push({ kind: 'out', n }); }
@@ -144,7 +149,7 @@ function makeEvents(X) {
     else if (a.fall) { G.fallen = { turn: G.turn, hexes: a.fall, jam: a.jam.map(([r, c]) => ({ r, c })) }; rocks(a.fall); const hit = []; for (const [r, c] of a.fall) { const u = X.unitAt(r, c); if (u && !u.ty.air) { takeLoss(u, u.hp, true); hit.push(u); } } ev.push({ kind: 'fall', at: a.fall, hit }); checkOver(); }
     else if (a.back) { if (G.fallen) { G.fallen.back = a.back; newExit(a.back); X.newRoads(); } }
     else if (a.stay) { for (const u of G.units) if (u.offboard && !u.escaped && u.side === 'SU' && u.arrive) { u.escaped = true; G.escaped++; } }
-    else if (a.story) { const x = (M().extra || []).find((q) => q.name === a.story), at = edge(a.at || x.at), h = freeNear(at.r, at.c); if (h && !G.units.some((u) => u.name === x.name)) { const u = addUnit(x.type, 'US', h.r, h.c, { late: true, extra: true }); Object.assign(u, { name: x.name, call: x.name, unit: x.unit }); if (a.hp) u.hp = u.hp0 = a.hp; if (a.pin) u.pin = a.pin; if (a.hold) u.pin = G.turn + a.hold; ev.push({ kind: 'story', u }); } }
+    else if (a.story) { const x = (M().extra || []).find((q) => q.name === a.story), at = edge(a.at || x.at), h = freeNear(at.r, at.c); if (h && !G.units.some((u) => u.name === x.name)) { const u = addUnit(x.type, 'US', h.r, h.c, { late: true, extra: true }); Object.assign(u, { name: x.name, call: x.name, unit: x.unit }); if (a.hp) u.hp = u.hp0 = a.hp; if (a.pin) u.pin = a.pin; if (a.hold) u.pin = G.turn + a.hold; if (a.dig) u.dug = true; ev.push({ kind: 'story', u }); } }
     else if (a.leave) { const u = G.units.find((x) => x.name === a.leave && x.alive); if (u) { u.offboard = u.escaped = u.left = true; ev.push({ kind: 'left', u, way: a.way, sub: a.sub }); } }
     else if (a.task) { const t = { ...a.task, by: a.task.by || G.turn + a.task.turns, hexes: G.objOf(a.task).hexes.map((h) => ({ r: h.r, c: h.c })), state: 'open' }; G.tasks.push(t); ev.push({ kind: 'newtask', t }); }
     else if (a.pin) { const u = G.units.find((x) => x.name === a.pin && x.alive); if (u) { u.pin = a.until; if (a.dig) u.dug = true; } }
@@ -221,7 +226,8 @@ function makeEvents(X) {
       : id === 17 ? { ruiz: c.ruiz === 0 ? (u('Ruiz') && u('Ruiz').escaped ? 'stayed, home' : 'stayed, lost') : u('Ruiz') && u('Ruiz').escaped ? 'home' : 'lost', woundedOut: u('The ambulances') && u('The ambulances').escaped ? u('The ambulances').hp * 8 : 0, bridgeDown: F.has('down') }
       : id === 18 ? { peopleOut: G.people.out, katrin: !!G.people.katrin, train: pick('train', ['beds', 'others', 'both']), bridgeBlown: G.blown.includes('-7,0'), boone: u('Boone') && u('Boone').alive ? 'alive' : 'lost', map: F.has('map') ? 'in time' : F.has('maplate') ? 'late' : 'lost' }
       : id === 30 ? { bridge: f.down ? 'blown' : owner('Bridge') ? 'taken' : 'theirs', buses: c.bus === 0 ? 'let over' : c.bus === 1 ? 'pushed' : '', akhmetov: u('Akhmetov') && u('Akhmetov').alive ? 'alive' : 'dead', hofRoad: owner('Road to Hof') }
-      : id === 29 ? { fuelBurned: X.fuel().burned, fuelAll: X.fuel().all, cliff: !!f.cliff, village: f.saved ? 'saved' : c.village === 1 ? 'left' : c.village === 0 ? 'lost' : '', yusuf: !u('Yusuf') ? '' : u('Yusuf').left ? 'gone' : u('Yusuf').alive ? 'alive' : 'dead' } : {};
+      : id === 29 ? { fuelBurned: X.fuel().burned, fuelAll: X.fuel().all, cliff: !!f.cliff, village: f.saved ? 'saved' : c.village === 1 ? 'left' : c.village === 0 ? 'lost' : '', yusuf: !u('Yusuf') ? '' : u('Yusuf').left ? 'gone' : u('Yusuf').alive ? 'alive' : 'dead' }
+      : id === 31 ? { shapes: pick('shapes', ['fired', 'waited', 'flare']), rennie: !u('Rennie') ? '' : u('Rennie').left ? 'walked out' : u('Rennie').alive ? 'alive' : 'lost', heath: c.heath === 0 ? 'burned' : '', wulfsberg: f.wulf ? 'kept' : 'lost', bockheber: owner('Bockheber woods'), baker: u('Baker') && u('Baker').alive ? 'alive' : 'lost' } : {};
     return G.memo = m;
   }
   return { memo, setup, turn, land, danger, see, answer, autoAnswer, recut };
@@ -231,6 +237,7 @@ const SALANG_FALL = [[15, 11], [15, 10], [15, 12]];      // the last bend of the
 const RUD_BRIDGE = [[2, -1], [2, -2], [3, -3], [4, -3]];      // the autobahn bridge on the turned map
 const HOF_N = [[-7, 0], [-4, 0]];      // St. Michael’s bridge and the small bridge beside it
 const CAMP = [[15, -5], [15, -4], [14, -4], [14, -5]];      // Konradsreuth, the refugee camp of battle 9
+const HEATH_FIRE = [-5, -4, -3].flatMap((r) => Array.from({ length: 13 }, (_, i) => [r, i - 8])).filter(([r, c]) => !(r === -5 && (c < -6 || c > 2)));      // the band of heather between Wulfsberg and the tank crossing
 const MISSION_EVENTS = {
   1: { tasks: [{ id: 'east', name: 'North wood', hexes: [[-10, 3], [-9, 3], [-9, 4]], by: 5, pts: 40, win: 'An A-10 is yours.', get: 'an A-10 strike' }],
     events: [
@@ -607,5 +614,28 @@ const MISSION_EVENTS = {
       { id: 'guns2', when: { turn: 9 }, from: 'Scouts', say: 'Rockets are coming. The target is the airfield.', do: [{ barrage: 'Airfield', by: 'SU', wide: 3 }] },
       { id: 'tanks', when: { turn: 10 }, from: 'Marines', say: 'Two platoons of M60s are coming up the south road.', do: [{ units: ['M60M', 'M60M'], at: [16, -10] }] },
       { id: 'para2', when: { turn: 10 }, hard: true, from: 'Control tower', say: 'More parachutes, east of the runway.', do: [{ units: ['VDV', 'VDV'], side: 'SU', at: [2, 10], drop: true }] },
+    ] },
+  /* Tanks on the heath (31 Dec): Lüneburg Heath in the fog, British Army of the Rhine. The training ground is real, the battle and the people are invented. */
+  31: { sky: 'fog', events: [
+      { id: 'engine', when: { turn: 2, before: 3, home: 'Baker' }, from: 'Corporal Baker', say: 'Three tanks ahead. One engine is coughing.' },
+      { id: 'shapes', when: { turn: 2 }, from: 'Corporal Baker', ask: { at: [-12, -1], sign: 'Three tanks', title: 'Shapes in the fog', text: 'Three tanks are coming straight at us. They don’t answer the radio.',
+        options: [{ label: 'Fire', note: 'Our tanks are ready. We hit first.', ai: 1, say: 'CEASE FIRE! They are ours! That is Major Rennie!', do: [{ flag: 'met' }, { story: 'Rennie', dig: true, at: [-2, 1], hp: 2 }] },
+          { label: 'Hold fire', note: 'Let them come closer. If they are Soviet, they shoot first.', ai: 1, say: 'Chieftains! It is Major Rennie. And something is right behind him.', do: [{ flag: 'met' }, { story: 'Rennie', dig: true, at: [-2, 1] }, { units: ['T64'], side: 'SU', at: [-18, -1] }] },
+          { label: 'Fire a green flare', note: 'Our signal for “friend”. Everyone in the fog will see it.', ai: 1, say: 'Green flare back! It is Major Rennie. Now their guns know where we are.', do: [{ flag: 'met' }, { story: 'Rennie', dig: true, at: [-2, 1] }, { barrage: 'front', by: 'SU', fixed: true, guns: 1 }] }] } },
+      { id: 'lift', when: { turn: 3 }, from: 'Major Rennie', say: 'The fog is lifting. That is what followed me home.', do: [{ weather: 'clear' }, { spot: [-12, 0], within: 13, turns: 1 }, { view: [-9, 0], far: 190 }] },
+      { id: 'heath', when: { turn: 4 }, from: 'Sergeant Pike', ask: { at: [-4, -2], sign: 'Dry heather', title: 'Burn the heath?', text: 'My engineers can light the heather in front of the crossing. It burns for three turns.',
+        options: [{ label: 'Burn it', note: 'Nobody drives through the fire. Only your Challengers see through the smoke. Wulfsberg is cut off.', ai: 1, say: 'Lit. Look at it go.', do: [{ burn: HEATH_FIRE, keep: 2 }] },
+          { label: 'Leave it', note: 'Your missiles and Chieftains keep a clear view. So do they.', ai: 1, say: 'Leaving it. I liked this heath.' }] } },
+      { id: 'rockets', when: { turn: 5 }, from: 'Scouts', say: 'Rockets! They land on Wulfsberg when you end the turn. Get off that hill.', do: [{ barrage: 'Wulfsberg', by: 'SU', guns: 2 }] },
+      { id: 'kept', when: { turn: 6, held: 'Wulfsberg' }, do: [{ flag: 'wulf' }] },
+      { id: 'orders', when: { turn: 6 }, from: 'Brigade', say: 'Tanks in Tütsberg, on your right. Leave Wulfsberg. Hold Bockheber woods behind you.', do: [{ drop: 'Wulfsberg', pts: 50, name: 'Wulfsberg held until turn 6' }, { place: { name: 'Bockheber woods', hexes: [[6, 7], [7, 7], [7, 8]], pts: 100 }, owner: 'US' }, { units: ['T80', 'T80', 'BMP2', 'BMP2'], side: 'SU', at: [-2, 16] }, { view: [-3, 12], far: 120 }] },
+      { id: 'stuck', when: { turn: 7, here: 'Rennie' }, from: 'Major Rennie', ask: { at: 'Rennie', title: 'Rennie’s engines won’t start', text: 'Chieftain engines. His tanks are stuck here.',
+        options: [{ label: 'Leave the tanks', note: 'Rennie walks back and returns with six fresh Chieftains on turn 10.', ai: 1, say: 'Never liked this one anyway. Blow it up. We walk.', do: [{ leave: 'Rennie', way: [[2, -2], [6, 0]], sub: 'Walking back' }] },
+          { label: 'Stay and fight', note: 'They can’t move until turn 9, but the guns work.', ai: 1, say: 'The guns still work. Send them to me.', do: [{ pin: 'Rennie', until: 9 }] }] } },
+      { id: 'east2', when: { turn: 8 }, hard: true, from: 'Scouts', say: 'More tanks from Tütsberg.', do: [{ units: ['T64', 'BMP'], side: 'SU', at: [-2, 16] }] },
+      { id: 'back', when: { turn: 10, gone: 'Rennie' }, from: 'Major Rennie', say: 'Six new tanks, and these ones start. Where do you want us?', do: [{ units: ['CHIEF', 'CHIEF'], at: [11, 0] }] },
+      { id: 'dutch', when: { turn: 10 }, from: 'Brigade', say: 'The Dutch are here. Two Leopard platoons, a day early. Hold on.', do: [{ units: ['DLEO', 'DLEO'], at: [11, 4] }] },
+      { id: 'dead', when: { lostUnit: 'Rennie' }, from: 'Brigade', say: 'Major Rennie does not answer any more.' },
+      { id: 'bdead', when: { lostUnit: 'Baker' }, from: 'Brigade', say: 'We lost Corporal Baker.' },
     ] },
 };

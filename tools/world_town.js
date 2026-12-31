@@ -64,7 +64,7 @@ const BLD_GEO = (B) => { const g = new THREE.BufferGeometry(); for (const [n, k,
 const TOWN_NEAR = { N: 20, cap: 450 * 3, slot: [], mesh: null, at: new THREE.Vector3(1e9, 0, 0), want: [] };
 const TOWN_CELLS = { S: 24, map: new Map(), at: new THREE.Vector3(1e9, 0, 0), show: [] };
 function townTick() {      // once per picture; does at most one small piece of work
-  const T = TOWN_NEAR, C = TOWN_CELLS, p = camera.position; if (!TOWN_LOTS.length) return; if (NORWAY || AFGHAN) return norTick();
+  const T = TOWN_NEAR, C = TOWN_CELLS, p = camera.position; if (!TOWN_LOTS.length) return; if (NORWAY || AFGHAN || HEATH) return norTick();
   if (!T.mesh) { const n = T.N * T.cap, g = BLD_GEO({ pos: new Float32Array(n * 3), nor: new Float32Array(n * 3), col: new Float32Array(n * 3), uv: new Float32Array(n * 2), mat: new Float32Array(n * 4), tim: new Float32Array(n * 3) }); T.mesh = new THREE.Mesh(g, BMAT); T.mesh.frustumCulled = false; T.mesh.castShadow = false; T.mesh.receiveShadow = true; T.slot = new Array(T.N).fill(null); scene.add(T.mesh); }
   if (T.at.distanceToSquared(p) > 1) {
     T.at.copy(p); camera.getWorldDirection(_v1); const fx = _v1.x, fz = _v1.z, near = [];

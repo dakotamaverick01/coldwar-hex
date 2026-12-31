@@ -57,6 +57,7 @@ const terrain = (() => {
     if (pe) for (let q = 0; q < 4; q++) kind[k * 4 + q] *= smooth(0.2, 1.7, pe[0]);
     if (sd) for (let q = 0; q < 4; q++) kind[k * 4 + q] *= 1 - sd;
     if (SEA && !FJORD) { const pv = smooth(42, 46, x) * smooth(76, 72, x) * smooth(-6, -9, z) * smooth(-44, -40, z) * (1 - fa); if (pv > 0) { for (let q = 0; q < 3; q++) kind[k * 4 + q] *= 1 - pv; kind[k * 4 + 3] = Math.max(kind[k * 4 + 3], pv); c.lerp(new THREE.Color(0.30, 0.29, 0.27), pv); } }
+    if (HEATH) { const he = heathAt(x, z) * (1 - lotA); kind[k * 4] *= 1 - he; kind[k * 4 + 1] *= 1 - he; kind[k * 4 + 3] = he * (1 - fa * 0.7) * smooth(1.0, 1.8, d); wet[k] *= 1 - he; }      // painted in the ground shader (tools/visual/heath.py)
     if (ARID) aridGround(c, kind, wet, k, cxm, czm, h, slope, fa, d);      // bare mountains (tools/world_afghan.js)
     // baked ambient occlusion and ridge light: hollows a little darker, crests a little brighter
     if (cxm === x && czm === z && Math.abs(x) < 200 && Math.abs(z) < 220) {

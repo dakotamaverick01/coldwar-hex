@@ -8,7 +8,7 @@ const MAP_OF = //@@MAP_OF@@;
 const MAP_ID = (() => { const q = new URLSearchParams(location.search); let last = null; try { last = localStorage.getItem('af-battle-m'); } catch (e) {} return q.get('map') || MAP_OF[q.get('m') || last] || 'saale'; })();
 const [MAPJ, HB, FB] = await Promise.all([fetch(`./data/maps/${MAP_ID}.json`).then((r) => r.json()),
   fetch(`./data/maps/${MAP_ID}_h.bin`).then((r) => r.arrayBuffer()).then((b) => new Uint16Array(b)), fetch(`./data/maps/${MAP_ID}_f.bin`).then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b))]);
-const WINTER = !!MAPJ.winter, FJORD = !!MAPJ.fjord, NORWAY = MAPJ.nation === 'NO', AFGHAN = MAPJ.nation === 'AF', ARID = !!MAPJ.arid;      // a snowy map (tools/visual/winter.py), a fjord with mountains around it, Norwegian houses (tools/world_norway.js)
+const WINTER = !!MAPJ.winter, FJORD = !!MAPJ.fjord, NORWAY = MAPJ.nation === 'NO', AFGHAN = MAPJ.nation === 'AF', ARID = !!MAPJ.arid, HEATH = !!MAPJ.heath;      // a snowy map (tools/visual/winter.py), a fjord with mountains around it, Norwegian houses (tools/world_norway.js)
 const DISTM = FJORD ? new Uint16Array(await fetch(`./data/maps/${MAP_ID}_d.bin`).then((r) => r.arrayBuffer())) : null;
 if (FJORD) U.uFarV.value.set(1500, 570, 690);
 const GN = MAPJ.size, GS = MAPJ.spacing, GR = MAPJ.half, MPU = MAPJ.mpu, VEX = MAPJ.vex;     // VEX: hills are stretched so they read from a tabletop camera
@@ -52,6 +52,8 @@ const RIVERS = MAPJ.rivers, RHALF = RIVERS.length ? RIVERS[0].half : 1, W0 = RHA
 const nRiv = nearLines(RIVERS.map((r) => r.pts)), nStr = nearLines(MAPJ.streams), nAuto = nearLines(MAPJ.autobahn), nRail = nearLines(MAPJ.rail), nBord = nearLines(MAPJ.border.length ? [MAPJ.border] : []), RUNWAY = MAPJ.runway || [], nRun = nearLines(RUNWAY);
 const SEA = MAPJ.sea !== undefined, SEAY = 0, SANDB = SEA ? new Uint8Array(await fetch(`./data/maps/${MAP_ID}_s.bin`).then((r) => r.arrayBuffer())) : null;
 const sandAt = (x, z) => { if (!SEA) return 0; const a = Math.max(0, Math.min(418, x + 209.5)), b = Math.max(0, Math.min(458, z + 229.5)), i = Math.floor(a), j = Math.floor(b), u = a - i, v = b - j, q = (p, r) => SANDB[(j + r) * 420 + i + p] / 255; return mix(mix(q(0, 0), q(1, 0), u), mix(q(0, 1), q(1, 1), u), v); };
+const HEATHB = HEATH ? new Uint8Array(await fetch(`./data/maps/${MAP_ID}_e.bin`).then((r) => r.arrayBuffer())) : null;      // open heath, one value per 1-unit cell (tools/world_heath.js)
+const heathAt = (x, z) => { if (!HEATH) return 0; const a = Math.max(0, Math.min(418, x + 209.5)), b = Math.max(0, Math.min(458, z + 229.5)), i = Math.floor(a), j = Math.floor(b), u = a - i, v = b - j, q = (p, r) => HEATHB[(j + r) * 420 + i + p] / 255; return Math.min(1, mix(mix(q(0, 0), q(1, 0), u), mix(q(0, 1), q(1, 1), u), v) * 1.4); };
 const riverDist = (x, z) => SEA ? (Yraw(Math.max(-GR + 1, Math.min(GR - 1, x)), Math.max(-GR + 1, Math.min(GR - 1, z))) < 0 ? 0 : 99) : Math.max(0, nRiv.dist(x, z) - W0), streamDist = nStr.dist, autoDist = nAuto.dist, railDist = nRail.dist, borderDist = nBord.dist;     // riverDist is measured as if every river were 2 units wide
 const airfield = (x, z, pad = 0) => RUNWAY.length && (nRun.dist(x, z) < 6.5 + pad || (MAPJ.apron || []).some((P) => inPoly(P, x, z)) || nTaxi.dist(x, z) < 2.5 + pad);      // mown grass and asphalt: no crops, bales or fences
 const nShelf = MAPJ.shelf ? nearLines(MAPJ.shelf) : null;      // mountain roads: the road's own height, cut into the slope (tools/mapmaker/make_mountain_map.py)

@@ -2,7 +2,7 @@
    THINGS THAT HAPPEN, ON SCREEN (31 Dec 2026): the question sheet, bridges that are gone, the train and the people who wait for it, the report afterwards.
    The rules are in tools/events.js (ask, blow, train, out). Everything here is drawn again from G, so a saved battle needs nothing extra.
    ============================================================ */
-const FACES = { Katrin: ['katrin_work', 'katrin_afraid'], 'Katrin Wendt': ['katrin_work', 'katrin_afraid'], 'General Sorokin': ['sorokin_sure', 'sorokin_doubt'], 'Colonel Wendt': ['wendt_firm', 'wendt_grief'], Wendt: ['wendt_firm', 'wendt_grief'], 'Captain Whitlow': ['whitlow_calm', 'whitlow_hard'] }, faceOf = (who, worry) => FACES[who] && `./neon/portraits/${FACES[who][worry ? 1 : 0]}.webp`;
+const FACES = { 'Major Rennie': ['rennie_calm', 'rennie_hard'], Rennie: ['rennie_calm', 'rennie_hard'], Katrin: ['katrin_work', 'katrin_afraid'], 'Katrin Wendt': ['katrin_work', 'katrin_afraid'], 'General Sorokin': ['sorokin_sure', 'sorokin_doubt'], 'Colonel Wendt': ['wendt_firm', 'wendt_grief'], Wendt: ['wendt_firm', 'wendt_grief'], 'Captain Whitlow': ['whitlow_calm', 'whitlow_hard'] }, faceOf = (who, worry) => FACES[who] && `./neon/portraits/${FACES[who][worry ? 1 : 0]}.webp`;
 const happenMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
 /* ---- the question: a sheet at the bottom, so the map stays in view and can still be moved ---- */
 function askSheet(from, A) {      // -> promise of the answer's number
@@ -109,15 +109,30 @@ async function showFall(e) {
 }
 /* ---- a fire in the middle of town ---- */
 let blaze = [];
+/* open ground that burns (the heath, 31 Dec): flames on every hex, dark smoke, and the ground stays black for the rest of the battle. Drawn from G.burnt */
+const BURN = { W: 200, H: 220, tex: null, key: null };
+function burnMask() {      // where the ground is black, for the ground and the grass
+  if (!HEATH) return; const l = G && G.burnt || [], key = l.join(' '); if (key === BURN.key) return; BURN.key = key;
+  if (!BURN.tex) { BURN.tex = new THREE.DataTexture(new Uint8Array(BURN.W * BURN.H), BURN.W, BURN.H, THREE.RedFormat); BURN.tex.minFilter = BURN.tex.magFilter = THREE.LinearFilter; U.uBurn.value = BURN.tex; }
+  const d = BURN.tex.image.data; d.fill(0); for (const k of l) { const [r, c] = k.split(',').map(Number), p = HX.hexCenter(r, c), i0 = (p.x + 200) / 2, j0 = (p.z + 220) / 2; for (let j = Math.max(0, Math.floor(j0 - 5)); j <= Math.min(BURN.H - 1, j0 + 5); j++) for (let i = Math.max(0, Math.floor(i0 - 5)); i <= Math.min(BURN.W - 1, i0 + 5); i++) { const v = Math.max(0, Math.min(1, 1.45 - Math.hypot(i + 0.5 - i0, j + 0.5 - j0) / 4.4)) * 255, q = j * BURN.W + i; if (v > d[q]) d[q] = v; } } BURN.tex.needsUpdate = true;
+}
+const fieldFire = () => (G && G.burnt || []).filter((k) => G.smoke.has(k)).map((k) => { const [r, c] = k.split(',').map(Number); return { r, c }; });
+function flames(h) { const n = 1; for (let i = 0; i < n; i++) { const p = HX.hexCenter(h.r, h.c), a = hash2(h.r * 31 + h.c, i + 5) * 6.28, x = p.x + Math.cos(a) * 2.6 * (i + 0.6), z = p.z + Math.sin(a) * 2.6 * (i + 0.6), e = { kind: 'wreck', fire: NFX.burn({ x, y: standY(x, z) + 0.15, z }), until: 1e9 }; emitters.push(e); blaze.push(e); } }
+async function showFieldFire(e) {      // it runs from one end of the heather to the other
+  const l = e.hexes.slice().sort((a, b) => a.c - b.c || a.r - b.r); if (!l.length) return; const m = spotOf(l[l.length >> 1].r, l[l.length >> 1].c); camGoal = null; flyTo({ tx: m.x, tz: m.z + 6, dist: 118, yaw: cam.yaw, pitchOff: 0 }, 1.1); await wait(1100);
+  const all = G.burnt, smoke = new Map(G.smoke), mine = new Set(l.map((h) => HXK(h.r, h.c))); let n = 0; const old = all.filter((k) => !mine.has(k)); G.burnt = old.slice(); for (const k of mine) G.smoke.delete(k);
+  const cols = [...new Set(l.map((h) => h.c))]; for (const c of cols) { for (const h of l) if (h.c === c) { const k = HXK(h.r, h.c); G.burnt.push(k); G.smoke.set(k, smoke.get(k)); if (n++ % 3 === 0) flames(h); } burnMask(); refreshSmokeVis(); await wait(AUTO ? 60 : 170); }
+  G.burnt = all; G.smoke.clear(); for (const [k, v] of smoke) G.smoke.set(k, v); burnMask(); refreshSmokeVis(); refreshFog();
+}
 function setBlaze(hexes, quiet) {
   for (const h of hexes) { const c = spotOf(h.r, h.c); let n = 0;
     const near = TOWN_LOTS.map((l) => [Math.hypot(l.x - c.x, l.z - c.z), l]).filter((q) => q[0] < 5.2).sort((a, b) => a[0] - b[0]);
     for (const [, l] of near) { if (n >= 3) break; n++; if (!quiet) hitTown(l.x, l.z, 1.2, true); const e = { kind: 'wreck', fire: NFX.burn({ x: l.x, y: l.y + 1.1, z: l.z }), until: 1e9 }; emitters.push(e); blaze.push(e); } }
 }
 const blazeSpot = (name) => { const o = [...(G.mission.objectives || []), ...G.objectives, ...G.tasks].find((o) => o.name === name); return o && o.hexes ? o.hexes.map((h) => (Array.isArray(h) ? { r: h[0], c: h[1] } : h)) : []; };      // the hexes of the place that burns
-function blazeNow() { const f = (G.mission.events || []).find((e) => (e.do || []).some((a) => a.burn)), at = f && G.fired && G.fired.get(f.id); return at && G.turn < at + 4 ? f.do.find((a) => a.burn).burn : null; }
-const inBlaze = (e) => G && G.mission && blazeNow() && blazeSpot(blazeNow()).some(({ r, c }) => { const p = HX.hexCenter(r, c); return Math.hypot(p.x - e.x, p.z - e.z) < 12; });      // smoke of burning houses is dark
-function tickBlaze() { if (blaze.length && (!G || !G.mission || !blazeNow())) { for (const e of blaze) e.until = 0; blaze = []; } }
+function blazeNow() { const f = (G.mission.events || []).find((e) => (e.do || []).some((a) => typeof a.burn === 'string')), at = f && G.fired && G.fired.get(f.id); return at && G.turn < at + 4 ? f.do.find((a) => a.burn).burn : null; }
+const inBlaze = (e) => G && G.mission && (G.burnt || []).length && (() => { const h = HX.pointToHex(e.x, e.z); return G.burnt.includes(HXK(h.r, h.c)); })() || G && G.mission && blazeNow() && blazeSpot(blazeNow()).some(({ r, c }) => { const p = HX.hexCenter(r, c); return Math.hypot(p.x - e.x, p.z - e.z) < 12; });      // smoke of burning houses is dark
+function tickBlaze() { if (blaze.length && (!G || !G.mission || !blazeNow() && !fieldFire().length)) { for (const e of blaze) e.until = 0; blaze = []; } }
 
 /* ---- the train, and the people on the platform ---- */
 const TRAIN = { L: 0, pts: null, cars: [], s: 0, stop: 0, v: 0, to: null, crowd: null };
@@ -174,6 +189,7 @@ function crowdShow() {      // who is still on the platform
 function startHappenings() {      // called by startGame, before the platoons are drawn: this battle's bridges, train and people
   for (const e of blaze) e.until = 0; blaze = []; TRAIN.run = null; trainShow(false); askSheet.n = 0; const a = document.getElementById('gAsk'); if (a) a.remove(); S.asking = S.quiet = false; nowSeen = ''; document.body.classList.remove('asking');
   showBridges(); openWall((G.gaps || []).map((k) => k.split(',').map(Number)), true); fallNow(); crowdShow(); if (G.rail === 'stop') { trainWay(); trainShow(true); trainPlace(railStop()); } if (G.people && G.people.train === 'in') { trainWay(); trainShow(true); trainPlace(TSTOP); }
+  burnMask(); fieldFire().forEach((h, i) => { if (i % 3 === 0) flames(h); }); heathShapes(false);
   const b = G.mission.type !== 'naval' && G.fired && blazeNow(); if (b) setBlaze(blazeSpot(b), true);
 }
 function happenTick(dt) {
@@ -244,6 +260,16 @@ const inTask = (id) => { const t = G.tasks.find((x) => x.id === id && x.state ==
 const oursIs = (name) => ownerOf(name) === 'US';
 /* what to do now, battle by battle. A battle without an entry has no box */
 const NOW = {
+  31: () => {
+    const T = G.turn, b = unitOf('Baker'), out = b && b.alive && !R.isHome(b), n = shotsLeft().length;
+    if (T === 1) return out && !b.moved ? { hero: 1, at: [b.r, b.c], t: S.sel === b ? S.target ? 'Tap the green hex again to go.' : 'Tap the green hex.' : 'Tap Baker’s scouts.' } : { t: shotLine('The others are dug in.') };
+    if (T === 2) return b && b.alive && !b.moved && b.r < -5 ? { at: [b.r, b.c], t: S.sel === b ? 'Bring Baker back behind your tanks.' : 'Bring Baker’s scouts back.' } : { t: shotLine('Get ready. The fog lifts next turn.') };
+    if (T < 6) return (G.barrages || []).some((q) => q.by === 'SU') && !n ? { t: 'Move out of the red area.' } : { at: spotFor('Tank crossing'), t: shotLine('Stop them in front of the crossing.') };
+    if (!oursIs('Bockheber woods')) return { at: spotFor('Bockheber woods'), t: 'Take Bockheber woods back with infantry.' };
+    if (T < 10 && !R.alive('US').some((u) => u.ty.inf && G.objectives.find((o) => o.name === 'Bockheber woods').hexes.some((h) => h.r === u.r && h.c === u.c))) return { at: spotFor('Bockheber woods'), t: shotLine('Send infantry back to Bockheber woods.') };
+    if (!oursIs('Tank crossing')) return { at: spotFor('Tank crossing'), t: shotLine('Hold Bockheber woods.') };
+    return { t: shotLine(T < 10 ? 'Hold on. The Dutch are on their way.' : 'Hold with the Dutch until the end.') };
+  },
   2: () => { const t = inTask('ford'), u = S.sel && S.sel.side === 'US' ? S.sel : null;
     if (t && G.turn < 3) return { at: [6, -3], t: goLine('Fire at the missiles.') }; if (t && !(u && shotAt(u))) return { at: spotFor('West wood'), t: `Bonus: reach the west wood by turn ${t.by} for ${t.get}.` };
     if (!oursIs('Village')) return { at: spotFor('Village'), t: goLine('Get infantry into the village.') };
@@ -312,6 +338,8 @@ function followTags() { for (const t of spotTags) if (t.kind === 'who') { const 
 /* ---- afterwards: what the papers say, and what your choices did ---- */
 const unitOf = (name) => G.units.find((u) => u.name === name);
 const NEWS = {
+  31: (s) => { const r = unitOf('Rennie'), h = G.chose.heath === 0 ? 'The heath at Wulfsberg is black from end to end.' : '', who = !r ? '' : r.left ? 'Major Rennie walked out, and came back with new tanks.' : r.alive ? 'Major Rennie is still in the same tank.' : 'Major Rennie did not come back.';
+    return [s.grade > 0 && !s.draw ? 'The heath holds. The Dutch are here' : s.draw ? 'Bitter fighting on Lüneburg Heath' : 'Soviet tanks break through on the heath', `${who} ${h}`]; },
   2: (s) => { const k = unitOf('Katrin'), safe = k && k.alive && R.isHome(k), br = oursIs('Bridge') ? 'The ambulances from Hof can use the road again.' : 'The road north of Hof stays closed.';
     return [safe ? `Nurse brings ${k.hp * 6} patients out of the fighting` : oursIs('Bridge') ? 'Saale crossing is ours again' : 'Attack on the Saale crossing fails', `${safe ? 'Katrin Wendt spent the night with them in a cellar.' : k && !k.alive ? 'Katrin Wendt was hurt when her ambulances were hit. Her patients are dead.' : 'Katrin Wendt and her patients are still in the village.'} ${br}`]; },
   30: (s) => { const b = G.flags.down ? 'The bridge at Rudolphstein lies in the river.' : ownerOf('Bridge') === 'US' ? 'Soviet tanks hold the bridge at Rudolphstein.' : 'The Americans still hold the bridge at Rudolphstein.', p = G.flags.waited ? 'A Soviet officer let three buses of refugees cross before he attacked.' : G.flags.pushed ? 'Soviet tanks pushed three buses of refugees off the road. The world has seen the pictures.' : '';
@@ -331,6 +359,7 @@ const NEWS = {
   29: () => { const F = R.fuel(), n = F.burned, v = G.flags.saved ? 'Sixty villagers got out over the ridge.' : G.chose.village === undefined ? '' : 'A village beside the road was burned down.';
     return n >= 6 ? ['The Salang road burns', `The Soviet divisions in Kabul have no fuel. They will not reach the war in Europe. ${v}`] : n >= 4 ? ['Attack on the Salang road', `${n} of 8 fuel columns were lost on the road to Kabul. Fewer Soviet troops can leave for Europe. ${v}`] : ['Fuel convoy gets through', `${n ? `Only ${n} of 8 fuel columns were lost. ` : ''}Kabul has fuel again. The first Soviet division leaves for Europe. ${v}`]; } };
 const DID = {
+  31: () => { const c = G.chose, r = unitOf('Rennie'), b = unitOf('Baker'); return [c.shapes === 0 ? 'You fired at Major Rennie in the fog. One crew died.' : c.shapes === 1 ? 'You held your fire, and Rennie came home whole.' : c.shapes === 2 ? 'You showed a green flare, and their guns saw it too.' : '', c.heath === 0 ? 'You burned the heath.' : c.heath === 1 ? 'You left the heath standing.' : '', G.flags.wulf ? 'You held Wulfsberg until the orders changed.' : 'You lost Wulfsberg early.', c.stuck === 0 ? 'You left Rennie’s tanks behind and saved the crews.' : c.stuck === 1 ? `Rennie stayed with his tanks${r && r.alive ? '.' : ' and was lost.'}` : '', b ? b.alive ? 'Corporal Baker is alive.' : 'Corporal Baker was killed.' : ''].filter(Boolean); },
   2: () => { const k = unitOf('Katrin'); return [G.chose.cellar === 1 ? 'You shelled the village. Six patients died in the cellar.' : G.chose.cellar === 0 ? 'You held your fire for the people in the cellar.' : '', !k ? 'You never reached Katrin.' : k.alive && R.isHome(k) ? 'You brought Katrin’s ambulances out.' : k.alive ? 'Katrin was still in danger at the end.' : 'You lost Katrin’s ambulances.', oursIs('Bridge') ? 'You held the bridge.' : 'You did not hold the bridge.'].filter(Boolean); },
   30: () => { const c = G.chose, a = unitOf('Akhmetov'); return [c.bus === 0 ? 'You let the refugees over the bridge first.' : c.bus === 1 ? 'You pushed the refugee buses aside.' : '', G.flags.safe ? 'You took the bridge before they could blow it up.' : G.flags.down ? 'They blew up the bridge.' : '', c.second === 0 ? 'The second wave took the autobahn.' : c.second === 1 ? 'The second wave went to the Sparnberg ford.' : '', !a ? '' : a.alive ? 'Lieutenant Akhmetov is alive.' : 'Lieutenant Akhmetov was killed.'].filter(Boolean); },
   7: () => { const c = G.chose, b = unitOf('The buses'); return [!b ? '' : b.escaped ? `${b.hp} of 3 buses got over the bridge.` : 'The buses were lost.', c.walk === 0 ? 'You waited for the forty on foot.' : c.walk === 1 ? 'You left forty people on the road.' : '', c.leo === 0 ? 'You sent the Leopards to the bridge.' : c.leo === 1 ? 'You sent the Leopards to Rudolphstein.' : '', G.fired.has('ford') ? ownerOf('West ford') === 'US' ? 'You held the west ford.' : 'You lost the west ford.' : ''].filter(Boolean); },

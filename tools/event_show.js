@@ -93,11 +93,12 @@ async function playEvents(ev) {
     else if (e.kind === 'turns') { banner('More time', `The battle now runs to turn ${G.maxTurn}`, 3000); hud(); await slow(2000); }
     else if (e.kind === 'place') { const h = e.o.hexes, m = h[h.length >> 1], p = spotOf(m.r, m.c); newObjTag(e.o); refreshHighlights(); hud(); glideTo(p.x, p.z); fordTags(); tutLeave() ? banner('Cross here', e.o.name, 3200) : banner('New goal', `Hold: ${e.o.name}`, 3200); await slow(2600); }
     else if (e.kind === 'ask') {
+      if (e.id === 'shapes') heathShapes(true);
       if (e.ask.at === 'train') { S.quiet = 2; stationView(0.9, 7.5); await slow(900); }
       if (e.ask.at === 'rail') { railView(1); await slow(900); }
-      const h = e.ask.at === 'train' || e.ask.at === 'rail' ? null : typeof e.ask.at === 'string' ? G.units.find((u) => u.name === e.ask.at) : e.ask.at && { r: e.ask.at[0], c: e.ask.at[1] }; if (h) { const p = spotOf(h.r, h.c); camGoal = null; flyTo({ tx: p.x, tz: p.z + 9, dist: 92, yaw: cam.yaw }, 1); await slow(900); }
+      const h = e.ask.at === 'train' || e.ask.at === 'rail' ? null : typeof e.ask.at === 'string' ? G.units.find((u) => u.name === e.ask.at) : e.ask.at && { r: e.ask.at[0], c: e.ask.at[1] }; if (h) { const p = spotOf(h.r, h.c); camGoal = null; flyTo(e.id === 'shapes' ? { tx: p.x, tz: p.z + 25, dist: 46, yaw: 1.6, pitchOff: 0 } : { tx: p.x, tz: p.z + 9, dist: 92, yaw: cam.yaw }, 1); await slow(900); }
       if (e.ask.sign && h) spotTag('ask', 0, e.ask.sign, [h], '#ffe08a');
-      const i = await askSheet(e.from, e.ask); dropTags((t) => t.kind === 'ask'); S.quiet = false; hud(); await playEvents(R.EV.answer(e.id, i)); }
+      const i = await askSheet(e.from, e.ask); dropTags((t) => t.kind === 'ask'); S.quiet = false; hud(); if (e.id === 'shapes') heathShapes(false); await playEvents(R.EV.answer(e.id, i)); }
     else if (e.kind === 'blow') { await showBlow(e); refreshFog(); refreshHighlights(); hud(); banner('Bridge down', 'Tanks cannot cross here any more', 2600); await slow(2000); }
     else if (e.kind === 'span') { showBridges(); const [r, c] = e.at[0], p = spotOf(r, c); camGoal = null; flyTo({ tx: p.x, tz: p.z + 2, dist: 60, yaw: cam.yaw }, 1.1); refreshHighlights(); await slow(2200); }
     else if (e.kind === 'rail') await railRun(e.to);
@@ -112,6 +113,8 @@ async function playEvents(ev) {
       if (e.way && v) { glideTo(v.x, v.z); banner(e.u.name, e.sub, 2600); v.forceShow = true; v.group.visible = true; await animateMove(e.u, e.way.map(([r, c]) => ({ r, c })), true); v.forceShow = false; }      // you see them drive off
       refreshFog(); refreshHighlights(); hud(); if (!e.way) { banner(`${e.u.name} leaves`, 'He goes home alone', 2600); await slow(2000); }
     }
+    else if (e.kind === 'view') { refreshFog(); const p = spotOf(e.at[0], e.at[1]); camGoal = null; flyTo({ tx: p.x, tz: p.z + e.far / 9, dist: e.far, yaw: 1.62, pitchOff: 0 }, 2.2); await slow(4200); }
+    else if (e.kind === 'burn' && e.open) await showFieldFire(e);
     else if (e.kind === 'burn') { const m = e.hexes[0], p = spotOf(m.r, m.c); camGoal = null; flyTo({ tx: p.x + 3, tz: p.z + 4, dist: 44, yaw: 1.75, pitchOff: 0 }, 1); await slow(1000); setBlaze(e.hexes); refreshSmokeVis(); refreshFog(); SND.boom('kill', p.x, p.z); await slow(2600); }
     else if (e.kind === 'drop') { const i = objTags.findIndex((t) => t.o === e.o); if (i >= 0) { objTags[i].el.remove(); objTags.splice(i, 1); } refreshHighlights(); hud(); if (!tutLeave()) { banner('New goal', `${e.o.name} no longer counts.`, 3000); await slow(2200); } }
     else if (e.kind === 'train') { if (e.to !== 'in' && !TRAIN.cars.some((c) => c.m.parent)) await trainRun('in'); if (e.to !== 'in') crowdShow(); await trainRun(e.to === 'in' ? 'in' : 'out'); }

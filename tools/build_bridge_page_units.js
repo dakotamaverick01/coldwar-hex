@@ -119,6 +119,7 @@ const CREW = {      // men with a weapon that stands on the ground, and the mule
   MORT: (i) => [['mortar', 'kneel', 0.3, 0, 0, 1], ['rifle', 'kneel', -0.25, -0.3, 0.6, i * 5 + 2], ['leader', 'stand', -0.55, 0.45, 0.2, i * 5 + 3]],
   STNG: (i) => [['stinger', 'stand', 0.4, -0.3, 0, i * 5 + 1], ['rifle', 'kneel', -0.35, 0.5, 0.4, i * 5 + 4]],
   MULE: (i) => [['mule', 'stand', 0.5, -0.45, 0, 1], ['mule2', 'stand', -0.45, 0.35, 0.1, 2], ['rifle', 'stand', 1.05, 0.1, 0, i * 5 + 3]],
+  MILAN: (i) => [['milan', 'prone', 0.3, 0, 0, i * 5 + 1], ['rifle', 'prone', 0.1, 0.62, 0.1, i * 5 + 4]],
   SFHQ: (i) => [['leader', 'kneel', 0.3, -0.35, 0, i * 5 + 1], ['rifle', 'stand', -0.35, 0.4, 0.3, i * 5 + 4]],
 };
 function buildModel(type, side, i = 0) {    // -> { hull, turret|null, rotor?, tail? }
@@ -375,7 +376,7 @@ function refreshSmokeVis() {
   for (const [k, e] of smokeVis) if (!G.smoke.has(k)) { e.dead = true; smokeVis.delete(k); }
   for (const k of G.smoke.keys()) if (!smokeVis.has(k)) {
     const [r, c] = k.split(',').map(Number), p = HX.hexCenter(r, c);
-    const e = { kind: 'smoke', x: p.x, z: p.z, acc: Math.random(), dead: false }; e.dark = inBlaze(e);
+    const e = { kind: 'smoke', x: p.x, z: p.z, acc: Math.random(), dead: false }; e.dark = inBlaze(e); e.field = !!(G.burnt && G.burnt.includes(k));
     smokeVis.set(k, e); emitters.push(e);
     for (let i = 0; i < 3; i++) puff(p.x + (Math.random() - 0.5) * 7, standY(p.x, p.z) + 1.5, p.z + (Math.random() - 0.5) * 7, { color: e.dark ? 0x4a4641 : 0xe8e8e2, size: 5, life: 7, grow: 1.2, rise: 0.4, op: 0.85, drift: 0.6, must: true });
   }
@@ -398,6 +399,7 @@ function tickFx(dt) {
     } else if (e.kind === 'smoke') {
       if (e.dead) { emitters.splice(i, 1); continue; }
       e.acc += dt;
+      if (e.field) { while (e.acc > 1.5) { e.acc -= 1.5; puff(e.x + (Math.random() - 0.5) * 8, standY(e.x, e.z) + 0.8 + Math.random() * 1.5, e.z + (Math.random() - 0.5) * 8, { color: [0x6e6a64, 0x8b867e, 0x55514b][Math.floor(Math.random() * 3)], size: 6.5, life: 6.5, grow: 1.1, rise: 0.8, op: 0.8, drift: 0.9, must: true }); } continue; }      // burning heather: low, wide, gray
       while (e.acc > 0.7) { e.acc -= 0.7; puff(e.x + (Math.random() - 0.5) * 8, standY(e.x, e.z) + 1.2 + Math.random() * 2, e.z + (Math.random() - 0.5) * 8, e.dark ? { color: [0x3a3733, 0x55514b, 0x6b665e][Math.floor(Math.random() * 3)], size: 4.6, life: 7, grow: 1.3, rise: 0.9, op: 0.72, drift: 0.9 } : { color: 0xe6e6df, size: 5, life: 7, grow: 1.3, rise: 0.3, op: 0.8, drift: 0.7 }); }
     }
   }

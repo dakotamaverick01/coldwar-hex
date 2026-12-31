@@ -17,8 +17,9 @@ def menu_part():      # goes into both pages
 def titles():         # mission id -> title, for the loading screen
     out = {int(a): b for a, b in re.findall(r"\bid: (\d+),[^\n]*?title: '([^']*)'", read('tools/game_rules.js'))}
     out.update({int(a): b for a, b in re.findall(r"\bid: (\d+),.*?title: '([^']*)'", read('neon/missions.js'), flags=re.S)})
+    draft = {int(a) for a in re.findall(r"\bid: (\d+),[^\n]*?draft: true", read('tools/game_rules.js'))}      # on no list yet
     ids = sorted(i for p in json.loads(read('data/places.json')) for i in p['ids'])
-    assert ids == sorted(out), f'data/places.json lists missions {ids}, the game has {sorted(out)}'
+    assert ids == sorted(set(out) - draft), f'data/places.json lists missions {ids}, the game has {sorted(out)}'
     return out
 
 def build(neon, hexjs, warm):

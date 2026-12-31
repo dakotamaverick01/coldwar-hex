@@ -21,12 +21,12 @@ const grass = (() => {
   const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, uniforms: Object.assign({ uC: { value: new THREE.Vector2() }, uShow: { value: 1 }, uAmb: { value: new THREE.Vector3() }, tT: { value: null }, uSM: { value: null }, uSMM: { value: sun.shadow.matrix } }, U),
     vertexShader: `${GLSL_FOG}
       uniform mat4 uSMM; varying vec4 vQ; varying vec3 vSun;
-      uniform float uWind, uShow; uniform vec3 uAmb, uShBox; uniform sampler2D uLand, uGBake, uGAO; uniform vec2 uC; attribute vec4 aS; varying vec3 vCol; varying vec3 vWPos; varying vec2 vU;
+      uniform float uWind, uShow; uniform vec3 uAmb, uShBox; uniform sampler2D uLand, uGBake, uGAO${HEATH ? ', uBurn' : ''}; uniform vec2 uC; attribute vec4 aS; varying vec3 vCol; varying vec3 vWPos; varying vec2 vU;
       void main(){
         const float W = ${W.toFixed(1)}; vec2 xz = uC + (fract(aS.xy - uC / W + 0.5) - 0.5) * W, guv = (xz + vec2(200.0, 220.0)) / vec2(400.0, 440.0);
         vec4 L = texture2D(uLand, guv), B = textureLod(uGBake, guv, 0.0), A = textureLod(uGAO, guv, 0.0); vec3 c = B.rgb * B.rgb;
         float clump = lt_noise(xz * 0.7 + 11.0), dry = step(0.80, aS.z * 0.6 + clump * 0.5), hgt = B.a * (0.40 + 0.55 * aS.w) * (0.60 + 0.85 * clump) * 0.62;
-        hgt *= smoothstep(0.40, 0.62, L.w) * uShow * (1.0 - smoothstep(0.70, 0.97, length(xz - uC) / (W * 0.5)));
+        ${HEATH ? 'hgt *= 1.0 - smoothstep(0.25, 0.45, texture2D(uBurn, guv).r);' : ''} hgt *= smoothstep(0.40, 0.62, L.w) * uShow * (1.0 - smoothstep(0.70, 0.97, length(xz - uC) / (W * 0.5)));
         // every plant turns its flat side to the camera and leans back when seen from above, so it never reads as a flat cross
         vec2 fd = normalize(xz - cameraPosition.xz); float ta = (fract(aS.w * 97.0) - 0.5) * 1.3; fd = mat2(cos(ta), sin(ta), -sin(ta), cos(ta)) * fd; float lean = clamp((cameraPosition.y - L.r) / distance(cameraPosition, vec3(xz.x, L.r, xz.y)), 0.0, 0.9); vec3 p = position; float side = p.x * (0.20 + 0.20 * aS.z) * min(0.75 + hgt * 1.2, hgt * 7.0); p.xz = vec2(-fd.y, fd.x) * side + fd * p.y * hgt * lean * 0.55;
         float wv = (sin(uTime * 1.7 + xz.x * 0.55 + xz.y * 0.35) + 0.4 * sin(uTime * 3.9 + xz.x * 2.1 + aS.x * 5.0)) * uWind * 0.20 * hgt;
