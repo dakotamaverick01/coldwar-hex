@@ -694,6 +694,238 @@ const VEH_UK = {
     H.gear(-2.42, { cable: [0.80, 0.68, 0.10] });
     return { tX: 0, tY: 0, muz: [0, 0] };
   },
+
+  /* FV433 Abbot 105 mm Self-Propelled Gun: 5.80 m overall (gun forward), 2.60 m wide, 2.50 m tall.
+     FV430 5-wheel chassis, front engine & driver, BIG square turret mounted at the back, 105 mm L13A1 gun with fume extractor & muzzle brake. */
+  abbot(H, T) {
+    both((s) => {
+      const z = s * 1.10;
+      H.track(z, 0.38, [[2.08, 0.72, 0.25], [1.48, 0.34, 0.31], [-1.42, 0.34, 0.31], [-2.08, 0.58, 0.22]], [[0.85, 0.90, 0.07], [-0.75, 0.90, 0.07]], { pads: true, sag: 0.03, pitch: 0.17 });
+      for (let i = 0; i < 5; i++) H.wheel(1.48 - i * 0.725, 0.34, z, 0.31, 0.35, { seg: 12 });
+      for (const x of [0.85, -0.75]) H.cyl('p3', 'z', x, 0.90, z, 0.07, 0.34, 8);
+      H.drum(2.08, 0.72, z, 0.25, 0.34, 10);
+      H.drum(-2.08, 0.58, z, 0.22, 0.32);
+      H.box('rub', -0.05, 0.98, s * 1.30, 4.4, 0.18, 0.02);
+      H.box('p2', -0.05, 1.07, s * 1.305, 4.7, 0.04, 0.04);
+      H.box('rub', -2.56, 0.74, z, 0.03, 0.36, 0.38);
+      H.lamp(2.40, 1.24, s * 0.98, 0.09);
+      H.smoke(2.18, 1.38, s * 1.06, s, 3, { rows: 1 });
+      H.tail(-2.58, 1.26, s * 1.10);
+      H.hook(-2.58, 0.62, s * 0.78);
+    });
+    // Lower hull & low front deck (5.20 m hull: -2.58 to +2.62, 2.60 m wide)
+    H.prism('p', [[2.52, 0.92], [2.04, 0.44], [-2.36, 0.44], [-2.58, 0.64], [-2.58, 1.10], [2.56, 1.10]], -0.90, 0.90, 0.02);
+    const q = (y, w, a, b) => [[a, y, -w], [a, y, w], [b, y, w], [b, y, -w]];
+    H.skin('p', [
+      q(1.04, 1.29, 2.62, -2.58),
+      q(1.14, 1.30, 2.58, -2.58),
+      q(1.44, 1.28, 1.95, -2.58),
+      q(1.48, 1.22, 1.88, -2.52),
+    ]);
+    // Front-left engine louvres, front-right driver hood, barrel travel lock on front deck
+    H.grilleY(1.485, 0.78, 1.76, -1.08, -0.18, 8);
+    H.hatch(1.22, 1.48, 0.64, 0.28, { scopes: 3 });
+    H.cyl('st', 'x', 0.42, 1.32, -1.34, 0.08, 1.15, 9);
+    H.fine(() => {
+      // Folded barrel travel crutch on front glacis
+      H.tube('st', [[2.24, 1.36, -0.22], [2.24, 1.54, 0], [2.24, 1.36, 0.22]], 0.022, 5);
+    });
+    H.gear(-2.58, { cable: [0.84, 0.86, 0.14], cans: [[1.18, 0.96]] });
+
+    // BIG square turret mounted at the back (tX = -0.78, tY = 1.48; roof at 2.48 m!)
+    const lo = sym([[1.12, 1.06], [-1.72, 1.12]]);
+    const up = sym([[0.82, 0.96], [-1.66, 1.02]]);
+    T.skin('p', [
+      lo.map(([x, z]) => [x, 0.02, z]),
+      lo.map(([x, z]) => [x, 0.18, z]),
+      up.map(([x, z]) => [x, 0.96, z]),
+      up.map(([x, z]) => [x * 0.98, 1.00, z * 0.98]),
+    ], { cr: 24 });
+    T.cyl('pd', 'y', 0, 0.0, 0, 1.02, 0.10, 20);
+    // Heavy box mantlet & 105 mm L13A1 gun (reaches tX -0.78 + 4.00 = +3.22; hull back -2.58 => 5.80 m overall!)
+    T.box('p3', 1.10, 0.46, 0, 0.56, 0.48, 0.64, 0.04);
+    T.turn(['pd', 'gun', 'gun', 'gun', 'gun', 'gun', 'gun', 'blk'], 'x', [1.34, 0.48, 0], [
+      [0.00, 0.135], [0.58, 0.105], [1.18, 0.095],
+      [1.22, 0.138], [1.68, 0.138], // fume extractor
+      [1.72, 0.082], [2.42, 0.076], [2.41, 0.052],
+    ], 14);
+    // Double-baffle muzzle brake at tip
+    T.box('gun', 3.86, 0.48, 0, 0.28, 0.24, 0.26, 0.02);
+    T.box('blk', 4.00, 0.48, 0, 0.02, 0.12, 0.12);
+    // Turret hatches, GPMG on right cupola, large rear ammunition loading door & side stowage bins
+    T.hatch(-0.20, 1.00, 0.48, 0.30, { scopes: 4 });
+    T.hatch(-0.25, 1.00, -0.48, 0.28, { scopes: 2 });
+    T.mg(0.10, 1.38, 0.48, 1.05);
+    T.box('p2', -1.72, 0.52, 0, 0.08, 0.78, 0.96, 0.025);
+    both((s) => T.box('p2', -0.55, 0.46, s * 1.18, 1.65, 0.44, 0.22, 0.02));
+    T.fine(() => {
+      T.aerial(-1.42, 1.00, 0.82, 2.2);
+      T.aerial(-1.42, 1.00, -0.82, 2.0);
+      T.roll(-1.46, 1.14, 0, 0.14, 1.4, 'z', 'net');
+    });
+    return { tX: -0.78, tY: 1.48, muz: [4.00, 0.48] };
+  },
+
+  /* RCM 748 Tracked Rapier (in BAOR since 1983): ~6.40 m long, 2.74 m wide, 2.78 m tall.
+     M548 5-wheel tracked cargo carrier chassis, armored cab in front with optical tracker dome,
+     turning launcher mount at back with 8 Rapier missiles in two armored boxes (4 per side) & radar dome. */
+  tracked_rapier(H, T) {
+    both((s) => {
+      const z = s * 1.13;
+      H.track(z, 0.38, [[2.38, 0.72, 0.24], [1.74, 0.33, 0.30], [-1.70, 0.33, 0.30], [-2.42, 0.56, 0.21]], [1.74, 0.88, 0.02, -0.84, -1.70].map((x) => [x, 0.33, 0.30]), { pads: true, lie: true, pitch: 0.17 });
+      for (let i = 0; i < 5; i++) H.wheel(1.74 - i * 0.86, 0.33, z, 0.30, 0.34, { seg: 12 });
+      H.drum(2.38, 0.72, z, 0.24, 0.34, 10);
+      H.drum(-2.42, 0.56, z, 0.21, 0.30);
+      H.box('rub', -0.05, 0.96, s * 1.335, 5.2, 0.18, 0.02);
+      H.box('p2', -0.05, 1.05, s * 1.34, 5.4, 0.04, 0.04);
+      H.box('rub', -2.96, 0.76, z, 0.03, 0.38, 0.38);
+      H.lamp(2.92, 1.24, s * 1.04, 0.09);
+      H.tail(-3.04, 1.26, s * 1.16);
+      H.hook(-3.04, 0.62, s * 0.82);
+    });
+    // Low M548 flatbed chassis (-3.04 to +3.04 = 6.08 m hull, plus overhanging missile boxes ~6.4 m)
+    H.prism('p', [[2.96, 0.94], [2.42, 0.44], [-2.74, 0.44], [-3.02, 0.64], [-3.02, 1.40], [2.98, 1.40]], -0.94, 0.94, 0.02);
+    H.box('p', 0.0, 1.24, 0, 6.06, 0.36, 2.68, 0.03);
+    // Armored cab in front (+1.05 to +2.98) with sloped windscreen & armored side panels
+    const q = (y, w, a, b) => [[a, y, -w], [a, y, w], [b, y, w], [b, y, -w]];
+    H.skin('p', [
+      q(1.38, 1.32, 3.00, 1.00),
+      q(1.78, 1.30, 2.94, 1.00),
+      q(2.26, 1.22, 2.46, 1.04),
+      q(2.32, 1.14, 2.38, 1.10),
+    ]);
+    // Armored cab windshield (sloped glass + central pillar) & side windows
+    H.box('gls', 2.71, 2.02, 0, 0.04, 0.42, 1.92, 0, [0, 0, -0.78]);
+    both((s) => H.box('gls', 1.88, 1.98, s * 1.26, 0.86, 0.34, 0.03, 0, [s * -0.14, 0, 0]));
+    // Optical tracker dome on the cab roof (key Tracked Rapier feature!)
+    H.turn(['p2', 'p2', 'gls', 'p2'], 'y', [1.72, 2.32, 0], [[0, 0.34], [0.16, 0.34], [0.34, 0.28], [0.46, 0.14]], 12);
+    // Blast shield & generator housing between cab and rear launcher deck
+    H.box('p2', 0.72, 1.88, 0, 0.44, 0.92, 2.52, 0.03);
+    H.grilleY(1.43, -0.15, 0.48, -1.05, 1.05, 7);
+    H.fine(() => {
+      H.box('p', 2.72, 2.02, 0, 0.06, 0.46, 0.08, 0, [0, 0, -0.78]);
+      H.aerial(1.16, 2.32, 1.04, 2.1);
+      H.aerial(1.16, 2.32, -1.04, 2.1);
+      H.gear(-3.04, { cable: [0.84, 0.86, 0.14], cans: [[1.18, 0.96]] });
+    });
+
+    // Turning Rapier 8-missile launcher mount at the back (tX = -1.28, tY = 1.44)
+    T.turn(['pd', 'p2', 'p'], 'y', [0, 0, 0], [[0, 0.78], [0.18, 0.76], [0.54, 0.62], [0.68, 0.50]], 14);
+    // Central armored pedestal + surveillance radar dome on top (distinctive mushroom/radome silhouette)
+    T.box('p', 0, 0.78, 0, 0.98, 0.66, 0.88, 0.04);
+    T.turn(['p2', 'p', 'p3'], 'y', [0, 1.10, 0], [[0, 0.34], [0.12, 0.44], [0.28, 0.42], [0.38, 0.22]], 14);
+    // Two large armored 4-missile boxes, one on each side (8 missiles total), pitched slightly upward (+14 deg)
+    const ang = 0.24;
+    both((s) => {
+      // Elevating arm + heavy rectangular armored missile pod
+      T.box('p3', 0, 0.86, s * 0.62, 0.44, 0.36, 0.38, 0.02);
+      T.box('p2', 0.05, 0.96, s * 1.12, 2.24, 0.66, 0.62, 0.03, [0, 0, ang]);
+      // 4 missile nosecones / launch ports per box (2x2 grid)
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      for (const dy of [-0.15, 0.15]) for (const dz of [-0.15, 0.15]) {
+        T.cyl('blk', 'x', 0.05 + ca * 1.12 - sa * dy, 0.96 + sa * 1.12 + ca * dy, s * 1.12 + dz, 0.095, 0.04, 8, 0.095, [0, 0, ang]);
+        T.fine(() => T.cyl('wht', 'x', 0.05 + ca * 1.15 - sa * dy, 0.96 + sa * 1.15 + ca * dy, s * 1.12 + dz, 0.055, 0.10, 7, 0.015, [0, 0, ang]));
+      }
+    });
+    return { tX: -1.28, tY: 1.44, muz: [1.18, 1.24] };
+  },
+
+  /* Bedford MK 4-tonne 4x4 Army Truck: 6.58 m long, 2.46 m wide, ~3.15 m tall over canvas tilt.
+     Flat-fronted forward-control cab, 4 large single off-road tyres, cargo body with canvas cover over bows. */
+  bedford_mk(H) {
+    both((s) => {
+      // 4 large single 12.00x20 tyres (r = 0.54, wheelbase 3.96 m: +1.76 and -2.20)
+      H.wheel(1.76, 0.54, s * 0.98, 0.54, 0.32, { rim: 'p3', dish: 0.36, seg: 14 });
+      H.wheel(-2.20, 0.54, s * 0.98, 0.54, 0.32, { rim: 'p3', dish: 0.36, seg: 14 });
+      // Chassis rails, fuel tank, battery box, mudflaps, headlights, tail lights
+      H.box('pd', -0.05, 0.92, s * 0.44, 6.25, 0.22, 0.10, 0.01);
+      H.cyl('p2', 'x', -0.25, 0.86, s * 0.86, 0.24, 0.96, 12);
+      H.box('rub', -2.86, 0.64, s * 0.98, 0.03, 0.54, 0.42);
+      H.box('st', 1.98, 0.72, s * 1.12, 0.56, 0.05, 0.22, 0.01); // cab step
+      H.lamp(3.26, 1.18, s * 0.84, 0.11);
+      H.tail(-3.26, 1.06, s * 0.96);
+      H.hook(-3.26, 0.90, s * 0.46);
+      // Drop-side steel cargo bed walls
+      H.box('p', -1.04, 1.56, s * 1.18, 4.40, 0.56, 0.06, 0.015);
+      H.fine(() => {
+        for (let i = 0; i < 6; i++) H.box('p3', 0.92 - i * 0.78, 1.56, s * 1.22, 0.06, 0.58, 0.04, 0.01);
+        H.tube('st', [[2.68, 1.72, s * 1.14], [2.74, 1.82, s * 1.38], [2.74, 2.08, s * 1.38]], 0.014, 4);
+        H.box('st', 2.74, 1.98, s * 1.40, 0.03, 0.26, 0.16, 0.01); // wing mirror
+      });
+    });
+    // Flat-fronted forward-control Bedford MK cab (+1.38 to +3.24 = 1.86 m long, 2.26 m wide)
+    H.box('p2', 3.28, 0.90, 0, 0.14, 0.26, 2.24, 0.025); // front bumper
+    const R = (x, w, y0, y1) => [[x, y0, -w], [x, y0, w], [x, y1, w * 0.94], [x, y1, -w * 0.94]];
+    H.skin('p', [
+      R(1.38, 1.12, 1.02, 2.52),
+      R(2.86, 1.13, 1.02, 2.54),
+      R(3.16, 1.12, 1.02, 2.46),
+      R(3.24, 1.08, 1.04, 1.78),
+    ], { cr: 34 });
+    // Flat front radiator grille & divided flat windshield
+    H.box('blk', 3.245, 1.38, 0, 0.03, 0.42, 1.18);
+    H.fine(() => {
+      for (let i = 0; i < 6; i++) H.box('p2', 3.26, 1.24 + i * 0.06, 0, 0.03, 0.024, 1.16);
+      H.box('p', 3.20, 2.08, 0, 0.06, 0.56, 0.07, 0, [0, 0, 0.12]); // windshield centre pillar
+    });
+    H.box('gls', 3.19, 2.08, 0, 0.04, 0.52, 1.94, 0, [0, 0, 0.12]);
+    both((s) => H.box('gls', 2.24, 2.08, s * 1.13, 0.94, 0.48, 0.03));
+    H.hatch(2.05, 2.54, -0.45, 0.30); // cab roof observation hatch
+    // Cargo deck, canvas tilt cover (using VEH_US._cover), rear tailgate & spare wheel under bed
+    H.box('p2', -1.04, 1.24, 0, 4.44, 0.12, 2.38, 0.02);
+    VEH_US._cover(H, 1.16, -3.22, 1.82, 3.12, 1.18);
+    H.box('p', -3.26, 1.56, 0, 0.06, 0.56, 2.36, 0.015);
+    H.wheel(-0.55, 0.88, -0.82, 0.48, 0.26, { rim: 'p3', dish: 0.2, seg: 10 }); // spare under bed
+    H.fine(() => {
+      for (const z of [-0.75, 0, 0.75]) H.box('p3', -3.30, 1.56, z, 0.05, 0.52, 0.07, 0.01);
+      H.box('pd', -3.28, 0.88, 0, 0.14, 0.16, 0.44, 0.02);
+    });
+    return { tX: 0, tY: 0, muz: [0, 0] };
+  },
+
+  /* Land Rover Series III 109" LWB (3/4-tonne Army GS/FFR): 4.45 m long, 1.68 m wide, 2.05 m tall.
+     Boxy bonnet with recessed grille, flat split windshield, canvas tilt over rear body, two tall radio aerials. */
+  land_rover(H) {
+    both((s) => {
+      // 4 tyres 7.50x16 (r = 0.38, wheelbase 2.77 m: +1.36 and -1.41)
+      H.wheel(1.36, 0.38, s * 0.70, 0.38, 0.22, { rim: 'p3', dish: 0.28, seg: 12 });
+      H.wheel(-1.41, 0.38, s * 0.70, 0.38, 0.22, { rim: 'p3', dish: 0.28, seg: 12 });
+      H.box('pd', 0.0, 0.56, s * 0.38, 4.28, 0.14, 0.08, 0.01);
+      // Front wings with recessed Series III headlamps
+      H.box('p', 1.46, 0.94, s * 0.64, 1.42, 0.42, 0.38, 0.02);
+      H.lamp(2.18, 0.94, s * 0.64, 0.09, false);
+      // Lower body side panels & front doors
+      H.box('p', -0.72, 0.94, s * 0.81, 2.94, 0.64, 0.05, 0.015);
+      H.tail(-2.22, 0.84, s * 0.68);
+      H.hook(-2.24, 0.56, s * 0.36);
+      H.fine(() => {
+        H.box('gls', 0.22, 1.46, s * 0.81, 0.72, 0.36, 0.03); // cab side door window
+        H.box('p2', 0.22, 1.46, s * 0.82, 0.76, 0.04, 0.03);
+        H.box('p3', 0.22, 1.66, s * 0.82, 0.78, 0.04, 0.03);
+      });
+    });
+    // Front bumper, central bonnet & recessed radiator grille
+    H.box('pd', 2.24, 0.58, 0, 0.12, 0.14, 1.66, 0.015);
+    H.box('p', 1.40, 1.04, 0, 1.38, 0.42, 0.96, 0.03);
+    H.box('blk', 2.09, 0.92, 0, 0.03, 0.36, 0.78);
+    // Spare wheel mounted flat on the bonnet (classic British Army Land Rover feature!)
+    H.turn(['rub', 'rub', 'p3', 'pd'], 'y', [1.42, 1.34, 0], [[-0.09, 0.35], [0.09, 0.35], [0.095, 0.20], [0.04, 0.10]], 12);
+    // Cab floor, bulkhead, split flat windshield
+    H.box('p2', -0.72, 0.66, 0, 2.96, 0.10, 1.62, 0.02);
+    H.box('p', 0.72, 0.96, 0, 0.10, 0.58, 1.64, 0.02);
+    H.box('gls', 0.68, 1.50, 0, 0.04, 0.44, 1.46, 0, [0, 0, 0.08]);
+    H.fine(() => {
+      for (const z of [-0.75, 0, 0.75]) H.box('p', 0.69, 1.50, z, 0.05, 0.48, 0.05, 0, [0, 0, 0.08]);
+      H.box('p', 0.66, 1.74, 0, 0.07, 0.06, 1.54);
+    });
+    // Canvas top over cab & rear load bed (y = 1.24 to 2.04 m) + rear tailgate
+    VEH_US._cover(H, 0.64, -2.18, 1.26, 2.04, 0.81);
+    H.box('p', -2.20, 0.94, 0, 0.06, 0.58, 1.62, 0.015);
+    // TWO tall radio aerials (FFR — Fitted For Radio, classic BAOR Land Rover)
+    both((s) => H.aerial(1.94, 1.15, s * 0.76, 2.2));
+    return { tX: 0, tY: 0, muz: [0, 0] };
+  },
 };
+
 
 
