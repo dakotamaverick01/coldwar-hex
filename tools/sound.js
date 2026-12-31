@@ -52,10 +52,10 @@ const SND = (() => {
   async function openBook() { try { book = await (await fetch('./data/voices.json')).json(); } catch (e) { return; } for (const v of cast()) pack(v); }
   const pack = (v) => packs[v] || (packs[v] = fetch(VDIR + book.voices[v].file).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(() => { delete packs[v]; return null; }));
   const AS = { CENT: 'M60', M41: 'M3', TOW: 'ITV', T55N: 'T72', NLEO: 'M60', M60M: 'M60', NM116: 'M3', MAR: 'INF', BV: 'M35', MTLB: 'BMP', BMD: 'BMP' };      // units without voices of their own borrow these
-  const voicesFor = (u) => u.type === 'DDR' ? ['ddr'] : Object.keys(book.voices).filter((v) => { const q = book.voices[v]; return q.side === u.side && (q.types || []).includes(AS[u.type] || u.type); });
-  const voiceOf = (u) => { if (u.ty.hq && u.side === 'US') return 'six'; const l = voicesFor(u); return l.length ? l[u.id % l.length] : ''; };
-  const net = () => (typeof G !== 'undefined' && G && !R.alive('US').some((u) => u.ty.hq) ? 'bn' : 'six');       // battalion takes over when your HQ is gone
-  const cast = () => { const s = new Set(['six', 'bn', 'scout1']); if (typeof G !== 'undefined' && G) for (const u of G.units) { const v = voiceOf(u); if (v) s.add(v); } return s; };      // fetched early; the others when they first speak
+  const voicesFor = (u) => u.type === 'DDR' ? ['ddr'] : Object.keys(book.voices).filter((v) => { const q = book.voices[v]; return q.side === armyOf(u.side) && (q.types || []).includes(AS[u.type] || u.type); });
+  const voiceOf = (u) => { if (u.ty.hq && u.side === 'US') return RED() ? 'ru_hq' : 'six'; const l = voicesFor(u); return l.length ? l[u.id % l.length] : ''; };
+  const net = () => (typeof G !== 'undefined' && G && RED() ? 'ru_hq' : typeof G !== 'undefined' && G && !R.alive('US').some((u) => u.ty.hq) ? 'bn' : 'six');       // battalion takes over when your HQ is gone
+  const cast = () => { const s = new Set(typeof G !== 'undefined' && G && RED() ? ['ru_hq'] : ['six', 'bn', 'scout1']); if (typeof G !== 'undefined' && G) for (const u of G.units) { const v = voiceOf(u); if (v) s.add(v); } return s; };      // fetched early; the others when they first speak
   function stopNow() { const n = now; now = null; if (n && n.g) { n.g.gain.setTargetAtTime(0, ctx.currentTime, 0.03); try { n.s.stop(ctx.currentTime + 0.15); } catch (e) {} } }
   function say(v, l, prio, vol, k) {           // one voice at a time
     if (!ctx || !on || ctx.state !== 'running') return false;
@@ -80,7 +80,7 @@ const SND = (() => {
       if ((typeof fast !== 'undefined' && fast && (PRIO[k] || 0) < 3) || Math.random() > (ODDS[k] ?? 1)) return;
       if (ctx.currentTime < (lastRadio[k] ?? -99) + (GAP[k] || 0)) return;
       const key = v + k, l = pool.length > 1 ? pick(pool.filter((q) => q !== lastLine[key])) : pool[0];
-      if (say(v, l, PRIO[k] || 0, book.voices[v].side === 'SU' ? 0.34 : 0.55, k)) { lastRadio[k] = ctx.currentTime; lastLine[key] = l; }
+      if (say(v, l, PRIO[k] || 0, book.voices[v].side === 'SU' && !RED() ? 0.34 : 0.55, k)) { lastRadio[k] = ctx.currentTime; lastLine[key] = l; }
     },
     rumble,
     hush() { if (now) stopNow(); },

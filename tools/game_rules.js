@@ -149,6 +149,27 @@ function makeRules(HX, TERR, opts = {}) {
     BMPK:  { side: 'SU', cls: 'hq',    label: 'Command BMP', n: 1, short: 'HQ', body: 'bmp', fast: true, arm: 1, at: 1, sa: 2, range: 4, acc: 0.45, fall: 0.5, sight: 10, ammo: 4, value: 15, hq: true, swim: true,
              good: 'Units near it shoot better and recover faster.', weak: 'Losing it hurts morale everywhere.' },
   };
+  /* COMMANDING THE SOVIETS (31 Dec, M.nation 'SU'): the player is still side 'US' and the computer 'SU' everywhere in the code; only the platoons change hands.
+     Price, shop line, short name, and what the card says when the platoon is yours */
+  const REDS = {
+    T80:  [15, 'Fast, thick armor', 'T-80', 'Heavy front armor, fast. Standing still, it fires missiles at 18 hexes.', 'Side and rear armor. TOW missiles.'],
+    T64:  [12, 'Missiles from its gun', 'T-64', 'Good armor. Standing still, it fires missiles at 16 hexes.', 'Slow. No missiles after moving.'],
+    T72:  [10, 'Fast and strong', 'T-72', 'Fast. A bigger gun than the Abrams.', 'Misses more at long range. Side armor.'],
+    BMP2: [9, 'Fast infantry with a cannon', 'BMP-2', 'Captures objectives. Swims. Its cannon can hit helicopters.', 'Tanks.'],
+    BMP:  [7, 'Captures and swims', 'BMP-1', 'Captures objectives. Swims the river anywhere.', 'Thin armor.'],
+    BTR:  [5, 'Cheap, captures and swims', 'BTR-60', 'Captures objectives. Swims. Fast on roads.', 'No armor.'],
+    BRDM: [4, 'Fast scouts that swim', 'BRDM', 'Sees farther than your tanks. Swims.', 'No armor.'],
+    ATGM: [8, 'Kills tanks far away', 'missile carrier', 'Hits tanks at 16 hexes.', 'No armor. Cannot fire after moving.'],
+    S2S1: [9, 'Hits what others can see', 'howitzers', 'Fires over hills. Lays smoke.', 'Direct fire.'],
+    BM21: [8, 'Rockets on seven hexes', 'rocket trucks', 'Also hits the six hexes around the target.', 'Two salvos. No armor.'],
+    ZSU:  [6, 'Shoots down helicopters', 'Shilkas', 'Shoots down helicopters, drives off air strikes.', 'Thin armor.'],
+    MI24: [16, 'Flying tank killer', 'Hinds', 'Ignores terrain. Hits tanks at 15 hexes, even after moving.', 'Vulcans and Stingers. Cannot capture.'],
+    URAL: [4, 'Refills ammo', 'supply truck', 'Units within 2 hexes get 2 ammo a turn. Never runs out.', 'No armor, no weapons.'],
+    BMPK: [0, '', 'command BMP', 'Units within 6 hexes shoot better and recover morale faster.', 'Light armor. Losing it hurts morale everywhere.'],
+  };
+  for (const [t, [cost, tip, core]] of Object.entries(REDS)) Object.assign(TYPES[t], { cost, tip, core });
+  const BLUES = { INF: ['Captures ground. Stingers against helicopters, Dragons against tanks.', 'Artillery. Open ground.'], M35: ['Refills their ammo.', 'No armor, no weapons.'], M577: ['Units near it shoot better and recover faster.', 'Light armor. Losing it hurts their morale everywhere.'], M3: ['Sees farther than anything you have.', 'Tanks. Light armor.'], ITV: ['Hits your tanks at 20 hexes.', 'Cannot fire after moving, or at an adjacent hex.'], M1: ['Heavy front armor. Accurate on the move.', 'Side and rear armor.'] };
+  function redTexts() { for (const [t, x] of Object.entries(REDS)) { TYPES[t].good = x[3]; TYPES[t].weak = x[4]; } for (const [t, x] of Object.entries(BLUES)) [TYPES[t].good, TYPES[t].weak] = x; }      // called by setupMission; a new battle makes new rules
   /* people and vehicles that belong to a story (31 Dec). civ: no weapons, `auto` = hexes per move point on the autobahn, and the enemy shoots at them last. Not in any shop */
   Object.assign(TYPES, {
     BUS:   { side: 'US', cls: 'supply', label: 'Refugee buses', n: 3, short: 'BUS', body: 'coach', sym: 'M35', noun: 'Buses', civ: true, auto: 2.5, fast: false, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 6, ammo: 0, value: 10,
@@ -173,7 +194,8 @@ function makeRules(HX, TERR, opts = {}) {
             tip: 'Mines, anywhere', good: 'Scatters mines over seven hexes.', weak: 'Not on your own platoons. Each hex stops two platoons, then it is clear.' },
     BOAT: { side: 'US', label: 'Missile boat strike', short: 'Missile boat', body: 'patrol_boat', cost: 12, runs: 2, acc: 0.8, power: 9, ship: true,
             tip: 'One strike on a ship', good: 'Two Harpoon missiles. Usually sinks a landing ship.', weak: 'Ships only.' },
-    SU25: { side: 'SU', label: 'Su-25 air strike', short: 'Su-25', body: 'su25', runs: 5, acc: 0.5, power: 3.5 },
+    SU25: { side: 'SU', label: 'Su-25 air strike', short: 'Su-25', body: 'su25', cost: 8, runs: 5, acc: 0.5, power: 3.5,
+            tip: 'One air strike', good: 'Can destroy a platoon in the open.', weak: 'Vulcans and Stingers can drive it off. Cannot hit helicopters.' },
   };
   /* PLATOONS (the owner, 21 Dec): each unit is 2-4 vehicles (n) in one hex. hp = vehicles still running, and every one of them fires.
      KP = chance that a hit knocks the vehicle out, by how far the round out-muscles the armor (index: at/sa minus armor). */
@@ -238,7 +260,7 @@ function makeRules(HX, TERR, opts = {}) {
   }
   const alive = (side) => G.units.filter((u) => u.alive && (!side || u.side === side) && !u.offboard);
   const unitAt = (r, c) => G.units.find((u) => u.alive && !u.offboard && u.r === r && u.c === c);
-  const enemyOf = (s) => (s === 'US' ? 'SU' : 'US');
+  const enemyOf = (s) => (s === 'US' ? 'SU' : 'US'), red = () => !!(G.mission && G.mission.nation === 'SU');      // red: you command the Soviets
 
   /* ---- morale (Stage 2, replaces suppression): 10 = fresh. Steady 6+, Shaken 3-5 (shoots worse, moves half), Broken 0-2
      (falls back on its own at the start of its turn and cannot attack). Nothing to command: it all happens by itself. ---- */
@@ -412,7 +434,7 @@ function makeRules(HX, TERR, opts = {}) {
   function odds(att, tgt, fromHex, reacting) {   // -> { p: hit chance per gun, k: chance a hit knocks one out, n: guns, ev: expected losses, lo, hi, side, why[] } or null
     const a = fromHex || att, d = dist(a, tgt);
     const w = weapon(att, tgt, d, reacting ? false : fromHex ? true : att.moved); if (!w) return null;
-    if (!spotted(att.side).has(tgt)) return null;
+    if (!spotted(att.side).has(tgt) || tgt.ty.civ && red()) return null;      // nobody shoots at the refugee buses on the bridge
     if (!att.ty.indirect && !(d <= 1 || losU(att, a, tgt))) return null;
     if (!att.ty.indirect && !tgt.ty.air && tooHigh(att.ty, a, tgt)) return null;
     const why = [];
@@ -441,7 +463,7 @@ function makeRules(HX, TERR, opts = {}) {
     p = Math.max(0.03, Math.min(0.95, p));
     let power = w.power;
     const closeAT = !fromHex && !!att.ty.inf && dismounted(att) && tgt.ty.arm >= 1 && d <= 2;     // Dragon / RPG-7 teams up close
-    if (closeAT) { power += covered(T(att.r, att.c)) ? 1.5 : 1; p = Math.min(0.95, p * 1.15); why.push(att.side === 'US' ? 'Dragon at close range' : 'RPG at close range'); }
+    if (closeAT) { power += covered(T(att.r, att.c)) ? 1.5 : 1; p = Math.min(0.95, p * 1.15); why.push((att.side === 'US') !== red() ? 'Dragon at close range' : 'RPG at close range'); }
     const side = att.ty.indirect || tgt.ty.arm < 1 || tgt.ty.air || tgt.ty.ship || att.ty.air ? 'front' : aspect(tgt, a);
     if (side === 'side') { power += 1; why.push('side armor'); } else if (side === 'rear') { power += 2; why.push('rear armor'); }
     if (att.ty.air && tgt.ty.arm >= 1) { power += 0.5; why.push('from above'); }
@@ -486,7 +508,7 @@ function makeRules(HX, TERR, opts = {}) {
       tgt.alive = false; tgt.hp = 0; if (tgt.ty.ship) LAND.sink(tgt);
       for (const f of alive(tgt.side)) if (dist(f, tgt) <= 2) shake(f, 2);       // watching a neighbour brew up
       if (tgt.ty.truck && tgt.side === 'US' && !G.units.some((x) => x.side === 'US' && x.ty.truck && x.alive)) {      // battalion sends up new trucks three turns later
-        const af = tgt.type === 'MULE'; addUnit(af ? 'MULE' : 'M35', 'US', af ? 14 : 22, 0, { offboard: true, arrive: G.turn + 3, call: af ? 'New mules' : 'New trucks', unit: af ? 'Yusuf’s cousins' : 'Support Squadron, 2nd Armored Cavalry' }); G.log.push({ turn: G.turn, kind: 'newTrucks' });
+        const af = tgt.type === 'MULE'; addUnit(af ? 'MULE' : red() ? 'URAL' : 'M35', 'US', af ? 14 : 22, 0, { offboard: true, arrive: G.turn + 3, call: af ? 'New mules' : 'New trucks', unit: af ? 'Yusuf’s cousins' : red() ? '116th Supply Brigade' : 'Support Squadron, 2nd Armored Cavalry' }); G.log.push({ turn: G.turn, kind: 'newTrucks' });
       }
       if (tgt.ty.hq) { for (const f of alive(tgt.side)) shake(f, 2); G.log.push({ turn: G.turn, kind: 'hqLost', side: tgt.side }); }
     }
@@ -559,7 +581,7 @@ function makeRules(HX, TERR, opts = {}) {
   const onWatch = (u) => !u.fired && !u.rested && u.alive && !u.ty.truck && !u.ty.indirect && u.ammo > 0 && (u.ty.at > 0 || u.ty.sa > 1) && morState(u) !== 'broken';
   function stepTo(u, path, i) { const h = path[i]; u.face = angleTo(path[i - 1], h); u.r = h.r; u.c = h.c; u.dug = false; }
   function watchers(mover) {                   // enemies of the mover that fire as it drives into view: they did not shoot or rest in their own turn
-    const out = []; if (mover.ty.cross) return out;      // nobody fires at a red cross driving by
+    const out = []; if (mover.ty.cross || G.mission && G.mission.calm >= G.turn && mover.side === 'US') return out;      // nobody fires at a red cross driving by; calm: n = they hold their fire until after turn n
     for (const u of alive(enemyOf(mover.side))) {
       if (u.fired || u.rested || !canReact(u) || dist(u, mover) > reachOf(u, mover) || !sees(u, mover) || G.tut && !TUT.reacts(u, mover, 'over')) continue;
       const o = odds(u, mover, null, 'over');
@@ -1020,7 +1042,7 @@ function makeRules(HX, TERR, opts = {}) {
     }
   }
 
-  return { fuel, hero, leader, leadTo, isHome, homeHexes, spec, SIT, zeroed, G, EV, LAND, TUT, WEATHER, CLASSES, TYPES, STRIKES, strikeOdds, strike, strikePlan, minePlan, mineOk, mineShells, layMine, foeMine, trip, clearable, mineSpot, reachOf, weapon, losU, popped, freeNear, inZone, place, begin, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, wayOut, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
+  return { redTexts, red, fuel, hero, leader, leadTo, isHome, homeHexes, spec, SIT, zeroed, G, EV, LAND, TUT, WEATHER, CLASSES, TYPES, STRIKES, strikeOdds, strike, strikePlan, minePlan, mineOk, mineShells, layMine, foeMine, trip, clearable, mineSpot, reachOf, weapon, losU, popped, freeNear, inZone, place, begin, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, wayOut, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
     goalDist, canSmoke, smokeTargetsOk, fireSmoke, addUnit, alive, unitAt, updateObjectives, score, startSide, endSide, planUnit, command, aiUnits, aiTurnHeadless, enemyOf, covered,
     groundLos, setRandom: (f) => { rnd = f; } };
 }
@@ -1062,7 +1084,7 @@ const MISSIONS = [
 /* force = what the player bought: a list of type ids, 'A10' for each air strike. Left out = the suggested force. HQ always comes along. */
 const priceOf = (R, id) => (R.STRIKES[id] || R.TYPES[id]).cost;
 const budgetOf = (R, M) => M.budget || Math.ceil(M.us.reduce((s, [t]) => s + (t === 'A10' || t === 'F16' ? 14 : priceOf(R, t)), 0) / 5) * 5;      // planes got cheaper on 25 Dec (a strike knocks out about 1.6 vehicles, an M60 platoon 5 in a battle); the points stayed the same
-const coreOf = (M) => (M.core || M.us).map((x) => x[0]).filter((t) => t !== 'M577' && t !== 'SFHQ'), hqOf = (M) => (M.nation === 'AF' ? 'SFHQ' : 'M577');
+const coreOf = (M) => (M.core || M.us).map((x) => x[0]).filter((t) => !HQS.includes(t)), HQS = ['M577', 'SFHQ', 'BMPK'], hqOf = (M) => (M.nation === 'AF' ? 'SFHQ' : M.nation === 'SU' ? 'BMPK' : 'M577');
 const freeOf = (R, M) => budgetOf(R, M) - coreOf(M).reduce((s, t) => s + priceOf(R, t), 0);
 /* How strong the Soviets are: M.foe = [easy, normal, hard], measured by the computer playing both sides (STRENGTH, below ROSTERS). Every wave a briefing warns of still comes (the owner, 25 Dec: the briefings must stay true),
    only thinner or thicker: k = share of each kind in each wave, at least one of each. Command posts are never doubled. */
@@ -1077,7 +1099,7 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
   R.G.strikes = { US: usList.filter((t) => R.STRIKES[t]), SU: (diff === 'easy' ? [] : M.suStrikes || []).slice() }; R.G.struck = {};
   const US = usList.filter((t) => R.TYPES[t]).map((t) => [t, R.TYPES[t].short]);
   const { G, T } = R;
-  G.mission = M; G.diff = diff; G.role = Object.assign({}, M.roles);
+  if (M.nation === 'SU') R.redTexts(); G.mission = M; G.diff = diff; G.role = Object.assign({}, M.roles);
   const hexes = R_TERR_VALUES(R);
   const top = Math.min(...hexes.map((t) => t.r)), bottom = Math.max(...hexes.map((t) => t.r));      // maps come in different sizes
   const span = hexes.filter((t) => t.kind === 'bridge').sort((a, b) => b.r - a.r), bridge = span[0];
@@ -1201,7 +1223,7 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
   }
   if (!M.tut) { postHQ(R, used); firstLook(R, M, diff); if (M.type === 'capture') layObstacles(R, M, HX, rand); }
   if (!M.tut) parkTrucks(R, used);
-  for (const x of (M.extra || []).filter((q) => !q.wait)) R.addUnit(x.type, 'US', x.at[0], x.at[1], { late: true, extra: true, ...(x.pin ? { pin: x.pin } : {}) });      // platoons that belong to the story, on top of your force
+  for (const x of (M.extra || []).filter((q) => !q.wait)) R.addUnit(x.type, x.side || 'US', x.at[0], x.at[1], { late: true, extra: true, ...(x.shown ? { shown: x.shown } : {}), ...(x.pin ? { pin: x.pin } : {}) });      // platoons that belong to the story, on top of your force
   OOB.nameAll(G.units, M.nation); (M.extra || []).filter((q) => !q.wait).forEach((x, i) => { Object.assign(G.units.filter((u) => u.extra)[i], { name: x.name, call: x.name, unit: x.unit }); });                     // real 1985 units: tools/order_of_battle.js
   R.startSide('US');
 }
@@ -1265,6 +1287,18 @@ MISSIONS.push({ id: 7, map: 'rudolphstein', type: 'hold', title: 'The autobahn b
     { from: 'The danger', at: [-8, 5], dist: 165, signs: [['Soviet tanks', -14, 7, 1]], title: 'Tanks on the autobahn', text: 'They come from the north. This bridge is their only fast way over the river.', options: [{ label: 'Next' }] },
     { from: 'Your first move', at: 'The buses', title: 'Bring the last buses home', text: 'Marta Vogel is driving 120 refugees south. Move her three buses along the green hexes and over the bridge.', options: [{ label: 'Start' }] }],
   extra: [{ type: 'BUS', at: [-9, 5], name: 'The buses', unit: 'Marta Vogel and 120 refugees', to: 'bank', row: 2 }],
+  objectives: ['bridge', { town: 'Rudolphstein', pts: 100 }, { town: 'Moos', pts: 75 }], us: [], su: [] });
+/* COMMANDING THE SOVIETS (31 Dec): the same morning, the same bridge, from the other bank. nation: 'SU' = Soviet units in the shop, Soviet names, red signs for you and blue ones for them.
+   The map is the one of mission 7 turned by 180 degrees (tools/mapmaker/turn_map.py), so your side is the bottom of the screen here too. Lieutenant Akhmetov and his men are invented. */
+MISSIONS.push({ id: 30, map: 'rudolphstein_n', type: 'capture', turns: 12, nation: 'SU', title: 'The other bank', short: 'Capture', where: 'Rudolphstein',
+  brief: 'You command the Soviet spearhead. Take the autobahn bridge, Rudolphstein and Moos within 12 turns. American engineers are getting ready to blow up the bridge.',
+  history: 'The bridge was built in 1936, blown up in 1945 and reopened in December 1966. In 1985 it carried the main road between Bavaria and Berlin.',
+  roles: { US: 'attack', SU: 'defend' }, owner: 'SU', focus: [-2, -1], entry: 2, start: 11, mines: 3, blocks: 1, calm: 1,
+  hello: [{ from: 'Your job', at: [-3, 1], dist: 230, signs: [['Autobahn bridge', 2, -2], ['Rudolphstein', -5, 5], ['Moos', -12, 2]], title: 'Take the bridge', text: 'You command the Soviets today. Red is yours, blue is American. Take the bridge and the two villages.', options: [{ label: 'Next' }] },
+    { from: 'The danger', at: [-2, 0], dist: 120, signs: [['American tanks', -5, -1, 1], ['Autobahn bridge', 2, -2]], title: 'They will blow it up', text: 'American engineers are under the bridge. Put infantry on it before they are done.', options: [{ label: 'Next' }] },
+    { from: 'Your first move', at: 'Akhmetov', title: 'Send Akhmetov ahead', text: 'Lieutenant Akhmetov leads with three T-80s. The Americans hold their fire this turn: refugee buses are on the bridge.', options: [{ label: 'Start' }] }],
+  extra: [{ type: 'T80', at: [10, -7], name: 'Akhmetov', unit: 'Lieutenant Akhmetov’s tanks', to: [[5, -4], [5, -3], [6, -5], [4, -3]] },
+    { type: 'BUS', side: 'SU', at: [3, -3], pin: 99, shown: 9, name: 'Refugee buses', unit: '120 people on the way to Hof' }],
   objectives: ['bridge', { town: 'Rudolphstein', pts: 100 }, { town: 'Moos', pts: 75 }], us: [], su: [] });
 /* The battlefields around Hof (22 Dec): Pirk airfield, Oberkotzau and Moedlareuth. The places are real, the battles are invented. */
 MISSIONS.push(
@@ -1490,6 +1524,9 @@ const ROSTERS = {
   29: { intel: 'A tank and gun truck escort, then the fuel. More of it follows a few turns behind. Helicopters are never far away.',
     us: L({ SFHQ: 1, SF: 3, MUJ: 5, DRAG: 2, TOW: 1, STNG: 2, DSHK: 2, MORT: 1, MULE: 2 }), suStrikes: [],
     su: L({ 'BRDM@1': 1, 'T62@1': 2, 'ZU23@1': 1, 'BTR70@1': 2, 'FUEL@1': 4, 'BTR70@2': 1, 'FUEL@4': 4, 'T62@4': 1, 'ZU23@4': 1, 'BTR70@4': 2 }), hardAdd: L({ 'T62@1': 1, 'BTR70@4': 1 }) },
+  30: { intel: 'Abrams and M60 tanks above the river, missile carriers behind them, infantry in both villages. Gunships are close.',
+    us: L({ BMPK: 1, T80: 1, T72: 6, BMP2: 2, BMP: 5, BRDM: 2, ATGM: 1, S2S1: 2, ZSU: 1, URAL: 2, SU25: 1 }), suStrikes: ['A10'],
+    su: L({ 'M1@0': 2, 'M60@0': 3, 'M3@0': 2, 'ITV@0': 2, 'INF@0': 4, 'DRAG@0': 1, 'M106@0': 1, 'M163@0': 1, 'M577@0': 1, 'M35@0': 1, 'M1@6': 2, 'M2@6': 2, 'AH1@5': 1 }), hardAdd: L({ 'M1@6': 1, 'M2@8': 2 }) },
 };
 /* THE CORE FORCE (the owner, 24 Dec: "more honest about what you can customize"): the platoons your commander gives you, about two thirds of the points.
    The rest of the points buy attachments; the screen starts empty. us above = a full suggested force, for the computer and the campaign's strength sum. HQ always comes along. */
@@ -1520,6 +1557,7 @@ const CORES = {
   25: L({ NLEO: 3, NM116: 1, TOW: 1, INF: 5, M106: 1, BV: 2 }),
   26: L({ NLEO: 3, NM116: 2, TOW: 2, INF: 3, M106: 1, BV: 1 }),
   27: L({ NLEO: 3, NM116: 2, TOW: 1, INF: 4, M106: 1, BV: 2 }),
+  30: L({ T72: 5, BMP2: 1, BMP: 4, BRDM: 1, S2S1: 1, ZSU: 1, URAL: 2 }),
   29: L({ SF: 2, MUJ: 4, DRAG: 1, STNG: 1, DSHK: 1, MORT: 1, MULE: 1 }),
 };
 /* M.foe = [easy, normal, hard]: how many of the Soviets in ROSTERS come (hardAdd included on Hard). Measured on 25 Dec with FIT in tools/balance.mjs: the computer playing both sides, the player's points spent at random.
@@ -1530,6 +1568,7 @@ const STRENGTH = {
   13: [0.81, 0.93, 1.03], 14: [0.72, 1.29, 1.54], 15: [0.85, 0.85, 0.81], 16: [0.98, 0.99, 0.89], 17: [1.49, 1.43, 1.7], 18: [0.6, 0.78, 1],
   19: [1.5, 2.43, 2.06], 20: [1.2, 0.84, 0.85], 21: [1.26, 1.11, 0.78], 22: [0.72, 0.98, 0.71], 24: [0.59, 0.63, 0.52], 25: [1.6, 1.7, 1.13],
   26: [0.94, 1.07, 1.07], 27: [0.37, 0.62, 0.57],
+  30: [0.66, 0.81, 0.76],
 };
 /* The tutorial (rebuilt 31 Dec). Played by the script in tools/tutorial_rules.js.
    us: [type, row, column]. go: the hex each platoon is sent to, by turn. su: where each platoon starts and the way it drives in that turn's Soviet move, or 'fire' (at the infantry). */

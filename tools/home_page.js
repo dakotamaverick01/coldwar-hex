@@ -22,5 +22,5 @@ addEventListener('pageshow', (e) => { if (e.persisted) { MN.v = ''; route(histor
   if (id) { MN.m = id; } if (params.has('d')) MN.diff = params.get('d'); MN.place = PLACES.indexOf(placeOf(MN.m));
   const note = store.get('af-note'); if (note) { MN.note = note; store.drop('af-note'); }
   const st = { v, m: MN.m, place: MN.place, at: params.get('camp') }; try { history.replaceState(st, '', location.pathname + (params.has('fps') ? '?fps=' + (params.get('fps') || 1) : '')); } catch (e) {}
-  route(st); if (st.at) try { history.replaceState({ v: 'camp', m: MN.m, place: MN.place }, ''); } catch (e) {} setTimeout(() => warm(v === 'title' || v === 'camp' ? '' : placeOf(MN.m).map), 1500);
+  route(st); if (st.at) try { history.replaceState({ v: 'camp', m: MN.m, place: MN.place }, ''); } catch (e) {} setTimeout(() => warm(v === 'title' || v === 'camp' ? '' : missionOfId(MN.m).map), 1500);
 }

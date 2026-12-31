@@ -14,7 +14,7 @@ const rd = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
 const src = rd('../neon/missions.js').replace('export const ', 'const ') + '\n' + ['order_of_battle', 'events', 'landing', 'commander', 'tutorial_rules', 'game_rules'].map((f) => rd(`./${f}.js`)).join('\n');
 const X = new Function('HX', src + '\nreturn { makeRules, MISSIONS, setupMission, coreOf, freeOf, priceOf };')(HX);
 /* ways to spend the free points. The computer buys down the list, over and over, until nothing fits. At most three strikes */
-const SWAP = { DK: { M1: 'CENT', M60: 'CENT', M3: 'M41', ITV: 'TOW', DRAG: 'TOW', M2: 'INF', AH1: 'INF', A10: 'BOAT', COPP: 'CLUS', RAAM: 'ENG', M163: 'M106' }, NO: { M1: 'NLEO', M60: 'M60M', M3: 'NM116', ITV: 'TOW', DRAG: 'TOW', M2: 'MAR', A10: 'F16', COPP: 'CLUS', RAAM: 'ENG', M163: 'AH1' } };
+const SWAP = { SU: { M1: 'T80', M60: 'T72', M3: 'BRDM', ITV: 'ATGM', DRAG: 'T72', INF: 'BMP', M2: 'BMP2', AH1: 'MI24', A10: 'SU25', CLUS: 'BM21', COPP: 'T64', RAAM: 'BMP', ENG: 'BTR', M106: 'S2S1', M163: 'ZSU' }, DK: { M1: 'CENT', M60: 'CENT', M3: 'M41', ITV: 'TOW', DRAG: 'TOW', M2: 'INF', AH1: 'INF', A10: 'BOAT', COPP: 'CLUS', RAAM: 'ENG', M163: 'M106' }, NO: { M1: 'NLEO', M60: 'M60M', M3: 'NM116', ITV: 'TOW', DRAG: 'TOW', M2: 'MAR', A10: 'F16', COPP: 'CLUS', RAAM: 'ENG', M163: 'AH1' } };
 const TESTS = { tanks: ['M1', 'M60'], infantry: ['INF', 'M2'], missiles: ['ITV', 'DRAG'], guns: ['CLUS', 'COPP', 'M106'], air: ['AH1', 'A10', 'M163'], mines: ['ENG', 'RAAM', 'DRAG'], allround: ['M1', 'INF', 'CLUS', 'ENG', 'ITV', 'COPP', 'M60'] };
 function spend(R, M, list, keep = 0) {
   const core = X.coreOf(M), sw = SWAP[M.nation] || {}, want = list.map((t) => sw[t] || t), out = []; let left = X.freeOf(R, M) - keep, n = 0, i = 0, miss = 0, strikes = 0;

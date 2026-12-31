@@ -31,7 +31,7 @@ const OVERWATCH = 'A platoon that hasn’t fired shoots by itself when an enemy 
 const LESSONS = [
   { id: 'guns', now: 1, find() {
     const all = (G.barrages || []).some((x) => x.by === 'SU') ? ours().filter((x) => R.EV.danger('US', x)) : [], u = all.find((x) => !x.moved && !x.done) || all[0]; if (!u) return false;
-    return { u: u.done ? null : u, at: u, far: 1, h: 'Soviet guns', p: 'Shells hit the red hexes when you end the turn. Drive out.' }; } },
+    return { u: u.done ? null : u, at: u, far: 1, h: FOE() + ' guns', p: 'Shells hit the red hexes when you end the turn. Drive out.' }; } },
   { id: 'broken', topic: 'morale', now: 1, find() {
     const u = ofUs((x) => R.morState(x) === 'broken'); if (!u) return false; const ok = REST_OK(u);
     return { u, h: 'Broken', p: `It can’t attack and falls back by itself. ${ok ? 'Tap <b>Rest</b>.' : 'It recovers away from the enemy, fastest near the command post.'}`, hot: ok && cBtn.rest }; } },
@@ -56,7 +56,7 @@ const LESSONS = [
     const k = G.mines && [...G.mines].find(([, m]) => m.known && m.side === 'SU'); if (!k) return false; const [r, c] = k[0].split(',').map(Number), eng = ours().some((u) => u.ty.eng);
     return { at: { r, c }, h: k[1].block ? 'Roadblock' : 'Mines', p: `${k[1].block ? 'It stops' : 'They stop'} whoever drives in. ${eng ? 'Engineers next to it clear it with <b>Rest</b>.' : 'Drive around.'}` }; } },
   { id: 'air', find() {
-    const e = foesSeen().find((x) => x.ty.air); if (e) return { at: e, h: 'Enemy helicopters', p: 'They fly over woods and hills. Only Vulcans, infantry and helicopters can hit them.' };
+    const e = foesSeen().find((x) => x.ty.air); if (e) return { at: e, h: 'Enemy helicopters', p: `They fly over woods and hills. ${RED() ? 'Only Shilkas, infantry and helicopters' : 'Only Vulcans, infantry and helicopters'} can hit them.` };
     const k = strikeKinds(); return k.length && k.some((s) => !R.STRIKES[s].gun && !R.STRIKES[s].ship) && G.struck.US !== G.turn && k.some(strikeUses) ? { hot: gAir, h: 'Air strike', p: `One pass on any enemy in sight. Tap <b>${gAir.textContent.replace(/ ×.*/, '')}</b>, then an enemy.` } : false; } },
   { id: 'smoke', find: () => { const u = foesSeen().length && ofUs((x) => R.canSmoke(x)); return u && { u, h: 'Smoke', p: 'It blocks the view over 7 hexes until the end of the next turn. Tap <b>Smoke</b>, then a hex.', hot: cBtn.smoke }; } },
   { id: 'team', find: () => { const u = G.turn > 3 && ofUs((x) => teamCan(x) && teamOf(x).length > 2 && x.team !== 'HQ'); return u && { u, h: 'Team orders', p: 'Tap <b>Team</b> to move these platoons with one order.', hot: gTeam }; } },
