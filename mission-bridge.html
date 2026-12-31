@@ -32536,11 +32536,13 @@ const inSmoke = (x, y, z) => { if (!G || !G.smoke.size || y > height(x, z) + 7) 
 function bestView(v, base, o) {
   const D = o.dist * cur.distMul, tanY = Math.tan(cur.fov * Math.PI / 360), tanX = tanY * innerWidth / innerHeight, pts = v.mem && v.mem.length && !v.air && !v.ship ? v.mem.map((m) => [v.x + m.ox, floatY(v.x + m.ox, v.z + m.oz) + 0.45, v.z + m.oz]) : [[v.x, v.air ? v.fly + 0.4 : floatY(v.x, v.z) + 1, v.z]];
   const others = [...vis.values()].filter((w) => w !== v && w !== v.of && w.group.visible && w.u.alive && !w.air && Math.hypot(w.x - v.x, w.z - v.z) < o.dist + 8);
+  const hulls = [...vis.values()].filter((w) => w !== v && w.group.visible && !w.air && Math.hypot(w.x - v.x, w.z - v.z) < o.dist + 12).flatMap((w) => (w.mem && w.mem.length ? w.mem : [{ ox: 0, oz: 0 }]).map((m) => [w.x + m.ox, height(w.x + m.ox, w.z + m.oz), w.z + m.oz]));
   let best = null, bs = -1e9;
   for (const up of o.wide ? [0.1, 0.35, 0.6, 0.85] : [0, 0.2, 0.42, 0.7]) for (const off of o.offs) for (const ah of o.ahead) {
     const yaw = base + off, cy = Math.cos(yaw), sy = Math.sin(yaw), [ax, az] = o.along || [-cy, -sy], tx = v.x + ax * ah, tz = v.z + az * ah, ty = standY(tx, tz) + 0.3 + (o.lift || 0), pitchOff = (o.pitch || 0) + up;
     const pt = clearPitch(tx, tz, ty, yaw, D, Math.max(0.04, Math.min(1.35, autoPitch(o.dist) + pitchOff))), cp = Math.cos(pt), sp = Math.sin(pt), px = tx + cy * cp * D, pz = tz + sy * cp * D, py = Math.max(ty + sp * D, height(px, pz) + 0.5);
-    let s = -Math.abs(off) * 0.8 - pt * 2.6 - ah * -0.05; if (houseTop(px, pz, 0.5) > py - 0.4) s -= 8; if (inSmoke(px, py, pz)) s -= 4;
+    let s = -Math.abs(off) * 0.8 - pt * 2.6 - ah * -0.05; if (houseTop(px, pz, 0.5) > py - 0.4) s -= 8; if (inSmoke(px, py, pz)) s -= 4; if (hulls.some(([x, y, z]) => Math.hypot(x - px, z - pz) < 2.6 && py < y + 2.4)) s -= 8;      // not right behind another vehicle, whose stern would fill the picture
+   
     if (s + 10 <= bs) continue;             // even a perfect view from here could not win
     const seen = new Set(); let trees = 0, crowd = 0, fog = 0, got = 0, side = 0;
     for (let n = 0; n < pts.length; n++) {
