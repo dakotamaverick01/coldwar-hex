@@ -33006,7 +33006,7 @@ const LESSONS = [
   { id: 'win', intro: 1, find() {
     const p = winText(), o = G.objectives[0]; return p && { at: o ? o.hexes[o.hexes.length >> 1] : null, far: 1, h: 'How you win', p }; } },
   { id: 'hq', intro: 1, find: () => { const u = ofUs((x) => x.ty.hq); return u && { u, far: 1, ring: 1, h: 'Command post', p: 'Platoons inside its purple ring hit 10% more often and recover faster.' }; } },
-  { id: 'task', find() { const t = (G.tasks || []).find((x) => x.state === 'open'); return t && { at: t.hexes[0], far: 1, h: t.save ? 'Rescue' : 'Bonus', p: `${t.hold ? 'Hold' : 'Reach'} ${t.name} ${t.hold ? 'until' : 'by'} turn ${t.by}${t.win ? `: ${t.win}` : '.'}${t.save ? '' : ' You can win without it.'}` }; } },
+  { id: 'task', find() { const t = (G.tasks || []).find((x) => x.state === 'open'); return t && { at: t.hexes[0], far: 1, h: t.save ? 'Rescue' : 'Bonus', p: `${t.hold ? 'Hold' : 'Reach'} ${t.name} ${t.hold ? 'until' : 'by'} turn ${t.by}${t.get ? ` for ${t.get}. You can win without it.` : '.'}` }; } },
   { id: 'dig', find: () => { const u = foesSeen().length && ofUs((x) => R.canDig(x) && !x.dug && !x.ty.truck && !x.ty.eng); return u && { u, h: 'Dig in', p: 'If it stays here, tap <b>Dig in</b>: it is hit 30% less often until it moves or attacks.', hot: cBtn.dig }; } },
   { id: 'side', find() {
     for (const u of ours()) if (R.canAttack(u)) for (const e of seenUS) { const o = e.alive && R.odds(u, e); if (o && o.side !== 'front' && o.hi) return { u, foe: e, h: 'Side shot', p: `It can hit the ${e.ty.short} in the ${o.side}, where armor is thin. Tap that enemy, then <b>Fire</b>.` }; } return false; } },
