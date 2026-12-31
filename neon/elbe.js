@@ -288,51 +288,83 @@ function makeBuilder(THREE) {
    PART 4: ELBE AND HEATH LANDSCAPE
    ============================================================================ */
 
-// 1. Farmhouse Heath (Niedersachsenhaus — long low half-timbered farmhouse, big thatched roof, barn door in +z gable)
+// 1. Farmhouse Heath (Niedersachsenhaus — long low half-timbered farmhouse, big thatched roof with long ridge & half-hipped ends, tall barn door in +z gable)
 function buildFarmhouseHeath(b) {
-  // Low fieldstone plinth (0.5 m)
-  b.box(0, 0, 0, 11.4, 0.50, 22.4, C.STONE_D, true);
-  // Low white/brick-infill walls (y = 0.5 to 2.9)
-  b.box(0, 0.50, 0, 11.0, 2.40, 22.0, C.PLASTER, true, C.THATCH_D);
+  const hw = 5.4, hl = 11.4; // 10.8 m wide x 22.8 m long
+  // Low fieldstone plinth (0.45 m) & pale plaster walls (y = 0.45 to 3.10 m)
+  b.box(0, 0, 0, hw * 2 + 0.3, 0.45, hl * 2 + 0.3, C.STONE_D, true);
+  b.box(0, 0.45, 0, hw * 2, 2.65, hl * 2, C.PLASTER, true, C.THATCH_D);
 
-  // Dark oak half-timbering posts along sides (+/-x) & front/rear gables
-  for (let i = -4; i <= 4; i++) {
-    const pz = i * 2.5;
-    b.box(5.55, 0.50, pz, 0.16, 2.40, 0.20, C.TIMBER, true);
-    b.box(-5.55, 0.50, pz, 0.16, 2.40, 0.20, C.TIMBER, true);
+  // Dark timber frame clearly visible on pale walls (flush faceQuads: 2 tris each)
+  for (const sx of [-1, 1]) {
+    const wx = sx * (hw + 0.03), face = sx > 0 ? '+x' : '-x';
+    b.faceQuad(wx, 0.45, 0, hl * 2, 0.22, face, C.TIMBER);
+    b.faceQuad(wx, 1.72, 0, hl * 2, 0.18, face, C.TIMBER);
+    b.faceQuad(wx, 2.88, 0, hl * 2, 0.22, face, C.TIMBER);
+    for (let i = -4; i <= 4; i++) {
+      b.faceQuad(wx, 0.45, i * 2.75, 0.22, 2.65, face, C.TIMBER);
+    }
   }
-  // Horizontal wall plate & sill beams (+/-x)
-  b.box(5.55, 2.74, 0, 0.18, 0.20, 22.0, C.TIMBER, true);
-  b.box(-5.55, 2.74, 0, 0.18, 0.20, 22.0, C.TIMBER, true);
-
-  // Big sweeping thatched roof (y = 2.65 to 9.6, wide eaves overhang, half-hipped ends)
-  b.hipRoofZ(0, 2.65, 0, 12.6, 6.9, 24.0, 17.5, C.THATCH, C.THATCH_D);
-  // Thatched ridge cap & crossed horse-head gable finials (Pferdeköpfe) at front +z
-  b.box(0, 9.40, 0, 0.45, 0.35, 17.6, C.THATCH_L, true);
-  b.rotBox(-0.25, 9.95, 8.9, 0.14, 1.1, 0.14, 0, 0, -0.45, C.TIMBER_L);
-  b.rotBox(0.25, 9.95, 8.9, 0.14, 1.1, 0.14, 0, 0, 0.45, C.TIMBER_L);
-  // Brick chimney emerging from living-quarters rear half (-z)
-  b.box(-1.6, 7.2, -5.5, 0.95, 3.0, 0.95, C.BRICK, true);
-
-  // Iconic wide double barn door (Groot Dör) recessed in the front (+z) gable
-  b.box(0, 0.50, 11.06, 4.0, 3.3, 0.24, C.TIMBER, true);
-  b.faceQuad(0, 0.52, 11.20, 3.4, 3.0, '+z', C.WOOD_D);
-  // Flanking small stable windows on front (+z) and living windows on sides & rear (-z)
-  b.faceQuad(-3.6, 1.4, 11.06, 1.2, 1.0, '+z', C.GLASS);
-  b.faceQuad(3.6, 1.4, 11.06, 1.2, 1.0, '+z', C.GLASS);
-  for (const wz of [-8.0, -4.5, -1.0, 3.5, 7.0]) {
-    b.faceQuad(5.58, 1.3, wz, 1.1, 1.05, '+x', C.GLASS);
-    b.faceQuad(-5.58, 1.3, wz, 1.1, 1.05, '-x', C.GLASS);
+  // Vertical gable walls rising into the half-hip (y = 3.10 to 5.40 m, trapezoidal pale plaster with dark timber framing)
+  const gy0 = 3.10, gy1 = 5.40, rw = 2.65;
+  for (const sz of [1, -1]) {
+    const gz = sz * hl, fz = gz + sz * 0.03, face = sz > 0 ? '+z' : '-z';
+    if (sz > 0) b.quad([-hw, gy0, gz], [hw, gy0, gz], [rw, gy1, gz], [-rw, gy1, gz], C.PLASTER);
+    else b.quad([hw, gy0, gz], [-hw, gy0, gz], [-rw, gy1, gz], [rw, gy1, gz], C.PLASTER);
+    b.faceQuad(0, 0.45, fz, hw * 2, 0.22, face, C.TIMBER);
+    b.faceQuad(0, 1.72, fz, hw * 2, 0.18, face, C.TIMBER);
+    b.faceQuad(0, 3.00, fz, hw * 2, 0.22, face, C.TIMBER);
+    b.faceQuad(0, 4.20, fz, 8.2, 0.18, face, C.TIMBER);
+    b.faceQuad(0, 5.24, fz, rw * 2 + 0.1, 0.20, face, C.TIMBER);
+    for (const gx of [-5.25, -3.6, -2.0, 2.0, 3.6, 5.25]) {
+      const h = Math.abs(gx) > 4.5 ? 2.65 : Math.abs(gx) > 3.0 ? 3.85 : 4.90;
+      b.faceQuad(gx, 0.45, fz, 0.22, h, face, C.TIMBER);
+    }
   }
-  for (const wx of [-3.2, 0, 3.2]) {
-    b.faceQuad(wx, 1.3, -11.06, 1.3, 1.15, '-z', C.GLASS);
+
+  // Big sweeping thatched roof with LONG ridge (19.0 m) and true half-hipped ends (Krüppelwalm)
+  const ex = 6.35, ey = 2.85, ez = 11.85, ry = 7.75, rz = 9.5, hx = 2.85, hy = 5.45;
+  b.quad([ex, ey, ez], [ex, ey, -ez], [hx, hy, -ez], [hx, hy, ez], C.THATCH);
+  b.quad([hx, hy, ez], [hx, hy, -ez], [0, ry, -rz], [0, ry, rz], C.THATCH);
+  b.quad([-ex, ey, -ez], [-ex, ey, ez], [-hx, hy, ez], [-hx, hy, -ez], C.THATCH);
+  b.quad([-hx, hy, -ez], [-hx, hy, ez], [0, ry, rz], [0, ry, -rz], C.THATCH);
+  b.tri([-hx, hy, ez], [hx, hy, ez], [0, ry, rz], C.THATCH_D);
+  b.tri([hx, hy, -ez], [-hx, hy, -ez], [0, ry, -rz], C.THATCH_D);
+  // Thatched ridge cap & brick chimney on living-quarters half (-z)
+  b.box(0, ry - 0.15, 0, 0.45, 0.30, rz * 2 + 0.1, C.THATCH_L, true);
+  b.box(-1.5, 5.8, -5.2, 0.85, 2.7, 0.85, C.BRICK, true);
+
+  // Tall wide barn door (Groot Dör) rising high into the front (+z) gable
+  b.box(0, 0.45, hl + 0.08, 3.8, 4.15, 0.22, C.TIMBER, true);
+  b.faceQuad(0, 0.48, hl + 0.20, 3.2, 3.85, '+z', C.WOOD_D);
+  // Windows on gables and long side walls
+  b.faceQuad(-3.8, 1.92, hl + 0.05, 0.95, 0.88, '+z', C.GLASS);
+  b.faceQuad(3.8, 1.92, hl + 0.05, 0.95, 0.88, '+z', C.GLASS);
+  for (const wz of [-8.2, -4.1, 0.0, 4.1, 8.2]) {
+    b.faceQuad(hw + 0.05, 1.92, wz, 0.95, 0.88, '+x', C.GLASS);
+    b.faceQuad(-hw - 0.05, 1.92, wz, 0.95, 0.88, '-x', C.GLASS);
+  }
+  for (const wx of [-2.8, 0, 2.8]) {
+    b.faceQuad(wx, 1.92, -hl - 0.05, 1.05, 0.90, '-z', C.GLASS);
   }
 }
 
 function buildFarmhouseHeathFar(b) {
-  b.box(0, 0, 0, 11.2, 2.8, 22.0, C.PLASTER, true, C.THATCH_D);
-  b.hipRoofZ(0, 2.65, 0, 12.6, 6.9, 24.0, 17.5, C.THATCH, C.THATCH_D);
-  b.faceQuad(0, 0.5, 11.06, 3.5, 2.8, '+z', C.WOOD_D);
+  const hw = 5.4, hl = 11.4, ex = 6.3, ey = 2.85, ez = 11.8, ry = 7.75, rz = 9.5, hx = 2.85, hy = 5.45;
+  // Long low pale walls + visible dark timber eaves band
+  b.box(0, 0, 0, hw * 2, 3.10, hl * 2, C.PLASTER, true, C.THATCH_D);
+  b.quad([-hw, 3.10, hl], [hw, 3.10, hl], [hx, hy, hl], [-hx, hy, hl], C.PLASTER);
+  b.quad([hw, 3.10, -hl], [-hw, 3.10, -hl], [-hx, hy, -hl], [hx, hy, -hl], C.PLASTER);
+  // Half-hipped thatched roof with long ridge
+  b.quad([ex, ey, ez], [ex, ey, -ez], [0, ry, -rz], [0, ry, rz], C.THATCH);
+  b.quad([-ex, ey, -ez], [-ex, ey, ez], [0, ry, rz], [0, ry, -rz], C.THATCH);
+  b.tri([-hx, hy, ez], [hx, hy, ez], [0, ry, rz], C.THATCH_D);
+  b.tri([hx, hy, -ez], [-hx, hy, -ez], [0, ry, -rz], C.THATCH_D);
+  // Tall dark barn door in +z gable
+  b.faceQuad(0, 0.45, hl + 0.08, 3.4, 3.9, '+z', C.WOOD_D);
+  // Timber fascia hint along sides
+  b.faceQuad(hw + 0.05, 2.78, 0, hl * 2, 0.28, '+x', C.TIMBER);
+  b.faceQuad(-hw - 0.05, 2.78, 0, hl * 2, 0.28, '-x', C.TIMBER);
 }
 
 // 2. Farmhouse Brick (North German red-brick farmhouse, ~18 m x 10.5 m, clay tile gable roof)
@@ -595,20 +627,41 @@ function buildBuoy(b) {
   b.cylY(0, 2.00, 0, 0.28, 0.04, 0.65, 4, C.BUOY_R, false, false);
 }
 
-// 12. Juniper (Lüneburg Heath Wacholder — tall narrow columnar dark-green evergreen, ~4.0 m)
+// 12. Juniper (Lüneburg Heath Wacholder — narrow uneven grey-green column, wider in the middle, several tips)
 function buildJuniper(b) {
-  b.cylY(0, 0, 0, 0.14, 0.10, 0.75, 4, C.WOOD_D, false, false);
-  b.cylY(0, 0.55, 0, 0.72, 0.42, 1.55, 5, C.JUNIPER_D, false, false);
-  b.cylY(0.18, 1.50, 0.10, 0.55, 0.24, 1.45, 5, C.JUNIPER, false, false);
-  b.cylY(-0.15, 1.25, -0.14, 0.52, 0.16, 1.55, 5, C.JUNIPER_L, false, false);
-  b.cylY(0.04, 2.55, 0.02, 0.34, 0.03, 1.45, 5, C.JUNIPER, false, false);
+  const G1 = 0x526050, G2 = 0x455243, G3 = 0x62705d; // muted grey-green juniper foliage
+  // Short crooked woody stem
+  b.cylY(0, 0, 0, 0.11, 0.08, 0.55, 4, C.WOOD_D, false, false);
+  // Narrow lower waist expanding up to a fuller middle bulge (spindle profile, NOT a Christmas tree cone!)
+  b.cylY(0.00, 0.40, 0.00, 0.24, 0.56, 1.35, 5, G2, false, false);
+  b.cylY(0.06, 1.55, -0.04, 0.56, 0.34, 1.35, 5, G1, false, false);
+  // Several uneven narrow tips emerging at different heights and slight offsets
+  b.cylY(0.04, 2.70, 0.02, 0.30, 0.03, 1.45, 4, G1, false, false);   // main central tip (~4.15 m)
+  b.cylY(-0.22, 1.95, 0.14, 0.26, 0.03, 1.55, 4, G3, false, false);  // side spire (~3.50 m)
+  b.cylY(0.24, 1.60, -0.18, 0.24, 0.03, 1.35, 4, G2, false, false);  // lower secondary tip (~2.95 m)
 }
 
-// 13. Heather Patch (low mounded Lüneburg Heath Calluna vulgaris autumn heather patch)
+// 13. Heather Patch (many small, low purple-brown Calluna vulgaris cushions of different size on flat ground, no brown mound)
 function buildHeatherPatch(b) {
-  b.cylY(0, 0, 0, 2.2, 1.4, 0.24, 5, C.HEATH_B, true, false);
-  b.cylY(-0.75, 0.10, 0.45, 1.15, 0.50, 0.28, 4, C.HEATH_P, true, false);
-  b.cylY(0.80, 0.08, -0.35, 1.05, 0.45, 0.30, 4, C.HEATH_D, true, false);
+  // Low irregular 4-sided cushion helper (4 tris per cushion, resting directly on y = 0)
+  const cushion = (cx, cz, rx, rz, h, hex) => {
+    const p0 = [cx - rx, 0, cz], p1 = [cx, 0, cz + rz], p2 = [cx + rx, 0, cz], p3 = [cx, 0, cz - rz];
+    const top = [cx + rx * 0.1, h, cz - rz * 0.08];
+    b.tri(p0, p1, top, hex);
+    b.tri(p1, p2, top, hex);
+    b.tri(p2, p3, top, hex);
+    b.tri(p3, p0, top, hex);
+  };
+  // 9 small low purple-brown cushions of varied sizes scattered on flat ground (36 tris <= 40 limit)
+  cushion(-1.35,  0.65, 0.62, 0.50, 0.24, C.HEATH_P);
+  cushion(-0.42,  1.05, 0.48, 0.42, 0.19, C.HEATH_D);
+  cushion( 0.72,  0.85, 0.68, 0.54, 0.26, C.HEATH_P);
+  cushion( 1.55,  0.10, 0.50, 0.44, 0.20, C.HEATH_B);
+  cushion( 0.10,  0.05, 0.76, 0.60, 0.28, C.HEATH_D);
+  cushion(-1.05, -0.45, 0.58, 0.48, 0.22, C.HEATH_B);
+  cushion(-0.12, -1.05, 0.64, 0.50, 0.24, C.HEATH_P);
+  cushion( 0.98, -0.82, 0.52, 0.44, 0.21, C.HEATH_D);
+  cushion(-1.72,  0.02, 0.40, 0.36, 0.16, C.HEATH_P);
 }
 
 // 14. Beehive Shelter (Lüneburg Heath Bienenzaun — timber shelter with woven straw skep hives)

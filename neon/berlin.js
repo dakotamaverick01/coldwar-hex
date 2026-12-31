@@ -905,7 +905,9 @@ function buildTenementCorner(b) {
 function buildTenementCornerFar(b) {
   b.box(0, 0, 2.0, 16.0, 19.0, 10.0, C.PLASTER_O, true, C.ROOF_SLATE);
   b.box(2.0, 0, -2.0, 10.0, 19.0, 12.0, C.PLASTER_O, true, C.ROOF_SLATE);
-  b.cylY(6.2, 0, 5.2, 3.2, 2.8, 25.5, 5, C.COPPER, true, false);
+  // Corner turret: beige walls (y = 0..19) with only the cupola roof green (y = 19..25.8), matching near version
+  b.cylY(6.2, 0, 5.2, 3.3, 3.3, 19.0, 4, C.PLASTER_C, false, false);
+  b.cylY(6.2, 19.0, 5.2, 3.5, 0.3, 6.8, 4, C.COPPER, true, false);
 }
 
 // 5. Tenement Ruin (shelled/bombed 5-storey Berlin tenement shell with collapsed corner & rubble)
