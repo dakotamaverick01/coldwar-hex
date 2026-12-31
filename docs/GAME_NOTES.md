@@ -406,3 +406,10 @@ Hof, Denmark and Norway as one war of 14 days. Rules and numbers: `tools/war_rul
 
 ### What playing the Soviets needs
 The computer can already play either side. The screen cannot: about 200 places in the code take "US" for the player (orders, fog, events, shops, reports), and every mission, text, voice and picture is written for NATO. The way in: keep "US" as the name for the player inside, and give the player Soviet platoons. Needed: missions turned around (attack instead of hold), Soviet command radius, artillery and attachments, a commander for the NATO computer, colors and signs, briefings and story with Sorokin and Akhmetov, voices. Start with one battle.
+
+## Turn flow, framing and fire (night of 31 Dec, not live yet)
+- `fitView(points, closest distance, options)` in `tools/build_bridge_page_cam.js` gives a camera that shows all points in the part of the screen no box covers (`freeBox`). Use it for every new move of the map camera; the first point is the one that must be seen. `select()` moves the view only when the platoon would be hidden.
+- `tools/turn_flow.js`: the report after the Soviet turn (`gRep`, up to three lines, gone after your first order), `needsYou` (which platoons Next counts: a shot, zeroed in, under announced shells, or not dug in; each only until you have looked at it), `endWarn` (first End turn with shots left only warns), and `anyNow`, the Now line for every land battle without an entry of its own in `NOW`.
+- One box at a time: an open lesson hides the Now line in those battles.
+- Fire: `fire: 1` on a particle in `neon/fx.js` draws moving flames in the smoke layer, sorted with the smoke, so near smoke covers far fire.
+- Film captions: `lvSay(name, line, side, wait)` shows Yours or Enemy; `wait` holds the words until the camera arrives.
