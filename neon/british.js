@@ -313,24 +313,24 @@ const VEH_UK = {
       up.map(([x, z]) => [x, 0.68, z]),
     ], { cr: 34 });
     T.cyl('pd', 'y', -0.1, 0, 0, 0.76, 0.08, 18);
-    // Narrow rectangular mantlet + long thin 30 mm RARDEN gun (barrel sticks out ~2.1 m from turret front)
-    T.box('p3', 1.10, 0.34, 0, 0.34, 0.32, 0.46, 0.03);
-    T.turn(['pd', 'gun', 'gun', 'gun', 'gun', 'blk'], 'x', [1.24, 0.36, 0], [
-      [0.00, 0.068], [0.36, 0.056], [0.38, 0.034], [2.12, 0.026], [2.24, 0.038], [2.23, 0.018],
+    // Narrow rectangular mantlet + long thin 30 mm RARDEN gun (barrel sticks out ~2.4 m from turret front)
+    T.box('p3', 1.10, 0.34, 0, 0.30, 0.30, 0.40, 0.03);
+    T.turn(['pd', 'gun', 'gun', 'gun', 'gun', 'blk'], 'x', [1.22, 0.36, 0], [
+      [0.00, 0.062], [0.34, 0.050], [0.36, 0.028], [2.28, 0.022], [2.42, 0.036], [2.41, 0.016],
     ], 10);
     // Commander & gunner cupolas, 4-barrel smoke launchers each side, rear stowage bin & cam net
     T.hatch(-0.35, 0.69, 0.34, 0.25, { scopes: 4 });
     T.hatch(-0.28, 0.69, -0.34, 0.24, { scopes: 2 });
+    T.box('p3', 0.45, 0.74, 0.32, 0.24, 0.14, 0.24, 0.02);
     both((s) => T.smoke(0.84, 0.36, s * 0.78, s, 4, { rows: 1 }));
     T.box('p2', -1.52, 0.38, 0, 0.36, 0.38, 1.04, 0.02);
     T.roll(-1.54, 0.64, 0, 0.12, 0.92, 'z', 'net');
     T.fine(() => {
       T.aerial(-1.18, 0.68, 0.48, 2.0);
       T.aerial(-1.18, 0.68, -0.48, 1.8);
-      T.box('p3', 0.45, 0.74, 0.32, 0.22, 0.12, 0.22, 0.02);
-      T.box('gls', 0.565, 0.74, 0.32, 0.015, 0.08, 0.16);
+      T.box('gls', 0.575, 0.74, 0.32, 0.015, 0.08, 0.16);
     });
-    return { tX: -0.58, tY: 1.24, muz: [3.48, 0.36] };
+    return { tX: -0.58, tY: 1.24, muz: [3.64, 0.36] };
   },
 
   /* FV101 Scorpion (CVR(T)): same chassis & turret as Scimitar, armed with short, thick 76 mm L23A1 gun. */
@@ -344,10 +344,10 @@ const VEH_UK = {
       up.map(([x, z]) => [x, 0.68, z]),
     ], { cr: 34 });
     T.cyl('pd', 'y', -0.1, 0, 0, 0.76, 0.08, 18);
-    // Wider mantlet & short thick 76 mm L23A1 barrel (shorter and much thicker than RARDEN)
-    T.box('p3', 1.12, 0.36, 0, 0.38, 0.36, 0.56, 0.04);
+    // Wider cylindrical mantlet collar & noticeably short, thick 76 mm L23A1 barrel
+    T.box('p3', 1.12, 0.36, 0, 0.42, 0.38, 0.64, 0.04);
     T.turn(['pd', 'p3', 'gun', 'gun', 'blk'], 'x', [1.26, 0.36, 0], [
-      [0.00, 0.115], [0.42, 0.095], [0.44, 0.072], [1.56, 0.064], [1.55, 0.040],
+      [0.00, 0.135], [0.44, 0.110], [0.46, 0.088], [1.34, 0.078], [1.33, 0.048],
     ], 12);
     T.hatch(-0.35, 0.69, 0.34, 0.25, { scopes: 4 });
     T.hatch(-0.28, 0.69, -0.34, 0.24, { scopes: 2 });
@@ -358,7 +358,7 @@ const VEH_UK = {
       T.aerial(-1.18, 0.68, 0.48, 2.0);
       T.aerial(-1.18, 0.68, -0.48, 1.8);
     });
-    return { tX: -0.58, tY: 1.24, muz: [2.82, 0.36] };
+    return { tX: -0.58, tY: 1.24, muz: [2.60, 0.36] };
   },
 
   /* FV102 Striker (CVR(T)): ~4.82 x 2.24 x 2.22 m (stowed), box hull with 5-tube Swingfire missile launcher
@@ -490,13 +490,26 @@ const VEH_UK = {
     return { tX: -0.10, tY: 1.40, muz: [1.34, 0.25] };
   },
 
+  /* FV430-series road wheel with distinctive radial strengthening ribs (near only) */
+  _fv430Wheel(H, x, y, z, r, w) {
+    H.wheel(x, y, z, r, w, { seg: 12 });
+    H.fine(() => {
+      const s = Math.sign(z), zo = z + s * w * 0.43;
+      for (let k = 0; k < 3; k++) {
+        const a = k * Math.PI / 3;
+        H.box('p3', x, y, zo, r * 1.38, 0.032, 0.024, 0, [0, 0, a]);
+      }
+      H.cyl('pd', 'z', x, y, z + s * w * 0.46, r * 0.24, 0.04, 8);
+    });
+  },
+
   /* Shared FV432 Mk 2/1 chassis: 5.25 m long, 2.55 m hull width (2.80 m with later Bulldog/side kits; we use 2.55 m hull + exhaust),
      2.28 m roof/cupola height, 5 road wheels a side, front drive sprocket, exhaust pipe along LEFT side, large single rear door. */
   _fv432(H, o = {}) {
     both((s) => {
       const z = s * 1.07;
       H.track(z, 0.38, [[2.06, 0.72, 0.25], [1.46, 0.34, 0.31], [-1.42, 0.34, 0.31], [-2.06, 0.58, 0.22]], [[0.85, 0.90, 0.07], [-0.75, 0.90, 0.07]], { pads: true, sag: 0.03, pitch: 0.17 });
-      for (let i = 0; i < 5; i++) H.wheel(1.46 - i * 0.72, 0.34, z, 0.31, 0.35, { seg: 12 });
+      for (let i = 0; i < 5; i++) VEH_UK._fv430Wheel(H, 1.46 - i * 0.72, 0.34, z, 0.31, 0.35);
       for (const x of [0.85, -0.75]) H.cyl('p3', 'z', x, 0.90, z, 0.07, 0.34, 8);
       H.drum(2.06, 0.72, z, 0.25, 0.34, 10);
       H.drum(-2.06, 0.58, z, 0.22, 0.32);
@@ -644,19 +657,19 @@ const VEH_UK = {
     H.hatch(1.22, 1.66, -0.52, 0.25, { scopes: 3 });
     H.hatch(0.18, 2.48, 0.36, 0.27, { scopes: 4 });
     H.mg(0.46, 2.82, 0.36, 0.95);
-    // Large rolled command penthouse tent mounted across the upper rear above the door
-    H.roll(-2.54, 2.26, 0, 0.20, 1.96, 'z', 'cnv');
+    // Large contrasty rolled command penthouse tent mounted across the upper rear above the door
+    H.roll(-2.58, 2.28, 0, 0.25, 2.04, 'z', 'sand');
+    H.box('p3', -1.25, 2.55, 0, 1.25, 0.14, 1.32, 0.02);
+    H.roll(-1.25, 2.68, -0.35, 0.14, 1.05, 'x', 'net');
     H.fine(() => {
-      both((s) => H.tube('st', [[-2.40, 2.44, s * 0.92], [-2.72, 2.40, s * 0.92], [-2.72, 2.08, s * 0.92]], 0.02, 5));
-      // Roof map-table ventilator & stowage rack
-      H.box('p3', -1.25, 2.54, 0, 1.15, 0.10, 1.20, 0.02);
-      H.roll(-1.25, 2.66, -0.35, 0.13, 1.05, 'x', 'net');
+      both((s) => H.tube('st', [[-2.40, 2.48, s * 0.96], [-2.78, 2.44, s * 0.96], [-2.78, 2.06, s * 0.96]], 0.022, 5));
     });
-    // Single rear access door, side stowage bins, TWO tall radio aerials
+    // Single rear access door, side stowage bins, TWO tall radio aerials (with visible bases even in far)
     H.box('p2', -2.43, 1.46, 0, 0.07, 1.18, 0.94, 0.025);
     both((s) => {
       H.smoke(1.70, 1.30, s * 0.98, s, 4, { rows: 1 });
       H.box('p2', -0.95, 1.96, s * 1.12, 1.85, 0.36, 0.14, 0.02);
+      H.cyl('blk', 'y', -2.12, 2.56, s * 0.84, 0.055, 0.18, 6);
       H.aerial(-2.12, 2.48, s * 0.84, 3.0);
     });
     H.gear(-2.42, { cable: [0.82, 0.68, 0.12] });
@@ -683,15 +696,14 @@ const VEH_UK = {
     // Driver front left, unarmed commander observation cupola on forward roof
     H.hatch(1.22, 1.66, -0.52, 0.25, { scopes: 3 });
     H.hatch(0.20, 2.48, 0.32, 0.26, { scopes: 4 });
+    // Smooth ambulance roof with clean ventilator domes (plain, unarmed, no rear tent roll)
+    for (const x of [-0.70, -1.62]) H.cyl('p2', 'y', x, 2.52, 0, 0.18, 0.09, 8);
     // Wide twin rear stretcher doors (plain, no emblem) + folding rear step
     both((s) => {
       H.box('p2', -2.43, 1.54, s * 0.42, 0.07, 1.32, 0.78, 0.02);
       H.smoke(1.70, 1.30, s * 0.98, s, 4, { rows: 1 });
-      H.box('p2', -0.95, 1.96, s * 1.10, 1.65, 0.30, 0.12, 0.02);
     });
     H.fine(() => {
-      // Roof medical compartment ventilator domes & single radio aerial
-      for (const x of [-0.65, -1.55]) H.cyl('p3', 'y', x, 2.53, 0, 0.16, 0.10, 10);
       H.box('pd', -2.48, 0.80, 0, 0.18, 0.06, 1.44, 0.01); // rear loading step
       H.aerial(-2.12, 2.48, 0.82, 2.0);
     });
@@ -705,7 +717,7 @@ const VEH_UK = {
     both((s) => {
       const z = s * 1.10;
       H.track(z, 0.38, [[2.08, 0.72, 0.25], [1.48, 0.34, 0.31], [-1.42, 0.34, 0.31], [-2.08, 0.58, 0.22]], [[0.85, 0.90, 0.07], [-0.75, 0.90, 0.07]], { pads: true, sag: 0.03, pitch: 0.17 });
-      for (let i = 0; i < 5; i++) H.wheel(1.48 - i * 0.725, 0.34, z, 0.31, 0.35, { seg: 12 });
+      for (let i = 0; i < 5; i++) VEH_UK._fv430Wheel(H, 1.48 - i * 0.725, 0.34, z, 0.31, 0.35);
       for (const x of [0.85, -0.75]) H.cyl('p3', 'z', x, 0.90, z, 0.07, 0.34, 8);
       H.drum(2.08, 0.72, z, 0.25, 0.34, 10);
       H.drum(-2.08, 0.58, z, 0.22, 0.32);
@@ -1052,18 +1064,22 @@ const AIR_UK = {
       F(H, 'p', [[-5.15, -5.68, 1.48, s * 0.12, 0.07], [-5.22, -5.66, 1.48, s * 0.96, 0.05]]);
       H.box('p', -5.44, 1.48, s * 0.96, 0.46, 0.36, 0.04, 0.01);
     });
-    // FENESTRON round shrouded tail fin (ducted ring around tail rotor + swept upper fin!)
-    const fx = -6.38, fy = 1.62, rIn = 0.37, rOut = 0.54, nS = H.near ? 12 : 8;
-    for (let i = 0; i < nS; i++) {
-      const a0 = i / nS * Math.PI * 2, a1 = (i + 1) / nS * Math.PI * 2;
-      const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
-      H.prism('p', [
-        [fx + c0 * rIn, fy + s0 * rIn],
-        [fx + c0 * rOut, fy + s0 * rOut],
-        [fx + c1 * rOut, fy + s1 * rOut],
-        [fx + c1 * rIn, fy + s1 * rIn],
-      ], -0.10, 0.10, 0);
+    // FENESTRON round shrouded tail fin: smooth continuous airfoil duct ring + swept upper fin
+    const fx = -6.38, fy = 1.62, rIn = 0.37, rOut = 0.55, nS = H.near ? 20 : 10;
+    const ductProf = [
+      [rIn, 0.0],
+      [rIn + 0.035, 0.095],
+      [rOut - 0.045, 0.11],
+      [rOut, 0.0],
+      [rOut - 0.045, -0.11],
+      [rIn + 0.035, -0.095],
+    ];
+    const ductRings = [];
+    for (let i = 0; i <= nS; i++) {
+      const a = (i % nS) / nS * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      ductRings.push(ductProf.map(([r, z]) => [fx + ca * r, fy + sa * r, z]));
     }
+    H.skin('p', ductRings, { open: true, cr: 58 });
     // Upper swept fin rising above the Fenestron shroud + small lower bumper skeg
     F(H, 'p', [[-6.02, -6.78, 2.08, 0, 0.14], [-6.58, -7.12, 3.04, 0, 0.08]], true);
     H.box('p', -6.38, 1.00, 0, 0.42, 0.24, 0.06, 0.01);

@@ -48,6 +48,8 @@ const S = {
   focus: Q.get('piece') || '',
   near: Q.get('far') ? false : true,
   mapSize: Q.get('map') ? true : false,
+  showInfo: true,
+  view: '',
   pose: Q.get('pose') || 'stand',
   dist: 24, yaw: 0.58, pitch: 0.34, x: 0, z: 0, ty: 1.5,
 };
@@ -185,7 +187,8 @@ function rebuild() {
 
   const mode = S.near ? 'NEAR' : 'FAR';
   const mapTag = S.mapSize ? ' | MAP SIZE (~40px)' : '';
-  info.textContent = `neon/british.js [${mode}${mapTag}]: ${items.length} units (${total} tris, ${over ? over + ' OVER' : '0 over'})\n` + lines.join('\n');
+  const head = `neon/british.js [${mode}${mapTag}]: ${items.length} units (${total} tris, ${over ? over + ' OVER' : '0 over'})`;
+  info.textContent = (S.mapSize || !S.showInfo) ? head : head + '\n' + lines.join('\n');
 }
 
 const bar = document.getElementById('bar');
@@ -199,6 +202,7 @@ const btn = (t, f, on) => {
 
 const setView = (v) => {
   S.mapSize = false;
+  S.view = v;
   if (v === 'front') { S.yaw = Math.PI * 0.5 - 0.18; S.pitch = 0.18; }
   else if (v === 'back') { S.yaw = -Math.PI * 0.5 + 0.18; S.pitch = 0.18; }
   else if (v === 'side') { S.yaw = 0.0; S.pitch = 0.12; }
@@ -207,6 +211,7 @@ const setView = (v) => {
 };
 
 const focusItem = (name) => {
+  const wasAll = !S.focus || S.mapSize;
   S.focus = name; S.mapSize = false;
   const item = ALL_ITEMS.find((i) => i.name === name);
   const built = buildItem(item, S.near);
@@ -215,12 +220,12 @@ const focusItem = (name) => {
   bb.getCenter(c); bb.getSize(sz);
   S.x = c.x; S.ty = Math.max(0.6, c.y); S.z = c.z;
   S.dist = Math.max(3.2, Math.hypot(sz.x, sz.y, sz.z) * 1.45);
-  S.pitch = 0.28; S.yaw = 0.62;
+  if (wasAll && !S.view) { S.pitch = 0.28; S.yaw = 0.62; }
   disposeGroup(built.group);
 };
 
 const setMapSize = () => {
-  S.focus = ''; S.mapSize = true; S.near = false;
+  S.focus = ''; S.mapSize = true; S.near = false; S.view = '';
   S.x = 0; S.z = 0; S.ty = 0;
   S.yaw = 0.0; S.pitch = 1.15;
   // Target: a ~7.5 m vehicle spans ~40 pixels on screen
@@ -230,14 +235,15 @@ const setMapSize = () => {
 };
 
 const marks = [
-  btn('All', () => { S.focus = ''; S.mapSize = false; S.dist = 32; S.x = S.z = 0; S.ty = 1.5; S.pitch = 0.42; S.yaw = 0.55; }, () => !S.focus && !S.mapSize),
+  btn('All', () => { S.focus = ''; S.mapSize = false; S.view = ''; S.dist = 32; S.x = S.z = 0; S.ty = 1.5; S.pitch = 0.42; S.yaw = 0.55; }, () => !S.focus && !S.mapSize),
   btn('Near', () => { S.near = true; S.mapSize = false; }, () => S.near),
   btn('Far', () => { S.near = false; }, () => !S.near),
-  btn('Front', () => setView('front'), () => false),
-  btn('Back', () => setView('back'), () => false),
-  btn('Side', () => setView('side'), () => false),
-  btn('Above', () => setView('above'), () => false),
+  btn('Front', () => setView('front'), () => S.view === 'front'),
+  btn('Back', () => setView('back'), () => S.view === 'back'),
+  btn('Side', () => setView('side'), () => S.view === 'side'),
+  btn('Above', () => setView('above'), () => S.view === 'above'),
   btn('Map size', () => setMapSize(), () => S.mapSize),
+  btn('Info', () => { S.showInfo = !S.showInfo; }, () => S.showInfo && !S.mapSize),
 ];
 if (INF_UK) {
   for (const p of SOLDIER_POSES) marks.push(btn('Pose:' + p, () => { S.pose = p; }, () => S.pose === p));
