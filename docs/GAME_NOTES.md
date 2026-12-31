@@ -332,7 +332,7 @@ Before this, a player who only pressed End turn did about as well as the compute
 - Hof campaign: 9 platoons of your own in battle 1, 13 in battle 2, 17 from battle 3 (`HOF_2`, `HOF_3`, `C.grow` in `tools/campaign_rules.js`). Campaigns saved earlier have no `grow` and keep all 17.
 - Measuring: `FIT=x0.5:1.35 node tools/balance.mjs 56 all normal mix` tries strengths around the ones each mission has now (6 minutes a level).
 
-## Battles where things happen (31 Dec, mission 18 first; branch only)
+## Battles where things happen (31 Dec, mission 18 first)
 The test for every battle: a surprise by turn 3, one hard choice, the goal changes once, somebody with a name in danger, the ground looks different afterwards.
 - Rules: `tools/events.js` (format at the top of the file). An event can carry `ask`: the battle waits for the answer, `G.chose[id]` remembers it, `chose` / `notChose` / `on` / `off` / `held` / `home` / `near` / `clear` in `when` use it. New actions: `blow`, `burn`, `drop`, `train`, `out`, `flag`, `last`. The computer answers by the `ai` weights (`EV.autoAnswer`).
 - A blown bridge is river: the ground is shared by all battles on a page, so `mendBridges` puts bridges back when a battle is set up and `recut` cuts them again after loading a save. `M.blown` = gone from the start.
