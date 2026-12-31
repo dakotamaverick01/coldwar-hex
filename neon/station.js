@@ -623,31 +623,31 @@ function buildStretcherNurse(b, v) {
   addStretcherFrame(b, bedY, true);
   addLyingPatient(b, bedY, v, { armReachOut: true });
 
-  // Nurse kneeling on right side (+x = 0.58, z = -0.08), facing -x (toward patient)
-  b.transformed(0.58, 0, -0.08, -Math.PI / 2, () => {
-    // Kneeling legs / flared blue skirt pooling near ground
-    b.ellipY(0, 0.02, -0.06, 0.23, 0.26, 0.16, 0.14, 0.52, 6, C.NURSE_BLUE, false, true);
+  // Nurse kneeling on right side (+x = 0.56, z = -0.08), facing -x (toward patient)
+  b.transformed(0.56, 0, -0.08, -Math.PI / 2, () => {
+    // Kneeling legs / flared blue skirt pooling near ground, top aligned cleanly into torso at (0, 0.52, 0.0)
+    b.ellipY(0, 0.01, -0.04, 0.24, 0.25, 0.17, 0.13, 0.53, 6, C.NURSE_BLUE, false, true, 0, 0.05);
     // White apron front over kneeling lap
-    b.ellipY(0, 0.08, 0.04, 0.15, 0.13, 0.12, 0.10, 0.46, 5, C.NURSE_APRON, false, false);
+    b.ellipY(0, 0.06, 0.04, 0.16, 0.14, 0.13, 0.10, 0.48, 5, C.NURSE_APRON, false, false, 0, 0.03);
     // Shoes tucked behind
-    b.box(-0.09, 0, -0.28, 0.09, 0.07, 0.16, C.SHOE_WHITE, true);
-    b.box(0.09, 0, -0.28, 0.09, 0.07, 0.16, C.SHOE_WHITE, true);
+    b.box(-0.09, 0, -0.25, 0.09, 0.065, 0.16, C.SHOE_WHITE, true);
+    b.box(0.09, 0, -0.25, 0.09, 0.065, 0.16, C.SHOE_WHITE, true);
 
-    // Torso leaning gently forward toward patient
-    b.ellipY(0, 0.52, 0.02, 0.16, 0.11, 0.19, 0.12, 0.44, 5, C.NURSE_CARDI, false, false, 0.22);
+    // Torso overlapping skirt waist (y = 0.48..0.94), leaning gently forward toward patient
+    b.ellipY(0, 0.48, 0.01, 0.17, 0.12, 0.19, 0.12, 0.46, 5, C.NURSE_CARDI, false, false, 0.22);
     // White apron bib visible on chest
-    b.rotBox(0, 0.78, 0.16, 0.18, 0.26, 0.05, 0.22, 0, 0, C.NURSE_APRON);
+    b.rotBox(0, 0.76, 0.16, 0.17, 0.26, 0.05, 0.22, 0, 0, C.NURSE_APRON);
     // Sloping shoulders
-    b.ellipY(0, 0.94, 0.11, 0.19, 0.11, 0.08, 0.075, 0.09, 5, C.NURSE_CARDI_D, true, false);
+    b.ellipY(0, 0.93, 0.11, 0.19, 0.115, 0.08, 0.075, 0.09, 5, C.NURSE_CARDI_D, true, false);
 
     // Head looking gently down at patient
-    addHead(b, 0, 1.12, 0.18, C.SKIN_PALE, v.hair, { segs: 5, rings: 3, bun: true, nurseCap: true });
+    addHead(b, 0, 1.11, 0.17, C.SKIN_PALE, v.hair, { segs: 5, rings: 3, bun: true, nurseCap: true });
 
-    // Both arms reaching forward to hold patient's hand
-    b.limb([-0.18, 0.93, 0.10], [-0.14, 0.62, 0.20], 0.045, 0.036, 4, C.NURSE_CARDI, false, false);
-    b.limb([-0.14, 0.62, 0.20], [-0.03, 0.38, 0.24], 0.035, 0.028, 4, C.SKIN_PALE, false, true);
-    b.limb([0.18, 0.93, 0.10], [0.15, 0.64, 0.22], 0.045, 0.036, 4, C.NURSE_CARDI, false, false);
-    b.limb([0.15, 0.64, 0.22], [0.05, 0.40, 0.26], 0.035, 0.028, 4, C.SKIN_PALE, false, true);
+    // Both arms seated cleanly in shoulders, reaching forward to hold patient's hand
+    b.limb([-0.15, 0.92, 0.10], [-0.14, 0.62, 0.20], 0.046, 0.036, 4, C.NURSE_CARDI, false, false);
+    b.limb([-0.14, 0.62, 0.20], [-0.03, 0.36, 0.24], 0.035, 0.028, 4, C.SKIN_PALE, false, true);
+    b.limb([0.15, 0.92, 0.10], [0.15, 0.64, 0.22], 0.046, 0.036, 4, C.NURSE_CARDI, false, false);
+    b.limb([0.15, 0.64, 0.22], [0.05, 0.38, 0.26], 0.035, 0.028, 4, C.SKIN_PALE, false, true);
   });
 }
 
@@ -842,29 +842,29 @@ function buildNurseKatrin(b) {
   b.box(-0.10, 0, 0.08, 0.09, 0.055, 0.19, C.SHOE_DARK, true);
   b.box(0.10, 0, 0.00, 0.09, 0.055, 0.19, C.SHOE_DARK, true);
 
-  // Light blue dress skirt visible below & in front of the open coat
-  b.ellipY(0, 0.44, 0.02, 0.21, 0.15, 0.14, 0.11, 0.54, 6, C.NURSE_BLUE, false, true);
+  // Light blue dress skirt visible cleanly in front & below the open coat (no hip clipping)
+  b.ellipY(0, 0.44, 0.035, 0.19, 0.135, 0.135, 0.105, 0.54, 6, C.NURSE_BLUE, false, true);
 
-  // Open olive-brown tailored autumn coat widening downward
-  b.ellipY(0, 0.48, -0.035, 0.27, 0.175, 0.175, 0.125, 0.50, 6, C.KATRIN_COAT, false, true);
-  b.ellipY(0, 0.96, -0.02, 0.175, 0.125, 0.21, 0.13, 0.40, 6, C.KATRIN_COAT, false, false);
-  b.ellipY(0, 1.35, -0.02, 0.21, 0.125, 0.085, 0.08, 0.10, 5, C.KATRIN_COAT_D, true, false);
+  // Open olive-brown tailored autumn coat widening downward behind/around the blue dress
+  b.ellipY(0, 0.48, -0.045, 0.275, 0.165, 0.185, 0.125, 0.50, 6, C.KATRIN_COAT, false, true);
+  b.ellipY(0, 0.96, -0.02, 0.185, 0.125, 0.215, 0.13, 0.40, 6, C.KATRIN_COAT, false, false);
+  b.ellipY(0, 1.35, -0.02, 0.215, 0.125, 0.085, 0.08, 0.10, 5, C.KATRIN_COAT_D, true, false);
 
-  // Crisp white shirt collar at V-neck + light-blue dress strip below it
-  b.box(0, 1.24, 0.105, 0.14, 0.16, 0.04, C.NURSE_APRON, true);
-  b.box(0, 0.96, 0.105, 0.13, 0.28, 0.04, C.NURSE_BLUE, true);
+  // Crisp white shirt collar at V-neck + light-blue dress front below it
+  b.box(0, 1.23, 0.105, 0.15, 0.18, 0.04, C.NURSE_APRON, true);
+  b.box(0, 0.96, 0.108, 0.14, 0.28, 0.04, C.NURSE_BLUE, true);
 
   // Katrin's head: warm medium brown hair tied back in a low bun (matches katrin_work.webp)
   addHead(b, 0, 1.56, 0.01, C.SKIN_PALE, C.HAIR_KATRIN, { segs: 5, rings: 3, bun: true });
 
-  // Right arm (+x) raised high, waving / calling stretcher bearers over!
-  b.limb([0.20, 1.35, 0.0], [0.34, 1.56, 0.08], 0.050, 0.042, 4, C.KATRIN_COAT, false, false);
-  b.limb([0.34, 1.56, 0.08], [0.36, 1.84, 0.14], 0.040, 0.032, 4, C.KATRIN_COAT, false, true);
-  b.oval(0.36, 1.89, 0.15, 0.038, 0.052, 0.028, 4, 3, C.SKIN_PALE);
+  // Right arm (+x) seated inside shoulder, raised high waving / calling stretcher bearers over!
+  b.limb([0.16, 1.33, -0.01], [0.32, 1.56, 0.07], 0.052, 0.042, 4, C.KATRIN_COAT, false, false);
+  b.limb([0.32, 1.56, 0.07], [0.35, 1.84, 0.13], 0.040, 0.032, 4, C.KATRIN_COAT, false, true);
+  b.oval(0.35, 1.89, 0.14, 0.038, 0.052, 0.028, 4, 3, C.SKIN_PALE);
 
-  // Left arm (-x) resting naturally at side
-  b.limb([-0.20, 1.35, 0.0], [-0.25, 1.06, 0.04], 0.050, 0.042, 4, C.KATRIN_COAT, false, false);
-  b.limb([-0.25, 1.06, 0.04], [-0.22, 0.80, 0.10], 0.038, 0.030, 4, C.SKIN_PALE, false, true);
+  // Left arm (-x) seated inside shoulder, resting naturally at side
+  b.limb([-0.16, 1.33, -0.01], [-0.24, 1.06, 0.04], 0.052, 0.042, 4, C.KATRIN_COAT, false, false);
+  b.limb([-0.24, 1.06, 0.04], [-0.21, 0.80, 0.10], 0.038, 0.030, 4, C.SKIN_PALE, false, true);
 }
 
 // 10. doctor (limit 200): Open white coat over dark trousers, holding clipboard
@@ -1461,11 +1461,11 @@ function buildAmbulanceDe(b) {
   b.box(0.02, 0.87, -0.82, 0.07, 0.06, 2.66, C.CHROME, true);
   b.box(0.56, 0.53, -0.82, 0.38, 0.42, 2.10, C.AMB_WHITE_D, true);
 
-  // Rear double doors swung wide open outward at z = -2.42
-  b.rotBox(-1.14, 1.44, -2.84, 0.08, 1.82, 0.92, 0, -0.42, 0, C.AMB_WHITE);
-  b.rotBox(1.14, 1.44, -2.84, 0.08, 1.82, 0.92, 0, 0.42, 0, C.AMB_WHITE);
-  b.rotBox(-1.18, 1.12, -2.84, 0.09, 0.32, 0.88, 0, -0.42, 0, C.AMB_ORANGE);
-  b.rotBox(1.18, 1.12, -2.84, 0.09, 0.32, 0.88, 0, 0.42, 0, C.AMB_ORANGE);
+  // Rear double doors hinged flush at rear corners (x = +/-0.96, z = -2.42) and swung wide open
+  b.rotBox(-1.12, 1.44, -2.81, 0.08, 1.82, 0.90, 0, -0.38, 0, C.AMB_WHITE);
+  b.rotBox(1.12, 1.44, -2.81, 0.08, 1.82, 0.90, 0, 0.38, 0, C.AMB_WHITE);
+  b.rotBox(-1.16, 1.12, -2.81, 0.09, 0.32, 0.86, 0, -0.38, 0, C.AMB_ORANGE);
+  b.rotBox(1.16, 1.12, -2.81, 0.09, 0.32, 0.86, 0, 0.38, 0, C.AMB_ORANGE);
   b.box(0, 0.34, -2.50, 1.98, 0.10, 0.18, C.STEEL_DARK, false);
 
   for (const sx of [-0.56, 0.56]) {
