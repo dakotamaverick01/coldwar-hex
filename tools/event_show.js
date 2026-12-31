@@ -97,6 +97,7 @@ async function playEvents(ev) {
       const i = await askSheet(e.from, e.ask); dropTags((t) => t.kind === 'ask'); S.quiet = false; hud(); await playEvents(R.EV.answer(e.id, i)); }
     else if (e.kind === 'blow') { await showBlow(e); refreshFog(); refreshHighlights(); hud(); banner('Bridge down', 'Tanks cannot cross here any more', 2600); await slow(2000); }
     else if (e.kind === 'fall') { await showFall(e); refreshFog(); refreshHighlights(); hud(); banner('Road closed', 'Nothing on wheels gets past the rocks', 2800); await slow(2200); }
+    else if (e.kind === 'story') { const u = e.u; makeVis(u); const v = V(u), p = spotOf(u.r, u.c); v.x = p.x; v.z = p.z; placeVis(v); refreshBadge(v); spotTag('who', u, u.name.replace(/^The /, ''), [u], '#ffe08a'); refreshFog(); refreshHighlights(); hud(); camGoal = null; flyTo({ tx: p.x, tz: p.z + 4, dist: 62, yaw: cam.yaw }, 1); await slow(1900); }
     else if (e.kind === 'left') {
       dropTags((t) => t.kind === 'who' && t.id === e.u); const v = V(e.u);
       if (e.way && v) { glideTo(v.x, v.z); banner(e.u.name, e.sub, 2600); v.forceShow = true; v.group.visible = true; await animateMove(e.u, e.way.map(([r, c]) => ({ r, c })), true); v.forceShow = false; }      // you see them drive off

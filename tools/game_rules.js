@@ -81,8 +81,8 @@ function makeRules(HX, TERR, opts = {}) {
     // The Salang road (31 Dec): a Green Beret team and the Afghan fighters it lives with, all on foot. Men and battle invented, weapons of the time; real Stingers reached the fighters in September 1986
     SFHQ:  { side: 'US', sym: 'M577', cls: 'hq',    label: 'Captain Cole’s command team', core: 'command team', n: 2, short: 'HQ', body: 'team', cost: 0, fast: false, arm: 0, at: 0, sa: 2, range: 4, acc: 0.6, fall: 0.4, sight: 14, ammo: 4, value: 15, hq: true, foot: true, stealth: 0.55,
              good: 'Units within 6 hexes shoot better and recover morale faster.', weak: 'No armor. Losing it hurts morale everywhere.' },
-    SF:    { side: 'US', sym: 'INFT', cls: 'inf',   label: 'Green Berets', core: 'Green Beret team', n: 3, short: 'SF', body: 'team', cost: 10, fast: false, arm: 0, at: 4.5, sa: 3.5, range: 8, acc: 0.74, fall: 0.3, sight: 14, ammo: 5, value: 10, inf: true, foot: true, stealth: 0.55, hide: 0.75, look: 'sf',
-             tip: 'Sees far, kills tanks', good: 'Sees farthest. Dragon missiles. Very hard to spot in rocks.', weak: 'Few men. Artillery, gunships.' },
+    SF:    { side: 'US', sym: 'INFT', cls: 'inf',   label: 'Green Berets', core: 'Green Beret team', n: 3, short: 'SF', body: 'team', cost: 10, fast: false, arm: 0, at: 4.5, sa: 3.5, range: 8, acc: 0.74, fall: 0.3, sight: 14, ammo: 5, value: 10, inf: true, foot: true, stealth: 0.55, hide: 0.75, look: 'sf', charge: true, mines: 1,
+             tip: 'Can mine the road', good: 'Sees farthest. Dragon missiles. Can mine a road within two hexes, once.', weak: 'Few men. Artillery, gunships.' },
     MUJ:   { side: 'US', sym: 'INFT', cls: 'inf',   label: 'Afghan fighters', core: 'Afghan fighters', n: 4, short: 'AFG', body: 'team', cost: 6, fast: false, arm: 0, at: 3, sa: 3, range: 5, acc: 0.66, fall: 0.4, sight: 11, ammo: 6, value: 7, inf: true, foot: true, stealth: 0.6, hide: 0.75, climb: true, look: 'muj',
              tip: 'Fast on steep ground', good: 'Climb faster than anyone. Rocket launchers for trucks. Hard to spot in rocks.', weak: 'Short range. Tanks in the open.' },
     DSHK:  { side: 'US', sym: 'M163', cls: 'aa',    label: 'Heavy machine gun', core: 'heavy machine gun', n: 2, short: 'MG', body: 'team', cost: 5, fast: false, arm: 0, at: 1.5, sa: 4, range: 10, acc: 0.66, fall: 0.45, sight: 11, ammo: 6, value: 6, still: true, foot: true, stealth: 0.75, aa: 1.6, aaRange: 9, aaAcc: 0.3, climb: true, look: 'muj',
@@ -559,7 +559,7 @@ function makeRules(HX, TERR, opts = {}) {
     for (const k of kn) { const g = goal.flatMap((o) => o.hexes).reduce((x, h) => (!x || dist(h, k) < dist(x, k) ? h : x), null); if (!g || dist(g, k) < 4) continue; const h = HX.line(k, g)[3]; if (!h || !mineOk(side, h)) continue; const n = kn.filter((q) => dist(q, h) >= 1 && dist(q, h) <= 5 && dist(q, g) > dist(h, g)).length; if (n >= 3 && (!b || n > b.n)) b = { n, r: h.r, c: h.c }; }
     return b;
   }
-  function strikePlan(side) {                  // the computer sends its planes and salvos at something worth it, not into a wall of guns -> { t, id } or null
+  function strikePlan(side) { if (side === 'SU' && G.mission && G.mission.calm >= G.turn) return null;                  // the computer sends its planes and salvos at something worth it, not into a wall of guns -> { t, id } or null
     if (!G.strikes[side].length || G.struck[side] === G.turn || G.turn < 2) return null;
     let best = null;
     for (const id of new Set(G.strikes[side])) for (const e of spotted(side)) { const o = strikeOdds(side, e, id); if (!o) continue; const near = o.near.reduce((s, x) => s + edgeKp(o.y, o.p, x) * x.hp / x.ty.n * x.ty.value, 0), v = (o.ev / e.ty.n * e.ty.value + near) * (1 - o.flak) - (o.y.cost ? (o.y.cost - 8) * 0.15 : 0); if (v > 3.2 && (!best || v > best.v)) best = { t: e, id, v }; }
@@ -610,7 +610,17 @@ function makeRules(HX, TERR, opts = {}) {
       if (mine.some((u) => !u.ty.air && dist(u, h) <= (m.block ? Math.min(10, u.ty.sight) : u.ty.eng || u.ty.cls === 'scout' ? 2 : 1) && (dist(u, h) <= 1 || los(u, h)))) m.known = true; }
   }
   function clearable(u) { if (!u.ty.eng || u.moved || u.fired || u.done || !G.mines) return null; for (const h of [{ r: u.r, c: u.c }, ...HX.neighbors(u.r, u.c)]) { const m = foeMine(u.side, h.r, h.c); if (m && m.known) return h; } return null; }
-  function mineSpot(u, want = null) {          // where engineers lay the next field: the hex the player tapped (want), or else the neighbour hex the enemy is most likely to drive through
+  function mineSpot(u, want = null) {
+    if (u.ty.charge) return chargeSpot(u, want);
+    return fieldSpot(u, want);
+  }
+  /* The Green Berets' own order (31 Dec; the owner: "only for the unique specialized units"): Dig in turns into Mine road when a road runs within two hexes. One charge per team. */
+  function chargeSpot(u, want) {
+    if (!(u.mines > 0) || u.moved || u.fired || u.done) return null; let b = null; const kn = known(u.side).filter((k) => k.u.ty.truck || !k.u.ty.air);
+    for (const h of HX.hexesWithin(u.r, u.c, 2)) { const t = T(h.r, h.c); if (!t || !t.road || t.kind === 'river' || G.mines.has(K(h.r, h.c)) || unitAt(h.r, h.c)) continue; if (want && want.r === h.r && want.c === h.c) return { r: h.r, c: h.c }; const v = -dist(h, u) - (kn.length ? Math.min(...kn.map((k) => dist(k, h))) * 0.5 : 0); if (!b || v > b.v) b = { v, r: h.r, c: h.c }; }
+    return b;
+  }
+  function fieldSpot(u, want = null) {          // where engineers lay the next field: the hex the player tapped (want), or else the neighbour hex the enemy is most likely to drive through
     if (!u.ty.eng || !(u.mines > 0) || u.moved || u.fired || u.done) return null; const kn = known(u.side), near = kn.length ? kn.reduce((b, k) => (dist(k, u) < dist(b, u) ? k : b)) : { r: u.r - 9, c: u.c }; let b = null;
     for (const h of HX.neighbors(u.r, u.c)) { const t = T(h.r, h.c); if (!t || ['river', 'ford', 'village', 'marsh'].includes(t.kind) || t.fence || G.mines.has(K(h.r, h.c)) || unitAt(h.r, h.c)) continue; if (want && want.r === h.r && want.c === h.c) return { r: h.r, c: h.c }; const v = -dist(h, near) * 2 + (t.kind === 'road' || t.kind === 'bridge' || t.auto ? 1.5 : 0) - (t.kind === 'woods' ? 1 : 0); if (!b || v > b.v) b = { v, r: h.r, c: h.c }; }
     return b;
@@ -701,7 +711,7 @@ function makeRules(HX, TERR, opts = {}) {
     const fuelPts = G.mission && G.mission.fuel ? fuel().burned * 30 : 0, total = fuelPts + objPts + taskPts + (G.people ? Math.round(G.people.out / 2) : 0) + saved * 20 + killPts + alivePts - lostPts - escPts;
     let grade;
     if (G.mission && G.mission.fuel) {      // the fuel trucks count, nothing else; the best grade also needs the villagers
-      const F = fuel(), f = F.all ? F.burned / F.all : 0; grade = f >= 0.75 ? 3 : f >= 0.5 ? 2 : f >= 0.25 ? 1 : 0; if (grade > 2 && G.chose.village !== undefined && !G.flags.saved) grade = 2;
+      const F = fuel(), f = F.all ? F.burned / F.all : 0; grade = f >= 0.85 ? 3 : f >= 0.7 ? 2 : f >= 0.5 ? 1 : 0; if (grade > 2 && G.chose.village !== undefined && !G.flags.saved) grade = 2;
     } else if (G.mission && G.mission.type === 'destroy') {
       const suAll = G.units.filter((u) => u.side === 'SU').length, f = kills.length / suAll;
       grade = f >= 0.75 ? 3 : f >= 0.5 ? 2 : f >= 0.3 ? 1 : 0;
@@ -713,6 +723,7 @@ function makeRules(HX, TERR, opts = {}) {
       const f = G.objectives.length ? held.length / G.objectives.length : 0;
       grade = f >= 1 ? 3 : f >= 0.5 ? 2 : f > 0 ? 1 : 0;
     }
+    if (grade > 2 && G.mission && G.mission.star) { const p = G.units.find((u) => u.name === G.mission.star); if (!p || !p.alive || !isHome(p)) grade = 2; }      // the best result also needs the person this battle is about
     /* a battle about people: no train, no victory; everyone out is the best there is */
     const Q = G.people; if (Q) grade = !Q.out ? 0 : Q.out >= Q.all ? 3 : G.chose.train === 2 || G.flags.half ? 1 : 2;
     if (alive('US').length === 0 && !out.length) grade = 0;
@@ -835,9 +846,18 @@ function makeRules(HX, TERR, opts = {}) {
   }
   /* a platoon of the story and where it has to go: `to` in M.extra. 'bank' = your side of the river (from row `row` on), 'exit' = off the map */
   const spec = (u) => u.extra && (G.mission.extra || []).find((x) => x.name === u.name);
-  function homeHexes(u) { const x = spec(u); return !x || !x.to ? null : Array.isArray(x.to) ? new Set(x.to.map(([r, c]) => K(r, c))) : x.to === 'exit' ? G.exit : new Set([...TERR.values()].filter((t) => t.bank === 'US' && t.kind !== 'river' && t.r >= (x.row ?? -99)).map((t) => K(t.r, t.c))); }
-  const isHome = (u) => u.escaped || (Array.isArray((spec(u) || {}).to) && (!!G.flags[spec(u).off] || homeHexes(u).has(K(u.r, u.c)))) || (u.alive && !!spec(u) && spec(u).to === 'bank' && T(u.r, u.c).bank === 'US' && u.r >= (spec(u).row ?? -99));
+  const southBank = (t) => (t.bank ? t.bank === 'US' : t.r > 0);      // the first map has no banks marked
+  function homeHexes(u) { const x = spec(u); return !x || !x.to ? null : Array.isArray(x.to) ? new Set(x.to.map(([r, c]) => K(r, c))) : x.to === 'exit' ? G.exit : new Set([...TERR.values()].filter((t) => southBank(t) && t.kind !== 'river' && t.r >= (x.row ?? -99)).map((t) => K(t.r, t.c))); }
+  const isHome = (u) => u.escaped || (Array.isArray((spec(u) || {}).to) && (!!G.flags[spec(u).off] || homeHexes(u).has(K(u.r, u.c)))) || (u.alive && !!spec(u) && spec(u).to === 'bank' && southBank(T(u.r, u.c)) && u.r >= (spec(u).row ?? -99));
   const hero = () => G.units.find((u) => u.alive && u.extra && spec(u) && spec(u).to && !isHome(u));      // the one on its way
+  /* the platoon the first turns talk about: M.scout = { task, from: turn, types } is the nearest platoon of those types, sent to that side objective */
+  function scout() {
+    const M = G.mission || {}, t = M.scout && G.turn >= (M.scout.from || 1) && G.turn < 6 && G.tasks.find((x) => x.id === M.scout.task && x.state === 'open'); if (!t) return null;
+    if (!G.scout) { const l = alive('US').filter((u) => M.scout.types.includes(u.type)); if (!l.length) return null; G.scout = l.map((u) => ({ u, w: wayOut(u, taskHexes(t)) })).filter((x) => x.w).sort((a, b) => a.w.path.length - b.w.path.length)[0]?.u.id || -1; }
+    const u = G.units.find((x) => x.id === G.scout); return u && u.alive && !taskHexes(t).has(K(u.r, u.c)) && morState(u) !== 'broken' ? u : null;
+  }
+  const taskHexes = (t) => new Set(t.hexes.map((h) => K(h.r, h.c)));
+  const leader = () => hero() || scout(), leadTo = (u) => (u === hero() ? homeHexes(u) : taskHexes(G.tasks.find((x) => x.id === G.mission.scout.task)));
   /* the quickest way off the map for one unit, turn by turn at its real speed (other units are ignored): how many turns, and the hexes */
   function wayOut(u, goals) {                  // goals: other hexes to get to, as a Set of keys
     if (!goals && (!G.exit || u.side !== G.exitSide)) return null; goals = goals || G.exit;
@@ -957,8 +977,8 @@ function makeRules(HX, TERR, opts = {}) {
     }
     if (u.done || u.ty.ship || morState(u) === 'broken') return [];     // broken units only fall back (fallBacks), nothing else
     const kn = known(u.side), goal = goalFor(u);
-    if (u.extra && u === hero() && !u.moved) {      // drives home by itself when the computer plays your side
-      const w = wayOut(u, homeHexes(u)), rc = reach(u); let to = null; if (w) for (const h of w.path.slice(1)) if (rc.best.has(K(h.r, h.c)) && !unitAt(h.r, h.c)) to = h; if (to) return [{ kind: 'move', r: to.r, c: to.c, path: pathTo(rc, to.r, to.c) }]; if (u.ty.civ) return []; }
+    if (u.side === 'US' && u === leader() && !u.moved) {      // drives home by itself when the computer plays your side
+      const w = wayOut(u, leadTo(u)), rc = reach(u); let to = null; if (w) for (const h of w.path.slice(1)) if (rc.best.has(K(h.r, h.c)) && !unitAt(h.r, h.c)) to = h; if (to) return [{ kind: 'move', r: to.r, c: to.c, path: pathTo(rc, to.r, to.c) }]; if (u.ty.civ) return []; }
     if (u.ty.indirect) {
       const s = canAttack(u) ? bestShot(u) : null, sm = smokePlan(u);      // no shells left, no fire mission
       if (sm && (!s || s.v < 0.9)) return [{ kind: 'smoke', r: sm.h.r, c: sm.h.c }];
@@ -984,7 +1004,7 @@ function makeRules(HX, TERR, opts = {}) {
     }
     const quiet = !nearEnemy(u, 2), role = G.role[u.side];
     if (clearable(u)) return [{ kind: 'rest' }];
-    if (u.ty.eng && role !== 'attack' && role !== 'run' && mineSpot(u) && canDig(u)) opts.push({ v: stay + 9, acts: [{ kind: 'dig' }] });
+    if ((u.ty.eng || u.ty.charge) && role !== 'attack' && role !== 'run' && mineSpot(u) && canDig(u)) opts.push({ v: stay + 9, acts: [{ kind: 'dig' }] });
     if (canRest(u) && (u.mor <= 6 || u.ammo <= 1 || (u.ammo <= 2 && supplyFor(u)))) opts.push({ v: stay + 8 + (MOR_MAX - u.mor) * 1.5, acts: [{ kind: 'rest' }] });
     if (canDig(u)) opts.push({ v: stay + (role === 'attack' || role === 'run' ? AIW.dig * 0.3 : AIW.dig) * (quiet ? 1 : 0.6), acts: [{ kind: 'dig' }] });
     opts.push({ v: stay, acts: [] });
@@ -1023,7 +1043,7 @@ function makeRules(HX, TERR, opts = {}) {
     }
   }
 
-  return { redTexts, red, fuel, hero, isHome, homeHexes, spec, SIT, zeroed, G, EV, LAND, TUT, WEATHER, CLASSES, TYPES, STRIKES, strikeOdds, strike, strikePlan, minePlan, mineOk, mineShells, layMine, foeMine, trip, clearable, mineSpot, reachOf, weapon, losU, popped, freeNear, inZone, place, begin, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, wayOut, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
+  return { redTexts, red, fuel, hero, leader, leadTo, isHome, homeHexes, spec, SIT, zeroed, G, EV, LAND, TUT, WEATHER, CLASSES, TYPES, STRIKES, strikeOdds, strike, strikePlan, minePlan, mineOk, mineShells, layMine, foeMine, trip, clearable, mineSpot, reachOf, weapon, losU, popped, freeNear, inZone, place, begin, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, wayOut, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
     goalDist, canSmoke, smokeTargetsOk, fireSmoke, addUnit, alive, unitAt, updateObjectives, score, startSide, endSide, planUnit, command, aiUnits, aiTurnHeadless, enemyOf, covered,
     groundLos, setRandom: (f) => { rnd = f; } };
 }
@@ -1042,8 +1062,12 @@ const MISSIONS = [
       ['T64', 5], ['T64', 5], ['T64', 5], ['BMP', 5], ['BMP', 5], ['ATGM', 5], ['ATGM', 5], ['URAL', 5], ['T72', 5], ['BMP', 5], ['BMP', 5], ['BMP', 7]],
    hardAdd: [['T64', 7], ['T64', 7], ['BMP', 7]] },
   { id: 2, type: 'capture', title: 'Retake the village', short: 'Capture',
-    brief: 'Take the bridge and the village and hold them at the end. Soviet reinforcements arrive on turn 6.',
-    roles: { US: 'attack', SU: 'defend' }, owner: 'SU',
+    brief: 'Take the village and the bridge and hold them at the end. The nurse Katrin Wendt is hiding in the village with eighteen patients. Soviet reinforcements arrive on turn 6.',
+    roles: { US: 'attack', SU: 'defend' }, owner: 'SU', star: 'Katrin', scout: { task: 'ford', from: 3, types: ['M3', 'M2', 'M1'] },
+    hello: [{ from: 'Your job', at: [6, -1], dist: 175, signs: [['You', 13, -2]], title: 'Take the crossing back', text: 'Drive them out of the village and off the bridge. Hold both until the end of turn 12.', options: [{ label: 'Next' }] },
+      { from: 'The danger', at: [2, 0], dist: 105, signs: [['Dug-in tanks', 4, 2, 1], ['Missiles', 6, -3, 1]], title: 'They had all night to dig in', text: 'Tanks and missiles watch the open field in front of you. More tanks come on turn 6.', options: [{ label: 'Next' }] },
+      { from: 'Your first move', at: [8, -5], dist: 105, signs: [['Missiles', 6, -3, 1]], title: 'Fire first, then move', text: 'Missiles guard the west wood. Shoot at them now. Then get one platoon into the wood by turn 5.', options: [{ label: 'Start' }] }],
+    extra: [{ type: 'AMB', name: 'Katrin', unit: 'Katrin Wendt and her patients', wait: true, to: 'bank', row: 10 }],
     objectives: ['bridge', 'village'],
     us: [['M577', 'Black 6'], ['M1', 'Red 1'], ['M1', 'Red 2'], ['M60', 'Red 3'], ['M60', 'Red 4'], ['M3', 'White 1'], ['M3', 'White 2'], ['ITV', 'Blue 1'], ['ITV', 'Blue 2'], ['INF', 'Rifles 1'], ['INF', 'Rifles 2'], ['INF', 'Rifles 3'], ['M106', 'Mortar 1'], ['M35', 'Trains 1']],
     su: [['T72', 0], ['T72', 0], ['T72', 0], ['BMP', 0], ['BMP', 0], ['BMP', 0], ['ATGM', 0], ['ATGM', 0], ['BRDM', 0], ['S2S1', 0], ['URAL', 0],
@@ -1067,7 +1091,7 @@ const freeOf = (R, M) => budgetOf(R, M) - coreOf(M).reduce((s, t) => s + priceOf
    only thinner or thicker: k = share of each kind in each wave, at least one of each. Command posts are never doubled. */
 function scaleForce(R, su, k) {
   if (k === 1) return su; const left = new Map(), out = []; for (const x of su) { const key = x[0] + ',' + x[1]; left.set(key, (left.get(key) || 0) + 1); }
-  let carry = 0; for (const [key, n] of left) { const [t, w] = key.split(','); if (R.TYPES[t].hq) { for (let i = 0; i < n; i++) out.push([t, +w]); continue; } const want = n * k + carry, m = Math.max(1, Math.round(want)); carry = Math.max(-1, Math.min(1, want - m)); for (let i = 0; i < m; i++) out.push([t, +w]); }
+  let carry = 0; for (const [key, n] of left) { const [t, w] = key.split(','); if (R.TYPES[t].hq || R.TYPES[t].fuel) { for (let i = 0; i < n; i++) out.push([t, +w]); continue; } const want = n * k + carry, m = Math.max(1, Math.round(want)); carry = Math.max(-1, Math.min(1, want - m)); for (let i = 0; i < m; i++) out.push([t, +w]); }
   return out;
 }
 const foeOf = (M, diff) => (M.foe || [0.85, 1, 1])[{ easy: 0, normal: 1, hard: 2 }[diff]] || 1;
@@ -1200,8 +1224,8 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
   }
   if (!M.tut) { postHQ(R, used); firstLook(R, M, diff); if (M.type === 'capture') layObstacles(R, M, HX, rand); }
   if (!M.tut) parkTrucks(R, used);
-  for (const x of M.extra || []) R.addUnit(x.type, x.side || 'US', x.at[0], x.at[1], { late: true, extra: true, ...(x.shown ? { shown: x.shown } : {}), ...(x.pin ? { pin: x.pin } : {}) });      // platoons that belong to the story, on top of your force
-  OOB.nameAll(G.units, M.nation); (M.extra || []).forEach((x, i) => { Object.assign(G.units.filter((u) => u.extra)[i], { name: x.name, call: x.name, unit: x.unit }); });                     // real 1985 units: tools/order_of_battle.js
+  for (const x of (M.extra || []).filter((q) => !q.wait)) R.addUnit(x.type, x.side || 'US', x.at[0], x.at[1], { late: true, extra: true, ...(x.shown ? { shown: x.shown } : {}), ...(x.pin ? { pin: x.pin } : {}) });      // platoons that belong to the story, on top of your force
+  OOB.nameAll(G.units, M.nation); (M.extra || []).filter((q) => !q.wait).forEach((x, i) => { Object.assign(G.units.filter((u) => u.extra)[i], { name: x.name, call: x.name, unit: x.unit }); });                     // real 1985 units: tools/order_of_battle.js
   R.startSide('US');
 }
 /* the supply trucks are parked last, each at the hex that serves the most platoons no other truck reaches yet, a little to the rear and out of
@@ -1273,8 +1297,8 @@ MISSIONS.push({ id: 30, map: 'rudolphstein_n', type: 'capture', turns: 12, natio
   roles: { US: 'attack', SU: 'defend' }, owner: 'SU', focus: [-2, -1], entry: 2, start: 11, mines: 3, blocks: 1, calm: 1,
   hello: [{ from: 'Your job', at: [-3, 1], dist: 230, signs: [['Autobahn bridge', 2, -2], ['Rudolphstein', -5, 5], ['Moos', -12, 2]], title: 'Take the bridge', text: 'You command the Soviets today. Red is yours, blue is American. Take the bridge and the two villages.', options: [{ label: 'Next' }] },
     { from: 'The danger', at: [-2, 0], dist: 120, signs: [['American tanks', -5, -1, 1], ['Autobahn bridge', 2, -2]], title: 'They will blow it up', text: 'American engineers are under the bridge. Put infantry on it before they are done.', options: [{ label: 'Next' }] },
-    { from: 'Your first move', at: 'Akhmetov', title: 'Send Akhmetov ahead', text: 'Lieutenant Akhmetov leads with three T-80s. The Americans hold their fire this turn: refugee buses are on the bridge.', options: [{ label: 'Start' }] }],
-  extra: [{ type: 'T80', at: [10, -7], name: 'Akhmetov', unit: 'Lieutenant Akhmetov’s tanks', to: [[5, -4], [5, -3], [6, -5], [4, -3]] },
+    { from: 'Your first move', at: 'Akhmetov', title: 'Send Akhmetov ahead', text: 'Lieutenant Akhmetov leads with three T-80s. The Americans hold their fire this turn: refugee buses are on the bridge. Drive him into the woods beside the autobahn.', options: [{ label: 'Start' }] }],
+  extra: [{ type: 'T80', at: [10, -7], name: 'Akhmetov', unit: 'Lieutenant Akhmetov’s tanks', to: [[6, -6]] },
     { type: 'BUS', side: 'SU', at: [3, -3], pin: 99, shown: 9, name: 'Refugee buses', unit: '120 people on the way to Hof' }],
   objectives: ['bridge', { town: 'Rudolphstein', pts: 100 }, { town: 'Moos', pts: 75 }], us: [], su: [] });
 /* The battlefields around Hof (22 Dec): Pirk airfield, Oberkotzau and Moedlareuth. The places are real, the battles are invented. */
