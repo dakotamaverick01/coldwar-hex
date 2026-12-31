@@ -8,7 +8,7 @@ const MAP_OF = //@@MAP_OF@@;
 const MAP_ID = (() => { const q = new URLSearchParams(location.search); let last = null; try { last = localStorage.getItem('af-battle-m'); } catch (e) {} return q.get('map') || MAP_OF[q.get('m') || last] || 'saale'; })();
 const [MAPJ, HB, FB] = await Promise.all([fetch(`./data/maps/${MAP_ID}.json`).then((r) => r.json()),
   fetch(`./data/maps/${MAP_ID}_h.bin`).then((r) => r.arrayBuffer()).then((b) => new Uint16Array(b)), fetch(`./data/maps/${MAP_ID}_f.bin`).then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b))]);
-const WINTER = !!MAPJ.winter, FJORD = !!MAPJ.fjord, NORWAY = MAPJ.nation === 'NO';      // a snowy map (tools/visual/winter.py), a fjord with mountains around it, Norwegian houses (tools/world_norway.js)
+const WINTER = !!MAPJ.winter, FJORD = !!MAPJ.fjord, NORWAY = MAPJ.nation === 'NO', AFGHAN = MAPJ.nation === 'AF', ARID = !!MAPJ.arid;      // a snowy map (tools/visual/winter.py), a fjord with mountains around it, Norwegian houses (tools/world_norway.js)
 const DISTM = FJORD ? new Uint16Array(await fetch(`./data/maps/${MAP_ID}_d.bin`).then((r) => r.arrayBuffer())) : null;
 if (FJORD) U.uFarV.value.set(1500, 570, 690);
 const GN = MAPJ.size, GS = MAPJ.spacing, GR = MAPJ.half, MPU = MAPJ.mpu, VEX = MAPJ.vex;     // VEX: hills are stretched so they read from a tabletop camera
@@ -54,6 +54,7 @@ const SEA = MAPJ.sea !== undefined, SEAY = 0, SANDB = SEA ? new Uint8Array(await
 const sandAt = (x, z) => { if (!SEA) return 0; const a = Math.max(0, Math.min(418, x + 209.5)), b = Math.max(0, Math.min(458, z + 229.5)), i = Math.floor(a), j = Math.floor(b), u = a - i, v = b - j, q = (p, r) => SANDB[(j + r) * 420 + i + p] / 255; return mix(mix(q(0, 0), q(1, 0), u), mix(q(0, 1), q(1, 1), u), v); };
 const riverDist = (x, z) => SEA ? (Yraw(Math.max(-GR + 1, Math.min(GR - 1, x)), Math.max(-GR + 1, Math.min(GR - 1, z))) < 0 ? 0 : 99) : Math.max(0, nRiv.dist(x, z) - W0), streamDist = nStr.dist, autoDist = nAuto.dist, railDist = nRail.dist, borderDist = nBord.dist;     // riverDist is measured as if every river were 2 units wide
 const airfield = (x, z, pad = 0) => RUNWAY.length && (nRun.dist(x, z) < 6.5 + pad || (MAPJ.apron || []).some((P) => inPoly(P, x, z)) || nTaxi.dist(x, z) < 2.5 + pad);      // mown grass and asphalt: no crops, bales or fences
+const nShelf = MAPJ.shelf ? nearLines(MAPJ.shelf) : null;      // mountain roads: the road's own height, cut into the slope (tools/mapmaker/make_mountain_map.py)
 const nTaxi = nearLines(MAPJ.taxi || []);
 const inPoly = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
 const PONDS = MAPJ.ponds.map((P) => { const xs = P.map((p) => p[0]), zs = P.map((p) => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2; return { P, cx, cz, r: Math.max(...P.map((p) => Math.hypot(p[0] - cx, p[1] - cz))), y: Math.min(...P.map((p) => Yraw(p[0], p[1]))) - 0.05 }; });
@@ -82,6 +83,7 @@ function heightBase(x, z) {
   for (const q of MAPJ.fords) { const d = Math.hypot(q.x - x, q.z - z); if (d < 9) h = mix(h, Math.min(h, waterY(x, z) + 0.35 + d * 0.14), 1 - smooth(4, 9, d)); }      // the banks are worn down where vehicles go in
   if (MAPJ.autobahn.length) { nAuto.both(x, z, _g); if (_g.d < 4.5) { let w = 1 - smooth(1.5, 4.5, _g.d); for (const b of BRIDGES) if (b.kind === 'autobahn') { const [s, o] = alongBridge(b, x, z); if (Math.abs(o) < 7) w *= Math.max(1 - smooth(0, 0.8, s), smooth(b.len - 0.8, b.len, s)); } h = mix(h, _g.y, w); } }
   if (MAPJ.rail.length) { nRail.both(x, z, _g); if (_g.d < 1.7) h = mix(h, _g.y + 0.25, 1 - smooth(0.45, 1.7, _g.d)); }
+  if (nShelf) { nShelf.both(x, z, _g); if (_g.d < 3.4) h = mix(h, _g.y, 1 - smooth(0.7, 3.4, _g.d)); }
   if (RUNWAY.length) { nRun.both(x, z, _g); if (_g.d < 7) h = mix(h, _g.y, 1 - smooth(2.4, 7, _g.d)); }
   if (PONDS.length) { const e = pondEdge(x, z); if (e) h = mix(h, e[1].y - 0.06 - 0.24 * smooth(0, 1.2, -e[0]) + 0.3 * smooth(0, 1.6, e[0]), 1 - smooth(0.8, 3, e[0])); }      // a low bank all around: the water never stands above the ground beside it
   return h;

@@ -14,7 +14,7 @@ function vehCards(M) {
   const L = M.landing ? M.landing.waves : [], ty = new Set([...M.su.map((x) => x[0]), ...L.flatMap((w) => [w.ship, ...w.load])]);
   return VEH_ORDER.filter((t) => ty.has(t) && !VEH_SKIP.has(t)).map((t) => { const y = shopR.TYPES[t], n = y.n > 1 && !y.ship ? `${y.n} to a platoon. ` : ''; return cardHtml(VEH_PIC[t] || t, y.label.replace(/ (tanks|scouts|infantry|missile carriers|airborne infantry)$/, ''), `${n}${y.good}. Weak: ${y.weak.replace(/^[A-Z](?=[a-z ])/, (l) => l.toLowerCase())}.`.replace(/\.\./g, '.')); }).join('');
 }
-const unitCount = (list) => { const o = {}; for (const t of list) if (t !== 'M577') o[t] = (o[t] || 0) + 1; return Object.entries(o); };
+const unitCount = (list) => { const o = {}; for (const t of list) if (t !== 'M577' && t !== 'SFHQ') o[t] = (o[t] || 0) + 1; return Object.entries(o); };
 function briefPages(M, C) {
   const T = BRIEFS[M.id], P = BPLACES[M.id], ev = M.events || [], B = C && CAMPAIGN.BATTLES[C.at], sea = M.type === 'naval', name = (t) => (shopR.STRIKES[t] || shopR.TYPES[t]).label, turns = M.turns || 12, p = (l) => (l || []).map((x) => `<p>${x}</p>`).join(''), pen = (x) => (x ? `<p class="pen">${x}</p>` : ''), row = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`;
   const photo = (page) => (T.photo[0] === page ? `<figure data-photo style="--r:${T.photo[3]}deg"><img src="./assets/briefing/photos/${T.photo[1]}.webp" alt="${T.photo[2]}"><figcaption>${T.photo[2]}</figcaption></figure>` : '');
