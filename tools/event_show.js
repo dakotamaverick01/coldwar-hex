@@ -31,7 +31,7 @@ function startEvents() {                       // called by startGame, after mak
   spotTags.length = 0; skyLook = null; skyRun++; S.barr = null;
   for (const t of G.tasks) if (t.state === 'open') spotTag('task', t.id, t.name, t.hexes, '#ffe08a');
   if (G.sky !== 'clear') skyTo(G.sky, 0);
-  for (const u of G.units) if (u.extra && u.alive && terrAt(u.r, u.c).bank !== 'US') spotTag('who', u, u.name, [u], '#ffe08a');
+  for (const u of G.units) if (u.extra && u.alive && !R.isHome(u)) spotTag('who', u, u.name.replace(/^The /, ''), [u], '#ffe08a');
 }
 const barrTag = (b) => spotTag('barr', 0, b.by === 'US' ? 'Our artillery' : 'Incoming', [{ r: b.r + 2, c: b.c }], b.by === 'US' ? '#9fcbff' : '#ff9a8c');
 const eventHexes = () => [...tutHexes(), ...nowHexes(),                     // drawn by refreshHighlights
@@ -80,21 +80,24 @@ async function playEvents(ev) {
   for (const e of ev) if (e.kind === 'barrage') for (const h of e.hits) holdHit(V(h.u));
   const slow = (ms) => wait(AUTO ? Math.min(ms, 1200) : ms);
   for (const e of ev) {
-    if (G.over && e.kind !== 'barrage' && !G.people) return;
-    if (e.kind === 'radio') { SND.radio('note', e.from === 'Scouts' ? 'scout1' : 'bn'); banner(e.from || 'Radio', e.text, 5600, faceOf(e.from, /cellar|jumping|platform|waited|cannot/.test(e.text))); await slow(e.text.length > 90 ? 4600 : 3400); }
+    if (G.over && e.kind !== 'barrage' && !NOW[G.mission.id]) return;
+    if (e.kind === 'newtask') { spotTag('task', e.t.id, e.t.name, e.t.hexes, '#ffe08a'); refreshHighlights(); hud(); }
+    else if (e.kind === 'spot') { refreshFog(); refreshHighlights(); }
+    else if (e.kind === 'radio') { SND.radio('note', e.from === 'Scouts' ? 'scout1' : 'bn'); banner(e.from || 'Radio', e.text, 5600, faceOf(e.from, /cellar|jumping|platform|waited|cannot/.test(e.text))); await slow(e.text.length > 90 ? 4600 : 3400); }
     else if (e.kind === 'task') { dropTags((t) => t.kind === 'task' && t.id === e.t.id); refreshHighlights(); banner(e.t.state === 'done' ? `${e.t.name}: done` : `${e.t.name}: failed`, e.t.state === 'done' ? e.t.win || '' : e.t.lose || '', 3000); if (e.t.state === 'done') SND.radio('taken'); await slow(2200); }
     else if (e.kind === 'weather') { skyTo(e.to); refreshFog(); banner({ fog: 'Fog', rain: 'Rain', snow: 'Snowfall', clear: 'The weather clears' }[e.to], { fog: 'Everyone sees half as far. No air strikes.', rain: 'Everyone sees a little less.', snow: 'Everyone sees a third less.' + (G.strikes.US.length + G.strikes.SU.length ? ' Planes cannot find targets: no air strikes.' : ''), clear: 'Sight is back to normal' }[e.to], 3200); await slow(2600); }
     else if (e.kind === 'strikes') { const y = R.STRIKES[G.strikes.US[0]] || R.STRIKES.A10; banner(`${y.short} ready`, y.ship ? 'One more strike on a ship' : 'One more air strike', 2400); hud(); await slow(1600); }
     else if (e.kind === 'ammo') { for (const v of vis.values()) refreshBadge(v); banner('Ammo delivered', 'All units resupplied', 2400); await slow(1600); }
     else if (e.kind === 'turns') { banner('More time', `The battle now runs to turn ${G.maxTurn}`, 3000); hud(); await slow(2000); }
-    else if (e.kind === 'place') { const h = e.o.hexes, m = h[h.length >> 1], p = spotOf(m.r, m.c); newObjTag(e.o); refreshHighlights(); hud(); glideTo(p.x, p.z); banner('New objective', e.o.name, 3200); await slow(2600); }
+    else if (e.kind === 'place') { const h = e.o.hexes, m = h[h.length >> 1], p = spotOf(m.r, m.c); newObjTag(e.o); refreshHighlights(); hud(); glideTo(p.x, p.z); fordTags(); tutLeave() ? banner('Cross here', e.o.name, 3200) : banner('New goal', `Hold: ${e.o.name}`, 3200); await slow(2600); }
     else if (e.kind === 'ask') {
-      if (e.ask.at === 'train') { stationView(0.9, 6); await slow(900); }
-      const h = e.ask.at === 'train' ? null : e.ask.at === 'Boone' ? G.units.find((u) => u.name === 'Boone') : e.ask.at && { r: e.ask.at[0], c: e.ask.at[1] }; if (h) { const p = spotOf(h.r, h.c); camGoal = null; flyTo({ tx: p.x, tz: p.z + 9, dist: 92, yaw: cam.yaw }, 1); await slow(900); }
-      const i = await askSheet(e.from, e.ask); hud(); await playEvents(R.EV.answer(e.id, i)); }
+      if (e.ask.at === 'train') { S.quiet = 2; stationView(0.9, 7.5); await slow(900); }
+      const h = e.ask.at === 'train' ? null : typeof e.ask.at === 'string' ? G.units.find((u) => u.name === e.ask.at) : e.ask.at && { r: e.ask.at[0], c: e.ask.at[1] }; if (h) { const p = spotOf(h.r, h.c); camGoal = null; flyTo({ tx: p.x, tz: p.z + 9, dist: 92, yaw: cam.yaw }, 1); await slow(900); }
+      if (e.ask.sign && h) spotTag('ask', 0, e.ask.sign, [h], '#ffe08a');
+      const i = await askSheet(e.from, e.ask); dropTags((t) => t.kind === 'ask'); S.quiet = false; hud(); await playEvents(R.EV.answer(e.id, i)); }
     else if (e.kind === 'blow') { await showBlow(e); refreshFog(); refreshHighlights(); hud(); banner('Bridge down', 'Tanks cannot cross here any more', 2600); await slow(2000); }
     else if (e.kind === 'burn') { const m = e.hexes[0], p = spotOf(m.r, m.c); camGoal = null; flyTo({ tx: p.x + 3, tz: p.z + 4, dist: 44, yaw: 1.75, pitchOff: 0 }, 1); await slow(1000); setBlaze(e.hexes); refreshSmokeVis(); refreshFog(); SND.boom('kill', p.x, p.z); await slow(2600); }
-    else if (e.kind === 'drop') { const i = objTags.findIndex((t) => t.o === e.o); if (i >= 0) { objTags[i].el.remove(); objTags.splice(i, 1); } refreshHighlights(); hud(); banner('New goal', `${e.o.name} no longer counts${e.kept ? '. You held it to the end.' : '.'}`, 3000); await slow(2200); }
+    else if (e.kind === 'drop') { const i = objTags.findIndex((t) => t.o === e.o); if (i >= 0) { objTags[i].el.remove(); objTags.splice(i, 1); } refreshHighlights(); hud(); if (!tutLeave()) { banner('New goal', `${e.o.name} no longer counts.`, 3000); await slow(2200); } }
     else if (e.kind === 'train') { if (e.to !== 'in' && !TRAIN.cars.some((c) => c.m.parent)) await trainRun('in'); if (e.to !== 'in') crowdShow(); await trainRun(e.to === 'in' ? 'in' : 'out'); }
     else if (e.kind === 'out') { hud(); crowdShow(); banner(`${G.people.out} people out`, G.people.out >= G.people.all ? 'Everybody' : `of ${G.people.all}`, 2600); await slow(2200); }
     else if (e.kind === 'last') { hud(); banner(e.n === 1 ? 'One more turn' : `${e.n} more turns`, 'Hold the main station', 2600); await slow(2000); }

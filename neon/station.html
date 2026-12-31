@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Hof Hauptbahnhof — October 1985 (Autumn Forge)</title><link rel="icon" href="data:,">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#8c969c;font:600 12px/1.35 -apple-system,"Segoe UI",sans-serif;touch-action:none}
+body.phone-frame{background:#181c1a;display:flex;align-items:center;justify-content:center}
+#stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+body.phone-frame #stage canvas{width:390px!important;height:844px!important;box-shadow:0 0 0 2px #d4b068,0 16px 48px #000a;border-radius:12px}
+#info{position:fixed;left:12px;top:calc(env(safe-area-inset-top,0px) + 10px);max-height:56vh;overflow:auto;background:#181e16e0;color:#eef2e6;border-radius:10px;padding:8px 12px;white-space:pre;pointer-events:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;z-index:10}
+#info.compact{max-height:110px}
+#bar{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);display:flex;flex-wrap:wrap;gap:5px;max-height:30vh;overflow:auto;z-index:10}
+#bar button{min-height:32px;padding:0 9px;border-radius:8px;border:1px solid #fff3;background:#181e16e0;color:#eef2e6;font:inherit;cursor:pointer}
+#bar button.on{background:#d4b068;color:#191d16}
+#bar button.scene-btn{background:#2d4a5e;border-color:#7fb2d4}
+#bar button.scene-btn.on{background:#d4b068;color:#191d16;border-color:#fff6}
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script></head>
+<body><div id="stage"></div><div id="info">Loading</div><div id="bar"></div>
+<script type="module">
+/* Hof Hauptbahnhof October 1985 evacuation scene preview.
+   Shows every piece from neon/station.js with one-sided material, triangle counts against limits,
+   variants 0..3, camera view presets (Front/Side/Back/Above/Far), and a full "Station scene"
+   viewed with the game's phone camera (35 deg FOV, 68 m away, 25 deg pitch, 390x844 frame). */
+import * as THREE from 'three';
+import { buildStationGeo, STATION_LIMITS, STATION_NAMES } from './station.js';
+
+const Q = new URLSearchParams(location.search);
+const info = document.getElementById('info');
+const stage = document.getElementById('stage');
+
+const S = {
+  mode: Q.get('scene') ? 'scene' : 'gallery', // 'gallery' | 'scene'
+  phone: Q.has('phone') ? Q.get('phone') === '1' : Q.get('scene') === '1',
+  focus: Q.get('piece') || '',
+  variant: Number(Q.get('variant')) || 0,
+  dist: Number(Q.get('dist')) || 22,
+  yaw: Q.has('yaw') ? Number(Q.get('yaw')) : 0.42,
+  pitch: Q.has('pitch') ? Number(Q.get('pitch')) : 0.32,
+  x: Number(Q.get('x')) || 0,
+  y: Number(Q.get('y')) || 0.9,
+  z: Number(Q.get('z')) || 0,
+  fov: Number(Q.get('fov')) || 38,
+  hideUI: Q.get('clean') === '1',
+};
+
+if (S.hideUI) {
+  info.style.display = 'none';
+  document.getElementById('bar').style.display = 'none';
+}
+
+const ren = new THREE.WebGLRenderer({ antialias: true });
+stage.append(ren.domElement);
+ren.shadowMap.enabled = true;
+ren.shadowMap.type = THREE.PCFShadowMap;
+ren.toneMapping = THREE.AgXToneMapping;
+ren.toneMappingExposure = 1.12;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9ea9b0); // overcast October morning sky
+const cam = new THREE.PerspectiveCamera(S.fov, 1, 0.2, 600);
+scene.add(new THREE.HemisphereLight(0xd0dce6, 0x62625e, 1.85));
+const sun = new THREE.DirectionalLight(0xffe9cc, 3.8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.normalBias = 0.02;
+scene.add(sun, sun.target);
+
+// Grey gravel ground (0x787a76) — coats and blankets must stand out against this
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(420, 420).rotateX(-Math.PI / 2),
+  new THREE.MeshLambertMaterial({ color: 0x787a76 })
+);
+ground.receiveShadow = true;
+scene.add(ground);
+
+const grid = new THREE.GridHelper(160, 80, 0x4c4f4c, 0x646763);
+grid.position.y = 0.004;
+scene.add(grid);
+
+// Strictly one-sided material so any inside-out face is immediately visible
+const pieceMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide });
+
+const root = new THREE.Group();
+scene.add(root);
+
+const geoCache = new Map();
+function getGeo(name, variant = 0) {
+  const key = `${name}:${variant}`;
+  let g = geoCache.get(key);
+  if (!g) {
+    g = buildStationGeo(THREE, name, variant);
+    geoCache.set(key, g);
+  }
+  return g;
+}
+
+const counts = {};
+for (const name of STATION_NAMES) {
+  const g = getGeo(name, 0);
+  counts[name] = { tris: g.attributes.position.count / 3, lim: STATION_LIMITS[name] };
+}
+
+function clearRoot() {
+  while (root.children.length) root.remove(root.children[0]);
+}
+
+function place(name, x, y, z, ry = 0, variant = 0) {
+  const mesh = new THREE.Mesh(getGeo(name, variant), pieceMat);
+  mesh.position.set(x, y, z);
+  mesh.rotation.y = ry;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  root.add(mesh);
+  return mesh;
+}
+
+// Seeded deterministic RNG for natural crowd clusters
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function buildGallery() {
+  clearRoot();
+  grid.visible = true;
+  const names = S.focus && STATION_NAMES.includes(S.focus) ? [S.focus] : STATION_NAMES;
+  const cols = S.focus ? 1 : 8;
+  const spX = 3.4, spZ = 4.2;
+  let total = 0, over = 0;
+  const lines = [];
+
+  names.forEach((name, i) => {
+    const { tris, lim } = counts[name];
+    total += tris;
+    if (tris > lim) over++;
+    const pct = Math.round((tris / lim) * 100);
+    lines.push(`${name.padEnd(20)} ${String(tris).padStart(4)} / ${String(lim).padStart(4)} (${String(pct).padStart(3)}%) ${tris <= lim ? 'OK' : 'OVER'}`);
+
+    const col = i % cols, row = Math.floor(i / cols);
+    const px = S.focus ? 0 : (col - (cols - 1) / 2) * spX;
+    const pz = S.focus ? 0 : (row - Math.floor((names.length - 1) / cols) / 2) * spZ;
+    // Give big pieces extra breathing room in All mode
+    const bigShiftZ = !S.focus && (name === 'platform_wait_12' || name === 'platform_end' || name === 'ambulance_de') ? 6.0 : 0;
+    const bigShiftX = !S.focus && name === 'platform_wait_12' ? -8.0 : (!S.focus && name === 'ambulance_de' ? 9.0 : 0);
+    place(name, px + bigShiftX, 0, pz + bigShiftZ, 0, S.variant);
+  });
+
+  info.classList.remove('compact');
+  info.textContent = `neon/station.js: ${names.length} pieces (${total} tris, ${over ? over + ' OVER' : 'all OK'}) | var ${S.variant}\n` + lines.join('\n');
+}
+
+// Full Hof Hauptbahnhof evacuation scene:
+// ~100 people, 14 stretchers & beds, 6 nurses, Katrin, 2 ambulances, 5 platform pieces, clock & lamps on grey gravel
+function buildStationScene() {
+  clearRoot();
+  grid.visible = false;
+  const rng = mulberry32(19851003);
+  const rv = () => Math.floor(rng() * 4);
+  const platY = 0.38;
+
+  // 1. Five 12 m platform pieces seamlessly joined along X (-30..+30 m, z = -3..+3 m) + end ramps
+  for (let i = -2; i <= 2; i++) {
+    place('platform_wait_12', i * 12, 0, 0, 0, 0);
+  }
+  place('platform_end', 32, 0, 0, 0, 0);
+  place('platform_end', -32, 0, 0, Math.PI, 0);
+
+  // Subtle dark track ballast & steel rails in front of the +z platform edge (for station context)
+  const railMat = new THREE.MeshLambertMaterial({ color: 0x3b3d3c });
+  const sleeperMat = new THREE.MeshLambertMaterial({ color: 0x4b4238 });
+  const trackGeo = new THREE.BoxGeometry(74, 0.08, 0.10);
+  for (const rz of [3.75, 5.18]) {
+    const r = new THREE.Mesh(trackGeo, railMat);
+    r.position.set(0, 0.08, rz);
+    root.add(r);
+  }
+  const slGeo = new THREE.BoxGeometry(0.24, 0.05, 2.3);
+  for (let sx = -35; sx <= 35; sx += 0.9) {
+    const sl = new THREE.Mesh(slGeo, sleeperMat);
+    sl.position.set(sx, 0.025, 4.46);
+    root.add(sl);
+  }
+
+  // 2. Station furniture: prominent 1.0 m clock, 4 double platform lamps, 2 blue signs, 4 benches
+  place('station_clock', 0.0, platY, -1.6, 0, 0);
+  for (const lx of [-20, -8, 8, 20]) place('platform_lamp', lx, platY, -1.7, 0, 0);
+  place('blank_sign', -14, platY, -1.8, 0, 0);
+  place('blank_sign', 14, platY, -1.8, 0, 0);
+  for (const bx of [-16, -4, 11, 22]) place('platform_bench', bx, platY, -2.0, 0, 0);
+
+  // 3. Two West German ambulances parked on the gravel behind the platform (-z side), rear doors open toward platform!
+  place('ambulance_de', -9.5, 0, -8.2, Math.PI + 0.18, 0);
+  place('ambulance_de', -2.8, 0, -8.8, Math.PI - 0.14, 0);
+
+  // Field aid table with urn & cups near the medical staging area
+  place('field_table', 4.6, platY, -1.9, 0.05, 0);
+
+  // 4. Hospital evacuation zone (center-left of platform, x = -13 .. +3):
+  // 14 stretchers & beds + wheelchair + crutches + 6 nurses + Katrin + doctor
+  let patientsCount = 0;
+  // 3 carried stretchers moving from ambulances onto the platform
+  place('stretcher_carried', -8.2, 0, -4.4, 0.18, 0); patientsCount++;
+  place('stretcher_carried', -3.6, platY, -1.2, 0.35, 1); patientsCount++;
+  place('stretcher_carried', -11.4, platY, 0.3, 1.35, 2); patientsCount++;
+
+  // 5 ground stretchers lined up calmly in two small clusters with gaps
+  const groundStretchers = [
+    [-6.6, 0.4, 0.05, 0],
+    [-5.1, 0.5, -0.06, 1],
+    [-3.6, 0.9, 0.08, 2],
+    [-1.4, 0.5, -0.05, 3],
+    [0.2, 0.6, 0.04, 0],
+  ];
+  for (const [x, z, ry, v] of groundStretchers) {
+    place('stretcher_ground', x, platY, z, ry, v);
+    patientsCount++;
+  }
+
+  // 2 stretchers with kneeling nurses holding hands
+  place('stretcher_nurse', -8.4, platY, 0.6, 0.10, 1); patientsCount++;
+  place('stretcher_nurse', 1.8, platY, 0.5, -0.12, 2); patientsCount++;
+
+  // 4 wheeled hospital beds with IV drip stands
+  const beds = [
+    [-12.8, -0.5, 0.15, 0],
+    [-10.4, -0.8, 0.08, 2],
+    [-2.4, -1.1, -0.08, 1],
+    [2.6, -0.9, 0.05, 3],
+  ];
+  for (const [x, z, ry, v] of beds) {
+    place('bed_wheeled', x, platY, z, ry, v);
+    patientsCount++;
+  }
+
+  // Wheelchair pushed by nurse & patient on crutches
+  place('wheelchair_pushed', 3.6, platY, 0.6, 0.55, 0);
+  place('wheelchair_pushed', -14.2, platY, 0.8, 0.95, 2);
+  place('patient_crutches', 5.2, platY, -0.6, 0.25, 1);
+  place('patient_crutches', -7.2, platY, -1.6, 0.10, 3);
+
+  // Katrin (prominent near center-front of hospital zone, waving bearers over from the ambulances!)
+  place('nurse_katrin', -5.6, platY, -1.3, 0.55, 0);
+
+  // 6 nurses (standing & walking around the patients) + 2 doctors
+  place('nurse_stand', -7.4, platY, 1.3, 0.2, 0);
+  place('nurse_walk', -4.2, platY, 1.5, -1.2, 1);
+  place('nurse_stand', -0.4, platY, -0.8, 0.4, 2);
+  place('nurse_walk', 3.1, platY, 1.6, 1.4, 3);
+  place('nurse_stand', -11.5, platY, -1.5, 0.1, 1);
+  place('nurse_walk', -6.2, 0, -5.2, 0.2, 0);
+  place('doctor', -1.8, platY, 1.6, -0.3, 0);
+  place('doctor', 4.4, platY, -1.0, -0.4, 2);
+
+  // Railwayman & Bavarian Police along the trackside edge
+  place('railwayman', 7.4, platY, 1.9, 0.15, 0);
+  place('railwayman', -15.6, platY, 1.85, -0.1, 1);
+  place('policeman_by', -0.8, platY, 1.95, 0.05, 0);
+  place('policeman_by', 13.4, platY, 1.8, -0.2, 1);
+  place('policeman_by', -6.0, 0, -6.2, Math.PI, 2);
+
+  // 5. Waiting crowd (~100 people!) in natural groups with breathing gaps, luggage heaps, prams, trolleys
+  let peopleCount = 19; // doctors, nurses, katrin, police, railwaymen, crutches, wheelchair nurses
+  const crowdZones = [
+    // Left crowd cluster (x: -27 .. -15)
+    { cx: -24.5, cz: 0.4, rx: 3.2, rz: 1.8, n: 18 },
+    { cx: -18.2, cz: 0.3, rx: 2.8, rz: 1.7, n: 16 },
+    // Right-center crowd cluster (x: +6 .. +17)
+    { cx: 8.8, cz: 0.4, rx: 3.0, rz: 1.8, n: 20 },
+    { cx: 15.2, cz: 0.2, rx: 2.8, rz: 1.8, n: 18 },
+    // Far-right cluster (x: +19 .. +27)
+    { cx: 22.8, cz: 0.4, rx: 3.4, rz: 1.7, n: 17 },
+    // Small spillover near rear gravel road (-z)
+    { cx: 9.0, cz: -5.2, rx: 4.5, rz: 1.6, n: 11 },
+  ];
+
+  const soloPool = [
+    'man_stand', 'woman_stand', 'man_suitcase', 'woman_suitcase',
+    'man_old', 'woman_old', 'teenager', 'mother_baby',
+    'sit_suitcase', 'child_stand', 'man_lookout',
+  ];
+  const groupPool = ['mother_child', 'father_shoulders', 'couple_hug'];
+
+  // Place 4 family_blanket clusters with clear space
+  const blankets = [[-21.2, -1.0, 0.2], [11.6, -1.1, -0.3], [19.4, -0.9, 0.15], [6.2, -4.8, 0.4]];
+  for (const [bx, bz, ry] of blankets) {
+    place('family_blanket', bx, bz < -3 ? 0 : platY, bz, ry, rv());
+    peopleCount += 3;
+  }
+
+  // Place luggage trolleys, luggage heaps, and prams among the waiting clusters
+  place('luggage_trolley', -22.5, platY, 1.4, 0.5, 0);
+  place('luggage_trolley', 12.8, platY, 1.2, -0.7, 0);
+  place('luggage_trolley', 24.5, platY, -0.8, 1.2, 0);
+  for (const [hx, hz, ry] of [[-17.4, -1.4, 0.3], [7.2, -1.4, -0.4], [17.0, 1.3, 0.8], [21.5, 1.1, -0.2]]) {
+    place('luggage_heap', hx, platY, hz, ry, 0);
+  }
+  place('pram', -19.8, platY, 0.8, 0.4, 0);
+  place('pram', 9.8, platY, 1.1, -0.3, 0);
+
+  // Fill the 6 natural crowd zones with varied poses, facing mostly +z (toward the track) or chatting in pairs
+  for (const z of crowdZones) {
+    for (let i = 0; i < z.n; i++) {
+      const px = z.cx + (rng() - 0.5) * 2 * z.rx;
+      const pz = z.cz + (rng() - 0.5) * 2 * z.rz;
+      const py = pz < -3.05 ? 0 : platY;
+      const isPair = rng() < 0.24;
+      const name = isPair
+        ? groupPool[Math.floor(rng() * groupPool.length)]
+        : soloPool[Math.floor(rng() * soloPool.length)];
+      // Most people face +z (looking toward tracks for the train) with natural angular variation
+      const ry = name === 'man_lookout' ? (rng() - 0.5) * 0.5 : (rng() - 0.5) * 1.4;
+      place(name, px, py, pz, ry, rv());
+      peopleCount += isPair ? 2 : 1;
+    }
+  }
+
+  info.classList.add('compact');
+  info.textContent =
+    `Station scene: ~${peopleCount} people, ${patientsCount} stretchers/beds, 6 nurses, Katrin, 2 ambulances, 5 platforms\n` +
+    `Game camera: FOV ${S.fov} deg | dist ${S.dist.toFixed(1)} m | pitch ${(S.pitch * 180 / Math.PI).toFixed(1)} deg | ${S.phone ? '390x844 phone frame' : 'full window'}`;
+}
+
+function setStationCamera() {
+  S.mode = 'scene';
+  S.phone = true;
+  S.fov = 35;
+  S.dist = 68;
+  S.pitch = 25 * Math.PI / 180;
+  S.yaw = 0.28;
+  S.x = -1.5;
+  S.y = 0.38;
+  S.z = 2.6; // looking at the platform edge
+}
+
+const bar = document.getElementById('bar');
+const btn = (t, f, on, cls = '') => {
+  const b = document.createElement('button');
+  b.textContent = t;
+  if (cls) b.className = cls;
+  b.onclick = () => { f(); draw(true); };
+  bar.append(b);
+  return () => b.classList.toggle('on', on());
+};
+
+let idx = -1;
+const marks = [
+  btn('Station scene', () => { setStationCamera(); }, () => S.mode === 'scene', 'scene-btn'),
+  btn('Phone 390x844', () => { S.phone = !S.phone; }, () => S.phone),
+  btn('All', () => { S.mode = 'gallery'; S.phone = false; S.focus = ''; idx = -1; S.fov = 38; S.dist = 28; S.x = 0; S.y = 0.9; S.z = 0; S.yaw = 0.42; S.pitch = 0.38; }, () => S.mode === 'gallery' && !S.focus),
+  btn('Var ' + S.variant, () => { S.variant = (S.variant + 1) % 4; }, () => false),
+  btn('Prev', () => { S.mode = 'gallery'; S.phone = false; idx = (idx <= 0 ? STATION_NAMES.length - 1 : idx - 1); S.focus = STATION_NAMES[idx]; S.fov = 38; S.dist = 4.2; S.x = S.z = 0; S.y = 0.85; S.pitch = 0.26; }, () => false),
+  btn('Next', () => { S.mode = 'gallery'; S.phone = false; idx = (idx + 1) % STATION_NAMES.length; S.focus = STATION_NAMES[idx]; S.fov = 38; S.dist = 4.2; S.x = S.z = 0; S.y = 0.85; S.pitch = 0.26; }, () => false),
+  btn('Front', () => { S.yaw = 0.14; S.pitch = 0.20; S.dist = S.mode === 'scene' ? 68 : (S.focus ? 4.2 : 26); }, () => false),
+  btn('Side', () => { S.yaw = Math.PI / 2; S.pitch = 0.18; S.dist = S.mode === 'scene' ? 68 : (S.focus ? 4.2 : 26); }, () => false),
+  btn('Back', () => { S.yaw = Math.PI - 0.14; S.pitch = 0.20; S.dist = S.mode === 'scene' ? 68 : (S.focus ? 4.2 : 26); }, () => false),
+  btn('Above', () => { S.yaw = 0.30; S.pitch = 1.25; S.dist = S.mode === 'scene' ? 68 : (S.focus ? 5.0 : 34); }, () => false),
+  btn('Far', () => { S.yaw = 0.35; S.pitch = 25 * Math.PI / 180; S.dist = 68; S.fov = 35; }, () => false),
+];
+const varBtn = bar.children[3];
+
+for (const name of STATION_NAMES) {
+  marks.push(btn(name, () => {
+    S.mode = 'gallery'; S.phone = false; S.focus = name; idx = STATION_NAMES.indexOf(name);
+    S.fov = 38; S.x = S.z = 0; S.pitch = 0.28;
+    const g = getGeo(name, S.variant);
+    g.computeBoundingBox();
+    const sz = g.boundingBox.getSize(new THREE.Vector3());
+    S.y = sz.y * 0.48;
+    S.dist = Math.max(3.2, Math.max(sz.x, sz.y, sz.z) * 2.35);
+  }, () => S.mode === 'gallery' && S.focus === name));
+}
+
+function draw(re) {
+  document.body.classList.toggle('phone-frame', S.phone);
+  if (varBtn) varBtn.textContent = 'Var ' + S.variant;
+  if (re) {
+    if (S.mode === 'scene') buildStationScene();
+    else buildGallery();
+    marks.forEach((m) => m());
+  }
+  const W = S.phone ? 390 : innerWidth;
+  const H = S.phone ? 844 : innerHeight;
+  ren.setPixelRatio(Math.min(2, devicePixelRatio));
+  ren.setSize(W, H, false);
+  cam.fov = S.fov;
+  cam.aspect = W / H;
+  cam.updateProjectionMatrix();
+  const d = S.dist, p = S.pitch;
+  cam.position.set(
+    S.x + Math.sin(S.yaw) * Math.cos(p) * d,
+    Math.sin(p) * d + S.y,
+    S.z + Math.cos(S.yaw) * Math.cos(p) * d
+  );
+  cam.lookAt(S.x, S.y, S.z);
+  const R = Math.max(16, d * 0.85);
+  Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 260 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.target.position.set(S.x, 0, S.z);
+  sun.position.set(S.x + 38, 48, S.z + 44);
+  ren.render(scene, cam);
+}
+
+// Touch & mouse orbit/pan/zoom
+const pts = new Map(); let pd = 0;
+ren.domElement.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, [e.clientX, e.clientY]); pd = 0; });
+addEventListener('pointerup', (e) => pts.delete(e.pointerId));
+addEventListener('pointercancel', (e) => pts.delete(e.pointerId));
+addEventListener('pointermove', (e) => {
+  const q = pts.get(e.pointerId); if (!q) return;
+  const dx = e.clientX - q[0], dy = e.clientY - q[1];
+  pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 1 && !e.shiftKey) {
+    S.yaw -= dx * 0.008;
+    S.pitch = Math.max(0.06, Math.min(1.42, S.pitch + dy * 0.006));
+  } else {
+    const k = S.dist * 0.0014 / Math.max(1, pts.size), c = Math.cos(S.yaw), s = Math.sin(S.yaw);
+    S.x -= (dx * c + dy * s) * k; S.z -= (-dx * s + dy * c) * k;
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()], n = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pd) S.dist = Math.max(2.0, Math.min(160, S.dist * pd / n));
+      pd = n;
+    }
+  }
+  draw();
+});
+addEventListener('wheel', (e) => { S.dist = Math.max(2.0, Math.min(160, S.dist * Math.exp(e.deltaY * 0.001))); draw(); });
+addEventListener('resize', () => draw());
+
+if (S.mode === 'scene' && !Q.has('dist')) setStationCamera();
+else if (!Q.has('dist') && S.focus) {
+  const g = getGeo(S.focus, S.variant);
+  g.computeBoundingBox();
+  const sz = g.boundingBox.getSize(new THREE.Vector3());
+  S.y = sz.y * 0.48;
+  S.dist = Math.max(3.2, Math.max(sz.x, sz.y, sz.z) * 2.35);
+}
+draw(true);
+window.__stationLab = { S, counts, draw, setStationCamera };
+</script></body></html>
