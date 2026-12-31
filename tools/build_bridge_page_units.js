@@ -549,7 +549,7 @@ gCard.innerHTML = `<button class="hd" aria-expanded="false"><span><span class="n
 <div class="cmds"><button data-c="move">Move</button><button data-c="attack">Attack</button><button data-c="smoke">Smoke</button><button data-c="dig">Dig in</button><button data-c="rest">Rest</button></div>`;
 const cHd = gCard.querySelector('.hd'), cNm = gCard.querySelector('.nm'), cSt = gCard.querySelector('.st'), cInf = gCard.querySelector('.inf'), cL3 = gCard.querySelector('.l3'), cCmds = gCard.querySelector('.cmds'), cBtn = {};
 gCard.querySelectorAll('.cmds button').forEach((b) => { cBtn[b.dataset.c] = b; b.addEventListener('click', (e) => { e.stopPropagation(); command(b.dataset.c); }); });
-cHd.addEventListener('click', () => { S.info = !S.info; hud(); });
+cHd.addEventListener('click', (e) => { const w = e.detail && !e.target.closest('.i') && wordAt(e.clientX, e.clientY); if (w) { wordCard(w); return; } S.info = !S.info; hud(); });
 /* Fast: the button speeds up this Soviet turn only and is off again at the next one (the owner, 24 Dec: "hard to turn off"). The switch in the pause menu makes every Soviet turn start fast. */
 let fast = false, fastAll = false; try { fastAll = localStorage.getItem('af-fastall') === '1'; } catch (e) {}
 function setFast(on) { fast = on; gFast.classList.toggle('on', on); gFast.textContent = on ? 'Fast on ▸▸' : 'Fast ▸▸'; }
@@ -580,7 +580,7 @@ gNext.addEventListener('click', () => {
 let cineLeft = 0, extraLeft = 0, quick = false;
 const spd = () => SPEED * (fast ? 3 : 1) * (S.phase === 'enemy' && (quick || !FXS.cine) ? 1.7 : 1);
 function clock() { const m = 6 * 60 + (G.turn - 1) * 3, hh = String(Math.floor(m / 60)).padStart(2, '0'), mm = String(m % 60).padStart(2, '0'); return `${hh}:${mm}`; }
-function hud() { hudDraw(); tutHud(); teamHud(); }
+function hud() { hudDraw(); tutHud(); teamHud(); lesHud(); }
 function hudDraw() {
   const playing = S.phase === 'player' || S.phase === 'enemy' || S.phase === 'over';
   for (const el of [gTurn, gObj, gEnd]) el.style.display = playing ? '' : 'none';
@@ -606,7 +606,8 @@ function hudDraw() {
   if (S.air && S.phase === 'player') { hudStrike(); return; }
   if (!u || S.phase !== 'player') { gCard.style.display = 'none'; return; }
   const cls = R.CLASSES[u.ty.cls], mine = u.side === 'US', ms = R.morState(u), foes = [...seenUS], lost = u.ty.n - u.hp;
-  const noun = u.ty.ship ? 'Hull' : u.ty.cls === 'tank' ? 'Tanks' : u.ty.truck ? 'Trucks' : u.ty.air ? 'Helos' : u.ty.foot ? 'Teams' : 'Vehicles', num = (t, low) => `<span${low ? ' class="low"' : ''}>${t}</span>`;
+  const word = (t) => (WORDS[t] && !G.tut ? ` data-w="${t}"` : '');      // a tap explains it (tools/lessons.js)
+  const noun = u.ty.ship ? 'Hull' : u.ty.cls === 'tank' ? 'Tanks' : u.ty.truck ? 'Trucks' : u.ty.air ? 'Helos' : u.ty.foot ? 'Teams' : 'Vehicles', num = (t, low, w = '') => `<span${low ? ` class="low"${word(w)}` : ''}>${t}</span>`;
   // only what is out of the ordinary gets a chip; its meaning is one tap away in the details
   const chips = [], chip = (c, t, why) => chips.push({ c, t, why });
   if (ms === 'shaken') chip('y', 'Shaken', 'less accurate, half move'); else if (ms === 'broken') chip('r', 'Broken', 'falls back, cannot attack');
@@ -614,11 +615,11 @@ function hudDraw() {
   if (u.wet) chip('g', 'Just landed', 'cannot shoot and has no cover until its next turn');
   if (!u.ty.hq && !u.ty.ship && !G.tut && !R.inCommand(u)) chip('r', 'No HQ', `none within ${R.CMD_RANGE} hexes, so no accuracy or morale bonus`);
   if (zeroed(u)) chip('y', 'Zeroed in', 'it fired from this hex two turns running, so shots at it hit more often until it moves');
-  if (u.dug) chip('g', 'Dug in', 'harder to see and hit until it moves');
+  if (u.dug) chip('g', 'Dug in', 'harder to see and hit until it moves or attacks');
   if (u.ty.inf && !u.dug && !R.dismounted(u)) chip('y', 'Mounted', 'dismounts next turn');
   if (mine && u.done) chip('', G.tut && R.onWatch(u) && !u.moved && !u.dug ? 'On watch' : 'Done');
   cNm.innerHTML = `<b>${u.ty.label}</b>${u.call || cls.name}`;
-  cSt.innerHTML = (u.ty.n > 1 ? num(`${noun} ${u.hp}/${u.ty.n}`, lost * 2 >= u.ty.n) : '') + (u.ty.ammo ? num(`Ammo ${u.ammo}/${u.ty.ammo}`, u.ammo < 2) : '') + (u.ty.smoke ? num(`Smoke ${u.smokeLeft}`) : '') + (u.ty.eng ? num(`Mines ${u.mines}`, !u.mines) : '') + chips.map((x) => `<span class="ch ${x.c}">${x.t}</span>`).join('');
+  cSt.innerHTML = (u.ty.n > 1 ? num(`${noun} ${u.hp}/${u.ty.n}`, lost * 2 >= u.ty.n, 'Losses') : '') + (u.ty.ammo ? num(`Ammo ${u.ammo}/${u.ty.ammo}`, u.ammo < 2, 'Ammo') : '') + (u.ty.smoke ? num(`Smoke ${u.smokeLeft}`) : '') + (u.ty.eng ? num(`Mines ${u.mines}`, !u.mines) : '') + chips.map((x) => `<span class="ch ${x.c}"${word(x.t)}>${x.t}</span>`).join('');
   const watch = !mine || u.ty.truck || u.ty.indirect || u.ty.hq ? '' : R.onWatch(u) ? 'On overwatch: fires at enemies that drive into view.' : u.fired ? 'Fired this turn: no overwatch.' : '';
   setCard([[u.vet !== undefined ? CAMPAIGN.RANK[u.vet] : u.loan ? 'On loan' : '', u.unit].filter(Boolean).join(' · '), `<b>Strong:</b> ${u.ty.good || cls.good}`, mine ? `<b>Weak:</b> ${u.ty.weak || cls.weak}` : '', ...chips.filter((x) => x.why).map((x) => `<b>${x.t}:</b> ${x.why}.`), watch, S.aim ? `<b>Odds:</b> ${S.aim.o.why.join(', ')}.` : '']);
   const can = { move: !u.done && !u.moved, attack: R.canAttack(u) && foes.some((e) => R.odds(u, e)), smoke: R.canSmoke(u), dig: R.canDig(u), rest: R.canRest(u) };
@@ -682,7 +683,7 @@ function pinTag(t, p) {
 /* the signs never hide under the panels, cover each other or run off the side of the screen */
 let hudBox = null, hudBoxT = 0;
 function underHud(x, y, w, h) {              // a sign that would slide under a panel is hidden, not cut in half
-  if (!hudBox || --hudBoxT < 0) { hudBoxT = 12; hudBox = [gTurn, gObj, gCard, gNext, gEnd, gPause, gAir, gTut, gTutSkip].map((e) => e.getBoundingClientRect()).filter((b) => b.width); }
+  if (!hudBox || --hudBoxT < 0) { hudBoxT = 12; hudBox = [gTurn, gObj, gCard, gNext, gEnd, gPause, gAir, gTut, gTutSkip, gLes].map((e) => e.getBoundingClientRect()).filter((b) => b.width); }
   return hudBox.some((b) => y - h / 2 < b.bottom + 6 && y + h / 2 > b.top - 6 && x + w / 2 > b.left && x - w / 2 < b.right);
 }
 const TAG_SPOTS = []; for (let x = -110; x <= 110; x += 22) for (let y = -128; y <= 128; y += 16) TAG_SPOTS.push([x, y]); TAG_SPOTS.sort((a, b) => Math.hypot(a[0] * 1.3, a[1]) - Math.hypot(b[0] * 1.3, b[1]));      // nearest first
@@ -727,7 +728,7 @@ function command(c) {
   if (c === 'move') { S.mode = 'move'; S.reach = R.reach(u); S.aim = null; }
   else if (c === 'attack' || c === 'smoke') { S.mode = 'attack'; S.fire = c === 'smoke' ? 'smoke' : 'he'; S.aim = null; }
   else if (c === 'dig') { const n = u.mines; if (R.digIn(u, spot)) { S.undo = null; refreshMines(); banner(u.mines < n ? 'Mines laid' : 'Dug in', u.mines < n ? `${u.mines} left` : ''); SND.radio('dig', u); refreshBadge(V(u)); dust(V(u)); select(null); saveBattle(); return; } }
-  else if (c === 'rest') { const cl = R.clearable(u), was = cl && G.mines.get(cl.r + ',' + cl.c); if (R.rest(u)) { S.undo = null; refreshMines(); if (was) banner(was.block ? 'Roadblock cleared' : 'Mines cleared'); else banner('Rested', `Ammo ${u.ammo}/${u.ty.ammo}`); SND.radio('rest', u); refreshBadge(V(u)); select(null); saveBattle(); return; } }
+  else if (c === 'rest') { const cl = R.clearable(u), was = cl && G.mines.get(cl.r + ',' + cl.c); if (R.rest(u)) { S.undo = null; refreshMines(); if (was) banner(was.block ? 'Roadblock cleared' : 'Mines cleared'); else banner('Rested', `Ammo ${u.ammo}/${u.ty.ammo}`); SND.radio('rest', u); refreshBadge(V(u)); lesRested(u); select(null); saveBattle(); return; } }
   refreshHighlights(); hud();
 }
 async function fireAt(u, t) { S.aim = null; S.target = null; S.undo = null; setHighlights([]); await doFire(u, t); if (u.alive && u.ty.ammo && u.ammo < 1) SND.radio('dry', u); select(null); afterAction(); }
@@ -1085,7 +1086,7 @@ async function onTap(sx, sy) {
   if (S.phase === 'place') { placeTap(sx, sy); return; }
   if (S.busy || S.phase !== 'player') return;
   if (naval()) { navTap(sx, sy); return; }
-  if (closeTray()) return;
+  if (closeTray() || lesTap()) return;
   const u = S.sel, mine = u && u.side === 'US';
   if (S.air) {                                 // picking a target for the A-10
     if (R.STRIKES[S.strike].lay) {             // mine shells: pick a hex, tap again to fire
@@ -1166,7 +1167,7 @@ async function endPlayerTurn() {
   if (ev.some((e) => e.kind !== 'arrive' && e.kind !== 'smokeGone')) { await wait(900); await playEvents(ev); }
   await sideStart('US');
   if (G.over) return finish();
-  S.phase = 'player'; hud(); refreshHighlights(); saveBattle(); if (G.tut) tutTurn(); else turnView(home);
+  S.phase = 'player'; hud(); refreshHighlights(); saveBattle(); if (G.tut) tutTurn(); else turnView(home); lessonTurn();
   if (AUTO) { await wait(700); await runSide('US'); endPlayerTurn(); }
 }
 /* your turn opens on your own platoon closest to the enemy, with that enemy in the picture; nobody in sight: where you were looking before */
@@ -1272,7 +1273,7 @@ function startGame(mId, diff, placing, force, saved) {      // saved: go on with
   flyTo({ tx: focus.x, tz: focus.z + 20, dist: sea ? 360 : 150, yaw: 1.75, pitchOff: 0, ...(saved ? saved.cam : {}) }, saved ? 0.01 : 1.2);
   Object.assign(window.__lt.game, { R, G });
   const go = () => {
-    S.phase = 'player'; banner(`Turn ${G.turn}`); hud(); refreshHighlights(); pageUrl(G.tut ? { m: G.mission.id } : { m: G.mission.id, menu: 1 }); if (G.tut) tutTurn(); if (!saved) saveBattle(); if (sea && !saved) navOrders();
+    S.phase = 'player'; banner(`Turn ${G.turn}`); hud(); refreshHighlights(); pageUrl(G.tut ? { m: G.mission.id } : { m: G.mission.id, menu: 1 }); if (G.tut) tutTurn(); if (!saved) saveBattle(); if (sea && !saved) navOrders(); lessonTurn();
     if (AUTO) { (async () => { await wait(600); await runSide('US'); endPlayerTurn(); })(); }
   };
   if (S.phase !== 'place') { go(); return; }
@@ -1288,6 +1289,7 @@ function startGame(mId, diff, placing, force, saved) {      // saved: go on with
 //@@SAVE@@
 //@@NAVAL@@
 //@@TEAM@@
+//@@LESSONS@@
 window.__lt.setGrid(false);
 window.__lt.camera = camera; window.__lt.hl = hlMesh;
 window.__lt.snd = SND; window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud, playerMove, makeVis, placeTap, pauseMenu, doStrike, doFire, playFleet, beachTags, drive, skyTo, playEvents, saveBattle, savedBattle, resumeBattle, everSeen, fallen, lotGap };

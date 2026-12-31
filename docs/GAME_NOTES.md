@@ -78,7 +78,7 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - Only problems get a chip (Shaken, Broken, No supply, No HQ, Mounted). Steady, supplied and in command say nothing. Meanings, strong / weak and the list of odds factors are behind the (i).
 - The lit button confirms: Move turns into Go, Attack into Fire, Smoke into Fire, the A-10 into Strike. A second tap on the map still works.
 - Wording rule for new text: name the thing, give the number, stop. No instructions for what the screen already shows, no jokes, no drama, one word for one thing (objective, kill, capture, rifle platoon, HQ).
-- Hex colors are explained once, in How to play.
+- Hex colors are explained once, in the field manual under Giving orders.
 
 ## Autosave and Resume (22 Dec)
 - The owner picked "Autosave + Resume" (no save slots, no save code yet). The battle is saved in the browser when it starts, after each of your moves, attacks and orders, and at the start of each of your turns. The menu and the campaign map show "Resume battle". A refresh during a drive, a fight or the Soviet turn goes back to the last save.
@@ -300,7 +300,7 @@ Phone test passed 24 Dec, live since then (backup/before-quality-pass).
 Mission 28 at Mödlareuth: four platoons, 6 turns, one lesson per turn (move and see, dig in, overwatch, side shot, pull back). No force choice, no placing, always easy, never saved.
 - `tools/tutorial_rules.js`: the script for both sides up to turn 4 (from turn 5 the normal computer plays), all state on `G.tut` and `G.peace`. Until turn 5 only the platoon in the lesson takes orders. The first missile on overwatch and the first side shot always knock out one tank, so the lesson cannot fail.
 - `tools/tutorial_show.js`: the box with the radio line and the next tap, Skip, the camera, the end. Positions and routes: `tut` on mission 28 in `tools/game_rules.js`.
-- A new Hof campaign (`C.pro`) offers it before the first battle, until it was played or skipped once (`af-tut` in the browser). Campaigns saved before have no `pro` and do not change. It is also under Missions, Mödlareuth, and on How to play. It counts for nothing in the campaign.
+- A new Hof campaign (`C.pro`) offers it before the first battle, until it was played or skipped once (`af-tut` in the browser). Campaigns saved before have no `pro` and do not change. It is also under Missions, Mödlareuth, and in the field manual. It counts for nothing in the campaign.
 
 ## Steady 30 in battles (live 24 Dec, backup/before-steady-30)
 - The game draws at most 30 pictures a second (tools/build_bridge_page_cam.js, `frame()`, at least 29 ms apart; off in links with ?pr=, which the test scripts use). Unlocked, a warm iPhone swung between 60 and 21.
@@ -331,3 +331,12 @@ Before this, a player who only pressed End turn did about as well as the compute
 - Team orders (`tools/team_orders.js`): Team on the unit card gives Move, Dig in or Rest to the 3 to 5 platoons of a team. Attack stays with one platoon. Green hexes show where everyone will stop. Fire or a mine stops the rest. Undo takes back the whole move. Next goes team by team.
 - Hof campaign: 9 platoons of your own in battle 1, 13 in battle 2, 17 from battle 3 (`HOF_2`, `HOF_3`, `C.grow` in `tools/campaign_rules.js`). Campaigns saved earlier have no `grow` and keep all 17.
 - Measuring: `FIT=x0.5:1.35 node tools/balance.mjs 56 all normal mix` tries strengths around the ones each mission has now (6 minutes a level).
+
+## Lessons and field manual (31 Dec)
+- `tools/lessons.js`: `LESSONS` in order of importance. `now: 1` = it is happening and always comes; all others stop after `LES_MAX` (5) in one battle. `lessonTurn()` runs when your turn starts, waits until nothing is selected or moving, shows at most one card, each once ever. `find()` returns the platoon or hex to look at and the words.
+- Shaken and broken lead to a Rest you do yourself (Show me, Rest). The other cards only explain.
+- `WORDS`: what the card says when a colored word on the unit card is tapped: what, why, how to fix it. A new chip in `hudDraw()` needs a line there.
+- `tools/field_manual.js`: `MANUAL`, all rules in 17 topics. It took the place of How to play, also before the first battle. The naval battle keeps its own page (`navHow`). A rule change needs a change of its sentence here.
+- Browser keys: `af-lessons` (1 on, 0 off; whoever has a campaign or a finished battle starts at 0), `af-learned` (topic: 1 learned, 2 tutorial; `c_` + id = this card was shown). On the battle: `G.lesTurn`, `G.lesN`.
+- No lessons in the tutorial, at sea or while the computer plays (`&lessons=1` allows them there).
+- The word is morale everywhere, never nerve.

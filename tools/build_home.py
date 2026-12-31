@@ -12,7 +12,7 @@ def scoped(css):      # puts the two menu layers in front of every selector of t
 read = lambda p: open(p).read()
 def menu_part():      # goes into both pages
     after = {int(a): [b, c] for a, b, c in re.findall(r"\n    (\d+): \{ day:.*?\bwin: '([^']*)', lose: '([^']*)'", read('tools/briefing/briefs.js'), flags=re.S)}      # one line for a win, one for a loss
-    return 'const AFTERWORDS = ' + json.dumps(after, ensure_ascii=False) + ';\nconst MENU_CSS = ' + json.dumps(scoped(read('tools/menu.css'))) + ';\nconst PLACES = ' + json.dumps(json.loads(read('data/places.json')), ensure_ascii=False) + ';\n' + read('tools/briefing/grease.js') + read('tools/briefing/map_view.js') + read('tools/campaign_core.js') + read('tools/menu_screens.js') + '\n' + read('tools/music.js')
+    return 'const AFTERWORDS = ' + json.dumps(after, ensure_ascii=False) + ';\nconst MENU_CSS = ' + json.dumps(scoped(read('tools/menu.css'))) + ';\nconst PLACES = ' + json.dumps(json.loads(read('data/places.json')), ensure_ascii=False) + ';\n' + read('tools/briefing/grease.js') + read('tools/briefing/map_view.js') + read('tools/campaign_core.js') + read('tools/menu_screens.js') + '\n' + read('tools/field_manual.js') + read('tools/music.js')
 
 def titles():         # mission id -> title, for the loading screen
     out = {int(a): b for a, b in re.findall(r"\bid: (\d+),[^\n]*?title: '([^']*)'", read('tools/game_rules.js'))}

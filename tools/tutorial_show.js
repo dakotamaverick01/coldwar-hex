@@ -16,15 +16,15 @@ const TUT_RADIO = { 1: 'Engines across the fence. Scouts, go and look.', 2: 'The
 function tutText() {
   const u = S.sel, p = R.TUT.pupil();
   if (G.turn === 1) return p.moved ? 'BMPs, parked behind the rise. Scouts see further than anyone else: 2 km. Tap <b>End turn</b>.' : u !== p ? 'Tap the scouts.' : S.target ? 'Tap the same hex again, or <b>Go</b>.' : 'Tap the lit hex.';
-  if (G.turn === 2) return p.dug ? 'Dug in, it is hit 30% less often until it moves. Tap <b>End turn</b>.' : u !== p ? 'Tap the infantry.' : 'Tap <b>Dig in</b>.';
+  if (G.turn === 2) return p.dug ? 'Dug in, it is hit 30% less often until it moves or attacks. Tap <b>End turn</b>.' : u !== p ? 'Tap the infantry.' : 'Tap <b>Dig in</b>.';
   if (G.turn === 3) return 'A platoon that has not fired keeps watch. When an enemy drives into view, it fires by itself. Tap <b>End turn</b>.';
   if (G.turn === 4) {
-    if (!p.alive || p.fired) return 'Armor is thinnest at the side and rear. Don’t fire from the same hex for long: their gunners zero in. Tap <b>End turn</b>.';
+    if (!p.alive || p.fired) return 'Armor is thinnest at the side and rear. A platoon that survives an attack shoots back. These cannot: they are stuck in the wire. Tap <b>End turn</b>.';
     if (!p.moved) return u !== p ? 'Tap the tanks.' : S.target ? 'Tap the same hex again, or <b>Go</b>.' : 'Tap a lit hex. From there you hit the side of a T-72.';
     return u !== p ? 'Tap the tanks.' : S.aim ? 'Tap <b>Fire</b>.' : 'Tap a T-72.';
   }
   const left = R.alive('US').filter((x) => !x.moved); if (!left.length) return 'Tap <b>End turn</b>.';
-  return G.turn === 5 ? 'Drive every platoon south to the green hexes. There it leaves the map and is safe. Some need two turns.' : 'Last turn. Drive the others onto the green hexes.';
+  return G.turn === 5 ? `To win, get at least ${outNeed()} of your 4 platoons out. Drive them south to the green hexes. Some need two turns.` : 'Last turn. Drive the others onto the green hexes.';
 }
 function tutHud() {                            // called at the end of hud()
   const on = tutOn() && !AUTO && S.phase === 'player';
@@ -41,12 +41,13 @@ function tutView(secs = 0.9) {
   const L = { 1: [[10, 7], [0, 5]], 2: [[7, 7], [0, 8]], 3: [[8, 8], [0, 8]], 4: [[6, 2], [2, 8]], 5: [[4, 6], [13, 6]], 6: [[8, 6], [14, 6]] }[G.turn] || [[8, 7], [2, 7]], a = spotOf(...L[0]), b = spotOf(...L[1]);
   camGoal = null; flyTo({ tx: (a.x + b.x) / 2, tz: (a.z + b.z) / 2 + (G.turn === 4 ? 0 : 3), dist: G.turn === 4 ? 195 : G.turn > 4 ? 180 : 140, yaw: 1.62, pitchOff: 0.06 }, secs);
 }
+const tutLearn = (n) => [['orders', 'see'], ['dig'], ['over'], ['side']].slice(0, n).flat().forEach((id) => learn(id, 2));      // what the turns so far have taught goes into the field manual
 function tutTurn() {                           // the start of your turn
-  tutView(); SND.radio('note', 'bn');
+  tutLearn(G.turn - 1); tutView(); SND.radio('note', 'bn');
   if (G.exit && !spotTags.some((t) => t.kind === 'way')) { const c = G.exitList.filter((h) => h.r === G.mission.exitRow).sort((x, y) => Math.abs(x.c - 7) - Math.abs(y.c - 7))[0]; spotTag('way', 0, 'Way out', [c], '#8fe0a0'); }
 }
 function tutFinish(s) {
-  tutDone(); dropTags((t) => t.kind === 'way'); noteBest(TUTORIAL, s.grade); window.__result = { over: G.over, mission: TUTORIAL, grade: s.grade, out: s.out };
+  tutLearn(9); tutDone(); dropTags((t) => t.kind === 'way'); noteBest(TUTORIAL, s.grade); window.__result = { over: G.over, mission: TUTORIAL, grade: s.grade, out: s.out };
   const camp = tutCamp(); if (!camp) pageUrl({ m: TUTORIAL, menu: 1 });
   endScreen({ win: s.grade > 0, sub: `${s.out} of 4 platoons out`, text: AFTERWORDS[TUTORIAL][s.grade > 0 ? 0 : 1], nums: [[vehiclesLost('SU'), 'enemy vehicles destroyed'], [vehiclesLost('US'), 'of yours lost'], [s.out, 'platoons out']], then: camp ? () => campScreen('map') : null });
 }

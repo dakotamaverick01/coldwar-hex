@@ -1,13 +1,15 @@
 /* ============================================================
    MENU SCREENS (the owner, 24 Dec, on the mock-up of the command post: "Outstanding all around. Build it.").
    Everything is an object on the table of a 1985 command post: folders, typed orders, army maps marked with grease pencil, label tape for every button.
-   Title, missions, briefing, choose units, settings, how to play; pause and the page after the battle.
+   Title, missions, briefing, choose units, settings; pause and the page after the battle.
    The same file goes into two pages: index.html (HOME = true, tools/build_home.py), which has no 3D and opens at once,
-   and mission-bridge.html, which only shows pause, how to play and the page after the battle.
+   and mission-bridge.html, which only shows pause, the field manual and the page after the battle.
+   The field manual: tools/field_manual.js.
    Look: tools/menu.css. Briefings: tools/briefing/. Places and facts: data/places.json. The campaign: campaign_core.js (both pages), campaign_screens.js (menu page).
    ============================================================ */
 const menuCss = document.createElement('style'); menuCss.textContent = MENU_CSS; document.head.appendChild(menuCss);
-const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, drop(k) { try { localStorage.removeItem(k); } catch (e) {} } };
+const storeMem = {}, store = {                // where the browser keeps nothing (some viewers), it is remembered until the page closes
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return k in storeMem ? storeMem[k] : null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { storeMem[k] = String(v); } }, drop(k) { delete storeMem[k]; try { localStorage.removeItem(k); } catch (e) {} } };
 const extra = () => (params.has('fps') ? '&fps=' + (params.get('fps') || 1) : '');      // ?fps=1 stays on from page to page
 const toGame = (q) => { location.href = './mission-bridge.html?' + q + extra(); };
 const toHome = (q = '') => { const s = (q + extra()).replace(/^&/, ''); location.href = './index.html' + (s ? '?' + s : ''); };
@@ -65,7 +67,7 @@ const MENU = {
     const campTxt = !C ? 'New' : C.at ? `${CAMPAIGN.chapter(C).name}<br>${CAMPAIGN.BATTLES[C.at].n} of ${CAMPAIGN.chapter(C).last}` : `${CAMPAIGN.chapter(C).name}<br>Finished`;
     return `<section class="scr title"><h1>Autumn Forge. Hof Gap, October 1985</h1><nav>${MN.note ? `<p class="wire">${MN.note}</p>` : ''}${s ? `<button class="tape red big" data-resume="${kind}">Resume<small>${missionOfId(s.m).title}<br>Turn ${s.turn} of ${s.maxTurn}</small></button>` : ''}
       <button class="tape big ${s ? '' : 'red'}" data-camp="1">Campaign<small>${campTxt}</small></button><button class="tape big" data-go="missions">Missions<small>${MISSIONS.length}</small></button>
-      <div class="row"><button class="tape" data-go="how">How to play</button><button class="tape" data-go="settings">Settings</button><button class="tape" data-go="credits">Credits</button></div></nav></section>`;
+      <div class="row"><button class="tape" data-go="how">Field manual</button><button class="tape" data-go="settings">Settings</button><button class="tape" data-go="credits">Credits</button></div></nav></section>`;
   },
   missions() {                               // one folder for each battlefield
     const b = best();
@@ -80,14 +82,13 @@ const MENU = {
   },
   settings: () => mnForm(mnBack('title', 'Menu'), `<h1>Settings</h1><div>${Object.keys(OPTS).map(mnSwitch).join('')}</div>${campAny() ? '<button class="lnk" data-go="erase">Erase all campaigns</button>' : ''}`),
   erase: () => mnForm(mnBack('settings', 'Settings'), '<h1>Erase all campaigns?</h1><p>You lose every platoon, all experience and all medals, in all three chapters.</p>', '<button class="tape" data-erase="1">Erase</button><button class="tape red" data-go="settings">Keep them</button>'),
-  how: () => mnForm(MN.then ? '' : mnBack(MN.back, MN.back === 'pause' ? 'Battle' : 'Menu'), `<h1>How to play</h1>${HOME ? '<button class="row" data-tut="1">Play the tutorial, 5 minutes<span>▸</span></button>' : ''}${!HOME && naval() ? navHow() : `<p>Tap a unit, then a hex or an enemy. Tap again to confirm.</p><h2>Hex colors</h2>${[['#f7f7ed', 'Move (dark blue on snow)'], ['#ff7a2a', 'Move, then fire this turn'], ['#ffdb4d', 'Move, then fire missiles next turn'], ['#e8452f', 'Attack']].map((k) => `<div class="key"><i style="background:${k[0]}"></i>${k[1]}</div>`).join('')}<h2>In battle</h2><p><b>Side and rear hits</b> do the most damage.</p><p><b>Hold fire</b> and a unit shoots at enemies that drive into view.</p><p><b>Zeroed in:</b> a unit that fires from the same hex two turns running is hit more often until it moves.</p><p><b>Soviet guns</b> shell units that stay close together. You get one turn of warning.</p><p><b>Team</b> on the unit card gives one order to the whole team.</p><p><b>Only infantry</b> captures objectives.</p><p><b>Yellow side objectives</b> bring extra help. Any ground unit counts.</p><p><b>Rifle platoons</b> in woods and villages are hard to spot.</p><p><b>Mines and roadblocks</b> stop anyone who drives in. Engineers clear them with Rest and lay mines with Dig in.</p><p><b>Press and hold</b> a unit to see its view.</p>`}`, MN.then ? '<button class="tape red" data-then="1">Start<span>▸</span></button>' : ''),
   credits: () => mnForm(mnBack('title', 'Menu'), `<h1>Credits</h1><p>The places and units are real. The battles and the people are invented.</p><h3>Maps</h3><p>© OpenStreetMap contributors (ODbL), Overture Maps Foundation. Woods: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (CC BY 4.0). Heights: AWS Terrain Tiles, Copernicus EU-DEM, USGS SRTM. Norway: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.</p><h3>Music</h3><p>Kevin MacLeod (incompetech.com): “Americana”, “At Launch”, “Crossing the Divide”, “Fanfare for Space”, “Long Road Ahead”, “Song of the Volga Boatmen”, “Taps v2”, “The Parting”. Scott Buckley (www.scottbuckley.com.au): “Uprising”. All licensed under Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0), volume adjusted.</p><h3>Command post</h3><p>Lettering: Courier Prime, Covered By Your Grace, Overpass Mono, Sofia Sans, Barlow (SIL Open Font License). Objects on the table: Poly Haven (CC0).</p>`),
 
   /* ---- in the battle ---- */
   pause() {
     const s = R.score(), rows = G.mission.type === 'naval' ? [['Landing ships sunk', `${s.sunk}, need ${NAVAL.win}`, s.sunk >= NAVAL.win], ['Your boats', `${6 - s.lost} of 6`, 1]] : G.mission.type === 'destroy' ? [['Destroyed', `${s.kills} of ${G.units.filter((u) => u.side === 'SU').length}`, 1], ['Escaped', G.escaped, !G.escaped]]
       : G.mission.type === 'breakout' || G.tut ? [['Out', `${s.out} of ${outUnits().length}, need ${outNeed()}`, 1]] : G.objectives.map((o) => [o.name, o.owner === 'US' ? 'Yours' : 'Soviet', o.owner === 'US']);
-    return mnSlip('Pause', `<h1>${G.mission.title}</h1><div class="hd"><span>Turn ${G.turn} of ${G.maxTurn}</span></div><table>${rows.map((r) => `<tr><td>${r[0]}</td><td class="${r[2] ? 'won' : 'lost'}">${r[1]}</td></tr>`).join('')}</table><div>${mnSwitch('snd')}${mnSwitch('mus')}${mnSwitch('cine')}<button class="row" data-go="how">How to play<span>▸</span></button></div><div class="foot"><button class="tape" data-go="again">Restart</button><button class="tape" data-quit="1">${G.tut ? 'Quit' : 'Save and quit'}</button><button class="tape red wide" data-close="1">Back to the battle</button></div>`);
+    return mnSlip('Pause', `<h1>${G.mission.title}</h1><div class="hd"><span>Turn ${G.turn} of ${G.maxTurn}</span></div><table>${rows.map((r) => `<tr><td>${r[0]}</td><td class="${r[2] ? 'won' : 'lost'}">${r[1]}</td></tr>`).join('')}</table><div>${mnSwitch('snd')}${mnSwitch('mus')}${mnSwitch('cine')}${manualRow()}</div><div class="foot"><button class="tape" data-go="again">Restart</button><button class="tape" data-quit="1">${G.tut ? 'Quit' : 'Save and quit'}</button><button class="tape red wide" data-close="1">Back to the battle</button></div>`);
   },
   again: () => mnSlip('Restart', `<h1>Restart this battle?</h1><p>${G.turn > 1 ? `You lose the ${G.turn - 1 > 1 ? G.turn - 1 + ' turns' : 'turn'} you have played.` : G.mission.type === 'naval' || G.tut ? 'The battle starts over.' : 'You place your units again.'}</p><div class="foot"><button class="tape" data-again="1">Restart</button><button class="tape red" data-go="pause">Keep playing</button></div>`),
   end() {                                    // the sheet with what happened on it, and the report
@@ -104,7 +105,7 @@ const OVERLAY = new Set(['pause', 'again']);
 
 function mnShow(v, keep = false) {
   const old = mnRoot(), y = keep && old && old.querySelector('.paper') ? old.querySelector('.paper').scrollTop : 0; mapDrop(); if (old) old.remove();
-  if (v === 'how' && !keep) MN.back = MN.v === 'pause' ? 'pause' : 'title';
+  if (v === 'how' && !keep && MN.v !== 'topic') MN.back = MN.v === 'pause' ? 'pause' : 'title';
   MN.v = v; const el = mk('div', 'gMenu', MENU[v]()); el.classList.toggle('clear', OVERLAY.has(v)); el.addEventListener('click', mnClick);
   if (keep) { el.firstElementChild.style.animation = 'none'; const l = el.querySelector('.paper'); if (l) l.scrollTop = y; }
   if (v === 'missions') { const f = el.querySelector('.fold.open'); if (f && MN.place > 1) f.scrollIntoView({ block: 'center' }); }
@@ -127,6 +128,8 @@ function mnClick(e) {
   else if (d.fold) { const i = +d.fold, shut = MN.place === i && innerWidth < 820; MN.place = shut ? -1 : i; mnRoot().querySelectorAll('.fold').forEach((f, k) => { f.classList.toggle('open', k === MN.place); f.firstElementChild.setAttribute('aria-expanded', k === MN.place); }); if (!shut) b.scrollIntoView({ block: 'nearest', behavior: noMotion ? 'auto' : 'smooth' }); }
   else if (d.diff) { MN.diff = d.diff; store.set('af-d', d.diff); for (const x of b.parentNode.children) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); } }
   else if (d.opt) { OPTS[d.opt][3](); const on = OPTS[d.opt][2](); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }
+  else if (d.topic) { MN.topic = +d.topic; mnGo('topic'); }
+  else if (d.relearn) { store.drop('af-learned'); store.set('af-lessons', '1'); mnShow('how', true); }
   else if (d.open) { MN.open = MN.open === d.open ? '' : d.open; mnShow('force', true); }
   else if (d.u) { MN.c[d.u] = (MN.c[d.u] || 0) + +d.d; mnShow('force', true); }
   else if (d.last) { MN.c = tally(savedPick(missionOfId(MN.m)) || []); mnShow('force', true); }
@@ -146,7 +149,6 @@ function mnClick(e) {
 
 /* ---- what the rest of the game calls ---- */
 function menu(note = '') { if (!HOME) { if (note) store.set('af-note', note); toHome(); return; } MN.note = note; mnShow('title'); try { history.replaceState({ v: 'title', m: MN.m, place: MN.place }, ''); } catch (e) {} }
-function howTo(then) { store.set('af-howto2', '1'); window.__lt.pause(); MN.then = then || (() => {}); mnShow('how'); }
 function pauseMenu() { if (S.phase !== 'player' || S.busy) return; window.__lt.pause(); mnShow('pause'); }
 function endScreen(E) { window.__lt.pause(); MN.end = E; MN.then = E.then || null; mnShow('end'); }
 /* vehicles gone on one side, late arrivals that never came not counted */
