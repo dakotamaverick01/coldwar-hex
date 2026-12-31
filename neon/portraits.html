@@ -115,7 +115,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>Story Portraits (13 &middot; 640&times;800)</h1>
+    <h1>Story Portraits (21 &middot; 640&times;800)</h1>
     <button id="toggle">Text box guide</button>
   </header>
   <div id="content"></div>
@@ -128,6 +128,9 @@ const GROUPS = [
   { title: 'Katrin — Nurse, 24', cls: '', items: ['katrin_work', 'katrin_afraid'] },
   { title: 'Holm — Danish Army Captain, 38', cls: '', items: ['holm_calm'] },
   { title: 'Aamodt — Norwegian Army Major, 49', cls: '', items: ['aamodt_calm', 'aamodt_hard'] },
+  { title: 'Rennie — British Army Major, 37', cls: '', items: ['rennie_calm', 'rennie_hard'] },
+  { title: 'Vogt — West Berlin Radio Reporter, 44', cls: 'three', items: ['vogt_calm', 'vogt_tired', 'vogt_urgent'] },
+  { title: 'Akhmetov — Soviet Tank Lieutenant, 24', cls: '', items: ['akhmetov_sure', 'akhmetov_doubt'] },
 ];
 const content = document.getElementById('content');
 for (const g of GROUPS) {
