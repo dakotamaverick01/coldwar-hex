@@ -7,9 +7,13 @@
 Object.assign(VMAT, {
   uk_smock: [0x505a3c, 1],
   uk_web: [0x4c4d34, 0],
+  uk_web2: [0x3e402b, 0],
   uk_helm: [0x3c442d, 0],
-  uk_scrim: [0x4c5433, 0],
+  uk_scrim: [0x565c38, 0],
   uk_wood: [0x5b3b22, 0],
+  uk_boot: [0x1a1917, 0],
+  uk_gun: [0x242624, 0],
+  uk_msl: [0x4c5433, 0],
 });
 
 const VEH_UK = {
@@ -926,6 +930,376 @@ const VEH_UK = {
     return { tX: 0, tY: 0, muz: [0, 0] };
   },
 };
+
+/* ============================================================
+   PART 5A: BRITISH ARMY AIR CORPS HELICOPTERS (1985)
+   Built like ah1 in tools/vehicles/air.js: (H, T, Q, L)
+   x = 0 at rotor mast, y = 0 at skid bottoms, metres.
+   ============================================================ */
+const AIR_UK = {
+  /* Westland Lynx AH.1 (TOW): on skids, 4 TOW tubes each side (8 total), roof-mounted TOW sight,
+     12.8 m 4-blade main rotor (disc 6.4), fuselage ~11.9 m, height ~3.48 m. */
+  lynx_tow(H, T, Q, L) {
+    const B = VEH_AIR._body, F = VEH_AIR._foil;
+    // Sleek Lynx fuselage & tapering tailboom (x = +4.15 nose to -7.65 tail)
+    B(H, 'p', [
+      [4.15, 0.78, 1.16, 0.24, 0.3],
+      [3.60, 0.56, 1.48, 0.58, 0.4],
+      [2.65, 0.48, 2.28, 0.86, 0.55],
+      [1.20, 0.46, 2.34, 0.94, 0.65],
+      [-1.35, 0.48, 2.34, 0.92, 0.65],
+      [-2.35, 0.82, 2.22, 0.68, 0.45],
+      [-3.20, 1.24, 2.02, 0.36, 0.25],
+      [-5.60, 1.44, 1.90, 0.24, 0.15],
+      [-7.45, 1.56, 1.84, 0.15, 0.1],
+    ], 12);
+    // Forward cockpit wrap-around windshield & side doors
+    B(H, 'glass', [
+      [3.62, 1.14, 1.48, 0.56, 0.35],
+      [2.95, 1.14, 2.18, 0.82, 0.45],
+      [2.15, 1.18, 2.28, 0.88, 0.55],
+    ], 10, { cr: 26 });
+    both((s) => {
+      // Side cabin windows & sliding door track
+      H.box('glass', 1.45, 1.62, s * 0.94, 0.88, 0.62, 0.04, 0.01);
+      H.box('glass', 0.20, 1.62, s * 0.94, 1.12, 0.62, 0.04, 0.01);
+      // Tubular landing skids + cross-struts
+      H.tube('p3', [[2.45, 0.16, s * 1.02], [2.15, 0.06, s * 1.02], [-1.75, 0.06, s * 1.02]], 0.048, 6);
+      for (const x of [1.45, -1.05]) H.tube('p3', [[x, 0.56, s * 0.68], [x, 0.36, s * 0.86], [x, 0.06, s * 1.02]], 0.046, 6);
+      // Side TOW missile outrigger beam + FOUR TOW tubes per side (2x2 quad launcher)
+      H.box('p3', 0.18, 1.06, s * 1.30, 0.42, 0.14, 0.78, 0.015);
+      for (const a of [0, 1]) for (const b of [0, 1]) {
+        H.turn(['msl', 'msl', 'blk'], 'x', [0.22, 0.92 + a * 0.24, s * (1.42 + b * 0.24)], [[-0.86, 0.078], [0.86, 0.078], [0.86, 0.065], [0.82, 0.052]], 8);
+      }
+      for (const x of [-0.30, 0.68]) H.box('p3', x, 1.04, s * 1.54, 0.07, 0.44, 0.46, 0.01);
+    });
+    // Twin Rolls-Royce Gem turbine cowling on top + twin exhaust ducts
+    B(H, 'p', [
+      [1.25, 2.24, 2.74, 0.52, 0.55],
+      [0.45, 2.24, 2.86, 0.72, 0.55],
+      [-1.55, 2.22, 2.82, 0.72, 0.55],
+      [-2.55, 2.08, 2.54, 0.52, 0.4],
+    ], 10);
+    both((s) => {
+      H.turn(['bare', 'bare', 'blk'], 'x', [-2.68, 2.38, s * 0.34], [[0.24, 0.21], [-0.26, 0.20], [-0.22, 0.14]], 9);
+      H.box('blk', 1.18, 2.48, s * 0.36, 0.24, 0.24, 0.28, 0.02);
+    });
+    // Roof-mounted Hughes TOW sight above left cockpit (classic Lynx TOW silhouette!)
+    H.box('p2', 2.02, 2.48, -0.38, 0.72, 0.42, 0.40, 0.05);
+    H.cyl('glass', 'x', 2.38, 2.48, -0.38, 0.13, 0.04, 10);
+    H.cyl('gun', 'y', 0, 3.04, 0, 0.12, 0.56, 8); // rotor mast
+    // Swept vertical tail fin + half-tailplane on RIGHT side (Lynx AH.1 layout)
+    F(H, 'p', [[-6.85, -7.75, 1.72, 0, 0.14], [-7.55, -8.35, 3.38, 0, 0.09]], true);
+    F(H, 'p', [[-6.85, -7.50, 1.98, 0.12, 0.09], [-7.00, -7.52, 1.98, 1.15, 0.06]]);
+    H.fine(() => {
+      H.tube('st', [[2.6, 2.32, 0.4], [2.9, 2.32, 0.4]], 0.015, 4);
+      H.box('p2', -4.2, 1.95, 0, 1.4, 0.05, 0.09, 0.01);
+      H.cyl('red', 'y', -2.4, 2.64, 0, 0.045, 0.10, 6);
+    });
+    // 4-blade main rotor, 12.8 m diameter (radius 6.4 m)
+    Q.cyl('gun', 'y', 0, 0, 0, 0.24, 0.20, 10);
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2 + 0.35, c = Math.cos(a), s = Math.sin(a);
+      Q.box('gun', c * 3.25, 0.04, s * 3.25, 6.0, 0.045, 0.40, 0.01, [0, -a, 0]);
+      Q.box('yel', c * 6.26, 0.04, s * 6.26, 0.26, 0.05, 0.405, 0, [0, -a, 0]);
+    }
+    // 4-blade tail rotor on LEFT side of fin (z < 0), 2.2 m diameter
+    L.cyl('gun', 'z', 0, 0, 0, 0.09, 0.22, 8);
+    for (let i = 0; i < 2; i++) {
+      const a = i * Math.PI / 2;
+      L.box('gun', 0, 0, -0.09, 2.20, 0.18, 0.03, 0, [0, 0, a]);
+    }
+    return { s: 0.29, tX: 2.38, tY: 2.48, rX: 0, rY: 3.34, lX: -7.95, lY: 3.06, lZ: -0.14, disc: 6.4 };
+  },
+
+  /* Westland/Aerospatiale Gazelle AH.1: large rounded glass nose, sleek tailboom,
+     Fenestron tail rotor inside a round shrouded fin, 10.5 m 3-blade main rotor (disc 5.25). */
+  gazelle(H, T, Q, L) {
+    const B = VEH_AIR._body, F = VEH_AIR._foil;
+    // Lower cabin belly & slender tapering tailboom (x = +2.85 to -6.55 = 9.40 m fuselage)
+    B(H, 'p', [
+      [2.82, 0.72, 1.02, 0.42, 0.2],
+      [2.35, 0.56, 1.18, 0.68, 0.25],
+      [1.35, 0.52, 1.24, 0.76, 0.3],
+      [-0.65, 0.54, 1.88, 0.74, 0.35],
+      [-1.55, 0.88, 1.86, 0.52, 0.25],
+      [-2.35, 1.18, 1.66, 0.30, 0.15],
+      [-4.60, 1.30, 1.58, 0.20, 0.1],
+      [-6.05, 1.36, 1.56, 0.15, 0.1],
+    ], 12);
+    // LARGE egg-shaped glass nose & bubble cabin (signature Gazelle look!)
+    B(H, 'glass', [
+      [2.85, 0.86, 1.16, 0.40, 0.15],
+      [2.35, 0.82, 1.72, 0.68, 0.2],
+      [1.55, 0.84, 2.04, 0.76, 0.25],
+      [0.45, 0.90, 2.12, 0.76, 0.25],
+      [-0.55, 1.00, 2.08, 0.72, 0.25],
+    ], 12, { cr: 42 });
+    // Cabin roof fairing + Turbomeca Astazou engine pod & long exhaust jetpipe behind mast
+    B(H, 'p', [
+      [0.85, 1.98, 2.34, 0.46, 0.35],
+      [0.10, 1.94, 2.52, 0.54, 0.4],
+      [-1.25, 1.82, 2.48, 0.48, 0.35],
+      [-2.15, 1.76, 2.28, 0.32, 0.25],
+    ], 10);
+    H.turn(['bare', 'bare', 'blk'], 'x', [-2.35, 2.02, 0], [[0.32, 0.17], [-0.42, 0.16], [-0.38, 0.11]], 10);
+    H.cyl('gun', 'y', 0, 2.74, 0, 0.09, 0.52, 8);
+    // Skids & struts
+    both((s) => {
+      H.tube('p3', [[2.15, 0.14, s * 0.92], [1.90, 0.05, s * 0.92], [-1.35, 0.05, s * 0.92]], 0.042, 6);
+      for (const x of [1.15, -0.80]) H.tube('p3', [[x, 0.60, s * 0.58], [x, 0.36, s * 0.78], [x, 0.05, s * 0.92]], 0.040, 6);
+      // Horizontal tail stabiliser with small vertical endplate fins
+      F(H, 'p', [[-5.15, -5.68, 1.48, s * 0.12, 0.07], [-5.22, -5.66, 1.48, s * 0.96, 0.05]]);
+      H.box('p', -5.44, 1.48, s * 0.96, 0.46, 0.36, 0.04, 0.01);
+    });
+    // FENESTRON round shrouded tail fin (ducted ring around tail rotor + swept upper fin!)
+    const fx = -6.38, fy = 1.62, rIn = 0.37, rOut = 0.54, nS = H.near ? 12 : 8;
+    for (let i = 0; i < nS; i++) {
+      const a0 = i / nS * Math.PI * 2, a1 = (i + 1) / nS * Math.PI * 2;
+      const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+      H.prism('p', [
+        [fx + c0 * rIn, fy + s0 * rIn],
+        [fx + c0 * rOut, fy + s0 * rOut],
+        [fx + c1 * rOut, fy + s1 * rOut],
+        [fx + c1 * rIn, fy + s1 * rIn],
+      ], -0.10, 0.10, 0);
+    }
+    // Upper swept fin rising above the Fenestron shroud + small lower bumper skeg
+    F(H, 'p', [[-6.02, -6.78, 2.08, 0, 0.14], [-6.58, -7.12, 3.04, 0, 0.08]], true);
+    H.box('p', -6.38, 1.00, 0, 0.42, 0.24, 0.06, 0.01);
+    H.fine(() => {
+      // Cockpit roof observation sight / pillar frames
+      H.tube('p2', [[2.35, 1.06, -0.68], [1.55, 2.04, -0.44], [0.45, 2.12, -0.46]], 0.022, 4);
+      H.tube('p2', [[2.35, 1.06, 0.68], [1.55, 2.04, 0.44], [0.45, 2.12, 0.46]], 0.022, 4);
+      H.turn('uni', 'y', [1.25, 1.56, 0.34], [[-0.28, 0.18], [0, 0.12], [0.16, 0.09]], 7);
+      H.turn('uni', 'y', [1.25, 1.56, -0.34], [[-0.28, 0.18], [0, 0.12], [0.16, 0.09]], 7);
+    });
+    // 3-blade main rotor, 10.5 m diameter (radius 5.25 m)
+    Q.cyl('gun', 'y', 0, 0, 0, 0.18, 0.18, 9);
+    for (let i = 0; i < 3; i++) {
+      const a = i / 3 * Math.PI * 2 + 0.2, c = Math.cos(a), s = Math.sin(a);
+      Q.box('gun', c * 2.68, 0.04, s * 2.68, 4.95, 0.04, 0.30, 0.01, [0, -a, 0]);
+      Q.box('yel', c * 5.14, 0.04, s * 5.14, 0.22, 0.045, 0.305, 0, [0, -a, 0]);
+    }
+    // Fenestron shrouded multi-blade fan inside the round fin
+    L.cyl('gun', 'z', 0, 0, 0, 0.11, 0.16, 8);
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2;
+      L.box('gun', Math.cos(a) * 0.22, Math.sin(a) * 0.22, 0, 0.26, 0.06, 0.025, 0, [0, 0, a]);
+    }
+    return { s: 0.29, tX: 0, tY: 0, rX: 0, rY: 3.00, lX: fx, lY: fy, lZ: 0, disc: 5.25 };
+  },
+};
+
+/* ============================================================
+   PART 5B: BRITISH ARMY INFANTRY (BAOR, OCTOBER 1985)
+   Dress: DPM smock & trousers (uk_smock, painted), 58-pattern webbing
+   with square front ammo pouches and rolled poncho/cape at the back,
+   black boots, round shallow Mk 4 "turtle" steel helmet with net & scrim.
+   Weapons: L1A1 SLR, L7A2 GPMG, Carl Gustav 84 mm, MILAN ATGM (prone),
+   Clansman radio + tall aerial (leader).
+   ============================================================ */
+const INF_UK = (() => {
+  const ukAdd = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+  const ukSub = (a, b) => ukAdd(a, b, -1);
+  const ukDot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const ukLen = (a) => Math.hypot(...a);
+  const ukUnit = (a) => { const l = ukLen(a) || 1; return a.map((v) => v / l); };
+  const ukCross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const ukMix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  const ukHash2 = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+
+  const ukJoint = (a, b, l1, l2, pole) => {
+    const v = ukSub(b, a), D = Math.min(ukLen(v), (l1 + l2) * 0.995), u = ukUnit(v);
+    const k = (l1 * l1 - l2 * l2 + D * D) / (2 * D), h = Math.sqrt(Math.max(0, l1 * l1 - k * k));
+    const p = ukUnit(ukSub(pole, u.map((q) => q * ukDot(pole, u))));
+    return [ukAdd(ukAdd(a, u, k), p, h), ukAdd(a, u, D)];
+  };
+  const ukLimb = (H, mat, pts, rad, n) => {
+    let ref = null;
+    return H.skin(mat, pts.map((p, i) => {
+      const d = ukUnit(ukSub(pts[Math.min(pts.length - 1, i + 1)], pts[Math.max(0, i - 1)]));
+      let u = ref ? ukSub(ref, d.map((q) => q * ukDot(ref, d))) : Math.abs(d[2]) > 0.9 ? ukCross(d, [0, 1, 0]) : ukCross(d, [0, 0, 1]);
+      u = ukUnit(u); ref = u;
+      const w = ukCross(d, u), r = rad[i];
+      return Array.from({ length: n }, (_, j) => {
+        const a = (j + 0.5) / n * Math.PI * 2;
+        return ukAdd(ukAdd(p, u, Math.cos(a) * r), w, Math.sin(a) * r);
+      });
+    }), { cr: 75 });
+  };
+  const ukBar = (H, mat, a, b, h, w, up = [0, 1, 0]) => {
+    const d = ukUnit(ukSub(b, a));
+    let s = ukCross(d, up); if (ukLen(s) < 0.05) s = [0, 0, 1]; s = ukUnit(s);
+    const u = ukCross(s, d);
+    const R = (p) => [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => ukAdd(ukAdd(p, u, i * h / 2), s, j * w / 2));
+    return H.skin(mat, [R(a), R(b)]);
+  };
+
+  const UK_POSE = {
+    stand: { hip: [-0.03, 0.96, 0], sh: [0.05, 1.42, 0], head: [0.13, 1.64, 0.03], la: [0.27, 0.10, -0.15], ra: [-0.24, 0.10, 0.17], butt: [0.14, 1.43, 0.15], pitch: 0 },
+    kneel: { hip: [-0.12, 0.54, 0], sh: [0.00, 0.99, 0], head: [0.09, 1.21, 0.03], la: [0.34, 0.10, -0.14], ra: [-0.55, 0.12, 0.16], butt: [0.10, 1.00, 0.15], pitch: 0, rk: [0.05, -1, 0.1] },
+    prone: { hip: [-0.50, 0.15, 0], sh: [-0.04, 0.25, 0], head: [0.13, 0.40, 0.03], la: [-1.33, 0.09, -0.27], ra: [-1.30, 0.09, 0.30], butt: [0.09, 0.27, 0.15], pitch: 0.02, flat: 1 },
+    run: { hip: [-0.02, 0.93, 0], sh: [0.17, 1.36, 0], head: [0.31, 1.56, 0], la: [0.42, 0.16, -0.10], ra: [-0.56, 0.42, 0.11], butt: [0.20, 1.06, 0.22], pitch: 0.42, yaw: -0.75 },
+  };
+
+  function ukWeapon(H, role, P, near, flat) {
+    const B = (m, a, b, h, w) => ukBar(H, m, P(...a), P(...b), h, w);
+    const rod = (m, a, b, r, n = 5) => ukLimb(H, m, [P(...a), P(...b)], [r, r], n);
+    if (role === 'at') {
+      // Carl Gustav 84 mm L14A1 MAW recoilless rifle: straight tube + wide flared rear Venturi cone + left optical sight
+      ukLimb(H, 'uk_msl', [P(-0.56, 0, 0), P(-0.42, 0, 0), P(-0.34, 0, 0), P(0.56, 0, 0)], [0.092, 0.048, 0.052, 0.052], near ? 7 : 5);
+      B('uk_gun', [0.06, -0.04, 0], [0.04, -0.14, 0], 0.045, 0.03);
+      B('uk_gun', [0.26, -0.04, 0], [0.24, -0.14, 0], 0.045, 0.03);
+      if (near) B('uk_gun', [0.06, 0.06, -0.07], [0.22, 0.06, -0.07], 0.06, 0.05);
+      return;
+    }
+    if (role === 'milan') {
+      // MILAN ATGM firing post on low tripod resting on y = 0 (always prone)
+      const cx = 0.42, cy = 0.34, cz = 0.06;
+      // Low 3-leg tripod to ground (y = 0)
+      ukLimb(H, 'uk_gun', [[cx, cy - 0.08, cz], [cx + 0.30, 0.01, cz]], [0.014, 0.012], 4);
+      ukLimb(H, 'uk_gun', [[cx, cy - 0.08, cz], [cx - 0.22, 0.01, cz - 0.24]], [0.014, 0.012], 4);
+      ukLimb(H, 'uk_gun', [[cx, cy - 0.08, cz], [cx - 0.22, 0.01, cz + 0.24]], [0.014, 0.012], 4);
+      // Firing post box & optical sight on left
+      ukBar(H, 'uk_msl', [cx - 0.14, cy, cz - 0.04], [cx + 0.14, cy, cz - 0.04], 0.14, 0.16);
+      // Long 1.26 m MILAN missile launch tube on top of firing post
+      ukLimb(H, 'uk_msl', [[cx - 0.52, cy + 0.13, cz + 0.04], [cx + 0.72, cy + 0.13, cz + 0.04]], [0.068, 0.068], near ? 7 : 5);
+      if (near) ukBar(H, 'uk_gun', [cx - 0.08, cy + 0.06, cz - 0.14], [cx + 0.16, cy + 0.06, cz - 0.14], 0.08, 0.07);
+      return;
+    }
+    if (role === 'mg') {
+      // L7A2 GPMG (FN MAG): wooden/dark butt, long boxy receiver, long barrel, folding bipod, ammo box on left
+      B('uk_wood', [0, -0.02, 0], [0.28, 0, 0], 0.10, 0.042);
+      B('uk_gun', [0.28, 0, 0], [0.66, 0, 0], 0.095, 0.065);
+      rod('uk_gun', [0.66, 0.01, 0], [1.22, 0.01, 0], 0.015, near ? 5 : 4);
+      B('uk_msl', [0.40, -0.10, -0.08], [0.56, -0.10, -0.08], 0.14, 0.08);
+      for (const s of [-1, 1]) rod('uk_gun', [0.96, flat ? 0 : -0.02, s * 0.01], flat ? [1.00, -0.25, s * 0.14] : [0.68, -0.04, s * 0.025], 0.011, 3);
+      if (near) B('uk_gun', [0.34, -0.04, 0], [0.30, -0.14, 0], 0.04, 0.03);
+      return;
+    }
+    // L1A1 SLR (7.62 mm FAL): long, slim battle rifle (~1.14 m), straight 20-rd magazine, long forend & flash hider
+    B('uk_gun', [0, -0.035, 0], [0.28, -0.005, 0], 0.095, 0.038);
+    B('uk_gun', [0.28, 0, 0], [0.54, 0, 0], 0.075, 0.042);
+    B('uk_gun', [0.54, 0.0, 0], [0.82, 0.005, 0], 0.056, 0.042);
+    rod('uk_gun', [0.82, 0.005, 0], [1.14, 0.005, 0], 0.012, near ? 5 : 3);
+    B('uk_gun', [0.44, -0.03, 0], [0.46, -0.18, 0], 0.058, 0.026); // straight 20-rd mag
+    if (near) {
+      B('uk_gun', [0.30, -0.03, 0], [0.26, -0.13, 0], 0.035, 0.03);
+      B('uk_gun', [0.84, 0, 0], [0.84, 0.065, 0], 0.022, 0.012);
+    }
+  }
+
+  function build(H, role, pose, seed = 1) {
+    const usePose = role === 'milan' ? 'prone' : (UK_POSE[pose] ? pose : 'stand');
+    const near = H.near, p = UK_POSE[usePose];
+    const rnd = (i) => ukHash2(seed * 1.7 + i, i * 3.1 + 5) - 0.5;
+    const U = 'uk_smock', G = 'uk_web';
+    const sway = rnd(1) * 0.04, hip = p.hip, sh = ukAdd(p.sh, [0, 0, sway]), head = ukAdd(p.head, [0, 0, sway]);
+
+    // Weapon first, then hands follow it
+    const yaw = (p.yaw || 0) + rnd(2) * 0.06;
+    const pit = p.pitch + rnd(3) * 0.04 + (role === 'at' && usePose !== 'prone' ? 0.08 : 0);
+    const d = [Math.cos(pit) * Math.cos(yaw), Math.sin(pit), Math.cos(pit) * Math.sin(yaw)];
+    const s = ukUnit(ukCross(d, [0, 1, 0])), u = ukCross(s, d);
+    const at = role === 'at';
+    const o = at ? ukAdd(p.butt, [0.0, usePose === 'prone' ? 0.16 : 0.13, 0.04]) : ukAdd(p.butt, [0, 0, sway]);
+    const P = (t, y = 0, z = 0) => ukAdd(ukAdd(ukAdd(o, d, t), u, y), s, z);
+    ukWeapon(H, role, P, near, p.flat);
+
+    const rh = role === 'milan' ? [0.34, 0.28, 0.02]
+      : at ? P(0.06, -0.10)
+      : P(role === 'mg' ? 0.34 : 0.28, -0.09);
+    const lh = role === 'milan' ? [0.36, 0.30, -0.16]
+      : at ? P(0.25, -0.10)
+      : role === 'mg' && usePose === 'prone' ? P(0.14, -0.08, -0.04)
+      : P(role === 'mg' ? 0.68 : 0.62, -0.05);
+
+    // Body torso (DPM smock)
+    const sp = ukSub(sh, hip), up = ukUnit(sp), L = ukLen(sp), zz = [0, 0, 1], fw = ukUnit(ukCross(up, zz));
+    const N = near ? 7 : 5;
+    const sec = (t, w, dp, off = 0) => Array.from({ length: N }, (_, i) => {
+      const a = (i + 0.5) / N * Math.PI * 2;
+      return ukAdd(ukAdd(ukAdd(hip, up, t * L), fw, Math.cos(a) * dp + off), zz, Math.sin(a) * w);
+    });
+    H.skin(U, near
+      ? [sec(-0.22, 0.13, 0.11), sec(-0.04, 0.185, 0.14), sec(0.26, 0.172, 0.13), sec(0.66, 0.198, 0.142, 0.01), sec(0.94, 0.20, 0.125), sec(1.12, 0.11, 0.08)]
+      : [sec(-0.20, 0.14, 0.11), sec(0.22, 0.175, 0.132), sec(0.88, 0.205, 0.13), sec(1.12, 0.08, 0.08)], { cr: 75 });
+
+    const on = (t, f, z) => ukAdd(ukAdd(ukAdd(hip, up, t * L), fw, f), zz, z);
+    const box = (m, t, f, z, h, l, w) => ukBar(H, m, on(t, f, z), ukAdd(on(t, f, z), up, h), l, w, fw);
+
+    // Arms
+    for (const [k, h] of [[-1, lh], [1, rh]]) {
+      const a = ukAdd(ukAdd(sh, up, -0.03), zz, k * 0.20);
+      const [e, w] = ukJoint(a, h, 0.29, 0.27, usePose === 'prone' ? [0.1, -1, k * 0.7] : [-0.15, -1, k * 0.75]);
+      ukLimb(H, U, near ? [ukAdd(a, up, 0.035), e, ukMix(e, w, 0.93)] : [ukAdd(a, up, 0.03), e, ukMix(e, w, 0.93)], [0.072, 0.056, 0.038], near ? 5 : 4);
+      const hd = ukUnit(ukSub(w, e));
+      ukBar(H, 'skin', ukAdd(w, hd, -0.03), ukAdd(w, hd, 0.065), 0.058, 0.048);
+    }
+
+    // Legs & black DMS boots
+    for (const [k, a0] of [[-1, p.la], [1, p.ra]]) {
+      const a = ukAdd(hip, [0, p.flat ? 0 : -0.02, k * 0.095]);
+      const pole = p.flat ? [0, -0.25, k] : k > 0 && p.rk ? p.rk : [1, 0.15, k * 0.22];
+      const [kn, an] = ukJoint(a, a0, 0.45, 0.45, pole), bt = 0.72, top = ukMix(kn, an, bt);
+      ukLimb(H, U, near ? [a, kn, ukMix(kn, an, bt + 0.04)] : [a, kn, ukMix(kn, an, bt + 0.04)], [0.10, 0.07, 0.065], near ? 5 : 4);
+      ukLimb(H, 'uk_boot', [top, an], [0.055, 0.050], near ? 5 : 4);
+      const sn = ukUnit(ukSub(an, kn)), down = p.flat || (k > 0 && (p.rk || usePose === 'run'));
+      const f = down ? ukUnit(ukAdd(sn, [0.15, -0.9, 0])) : [0.99, 0, k * 0.1];
+      const heel = down ? sn : [0, -1, 0], q = ukAdd(an, heel, 0.045);
+      ukBar(H, 'uk_boot', ukAdd(q, f, -0.07), ukAdd(q, f, 0.19), 0.09, 0.085, heel);
+    }
+
+    // Head & ROUND, SHALLOW Mk 4 "turtle" steel helmet with net and scrim (distinct from US PASGT!)
+    const hy = p.yaw ? 0 : rnd(4) * 0.4, c = Math.cos(hy), sn = Math.sin(hy), tip = p.flat ? -0.05 : 0.06;
+    const hp = (x, y, z) => { const X = x - y * tip, Y = y - x * tip; return ukAdd(head, [X * c - z * sn, Y, X * sn + z * c]); };
+    ukLimb(H, 'skin', [ukAdd(sh, up, 0.02), ukAdd(head, [-0.03, -0.04, 0])], [0.065, 0.058], near ? 5 : 4);
+    const hr = (list, m, k) => H.skin(m, list.map(([y, l, w, x = 0]) => Array.from({ length: k }, (_, i) => {
+      const a = (i + 0.5) / k * Math.PI * 2;
+      return hp(x + Math.cos(a) * l, y, Math.sin(a) * w);
+    })), { cr: 75 });
+    hr(near ? [[-0.12, 0.055, 0.048, 0.02], [-0.02, 0.098, 0.076, 0.005], [0.06, 0.095, 0.075]] : [[-0.12, 0.06, 0.05, 0.02], [0.05, 0.10, 0.076]], 'skin', near ? 6 : 5);
+    // Mk 4 "turtle" helmet: wide horizontal flared brim (no ear-flaps!), shallow rounded dome
+    hr(near
+      ? [[0.032, 0.168, 0.158, 0.0], [0.058, 0.150, 0.142, 0.0], [0.105, 0.128, 0.122, 0.0], [0.144, 0.082, 0.078, 0.0], [0.156, 0.028, 0.026, 0.0]]
+      : [[0.035, 0.168, 0.158, 0.0], [0.098, 0.132, 0.126, 0.0], [0.154, 0.045, 0.042, 0.0]],
+      'uk_helm', near ? 8 : 6);
+    // Helmet net band & scrim foliage tufts (broken-up silhouette on near version)
+    if (near) {
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * Math.PI * 2 + 0.3;
+        const p0 = hp(Math.cos(a) * 0.135, 0.068, Math.sin(a) * 0.128);
+        const p1 = hp(Math.cos(a) * 0.162, 0.092, Math.sin(a) * 0.154);
+        ukBar(H, i % 2 ? 'uk_scrim' : 'net', p0, p1, 0.038, 0.046);
+      }
+    }
+
+    // 58-pattern webbing: belt, square front ammo pouches, rear kidney pouches + rolled poncho/cape at the back
+    if (near) H.skin(G, [sec(0.05, 0.188, 0.146), sec(0.17, 0.184, 0.142)], { cr: 75 });
+    if (!p.flat) {
+      // Classic 58-pattern big square front ammo pouches (distinctive rectangular blocks on chest/waist)
+      for (const z of [-0.11, 0.11]) box(G, 0.02, 0.15, z, 0.17, 0.085, 0.11);
+    }
+    if (role === 'leader') {
+      // Clansman PRC-351/352 radio pack on back + tall whip aerial
+      box('uk_web2', 0.24, -0.21, 0, 0.34, 0.13, 0.26);
+      const q = on(0.95, -0.21, -0.09);
+      ukLimb(H, 'blk', [q, ukAdd(q, [-0.04, 0.52, 0]), ukAdd(q, [-0.12, 1.02, 0])], [0.007, 0.006, 0.004], 3);
+    } else {
+      // 58-pattern kidney pouches + iconic ROLLED PONCHO/CAPE horizontally across the small of the back!
+      const cL = on(0.06, -0.20, -0.17), cR = on(0.06, -0.20, 0.17);
+      ukLimb(H, 'uk_web2', [cL, cR], [0.068, 0.068], near ? 6 : 4);
+      if (near) {
+        box(G, 0.22, -0.19, -0.08, 0.16, 0.10, 0.12);
+        box(G, 0.22, -0.19, 0.08, 0.16, 0.10, 0.12);
+      }
+    }
+  }
+
+  return { build };
+})();
+
 
 
 
