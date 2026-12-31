@@ -34,6 +34,7 @@ open(f'{out}/bins.js', 'w').write('/* the map files as text: this host does not 
     return Promise.resolve(new Response(b, { status: 200, headers: { 'Content-Length': String(b.length) } })); }; }
 """)
 files = [f'data/maps/{mp}.json', 'data/maps/index.json', 'data/trees.json', 'data/voices.json'] + [f'assets/menu/{x}.webp' for x in dict.fromkeys([pic, 'win', 'lose', 'auto', 'saale', 'korn'])]
+files += ['neon/portraits/katrin_work.webp', 'neon/portraits/katrin_afraid.webp']      # faces in the battle (tools/happen_show.js)
 if pick: files += [f'assets/briefing/{f}' for f in sorted(os.listdir('assets/briefing')) if os.path.isfile(f'assets/briefing/{f}') and not f.startswith(('front_', 'title_'))] + [f'assets/briefing/{d}/{f}' for d in ('sheets', 'photos') for f in sorted(os.listdir(f'assets/briefing/{d}')) if mp in f or f in ('win.webp', 'lose.webp')] + ['assets/snd/music/road.mp3']
 for d in ('assets/fonts', 'assets/tex', 'assets/snd', 'assets/snd/voices', 'assets/units', 'vendor'): files += [f'{d}/{f}' for f in sorted(os.listdir(d)) if os.path.isfile(f'{d}/{f}')]
 for f in files: os.makedirs(os.path.dirname(f'{out}/{f}'), exist_ok=True); shutil.copyfile(f, f'{out}/{f}')

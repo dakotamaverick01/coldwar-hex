@@ -1819,7 +1819,7 @@ function makeTutorial({ G, T, K, hexes, alive, known, reach, pathTo, odds, angle
    event = { id, when, do: [actions], say, hard, ask }          fires once, at the start of your turn
      when (all must hold): turn: n (or later) | before: n | taken: 'Place', by: 'SU' | killed: share of the Soviet force | lost: share of yours |
                            after: event id, wait: turns | done: task id | failed: task id | ifNot: event id that must not have fired
-                           chose: ['event id', n]: your answer to its question | notChose: the same, not given | held: 'Place' yours, no enemy on it |
+                           chose: ['event id', n]: your answer to its question | notChose: the same, not given | held: 'Place' yours, no enemy on it (unheld: the opposite) |
                            clear: [[r, c], ...] no Soviet ground platoon within one hex | near: the opposite | home: 'call' that platoon is on the west bank and alive |
                            on: 'flag' | off: 'flag' | is a flag set by { flag }
      say = the radio line you hear. hard: true = not on easy
@@ -1872,7 +1872,7 @@ function makeEvents(X) {
     if (w.ifNot && [].concat(w.ifNot).some((x) => G.fired.has(x))) return false;
     if (w.chose && G.chose[w.chose[0]] !== w.chose[1]) return false;
     if (w.notChose && G.chose[w.notChose[0]] === w.notChose[1]) return false;
-    if (w.held && !mine(w.held)) return false;
+    if (w.held && !mine(w.held) || w.unheld && mine(w.unheld)) return false;
     if (w.clear && close(w.clear) || w.near && !close(w.near)) return false;
     if (w.lostUnit && !G.units.some((u) => u.name === w.lostUnit && !u.alive)) return false;
     if (w.on && !G.flags[w.on] || w.off && G.flags[w.off]) return false;
@@ -2107,13 +2107,14 @@ const MISSION_EVENTS = {
         options: [{ label: 'Hit the rocket launchers', note: 'No rockets on the church. The second wave comes at full strength.', ai: 1, say: 'Launchers are burning. They won’t fire today.', do: [{ flag: 'launchers' }] },
           { label: 'Hit the second wave', note: 'Half of it never arrives. The rockets will come on turn 7.', ai: 1, say: 'Good hits on the road. Now keep people away from the church on turn 7.', do: [{ flag: 'road' }] }] } },
       { id: 'maplate', when: { turn: 7, home: 'Boone', ifNot: 'map' }, from: 'Boone', say: 'Sorry we’re late. The map still shows the road for their second wave. Our howitzers are on it.', do: [{ flag: 'road' }] },
-      { id: 'boonelost', when: { turn: 3, lostUnit: 'Boone' }, from: 'Operations', say: 'We have lost contact with Boone’s scouts. The officer and his map are gone too.' },
+      { id: 'boonelost', when: { turn: 2, lostUnit: 'Boone', ifNot: ['map', 'maplate'] }, from: 'Operations', say: 'We have lost contact with Boone’s scouts. The officer and his map are gone too.' },
       { id: 'para', when: { turn: 5 }, hard: true, from: 'Katrin', say: 'There are helicopters over the rail yard! Soldiers are jumping out!', do: [{ units: ['VDV', 'VDV', 'VDV'], side: 'SU', at: [10, 4], drop: true }] },
       { id: 'caught', when: { taken: 'Main station', by: 'SU', off: 'train' }, from: 'Katrin', say: 'They are on the platform. We took everyone down to the cellar. Please take it back before the train comes in.' },
       { id: 'fire', when: { turn: 5 }, from: 'Operations', say: 'The town hall is burning. Nobody sees through that smoke except your M1s.', do: [{ burn: 'Town hall', keep: 4 }] },
       { id: 'orders', when: { turn: 6 }, from: 'Battalion', say: 'New orders. Forget the town hall. A train is on its way for the people at the station. It comes in on turn 10 and cannot wait. Hold the station.', do: [{ drop: 'Town hall', pts: 60, name: 'Town hall held to the end' }, { units: ['M2', 'M2'], at: 'S' }] },
       { id: 'guns2', when: { turn: 7, off: 'launchers' }, from: 'Scouts', say: 'Rockets on St. Mary’s Church. Get off the square.', do: [{ barrage: 'St. Mary’s Church', by: 'SU', guns: 2, wide: 3 }] },
       { id: 'swim', when: { turn: 8 }, from: 'Scouts', say: 'Infantry carriers on the east bank, right across from the station. They can swim. Expect them at the tracks next turn.', do: [{ units: ['BMP2', 'BMP2', 'BMP2', 'BMP2', 'BMP', 'BMP'], side: 'SU', at: [7, 8] }] },
+      { id: 'signal', when: { turn: 10, before: 12, unheld: 'Main station', off: 'train' }, from: 'Battalion', say: 'The train is standing outside the city. It comes in as soon as the station is yours, but it leaves after turn 11.' },
       { id: 'train', when: { turn: 10, before: 12, held: 'Main station' }, from: 'Katrin', do: [{ train: 'in' }, { flag: 'train' }], ask: { at: 'train', title: 'The train is here', text: 'It needs one turn to load, and it has room for the sixty beds or for the people standing, not for both. The driver says he can come back once. Katrin is waiting for your word.',
         options: [{ label: 'The beds first', note: 'Hold the station this turn: 140 people get out, Katrin with them, and the battle ends.', ai: 1, say: 'Beds first. Keep the platform free, we need every minute.' },
           { label: 'As many as will fit', note: 'Hold it this turn: 330 get out and the battle ends. Katrin stays behind with the beds.', ai: 1, say: 'I understand. I will stay with my patients. Somebody has to.' },

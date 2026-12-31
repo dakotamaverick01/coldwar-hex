@@ -331,3 +331,12 @@ Before this, a player who only pressed End turn did about as well as the compute
 - Team orders (`tools/team_orders.js`): Team on the unit card gives Move, Dig in or Rest to the 3 to 5 platoons of a team. Attack stays with one platoon. Green hexes show where everyone will stop. Fire or a mine stops the rest. Undo takes back the whole move. Next goes team by team.
 - Hof campaign: 9 platoons of your own in battle 1, 13 in battle 2, 17 from battle 3 (`HOF_2`, `HOF_3`, `C.grow` in `tools/campaign_rules.js`). Campaigns saved earlier have no `grow` and keep all 17.
 - Measuring: `FIT=x0.5:1.35 node tools/balance.mjs 56 all normal mix` tries strengths around the ones each mission has now (6 minutes a level).
+
+## Battles where things happen (31 Dec, mission 18 first; branch only)
+The test for every battle: a surprise by turn 3, one hard choice, the goal changes once, somebody with a name in danger, the ground looks different afterwards.
+- Rules: `tools/events.js` (format at the top of the file). An event can carry `ask`: the battle waits for the answer, `G.chose[id]` remembers it, `chose` / `notChose` / `on` / `off` / `held` / `home` / `near` / `clear` in `when` use it. New actions: `blow`, `burn`, `drop`, `train`, `out`, `flag`, `last`. The computer answers by the `ai` weights (`EV.autoAnswer`).
+- A blown bridge is river: the ground is shared by all battles on a page, so `mendBridges` puts bridges back when a battle is set up and `recut` cuts them again after loading a save. `M.blown` = gone from the start.
+- `M.people`: the battle is won by getting people out (`score()` in `tools/game_rules.js`), not by places held. `M.extra`: platoons that belong to the story. `M.hello`: who calls you before turn 1.
+- On screen: `tools/happen_show.js` (question sheet, broken bridges, fire, train, crowd, `NEWS` and `DID` for the report). The train runs on the open track south of the platform roofs; the roofs hide the platform tracks.
+- Test: `Q='&pick=1021&d=easy' EVENTS=1 node tools/visual/playthrough.cjs <out> 18 40 1000` plays with fixed answers (one digit a question, in the order they come) and takes a picture of every event.
+- Place names are real. Katrin, Boone, the train and the battle are invented.

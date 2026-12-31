@@ -13,6 +13,10 @@ Live on `main`: "Make decisions matter" (26 Dec) on top of the balance pass (25 
 - Three campaigns: Hof, Baltic, Arctic Norway. Battles save themselves (Resume), except the tutorial.
 - Last put live, all 24 Dec: Norway chapter, new menus, 20-point quality pass (phone test passed), burnt-out wrecks, stacked unit signs, tutorial, steady 30 frames a second.
 
+## Battles where things happen (built 31 Dec on branch `claude/project-thread-sasmse`, NOT live)
+Mission 18 "The city of Hof" is the first one: questions that stop the battle, a bridge to blow, Boone with a captured map, the town hall on fire, new orders, a train for 400 people, a report on what your choices did. The owner tests it, then the other battles follow. How it works: `docs/GAME_NOTES.md`, same title.
+The owner, 31 Dec: a bit too easy is fine for now, a full balance pass comes when new units and maps are in.
+
 ## Make decisions matter (live 26 Dec; the version before it is `backup/before-decisions`)
 Built: "Zeroed in", Soviet guns on groups that sit still, a computer player that changes position, team orders, Hof starts with 9 platoons (then 13, then 17). How it works: `docs/GAME_NOTES.md`, same title.
 Not measured yet: speed on the phone with this version.
@@ -26,7 +30,7 @@ The owner's phone test of mission 2 felt good. All missions and campaigns are ba
 Force sizes stay (13 to 32 platoons), except the first two Hof campaign battles. Win rates in the notes from before 25 Dec are out of date.
 
 ## Open bug list (recheck every run; remove a line only when it is fixed and tested)
-0. On Normal, only ending turns still wins about 20% on missions 13 and 18 and 16% on 27 (goal: 10% at most; the other Hold missions are at or near it).
+0. On Normal, only ending turns still wins about 20% on mission 13 and 16% on 27 (goal: 10% at most; the other Hold missions are at or near it).
 1. Steady 30: before the last change battles averaged 29-30 with one weak second each (23-24). The last change (29 ms gap) is not phone-tested.
 2. Stacked signs, wrecks and tutorial: no phone test result noted yet.
 3. Narrow alleys in Hof: a tank's corner can brush a wall.
