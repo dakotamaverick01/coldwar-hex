@@ -23,6 +23,30 @@ export const BERLIN_LIMITS = {
   wall_tower_far: 40,
   death_strip_light: 60,
   checkpoint_hut: 160,
+  // Part 3: Berlin Streets
+  tenement_a: 300,
+  tenement_a_far: 40,
+  tenement_b: 300,
+  tenement_b_far: 40,
+  tenement_c: 300,
+  tenement_c_far: 40,
+  tenement_corner: 340,
+  tenement_corner_far: 40,
+  tenement_ruin: 340,
+  block_1960: 280,
+  block_1960_far: 40,
+  factory_brick: 320,
+  factory_brick_far: 40,
+  ubahn_viaduct_12: 180,
+  ubahn_entrance: 120,
+  sbahn_car: 300,
+  bus_double: 320,
+  advertising_column: 60,
+  street_lamp_gas: 50,
+  barricade_bus: 360,
+  sandbag_window: 80,
+  canal_bridge_12: 200,
+  canal_barge: 260,
 };
 
 export const BERLIN_NAMES = Object.keys(BERLIN_LIMITS);
@@ -57,6 +81,8 @@ const C = {
   STEEL_L: 0x6b7176,
   ROOF_SLATE: 0x3e4348,
   ROOF_TAR: 0x3a3c3e,
+  ROOF_RED: 0x744034,
+  ROOF_RED_D: 0x593027,
   HUT_W: 0xb6b4aa,
   HUT_D: 0x8e8c83,
   RED_M: 0x8a3832,
@@ -64,6 +90,25 @@ const C = {
   LAMP_G: 0xc2b68a,
   BRICK: 0x78453a,
   BRICK_D: 0x5a322a,
+  BRICK_L: 0x8c5346,
+  PLASTER_O: 0x9c8b6e,
+  PLASTER_G: 0x848980,
+  PLASTER_C: 0x9e9a8e,
+  PLASTER_D: 0x6e6c64,
+  UBAHN_GRN: 0x475e52,
+  UBAHN_GRN_D: 0x34463d,
+  UBAHN_BLU: 0x2a4460,
+  SBAHN_RED: 0x7d322c,
+  SBAHN_OCH: 0xa89158,
+  BUS_YEL: 0xb09646,
+  BUS_YEL_D: 0x8c7736,
+  ASPHALT: 0x3d4042,
+  WOOD: 0x66503c,
+  WOOD_D: 0x463628,
+  CHAR: 0x2a2927,
+  TIRE: 0x222324,
+  HULL_D: 0x313538,
+  CARGO: 0x564c40,
 };
 
 function makeBuilder(THREE) {
@@ -716,6 +761,500 @@ function buildCheckpointHut(b) {
   b.box(7.35, 0, 1.1, 0.18, 0.95, 0.18, C.STEEL, true);
 }
 
+/* ============================================================================
+   PART 3: BERLIN STREETS
+   ============================================================================ */
+
+// Shared helper for 5-storey 1900 Berlin Mietskaserne (16 m wide along X, joins side by side cleanly)
+function buildTenementBase(b, wallHex, trimHex, roofHex, variant) {
+  // Ground-floor rusticated base (y = 0 to 3.8)
+  b.box(0, 0, 0, 16.0, 3.8, 12.6, trimHex, true);
+  // 4 upper storeys (y = 3.8 to 18.6; Berlin Traufhöhe ~22 m with roof)
+  b.box(0, 3.8, 0, 16.0, 14.8, 12.6, wallHex, true, roofHex);
+  // Horizontal cornice bands (1st floor belt & eaves cornice)
+  b.box(0, 3.65, 6.42, 16.0, 0.35, 0.30, trimHex, true, trimHex, true);
+  b.box(0, 18.35, 6.46, 16.0, 0.45, 0.42, trimHex, false, trimHex, true);
+  b.box(0, 18.35, -6.46, 16.0, 0.45, 0.42, trimHex, false, trimHex, true);
+
+  // Steep pitched / mansard roof (y = 18.6 to 22.4)
+  b.gableRoof(0, 18.6, 0, 16.0, 3.8, 12.6, roofHex, trimHex, 'x');
+  // Two brick chimneys
+  b.box(-4.8, 20.6, -1.6, 1.1, 2.8, 1.1, C.BRICK_D, true);
+  b.box(4.8, 20.6, 1.4, 1.1, 2.8, 1.1, C.BRICK_D, true);
+
+  // Front (+z) and Back (-z) windows: 5 bays x 4 upper storeys
+  const winXs = [-6.0, -3.0, 0, 3.0, 6.0];
+  const floorYs = [5.0, 8.6, 12.2, 15.6];
+  for (const wy of floorYs) {
+    for (const wx of winXs) {
+      b.faceQuad(wx, wy, 6.35, 1.35, 2.15, '+z', C.GLASS);
+      b.faceQuad(wx, wy, -6.35, 1.35, 2.05, '-z', C.GLASS);
+    }
+  }
+
+  // Ground-floor openings + variant architectural details
+  if (variant === 'a') {
+    // Arched carriage passage (Durchfahrt) in center + shop windows
+    b.faceQuad(0, 0.05, 6.35, 2.8, 3.2, '+z', C.CHAR);
+    b.faceQuad(0, 0.05, -6.35, 2.8, 3.2, '-z', C.CHAR);
+    for (const sx of [-5.2, 5.2]) {
+      b.faceQuad(sx, 0.6, 6.35, 3.6, 2.4, '+z', C.GLASS);
+      b.faceQuad(sx, 0.6, -6.35, 3.6, 2.4, '-z', C.GLASS);
+    }
+    // 4 projecting stucco balconies on 2nd & 3rd floors (left & right outer bays)
+    for (const bx of [-4.5, 4.5]) {
+      for (const by of [8.2, 11.8]) {
+        b.box(bx, by, 6.75, 3.2, 0.95, 0.90, trimHex, false);
+      }
+    }
+    // 3 roof dormers on front slope
+    for (const dx of [-4.8, 0, 4.8]) {
+      b.box(dx, 19.2, 4.6, 1.6, 1.6, 1.5, trimHex, true, roofHex);
+      b.faceQuad(dx, 19.45, 5.4, 1.0, 1.1, '+z', C.GLASS);
+    }
+  } else if (variant === 'b') {
+    // Central projecting bay window (Erker) rising 3 storeys (y = 3.8 to 15.2)
+    b.box(0, 3.8, 6.75, 3.8, 11.4, 0.95, wallHex, false, trimHex);
+    for (const wy of [5.0, 8.6, 12.2]) {
+      b.faceQuad(0, wy, 7.26, 2.2, 2.1, '+z', C.GLASS);
+    }
+    // Ground-floor wide shopfronts
+    for (const sx of [-4.8, 0, 4.8]) {
+      b.faceQuad(sx, 0.5, 6.35, 3.6, 2.6, '+z', C.GLASS);
+      b.faceQuad(sx, 0.5, -6.35, 3.4, 2.4, '-z', C.GLASS);
+    }
+    // Central gablet dormer on roof
+    b.box(0, 18.6, 5.4, 4.2, 2.6, 2.2, wallHex, true, roofHex);
+    b.pedimentZ(0, 21.2, 5.4, 4.4, 1.6, 2.2, roofHex, trimHex);
+    b.faceQuad(0, 19.1, 6.55, 2.2, 1.5, '+z', C.GLASS);
+    // Two flanking dormers
+    for (const dx of [-5.2, 5.2]) {
+      b.box(dx, 19.2, 4.6, 1.5, 1.5, 1.4, trimHex, true, roofHex);
+    }
+  } else {
+    // Variant C: brick-and-plaster facade with recessed central loggias & side entrance
+    b.faceQuad(-5.6, 0.05, 6.35, 2.0, 3.0, '+z', C.WOOD_D);
+    b.faceQuad(0.8, 0.6, 6.35, 4.6, 2.4, '+z', C.GLASS);
+    b.faceQuad(5.6, 0.6, 6.35, 2.6, 2.4, '+z', C.GLASS);
+    b.faceQuad(0, 0.5, -6.35, 6.0, 2.4, '-z', C.GLASS);
+    // Brick pilaster strips framing the center
+    b.box(-2.1, 3.8, 6.40, 0.6, 14.6, 0.25, C.BRICK_D, true);
+    b.box(2.1, 3.8, 6.40, 0.6, 14.6, 0.25, C.BRICK_D, true);
+    // 3 center balconies stacked
+    for (const by of [8.2, 11.8, 15.2]) {
+      b.box(0, by, 6.72, 3.4, 0.90, 0.85, C.PLASTER_D, false);
+    }
+    for (const dx of [-4.5, 4.5]) {
+      b.box(dx, 19.2, 4.6, 1.8, 1.6, 1.5, C.BRICK_D, true, roofHex);
+    }
+  }
+}
+
+function buildTenementA(b) { buildTenementBase(b, C.PLASTER_O, C.SAND_D, C.ROOF_SLATE, 'a'); }
+function buildTenementB(b) { buildTenementBase(b, C.PLASTER_G, C.PLASTER_D, C.ROOF_SLATE, 'b'); }
+function buildTenementC(b) { buildTenementBase(b, C.PLASTER_C, C.BRICK, C.ROOF_RED, 'c'); }
+
+function buildTenementFar(b, wallHex, roofHex) {
+  b.box(0, 0, 0, 16.0, 18.6, 12.6, wallHex, true, roofHex);
+  b.gableRoof(0, 18.6, 0, 16.0, 3.8, 12.6, roofHex, wallHex, 'x');
+}
+
+// 4. Tenement Corner (Berliner Ecke — 5-storey L-shaped corner block with chamfered corner & cupola)
+function buildTenementCorner(b) {
+  b.box(0, 0, 2.0, 16.0, 3.8, 10.0, C.SAND_D, true);
+  b.box(2.0, 0, -2.0, 10.0, 3.8, 12.0, C.SAND_D, true);
+  b.box(0, 3.8, 2.0, 16.0, 14.8, 10.0, C.PLASTER_O, true, C.ROOF_SLATE);
+  b.box(2.0, 3.8, -2.0, 10.0, 14.8, 12.0, C.PLASTER_O, true, C.ROOF_SLATE);
+  // Cornice belt & eaves trim on both street wings
+  b.box(0, 3.65, 7.12, 16.0, 0.35, 0.28, C.SAND_L, true);
+  b.box(7.12, 3.65, -2.0, 0.28, 0.35, 12.0, C.SAND_L, true);
+  b.box(0, 18.35, 7.16, 16.0, 0.45, 0.36, C.SAND_L, false);
+  b.box(7.16, 18.35, -2.0, 0.36, 0.45, 12.0, C.SAND_L, false);
+
+  b.gableRoof(0, 18.6, 2.0, 16.0, 3.6, 10.0, C.ROOF_SLATE, C.SAND_D, 'x');
+  b.gableRoof(2.0, 18.6, -2.0, 10.0, 3.6, 12.0, C.ROOF_SLATE, C.SAND_D, 'z');
+  // Roof dormers on both wings
+  b.box(-4.0, 19.2, 5.4, 1.8, 1.6, 1.5, C.SAND_D, true, C.ROOF_SLATE);
+  b.box(0.2, 19.2, 5.4, 1.8, 1.6, 1.5, C.SAND_D, true, C.ROOF_SLATE);
+  b.box(5.4, 19.2, -4.0, 1.5, 1.6, 1.8, C.SAND_D, true, C.ROOF_SLATE);
+
+  // Iconic Berlin chamfered corner turret / Erker at (+6.2, +5.2) rising to cupola (26.2 m)
+  b.cylY(6.2, 0, 5.2, 3.1, 3.1, 3.8, 6, C.SAND_D, false, false);
+  b.cylY(6.2, 3.8, 5.2, 3.3, 3.3, 15.2, 6, C.PLASTER_C, false, false);
+  b.cylY(6.2, 19.0, 5.2, 3.5, 2.4, 3.2, 6, C.COPPER, true, false);
+  b.cylY(6.2, 22.2, 5.2, 2.2, 0.25, 4.0, 6, C.COPPER_D, false, false);
+
+  for (const wx of [-5.5, -2.5, 0.5, 3.2]) {
+    b.faceQuad(wx, 0.6, 7.06, 2.2, 2.5, '+z', C.GLASS);
+    for (const wy of [5.0, 8.6, 12.2, 15.6]) {
+      b.faceQuad(wx, wy, 7.06, 1.3, 2.1, '+z', C.GLASS);
+    }
+  }
+  for (const wz of [-6.0, -3.0, 0.0, 2.6]) {
+    b.faceQuad(7.06, 0.6, wz, 2.2, 2.5, '+x', C.GLASS);
+    for (const wy of [5.0, 8.6, 12.2, 15.6]) {
+      b.faceQuad(7.06, wy, wz, 1.3, 2.1, '+x', C.GLASS);
+    }
+  }
+  for (const wy of [5.0, 10.0, 15.0]) {
+    b.faceQuad(-4.0, wy, -3.06, 2.2, 2.2, '-z', C.GLASS);
+    b.faceQuad(-3.06, wy, -4.0, 2.2, 2.2, '-x', C.GLASS);
+  }
+}
+
+function buildTenementCornerFar(b) {
+  b.box(0, 0, 2.0, 16.0, 19.0, 10.0, C.PLASTER_O, true, C.ROOF_SLATE);
+  b.box(2.0, 0, -2.0, 10.0, 19.0, 12.0, C.PLASTER_O, true, C.ROOF_SLATE);
+  b.cylY(6.2, 0, 5.2, 3.2, 2.8, 25.5, 5, C.COPPER, true, false);
+}
+
+// 5. Tenement Ruin (shelled/bombed 5-storey Berlin tenement shell with collapsed corner & rubble)
+function buildTenementRuin(b) {
+  b.box(-3.8, 0, 0, 8.4, 15.2, 12.4, C.PLASTER_D, true, C.CHAR);
+  b.box(-5.5, 15.2, 5.9, 5.0, 3.4, 0.6, C.PLASTER_D, true);
+  b.box(-1.5, 15.2, 5.9, 3.0, 1.8, 0.6, C.BRICK_D, true);
+  // Collapsed roof slab resting directly on the 15.2 m deck and leaning against the front parapet
+  b.rotBox(-4.6, 15.95, 0.6, 6.8, 0.4, 8.8, 0.16, 0, -0.08, C.ROOF_SLATE);
+
+  b.box(4.2, 0, 0, 7.6, 3.6, 12.4, C.BRICK_D, true, C.CHAR);
+  b.box(7.7, 3.6, -1.2, 0.6, 7.6, 9.8, C.BRICK, true);
+  b.box(3.8, 3.6, -5.9, 8.2, 10.2, 0.6, C.PLASTER_D, true);
+  b.box(3.4, 7.2, -1.8, 6.2, 0.35, 8.0, C.CHAR, false);
+  b.box(2.2, 11.0, -3.4, 4.4, 0.35, 5.2, C.CHAR, false);
+  for (const jz of [-3.5, -1.0, 1.5]) {
+    b.rotBox(2.2, 11.4, jz, 4.2, 0.24, 0.24, 0, 0.08, -0.18, C.WOOD_D);
+  }
+  b.rotBox(4.8, 7.6, 2.2, 3.6, 0.24, 0.24, 0, -0.12, 0.24, C.WOOD_D);
+
+  for (const wy of [1.0, 5.0, 8.6, 12.2]) {
+    for (const wx of [-6.0, -3.2, -0.6]) {
+      b.faceQuad(wx, wy, 6.26, 1.35, 2.15, '+z', C.CHAR);
+      b.faceQuad(wx, wy, -6.26, 1.35, 2.15, '-z', C.CHAR);
+    }
+  }
+  // Rubble heap spilling forward onto street (+z, right side)
+  b.box(4.2, 0, 4.8, 7.2, 1.8, 4.8, C.STONE_D, true, C.BRICK_D);
+  b.box(3.6, 1.8, 3.6, 5.0, 1.4, 3.4, C.BRICK_D, true, C.STONE);
+  b.rotBox(5.2, 1.4, 6.6, 2.4, 1.1, 2.0, 0.2, 0.4, -0.15, C.STONE);
+  b.rotBox(1.8, 0.9, 6.8, 2.0, 0.9, 1.8, -0.1, -0.3, 0.12, C.BRICK);
+}
+
+// 6. Block 1960 (10-storey Berlin slab, ~32 m wide x 12 m deep x 31 m high)
+function buildBlock1960(b) {
+  b.box(0, 0, 0, 31.6, 3.0, 11.4, C.CONC_D, true);
+  b.box(0, 3.0, 0, 32.0, 27.6, 12.0, C.CONC_L, true, C.ROOF_TAR);
+  b.box(-8.0, 30.6, -1.0, 5.2, 2.8, 4.6, C.CONC_W, true, C.ROOF_TAR);
+  b.box(8.0, 30.6, -1.0, 5.2, 2.8, 4.6, C.CONC_W, true, C.ROOF_TAR);
+  for (let fl = 0; fl < 9; fl++) {
+    const wy = 4.0 + fl * 2.95;
+    b.faceQuad(0, wy, 6.06, 29.6, 1.55, '+z', C.GLASS);
+    b.faceQuad(0, wy, -6.06, 29.6, 1.55, '-z', C.GLASS);
+  }
+  for (const bx of [-11.0, -3.6, 3.6, 11.0]) {
+    b.box(bx, 3.2, 6.65, 4.4, 26.8, 1.3, C.CONC_W, false, C.CONC_D);
+    for (let fl = 0; fl < 9; fl++) {
+      b.faceQuad(bx, 4.2 + fl * 2.95, 7.34, 3.8, 1.25, '+z', C.GLASS_L);
+    }
+  }
+  b.faceQuad(16.06, 3.0, 0, 0.35, 27.6, '+x', C.CONC_D);
+  b.faceQuad(-16.06, 3.0, 0, 0.35, 27.6, '-x', C.CONC_D);
+}
+
+function buildBlock1960Far(b) {
+  b.box(0, 0, 0, 32.0, 30.6, 12.0, C.CONC_L, true, C.ROOF_TAR);
+  b.box(-8.0, 30.6, -1.0, 5.2, 2.8, 4.6, C.CONC_W, true);
+  b.box(8.0, 30.6, -1.0, 5.2, 2.8, 4.6, C.CONC_W, true);
+}
+
+// 7. Factory Brick (1900 Berlin industrial red-brick factory + tall brick smokestack ~29 m)
+function buildFactoryBrick(b) {
+  b.box(-2.0, 0, 0, 26.0, 14.5, 15.0, C.BRICK, true, C.ROOF_TAR);
+  b.box(-2.0, 0, 0, 26.4, 1.6, 15.4, C.BRICK_D, true);
+  b.box(-2.0, 14.2, 0, 26.6, 0.6, 15.6, C.BRICK_D, false, C.ROOF_TAR);
+  b.gableRoof(-2.0, 14.8, 0, 25.0, 2.8, 13.0, C.ROOF_SLATE, C.BRICK_D, 'x');
+  b.box(-2.0, 17.0, 0, 18.0, 1.8, 3.2, C.STEEL, true, C.ROOF_TAR);
+  b.faceQuad(-2.0, 17.3, 1.65, 16.4, 1.1, '+z', C.GLASS_L);
+  b.faceQuad(-2.0, 17.3, -1.65, 16.4, 1.1, '-z', C.GLASS_L);
+
+  b.box(-8.0, 0, 8.2, 8.0, 1.1, 1.8, C.CONC_D, true);
+  b.box(-8.0, 4.4, 8.4, 8.4, 0.25, 2.2, C.STEEL, false);
+  b.faceQuad(-8.0, 1.1, 7.56, 5.6, 3.2, '+z', C.STEEL_D);
+
+  // Brick pilasters between bays on front (+z)
+  for (const px of [-10.0, -6.0, -2.0, 2.0, 6.0]) {
+    b.box(px, 1.6, 7.62, 0.55, 12.6, 0.26, C.BRICK_D, true);
+  }
+  for (let i = 0; i < 6; i++) {
+    const wx = -12.0 + i * 4.0;
+    for (const wy of [5.4, 9.6]) {
+      b.faceQuad(wx, wy, 7.56, 2.3, 3.0, '+z', C.GLASS);
+      b.faceQuad(wx, wy, -7.56, 2.3, 3.0, '-z', C.GLASS);
+    }
+    if (i >= 3) b.faceQuad(wx, 1.8, 7.56, 2.3, 2.6, '+z', C.GLASS);
+    b.faceQuad(wx, 1.8, -7.56, 2.3, 2.6, '-z', C.GLASS);
+  }
+  for (const wz of [-4.0, 0, 4.0]) {
+    b.faceQuad(-15.06, 5.4, wz, 2.4, 7.2, '-x', C.GLASS);
+  }
+
+  b.box(13.5, 0, -2.0, 5.4, 7.2, 9.0, C.BRICK_D, true, C.ROOF_TAR);
+  b.box(13.5, 0, -3.5, 3.6, 4.2, 3.6, C.BRICK_D, true);
+  b.cylY(13.5, 4.2, -3.5, 1.55, 0.78, 24.0, 8, C.BRICK, true, false);
+  b.cylY(13.5, 28.2, -3.5, 0.92, 0.85, 0.8, 8, C.CHAR, true, false);
+}
+
+function buildFactoryBrickFar(b) {
+  b.box(-2.0, 0, 0, 26.0, 15.0, 15.0, C.BRICK, true, C.ROOF_SLATE);
+  b.box(13.5, 0, -2.0, 5.4, 7.2, 9.0, C.BRICK_D, true);
+  b.cylY(13.5, 4.0, -3.5, 1.5, 0.8, 25.0, 5, C.BRICK_D, true, false);
+}
+
+// 8. U-Bahn Viaduct 12 m (Berlin Hochbahn green steel elevated railway, joins seamlessly along X = -6..+6)
+function buildUbahnViaduct12(b) {
+  for (const px of [-3.0, 3.0]) {
+    for (const pz of [-2.4, 2.4]) {
+      b.box(px, 0, pz, 0.75, 0.6, 0.75, C.CONC_D, true);
+      b.box(px, 0.6, pz, 0.45, 4.4, 0.45, C.UBAHN_GRN, true);
+    }
+    b.box(px, 4.55, 0, 0.42, 0.55, 5.6, C.UBAHN_GRN_D, false);
+  }
+  // Longitudinal steel plate girders (12 m long, open X ends for zero-gap tiling)
+  b.box(0, 5.1, 2.55, 12.0, 1.25, 0.32, C.UBAHN_GRN, false, C.UBAHN_GRN_D, true);
+  b.box(0, 5.1, -2.55, 12.0, 1.25, 0.32, C.UBAHN_GRN, false, C.UBAHN_GRN_D, true);
+  b.box(0, 5.1, 0, 12.0, 0.35, 4.8, C.STEEL_D, false, C.STONE_D, true);
+  // Double-track rails (4 continuous steel rails, open X ends)
+  for (const rz of [-1.75, -0.35, 0.35, 1.75]) {
+    b.box(0, 5.45, rz, 12.0, 0.14, 0.12, C.STEEL_L, true, C.STEEL_L, true);
+  }
+  // Continuous top safety handrails (open X ends)
+  b.box(0, 6.45, 2.72, 12.0, 0.10, 0.10, C.UBAHN_GRN_D, true, C.UBAHN_GRN_D, true);
+  b.box(0, 6.45, -2.72, 12.0, 0.10, 0.10, C.UBAHN_GRN_D, true, C.UBAHN_GRN_D, true);
+}
+
+// 9. U-Bahn Entrance (street-level Berlin stairwell with iron railings & blank blue portal board)
+function buildUbahnEntrance(b) {
+  b.box(-1.65, 0, 0, 0.35, 1.12, 7.2, C.STONE, true, C.UBAHN_GRN_D);
+  b.box(1.65, 0, 0, 0.35, 1.12, 7.2, C.STONE, true, C.UBAHN_GRN_D);
+  b.box(0, 0, -3.45, 3.65, 1.12, 0.35, C.STONE, true, C.UBAHN_GRN_D);
+
+  // Dark descending stairwell + 3 stepped concrete treads
+  b.box(0, 0.02, -0.3, 2.95, 0.08, 6.2, C.CHAR, true);
+  for (let i = 0; i < 3; i++) {
+    b.box(0, 0.02, 2.1 - i * 1.4, 2.9, 0.14, 0.65, C.CONC_D, true);
+  }
+
+  // Green iron overhead entrance portal arch (+z = +3.3) with blank dark-blue station sign board
+  b.box(-1.65, 1.12, 3.3, 0.18, 2.38, 0.18, C.UBAHN_GRN, true);
+  b.box(1.65, 1.12, 3.3, 0.18, 2.38, 0.18, C.UBAHN_GRN, true);
+  b.box(0, 3.35, 3.3, 3.65, 0.24, 0.24, C.UBAHN_GRN, false);
+  b.box(0, 2.75, 3.3, 2.4, 0.62, 0.14, C.UBAHN_BLU, false);
+}
+
+// 10. S-Bahn Car (1985 Berlin BR 275 / ET 165 "Stadtbahner", ~17.5 m long along Z, crimson/ochre livery)
+function buildSbahnCar(b) {
+  b.box(0, 0.65, 0, 2.55, 0.42, 16.8, C.STEEL_D, false);
+  for (const bz of [-5.4, 5.4]) {
+    b.box(0, 0.28, bz, 2.35, 0.42, 2.8, C.CHAR, true);
+    for (const wz of [-0.95, 0.95]) {
+      b.box(-1.05, 0.0, bz + wz, 0.24, 0.78, 0.78, C.STEEL, true);
+      b.box(1.05, 0.0, bz + wz, 0.24, 0.78, 0.78, C.STEEL, true);
+    }
+  }
+  for (const sz of [-1, 1]) {
+    b.box(0, 0.78, sz * 8.65, 0.55, 0.30, 0.55, C.STEEL, true);
+    b.box(-0.85, 0.85, sz * 8.55, 0.24, 0.24, 0.35, C.STEEL, true);
+    b.box(0.85, 0.85, sz * 8.55, 0.24, 0.24, 0.35, C.STEEL, true);
+  }
+
+  // Lower body (muted crimson-red) & upper window band (warm ochre-yellow)
+  b.box(0, 1.05, 0, 2.96, 1.0, 17.0, C.SBAHN_RED, true);
+  b.box(0, 2.05, 0, 2.96, 1.1, 17.0, C.SBAHN_OCH, true);
+  b.box(0, 3.15, 0, 2.74, 0.24, 16.8, C.ROOF_SLATE, true);
+  b.box(0, 3.39, 0, 2.15, 0.18, 16.4, C.ROOF_TAR, true);
+  for (const vz of [-5.5, -1.8, 1.8, 5.5]) {
+    b.box(0, 3.57, vz, 0.55, 0.14, 0.75, C.STEEL, true);
+  }
+
+  for (const sx of [-1, 1]) {
+    const fx = sx * 1.50, face = sx > 0 ? '+x' : '-x';
+    for (let i = -3; i <= 3; i++) {
+      b.faceQuad(fx, 2.18, i * 2.25, 1.45, 0.78, face, C.GLASS);
+    }
+  }
+  for (const sz of [-1, 1]) {
+    const fz = sz * 8.53, face = sz > 0 ? '+z' : '-z';
+    b.faceQuad(-0.78, 2.18, fz, 0.85, 0.80, face, C.GLASS);
+    b.faceQuad(0.78, 2.18, fz, 0.85, 0.80, face, C.GLASS);
+    b.faceQuad(-0.92, 1.25, fz, 0.30, 0.24, face, C.LAMP_G);
+    b.faceQuad(0.92, 1.25, fz, 0.30, 0.24, face, C.LAMP_G);
+  }
+}
+
+// 11. Bus Double (1985 West Berlin BVG MAN SD 200 double-decker bus, ~11.0 m long x 2.5 m wide x 4.06 m tall)
+function buildBusDouble(b) {
+  for (const wz of [-3.1, 3.3]) {
+    b.cylX(-1.12, 0.50, wz, 0.50, 0.34, 8, C.TIRE, true);
+    b.cylX(1.12, 0.50, wz, 0.50, 0.34, 8, C.TIRE, true);
+  }
+  b.box(0, 0.42, 0, 2.48, 0.45, 10.9, C.STEEL_D, false);
+  b.box(0, 0.42, 5.50, 2.50, 0.28, 0.18, C.CHAR, true);
+  b.box(0, 0.42, -5.50, 2.50, 0.28, 0.18, C.CHAR, true);
+
+  b.box(0, 0.87, 0, 2.50, 1.43, 10.9, C.BUS_YEL, true);
+  b.box(0, 2.30, 0, 2.52, 0.18, 10.92, C.BUS_YEL_D, true);
+  b.box(0, 2.48, 0, 2.48, 1.44, 10.8, C.BUS_YEL, true);
+  b.box(0, 3.92, 0, 2.26, 0.14, 10.5, C.CONC_L, true);
+
+  for (const sx of [-1, 1]) {
+    const fx = sx * 1.27, face = sx > 0 ? '+x' : '-x';
+    for (let i = -2; i <= 2; i++) {
+      b.faceQuad(fx, 1.32, i * 2.0, 1.65, 0.86, face, C.GLASS);
+      b.faceQuad(fx, 2.86, i * 2.0, 1.65, 0.88, face, C.GLASS);
+    }
+  }
+  b.faceQuad(0, 1.28, 5.48, 2.22, 0.92, '+z', C.GLASS_L);
+  b.faceQuad(0, 2.86, 5.43, 2.22, 0.90, '+z', C.GLASS_L);
+  b.faceQuad(0, 2.52, 5.43, 1.35, 0.28, '+z', C.CHAR);
+  b.faceQuad(-0.88, 0.95, 5.48, 0.34, 0.22, '+z', C.LAMP_G);
+  b.faceQuad(0.88, 0.95, 5.48, 0.34, 0.22, '+z', C.LAMP_G);
+
+  b.faceQuad(0, 2.86, -5.43, 2.10, 0.86, '-z', C.GLASS);
+  b.faceQuad(0, 1.00, -5.48, 1.80, 0.72, '-z', C.STEEL_D);
+  b.faceQuad(-0.92, 1.05, -5.48, 0.28, 0.20, '-z', C.RED_M);
+  b.faceQuad(0.92, 1.05, -5.48, 0.28, 0.20, '-z', C.RED_M);
+}
+
+// 12. Advertising Column (Berlin Litfaßsäule — blank, no posters or writing)
+function buildAdvertisingColumn(b) {
+  b.cylY(0, 0, 0, 0.64, 0.62, 0.38, 6, C.STONE_D, true, false);
+  b.cylY(0, 0.38, 0, 0.54, 0.54, 2.45, 6, C.PLASTER_C, false, false);
+  b.cylY(0, 2.83, 0, 0.66, 0.62, 0.22, 6, C.UBAHN_GRN_D, true, false);
+  b.cylY(0, 3.05, 0, 0.58, 0.08, 0.42, 6, C.UBAHN_GRN, false, false);
+}
+
+// 13. Street Lamp Gas (classic West Berlin Gaslaterne, ~4.2 m tall)
+function buildStreetLampGas(b) {
+  b.cylY(0, 0, 0, 0.22, 0.14, 0.75, 5, C.STEEL_D, true, false);
+  b.cylY(0, 0.75, 0, 0.09, 0.06, 2.75, 5, C.STEEL, false, false);
+  b.cylY(0, 3.50, 0, 0.16, 0.24, 0.48, 4, C.LAMP_G, false, false);
+  b.cylY(0, 3.98, 0, 0.28, 0.04, 0.28, 4, C.STEEL_D, false, false);
+}
+
+// 14. Barricade Bus (yellow Berlin double-decker turned across road along X, windows out, rubble & sandbags)
+function buildBarricadeBus(b) {
+  for (const wx of [-3.2, 3.2]) {
+    b.cylY(wx, 0, 1.1, 0.42, 0.42, 0.32, 6, C.TIRE, true, false);
+    b.cylY(wx, 0, -1.1, 0.42, 0.42, 0.32, 6, C.TIRE, true, false);
+  }
+  // Lower deck solid yellow shell (windows knocked out — genuinely open/see-through!)
+  b.box(0, 0.28, 0, 10.8, 0.92, 2.48, C.BUS_YEL_D, true, C.CHAR);
+  // Window mullions / pillars along front (+z) and back (-z) sides (see-through open bays)
+  for (const mx of [-5.25, -2.6, 0, 2.6, 5.25]) {
+    b.box(mx, 1.20, 1.16, 0.30, 2.52, 0.16, C.BUS_YEL, true);
+    b.box(mx, 1.20, -1.16, 0.30, 2.52, 0.16, C.BUS_YEL, true);
+  }
+  // Mid-deck floor slab & side belt beams + upper roof
+  b.box(0, 2.18, 0, 10.6, 0.22, 2.36, C.CHAR, false, C.STEEL_D);
+  b.box(0, 2.12, 1.18, 10.8, 0.56, 0.16, C.BUS_YEL, false);
+  b.box(0, 2.12, -1.18, 10.8, 0.56, 0.16, C.BUS_YEL, false);
+  b.box(0, 3.72, 0, 10.8, 0.26, 2.48, C.CONC_D, false);
+  // End caps (cab & rear engine)
+  b.box(5.32, 0.28, 0, 0.24, 3.45, 2.48, C.BUS_YEL_D, true);
+  b.box(-5.32, 0.28, 0, 0.24, 3.45, 2.48, C.BUS_YEL, true);
+
+  b.box(-2.4, 0, 1.65, 4.2, 0.65, 0.85, C.SANDBAG, true);
+  b.box(-2.2, 0.65, 1.55, 3.4, 0.50, 0.65, C.SAND_D, true);
+  b.box(2.8, 0, 1.70, 3.8, 0.72, 0.90, C.CONC_D, true);
+  b.rotBox(6.2, 0.58, 0.6, 1.6, 0.85, 1.4, 0.08, 0.3, -0.08, C.STONE_D);
+  b.rotBox(-6.3, 0.55, -0.4, 1.5, 0.80, 1.3, -0.06, -0.35, 0.08, C.BRICK_D);
+}
+
+// 15. Sandbag Window (defensive sandbagged window embrasure with firing slit, ~2.0 m wide x 1.5 m tall)
+function buildSandbagWindow(b) {
+  b.box(0, 0, 0, 2.1, 0.28, 0.72, C.SANDBAG, true);
+  b.box(0, 0.28, 0.02, 2.04, 0.28, 0.68, C.SAND_D, true);
+  b.box(0, 0.56, 0, 2.0, 0.28, 0.66, C.SANDBAG, true);
+  b.box(-0.68, 0.84, 0, 0.68, 0.40, 0.64, C.SAND_D, true);
+  b.box(0.68, 0.84, 0, 0.68, 0.40, 0.64, C.SAND_D, true);
+  b.box(0, 1.24, 0, 2.08, 0.14, 0.54, C.WOOD_D, false);
+  b.box(0, 1.38, 0, 1.92, 0.26, 0.60, C.SANDBAG, true);
+}
+
+// 16. Canal Bridge 12 m (Berlin Landwehrkanal bridge spanning 12 m along Z, roadway 9.6 m wide along X)
+function buildCanalBridge12(b) {
+  b.box(0, 0, -5.2, 10.6, 2.75, 1.6, C.STONE_D, true, C.STONE);
+  b.box(0, 0, 5.2, 10.6, 2.75, 1.6, C.STONE_D, true, C.STONE);
+
+  // Riveted dark-iron shallow arch girders spanning z = -4.4 to +4.4 (3 segments per side)
+  const nSeg = 3;
+  for (let i = 0; i < nSeg; i++) {
+    const z0 = -4.4 + (8.8 * i) / nSeg, z1 = -4.4 + (8.8 * (i + 1)) / nSeg;
+    const zm = (z0 + z1) * 0.5;
+    const t0 = z0 / 4.4, t1 = z1 / 4.4;
+    const y0 = 1.65 + 0.95 * (1 - t0 * t0);
+    const y1 = 1.65 + 0.95 * (1 - t1 * t1);
+    const ym = (y0 + y1) * 0.5;
+    const dy = y1 - y0, dz = z1 - z0;
+    const len = Math.hypot(dy, dz), ang = Math.atan2(dy, dz);
+    b.rotBox(-4.95, ym, zm, 0.36, 0.55, len + 0.08, -ang, 0, 0, C.UBAHN_GRN_D);
+    b.rotBox(4.95, ym, zm, 0.36, 0.55, len + 0.08, -ang, 0, 0, C.UBAHN_GRN_D);
+  }
+
+  // Asphalt roadway deck & raised stone sidewalks (full 12 m along Z)
+  b.box(0, 2.55, 0, 10.2, 0.35, 12.0, C.CONC_D, false, C.ASPHALT);
+  b.box(-4.2, 2.90, 0, 1.6, 0.16, 12.0, C.STONE_L, true);
+  b.box(4.2, 2.90, 0, 1.6, 0.16, 12.0, C.STONE_L, true);
+
+  // Wrought-iron bridge parapet rails & 4 corner stone bollards
+  for (const sx of [-1, 1]) {
+    b.box(sx * 4.92, 3.65, 0, 0.14, 0.24, 11.4, C.STEEL_D, true);
+    for (const pz of [-5.7, 5.7]) {
+      b.box(sx * 4.92, 2.90, pz, 0.65, 1.25, 0.65, C.STONE, true, C.STONE_L);
+    }
+  }
+}
+
+// 17. Canal Barge (Berlin Landwehrkanal / Spree inland motor barge, ~24 m long x 5.2 m beam, waterline at y = 0)
+function buildCanalBarge(b) {
+  b.box(0, 0, 0, 5.0, 1.45, 18.0, C.HULL_D, true, C.STEEL_D);
+  // Tapered bow (+z = +9.0 to +12.2) — outward-wound faces
+  b.quad([1.4, 0, 12.0], [2.5, 0, 9.0], [2.5, 1.45, 9.0], [1.5, 1.65, 12.2], C.HULL_D); // +x/+z bow cheek
+  b.quad([-2.5, 0, 9.0], [-1.4, 0, 12.0], [-1.5, 1.65, 12.2], [-2.5, 1.45, 9.0], C.HULL_D); // -x/+z bow cheek
+  b.quad([-1.4, 0, 12.0], [1.4, 0, 12.0], [1.5, 1.65, 12.2], [-1.5, 1.65, 12.2], C.HULL_D); // +z bow stem
+  b.quad([-1.5, 1.65, 12.2], [1.5, 1.65, 12.2], [2.5, 1.45, 9.0], [-2.5, 1.45, 9.0], C.STEEL); // +y foredeck
+  // Tapered stern (-z = -9.0 to -11.6) — outward-wound faces
+  b.quad([-1.7, 0, -11.6], [-2.5, 0, -9.0], [-2.5, 1.45, -9.0], [-1.7, 1.55, -11.6], C.HULL_D); // -x/-z stern cheek
+  b.quad([2.5, 0, -9.0], [1.7, 0, -11.6], [1.7, 1.55, -11.6], [2.5, 1.45, -9.0], C.HULL_D); // +x/-z stern cheek
+  b.quad([1.7, 0, -11.6], [-1.7, 0, -11.6], [-1.7, 1.55, -11.6], [1.7, 1.55, -11.6], C.HULL_D); // -z transom
+  b.quad([-2.5, 1.45, -9.0], [2.5, 1.45, -9.0], [1.7, 1.55, -11.6], [-1.7, 1.55, -11.6], C.STEEL); // +y aft deck
+
+  // Side gunwale coaming rails
+  b.box(-2.40, 1.45, 0.5, 0.18, 0.28, 17.0, C.STEEL, true);
+  b.box(2.40, 1.45, 0.5, 0.18, 0.28, 17.0, C.STEEL, true);
+
+  // Cargo hold coaming & tarped/bulk cargo mound
+  b.box(0, 1.45, 1.2, 4.1, 0.95, 13.4, C.STEEL, true, C.CARGO);
+  b.gableRoof(0, 2.40, 1.2, 3.8, 0.65, 13.0, C.CARGO, C.STEEL_D, 'z');
+  for (const hz of [-3.5, -0.5, 2.5, 5.5]) {
+    b.box(0, 2.42, hz, 3.9, 0.14, 0.20, C.STEEL_D, true);
+  }
+
+  // Aft deckhouse, wheelhouse & roof lifeboat/dinghy
+  b.box(0, 1.45, -8.2, 3.6, 1.15, 3.6, C.HUT_W, true, C.STEEL);
+  b.box(0, 2.60, -7.8, 2.5, 1.35, 2.2, C.WOOD, true, C.HUT_W);
+  b.box(-0.9, 2.60, -9.3, 1.4, 0.52, 0.85, C.HUT_D, true); // stowed dinghy
+  b.faceQuad(0, 3.10, -6.66, 2.1, 0.68, '+z', C.GLASS);
+  b.faceQuad(0, 3.10, -8.94, 2.1, 0.68, '-z', C.GLASS);
+  b.faceQuad(1.28, 3.10, -7.8, 1.8, 0.68, '+x', C.GLASS);
+  b.faceQuad(-1.28, 3.10, -7.8, 1.8, 0.68, '-x', C.GLASS);
+  b.cylY(0.85, 2.60, -9.4, 0.16, 0.14, 1.5, 5, C.STEEL_D, true, false);
+  b.cylY(0, 3.95, -7.6, 0.06, 0.04, 2.4, 4, C.HUT_W, true, false);
+  // Bow mooring winch & twin bollards
+  b.box(0, 1.55, 10.4, 0.9, 0.45, 0.7, C.STEEL_D, true);
+  b.box(-1.6, 1.45, 9.6, 0.24, 0.42, 0.24, C.STEEL_D, true);
+  b.box(1.6, 1.45, 9.6, 0.24, 0.42, 0.24, C.STEEL_D, true);
+}
+
 const BUILDERS = {
   brandenburg_gate: buildBrandenburgGate,
   brandenburg_gate_far: buildBrandenburgGateFar,
@@ -733,6 +1272,30 @@ const BUILDERS = {
   wall_tower_far: buildWallTowerFar,
   death_strip_light: buildDeathStripLight,
   checkpoint_hut: buildCheckpointHut,
+  // Part 3: Berlin Streets
+  tenement_a: buildTenementA,
+  tenement_a_far: (b) => buildTenementFar(b, C.PLASTER_O, C.ROOF_SLATE),
+  tenement_b: buildTenementB,
+  tenement_b_far: (b) => buildTenementFar(b, C.PLASTER_G, C.ROOF_SLATE),
+  tenement_c: buildTenementC,
+  tenement_c_far: (b) => buildTenementFar(b, C.PLASTER_C, C.ROOF_RED),
+  tenement_corner: buildTenementCorner,
+  tenement_corner_far: buildTenementCornerFar,
+  tenement_ruin: buildTenementRuin,
+  block_1960: buildBlock1960,
+  block_1960_far: buildBlock1960Far,
+  factory_brick: buildFactoryBrick,
+  factory_brick_far: buildFactoryBrickFar,
+  ubahn_viaduct_12: buildUbahnViaduct12,
+  ubahn_entrance: buildUbahnEntrance,
+  sbahn_car: buildSbahnCar,
+  bus_double: buildBusDouble,
+  advertising_column: buildAdvertisingColumn,
+  street_lamp_gas: buildStreetLampGas,
+  barricade_bus: buildBarricadeBus,
+  sandbag_window: buildSandbagWindow,
+  canal_bridge_12: buildCanalBridge12,
+  canal_barge: buildCanalBarge,
 };
 
 export function buildBerlinGeo(THREE, name) {
