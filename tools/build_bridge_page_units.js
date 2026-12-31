@@ -476,9 +476,9 @@ function refreshHighlights() {
   if (S.phase === 'place') { if (u) list.push(...coverView(u), { r: u.r, c: u.c, col: [0.9, 0.55, 0.05, 0.75] }); setHighlights(list); return; }
   if (tutLeave() && S.phase === 'player' && !S.target && !(u && (u.ty.air || u.side !== 'US'))) list.push(...wayHexes(u));
   if (u && S.phase === 'player') {
-    if (S.mode === 'move' && S.reach) {
+    if (S.mode === 'move' && S.reach && (!tutOn() || AUTO || tutStop())) {
       const lof = lineOfFire(u);
-      const go = nowStop(u); for (const [k] of S.reach.best) { if (k === go) continue; const [r, c] = k.split(',').map(Number); const f = lof.get(k); list.push({ r, c, col: f === 'now' ? [1, 0.36, 0.06, 0.62] : f === 'later' ? (WINTER ? [0.86, 0.58, 0, 0.75] : [1, 0.86, 0.3, 0.6]) : WINTER ? [0.01, 0.08, 0.3, 0.85] : [0.98, 0.98, 0.93, 0.8], line: f === 'now' ? 0.62 : f === 'later' ? 0.55 : WINTER ? 0.17 : 0.2 }); }      // a clear edge and a thin fill: dark blue on snow, where white was invisible
+      const go = nowStop(u) || tutStop(); for (const [k] of S.reach.best) { if (k === go) continue; const [r, c] = k.split(',').map(Number); const f = lof.get(k); list.push({ r, c, col: f === 'now' ? [1, 0.36, 0.06, 0.62] : f === 'later' ? (WINTER ? [0.86, 0.58, 0, 0.75] : [1, 0.86, 0.3, 0.6]) : WINTER ? [0.01, 0.08, 0.3, 0.85] : [0.98, 0.98, 0.93, 0.8], line: f === 'now' ? 0.62 : f === 'later' ? 0.55 : WINTER ? 0.17 : 0.2 }); }      // a clear edge and a thin fill: dark blue on snow, where white was invisible
       const t = S.target;
       if (t) for (const e of shotsFrom(u, t).map((x) => x.e)) list.push({ r: e.r, c: e.c, col: [1, 0.2, 0.15, 0.95], ring: true });
       if (t) for (const p of t.path.slice(1)) list.push({ r: p.r, c: p.c, col: p === t.path[t.path.length - 1] ? [0.25, 0.9, 0.35, 0.9] : WINTER ? [0.02, 0.13, 0.36, 0.45] : [0.9, 0.9, 0.9, 0.6] });
@@ -549,7 +549,8 @@ gCard.innerHTML = `<button class="hd" aria-expanded="false"><span><span class="n
 <div class="cmds"><button data-c="move">Move</button><button data-c="attack">Attack</button><button data-c="smoke">Smoke</button><button data-c="dig">Dig in</button><button data-c="rest">Rest</button></div>`;
 const cHd = gCard.querySelector('.hd'), cNm = gCard.querySelector('.nm'), cSt = gCard.querySelector('.st'), cInf = gCard.querySelector('.inf'), cL3 = gCard.querySelector('.l3'), cCmds = gCard.querySelector('.cmds'), cBtn = {};
 gCard.querySelectorAll('.cmds button').forEach((b) => { cBtn[b.dataset.c] = b; b.addEventListener('click', (e) => { e.stopPropagation(); command(b.dataset.c); }); });
-cHd.addEventListener('click', () => { S.info = !S.info; hud(); });
+let cardAt = 0;      // when a tap on the map last selected something: the same finger can still 'click' the card that has just come up under it
+cHd.addEventListener('click', (e) => { if (performance.now() - cardAt < 450) return; const w = e.detail && !e.target.closest('.i') && wordAt(e.clientX, e.clientY); if (w) { wordCard(w); return; } S.info = !S.info; hud(); });
 /* Fast: the button speeds up this Soviet turn only and is off again at the next one (the owner, 24 Dec: "hard to turn off"). The switch in the pause menu makes every Soviet turn start fast. */
 let fast = false, fastAll = false; try { fastAll = localStorage.getItem('af-fastall') === '1'; } catch (e) {}
 function setFast(on) { fast = on; gFast.classList.toggle('on', on); gFast.textContent = on ? 'Fast on ▸▸' : 'Fast ▸▸'; }
@@ -592,7 +593,7 @@ gNext.addEventListener('click', () => {
 let cineLeft = 0, extraLeft = 0, quick = false;
 const spd = () => SPEED * (fast ? 3 : 1) * (S.phase === 'enemy' && (quick || !FXS.cine) ? 1.7 : 1);
 function clock() { const m = 6 * 60 + (G.turn - 1) * 3, hh = String(Math.floor(m / 60)).padStart(2, '0'), mm = String(m % 60).padStart(2, '0'); return `${hh}:${mm}`; }
-function hud() { hudDraw(); tutHud(); teamHud(); nowHud(); }
+function hud() { hudDraw(); teamHud(); nowHud(); lesHud(); }
 function hudDraw() {
   const playing = S.phase === 'player' || S.phase === 'enemy' || S.phase === 'over';
   for (const el of [gTurn, gObj, gEnd]) el.style.display = playing ? '' : 'none';
@@ -606,7 +607,7 @@ function hudDraw() {
     gObj.innerHTML = `<div>Destroyed ${s.kills}/${tot}</div><div>Escaped ${G.escaped}</div>`;
   } else if (tutLeave()) {
     const us = G.units.filter((u) => u.side === 'US' && !u.ty.air && !u.late);
-    gObj.innerHTML = `<div>Out ${us.filter((u) => u.escaped).length} · need ${outNeed()}</div>${G.tut ? '' : `<div>Lost ${us.filter((u) => !u.alive).length}</div>`}`;
+    gObj.innerHTML = `<div>Out ${us.filter((u) => u.escaped).length} · need ${outNeed()}</div><div>Lost ${us.filter((u) => !u.alive).length}</div>`;
   } else gObj.innerHTML = G.objectives.map((o) => `<div><i style="background:${o.owner === 'US' ? '#5fa6ff' : '#ff5a4d'}"></i>${o.name} · ${o.pts}</div>`).join('');
   if (G.people) gObj.innerHTML = `<div>People out ${G.people.out} of ${G.people.all}</div>` + gObj.innerHTML;
   gObj.innerHTML += taskHud(); updateBeaches();
@@ -619,7 +620,8 @@ function hudDraw() {
   if (S.air && S.phase === 'player') { hudStrike(); return; }
   if (!u || S.phase !== 'player') { gCard.style.display = 'none'; return; }
   const cls = R.CLASSES[u.ty.cls], mine = u.side === 'US', ms = R.morState(u), foes = [...seenUS], lost = u.ty.n - u.hp;
-  const noun = u.ty.ship ? 'Hull' : u.ty.cls === 'tank' ? 'Tanks' : u.ty.truck ? 'Trucks' : u.ty.air ? 'Helos' : u.ty.foot ? 'Teams' : 'Vehicles', num = (t, low) => `<span${low ? ' class="low"' : ''}>${t}</span>`;
+  const word = (t) => (WORDS[t] && !G.tut ? ` data-w="${t}"` : '');      // a tap explains it (tools/lessons.js)
+  const noun = u.ty.ship ? 'Hull' : u.ty.cls === 'tank' ? 'Tanks' : u.ty.truck ? 'Trucks' : u.ty.air ? 'Helos' : u.ty.foot ? 'Teams' : 'Vehicles', num = (t, low, w = '') => `<span${low ? ` class="low"${word(w)}` : ''}>${t}</span>`;
   // only what is out of the ordinary gets a chip; its meaning is one tap away in the details
   const chips = [], chip = (c, t, why) => chips.push({ c, t, why });
   if (ms === 'shaken') chip('y', 'Shaken', 'less accurate, half move'); else if (ms === 'broken') chip('r', 'Broken', 'falls back, cannot attack');
@@ -627,11 +629,11 @@ function hudDraw() {
   if (u.wet) chip('g', 'Just landed', 'cannot shoot and has no cover until its next turn');
   if (!u.ty.hq && !u.ty.ship && !G.tut && !R.inCommand(u)) chip('r', 'No HQ', `none within ${R.CMD_RANGE} hexes, so no accuracy or morale bonus`);
   if (zeroed(u)) chip('y', 'Zeroed in', 'it fired from this hex two turns running, so shots at it hit more often until it moves');
-  if (u.dug) chip('g', 'Dug in', 'harder to see and hit until it moves');
+  if (u.dug) chip('g', 'Dug in', 'harder to see and hit until it moves or attacks');
   if (u.ty.inf && !u.dug && !R.dismounted(u)) chip('y', 'Mounted', 'dismounts next turn');
-  if (mine && u.done) chip('', G.tut && R.onWatch(u) && !u.moved && !u.dug ? 'On watch' : 'Done');
+  if (mine && u.done) chip('', 'Done');
   cNm.innerHTML = `<b>${u.ty.label}</b>${u.call || cls.name}`;
-  cSt.innerHTML = (u.ty.n > 1 ? num(`${noun} ${u.hp}/${u.ty.n}`, lost * 2 >= u.ty.n) : '') + (u.ty.ammo ? num(`Ammo ${u.ammo}/${u.ty.ammo}`, u.ammo < 2) : '') + (u.ty.smoke ? num(`Smoke ${u.smokeLeft}`) : '') + (u.ty.eng ? num(`Mines ${u.mines}`, !u.mines) : '') + chips.map((x) => `<span class="ch ${x.c}">${x.t}</span>`).join('');
+  cSt.innerHTML = (u.ty.n > 1 ? num(`${noun} ${u.hp}/${u.ty.n}`, lost * 2 >= u.ty.n, 'Losses') : '') + (u.ty.ammo ? num(`Ammo ${u.ammo}/${u.ty.ammo}`, u.ammo < 2, 'Ammo') : '') + (u.ty.smoke ? num(`Smoke ${u.smokeLeft}`) : '') + (u.ty.eng ? num(`Mines ${u.mines}`, !u.mines) : '') + chips.map((x) => `<span class="ch ${x.c}"${word(x.t)}>${x.t}</span>`).join('');
   const watch = !mine || u.ty.truck || u.ty.indirect || u.ty.hq ? '' : R.onWatch(u) ? 'On overwatch: fires at enemies that drive into view.' : u.fired ? 'Fired this turn: no overwatch.' : '';
   setCard([[u.vet !== undefined ? CAMPAIGN.RANK[u.vet] : u.loan ? 'On loan' : '', u.unit].filter(Boolean).join(' · '), `<b>Strong:</b> ${u.ty.good || cls.good}`, mine ? `<b>Weak:</b> ${u.ty.weak || cls.weak}` : '', ...chips.filter((x) => x.why).map((x) => `<b>${x.t}:</b> ${x.why}.`), watch, S.aim ? `<b>Odds:</b> ${S.aim.o.why.join(', ')}.` : '']);
   const can = { move: !u.done && !u.moved, attack: R.canAttack(u) && foes.some((e) => R.odds(u, e)), smoke: R.canSmoke(u), dig: R.canDig(u), rest: R.canRest(u) };
@@ -650,7 +652,7 @@ function hudDraw() {
     confirm('attack', 'Fire');
   } else if (S.target) {
     const sh = shotsFrom(u, S.target), best = sh.filter((x) => x.o).sort((a, b) => b.o.ev - a.o.ev);
-    l3 = GROUND(R.T(S.target.r, S.target.c)) + (best.length ? `Shots: ${best.slice(0, 3).map((x) => `${x.e.ty.short} ${Math.round(x.o.p * 100)}%${x.o.side !== 'front' ? ` (${x.o.side})` : ''}`).join(', ')}` : sh.length ? `${sh.length} in sight, ${u.ty.still ? 'can fire next turn' : 'no shot this turn'}` : 'No enemy in sight from there');
+    l3 = GROUND(R.T(S.target.r, S.target.c)) + (best.length ? `Shots: ${best.slice(0, 3).map((x) => `${x.e.ty.short} ${Math.round(x.o.p * 100)}%${x.o.side !== 'front' ? ` (${x.o.side})` : ''}`).join(', ')}` : sh.length ? `${sh.length} in sight, ${u.ty.still ? 'can fire next turn' : 'no shot this turn'}` : G.tut ? '' : 'No enemy in sight from there');
     const wf = u.side === 'US' && !u.ty.air ? willFire(u, S.target.path) : []; if (wf.length) l3 += `<br><span class="bad">${[...new Set(wf.map((w) => w.ty.short))].join(' and ')} can fire as you move</span>`;
     const ms = u.ty.eng && can.dig && !R.clearable(u) && R.mineSpot(u, S.target); if (ms && ms.r === S.target.r && ms.c === S.target.c) l3 = 'Go drives there. Dig in lays mines there and stays put.';
     confirm('move', 'Go');
@@ -696,7 +698,7 @@ function pinTag(t, p) {
 /* the signs never hide under the panels, cover each other or run off the side of the screen */
 let hudBox = null, hudBoxT = 0;
 function underHud(x, y, w, h) {              // a sign that would slide under a panel is hidden, not cut in half
-  if (!hudBox || --hudBoxT < 0) { hudBoxT = 12; hudBox = [gTurn, gObj, gCard, gNext, gEnd, gPause, gAir, gTut, gTutSkip, gNow].map((e) => e.getBoundingClientRect()).filter((b) => b.width); }
+  if (!hudBox || --hudBoxT < 0) { hudBoxT = 12; hudBox = [gTurn, gObj, gCard, gNext, gEnd, gPause, gAir, gTutSkip, gLes, gNow].map((e) => e.getBoundingClientRect()).filter((b) => b.width); }
   return hudBox.some((b) => y - h / 2 < b.bottom + 6 && y + h / 2 > b.top - 6 && x + w / 2 > b.left && x - w / 2 < b.right);
 }
 const TAG_SPOTS = []; for (let x = -110; x <= 110; x += 22) for (let y = -128; y <= 128; y += 16) TAG_SPOTS.push([x, y]); TAG_SPOTS.sort((a, b) => Math.hypot(a[0] * 1.3, a[1]) - Math.hypot(b[0] * 1.3, b[1]));      // nearest first
@@ -742,7 +744,7 @@ function command(c) {
   if (c === 'move') { S.mode = 'move'; S.reach = R.reach(u); S.aim = null; }
   else if (c === 'attack' || c === 'smoke') { S.mode = 'attack'; S.fire = c === 'smoke' ? 'smoke' : 'he'; S.aim = null; }
   else if (c === 'dig') { const n = u.mines; if (R.digIn(u, spot)) { S.undo = null; refreshMines(); banner(u.mines < n ? 'Mines laid' : 'Dug in', u.mines < n ? `${u.mines} left` : ''); SND.radio('dig', u); refreshBadge(V(u)); dust(V(u)); select(null); saveBattle(); return; } }
-  else if (c === 'rest') { const cl = R.clearable(u), was = cl && G.mines.get(cl.r + ',' + cl.c); if (R.rest(u)) { S.undo = null; refreshMines(); if (was) banner(was.block ? 'Roadblock cleared' : 'Mines cleared'); else banner('Rested', `Ammo ${u.ammo}/${u.ty.ammo}`); SND.radio('rest', u); refreshBadge(V(u)); select(null); saveBattle(); return; } }
+  else if (c === 'rest') { const cl = R.clearable(u), was = cl && G.mines.get(cl.r + ',' + cl.c); if (R.rest(u)) { S.undo = null; refreshMines(); if (was) banner(was.block ? 'Roadblock cleared' : 'Mines cleared'); else banner('Rested', G.tut ? '' : `Ammo ${u.ammo}/${u.ty.ammo}`); SND.radio('rest', u); refreshBadge(V(u)); select(null); saveBattle(); return; } }
   refreshHighlights(); hud();
 }
 async function fireAt(u, t) { S.aim = null; S.target = null; S.undo = null; setHighlights([]); await doFire(u, t); if (u.alive && u.ty.ammo && u.ammo < 1) SND.radio('dry', u); select(null); afterAction(); }
@@ -1068,7 +1070,7 @@ addEventListener('pointerup', (e) => {
   if (e.target !== canvas) return;
   if (!tapStart || tapBad) { tapStart = null; return; }
   const ok = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) < 14 && performance.now() - tapStart.t < 600;      // a finger rolls a little
-  tapStart = null; if (ok) onTap(e.clientX, e.clientY);
+  tapStart = null; if (ok) { cardAt = performance.now(); onTap(e.clientX, e.clientY); }
 });
 async function playerMove(u, h, path) {
   S.busy = true; S.target = null; setHighlights([]); hud();
@@ -1100,7 +1102,8 @@ async function onTap(sx, sy) {
   if (S.phase === 'place') { placeTap(sx, sy); return; }
   if (S.busy || S.phase !== 'player') return;
   if (naval()) { navTap(sx, sy); return; }
-  if (closeTray()) return;
+  if (G.tut && !AUTO) { await tutTap(sx, sy); return; }
+  if (closeTray()) return; lesTap();
   const u = S.sel, mine = u && u.side === 'US';
   if (S.air) {                                 // picking a target for the A-10
     if (R.STRIKES[S.strike].lay) {             // mine shells: pick a hex, tap again to fire
@@ -1153,7 +1156,7 @@ function hudStrike() {
   cBtn.attack.disabled = false; cBtn.attack.textContent = Y.gun ? 'Fire' : 'Strike'; cBtn.attack.classList.remove('on'); cBtn.attack.classList.add('go');
   cL3.innerHTML = strikePicks() + (S.mineAim ? 'Mines on the orange hexes. Your own platoons know the way through.' : o ? `<b>${t.ty.short}</b> · ${o.hi ? t.ty.ship ? `hull damage ${span(o.lo, o.hi)} of ${t.hp}` : `kills ${span(o.lo, o.hi)} of ${t.hp}` : 'poor target'}${o.near.length ? ` · ${o.near.length} more in the blast` : ''}<br>${o.flak > 0.02 ? `<span class="bad">${Math.round(o.flak * 100)}% chance ${[...new Set(o.flakBy.map((e) => e.ty.short))].join(', ')} drives it off</span>` : t.ty.ship ? shipText(t) : Y.gun ? '' : 'No anti-aircraft guns seen'}` : '');
 }
-function afterAction() { refreshHighlights(); hud(); if (G.over) finish(); else { saveBattle(); if (!naval()) tellWatch(); } }
+function afterAction() { refreshHighlights(); hud(); if (G.over) finish(); else { saveBattle(); if (!naval()) { tellWatch(); lesMoved(); } } }
 
 /* ---- turns ---- */
 gEnd.addEventListener('click', () => { if (S.phase === 'player' && !S.busy) endPlayerTurn(); });
@@ -1183,7 +1186,7 @@ async function endPlayerTurn() {
   if (G.over) return finish();
   await sideStart('US');
   if (G.over) return finish();
-  S.phase = 'player'; hud(); refreshHighlights(); saveBattle(); if (G.tut) tutTurn(); else turnView(home);
+  S.phase = 'player'; hud(); refreshHighlights(); saveBattle(); if (G.tut) tutTurn(); else turnView(home); lessonTurn();
   if (AUTO) { await wait(700); await runSide('US'); endPlayerTurn(); }
 }
 /* your turn opens on your own platoon closest to the enemy, with that enemy in the picture; nobody in sight: where you were looking before */
@@ -1264,7 +1267,7 @@ function finish() {
   S.phase = 'over'; select(null); hud(); fastButton(false); gEnd.disabled = true; gUndo.style.display = 'none';
   if (naval()) { navFinish(); return; }
   if (G.tut) { tutFinish(R.score()); return; }
-  R.updateObjectives();
+  lesKeep(); R.updateObjectives();
   const s = R.score();
   const why = G.over === 'Time' ? 'Out of time.' : G.over === 'US wiped out' ? 'Your force was destroyed.' : G.over === 'Soviet force destroyed' ? 'The Soviet force was destroyed.' : G.over === 'Soviet column gone' ? 'The column is gone.' : G.over === 'No train' ? 'Nobody got out.' : '', usGround = G.units.filter((u) => u.side === 'US' && !u.ty.air && !u.late).length;
   dropSave(campRun ? 'camp' : 'single'); pageUrl(campRun ? { camp: 1, m: G.mission.id } : { m: G.mission.id, menu: 1 });
@@ -1281,7 +1284,7 @@ function finish() {
 function startGame(mId, diff, placing, force, saved) {      // saved: go on with that battle (tools/save_page.js)
   let M = campRun ? CAMPAIGN.missionOf(campRun) : MISSIONS.find((x) => x.id === mId) || MISSIONS[0];
   if (M.tut) { diff = 'easy'; placing = false; force = null; }
-  clearGame(); gEnd.disabled = false; const sea = M.type === 'naval'; R = sea ? makeNaval(HX, TERR) : makeRules(HX, TERR); G = R.G;
+  clearGame(); if (!saved && !M.tut && M.type !== 'naval') lesAgain(); gEnd.disabled = false; const sea = M.type === 'naval'; R = sea ? makeNaval(HX, TERR) : makeRules(HX, TERR); G = R.G;
   if (sea) R.setup(M, diff); else setupMission(R, M, HX, diff, Math.random, force); if (saved) { restoreRules(saved); M = G.mission; } else if (campRun) CAMPAIGN.man(campRun, G); S.phase = placing && !AUTO ? 'place' : 'menu';
   startHappenings();
   for (const u of G.units) makeVis(u);
@@ -1292,7 +1295,7 @@ function startGame(mId, diff, placing, force, saved) {      // saved: go on with
   flyTo({ tx: focus.x, tz: focus.z + 20, dist: sea ? 360 : 150, yaw: 1.75, pitchOff: 0, ...(saved ? saved.cam : {}) }, saved ? 0.01 : 1.2);
   Object.assign(window.__lt.game, { R, G });
   const go = () => {
-    S.phase = 'player'; banner(`Turn ${G.turn}`); hud(); refreshHighlights(); pageUrl(G.tut ? { m: G.mission.id } : { m: G.mission.id, menu: 1 }); if (G.tut) tutTurn(); if (!saved) saveBattle(); if (sea && !saved) navOrders(); const met = M.hello && !saved ? hello(M) : null;
+    S.phase = 'player'; banner(`Turn ${G.turn}`); hud(); refreshHighlights(); pageUrl(G.tut ? { m: G.mission.id } : { m: G.mission.id, menu: 1 }); if (G.tut) tutTurn(); if (!saved) saveBattle(); if (sea && !saved) navOrders(); const met = M.hello && !saved ? hello(M) : null; Promise.resolve(met).then(lessonTurn);
     if (AUTO) { (async () => { await met; await wait(600); await runSide('US'); endPlayerTurn(); })(); }
   };
   if (S.phase !== 'place') { go(); return; }
@@ -1308,6 +1311,7 @@ function startGame(mId, diff, placing, force, saved) {      // saved: go on with
 //@@SAVE@@
 //@@NAVAL@@
 //@@TEAM@@
+//@@LESSONS@@
 window.__lt.setGrid(false);
 window.__lt.camera = camera; window.__lt.hl = hlMesh;
 window.__lt.snd = SND; window.__lt.game = { R, G, S, vis, TERR, MISSIONS, refreshFog, select, command, onTap, endPlayerTurn, runSide, startGame, doUndo, terrAt, hex: HX, lookView, buildModel, refreshHighlights, hud, playerMove, makeVis, placeTap, pauseMenu, doStrike, doFire, playFleet, beachTags, drive, skyTo, playEvents, saveBattle, savedBattle, resumeBattle, everSeen, fallen, lotGap, now: { nowStep, booneWay } };

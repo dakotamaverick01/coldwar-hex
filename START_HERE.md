@@ -7,11 +7,15 @@ Turn-based Cold War strategy game for the iPhone, in the browser. Read this file
 - Sources and licences: `ASSET_CREDITS.md`. Briefs for Neon (Gemini): `handoff/NEON_*.md`.
 - Old decisions, not true any more in places: `docs/archive/`.
 
-## Status (26 Dec 2026)
+## Status (31 Dec 2026)
 Live on `main`: "Make decisions matter" (26 Dec) on top of the balance pass (25 Dec; before it: `backup/before-balance`).
 - 28 missions on 14 maps: Hof area 1-19, Faxe beach and bay 20-23, Arctic Norway 24-27, tutorial at Mödlareuth 28.
 - Three campaigns: Hof, Baltic, Arctic Norway. Battles save themselves (Resume), except the tutorial.
 - Last put live, all 24 Dec: Norway chapter, new menus, 20-point quality pass (phone test passed), burnt-out wrecks, stacked unit signs, tutorial, steady 30 frames a second.
+
+## Teaching new players (live since 31 Dec, old version: backup/before-lessons)
+The tutorial is rebuilt as one scripted battle of four turns, in the style of the Hof opening: a box always says the next tap. Later battles have short lesson cards, colored words that answer a tap, a field manual instead of How to play, a Lessons switch in Settings. How it works: `docs/GAME_NOTES.md`, "Tutorial" and "Lessons and field manual".
+Waiting for the big plan: a gentler first campaign battle, placing units from battle 2 on, clearer names for missions and campaigns.
 
 ## Battles where things happen (live since 31 Dec, old version: backup/before-hof-events)
 Mission 18 "The city of Hof" is the first one: questions that stop the battle, a bridge to blow, Boone with a captured map, the town hall on fire, new orders, a train for 400 people, a report on what your choices did. The owner tests it, then the other battles follow. How it works: `docs/GAME_NOTES.md`, same title.
@@ -58,7 +62,7 @@ Force sizes stay (13 to 32 platoons), except the first two Hof campaign battles.
 Never edit `index.html` or `mission-bridge.html`: they are built.
 - `python3 tools/assemble_bridge_page.py` builds both. If it stops with NOT FOUND, a line that `tools/visual/edits.py` replaces has changed: update that rule.
 - Rules and missions: `tools/game_rules.js` (`MISSIONS`, `ROSTERS`, `TYPES`, `budgetOf`); missions 4-6: `neon/missions.js`. Sea: `tools/naval_rules.js`. Campaigns: `tools/campaign_rules.js`. Soviet commander: `tools/commander.js`.
-- Battle page: `tools/build_bridge_page_*.js`, `tools/ground_moves.js`, `tools/unit_signs.js`, `tools/visual/`. Menus: `tools/menu_screens.js`, `tools/menu.css`.
+- Battle page: `tools/build_bridge_page_*.js`, `tools/ground_moves.js`, `tools/unit_signs.js`, `tools/visual/`. Menus: `tools/menu_screens.js`, `tools/field_manual.js`, `tools/menu.css`. Lessons: `tools/lessons.js`.
 - Maps: `data/maps/`, made by `tools/mapmaker/`. After any map change run `node tools/dump_terrain.cjs <map>` before balancing.
 - New battle state must also be saved: `tools/save_battle.js`, then run its test.
 

@@ -7,7 +7,7 @@ idx = json.load(open('data/maps/index.json')); mp = idx.get(mid, 'saale'); pic =
 s = open('mission-bridge.html').read(); D = f'm={mid}&d=normal' + ('&att=1' if pick else '')
 head = f"""<script src="./bins.js"></script>
 <script>/* test copy: one battle, no menu page; the start settings live in memory */
-(() => {{ let q = ''; try {{ q = sessionStorage.getItem('tq') || ''; }} catch (e) {{}} window.__qs = '?' + (q || '{D}') + '{'' if pick else '&fps=1'}'; window.__go = (n) => {{ try {{ sessionStorage.setItem('tq', /m={mid}\\b/.test(n) && !/force=/.test(n) ? n : '{D}'); }} catch (e) {{}} location.reload(); }}; }})();
+(() => {{ let q = ''; try {{ q = sessionStorage.getItem('tq') || ''; }} catch (e) {{}} window.__qs = '?' + (q || '{D}') + '{'' if pick or mid == '28' else '&fps=1'}'; window.__go = (n) => {{ try {{ sessionStorage.setItem('tq', /m={mid}\\b/.test(n) && !/force=/.test(n) ? n : '{D}'); }} catch (e) {{}} location.reload(); }}; }})();
 </script>
 """
 def sub(a, b, n=None):
@@ -42,3 +42,8 @@ print(out, len(files) + 2, 'files', sum(os.path.getsize(os.path.join(r, f)) for 
 # the result screen and the music
 for f in ['assets/briefing/' + x for x in ('table.webp', 'paper.webp', 'stamp.png', f'sheets/{mp}.webp', f'sheets/{mp}_t.webp', 'photos/win.webp', 'photos/lose.webp')] + ['assets/snd/music/' + x for x in sorted(os.listdir('assets/snd/music'))]:
     if os.path.exists(f): os.makedirs(os.path.dirname(f'{out}/{f}'), exist_ok=True); shutil.copyfile(f, f'{out}/{f}')
+# sounds, voices and tables go into bins.js too (they are read with fetch); unit pictures only for the attachments page
+import glob
+_b = open(f'{out}/bins.js').read(); _k = 'window.__bins = {\n'; _fs = [p for g in ('assets/snd/*.mp3', 'assets/snd/voices/*.mp3', 'data/*.json', 'data/maps/*.json') for p in sorted(glob.glob(f'{out}/{g}'))]
+open(f'{out}/bins.js', 'w').write(_b.replace(_k, _k + ''.join(json.dumps(os.path.relpath(p, out)) + ': "' + base64.b64encode(open(p, 'rb').read()).decode() + '",\n' for p in _fs), 1))
+for p in _fs + ([] if pick else glob.glob(f'{out}/assets/units/*')): os.remove(p)
