@@ -17,7 +17,7 @@ Live on `main`: "Make decisions matter" (26 Dec) on top of the balance pass (25 
 The tutorial is rebuilt as one scripted battle of four turns, in the style of the Hof opening: a box always says the next tap. Later battles have short lesson cards, colored words that answer a tap, a field manual instead of How to play, a Lessons switch in Settings. How it works: `docs/GAME_NOTES.md`, "Tutorial" and "Lessons and field manual".
 Waiting for the big plan: a gentler first campaign battle, placing units from battle 2 on, clearer names for missions and campaigns.
 
-## Battles where things happen (built 31 Dec on branch `claude/project-thread-sasmse`, NOT live)
+## Battles where things happen (live since 31 Dec, old version: backup/before-hof-events)
 Mission 18 "The city of Hof" is the first one: questions that stop the battle, a bridge to blow, Boone with a captured map, the town hall on fire, new orders, a train for 400 people, a report on what your choices did. The owner tests it, then the other battles follow. How it works: `docs/GAME_NOTES.md`, same title.
 The owner, 31 Dec: a bit too easy is fine for now, a full balance pass comes when new units and maps are in.
 

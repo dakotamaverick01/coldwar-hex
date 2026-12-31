@@ -345,7 +345,7 @@ Before this, a player who only pressed End turn did about as well as the compute
 - No lessons in the tutorial, at sea or while the computer plays (`&lessons=1` allows them there).
 - The word is morale everywhere, never nerve.
 
-## Battles where things happen (31 Dec, mission 18 first; branch only)
+## Battles where things happen (31 Dec, mission 18 first)
 The test for every battle: a surprise by turn 3, one hard choice, the goal changes once, somebody with a name in danger, the ground looks different afterwards.
 - Rules: `tools/events.js` (format at the top of the file). An event can carry `ask`: the battle waits for the answer, `G.chose[id]` remembers it, `chose` / `notChose` / `on` / `off` / `held` / `home` / `near` / `clear` in `when` use it. New actions: `blow`, `burn`, `drop`, `train`, `out`, `flag`, `last`. The computer answers by the `ai` weights (`EV.autoAnswer`).
 - A blown bridge is river: the ground is shared by all battles on a page, so `mendBridges` puts bridges back when a battle is set up and `recut` cuts them again after loading a save. `M.blown` = gone from the start.
