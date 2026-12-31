@@ -5,7 +5,7 @@ const NEON_RAIL = """)
 # ground: gravel instead of turf where nothing grows, gullies that run down the slope, tilted rock layers on the steep parts
 rep("    base = mix(base * (0.85 + 0.3 * m2), grassC, vKind.x); plant = vKind.x * 0.42;", """    #ifdef ARID
       { vec3 gN = normalize(cross(dFdx(vWPos), dFdy(vWPos))); float st = 1.0 - abs(gN.y), steep = smoothstep(0.10, 0.30, st), ly = vWPos.y * 1.7 + 0.9 * lt_noise(xz * 0.12) + xz.x * 0.22;
-        float band = lt_noise(vec2(ly * 1.6, 3.0)) * 0.6 + lt_noise(vec2(ly * 5.0, 9.0)) * 0.4; base *= mix(0.80 + 0.26 * m2 + 0.18 * n1, 0.62 + 0.62 * band, steep * 0.75);
+        float band = lt_noise(vec2(ly * 1.1, 3.0)) * 0.75 + lt_noise(vec2(ly * 4.0, 9.0)) * 0.25; base *= mix(0.80 + 0.26 * m2 + 0.18 * n1, 0.62 + 0.62 * band, steep * 0.75);
         base = mix(base, base * vec3(1.12, 0.98, 0.82), smoothstep(0.45, 0.8, m1) * 0.6); base = mix(base, vec3(0.120, 0.122, 0.062), smoothstep(0.66, 0.80, n2 * 0.6 + m3 * 0.4) * (1.0 - steep) * 0.45);
         base = mix(base, grassC, vKind.x); plant = vKind.x * 0.42; if (vKind.x < 0.25 && vKind.z < 0.35) layer = 3.0; }
     #else
@@ -24,7 +24,7 @@ rep("      float m = smoothstep(0.35, 0.62, F + (w1 - 0.5) * 0.35); diffuseColor
 rep("const broad = rand() < 0.05", "const broad = AFGHAN || rand() < 0.05")      # poplars, willows and walnuts, no spruce
 # around the mud houses: trodden earth, a few green beds
 rep("    vec3 yardC = mix(mix(lawn, cob,", """    #ifdef ARID
-      lawn = mix(vec3(0.300, 0.238, 0.165), vec3(0.235, 0.188, 0.134), q1) * (0.86 + 0.28 * q2); lawn = mix(lawn, vec3(0.120, 0.128, 0.055), bed * 0.5);
+      lawn = mix(vec3(0.262, 0.196, 0.124), vec3(0.212, 0.160, 0.104), q1) * (0.86 + 0.28 * q2); cob = lawn * 1.08; slab = lawn * 1.12; lawn = mix(lawn, vec3(0.120, 0.128, 0.055), bed * 0.5);
     #endif
     vec3 yardC = mix(mix(lawn, cob,""")
 # mountain streams drop too fast for the ground mesh (a corner every 1.5): the water lies on the mesh as it is drawn, not on the exact height, which is often below it (31 Dec: it showed as dashes)
