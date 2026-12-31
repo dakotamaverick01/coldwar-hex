@@ -29,7 +29,7 @@ function spotTag(kind, key, text, hexes, bg) {
 function dropTags(f) { for (let i = spotTags.length - 1; i >= 0; i--) if (f(spotTags[i])) { spotTags[i].el.remove(); const j = objTags.indexOf(spotTags[i]); if (j >= 0) objTags.splice(j, 1); spotTags.splice(i, 1); } }
 function startEvents() {                       // called by startGame, after makeObjTags
   spotTags.length = 0; skyLook = null; skyRun++; S.barr = null;
-  for (const t of G.tasks) if (t.state === 'open') spotTag('task', t.id, t.name, t.hexes, '#ffe08a');
+  for (const t of G.tasks) if (t.state === 'open') spotTag('task', t.id, (t.save ? 'Rescue: ' : 'Bonus: ') + t.name, t.hexes, '#ffe08a');
   if (G.sky !== 'clear') skyTo(G.sky, 0);
   for (const u of G.units) if (u.extra && u.alive && !R.isHome(u)) spotTag('who', u, u.name.replace(/^The /, ''), [u], '#ffe08a');
 }
@@ -63,7 +63,7 @@ function orders() {                            // shown when an escape or a land
     <p><b>2.</b> Cross the Saale by the bridge or a ford.</p>
     <p><b>3.</b> Drive onto the green area. That unit is out and safe.</p>
     <p><b>To win:</b> ${outNeed()} of ${outUnits().length} units out by turn ${G.maxTurn}.</p>
-    ${t ? `<p><b>${t.name}</b> (yellow) by turn ${t.by}: ${t.win}</p>` : ''}<button class="go">Show me the way</button><button class="go alt">Start</button>`);
+    ${t ? `<p><b>Bonus:</b> ${t.name} by turn ${t.by}. ${t.win}</p>` : ''}<button class="go">Show me the way</button><button class="go alt">Start</button>`);
   m.querySelector('.go').addEventListener('click', () => { m.remove(); showWay(); }); m.querySelector('.alt').addEventListener('click', () => m.remove());
 }
 function wayText(u) {                          // on the unit card
@@ -75,16 +75,17 @@ const wayHexes = (u) => {                    // the trail: from where this unit'
   let p = (u ? (R.wayOut(u) || {}).path : S.way) || []; if (u && S.reach) p = p.slice(1 + p.reduce((m, h, i) => (S.reach.best.has(h.r + ',' + h.c) ? i : m), 0));
   return p.filter((h) => !G.exit.has(h.r + ',' + h.c)).map((h) => ({ r: h.r, c: h.c, col: [0.25, 0.85, 0.4, 0.12], flat: 1 }));
 };
-const taskHud = () => (G.tasks || []).filter((t) => t.state === 'open').map((t) => `<div><i style="background:#ffe08a"></i>${t.name} · ${t.hold ? 'hold to' : 'by'} turn ${t.by}</div>`).join('');
+const taskName = (t) => (t.save ? `Rescue: ${t.name}` : `Bonus: ${t.hold ? 'hold ' : ''}${t.name}`);      // a bonus never counts toward winning, and says so everywhere
+const taskHud = () => (G.tasks || []).filter((t) => t.state === 'open').map((t) => `<div><i style="background:#ffe08a"></i>${taskName(t)} ${t.hold ? 'to' : 'by'} turn ${t.by}</div>`).join('');
 async function playEvents(ev) {
   for (const e of ev) if (e.kind === 'barrage') for (const h of e.hits) holdHit(V(h.u));
   const slow = (ms) => wait(AUTO ? Math.min(ms, 1200) : ms);
   for (const e of ev) {
     if (G.over && e.kind !== 'barrage' && !NOW[G.mission.id]) return;
-    if (e.kind === 'newtask') { spotTag('task', e.t.id, e.t.name, e.t.hexes, '#ffe08a'); refreshHighlights(); hud(); }
+    if (e.kind === 'newtask') { spotTag('task', e.t.id, (e.t.save ? 'Rescue: ' : 'Bonus: ') + e.t.name, e.t.hexes, '#ffe08a'); refreshHighlights(); hud(); }
     else if (e.kind === 'spot') { refreshFog(); refreshHighlights(); }
     else if (e.kind === 'radio') { SND.radio('note', e.from === 'Scouts' ? 'scout1' : 'bn'); banner(e.from || 'Radio', e.text, 5600, faceOf(e.from, /cellar|jumping|platform|waited|cannot/.test(e.text))); await slow(e.text.length > 90 ? 4600 : 3400); }
-    else if (e.kind === 'task') { dropTags((t) => t.kind === 'task' && t.id === e.t.id); refreshHighlights(); banner(e.t.state === 'done' ? `${e.t.name}: done` : `${e.t.name}: failed`, e.t.state === 'done' ? e.t.win || '' : e.t.lose || '', 3000); if (e.t.state === 'done') SND.radio('taken'); await slow(2200); }
+    else if (e.kind === 'task') { dropTags((t) => t.kind === 'task' && t.id === e.t.id); refreshHighlights(); banner(e.t.state === 'done' ? `${e.t.name}: done` : e.t.save ? `${e.t.name}: failed` : 'Bonus missed', e.t.state === 'done' ? e.t.win || '' : e.t.lose || (e.t.save ? '' : `${e.t.name}. You can still win.`), 3000); if (e.t.state === 'done') SND.radio('taken'); await slow(2200); }
     else if (e.kind === 'weather') { skyTo(e.to); refreshFog(); banner({ fog: 'Fog', rain: 'Rain', snow: 'Snowfall', clear: 'The weather clears' }[e.to], { fog: 'Everyone sees half as far. No air strikes.', rain: 'Everyone sees a little less.', snow: 'Everyone sees a third less.' + (G.strikes.US.length + G.strikes.SU.length ? ' Planes cannot find targets: no air strikes.' : ''), clear: 'Sight is back to normal' }[e.to], 3200); await slow(2600); }
     else if (e.kind === 'strikes') { const y = R.STRIKES[G.strikes.US[0]] || R.STRIKES.A10; banner(`${y.short} ready`, y.ship ? 'One more strike on a ship' : 'One more air strike', 2400); hud(); await slow(1600); }
     else if (e.kind === 'ammo') { for (const v of vis.values()) refreshBadge(v); banner('Ammo delivered', 'All units resupplied', 2400); await slow(1600); }
@@ -97,7 +98,12 @@ async function playEvents(ev) {
       const i = await askSheet(e.from, e.ask); dropTags((t) => t.kind === 'ask'); S.quiet = false; hud(); await playEvents(R.EV.answer(e.id, i)); }
     else if (e.kind === 'blow') { await showBlow(e); refreshFog(); refreshHighlights(); hud(); banner('Bridge down', 'Tanks cannot cross here any more', 2600); await slow(2000); }
     else if (e.kind === 'fall') { await showFall(e); refreshFog(); refreshHighlights(); hud(); banner('Road closed', 'Nothing on wheels gets past the rocks', 2800); await slow(2200); }
-    else if (e.kind === 'left') { dropTags((t) => t.kind === 'who' && t.id === e.u); refreshFog(); refreshHighlights(); hud(); banner(`${e.u.name} leaves`, 'He goes home alone', 2600); await slow(2000); }
+    else if (e.kind === 'story') { const u = e.u; makeVis(u); const v = V(u), p = spotOf(u.r, u.c); v.x = p.x; v.z = p.z; placeVis(v); refreshBadge(v); spotTag('who', u, u.name.replace(/^The /, ''), [u], '#ffe08a'); refreshFog(); refreshHighlights(); hud(); camGoal = null; flyTo({ tx: p.x, tz: p.z + 4, dist: 62, yaw: cam.yaw }, 1); await slow(1900); }
+    else if (e.kind === 'left') {
+      dropTags((t) => t.kind === 'who' && t.id === e.u); const v = V(e.u);
+      if (e.way && v) { glideTo(v.x, v.z); banner(e.u.name, e.sub, 2600); v.forceShow = true; v.group.visible = true; await animateMove(e.u, e.way.map(([r, c]) => ({ r, c })), true); v.forceShow = false; }      // you see them drive off
+      refreshFog(); refreshHighlights(); hud(); if (!e.way) { banner(`${e.u.name} leaves`, 'He goes home alone', 2600); await slow(2000); }
+    }
     else if (e.kind === 'burn') { const m = e.hexes[0], p = spotOf(m.r, m.c); camGoal = null; flyTo({ tx: p.x + 3, tz: p.z + 4, dist: 44, yaw: 1.75, pitchOff: 0 }, 1); await slow(1000); setBlaze(e.hexes); refreshSmokeVis(); refreshFog(); SND.boom('kill', p.x, p.z); await slow(2600); }
     else if (e.kind === 'drop') { const i = objTags.findIndex((t) => t.o === e.o); if (i >= 0) { objTags[i].el.remove(); objTags.splice(i, 1); } refreshHighlights(); hud(); if (!tutLeave()) { banner('New goal', `${e.o.name} no longer counts.`, 3000); await slow(2200); } }
     else if (e.kind === 'train') { if (e.to !== 'in' && !TRAIN.cars.some((c) => c.m.parent)) await trainRun('in'); if (e.to !== 'in') crowdShow(); await trainRun(e.to === 'in' ? 'in' : 'out'); }
@@ -110,7 +116,7 @@ async function playEvents(ev) {
       for (const u of e.units) { let v = vis.get(u.id); if (!v) { makeVis(u); v = V(u); } const p = spotOf(u.r, u.c); v.x = p.x; v.z = p.z; placeVis(v); refreshBadge(v); }
       refreshFog();
       if (e.side === 'US') { const p = spotOf(e.r, e.c); glideTo(p.x, p.z); banner('Reinforcements', countOf(e.units), 3200); SND.radio('arrive', 'bn'); await slow(2600); }
-      else if (e.drop) { SND.gun('jet', 0, 0, 0.4); banner('Paratroopers', e.where ? `They landed ${e.where}` : 'Soviet troops landed behind you', 3200); const seen = e.units.find((u) => seenUS.has(u)); if (seen) { const p = spotOf(seen.r, seen.c); glideTo(p.x, p.z); } await slow(2600); }
+      else if (e.drop) { SND.gun('jet', 0, 0, 0.4); banner('Paratroopers', e.where ? `They landed ${e.where}` : FOE() + ' troops landed behind you', 3200); const seen = e.units.find((u) => seenUS.has(u)); if (seen) { const p = spotOf(seen.r, seen.c); glideTo(p.x, p.z); } await slow(2600); }
     } else if (e.kind === 'barrage') await showBarrage(e);
   }
   hud(); refreshHighlights();
@@ -118,7 +124,7 @@ async function playEvents(ev) {
 const countOf = (us) => { const n = new Map(); for (const u of us) n.set(u.ty.label, (n.get(u.ty.label) || 0) + 1); return [...n].map(([l, k]) => (k > 1 ? `${k} × ${l}` : l)).join(', '); };
 async function showBarrage(e) {
   const b = e.b, p = spotOf(b.r, b.c), near = b.by === 'US' || e.hits.length || R.alive('US').some((u) => HX.hexDistance(u, b) <= 8);
-  dropTags((t) => t.kind === 'barr'); refreshHighlights(); if (near) glideTo(p.x, p.z); if (near) banner(b.by === 'US' ? 'Our artillery' : 'Soviet artillery', '', 1800);
+  dropTags((t) => t.kind === 'barr'); refreshHighlights(); if (near) glideTo(p.x, p.z); if (near) banner(b.by === 'US' ? 'Our artillery' : FOE() + ' artillery', '', 1800);
   const dead = []; for (const h of e.hits) { const v = V(h.u); if (h.dmg) dead.push([v, h.dmg, h]); }
   if (near) await wait(500);
   const n = 22 + b.guns * 8;

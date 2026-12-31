@@ -20,10 +20,11 @@ const ofUs = (f, by = () => 0) => ours().filter(f).sort((a, b) => by(b) - by(a))
 const lostOf = (u) => u.ty.n - u.hp;
 const REST_OK = (u) => R.canRest(u) && !(u.ty.eng && R.clearable(u));
 const placesNeed = () => Math.ceil(G.objectives.length / 2);
+const winHead = () => { const n = G.objectives.length, w = G.mission.type === 'capture' ? 'Take' : 'Hold'; return n < 2 ? `${w} it to win` : `${w} ${placesNeed()} of ${n} to win`; };      // above the list on the map
 function winText() {
-  const T = G.mission.type; if (T === 'breakout') return null;
+  const T = G.mission.type; if (T === 'breakout' || G.people || G.mission.fuel) return null;
   if (T === 'destroy') { const n = G.units.filter((u) => u.side === 'SU').length; return `Destroy at least ${Math.ceil(n * 0.3)} of their ${n} platoons, and more than get away. ${Math.ceil(n * 0.75)} is a decisive victory.`; }
-  const n = G.objectives.length, k = placesNeed(); return n < 2 ? `Hold ${G.objectives[0].name} when turn ${G.maxTurn} ends. Only infantry can take it.` : `${T === 'capture' ? 'Take' : 'Hold'} at least ${k} of the ${n} marked places when turn ${G.maxTurn} ends. Only infantry can take one.`;
+  const n = G.objectives.length, k = placesNeed(); return n < 2 ? `Hold ${G.objectives[0].name} when turn ${G.maxTurn} ends. Only infantry can take it.` : `${T === 'capture' ? 'Take' : 'Hold'} ${k} of these ${n} places when turn ${G.maxTurn} ends: ${G.objectives.map((o) => o.name).join(', ')}. All ${n} is a decisive victory. Only infantry can take one.`;
 }
 /* in order of importance. now: it is happening and matters this turn. find() -> false, or { u: the platoon (it gets selected), at: a hex to look at, foe: also in the picture, far, hot: the button to tap, h, p }.
    The words: name the thing, one number, what to tap. No button to put a card away is ever needed: whatever you tap next counts, and the card is gone. */
@@ -31,7 +32,7 @@ const OVERWATCH = 'A platoon that hasn’t fired shoots by itself when an enemy 
 const LESSONS = [
   { id: 'guns', now: 1, find() {
     const all = (G.barrages || []).some((x) => x.by === 'SU') ? ours().filter((x) => R.EV.danger('US', x)) : [], u = all.find((x) => !x.moved && !x.done) || all[0]; if (!u) return false;
-    return { u: u.done ? null : u, at: u, far: 1, h: 'Soviet guns', p: 'Shells hit the red hexes when you end the turn. Drive out.' }; } },
+    return { u: u.done ? null : u, at: u, far: 1, h: FOE() + ' guns', p: 'Shells hit the red hexes when you end the turn. Drive out.' }; } },
   { id: 'broken', topic: 'morale', now: 1, find() {
     const u = ofUs((x) => R.morState(x) === 'broken'); if (!u) return false; const ok = REST_OK(u);
     return { u, h: 'Broken', p: `It can’t attack and falls back by itself. ${ok ? 'Tap <b>Rest</b>.' : 'It recovers away from the enemy, fastest near the command post.'}`, hot: ok && cBtn.rest }; } },
@@ -48,7 +49,7 @@ const LESSONS = [
   { id: 'win', intro: 1, find() {
     const p = winText(), o = G.objectives[0]; return p && { at: o ? o.hexes[o.hexes.length >> 1] : null, far: 1, h: 'How you win', p }; } },
   { id: 'hq', intro: 1, find: () => { const u = ofUs((x) => x.ty.hq); return u && { u, far: 1, ring: 1, h: 'Command post', p: 'Platoons inside its purple ring hit 10% more often and recover faster.' }; } },
-  { id: 'task', find() { const t = (G.tasks || []).find((x) => x.state === 'open'); return t && { at: t.hexes[0], far: 1, h: 'Side objective', p: `${t.hold ? 'Hold' : 'Reach'} ${t.name} ${t.hold ? 'until' : 'by'} turn ${t.by}${t.win ? `: ${t.win}` : '.'}` }; } },
+  { id: 'task', find() { const t = (G.tasks || []).find((x) => x.state === 'open'); return t && { at: t.hexes[0], far: 1, h: t.save ? 'Rescue' : 'Bonus', p: `${t.hold ? 'Hold' : 'Reach'} ${t.name} ${t.hold ? 'until' : 'by'} turn ${t.by}${t.get ? ` for ${t.get}. You can win without it.` : '.'}` }; } },
   { id: 'dig', find: () => { const u = foesSeen().length && ofUs((x) => R.canDig(x) && !x.dug && !x.ty.truck && !x.ty.eng); return u && { u, h: 'Dig in', p: 'If it stays here, tap <b>Dig in</b>: it is hit 30% less often until it moves or attacks.', hot: cBtn.dig }; } },
   { id: 'side', find() {
     for (const u of ours()) if (R.canAttack(u)) for (const e of seenUS) { const o = e.alive && R.odds(u, e); if (o && o.side !== 'front' && o.hi) return { u, foe: e, h: 'Side shot', p: `It can hit the ${e.ty.short} in the ${o.side}, where armor is thin. Tap that enemy, then <b>Fire</b>.` }; } return false; } },
@@ -56,7 +57,7 @@ const LESSONS = [
     const k = G.mines && [...G.mines].find(([, m]) => m.known && m.side === 'SU'); if (!k) return false; const [r, c] = k[0].split(',').map(Number), eng = ours().some((u) => u.ty.eng);
     return { at: { r, c }, h: k[1].block ? 'Roadblock' : 'Mines', p: `${k[1].block ? 'It stops' : 'They stop'} whoever drives in. ${eng ? 'Engineers next to it clear it with <b>Rest</b>.' : 'Drive around.'}` }; } },
   { id: 'air', find() {
-    const e = foesSeen().find((x) => x.ty.air); if (e) return { at: e, h: 'Enemy helicopters', p: 'They fly over woods and hills. Only Vulcans, infantry and helicopters can hit them.' };
+    const e = foesSeen().find((x) => x.ty.air); if (e) return { at: e, h: 'Enemy helicopters', p: `They fly over woods and hills. ${RED() ? 'Only Shilkas, infantry and helicopters' : 'Only Vulcans, infantry and helicopters'} can hit them.` };
     const k = strikeKinds(); return k.length && k.some((s) => !R.STRIKES[s].gun && !R.STRIKES[s].ship) && G.struck.US !== G.turn && k.some(strikeUses) ? { hot: gAir, h: 'Air strike', p: `One pass on any enemy in sight. Tap <b>${gAir.textContent.replace(/ ×.*/, '')}</b>, then an enemy.` } : false; } },
   { id: 'smoke', find: () => { const u = foesSeen().length && ofUs((x) => R.canSmoke(x)); return u && { u, h: 'Smoke', p: 'It blocks the view over 7 hexes until the end of the next turn. Tap <b>Smoke</b>, then a hex.', hot: cBtn.smoke }; } },
   { id: 'team', find: () => { const u = G.turn > 3 && ofUs((x) => teamCan(x) && teamOf(x).length > 2 && x.team !== 'HQ'); return u && { u, h: 'Team orders', p: 'Tap <b>Team</b> to move these platoons with one order.', hot: gTeam }; } },
@@ -66,7 +67,7 @@ const lesTopic = (L) => L.topic || L.id, lesSeen = (L) => { const k = learned();
 function lesClose() { if (!les) return; les = null; lesHud(); }
 function lesOpen(x) { les = { t0: performance.now(), was: x.u && x.u.moved, ...x }; gBanner.style.opacity = 0; lesHud(); }
 /* the platoon ends up in the upper half of the screen, above the cards */
-function lesLook(p, far) { const v = p.ty ? V(p) : spotOf(p.r, p.c), dist = far ? 190 : 85, k = far ? 34 : 13; camGoal = null; flyTo({ tx: v.x + Math.cos(cam.yaw) * k, tz: v.z + Math.sin(cam.yaw) * k, dist, pitchOff: Math.max(0, cam.pitchOff || 0) }, 0.9); }
+function lesLook(p, far) { const v = p.ty ? V(p) : spotOf(p.r, p.c); camGoal = null; flyTo(fitView([v], far ? 190 : 85, { pitchOff: Math.max(0, cam.pitchOff || 0) }), 0.9); }
 const lesFree = () => !(G.mission.hello && G.turn === 1) && !(heroOf() && (nowStep() || {}).hero) && S.phase === 'player' && !S.busy && !S.sel && !S.air && !S.look && !tourRun && !les && !document.getElementById('gModal') && !mnRoot();
 /* called when your turn starts, and after Resume: waits until you are not in the middle of something */
 async function lessonTurn() {
@@ -79,9 +80,9 @@ async function lessonTurn() {
   }
 }
 function lesShow(x) {
-  if (x.foe) { const a = V(x.u), b = V(x.foe); camGoal = null; flyTo({ tx: (a.x + b.x) / 2, tz: (a.z + b.z) / 2 + 10, dist: Math.max(90, Math.min(330, Math.hypot(a.x - b.x, a.z - b.z) * 4)), yaw: cam.yaw }, 0.9); } else if (x.u || x.at) lesLook(x.u || x.at, x.far);
   if (x.u) select(x.u); if (x.ring) { S.mode = 'attack'; refreshHighlights(); }      // only the ring, no hexes to drive to
-  lesOpen(x);
+  lesOpen(x);      // first, so that the picture is framed above it
+  if (x.foe) { camGoal = null; flyTo(fitView([V(x.u), V(x.foe)], 90), 0.9); } else if (x.u || x.at) lesLook(x.u || x.at, x.far);
 }
 /* overwatch is told right after your very first move: from then on it can hit you */
 function lesMoved() {

@@ -21,7 +21,7 @@ const noteBest = (id, g) => { const b = best(); if (!(b[id] >= g)) { b[id] = g; 
 
 /* ---- attachments: what the free third of the points may buy. The core force is fixed (CORES in tools/game_rules.js); nothing is picked for you (the owner, 24 Dec) ---- */
 const SHOP = [['Tanks', ['M1', 'M60', 'LEO']], ['Infantry and engineers', ['INF', 'M2', 'ENG']], ['Missiles', ['ITV', 'DRAG']], ['155 mm howitzers', ['CLUS', 'COPP', 'RAAM']], ['Air', ['AH1', 'A10']], ['Support', ['M3', 'M106', 'M163', 'M35']]];
-const SHOP_DK = [['Tanks', ['CENT']], ['Infantry and engineers', ['INF', 'ENG']], ['Missiles', ['TOW']], ['155 mm howitzers', ['CLUS']], ['Navy', ['BOAT']], ['Support', ['M41', 'M106', 'M35']]], SHOP_NO = [['Tanks', ['NLEO', 'M60M']], ['Infantry and engineers', ['INF', 'MAR', 'ENG']], ['Missiles', ['TOW']], ['155 mm howitzers', ['CLUS']], ['Air', ['AH1', 'F16']], ['Support', ['NM116', 'M106', 'BV']]], SHOP_AF = [['On foot', ['SF', 'MUJ']], ['Missiles', ['DRAG', 'TOW', 'STNG']], ['Support', ['DSHK', 'MORT', 'MULE']]], SHOP_UK = [['Tanks', ['CHAL', 'CHIEF']], ['Infantry', ['UKINF']], ['Missiles', ['STRIK', 'MILAN']], ['155 mm howitzers', ['CLUS']], ['Air', ['LYNX', 'A10']], ['Support', ['SCIM', 'UKMOR', 'RAP', 'BED']]], shopOf = (M) => (M.nation === 'UK' ? SHOP_UK : M.nation === 'AF' ? SHOP_AF : M.nation === 'DK' ? SHOP_DK : M.nation === 'NO' ? SHOP_NO : SHOP);
+const SHOP_DK = [['Tanks', ['CENT']], ['Infantry and engineers', ['INF', 'ENG']], ['Missiles', ['TOW']], ['155 mm howitzers', ['CLUS']], ['Navy', ['BOAT']], ['Support', ['M41', 'M106', 'M35']]], SHOP_NO = [['Tanks', ['NLEO', 'M60M']], ['Infantry and engineers', ['INF', 'MAR', 'ENG']], ['Missiles', ['TOW']], ['155 mm howitzers', ['CLUS']], ['Air', ['AH1', 'F16']], ['Support', ['NM116', 'M106', 'BV']]], SHOP_AF = [['On foot', ['SF', 'MUJ']], ['Missiles', ['DRAG', 'TOW', 'STNG']], ['Support', ['DSHK', 'MORT', 'MULE']]], SHOP_SU = [['Tanks', ['T80', 'T64', 'T72']], ['Infantry', ['BMP2', 'BMP', 'BTR']], ['Missiles', ['ATGM']], ['Artillery', ['S2S1', 'BM21']], ['Air', ['MI24', 'SU25']], ['Support', ['BRDM', 'ZSU', 'URAL']]], SHOP_UK = [['Tanks', ['CHAL', 'CHIEF']], ['Infantry', ['UKINF']], ['Missiles', ['STRIK', 'MILAN']], ['155 mm howitzers', ['CLUS']], ['Air', ['LYNX', 'A10']], ['Support', ['SCIM', 'UKMOR', 'RAP', 'BED']]], shopOf = (M) => (M.nation === 'UK' ? SHOP_UK : M.nation === 'SU' ? SHOP_SU : M.nation === 'AF' ? SHOP_AF : M.nation === 'DK' ? SHOP_DK : M.nation === 'NO' ? SHOP_NO : SHOP);
 const MAX_STRIKES = 3, shopR = makeRules(HX, new Map()), onMap = (l) => l.filter((t) => !shopR.STRIKES[t]).length;
 const capOf = (M) => Math.max(M.size === 'Small' ? 14 : 22, onMap(M.us.map(([t]) => t)) + 1) - onMap(coreOf(M));      // room on the map for so many attachments
 const tally = (list) => list.reduce((o, t) => ((o[t] = (o[t] || 0) + 1), o), {});
@@ -29,12 +29,13 @@ const legalPick = (M, list) => Array.isArray(list) && list.every((t) => shopOf(M
 function savedPick(M) { try { const f = JSON.parse(store.get('af-pick-' + M.id)); return legalPick(M, f) ? f : null; } catch (e) { return null; } }
 /* the whole force for the battle: core, then attachments */
 function savedForce(M) { const p = savedPick(M); return p ? coreOf(M).concat(p) : null; }
-const unitTy = (id) => shopR.STRIKES[id] || shopR.TYPES[id];
+let redR = null; const rulesOf = (M) => (M && M.nation === 'SU' ? (redR ||= (() => { const r = makeRules(HX, new Map()); r.redTexts(); return r; })()) : shopR);      // the same units, described from the other side
+const unitTy = (id, M) => shopR.STRIKES[id] || rulesOf(M).TYPES[id];
 
 /* the shop: scouts' report, every unit with + and -, and the points left. Used by the single missions and by the campaign (tools/campaign_screens.js) */
 function shopPage(M, c, points, cap, strikes, open) {
     const list = shopList(M, c), left = points - list.reduce((s, t) => s + priceOf(shopR, t), 0), n = onMap(list);
-    const row = (id) => { const y = unitTy(id), k = c[id] || 0, one = shopR.STRIKES[id], full = one ? list.length - n >= strikes : n >= cap;
+    const row = (id) => { const y = unitTy(id, M), k = c[id] || 0, one = shopR.STRIKES[id], full = one ? list.length - n >= strikes : n >= cap;
       const what = one ? (y.lay ? 'One salvo, on any hex.' : y.gun ? 'One salvo, on any enemy in sight.' : y.ship ? 'One strike, on any ship in sight.' : 'One strike, on any enemy in sight.') : `${y.n} ${y.air ? 'helicopters' : y.foot ? (id === 'MULE' ? 'strings of mules' : ['MAR', 'SF', 'MUJ'].includes(id) ? 'squads' : ['TOW', 'MILAN'].includes(id) ? 'missile teams' : 'two-man teams') : 'vehicles'}.`;
       return `<div class="u ${k ? '' : 'z'}"><button class="nm" data-open="${id}" aria-expanded="${open === id}"><img src="./assets/units/${id}.webp" alt=""><span><b>${y.label}</b><small>${plural(y.cost, 'point')}. ${y.tip}</small></span></button><div><button data-u="${id}" data-d="-1" aria-label="Remove one ${y.label}" ${k ? '' : 'disabled'}>−</button><b>${k}</b><button data-u="${id}" data-d="1" aria-label="Add one ${y.label}" ${y.cost > left || full ? 'disabled' : ''}>+</button></div>
         ${open === id ? `<section class="more"><p>${what}</p><p><b>Strong:</b> ${y.good}</p><p><b>Weak:</b> ${y.weak}</p></section>` : ''}</div>`; };
@@ -49,7 +50,7 @@ const OPTS = {
   snd: ['Sound', 'af-snd', () => (HOME ? store.get('af-snd') !== '0' : SND.on), () => (HOME ? store.set('af-snd', store.get('af-snd') === '0' ? '1' : '0') : gameOpt.snd())],
   mus: ['Music', 'af-music', () => MUSIC.on, () => MUSIC.toggle()],
   cine: ['Battle camera', 'af-cine', () => (HOME ? store.get('af-cine') !== '0' : cinema), () => (HOME ? store.set('af-cine', store.get('af-cine') === '0' ? '1' : '0') : gameOpt.cine())],
-  fast: ['Fast Soviet turns', 'af-fastall', () => (HOME ? store.get('af-fastall') === '1' : fastAll), () => (HOME ? store.set('af-fastall', store.get('af-fastall') === '1' ? '0' : '1') : gameOpt.fast())],
+  fast: ['Fast enemy turns', 'af-fastall', () => (HOME ? store.get('af-fastall') === '1' : fastAll), () => (HOME ? store.set('af-fastall', store.get('af-fastall') === '1' ? '0' : '1') : gameOpt.fast())],
 };
 const mnSwitch = (k) => `<button class="row ${OPTS[k][2]() ? 'on' : ''}" role="switch" aria-checked="${OPTS[k][2]()}" data-opt="${k}">${OPTS[k][0]}<i class="tick"></i></button>`;
 const mnSeg = () => `<div class="seg" role="group" aria-label="Difficulty">${['easy', 'normal', 'hard'].map((d) => `<button data-diff="${d}" class="${d === MN.diff ? 'on' : ''}" aria-pressed="${d === MN.diff}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}</div>`;
@@ -87,7 +88,7 @@ const MENU = {
   /* ---- in the battle ---- */
   pause() {
     const s = R.score(), rows = G.mission.type === 'naval' ? [['Landing ships sunk', `${s.sunk}, need ${NAVAL.win}`, s.sunk >= NAVAL.win], ['Your boats', `${6 - s.lost} of 6`, 1]] : G.mission.type === 'destroy' ? [['Destroyed', `${s.kills} of ${G.units.filter((u) => u.side === 'SU').length}`, 1], ['Escaped', G.escaped, !G.escaped]]
-      : G.mission.type === 'breakout' ? [['Out', `${s.out} of ${outUnits().length}, need ${outNeed()}`, 1]] : G.objectives.map((o) => [o.name, o.owner === 'US' ? 'Yours' : 'Soviet', o.owner === 'US']);
+      : G.mission.type === 'breakout' ? [['Out', `${s.out} of ${outUnits().length}, need ${outNeed()}`, 1]] : G.objectives.map((o) => [o.name, o.owner === 'US' ? 'Yours' : FOE(), o.owner === 'US']);
     return mnSlip('Pause', `<h1>${G.mission.title}</h1><div class="hd"><span>Turn ${G.turn} of ${G.maxTurn}</span></div><table>${rows.map((r) => `<tr><td>${r[0]}</td><td class="${r[2] ? 'won' : 'lost'}">${r[1]}</td></tr>`).join('')}</table><div>${mnSwitch('snd')}${mnSwitch('mus')}${mnSwitch('cine')}${manualRow()}</div><div class="foot"><button class="tape" data-go="again">Restart</button><button class="tape" data-quit="1">${G.tut ? 'Quit' : 'Save and quit'}</button><button class="tape red wide" data-close="1">Back to the battle</button></div>`);
   },
   again: () => mnSlip('Restart', `<h1>Restart this battle?</h1><p>${G.turn > 1 ? `You lose the ${G.turn - 1 > 1 ? G.turn - 1 + ' turns' : 'turn'} you have played.` : G.mission.type === 'naval' || G.tut ? 'The battle starts over.' : 'You place your units again.'}</p><div class="foot"><button class="tape" data-again="1">Restart</button><button class="tape red" data-go="pause">Keep playing</button></div>`),
@@ -120,7 +121,7 @@ function mnShow(v, keep = false) {
 }
 function mnClose() { mapDrop(); const el = mnRoot(); if (el) el.remove(); MN.v = ''; if (!HOME) window.__lt.resume(); }
 /* a step the phone's back swipe can undo (menu page only) */
-function mnGo(v) { mnShow(v); if (HOME) { try { history.pushState({ v, m: MN.m, place: MN.place }, ''); } catch (e) {} if (v === 'brief') warm(placeOf(MN.m).map); } }
+function mnGo(v) { mnShow(v); if (HOME) { try { history.pushState({ v, m: MN.m, place: MN.place }, ''); } catch (e) {} if (v === 'brief') warm(missionOfId(MN.m).map); } }
 function mnClick(e) {
   const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
   if (d.go) { if (d.go === 'missions' && MN.v === 'brief') MN.place = PLACES.indexOf(placeOf(MN.m)); mnGo(d.go); }

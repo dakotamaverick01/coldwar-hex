@@ -32,6 +32,8 @@ rep("</head>", """<style>
 #lvT { top:0; height:max(8vh, calc(env(safe-area-inset-top, 0px) + 12px)); transform:translateY(-101%); }
 #lvB { bottom:0; box-sizing:border-box; height:max(12.5vh, 84px); transform:translateY(101%); color:#efe9d8; font:600 17px/1.2 "Barlow Condensed", "Arial Narrow", system-ui, sans-serif; padding:15px max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px)); letter-spacing:.02em; }
 #lvB b { display:block; font-size:25px; font-weight:700; letter-spacing:.03em; } #lvB i { font-style:normal; color:#b9b19b; }
+#lvB b, #lvB i, #lvB u { transition:opacity .18s; } #lvB.out > * { opacity:0; }
+#lvB u { float:right; margin-top:5px; text-decoration:none; font-size:15px; font-weight:700; letter-spacing:.06em; padding:3px 9px; border-radius:2px; color:#0b0b0b; } #lvB u.us { background:#5fa6ff; } #lvB u.su { background:#ff6a5c; }
 body.lvc #lvT, body.lvc #lvB { transform:none; visibility:visible; transition:transform .35s cubic-bezier(.2,.7,.2,1); }
 body.lvc > *:not(canvas):not(#app):not(#lvT):not(#lvB):not(.flt):not(#gBanner) { opacity:0 !important; pointer-events:none !important; }
 @media (prefers-reduced-motion:reduce) { #lvT, #lvB, body.lvc #lvT, body.lvc #lvB { transition:none; } }
@@ -39,8 +41,8 @@ body.lvc > *:not(canvas):not(#app):not(#lvT):not(#lvB):not(.flt):not(#gBanner) {
 </head>""")
 rep("const FXS = { cine: false,", "const FXS = { _c: false, get cine() { return this._c; }, set cine(on) { this._c = on; if (!on) lvOff(); },")
 rep("  const save = { yaw: cam.yaw, pitchOff: cam.pitchOff, dist: cam.dist, tx: cam.tx, tz: cam.tz };\n  const d = Math.hypot(b.x - a.x", "  lvShooter(a, b);\n  const save = { yaw: cam.yaw, pitchOff: cam.pitchOff, dist: cam.dist, tx: cam.tx, tz: cam.tz };\n  const d = Math.hypot(b.x - a.x")
-rep("camOnTarget(a, look, (att.ty.missile ? 0.9 : 0.5) / sm); })", "camOnTarget(a, look, (att.ty.missile ? 0.9 : 0.5) / sm); lvTarget(b); })")
-rep("camGoal = null; FXS.cine = true; FXS.focus = b;\n", "camGoal = null; FXS.cine = true; FXS.focus = b; lvSay(side !== 'US' ? 'Su-25' : res.strike === 'F16' ? 'F-16' : 'A-10 Thunderbolt', res.strike === 'F16' ? 'bombs' : '30 mm'); setTimeout(() => FXS.cine && lvTarget(b), 2600 / sm);\n")
+rep("camOnTarget(a, look, (att.ty.missile ? 0.9 : 0.5) / sm); })", "camOnTarget(a, look, (att.ty.missile ? 0.9 : 0.5) / sm); lvTarget(b, (att.ty.missile ? 600 : 330) / sm); })")
+rep("camGoal = null; FXS.cine = true; FXS.focus = b;\n", "camGoal = null; FXS.cine = true; FXS.focus = b; lvSay(res.strike === 'SU25' ? 'Su-25' : res.strike === 'F16' ? 'F-16' : 'A-10 Thunderbolt', res.strike === 'F16' ? 'bombs' : '30 mm', side); setTimeout(() => FXS.cine && lvTarget(b), 2600 / sm);\n")
 
 # ---------- 3. rain ----------
 rep("        ${opt.hex ? GLSL_HEX : ''}`)", "        ${opt.hex ? GLSL_HEX : ''}\n${lvDeck(opt) ? 'uniform sampler2D uGBake;' : ''}\n${opt.ground && !opt.bake || lvDeck(opt) ? LV_MIRROR : ''}`)")

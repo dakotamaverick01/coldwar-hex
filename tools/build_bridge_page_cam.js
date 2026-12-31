@@ -50,6 +50,39 @@ function updateCamera(dt) {
   sun.position.copy(sunDir).multiplyScalar(160).add(sun.target.position);
 }
 function flyTo(to, dur = 1.6) { camAnim = { t: 0, dur, from: { ...cam }, to: { ...cam, lift: 0, ...to } }; }
+/* the part of the screen that no card, box or button covers. Boxes in the upper half push the top down, the others push the bottom up */
+function freeBox() {
+  const H = innerHeight, W = innerWidth, box = { l: 34, r: W - 34, t: 70, b: H - 76 };
+  for (const id of ['gCard', 'gLes', 'gNow', 'gRep', 'gAsk', 'gObj']) {
+    const e = document.getElementById(id), r = e && e.getBoundingClientRect(); if (!r || !r.width || !r.height || getComputedStyle(e).visibility === 'hidden') continue;
+    if (id === 'gObj' ? r.width > W * 0.4 : r.width > W * 0.55) { if ((r.top + r.bottom) / 2 < H * 0.45) box.t = Math.max(box.t, r.bottom); else box.b = Math.min(box.b, r.top); }
+  }
+  box.t += 52; box.b -= 20; if (box.b - box.t < 90) box.t = Math.max(60, box.b - 90);      // the sign stands above its platoon
+  return box;
+}
+const fitCam = new THREE.PerspectiveCamera(), fitV = new THREE.Vector3();
+/* Camera that shows all of `pts` ([{x, z}], the most important one first) in the free part of the screen. dist = as close as it
+   may get. When even the widest view cannot hold them all, the first one wins. */
+function fitView(pts, dist, o = {}) {
+  const box = freeBox(), W = innerWidth, H = innerHeight, yaw = o.yaw === undefined ? cam.yaw : o.yaw, pitchOff = o.pitchOff === undefined ? cam.pitchOff : o.pitchOff, far = Math.min(DMAX, o.max || 330);
+  const at = (tx, tz, D, list) => {
+    const pit = Math.max(0.04, Math.min(1.35, autoPitch(D) + pitchOff)), ty = standY(tx, tz) + 0.3, R = D * cur.distMul, cp = Math.cos(pit);
+    fitCam.fov = cur.fov; fitCam.aspect = W / H; fitCam.near = 0.2; fitCam.far = 1400; fitCam.updateProjectionMatrix();
+    fitCam.position.set(tx + Math.cos(yaw) * cp * R, ty + Math.sin(pit) * R, tz + Math.sin(yaw) * cp * R); fitCam.lookAt(tx, ty, tz); fitCam.updateMatrixWorld();
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const p of list) { fitV.set(p.x, standY(p.x, p.z) + 0.8, p.z).project(fitCam); const x = (fitV.x + 1) / 2 * W, y = (1 - fitV.y) / 2 * H; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    return { x0, x1, y0, y1, s: 2 * R * Math.tan(cur.fov * Math.PI / 360) / H, pit };
+  };
+  const solve = (list, D) => {
+    let tx = list.reduce((a, p) => a + p.x, 0) / list.length, tz = list.reduce((a, p) => a + p.z, 0) / list.length, m;
+    for (let i = 0; i < 7; i++) { m = at(tx, tz, D, list); const ex = ((m.x0 + m.x1) - (box.l + box.r)) / 2 * m.s, ey = ((m.y0 + m.y1) - (box.t + box.b)) / 2 * m.s / Math.max(0.25, Math.sin(m.pit)) * 0.85; tx += Math.sin(yaw) * ex + Math.cos(yaw) * ey; tz += -Math.cos(yaw) * ex + Math.sin(yaw) * ey; tx = Math.max(-BOARD.hx, Math.min(BOARD.hx, tx)); tz = Math.max(-BOARD.hz, Math.min(BOARD.hz, tz)); }
+    m = at(tx, tz, D, list); return { tx, tz, dist: D, yaw, pitchOff, ok: m.x0 > box.l - 14 && m.x1 < box.r + 14 && m.y0 > box.t - 8 && m.y1 < box.b + 8 };
+  };
+  for (let list = pts; ; list = list.slice(0, -1)) {
+    for (let D = Math.min(dist, far); ; D = Math.min(far, D * 1.12)) { const v = solve(list, D); if (v.ok || (list.length === 1 && D >= far)) { delete v.ok; return v; } if (D >= far) break; }
+  }
+}
+/* is this place in the free part of the screen right now? */
+function inFree(x, z) { const b = freeBox(); fitV.set(x, standY(x, z) + 0.8, z).project(camera); const X = (fitV.x + 1) / 2 * innerWidth, Y = (1 - fitV.y) / 2 * innerHeight; return fitV.z < 1 && X > b.l - 14 && X < b.r + 14 && Y > b.t - 30 && Y < b.b + 8; }
 const VIEWS = {
   over: { dist: 120, pitchOff: 0, tx: 0, tz: 4, yaw: 1.75 },
   low:  { dist: 15, pitchOff: -0.08, tx: BX, tz: BZ - 1.5, yaw: 1.05 },
