@@ -131,7 +131,7 @@ function lvSay(name, line, side, late = 0) {
   document.body.classList.add('lvc'); clearTimeout(lvLate); if (!late) return lvPut(name, line, side); if (!lvBar.classList.contains('out')) lvBar.classList.add('out'); lvLate = setTimeout(() => { if (document.body.classList.contains('lvc')) lvPut(name, line, side); }, late);
 }
 function lvPut(name, line, side) {
-  const b = document.createElement('b'), i = document.createElement('i'), u = document.createElement('u'), mine = side === 'US'; b.textContent = name; i.textContent = line; u.textContent = mine ? 'Yours' : 'Enemy'; u.className = mine ? 'us' : 'su';
+  const b = document.createElement('b'), i = document.createElement('i'), u = document.createElement('u'), mine = side === 'US'; b.textContent = name; i.textContent = line; u.textContent = mine ? 'Yours' : 'Enemy'; u.className = mine === RED() ? 'su' : 'us';      // the colors of the map: blue is always NATO
   lvBar.replaceChildren(...(side ? [u] : []), b, i); lvBar.classList.remove('out');
 }
 const lvFar = (a, b) => (Math.round(Math.hypot(b.x - a.x, b.z - a.z) * 12.5 / 10) * 10).toLocaleString('en-US') + ' m';
