@@ -267,7 +267,7 @@ function nowStep() {      // -> { t: what to do, at: where }
   }
   if (red) return { t: 'Shells will hit the red area. Move out.', at: [red.r, red.c] };
   const tower = G.tasks.some((t) => t.id === 'tower' && t.state === 'open' && !R.alive('US').some((u) => !u.ty.air && t.hexes.some((h) => h.r === u.r && h.c === u.c)));      // Anna comes before the planes
-  const jet = T > 1 && !tower && G.strikes.US.length && G.struck.US !== T && [...seenUS].find((e) => strikeKinds().some((k) => R.strikeOdds('US', e, k))); if (jet && !tutLeave()) return { t: `Air strike ready. Tap ${gAir.textContent.replace(/ ×.*/, '')}, then an enemy.`, at: [jet.r, jet.c] };
+  const jet = T > 1 && !S.sel && !tower && G.strikes.US.length && G.struck.US !== T && [...seenUS].find((e) => strikeKinds().some((k) => R.strikeOdds('US', e, k))); if (jet && !tutLeave()) return { t: jet.ty.ship ? 'Missile boat ready. Tap Missile boat, then a ship.' : `Air strike ready. Tap ${gAir.textContent.replace(/ ×.*/, '')}, then an enemy.`, at: [jet.r, jet.c] };
   return NOW[G.mission.id]();
 }
 let nowSeen = '';

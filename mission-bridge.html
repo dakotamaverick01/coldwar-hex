@@ -19089,7 +19089,7 @@ function flyTo(to, dur = 1.6) { camAnim = { t: 0, dur, from: { ...cam }, to: { .
 /* the part of the screen that no card, box or button covers. Boxes in the upper half push the top down, the others push the bottom up */
 function freeBox() {
   const H = innerHeight, W = innerWidth, box = { l: 34, r: W - 34, t: 70, b: H - 76 };
-  for (const id of ['gCard', 'gLes', 'gNow', 'gAsk', 'gObj']) {
+  for (const id of ['gCard', 'gLes', 'gNow', 'gRep', 'gAsk', 'gObj']) {
     const e = document.getElementById(id), r = e && e.getBoundingClientRect(); if (!r || !r.width || !r.height || getComputedStyle(e).visibility === 'hidden') continue;
     if (id === 'gObj' ? r.width > W * 0.4 : r.width > W * 0.55) { if ((r.top + r.bottom) / 2 < H * 0.45) box.t = Math.max(box.t, r.bottom); else box.b = Math.min(box.b, r.top); }
   }
@@ -30528,7 +30528,7 @@ gNext.addEventListener('click', () => {
   if (S.phase !== 'player' || S.busy) return;
   const ready = nextList(R.alive('US').filter(canAct));
   if (!ready.length) { banner('All units done', 'Nobody left who can move or shoot'); return; }
-  const shots = shotsLeft(); if (S.sel) offered.ids.add(S.sel.id); const u = shots[0] || nextFrom(ready, S.sel); offered.ids.add(u.id);
+  const shots = shotsLeft(); if (S.sel) offered.ids.add(S.sel.id); const need = naval() ? [] : nextList(needList(ready).filter((x) => x !== S.sel)), u = shots[0] || need[0] || nextFrom(ready, S.sel); offered.ids.add(u.id);
   select(u); if (shots.length) lookShot(u, 0.6); else { camGoal = null; flyTo(fitView([V(u)], Math.min(cam.dist, naval() ? 200 : 90)), 0.6); }
 });
 /* pace of the Soviet turn: with 40 platoons on the map only the big moments get the battle camera (the first three fights, then
@@ -30536,7 +30536,7 @@ gNext.addEventListener('click', () => {
 let cineLeft = 0, extraLeft = 0, quick = false;
 const spd = () => SPEED * (fast ? 3 : 1) * (S.phase === 'enemy' && (quick || !FXS.cine) ? 1.7 : 1);
 function clock() { const m = (MISSION_LOOK[G.mission ? G.mission.id : S.mId] || MISSION_LOOK[1]).t + (G.turn - 1) * (naval() ? 10 : 3), hh = String(Math.floor(m / 60)).padStart(2, '0'), mm = String(m % 60).padStart(2, '0'); return `${hh}:${mm}`; }
-function hud() { hudDraw(); teamHud(); nowHud(); lesHud(); }
+function hud() { hudDraw(); teamHud(); nowHud(); lesHud(); repHud(); }
 function hudDraw() {
   const playing = S.phase === 'player' || S.phase === 'enemy' || S.phase === 'over';
   for (const el of [gTurn, gObj, gEnd]) el.style.display = playing ? '' : 'none';
@@ -30557,8 +30557,8 @@ function hudDraw() {
   gObj.innerHTML += taskHud(); updateBeaches();
   gEnd.disabled = S.phase !== 'player' || S.busy;
   gUndo.style.display = S.undo && S.phase === 'player' && !S.busy ? 'block' : 'none';
-  const nReady = S.phase === 'player' && !S.busy ? nextList(R.alive('US').filter(canAct)).length : 0;
-  gNext.style.display = S.phase === 'player' ? 'block' : 'none'; if (!S.busy) gNext.textContent = nReady ? `Next ▸ ${nReady}` : 'All done';
+  const able = S.phase === 'player' && !S.busy ? R.alive('US').filter(canAct) : [], nReady = nextList(naval() ? able : needList(able)).length;
+  gNext.style.display = S.phase === 'player' ? 'block' : 'none'; if (!S.busy) gNext.textContent = nReady ? `Next ▸ ${nReady}` : able.length ? 'Next ▸' : 'All done';
   const u = S.sel, planes = G.strikes.US.length, flew = G.struck.US === G.turn;
   gAir.style.display = S.phase === 'player' && planes ? 'block' : 'none'; gAir.classList.toggle('on', !!S.air); gAir.disabled = S.busy || flew; const pk = strikeKinds(), pn = pk.length > 1 ? 'Strikes' : planes ? R.STRIKES[pk[0]].short : ''; gAir.textContent = flew ? 'Strikes next turn'.replace('Strikes', pn) : S.air ? 'Cancel' : `${pn}${planes > 1 ? ' ×' + planes : ''}`;
   if (S.air && S.phase === 'player') { hudStrike(); return; }
@@ -31112,12 +31112,12 @@ function hudStrike() {
 function afterAction() { refreshHighlights(); hud(); if (G.over) finish(); else { saveBattle(); if (!naval()) { tellWatch(); lesMoved(); } } }
 
 /* ---- turns ---- */
-gEnd.addEventListener('click', () => { if (S.phase === 'player' && !S.busy) endPlayerTurn(); });
+gEnd.addEventListener('click', () => { if (S.phase === 'player' && !S.busy && !endWarn()) endPlayerTurn(); });
 async function endPlayerTurn() {
   if (!naval()) await tellWatch();
   if (naval()) return navEndTurn();
   const owned = G.objectives.map((o) => o.owner), home = { tx: cam.tx, tz: cam.tz, dist: cam.dist, yaw: cam.yaw, pitchOff: cam.pitchOff };
-  S.phase = 'enemy'; S.air = false; S.airAim = null; cineLeft = 3; extraLeft = 3; S.undo = null; select(null); hud(); fastButton(true);
+  repStart(); S.phase = 'enemy'; S.air = false; S.airAim = null; cineLeft = 3; extraLeft = 3; S.undo = null; select(null); hud(); fastButton(true);
   const shells = R.endSide();                          // US -> SU: shells announced a turn ago land now
   refreshSmokeVis(); if (shells.length) await playEvents(shells);
   if (G.over) return finish();
@@ -31139,7 +31139,7 @@ async function endPlayerTurn() {
   if (G.over) return finish();
   await sideStart('US');
   if (G.over) return finish();
-  S.phase = 'player'; hud(); refreshHighlights(); saveBattle(); if (G.tut) tutTurn(); else turnView(home); lessonTurn();
+  S.phase = 'player'; hud(); refreshHighlights(); saveBattle(); repShow(); if (G.tut) tutTurn(); else turnView(home); lessonTurn();
   if (AUTO) { await wait(700); await runSide('US'); endPlayerTurn(); }
 }
 /* your turn opens on your own platoon closest to the enemy, with that enemy in the picture; nobody in sight: where you were looking before */
@@ -31754,7 +31754,7 @@ function nowStep() {      // -> { t: what to do, at: where }
   }
   if (red) return { t: 'Shells will hit the red area. Move out.', at: [red.r, red.c] };
   const tower = G.tasks.some((t) => t.id === 'tower' && t.state === 'open' && !R.alive('US').some((u) => !u.ty.air && t.hexes.some((h) => h.r === u.r && h.c === u.c)));      // Anna comes before the planes
-  const jet = T > 1 && !tower && G.strikes.US.length && G.struck.US !== T && [...seenUS].find((e) => strikeKinds().some((k) => R.strikeOdds('US', e, k))); if (jet && !tutLeave()) return { t: `Air strike ready. Tap ${gAir.textContent.replace(/ ×.*/, '')}, then an enemy.`, at: [jet.r, jet.c] };
+  const jet = T > 1 && !S.sel && !tower && G.strikes.US.length && G.struck.US !== T && [...seenUS].find((e) => strikeKinds().some((k) => R.strikeOdds('US', e, k))); if (jet && !tutLeave()) return { t: jet.ty.ship ? 'Missile boat ready. Tap Missile boat, then a ship.' : `Air strike ready. Tap ${gAir.textContent.replace(/ ×.*/, '')}, then an enemy.`, at: [jet.r, jet.c] };
   return NOW[G.mission.id]();
 }
 let nowSeen = '';
@@ -32935,6 +32935,75 @@ function lesHud() {
   const top = (gCard.style.display !== 'none' ? gCard : gEnd).getBoundingClientRect().top; gLes.style.bottom = `${Math.round(innerHeight - top + 8)}px`;
 }
 addEventListener('resize', () => { if (les) lesHud(); });
+
+/* ============================================================
+   TURN FLOW: what the Soviet turn did to you, who still needs you, and a word before you waste shots.
+   - gRep: up to three lines after the Soviet turn. A tap on a line shows the place
+   - needsYou: the platoons that Next counts and shows first
+   - endWarn: the first End turn with shots left only says so, the second one ends the turn
+   - NOW lines for the battles without lines of their own (tools/happen_show.js has the others)
+   ============================================================ */
+const gRep = mk('div', 'gRep'); gRep.setAttribute('role', 'status');
+{ const s = document.createElement('style'); s.textContent = `
+#gRep { position:fixed; z-index:2; left:12px; right:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 70px); max-width:480px; display:none; background:var(--af-paper-hi); color:var(--af-ink); border:2px solid var(--af-olive-dk); border-radius:4px; box-shadow:0 3px 12px rgba(0,0,0,.4); font:15px/1.25 -apple-system,system-ui,sans-serif; }
+#gRep h2 { margin:0; padding:8px 12px 2px; font-size:12.5px; font-weight:800; color:#a23c17; }
+#gRep button { display:flex; width:100%; min-height:44px; align-items:center; gap:9px; padding:4px 12px; border:0; border-top:1px solid rgba(40,44,30,.18); background:none; color:inherit; font:inherit; text-align:left; }
+#gRep h2 + button { border-top:0; } #gRep i { flex:none; width:10px; height:10px; border-radius:2px; background:#ff5a4d; } #gRep i.us { background:#5fa6ff; } #gRep i.hit { background:#e0a020; } #gRep small { display:block; font-size:12.5px; opacity:.75; } #gRep u { margin-left:auto; flex:none; font-weight:700; }
+body.asking #gRep, body.lvc #gRep { visibility:hidden; }`; document.head.append(s); }
+let turnWas = null, repOn = null;
+function repStart() {      // your turn is over: remember how things stand
+  repOn = null; turnWas = AUTO || G.tut || naval() ? null : { hp: new Map(G.units.filter((u) => u.alive).map((u) => [u, u.hp])), own: new Map(G.objectives.map((o) => [o.name, o.owner])) };
+}
+function repLines() {
+  const w = turnWas; if (!w) return []; const L = [], spot = (u) => ({ x: V(u).x, z: V(u).z }), of = (u) => (u.call && u.call !== u.ty.label ? `<small>${u.call}</small>` : '');
+  for (const o of G.objectives) if (w.own.has(o.name) && w.own.get(o.name) !== o.owner) { const h = o.hexes[0], p = spotOf(h.r, h.c); L.push({ rank: 9, c: o.owner === 'US' ? 'us' : '', t: o.owner === 'US' ? `${o.name} is yours` : `The enemy took ${o.name}`, at: { x: p.x, z: p.z } }); }
+  for (const [u, hp] of w.hp) if (u.side === 'US' && !u.escaped && !u.offboard && !u.ty.air) {
+    if (!u.alive) L.push({ rank: 5 + (u.cost || 0) / 100, c: '', t: `${u.ty.label} destroyed${of(u)}`, at: spot(u) });
+    else if (u.hp < hp) L.push({ rank: 1 + (hp - u.hp) / hp, c: 'hit', t: `${u.ty.label}: ${u.hp} of ${u.ty.n} left${of(u)}`, at: spot(u) });
+  }
+  L.sort((a, b) => b.rank - a.rank); return L;
+}
+function repShow() {
+  const L = repLines(); turnWas = null; if (!L.length) return; repOn = { G, n: ordered() }; const top = L.slice(0, 3), more = L.length - 3;
+  gRep.innerHTML = `<h2>Enemy turn${more > 0 ? ` · ${more} more hit` : ''}</h2>` + top.map((l, i) => `<button data-i="${i}"><i class="${l.c}"></i><span>${l.t}</span><u>Show</u></button>`).join('');
+  gRep.querySelectorAll('button').forEach((b, i) => b.addEventListener('click', (e) => { e.stopPropagation(); if (S.busy) return; camGoal = null; flyTo(fitView([top[i].at], 70), 0.7); })); repHud();
+}
+const ordered = () => G.units.filter((u) => u.side === 'US' && (u.moved || u.fired || u.done)).length;
+function repHud() {      // called at the end of hud(): your first order puts it away, and it steps aside while a platoon or a lesson is on screen
+  if (repOn && (repOn.G !== G || S.phase !== 'player' || S.busy || ordered() !== repOn.n)) repOn = null;
+  gRep.style.display = repOn && !S.sel && !S.air && !les ? 'block' : 'none';
+  if (les && G && G.mission && NOW[G.mission.id] === anyNow) { gNow.style.display = 'none'; document.body.classList.remove('nowOn'); }      // one box at a time
+}
+
+/* ---- who needs you ---- */
+const inBarrage = (u) => (G.barrages || []).some((q) => q.by === 'SU' && q.hexes.some((h) => h.r === u.r && h.c === u.c));
+function needsYou(u) {
+  if (offered.G === G && offered.turn === G.turn && offered.ids.has(u.id)) return false; if (shotAt(u) || !u.moved && !u.ty.air && (inBarrage(u) || zeroed(u))) return true;
+  if (u.moved || u.done || u.ty.truck || u.ty.hq || u.ty.air || u.ty.indirect || u.pin > G.turn) return false; return !u.dug || G.mission.type === 'capture' || G.mission.type === 'breakout';
+}
+function needList(list) {      // nearest to a known enemy first
+  const foes = [...seenUS].filter((e) => e.alive), far = (u) => foes.reduce((d, e) => Math.min(d, HX.hexDistance(u, e)), 99); return list.filter(needsYou).map((u) => [far(u), u]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+}
+
+/* ---- End turn with shots left ---- */
+let warned = '';
+function endWarn() {
+  if (AUTO || G.tut || naval()) return false; const key = G.turn + ':' + (G.mission.id || ''); if (warned === key) return false; shotsLeft(); const n = R.alive('US').filter((u) => !offered.ids.has(u.id) && shotAt(u)).length; if (!n) return false;
+  warned = key; banner(n > 1 ? `${n} platoons can still fire` : 'A platoon can still fire', 'Tap Next to see. Tap End turn again to end.', 2600); return true;
+}
+
+/* ---- the Now box for every other battle ---- */
+function anyNow() {
+  const T = G.turn, kind = G.mission.type, at = (o) => [o.hexes[0].r, o.hexes[0].c], held = (o) => R.alive('US').some((u) => !u.ty.air && o.hexes.some((h) => h.r === u.r && h.c === u.c));
+  const lost = G.objectives.filter((o) => o.owner !== 'US').sort((a, b) => b.pts - a.pts), t = (G.tasks || []).find((x) => x.state === 'open' && !held(x)), u = S.sel && S.sel.side === 'US' ? S.sel : null;
+  if (u && (S.aim || shotAt(u))) return { t: shotLine('') };
+  if (kind === 'hold' && lost.length) return { at: at(lost[0]), t: `${lost[0].name} is lost. Send infantry to take it back.` };
+  if (kind === 'capture' && lost.length) { const mine = R.alive('US').filter((x) => x.ty.inf || x.ty.foot), near = lost.slice().sort((a, b) => Math.min(...mine.map((x) => HX.hexDistance(x, a.hexes[0]))) - Math.min(...mine.map((x) => HX.hexDistance(x, b.hexes[0]))))[0]; return { at: at(near), t: `Take ${near.name}. Only infantry can.` }; }
+  if (t) return { at: at(t), t: t.hold ? `Put a platoon in ${t.name}. Hold it to turn ${t.by}.` : `Move a platoon to ${t.name} by turn ${t.by}.` };
+  if (kind === 'destroy') return { t: shotLine('Stop the column before it gets away.') };
+  return { t: shotLine(T >= G.maxTurn - 1 ? `Hold ${T === G.maxTurn ? 'one' : 'two'} more turn${T === G.maxTurn ? '' : 's'}.` : 'Hold what you have.') };
+}
+for (const m of Object.values(MISSIONS)) if (!NOW[m.id] && ['hold', 'capture', 'destroy'].includes(m.type)) NOW[m.id] = anyNow;
 
 /* ============================================================
    BATTLE MOMENTS: slow motion on a kill, camera shake and flash, blown-off Soviet turrets,

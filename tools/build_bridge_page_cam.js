@@ -53,7 +53,7 @@ function flyTo(to, dur = 1.6) { camAnim = { t: 0, dur, from: { ...cam }, to: { .
 /* the part of the screen that no card, box or button covers. Boxes in the upper half push the top down, the others push the bottom up */
 function freeBox() {
   const H = innerHeight, W = innerWidth, box = { l: 34, r: W - 34, t: 70, b: H - 76 };
-  for (const id of ['gCard', 'gLes', 'gNow', 'gAsk', 'gObj']) {
+  for (const id of ['gCard', 'gLes', 'gNow', 'gRep', 'gAsk', 'gObj']) {
     const e = document.getElementById(id), r = e && e.getBoundingClientRect(); if (!r || !r.width || !r.height || getComputedStyle(e).visibility === 'hidden') continue;
     if (id === 'gObj' ? r.width > W * 0.4 : r.width > W * 0.55) { if ((r.top + r.bottom) / 2 < H * 0.45) box.t = Math.max(box.t, r.bottom); else box.b = Math.min(box.b, r.top); }
   }
