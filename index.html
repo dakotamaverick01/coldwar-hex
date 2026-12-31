@@ -2166,7 +2166,7 @@ const MISSION_EVENTS = {
     ] },
   /* The same bridge with you on the Soviet side (31 Dec). The bridge falls on turn 5, or on turn 6 if you let the refugees over first: the Americans wait for them too */
   30: { events: [
-      { id: 'bus', when: { turn: 2 }, from: 'Lieutenant Akhmetov', ask: { at: 'Refugee buses', sign: 'Refugee buses', title: 'Buses on the bridge', text: 'Three buses full of refugees are stuck there. Nobody gets past them.',
+      { id: 'bus', when: { turn: 2 }, from: 'Lieutenant Akhmetov', ask: { at: 'Refugee buses', title: 'Buses on the bridge', text: 'Three buses full of refugees are stuck there. Nobody gets past them.',
         options: [{ label: 'Let them over', note: 'The bridge is free next turn. The Americans won’t blow it up with their buses on it.', ai: 2, say: 'Holding. There are children at the windows, Major.', do: [{ flag: 'waited' }] },
           { label: 'Clear the road', note: 'The bridge is free now. The engineers have no reason to wait any more.', ai: 1, say: 'Everyone out, quickly! Pushing the buses aside.', do: [{ leave: 'Refugee buses', way: [[3, -3], [4, -3], [5, -3], [5, -2]], sub: 'Off the road' }, { flag: 'pushed' }] }] } },
       { id: 'over', when: { turn: 3, on: 'waited' }, from: 'Lieutenant Akhmetov', say: 'The buses are across. Bridge is free. They need until turn 6 to blow it up.', do: [{ leave: 'Refugee buses', way: [[3, -3], [2, -2], [1, -1], [0, 0], [-1, 0], [-2, 0], [-3, 0]], sub: 'Over the bridge' }] },
@@ -2884,6 +2884,7 @@ function makeRules(HX, TERR, opts = {}) {
   function hqBoost(u) { return inCommand(u) ? 1.1 : 1; }
   function canAttack(u) {
     if (!u.alive || u.done || u.fired || u.wet || u.ammo <= 0 || u.ty.truck || G.peace || morState(u) === 'broken') return false;
+    if (u.side === 'SU' && G.mission && G.mission.calm >= G.turn) return false;      // calm: n = they hold their fire until turn n is over
     if (u.ty.still && u.moved) return false;
     if (T(u.r, u.c).kind === 'river' && !u.ty.air) return false;
     return u.ty.at > 0 || u.ty.sa > 0;
@@ -3053,7 +3054,7 @@ function makeRules(HX, TERR, opts = {}) {
     for (const k of kn) { const g = goal.flatMap((o) => o.hexes).reduce((x, h) => (!x || dist(h, k) < dist(x, k) ? h : x), null); if (!g || dist(g, k) < 4) continue; const h = HX.line(k, g)[3]; if (!h || !mineOk(side, h)) continue; const n = kn.filter((q) => dist(q, h) >= 1 && dist(q, h) <= 5 && dist(q, g) > dist(h, g)).length; if (n >= 3 && (!b || n > b.n)) b = { n, r: h.r, c: h.c }; }
     return b;
   }
-  function strikePlan(side) {                  // the computer sends its planes and salvos at something worth it, not into a wall of guns -> { t, id } or null
+  function strikePlan(side) { if (side === 'SU' && G.mission && G.mission.calm >= G.turn) return null;                  // the computer sends its planes and salvos at something worth it, not into a wall of guns -> { t, id } or null
     if (!G.strikes[side].length || G.struck[side] === G.turn || G.turn < 2) return null;
     let best = null;
     for (const id of new Set(G.strikes[side])) for (const e of spotted(side)) { const o = strikeOdds(side, e, id); if (!o) continue; const near = o.near.reduce((s, x) => s + edgeKp(o.y, o.p, x) * x.hp / x.ty.n * x.ty.value, 0), v = (o.ev / e.ty.n * e.ty.value + near) * (1 - o.flak) - (o.y.cost ? (o.y.cost - 8) * 0.15 : 0); if (v > 3.2 && (!best || v > best.v)) best = { t: e, id, v }; }
@@ -3791,8 +3792,8 @@ MISSIONS.push({ id: 30, map: 'rudolphstein_n', type: 'capture', turns: 12, natio
   roles: { US: 'attack', SU: 'defend' }, owner: 'SU', focus: [-2, -1], entry: 2, start: 11, mines: 3, blocks: 1, calm: 1,
   hello: [{ from: 'Your job', at: [-3, 1], dist: 230, signs: [['Autobahn bridge', 2, -2], ['Rudolphstein', -5, 5], ['Moos', -12, 2]], title: 'Take the bridge', text: 'You command the Soviets today. Red is yours, blue is American. Take the bridge and the two villages.', options: [{ label: 'Next' }] },
     { from: 'The danger', at: [-2, 0], dist: 120, signs: [['American tanks', -5, -1, 1], ['Autobahn bridge', 2, -2]], title: 'They will blow it up', text: 'American engineers are under the bridge. Put infantry on it before they are done.', options: [{ label: 'Next' }] },
-    { from: 'Your first move', at: 'Akhmetov', title: 'Send Akhmetov ahead', text: 'Lieutenant Akhmetov leads with three T-80s. The Americans hold their fire this turn: refugee buses are on the bridge.', options: [{ label: 'Start' }] }],
-  extra: [{ type: 'T80', at: [10, -7], name: 'Akhmetov', unit: 'Lieutenant Akhmetov’s tanks', to: [[5, -4], [5, -3], [6, -5], [4, -3]] },
+    { from: 'Your first move', at: 'Akhmetov', title: 'Send Akhmetov ahead', text: 'Lieutenant Akhmetov leads with three T-80s. The Americans hold their fire this turn: refugee buses are on the bridge. Drive him into the woods beside the autobahn.', options: [{ label: 'Start' }] }],
+  extra: [{ type: 'T80', at: [10, -7], name: 'Akhmetov', unit: 'Lieutenant Akhmetov’s tanks', to: [[6, -6]] },
     { type: 'BUS', side: 'SU', at: [3, -3], pin: 99, shown: 9, name: 'Refugee buses', unit: '120 people on the way to Hof' }],
   objectives: ['bridge', { town: 'Rudolphstein', pts: 100 }, { town: 'Moos', pts: 75 }], us: [], su: [] });
 /* The battlefields around Hof (22 Dec): Pirk airfield, Oberkotzau and Moedlareuth. The places are real, the battles are invented. */
@@ -4063,7 +4064,7 @@ const STRENGTH = {
   13: [0.81, 0.93, 1.03], 14: [0.72, 1.29, 1.54], 15: [0.85, 0.85, 0.81], 16: [0.98, 0.99, 0.89], 17: [1.49, 1.43, 1.7], 18: [0.6, 0.78, 1],
   19: [1.5, 2.43, 2.06], 20: [1.2, 0.84, 0.85], 21: [1.26, 1.11, 0.78], 22: [0.72, 0.98, 0.71], 24: [0.59, 0.63, 0.52], 25: [1.6, 1.7, 1.13],
   26: [0.94, 1.07, 1.07], 27: [0.37, 0.62, 0.57],
-  30: [0.66, 0.81, 0.76],
+  30: [0.78, 0.88, 0.8],
 };
 /* The tutorial (rebuilt 31 Dec). Played by the script in tools/tutorial_rules.js.
    us: [type, row, column]. go: the hex each platoon is sent to, by turn. su: where each platoon starts and the way it drives in that turn's Soviet move, or 'fire' (at the infantry). */
