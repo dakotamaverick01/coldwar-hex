@@ -457,8 +457,9 @@ All written in `tools/events.js` (MISSION_EVENTS) and `tools/game_rules.js` (bri
 - 12 Through the wall: Wendt opens the wall alone, or everyone breaks through. Then hold Mödlareuth while 400 people walk out.
 - 13 Listening post: send the tapes at full or low power; the mast falls, Keller drives them down.
 - 14 Retake the tower: all of the tapes (two turns to load) or the last hour (best result then is a tactical victory).
-- 15 Road to Nuremberg: Sorokin's hour of truce for Marta Vogel's buses, or refuse. On turn 9 "Road south" replaces the autobahn exit.
-- 16 Counterattack: spotters in the church tower: shell it or storm it. On turn 9 a command post at Schlegel; destroying it is worth one grade.
-Computer wins on Normal (24 to 60 games each; draws not counted): 1: 59%, 9: 72%, 10: 69%, 11: 31%, 12: 92%, 13: 81%, 14: 83%, 15: 62%, 16: about 40%. Not measured: Easy, Hard, a real campaign force. The big balance pass comes later.
+- 15 Road to Nuremberg: ten minutes of truce from Sorokin for Marta Vogel's buses, or refuse. On turn 9 "Road south" replaces the autobahn exit.
+- 16 Counterattack: spotters in the church tower: shell it or storm it. On turn 9 a command post north of Schlegel; destroying it is worth one grade.
+Computer wins on Normal (24 to 60 games each; draws not counted): 1: 59%, 9: 72%, 10: 69%, 11: 31%, 12: 92%, 13: 81%, 14: 83%, 15: 62%, 16: 31% (34% draws). Not measured: Easy, Hard, a real campaign force. The big balance pass comes later.
 All actions are listed in the comment at the top of `tools/events.js`. A task with `must: true` is a goal, not a bonus: without it the best result is a marginal victory, and the computer guards it.
 Train pictures: RAILWAY in `tools/hof_now.js` holds the way per map. Look at the picture when the camera or the stop changes: at distance 46 the train could not be seen in the fog.
+Looked at on screen (phone size): openings with real taps and whole computer playthroughs of all nine, the wall coming down, the walk through it, the pontoon bridge, the trains. Not checked: a real iPhone.

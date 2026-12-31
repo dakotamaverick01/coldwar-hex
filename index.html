@@ -1948,7 +1948,7 @@ function makeEvents(X) {
     else if (a.task) { const t = { ...a.task, by: a.task.by || G.turn + a.task.turns, hexes: G.objOf(a.task).hexes.map((h) => ({ r: h.r, c: h.c })), state: 'open' }; G.tasks.push(t); ev.push({ kind: 'newtask', t }); }
     else if (a.pin) { const u = G.units.find((x) => x.name === a.pin && x.alive); if (u) { u.pin = a.until; if (a.dig) u.dug = true; } }
     else if (a.span) { for (const [r, c] of a.span) if (!G.spans.includes(K(r, c))) { G.spans.push(K(r, c)); span(r, c); } X.newRoads(); ev.push({ kind: 'span', at: a.span }); }
-    else if (a.gap) { for (const [r, c] of a.gap) { G.gaps.push(K(r, c)); gap(r, c); } X.newRoads(); ev.push({ kind: 'gap', at: a.gap }); }
+    else if (a.gap) { const was = G.gaps.length; for (const [r, c] of a.gap) if (!G.gaps.includes(K(r, c))) { G.gaps.push(K(r, c)); gap(r, c); } if (G.gaps.length > was) { X.newRoads(); ev.push({ kind: 'gap', at: a.gap }); } }
     else if (a.truce !== undefined) { G.truce = G.turn + a.truce; for (const u of alive('SU')) u.pin = Math.max(u.pin || 0, G.truce + 1); ev.push({ kind: 'truce', to: G.truce }); }
     else if (a.more) { if (G.maxTurn < G.turn + a.more) { G.maxTurn = G.turn + a.more; ev.push({ kind: 'turns', n: a.more }); } }
     else if (a.walk) ev.push({ kind: 'walk', way: a.walk });
@@ -2183,17 +2183,17 @@ const MISSION_EVENTS = {
       { id: 'brad', when: { turn: 6 }, from: 'Battalion', say: 'Two Bradley platoons are joining you from the south.', do: [{ units: ['M2', 'M2'], at: 'S' }] },
     ] },
   12: { sky: 'rain', events: [
-      { id: 'wall', when: { turn: 2 }, from: 'Colonel Wendt', do: [], ask: { at: [6, -2], sign: 'Weak spot', title: 'Let me go first', text: 'I helped build this wall. By the mill it is thin, and there are no mines. I can open it for you.',
+      { id: 'wall', when: { turn: 2 }, from: 'Colonel Wendt', do: [], ask: { at: [4, -1], sign: 'Weak spot', title: 'Let me go first', text: 'I helped build this wall. By the mill it is thin, and there are no mines. I can open it for you.',
         options: [{ label: 'Go ahead', note: 'He drives to the wall alone. Once he is there, your platoons drive straight through.', ai: 1, say: 'I put it up. I would like to be the one.', do: [{ story: 'Wendt' }] },
           { label: 'Stay with us', note: 'Our guns shell their positions now. Each platoon needs a whole turn to break the wall.', ai: 1, say: 'As you wish. Mind the people in the cellars.', do: [{ barrage: 'Mödlareuth', by: 'US', guns: 2 }] }] } },
-      { id: 'open', when: { home: 'Wendt' }, from: 'Colonel Wendt', say: 'It is open. Forty years, and it took two minutes. Drive!', do: [{ gap: [[6, -2], [5, -2], [5, -3], [4, -2]] }, { spot: [3, 0], within: 6, turns: 3 }, { flag: 'gap' }] },
+      { id: 'open', when: { home: 'Wendt' }, from: 'Colonel Wendt', say: 'It is open. Nineteen years it stood, and it took two minutes. Drive!', do: [{ gap: [[4, -1], [4, -2], [5, -2]] }, { spot: [3, 0], within: 6, turns: 3 }, { flag: 'gap' }] },
       { id: 'nowendt', when: { lostUnit: 'Wendt' }, from: 'Scouts', say: 'Wendt’s car is burning in front of the wall.' },
       { id: 'prep', when: { turn: 3 }, from: 'Artillery', say: 'We are firing on Mödlareuth before you go in.', do: [{ barrage: 'Mödlareuth', by: 'US' }] },
       { id: 'brad', when: { turn: 5 }, from: 'Battalion', say: 'Two Bradley platoons are joining you from the south.', do: [{ units: ['M2', 'M2'], at: 'S' }] },
-      { id: 'people', when: { taken: 'Mödlareuth' }, from: 'Colonel Wendt', say: 'They are coming up from the cellars. Four hundred people. Hold the village until they are through the wall.', do: [{ more: 4 }, { drop: 'Juchhöh', pts: 75 }, { task: { id: 'people', name: 'The gap', hexes: [[2, -1], [2, 0], [3, 0], [4, 0], [4, 1]], turns: 3, hold: true, must: true, pts: 100, win: 'All four hundred are through.', lose: 'They have closed the gap.' } }, { units: ['T64', 'BMP2'], side: 'SU', at: [-6, 3], send: 'Mödlareuth' }] },
+      { id: 'people', when: { taken: 'Mödlareuth' }, from: 'Colonel Wendt', say: 'They are coming up from the cellars. Four hundred people. Hold the village until they are through the wall.', do: [{ more: 4 }, { drop: 'Juchhöh', pts: 75 }, { task: { id: 'people', name: 'Way out', hexes: [[2, -1], [2, 0], [3, 0], [4, 0], [4, 1]], turns: 3, hold: true, must: true, pts: 100, win: 'All four hundred are through.', lose: 'They have closed the gap.' } }, { units: ['T64', 'BMP2'], side: 'SU', at: [-6, 3], send: 'Mödlareuth' }] },
       { id: 'back', when: { after: 'people' }, from: 'Scouts', say: 'They have the range of Mödlareuth. Shells are coming.', do: [{ barrage: 'Mödlareuth', by: 'SU' }] },
       { id: 'dry', when: { turn: 8 }, from: 'Battalion', say: 'The rain is over. An A-10 can fly.', do: [{ weather: 'clear' }, { strike: 'A10' }] },
-      { id: 'free', when: { done: 'people' }, from: 'Colonel Wendt', say: 'Look at them. Some are carrying their front doors.', do: [{ flag: 'free' }, { walk: [[2, 1], [7, -2]] }] },
+      { id: 'free', when: { done: 'people' }, from: 'Colonel Wendt', say: 'Look at them. Some are carrying their front doors.', do: [{ flag: 'free' }, { gap: [[4, -1]] }, { walk: [[2, -1], [5, -2]] }] },
     ] },
   13: { sky: 'fog', events: [
       { id: 'tapes', when: { turn: 2 }, from: 'Sergeant Keller', ask: { at: [-3, -4], sign: 'Listening post', title: 'How do we send it?', text: 'We have six hours of Soviet orders on tape. The attack was planned in spring. Our radio can send it two ways.',
@@ -2223,10 +2223,10 @@ const MISSION_EVENTS = {
     ] },
   15: { tasks: [{ id: 'fwd', name: 'Laubersreuth', town: 'Laubersreuth', by: 5, hold: true, pts: 60, win: 'Two A-10s are yours.', get: 'two A-10 strikes' }],
     events: [
-      { id: 'hour', when: { turn: 2 }, from: 'General Sorokin', ask: { at: [3, 2], sign: 'Marta’s buses', worry: 1, title: 'One hour, Captain', text: 'There are children in the buses at Münchberg. I hold my fire for one hour. Hold yours, and let them go.',
-        options: [{ label: 'Take the hour', note: 'Nobody fires for two turns. The buses get away. You both bring up a tank platoon.', ai: 1, say: 'You have my word, Captain. It is still worth something.', do: [{ truce: 1 }, { story: 'The buses' }, { flag: 'truce' }, { units: ['T80'], side: 'SU', at: [-22, -2] }, { units: ['M1'], at: [20, 0] }] },
+      { id: 'hour', when: { turn: 2 }, from: 'General Sorokin', ask: { at: [3, 2], sign: 'Marta’s buses', worry: 1, title: 'Ten minutes, Captain', text: 'There are children in the buses at Münchberg. I hold my fire for ten minutes. Hold yours, and let them go.',
+        options: [{ label: 'Take the truce', note: 'Nobody fires for two turns. The buses get away. You both bring up a tank platoon.', ai: 1, say: 'You have my word, Captain. It is still worth something.', do: [{ truce: 1 }, { story: 'The buses' }, { flag: 'truce' }, { units: ['T80'], side: 'SU', at: [-22, -2] }, { units: ['M1'], at: [20, 0] }] },
           { label: 'Refuse', note: 'Our guns hit his tanks first. The buses drive under fire.', ai: 1, say: 'Then I am sorry for the children.', do: [{ story: 'The buses' }, { flag: 'refused' }, { barrage: 'front', by: 'US', guns: 2 }, { barrage: 'Münchberg', by: 'SU' }] }] } },
-      { id: 'over', when: { turn: 4, on: 'truce' }, from: 'General Sorokin', say: 'The hour is over. I am sorry about what comes now.', do: [{ barrage: 'Autobahn exit', by: 'SU', wide: 3 }] },
+      { id: 'over', when: { turn: 4, on: 'truce' }, from: 'General Sorokin', say: 'The ten minutes are over. I am sorry about what comes now.', do: [{ barrage: 'Autobahn exit', by: 'SU', wide: 3 }] },
       { id: 'guns', when: { turn: 4, on: 'refused' }, from: 'Scouts', say: 'Rockets are coming. The target is the autobahn exit.', do: [{ barrage: 'Autobahn exit', by: 'SU', wide: 3 }] },
       { id: 'safe', when: { home: 'The buses' }, from: 'Marta Vogel', say: 'We are through. Every seat is full. Thank you.', do: [{ flag: 'safe' }] },
       { id: 'lostbus', when: { lostUnit: 'The buses' }, from: 'Trains', say: 'We lost the buses.' },
@@ -2245,12 +2245,11 @@ const MISSION_EVENTS = {
         options: [{ label: 'Shell the church', note: 'The spotters are gone now. Some of the people will die.', ai: 1, say: 'Firing on the church. God forgive us.', do: [{ flag: 'shelled' }, { barrage: [4, 1], by: 'US', fixed: true, guns: 1.5 }] },
           { label: 'Storm the church', note: 'Be there by turn 10. Until then their guns keep hitting you.', ai: 1, say: 'Understood. Infantry goes for the church.', do: [{ flag: 'spotters' }, { task: { id: 'church', name: 'Church', hexes: [[4, 1], [5, 1], [4, 2]], by: 10, pts: 60, win: 'Pastor Lindner and his people are safe.', save: 'the people in the church', lose: 'Nobody came for them.' } }] }] } },
       { id: 'burnt', when: { after: 'church', on: 'shelled' }, from: 'Scouts', say: 'The tower is down. The church is burning.', do: [{ burn: 'Münchberg', keep: 3 }] },
-      { id: 'eyes', when: { turn: 3, on: 'spotters', off: 'clear' }, from: 'Scouts', say: 'They see us from the tower. Move out of the red area.', do: [{ barrage: 'front', by: 'SU', guns: 1.5 }] },
-      { id: 'eyes2', when: { turn: 5, on: 'spotters', off: 'clear' }, from: 'Scouts', say: 'The tower again. Move out of the red area.', do: [{ barrage: 'front', by: 'SU', guns: 1.5 }] },
-      { id: 'eyes3', when: { turn: 9, on: 'spotters', off: 'clear' }, from: 'Scouts', say: 'They still have the tower. Move out of the red area.', do: [{ barrage: 'front', by: 'SU', guns: 1.5 }] },
-      { id: 'people', when: { done: 'church' }, from: 'Pastor Lindner', say: 'All thirty of us. The men upstairs gave up when they saw you.', do: [{ flag: 'clear' }, { flag: 'saved' }] },
+      { id: 'eyes', when: { turn: 3, on: 'spotters', off: 'clear' }, from: 'Scouts', say: 'They see us from the tower. Move out of the red area.', do: [{ barrage: 'front', by: 'SU' }] },
+      { id: 'eyes3', when: { turn: 9, on: 'spotters', off: 'clear' }, from: 'Scouts', say: 'They still have the tower. Move out of the red area.', do: [{ barrage: 'front', by: 'SU' }] },
+      { id: 'people', when: { done: 'church' }, from: 'Pastor Lindner', say: 'All thirty of us. The men upstairs gave up. We have their map, with every tank on it.', do: [{ flag: 'clear' }, { flag: 'saved' }, { spot: [4, 2], within: 8, turns: 4 }, { barrage: 'Münchberg', by: 'US', wide: 3 }, { strike: 'A10' }] },
       { id: 'late', when: { failed: 'church' }, from: 'Scouts', say: 'The church is on fire. They did it themselves.', do: [{ flag: 'clear' }] },
-      { id: 'cp', when: { turn: 9 }, from: 'Battalion', say: 'General Sorokin’s command post is at Schlegel! Destroy it before it leaves on turn 15.', do: [{ units: ['BMPK'], side: 'SU', at: [-6, 9], name: 'Command post', band: 'cp', stay: true, shown: 15 }, { units: ['T80'], side: 'SU', at: [-5, 8], stay: true }] },
+      { id: 'cp', when: { turn: 9 }, from: 'Battalion', say: 'General Sorokin’s command post is north of Schlegel! Destroy it before it leaves on turn 15.', do: [{ units: ['BMPK'], side: 'SU', at: [-13, 6], name: 'Command post', band: 'cp', stay: true, shown: 15 }, { units: ['T80'], side: 'SU', at: [-12, 5], stay: true }] },
       { id: 'gotcp', when: { lostUnit: 'Command post' }, from: 'Battalion', say: 'Their command post is gone. Their radio is silent.', do: [{ flag: 'cp' }] },
       { id: 'lostcp', when: { turn: 15, here: 'Command post' }, from: 'Scouts', say: 'Their command post has driven off north.', do: [{ quit: 'cp' }] },
       { id: 'leo', when: { done: 'west' }, from: 'Brigade', say: 'The autobahn is open. A West German Leopard company is on its way.', do: [{ units: ['LEO', 'LEO', 'LEO', 'LEO'], at: [23, -17] }] },

@@ -83,7 +83,7 @@ async function playEvents(ev) {
   const slow = (ms) => wait(AUTO ? Math.min(ms, 1200) : ms);
   for (const e of ev) {
     if (G.over && e.kind !== 'barrage' && !NOW[G.mission.id]) return;
-    if (e.kind === 'newtask') { spotTag('task', e.t.id, taskTag(e.t), e.t.hexes, '#ffe08a'); refreshHighlights(); hud(); if (e.t.must) { const h = e.t.hexes[0], p = spotOf(h.r, h.c); camGoal = null; flyTo({ tx: p.x, tz: p.z + 4, dist: 90, yaw: cam.yaw }, 1.2); banner('New goal', e.t.hold ? `Hold the ${e.t.name.toLowerCase()} until turn ${e.t.by}.` : `Reach the ${e.t.name.toLowerCase()} by turn ${e.t.by}.`, 3400); await slow(3000); } }
+    if (e.kind === 'newtask') { spotTag('task', e.t.id, taskTag(e.t), e.t.hexes, '#ffe08a'); refreshHighlights(); hud(); if (e.t.must) { const h = e.t.hexes[0], p = spotOf(h.r, h.c); camGoal = null; flyTo({ tx: p.x, tz: p.z + 4, dist: 90, yaw: cam.yaw }, 1.2); banner('New goal', e.t.hold ? `Hold the ${e.t.name.toLowerCase().replace(/^the /, '')} until turn ${e.t.by}.` : `Reach the ${e.t.name.toLowerCase()} by turn ${e.t.by}.`, 3400); await slow(3000); } }
     else if (e.kind === 'spot') { refreshFog(); refreshHighlights(); }
     else if (e.kind === 'radio') { SND.radio('note', e.from === 'Scouts' ? 'scout1' : 'bn'); banner(e.from || 'Radio', e.text, 5600, faceOf(e.from, /cellar|jumping|platform|waited|cannot/.test(e.text))); await slow(e.text.length > 90 ? 4600 : 3400); }
     else if (e.kind === 'task') { dropTags((t) => t.kind === 'task' && t.id === e.t.id); refreshHighlights(); banner(e.t.state === 'done' ? `${e.t.name}: done` : e.t.save || e.t.must ? `${e.t.name}: ${e.t.must ? 'lost' : 'failed'}` : 'Bonus missed', e.t.state === 'done' ? e.t.win || '' : e.t.lose || (e.t.save ? '' : `${e.t.name}. You can still win.`), 3000); if (e.t.state === 'done') SND.radio('taken'); await slow(2200); }
@@ -100,9 +100,9 @@ async function playEvents(ev) {
       if (e.ask.sign && h) spotTag('ask', 0, e.ask.sign, [h], '#ffe08a');
       const i = await askSheet(e.from, e.ask); dropTags((t) => t.kind === 'ask'); S.quiet = false; hud(); if (e.id === 'shapes') heathShapes(false); await playEvents(R.EV.answer(e.id, i)); }
     else if (e.kind === 'blow') { await showBlow(e); refreshFog(); refreshHighlights(); hud(); banner('Bridge down', 'Tanks cannot cross here any more', 2600); await slow(2000); }
-    else if (e.kind === 'span') { showBridges(); const [r, c] = e.at[0], p = spotOf(r, c); camGoal = null; flyTo({ tx: p.x, tz: p.z + 2, dist: 60, yaw: cam.yaw }, 1.1); refreshHighlights(); await slow(2200); }
+    else if (e.kind === 'span') { showBridges(); const [r, c] = e.at[0], p = spotOf(r, c); camGoal = null; flyTo({ tx: p.x, tz: p.z + 1, dist: 17, yaw: 0.5 }, 1.1); refreshHighlights(); await slow(3000); }
     else if (e.kind === 'rail') await railRun(e.to);
-    else if (e.kind === 'gap') { const p = spotOf(...e.at[0]); camGoal = null; flyTo({ tx: p.x, tz: p.z + 2, dist: 46, yaw: cam.yaw }, 1); await slow(1100); openWall(e.at); refreshHighlights(); await slow(1800); }
+    else if (e.kind === 'gap') { const p = spotOf(...e.at[0]); camGoal = null; flyTo({ tx: p.x, tz: p.z, dist: 15, yaw: 0.35 }, 1); await slow(1500); openWall(e.at); refreshHighlights(); await slow(1800); }
     else if (e.kind === 'truce') { hud(); banner('Truce', `Nobody fires until turn ${e.to + 1}`, 3200); await slow(2600); }
     else if (e.kind === 'walk') await walkOut(e.way);
     else if (e.kind === 'quit') { const l = e.units.filter((u) => vis.get(u.id)); if (l[0]) { const p = spotOf(l[0].r, l[0].c); glideTo(p.x, p.z); banner('They turn around', `${e.units.length} platoons leave the battle`, 3000); await slow(1600); await Promise.all(l.map((u) => { const way = []; for (let i = 0; i < 5; i++) if (R.T(u.r - i, u.c - (i >> 1))) way.push({ r: u.r - i, c: u.c - (i >> 1) }); const v = V(u); v.forceShow = true; v.group.visible = true; return animateMove(u, way, true).then(() => { v.forceShow = false; }); })); } refreshFog(); refreshHighlights(); hud(); }
