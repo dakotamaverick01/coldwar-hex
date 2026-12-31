@@ -786,6 +786,7 @@ function camOnShooter(a, b, secs = 0.8) {
   if (!cinema) return null;
   const save = { yaw: cam.yaw, pitchOff: cam.pitchOff, dist: cam.dist, tx: cam.tx, tz: cam.tz };
   const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, ahead = a.air ? 1 : Math.min(9, d * 0.3);
+  if (a.u.ty.indirect && !a.ship) { flyTo(bestView(a, battleYaw(a, b), { offs: [0.75, -0.75, 0.4, -0.4, 1.15, -1.15, 1.7, -1.7, 2.2, -2.2], ahead: [0.6], dist: 15, lift: 1.5, pitch: -0.05 }), secs / Math.min(2, spd())); return save; }
   flyTo(bestView(a, battleYaw(a, b), { offs: [0, 0.2, -0.2, 0.4, -0.4, 0.65, -0.65, 1, -1], ahead: a.air ? [1] : [ahead, ahead * 0.65, ahead * 0.3], along: [(b.x - a.x) / d, (b.z - a.z) / d], dist: a.air ? 22 : a.u.ty.foot ? 12 : 17, lift: a.air ? 5 : b.air ? 1.6 : 0 }), secs / Math.min(2, spd()));      // bestView: tools/visual/battle.js
   return save;
 }

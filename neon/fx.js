@@ -87,7 +87,7 @@ function createParticleLayer(THREE, capacity, extra, atlas, additive, look, came
     uniforms: Object.assign({ uMap: { value: atlas } }, look.uniforms),
     vertexShader: /* glsl */`${look.glsl}
       attribute vec4 aPos, aColor, aParams, aAxis;
-      varying vec2 vUv; varying vec4 vColor; varying vec2 vAE; varying vec3 vL, vU, vF0, vF1, vSun; varying float vGnd;
+      varying vec2 vUv; varying vec4 vColor; varying vec2 vAE; varying vec3 vL, vU, vF0, vF1, vSun; varying float vGnd; varying vec2 vQ;
       void main() {
         float sz = aParams.x, rot = aParams.y, tile = floor(aParams.w + 0.001), age = fract(aParams.w + 0.001);
         vec3 c = aPos.xyz, R = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), Up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), toCam = cameraPosition - c, X, Y; float len = sz, dist = length(toCam);
@@ -96,7 +96,7 @@ function createParticleLayer(THREE, capacity, extra, atlas, additive, look, came
         vec3 w = c + X * position.x * len + Y * position.y * sz;
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
         vUv = (uv + vec2(mod(tile, ${COLS}.0), ${ROWS - 1}.0 - floor(tile / ${COLS}.0))) / vec2(${COLS}.0, ${ROWS}.0);
-        vColor = aColor; vec3 N = normalize(cross(X, Y)); if (dot(N, toCam) < 0.0) N = -N;
+        vQ = uv; vColor = aColor; vec3 N = normalize(cross(X, Y)); if (dot(N, toCam) < 0.0) N = -N;
         vL = vec3(dot(uSunDir, X), dot(uSunDir, Y), dot(uSunDir, N)); vU = vec3(X.y, Y.y, N.y);
         ${additive ? 'vSun = vec3(1.0);' : 'float back = pow(max(dot(-toCam / dist, uSunDir), 0.0), 6.0); vSun = uSunCol * cloudShade(c) * (1.0 + 0.8 * back);'}
         vF0 = applyFog(vec3(0.0), c); vF1 = applyFog(vec3(1.0), c) - vF0;
@@ -111,8 +111,20 @@ function createParticleLayer(THREE, capacity, extra, atlas, additive, look, came
         vec3 c = mix(vColor.rgb, vec3(1.0, 0.86, 0.60) * max(vColor.r, 0.2), smoothstep(0.55, 1.0, a) * vColor.a);      // hotter where it is thicker
         gl_FragColor = vec4(c * a * (1.0 + vColor.a) * vF1, 1.0);
       }` : /* glsl */`
-      uniform sampler2D uMap; varying vec2 vUv; varying vec4 vColor; varying vec2 vAE; varying vec3 vL, vU, vF0, vF1, vSun; varying float vGnd;
+      uniform sampler2D uMap; varying vec2 vUv; varying vec4 vColor; varying vec2 vAE; varying vec3 vL, vU, vF0, vF1, vSun; varying float vGnd; varying vec2 vQ;
+      float fh(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+      float fn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(fh(i), fh(i + vec2(1.0, 0.0)), f.x), mix(fh(i + vec2(0.0, 1.0)), fh(i + vec2(1.0, 1.0)), f.x), f.y); }
       void main() {
+        if (vColor.a > 5.0) {                               // fire: tongues that climb, tear and cool; color = seconds alive, seed, brightness
+          float T = vColor.r, sd = vColor.g * 61.0, x = vQ.x * 2.0 - 1.0, y = vQ.y;
+          float n1 = fn(vec2(x * 1.3 + sd, y * 2.2 - T * 2.6)), n2 = fn(vec2(x * 3.4 - sd, y * 3.6 - T * 4.4)), n3 = fn(vec2(x * 8.0 + sd * 2.0, y * 7.0 - T * 7.0));
+          x += (n1 - 0.5) * 1.25 * y + (n2 - 0.5) * 0.45 * y;
+          float w = mix(0.66, 0.16, pow(y, 0.75)) * smoothstep(-0.12, 0.16, y), q = 1.0 - abs(x) / w;
+          float v = q * 0.95 - y * 0.62 + (n2 - 0.52) * (0.55 + y) + (n3 - 0.5) * 0.35; float a = smoothstep(0.0, 0.24, v) * vAE.x * smoothstep(1.0, 0.82, y) * clamp(vGnd + 0.7, 0.0, 1.0); if (a < 0.01) discard;
+          float k = clamp(v * 1.25, 0.0, 1.0);
+          vec3 c = mix(vec3(1.05, 0.11, 0.012), vec3(2.7, 0.78, 0.09), smoothstep(0.0, 0.45, k)); c = mix(c, vec3(4.2, 2.5, 0.85), smoothstep(0.42, 0.95, k));
+          gl_FragColor = vec4(c * a * vColor.b * vF1, a * 0.55); return;
+        }
         vec4 t = texture2D(uMap, vUv); float old = max(smoothstep(0.05, 0.6, vAE.y), -vColor.a), a = smoothstep(vAE.y * 0.42, vAE.y * 0.42 + 0.40 + 0.30 * old, t.a) * vAE.x * clamp(vGnd + 0.25, 0.0, 1.0);
         if (a < 0.006) discard;
         vec2 q = (t.rg * 2.0 - 1.0) * (1.0 - 0.55 * old); vec3 n = vec3(q, sqrt(max(0.0, 1.0 - dot(q, q))));
@@ -121,9 +133,9 @@ function createParticleLayer(THREE, capacity, extra, atlas, additive, look, came
         vec3 c = vColor.rgb * lit * mix(0.45 + 0.35 * old, 1.0, t.b);
         float h = max(vColor.a, 0.0) * smoothstep(0.15, 0.95, t.a * (0.55 + 0.6 * t.b) + (vColor.a - 0.5) * 0.35);                // fire inside young smoke
         c = mix(c, vec3(3.0, 0.62, 0.075) * h + vec3(1.6, 1.3, 0.55) * h * h * h, min(1.0, h * 1.5));
-        gl_FragColor = vec4(c * vF1 + vF0, a);
+        gl_FragColor = vec4((c * vF1 + vF0) * a, a);
       }`,
-    transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+    transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, premultipliedAlpha: !additive,
   });
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = additive ? 10 : 8; mesh.visible = false;
 
@@ -140,7 +152,7 @@ function createParticleLayer(THREE, capacity, extra, atlas, additive, look, came
     slot.s0 = (o.s0 ?? 1) * k; slot.s1 = (o.s1 ?? (o.s0 ?? 1) * 2) * k; const g = o.gain ?? 1;
     slot.r0 = lin((c0 >> 16) & 255) * g; slot.g0 = lin((c0 >> 8) & 255) * g; slot.b0 = lin(c0 & 255) * g; slot.r1 = lin((c1 >> 16) & 255) * g; slot.g1 = lin((c1 >> 8) & 255) * g; slot.b1 = lin(c1 & 255) * g;
     slot.alpha = o.alpha ?? 0.85; slot.fadeIn = o.fadeIn ?? 0.1; slot.rot = o.rot ?? Math.random() * Math.PI * 2; slot.vrot = o.vrot ?? (Math.random() - 0.5) * 0.7; slot.drag = o.drag ?? 0.5; slot.grav = (o.grav ?? 0) * vk; slot.wind = o.wind ?? 0;
-    slot.tile = o.tile ?? (Math.random() * 4 | 0); slot.priority = o.priority ?? 0; slot.heat = o.heat ?? 0; slot.cool = o.cool ?? 1; slot.gy = o.gy ?? -99; slot.streak = o.streak ?? 0; slot.len = (o.len ?? 0) * (o.rawLen ? 1 : k);
+    slot.tile = o.tile ?? (Math.random() * 4 | 0); slot.priority = o.priority ?? 0; slot.heat = o.heat ?? 0; slot.cool = o.cool ?? 1; slot.gy = o.gy ?? -99; slot.fire = o.fire ? 0.02 + Math.random() * 0.98 : 0; slot.gainF = g; slot.streak = o.streak ?? 0; slot.len = (o.len ?? 0) * (o.rawLen ? 1 : k);
     if (o.axis) { slot.ax = o.axis.x; slot.ay = o.axis.y; slot.az = o.axis.z; }
   }
 
@@ -167,6 +179,7 @@ function createParticleLayer(THREE, capacity, extra, atlas, additive, look, came
         } if (a < 0.004) continue; }      // a puff right in front of the camera thins out, so the camera never sits inside a white wall
       let ax = p.ax, ay = p.ay, az = p.az, len = p.len;
       if (p.streak) { const v = Math.hypot(p.vx, p.vy, p.vz) || 1; ax = p.vx / v; ay = p.vy / v; az = p.vz / v; len = Math.max(sz * 1.2, v * p.streak); }
+      if (p.fire) { put(p.x, p.y, p.z, p.gy, p.age, p.fire, p.gainF, 9, sz, p.rot, a, T_FLAME, k, 0, 0, 0, 0); continue; }
       put(p.x, p.y, p.z, p.gy, p.r0 + (p.r1 - p.r0) * k, p.g0 + (p.g1 - p.g0) * k, p.b0 + (p.b1 - p.b0) * k, additive || p.heat < 0 ? p.heat : p.heat * Math.max(0, 1 - k * p.cool), sz, p.rot, a, p.tile, k, ax, ay, az, len);
     }
   }
@@ -247,7 +260,7 @@ export function createFx({ THREE, scene, camera, height, look }) {
     } else {                                            // the vehicle goes up: flash, a fireball that rolls over into black smoke, wreckage, dust along the ground
       star({ x, y: y + 0.6, z }, 2.0, 4.2, 0.075, 7); glow(x, y + 1, z, 10, 0.24, 0.13, 0xff9030); sparks(x, y + 0.7, z, 16, 4, 14, 4, 17, 0.75);
       for (let i = 0; i < 9; i++) { const a = R() * 6.283, s = rr(0.3, 3.4); smoke.spawn({ x: x + pm(0.4), y: y + rr(0.2, 1.0), z: z + pm(0.4), vx: Math.cos(a) * s, vy: rr(2.5, 7.5), vz: Math.sin(a) * s, life: rr(1.6, 2.6), s0: 1.3, s1: rr(3.6, 5.4), c0: 0x2b2622, c1: 0x1d1a18, alpha: 0.95, fadeIn: 0.02, drag: 2.0, wind: 0.6, heat: 1, cool: rr(1.9, 3.0), gy, priority: 3 }); }
-      for (let i = 0; i < 6; i++) hot.spawn({ x: x + pm(0.6), y: y + rr(0.5, 1.3), z: z + pm(0.6), vx: pm(1.4), vy: rr(1, 2.6), vz: pm(1.4), life: rr(0.3, 0.55), s0: 1.6, s1: rr(2.4, 3.4), c0: 0xffa040, c1: 0xff3c08, gain: 1.8, heat: 0.8, alpha: 0.75, fadeIn: 0.04, drag: 1.6, rot: pm(0.7), tile: T_FLAME + (i & 1), priority: 3 });
+      for (let i = 0; i < 5; i++) smoke.spawn({ x: x + pm(0.8), y: y + rr(0.9, 1.5), z: z + pm(0.8), vx: pm(0.8), vy: rr(0.3, 1.1), vz: pm(0.8), life: rr(0.6, 1.0), s0: 2.2, s1: rr(3.4, 4.8), fire: 1, gain: 1.25, alpha: 0.95, fadeIn: 0.06, drag: 1.6, rot: pm(0.35), vrot: pm(0.3), priority: 3 });
       clods(x, y + 0.6, z, 14, 8, 7, 18, 0x25211e);
       if (!air) for (let i = 0; i < 6; i++) { const a = (i + R()) / 6 * 6.283; smoke.spawn({ x: x + Math.cos(a), y: gy + 0.3, z: z + Math.sin(a), vx: Math.cos(a) * rr(5, 9), vy: rr(0.2, 0.8), vz: Math.sin(a) * rr(5, 9), life: rr(1.8, 3), s0: 1.0, s1: rr(3.4, 5), c0: 0x9a8260, c1: 0x988468, alpha: 0.4, fadeIn: 0.06, drag: 2.4, wind: 0.4, gy, priority: 1 }); }
       for (let i = 0; i < 8; i++) smoke.spawn({ x: x + pm(0.6), y: y + 0.8 + i * 0.3 * q, z: z + pm(0.6), vx: pm(0.8), vy: rr(1.8, 4.6), vz: pm(0.8), life: rr(4, 6.5), s0: 1.4, s1: rr(5.5, 8.5), c0: 0x322d29, c1: 0x403b36, alpha: 0.8, fadeIn: 0.1, drag: 0.8, wind: 1.0, gy, priority: 2 });
@@ -297,7 +310,7 @@ export function createFx({ THREE, scene, camera, height, look }) {
       if (em.kind === 'burn') {
         em.smokeAcc += step; em.fireAcc += step; em.t += step;
         if (em.smokeAcc >= 0.24) { em.smokeAcc -= 0.24; smoke.spawn({ x: em.x + pm(0.3), y: em.y + 0.35, z: em.z + pm(0.3), vx: pm(0.25), vy: rr(1.9, 3.1), vz: pm(0.25), life: rr(5, 7.4), s0: 0.9, s1: rr(5, 7.6), c0: 0x2e2925, c1: 0x453f39, alpha: 0.78, fadeIn: 0.05, drag: 0.3, wind: 1.1, heat: 0.55, cool: 14, gy: em.gy, priority: 1 }); }
-        if (em.fireAcc >= 0.085) { em.fireAcc -= 0.085; const s = 0.75 + 0.35 * Math.sin(em.t * 2.3) * Math.sin(em.t * 0.9); hot.spawn({ x: em.x + pm(0.42), y: em.y + rr(0.15, 0.35), z: em.z + pm(0.42), vx: pm(0.12), vy: rr(0.4, 1.0), vz: pm(0.12), life: rr(0.3, 0.55), s0: rr(0.7, 1.2) * s, s1: rr(1.0, 1.75) * s, c0: 0xff9a38, c1: 0xff4a0c, gain: 1.5, heat: 0.7, alpha: 0.8, fadeIn: 0.15, drag: 0.6, wind: 0.5, rot: pm(0.35), vrot: pm(0.5), tile: T_FLAME + (R() < 0.5 ? 0 : 1), priority: 1 }); }
+        if (em.fireAcc >= 0.2) { em.fireAcc -= 0.2; const s = 0.85 + 0.3 * Math.sin(em.t * 1.3) * Math.sin(em.t * 0.6), big = rr(1.5, 2.5) * s; smoke.spawn({ x: em.x + pm(0.42), y: em.y + big * 0.34, z: em.z + pm(0.42), vx: pm(0.1), vy: rr(0.1, 0.35), vz: pm(0.1), life: rr(0.8, 1.3), s0: big * 0.8, s1: big, fire: 1, gain: 1, alpha: 0.95, fadeIn: 0.25, drag: 0.6, wind: 0.12, rot: pm(0.16), vrot: pm(0.12), gy: em.gy, priority: 2 }); }
       } else {
         em.age += step; if (em.age >= em.hold + em.fade) { em.active = false; emitters.splice(i, 1); continue; }
         em.strength = em.age < em.hold ? 1 : Math.max(0, 1 - (em.age - em.hold) / em.fade); em.acc += step * (0.4 + 0.6 * em.strength);
