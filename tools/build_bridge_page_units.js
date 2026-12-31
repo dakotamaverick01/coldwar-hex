@@ -500,7 +500,7 @@ function refreshHighlights() {
     if (S.mode === 'attack' && S.fire === 'smoke' && R.canSmoke(u)) { if (S.smokeAim) for (const h of HX.hexesWithin(S.smokeAim.r, S.smokeAim.c, 1)) list.push({ r: h.r, c: h.c, col: [0.95, 0.95, 0.95, 0.55] }); }
     else if (R.canAttack(u)) for (const e of seenUS) { const o = R.odds(u, e); if (o) list.push({ r: e.r, c: e.c, col: S.aim && S.aim.t === e ? [1, 0.25, 0.15, 0.9] : [1, 0.3, 0.2, 0.55] }); }
     if (u.ty.truck || u.ty.hq) for (const h of HX.hexRing(u.r, u.c, u.ty.truck ? R.SUP_RANGE : R.CMD_RANGE)) if (terrAt(h.r, h.c)) list.push({ r: h.r, c: h.c, col: u.ty.truck ? [1, 0.8, 0.25, 0.75] : [0.55, 0.4, 1, 0.6], flat: true });   // edge of supply / command reach
-    if (u.side === 'US' && u.ty.eng) { const cl = R.clearable(u), ms = cl ? null : R.mineSpot(u, S.target); if (cl) list.push({ ...cl, col: [0.25, 0.9, 0.35, 0.8] }); else if (ms) list.push({ r: ms.r, c: ms.c, col: [0.3, 0.62, 1, 0.55] }); }      // what Rest clears, where Dig in lays mines
+    if (u.side === 'US' && (u.ty.eng || u.ty.charge)) { const cl = R.clearable(u), ms = cl ? null : R.mineSpot(u, S.target); if (cl) list.push({ ...cl, col: [0.25, 0.9, 0.35, 0.8] }); else if (ms) list.push({ r: ms.r, c: ms.c, col: [0.3, 0.62, 1, 0.55] }); }      // what Rest clears, where Dig in lays mines
     list.push({ r: u.r, c: u.c, col: [0.9, 0.55, 0.05, 0.7] });
   }
   setHighlights(list);
@@ -616,7 +616,7 @@ function hudDraw() {
   if (!G) { gCard.style.display = gAir.style.display = 'none'; gUndo.style.display = 'none'; return; }
   if (naval()) { navHud(); return; }
   gTurn.innerHTML = `Turn ${Math.min(G.turn, G.maxTurn)}/${G.maxTurn}<small>${clock()}${S.phase === 'enemy' ? ' · Soviet turn' : ''}</small>`;
-  if (G.mission.fuel) { const F = R.fuel(); gObj.innerHTML = `<div>Fuel burned ${F.burned} of ${F.all}</div><div>Got away ${F.gone}</div>`; }
+  if (G.mission.fuel) { const F = R.fuel(); gObj.innerHTML = `<div>Fuel burned ${F.burned}, need ${Math.ceil(F.all / 2)}</div><div>Got away ${F.gone}</div>`; }
   else if (G.mission.type === 'destroy') {
     const s = R.score(), tot = G.units.filter((u) => u.side === 'SU').length;
     gObj.innerHTML = `<div>Destroyed ${s.kills}/${tot}</div><div>Escaped ${G.escaped}</div>`;
@@ -649,7 +649,7 @@ function hudDraw() {
   if (u.ty.inf && !u.ty.climb && u.ty.body !== 'team' && !u.dug && !R.dismounted(u)) chip('y', 'Mounted', 'dismounts next turn');
   if (mine && u.done) chip('', 'Done');
   cNm.innerHTML = `<b>${u.ty.label}</b>${u.call || cls.name}`;
-  cSt.innerHTML = (u.ty.n > 1 ? num(`${noun} ${u.hp}/${u.ty.n}`, lost * 2 >= u.ty.n, 'Losses') : '') + (u.ty.ammo ? num(`Ammo ${u.ammo}/${u.ty.ammo}`, u.ammo < 2, 'Ammo') : '') + (u.ty.smoke ? num(`Smoke ${u.smokeLeft}`) : '') + (u.ty.eng ? num(`Mines ${u.mines}`, !u.mines) : '') + chips.map((x) => `<span class="ch ${x.c}"${word(x.t)}>${x.t}</span>`).join('');
+  cSt.innerHTML = (u.ty.n > 1 ? num(`${noun} ${u.hp}/${u.ty.n}`, lost * 2 >= u.ty.n, 'Losses') : '') + (u.ty.ammo ? num(`Ammo ${u.ammo}/${u.ty.ammo}`, u.ammo < 2, 'Ammo') : '') + (u.ty.smoke ? num(`Smoke ${u.smokeLeft}`) : '') + (u.ty.eng ? num(`Mines ${u.mines}`, !u.mines) : u.ty.charge && u.mines ? num('1 road mine') : '') + chips.map((x) => `<span class="ch ${x.c}"${word(x.t)}>${x.t}</span>`).join('');
   const watch = !mine || u.ty.truck || u.ty.civ || u.ty.indirect || u.ty.hq ? '' : R.onWatch(u) ? 'On overwatch: fires at enemies that drive into view.' : u.fired ? 'Fired this turn: no overwatch.' : '';
   setCard([[u.vet !== undefined ? CAMPAIGN.RANK[u.vet] : u.loan ? 'On loan' : '', u.unit].filter(Boolean).join(' · '), `<b>Strong:</b> ${u.ty.good || cls.good}`, mine ? `<b>Weak:</b> ${u.ty.weak || cls.weak}` : '', ...chips.filter((x) => x.why).map((x) => `<b>${x.t}:</b> ${x.why}.`), watch, S.aim ? `<b>Odds:</b> ${S.aim.o.why.join(', ')}.` : '']);
   const can = { move: !u.done && !u.moved && !(u.pin > G.turn), attack: R.canAttack(u) && foes.some((e) => R.odds(u, e)), smoke: R.canSmoke(u), dig: R.canDig(u), rest: R.canRest(u) };
@@ -657,7 +657,7 @@ function hudDraw() {
   cCmds.style.display = mine && Object.values(can).some(Boolean) ? '' : 'none';
   for (const [c, b] of Object.entries(cBtn)) { b.style.display = has[c] ? '' : 'none'; b.disabled = !can[c]; b.classList.toggle('on', lit === c && can[c]); b.classList.remove('go'); }
   const confirm = (c, t) => { cBtn[c].textContent = t; cBtn[c].classList.add('go'); };
-  cBtn.move.textContent = 'Move'; cBtn.attack.textContent = 'Attack'; cBtn.smoke.textContent = 'Smoke';
+  cBtn.move.textContent = 'Move'; cBtn.attack.textContent = 'Attack'; cBtn.smoke.textContent = 'Smoke'; cBtn.dig.textContent = u.ty.charge && can.dig && R.mineSpot(u, S.target) ? 'Mine road' : 'Dig in';
   let l3 = '';
   if (u.ty.ship) l3 = shipText(u); else if (!mine) l3 = `Weak: ${u.ty.weak || cls.weak}`;
   if (!mine) { }
@@ -670,10 +670,11 @@ function hudDraw() {
     const sh = shotsFrom(u, S.target), best = sh.filter((x) => x.o).sort((a, b) => b.o.ev - a.o.ev);
     l3 = GROUND(R.T(S.target.r, S.target.c)) + (best.length ? `Shots: ${best.slice(0, 3).map((x) => `${x.e.ty.short} ${Math.round(x.o.p * 100)}%${x.o.side !== 'front' ? ` (${x.o.side})` : ''}`).join(', ')}` : sh.length ? `${sh.length} in sight, ${u.ty.still ? 'can fire next turn' : 'no shot this turn'}` : G.tut ? '' : 'No enemy in sight from there');
     const wf = u.side === 'US' && !u.ty.air ? willFire(u, S.target.path) : []; if (wf.length) l3 += `<br><span class="bad">${[...new Set(wf.map((w) => w.ty.short))].join(' and ')} can fire as you move</span>`;
-    const ms = u.ty.eng && can.dig && !R.clearable(u) && R.mineSpot(u, S.target); if (ms && ms.r === S.target.r && ms.c === S.target.c) l3 = 'Go drives there. Dig in lays mines there and stays put.';
+    const ms = (u.ty.eng || u.ty.charge) && can.dig && !R.clearable(u) && R.mineSpot(u, S.target); if (ms && ms.r === S.target.r && ms.c === S.target.c) l3 = u.ty.charge ? 'Go walks there. Mine road mines it and stays put.' : 'Go drives there. Dig in lays mines there and stays put.';
     confirm('move', 'Go');
   }
   if (mine && !l3 && u.ty.eng && !u.moved && !u.done) { const cl = R.clearable(u); l3 = cl ? `Rest clears the ${G.mines.get(cl.r + ',' + cl.c).block ? 'roadblock' : 'mines'} (green).` : R.mineSpot(u) ? 'Dig in lays mines on the blue hex. Tap another hex next to them to move it.' : u.mines ? 'No room for mines here.' : ''; }
+  if (mine && !l3 && u.ty.charge && can.dig && R.mineSpot(u)) l3 = 'Mine road: the next two columns to drive onto the blue hex stop, and trucks burn.';
   if (mine && !l3) l3 = wayText(u);
   cL3.innerHTML = l3;
 }
@@ -762,7 +763,7 @@ function command(c) {
   const spot = S.target; S.target = S.smokeAim = null;
   if (c === 'move') { S.mode = 'move'; S.reach = R.reach(u); S.aim = null; }
   else if (c === 'attack' || c === 'smoke') { S.mode = 'attack'; S.fire = c === 'smoke' ? 'smoke' : 'he'; S.aim = null; }
-  else if (c === 'dig') { const n = u.mines; if (R.digIn(u, spot)) { S.undo = null; refreshMines(); banner(u.mines < n ? 'Mines laid' : 'Dug in', u.mines < n ? `${u.mines} left` : ''); SND.radio('dig', u); refreshBadge(V(u)); dust(V(u)); select(null); saveBattle(); return; } }
+  else if (c === 'dig') { const n = u.mines; if (R.digIn(u, spot)) { S.undo = null; refreshMines(); banner(u.mines < n ? u.ty.charge ? 'Road mined' : 'Mines laid' : 'Dug in', u.mines < n && !u.ty.charge ? `${u.mines} left` : ''); SND.radio('dig', u); refreshBadge(V(u)); dust(V(u)); select(null); saveBattle(); return; } }
   else if (c === 'rest') { const cl = R.clearable(u), was = cl && G.mines.get(cl.r + ',' + cl.c); if (R.rest(u)) { S.undo = null; refreshMines(); if (was) banner(was.block ? 'Roadblock cleared' : 'Mines cleared'); else banner('Rested', G.tut ? '' : `Ammo ${u.ammo}/${u.ty.ammo}`); SND.radio('rest', u); refreshBadge(V(u)); select(null); saveBattle(); return; } }
   refreshHighlights(); hud();
 }
