@@ -97,7 +97,7 @@ const river = (() => {      // rivers and streams as ribbons, ponds as flat shee
     const { X, Z, end } = n; let len = 0;
     for (let k = 0; k < X.length; k++) {
       const a = k > 0 && !end[k - 1] ? k - 1 : k, b = end[k] ? k : k + 1, dx = X[b] - X[a], dz = Z[b] - Z[a], L = Math.hypot(dx, dz) || 1, y = yOf(X[k], Z[k], k), o = pos.length / 3;
-      for (const s of [-1, 1]) { pos.push(X[k] - dz / L * half * s, y, Z[k] + dx / L * half * s); uv.push(len, (s + 1) / 2); }
+      for (const s of [-1, 1]) { pos.push(X[k] - dz / L * half * s, y, Z[k] + dx / L * half * s); uv.push(len, (n === nStr ? 2 : 0) + (s + 1) / 2); }      // v 2 to 3 = a brook (tools/visual/water.js)
       if (!end[k]) { idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); len += Math.hypot(X[k + 1] - X[k], Z[k + 1] - Z[k]); }
     }
   };
