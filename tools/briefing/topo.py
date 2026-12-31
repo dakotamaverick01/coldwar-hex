@@ -74,14 +74,15 @@ for x,z,yaw,L,B,k,*_ in d['lots']:
     if k=='church':
         X,Y=P(x,z); c.drawLine(X,Y-8,X,Y-24,pen('1f1c19',3)); c.drawLine(X-6,Y-18,X+6,Y-18,pen('1f1c19',3))
 # border: real line = the fence line kept in the data
-bl=[r['pts'] for r in d['rivers']] if mid=='rudolphstein' else [d['border']]      # at Rudolphstein the border ran down the middle of the Saale; the fence stood behind it
+bl=[r['pts'] for r in d['rivers']] if mid.startswith('rudolphstein') else [d['border']]      # at Rudolphstein the border ran down the middle of the Saale; the fence stood behind it
 if d.get('border'):
     line(bl,pen('c8447a',30,a=62)); line(bl,pen('2a2320',4.6,[26,9,4,9,4,9]))
 if d.get('wall'): line([d['wall']],pen('1c1a17',8,cap=skia.Paint.kButt_Cap))
 # UTM grid, real numbers
 NOGRID='centre' not in d or mid=='faxebay';      # the bay is drawn at another scale
 lon,lat=d.get('centre',[11.9,50.33]); Z=32600+int((lon+180)//6)+1; mx,my=111320*math.cos(math.radians(lat)),111250; T=Transformer.from_crs(4326,Z,always_xy=True); I=Transformer.from_crs(Z,4326,always_xy=True)
-def un(e,nn): lo,la=I.transform(e,nn); return ((lo-lon)*mx/d['mpu'],-(la-lat)*my/d['mpu'])
+TU=-1 if d.get('turned') else 1      # a map turned by 180 degrees: south is up
+def un(e,nn): lo,la=I.transform(e,nn); return (TU*(lo-lon)*mx/d['mpu'],-TU*(la-lat)*my/d['mpu'])
 E0,N0=T.transform(lon,lat); tf=lambda f:skia.Typeface.MakeFromFile(F+f); g=pen('1d4d7a',1.7,a=190)
 fnt=skia.Font(tf('sofia600.ttf'),40); fs=skia.Font(tf('sofia600.ttf'),20)
 def text(s,x,y,font,ink,halo='f3efe2',hw=7,mid=True):
@@ -93,10 +94,10 @@ for k in range(-4,5) if not NOGRID else ():
     e=round(E0/1000)*1000+k*1000; a=[un(e,N0+t) for t in range(-3600,3601,400)]; line([a],g)
     m=round(N0/1000)*1000+k*1000; b=[un(E0+t,m) for t in range(-3600,3601,400)]; line([b],g)
     for zz in(-215,0,215):
-        q=un(e,N0-zz*d['mpu']); 
+        q=un(e,N0-TU*zz*d['mpu']); 
         if abs(q[0])<205 and not(q[0]<-195 and zz<0): text(f'{int(e/1000)%100:02d}',*P(q[0]+4,q[1]+3),fnt,'1d4d7a')
     for xx in(-198,12,198):
-        q=un(E0+xx*d['mpu'],m)
+        q=un(E0+TU*xx*d['mpu'],m)
         if abs(q[1])<222: text(f'{int(m/1000)%100:02d}',*P(q[0],q[1]-1.4),fnt,'1d4d7a')
 for (a,b,lv) in lab[:26]:
     X,Y=P(*a); X2,Y2=P(*b); an=math.degrees(math.atan2(Y2-Y,X2-X)); an=an-180 if an>90 else an+180 if an<-90 else an

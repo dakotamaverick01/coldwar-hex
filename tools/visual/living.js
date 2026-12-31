@@ -125,8 +125,16 @@ function livingTick() {
 const LV_GUN = { M1: ['M1 Abrams', '105 mm'], M60: ['M60A3', '105 mm'], LEO: ['Leopard 1', '105 mm'], DDR: ['T-55', '100 mm'], CENT: ['Centurion', '105 mm'], M41: ['M41 Walker Bulldog', '76 mm'], TOW: ['TOW team', 'TOW', 'TOW'], T55N: ['T-55', '100 mm'], NLEO: ['Leopard 1', '105 mm'], NM116: ['NM-116', '90 mm'], BV: ['Bv 206', ''], MAR: ['Marine riflemen', 'M60 machine gun', 'Dragon'], M60M: ['M60A1', '105 mm'], MTLB: ['MT-LB', '7.62 mm'], BMD: ['BMD-1', '73 mm'], LST: ['Landing ship', ''], HOV: ['Hovercraft', ''], FERRY: ['Ferry', ''], M3: ['M3 Bradley', '25 mm', 'TOW'], M2: ['M2 Bradley', '25 mm', 'TOW'], ITV: ['M901', 'TOW', 'TOW'], INF: ['Rifle platoon', '.50 cal'], DRAG: ['Dragon team', 'Dragon', 'Dragon'], M106: ['M106', '107 mm mortar'], M163: ['M163 Vulcan', '20 mm'], AH1: ['AH-1 Cobra', '20 mm', 'TOW'], M35: ['M35 truck', ''], M577: ['M577', ''],
   T80: ['T-80', '125 mm'], T64: ['T-64', '125 mm'], T72: ['T-72', '125 mm'], T55: ['T-55', '100 mm'], BMP: ['BMP-1', '73 mm'], BMP2: ['BMP-2', '30 mm', 'Missile'], BTR: ['BTR-60', '14.5 mm'], BRDM: ['BRDM-2', '14.5 mm'], ATGM: ['9P148', 'Missile', 'Missile'], VDV: ['Paratroopers', 'RPG-7'], S2S1: ['2S1', '122 mm'], BM21: ['BM-21', '122 mm rockets'], ZSU: ['ZSU-23-4', '23 mm'], MI24: ['Mi-24 Hind', 'Rockets', 'Missile'], URAL: ['Ural-375', ''], T62: ['T-62', '115 mm'], BTR70: ['BTR-70', '14.5 mm'], ZU23: ['Gun truck', '23 mm twin'], FUEL: ['Fuel truck', ''], SF: ['Green Berets', 'M16', 'Dragon'], MUJ: ['Afghan fighters', 'RPG-7'], DSHK: ['Heavy machine gun', '12.7 mm'], STNG: ['Stinger team', 'Stinger', 'Stinger'], MORT: ['Mortar', '82 mm'], MULE: ['Mules', ''], SFHQ: ['Captain Cole', 'M16'], BMPK: ['Command BMP', '73 mm'] };
 const lvTop = document.createElement('div'), lvBar = document.createElement('div'); lvTop.id = 'lvT'; lvBar.id = 'lvB'; document.body.append(lvTop, lvBar);
-function lvSay(name, line) { const b = document.createElement('b'), i = document.createElement('i'); b.textContent = name; i.textContent = line; lvBar.replaceChildren(b, i); document.body.classList.add('lvc'); }
+/* side: 'US' or 'SU' puts Yours or Enemy in the color of the map signs above the name. late: ms until the camera gets there, so that the words never run ahead of the picture */
+let lvLate = 0;
+function lvSay(name, line, side, late = 0) {
+  document.body.classList.add('lvc'); clearTimeout(lvLate); if (!late) return lvPut(name, line, side); if (!lvBar.classList.contains('out')) lvBar.classList.add('out'); lvLate = setTimeout(() => { if (document.body.classList.contains('lvc')) lvPut(name, line, side); }, late);
+}
+function lvPut(name, line, side) {
+  const b = document.createElement('b'), i = document.createElement('i'), u = document.createElement('u'), mine = side === 'US'; b.textContent = name; i.textContent = line; u.textContent = mine ? 'Yours' : 'Enemy'; u.className = mine === RED() ? 'su' : 'us';      // the colors of the map: blue is always NATO
+  lvBar.replaceChildren(...(side ? [u] : []), b, i); lvBar.classList.remove('out');
+}
 const lvFar = (a, b) => (Math.round(Math.hypot(b.x - a.x, b.z - a.z) * 12.5 / 10) * 10).toLocaleString('en-US') + ' m';
-function lvShooter(a, b) { const g = LV_GUN[a.u.type] || [a.u.ty.label, ''], w = b.u && fxKind(a.u.ty, b.u.ty) === 'missile' && g[2] || g[1]; lvSay(g[0], (w ? w + ' \u00b7 ' : '') + lvFar(a, b)); }
-function lvTarget(b) { const n = (LV_GUN[b.u.type] || [b.u.ty.label])[0]; lvSay(n, b.u.call && b.u.call !== n ? b.u.call : ''); }
+function lvShooter(a, b) { const g = LV_GUN[a.u.type] || [a.u.ty.label, ''], w = b.u && fxKind(a.u.ty, b.u.ty) === 'missile' && g[2] || g[1]; lvSay(g[0], (w ? w + ' \u00b7 ' : '') + lvFar(a, b), a.u.side, 350 / Math.min(2, spd())); }
+function lvTarget(b, late) { const n = (LV_GUN[b.u.type] || [b.u.ty.label])[0]; lvSay(n, b.u.call && b.u.call !== n ? b.u.call : '', b.u.side, late); }
 const lvOff = () => document.body.classList.remove('lvc');

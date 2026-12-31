@@ -364,6 +364,12 @@ The owner's first phone test of Hof: "I don't even know what I'm supposed to be 
 - Next goes to platoons with a shot of 15% or better first, each once a turn (`shotsLeft`), in every land battle.
 - Overwatch is explained on a card right after the first move of a battle with `hello` (`tellWatch`), and before every move the card names the known enemies that can fire on the way (`willFire`, the rule the drive uses). `tellWatch` also marks overwatch as learned for the lesson cards.
 
+## Retake the village (mission 2) with events, 31 Dec
+- Story: the nurse Katrin Wendt sits in a village cellar with 18 patients. Turn 2: hold fire (she guides our guns on turns 2 and 3, two Abrams platoons on turn 4) or shell the village (6 patients die). When the village is taken her ambulances come into play and must go south to row 10. `star: 'Katrin'`: the best result needs her home.
+- First moves: `M.scout = { task, from, types }` picks the nearest platoon for a side objective. It gets the same green trail and words as a story platoon, and the balance test drives it too. Never send it before the guns that cover the place are dealt with: from turn 1 it lost three of four tanks, from turn 3 one.
+- Computer against itself, Normal, 60 games: 73% wins, both choices alike (75 and 72%), Katrin home in 48 of 55. Not measured: Hard, a real campaign force.
+- Fixed on the way: `{ spot, turns }` only made the battle longer and showed nothing (also in mission 8, Anna in the tower).
+
 ## Three campaign battles with events (31 Dec 2026)
 Missions 7, 8 and 17 work like Hof (18). Rules in `tools/game_rules.js` (`hello` = opening cards, `extra` = story platoons with `to: 'bank'|'exit'`, `prize`), events in `tools/events.js`, screen in `tools/happen_show.js` (`NOW` = the line that says what to do, `NEWS`/`DID` = the end report).
 - 7: buses over the bridge; wait for 40 on foot?; Leopards to the bridge or the town; from turn 7 the west ford counts instead of Moos.
@@ -402,3 +408,10 @@ Hof, Denmark and Norway as one war of 14 days. Rules and numbers: `tools/war_rul
 
 ### What playing the Soviets needs
 The computer can already play either side. The screen cannot: about 200 places in the code take "US" for the player (orders, fog, events, shops, reports), and every mission, text, voice and picture is written for NATO. The way in: keep "US" as the name for the player inside, and give the player Soviet platoons. Needed: missions turned around (attack instead of hold), Soviet command radius, artillery and attachments, a commander for the NATO computer, colors and signs, briefings and story with Sorokin and Akhmetov, voices. Start with one battle.
+
+## Turn flow, framing and fire (night of 31 Dec, not live yet)
+- `fitView(points, closest distance, options)` in `tools/build_bridge_page_cam.js` gives a camera that shows all points in the part of the screen no box covers (`freeBox`). Use it for every new move of the map camera; the first point is the one that must be seen. `select()` moves the view only when the platoon would be hidden.
+- `tools/turn_flow.js`: the report after the Soviet turn (`gRep`, up to three lines, gone after your first order), `needsYou` (which platoons Next counts: a shot, zeroed in, under announced shells, or not dug in; each only until you have looked at it), `endWarn` (first End turn with shots left only warns), and `anyNow`, the Now line for every land battle without an entry of its own in `NOW`.
+- One box at a time: an open lesson hides the Now line in those battles.
+- Fire: `fire: 1` on a particle in `neon/fx.js` draws moving flames in the smoke layer, sorted with the smoke, so near smoke covers far fire.
+- Film captions: `lvSay(name, line, side, wait)` shows Yours or Enemy; `wait` holds the words until the camera arrives.

@@ -31,7 +31,7 @@ const OVERWATCH = 'A platoon that hasn’t fired shoots by itself when an enemy 
 const LESSONS = [
   { id: 'guns', now: 1, find() {
     const all = (G.barrages || []).some((x) => x.by === 'SU') ? ours().filter((x) => R.EV.danger('US', x)) : [], u = all.find((x) => !x.moved && !x.done) || all[0]; if (!u) return false;
-    return { u: u.done ? null : u, at: u, far: 1, h: 'Soviet guns', p: 'Shells hit the red hexes when you end the turn. Drive out.' }; } },
+    return { u: u.done ? null : u, at: u, far: 1, h: FOE() + ' guns', p: 'Shells hit the red hexes when you end the turn. Drive out.' }; } },
   { id: 'broken', topic: 'morale', now: 1, find() {
     const u = ofUs((x) => R.morState(x) === 'broken'); if (!u) return false; const ok = REST_OK(u);
     return { u, h: 'Broken', p: `It can’t attack and falls back by itself. ${ok ? 'Tap <b>Rest</b>.' : 'It recovers away from the enemy, fastest near the command post.'}`, hot: ok && cBtn.rest }; } },
@@ -56,7 +56,7 @@ const LESSONS = [
     const k = G.mines && [...G.mines].find(([, m]) => m.known && m.side === 'SU'); if (!k) return false; const [r, c] = k[0].split(',').map(Number), eng = ours().some((u) => u.ty.eng);
     return { at: { r, c }, h: k[1].block ? 'Roadblock' : 'Mines', p: `${k[1].block ? 'It stops' : 'They stop'} whoever drives in. ${eng ? 'Engineers next to it clear it with <b>Rest</b>.' : 'Drive around.'}` }; } },
   { id: 'air', find() {
-    const e = foesSeen().find((x) => x.ty.air); if (e) return { at: e, h: 'Enemy helicopters', p: 'They fly over woods and hills. Only Vulcans, infantry and helicopters can hit them.' };
+    const e = foesSeen().find((x) => x.ty.air); if (e) return { at: e, h: 'Enemy helicopters', p: `They fly over woods and hills. ${RED() ? 'Only Shilkas, infantry and helicopters' : 'Only Vulcans, infantry and helicopters'} can hit them.` };
     const k = strikeKinds(); return k.length && k.some((s) => !R.STRIKES[s].gun && !R.STRIKES[s].ship) && G.struck.US !== G.turn && k.some(strikeUses) ? { hot: gAir, h: 'Air strike', p: `One pass on any enemy in sight. Tap <b>${gAir.textContent.replace(/ ×.*/, '')}</b>, then an enemy.` } : false; } },
   { id: 'smoke', find: () => { const u = foesSeen().length && ofUs((x) => R.canSmoke(x)); return u && { u, h: 'Smoke', p: 'It blocks the view over 7 hexes until the end of the next turn. Tap <b>Smoke</b>, then a hex.', hot: cBtn.smoke }; } },
   { id: 'team', find: () => { const u = G.turn > 3 && ofUs((x) => teamCan(x) && teamOf(x).length > 2 && x.team !== 'HQ'); return u && { u, h: 'Team orders', p: 'Tap <b>Team</b> to move these platoons with one order.', hot: gTeam }; } },
@@ -66,7 +66,7 @@ const lesTopic = (L) => L.topic || L.id, lesSeen = (L) => { const k = learned();
 function lesClose() { if (!les) return; les = null; lesHud(); }
 function lesOpen(x) { les = { t0: performance.now(), was: x.u && x.u.moved, ...x }; gBanner.style.opacity = 0; lesHud(); }
 /* the platoon ends up in the upper half of the screen, above the cards */
-function lesLook(p, far) { const v = p.ty ? V(p) : spotOf(p.r, p.c), dist = far ? 190 : 85, k = far ? 34 : 13; camGoal = null; flyTo({ tx: v.x + Math.cos(cam.yaw) * k, tz: v.z + Math.sin(cam.yaw) * k, dist, pitchOff: Math.max(0, cam.pitchOff || 0) }, 0.9); }
+function lesLook(p, far) { const v = p.ty ? V(p) : spotOf(p.r, p.c); camGoal = null; flyTo(fitView([v], far ? 190 : 85, { pitchOff: Math.max(0, cam.pitchOff || 0) }), 0.9); }
 const lesFree = () => !(G.mission.hello && G.turn === 1) && !(heroOf() && (nowStep() || {}).hero) && S.phase === 'player' && !S.busy && !S.sel && !S.air && !S.look && !tourRun && !les && !document.getElementById('gModal') && !mnRoot();
 /* called when your turn starts, and after Resume: waits until you are not in the middle of something */
 async function lessonTurn() {
@@ -79,9 +79,9 @@ async function lessonTurn() {
   }
 }
 function lesShow(x) {
-  if (x.foe) { const a = V(x.u), b = V(x.foe); camGoal = null; flyTo({ tx: (a.x + b.x) / 2, tz: (a.z + b.z) / 2 + 10, dist: Math.max(90, Math.min(330, Math.hypot(a.x - b.x, a.z - b.z) * 4)), yaw: cam.yaw }, 0.9); } else if (x.u || x.at) lesLook(x.u || x.at, x.far);
   if (x.u) select(x.u); if (x.ring) { S.mode = 'attack'; refreshHighlights(); }      // only the ring, no hexes to drive to
-  lesOpen(x);
+  lesOpen(x);      // first, so that the picture is framed above it
+  if (x.foe) { camGoal = null; flyTo(fitView([V(x.u), V(x.foe)], 90), 0.9); } else if (x.u || x.at) lesLook(x.u || x.at, x.far);
 }
 /* overwatch is told right after your very first move: from then on it can hit you */
 function lesMoved() {

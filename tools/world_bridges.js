@@ -194,6 +194,8 @@ const yaw = -Math.atan2(q[1] - e[1], q[0] - e[0]) + Math.PI / 2, ux = (q[0] - e[
           float rim = 1.0 - smoothstep(0.0, 0.42, e);
           #ifdef WINTER
             float ang = 0.5, bl = trN(mat2(cos(ang), sin(ang), -sin(ang), cos(ang)) * p * vec2(0.22, 1.9)), sn = max(rim * 1.15, smoothstep(0.50, 0.92, bl * 0.75 + n2 * 0.25) * 0.55); sn = clamp(sn * (0.75 + 0.5 * n2), 0.0, 1.0);
+            float k4 = 1.0 - smoothstep(0.012, 0.05, fwidth(p.x) + fwidth(p.y)), n4 = trN(p * 47.0); sn = mix(sn, smoothstep(0.30, 0.62, sn + (n3 - 0.5) * 0.42 + (n4 - 0.5) * 0.34 * k4), 0.85 * k3);      // up close the drifts end in grains and lumps, not in a blur
+            vec2 jt = abs(fract(p / 1.6) - 0.5) * 1.6; diffuseColor.rgb *= 1.0 - 0.35 * k3 * (1.0 - smoothstep(0.0, 0.018 + fwidth(p.x), min(0.8 - jt.x, 0.8 - jt.y)));      // joints between the slabs
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.66, 0.70, 0.78), sn);
           #else
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.115, 0.105, 0.062) * (0.8 + 0.4 * n2), rim * 0.75);

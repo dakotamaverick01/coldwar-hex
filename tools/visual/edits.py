@@ -105,7 +105,7 @@ rep("  downMat.uniforms.tSrc.value = rtScene.texture; fsPass(downMat, rtA);", ""
 
 # ---------- 8. screen: no debug line, quiet labels, small objective flags ----------
 rep("</style>\n</head>", "  #stats { display:none !important; }\n  .objTag { background:rgba(18,24,20,.62) !important; color:#f3ead0 !important; font-size:10px !important; padding:5px 8px 5px 7px !important; border-radius:3px !important; border-left:3px solid var(--oc,#6fb1ff); box-shadow:none !important; }\n</style>\n</head>")
-rep("t.el.textContent = `${t.o.name} · ${k === 'US' ? 'yours' : 'Soviet'}`;", "t.el.textContent = t.o.name; t.el.style.setProperty('--oc', k === 'US' ? '#6fb1ff' : '#ff6a55');")
+rep("t.el.textContent = `${t.o.name} · ${k === 'US' ? 'yours' : 'Soviet'}`;", "t.el.textContent = t.o.name; t.el.style.setProperty('--oc', (k === 'US') !== RED() ? '#6fb1ff' : '#ff6a55');")
 # ---------- 9. camouflage painted per pixel with crisp edges, dust on the lower hull ----------
 rep("${opt.tuft ? 'uniform float uTuftFar;' : ''}`)", "${opt.tuft ? 'uniform float uTuftFar;' : ''}\n        ${opt.unit ? 'attribute float aCamo; varying float vCamo; varying vec3 vOP;' : ''}`)")
 rep("${opt.ground ? 'vKind = aKind;' : ''}", "${opt.ground ? 'vKind = aKind;' : ''}\n        ${opt.unit ? 'vCamo = aCamo; vOP = position;' : ''}")

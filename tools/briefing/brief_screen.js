@@ -5,16 +5,16 @@
    briefShow(root, B, foot, step) fills the screen made by briefHtml(B, back) and turns the pages. foot(last) = the buttons under the last page.
    ============================================================ */
 const KIND_OF = { hold: 'Hold', capture: 'Capture', destroy: 'Destroy', breakout: 'Escape', naval: 'Sea battle', tutorial: 'Tutorial' };
-const SIGN = { hof: ['D. Whitlow', 'Captain, 2nd Armored Cavalry'], DK: ['Holm', 'Captain, Danish army'], NO: ['Aamodt', 'Major, Brigade North'], AF: ['Cole', 'Captain, 5th Special Forces Group'] };
-const VEH_PIC = { T55N: 'T55' }, VEH_SKIP = new Set(['BMPK', 'VDV', 'FERRY']), VEH_ORDER = ['T80', 'T64', 'T72', 'T55', 'T55N', 'T62', 'BMP2', 'BMP', 'BTR', 'BTR70', 'ZU23', 'FUEL', 'MTLB', 'BMD', 'BRDM', 'ATGM', 'LST', 'HOV', 'S2S1', 'BM21', 'ZSU', 'MI24', 'URAL'];
+const SIGN = { hof: ['D. Whitlow', 'Captain, 2nd Armored Cavalry'], DK: ['Holm', 'Captain, Danish army'], NO: ['Aamodt', 'Major, Brigade North'], AF: ['Cole', 'Captain, 5th Special Forces Group'], SU: ['A. Sorokin', 'Major General, 8th Guards Army'] };
+const VEH_PIC = { T55N: 'T55' }, VEH_SKIP = new Set(['BMPK', 'VDV', 'FERRY']), VEH_ORDER = ['T80', 'T64', 'T72', 'T55', 'T55N', 'T62', 'BMP2', 'BMP', 'BTR', 'BTR70', 'ZU23', 'FUEL', 'MTLB', 'BMD', 'BRDM', 'ATGM', 'LST', 'HOV', 'S2S1', 'BM21', 'ZSU', 'MI24', 'URAL', 'M1', 'M60', 'M2', 'M3', 'ITV', 'INF', 'M106', 'M163', 'AH1', 'M35'];
 const NAVAL_CARD = { LST: ['Landing ship', 'The target. Takes two or three hits. Can stop two missiles in a turn.'], FRG: ['Frigate', 'Shoots down missiles for every ship near it.'], OSA: ['Osa missile boat', 'Hunts you along the coast. One or two hits sink it.'] };
 const cardHtml = (pic, name, text) => `<div class="card"><b>${name}</b><div><img src="./assets/briefing/veh/${pic}_side.webp" alt="${name} from the side" loading="lazy"><img src="./assets/briefing/veh/${pic}_front.webp" alt="and from the front" loading="lazy"></div>${text}</div>`;
 function vehCards(M) {
   if (M.type === 'naval') return Object.entries(NAVAL_CARD).map(([k, c]) => cardHtml(k, ...c)).join('');
   const L = M.landing ? M.landing.waves : [], ty = new Set([...M.su.map((x) => x[0]), ...L.flatMap((w) => [w.ship, ...w.load])]);
-  return VEH_ORDER.filter((t) => ty.has(t) && !VEH_SKIP.has(t)).map((t) => { const y = shopR.TYPES[t], n = y.n > 1 && !y.ship ? `${y.n} to a platoon. ` : ''; return cardHtml(VEH_PIC[t] || t, y.label.replace(/ (tanks|scouts|infantry|missile carriers|airborne infantry)$/, ''), `${n}${y.good}. Weak: ${y.weak.replace(/^[A-Z](?=[a-z ])/, (l) => l.toLowerCase())}.`.replace(/\.\./g, '.')); }).join('');
+  return VEH_ORDER.filter((t) => ty.has(t) && !VEH_SKIP.has(t)).map((t) => { const y = rulesOf(M).TYPES[t], n = y.n > 1 && !y.ship ? `${y.n} to a platoon. ` : ''; return cardHtml(VEH_PIC[t] || t, (t === 'INF' ? 'M113 infantry' : y.label).replace(/ (tanks|scouts|infantry|missile carriers|airborne infantry)$/, ''), `${n}${y.good}. Weak: ${y.weak.replace(/^[A-Z](?=[a-z ])/, (l) => l.toLowerCase())}.`.replace(/\.\./g, '.')); }).join('');
 }
-const unitCount = (list) => { const o = {}; for (const t of list) if (t !== 'M577' && t !== 'SFHQ') o[t] = (o[t] || 0) + 1; return Object.entries(o); };
+const unitCount = (list) => { const o = {}; for (const t of list) if (!HQS.includes(t)) o[t] = (o[t] || 0) + 1; return Object.entries(o); };
 function briefPages(M, C) {
   const T = BRIEFS[M.id], P = BPLACES[M.id], ev = M.events || [], B = C && CAMPAIGN.BATTLES[C.at], sea = M.type === 'naval', name = (t) => (shopR.STRIKES[t] || shopR.TYPES[t]).label, turns = M.turns || 12, p = (l) => (l || []).map((x) => `<p>${x}</p>`).join(''), pen = (x) => (x ? `<p class="pen">${x}</p>` : ''), row = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`;
   const photo = (page) => (T.photo[0] === page ? `<figure data-photo style="--r:${T.photo[3]}deg"><img src="./assets/briefing/photos/${T.photo[1]}.webp" alt="${T.photo[2]}"><figcaption>${T.photo[2]}</figcaption></figure>` : '');
