@@ -15,7 +15,10 @@ Live on `main`: "Make decisions matter" (26 Dec) on top of the balance pass (25 
 
 ## Teaching new players (live since 31 Dec, old version: backup/before-lessons)
 The tutorial is rebuilt as one scripted battle of four turns, in the style of the Hof opening: a box always says the next tap. Later battles have short lesson cards, colored words that answer a tap, a field manual instead of How to play, a Lessons switch in Settings. How it works: `docs/GAME_NOTES.md`, "Tutorial" and "Lessons and field manual".
-Waiting for the big plan: a gentler first campaign battle, placing units from battle 2 on, clearer names for missions and campaigns.
+Waiting: a gentler first campaign battle, placing units from battle 2 on.
+
+## One war (31 Dec, on a branch, NOT live)
+The three campaigns become one war of 14 days on a map of Europe. Each day you fight one battle, your officers fight the others, and on day 14 you keep what you hold. NATO side only. Old campaigns stay playable under "Your old campaigns". How it works, and what a Soviet side needs: `docs/GAME_NOTES.md`, "One war".
 
 ## Battles where things happen (live since 31 Dec, old version: backup/before-hof-events)
 Mission 18 "The city of Hof" is the first one: questions that stop the battle, a bridge to blow, Boone with a captured map, the town hall on fire, new orders, a train for 400 people, a report on what your choices did. The owner tests it, then the other battles follow. How it works: `docs/GAME_NOTES.md`, same title.
@@ -68,7 +71,7 @@ Never edit `index.html` or `mission-bridge.html`: they are built.
 
 ## Test
 - Balance: `node tools/sim.mjs <games> <mission or all> <easy|normal|hard> [force, e.g. M1:6,INF:3] [seed]`. About 7 s a game on mission 1, so run missions side by side.
-- Campaign: `node tools/sim_campaign.mjs <games> <level> <seed> <chapter>`. Naval: `node tools/sim_naval.mjs <games>`.
+- Campaign: `node tools/sim_campaign.mjs <games> <level> <seed> <chapter>`. The war: `node tools/sim_war.mjs <wars> <level> <seed> [quick]`. Naval: `node tools/sim_naval.mjs <games>`.
 - Saving: `node tools/save_battle.test.mjs <mission or all>`. "all" takes minutes: run missions side by side. Hexes: `node tools/hex.test.mjs`.
 - Computer plays on the page: `mission-bridge.html?m=1&d=normal&auto=1&speed=10&pr=0.6`. `&pr=` also turns the 30 lock off. Placement: `&place=1`.
 - Pictures: `tools/visual/shot.cjs`, `tools/visual/playthrough.cjs`. Watch moving frames, not only stills, before any phone test.

@@ -62,26 +62,26 @@ const planDl = (plan) => (plan && plan.length ? `<h3>What their commander did</h
 
 const MENU = {
   title() {
-    const C = campLoad(), sv = { camp: savedBattle('camp'), single: savedBattle('single') }, last = +store.get('af-battle-m');
+    const sv = { camp: savedBattle('camp'), single: savedBattle('single') }, last = +store.get('af-battle-m');
     const kind = sv.camp && sv.single ? (sv.single.m === last && sv.camp.m !== last ? 'single' : 'camp') : sv.camp ? 'camp' : sv.single ? 'single' : '', s = sv[kind];
-    const campTxt = !C ? 'New' : C.at ? `${CAMPAIGN.chapter(C).name}<br>${CAMPAIGN.BATTLES[C.at].n} of ${CAMPAIGN.chapter(C).last}` : `${CAMPAIGN.chapter(C).name}<br>Finished`;
+    const w = warLoad(), campTxt = !w ? '14 days' : w.stage === 'talks' ? 'Over' : `Day ${WAR.dayOf(w.r)} of ${WAR.LAST}`;
     return `<section class="scr title"><h1>Autumn Forge. Hof Gap, October 1985</h1><nav>${MN.note ? `<p class="wire">${MN.note}</p>` : ''}${s ? `<button class="tape red big" data-resume="${kind}">Resume<small>${missionOfId(s.m).title}<br>Turn ${s.turn} of ${s.maxTurn}</small></button>` : ''}
-      <button class="tape big ${s ? '' : 'red'}" data-camp="1">Campaign<small>${campTxt}</small></button><button class="tape big" data-go="missions">Missions<small>${MISSIONS.length}</small></button>
+      <button class="tape big ${s ? '' : 'red'}" data-camp="1">The war<small>${campTxt}</small></button><button class="tape big" data-go="missions">Single battles<small>${MISSIONS.length}</small></button>
       <div class="row"><button class="tape" data-go="how">Field manual</button><button class="tape" data-go="settings">Settings</button><button class="tape" data-go="credits">Credits</button></div></nav></section>`;
   },
   missions() {                               // one folder for each battlefield
     const b = best();
     return `<section class="scr draw">${mnBack('title', 'Menu')}<div class="folds">${PLACES.map((p, i) => `<div class="fold ${i === MN.place ? 'open' : ''}" style="--x:${[8, 90, 170][i % 3]}px"><button data-fold="${i}" aria-expanded="${i === MN.place}">${p.name}</button><div><p class="ln">${p.line}</p><div class="in"><div class="clip"><img src="./assets/briefing/sheets/${p.map}_s.webp" alt="Map of ${p.name}" loading="lazy"></div>${p.ids.map(missionOfId).map((M) => `<button class="ms" data-m="${M.id}"><b>${M.title}</b><small>${M.short}, ${turnsOf(M)}</small>${b[M.id] === undefined ? '' : `<i class="${b[M.id] >= 1 ? 'w' : ''}">${b[M.id] === 0.5 ? 'Draw' : b[M.id] ? GRADE[b[M.id]].replace(' victory', '') : 'Lost'}</i>`}</button>`).join('')}</div></div></div>`).join('')}</div></section>`;
   },
-  brief: () => briefHtml(briefPages(missionOfId(MN.m), null), '<button class="tape back" data-go="missions">◂ Missions</button>'),
+  brief: () => briefHtml(briefPages(missionOfId(MN.m), null), '<button class="tape back" data-go="missions">◂ Battles</button>'),
   force() {                                  // the core force, the scouts' report, then the attachments
     const M = missionOfId(MN.m), FREE = freeOf(shopR, M); if (!MN.c) MN.c = {}; const list = forceList(), last = savedPick(M), core = Object.entries(tally([hqOf(M), ...coreOf(M)])), Z = shopPage(M, MN.c, FREE, capOf(M), MAX_STRIKES, MN.open);
     return mnForm(mnBack('brief', 'Briefing'), `<h1>Attachments</h1><div class="hd"><span>${M.title}</span><span>${FREE} points</span></div>
       <section class="core"><h3>Your core force</h3><div class="cg">${core.map(([t, k]) => `<div><img src="./assets/units/${t}.webp" alt=""><span><b>${k}×</b> ${unitTy(t).core || unitTy(t).label}</span></div>`).join('')}</div></section>${Z.html}`,
       `${Z.sum}${last && last.length && !list.length ? '<button class="tape" data-last="1">Same as last time</button>' : list.length ? '<button class="tape" data-none="1">Clear</button>' : ''}<button class="tape red" data-place="1">Place units<span>▸</span></button>`);
   },
-  settings: () => mnForm(mnBack('title', 'Menu'), `<h1>Settings</h1><div>${Object.keys(OPTS).map(mnSwitch).join('')}</div>${campAny() ? '<button class="lnk" data-go="erase">Erase all campaigns</button>' : ''}`),
-  erase: () => mnForm(mnBack('settings', 'Settings'), '<h1>Erase all campaigns?</h1><p>You lose every platoon, all experience and all medals, in all three chapters.</p>', '<button class="tape" data-erase="1">Erase</button><button class="tape red" data-go="settings">Keep them</button>'),
+  settings: () => mnForm(mnBack('title', 'Menu'), `<h1>Settings</h1><div>${Object.keys(OPTS).map(mnSwitch).join('')}</div>${campAny() ? '<button class="lnk" data-go="erase">Erase the war' + (campOld() ? ' and old campaigns' : '') + '</button>' : ''}`),
+  erase: () => mnForm(mnBack('settings', 'Settings'), '<h1>Erase the war?</h1><p>You lose every platoon, all experience and all medals, also of campaigns you started before the war.</p>', '<button class="tape" data-erase="1">Erase</button><button class="tape red" data-go="settings">Keep them</button>'),
   credits: () => mnForm(mnBack('title', 'Menu'), `<h1>Credits</h1><p>The places and units are real. The battles and the people are invented.</p><h3>Maps</h3><p>© OpenStreetMap contributors (ODbL), Overture Maps Foundation. Woods: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (CC BY 4.0). Heights: AWS Terrain Tiles, Copernicus EU-DEM, USGS SRTM. Norway: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.</p><h3>Music</h3><p>Kevin MacLeod (incompetech.com): “Americana”, “At Launch”, “Crossing the Divide”, “Fanfare for Space”, “Long Road Ahead”, “Song of the Volga Boatmen”, “Taps v2”, “The Parting”. Scott Buckley (www.scottbuckley.com.au): “Uprising”. All licensed under Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0), volume adjusted.</p><h3>Command post</h3><p>Lettering: Courier Prime, Covered By Your Grace, Overpass Mono, Sofia Sans, Barlow (SIL Open Font License). Objects on the table: Poly Haven (CC0).</p>`),
 
   /* ---- in the battle ---- */
@@ -95,7 +95,7 @@ const MENU = {
     const E = MN.end, M = G.mission, snow = typeof WINTER !== 'undefined' && WINTER, pic = (E.sea ? 'bay' : snow ? 'snow' : '') + (E.win ? 'win' : 'lose');
     return `<section class="scr brief end"><div class="map"></div><div class="doc"><div class="tabs"><button class="on">After the battle</button></div><article class="paper"><p class="stamp">${stampOf(M, E.win, E.draw)}</p><h1>${M.title}</h1><div class="hd"><span>${E.sub}</span>${E.total ? `<span>${E.total} points</span>` : ''}</div>
       ${E.nums ? `<div class="nums">${E.nums.map(([n, t]) => `<div><b ${typeof n === 'number' ? `data-n="${n}"` : ''}>${n}</b>${t}</div>`).join('')}</div>` : ''}${E.news || ''}<p>${E.news ? '' : E.text || (E.draw ? 'Neither side won.' : AFTERWORDS[M.id][E.win ? 0 : 1])}</p><figure style="--r:1.2deg"><img src="./assets/briefing/photos/${pic}.webp" alt="The field after the battle"></figure>${E.rows ? `<h3>Points</h3><table>${E.rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>` : ''}${planDl(E.plan)}</article>
-      <div class="foot">${E.then ? '<button class="tape red" data-then="1">Go on<span>▸</span></button>' : `<button class="tape" data-home="">Menu</button><button class="tape red" data-home="brief=${E.win ? nextMission(M.id) : M.id}">${E.win ? 'Next mission' : 'Try again'}<span>▸</span></button>`}</div></div></section>`;
+      <div class="foot">${E.then ? '<button class="tape red" data-then="1">Go on<span>▸</span></button>' : `<button class="tape" data-home="">Menu</button><button class="tape red" data-home="brief=${E.win ? nextMission(M.id) : M.id}">${E.win ? 'Next battle' : 'Try again'}<span>▸</span></button>`}</div></div></section>`;
   },
 };
 const plural = (n, one, many = one + 's') => `${n} ${+n === 1 ? one : many}`;
@@ -138,7 +138,7 @@ function mnClick(e) {
   else if (d.tut) toGame(`m=${TUTORIAL}`);
   else if (d.sail) toGame(`m=${MN.m}&d=${MN.diff}`);
   else if (d.resume) { const s = savedBattle(d.resume); if (s) toGame(`m=${s.m}&resume=${d.resume}`); else mnShow('title'); }
-  else if (d.camp) { mapDrop(); mnRoot().remove(); MN.v = ''; campScreen(); try { history.pushState({ v: 'camp' }, ''); } catch (err) {} }
+  else if (d.camp) { mapDrop(); mnRoot().remove(); MN.v = ''; warMode(true); campScreen(); try { history.pushState({ v: 'camp' }, ''); } catch (err) {} }
   else if (d.erase) { campErase(); mnGo('title'); }
   else if (d.close) mnClose();
   else if (d.quit) { saveBattle(); toHome(); }
