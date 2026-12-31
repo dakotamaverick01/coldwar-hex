@@ -244,6 +244,7 @@ const NOW = {
   29: () => {
     const T = G.turn, t = G.tasks.find((x) => x.id === 'school' && x.state === 'open'), u = S.sel && S.sel.side === 'US' ? S.sel : null, in1 = t && R.alive('US').some((x) => !x.ty.air && t.hexes.some((h) => h.r === x.r && h.c === x.c));
     if (t && !in1) return { at: [t.hexes[1].r, t.hexes[1].c], t: u && shotAt(u) ? shotLine('') : `Move a platoon into Yusuf’s village by turn ${t.by}.` };
+    const p = T < 8 && [...seenUS].find((x) => x.alive && x.type === 'VDV' && R.alive('US').some((o) => !o.ty.air && HX.hexDistance(o, x) <= 4 && R.T(x.r, x.c).y > R.T(o.r, o.c).y)); if (p) return { at: [p.r, p.c], t: shotLine('Shoot the paratroopers above you.') };
     const l = [...seenUS].filter((x) => x.ty.fuel), e = l.reduce((a, x) => (!a || x.r > a.r ? x : a), null); if (e) return { at: [e.r, e.c], t: shotLine('Burn the fuel trucks.') };
     return { t: shotLine(T === 1 ? 'Stay high and let them come.' : G.flags.cliff ? 'Hunt the fuel trucks.' : 'Wait for the fuel trucks.') };
   },
@@ -296,7 +297,7 @@ const NEWS = {
     : c === 2 && Q.out ? ['The second train never came', `330 people got out of Hof. Sixty patients and their nurse, Katrin Wendt, waited for a train that turned back. ${away}`]
     : ['No train leaves Hof', `Four hundred people waited at the main station. Nobody came for them. ${away}`]; },
   29: () => { const F = R.fuel(), n = F.burned, v = G.flags.saved ? 'Sixty villagers got out over the ridge.' : G.chose.village === undefined ? '' : 'A village beside the road was burned down.';
-    return n >= 6 ? ['Salang road burns', `The Soviet divisions in Kabul have no fuel. They will not reach the war in Europe. ${v}`] : n >= 2 ? ['Attack on the Salang road', `${n} of 8 fuel columns were lost on the road to Kabul. Fewer Soviet troops can leave for Europe. ${v}`] : ['Fuel convoy gets through', `Kabul has fuel again. The first Soviet division leaves for Europe. ${v}`]; } };
+    return n >= 6 ? ['The Salang road burns', `The Soviet divisions in Kabul have no fuel. They will not reach the war in Europe. ${v}`] : n >= 4 ? ['Attack on the Salang road', `${n} of 8 fuel columns were lost on the road to Kabul. Fewer Soviet troops can leave for Europe. ${v}`] : ['Fuel convoy gets through', `${n ? `Only ${n} of 8 fuel columns were lost. ` : ''}Kabul has fuel again. The first Soviet division leaves for Europe. ${v}`]; } };
 const DID = {
   7: () => { const c = G.chose, b = unitOf('The buses'); return [!b ? '' : b.escaped ? `${b.hp} of 3 buses got over the bridge.` : 'The buses were lost.', c.walk === 0 ? 'You waited for the forty on foot.' : c.walk === 1 ? 'You left forty people on the road.' : '', c.leo === 0 ? 'You sent the Leopards to the bridge.' : c.leo === 1 ? 'You sent the Leopards to Rudolphstein.' : '', G.fired.has('ford') ? ownerOf('West ford') === 'US' ? 'You held the west ford.' : 'You lost the west ford.' : ''].filter(Boolean); },
   8: () => { const t = unitOf('Listening truck'); return [G.flags.annaout ? 'You sent Anna away before they came.' : G.chose.anna === 1 ? 'You asked Anna to stay.' : '', G.fired.has('saved') ? 'You reached the tower in time.' : G.fired.has('taken') ? 'Nobody reached the tower in time.' : '', !t ? '' : t.alive ? 'The listening truck got through.' : 'You destroyed the listening truck.'].filter(Boolean); },

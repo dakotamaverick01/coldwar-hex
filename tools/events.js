@@ -50,8 +50,18 @@ function makeEvents(X) {
   function recut() { G.flags ||= {}; G.chose ||= {}; G.asks ||= []; for (const t of X.all()) delete t.fall; if (G.fallen) { rocks(G.fallen.hexes); if (G.fallen.back) newExit(G.fallen.back); } mendBridges(); for (const k of G.blown || []) { const [r, c] = k.split(',').map(Number), t = T(r, c); if (t && t.kind === 'bridge') { t.was = t.kind; t.kind = 'river'; } } X.newRoads(); }      // after loading a saved battle
   const ground = (side) => alive(side).filter((u) => !u.ty.air), close = (l) => ground('SU').some((u) => l.some(([r, c]) => dist(u, { r, c }) <= 1));
   function mine(name) { const o = G.objectives.find((o) => o.name === name); return !!o && o.owner === 'US' && !o.hexes.some((h) => { const u = X.unitAt(h.r, h.c); return u && u.side === 'SU' && !u.ty.air; }); }
+  /* the crest that looks down on most of our platoons, near them but not on top of them: where helicopters put paratroopers down in the mountains */
+  function overUs() {
+    const us = ground('US').filter((u) => !u.offboard); let best = null;
+    for (const t of X.all()) {
+      if (t.kind === 'river' || t.road || X.unitAt(t.r, t.c)) continue; const near = us.map((u) => dist(u, t)); if (!near.length || Math.min(...near) < 2) continue;
+      const s = us.filter((u, i) => near[i] <= 5 && t.y > T(u.r, u.c).y + 2).length * 3 + t.y * 0.05 - Math.min(...near) * 0.5; if (!best || s > best.s) best = { s, r: t.r, c: t.c };
+    }
+    return best;
+  }
   function edge(at) {                         // a spot on the edge of the board, or at a named place
     if (Array.isArray(at)) return { r: at[0], c: at[1] };
+    if (at === 'above us') return overUs();
     const h = hexesOf(at); if (h) return h[0];
     let best = null; const v = { N: (t) => -t.r, S: (t) => t.r, W: (t) => -t.c, E: (t) => t.c }[at] || ((t) => t.r), off = at === 'N' || at === 'S' ? (t) => Math.abs(t.c) : (t) => Math.abs(t.r - 2);
     for (const t of X.all()) { if (t.kind === 'river') continue; const s = v(t) * 3 - off(t) * 0.5 + (t.road ? 1.5 : 0); if (!best || s > best.s) best = { s, r: t.r, c: t.c }; }
@@ -69,6 +79,7 @@ function makeEvents(X) {
     if (w.notChose && G.chose[w.notChose[0]] === w.notChose[1]) return false;
     if (w.held && !mine(w.held) || w.unheld && mine(w.unheld)) return false;
     if (w.clear && close(w.clear) || w.near && !close(w.near)) return false;
+    if (w.shut && !(G.fallen && G.turn >= G.fallen.turn + w.shut)) return false;      // so many turns after the cliff came down
     if (w.lostUnit && !G.units.some((u) => u.name === w.lostUnit && !u.alive)) return false;
     if (w.on && !G.flags[w.on] || w.off && G.flags[w.off]) return false;
     if (w.home && !G.units.some((u) => u.name === w.home && u.alive && X.isHome(u))) return false;
@@ -116,7 +127,7 @@ function makeEvents(X) {
     else if (a.train) { G.people.train = a.train; ev.push({ kind: 'train', to: a.train }); }
     else if (a.out !== undefined) { const n = a.out === 'half' ? (G.chose.train ? 165 : 70) : a.out; G.people.out += n; if (a.katrin) G.people.katrin = true; ev.push({ kind: 'out', n }); }
     else if (a.flag) G.flags[a.flag] = true;
-    else if (a.fall) { G.fallen = { hexes: a.fall, jam: a.jam.map(([r, c]) => ({ r, c })) }; rocks(a.fall); const hit = []; for (const [r, c] of a.fall) { const u = X.unitAt(r, c); if (u && !u.ty.air) { takeLoss(u, u.hp, true); hit.push(u); } } ev.push({ kind: 'fall', at: a.fall, hit }); checkOver(); }
+    else if (a.fall) { G.fallen = { turn: G.turn, hexes: a.fall, jam: a.jam.map(([r, c]) => ({ r, c })) }; rocks(a.fall); const hit = []; for (const [r, c] of a.fall) { const u = X.unitAt(r, c); if (u && !u.ty.air) { takeLoss(u, u.hp, true); hit.push(u); } } ev.push({ kind: 'fall', at: a.fall, hit }); checkOver(); }
     else if (a.back) { if (G.fallen) { G.fallen.back = a.back; newExit(a.back); } }
     else if (a.stay) { for (const u of G.units) if (u.offboard && !u.escaped && u.side === 'SU' && u.arrive) { u.escaped = true; G.escaped++; } }
     else if (a.leave) { const u = G.units.find((x) => x.name === a.leave && x.alive); if (u) { u.offboard = u.escaped = u.left = true; ev.push({ kind: 'left', u }); } }
@@ -226,18 +237,19 @@ const MISSION_EVENTS = {
     ] },
   /* The Salang road (31 Dec). Everything that happens here is invented. Turn 2: the cliff. Turn 3: Hinds. Turn 5: the second half of the fuel. Turn 6: Yusuf's village. */
   29: { events: [
-      ...[2, 4, 5, 6, 7].map((n, i, a) => ({ id: 'cliff' + (i || ''), when: { turn: n, before: 11, off: 'cliff', home: 'Yusuf', ...(i ? { chose: ['cliff' + (i > 1 ? i - 1 : ''), 1] } : {}) }, from: 'Yusuf', ask: { at: [15, 11], sign: 'The last bend', title: 'Bring down the cliff?', text: n < 5 ? 'Half of the fuel is in the valley. The rest is still up at the tunnel.' : 'All of the fuel is in the valley now.',
-        options: [{ label: 'Now', note: n < 5 ? 'The four fuel columns in the valley are stuck. The other four turn back.' : 'The road is shut. They are all stuck in the valley.', ai: n < 5 ? 1 : 6, say: 'God is great. Get down!', do: [{ fall: SALANG_FALL, jam: [[12, 11], [11, 10], [13, 11]] }, { flag: 'cliff' }, ...(n < 5 ? [{ flag: 'half' }, { stay: true }] : [])] },
-          { label: 'Wait', note: n < 5 ? 'More fuel drives into the trap. Trucks can still get past this bend.' : 'Trucks can still get past this bend.', ai: 1, say: 'I wait. My hand is on it.' }] } })),
+      ...[2, 4, 5, 6, 7].map((n, i, a) => ({ id: 'cliff' + (i || ''), when: { turn: n, before: 11, off: 'cliff', home: 'Yusuf', ...(i ? { chose: ['cliff' + (i > 1 ? i - 1 : ''), 1] } : {}) }, from: 'Yusuf', ask: { at: [15, 11], sign: 'The last bend', title: 'Bring down the cliff?', text: n < 4 ? 'Half of the fuel is in the valley. The rest is still up at the tunnel.' : 'All of the fuel is in the valley now.',
+        options: [{ label: 'Now', note: n < 4 ? 'The four fuel columns in the valley are stuck. The other four turn back.' : 'The road is shut. They are all stuck in the valley.', ai: n < 4 ? 1 : 6, say: 'God is great. Get down!', do: [{ fall: SALANG_FALL, jam: [[12, 11], [11, 10], [13, 11]] }, { flag: 'cliff' }, ...(n < 4 ? [{ flag: 'half' }, { stay: true }] : [])] },
+          { label: 'Wait', note: n < 4 ? 'More fuel drives into the trap. Trucks can still get past this bend.' : 'Trucks can still get past this bend.', ai: 1, say: 'I wait. My hand is on it.' }] } })),
       { id: 'wirelost', when: { turn: 2, lostUnit: 'Yusuf', off: 'cliff' }, from: 'Captain Cole', say: 'Yusuf is dead. Nobody can set off the charge. Stop them with what we have.', do: [{ flag: 'nowire' }] },
       { id: 'hind', when: { turn: 3 }, from: 'Stinger team A', say: 'Hinds! Two of them. Only the Stingers can stop them. Everyone else, stay in the rocks.', do: [{ units: ['MI24'], side: 'SU', at: [-13, 1] }] },
       { id: 'second', when: { turn: 4, off: 'half' }, from: 'Captain Cole', say: 'Here comes the second half: four more fuel columns.' },
-      { id: 'village', when: { turn: 6, here: 'Yusuf' }, from: 'Yusuf', do: [{ units: ['VDV', 'VDV'], side: 'SU', at: [2, 9], drop: true, where: 'above Yusuf’s village' }], ask: { at: [6, 9], sign: 'Yusuf’s village', title: 'My school is down there', text: 'Paratroopers are landing above my village. Sixty people hide in the school.',
-        options: [{ label: 'We get them out', note: 'Put a platoon into the village by turn 9.', ai: 2, say: 'I will not forget this, Captain.', do: [{ task: { id: 'school', name: 'Yusuf’s village', hexes: [[6, 8], [6, 9], [6, 10]], by: 9, pts: 60, win: 'Sixty people climb out over the ridge.', lose: 'Nobody came. The village is burning.' } }] },
+      { id: 'ridge', when: { turn: 5 }, from: 'Captain Cole', say: 'Paratroopers on the ridge above us! Now they shoot down on us. Turn around and push them off.', do: [{ units: ['VDV', 'VDV'], side: 'SU', at: 'above us', drop: true, where: 'above our own positions' }] },
+      { id: 'village', when: { turn: 7, here: 'Yusuf' }, from: 'Yusuf', do: [{ units: ['VDV', 'VDV'], side: 'SU', at: [2, 9], drop: true, where: 'above Yusuf’s village' }], ask: { at: [6, 9], sign: 'Yusuf’s village', title: 'My school is down there', text: 'Paratroopers are landing above my village. Sixty people hide in the school.',
+        options: [{ label: 'We get them out', note: 'Put a platoon into the village by turn 10.', ai: 2, say: 'I will not forget this, Captain.', do: [{ task: { id: 'school', name: 'Yusuf’s village', hexes: [[6, 8], [6, 9], [6, 10]], by: 10, pts: 60, win: 'Sixty people climb out over the ridge.', lose: 'Nobody came. The village is burning.' } }] },
           { label: 'The fuel comes first', note: 'Yusuf goes alone. You lose him and his men.', ai: 1, say: 'Then I go without you.', do: [{ leave: 'Yusuf' }] }] } },
       { id: 'saved', when: { done: 'school' }, from: 'Yusuf', say: 'They are out, all sixty. Now finish it.', do: [{ flag: 'saved' }] },
       { id: 'burned', when: { failed: 'school' }, from: 'Yusuf', say: 'My school is burning.', do: [{ burn: 'Yusuf’s village', keep: 4 }] },
-      { id: 'turnback', when: { turn: 8, on: 'cliff' }, from: 'Captain Cole', say: 'They are turning around! They run for the tunnel. Burn them before they get out.', do: [{ back: [-14, -15] }] },
+      { id: 'turnback', when: { shut: 4 }, from: 'Captain Cole', say: 'They are turning around! They run for the tunnel. Burn them before they get out.', do: [{ back: [-14, -15] }] },
       { id: 'jets', when: { turn: 8 }, hard: true, from: 'Captain Cole', say: 'They found us. Artillery is coming down on the thickest group. Move out of the red area.', do: [{ barrage: 'front', by: 'SU', guns: 1 }] },
     ] },
   /* The first three battles of the campaign, in the style of the city of Hof (31 Dec). Marta Vogel, Anna Reiter, Hale, Ruiz and everything that happens are invented; the places are real. */
