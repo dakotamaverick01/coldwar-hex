@@ -27,11 +27,30 @@ export const ELBE_LIMITS = {
   beehive_shelter: 90,
   pylon: 160,
   pylon_far: 40,
+  // Part 5: River Crossing Gear and Wrecks
+  m2_rig_drive: 700,
+  m2_rig_float: 700,
+  bridge_layer_nato: 700,
+  bridge_laid_24: 160,
+  pmp_section_12: 160,
+  pmp_truck: 600,
+  gsp_ferry: 600,
+  assault_boat: 160,
+  wreck_chieftain: 420,
+  wreck_chieftain_far: 40,
+  wreck_challenger: 420,
+  wreck_challenger_far: 40,
+  wreck_fv432: 300,
+  wreck_fv432_far: 40,
+  wreck_scimitar: 300,
+  wreck_scimitar_far: 40,
+  wreck_pmp_section: 160,
+  wreck_pmp_section_far: 40,
 };
 
 export const ELBE_NAMES = Object.keys(ELBE_LIMITS);
 
-// Muted North German autumn 1985 palette (Elbe dikes, Lüneburg Heath, North German brick)
+// Muted North German autumn 1985 palette (Elbe dikes, Lüneburg Heath, North German brick, military & wrecks)
 const C = {
   THATCH: 0x6b604a,
   THATCH_D: 0x524937,
@@ -81,6 +100,23 @@ const C = {
   BUOY_R: 0x8e3830,
   BUOY_W: 0xb6b4a8,
   SAIL: 0x9a927c,
+  // Military 1985 NATO / Soviet & Wreck palette (matching neon/wrecks.js)
+  UK_GRN: 0x46523b,
+  UK_GRN_D: 0x353f2d,
+  UK_BLK: 0x2a2d28,
+  SU_GRN: 0x48563c,
+  SU_GRN_D: 0x38432f,
+  DECK_GRY: 0x5b5f5c,
+  TIRE: 0x202122,
+  HOLE: 0x100f0e,
+  BLACK: 0x1c1b1a,
+  SOOT: 0x2b2927,
+  CHAR: 0x3b3835,
+  ASH_D: 0x5c5954,
+  ASH: 0x77736c,
+  RUST_D: 0x533122,
+  RUST: 0x6f3e27,
+  RUST_L: 0x854e32,
 };
 
 function makeBuilder(THREE) {
@@ -622,6 +658,371 @@ function buildPylonFar(b) {
   b.box(0, 27.0, 0, 10.4, 0.48, 0.48, C.PYLON_D, true);
 }
 
+/* ============================================================================
+   PART 5: RIVER CROSSING GEAR AND WRECKS
+   ============================================================================ */
+
+// 1. M2 Amphibious Rig (driving on wheels, ~11.3 m long x 3.0 m wide x 3.55 m high, BAOR 1985)
+// UNSURE: exact folded float hinge & stowed ramp bay dimensions (approximated from British Royal Engineers M2 Alligator photos)
+function buildM2RigDrive(b) {
+  // 4 massive off-road amphibious wheels (r = 0.82 m, wide balloon tires)
+  for (const wz of [-3.3, 3.1]) {
+    b.cylX(-1.26, 0.82, wz, 0.82, 0.52, 10, C.TIRE, true);
+    b.cylX(1.26, 0.82, wz, 0.82, 0.52, 10, C.TIRE, true);
+    // Wheel hubs
+    b.cylX(-1.53, 0.82, wz, 0.32, 0.08, 6, C.UK_GRN_D, true);
+    b.cylX(1.53, 0.82, wz, 0.32, 0.08, 6, C.UK_GRN_D, true);
+  }
+  // Boat-shaped central amphibious hull (y = 0.72 to 2.15)
+  b.box(0, 0.72, -0.1, 2.35, 1.42, 8.8, C.UK_GRN, false, C.DECK_GRY);
+  // Sloped bow (+z = +4.3 to +5.7) — outward-wound
+  b.quad([-1.18, 1.30, 5.7], [1.18, 1.30, 5.7], [1.18, 2.14, 4.3], [-1.18, 2.14, 4.3], C.UK_GRN);
+  b.quad([-1.18, 0.72, 4.3], [1.18, 0.72, 4.3], [1.18, 1.30, 5.7], [-1.18, 1.30, 5.7], C.UK_GRN_D);
+  b.tri([1.18, 0.72, 4.3], [1.18, 1.30, 5.7], [1.18, 2.14, 4.3], C.UK_GRN_D);
+  b.tri([-1.18, 1.30, 5.7], [-1.18, 0.72, 4.3], [-1.18, 2.14, 4.3], C.UK_GRN_D);
+  // Sloped stern (-z = -4.5 to -5.5)
+  b.box(0, 0.95, -4.95, 2.30, 1.15, 1.0, C.UK_GRN_D, false);
+
+  // Forward crew cab (+z = +2.6 to +4.4, y = 2.14 to 3.32) with angled windshield
+  b.box(0, 2.14, 3.45, 2.30, 1.12, 1.85, C.UK_GRN, true, C.UK_BLK);
+  b.faceQuad(0, 2.48, 4.40, 1.95, 0.58, '+z', C.GLASS_L);
+  b.faceQuad(1.18, 2.48, 3.45, 1.25, 0.55, '+x', C.GLASS);
+  b.faceQuad(-1.18, 2.48, 3.45, 1.25, 0.55, '-x', C.GLASS);
+  b.box(-0.85, 1.85, 4.8, 0.25, 0.22, 0.20, C.STEEL_L, true); // headlight
+  b.box(0.85, 1.85, 4.8, 0.25, 0.22, 0.20, C.STEEL_L, true);
+
+  // Two large folded aluminum buoyancy floats stowed upright along hull sides (+/-x)
+  for (const sx of [-1, 1]) {
+    b.box(sx * 1.34, 1.75, -0.8, 0.42, 1.45, 7.6, C.UK_BLK, false, C.UK_GRN_D);
+    // Hydraulic hinge arms
+    for (const hz of [-3.4, -0.8, 1.8]) {
+      b.box(sx * 1.12, 2.05, hz, 0.35, 0.30, 0.32, C.STEEL_D, true);
+    }
+  }
+  // Stowed aluminum roadway deck bays stacked flat along top deck (z = -4.6 to +2.3)
+  b.box(0, 2.14, -1.1, 2.20, 0.52, 6.8, C.DECK_GRY, true, C.STEEL_L);
+  b.box(0, 2.66, -1.2, 2.05, 0.48, 6.2, C.UK_GRN_D, true, C.DECK_GRY);
+  // Twin vertical exhaust stacks & rear propulsor shrouds
+  b.cylY(-0.92, 2.14, 2.25, 0.09, 0.09, 1.35, 5, C.STEEL_D, true, false);
+  b.cylY(0.92, 2.14, 2.25, 0.09, 0.09, 1.35, 5, C.STEEL_D, true, false);
+  b.cylY(-0.65, 0.65, -5.35, 0.34, 0.34, 0.55, 6, C.STEEL_D, true, true);
+  b.cylY(0.65, 0.65, -5.35, 0.34, 0.34, 0.55, 6, C.STEEL_D, true, true);
+}
+
+// 2. M2 Amphibious Rig (unfolded on the water at y = 0 as a floating bridge/ferry section)
+function buildM2RigFloat(b) {
+  // Central hull floating in water (wheels retracted, freeboard y = 0 to 1.25)
+  b.box(0, 0, -0.1, 2.40, 1.25, 9.0, C.UK_GRN, true, C.DECK_GRY);
+  // Sloped bow (+z = +4.4 to +5.8) — outward-wound
+  b.quad([-1.20, 0.15, 5.8], [1.20, 0.15, 5.8], [1.20, 1.25, 4.4], [-1.20, 1.25, 4.4], C.UK_GRN);
+  b.tri([1.20, 0, 4.4], [1.20, 0.15, 5.8], [1.20, 1.25, 4.4], C.UK_GRN_D);
+  b.tri([-1.20, 0.15, 5.8], [-1.20, 0, 4.4], [-1.20, 1.25, 4.4], C.UK_GRN_D);
+  b.box(0, 0, -5.0, 2.30, 1.10, 1.1, C.UK_GRN_D, true);
+
+  // Forward crew cab sitting on foredeck (+z)
+  b.box(0, 1.25, 3.45, 2.30, 1.10, 1.85, C.UK_GRN, true, C.UK_BLK);
+  b.faceQuad(0, 1.58, 4.40, 1.95, 0.58, '+z', C.GLASS_L);
+  b.faceQuad(1.18, 1.58, 3.45, 1.25, 0.55, '+x', C.GLASS);
+  b.faceQuad(-1.18, 1.58, 3.45, 1.25, 0.55, '-x', C.GLASS);
+
+  // Both side buoyancy floats UNFOLDED horizontally on the water (+/-x = +/-2.6 m, total beam ~6.8 m)
+  for (const sx of [-1, 1]) {
+    b.box(sx * 2.55, 0, -0.5, 1.65, 1.05, 8.2, C.UK_BLK, true, C.UK_GRN);
+    // Pointed bow & stern float noses (+z and -z)
+    b.box(sx * 2.55, 0.12, 4.05, 1.25, 0.90, 0.95, C.UK_GRN_D, true);
+    b.box(sx * 2.55, 0.12, -5.05, 1.25, 0.90, 0.95, C.UK_GRN_D, true);
+    // Hydraulic linkage arms connecting hull to floats
+    for (const hz of [-3.4, -0.5, 2.4]) {
+      b.box(sx * 1.48, 0.85, hz, 0.65, 0.24, 0.35, C.STEEL, false);
+    }
+  }
+
+  // Deployed wide aluminum tank roadway deck spanning across X (width 8.8 m along X, 4.4 m along Z)
+  b.box(0, 1.25, -0.6, 8.8, 0.36, 4.4, C.DECK_GRY, false, C.STEEL_L);
+  // Twin wheel-guide curb beams along front & rear of roadway deck
+  b.box(0, 1.61, 1.48, 8.8, 0.24, 0.24, C.UK_GRN_D, true);
+  b.box(0, 1.61, -2.68, 8.8, 0.24, 0.24, C.UK_GRN_D, true);
+  // Hinged tapered approach/coupling ramp flaps at +/-x ends
+  b.rotBox(-5.15, 1.25, -0.6, 1.6, 0.22, 4.2, 0, 0, 0.18, C.STEEL_L);
+  b.rotBox(5.15, 1.25, -0.6, 1.6, 0.22, 4.2, 0, 0, -0.18, C.STEEL_L);
+  // Roadway treadway reinforcement ribs & coupling locking pins
+  for (const rx of [-3.2, -1.6, 0, 1.6, 3.2]) {
+    b.box(rx, 1.61, -0.6, 0.22, 0.08, 4.0, C.STEEL_D, true);
+  }
+  for (const sx of [-1, 1]) {
+    b.cylY(sx * 4.2, 1.61, 1.48, 0.14, 0.14, 0.45, 5, C.STEEL_D, true, false);
+    b.cylY(sx * 4.2, 1.61, -2.68, 0.14, 0.14, 0.45, 5, C.STEEL_D, true, false);
+  }
+  // Rear twin propulsor pods & exhaust stacks
+  b.cylY(-0.92, 1.25, 2.25, 0.09, 0.09, 1.35, 5, C.STEEL_D, true, false);
+  b.cylY(0.92, 1.25, 2.25, 0.09, 0.09, 1.35, 5, C.STEEL_D, true, false);
+  b.cylY(-0.65, 0.05, -5.45, 0.34, 0.34, 0.65, 6, C.STEEL_D, true, false);
+  b.cylY(0.65, 0.05, -5.45, 0.34, 0.34, 0.65, 6, C.STEEL_D, true, false);
+}
+
+// 3. Bridge Layer NATO (1985 British Chieftain AVLB carrying folded No. 8 scissor tank bridge)
+function buildBridgeLayerNato(b) {
+  for (const sx of [-1, 1]) {
+    b.box(sx * 1.42, 0.0, 0, 0.64, 0.92, 7.1, C.TIRE, true, C.STEEL_D);
+    for (let i = 0; i < 6; i++) {
+      b.cylX(sx * 1.48, 0.42, -2.5 + i * 1.0, 0.36, 0.56, 6, C.UK_GRN_D, true);
+    }
+    b.box(sx * 1.74, 0.55, 0, 0.14, 0.72, 7.2, C.UK_BLK, true);
+  }
+  b.box(0, 0.45, -0.1, 2.35, 1.05, 7.2, C.UK_GRN, false, C.UK_GRN_D);
+  b.rotBox(0, 1.10, 3.65, 2.35, 0.48, 1.35, 0.52, 0, 0, C.UK_GRN);
+  b.cylY(-0.55, 1.50, 2.1, 0.42, 0.38, 0.35, 6, C.UK_GRN_D, true, false);
+  b.box(0, 0.55, 4.35, 2.4, 0.95, 0.45, C.STEEL_D, false);
+  b.rotBox(-0.95, 1.85, 3.5, 0.24, 1.45, 0.28, -0.35, 0, 0, C.UK_BLK);
+  b.rotBox(0.95, 1.85, 3.5, 0.24, 1.45, 0.28, -0.35, 0, 0, C.UK_BLK);
+
+  for (const sx of [-1, 1]) {
+    const tx = sx * 1.35;
+    b.box(tx, 1.95, 0.2, 1.25, 0.78, 12.2, C.UK_GRN, false, C.DECK_GRY);
+    b.box(tx, 2.85, 0.2, 1.25, 0.78, 12.2, C.UK_GRN_D, false, C.DECK_GRY);
+    b.cylX(tx, 2.80, 6.3, 0.36, 1.30, 6, C.STEEL_D, true);
+  }
+  for (const bz of [-5.2, -1.6, 2.0, 5.6]) {
+    b.box(0, 2.15, bz, 1.6, 0.24, 0.28, C.STEEL, false);
+    b.box(0, 3.15, bz, 1.6, 0.24, 0.28, C.STEEL, false);
+  }
+}
+
+// 4. Bridge Laid 24 m (Chieftain AVLB No. 8 Tank Bridge laid across a 24 m gap, z = -12..+12, ends on y = 0)
+function buildBridgeLaid24(b) {
+  for (const sx of [-1, 1]) {
+    const tx = sx * 1.35;
+    b.box(tx, 0.35, 0, 1.35, 0.90, 18.0, C.UK_GRN_D, false, C.DECK_GRY);
+    b.box(tx + sx * 0.62, 1.25, 0, 0.14, 0.26, 18.0, C.UK_BLK, true);
+    // Tapered approach ramps touching y >= 0 at z = +/-12
+    b.rotBox(tx, 0.68, 10.45, 1.35, 0.26, 3.25, 0.34, 0, 0, C.UK_GRN, C.DECK_GRY);
+    b.rotBox(tx, 0.68, -10.45, 1.35, 0.26, 3.25, -0.34, 0, 0, C.UK_GRN, C.DECK_GRY);
+  }
+  for (const bz of [-8.0, -4.0, 0, 4.0, 8.0]) {
+    b.box(0, 0.55, bz, 1.5, 0.28, 0.32, C.STEEL_D, false);
+  }
+}
+
+// 5. PMP Section 12 m (Soviet folding ribbon pontoon bridge section floating at y = 0, joins seamlessly along X = -6..+6)
+function buildPmpSection12(b) {
+  b.box(0, 0, 0, 12.0, 0.92, 6.4, C.SU_GRN, true, C.DECK_GRY, true);
+  b.box(0, 0.92, -1.65, 12.0, 0.10, 1.85, C.STEEL_D, true, C.STEEL, true);
+  b.box(0, 0.92, 1.65, 12.0, 0.10, 1.85, C.STEEL_D, true, C.STEEL, true);
+  b.quad([-6.0, 0, 4.1], [6.0, 0, 4.1], [6.0, 0.72, 3.2], [-6.0, 0.72, 3.2], C.SU_GRN_D);
+  b.quad([-6.0, 0.72, 3.2], [6.0, 0.72, 3.2], [6.0, 0.92, 3.2], [-6.0, 0.92, 3.2], C.SU_GRN);
+  b.quad([6.0, 0, -4.1], [-6.0, 0, -4.1], [-6.0, 0.72, -3.2], [6.0, 0.72, -3.2], C.SU_GRN_D);
+  b.box(0, 0.92, 3.05, 12.0, 0.24, 0.22, C.SU_GRN_D, true, C.SU_GRN, true);
+  b.box(0, 0.92, -3.05, 12.0, 0.24, 0.22, C.SU_GRN_D, true, C.SU_GRN, true);
+  for (const lx of [-4.0, 0, 4.0]) {
+    b.box(lx, 0.92, 3.35, 0.45, 0.30, 0.32, C.STEEL_D, true);
+    b.box(lx, 0.92, -3.35, 0.45, 0.30, 0.32, C.STEEL_D, true);
+  }
+}
+
+// 6. PMP Truck (Soviet KrAZ-255B 6x6 carrying one folded PMP pontoon section, ~9.5 m long x 2.75 m wide)
+function buildPmpTruck(b) {
+  for (const wz of [-3.2, -1.75, 2.75]) {
+    b.cylX(-1.12, 0.62, wz, 0.62, 0.44, 8, C.TIRE, true);
+    b.cylX(1.12, 0.62, wz, 0.62, 0.44, 8, C.TIRE, true);
+    b.cylX(-1.35, 0.62, wz, 0.25, 0.06, 5, C.SU_GRN_D, true);
+    b.cylX(1.35, 0.62, wz, 0.25, 0.06, 5, C.SU_GRN_D, true);
+  }
+  b.box(0, 0.85, -0.2, 1.35, 0.35, 8.6, C.STEEL_D, false);
+  b.box(0, 0.82, 4.45, 2.65, 0.34, 0.32, C.STEEL_D, true);
+  b.box(0, 1.20, 3.15, 1.55, 1.05, 2.35, C.SU_GRN, true);
+  b.box(-1.05, 1.28, 3.05, 0.58, 0.16, 1.75, C.SU_GRN_D, false);
+  b.box(1.05, 1.28, 3.05, 0.58, 0.16, 1.75, C.SU_GRN_D, false);
+  b.box(-0.98, 1.44, 3.95, 0.24, 0.22, 0.22, C.STEEL_L, true); // headlight L
+  b.box(0.98, 1.44, 3.95, 0.24, 0.22, 0.22, C.STEEL_L, true);  // headlight R
+  b.faceQuad(0, 1.32, 4.35, 1.25, 0.72, '+z', C.STEEL_D);
+  b.box(0, 1.20, 1.35, 2.42, 1.55, 1.45, C.SU_GRN, true, C.SU_GRN_D);
+  b.faceQuad(-0.55, 2.02, 2.10, 0.92, 0.52, '+z', C.GLASS_L);
+  b.faceQuad(0.55, 2.02, 2.10, 0.92, 0.52, '+z', C.GLASS_L);
+  b.faceQuad(1.24, 2.02, 1.35, 0.95, 0.52, '+x', C.GLASS);
+  b.faceQuad(-1.24, 2.02, 1.35, 0.95, 0.52, '-x', C.GLASS);
+  // Side fuel tanks under cab
+  b.box(-0.95, 0.80, 0.45, 0.48, 0.48, 1.25, C.SU_GRN_D, true);
+  b.box(0.95, 0.80, 0.45, 0.48, 0.48, 1.25, C.SU_GRN_D, true);
+
+  b.box(0, 1.20, -1.9, 2.35, 0.28, 5.2, C.STEEL_D, false);
+  b.box(0, 1.48, -2.05, 2.95, 1.95, 6.2, C.SU_GRN, true, C.DECK_GRY);
+  b.rotBox(-0.78, 3.55, -2.05, 1.32, 0.65, 6.1, 0, 0, 0.34, C.SU_GRN_D);
+  b.rotBox(0.78, 3.55, -2.05, 1.32, 0.65, 6.1, 0, 0, -0.34, C.SU_GRN_D);
+  b.box(0, 1.45, 0.35, 1.15, 1.15, 0.42, C.TIRE, true);
+}
+
+// 7. GSP Ferry (Soviet GSP-55 tracked heavy amphibious tank ferry, OPEN on the water at y = 0)
+function buildGspFerry(b) {
+  for (const sx of [-1, 1]) {
+    const hx = sx * 2.6;
+    b.box(hx, 0, 0, 2.55, 1.35, 10.2, C.SU_GRN, true, C.DECK_GRY);
+    b.box(hx, 0.08, 5.55, 2.15, 1.20, 1.0, C.SU_GRN_D, true);
+    b.box(sx * 4.75, 0, -0.2, 1.95, 1.05, 9.6, C.SU_GRN_D, true, C.SU_GRN);
+    // Pontoon bow/stern wedge noses
+    b.box(sx * 4.75, 0.12, 4.95, 1.45, 0.88, 0.85, C.SU_GRN, true);
+    b.box(sx * 4.75, 0.12, -5.35, 1.45, 0.88, 0.85, C.SU_GRN, true);
+    // Armored driver's cab & exhaust pipe
+    b.box(sx * 3.15, 1.35, 3.2, 1.15, 0.92, 1.85, C.SU_GRN, true, C.SU_GRN_D);
+    b.faceQuad(sx * 3.15, 1.65, 4.15, 0.92, 0.42, '+z', C.GLASS_L);
+    b.cylY(sx * 3.55, 1.35, 1.2, 0.10, 0.10, 1.15, 5, C.STEEL_D, true, false);
+    // Exposed upper track run & road wheel tops along outer hull
+    b.box(sx * 3.85, 0.72, 0, 0.35, 0.48, 8.2, C.TIRE, true);
+    for (let i = 0; i < 5; i++) {
+      b.box(sx * 3.88, 0.20, -3.2 + i * 1.6, 0.38, 0.50, 0.65, C.SU_GRN_D, true);
+    }
+    b.rotBox(sx * 1.15, 1.38, 5.85, 1.55, 0.22, 1.8, 0.28, 0, 0, C.STEEL_L);
+    b.rotBox(sx * 1.15, 1.38, -5.85, 1.55, 0.22, 1.8, -0.28, 0, 0, C.STEEL_L);
+  }
+  b.box(0, 1.15, 0, 4.6, 0.38, 10.2, C.DECK_GRY, false, C.STEEL_L);
+  b.box(0, 1.53, 0, 0.22, 0.14, 10.0, C.STEEL_D, true);
+  b.box(-2.15, 1.53, 0, 0.22, 0.22, 9.8, C.SU_GRN_D, true);
+  b.box(2.15, 1.53, 0, 0.22, 0.22, 9.8, C.SU_GRN_D, true);
+}
+
+// 8. Assault Boat (Cold War engineer assault boat floating at y = 0, ~5.5 m long x 1.8 m beam, outboard motor)
+function buildAssaultBoat(b) {
+  b.box(0, 0, -0.35, 1.68, 0.24, 3.85, C.SU_GRN_D, true, C.SU_GRN_D);
+  b.box(-0.82, 0.20, -0.35, 0.14, 0.56, 3.85, C.SU_GRN, true);
+  b.box(0.82, 0.20, -0.35, 0.14, 0.56, 3.85, C.SU_GRN, true);
+  b.box(0, 0.20, -2.22, 1.76, 0.58, 0.14, C.SU_GRN_D, true);
+  b.box(0, 0.20, 1.52, 1.76, 0.56, 0.14, C.SU_GRN_D, true); // forward cockpit bulkhead sealing tapered bow
+
+  b.quad([0.28, 0.08, 2.85], [0.89, 0, 1.55], [0.89, 0.74, 1.55], [0.32, 0.88, 2.85], C.SU_GRN);
+  b.quad([-0.89, 0, 1.55], [-0.28, 0.08, 2.85], [-0.32, 0.88, 2.85], [-0.89, 0.74, 1.55], C.SU_GRN);
+  b.quad([-0.28, 0.08, 2.85], [0.28, 0.08, 2.85], [0.32, 0.88, 2.85], [-0.32, 0.88, 2.85], C.SU_GRN_D);
+  b.quad([-0.32, 0.88, 2.85], [0.32, 0.88, 2.85], [0.89, 0.74, 1.55], [-0.89, 0.74, 1.55], C.SU_GRN_D);
+
+  for (const bz of [-1.2, -0.1, 0.95]) {
+    b.box(0, 0.44, bz, 1.52, 0.10, 0.34, C.WOOD, false);
+  }
+  b.box(0, 0.62, -2.42, 0.38, 0.42, 0.46, C.STEEL_D, false);
+  b.box(0, 0.05, -2.45, 0.16, 0.58, 0.18, C.STEEL, true);
+}
+
+// 9. Burnt-out Wrecks (in the style of neon/wrecks.js: soot/charcoal, ash, rust, remaining 1985 paint patches, + _far <= 40)
+
+// 9a. Wreck Chieftain (FV4201 Chieftain MBT, ~7.5 m hull, cast sloped turret blown askew, drooping 120 mm gun)
+function buildWreckChieftain(b) {
+  for (const sx of [-1, 1]) {
+    b.box(sx * 1.40, 0, -0.05, 0.64, 0.82, 7.1, C.BLACK, true, C.SOOT);
+    for (let i = 0; i < 6; i++) {
+      b.cylX(sx * 1.45, 0.38, -2.45 + i * 0.98, 0.34, 0.52, 5, i % 2 ? C.RUST_D : C.CHAR, true);
+    }
+  }
+  b.box(1.74, 0.52, -0.4, 0.12, 0.65, 5.2, C.UK_GRN_D, true);
+  b.rotBox(-1.82, 0.38, 1.2, 0.12, 0.52, 2.2, 0.05, 0.15, 0.75, C.RUST);
+
+  b.box(0, 0.42, -0.1, 2.30, 0.98, 7.2, C.SOOT, false, C.CHAR);
+  b.rotBox(0, 1.02, 3.65, 2.28, 0.42, 1.35, 0.55, 0, 0, C.RUST_D);
+  b.box(0, 1.40, -2.3, 2.10, 0.14, 2.2, C.RUST, true);
+  b.box(0.6, 1.40, 1.6, 0.9, 0.10, 1.4, C.UK_GRN, true);
+
+  b.cylY(0, 1.38, 0.35, 1.05, 1.05, 0.12, 8, C.HOLE, true, false);
+  b.rotBox(0.32, 1.92, 0.20, 2.35, 0.88, 3.45, 0.12, 0.42, -0.16, C.CHAR, C.ASH_D);
+  b.rotBox(0.15, 2.02, -1.55, 1.85, 0.68, 1.15, 0.12, 0.42, -0.16, C.RUST);
+  b.rotBox(-0.15, 2.55, 0.25, 0.65, 0.10, 0.65, -0.8, 0.3, 0.2, C.SOOT);
+  b.rotBox(1.55, 1.42, 2.65, 0.18, 0.18, 5.2, 0.28, 0.42, 0, C.STEEL_D);
+  b.rotBox(1.15, 1.68, 1.85, 0.28, 0.28, 1.1, 0.28, 0.42, 0, C.ASH_D);
+}
+
+function buildWreckChieftainFar(b) {
+  b.box(0, 0, 0, 3.4, 1.35, 7.2, C.SOOT, true, C.RUST_D);
+  b.rotBox(0.28, 1.85, 0.2, 2.3, 0.85, 3.4, 0.12, 0.42, -0.16, C.CHAR, C.ASH_D);
+  b.rotBox(1.5, 1.40, 2.6, 0.22, 0.22, 4.8, 0.28, 0.42, 0, C.STEEL_D);
+}
+
+// 9b. Wreck Challenger (FV4030/4 Challenger 1 MBT, ~8.3 m hull, angular Chobham turret with big bustle)
+function buildWreckChallenger(b) {
+  for (const sx of [-1, 1]) {
+    b.box(sx * 1.44, 0, 0, 0.66, 0.86, 7.8, C.BLACK, true, C.SOOT);
+    for (let i = 0; i < 6; i++) {
+      b.cylX(sx * 1.48, 0.40, -2.75 + i * 1.10, 0.36, 0.54, 5, i % 2 ? C.CHAR : C.RUST_D, true);
+    }
+  }
+  b.box(-1.78, 0.52, -0.3, 0.16, 0.72, 6.2, C.UK_GRN_D, true);
+  b.box(1.78, 0.52, 1.8, 0.16, 0.70, 2.4, C.RUST_D, true);
+
+  b.box(0, 0.45, 0, 2.35, 1.02, 7.8, C.SOOT, false, C.CHAR);
+  b.rotBox(0, 1.05, 4.0, 2.35, 0.44, 1.45, 0.50, 0, 0, C.CHAR);
+  b.box(0, 1.47, -2.6, 2.20, 0.18, 2.3, C.RUST, true);
+  b.box(-0.55, 1.47, 2.0, 0.95, 0.10, 1.5, C.UK_GRN, true);
+
+  b.cylY(0, 1.44, 0.4, 1.08, 1.08, 0.12, 8, C.HOLE, true, false);
+  b.rotBox(-0.22, 1.98, 0.35, 2.75, 0.95, 3.85, -0.08, -0.52, 0.12, C.ASH_D, C.SOOT);
+  b.rotBox(-0.95, 2.05, -1.35, 2.35, 0.78, 1.55, -0.08, -0.52, 0.12, C.RUST_D);
+  b.rotBox(-1.65, 1.52, 2.75, 0.20, 0.20, 5.4, 0.22, -0.52, 0, C.STEEL_D);
+  b.rotBox(-1.20, 1.75, 1.95, 0.30, 0.30, 1.05, 0.22, -0.52, 0, C.ASH);
+}
+
+function buildWreckChallengerFar(b) {
+  b.box(0, 0, 0, 3.5, 1.42, 7.9, C.SOOT, true, C.CHAR);
+  b.rotBox(-0.22, 1.95, 0.30, 2.75, 0.92, 4.4, -0.08, -0.52, 0.12, C.ASH_D, C.RUST_D);
+  b.rotBox(-1.60, 1.50, 2.70, 0.22, 0.22, 5.0, 0.22, -0.52, 0, C.STEEL_D);
+}
+
+// 9c. Wreck FV432 (British tracked APC, ~5.25 m boxy hull, blown-open roof & rear door, blackened interior)
+function buildWreckFv432(b) {
+  for (const sx of [-1, 1]) {
+    b.box(sx * 1.12, 0, 0, 0.44, 0.72, 4.9, C.BLACK, true, C.SOOT);
+    for (let i = 0; i < 5; i++) {
+      b.cylX(sx * 1.16, 0.34, -1.75 + i * 0.88, 0.30, 0.38, 4, i % 2 ? C.RUST_D : C.CHAR, true);
+    }
+  }
+  b.box(0, 0.42, 0, 2.45, 1.48, 5.15, C.SOOT, false, C.CHAR);
+  b.rotBox(0, 1.12, 2.55, 2.40, 0.85, 0.55, -0.55, 0, 0, C.RUST_D);
+  b.faceQuad(-1.25, 0.85, -0.5, 2.2, 0.85, '-x', C.UK_GRN_D);
+  b.box(0, 1.86, -0.55, 1.65, 0.12, 2.4, C.HOLE, true);
+  b.rotBox(-0.98, 2.22, -0.55, 0.75, 0.10, 2.2, 0, 0, 1.15, C.RUST);
+  b.rotBox(0.92, 2.18, -0.55, 0.75, 0.10, 2.2, 0, 0, -0.95, C.ASH_D);
+  b.rotBox(0.55, 1.05, -2.75, 1.15, 1.25, 0.12, 0, 0.75, 0, C.CHAR);
+  b.cylY(0.45, 1.90, 1.15, 0.38, 0.35, 0.30, 5, C.RUST_D, true, false);
+}
+
+function buildWreckFv432Far(b) {
+  b.box(0, 0, 0, 2.65, 1.88, 5.2, C.SOOT, true, C.RUST_D);
+  b.box(0, 1.86, -0.55, 1.65, 0.12, 2.4, C.HOLE, true);
+}
+
+// 9d. Wreck Scimitar (FV107 CVR(T) tracked recon vehicle, ~4.9 m compact sloped aluminum hull, 30 mm RARDEN)
+function buildWreckScimitar(b) {
+  for (const sx of [-1, 1]) {
+    b.box(sx * 0.92, 0, 0, 0.38, 0.62, 4.4, C.BLACK, true, C.SOOT);
+    for (let i = 0; i < 5; i++) {
+      b.cylX(sx * 0.96, 0.28, -1.55 + i * 0.78, 0.26, 0.34, 4, i % 2 ? C.ASH_D : C.CHAR, true);
+    }
+  }
+  b.box(0, 0.38, -0.15, 1.95, 0.88, 4.5, C.ASH_D, false, C.SOOT);
+  b.rotBox(0, 0.82, 2.15, 1.92, 0.36, 1.15, 0.45, 0, 0, C.ASH);
+  b.box(-0.5, 1.26, -1.2, 0.85, 0.10, 1.4, C.UK_GRN_D, true);
+
+  b.cylY(0, 1.24, -0.25, 0.68, 0.68, 0.10, 6, C.HOLE, true, false);
+  b.rotBox(0.14, 1.60, -0.35, 1.48, 0.68, 1.85, 0.08, 0.38, -0.14, C.CHAR, C.ASH);
+  b.rotBox(0.75, 1.50, 1.25, 0.10, 0.10, 2.35, 0.18, 0.38, 0, C.STEEL_D);
+  b.rotBox(0.18, 2.02, -0.55, 0.45, 0.08, 0.45, -0.7, 0.3, 0.1, C.RUST);
+}
+
+function buildWreckScimitarFar(b) {
+  b.box(0, 0, 0, 2.18, 1.25, 4.8, C.ASH_D, true, C.SOOT);
+  b.rotBox(0.14, 1.58, -0.30, 1.48, 0.65, 1.85, 0.08, 0.38, -0.14, C.CHAR, C.ASH);
+  b.rotBox(0.72, 1.48, 1.20, 0.12, 0.12, 2.2, 0.18, 0.38, 0, C.STEEL_D);
+}
+
+// 9e. Wreck PMP Section (burnt/blasted Soviet PMP pontoon section half-sunk & buckled at waterline y = 0)
+function buildWreckPmpSection(b) {
+  b.rotBox(-2.6, 0.52, 0, 5.4, 0.72, 6.0, 0.04, 0.04, -0.05, C.SOOT, C.RUST_D);
+  b.rotBox(2.8, 0.44, 0.4, 5.2, 0.58, 5.8, -0.04, -0.08, 0.05, C.CHAR, C.ASH_D);
+  b.box(0, 0.68, 0.1, 2.2, 0.18, 2.8, C.HOLE, true);
+  b.rotBox(-0.8, 1.15, 1.2, 1.6, 0.12, 1.8, 0.42, 0.3, -0.35, C.RUST);
+  b.rotBox(1.1, 0.98, -1.1, 1.5, 0.12, 1.6, -0.38, -0.4, 0.28, C.ASH_D);
+  b.rotBox(-2.8, 0.96, 2.9, 4.6, 0.24, 0.24, 0.04, 0.04, -0.05, C.SU_GRN_D);
+  b.rotBox(2.6, 0.78, -2.5, 4.2, 0.22, 0.24, -0.04, -0.08, 0.05, C.RUST_D);
+}
+
+function buildWreckPmpSectionFar(b) {
+  b.rotBox(-2.5, 0.50, 0, 5.4, 0.70, 5.8, 0.04, 0.04, -0.05, C.SOOT, C.RUST_D);
+  b.rotBox(2.7, 0.42, 0.4, 5.2, 0.56, 5.6, -0.04, -0.08, 0.05, C.CHAR, C.ASH_D);
+}
+
 const BUILDERS = {
   farmhouse_heath: buildFarmhouseHeath,
   farmhouse_heath_far: buildFarmhouseHeathFar,
@@ -643,6 +1044,25 @@ const BUILDERS = {
   beehive_shelter: buildBeehiveShelter,
   pylon: buildPylon,
   pylon_far: buildPylonFar,
+  // Part 5: River Crossing Gear and Wrecks
+  m2_rig_drive: buildM2RigDrive,
+  m2_rig_float: buildM2RigFloat,
+  bridge_layer_nato: buildBridgeLayerNato,
+  bridge_laid_24: buildBridgeLaid24,
+  pmp_section_12: buildPmpSection12,
+  pmp_truck: buildPmpTruck,
+  gsp_ferry: buildGspFerry,
+  assault_boat: buildAssaultBoat,
+  wreck_chieftain: buildWreckChieftain,
+  wreck_chieftain_far: buildWreckChieftainFar,
+  wreck_challenger: buildWreckChallenger,
+  wreck_challenger_far: buildWreckChallengerFar,
+  wreck_fv432: buildWreckFv432,
+  wreck_fv432_far: buildWreckFv432Far,
+  wreck_scimitar: buildWreckScimitar,
+  wreck_scimitar_far: buildWreckScimitarFar,
+  wreck_pmp_section: buildWreckPmpSection,
+  wreck_pmp_section_far: buildWreckPmpSectionFar,
 };
 
 export function buildElbeGeo(THREE, name) {
