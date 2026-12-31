@@ -36,7 +36,7 @@ function play({ id, diff, force, g, seed0, k }) {
   let guard = 0;
   while (!G.over && guard++ < 40) {
     if (!o.fight) { const see = R.spotted('US'); if (R.alive('US').some((u) => R.canAttack(u) && [...see].some((e) => { const p = R.odds(u, e); return p && p.ev >= 0.15; }))) o.fight = G.turn; }
-    if (!process.env.IDLE) R.aiTurnHeadless('US'); R.endSide(); if (G.over) break; R.aiTurnHeadless('SU'); R.endSide();
+    if (!process.env.IDLE) R.aiTurnHeadless('US'); else R.EV.autoAnswer(); R.endSide(); if (G.over) break; R.aiTurnHeadless('SU'); R.endSide();
   }
   const s = R.score(); o.res = s.draw ? 'draw' : s.grade > 0 ? 'win' : 'loss'; o.grade = s.grade; o.pts = s.total; o.lost = s.lost / G.units.filter((u) => u.side === 'US').length; o.kills = s.kills / G.units.filter((u) => u.side === 'SU').length; o.held = s.held; o.fight ||= G.turn;
   for (const l of G.log) if (l.kind === 'strike' && l.side === 'US') { const x = o.t['*' + l.id] ||= [0, 0, 0]; x[0]++; x[1] += l.dmg + l.near; } else if (l.kind === 'mine' && G.units.find((u) => u.id === l.t).side === 'SU') { const x = o.t['*mine'] ||= [0, 0, 0]; x[0]++; x[1] += l.dmg; }

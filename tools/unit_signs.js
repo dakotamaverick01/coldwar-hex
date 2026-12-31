@@ -57,7 +57,7 @@ function drawSign(cv, u, t) {
 }
 
 let sgNext = 0;
-const signShown = (v) => v.group.visible && v.sp.visible && (v.u.alive || v.held);
+const signShown = (v) => S.quiet !== 2 && v.group.visible && v.sp.visible && (v.u.alive || v.held);
 function tickSigns(dt) {
   const list = [], sea = !!G && naval(), aim = S.aim ? S.aim.t : S.airAim; camera.updateMatrixWorld();
   const W = innerWidth, H = innerHeight, tan = 2 * Math.tan(camera.fov * Math.PI / 360) / H, K = 1.08 - 0.16 * Math.max(0, Math.min(1, (cam.dist - 130) / 110));

@@ -296,11 +296,13 @@ Phone test passed 24 Dec, live since then (backup/before-quality-pass).
 - The wreck shader (tools/visual/aaa.py, section 11) now uses the part's own colour: rusted panels, dark tracks, a little paint left on trucks.
 - Test page for all of Neon's wrecks: neon/wrecks.html. Test scripts: project files test-tools/wrecks/.
 
-## Tutorial: "The last quiet morning" (24 Dec)
-Mission 28 at Mödlareuth: four platoons, 6 turns, one lesson per turn (move and see, dig in, overwatch, side shot, pull back). No force choice, no placing, always easy, never saved.
-- `tools/tutorial_rules.js`: the script for both sides up to turn 4 (from turn 5 the normal computer plays), all state on `G.tut` and `G.peace`. Until turn 5 only the platoon in the lesson takes orders. The first missile on overwatch and the first side shot always knock out one tank, so the lesson cannot fail.
-- `tools/tutorial_show.js`: the box with the radio line and the next tap, Skip, the camera, the end. Positions and routes: `tut` on mission 28 in `tools/game_rules.js`.
-- A new Hof campaign (`C.pro`) offers it before the first battle, until it was played or skipped once (`af-tut` in the browser). Campaigns saved before have no `pro` and do not change. It is also under Missions, Mödlareuth, and in the field manual. It counts for nothing in the campaign.
+## Tutorial: "The last quiet morning" (24 Dec, rebuilt 31 Dec)
+One scripted battle of four turns at the crossroads of Mödlareuth, after the opening of "The city of Hof". Turn 1: scouts, white hexes, red signs, dig in, overwatch. Turn 2: orange hexes, their overwatch, side shot, return fire. Turn 3: Shaken and Rest, ammo and the truck, the command post. Turn 4: take the crossroads back, only infantry takes a place.
+- `tools/tutorial_rules.js`: both sides follow the script; `RULE` decides every shot, so each lesson works every time. Positions and routes: `tut` on mission 28 in `tools/game_rules.js`, the opening cards: `hello` there.
+- `tools/tutorial_show.js`: `tutStep()` works out the next tap from the battle itself, so there is no Next button and nothing to put away. Only that tap or that button works; any other tap makes the box blink and shows the place again. The box is `gNow`.
+- Rules for the text: one short sentence on what it is, one number at most, then the tap. Name a color only when it is in the picture. Never let a sign cover the hex to tap.
+- The tutorial is never saved. State is on `G.tut` and `G.peace`.
+- Check it with real taps on the screen, not by calling functions.
 
 ## Steady 30 in battles (live 24 Dec, backup/before-steady-30)
 - The game draws at most 30 pictures a second (tools/build_bridge_page_cam.js, `frame()`, at least 29 ms apart; off in links with ?pr=, which the test scripts use). Unlocked, a warm iPhone swung between 60 and 21.
@@ -333,12 +335,30 @@ Before this, a player who only pressed End turn did about as well as the compute
 - Measuring: `FIT=x0.5:1.35 node tools/balance.mjs 56 all normal mix` tries strengths around the ones each mission has now (6 minutes a level).
 
 ## Lessons and field manual (31 Dec)
-- `tools/lessons.js`: `LESSONS` in order of importance. `now: 1` = it is happening and always comes; all others stop after `LES_MAX` (5) in one battle. `lessonTurn()` runs when your turn starts, waits until nothing is selected or moving, shows at most one card, each once ever. `find()` returns the platoon or hex to look at and the words.
-- Shaken and broken lead to a Rest you do yourself (Show me, Rest). The other cards only explain.
+- `tools/lessons.js`: `LESSONS` in order of importance. `now: 1` = it is happening and always comes; all others stop after `LES_MAX` (5) in one battle. `lessonTurn()` runs when your turn starts, waits until nothing is selected or moving, shows at most one card, each once ever.
+- The card selects the platoon it is about and lights the button to tap. Every tap counts and does its normal thing; the card goes away by itself (`lesTap`, `lesHud`). No button to go on.
+- Overwatch comes second, right after giving orders, unless the tutorial or a battle with `hello` has told it (`G.flags.told`).
 - `WORDS`: what the card says when a colored word on the unit card is tapped: what, why, how to fix it. A new chip in `hudDraw()` needs a line there.
 - `tools/field_manual.js`: `MANUAL`, all rules in 17 topics. It took the place of How to play, also before the first battle. The naval battle keeps its own page (`navHow`). A rule change needs a change of its sentence here.
 - Browser keys: `af-lessons` (1 on, 0 off; whoever has a campaign or a finished battle starts at 0), `af-learned` (topic: 1 learned, 2 tutorial; `c_` + id = this card was shown). On the battle: `G.lesTurn`, `G.lesN`.
 - A lesson counts for good once its battle is over (`af-lesrun`): a battle started again from turn 1 brings its lessons back in the same order.
-- Judging them: `python3 tools/make_testpage.py 7 <out> "<title>" "<line>" lessons` makes a test page with a button that steps through the lessons (`tools/lessons_tour.js`).
 - No lessons in the tutorial, at sea or while the computer plays (`&lessons=1` allows them there).
 - The word is morale everywhere, never nerve.
+
+## Battles where things happen (31 Dec, mission 18 first; branch only)
+The test for every battle: a surprise by turn 3, one hard choice, the goal changes once, somebody with a name in danger, the ground looks different afterwards.
+- Rules: `tools/events.js` (format at the top of the file). An event can carry `ask`: the battle waits for the answer, `G.chose[id]` remembers it, `chose` / `notChose` / `on` / `off` / `held` / `home` / `near` / `clear` in `when` use it. New actions: `blow`, `burn`, `drop`, `train`, `out`, `flag`, `last`. The computer answers by the `ai` weights (`EV.autoAnswer`).
+- A blown bridge is river: the ground is shared by all battles on a page, so `mendBridges` puts bridges back when a battle is set up and `recut` cuts them again after loading a save. `M.blown` = gone from the start.
+- `M.people`: the battle is won by getting people out (`score()` in `tools/game_rules.js`), not by places held. `M.extra`: platoons that belong to the story. `M.hello`: who calls you before turn 1.
+- On screen: `tools/happen_show.js` (question sheet, broken bridges, fire, train, crowd, `NEWS` and `DID` for the report). The train runs on the open track south of the platform roofs; the roofs hide the platform tracks.
+- Test: `Q='&pick=1021&d=easy' EVENTS=1 node tools/visual/playthrough.cjs <out> 18 40 1000` plays with fixed answers (one digit a question, in the order they come) and takes a picture of every event.
+- Place names are real. Katrin, Boone, the train and the battle are invented.
+
+### "Do this now" and the opening (31 Dec 2026)
+The owner's first phone test of Hof: "I don't even know what I'm supposed to be looking at". Rules since then for every battle with events:
+- Opening (`M.hello`, shown by `hello()` in tools/happen_show.js): at most three cards, in this order: your job, the danger, your first move. Each has a sign on the map for the thing it talks about. No quotes, no answers in someone's voice. Say who does it: "You drive them back".
+- `nowStep()` gives one line, always on screen in your turn, with the next tap or the current goal; "Show me" flies there. The hex it means is green and stays green when the platoon is selected (`nowStop`).
+- Test it with real taps on the screen, never by calling the game's functions: a target that is off the screen or under a panel only shows up that way.
+- The owner, 31 Dec: every word on screen must be needed. One short sentence, the advice fits the platoon that is selected (`shotLine`), and never promise a shot that is not there.
+- Next goes to platoons with a shot of 15% or better first, each once a turn (`shotsLeft`), in every land battle.
+- Overwatch is explained on a card right after the first move of a battle with `hello` (`tellWatch`), and before every move the card names the known enemies that can fire on the way (`willFire`, the rule the drive uses). `tellWatch` also marks overwatch as learned for the lesson cards.
