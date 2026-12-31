@@ -100,11 +100,11 @@ function trainPlace(s) {      // s: where the front end (towards the station) st
 }
 const TSTOP = 33;      // where its front end stops, along that track
 const trainFar = () => TRAIN.L - 0.5;
-function stationView(secs, up = 0) { const mid = trainAt(TSTOP + 5.5); camGoal = null; flyTo({ tx: mid[0] - up * 0.2, tz: mid[1] + up, dist: 12 + up * 0.6, yaw: 1.75, pitchOff: 0.1 }, secs); }      // up: leave room below for the question
+function stationView(secs, up = 0) { const mid = trainAt(TSTOP + 4.5), yaw = 0.75; camGoal = null; flyTo({ tx: mid[0] + up * Math.cos(yaw), tz: mid[1] + up * Math.sin(yaw), dist: 8 + up * 0.3, yaw, pitchOff: 0.1 }, secs); }      // up: leave room below for the question
 async function trainRun(to) {      // 'in': it rolls in and stops; 'out': it leaves
   trainWay(); trainShow(true); const from = TSTOP + (to === 'in' ? 58 : 0), end = TSTOP + (to === 'in' ? 0 : 66), secs = to === 'in' ? 6.2 : 6.5; trainPlace(from);
-  stationView(1.2);
-  await new Promise((ok) => { TRAIN.run = { t: 0, from, end, secs, in: to === 'in', ok }; }); if (to !== 'in') trainShow(false);
+  stationView(1.2); S.quiet = 2;      // no unit signs over the people
+  await new Promise((ok) => { TRAIN.run = { t: 0, from, end, secs, in: to === 'in', ok }; }); S.quiet = false; if (to !== 'in') trainShow(false);
 }
 /* people: figures of about a dozen boxes, all in one mesh a group, so they cost three draw calls */
 function crowdGeo(list) {
@@ -117,12 +117,12 @@ function crowdGeo(list) {
     if (kind !== 'child' && !nurse && r(5) < 0.55) box(0.08, 0.32, 0.5, 0.5, 0.42, 0.18, [0x6e4a2c, 0x3f3a33, 0x7c2f2a][Math.floor(r(6) * 3)]); }
   const g = new THREE.BufferGeometry(); ['position', 'normal', 'color'].forEach((n, i) => g.setAttribute(n, new THREE.Float32BufferAttribute(v[i], 3))); const m = new THREE.Mesh(g, happenMat); m.castShadow = m.receiveShadow = true; return m;
 }
-function crowdMake() {
+function crowdMake() {      // one group: the patients in front, everybody else right behind them, so all of it fits on a phone
   const R0 = (i) => { const q = Math.sin(i * 78.233 + 4.1) * 43758.5; return q - Math.floor(q); }, spot = (s, o) => { const a = trainAt(s), b = trainAt(s + 0.3), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L; return [a[0] + uz * o, a[1] - ux * o, -Math.atan2(uz, ux)]; };      // o > 0: the side of the station building
   const beds = [], some = [], rest = []; let i = 0;
-  for (let k = 0; k < 14; k++) { const [x, z, y] = spot(TSTOP + 4.2 + k * 0.6, -0.5 - (k % 2) * 0.24); beds.push([x, z, y + (R0(k) - 0.5) * 0.25, 'bed', i++]); }
-  for (let k = 0; k < 4; k++) { const [x, z, y] = spot(TSTOP + 4.6 + k * 2.1, -1.0); beds.push([x, z, y + 1.4, 'nurse', i++]); }
-  for (let k = 0; k < 118; k++) { const a = k < 60, s = TSTOP + (a ? R0(k) * 4.4 - 0.8 : 12.4 + R0(k) * 4.4), [x, z, y] = spot(s, -0.4 - R0(k + 200) * 1.0); if (railDist(x, z) < 0.22) continue; (k % 4 === 0 ? some : rest).push([x, z, y - 1.57 + (R0(k + 400) - 0.5) * 1.8, R0(k + 600) < 0.2 ? 'child' : 'man', i++]); }
+  for (let k = 0; k < 14; k++) { const [x, z, y] = spot(TSTOP + 4.5 + (k >> 1) * 0.62, -0.5 - (k % 2) * 0.62); beds.push([x, z, y + (R0(k) - 0.5) * 0.25, 'bed', i++]); }
+  for (let k = 0; k < 4; k++) { const [x, z, y] = spot(TSTOP + 4.8 + k * 1.24, -0.81); beds.push([x, z, y + 1.4, 'nurse', i++]); }
+  for (let k = 0; k < 118; k++) { const [x, z, y] = spot(TSTOP + R0(k) * 4, -0.4 - R0(k + 200) * 1.2); if (railDist(x, z) < 0.22) continue; (k % 4 === 0 ? some : rest).push([x, z, y - 1.57 + (R0(k + 400) - 0.5) * 1.8, R0(k + 600) < 0.2 ? 'child' : 'man', i++]); }
   TRAIN.crowd = { beds: crowdGeo(beds), some: crowdGeo(some), rest: crowdGeo(rest) };
 }
 function crowdShow() {      // who is still on the platform
@@ -146,7 +146,7 @@ async function hello(M) {
   S.busy = true; hud(); await wait(400);
   for (const [i, q] of M.hello.entries()) { S.quiet = q.at === 'train' ? 2 : q.at === 'Boone' ? 0 : 1;      // 2: no signs in the picture yet, 1: no green trail yet
     const u = typeof q.at === 'string' && G.units.find((x) => x.name === q.at); refreshHighlights();
-    if (u) lookBoone(1.4, 7); else if (q.at === 'train') { trainWay(); stationView(1.6, 3.6); const p = trainAt(TSTOP + 5.5); spotTag('hello', 0, q.sign, [{ r: 0, c: 0 }], '#ffe08a'); spotTags[spotTags.length - 1].p.set(p[0], standY(p[0], p[1]) + 1.6, p[1]); }
+    if (u) lookBoone(1.4, 7); else if (q.at === 'train') { trainWay(); stationView(1.6, 2.4); for (const [t, s, side, up] of q.signs) { const p = trainAt(TSTOP + s); spotTag('hello', 0, t, [{ r: 0, c: 0 }], '#ffe08a'); spotTags[spotTags.length - 1].p.set(p[0], standY(p[0], p[1]) + up, p[1] + side); } }
     else { const p = spotOf(q.at[0], q.at[1]); camGoal = null; flyTo({ tx: p.x - 4, tz: p.z + 14, dist: 112, yaw: 1.62, pitchOff: 0.05 }, 1.6); for (const [t, r, c, red] of q.signs) { spotTag('hello', 0, t, [{ r, c }], '#ffe08a'); if (red) spotTags[spotTags.length - 1].el.style.setProperty('background', '#c9402c', 'important'); } }
     await wait(1500); await askSheet(`${i + 1} of ${M.hello.length} · ${q.from}`, q); dropTags((t) => t.kind === 'hello');
   }

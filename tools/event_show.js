@@ -89,9 +89,9 @@ async function playEvents(ev) {
     else if (e.kind === 'turns') { banner('More time', `The battle now runs to turn ${G.maxTurn}`, 3000); hud(); await slow(2000); }
     else if (e.kind === 'place') { const h = e.o.hexes, m = h[h.length >> 1], p = spotOf(m.r, m.c); newObjTag(e.o); refreshHighlights(); hud(); glideTo(p.x, p.z); banner('New objective', e.o.name, 3200); await slow(2600); }
     else if (e.kind === 'ask') {
-      if (e.ask.at === 'train') { stationView(0.9, 6); await slow(900); }
+      if (e.ask.at === 'train') { S.quiet = 2; stationView(0.9, 7.5); await slow(900); }
       const h = e.ask.at === 'train' ? null : e.ask.at === 'Boone' ? G.units.find((u) => u.name === 'Boone') : e.ask.at && { r: e.ask.at[0], c: e.ask.at[1] }; if (h) { const p = spotOf(h.r, h.c); camGoal = null; flyTo({ tx: p.x, tz: p.z + 9, dist: 92, yaw: cam.yaw }, 1); await slow(900); }
-      const i = await askSheet(e.from, e.ask); hud(); await playEvents(R.EV.answer(e.id, i)); }
+      const i = await askSheet(e.from, e.ask); S.quiet = false; hud(); await playEvents(R.EV.answer(e.id, i)); }
     else if (e.kind === 'blow') { await showBlow(e); refreshFog(); refreshHighlights(); hud(); banner('Bridge down', 'Tanks cannot cross here any more', 2600); await slow(2000); }
     else if (e.kind === 'burn') { const m = e.hexes[0], p = spotOf(m.r, m.c); camGoal = null; flyTo({ tx: p.x + 3, tz: p.z + 4, dist: 44, yaw: 1.75, pitchOff: 0 }, 1); await slow(1000); setBlaze(e.hexes); refreshSmokeVis(); refreshFog(); SND.boom('kill', p.x, p.z); await slow(2600); }
     else if (e.kind === 'drop') { const i = objTags.findIndex((t) => t.o === e.o); if (i >= 0) { objTags[i].el.remove(); objTags.splice(i, 1); } refreshHighlights(); hud(); banner('New goal', `${e.o.name} no longer counts${e.kept ? '. You held it to the end.' : '.'}`, 3000); await slow(2200); }
