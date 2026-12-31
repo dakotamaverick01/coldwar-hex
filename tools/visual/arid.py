@@ -22,3 +22,8 @@ rep("      float m = smoothstep(0.35, 0.62, F + (w1 - 0.5) * 0.35); diffuseColor
       #endif
       float m = smoothstep(0.35, 0.62, F + (w1 - 0.5) * 0.35); diffuseColor.rgb = mix(fld, wd, m);""")
 rep("const broad = rand() < 0.05", "const broad = AFGHAN || rand() < 0.05")      # poplars, willows and walnuts, no spruce
+# around the mud houses: trodden earth, a few green beds
+rep("    vec3 yardC = mix(mix(lawn, cob,", """    #ifdef ARID
+      lawn = mix(vec3(0.300, 0.238, 0.165), vec3(0.235, 0.188, 0.134), q1) * (0.86 + 0.28 * q2); lawn = mix(lawn, vec3(0.120, 0.128, 0.055), bed * 0.5);
+    #endif
+    vec3 yardC = mix(mix(lawn, cob,""")

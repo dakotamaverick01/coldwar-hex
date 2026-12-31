@@ -492,6 +492,9 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
     float pave = (1.0 - smoothstep(0.86 + jt, 0.93 + jt + px, hd + rr)) * step(rr, 0.8), strip = 1.0 - smoothstep(0.10 + jt * 0.5, 0.15 + jt * 0.5 + px, hd), walk = 1.0 - smoothstep(0.40 - px, 0.42 + px, tr.r);
     vec3 cob = vec3(0.168, 0.158, 0.142) * (0.80 + 0.28 * q1 + 0.16 * q2); vec2 cf = abs(fract(xz * vec2(14.0, 14.0) + vec2(0.5 * step(0.5, fract(xz.y * 7.0)), 0.0)) - 0.5); cob *= 1.0 - 0.28 * smoothstep(0.38, 0.47, max(cf.x, cf.y)) * (1.0 - smoothstep(0.02, 0.05, px));
     vec3 slab = vec3(0.232, 0.224, 0.208) * (0.86 + 0.18 * q1); pave = max(pave, smoothstep(0.30, 0.55, vKind.w + (q1 - 0.5) * 0.4)); float hardT = max(max(pave, strip * 0.8), walk);
+    #ifdef ARID
+      lawn = mix(vec3(0.300, 0.238, 0.165), vec3(0.235, 0.188, 0.134), q1) * (0.86 + 0.28 * q2); lawn = mix(lawn, vec3(0.120, 0.128, 0.055), bed * 0.5);
+    #endif
     vec3 yardC = mix(mix(lawn, cob, max(pave, strip * 0.8)), slab, walk); yardC = mix(yardC, vec3(0.10, 0.098, 0.092), walk * (1.0 - smoothstep(0.0, 0.03 + px, abs(tr.r - 0.325))) * 0.7);
     base = mix(base, yardC, tw); rowA *= 1.0 - tw; if (tw > 0.5) { layer = hardT > 0.5 ? 3.0 : bed > 0.5 ? 1.0 : 0.0; if (hardT > 0.5) smoothR = 0.45; }
   }
@@ -17447,10 +17450,10 @@ const lotAmount = (x, z) => { let m = 0; for (const l of lotsAt(x, z)) m = Math.
 /* the color of bare mountains: pale scree and dust on the slopes, darker rock where it is steep, green only where water reaches the terraces */
 const GREENS = (MAPJ.green || []).map((P) => { const xs = P.map((p) => p[0]), zs = P.map((p) => p[1]); return { P, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; });
 const greenAt = (x, z) => { for (const g of GREENS) if (x > g.x0 && x < g.x1 && z > g.z0 && z < g.z1 && inPoly(g.P, x, z)) return 1; return 0; };
-const ARIDC = { dust: new THREE.Color(0x978469), scree: new THREE.Color(0x857661), rock: new THREE.Color(0x655b50), pale: new THREE.Color(0xa79a86), terrace: new THREE.Color(0x6f7a3c), dry: new THREE.Color(0x9a8a52) };
+const ARIDC = { dust: new THREE.Color(0x978469), scree: new THREE.Color(0x857661), rock: new THREE.Color(0x554d46), pale: new THREE.Color(0xa79a86), terrace: new THREE.Color(0x6f7a3c), dry: new THREE.Color(0x9a8a52) };
 function aridGround(c, kind, wet, k, x, z, h, slope, fa, d) {
   const g = greenAt(x, z) * (1 - smooth(0.45, 0.7, slope)), n = fbm(x * 0.03 + 5, z * 0.03 - 9), q = vnoise(x * 0.16, z * 0.16);
-  c.copy(ARIDC.dust).lerp(ARIDC.scree, smooth(0.35, 0.65, n)).lerp(ARIDC.rock, smooth(0.5, 0.95, slope + (q - 0.5) * 0.35)).lerp(ARIDC.pale, smooth(55, 95, h + (n - 0.5) * 30) * 0.6);
+  c.copy(ARIDC.dust).lerp(ARIDC.scree, smooth(0.35, 0.65, n)).lerp(ARIDC.rock, smooth(0.42, 0.86, slope + (q - 0.5) * 0.5 + (n - 0.5) * 0.3) * 0.9).lerp(ARIDC.pale, smooth(55, 95, h + (n - 0.5) * 30) * 0.6);
   if (g) c.lerp(q > 0.55 ? ARIDC.dry : ARIDC.terrace, 0.85 * g);
   const v = lotAmount(x, z); if (v) c.lerp(ARIDC.dust, v * 0.6);
   kind[k * 4] = 0.55 * g * (1 - fa); kind[k * 4 + 1] = 0; kind[k * 4 + 2] = fa * 0.6; kind[k * 4 + 3] = 0; wet[k] = Math.max(0, 1 - smooth(0.8, 2.2, streamDist(x, z))) * 0.5;
@@ -18113,7 +18116,11 @@ function afMake() {      // a small kit: flat-colored quads, vertices never shar
 const AF_OWN = (() => {
   const MUD = 0xb39a78, MUD2 = 0xa58a68, STONE = 0x81776a, DARK = 0x2c241d, WOOD = 0x5d4630, ROOF = 0x9a8464;
   const house = (w, d, h, col, far) => { const K = afMake(); K.box(0, -4, 0, w + 0.3, 4.6, d + 0.3, STONE); K.box(0, 0.6, 0, w, h - 0.6, d, col, 0.97); K.box(0, h, 0, w + 0.7, 0.3, d + 0.7, ROOF); if (!far) { K.box(w * 0.2, 0.6, d / 2, 1.1, 2, 0.15, WOOD); for (const x of [-w * 0.32, -w * 0.08]) for (let y = 1.6; y < h - 1; y += 2.8) K.box(x, y, d / 2 - 0.02, 0.8, 0.9, 0.14, DARK); for (let x = -w / 2 + 0.6; x < w / 2; x += 1.3) K.box(x, h - 0.28, d / 2 + 0.2, 0.16, 0.16, 0.7, WOOD); K.box(-w * 0.25, h + 0.3, -d * 0.2, 2.2, 0.6, 1.2, 0x7c6a4a, 0.8); } return K; };
-  const crag = (seed, far) => { const K = afMake(), R = (i, j) => hash2(i * 13 + seed * 31, j * 7 + seed), n = far ? 4 : 7, m = far ? 2 : 4, W = 11 + seed * 1.5, H = 6 + seed, G = []; for (let j = 0; j <= m; j++) { G.push([]); for (let i = 0; i <= n; i++) { const u = i / n * 2 - 1, v = j / m, e = Math.sqrt(Math.max(0, 1 - u * u * 0.9)); G[j].push([u * W / 2 + (R(i, j) - 0.5) * 1.4, -3 + (H + 3) * v * (0.55 + 0.45 * e) + (R(i + 50, j) - 0.5) * 1.6 + u * 1.2, e * 4.2 * (1 - v * 0.75) * (0.75 + 0.5 * R(i, j + 40)) - 1.2]); } } for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const c = [0x857a6a, 0x766c5f, 0x91846f][Math.floor(R(i + 9, j + 9) * 3)]; K.tri(G[j][i], G[j][i + 1], G[j + 1][i + 1], c); K.tri(G[j][i], G[j + 1][i + 1], G[j + 1][i], c, 0.92); } for (let i = 0; i < n; i++) K.tri(G[m][i], G[m][i + 1], [0, H * 0.7, -5], 0x968a76); return K; };
+  const crag = (seed, far) => {      // a lump of layered rock, sunk into the slope; the layers lean the same way on all of them
+    const K = afMake(), g = new THREE.IcosahedronGeometry(1, far ? 0 : 1).toNonIndexed(), p = g.attributes.position, R = (x, y, z, k) => hash2(Math.round(x * 50) + seed * 31 + k * 7, Math.round(y * 50) * 3 + Math.round(z * 50) * 5), V = [];
+    for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const k = 0.72 + 0.5 * R(x, y, z, 0), st = Math.round((y * k + x * 0.25) * 3) / 3; V.push([(x * k * 1.25 + (R(x, y, z, 2) - 0.5) * 0.2) * 6, (y * k * 0.55 + (st - x * 0.25) * 0.4) * 5.5 + 0.6, z * k * 5 - Math.max(0, y) * 1.4]); }
+    for (let i = 0; i < V.length; i += 3) { const y = (V[i][1] + V[i + 1][1] + V[i + 2][1]) / 3, h = R(V[i][0], V[i][1], V[i][2], 5); K.tri(V[i], V[i + 1], V[i + 2], [0x8d7a62, 0x7f6e5a, 0x9a8870, 0x766755][Math.floor(h * 4)], 0.62 + 0.42 * Math.max(0, Math.min(1, (y + 0.5) / 4))); }
+    return K; };
   const o = { house_af_a: (f) => house(9, 6, 3.3, MUD, f), house_af_b: (f) => house(8, 7, 6.2, MUD2, f), house_af_c: (f) => { const K = house(10, 5, 3.4, MUD, f); K.box(3, -4, 5, 4, 7, 5, MUD2); K.box(3, 3, 5, 4.6, 0.3, 5.6, ROOF); return K; }, tower_house_af: (f) => house(7, 7, 9, MUD2, f), crag_a: (f) => crag(0, f), crag_b: (f) => crag(1, f), crag_c: (f) => crag(2, f),
     gallery_12: () => { const K = afMake(), C = 0x8f8b80; K.box(-4.5, -2, 0, 0.8, 7.6, 12, C); for (const z of [-4.5, -1.5, 1.5, 4.5]) K.box(4.3, -2, z, 0.7, 7.2, 0.8, C); K.quad([-6, 6.4, 6], [5.4, 5.2, 6], [5.4, 5.2, -6], [-6, 6.4, -6], C, 1.1); K.quad([-6, 5.6, 6], [5.4, 4.4, 6], [5.4, 5.2, 6], [-6, 6.4, 6], C); K.quad([5.4, 4.4, -6], [-6, 5.6, -6], [-6, 6.4, -6], [5.4, 5.2, -6], C); K.quad([5.4, 4.4, 6], [5.4, 4.4, -6], [5.4, 5.2, -6], [5.4, 5.2, 6], C); return K; } };
   return o;
@@ -18137,7 +18144,9 @@ if (AFGHAN) {
   for (const c of NOR.cells.values()) c.far = norCell(c, true);
   /* crags on the hexes that give cover: three or four around the middle, so a platoon lies between them */
   const cells = new Map(); for (const [r, c] of MAPJ.rocks || []) { const x0 = c * 10 + (r & 1) * 5, z0 = r * 8.660254, ck = Math.floor(x0 / 80) + ',' + Math.floor(z0 / 80); if (!cells.has(ck)) cells.set(ck, pieceSink()); const S = cells.get(ck), h = (i) => hash2(r * 41 + i, c * 17 + i * 3), n = 3 + Math.floor(h(1) * 2.4);
-    for (let i = 0; i < n; i++) { const a = (i + h(i + 3) * 0.6) / n * Math.PI * 2, q = 2.6 + h(i + 9) * 1.6, x = x0 + Math.cos(a) * q, z = z0 + Math.sin(a) * q; if (roadDistAt(x, z) < 1.6 || nearLot(x, z, 0.8) || streamDist(x, z) < 1.5) continue; S.put(norPiece(['crag_a', 'crag_b', 'crag_c'][Math.floor(h(i + 20) * 3)]), x, height(x, z) - 0.15, z, down(x, z) + (h(i + 30) - 0.5) * 0.7, 2.0 + h(i + 40) * 1.6); } }
+    const at = (name, i, a, q, k) => { const x = x0 + Math.cos(a) * q, z = z0 + Math.sin(a) * q; if (roadDistAt(x, z) < 1 || nearLot(x, z, 0.8) || streamDist(x, z) < 1.5) return; S.put(norPiece(name), x, height(x, z) - 0.12, z, down(x, z) + (h(i + 30) - 0.5) * 0.9, k); };
+    const a0 = h(2) * 6.28; at(['crag_a', 'crag_b', 'crag_c'][Math.floor(h(20) * 3)], 0, a0, 2.6 + h(9) * 1.2, 1.5 + h(40) * 0.9); if (h(5) < 0.45) at(['crag_c', 'crag_a', 'crag_b'][Math.floor(h(20) * 3)], 1, a0 + 2 + h(6) * 2, 3 + h(10), 1.1 + h(41) * 0.7);
+    for (let i = 2; i < 3 + n; i++) at('crag_b_far', i, h(i + 3) * 6.28, 1.6 + h(i + 9) * 2.9, 0.28 + h(i + 40) * 0.45); }
   for (const S of cells.values()) { const M = S.mesh(NOR.mat); if (M) { M.name = 'crags'; M.castShadow = true; } }
 }
 /* The Saale bridge (22 Dec): a real sandstone arch bridge like the ones in Upper Franconia. Round arches with wedge stones, courses of dressed blocks,
