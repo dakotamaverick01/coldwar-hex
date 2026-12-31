@@ -364,6 +364,12 @@ The owner's first phone test of Hof: "I don't even know what I'm supposed to be 
 - Next goes to platoons with a shot of 15% or better first, each once a turn (`shotsLeft`), in every land battle.
 - Overwatch is explained on a card right after the first move of a battle with `hello` (`tellWatch`), and before every move the card names the known enemies that can fire on the way (`willFire`, the rule the drive uses). `tellWatch` also marks overwatch as learned for the lesson cards.
 
+## Retake the village (mission 2) with events, 31 Dec
+- Story: the nurse Katrin Wendt sits in a village cellar with 18 patients. Turn 2: hold fire (she guides our guns on turns 2 and 3, two Abrams platoons on turn 4) or shell the village (6 patients die). When the village is taken her ambulances come into play and must go south to row 10. `star: 'Katrin'`: the best result needs her home.
+- First moves: `M.scout = { task, from, types }` picks the nearest platoon for a side objective. It gets the same green trail and words as a story platoon, and the balance test drives it too. Never send it before the guns that cover the place are dealt with: from turn 1 it lost three of four tanks, from turn 3 one.
+- Computer against itself, Normal, 60 games: 73% wins, both choices alike (75 and 72%), Katrin home in 48 of 55. Not measured: Hard, a real campaign force.
+- Fixed on the way: `{ spot, turns }` only made the battle longer and showed nothing (also in mission 8, Anna in the tower).
+
 ## Three campaign battles with events (31 Dec 2026)
 Missions 7, 8 and 17 work like Hof (18). Rules in `tools/game_rules.js` (`hello` = opening cards, `extra` = story platoons with `to: 'bank'|'exit'`, `prize`), events in `tools/events.js`, screen in `tools/happen_show.js` (`NOW` = the line that says what to do, `NEWS`/`DID` = the end report).
 - 7: buses over the bridge; wait for 40 on foot?; Leopards to the bridge or the town; from turn 7 the west ford counts instead of Moos.
