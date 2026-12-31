@@ -57,6 +57,7 @@ const ROLE = {
   M35:  'supply',
   URAL: 'supply',
   ENG:  'eng',
+  INFT: 'inf',      // infantry on foot
 };
 
 const MORALE_COLOR = {
@@ -131,6 +132,8 @@ export function natoSymbol(type, side = 'US', opts = {}) {
     icon = isUS
       ? `<polyline points="15,35.5 34,12.5 53,35.5" fill="none" stroke="${ink}" stroke-width="${sw}" stroke-linejoin="miter"/>`
       : `<polyline points="23,30.5 34,13.5 45,30.5" fill="none" stroke="${ink}" stroke-width="${sw}" stroke-linejoin="miter"/>`;
+  } else if (role === 'inf') {
+    icon = `<line x1="13" y1="11" x2="55" y2="36" stroke="${ink}" stroke-width="${sw}"/><line x1="55" y1="11" x2="13" y2="36" stroke="${ink}" stroke-width="${sw}"/>`;
   } else if (role === 'mech') {
     // Mechanised infantry: X + armour oval
     icon = isUS

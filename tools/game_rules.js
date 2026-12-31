@@ -79,28 +79,28 @@ function makeRules(HX, TERR, opts = {}) {
     M60M:  { side: 'US', cls: 'tank',  label: 'Marine M60A1 tanks', n: 4, short: 'M60', body: 'm60', cost: 12, fast: false, arm: 2, at: 4.5, sa: 3, range: 13, acc: 0.80, fall: 0.40, stab: 0.75, sight: 11, ammo: 6, value: 11,
              tip: 'Heavy, four to a platoon', good: 'Thick front armor. Four tanks to a platoon.', weak: 'Slow. No thermal sight.' },
     // The Salang road (31 Dec): a Green Beret team and the Afghan fighters it lives with, all on foot. Men and battle invented, weapons of the time; real Stingers reached the fighters in September 1986
-    SFHQ:  { side: 'US', cls: 'hq',    label: 'Captain Cole’s command team', core: 'command team', n: 2, short: 'HQ', body: 'team', cost: 0, fast: false, arm: 0, at: 0, sa: 2, range: 4, acc: 0.6, fall: 0.4, sight: 14, ammo: 4, value: 15, hq: true, foot: true, stealth: 0.55,
+    SFHQ:  { side: 'US', sym: 'M577', cls: 'hq',    label: 'Captain Cole’s command team', core: 'command team', n: 2, short: 'HQ', body: 'team', cost: 0, fast: false, arm: 0, at: 0, sa: 2, range: 4, acc: 0.6, fall: 0.4, sight: 14, ammo: 4, value: 15, hq: true, foot: true, stealth: 0.55,
              good: 'Units within 6 hexes shoot better and recover morale faster.', weak: 'No armor. Losing it hurts morale everywhere.' },
-    SF:    { side: 'US', cls: 'inf',   label: 'Green Berets', core: 'Green Beret team', n: 3, short: 'SF', body: 'team', cost: 10, fast: false, arm: 0, at: 4.5, sa: 3.5, range: 8, acc: 0.74, fall: 0.3, sight: 14, ammo: 5, value: 10, inf: true, foot: true, stealth: 0.55, hide: 0.75, look: 'sf',
+    SF:    { side: 'US', sym: 'INFT', cls: 'inf',   label: 'Green Berets', core: 'Green Beret team', n: 3, short: 'SF', body: 'team', cost: 10, fast: false, arm: 0, at: 4.5, sa: 3.5, range: 8, acc: 0.74, fall: 0.3, sight: 14, ammo: 5, value: 10, inf: true, foot: true, stealth: 0.55, hide: 0.75, look: 'sf',
              tip: 'Sees far, kills tanks', good: 'Sees farthest. Dragon missiles. Very hard to spot in rocks.', weak: 'Few men. Artillery, gunships.' },
-    MUJ:   { side: 'US', cls: 'inf',   label: 'Afghan fighters', core: 'Afghan fighters', n: 4, short: 'AFG', body: 'team', cost: 6, fast: false, arm: 0, at: 3, sa: 3, range: 5, acc: 0.66, fall: 0.4, sight: 11, ammo: 6, value: 7, inf: true, foot: true, stealth: 0.6, hide: 0.75, climb: true, look: 'muj',
+    MUJ:   { side: 'US', sym: 'INFT', cls: 'inf',   label: 'Afghan fighters', core: 'Afghan fighters', n: 4, short: 'AFG', body: 'team', cost: 6, fast: false, arm: 0, at: 3, sa: 3, range: 5, acc: 0.66, fall: 0.4, sight: 11, ammo: 6, value: 7, inf: true, foot: true, stealth: 0.6, hide: 0.75, climb: true, look: 'muj',
              tip: 'Fast on steep ground', good: 'Climb faster than anyone. Rocket launchers for trucks. Hard to spot in rocks.', weak: 'Short range. Tanks in the open.' },
-    DSHK:  { side: 'US', cls: 'aa',    label: 'Heavy machine gun', core: 'heavy machine gun', n: 2, short: 'MG', body: 'team', cost: 5, fast: false, arm: 0, at: 1.5, sa: 4, range: 10, acc: 0.66, fall: 0.45, sight: 11, ammo: 6, value: 6, still: true, foot: true, stealth: 0.75, aa: 1.6, aaRange: 9, aaAcc: 0.3, climb: true, look: 'muj',
+    DSHK:  { side: 'US', sym: 'M163', cls: 'aa',    label: 'Heavy machine gun', core: 'heavy machine gun', n: 2, short: 'MG', body: 'team', cost: 5, fast: false, arm: 0, at: 1.5, sa: 4, range: 10, acc: 0.66, fall: 0.45, sight: 11, ammo: 6, value: 6, still: true, foot: true, stealth: 0.75, aa: 1.6, aaRange: 9, aaAcc: 0.3, climb: true, look: 'muj',
              tip: 'Tears up trucks', good: 'Destroys trucks and light armor at 10 hexes. Can hit helicopters.', weak: 'Cannot fire after moving. Tanks.' },
-    STNG:  { side: 'US', cls: 'aa',    label: 'Stinger team', core: 'Stinger team', n: 2, short: 'STG', body: 'team', cost: 7, fast: false, arm: 0, at: 0, sa: 1.5, range: 3, acc: 0.6, fall: 0.4, sight: 12, ammo: 4, value: 8, foot: true, stealth: 0.55, aa: 4.5, aaRange: 14, aaAcc: 0.62, look: 'sf',
+    STNG:  { side: 'US', sym: 'M163', cls: 'aa',    label: 'Stinger team', core: 'Stinger team', n: 2, short: 'STG', body: 'team', cost: 7, fast: false, arm: 0, at: 0, sa: 1.5, range: 3, acc: 0.6, fall: 0.4, sight: 12, ammo: 4, value: 8, foot: true, stealth: 0.55, aa: 4.5, aaRange: 14, aaAcc: 0.62, look: 'sf',
              tip: 'Shoots down helicopters', good: 'Shoots down Hinds at 14 hexes. Hard to spot.', weak: 'Almost nothing against troops on the ground.' },
-    MORT:  { side: 'US', cls: 'arty',  label: '82 mm mortars', core: 'mortars', n: 2, short: 'MOR', body: 'team', cost: 6, fast: false, arm: 0, at: 1.5, sa: 3.5, range: 24, min: 2, acc: 0.42, fall: 0, sight: 8, ammo: 4, value: 7, indirect: true, smoke: 1, still: true, foot: true, climb: true, look: 'muj',
+    MORT:  { side: 'US', sym: 'M106', cls: 'arty',  label: '82 mm mortars', core: 'mortars', n: 2, short: 'MOR', body: 'team', cost: 6, fast: false, arm: 0, at: 1.5, sa: 3.5, range: 24, min: 2, acc: 0.42, fall: 0, sight: 8, ammo: 4, value: 7, indirect: true, smoke: 1, still: true, foot: true, climb: true, look: 'muj',
              tip: 'Hits what others can see', good: 'Fires over ridges. Lays smoke once.', weak: 'Direct fire. Cannot fire after moving.' },
-    MULE:  { side: 'US', cls: 'supply', label: 'Mule train', core: 'mule train', n: 2, short: 'SUP', body: 'mule', cost: 3, fast: false, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 8, ammo: 0, value: 4, truck: true, foot: true, climb: true, stealth: 0.8, look: 'muj',
+    MULE:  { side: 'US', sym: 'M35', cls: 'supply', label: 'Mule train', core: 'mule train', n: 2, short: 'SUP', body: 'mule', cost: 3, fast: false, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 8, ammo: 0, value: 4, truck: true, foot: true, climb: true, stealth: 0.8, look: 'muj',
              tip: 'Refills ammo, climbs', good: 'Units within 2 hexes get 2 ammo a turn. Goes where no truck can.', weak: 'No armor, no weapons.' },
     // Soviet
-    T62:   { side: 'SU', cls: 'tank',  label: 'T-62 tanks', n: 3, short: 'T-62', body: 't62', fast: false, arm: 2, at: 4.5, sa: 3, range: 11, acc: 0.68, fall: 0.5, sight: 9, ammo: 6, value: 9, elev: 16,
+    T62:   { side: 'SU', sym: 'T72', cls: 'tank',  label: 'T-62 tanks', n: 3, short: 'T-62', body: 't62', fast: false, arm: 2, at: 4.5, sa: 3, range: 11, acc: 0.68, fall: 0.5, sight: 9, ammo: 6, value: 9, elev: 16,
              good: 'Strong gun, thick front.', weak: 'Its gun can’t aim up a steep slope. Thin roof.' },
-    BTR70: { side: 'SU', cls: 'inf',   label: 'BTR-70 infantry', n: 3, short: 'BTR', body: 'btr70', fast: true, arm: 0.3, at: 2, sa: 2.5, range: 6, acc: 0.6, fall: 0.5, sight: 11, ammo: 6, value: 7, inf: true, hide: 0.8, swim: true, aa: 1, aaRange: 7, aaAcc: 0.18, elev: 30,
+    BTR70: { side: 'SU', sym: 'BTR', cls: 'inf',   label: 'BTR-70 infantry', n: 3, short: 'BTR', body: 'btr70', fast: true, arm: 0.3, at: 2, sa: 2.5, range: 6, acc: 0.6, fall: 0.5, sight: 11, ammo: 6, value: 7, inf: true, hide: 0.8, swim: true, aa: 1, aaRange: 7, aaAcc: 0.18, elev: 30,
              good: 'Its infantry gets out and climbs after you.', weak: 'Paper-thin armor.' },
-    ZU23:  { side: 'SU', cls: 'aa',    label: 'Gun trucks', n: 2, short: 'ZU23', body: 'zu23', fast: true, arm: 0, at: 1.5, sa: 4.5, range: 10, acc: 0.68, fall: 0.4, sight: 12, ammo: 6, value: 8, aa: 2.5, aaRange: 11, aaAcc: 0.5,
+    ZU23:  { side: 'SU', sym: 'ZSU', cls: 'aa',    label: 'Gun trucks', n: 2, short: 'ZU23', body: 'zu23', fast: true, arm: 0, at: 1.5, sa: 4.5, range: 10, acc: 0.68, fall: 0.4, sight: 12, ammo: 6, value: 8, aa: 2.5, aaRange: 11, aaAcc: 0.5,
              good: 'Twin 23 mm cannon that aims all the way up.', weak: 'No armor.' },
-    FUEL:  { side: 'SU', cls: 'supply', label: 'Fuel trucks', n: 3, short: 'FUEL', body: 'fuel', fast: true, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 8, ammo: 0, value: 12, truck: true, fuel: true,
+    FUEL:  { side: 'SU', sym: 'URAL', cls: 'supply', label: 'Fuel trucks', n: 3, short: 'FUEL', body: 'fuel', fast: true, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 8, ammo: 0, value: 12, truck: true, fuel: true,
              good: 'Fuel for a whole division.', weak: 'Burns at the first hit.' },
     MTLB:  { side: 'SU', cls: 'inf',   label: 'MT-LB infantry', n: 3, short: 'MTLB', body: 'mtlb', fast: true, arm: 0.3, at: 2.5, sa: 2.5, range: 5, acc: 0.6, fall: 0.5, sight: 10, ammo: 6, value: 7, inf: true, hide: 0.8, swim: true, aa: 1, aaRange: 7, aaAcc: 0.18,
              good: 'Swims rivers. Captures ground. Wide tracks for snow.', weak: 'Paper-thin armor. A machine gun is its only weapon.' },
@@ -675,7 +675,7 @@ function makeRules(HX, TERR, opts = {}) {
     const escPts = G.escaped * 15;
     const taskPts = (G.tasks || []).filter((t) => t.state === 'done').reduce((s, t) => s + (t.pts || 0), 0);
     const saved = usAll.filter((u) => u.extra && u.ty.civ && u.escaped).reduce((s, u) => s + u.hp, 0);
-    const total = objPts + taskPts + (G.people ? Math.round(G.people.out / 2) : 0) + saved * 20 + killPts + alivePts - lostPts - escPts;
+    const fuelPts = G.mission && G.mission.fuel ? fuel().burned * 30 : 0, total = fuelPts + objPts + taskPts + (G.people ? Math.round(G.people.out / 2) : 0) + saved * 20 + killPts + alivePts - lostPts - escPts;
     let grade;
     if (G.mission && G.mission.fuel) {      // the fuel trucks count, nothing else; the best grade also needs the villagers
       const F = fuel(), f = F.all ? F.burned / F.all : 0; grade = f >= 0.75 ? 3 : f >= 0.5 ? 2 : f >= 0.25 ? 1 : 0; if (grade > 2 && G.chose.village !== undefined && !G.flags.saved) grade = 2;
@@ -695,9 +695,9 @@ function makeRules(HX, TERR, opts = {}) {
     if (alive('US').length === 0 && !out.length) grade = 0;
     if (grade > (Q ? 1 : 0) && lost.length > usAll.length / 2) grade--;
     /* neither side won (the owner, 24 Dec): under half the places held, more enemies got away than were destroyed, or points below zero */
-    const type = G.mission && G.mission.type, drawWhy = grade < 1 ? '' : Q ? (G.flags.half ? 'Only half of them got out' : '') : type === 'destroy' && !G.mission.fuel && G.escaped > kills.length && !(G.mission.prize && grade > 1) ? 'More of them got away than you destroyed' : type !== 'destroy' && type !== 'breakout' && G.objectives.length && held.length / G.objectives.length < 0.5 ? `You hold only ${held.length} of ${G.objectives.length}` : total < 0 ? 'It cost more than it gained' : '';
+    const type = G.mission && G.mission.type, drawWhy = grade < 1 ? '' : Q ? (G.flags.half ? 'Only half of them got out' : '') : type === 'destroy' && !G.mission.fuel && G.escaped > kills.length && !(G.mission.prize && grade > 1) ? 'More of them got away than you destroyed' : type !== 'destroy' && type !== 'breakout' && G.objectives.length && held.length / G.objectives.length < 0.5 ? `You hold only ${held.length} of ${G.objectives.length}` : total < 0 && !G.mission.fuel ? 'It cost more than it gained' : '';
     if (drawWhy) grade = 1;
-    return { saved, people: Q ? Q.out : 0, out: out.filter((u) => !u.late).length, total, taskPts, objPts, killPts, alivePts, lostPts, escPts, escaped: G.escaped, held: held.length, kills: kills.length, lost: lost.length, grade, draw: !!drawWhy, drawWhy, gradeName: drawWhy ? 'Draw' : GRADES[grade] };
+    return { fuelPts, saved, people: Q ? Q.out : 0, out: out.filter((u) => !u.late).length, total, taskPts, objPts, killPts, alivePts, lostPts, escPts, escaped: G.escaped, held: held.length, kills: kills.length, lost: lost.length, grade, draw: !!drawWhy, drawWhy, gradeName: drawWhy ? 'Draw' : GRADES[grade] };
   }
   function checkOver() {
     if (G.over) return;
@@ -772,7 +772,7 @@ function makeRules(HX, TERR, opts = {}) {
   function expDamage(att, tgt, fromHex) {
     const o = odds(att, tgt, fromHex); if (!o) return 0;
     const ev = o.ev * 3 / tgt.ty.n;                             // on the old 3-point scale, so the weights below still fit
-    const prize = tgt.ty.cross ? 0.08 : tgt.ty.civ && tgt.side === 'US' ? 0.25 : tgt.ty.ship ? 1.7 : tgt.ty.truck || tgt.ty.hq ? 1.5 : 1;          // trucks and command posts are worth going after
+    const prize = tgt.ty.cross ? 0.08 : tgt.ty.civ && tgt.side === 'US' ? 0.25 : tgt.ty.ship ? 1.7 : tgt.ty.fuel ? 3 : tgt.ty.truck || tgt.ty.hq ? 1.5 : 1;          // trucks and command posts are worth going after
     return (ev + (o.ev >= tgt.hp * 0.6 ? Math.min(1, o.ev / tgt.hp) * o.p * tgt.ty.value * 0.15 * AIW.kill : 0) + o.p * 0.3) * prize;
   }
   function threatAt(u, h, kn) {               // how much the known enemies could hurt u standing at h
@@ -792,13 +792,15 @@ function makeRules(HX, TERR, opts = {}) {
     }
     return s;
   }
+  const runTo = () => (G.fallen && !G.fallen.back ? G.fallen.jam : G.exitList);      // a blocked road: the column piles up at the rocks until it turns round
   function goalFor(u) {
     const role = G.role[u.side], ord = CO.order(u); if (ord) return ord;     // the commander's orders come first (tools/commander.js)
     if (role === 'run' && steep()) {      // the escort: gunships and men on foot go for the ambushers; tanks and carriers drive with the trucks until the road is blocked, then they fight
       const kn = u.ty.truck || !(u.ty.air || u.ty.foot || G.fallen) ? [] : known('SU'); if (kn.length) { const b = kn.reduce((a, k) => (dist(k, u) < dist(a, u) ? k : a)); return { hexes: [{ r: b.r, c: b.c }], pts: 0, charge: true }; }
       if (u.ty.air || u.ty.foot) return { hexes: G.ambushZone, pts: 0, charge: true };
     }
-    if (role === 'run') return { hexes: G.exitList, pts: 0 };
+    if (role === 'run') return { hexes: runTo(), pts: 0 };
+    if (role === 'ambush' && G.mission.fuel) { const kn = known('US').filter((k) => k.u.ty.fuel); if (kn.length) { const b = kn.reduce((a, k) => (dist(k, u) < dist(a, u) ? k : a)); return { hexes: [{ r: b.r, c: b.c }], pts: 0 }; } if (G.fallen) return { hexes: runTo(), pts: 0 }; }
     if (role === 'ambush') return { hexes: G.ambushZone, pts: 0 };
     const objs = G.objectives;
     if (role === 'attack') {
@@ -862,7 +864,7 @@ function makeRules(HX, TERR, opts = {}) {
     v -= threatAt(u, h, kn) * 12 + kn.filter((k) => dist(k, h) <= 5).length * 6;
     if (covered(t)) v += 3; if (t.kind === 'river') v -= 20;
     if (wrongBank(u, h)) v -= 25;
-    if (G.exit && G.role[u.side] === 'run') v -= Math.min(...G.exitList.map((g) => dist(g, h))) * 3;
+    if (G.exit && G.role[u.side] === 'run') v -= Math.min(...runTo().map((g) => dist(g, h))) * 3;
     return v;
   }
   function heliValue(u, h, kn, goal, t) {     // helicopters: near the action but out of reach of the guns, low behind something
@@ -926,6 +928,10 @@ function makeRules(HX, TERR, opts = {}) {
   function planUnit(u) { still = {}; try { return planNow(u); } finally { still = null; } }
   function planNow(u) {                        // -> list of actions [{kind:'move', path}, {kind:'fire', t}] or [{kind:'dig'}]...
     if (G.tut) { const p = TUT.plan(u); if (p) return p; }      // the tutorial's script (tools/tutorial_rules.js)
+    if (u.ty.fuel && !u.done) {      // the fuel drives on along the road, whatever happens, as far as it can
+      const rc = reach(u), g = { hexes: runTo() }; let b = null, bd = goalDist(u, u, g) - 0.4; for (const k of rc.best.keys()) { const [r, c] = k.split(',').map(Number), d = goalDist(u, { r, c }, g); if (d < bd) { bd = d; b = { r, c }; } }
+      return b ? [{ kind: 'move', r: b.r, c: b.c, path: pathTo(rc, b.r, b.c) }] : [];
+    }
     if (u.done || u.ty.ship || morState(u) === 'broken') return [];     // broken units only fall back (fallBacks), nothing else
     const kn = known(u.side), goal = goalFor(u);
     if (u.extra && u === hero() && !u.moved) {      // drives home by itself when the computer plays your side
@@ -968,7 +974,7 @@ function makeRules(HX, TERR, opts = {}) {
   /* run one AI side-turn headless (for the node test); the page runs the same plan step by step with animation */
   function* fallBacks(side) { for (const u of aiUnits(side)) { const fb = fallBackPlan(u); if (fb) yield fb; } }      // one at a time: the caller moves each platoon before the next one looks for a place, or two would pick the same hex
   function applyFallBack(fb) { moveUnit(fb.u, fb.r, fb.c); fb.u.done = true; fb.u.dug = false; }
-  const EV = makeEvents({ isHome: (u) => isHome(u),  newRoads: () => roadField.clear(), losCache, G, T, K, HX, dist, alive, known, addUnit, freeNear, takeLoss, shake, covered, checkOver, unitAt, all: () => TERR.values(), rnd: () => rnd() });
+  const EV = makeEvents({ isHome: (u) => isHome(u), fuel: () => fuel(),  newRoads: () => roadField.clear(), losCache, G, T, K, HX, dist, alive, known, addUnit, freeNear, takeLoss, shake, covered, checkOver, unitAt, all: () => TERR.values(), rnd: () => rnd() });
   const LAND = makeLanding({ G, T, HX, dist, addUnit, unitAt, checkOver, rnd: () => rnd() });
   const CO = makeCommander({ G, T, K, HX, dist, alive, known, goalDist, covered, rnd: () => rnd() });
   const TUT = makeTutorial({ G, K, alive, reach, pathTo, line: HX.line });
@@ -1140,10 +1146,11 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
     const midRoad = road.filter((x) => x.r >= -6 && x.r <= 12);
     G.ambushZone = midRoad.map((t) => ({ r: t.r, c: t.c }));
     const watch = new Map(), sight = (t, n) => { const k = t.r + ',' + t.c; if (!watch.has(k)) watch.set(k, midRoad.filter((x) => R.dist(x, t) <= 20 && R.groundLos(t, x)).map((x) => R.dist(x, t))); return watch.get(k).filter((d) => d <= n).length; };      // how much of the road can be seen from there
+    if (M.steep) for (const t of hexes) { let b = null, bd = 99; for (const x of midRoad) { const d = R.dist(x, t); if (d < bd) { bd = d; b = x; } } t.high = b ? Math.max(-4, Math.min(8, (t.y - b.y) * 0.35)) : 0; }      // how far above the road, for the first positions
     if (M.steep) for (const [type, call] of US) {
       const y = R.TYPES[type], n = y.truck || y.cls === 'arty' || y.hq ? 0 : y.cls === 'aa' && y.at < 1 ? 0 : y.range, want = y.truck || y.hq || y.cls === 'arty' ? 9 : y.range * 0.55;
-      const t = pick((t) => t.r >= -6 && t.r <= 14 && !t.road && !R.covered(t) && Math.abs(t.c) <= 13, (t) => { const d = Math.min(...midRoad.map((x) => R.dist(x, t))), mate = [...used].filter((k) => { const [r, c] = k.split(',').map(Number); return R.dist({ r, c }, t) <= 2; }).length;
-        return -Math.abs(d - want) * (n ? 0.8 : 1.5) + (n ? Math.min(6, sight(t, n)) * 1.6 : 0) + (t.rock ? 2 : 0) - mate * 1.6 + j() * 5; });
+      const t = pick((t) => t.r >= -6 && t.r <= 14 && !t.road && !R.covered(t) && !(M.keep || []).some(([r, c]) => R.dist(t, { r, c }) <= 1) && Math.abs(t.c) <= 13, (t) => { const d = Math.min(...midRoad.map((x) => R.dist(x, t))), mate = [...used].filter((k) => { const [r, c] = k.split(',').map(Number); return R.dist({ r, c }, t) <= 2; }).length;
+        return -Math.abs(d - want) * (n ? 0.8 : 1.5) + (n ? Math.min(6, sight(t, n)) * 1.6 : 0) + (t.rock ? 2 : 0) + t.high * 0.8 - mate * 1.6 + j() * 5; });
       R.addUnit(type, 'US', t.r, t.c, { call, dug: true });
     } else for (const [type, call] of US) {
       const cls = R.TYPES[type].cls;
@@ -1181,7 +1188,7 @@ function postHQ(R, used) {
   const G = R.G, hq = G.units.find((u) => u.side === 'US' && u.ty.hq); if (!hq) return; const mine = G.units.filter((u) => u.side === 'US' && u !== hq && !u.ty.air && !u.ty.truck && !u.offboard); let b = null, bs = -1e9;
   const front = Math.min(...mine.map((u) => u.r));
   for (const t of R_TERR_VALUES(R)) { if (['river', 'bridge', 'ford'].includes(t.kind) || t.fence || !G.zone(t) || (used.has(t.r + ',' + t.c) && !(t.r === hq.r && t.c === hq.c))) continue;
-    let s = R.covered(t) ? 1 : 0; for (const u of mine) if (R.dist(u, t) <= R.CMD_RANGE) s += u.ty.cls === 'scout' ? 1.5 : 2; s -= Math.max(0, front + 3 - t.r) * 1.2; if (s > bs) { bs = s; b = t; } }
+    let s = R.covered(t) ? 1 : 0; for (const u of mine) if (R.dist(u, t) <= R.CMD_RANGE) s += u.ty.cls === 'scout' ? 1.5 : 2; s -= Math.max(0, front + 3 - t.r) * 1.2; if (G.mission.steep) s += t.high * 0.6 + (t.road || R.covered(t) ? -9 : 0); if (s > bs) { bs = s; b = t; } }
   if (b) { used.delete(hq.r + ',' + hq.c); hq.r = b.r; hq.c = b.c; used.add(b.r + ',' + b.c); }
 }
 /* SOMETHING TO SEE ON TURN 1 (the owner, 24 Dec). Hold and Destroy: their scouts are already in sight, the rest is not. Capture: you know where one or two of them are.
@@ -1372,15 +1379,15 @@ MISSIONS.push({ id: 27, map: 'bardufoss', type: 'hold', turns: 12, nation: 'NO',
   objectives: [{ name: 'Crossroads', hexes: [[-8, -8], [-8, -7], [-7, -8]], pts: 75 }, { name: 'Airfield', hexes: [[-4, 0], [-4, 1], [-3, 0]], pts: 150 }, { name: 'South road', hexes: [[6, -10], [7, -10], [7, -11]], pts: 100 }], us: [], su: [] });
 /* The Salang road, Afghanistan (31 Dec). Real valley, real road, invented battle: a Green Beret team and Afghan fighters stop the fuel for the Soviet front in Europe. steep = the mountain rules (MTN in makeRules).
    head = how far along `track` the column already stands on turn 1. Events: tools/events.js 29. */
-MISSIONS.push({ id: 29, map: 'salang', type: 'destroy', turns: 12, nation: 'AF', steep: true, fuel: true, title: 'The Salang road', short: 'Ambush', where: 'Salang, Afghanistan',
+MISSIONS.push({ id: 29, map: 'salang', type: 'destroy', turns: 12, nation: 'AF', steep: true, fuel: true, keep: [[13, 6], [14, 8]], title: 'The Salang road', short: 'Ambush', where: 'Salang, Afghanistan',
   brief: 'Every liter of fuel the Soviets burn in Afghanistan comes down this one road. Captain Cole’s Green Berets and Yusuf’s fighters wait above it. Burn the fuel trucks before they leave the valley. Stay high: a tank gun can’t aim that far up.',
   history: 'The Salang road crosses the Hindu Kush. In the 1980s most Soviet supplies for Kabul came this way, past guard posts and burned-out trucks.',
   roles: { US: 'ambush', SU: 'run' }, owner: 'SU', focus: [1, 3], entry: -15, high: 0.05, exit: [20, 13], head: 4.2,
   track: [[-14, -16], [-14, -11], [-19, -10], [-14, -8], [-10, -6], [-7, -2], [-5, 0], [-4, 2], [0, 4], [5, 4], [6, 7], [8, 9], [12, 11], [16, 12], [20, 13]], objectives: [], us: [], su: [],
-  hello: [{ from: 'Your job', at: [2, 4], dist: 190, sign: '', signs: [['They come from here', -9, -4, 1], ['They leave here', 18, 12]], title: 'Burn the fuel', text: 'Eight fuel columns drive down this road to the Soviet front. Stop them in the valley.', options: [{ label: 'Next' }] },
-    { from: 'The danger', at: [3, 3], dist: 120, signs: [['Your platoons', 2, -1], ['Road', 0, 3, 1]], title: 'Stay high', text: 'Tank guns can’t aim this far up. From above you hit their thin roofs. Down on the road they win.', options: [{ label: 'Next' }] },
+  hello: [{ from: 'Your job', at: [2, 4], dist: 190, sign: '', road: 1, signs: [['They come from here', -2, 1, 1], ['They leave this way', 6, 6, 1]], title: 'Burn the fuel', text: 'Eight fuel columns drive to Kabul. Without fuel, the Soviet divisions there can’t leave for the war in Europe.', options: [{ label: 'Next' }] },
+    { from: 'The danger', at: [3, 3], dist: 120, road: 1, signs: [['Their road', 3, 4, 1]], title: 'Stay high', text: 'Tank guns can’t aim this far up. From above you hit their thin roofs. Down on the road they win.', options: [{ label: 'Next' }] },
     { from: 'Your first move', at: 'Yusuf', title: 'Send Yusuf to the wire', text: 'There is a charge in the cliff over the last bend. The wire to set it off is at the green hex.', options: [{ label: 'Start' }] }],
-  extra: [{ type: 'MUJ', at: [12, 6], name: 'Yusuf', unit: 'Yusuf, schoolteacher, and his fighters', to: [[14, 8]], off: 'cliff' }] });
+  extra: [{ type: 'MUJ', at: [13, 6], name: 'Yusuf', unit: 'Yusuf, schoolteacher, and his fighters', to: [[14, 8]], off: 'cliff' }] });
 /* Rosters for the pick-your-force stage: us = the suggested force, intel = the scouts' report, suStrikes = Soviet planes.
    Kept in one place for all six missions so the balance run only touches this table. */
 const L = (o) => Object.entries(o).flatMap(([k, n]) => { const [t, w] = k.split('@'); return Array.from({ length: n }, () => (w === undefined ? [t] : [t, +w])); });

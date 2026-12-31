@@ -149,7 +149,7 @@ function makeCommander(X) {
     }
     const lanes = [-12, -6, 0, 6, 12].map((c) => { const hx = G.exitList.filter((h) => Math.abs(h.c - c) <= 3); return hx.length ? { c, hx, g: foes.reduce((s, f) => s + value(f.u) * Math.max(0, 9 - Math.abs(f.c - c)) / 9, 0) } : null; }).filter(Boolean);
     lanes.sort((a, b) => a.g + Math.abs(a.c - (p.lane ?? 0)) * 0.8 - b.g - Math.abs(b.c - (p.lane ?? 0)) * 0.8);
-    const best = lanes[0]; if (best && p.smart && foes.length >= 2) { if (p.lane !== undefined && best.c !== p.lane) note('detour', `The column left its road and headed for the ${best.c < 0 ? 'west' : best.c > 0 ? 'east' : 'middle'} to get around your guns.`, best.hx[0], 'The column is looking for a way around.'); p.lane = best.c; p.exits = best.hx; }
+    const best = lanes[0]; if (best && !G.mission.steep && p.smart && foes.length >= 2) { if (p.lane !== undefined && best.c !== p.lane) note('detour', `The column left its road and headed for the ${best.c < 0 ? 'west' : best.c > 0 ? 'east' : 'middle'} to get around your guns.`, best.hx[0], 'The column is looking for a way around.'); p.lane = best.c; p.exits = best.hx; }
   }
 
   /* called once at the start of the Soviet turn -> the decisions made this turn */

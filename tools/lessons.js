@@ -96,6 +96,7 @@ const WORDS = {
   Shaken: (u) => ['Hits 30% less often. Moves half as far.', `morale is ${Math.floor(u.mor)} of 10. Being shot at and losses cost morale. From 6 it is steady.`, 'Rest gives 4. Near the command post and dug in it recovers faster.'],
   Broken: (u) => ['Cannot attack. Falls back by itself.', `morale is ${Math.floor(u.mor)} of 10. From 3 it can fight again.`, REST_OK(u) ? 'Rest gives 4.' : 'It recovers every turn, faster away from the enemy and near the command post.'],
   'No supply': (u) => [`Ammo ${u.ammo} of ${u.ty.ammo}, and no truck to refill it.`, 'a truck reaches 2 hexes.', `Drive it to a truck, or the truck to it. Rest gives 2 ammo anywhere.${R.inCommand(u) ? ' The command post gives it 1 a turn.' : ''}`],
+  'No mules near': () => ['It has full ammo now, but will not get more by itself.', 'mules reach 2 hexes.', 'Keep mules behind your fighting platoons.'],
   'No truck near': () => ['It has full ammo now, but will not get more by itself.', 'a truck reaches 2 hexes.', 'Keep a truck behind your fighting platoons.'],
   'No HQ': () => ['No bonus from the command post: 10% more hits and faster recovery.', `the command post is more than ${R.CMD_RANGE} hexes away, or lost.`, 'Tap the command post to see its purple ring. Move it closer.'],
   'Zeroed in': (u) => [`${u.side === 'US' ? 'The enemy hits it' : 'You hit it'} 50% more often.`, 'it fired from this hex two turns running.', 'Move it one hex.'],
