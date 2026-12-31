@@ -400,3 +400,15 @@ Hof, Denmark and Norway as one war of 14 days. Rules and numbers: `tools/war_rul
 
 ### What playing the Soviets needs
 The computer can already play either side. The screen cannot: about 200 places in the code take "US" for the player (orders, fog, events, shops, reports), and every mission, text, voice and picture is written for NATO. The way in: keep "US" as the name for the player inside, and give the player Soviet platoons. Needed: missions turned around (attack instead of hold), Soviet command radius, artillery and attachments, a commander for the NATO computer, colors and signs, briefings and story with Sorokin and Akhmetov, voices. Start with one battle.
+
+## The other bank, mission 30: you command the Soviets (31 Dec 2026, on a branch, not live)
+A trial battle, the autobahn bridge seen from the north. In the code the player is still 'US' and the computer 'SU' everywhere; `nation: 'SU'` on the mission changes vehicles, colors, names, words and voices.
+- Helpers: `RED()`, `FOE()`, `armyOf(side)` on the page, `red()` and `R.redTexts()` in the rules, `REDS` and `BLUES` (shop texts), `SWAP.SU` in tools/balance.mjs.
+- The player's side is always the south edge, so the map is turned round: `python3 tools/mapmaker/turn_map.py rudolphstein` makes `rudolphstein_n`. It stops on maps with yards, runways or marsh. Then dump the terrain, places and sheets as for a new map.
+- Story (tools/events.js, 30): refugee buses on the bridge (let over = the Americans wait until turn 6, pushed aside = turn 5), guns on turn 3, second wave by autobahn or ford on turn 4, bridge blown unless you hold it, new goal on turn 7.
+- `calm: n` on a mission: the computer does not fire until turn n is over (not by itself, not in its own turn). Here 1, so the first move the box asks for is safe.
+- `leave` in events takes `way` (hexes to drive) and `sub` (words over it).
+- The box leads Lieutenant Akhmetov on turns 1 and 2 only, and not when he is down to one tank.
+- Measured, 80 computer games each: Easy 95%, Normal 66%, Hard 41% wins. Letting the buses over wins more often than pushing them aside.
+- Checked with real taps at iPhone size: turns 1 to 9, both answers about the buses, end screen, resume. Not checked: phone speed, a real phone.
+- Still NATO only: the war screens, attachments of a Soviet campaign, the other maps turned round, new Russian voice lines for this battle.

@@ -389,6 +389,7 @@ function makeRules(HX, TERR, opts = {}) {
   function hqBoost(u) { return inCommand(u) ? 1.1 : 1; }
   function canAttack(u) {
     if (!u.alive || u.done || u.fired || u.wet || u.ammo <= 0 || u.ty.truck || G.peace || morState(u) === 'broken') return false;
+    if (u.side === 'SU' && G.mission && G.mission.calm >= G.turn) return false;      // calm: n = they hold their fire until turn n is over
     if (u.ty.still && u.moved) return false;
     if (T(u.r, u.c).kind === 'river' && !u.ty.air) return false;
     return u.ty.at > 0 || u.ty.sa > 0;
@@ -1544,7 +1545,7 @@ const STRENGTH = {
   13: [0.81, 0.93, 1.03], 14: [0.72, 1.29, 1.54], 15: [0.85, 0.85, 0.81], 16: [0.98, 0.99, 0.89], 17: [1.49, 1.43, 1.7], 18: [0.6, 0.78, 1],
   19: [1.5, 2.43, 2.06], 20: [1.2, 0.84, 0.85], 21: [1.26, 1.11, 0.78], 22: [0.72, 0.98, 0.71], 24: [0.59, 0.63, 0.52], 25: [1.6, 1.7, 1.13],
   26: [0.94, 1.07, 1.07], 27: [0.37, 0.62, 0.57],
-  30: [0.66, 0.81, 0.76],
+  30: [0.78, 0.88, 0.8],
 };
 /* The tutorial (rebuilt 31 Dec). Played by the script in tools/tutorial_rules.js.
    us: [type, row, column]. go: the hex each platoon is sent to, by turn. su: where each platoon starts and the way it drives in that turn's Soviet move, or 'fire' (at the infantry). */

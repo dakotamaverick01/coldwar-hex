@@ -353,7 +353,7 @@ const MISSION_EVENTS = {
     ] },
   /* The same bridge with you on the Soviet side (31 Dec). The bridge falls on turn 5, or on turn 6 if you let the refugees over first: the Americans wait for them too */
   30: { events: [
-      { id: 'bus', when: { turn: 2 }, from: 'Lieutenant Akhmetov', ask: { at: 'Refugee buses', sign: 'Refugee buses', title: 'Buses on the bridge', text: 'Three buses full of refugees are stuck there. Nobody gets past them.',
+      { id: 'bus', when: { turn: 2 }, from: 'Lieutenant Akhmetov', ask: { at: 'Refugee buses', title: 'Buses on the bridge', text: 'Three buses full of refugees are stuck there. Nobody gets past them.',
         options: [{ label: 'Let them over', note: 'The bridge is free next turn. The Americans won’t blow it up with their buses on it.', ai: 2, say: 'Holding. There are children at the windows, Major.', do: [{ flag: 'waited' }] },
           { label: 'Clear the road', note: 'The bridge is free now. The engineers have no reason to wait any more.', ai: 1, say: 'Everyone out, quickly! Pushing the buses aside.', do: [{ leave: 'Refugee buses', way: [[3, -3], [4, -3], [5, -3], [5, -2]], sub: 'Off the road' }, { flag: 'pushed' }] }] } },
       { id: 'over', when: { turn: 3, on: 'waited' }, from: 'Lieutenant Akhmetov', say: 'The buses are across. Bridge is free. They need until turn 6 to blow it up.', do: [{ leave: 'Refugee buses', way: [[3, -3], [2, -2], [1, -1], [0, 0], [-1, 0], [-2, 0], [-3, 0]], sub: 'Over the bridge' }] },
