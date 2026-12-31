@@ -8,7 +8,7 @@ const homeNow = (name) => { const u = unitOf(name); return !!u && u.alive && R.i
 const RAILWAY = { oberkotzau: { way: [[3], [4, 1], [0, 1]], stop: [-1, 6], view: [-2, 0] } };
 function railS(r, c) { const P = trainWay(), o = spotOf(r, c); let b = 0, bd = 1e9; P.forEach((p, i) => { const d = Math.hypot(p[0] - o.x, p[1] - o.z); if (d < bd) { bd = d; b = i; } }); return b / (P.length - 1) * TRAIN.L; }
 function railStop() { trainShow(true); return railS(...RAILWAY[G.mission.map].stop) - TRAIN.len / 2; }
-function railView(secs, hex) { const w = RAILWAY[G.mission.map]; trainWay(); const s = hex ? railS(...hex) : railStop() + TRAIN.len / 2, p = trainAt(s); camGoal = null; flyTo({ tx: p[0], tz: p[1] + 5, dist: 46, yaw: 0.9, pitchOff: 0.02 }, secs); }
+function railView(secs, hex) { const w = RAILWAY[G.mission.map]; trainWay(); const s = hex ? railS(...hex) : railStop() + TRAIN.len / 2, p = trainAt(s); camGoal = null; flyTo(hex ? { tx: p[0], tz: p[1] + 3, dist: 26, yaw: 0.9, pitchOff: 0.02 } : { tx: p[0] + 4.5, tz: p[1] + 1.6, dist: 12.5, yaw: 0.9, pitchOff: 0.03 }, secs); }
 async function railRun(to) {      // through the town, or in to its stop, or out again
   const w = RAILWAY[G.mission.map]; if (!w) return; S.quiet = 2; const was = to === 'go' || to === 'back', stop = railStop(), mid = railS(...w.view) - TRAIN.len / 2;
   const [from, end, secs] = to === 'pass' ? [mid - 62, mid + 66, 8.5] : to === 'stop' ? [stop - 70, stop, 6.5] : [stop, stop + (to === 'back' ? -75 : 75), 6.5];

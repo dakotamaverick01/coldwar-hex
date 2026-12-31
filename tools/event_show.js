@@ -75,15 +75,15 @@ const wayHexes = (u) => {                    // the trail: from where this unit'
   let p = (u ? (R.wayOut(u) || {}).path : S.way) || []; if (u && S.reach) p = p.slice(1 + p.reduce((m, h, i) => (S.reach.best.has(h.r + ',' + h.c) ? i : m), 0));
   return p.filter((h) => !G.exit.has(h.r + ',' + h.c)).map((h) => ({ r: h.r, c: h.c, col: [0.25, 0.85, 0.4, 0.12], flat: 1 }));
 };
-const taskTag = (t) => (t.must ? 'Hold: ' : t.save ? 'Rescue: ' : 'Bonus: ') + t.name;
-const taskName = (t) => (t.must ? `Hold ${t.name}` : t.save ? `Rescue: ${t.name}` : `Bonus: ${t.hold ? 'hold ' : ''}${t.name}`);      // a bonus never counts toward winning, and says so everywhere
+const taskTag = (t) => (t.must ? (t.hold ? 'Hold: ' : 'Reach: ') : t.save ? 'Rescue: ' : 'Bonus: ') + t.name;
+const taskName = (t) => (t.must ? `${t.hold ? 'Hold' : 'Reach'} ${t.name}` : t.save ? `Rescue: ${t.name}` : `Bonus: ${t.hold ? 'hold ' : ''}${t.name}`);      // a bonus never counts toward winning, and says so everywhere
 const taskHud = () => (G.tasks || []).filter((t) => t.state === 'open').map((t) => `<div><i style="background:#ffe08a"></i>${taskName(t)} ${t.hold ? 'to' : 'by'} turn ${t.by}</div>`).join('');
 async function playEvents(ev) {
   for (const e of ev) if (e.kind === 'barrage') for (const h of e.hits) holdHit(V(h.u));
   const slow = (ms) => wait(AUTO ? Math.min(ms, 1200) : ms);
   for (const e of ev) {
     if (G.over && e.kind !== 'barrage' && !NOW[G.mission.id]) return;
-    if (e.kind === 'newtask') { spotTag('task', e.t.id, taskTag(e.t), e.t.hexes, '#ffe08a'); refreshHighlights(); hud(); if (e.t.must) { const h = e.t.hexes[0], p = spotOf(h.r, h.c); camGoal = null; flyTo({ tx: p.x, tz: p.z + 4, dist: 90, yaw: cam.yaw }, 1.2); banner('New goal', `Hold the ${e.t.name.toLowerCase()} until turn ${e.t.by}.`, 3400); await slow(3000); } }
+    if (e.kind === 'newtask') { spotTag('task', e.t.id, taskTag(e.t), e.t.hexes, '#ffe08a'); refreshHighlights(); hud(); if (e.t.must) { const h = e.t.hexes[0], p = spotOf(h.r, h.c); camGoal = null; flyTo({ tx: p.x, tz: p.z + 4, dist: 90, yaw: cam.yaw }, 1.2); banner('New goal', e.t.hold ? `Hold the ${e.t.name.toLowerCase()} until turn ${e.t.by}.` : `Reach the ${e.t.name.toLowerCase()} by turn ${e.t.by}.`, 3400); await slow(3000); } }
     else if (e.kind === 'spot') { refreshFog(); refreshHighlights(); }
     else if (e.kind === 'radio') { SND.radio('note', e.from === 'Scouts' ? 'scout1' : 'bn'); banner(e.from || 'Radio', e.text, 5600, faceOf(e.from, /cellar|jumping|platform|waited|cannot/.test(e.text))); await slow(e.text.length > 90 ? 4600 : 3400); }
     else if (e.kind === 'task') { dropTags((t) => t.kind === 'task' && t.id === e.t.id); refreshHighlights(); banner(e.t.state === 'done' ? `${e.t.name}: done` : e.t.save || e.t.must ? `${e.t.name}: ${e.t.must ? 'lost' : 'failed'}` : 'Bonus missed', e.t.state === 'done' ? e.t.win || '' : e.t.lose || (e.t.save ? '' : `${e.t.name}. You can still win.`), 3000); if (e.t.state === 'done') SND.radio('taken'); await slow(2200); }

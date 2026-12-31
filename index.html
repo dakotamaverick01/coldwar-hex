@@ -4006,7 +4006,7 @@ MISSIONS.push(
     history: 'The railways from Bamberg and Weiden meet at Oberkotzau, just south of Hof.',
     rail: 'stop', star: 'Katrin',
     hello: [{ from: 'Your job', at: [0, 0], dist: 170, signs: [], title: 'Take the town', text: 'Attack from the south. Take both bridges and the old town. Two of the three win.', options: [{ label: 'Next' }] },
-      { from: 'Why it matters', at: 'rail', signs: [], title: 'Katrin’s train', text: 'Katrin Wendt and ninety patients are on this train. There are Soviet soldiers on the platform.', options: [{ label: 'Next' }] },
+      { from: 'Why it matters', at: 'rail', signs: [['Katrin’s train', 9, 0, 1.6]], title: 'Katrin’s train', text: 'Katrin Wendt and ninety patients are on this train. Soviet soldiers guard it.', options: [{ label: 'Next' }] },
       { from: 'Your first move', at: [13, -2], dist: 120, signs: [], title: 'Use the fog', text: 'They see half as far until turn 4. Drive north now. Tanks first, infantry behind them.', options: [{ label: 'Start' }] }],
     roles: { US: 'attack', SU: 'defend' }, owner: 'SU', focus: [-3, 0], entry: 2, start: 9,
     objectives: [{ name: 'Main bridge', hexes: [[-3, -2], [-3, -1]], pts: 125 }, { name: 'North bridge', hexes: [[-5, -2]], pts: 75 }, { name: 'Old town', hexes: [[0, 1], [-1, 0], [1, 0], [-1, 1]], pts: 100 }], us: [], su: [] },

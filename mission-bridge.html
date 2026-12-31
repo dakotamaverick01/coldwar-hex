@@ -28781,7 +28781,7 @@ MISSIONS.push(
     history: 'The railways from Bamberg and Weiden meet at Oberkotzau, just south of Hof.',
     rail: 'stop', star: 'Katrin',
     hello: [{ from: 'Your job', at: [0, 0], dist: 170, signs: [], title: 'Take the town', text: 'Attack from the south. Take both bridges and the old town. Two of the three win.', options: [{ label: 'Next' }] },
-      { from: 'Why it matters', at: 'rail', signs: [], title: 'Katrin’s train', text: 'Katrin Wendt and ninety patients are on this train. There are Soviet soldiers on the platform.', options: [{ label: 'Next' }] },
+      { from: 'Why it matters', at: 'rail', signs: [['Katrin’s train', 9, 0, 1.6]], title: 'Katrin’s train', text: 'Katrin Wendt and ninety patients are on this train. Soviet soldiers guard it.', options: [{ label: 'Next' }] },
       { from: 'Your first move', at: [13, -2], dist: 120, signs: [], title: 'Use the fog', text: 'They see half as far until turn 4. Drive north now. Tanks first, infantry behind them.', options: [{ label: 'Start' }] }],
     roles: { US: 'attack', SU: 'defend' }, owner: 'SU', focus: [-3, 0], entry: 2, start: 9,
     objectives: [{ name: 'Main bridge', hexes: [[-3, -2], [-3, -1]], pts: 125 }, { name: 'North bridge', hexes: [[-5, -2]], pts: 75 }, { name: 'Old town', hexes: [[0, 1], [-1, 0], [1, 0], [-1, 1]], pts: 100 }], us: [], su: [] },
@@ -34336,15 +34336,15 @@ const wayHexes = (u) => {                    // the trail: from where this unit'
   let p = (u ? (R.wayOut(u) || {}).path : S.way) || []; if (u && S.reach) p = p.slice(1 + p.reduce((m, h, i) => (S.reach.best.has(h.r + ',' + h.c) ? i : m), 0));
   return p.filter((h) => !G.exit.has(h.r + ',' + h.c)).map((h) => ({ r: h.r, c: h.c, col: [0.25, 0.85, 0.4, 0.12], flat: 1 }));
 };
-const taskTag = (t) => (t.must ? 'Hold: ' : t.save ? 'Rescue: ' : 'Bonus: ') + t.name;
-const taskName = (t) => (t.must ? `Hold ${t.name}` : t.save ? `Rescue: ${t.name}` : `Bonus: ${t.hold ? 'hold ' : ''}${t.name}`);      // a bonus never counts toward winning, and says so everywhere
+const taskTag = (t) => (t.must ? (t.hold ? 'Hold: ' : 'Reach: ') : t.save ? 'Rescue: ' : 'Bonus: ') + t.name;
+const taskName = (t) => (t.must ? `${t.hold ? 'Hold' : 'Reach'} ${t.name}` : t.save ? `Rescue: ${t.name}` : `Bonus: ${t.hold ? 'hold ' : ''}${t.name}`);      // a bonus never counts toward winning, and says so everywhere
 const taskHud = () => (G.tasks || []).filter((t) => t.state === 'open').map((t) => `<div><i style="background:#ffe08a"></i>${taskName(t)} ${t.hold ? 'to' : 'by'} turn ${t.by}</div>`).join('');
 async function playEvents(ev) {
   for (const e of ev) if (e.kind === 'barrage') for (const h of e.hits) holdHit(V(h.u));
   const slow = (ms) => wait(AUTO ? Math.min(ms, 1200) : ms);
   for (const e of ev) {
     if (G.over && e.kind !== 'barrage' && !NOW[G.mission.id]) return;
-    if (e.kind === 'newtask') { spotTag('task', e.t.id, taskTag(e.t), e.t.hexes, '#ffe08a'); refreshHighlights(); hud(); if (e.t.must) { const h = e.t.hexes[0], p = spotOf(h.r, h.c); camGoal = null; flyTo({ tx: p.x, tz: p.z + 4, dist: 90, yaw: cam.yaw }, 1.2); banner('New goal', `Hold the ${e.t.name.toLowerCase()} until turn ${e.t.by}.`, 3400); await slow(3000); } }
+    if (e.kind === 'newtask') { spotTag('task', e.t.id, taskTag(e.t), e.t.hexes, '#ffe08a'); refreshHighlights(); hud(); if (e.t.must) { const h = e.t.hexes[0], p = spotOf(h.r, h.c); camGoal = null; flyTo({ tx: p.x, tz: p.z + 4, dist: 90, yaw: cam.yaw }, 1.2); banner('New goal', e.t.hold ? `Hold the ${e.t.name.toLowerCase()} until turn ${e.t.by}.` : `Reach the ${e.t.name.toLowerCase()} by turn ${e.t.by}.`, 3400); await slow(3000); } }
     else if (e.kind === 'spot') { refreshFog(); refreshHighlights(); }
     else if (e.kind === 'radio') { SND.radio('note', e.from === 'Scouts' ? 'scout1' : 'bn'); banner(e.from || 'Radio', e.text, 5600, faceOf(e.from, /cellar|jumping|platform|waited|cannot/.test(e.text))); await slow(e.text.length > 90 ? 4600 : 3400); }
     else if (e.kind === 'task') { dropTags((t) => t.kind === 'task' && t.id === e.t.id); refreshHighlights(); banner(e.t.state === 'done' ? `${e.t.name}: done` : e.t.save || e.t.must ? `${e.t.name}: ${e.t.must ? 'lost' : 'failed'}` : 'Bonus missed', e.t.state === 'done' ? e.t.win || '' : e.t.lose || (e.t.save ? '' : `${e.t.name}. You can still win.`), 3000); if (e.t.state === 'done') SND.radio('taken'); await slow(2200); }
@@ -34618,7 +34618,7 @@ async function hello(M) {
   S.busy = true; hud(); await wait(400);
   for (const [i, q] of M.hello.entries()) { S.quiet = q.at === 'train' ? 2 : typeof q.at === 'string' ? 0 : 1;      // 2: no signs in the picture yet, 1: no green trail yet
     S.road = !!q.road; const u = typeof q.at === 'string' && G.units.find((x) => x.name === q.at); refreshHighlights();
-    if (u) lookHero(1.4, 7); else if (q.at === 'rail') railView(1.6); else if (q.at === 'train') { trainWay(); stationView(1.6, 2.4); for (const [t, s, side, up] of q.signs) { const p = trainAt(TSTOP + s); spotTag('hello', 0, t, [{ r: 0, c: 0 }], '#ffe08a'); spotTags[spotTags.length - 1].p.set(p[0], standY(p[0], p[1]) + up, p[1] + side); } }
+    if (u) lookHero(1.4, 7); else if (q.at === 'rail') { railView(1.6); for (const [t, s, side, up] of q.signs || []) { const p = trainAt(railStop() + s); spotTag('hello', 0, t, [{ r: 0, c: 0 }], '#ffe08a'); spotTags[spotTags.length - 1].p.set(p[0], standY(p[0], p[1]) + up, p[1] + side); } } else if (q.at === 'train') { trainWay(); stationView(1.6, 2.4); for (const [t, s, side, up] of q.signs) { const p = trainAt(TSTOP + s); spotTag('hello', 0, t, [{ r: 0, c: 0 }], '#ffe08a'); spotTags[spotTags.length - 1].p.set(p[0], standY(p[0], p[1]) + up, p[1] + side); } }
     else { const p = spotOf(q.at[0], q.at[1]); camGoal = null; flyTo({ tx: p.x - 4, tz: p.z + (q.dist || 112) / 8, dist: q.dist || 112, yaw: 1.62, pitchOff: 0.05 }, 1.6); for (const [t, r, c, red] of q.signs) { if (G.objectives.some((o) => o.hexes.some((h) => h.r === r && h.c === c))) continue; spotTag('hello', 0, t, [{ r, c }], '#ffe08a'); if (red) spotTags[spotTags.length - 1].el.style.setProperty('background', RED() ? '#2f6fb5' : '#c9402c', 'important'); } }
     await wait(1500); await askSheet(`${i + 1} of ${M.hello.length} · ${q.from}`, q); dropTags((t) => t.kind === 'hello');
   }
@@ -34806,7 +34806,7 @@ const homeNow = (name) => { const u = unitOf(name); return !!u && u.alive && R.i
 const RAILWAY = { oberkotzau: { way: [[3], [4, 1], [0, 1]], stop: [-1, 6], view: [-2, 0] } };
 function railS(r, c) { const P = trainWay(), o = spotOf(r, c); let b = 0, bd = 1e9; P.forEach((p, i) => { const d = Math.hypot(p[0] - o.x, p[1] - o.z); if (d < bd) { bd = d; b = i; } }); return b / (P.length - 1) * TRAIN.L; }
 function railStop() { trainShow(true); return railS(...RAILWAY[G.mission.map].stop) - TRAIN.len / 2; }
-function railView(secs, hex) { const w = RAILWAY[G.mission.map]; trainWay(); const s = hex ? railS(...hex) : railStop() + TRAIN.len / 2, p = trainAt(s); camGoal = null; flyTo({ tx: p[0], tz: p[1] + 5, dist: 46, yaw: 0.9, pitchOff: 0.02 }, secs); }
+function railView(secs, hex) { const w = RAILWAY[G.mission.map]; trainWay(); const s = hex ? railS(...hex) : railStop() + TRAIN.len / 2, p = trainAt(s); camGoal = null; flyTo(hex ? { tx: p[0], tz: p[1] + 3, dist: 26, yaw: 0.9, pitchOff: 0.02 } : { tx: p[0] + 4.5, tz: p[1] + 1.6, dist: 12.5, yaw: 0.9, pitchOff: 0.03 }, secs); }
 async function railRun(to) {      // through the town, or in to its stop, or out again
   const w = RAILWAY[G.mission.map]; if (!w) return; S.quiet = 2; const was = to === 'go' || to === 'back', stop = railStop(), mid = railS(...w.view) - TRAIN.len / 2;
   const [from, end, secs] = to === 'pass' ? [mid - 62, mid + 66, 8.5] : to === 'stop' ? [stop - 70, stop, 6.5] : [stop, stop + (to === 'back' ? -75 : 75), 6.5];
@@ -35946,7 +35946,7 @@ const LESSONS = [
   { id: 'win', intro: 1, find() {
     const p = winText(), o = G.objectives[0]; return p && { at: o ? o.hexes[o.hexes.length >> 1] : null, far: 1, h: 'How you win', p }; } },
   { id: 'hq', intro: 1, find: () => { const u = ofUs((x) => x.ty.hq); return u && { u, far: 1, ring: 1, h: 'Command post', p: 'Platoons inside its purple ring hit 10% more often and recover faster.' }; } },
-  { id: 'task', find() { const t = (G.tasks || []).find((x) => x.state === 'open'); return t && { at: t.hexes[0], far: 1, h: t.must ? 'Hold' : t.save ? 'Rescue' : 'Bonus', p: `${t.hold ? 'Hold' : 'Reach'} ${t.name} ${t.hold ? 'until' : 'by'} turn ${t.by}${t.get ? ` for ${t.get}. You can win without it.` : '.'}` }; } },
+  { id: 'task', find() { const t = (G.tasks || []).find((x) => x.state === 'open'); return t && { at: t.hexes[0], far: 1, h: t.must ? (t.hold ? 'Hold' : 'Reach') : t.save ? 'Rescue' : 'Bonus', p: `${t.hold ? 'Hold' : 'Reach'} ${t.name} ${t.hold ? 'until' : 'by'} turn ${t.by}${t.get ? ` for ${t.get}. You can win without it.` : '.'}` }; } },
   { id: 'dig', find: () => { const u = foesSeen().length && ofUs((x) => R.canDig(x) && !x.dug && !x.ty.truck && !x.ty.eng); return u && { u, h: 'Dig in', p: 'If it stays here, tap <b>Dig in</b>: it is hit 30% less often until it moves or attacks.', hot: cBtn.dig }; } },
   { id: 'side', find() {
     for (const u of ours()) if (R.canAttack(u)) for (const e of seenUS) { const o = e.alive && R.odds(u, e); if (o && o.side !== 'front' && o.hi) return { u, foe: e, h: 'Side shot', p: `It can hit the ${e.ty.short} in the ${o.side}, where armor is thin. Tap that enemy, then <b>Fire</b>.` }; } return false; } },

@@ -447,3 +447,18 @@ State: built and playable (single battle, place "Lüneburg Heath"). Computer win
 6. Turn 7: Rennie's engines won't start: leave the tanks (he comes back on turn 10 with fresh ones) or stay (can shoot, can't move until turn 9).
 7. Turn 10: the first Dutch Leopards arrive.
 The three dark shapes are in `tools/heath_show.js`. `{ view: [r, c], far }` is a new event action: the camera looks somewhere. BRDMs come on turn 2 so that nobody shoots at Baker's first move, which the game asks for.
+
+## Nine more Hof battles where things happen (31 Dec 2026, on a branch, not live)
+All written in `tools/events.js` (MISSION_EVENTS) and `tools/game_rules.js` (brief, hello, extra); the "Now" line, the next morning's news and the "what you did" lines in `tools/hof_now.js`. Each has a surprise by turn 3, a hard choice, a goal that changes once and a named person in danger.
+- 1 Saale crossing: Wendt talks to his old East German regiment, or you shell it. From turn 6 a pontoon bridge must be stopped.
+- 9 Ambush at the airfield: Wendt sends the column a false order by radio; later part of it turns on the camp at Konradsreuth.
+- 10 Railway town: trains leave Hof; the last one is stuck: repair the track or take the nurses out by road.
+- 11 Street by street: the Soviets take the patients' train: break the track or get there first.
+- 12 Through the wall: Wendt opens the wall alone, or everyone breaks through. Then hold Mödlareuth while 400 people walk out.
+- 13 Listening post: send the tapes at full or low power; the mast falls, Keller drives them down.
+- 14 Retake the tower: all of the tapes (two turns to load) or the last hour (best result then is a tactical victory).
+- 15 Road to Nuremberg: Sorokin's hour of truce for Marta Vogel's buses, or refuse. On turn 9 "Road south" replaces the autobahn exit.
+- 16 Counterattack: spotters in the church tower: shell it or storm it. On turn 9 a command post at Schlegel; destroying it is worth one grade.
+Computer wins on Normal (24 to 60 games each; draws not counted): 1: 59%, 9: 72%, 10: 69%, 11: 31%, 12: 92%, 13: 81%, 14: 83%, 15: 62%, 16: about 40%. Not measured: Easy, Hard, a real campaign force. The big balance pass comes later.
+All actions are listed in the comment at the top of `tools/events.js`. A task with `must: true` is a goal, not a bonus: without it the best result is a marginal victory, and the computer guards it.
+Train pictures: RAILWAY in `tools/hof_now.js` holds the way per map. Look at the picture when the camera or the stop changes: at distance 46 the train could not be seen in the fog.
