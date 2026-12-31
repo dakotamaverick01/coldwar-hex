@@ -1916,7 +1916,7 @@ function makeEvents(X) {
     else if (a.out !== undefined) { const n = a.out === 'half' ? (G.chose.train ? 165 : 70) : a.out; G.people.out += n; if (a.katrin) G.people.katrin = true; ev.push({ kind: 'out', n }); }
     else if (a.flag) G.flags[a.flag] = true;
     else if (a.fall) { G.fallen = { turn: G.turn, hexes: a.fall, jam: a.jam.map(([r, c]) => ({ r, c })) }; rocks(a.fall); const hit = []; for (const [r, c] of a.fall) { const u = X.unitAt(r, c); if (u && !u.ty.air) { takeLoss(u, u.hp, true); hit.push(u); } } ev.push({ kind: 'fall', at: a.fall, hit }); checkOver(); }
-    else if (a.back) { if (G.fallen) { G.fallen.back = a.back; newExit(a.back); } }
+    else if (a.back) { if (G.fallen) { G.fallen.back = a.back; newExit(a.back); X.newRoads(); } }
     else if (a.stay) { for (const u of G.units) if (u.offboard && !u.escaped && u.side === 'SU' && u.arrive) { u.escaped = true; G.escaped++; } }
     else if (a.leave) { const u = G.units.find((x) => x.name === a.leave && x.alive); if (u) { u.offboard = u.escaped = u.left = true; ev.push({ kind: 'left', u }); } }
     else if (a.task) { const t = { ...a.task, hexes: G.objOf(a.task).hexes.map((h) => ({ r: h.r, c: h.c })), state: 'open' }; G.tasks.push(t); ev.push({ kind: 'newtask', t }); }
@@ -2026,8 +2026,8 @@ const MISSION_EVENTS = {
   /* The Salang road (31 Dec). Everything that happens here is invented. Turn 2: the cliff. Turn 3: Hinds. Turn 5: the second half of the fuel. Turn 6: Yusuf's village. */
   29: { events: [
       ...[2, 4, 5, 6, 7].map((n, i, a) => ({ id: 'cliff' + (i || ''), when: { turn: n, before: 11, off: 'cliff', home: 'Yusuf', ...(i ? { chose: ['cliff' + (i > 1 ? i - 1 : ''), 1] } : {}) }, from: 'Yusuf', ask: { at: [15, 11], sign: 'The last bend', title: 'Bring down the cliff?', text: n < 4 ? 'Half of the fuel is in the valley. The rest is still up at the tunnel.' : 'All of the fuel is in the valley now.',
-        options: [{ label: 'Now', note: n < 4 ? 'The four fuel columns in the valley are stuck. The other four turn back.' : 'The road is shut. They are all stuck in the valley.', ai: n < 4 ? 1 : 6, say: 'God is great. Get down!', do: [{ fall: SALANG_FALL, jam: [[12, 11], [11, 10], [13, 11]] }, { flag: 'cliff' }, ...(n < 4 ? [{ flag: 'half' }, { stay: true }] : [])] },
-          { label: 'Wait', note: n < 4 ? 'More fuel drives into the trap. Trucks can still get past this bend.' : 'Trucks can still get past this bend.', ai: 1, say: 'I wait. My hand is on it.' }] } })),
+        options: [{ label: 'Now', note: n < 4 ? 'Four fuel columns are stuck, four turn back. You must burn all four.' : 'The road is shut. They are all stuck in the valley.', ai: n < 4 ? 1 : 6, say: 'God is great. Get down!', do: [{ fall: SALANG_FALL, jam: [[12, 11], [11, 10], [13, 11]] }, { flag: 'cliff' }, ...(n < 4 ? [{ flag: 'half' }, { stay: true }] : [])] },
+          { label: 'Wait', note: n < 4 ? 'All eight drive into the trap. Some may get past this bend.' : 'Trucks can still get past this bend.', ai: 1, say: 'I wait. My hand is on it.' }] } })),
       { id: 'wirelost', when: { turn: 2, lostUnit: 'Yusuf', off: 'cliff' }, from: 'Captain Cole', say: 'Yusuf is dead. Nobody can set off the charge. Stop them with what we have.', do: [{ flag: 'nowire' }] },
       { id: 'hind', when: { turn: 3 }, from: 'Stinger team A', say: 'Hinds! Two of them. Only the Stingers can stop them. Everyone else, stay in the rocks.', do: [{ units: ['MI24'], side: 'SU', at: [-13, 1] }] },
       { id: 'second', when: { turn: 4, off: 'half' }, from: 'Captain Cole', say: 'Here comes the second half: four more fuel columns.' },
@@ -3306,7 +3306,7 @@ function makeRules(HX, TERR, opts = {}) {
   const roadField = new Map();
   function goalDist(u, h, goal) {
     if (!(G.mission && G.mission.map) && !(u.side !== 'US' && G.plan)) return Math.min(...goal.hexes.map((g) => dist(g, h)));
-    const kind = u.ty.foot ? 'f' : u.ty.swim ? 's' : WHEELS.has(u.type) ? 'w' : 't', key = kind + goal.hexes.map((g) => K(g.r, g.c)).join();
+    const kind = u.ty.foot ? u.ty.climb ? 'c' : 'f' : u.ty.swim ? 's' : WHEELS.has(u.type) ? 'w' : 't', key = kind + goal.hexes.map((g) => K(g.r, g.c)).join();
     let F = roadField.get(key);
     if (!F) {
       F = new Map(); const q = goal.hexes.map((g) => [0, g.r, g.c]); for (const g of goal.hexes) F.set(K(g.r, g.c), 0);

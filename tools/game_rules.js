@@ -846,7 +846,7 @@ function makeRules(HX, TERR, opts = {}) {
   const roadField = new Map();
   function goalDist(u, h, goal) {
     if (!(G.mission && G.mission.map) && !(u.side !== 'US' && G.plan)) return Math.min(...goal.hexes.map((g) => dist(g, h)));
-    const kind = u.ty.foot ? 'f' : u.ty.swim ? 's' : WHEELS.has(u.type) ? 'w' : 't', key = kind + goal.hexes.map((g) => K(g.r, g.c)).join();
+    const kind = u.ty.foot ? u.ty.climb ? 'c' : 'f' : u.ty.swim ? 's' : WHEELS.has(u.type) ? 'w' : 't', key = kind + goal.hexes.map((g) => K(g.r, g.c)).join();
     let F = roadField.get(key);
     if (!F) {
       F = new Map(); const q = goal.hexes.map((g) => [0, g.r, g.c]); for (const g of goal.hexes) F.set(K(g.r, g.c), 0);

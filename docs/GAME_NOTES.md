@@ -378,11 +378,13 @@ Missions 7, 8 and 17 work like Hof (18). Rules in `tools/game_rules.js` (`hello`
 ## The Salang road, mission 29 (31 Dec 2026, on a branch, not live)
 Invented battle on a real road, October 1985: Green Berets (Captain Cole) and Afghan fighters (Yusuf, schoolteacher) burn fuel for Kabul. Invented: the battle, all people, Americans there, Stingers there (real ones came in September 1986), the charge in the cliff.
 - Rules of steep maps (`M.steep`, tools/game_rules.js "MOUNTAINS"): wheels and tracks keep to the road and gentle ground, men climb slowly (`climb` = faster), tank guns can't aim above `elev` degrees, +1 power "from high above", rocks hide men (`t.rock`). Line of sight uses the real heights.
-- `M.fuel`: the grade is the share of fuel columns burned (3/4, 1/2, 1/4). The best grade also needs the villagers when they were asked for.
-- Events: cliff (asked on turns 2, 4, 5, 6, 7 while Yusuf is at the wire), Hinds turn 3, second half turn 4, village turn 6, column turns back turn 8. New actions in tools/events.js: `fall` (closes hexes for vehicles, `G.fallen`), `back` (new exit), `stay`, `leave`. A platoon of the story may have hexes as its goal: `to: [[r, c]]`, `off: 'flag'`.
+- `M.fuel`: the grade is the share of fuel columns burned (7, 6 or 4 of 8). The best grade also needs the villagers when they were asked for.
+- Events: cliff (asked on turns 2, 4, 5, 6, 7 while Yusuf is at the wire), Hinds turn 3, second half turn 4, paratroopers on the crest above most of our platoons turn 5 (`at: 'above us'`), village turn 7, column turns back four turns after the cliff fell (`shut`). Closing on turn 2 means all four stuck columns must burn; waiting can catch all eight.
+- Green Berets (`charge: true`): Dig in becomes **Mine road** when a road is within two hexes, one mine a team (`chargeSpot`). New actions in tools/events.js: `fall` (closes hexes for vehicles, `G.fallen`), `back` (new exit), `stay`, `leave`. A platoon of the story may have hexes as its goal: `to: [[r, c]]`, `off: 'flag'`.
 - The fuel drives on along the road whatever happens (planNow), piles up at `jam` when the road is closed.
 - Map: tools/mapmaker/make_mountain_map.py. After a change: `node tools/dump_terrain.cjs salang`. Look: tools/world_afghan.js, tools/visual/arid.py. Pictures of men on foot: tools/visual/foot_icons.cjs.
-- Checked: 12 computer games all won (10 tactical, 2 marginal), so too easy: balance pass comes at the end. Lighter to draw than Hof and Oteren (about 290,000 to 355,000 triangles, 59 to 66 draw calls). Not measured on a phone.
+- Checked 31 Dec, 20 computer games each: Easy 100%, Normal 65%, Hard 45% wins (`FUEL=1 node tools/sim.mjs 20 29` shows fuel and choices). Lighter to draw than Hof and Oteren (about 290,000 to 355,000 triangles, 59 to 66 draw calls). Not measured on a phone.
+- Open: the slopes look like dunes; a tried idea for rock ledges is outside the repo (project files, salang/rock_bands.py, never seen on screen); better houses.
 - Open: Neon's models (crags, mud houses, portraits of Cole and Yusuf, neon/salang.js) are not made yet; the 108th division's name is unverified; one war campaign: see WAR in the campaign thread, winning here should weaken Hof.
 
 ## One war (31 Dec 2026)

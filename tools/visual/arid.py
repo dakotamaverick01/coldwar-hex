@@ -27,3 +27,6 @@ rep("    vec3 yardC = mix(mix(lawn, cob,", """    #ifdef ARID
       lawn = mix(vec3(0.300, 0.238, 0.165), vec3(0.235, 0.188, 0.134), q1) * (0.86 + 0.28 * q2); lawn = mix(lawn, vec3(0.120, 0.128, 0.055), bed * 0.5);
     #endif
     vec3 yardC = mix(mix(lawn, cob,""")
+# mountain streams drop too fast for the ground mesh (a corner every 1.5): the water lies on the mesh as it is drawn, not on the exact height, which is often below it (31 Dec: it showed as dashes)
+rep("ribbon(nStr, 0.42, (x, z) => height(x, z) + 0.1, ", """ribbon(nStr, MAPJ.steep ? 0.6 : 0.42, MAPJ.steep ? (x, z) => { const Y = (px, pz) => { const i = Math.floor((px + 172) / 1.5) * 1.5 - 172, j = Math.floor((pz + 189) / 1.5) * 1.5 - 189, u = (px - i) / 1.5, v = (pz - j) / 1.5; return (height(i, j) * (1 - u) + height(i + 1.5, j) * u) * (1 - v) + (height(i, j + 1.5) * (1 - u) + height(i + 1.5, j + 1.5) * u) * v; };
+    return Math.max(Y(x, z), Y(x - 0.5, z), Y(x + 0.5, z), Y(x, z - 0.5), Y(x, z + 0.5)) + 0.07; } : (x, z) => height(x, z) + 0.1, """)

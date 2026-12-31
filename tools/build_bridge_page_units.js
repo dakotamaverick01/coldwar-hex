@@ -674,7 +674,7 @@ function hudDraw() {
     confirm('move', 'Go');
   }
   if (mine && !l3 && u.ty.eng && !u.moved && !u.done) { const cl = R.clearable(u); l3 = cl ? `Rest clears the ${G.mines.get(cl.r + ',' + cl.c).block ? 'roadblock' : 'mines'} (green).` : R.mineSpot(u) ? 'Dig in lays mines on the blue hex. Tap another hex next to them to move it.' : u.mines ? 'No room for mines here.' : ''; }
-  if (mine && !l3 && u.ty.charge && can.dig && R.mineSpot(u)) l3 = 'Mine road: the next two columns to drive onto the blue hex stop, and trucks burn.';
+  if (mine && !l3 && u.ty.charge && can.dig && R.mineSpot(u)) l3 = 'Mine road stops the next two columns on the blue hex and burns trucks.';
   if (mine && !l3) l3 = wayText(u);
   cL3.innerHTML = l3;
 }
@@ -1226,7 +1226,7 @@ async function sideStart(side) {
     const u = fb.u, v = V(u), show = shown(u); R.applyFallBack(fb);      // first the rules, so the drive knows where the platoon ends up
     if (show) {
       if (side === 'US') SND.radio('fallback', u);
-      if (side === 'US') banner(u.ty.civ ? `${u.name} fall back` : `${u.call || u.ty.short} falls back`, u.ty.civ ? 'Rest them, then drive on' : 'Rest it near the HQ', 1600);
+      if (side === 'US') banner(u.ty.civ ? `${u.name} fall back` : `${u.call || u.ty.short} ${/(men|ts|rs)$/i.test(u.call || '') ? 'fall' : 'falls'} back`, u.ty.civ ? 'Rest them, then drive on' : 'Rest them near the HQ', 1600);
       v.forceShow = true; glideTo(v.x, v.z); floatText(v.x, standY(v.x, v.z) + 4, v.z, 'Falling back', 'hit');
       await animateMove(u, fb.path); v.forceShow = false;
     } else { const e = spotOf(fb.r, fb.c); v.x = e.x; v.z = e.z; v.halt = false; }
