@@ -24,7 +24,7 @@ function tutStep() {
     const m = u('M3'), b = u('BMP', 'SU'), i = u('INF'), v = u('ITV');
     if (!m.moved) return drive(m, 'Tap your scouts.', 'White hexes: they can drive there. Tap the green one.');
     if (!G.tut.met && sel !== b) return { t: 'They found enemy infantry carriers. Red signs are enemies. Tap this one.', unit: b, see: [at(b), at(m)] }; G.tut.met = 1;
-    if (!i.dug) return sel !== i ? { t: 'Any sign you tap shows its card below. Now tap your infantry.', unit: i, see: [at(i), at(b)] } : { t: 'They stay here. Dug in, they are hit 30% less often. Tap <b>Dig in</b>.', btn: 'dig', see: [at(i), [4, 8]] };
+    if (!i.dug) return sel !== i ? { t: 'Any sign you tap shows its card below. Now tap your infantry.', unit: i, see: [at(i), at(b)] } : { t: 'They stay here. Dug in, they are hit 30% less often. Tap <b>Dig in</b>.', btn: 'dig', see: [at(i), [3, 7]] };
     return end('<b>Overwatch:</b> a platoon that hasn’t fired shoots by itself when an enemy drives into view. Your missile carrier is ready.', [at(v), [2, 8]], ['On overwatch', v]);
   }
   if (G.turn === 2) {

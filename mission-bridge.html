@@ -18179,7 +18179,7 @@ const onTrainWay = (x, z) => [8, 2].some((i) => MAPJ.rail[i].some((p, k, l) => {
   for (let i = 0; i + 1 < B.length; i++) {
     const [ax, az] = B[i], [bx, bz] = B[i + 1], L = Math.hypot(bx - ax, bz - az), N = Math.max(1, Math.round(L / 2)); let from = null;
     const flush = (k) => { if (from !== null && (k - from) * L / N > (MAPJ.wall ? 2 : 7)) strip({ from: [mix(ax, bx, from / N), mix(az, bz, from / N)], to: [mix(ax, bx, k / N), mix(az, bz, k / N)], ...(MAPJ.wall ? { towers: (from === 0 && L > 14 || i % 4 === 0) ? 1 : 0 } : {}) }); from = null; };
-    for (let k = 0; k <= N; k++) { const x = mix(ax, bx, k / N), z = mix(az, bz, k / N), ok = Math.abs(x) < 201 && Math.abs(z) < 215 && MAPJ.main.every((l) => !l.some((p) => Math.hypot(p[0] - x, p[1] - z) < 3.2)) && nAuto.dist(x, z) > 4 && !(MAPJ.wall && MAPJ.wall.some((p) => Math.hypot(p[0] - x, p[1] - z) < 1.6)) && riverDist(x, z) > 3 && !nearLot(x, z, 0.6);
+    for (let k = 0; k <= N; k++) { const x = mix(ax, bx, k / N), z = mix(az, bz, k / N), ok = Math.abs(x) < 201 && Math.abs(z) < 215 && MAPJ.main.every((l) => !l.some((p) => Math.hypot(p[0] - x, p[1] - z) < (MAPJ.wall ? 0.9 : 3.2))) && nAuto.dist(x, z) > 4 && !(MAPJ.wall && MAPJ.wall.some((p) => Math.hypot(p[0] - x, p[1] - z) < 1.6)) && riverDist(x, z) > 3 && !nearLot(x, z, 0.6);
       if (ok) { if (from === null) from = k; } else flush(k - 1); }
     flush(N);
   }
@@ -18208,6 +18208,12 @@ const onTrainWay = (x, z) => [8, 2].some((i) => MAPJ.rail[i].some((p, k, l) => {
     let n = 0; for (const f of [0.2, 0.32, 0.72, 0.84, 0.94]) if (n < 2 && put(n ? 'tower_square' : 'tower_round', Math.floor(pts.length * f), 1.62, 1.25)) n++;
     for (const [name, f, o, s] of [['bunker', 0.45, 1.66, 1.3], ['dog_run', 0.55, 1.6, 1.3], ['dog_run', 0.12, 1.6, 1.3], ['guard_hut', 0.03, 0.85, 1.4], ['vehicle_stop', 0.02, 0.5, 1.5], ['vehicle_stop', 0.98, 0.5, 1.5]]) put(name, Math.floor(pts.length * f), o, s);
     for (let i = 6; i < pts.length; i += 22) { put('border_post', i, -0.28, 1.6, Math.PI); put('sign_west', i + 3, -0.32, 1.7, Math.PI); }      // the western side: striped posts and warning boards
+    for (const l of MAPJ.main) for (const [e, q] of [[l[0], l[1]], [l[l.length - 1], l[l.length - 2]]]) {      // every road over this border ended at the fence: a vehicle barrier across the dead end, so it reads as closed and not as unfinished
+      if (borderDist(e[0], e[1]) > 1.3) continue; const L = Math.hypot(q[0] - e[0], q[1] - e[1]) || 1, x = e[0] + (q[0] - e[0]) / L * 0.5, z = e[1] + (q[1] - e[1]) / L * 0.5;
+const yaw = -Math.atan2(q[1] - e[1], q[0] - e[0]) + Math.PI / 2, ux = (q[0] - e[0]) / L, uz = (q[1] - e[1]) / L;
+      for (const o of [-0.7, 0, 0.7]) S.put(piece('border', 'vehicle_stop'), x - uz * o, height(x - uz * o, z + ux * o), z + ux * o, yaw + o, 2.2);
+      S.put(piece('border', 'barrier'), x + ux * 0.6, height(x + ux * 0.6, z + uz * 0.6), z + uz * 0.6, yaw, 2);
+    }
     FENCES.push({ m: S.mesh(stone), whole: false });
     if (parts.length) { const m = new THREE.Mesh(merge(parts), stone), c = new Float32Array(m.geometry.attributes.position.count * 3); let o = 0; for (const q of parts) { c.set(q.attributes.color.array, o); o += q.attributes.color.array.length; } m.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); m.castShadow = m.receiveShadow = true; scene.add(m); FENCES.push({ m, whole: false }); }
   }
@@ -25608,14 +25614,14 @@ const STRENGTH = {
    us: [type, row, column]. go: the hex each platoon is sent to, by turn. su: where each platoon starts and the way it drives in that turn's Soviet move, or 'fire' (at the infantry). */
 MISSIONS.push({ id: 28, map: 'moedlareuth', type: 'tutorial', turns: 4, title: 'The last quiet morning', short: 'Tutorial', where: 'Mödlareuth',
   brief: 'A border patrol, and your first battle. It shows you each order as you need it, in four turns.',
-  roles: { US: 'defend', SU: 'attack' }, owner: 'US', objectives: [{ name: 'Crossroads', pts: 100, hexes: [[4, 8], [4, 7]] }], us: [['M3'], ['M1'], ['INF'], ['ITV'], ['M577'], ['M35']], su: [],
+  roles: { US: 'defend', SU: 'attack' }, owner: 'US', objectives: [{ name: 'Crossroads', pts: 100, hexes: [[3, 7], [2, 7], [2, 8]] }], us: [['M3'], ['M1'], ['INF'], ['ITV'], ['M577'], ['M35']], su: [],
   hello: [
-    { from: 'Your job', title: 'Hold the crossroads', text: 'You win if they are yours after turn 4. Blue is yours, red is theirs.', at: [4, 8], signs: [], options: [{ label: 'Next' }] },
+    { from: 'Your job', title: 'Hold the crossroads', text: 'You win if they are yours after turn 4. Blue is yours, red is theirs.', at: [3, 7], signs: [], options: [{ label: 'Next' }] },
     { from: 'The danger', title: 'They will come over the border', text: 'Tanks and infantry, from the north. You can’t see them yet.', at: [4, 7], signs: [['Your platoons', 8, 4], ['Border fence', 2, 4], ['They come from here', -3, 9, 1]], options: [{ label: 'Next' }] },
     { from: 'Your first move', title: 'Send your scouts', text: 'You move every platoon yourself. The box at the top says what to tap.', at: [6, 6], signs: [], options: [{ label: 'Start' }] }],
   tut: { us: [['M3', 9, 6], ['M1', 9, 4], ['INF', 7, 7], ['ITV', 8, 8], ['M577', 10, 6], ['M35', 12, 9]],
-    go: { 1: { M3: [6, 5] }, 2: { M1: [5, 3] }, 3: { M35: [9, 8] }, 4: { INF: [4, 7] } },
-    su: [{ type: 'T72', at: [-4, 9], 1: [[-3, 9], [-1, 8], [3, 8]], 2: 'fire', 3: [[5, 9]] }, { type: 'BMP', at: [1, 6], 1: [[2, 6]], 2: [[3, 6], [3, 7], [4, 8]] }] } });
+    go: { 1: { M3: [6, 5] }, 2: { M1: [5, 3] }, 3: { M35: [9, 8] }, 4: { INF: [3, 7] } },
+    su: [{ type: 'T72', at: [-4, 9], 1: [[-3, 9], [-1, 8], [3, 8]], 2: 'fire', 3: [[5, 9]] }, { type: 'BMP', at: [1, 6], 1: [[2, 6]], 2: [[2, 7]] }] } });
 for (const M of MISSIONS) Object.assign(M, ROSTERS[M.id], CORES[M.id] && { core: CORES[M.id] }, STRENGTH[M.id] && { foe: STRENGTH[M.id] }, MISSION_EVENTS[M.id]);      // events and side objectives: tools/events.js
 const MISSION_1 = MISSIONS[0];
 /* The sea battle in the hours before "The beach at Faxe" (23 Dec). Its rules are not in this file but in tools/naval_rules.js: 1 hex = 2 km, 1 turn = 10 minutes.
@@ -30111,7 +30117,7 @@ function tutStep() {
     const m = u('M3'), b = u('BMP', 'SU'), i = u('INF'), v = u('ITV');
     if (!m.moved) return drive(m, 'Tap your scouts.', 'White hexes: they can drive there. Tap the green one.');
     if (!G.tut.met && sel !== b) return { t: 'They found enemy infantry carriers. Red signs are enemies. Tap this one.', unit: b, see: [at(b), at(m)] }; G.tut.met = 1;
-    if (!i.dug) return sel !== i ? { t: 'Any sign you tap shows its card below. Now tap your infantry.', unit: i, see: [at(i), at(b)] } : { t: 'They stay here. Dug in, they are hit 30% less often. Tap <b>Dig in</b>.', btn: 'dig', see: [at(i), [4, 8]] };
+    if (!i.dug) return sel !== i ? { t: 'Any sign you tap shows its card below. Now tap your infantry.', unit: i, see: [at(i), at(b)] } : { t: 'They stay here. Dug in, they are hit 30% less often. Tap <b>Dig in</b>.', btn: 'dig', see: [at(i), [3, 7]] };
     return end('<b>Overwatch:</b> a platoon that hasn’t fired shoots by itself when an enemy drives into view. Your missile carrier is ready.', [at(v), [2, 8]], ['On overwatch', v]);
   }
   if (G.turn === 2) {

@@ -24,6 +24,7 @@ Moved here unchanged from START_HERE.md on 24 Dec 2026. Do not read it all: find
 - New ground rules (tools/game_rules.js stepCost, hit chances): ford = whole move, easier to hit; marsh = whole move for tracks, closed to wheels; stream costs extra off-road; autobahn faster than a road; hedgerow and railway bank = light cover and block some views. The Saale map has none of these, so missions 1-6 play as before.
 - The computer measures the real driving distance on new maps (goalDist), so it finds bridges and fords.
 - 1985 corrections at Rudolphstein: roads over the border river are cut, only the autobahn bridge stands. The two fords are our invention for the game, not surveyed. Buildings and woods are today's.
+- Mödlareuth: every road ends at the border fence (make_map.py `shut`). The fence is drawn unbroken there and each main road end gets a boom and three hedgehogs (tools/world_bridges.js), so it reads as closed. The road the T-72s use in the tutorial ends just north of the crossroads, which is hexes 3,7 2,7 2,8.
 
 ## Richer look (22 Dec)
 - tools/visual/rich.py runs after tools/visual/edits.py (same rep(old, new) rules): thin objective outlines, stronger sun and cloud shadows, valley mist and its own morning light for mission 7, real soil on foxholes, 18,000 grass plants in a fixed 42-unit patch, brighter camouflage, broken-up river ripples, trees beyond the board, beech stands in the spruce, clearer sky, light sharpening of the picture.

@@ -71,7 +71,7 @@ const onTrainWay = (x, z) => [8, 2].some((i) => MAPJ.rail[i].some((p, k, l) => {
   for (let i = 0; i + 1 < B.length; i++) {
     const [ax, az] = B[i], [bx, bz] = B[i + 1], L = Math.hypot(bx - ax, bz - az), N = Math.max(1, Math.round(L / 2)); let from = null;
     const flush = (k) => { if (from !== null && (k - from) * L / N > (MAPJ.wall ? 2 : 7)) strip({ from: [mix(ax, bx, from / N), mix(az, bz, from / N)], to: [mix(ax, bx, k / N), mix(az, bz, k / N)], ...(MAPJ.wall ? { towers: (from === 0 && L > 14 || i % 4 === 0) ? 1 : 0 } : {}) }); from = null; };
-    for (let k = 0; k <= N; k++) { const x = mix(ax, bx, k / N), z = mix(az, bz, k / N), ok = Math.abs(x) < 201 && Math.abs(z) < 215 && MAPJ.main.every((l) => !l.some((p) => Math.hypot(p[0] - x, p[1] - z) < 3.2)) && nAuto.dist(x, z) > 4 && !(MAPJ.wall && MAPJ.wall.some((p) => Math.hypot(p[0] - x, p[1] - z) < 1.6)) && riverDist(x, z) > 3 && !nearLot(x, z, 0.6);
+    for (let k = 0; k <= N; k++) { const x = mix(ax, bx, k / N), z = mix(az, bz, k / N), ok = Math.abs(x) < 201 && Math.abs(z) < 215 && MAPJ.main.every((l) => !l.some((p) => Math.hypot(p[0] - x, p[1] - z) < (MAPJ.wall ? 0.9 : 3.2))) && nAuto.dist(x, z) > 4 && !(MAPJ.wall && MAPJ.wall.some((p) => Math.hypot(p[0] - x, p[1] - z) < 1.6)) && riverDist(x, z) > 3 && !nearLot(x, z, 0.6);
       if (ok) { if (from === null) from = k; } else flush(k - 1); }
     flush(N);
   }
@@ -100,6 +100,12 @@ const onTrainWay = (x, z) => [8, 2].some((i) => MAPJ.rail[i].some((p, k, l) => {
     let n = 0; for (const f of [0.2, 0.32, 0.72, 0.84, 0.94]) if (n < 2 && put(n ? 'tower_square' : 'tower_round', Math.floor(pts.length * f), 1.62, 1.25)) n++;
     for (const [name, f, o, s] of [['bunker', 0.45, 1.66, 1.3], ['dog_run', 0.55, 1.6, 1.3], ['dog_run', 0.12, 1.6, 1.3], ['guard_hut', 0.03, 0.85, 1.4], ['vehicle_stop', 0.02, 0.5, 1.5], ['vehicle_stop', 0.98, 0.5, 1.5]]) put(name, Math.floor(pts.length * f), o, s);
     for (let i = 6; i < pts.length; i += 22) { put('border_post', i, -0.28, 1.6, Math.PI); put('sign_west', i + 3, -0.32, 1.7, Math.PI); }      // the western side: striped posts and warning boards
+    for (const l of MAPJ.main) for (const [e, q] of [[l[0], l[1]], [l[l.length - 1], l[l.length - 2]]]) {      // every road over this border ended at the fence: a vehicle barrier across the dead end, so it reads as closed and not as unfinished
+      if (borderDist(e[0], e[1]) > 1.3) continue; const L = Math.hypot(q[0] - e[0], q[1] - e[1]) || 1, x = e[0] + (q[0] - e[0]) / L * 0.5, z = e[1] + (q[1] - e[1]) / L * 0.5;
+const yaw = -Math.atan2(q[1] - e[1], q[0] - e[0]) + Math.PI / 2, ux = (q[0] - e[0]) / L, uz = (q[1] - e[1]) / L;
+      for (const o of [-0.7, 0, 0.7]) S.put(piece('border', 'vehicle_stop'), x - uz * o, height(x - uz * o, z + ux * o), z + ux * o, yaw + o, 2.2);
+      S.put(piece('border', 'barrier'), x + ux * 0.6, height(x + ux * 0.6, z + uz * 0.6), z + uz * 0.6, yaw, 2);
+    }
     FENCES.push({ m: S.mesh(stone), whole: false });
     if (parts.length) { const m = new THREE.Mesh(merge(parts), stone), c = new Float32Array(m.geometry.attributes.position.count * 3); let o = 0; for (const q of parts) { c.set(q.attributes.color.array, o); o += q.attributes.color.array.length; } m.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); m.castShadow = m.receiveShadow = true; scene.add(m); FENCES.push({ m, whole: false }); }
   }
