@@ -1247,7 +1247,7 @@ function finish() {
   S.phase = 'over'; select(null); hud(); fastButton(false); gEnd.disabled = true; gUndo.style.display = 'none';
   if (naval()) { navFinish(); return; }
   if (G.tut) { tutFinish(R.score()); return; }
-  R.updateObjectives();
+  lesKeep(); R.updateObjectives();
   const s = R.score();
   const why = G.over === 'Time' ? 'Out of time.' : G.over === 'US wiped out' ? 'Your force was destroyed.' : G.over === 'Soviet force destroyed' ? 'The Soviet force was destroyed.' : G.over === 'Soviet column gone' ? 'The column is gone.' : '', usGround = G.units.filter((u) => u.side === 'US' && !u.ty.air && !u.late).length;
   dropSave(campRun ? 'camp' : 'single'); pageUrl(campRun ? { camp: 1, m: G.mission.id } : { m: G.mission.id, menu: 1 });
@@ -1263,7 +1263,7 @@ function finish() {
 function startGame(mId, diff, placing, force, saved) {      // saved: go on with that battle (tools/save_page.js)
   let M = campRun ? CAMPAIGN.missionOf(campRun) : MISSIONS.find((x) => x.id === mId) || MISSIONS[0];
   if (M.tut) { diff = 'easy'; placing = false; force = null; }
-  clearGame(); gEnd.disabled = false; const sea = M.type === 'naval'; R = sea ? makeNaval(HX, TERR) : makeRules(HX, TERR); G = R.G;
+  clearGame(); if (!saved && !M.tut && M.type !== 'naval') lesAgain(); gEnd.disabled = false; const sea = M.type === 'naval'; R = sea ? makeNaval(HX, TERR) : makeRules(HX, TERR); G = R.G;
   if (sea) R.setup(M, diff); else setupMission(R, M, HX, diff, Math.random, force); if (saved) { restoreRules(saved); M = G.mission; } else if (campRun) CAMPAIGN.man(campRun, G); S.phase = placing && !AUTO ? 'place' : 'menu';
   for (const u of G.units) makeVis(u);
   for (const v of vis.values()) { placeVis(v); refreshBadge(v); } makeTeams();

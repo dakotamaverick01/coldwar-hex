@@ -73,10 +73,12 @@ async function lessonTurn() {
   if (G !== g || G.turn !== turn || G.lesTurn === turn || !lesFree() || !lessonsOn()) return;
   for (const L of LESSONS) {
     if (lesSeen(L) || !L.now && (G.lesN || 0) >= LES_MAX) continue; const x = L.find(); if (!x) continue;
-    learn(lesTopic(L)); learn('c_' + L.id); G.lesTurn = turn; G.lesN = (G.lesN || 0) + 1; saveBattle();
-    if (x.u || x.at) lesLook(x.u || x.at, x.far); if (x.u && !x.rest) select(x.u); if (x.ring) { S.mode = 'attack'; refreshHighlights(); }      // only the ring, no hexes to drive to
-    lesOpen({ ...x, tag: 'New', btn: x.rest ? [['Got it', lesClose], ['Show me', () => lesRest(x.u), 1]] : [['Got it', () => { lesClose(); if (x.ring) select(null); }, 1]] }); return;
+    learnHere(lesTopic(L)); learnHere('c_' + L.id); G.lesTurn = turn; G.lesN = (G.lesN || 0) + 1; saveBattle(); lesShow(x); return;
   }
+}
+function lesShow(x) {
+  if (x.u || x.at) lesLook(x.u || x.at, x.far); if (x.u && !x.rest) select(x.u); if (x.ring) { S.mode = 'attack'; refreshHighlights(); }      // only the ring, no hexes to drive to
+  lesOpen({ ...x, tag: 'New', btn: x.rest ? [['Got it', lesClose], ['Show me', () => lesRest(x.u), 1]] : [['Got it', () => { lesClose(); if (x.ring) select(null); }, 1]] });
 }
 function lesRest(u) {                          // the platoon is picked, Rest is lit
   if (!u.alive || !REST_OK(u)) { lesClose(); return; } S.team = false; select(u);

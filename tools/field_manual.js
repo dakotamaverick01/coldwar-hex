@@ -27,6 +27,12 @@ const MANUAL = [
 ];
 const learned = () => { try { return JSON.parse(store.get('af-learned')) || {}; } catch (e) { return {}; } };
 const learn = (id, how = 1) => { const L = learned(); if (!L[id]) { L[id] = how; store.set('af-learned', JSON.stringify(L)); } };
+/* a lesson counts for good only once its battle is over: a battle that starts again from turn 1 brings its lessons back in the same order.
+   af-lesrun = what was learned in the battle that is still open */
+const lesRun = () => { try { return JSON.parse(store.get('af-lesrun')) || []; } catch (e) { return []; } };
+const learnHere = (id) => { if (learned()[id]) return; learn(id); store.set('af-lesrun', JSON.stringify([...lesRun(), id])); };
+const lesKeep = () => store.drop('af-lesrun');
+const lesAgain = () => { const L = learned(); for (const id of lesRun()) delete L[id]; store.set('af-learned', JSON.stringify(L)); lesKeep(); };
 const lessonsOn = () => store.get('af-lessons') === '1';
 if (store.get('af-lessons') === null) store.set('af-lessons', campAny() || Object.keys(best()).some((k) => +k !== TUTORIAL) ? '0' : '1');      // whoever has played before starts with the lessons off
 OPTS.les = ['Lessons in battle', 'af-lessons', lessonsOn, () => { store.set('af-lessons', lessonsOn() ? '0' : '1'); if (!HOME) lesClose(); }];

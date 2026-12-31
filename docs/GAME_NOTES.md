@@ -338,5 +338,7 @@ Before this, a player who only pressed End turn did about as well as the compute
 - `WORDS`: what the card says when a colored word on the unit card is tapped: what, why, how to fix it. A new chip in `hudDraw()` needs a line there.
 - `tools/field_manual.js`: `MANUAL`, all rules in 17 topics. It took the place of How to play, also before the first battle. The naval battle keeps its own page (`navHow`). A rule change needs a change of its sentence here.
 - Browser keys: `af-lessons` (1 on, 0 off; whoever has a campaign or a finished battle starts at 0), `af-learned` (topic: 1 learned, 2 tutorial; `c_` + id = this card was shown). On the battle: `G.lesTurn`, `G.lesN`.
+- A lesson counts for good once its battle is over (`af-lesrun`): a battle started again from turn 1 brings its lessons back in the same order.
+- Judging them: `python3 tools/make_testpage.py 7 <out> "<title>" "<line>" lessons` makes a test page with a button that steps through the lessons (`tools/lessons_tour.js`).
 - No lessons in the tutorial, at sea or while the computer plays (`&lessons=1` allows them there).
 - The word is morale everywhere, never nerve.
