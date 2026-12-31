@@ -5160,7 +5160,7 @@ function briefPages(M, C) {
   const T = BRIEFS[M.id], P = BPLACES[M.id], ev = M.events || [], B = C && CAMPAIGN.BATTLES[C.at], sea = M.type === 'naval', name = (t) => (shopR.STRIKES[t] || shopR.TYPES[t]).label, turns = M.turns || 12, p = (l) => (l || []).map((x) => `<p>${x}</p>`).join(''), pen = (x) => (x ? `<p class="pen">${x}</p>` : ''), row = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`;
   const photo = (page) => (T.photo[0] === page ? `<figure data-photo style="--r:${T.photo[3]}deg"><img src="./assets/briefing/photos/${T.photo[1]}.webp" alt="${T.photo[2]}"><figcaption>${T.photo[2]}</figcaption></figure>` : '');
   /* what comes at a fixed turn is told; what waits for something stays a surprise */
-  const fixed = ev.filter((e) => e.when.turn && Object.keys(e.when).length === 1 && !e.hard), WX = { fog: 'Fog comes up', rain: 'Rain', snow: 'Snow', clear: 'Clears up' };
+  const fixed = ev.filter((e) => e.do && e.when.turn && Object.keys(e.when).length === 1 && !e.hard), WX = { fog: 'Fog comes up', rain: 'Rain', snow: 'Snow', clear: 'Clears up' };
   const sky = [M.sky && M.sky !== 'clear' ? row('Now', { fog: 'Fog', rain: 'Rain', snow: 'Snow' }[M.sky]) : '', ...fixed.flatMap((e) => e.do.filter((a) => a.weather).map((a) => row(`Turn ${e.when.turn}`, WX[a.weather])))].join('');
   const come = fixed.flatMap((e) => e.do.filter((a) => (a.units && a.side !== 'SU') || a.strike || (a.barrage && a.by === 'US')).map((a) => row(a.units ? unitCount(a.units).map(([t, n]) => (n > 1 ? `${n} × ` : '') + name(t)).join(', ') : a.strike ? name(a.strike) : `Our guns fire on ${a.barrage === 'front' ? 'their front' : a.barrage}`, `Turn ${e.when.turn}`))).join('');
   const mine = C ? (sea ? [] : unitCount(CAMPAIGN.force(C))) : unitCount(coreOf(M));
