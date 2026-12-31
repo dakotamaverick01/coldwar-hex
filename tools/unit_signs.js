@@ -88,7 +88,7 @@ function tickSigns(dt) {
 }
 /* which signs share a counter, and small steps aside for the rest. Joined signs stay joined until they are well clear, so nothing flickers while the map moves. */
 function joinSigns(list, sea) {
-  const may = (v) => !sea && !v.plate && !v.path && !v.forceShow && !v.held && (S.phase === 'player' || S.phase === 'enemy'), used = new Set(), all = [];
+  const lone = heroOf(), may = (v) => !sea && v.u !== lone /* the platoon of the story always has its own sign: one tap picks it */ && !v.plate && !v.path && !v.forceShow && !v.held && (S.phase === 'player' || S.phase === 'enemy'), used = new Set(), all = [];
   for (const v of list) {
     const w = SG.w * v.k, h = SG.h * v.k; if (used.has(v)) continue; used.add(v); const m = [v];
     if (may(v)) for (const q of list) if (!used.has(q) && q.u.side === v.u.side && may(q)) { const was = v.pack && v.pack === q.pack, f = was ? 1.05 : 0.86; if (Math.abs(q.ax - v.ax) < w * f && Math.abs(q.ay - v.ay) < h * f) { m.push(q); used.add(q); } }

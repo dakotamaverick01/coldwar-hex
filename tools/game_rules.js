@@ -1251,7 +1251,7 @@ MISSIONS.push(
     brief: 'Hold the town hall, St. Mary’s Church and the main station. Four hundred people wait there for a train, sixty of them in hospital beds. Soviet tanks come from the north. Only St. Michael’s bridge still stands up there, and Boone’s scouts are on the wrong side of it.',
     history: 'Hof lies on the Saale, close to the old border. Its town hall was built from 1563 to 1566.',
     roles: { US: 'defend', SU: 'attack' }, usBank: false, owner: 'US', focus: [-3, -2], entry: 5, north: -8, base: -4, blown: [[-10, -2], [-9, -2], [-8, -4]], people: { all: 400, beds: 60, name: 'Main station' },
-    hello: [{ from: 'Your job', face: 'Katrin', at: 'train', signs: [['400 people', 1.5, 0.8, 1.3], ['Main station', 3.5, -4.5, 1.6]], title: 'Get these people out', text: 'They need a train. It can only stop while you hold the station.', options: [{ label: 'Next' }] },
+    hello: [{ from: 'Your job', face: 'Katrin', at: 'train', signs: [['400 people', 1.5, 0.8, 1.3], ['Main station', 3.2, -3.2, 1.5]], title: 'Get these people out', text: 'They need a train. It can only stop while you hold the station.', options: [{ label: 'Next' }] },
       { from: 'The danger', at: [-8, 0], signs: [['St. Michael’s bridge', -7, 0], ['Soviet tanks', -12, 2, 1]], title: 'Tanks from the north', text: 'You hold the town hall, left of the river. Stop them at the bridge.', options: [{ label: 'Next' }] },
       { from: 'Your first move', at: 'Boone', title: 'Bring Boone home', text: 'His scouts captured a Soviet map. Drive them along the green hexes and over the bridge. It takes two turns.', options: [{ label: 'Start' }] }],
     extra: [{ type: 'M3', at: [-7, 4], name: 'Boone', unit: 'Lieutenant Boone’s scouts, with a captured officer', to: 'bank' }],

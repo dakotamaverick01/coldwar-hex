@@ -158,7 +158,16 @@ function makeEvents(X) {
   }
   const danger = (side, h) => (G.barrages || []).some((b) => b.by !== side && side === 'US' && b.hexes.some((x) => x.r === h.r && x.c === h.c));
   const see = () => (WEATHER[G.sky] || WEATHER.clear).see;
-  return { setup, turn, land, danger, see, answer, autoAnswer, recut };
+  /* what the war should remember of this battle, one flat list of names and values. Read it after the battle: R.EV.memo(). Also kept as G.memo */
+  function memo() {
+    const G = X.G, F = G.fired || new Map(), c = G.chose || {}, f = G.flags || {}, u = (n) => G.units.find((x) => x.name === n), owner = (n) => (G.objectives.find((o) => o.name === n) || {}).owner === 'US', id = G.mission.id, pick = (k, names) => (c[k] === undefined ? '' : names[c[k]]);
+    const m = id === 7 ? { bridgeHeld: owner('Bridge'), refugeesOut: u('The buses') && u('The buses').escaped ? u('The buses').hp * 40 + (f.walkers ? 40 : 0) : 0, waited: c.walk === 0, leopards: pick('leo', ['bridge', 'town']) }
+      : id === 8 ? { anna: f.annaout ? 'left' : F.has('saved') ? 'saved' : F.has('taken') ? 'captured' : c.anna === 1 ? 'tower' : '', radioTruck: F.has('gotspy') ? 'destroyed' : F.has('lostspy') ? 'escaped' : '' }
+      : id === 17 ? { ruiz: c.ruiz === 0 ? (u('Ruiz') && u('Ruiz').escaped ? 'stayed, home' : 'stayed, lost') : u('Ruiz') && u('Ruiz').escaped ? 'home' : 'lost', woundedOut: u('The ambulances') && u('The ambulances').escaped ? u('The ambulances').hp * 8 : 0, bridgeDown: F.has('down') }
+      : id === 18 ? { peopleOut: G.people.out, katrin: !!G.people.katrin, train: pick('train', ['beds', 'others', 'both']), bridgeBlown: G.blown.includes('-7,0'), boone: u('Boone') && u('Boone').alive ? 'alive' : 'lost', map: F.has('map') ? 'in time' : F.has('maplate') ? 'late' : 'lost' } : {};
+    return G.memo = m;
+  }
+  return { memo, setup, turn, land, danger, see, answer, autoAnswer, recut };
 }
 /* What happens in each battle. The format is at the top of this file. Places are real, the events are invented. */
 const HOF_N = [[-7, 0], [-4, 0]];      // St. Michael’s bridge and the small bridge beside it

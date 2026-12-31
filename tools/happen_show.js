@@ -114,29 +114,28 @@ function trainPlace(s) {      // s: where the front end (towards the station) st
 }
 const TSTOP = 33;      // where its front end stops, along that track
 const trainFar = () => TRAIN.L - 0.5;
-function stationView(secs, up = 0) { const mid = trainAt(TSTOP + 4.5), yaw = 0.75; camGoal = null; flyTo({ tx: mid[0] + up * Math.cos(yaw), tz: mid[1] + up * Math.sin(yaw), dist: 8 + up * 0.3, yaw, pitchOff: 0.1 }, secs); }      // up: leave room below for the question
+function stationView(secs, up = 0) { const mid = trainAt(TSTOP + 4.4), yaw = 0.75; camGoal = null; flyTo({ tx: mid[0] + up * Math.cos(yaw), tz: mid[1] + up * Math.sin(yaw), dist: 6.4 + up * 0.35, yaw, pitchOff: 0.1 }, secs); }      // up: leave room below for the question
 async function trainRun(to) {      // 'in': it rolls in and stops; 'out': it leaves
   trainWay(); trainShow(true); const from = TSTOP + (to === 'in' ? 58 : 0), end = TSTOP + (to === 'in' ? 0 : 66), secs = to === 'in' ? 6.2 : 6.5; trainPlace(from);
   stationView(1.2); S.quiet = 2;      // no unit signs over the people
   await new Promise((ok) => { TRAIN.run = { t: 0, from, end, secs, in: to === 'in', ok }; }); S.quiet = false; if (to !== 'in') trainShow(false);
 }
-/* people: figures of about a dozen boxes, all in one mesh a group, so they cost three draw calls */
-function crowdGeo(list) {
+/* people, stretchers and beds: Neon's pieces (neon/station.js), merged into one mesh a group, so they cost three draw calls */
+const STN = {};
+function crowdGeo(list) {      // list: [x, z, yaw (which way they face), piece, variant]
   const v = [[], [], []], k = 2.2 / MPU;
-  for (const [x, z, yaw, kind, i] of list) { const y0 = standY(x, z) + 0.02, cs = Math.cos(yaw), sn = Math.sin(yaw), r = (n) => { const q = Math.sin(i * 91.7 + n * 47.3) * 4375.5; return q - Math.floor(q); };
-    const box = (px, py, pz, l, h, w, c) => { const g = new THREE.BoxGeometry(l, h, w).toNonIndexed(), a = g.attributes.position.array, q = g.attributes.normal.array, col = lin(c); for (let j = 0; j < a.length; j += 3) { const X = a[j] + px, Z = a[j + 2] + pz; v[0].push(x + (X * cs + Z * sn) * k, y0 + (a[j + 1] + py) * k, z + (-X * sn + Z * cs) * k); v[1].push(q[j] * cs + q[j + 2] * sn, q[j + 1], -q[j] * sn + q[j + 2] * cs); v[2].push(col.r, col.g, col.b); } };
-    const coat = [0x4b4f5e, 0x6d4a3a, 0x3f5246, 0x7a6a52, 0x8a3f38, 0x54606e, 0x9a8b6c, 0x2f3440][Math.floor(r(1) * 8)], hair = [0x3a2c20, 0x6b5136, 0x8b8578, 0x241d18][Math.floor(r(2) * 4)], sz = kind === 'child' ? 0.68 : 0.94 + r(3) * 0.12;
-    if (kind === 'bed') { box(0, 0.72, 0, 1.95, 0.1, 0.72, 0xb9bcb8); box(0.12, 0.84, 0, 1.45, 0.18, 0.6, 0xe9e6dc); box(-0.78, 0.86, 0, 0.32, 0.12, 0.5, 0xf4f2ea); box(-0.74, 0.97, 0, 0.22, 0.2, 0.2, 0xc99a7c); for (const a of [-0.85, 0.85]) for (const b of [-0.28, 0.28]) box(a, 0.34, b, 0.06, 0.68, 0.06, 0x8f938f); if (i % 3 === 0) { box(-0.95, 1.2, 0.3, 0.04, 1.5, 0.04, 0x9aa09c); box(-0.95, 1.85, 0.3, 0.12, 0.24, 0.08, 0xf0ece0); } continue; }
-    const nurse = kind === 'nurse', C = nurse ? 0xf1efe8 : coat; for (const b of [-0.1, 0.1]) box(0, 0.38 * sz, b, 0.17, 0.76 * sz, 0.16, nurse ? 0xd8b8a0 : 0x2c2e36); box(0, 1.06 * sz, 0, 0.3, 0.74 * sz, 0.46, C); for (const b of [-0.29, 0.29]) box(0.03, 1.06 * sz, b, 0.16, 0.62 * sz, 0.13, C); box(0, 1.56 * sz, 0, 0.23, 0.25, 0.2, 0xd2a184); box(-0.03, 1.68 * sz, 0, 0.26, 0.11, 0.23, nurse ? 0xffffff : hair);
-    if (kind !== 'child' && !nurse && r(5) < 0.55) box(0.08, 0.32, 0.5, 0.5, 0.42, 0.18, [0x6e4a2c, 0x3f3a33, 0x7c2f2a][Math.floor(r(6) * 3)]); }
+  for (const [x, z, yaw, kind, vr] of list) { const g = STN[kind + vr] ||= NEON_STATION.buildStationGeo(THREE, kind, vr), y0 = standY(x, z) + 0.02, cs = Math.cos(yaw + Math.PI / 2), sn = Math.sin(yaw + Math.PI / 2), p = g.attributes.position.array, n = g.attributes.normal.array, c = g.attributes.color.array;
+    for (let j = 0; j < p.length; j += 3) { v[0].push(x + (p[j] * cs + p[j + 2] * sn) * k, y0 + p[j + 1] * k, z + (-p[j] * sn + p[j + 2] * cs) * k); v[1].push(n[j] * cs + n[j + 2] * sn, n[j + 1], -n[j] * sn + n[j + 2] * cs); v[2].push(c[j], c[j + 1], c[j + 2]); } }
   const g = new THREE.BufferGeometry(); ['position', 'normal', 'color'].forEach((n, i) => g.setAttribute(n, new THREE.Float32BufferAttribute(v[i], 3))); const m = new THREE.Mesh(g, happenMat); m.castShadow = m.receiveShadow = true; return m;
 }
+const WAITING = ['man_stand', 'woman_stand', 'man_suitcase', 'woman_suitcase', 'man_old', 'teenager', 'mother_child', 'father_shoulders', 'sit_suitcase', 'couple_hug', 'man_lookout', 'child_stand', 'woman_suitcase', 'man_suitcase'];      // not used: woman_old and pram (faulty)
+const LYING = [['stretcher_carried', 'bed_wheeled'], ['bed_wheeled', 'stretcher_nurse'], ['stretcher_carried', 'bed_wheeled'], ['stretcher_nurse', 'stretcher_carried'], ['bed_wheeled', 'wheelchair_pushed'], ['stretcher_carried', 'bed_wheeled']];
 function crowdMake() {      // one group: the patients in front, everybody else right behind them, so all of it fits on a phone
   const R0 = (i) => { const q = Math.sin(i * 78.233 + 4.1) * 43758.5; return q - Math.floor(q); }, spot = (s, o) => { const a = trainAt(s), b = trainAt(s + 0.3), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L; return [a[0] + uz * o, a[1] - ux * o, -Math.atan2(uz, ux)]; };      // o > 0: the side of the station building
-  const beds = [], some = [], rest = []; let i = 0;
-  for (let k = 0; k < 14; k++) { const [x, z, y] = spot(TSTOP + 4.5 + (k >> 1) * 0.62, -0.5 - (k % 2) * 0.62); beds.push([x, z, y + (R0(k) - 0.5) * 0.25, 'bed', i++]); }
-  for (let k = 0; k < 4; k++) { const [x, z, y] = spot(TSTOP + 4.8 + k * 1.24, -0.81); beds.push([x, z, y + 1.4, 'nurse', i++]); }
-  for (let k = 0; k < 118; k++) { const [x, z, y] = spot(TSTOP + R0(k) * 4, -0.4 - R0(k + 200) * 1.2); if (railDist(x, z) < 0.22) continue; (k % 4 === 0 ? some : rest).push([x, z, y - 1.57 + (R0(k + 400) - 0.5) * 1.8, R0(k + 600) < 0.2 ? 'child' : 'man', i++]); }
+  const beds = [], some = [], rest = [];
+  LYING.forEach((q, k) => q.forEach((kind, row) => { const [x, z, y] = spot(TSTOP + 4.5 + k * 0.82, -0.48 - row * 0.68); beds.push([x, z, y + (R0(k * 2 + row) - 0.5) * 0.25, kind, (k + row) % 4]); }));
+  ['nurse_katrin', 'nurse_stand', 'doctor', 'nurse_walk', 'nurse_stand'].forEach((kind, k) => { const [x, z, y] = spot(TSTOP + 4.9 + k * 0.82, -0.82); beds.push([x, z, y + 1.4 - k * 0.5, kind, k % 4]); });
+  for (let k = 0; k < 118; k++) { const [x, z, y] = spot(TSTOP + R0(k) * 4, -0.4 - R0(k + 200) * 1.2); if (railDist(x, z) < 0.22) continue; (k % 4 === 0 ? some : rest).push([x, z, y - 1.57 + (R0(k + 400) - 0.5) * 1.8, WAITING[Math.floor(R0(k + 600) * WAITING.length)], Math.floor(R0(k + 800) * 4)]); }
   TRAIN.crowd = { beds: crowdGeo(beds), some: crowdGeo(some), rest: crowdGeo(rest) };
 }
 function crowdShow() {      // who is still on the platform
@@ -168,7 +167,7 @@ async function hello(M) {
 }
 
 /* ---- "Do this now": one line that always says the next thing to do. A tap on it shows where ---- */
-const gNow = mk('button', 'gNow'); gNow.addEventListener('click', () => { if (tutOn()) { if (!S.busy) tutLook(); return; } const n = S.busy ? null : nowStep(); if (n && n.at) { if (n.hero) lookHero(0.9, 0); else if (S.sel && S.sel.side === 'US' && shotAt(S.sel)) lookShot(S.sel, 0.9); else { const p = spotOf(n.at[0], n.at[1]); camGoal = null; flyTo({ tx: p.x, tz: p.z + 4, dist: 75, yaw: cam.yaw }, 0.9); } } });
+const gNow = mk('button', 'gNow'); gNow.addEventListener('click', () => { if (tutOn()) { if (!S.busy) tutLook(); return; } const n = S.busy ? null : nowStep(); if (n && n.at) { if (n.hero) lookHero(0.9, 0); else if (n.out) lookOut(0.9); else if (S.sel && S.sel.side === 'US' && shotAt(S.sel)) lookShot(S.sel, 0.9); else { const p = spotOf(n.at[0], n.at[1]); camGoal = null; flyTo({ tx: p.x, tz: p.z + 4, dist: 75, yaw: cam.yaw }, 0.9); } } });
 const heroOf = () => (G && G.mission && NOW[G.mission.id] && R.hero ? R.hero() || null : null);      // the platoon of the story that is still on its way: `to` in M.extra (tools/game_rules.js)
 let leadKey = '', lead = null;
 function heroWay() {      // -> { path, stop, turns }: his way home, and how far he gets this turn
@@ -178,6 +177,7 @@ function heroWay() {      // -> { path, stop, turns }: his way home, and how far
   return lead = { path: w.path, turns: w.turns, stop };
 }
 function lookHero(secs, up) { const u = heroOf(), w = heroWay(); if (!u) return; const p = spotOf(u.r, u.c), e = w && w.path.length < 9 ? w.path[w.path.length - 1] : w && w.stop || u, q = spotOf(e.r, e.c); camGoal = null; flyTo({ tx: (p.x + q.x) / 2, tz: (p.z + q.z) / 2 + 3 + up, dist: Math.max(84, Math.hypot(p.x - q.x, p.z - q.z) * 3.1), yaw: 1.62, pitchOff: 0.08 }, secs); }
+function lookOut(secs) { const u = S.sel, o = outStop(u); if (!o) return; const p = spotOf(u.r, u.c), q = spotOf(o.r, o.c), d = Math.max(100, Math.hypot(p.x - q.x, p.z - q.z) * 4.4); camGoal = null; flyTo({ tx: (p.x + q.x) / 2, tz: (p.z + q.z) / 2 + d * 0.05, dist: d, yaw: 1.62, pitchOff: 0.08 }, secs); }      // the platoon and the hex where it can stop, above the card
 function nowHexes() {      // Boone's way home and where he can stop this turn
   const w = !AUTO && !S.quiet && G && !(G.mission.id === 18 && G.turn > 7) && S.phase === 'player' && heroWay(), u = w && heroOf(); if (!w || (S.sel && S.sel !== u)) return outHexes();
   const G1 = [0.25, 0.9, 0.35], out = S.sel === u ? [] : w.path.slice(1).map((h) => ({ r: h.r, c: h.c, col: [...G1, 0.16], flat: 1 }));
@@ -216,7 +216,7 @@ const NOW = {
   },
   17: () => {
     const f = G.fired, u = S.sel && S.sel.side === 'US' ? S.sel : null, stop = outStop(u), left = R.alive('US').filter((x) => !x.ty.air && !x.moved && !x.done && !(x.pin > G.turn)).length;
-    if (stop) return { t: S.target ? 'Tap it again to go.' : 'Tap the green hex.' };
+    if (stop) return { out: 1, at: [stop.r, stop.c], t: S.target ? 'Tap it again to go.' : 'Tap the green hex.' };
     const why = f.has('down') ? 'The bridge is gone. Use a ford.' : f.has('warn') ? `Cross the bridge by turn 6.` : 'Drive south.';
     return { t: left ? `${why} ${left} can still move: tap Next.` : `${why} Tap End turn.` };
   },
@@ -246,8 +246,8 @@ function nowStep() {      // -> { t: what to do, at: where }
 let nowSeen = '';
 function nowHud() {      // called at the end of hud()
   gTutSkip.style.display = 'none'; if (tutOn()) { tutBox(); return; } const n = AUTO || S.asking || S.busy || S.air ? null : nowStep(); gNow.style.display = n ? 'block' : 'none'; document.body.classList.toggle('nowOn', !!n); if (!n) return;
-  const k = n.hero ? [G.mission.id, G.turn, G.blown.length, S.sel === heroOf(), heroOf().r, heroOf().c].join() : ''; if (k && k !== nowSeen) lookHero(0.9, 0); nowSeen = k;      // his next step is always in view
-  gNow.innerHTML = `<small>Now</small>${n.t}${n.at && (n.hero || !S.sel || shotAt(S.sel)) ? ' <u>Show me</u>' : ''}`; gNow.style.top = Math.round(Math.max(gObj.getBoundingClientRect().bottom, gAir.getBoundingClientRect().bottom) + 8) + 'px';
+  const k = n.hero ? [G.mission.id, G.turn, G.blown.length, S.sel === heroOf(), heroOf().r, heroOf().c].join() : ''; if (k && k !== nowSeen) lookHero(0.9, 0); const k2 = n.out ? [S.sel.id, G.turn].join('.') : ''; if (k2 && k2 !== nowSeen) lookOut(0.9); nowSeen = k || k2;      // his next step is always in view
+  gNow.innerHTML = `<small>Now</small>${n.t}${n.at && (n.hero || n.out || !S.sel || shotAt(S.sel)) ? ' <u>Show me</u>' : ''}`; gNow.style.top = Math.round(Math.max(gObj.getBoundingClientRect().bottom, gAir.getBoundingClientRect().bottom) + 8) + 'px';
 }
 /* the platoon the story is about carries its name on the map until it is safe */
 function followTags() { for (const t of spotTags) if (t.kind === 'who') { const u = t.id, v = vis.get(u.id); if (!u.alive || R.isHome(u) || !v) { dropTags((q) => q === t); return; } t.p.set(v.x, standY(v.x, v.z) + 1, v.z + 2.4); } }
