@@ -37,7 +37,7 @@ rep("const bermMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, 
   return m; })();""")
 
 # ---------- 5. vehicles: lifted out of the black ----------
-rep("diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.95)) * 1.05;", "diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.88)) * 1.22;")
+rep("diffuseColor.rgb = pow(max(diffuseColor.rgb, 0.0), vec3(0.95)) * 1.05;", "diffuseColor.rgb = pow(max(diffuseColor.rgb, 0.0), vec3(0.88)) * 1.22;")
 rep("reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.17, 0.20, 0.25) + vec3(0.50, 0.58, 0.72) * rim * 0.12; }", "reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.33, 0.36, 0.42) + mix(vec3(0.50, 0.58, 0.72), uSunCol * 0.45, 0.4) * rim * 0.20; }")
 
 # ---------- 6. river: broken-up ripples instead of regular stripes ----------
@@ -79,3 +79,9 @@ rep("const stats = document.getElementById('stats');", "const stats = document.g
 
 # ---------- 11. trees outside the playing area are drawn in a few big groups ----------
 rep("const key = Math.floor(s[0] / CH) + ',' + Math.floor(s[2] / CH);", "const out1 = Math.abs(s[0]) > 190 || Math.abs(s[2]) > 210, key = out1 ? 'far' + Math.sign(s[0]) + ',' + Math.sign(s[2]) : Math.floor(s[0] / CH) + ',' + Math.floor(s[2] / CH);")
+
+# ---------- a dot that is not a number stays a dot: without this the blur spreads it into a dark blue patch (seen once in the snow, 25 Dec) ----------
+OK3 = 'vec3 ok3(vec3 v){ return v.r + v.g + v.b < 1e5 ? max(v, vec3(0.0)) : vec3(0.0); } '
+rep("uniform sampler2D tSrc; uniform vec2 uTexel; varying vec2 vUv;\n    void main(){ vec3 c = texture2D(tSrc, vUv + uTexel*vec2(-1,-1)).rgb + texture2D(tSrc, vUv + uTexel*vec2(1,-1)).rgb\n      + texture2D(tSrc, vUv + uTexel*vec2(-1,1)).rgb + texture2D(tSrc, vUv + uTexel*vec2(1,1)).rgb;",
+    "uniform sampler2D tSrc; uniform vec2 uTexel; varying vec2 vUv; " + OK3 + "\n    void main(){ vec3 c = ok3(texture2D(tSrc, vUv + uTexel*vec2(-1,-1)).rgb) + ok3(texture2D(tSrc, vUv + uTexel*vec2(1,-1)).rgb)\n      + ok3(texture2D(tSrc, vUv + uTexel*vec2(-1,1)).rgb) + ok3(texture2D(tSrc, vUv + uTexel*vec2(1,1)).rgb);")
+rep("vec3 c = texture2D(tScene, uv).rgb;", "vec3 c = max(texture2D(tScene, uv).rgb, 0.0);")

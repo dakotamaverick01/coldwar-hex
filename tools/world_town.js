@@ -64,7 +64,7 @@ const BLD_GEO = (B) => { const g = new THREE.BufferGeometry(); for (const [n, k,
 const TOWN_NEAR = { N: 20, cap: 450 * 3, slot: [], mesh: null, at: new THREE.Vector3(1e9, 0, 0), want: [] };
 const TOWN_CELLS = { S: 24, map: new Map(), at: new THREE.Vector3(1e9, 0, 0), show: [] };
 function townTick() {      // once per picture; does at most one small piece of work
-  const T = TOWN_NEAR, C = TOWN_CELLS, p = camera.position; if (!TOWN_LOTS.length) return;
+  const T = TOWN_NEAR, C = TOWN_CELLS, p = camera.position; if (!TOWN_LOTS.length) return; if (NORWAY) return norTick();
   if (!T.mesh) { const n = T.N * T.cap, g = BLD_GEO({ pos: new Float32Array(n * 3), nor: new Float32Array(n * 3), col: new Float32Array(n * 3), uv: new Float32Array(n * 2), mat: new Float32Array(n * 4), tim: new Float32Array(n * 3) }); T.mesh = new THREE.Mesh(g, BMAT); T.mesh.frustumCulled = false; T.mesh.castShadow = false; T.mesh.receiveShadow = true; T.slot = new Array(T.N).fill(null); scene.add(T.mesh); }
   if (T.at.distanceToSquared(p) > 1) {
     T.at.copy(p); camera.getWorldDirection(_v1); const fx = _v1.x, fz = _v1.z, near = [];
@@ -87,6 +87,7 @@ function townTick() {      // once per picture; does at most one small piece of 
 const RUIN = { per: 10, cap: (CITY ? 340 : 260) * 3, sets: [], n: 0, tick: 0 }, B_ATTR = [['position', 'pos', 3], ['normal', 'nor', 3], ['color', 'col', 3], ['aBUv', 'uv', 2], ['aBMat', 'mat', 4], ['aTimber', 'tim', 3]];
 function ruinHouse(i, level) {      // swaps one house for its damaged shape: the old corners are folded away inside the map's mesh, the new shape gets a fixed place in a small extra mesh
   const l = TOWN_LOTS[i]; if (!l || !l.mesh || (l.hurt || 0) >= level) return false;
+  if (l.no) { l.hurt = level; RUIN.n++; RUIN.tick++; norHurt(l, level); return true; }
   const A = l.mesh.geometry.attributes.position, a0 = l.v0 * 3, a1 = l.v1 * 3;
   if (!l.hurt) { l.keep = A.array.slice(a0, a1); for (let k = a0; k < a1; k += 3) { A.array[k] = l.x; A.array[k + 1] = l.y; A.array[k + 2] = l.z; } A.addUpdateRange(a0, a1 - a0); A.needsUpdate = true; l.slot = RUIN.n++; }
   l.hurt = level; TOWN_NEAR.at.set(1e9, 0, 0); RUIN.tick++;
@@ -103,6 +104,7 @@ function hitTown(x, z, reach, hard) {      // the house nearest to where the she
 }
 const ruinList = () => TOWN_LOTS.flatMap((l, i) => (l.hurt ? [[i, l.hurt]] : []));      // for the save
 function mendTown() {      // a new battle starts with whole houses
+  for (const l of TOWN_LOTS) if (l.hurt && l.no) { l.hurt = 0; norHurt(l, 0); }
   for (const l of TOWN_LOTS) if (l.hurt) { const A = l.mesh.geometry.attributes.position; A.array.set(l.keep, l.v0 * 3); A.addUpdateRange(l.v0 * 3, l.keep.length); A.needsUpdate = true; l.hurt = 0; l.keep = null; }
   for (const m of RUIN.sets) { scene.remove(m); m.geometry.dispose(); } RUIN.sets.length = 0; RUIN.n = 0; RUIN.tick++; TOWN_NEAR.at.set(1e9, 0, 0);
 }

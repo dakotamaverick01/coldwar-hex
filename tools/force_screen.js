@@ -7,7 +7,7 @@
 const zoneMesh = new THREE.Mesh(new THREE.BufferGeometry(), hlMat); zoneMesh.frustumCulled = false; zoneMesh.renderOrder = 6; zoneMesh.visible = false; scene.add(zoneMesh);
 let placing = null;
 function clearGame() {                       // take the last battle off the map
-  for (const v of vis.values()) { scene.remove(v.group); scene.remove(v.berm); } vis.clear(); raiseAll(); for (const t of objTags) t.el.remove(); objTags = []; everSeen.clear(); fallen.length = 0;
+  for (const v of vis.values()) { scene.remove(v.group); scene.remove(v.berm); } vis.clear(); raiseAll(); for (const t of objTags) t.el.remove(); objTags = []; clearMines(); everSeen.clear(); fallen.length = rolling.length = 0; pyreN = -1;
   Object.assign(S, { sel: null, target: null, aim: null, undo: null, look: null, air: false, airAim: null, reach: null, busy: false }); G = null; placing = null; zoneMesh.visible = false; setHighlights([]);
 }
 function drawZone() {                        // one bright line around your own area, nothing over the ground inside it
@@ -37,20 +37,20 @@ function hudPlace() {
   gPlace.innerHTML = u ? `<b>${u.ty.label}</b> ${u.call}<p>${u.ty.hq ? `Leads units within ${R.CMD_RANGE} hexes.` : u.ty.truck ? 'Yellow ring: supply range.' : u.ty.indirect ? 'Fires over hills. Keep it back.' : 'Light hexes: in its line of fire. Dark: hidden.'}</p>`
     : `<b>Place your units</b><p>Tap a unit, then a hex inside the line.${def ? ' Ground units start dug in.' : ''}</p>`;
   const row = document.createElement('div'); row.className = 'row'; gPlace.appendChild(row);
-  for (const [t, cls, f] of [[campRun ? 'Briefing' : 'Change force', '', () => { if (campRun) { campRun = null; clearGame(); campScreen('brief'); return; } const M = placing.M, d = G.diff; toHome(`force=${M.id}&d=${d}`); }],
+  for (const [t, cls, f] of [['Attachments', '', () => { if (campRun) { campRun = null; clearGame(); campScreen('loan'); return; } const M = placing.M, d = G.diff; toHome(`force=${M.id}&d=${d}`); }],
     ['Reset', '', () => { for (const [id, p] of placing.start) { const x = G.units.find((q) => q.id === id); x.r = p.r; x.c = p.c; settle(x); } placing.moved = false; S.sel = null; refreshHighlights(); hud(); }], ['Start', 'st', beginBattle]]) { const b = document.createElement('button'); b.textContent = t; b.className = cls; b.addEventListener('click', f); if (t === 'Reset' && !placing.moved) b.disabled = true, b.style.opacity = 0.45; row.appendChild(b); }
 }
 function settle(u) { const v = V(u), p = spotOf(u.r, u.c); v.x = p.x; v.z = p.z; v.halt = v.easing = false; v.bermKey = ''; unfell(v); if (v.air) v.fly = standY(p.x, p.z) + 4.4; placeVis(v); }
 function placeTap(sx, sy) {
-  const hit = unitAtScreen(sx, sy, false), u = S.sel;
+  const u = S.sel, p = u && pickGround(sx, sy), h = p && HX.pointToHex(p.x, p.z), free = h && terrAt(h.r, h.c) && G.zone(terrAt(h.r, h.c)) && !R.unitAt(h.r, h.c), q = tapMeans(sx, sy, free ? [h] : [], (x) => x.side === 'US', null), hit = q && q.unit;
   if (hit) S.sel = hit === u ? null : hit;
   else if (u) {
-    const p = pickGround(sx, sy); if (!p) return; const h = HX.pointToHex(p.x, p.z), o = R.place(u, h.r, h.c);
+    if (!p) return; const o = R.place(u, h.r, h.c);
     if (!o) { banner('Outside your area', terrAt(h.r, h.c) && terrAt(h.r, h.c).kind === 'river' ? 'Not in the river' : ''); return; }
     settle(u); if (o !== true) settle(o); placing.moved = true;
   }
   refreshHighlights(); hud();
 }
 function beginBattle() {
-  const go = placing.go; S.sel = null; zoneMesh.visible = false; S.phase = 'player'; placing = null; R.begin(); refreshFog(); for (const v of vis.values()) refreshBadge(v); go(); if (!localStorage.getItem('af-howto2')) howTo(orders); else orders();
+  const go = placing.go; S.sel = null; zoneMesh.visible = false; S.phase = 'player'; placing = null; R.begin(); for (const u of G.units) u.team = undefined; makeTeams(); refreshFog(); for (const v of vis.values()) refreshBadge(v); go(); orders(); if (G.landing) { const b = G.landing.ferry ? spotOf(-2, 3) : spotOf(-5, -1); glideTo(b.x, b.z); }
 }

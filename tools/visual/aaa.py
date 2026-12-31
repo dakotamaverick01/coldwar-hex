@@ -52,13 +52,13 @@ sub(r"const bermMat = \(\(\) => \{.*?return m; \}\)\(\);", r"""const bermMat = (
       float e = 0.006; bmpG = vec3(texture(uGTex, vec3(pu + vec2(e, 0.0), 1.0)).a - texture(uGTex, vec3(pu, 1.0)).a, 0.0, texture(uGTex, vec3(pu + vec2(0.0, e), 1.0)).a - texture(uGTex, vec3(pu, 1.0)).a) * 3.4 * (1.0 - turf * 0.5); }`)
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal - (viewMatrix * vec4(clamp(bmpG, -0.7, 0.7), 0.0)).xyz);').replace('uniform mediump sampler2DArray uGTex;', 'uniform mediump sampler2DArray uGTex; uniform float uRainy;'); };
   return m; })();""")
-rep("const S0 = 0.86, src = bermGeo.attributes, N = src.position.count, P = new Float32Array(v.mem.length * N * 3), C = new Float32Array(v.mem.length * N * 3)", "const S0 = v.u.ty.foot ? 0.52 : 0.90, src = bermGeo.attributes, N = src.position.count, P = new Float32Array(v.mem.length * N * 3), C = new Float32Array(v.mem.length * N * 4)")
+rep("const S0 = 0.86, src = bermGeo.attributes, N = src.position.count, P = new Float32Array(v.mem.length * N * 3), C = new Float32Array(v.mem.length * N * 3)", "const S0 = v.u.ty.foot ? 0.52 : 0.74, src = bermGeo.attributes, N = src.position.count, P = new Float32Array(v.mem.length * N * 3), C = new Float32Array(v.mem.length * N * 4)")
 rep("P[o + 2] = wz; C[o] = src.color.getX(i); C[o + 1] = src.color.getY(i); C[o + 2] = src.color.getZ(i); }", "P[o + 2] = wz; C.set([src.color.getX(i), src.color.getY(i), src.color.getZ(i), src.color.getW(i)], (q * N + i) * 4); }")
 rep("g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(idx); g.computeVertexNormals();\n  v.berm", "g.setAttribute('color', new THREE.BufferAttribute(C, 4)); g.setIndex(idx); g.computeVertexNormals();\n  v.berm")
 
 # ---------- 5. light: a clear, bright October morning; haze only near the horizon, never when looking straight down ----------
 rep("max(dist - 150.0, 0.0)", "max(dist - max(150.0, cameraPosition.y * 1.7), 0.0)")
-rep("pow(dist/680.0, 4.0)", "pow(max(dist - cameraPosition.y * 0.9, 0.0)/600.0, 4.0)")
+rep("pow(dist/uFarV.x, 4.0)", "pow(max(dist - cameraPosition.y * 0.9, 0.0)/uFarV.x, 4.0)")
 rep("exposure: 1.35, sat: 1.24, contrast: 1.0, vig: 0.20", "exposure: 1.85, sat: 1.30, contrast: 1.15, vig: 0.16")
 
 # ---------- 6. vehicles: real paint colours, worn edges, shaded gaps, dust and mud from the photo-scanned soil (see vehicle_finish.js) ----------
@@ -79,7 +79,8 @@ sub(r"        if \(vCamo > 0\.5\) \{\n.*?diffuseColor\.rgb \*= 0\.88 \+ 0\.24 \*
             cm = mix(cm, br, smoothstep(-w1, w1, f1 - (su ? 0.80 : 0.56))); cm = mix(cm, vec3(0.020, 0.021, 0.021), smoothstep(-w2, w2, f2 - (su ? 2.0 : 0.71)));
             if (vCamo > 2.5) {      // aircraft: 3 = Soviet green and sand over blue, 4 = US helicopter green, 5 = A-10 dark greens and grey
               float f3 = lt_noise(q * 0.8 + 5.0), w3 = fwidth(f3) + 0.02;
-              if (vCamo > 5.5) {     // 6 = US woodland cloth, small blotches
+              if (vCamo > 6.5) cm = mix(vec3(0.150, 0.168, 0.185), vec3(0.235, 0.252, 0.268), smoothstep(-w3, w3, f3 - 0.62 + 0.5 * step(vON.y, -0.1)));      // 7 = Norwegian F-16, two greys
+              else if (vCamo > 5.5) {     // 6 = US woodland cloth, small blotches
                 vec2 c = vec2(vOP.x + vOP.y * 0.6, vOP.z - vOP.y * 0.8) * 13.0; c += (vec2(lt_noise(c * 1.9), lt_noise(c * 1.9 + 9.0)) - 0.5) * 0.9; float a1 = lt_noise(c), a2 = lt_noise(c * 1.1 + 17.0), a3 = lt_noise(c * vec2(1.7, 1.2) + 40.0), wc = fwidth(c.x) * 0.6 + 0.02;
                 cm = mix(vec3(0.075, 0.100, 0.044), vec3(0.190, 0.165, 0.098), smoothstep(-wc, wc, a1 - 0.60)); cm = mix(cm, vec3(0.098, 0.064, 0.038), smoothstep(-wc, wc, a2 - 0.58)); cm = mix(cm, vec3(0.022, 0.023, 0.020), smoothstep(-wc, wc, a3 - 0.74)); }
               else if (vCamo < 3.5) { cm = mix(vec3(0.062, 0.084, 0.040), vec3(0.175, 0.142, 0.088), smoothstep(-w3, w3, f3 - 0.52)); cm = mix(cm, vec3(0.200, 0.275, 0.330), smoothstep(-0.30, -0.50, vON.y)); }
@@ -97,7 +98,7 @@ sub(r"        if \(vCamo > 0\.5\) \{\n.*?diffuseColor\.rgb \*= 0\.88 \+ 0\.24 \*
           float dust = low * (1.0 - smoothstep(0.10, 0.72, vOP.y + (n1 - 0.5) * 0.35 + grit * 0.4)) * mix(0.24, 0.62, painted) + has * smoothstep(0.55, 0.95, up) * (0.05 + 0.13 * smoothstep(0.35, 0.7, n1 + grit * 0.6)) * (1.0 - 0.6 * uRainy) + 0.10 * has * cav;
           diffuseColor.rgb = mix(diffuseColor.rgb, soil, clamp(dust, 0.0, 0.88));
           diffuseColor.rgb *= mix(0.40, 1.0, ao); uRg = clamp(dust, 0.0, 1.0) * 0.28 + 0.16 * grit - wear * 0.12 - 0.22 * uRainy * (1.0 - dust);
-          if (has < 0.5) diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.92)) * 1.10; }`)
+          if (has < 0.5) diffuseColor.rgb = pow(max(diffuseColor.rgb, 0.0), vec3(0.92)) * 1.10; }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(roughness + uRg, 0.25, 1.0);')
       .replace('uniform mediump sampler2DArray uGTex;', 'uniform mediump sampler2DArray uGTex; uniform float uRainy;')""")
 
@@ -139,7 +140,9 @@ sub(r"    \{ vec3 gn = normalize\(cross\(dFdx\(vWPos\), dFdy\(vWPos\)\)\).*?diff
       float g = texture(uGTex, vec3(q.zy, 1.0)).a * bn.x + texture(uGTex, vec3(q.xz, 1.0)).a * bn.y + texture(uGTex, vec3(q.xy, 1.0)).a * bn.z;
       vec3 rust = mix(vec3(0.085, 0.040, 0.020), vec3(0.150, 0.082, 0.045), g), soot = vec3(0.014, 0.013, 0.012), ash = vec3(0.150, 0.142, 0.132);
       float r = smoothstep(0.42, 0.72, n1 * 0.55 + g * 0.45), as = smoothstep(0.45, 0.9, gn.y) * smoothstep(0.50, 0.72, n2 * 0.45 + g * 0.6);
-      vec3 b = mix(soot, rust, r * 0.75); b = mix(b, ash, as * 0.6); diffuseColor.rgb = b * (0.55 + 0.9 * g) * (0.75 + 0.7 * lum); }`).replace('#include <common>', '#include <common>\\nuniform mediump sampler2DArray uGTex;');""")
+      vec3 b = mix(soot, rust, r * 0.75); b = mix(b, ash, as * 0.6); vec3 pc = diffuseColor.rgb; float rs = smoothstep(1.7, 3.2, pc.r / max(pc.g, 1e-4));      // the part's own colour: rusted panel, ash, soot, black track
+      b = mix(b, rust * 1.15, rs * 0.7); b *= mix(0.22, 1.0, smoothstep(0.004, 0.030, lum)) * (0.8 + 2.6 * min(lum, 0.25)); b = mix(b, pc * 1.25, smoothstep(1.03, 1.18, pc.g / max(pc.r, 1e-4)) * 0.6 * smoothstep(0.30, 0.60, n1 * 0.6 + g * 0.4));      // what is left of the paint
+      diffuseColor.rgb = b * (0.55 + 0.9 * g); }`).replace('#include <common>', '#include <common>\\nuniform mediump sampler2DArray uGTex;');""")
 sub(r"      else \{ vec2 p = vUv \* 2\.0 - 1\.0; float r = length\(p\).*?a = edge \* vD\.y \* \(vD\.x < 1\.5 \? 0\.92 : 0\.86 - 0\.35 \* r\); \}", """      else { vec2 p = vUv * 2.0 - 1.0; float an = atan(p.y, p.x), r = length(p), n = lt_noise(vec2(an * 1.6 + vD.z * 9.0, vD.z * 7.0)), ry = lt_noise(vec2(an * 6.0 + vD.z * 40.0, r * 1.5)); vec4 s = texture(uGTex, vec3(vWPos.xz * 0.9, 1.0)), s2 = texture(uGTex, vec3(vWPos.zx * 0.37 + 0.3, 1.0));
         float h = s.a * 0.6 + s2.a * 0.4, rr = r * (0.80 + 0.45 * n);      // thrown earth lies in rays, thick near the hole and thinning into single clods
         if (vD.x < 1.5) { float bowl = 1.0 - smoothstep(0.13, 0.30, rr), rim = smoothstep(0.16, 0.30, rr) * (1.0 - smoothstep(0.32, 0.52, rr)), cover = 1.0 - smoothstep(0.30, 0.95 - 0.25 * ry, rr), side = dot(normalize(p + 1e-4), normalize(uSunDir.xz));
@@ -170,13 +173,11 @@ rep("for (const k of ix) idx.push(q * N + k); });", "if (fl > 0) for (const k of
 rep("if (!seen.has(r) && Math.hypot(r.x - x, r.z - z) < 0.9 && height(r.x, r.z) + 1.9 > ly) { seen.add(r); s += d < 5 ? 1.6 : 1; }", "if (!r.down && !seen.has(r) && Math.hypot(r.x - x, r.z - z) < 1.0 && height(r.x, r.z) + 2.9 > ly) { seen.add(r); s += d < 5 ? 1.8 : 1.1; }")
 rep("for (const up of [0, 0.2]) for (const off of offs) {", "for (const up of [0, 0.2, 0.42]) for (const off of offs) {")
 rep("s = Math.abs(off) * 0.8 + (up ? 2.5 : 0)", "s = Math.abs(off) * 0.8 + up * 12")
-rep("[0, 0.22, -0.22, 0.45, -0.45]", "[0, 0.2, -0.2, 0.4, -0.4, 0.65, -0.65]")
-rep("tx: b.x - Math.cos(cy) * 3.2, tz: b.z - Math.sin(cy) * 3.2,", "tx: b.x - Math.cos(cy) * 1.5, tz: b.z - Math.sin(cy) * 1.5,")
 rep("reeds.visible = cam.dist < 60;", "reeds.visible = cam.dist < 60; propsVis.traverse((o) => { if (o.name === 'fence') o.visible = cam.dist < 80; });")
 rep("sunCol: [1.0, 0.86, 0.66], sunI: 7.6,", "sunCol: [1.0, 0.86, 0.64], sunI: 8.6,")
 # the shadow picture is redrawn every second or third frame (at once when the view moves): nothing on the map moves fast enough to show it
-rep("  sun.shadow.camera.updateProjectionMatrix();\n", "  sun.shadow.camera.updateProjectionMatrix();\n  { const q = shTick, mv = Math.hypot(sx - q.x, sz - q.z) > half * 0.06 || Math.abs(half - q.h) > half * 0.05; renderer.shadowMap.autoUpdate = false; if (mv || ++q.n >= (half > 24 ? 3 : 2)) { q.n = 0; q.x = sx; q.z = sz; q.h = half; renderer.shadowMap.needsUpdate = true; } }\n")
-rep("sun.shadow.normalBias = 0.04;", "sun.shadow.normalBias = 0.04;\nconst shTick = { n: 9, x: 1e9, z: 0, h: 0 };")
+rep("  sun.shadow.camera.updateProjectionMatrix();\n", "  sun.shadow.camera.updateProjectionMatrix();\n  { const q = shTick, mv = Math.hypot(sx - q.x, sz - q.z) > half * 0.06 || Math.abs(half - q.h) > half * 0.05; renderer.shadowMap.autoUpdate = false; if (mv || (++q.n >= (half > 24 ? 3 : 2) && (q.n >= 60 || castersMoved(half)))) { if (mv) castersMoved(half); q.sum = q.now; q.n = 0; q.x = sx; q.z = sz; q.h = half; renderer.shadowMap.needsUpdate = true; } }\n")
+rep("sun.shadow.normalBias = 0.04;", "sun.shadow.normalBias = 0.04;\nconst shTick = { n: 9, x: 1e9, z: 0, h: 0 };\n/* The shadows are drawn again only when something that casts one has moved, turned or changed near the place you look at. The trees stand still in them, and drawing them again and again\n   was the heaviest part of a close-up (measured 24 Dec, tools/speedtest/cost.js). Every caster in the scene counts by itself, so new moving things need nothing extra here. */\nfunction castersMoved(half) {\n  let h = 0; const far = half * 2.4 + 12, cx = sun.target.position.x, cz = sun.target.position.z;\n  const walk = (o) => {\n    if (!o.visible) return;\n    if (o.castShadow && o.geometry) { const e = o.matrixWorld.elements, g = o.geometry, big = o.isInstancedMesh || !o.frustumCulled || (e[12] === 0 && e[14] === 0);\n      if (big || Math.hypot(e[12] - cx, e[14] - cz) < far) h += (e[0] * 1.3 + e[1] * 2.7 + e[2] * 3.1 + e[4] * 0.7 + e[6] * 1.9 + e[8] * 5.3 + e[12] * 7.9 + e[13] * 11.3 + e[14] * 13.7) * (1 + (o.id % 97) * 0.013) + (g ? g.id * 0.37 + (g.attributes.position ? g.attributes.position.version * 0.71 : 0) + Math.min(1e6, g.drawRange.count) * 0.0003 : 0) + (o.instanceMatrix ? o.instanceMatrix.version * 0.53 + o.count * 0.11 : 0) + 0.17; }\n    for (const c of o.children) walk(c);\n  };\n  walk(scene); shTick.now = h; return Math.abs(h - shTick.sum) > half * 0.02;\n}")
 rep("for (let n = 0; n < 5000; n++) {", "for (let n = 0; n < 88000; n++) {")
 rep("const x = (rand() - 0.5) * 760, z = (rand() - 0.5) * 760; if (Math.abs(x) < 190", "const x = (rand() - 0.5) * 460, z = (rand() - 0.5) * 500; if (Math.abs(x) < 190")
 # the drawn land dips under the river further out than height() says: plants near the bank stand on the land you see
@@ -185,3 +186,10 @@ rep("  const NX = xs.length, NZ = zs.length;\n  const cnt = NX * NZ;", "  const 
 rep("  const c = new THREE.Color(), tmp = new THREE.Color();\n  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {\n    const k = j * NX + i, x = xs[i], z = zs[j];", "  drawn.pos = pos;\n  const c = new THREE.Color(), tmp = new THREE.Color();\n  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {\n    const k = j * NX + i, x = xs[i], z = zs[j];")
 rep("    treeSpots.broad.push([x, height(x, z), z]);\n  }\n}", "    treeSpots.broad.push([x, drawnY(x, z), z]);\n  }\n}")
 rep("    const h = height(jx, jz);\n    const lowness", "    const h = drawnY(jx, jz);\n    const lowness")
+
+# ---------- the glow and the far blur: the same picture from an eighth of the size, one round instead of two (24 Dec: these passes took a seventh of a frame on an iPhone) ----------
+rep("const rtB = new THREE.WebGLRenderTarget(1, 1, { type: rtType, depthBuffer: false });", "const rtB = new THREE.WebGLRenderTarget(1, 1, { type: rtType, depthBuffer: false });\nconst rtQ = new THREE.WebGLRenderTarget(1, 1, { type: rtType, depthBuffer: false });      // a quarter of the size: the step in between, so small bright spots do not flicker")
+rep("rtA.setSize(qw, qh); rtB.setSize(qw, qh);", "rtQ.setSize(qw, qh); rtA.setSize(Math.ceil(qw / 2), Math.ceil(qh / 2)); rtB.setSize(Math.ceil(qw / 2), Math.ceil(qh / 2));")
+rep("  downMat.uniforms.tSrc.value = rtScene.texture; fsPass(downMat, rtA);\n  for (let i = 0; i < 2; i++) {\n", "  downMat.uniforms.uTexel.value.set(1 / rtScene.width, 1 / rtScene.height); downMat.uniforms.tSrc.value = rtScene.texture; fsPass(downMat, rtQ);\n  downMat.uniforms.uTexel.value.set(0.5 / rtQ.width, 0.5 / rtQ.height); downMat.uniforms.tSrc.value = rtQ.texture; fsPass(downMat, rtA);\n  {\n")
+rep("uDir.value.set(1.6 / rtA.width, 0)", "uDir.value.set(1.08 / rtA.width, 0)")
+rep("uDir.value.set(0, 1.6 / rtA.height)", "uDir.value.set(0, 1.08 / rtA.height)")

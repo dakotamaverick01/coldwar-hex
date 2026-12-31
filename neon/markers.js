@@ -133,10 +133,13 @@ const PLATOONS = [
   { id: 'e25', side: 'SU', type: 'URAL', x: 922, y: 780, dir: 3.14,  veh: 4, morale: 'steady', ammo: 6, acted: true,  watch: false },
 ];
 
+// The game never tells the player which enemies have moved or hold fire, so none are shown that way.
+for (const p of PLATOONS) if (p.side === 'SU') { p.acted = false; p.watch = false; }
+
 // ---- Application State ----
 const state = {
   design: 'A',          // 'A' | 'B' | 'C'
-  zoomSlider: 8,        // 0..100 (0..33 far, 34..69 mid, 70..100 close)
+  zoomSlider: 0,        // 0..100 (0..33 far, 34..69 mid, 70..100 close)
   camX: BRIDGE.x,
   camY: BRIDGE.y,
   selectedId: 'u01',
@@ -303,7 +306,7 @@ function getSymbolSprite(type, side, w, h, dim, dpr) {
     g.arc(cx, cy, 3.1, 0, Math.PI * 2);
     g.fill();
   } else if (role === 'hq') {
-    g.font = '800 10.5px "Arial Black", sans-serif';
+    g.font = '800 10.5px "Helvetica Neue", Arial, sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText('HQ', cx, cy + 0.5);
@@ -515,7 +518,7 @@ function getScale(viewW, viewH) {
   const fitScale = Math.min(viewW / WORLD_W, viewH / WORLD_H) * 1.02;
   const t = state.zoomSlider / 100;
   // Exponential zoom: 1.0x at far -> ~2.2x at mid -> ~4.4x at close
-  return fitScale * Math.pow(4.4, t);
+  return fitScale * Math.pow(4.4, t) * (1 + Math.max(0, t - 0.69) * 2.2);
 }
 
 function clampCamera(viewW, viewH, scale) {
@@ -768,60 +771,30 @@ function rectsOverlap(a, b, pad = 0) {
 function drawOddsCallout(ctx, targetBox, targetUnit, viewW, viewH, otherBoxes = []) {
   if (!targetBox || !targetUnit) return;
   const odds = getTargetOdds(targetUnit);
-  const bw = 96;
-  const bh = 54;
+  const bw = 104;
+  const bh = 66;
   const margin = 8;
   const gap = 14;
 
   const tcx = targetBox.x + targetBox.w / 2;
   const tcy = targetBox.y + targetBox.h / 2;
 
-  // Candidate anchor positions around the target (never covering target!)
-  const candidates = [
-    { x: tcx - bw / 2, y: targetBox.y - bh - gap },             // above
-    { x: tcx - bw / 2, y: targetBox.y + targetBox.h + gap },    // below
-    { x: targetBox.x + targetBox.w + gap, y: tcy - bh / 2 },    // right
-    { x: targetBox.x - bw - gap, y: tcy - bh / 2 },             // left
-    { x: targetBox.x + targetBox.w + gap, y: targetBox.y - bh - 6 },
-    { x: targetBox.x - bw - gap, y: targetBox.y - bh - 6 },
-    { x: targetBox.x + targetBox.w + gap, y: targetBox.y + targetBox.h + 6 },
-    { x: targetBox.x - bw - gap, y: targetBox.y + targetBox.h + 6 },
-  ];
-
-  let chosen = null;
-  let bestScore = Infinity;
-  for (let i = 0; i < candidates.length; i++) {
-    const c = candidates[i];
-    const clamped = {
-      x: Math.max(margin, Math.min(viewW - bw - margin, c.x)),
-      y: Math.max(margin, Math.min(viewH - bh - margin, c.y)),
-      w: bw,
-      h: bh,
-    };
-    if (rectsOverlap(clamped, targetBox, 6)) continue;
-
-    // Score: prefer least overlap with neighboring markers, then natural order
-    let hits = 0;
-    for (const ob of otherBoxes) {
-      if (rectsOverlap(clamped, ob, 2)) hits++;
+  // Try places in rings around the target; take the one that hides the least, then the nearest
+  let chosen = null, bestScore = Infinity;
+  for (const far of [0, 26, 60, 100]) for (let i = 0; i < 16; i++) {
+    const a = -Math.PI / 2 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 8;
+    const cx = tcx + Math.cos(a) * (targetBox.w / 2 + bw / 2 + gap + far), cy = tcy + Math.sin(a) * (targetBox.h / 2 + bh / 2 + gap + far);
+    const c = { x: Math.max(margin, Math.min(viewW - bw - margin, cx - bw / 2)), y: Math.max(margin, Math.min(viewH - bh - margin, cy - bh / 2)), w: bw, h: bh };
+    if (rectsOverlap(c, targetBox, 6)) continue;
+    let score = Math.hypot(c.x + bw / 2 - tcx, c.y + bh / 2 - tcy);
+    for (const o of otherBoxes) {
+      const ox = Math.min(c.x + bw, o.x + o.w) - Math.max(c.x, o.x), oy = Math.min(c.y + bh, o.y + o.h) - Math.max(c.y, o.y);
+      for (let q = 0.1; q < 1; q += 0.2) { const lx = tcx + (c.x + bw / 2 - tcx) * q, ly = tcy + (c.y + bh / 2 - tcy) * q; if (lx > o.x && lx < o.x + o.w && ly > o.y && ly < o.y + o.h) score += 25; }
+      if (ox > 0 && oy > 0) score += 40 + ox * oy * (o.heavy ? 1 : 0.25);
     }
-    const clampPenalty = Math.hypot(clamped.x - c.x, clamped.y - c.y) * 0.02;
-    const score = hits * 100 + clampPenalty + i * 0.5;
-    if (score < bestScore) {
-      bestScore = score;
-      chosen = clamped;
-    }
+    if (score < bestScore) { bestScore = score; chosen = c; }
   }
-  // Fallback if target itself is huge near a corner: push to opposite horizontal side
-  if (!chosen) {
-    const pushRight = tcx < viewW / 2;
-    chosen = {
-      x: pushRight ? Math.min(viewW - bw - margin, targetBox.x + targetBox.w + 8) : Math.max(margin, targetBox.x - bw - 8),
-      y: Math.max(margin, Math.min(viewH - bh - margin, tcy - bh / 2)),
-      w: bw,
-      h: bh,
-    };
-  }
+  if (!chosen) return;
 
   // Target reticle around enemy marker (grease-pencil red-ochre crosshairs)
   ctx.save();
@@ -835,9 +808,9 @@ function drawOddsCallout(ctx, targetBox, targetUnit, viewW, viewH, otherBoxes = 
   // Leader line from callout box edge to target perimeter (never crossing inside target)
   const bx = chosen.x + bw / 2;
   const by = chosen.y + bh / 2;
-  const ang = Math.atan2(tcy - by, tcx - bx);
-  const edgeX = tcx - Math.cos(ang) * (targetBox.w / 2 + 4);
-  const edgeY = tcy - Math.sin(ang) * (targetBox.h / 2 + 4);
+  const lx = bx - tcx, ly = by - tcy;
+  const cut = Math.min((targetBox.w / 2 + 4) / (Math.abs(lx) || 1e-6), (targetBox.h / 2 + 4) / (Math.abs(ly) || 1e-6));
+  const edgeX = tcx + lx * cut, edgeY = tcy + ly * cut;
 
   ctx.beginPath();
   ctx.moveTo(bx, by);
@@ -859,19 +832,19 @@ function drawOddsCallout(ctx, targetBox, targetUnit, viewW, viewH, otherBoxes = 
 
   // Top color/pattern band (non-color cue via distinct shape + pattern per tier)
   ctx.fillStyle = tierColor;
-  ctx.fillRect(chosen.x, chosen.y, bw, 15);
+  ctx.fillRect(chosen.x, chosen.y, bw, 23);
 
   if (odds.tier === 'poor') {
     // Diagonal hazard stripes in poor (15%) header
     ctx.save();
     ctx.beginPath();
-    ctx.rect(chosen.x, chosen.y, bw, 15);
+    ctx.rect(chosen.x, chosen.y, bw, 23);
     ctx.clip();
     ctx.strokeStyle = 'rgba(18,22,20,0.35)';
     ctx.lineWidth = 3;
     for (let sx = chosen.x - 16; sx < chosen.x + bw + 16; sx += 9) {
       ctx.beginPath();
-      ctx.moveTo(sx, chosen.y + 15);
+      ctx.moveTo(sx, chosen.y + 23);
       ctx.lineTo(sx + 10, chosen.y);
       ctx.stroke();
     }
@@ -883,8 +856,8 @@ function drawOddsCallout(ctx, targetBox, targetUnit, viewW, viewH, otherBoxes = 
     ctx.strokeStyle = COLORS.ink;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(chosen.x + 2, chosen.y + 15);
-    ctx.lineTo(chosen.x + bw - 2, chosen.y + 15);
+    ctx.moveTo(chosen.x + 2, chosen.y + 23);
+    ctx.lineTo(chosen.x + bw - 2, chosen.y + 23);
     ctx.stroke();
     ctx.restore();
   }
@@ -892,17 +865,17 @@ function drawOddsCallout(ctx, targetBox, targetUnit, viewW, viewH, otherBoxes = 
   // Aspect word in top band (FRONT / SIDE / REAR) + tier glyph (▲ / ◆ / ▼)
   const glyph = odds.tier === 'good' ? '▲ ' : odds.tier === 'med' ? '◆ ' : '▼ ';
   ctx.fillStyle = odds.tier === 'med' ? COLORS.ink : '#ffffff';
-  ctx.font = '900 11px "Arial Black", Impact, sans-serif';
+  ctx.font = '900 16px "Helvetica Neue", Arial, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(glyph + odds.aspect, chosen.x + bw / 2, chosen.y + 8);
+  ctx.fillText(glyph + odds.aspect, chosen.x + bw / 2, chosen.y + 12.5);
 
   // Large arm's-length percentage
   ctx.fillStyle = COLORS.ink;
-  ctx.font = '900 26px "Arial Black", Impact, sans-serif';
+  ctx.font = '900 32px "Helvetica Neue", Arial, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`${odds.pct}%`, chosen.x + bw / 2, chosen.y + 35.5);
+  ctx.fillText(`${odds.pct}%`, chosen.x + bw / 2, chosen.y + 46);
 
   // Crisp square outer border (double border on good)
   ctx.strokeStyle = COLORS.ink;
@@ -910,10 +883,29 @@ function drawOddsCallout(ctx, targetBox, targetUnit, viewW, viewH, otherBoxes = 
   ctx.strokeRect(chosen.x, chosen.y, bw, bh);
   if (odds.tier === 'good') {
     ctx.lineWidth = 1;
-    ctx.strokeRect(chosen.x + 3, chosen.y + 17, bw - 6, bh - 20);
+    ctx.strokeRect(chosen.x + 3, chosen.y + 26, bw - 6, bh - 29);
   }
   ctx.restore();
 }
+
+// Close zoom: a free place for each tag, first choice as designed (ox, oy = tag centre from the platoon centre)
+function placeTags(visible, scale, w, h, ox, oy) {
+  const r = 13 * scale * 0.48 + 6, taken = visible.map(v => ({ id: v.p.id, x: v.sx - r, y: v.sy - r, w: 2 * r, h: 2 * r })), out = new Map();
+  const near = [[ox, oy], [-ox, oy], [ox, -oy], [-ox, -oy], [0, -r - h / 2 - 5], [0, r + h / 2 + 5], [r + w / 2 + 5, 0], [-r - w / 2 - 5, 0]];
+  for (const v of visible) {
+    let best = null, score = Infinity;
+    near.forEach(([dx, dy], i) => {
+      const b = { x: v.sx + dx - w / 2, y: v.sy + dy - h / 2, w, h };
+      let sc = i;
+      for (const t of taken) { const a = Math.min(b.x + w, t.x + t.w) - Math.max(b.x, t.x), c = Math.min(b.y + h, t.y + t.h) - Math.max(b.y, t.y); if (a > 0 && c > 0) sc += a * c; }
+      if (sc < score) { score = sc; best = { dx, dy, b }; }
+    });
+    taken.push(best.b); out.set(v.p.id, best);
+  }
+  return out;
+}
+const vehR = scale => 13 * scale * 0.48 + 4;
+function unionBox(sx, sy, r, b) { const x = Math.min(sx - r, b.x), y = Math.min(sy - r, b.y); return { x, y, w: Math.max(sx + r, b.x + b.w) - x, h: Math.max(sy + r, b.y + b.h) - y }; }
 
 // ---- Design A: LEADER FAN (Nudge apart with thin leader lines) ----
 function solveLeaderPushApart(items, padX, padY, viewW, viewH) {
@@ -924,7 +916,8 @@ function solveLeaderPushApart(items, padX, padY, viewW, viewH) {
     dy: it.sy,
   }));
 
-  const iterations = 36;
+  const z = getScale(viewW, viewH), tl = worldToScreen(0, 0, viewW, viewH, z), br = worldToScreen(WORLD_W, WORLD_H, viewW, viewH, z);   // nothing leaves the map
+  const iterations = 60;
   for (let iter = 0; iter < iterations; iter++) {
     for (let i = 0; i < nodes.length; i++) {
       for (let j = i + 1; j < nodes.length; j++) {
@@ -952,12 +945,14 @@ function solveLeaderPushApart(items, padX, padY, viewW, viewH) {
         }
       }
     }
-    // Gentle spring back toward true ground anchor + viewport clamp
-    for (const n of nodes) {
+    // Gentle spring back toward the true ground spot; the last rounds only push, so nothing ends up touching
+    if (iter < iterations - 24) for (const n of nodes) {
       n.dx += (n.sx - n.dx) * 0.06;
       n.dy += (n.sy - n.dy) * 0.06;
-      n.dx = Math.max(n.w / 2 + 8, Math.min(viewW - n.w / 2 - 8, n.dx));
-      n.dy = Math.max(n.h / 2 + 8, Math.min(viewH - n.h / 2 - 8, n.dy));
+    }
+    for (const n of nodes) {
+      n.dx = Math.max(tl.x + n.w / 2 + 6, Math.min(br.x - n.w / 2 - 6, n.dx));
+      n.dy = Math.max(tl.y + n.h / 2 + 6, Math.min(br.y - n.h / 2 - 6, n.dy));
     }
   }
   return nodes;
@@ -967,7 +962,6 @@ function renderDesignA(ctx, viewW, viewH, scale, tier, dpr) {
   const visible = [];
   for (const p of PLATOONS) {
     const pos = worldToScreen(p.x, p.y, viewW, viewH, scale);
-    if (pos.x < -70 || pos.x > viewW + 70 || pos.y < -70 || pos.y > viewH + 70) continue;
     visible.push({ p, sx: pos.x, sy: pos.y });
   }
 
@@ -979,22 +973,23 @@ function renderDesignA(ctx, viewW, viewH, scale, tier, dpr) {
     // Close zoom: plain vehicle boxes + compact NATO corner tag
     const tagW = 24;
     const tagH = 18;
+    const r = vehR(scale), tags = placeTags(visible, scale, 40, 36, -r - 12, -r - 12);
+    for (const { p, sx, sy } of visible) drawVehicleBoxes(ctx, p, sx, sy, scale);
     for (const item of visible) {
-      const { p, sx, sy } = item;
-      drawVehicleBoxes(ctx, p, sx, sy, scale);
+      const { p, sx, sy } = item, tg = tags.get(p.id);
 
-      const tx = sx - 32;
-      const ty = sy - 30;
-      const fullBox = { x: sx - 46, y: sy - 42, w: 76, h: 68 };
+      const tx = sx + tg.dx;
+      const ty = sy + tg.dy;
+      const fullBox = unionBox(sx, sy, r, tg.b);
 
       if (p.id === state.selectedId) {
-        drawSelectionBrackets(ctx, sx - 26, sy - 22, 52, 44);
+        drawSelectionBrackets(ctx, sx - r, sy - r, 2 * r, 2 * r);
       }
 
       // Thin tick linking corner tag to platoon center
       ctx.beginPath();
-      ctx.moveTo(tx + tagW / 2, ty + tagH / 2);
-      ctx.lineTo(sx - 10, sy - 8);
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(sx + tg.dx * 0.45, sy + tg.dy * 0.45);
       ctx.strokeStyle = COLORS.ink;
       ctx.lineWidth = 1.2;
       ctx.stroke();
@@ -1004,6 +999,8 @@ function renderDesignA(ctx, viewW, viewH, scale, tier, dpr) {
       ctx.drawImage(sp.canvas, tx - tagW / 2 - sp.pad, ty - tagH / 2 - sp.pad, tagW + sp.pad * 2, tagH + sp.pad * 2);
 
       // 4 vehicle pips under mini tag
+      ctx.fillStyle = 'rgba(18,22,20,0.9)';
+      ctx.fillRect(tx - tagW / 2 - 1.5, ty + tagH / 2 - 0.5, tagW + 3, 7.5);
       drawVehiclePips(ctx, tx - tagW / 2, ty + tagH / 2 + 1, tagW, 4.5, p.veh, p.side === 'US', p.acted);
 
       // Compact non-color state glyphs
@@ -1016,7 +1013,7 @@ function renderDesignA(ctx, viewW, viewH, scale, tier, dpr) {
         targetBox = fullBox;
         targetUnit = p;
       } else {
-        otherBoxes.push(fullBox);
+        otherBoxes.push({ ...fullBox, heavy: p.id === state.selectedId });
       }
     }
     drawOddsCallout(ctx, targetBox, targetUnit, viewW, viewH, otherBoxes);
@@ -1116,7 +1113,7 @@ function renderDesignA(ctx, viewW, viewH, scale, tier, dpr) {
       targetBox = { x, y, w: symW, h: totalH };
       targetUnit = p;
     } else {
-      otherBoxes.push({ x, y, w: symW, h: totalH });
+      otherBoxes.push({ x, y, w: symW, h: totalH, heavy: p.id === state.selectedId });
     }
   }
 
@@ -1189,7 +1186,6 @@ function renderDesignB(ctx, viewW, viewH, scale, tier, dpr) {
   const visible = [];
   for (const p of PLATOONS) {
     const pos = worldToScreen(p.x, p.y, viewW, viewH, scale);
-    if (pos.x < -70 || pos.x > viewW + 70 || pos.y < -70 || pos.y > viewH + 70) continue;
     visible.push({ p, sx: pos.x, sy: pos.y });
   }
 
@@ -1203,14 +1199,16 @@ function renderDesignB(ctx, viewW, viewH, scale, tier, dpr) {
     const tagH = 17;
     const chitW = 54;
     const chitH = 22;
+    const r = vehR(scale), tags = placeTags(visible, scale, chitW + 6, chitH + 8, 0, r + chitH / 2 + 6);
+    for (const { p, sx, sy } of visible) drawVehicleBoxes(ctx, p, sx, sy, scale);
     for (const { p, sx, sy } of visible) {
-      drawVehicleBoxes(ctx, p, sx, sy, scale);
+      const tg = tags.get(p.id);
       if (p.id === state.selectedId) {
-        drawSelectionBrackets(ctx, sx - 28, sy - 24, 56, 46);
+        drawSelectionBrackets(ctx, sx - r, sy - r, 2 * r, 2 * r);
       }
 
-      const cx = sx - chitW / 2;
-      const cy = sy + 20;
+      const cx = sx + tg.dx - chitW / 2;
+      const cy = sy + tg.dy - chitH / 2;
       ctx.fillStyle = p.acted ? '#cfc6ab' : COLORS.paperHi;
       ctx.strokeStyle = COLORS.ink;
       ctx.lineWidth = 1.6;
@@ -1234,12 +1232,12 @@ function renderDesignB(ctx, viewW, viewH, scale, tier, dpr) {
       if (p.morale !== 'steady') drawMoraleBadge(ctx, cx + chitW, cy + chitH, p.morale, 10);
 
       hitTargets.push({ id: p.id, side: p.side, cx: sx, cy: sy + 6, r: 28 });
-      const b = { x: sx - 28, y: sy - 22, w: 56, h: 64 };
+      const b = unionBox(sx, sy, r, tg.b);
       if (p.id === state.targetId) {
         targetBox = b;
         targetUnit = p;
       } else {
-        otherBoxes.push(b);
+        otherBoxes.push({ ...b, heavy: p.id === state.selectedId });
       }
     }
     drawOddsCallout(ctx, targetBox, targetUnit, viewW, viewH, otherBoxes);
@@ -1302,7 +1300,7 @@ function renderDesignB(ctx, viewW, viewH, scale, tier, dpr) {
         targetBox = b;
         targetUnit = p;
       } else {
-        otherBoxes.push(b);
+        otherBoxes.push({ ...b, heavy: p.id === state.selectedId });
       }
     }
     drawOddsCallout(ctx, targetBox, targetUnit, viewW, viewH, otherBoxes);
@@ -1318,7 +1316,7 @@ function renderDesignB(ctx, viewW, viewH, scale, tier, dpr) {
 
   // Lightly nudge clusters apart only if opposite-side stacks touch at the bridge
   const clusterNodes = solveLeaderPushApart(
-    clusters.map(cl => ({ p: cl.lead, cl, sx: cl.cx, sy: cl.cy, w: cardW + 6, h: cardH + 6 })),
+    clusters.map(cl => ({ p: cl.lead, cl, sx: cl.cx, sy: cl.cy, w: cardW + 9, h: cardH + 12 })),
     5, 5, viewW, viewH
   );
 
@@ -1378,15 +1376,15 @@ function renderDesignB(ctx, viewW, viewH, scale, tier, dpr) {
     if (count > 1) {
       const bw = 22;
       const bh = 15;
-      const bx = x + cardW - bw + 6;
-      const by = y - 6;
+      const bx = x + cardW - 12;
+      const by = y - 11;
       ctx.fillStyle = COLORS.ink;
       ctx.fillRect(bx, by, bw, bh);
       ctx.strokeStyle = COLORS.paperHi;
       ctx.lineWidth = 1.2;
       ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
       ctx.fillStyle = COLORS.paperHi;
-      ctx.font = '900 11px "Arial Black", Impact, sans-serif';
+      ctx.font = '900 11px "Helvetica Neue", Arial, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(`×${count}`, bx + bw / 2, by + bh / 2 + 0.5);
@@ -1404,12 +1402,12 @@ function renderDesignB(ctx, viewW, viewH, scale, tier, dpr) {
       hitTargets.push({ id: cl.lead.id, side: cl.side, cx: dx, cy: dy, r: 24 });
     }
 
-    const b = { x, y, w: cardW + (count > 1 ? 6 : 0), h: cardH + (count > 1 ? 6 : 0) };
+    const b = count > 1 ? { x, y: y - 11, w: cardW + 12, h: cardH + 20 } : { x, y, w: cardW, h: cardH };
     if (hasTarget) {
       targetBox = b;
       targetUnit = cl.members.find(m => m.p.id === state.targetId).p;
     } else {
-      otherBoxes.push(b);
+      otherBoxes.push({ ...b, heavy: hasSel });
     }
   }
 
@@ -1430,6 +1428,7 @@ function renderDesignB(ctx, viewW, viewH, scale, tier, dpr) {
     ctx.fillRect(tx, ty, trayW, trayH);
     ctx.strokeRect(tx, ty, trayW, trayH);
 
+    otherBoxes.push({ x: tx, y: ty, w: trayW, h: trayH, heavy: true });
     members.forEach((m, i) => {
       const mx = tx + pad + i * cellW + cellW / 2;
       const my = ty + pad + cellH / 2;
@@ -1445,7 +1444,7 @@ function renderDesignB(ctx, viewW, viewH, scale, tier, dpr) {
       if (p.watch) drawWatchBadge(ctx, mx + 16, my - 14, 10);
       if (p.ammo <= 2) drawLowAmmoBadge(ctx, mx - 16, my - 14, 10);
       if (p.morale !== 'steady') drawMoraleBadge(ctx, mx + 16, my + 13, p.morale, 10);
-      hitTargets.push({ id: p.id, side: p.side, cx: mx, cy: my, r: 23 });
+      hitTargets.push({ id: p.id, side: p.side, cx: mx, cy: my, r: 23, top: true });
     });
   }
 
@@ -1457,7 +1456,6 @@ function renderDesignC(ctx, viewW, viewH, scale, tier, dpr) {
   const visible = [];
   for (const p of PLATOONS) {
     const pos = worldToScreen(p.x, p.y, viewW, viewH, scale);
-    if (pos.x < -70 || pos.x > viewW + 70 || pos.y < -70 || pos.y > viewH + 70) continue;
     visible.push({ p, sx: pos.x, sy: pos.y });
   }
 
@@ -1469,15 +1467,17 @@ function renderDesignC(ctx, viewW, viewH, scale, tier, dpr) {
     // Close zoom: plain vehicle boxes + crisp top-right pennant flag on a staff
     const flagW = 24;
     const flagH = 17;
+    const r = vehR(scale), tags = placeTags(visible, scale, 40, 38, r + 14, -r - 8);
+    for (const { p, sx, sy } of visible) drawVehicleBoxes(ctx, p, sx, sy, scale);
     for (const { p, sx, sy } of visible) {
-      drawVehicleBoxes(ctx, p, sx, sy, scale);
+      const tg = tags.get(p.id);
       if (p.id === state.selectedId) {
-        drawSelectionBrackets(ctx, sx - 26, sy - 22, 52, 44);
+        drawSelectionBrackets(ctx, sx - r, sy - r, 2 * r, 2 * r);
       }
 
-      const poleX = sx + 22;
-      const poleBot = sy - 2;
-      const poleTop = sy - 34;
+      const poleX = sx + tg.dx - 13;
+      const poleTop = sy + tg.dy - 14;
+      const poleBot = poleTop + 34;
 
       // Vertical ink map-pin staff
       ctx.beginPath();
@@ -1508,12 +1508,12 @@ function renderDesignC(ctx, viewW, viewH, scale, tier, dpr) {
       if (p.morale !== 'steady') drawMoraleBadge(ctx, fx + flagW + 2, fy + flagH + 3, p.morale, 10);
 
       hitTargets.push({ id: p.id, side: p.side, cx: sx + 8, cy: sy - 8, r: 28 });
-      const b = { x: sx - 26, y: sy - 36, w: 74, h: 60 };
+      const b = unionBox(sx, sy, r, tg.b);
       if (p.id === state.targetId) {
         targetBox = b;
         targetUnit = p;
       } else {
-        otherBoxes.push(b);
+        otherBoxes.push({ ...b, heavy: p.id === state.selectedId });
       }
     }
     drawOddsCallout(ctx, targetBox, targetUnit, viewW, viewH, otherBoxes);
@@ -1625,7 +1625,7 @@ function renderDesignC(ctx, viewW, viewH, scale, tier, dpr) {
       targetBox = b;
       targetUnit = p;
     } else {
-      otherBoxes.push(b);
+      otherBoxes.push({ ...b, heavy: p.id === state.selectedId });
     }
   }
 
@@ -1715,8 +1715,7 @@ designBtns.forEach(btn => {
 zoomBtns.forEach(btn => {
   btn.addEventListener('click', () => {
     state.zoomSlider = Number(btn.dataset.zoom);
-    state.camX = BRIDGE.x;
-    state.camY = BRIDGE.y;
+    if (getZoomTier() === 'far') { state.camX = BRIDGE.x; state.camY = BRIDGE.y; }
     state.expandedCluster = null;
     syncUI();
     render();
@@ -1753,13 +1752,27 @@ if (wideBtn) {
 let dragStart = null;
 let dragMoved = false;
 
+const fingers = new Map();
+let pinch = null;
+const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+const liftFinger = e => { fingers.delete(e.pointerId); if (pinch && !fingers.size) pinch = null; };
+canvas.addEventListener('pointercancel', e => { liftFinger(e); dragStart = null; });
+
 canvas.addEventListener('pointerdown', e => {
   canvas.setPointerCapture(e.pointerId);
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (fingers.size === 2) { pinch = { d: spread(), z: state.zoomSlider }; dragStart = null; return; }
+  if (pinch) return;
   dragStart = { x: e.clientX, y: e.clientY, camX: state.camX, camY: state.camY };
   dragMoved = false;
 });
 
 canvas.addEventListener('pointermove', e => {
+  if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch) {
+    if (fingers.size === 2) { state.zoomSlider = Math.max(0, Math.min(100, pinch.z + 60 * Math.log2(spread() / pinch.d))); state.expandedCluster = null; syncUI(); render(); }
+    return;
+  }
   if (!dragStart) return;
   const dx = e.clientX - dragStart.x;
   const dy = e.clientY - dragStart.y;
@@ -1773,6 +1786,7 @@ canvas.addEventListener('pointermove', e => {
 });
 
 canvas.addEventListener('pointerup', e => {
+  liftFinger(e);
   if (!dragStart) return;
   const wasTap = !dragMoved;
   dragStart = null;
@@ -1787,7 +1801,7 @@ canvas.addEventListener('pointerup', e => {
   let bestDist = Infinity;
   for (const h of hitTargets) {
     const d = Math.hypot(px - h.cx, py - h.cy);
-    if (d <= h.r && d < bestDist) {
+    if (d <= h.r && (h.top && !(best && best.top) || d < bestDist && !(best && best.top && !h.top))) {
       best = h;
       bestDist = d;
     }
@@ -1823,6 +1837,32 @@ canvas.addEventListener('wheel', e => {
 
 const ro = new ResizeObserver(resize);
 ro.observe(canvas.parentElement);
+
+// ---- Key and note ----
+const panel = document.getElementById('panel'), note = document.getElementById('note'), saved = document.getElementById('saved');
+function drawKey() {
+  const badge = { low: c => drawLowAmmoBadge(c, 17, 16, 18), watch: c => drawWatchBadge(c, 17, 15, 18), shaken: c => drawMoraleBadge(c, 17, 15, 'shaken', 18), broken: c => drawMoraleBadge(c, 17, 15, 'broken', 18),
+    lost: c => drawVehiclePips(c, 1, 11, 32, 8, 3, true, false),
+    moved: c => { const sp = getSymbolSprite('M1', 'US', 30, 22, true, 2); c.drawImage(sp.canvas, 2 - sp.pad, 3 - sp.pad, 30 + sp.pad * 2, 22 + sp.pad * 2); } };
+  for (const cv of document.querySelectorAll('#key canvas')) { cv.width = 68; cv.height = 60; const c = cv.getContext('2d'); c.scale(2, 2); badge[cv.dataset.k](c); }
+}
+document.getElementById('noteBtn').addEventListener('click', () => { panel.hidden = false; drawKey(); });
+document.getElementById('closeBtn').addEventListener('click', () => { panel.hidden = true; });
+let db = null, timer = 0, touched = false;
+const save = async () => {
+  if (!db) { saved.textContent = 'Not saved: open this page in Claude'; return; }
+  try { await db.doc('notes/markers').set({ text: note.value, design: state.design, at: Date.now() }); saved.textContent = 'Saved'; } catch (e) { saved.textContent = 'Not saved, try again'; }
+};
+note.addEventListener('input', () => { touched = true; saved.textContent = '…'; clearTimeout(timer); timer = setTimeout(save, 700); });
+(async () => {
+  try {
+    db = window.claude && window.claude.use ? await window.claude.use('db') : null;
+    if (!db) return;
+    const snap = await db.doc('notes/markers').get();
+    if (snap.exists && !touched) note.value = snap.data().text || '';
+    if (touched) save();
+  } catch (e) { /* the page works without notes */ }
+})();
 
 syncUI();
 resize();

@@ -41,7 +41,7 @@ function trackMark(v) {          // two strips behind each moving vehicle; in co
     if (!L) { m.trk = { x, z, yaw: m.yaw, l: 0 }; continue; }
     const d = Math.hypot(x - L.x, z - L.z); if (d < 0.8) continue;
     if (d < 6 && riverDist(x, z) > 1.5) {
-      const onRoad = roadDistAt(x, z) < 0.5, half = 0.44, w = 0.13, str = onRoad ? 0.25 : v.u.ty.truck ? 0.45 : 0.85;
+      const onRoad = roadDistAt(x, z) < 0.5, half = 0.36, w = 0.11, str = onRoad ? 0.25 : v.u.ty.truck ? 0.45 : 0.85;
       for (const s of [-1, 1]) { const q = TRK.n++ % TRK.quads; let k = q * 4;
         for (const [px, pz, yaw, l] of [[L.x, L.z, L.yaw, L.l], [x, z, m.yaw, L.l + d]]) for (const e of [-1, 1]) { const o = s * half + e * w, ax = px - Math.sin(yaw) * o, az = pz + Math.cos(yaw) * o;
           TRK.P.setXYZ(k, ax, height(ax, az) + 0.07, az); TRK.T.setXY(k, e * 0.5 + 0.5, l); TRK.D.setXYZW(k, 0, str, 0, 0); k++; }
@@ -68,16 +68,18 @@ function townHit(p, res) {      // shells that land by a house take it apart
   emitters.push({ kind: 'wreck', house: 1, fire: NFX.burn({ x: h.x, y: h.y + (h.level > 1 ? 0.35 : 0.75), z: h.z }), until: U.uTime.value + (h.level > 1 ? 80 : 35) });
 }
 const BLOWS = { T72: 1, T64: 1, T80: 1 };      // autoloader tanks carry their rounds under the crew: a hit often throws the turret clear
-function tossTurret(v, m) {
-  if (!BLOWS[v.u.type] || !m.turret || Math.random() > 0.65) return;
+const turretBlows = (v, m) => !!(BLOWS[v.u.type] && m.turret && Math.random() < 0.65);
+const LIE = { y: 0.29, x: Math.PI + 0.12, z: -0.02 };      // upside down, resting on its roof
+/* f: the entry in `fallen`; where the turret comes down is written there, for the save */
+function tossTurret(m, f) {
   const a = Math.random() * Math.PI * 2, t = m.turret;
-  FXS.tosses.push({ t, vx: Math.cos(a) * 1.7, vz: Math.sin(a) * 1.7, vy: 9.5, rx: (Math.random() - 0.5) * 7, rz: 3 + Math.random() * 3, yaw: 2 });
+  FXS.tosses.push({ t, f, vx: Math.cos(a) * 1.7, vz: Math.sin(a) * 1.7, vy: 9.5, rx: (Math.random() - 0.5) * 7, rz: 3 + Math.random() * 3, yaw: 2 });
 }
 function battleTick(dt, rawDt) {
   const now = performance.now(), goal = now < FXS.slowUntil ? 0.2 : 1; FXS.ts += (goal - FXS.ts) * Math.min(1, rawDt * (goal < 1 ? 30 : 5));
   FXS.dof += (FXS.dofGoal - FXS.dof) * Math.min(1, rawDt * 5); FXS.flash *= Math.exp(-rawDt * 9); FXS.shake *= Math.exp(-rawDt * 5);
   for (let i = FXS.tosses.length - 1; i >= 0; i--) { const o = FXS.tosses[i], t = o.t; o.vy -= 11 * dt; t.position.x += o.vx * dt; t.position.z += o.vz * dt; t.position.y += o.vy * dt; t.rotation.x += o.rx * dt; t.rotation.z += o.rz * dt; t.rotation.y += o.yaw * dt;
-    if (t.position.y < 0.28 && o.vy < 0) { t.position.y = 0.28; t.rotation.x = Math.PI + 0.25; t.rotation.z = 0.2; FXS.tosses.splice(i, 1); const p = t.getWorldPosition(new THREE.Vector3()); NFX.dust(p, { x: 1, y: 0, z: 0 }); FXS.shake = Math.max(FXS.shake, 0.15); } }
+    if (t.position.y < LIE.y && o.vy < 0) { t.position.y = LIE.y; t.rotation.x = LIE.x; t.rotation.z = LIE.z; o.f.t = [t.position.x, t.position.z, t.rotation.y].map((n) => Math.round(n * 100) / 100); FXS.tosses.splice(i, 1); const p = t.getWorldPosition(new THREE.Vector3()); NFX.dust(p, { x: 1, y: 0, z: 0 }); FXS.shake = Math.max(FXS.shake, 0.15); } }
 }
 const _cut = new THREE.Vector3();
 function battleCut(rawDt) {        // where the battle camera's subject sits on screen, for thinning the trees in front of it
@@ -88,6 +90,41 @@ function battleCut(rawDt) {        // where the battle camera's subject sits on 
 }
 function battleCamera() { if (FXS.shake > 0.01) { const k = FXS.shake * Math.min(0.5, cam.dist * 0.012), t = performance.now() * 0.001; camera.position.x += Math.sin(t * 71) * k; camera.position.y += Math.sin(t * 83 + 1) * k * 0.7; camera.position.z += Math.sin(t * 67 + 2) * k; } battleCut(0.016); }
 
+/* The battle camera tries a couple of dozen places and takes the one from which most of the platoon is really on the picture:
+   between the film bars, not behind a house or a hill, not in a smoke screen, with few trees and friends in the way.
+   o: offs = turns off the straight view, ahead = how far past the subject to look (along o.along, or straight away from the camera), dist, lift, pitch. -> what flyTo() needs */
+function houseTop(x, z, pad = 0) { let t = -1e9; for (const l of lotsAt(x, z)) { if (l.top === undefined) continue; const dx = x - l.x, dz = z - l.z; if (!l.L || !l.B) { if (Math.hypot(dx, dz) < l.r * 0.8 + pad) t = Math.max(t, l.top); continue; } const c = Math.cos(l.yaw), s = Math.sin(l.yaw); if (Math.abs(dx * c - dz * s) < l.L / 2 / MPU + pad && Math.abs(dx * s + dz * c) < l.B / 2 / MPU + pad) t = Math.max(t, l.top); } return t; }
+const inSmoke = (x, y, z) => { if (!G || !G.smoke.size || y > height(x, z) + 7) return false; const h = HX.pointToHex(x, z); return G.smoke.has(HXK(h.r, h.c)); };
+function bestView(v, base, o) {
+  const D = o.dist * cur.distMul, tanY = Math.tan(cur.fov * Math.PI / 360), tanX = tanY * innerWidth / innerHeight, pts = v.mem && v.mem.length && !v.air && !v.ship ? v.mem.map((m) => [v.x + m.ox, floatY(v.x + m.ox, v.z + m.oz) + 0.45, v.z + m.oz]) : [[v.x, v.air ? v.fly + 0.4 : floatY(v.x, v.z) + 1, v.z]];
+  const others = [...vis.values()].filter((w) => w !== v && w !== v.of && w.group.visible && w.u.alive && !w.air && Math.hypot(w.x - v.x, w.z - v.z) < o.dist + 8);
+  let best = null, bs = -1e9;
+  for (const up of o.wide ? [0.1, 0.35, 0.6, 0.85] : [0, 0.2, 0.42, 0.7]) for (const off of o.offs) for (const ah of o.ahead) {
+    const yaw = base + off, cy = Math.cos(yaw), sy = Math.sin(yaw), [ax, az] = o.along || [-cy, -sy], tx = v.x + ax * ah, tz = v.z + az * ah, ty = standY(tx, tz) + 0.3 + (o.lift || 0), pitchOff = (o.pitch || 0) + up;
+    const pt = clearPitch(tx, tz, ty, yaw, D, Math.max(0.04, Math.min(1.35, autoPitch(o.dist) + pitchOff))), cp = Math.cos(pt), sp = Math.sin(pt), px = tx + cy * cp * D, pz = tz + sy * cp * D, py = Math.max(ty + sp * D, height(px, pz) + 0.5);
+    let s = -Math.abs(off) * 0.8 - pt * 2.6 - ah * -0.05; if (houseTop(px, pz, 0.5) > py - 0.4) s -= 8; if (inSmoke(px, py, pz)) s -= 4;
+    if (s + 10 <= bs) continue;             // even a perfect view from here could not win
+    const seen = new Set(); let trees = 0, crowd = 0, fog = 0, got = 0, side = 0;
+    for (let n = 0; n < pts.length; n++) {
+      const [x, y, z] = pts[n]; if (n && s + 3 + 7 * (got + pts.length - n) / pts.length - Math.min(3.5, trees * 0.35) - Math.min(4, crowd * 1.5) <= bs) { got = -9; break; }
+      const dx = x - px, dy = y - py, dz = z - pz, w = -(dx * cy + dz * sy) * cp - dy * sp, X = (dx * sy - dz * cy) / (w * tanX), Y = (dy * cp - (dx * cy + dz * sy) * sp) / (w * tanY); if (w < 1.5) continue; side += X / pts.length;
+      let k = Math.abs(X) < 0.76 && Y > -0.62 && Y < 0.7 ? 1 : Math.abs(X) < 1 && Y > -0.74 && Y < 0.8 ? 0.35 : 0; if (!k) continue; const L = Math.hypot(dx, dy, dz); let hid = 0;
+      for (let d = 1; d < L - 0.9 && k; d += 0.6) {
+        const f = d / L, qx = px + dx * f, qy = py + dy * f, qz = pz + dz * f; if (height(qx, qz) > qy || houseTop(qx, qz) > qy + 0.15) { k = 0; break; }
+        if (inSmoke(qx, qy, qz)) fog += 0.6 / L;
+        for (const r of lodBuckets.get(Math.floor(qx / LOD_CELL) + ',' + Math.floor(qz / LOD_CELL)) || []) if (!r.down && !seen.has(r) && Math.hypot(r.x - qx, r.z - qz) < 0.8 && height(r.x, r.z) + 2.9 > qy) { seen.add(r); trees++; hid++; }
+        for (const w2 of others) if (!seen.has(w2) && Math.hypot(w2.x - qx, w2.z - qz) < 2.2 && height(w2.x, w2.z) + 1.8 > qy) { seen.add(w2); crowd++; }
+      }
+      got += k / (1 + hid * 0.45);      // a tank behind three trees is not on the picture
+    }
+    if (got < 0) continue;
+    s += (got ? 3 : 0) + 7 * got / pts.length - Math.min(3.5, trees * 0.35) - Math.min(4, crowd * 1.5) - fog * 3 / pts.length - Math.max(0, Math.abs(side) - 0.3) * 4;      // and not pressed against the edge of the picture
+    if (s > bs) { bs = s; best = { tx, tz, dist: o.dist, lift: o.lift || 0, yaw, pitchOff, part: got / pts.length }; }
+  }
+  /* less than half of the platoon to be seen from any of these places: go round to every side, come closer and look down more, until there is a clear view */
+  if (!o.wide && (!best || best.part < 0.5)) for (const near of [1, 0.72]) { const q = bestView(v, base, { ...o, wide: true, dist: Math.max(9, o.dist * near), offs: [0, 0.52, -0.52, 1.05, -1.05, 1.57, -1.57, 2.09, -2.09, 2.62, -2.62, 3.14], ahead: [0.6] }); if (q && (!best || q.part > best.part + 0.12)) best = q; if (best && best.part > 0.6) break; }
+  return best;
+}
 /* pick the side with the clearest view: fewest trees, houses and hills between the camera and the subject */
 function clearYaw(tx, tz, dist, base, offs) {
   const others = [...vis.values()].filter((v) => v.group.visible && Math.hypot(v.x - tx, v.z - tz) > 1.5 && Math.hypot(v.x - tx, v.z - tz) < dist + 6);

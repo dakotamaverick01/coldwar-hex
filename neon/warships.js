@@ -361,18 +361,18 @@ function makeBuilder(THREE) {
 
   // Tapered 4-leg Soviet lattice mast with platforms and yardarms
   function latticeMast(cx, y0, cz, baseW, topW, h, hex = C.STEEL_L) {
-    const bw = baseW / 2, tw = topW / 2, y1 = y0 + h;
+    const bw = baseW / 2, tw = topW / 2, y1 = y0 + h, r = 0.12 + h * 0.014;      // thicker than life, or the legs vanish on a phone
     const legs = [
       [[-bw, y0, -bw], [-tw, y1, -tw]],
       [[bw, y0, -bw], [tw, y1, -tw]],
       [[bw, y0, bw], [tw, y1, tw]],
       [[-bw, y0, bw], [-tw, y1, tw]],
     ];
-    for (const [a, b] of legs) tube(a.map((v, i) => v + [cx, 0, cz][i]), b.map((v, i) => v + [cx, 0, cz][i]), 0.11, 0.06, 3, hex);
+    for (const [a, b] of legs) tube(a.map((v, i) => v + [cx, 0, cz][i]), b.map((v, i) => v + [cx, 0, cz][i]), r, r * 0.65, 3, hex);
     const ym = y0 + h * 0.52, wm = baseW * 0.55 + topW * 0.45;
     box(cx, ym, cz, wm * 1.4, 0.18, wm * 1.4, C.SUPER_D, true, C.SUPER_L);
     box(cx, y1 - 0.15, cz, topW * 1.5, 0.18, topW * 1.5, C.SUPER_D, true, C.SUPER_L);
-    tube([cx - baseW * 1.6, y0 + h * 0.76, cz], [cx + baseW * 1.6, y0 + h * 0.76, cz], 0.055, 0.04, 3, hex);
+    tube([cx - baseW * 1.6, y0 + h * 0.76, cz], [cx + baseW * 1.6, y0 + h * 0.76, cz], r * 0.6, r * 0.4, 3, hex);
     tube([cx, y1, cz], [cx, y1 + h * 0.28, cz], 0.06, 0.025, 3, C.STEEL);
   }
 
@@ -388,15 +388,22 @@ function makeBuilder(THREE) {
   }
 
   // Flat white tactical hull number strips on both bow sides (3-digit Soviet style, no flags)
-  function hullNumber(xBow, yCenter, zCenter, scale = 1.0) {
-    const h = 0.95 * scale, t = 0.18 * scale;
-    for (const s of [-1, 1]) {
-      const f = s > 0 ? '+x' : '-x', x = s * xBow;
-      faceQuad(x, yCenter - h * 0.5, zCenter + 0.9 * scale, t, h, f, C.WHITE);
-      faceQuad(x, yCenter - h * 0.5, zCenter, t, h, f, C.WHITE);
-      faceQuad(x, yCenter + h * 0.32, zCenter - 0.85 * scale, 0.55 * scale, t, f, C.WHITE);
-      faceQuad(x, yCenter - h * 0.5, zCenter - 0.85 * scale, t, h * 0.82, f, C.WHITE);
-    }
+  // White hull number on both bows, laid on the plating (hull = the stations of the hull function). Four strokes a side at most: only the digits 1, 4 and 7
+  function hullNumber(str, hull, yBot, zMid, h) {
+    const w = h * 0.55, th = h * 0.17, step = h * 0.8, wl = 0.38;
+    const D = { 1: [[w * 0.4, 0, w * 0.4 + th, h]], 4: [[0, h * 0.4, th, h], [0, h * 0.3, w, h * 0.3 + th], [w - th, 0, w, h]], 7: [[0, h - th, w, h], [w - th, 0, w, h - th]] };
+    const at = (y, z) => {
+      let i = 0; while (i < hull.length - 2 && hull[i + 1].z < z) i++;
+      const a = hull[i], c = hull[i + 1], k = (z - a.z) / (c.z - a.z), mix = (f) => f(a) + (f(c) - f(a)) * k;
+      const yM = mix((q) => wl + (q.yDeck - wl) * 0.56), wM = mix((q) => q.wWl + (q.wDeck - q.wWl) * 0.55), wW = mix((q) => q.wWl), wD = mix((q) => q.wDeck), yD = mix((q) => q.yDeck);
+      return (y < yM ? wW + (wM - wW) * (y - wl) / (yM - wl) : wM + (wD - wM) * (y - yM) / (yD - yM)) + 0.09;
+    };
+    for (const s of [-1, 1]) [...str].forEach((ch, n) => {
+      for (const [u0, v0, u1, v1] of D[ch]) {      // read from outside: left is the bow on the +x side, the stern on the other
+        const z = (u) => zMid - s * (n * step + u - (str.length * step - step + w) / 2), P = (u, v) => [s * at(yBot + v, z(u)), yBot + v, z(u)];
+        quad(P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1), C.WHITE);
+      }
+    });
   }
 
   // Ship's boat / motor launch on davits
@@ -410,6 +417,15 @@ function makeBuilder(THREE) {
   function triCount() { return pos.length / 9; }
 
   // Finalize BufferGeometry; optional post-transform for listing/sinking wrecks
+  // Every ship here had a raked stem: below the deck edge the bow falls back toward the waterline. from = where it starts, top = height of the stem, k = metres back per metre down
+  function rakeBow(from, tip, top, k) {
+    for (let i = 0; i < pos.length; i += 3) { const t = Math.max(0, Math.min(1, (pos[i + 2] - from) / (tip - from))), down = top - pos[i + 1]; if (t > 0 && down > 0) pos[i + 2] -= down * k * t * t; }
+    for (let i = 0; i < pos.length; i += 9) {
+      v1.set(pos[i + 3] - pos[i], pos[i + 4] - pos[i + 1], pos[i + 5] - pos[i + 2]); v2.set(pos[i + 6] - pos[i], pos[i + 7] - pos[i + 1], pos[i + 8] - pos[i + 2]); vn.crossVectors(v1, v2).normalize();
+      for (let j = 0; j < 9; j += 3) { nor[i + j] = vn.x; nor[i + j + 1] = vn.y; nor[i + j + 2] = vn.z; }
+    }
+  }
+
   function finish(xf = null) {
     if (xf) {
       const { roll = 0, pitch = 0, sinkY = 0 } = xf;
@@ -441,7 +457,7 @@ function makeBuilder(THREE) {
     tri, quad, box, rotBox, cylY, cylZ, tube, loftZBands,
     warshipHull, farHull, faceQuad, superBlock, windowRow, portholeRow, door, railing,
     lifeRaft, ak230, sovietGun, rbu, latticeMast, bowAnchor, rustStreak,
-    hullNumber, shipBoat, triCount, finish,
+    hullNumber, shipBoat, triCount, rakeBow, finish,
   };
 }
 
@@ -450,7 +466,7 @@ function makeBuilder(THREE) {
 // ---------------------------------------------------------------------------
 function buildOsa(b) {
   // Hull: 38.6 m long (-19.3 to +19.3), 7.64 m beam (half-width 3.82 m)
-  b.warshipHull([
+  const HULL = [
     { z: -19.3, wBot: 2.35, wWl: 3.05, wDeck: 3.15, yDeck: 2.05 },
     { z: -12.5, wBot: 2.85, wWl: 3.55, wDeck: 3.72, yDeck: 2.15 },
     { z: -3.5,  wBot: 3.05, wWl: 3.72, wDeck: 3.82, yDeck: 2.30 },
@@ -458,10 +474,11 @@ function buildOsa(b) {
     { z: 12.8,  wBot: 1.65, wWl: 2.30, wDeck: 2.70, yDeck: 2.85 },
     { z: 17.6,  wBot: 0.45, wWl: 0.85, wDeck: 1.25, yDeck: 3.15 },
     { z: 19.3,  wBot: 0.08, wWl: 0.14, wDeck: 0.22, yDeck: 3.28 },
-  ]);
+  ];
+  b.warshipHull(HULL);
 
   // Low, broad forward-raked bridge deckhouse (z: +0.5 to +8.5)
-  b.superBlock(0, 2.35, 4.6, 4.1, 2.05, 6.8, C.SUPER_D, C.SUPER, C.SUPER_L, C.DECK_D);
+  b.superBlock(0, 2.35, 4.6, 4.1, 2.05, 6.8, C.SUPER_D, C.SUPER, C.SUPER_L, C.SUPER);
   // Sloped bridge face & recessed window brow
   b.rotBox(0, 3.65, 8.15, 3.9, 1.45, 0.9, 0.34, 0, 0, C.SUPER, C.SUPER_L);
   b.box(0, 4.35, 7.65, 4.05, 0.22, 1.35, C.SUPER_L, true);
@@ -469,11 +486,11 @@ function buildOsa(b) {
   b.windowRow(2.05, 3.72, 6.2, 2.6, 0.42, 3, '+x');
   b.windowRow(-2.05, 3.72, 6.2, 2.6, 0.42, 3, '-x');
   // Open signal bridge coaming & compass binnacle
-  b.box(0, 4.4, 5.4, 3.5, 0.95, 2.8, C.SUPER, true, C.DECK);
-  b.box(0, 4.4, 2.8, 3.2, 0.72, 2.5, C.SUPER_D, true, C.DECK_D);
+  b.box(0, 4.4, 5.4, 3.5, 0.95, 2.8, C.SUPER, true, C.SUPER_L);
+  b.box(0, 4.4, 2.8, 3.2, 0.72, 2.5, C.SUPER_D, true, C.SUPER);
   b.cylY(0, 5.35, 6.1, 0.22, 0.18, 0.95, 6, C.STEEL_L);
   // Aft engine-room deckhouse / exhaust trunking
-  b.superBlock(0, 2.15, -5.2, 3.2, 1.35, 7.8, C.SUPER_D, C.SUPER, C.SUPER_L, C.DECK_D);
+  b.superBlock(0, 2.15, -5.2, 3.2, 1.35, 7.8, C.SUPER_D, C.SUPER, C.SUPER_L, C.SUPER);
   // Side diesel exhaust outlets near stern waterline
   for (const s of [-1, 1]) {
     b.cylZ(s * 3.4, 1.1, -14.2, 0.28, 0.28, 0.7, 6, C.CHAR);
@@ -504,14 +521,19 @@ function buildOsa(b) {
     }
   }
 
-  // Tall lattice mast with Rangout (Square Tie) radome
-  b.latticeMast(0, 5.1, 3.2, 1.55, 0.65, 6.6);
-  // Square Tie radome on mast top
-  b.cylY(0, 11.7, 3.2, 0.95, 0.95, 1.05, 8, C.RADOME, true, true, C.WHITE);
-  b.cylY(0, 12.75, 3.2, 0.95, 0.35, 0.45, 8, C.WHITE, true, false);
-  // Aft MR-104 Rys (Drum Tilt) fire-control radar pedestal & drum
-  b.cylY(0, 3.5, -6.4, 0.65, 0.52, 2.3, 6, C.SUPER);
-  b.cylZ(0, 6.25, -6.3, 0.72, 0.68, 1.15, 8, C.RADOME_D);
+  // Pole mast with two yards and the flat Rangout (Square Tie) search antenna, as on photos of Osa I (US Navy, 1984)
+  b.tube([0, 5.1, 3.6], [0, 12.6, 2.9], 0.34, 0.16, 6, C.SUPER);
+  b.tube([0, 5.1, 1.7], [0, 9.2, 3.1], 0.14, 0.1, 4, C.STEEL_L);
+  b.box(0, 8.3, 3.2, 3.4, 0.2, 0.2, C.STEEL, false);
+  b.box(0, 9.8, 3.1, 2.6, 0.2, 0.2, C.STEEL, false);
+  for (const x of [-1.5, 1.5]) b.box(x, 7.8, 3.2, 0.3, 1.1, 0.3, C.STEEL_L, false);
+  b.rotBox(0, 11.4, 3.5, 2.5, 0.95, 0.35, -0.12, 0, 0, C.SUPER_L);
+  // Aft Drum Tilt fire-control radar: a round drum on a pedestal
+  b.cylY(0, 3.5, -6.4, 0.7, 0.5, 2.2, 6, C.SUPER);
+  b.box(0, 5.6, -6.4, 1.9, 0.18, 1.9, C.SUPER_D, false);
+  b.cylY(0, 5.78, -6.4, 0.55, 0.95, 0.55, 8, C.RADOME_D, false, false);
+  b.cylY(0, 6.33, -6.4, 0.95, 0.95, 0.45, 8, C.RADOME_D, false, false);
+  b.cylY(0, 6.78, -6.4, 0.95, 0.45, 0.55, 8, C.RADOME_D, true, false);
 
   // Two AK-230 twin 30 mm dome turrets (foredeck and stern)
   b.ak230(0, 2.82, 12.6, 1);
@@ -522,7 +544,7 @@ function buildOsa(b) {
   b.cylY(0, 2.95, 14.5, 0.32, 0.32, 0.6, 6, C.STEEL_D);
   b.bowAnchor(2.0, 2.55, 14.6, 1);
   b.bowAnchor(-2.0, 2.55, 14.6, -1);
-  b.hullNumber(2.65, 1.75, 12.2, 0.85);
+  b.hullNumber('41', HULL, 1.22, 12.2, 1.06);
   b.portholeRow(3.72, 1.65, -10, 6, 6, 1, 0.2);
   b.portholeRow(-3.72, 1.65, -10, 6, 6, -1, 0.2);
   b.door(2.05, 2.4, 3.4, '+x', 0.65, 1.5);
@@ -543,6 +565,7 @@ function buildOsa(b) {
   for (const [bx, bz] of [[2.8, 9.8], [-2.8, 9.8], [2.9, -17.4], [-2.9, -17.4]]) {
     b.box(bx, 2.35, bz, 0.35, 0.38, 0.55, C.STEEL_D, true);
   }
+  b.rakeBow(9, 19.3, 3.28, 0.55);
   return b.finish();
 }
 
@@ -553,15 +576,16 @@ function buildOsaFar(b) {
     { z: 19.3,  wBot: 0.12, wWl: 0.18, wDeck: 0.25, yDeck: 3.25 },
   ]);
   b.box(0, 2.35, 4.6, 4.0, 2.2, 6.6, C.SUPER, true, C.SUPER_L);
-  b.box(0, 2.15, -5.2, 3.1, 1.3, 7.6, C.SUPER_D, true, C.DECK_D);
+  b.box(0, 2.15, -5.2, 3.1, 1.3, 7.6, C.SUPER_D, true, C.SUPER);
   // Four unmistakable missile boxes
   for (const mz of [0.6, -8.6]) {
     for (const s of [-1, 1]) b.rotBox(s * 2.7, 3.35, mz, 1.85, 1.85, 6.4, -0.22, 0, 0, C.SUPER, C.SUPER_L);
   }
-  // Mast + Square Tie dome + fore turret silhouette
-  b.box(0, 4.55, 3.2, 0.9, 7.2, 0.9, C.STEEL_L, true);
-  b.box(0, 11.75, 3.2, 1.7, 1.25, 1.7, C.RADOME, true, C.WHITE);
+  // Pole mast + Square Tie antenna + fore turret silhouette
+  b.box(0, 4.55, 3.2, 0.6, 7.6, 0.6, C.SUPER, true);
+  b.box(0, 11.0, 3.4, 2.5, 0.95, 0.4, C.SUPER_L, true);
   b.box(0, 2.8, 12.6, 1.6, 1.1, 1.6, C.SUPER_L, true);
+  b.rakeBow(9, 19.3, 3.28, 0.55);
   return b.finish();
 }
 
@@ -633,6 +657,7 @@ function buildOsaWreck(b) {
   b.rotBox(1.1, 2.3, -11.5, 1.5, 0.22, 1.8, 0.2, -0.35, -0.25, C.CHAR_L);
 
   // List 18 deg to starboard, pitch bow down, sink 1.35 m so bow/starboard rail are awash
+  b.rakeBow(9, 19.3, 3.28, 0.55);
   return b.finish({ roll: -0.31, pitch: 0.065, sinkY: -1.35 });
 }
 
@@ -641,7 +666,7 @@ function buildOsaWreck(b) {
 // ---------------------------------------------------------------------------
 function buildNanuchka(b) {
   // Broad, beamy hull: 59.3 m (-29.65 to +29.65), beam 12.6 m (half-width 6.3 m)
-  b.warshipHull([
+  const HULL = [
     { z: -29.65, wBot: 3.4,  wWl: 4.5,  wDeck: 4.7,  yDeck: 3.1 },
     { z: -20.0,  wBot: 4.5,  wWl: 5.7,  wDeck: 5.95, yDeck: 3.25 },
     { z: -6.0,   wBot: 4.9,  wWl: 6.1,  wDeck: 6.3,  yDeck: 3.45 },
@@ -649,19 +674,20 @@ function buildNanuchka(b) {
     { z: 18.0,   wBot: 3.1,  wWl: 4.2,  wDeck: 4.9,  yDeck: 4.2 },
     { z: 25.8,   wBot: 1.0,  wWl: 1.75, wDeck: 2.5,  yDeck: 4.65 },
     { z: 29.65,  wBot: 0.12, wWl: 0.2,  wDeck: 0.3,  yDeck: 4.95 },
-  ]);
+  ];
+  b.warshipHull(HULL);
 
   // Main central deckhouse (2-tier boxy block)
-  b.superBlock(0, 3.45, -1.5, 7.6, 2.75, 22.5, C.SUPER_D, C.SUPER, C.SUPER_L, C.DECK_D);
+  b.superBlock(0, 3.45, -1.5, 7.6, 2.75, 22.5, C.SUPER_D, C.SUPER, C.SUPER_L, C.SUPER);
   // Upper bridge block (z: +2.0 to +10.2)
-  b.superBlock(0, 6.2, 6.0, 6.4, 2.45, 8.2, C.SUPER_D, C.SUPER, C.SUPER_L, C.DECK);
+  b.superBlock(0, 6.2, 6.0, 6.4, 2.45, 8.2, C.SUPER_D, C.SUPER, C.SUPER_L, C.SUPER);
   b.rotBox(0, 7.6, 10.25, 6.2, 1.75, 0.8, 0.25, 0, 0, C.SUPER, C.SUPER_L);
   b.windowRow(0, 7.65, 10.65, 5.4, 0.52, 7, '+z');
   b.windowRow(3.2, 7.65, 7.6, 3.6, 0.48, 4, '+x');
   b.windowRow(-3.2, 7.65, 7.6, 3.6, 0.48, 4, '-x');
   // Bridge wings
-  b.box(3.85, 7.1, 8.4, 1.4, 1.15, 2.4, C.SUPER, true, C.DECK_D);
-  b.box(-3.85, 7.1, 8.4, 1.4, 1.15, 2.4, C.SUPER, true, C.DECK_D);
+  b.box(3.85, 7.1, 8.4, 1.4, 1.15, 2.4, C.SUPER, true, C.SUPER_L);
+  b.box(-3.85, 7.1, 8.4, 1.4, 1.15, 2.4, C.SUPER, true, C.SUPER_L);
 
   // ICONIC MASSIVE BAND STAND (TITANIT) RADOME atop bridge superstructure
   b.cylY(0, 8.65, 5.2, 2.45, 2.35, 1.9, 10, C.SUPER_L, true, false);
@@ -669,7 +695,7 @@ function buildNanuchka(b) {
   b.cylY(0, 12.65, 5.2, 2.45, 1.4, 0.95, 10, C.WHITE, true, false);
 
   // Aft deckhouse & mast base behind Band Stand
-  b.superBlock(0, 6.2, -4.8, 5.6, 2.1, 10.8, C.SUPER_D, C.SUPER, C.SUPER_L, C.DECK_D);
+  b.superBlock(0, 6.2, -4.8, 5.6, 2.1, 10.8, C.SUPER_D, C.SUPER, C.SUPER_L, C.SUPER);
   // Tall lattice mast with Muff Cob / Bass Tilt radar behind Band Stand
   b.latticeMast(0, 8.3, -2.5, 2.4, 0.95, 8.8);
   b.box(0, 15.8, -2.5, 2.8, 0.45, 0.55, C.RADOME_D, true); // search radar bar
@@ -726,10 +752,11 @@ function buildNanuchka(b) {
     b.railing([s * 5.5, 3.25, -14.0], [s * 4.5, 3.1, -28.8], 1.0, 4);
   }
   b.railing([-4.5, 3.1, -28.9], [4.5, 3.1, -28.9], 1.0, 4);
-  b.hullNumber(4.5, 2.9, 19.2, 1.05);
+  b.hullNumber('471', HULL, 2.25, 19.2, 1.31);
   // Foredeck capstan & breakwater
   b.cylY(0, 4.45, 23.2, 0.45, 0.42, 0.8, 6, C.STEEL_D);
   b.rotBox(0, 4.75, 24.8, 3.2, 0.65, 0.18, 0, 0.35, 0, C.SUPER_L);
+  b.rakeBow(14, 29.6, 4.9, 0.7);
   return b.finish();
 }
 
@@ -740,7 +767,7 @@ function buildNanuchkaFar(b) {
     { z: 18.0,   wBot: 3.0, wWl: 4.1, wDeck: 4.8, yDeck: 4.2 },
     { z: 29.65,  wBot: 0.15, wWl: 0.25, wDeck: 0.35, yDeck: 4.95 },
   ]);
-  b.box(0, 3.45, -1.5, 7.5, 2.75, 22.0, C.SUPER, true, C.DECK_D);
+  b.box(0, 3.45, -1.5, 7.5, 2.75, 22.0, C.SUPER, true, C.SUPER_L);
   b.box(0, 6.2, 5.8, 6.2, 2.45, 8.4, C.SUPER, true, C.SUPER_L);
   // Iconic huge Band Stand dome
   b.cylY(0, 8.65, 5.2, 2.4, 2.35, 4.2, 7, C.RADOME, true, false, C.WHITE);
@@ -749,6 +776,7 @@ function buildNanuchkaFar(b) {
   // Lattice mast silhouette & stern gun
   b.box(0, 6.2, -2.5, 1.5, 10.5, 1.5, C.STEEL_L, true);
   b.box(0, 3.2, -21.8, 2.4, 1.8, 3.2, C.SUPER_L, true);
+  b.rakeBow(14, 29.6, 4.9, 0.7);
   return b.finish();
 }
 
@@ -757,7 +785,7 @@ function buildNanuchkaFar(b) {
 // ---------------------------------------------------------------------------
 function buildKrivak(b) {
   // Long, sleek frigate hull: 123.5 m (-61.75 to +61.75), beam 14.1 m (half-width 7.05 m)
-  b.warshipHull([
+  const HULL = [
     { z: -61.75, wBot: 2.8,  wWl: 4.2,  wDeck: 4.5,  yDeck: 3.6 },
     { z: -48.0,  wBot: 4.3,  wWl: 5.7,  wDeck: 6.0,  yDeck: 3.85 },
     { z: -26.0,  wBot: 5.2,  wWl: 6.65, wDeck: 6.95, yDeck: 4.1 },
@@ -766,7 +794,8 @@ function buildKrivak(b) {
     { z: 42.0,   wBot: 3.0,  wWl: 4.2,  wDeck: 4.85, yDeck: 5.35 },
     { z: 54.5,   wBot: 1.0,  wWl: 1.75, wDeck: 2.4,  yDeck: 6.1 },
     { z: 61.75,  wBot: 0.12, wWl: 0.22, wDeck: 0.32, yDeck: 6.65 },
-  ]);
+  ];
+  b.warshipHull(HULL);
 
   // Transom VDS (Variable Depth Sonar) door recess at stern
   b.box(0, 0.8, -61.85, 3.2, 2.4, 0.3, C.STEEL_D, true);
@@ -786,17 +815,17 @@ function buildKrivak(b) {
   b.rbu(-2.9, 4.75, 25.5, 1.15);
 
   // Forward main superstructure & tiered bridge (z: +2.0 to +23.5)
-  b.superBlock(0, 4.45, 12.2, 9.6, 3.2, 21.5, C.SUPER_D, C.SUPER, C.SUPER_L, C.DECK_D);
+  b.superBlock(0, 4.45, 12.2, 9.6, 3.2, 21.5, C.SUPER_D, C.SUPER, C.SUPER_L, C.SUPER);
   // Second tier (bridge deck, z: +7.5 to +20.0)
-  b.superBlock(0, 7.65, 14.0, 8.2, 2.75, 12.5, C.SUPER_D, C.SUPER, C.SUPER_L, C.DECK);
+  b.superBlock(0, 7.65, 14.0, 8.2, 2.75, 12.5, C.SUPER_D, C.SUPER, C.SUPER_L, C.SUPER);
   // Sloped bridge front & glazing
   b.rotBox(0, 9.35, 20.5, 7.8, 2.1, 0.95, 0.26, 0, 0, C.SUPER, C.SUPER_L);
   b.windowRow(0, 9.5, 20.95, 6.8, 0.62, 9, '+z');
   b.windowRow(4.1, 9.45, 16.5, 5.0, 0.55, 5, '+x');
   b.windowRow(-4.1, 9.45, 16.5, 5.0, 0.55, 5, '-x');
   // Bridge wings
-  b.box(4.9, 8.8, 17.8, 1.7, 1.3, 3.0, C.SUPER, true, C.DECK_D);
-  b.box(-4.9, 8.8, 17.8, 1.7, 1.3, 3.0, C.SUPER, true, C.DECK_D);
+  b.box(4.9, 8.8, 17.8, 1.7, 1.3, 3.0, C.SUPER, true, C.SUPER_L);
+  b.box(-4.9, 8.8, 17.8, 1.7, 1.3, 3.0, C.SUPER, true, C.SUPER_L);
   // Forward Eye Bowl (SS-N-14 guidance) radar dome on bridge roof
   b.cylY(0, 10.4, 17.2, 1.35, 1.2, 1.8, 8, C.SUPER_L);
   b.cylZ(0, 12.6, 17.6, 1.25, 1.15, 1.5, 8, C.RADOME);
@@ -811,7 +840,7 @@ function buildKrivak(b) {
   b.rotBox(0, 20.4, 10.0, 2.2, 0.45, 0.45, 0, 0, 0, C.RADOME);
 
   // Broad, raked-back midships gas-turbine funnel ("Stack", z = -9.5)
-  b.superBlock(0, 4.2, -9.2, 8.6, 3.1, 17.5, C.SUPER_D, C.SUPER, C.SUPER_L, C.DECK_D);
+  b.superBlock(0, 4.2, -9.2, 8.6, 3.1, 17.5, C.SUPER_D, C.SUPER, C.SUPER_L, C.SUPER);
   // Raked funnel casing
   b.rotBox(0, 9.8, -8.5, 4.8, 5.8, 8.4, -0.18, 0, 0, C.SUPER, C.CHAR);
   b.rotBox(0, 12.6, -9.1, 4.95, 0.9, 8.5, -0.18, 0, 0, C.CHAR_L, C.CHAR);
@@ -826,7 +855,7 @@ function buildKrivak(b) {
   }
 
   // Aft deckhouse (z: -28.0 to -18.5) with second Eye Bowl, Pop Group & Kite/Owl Screech gun radar
-  b.superBlock(0, 4.0, -24.5, 7.6, 2.9, 13.0, C.SUPER_D, C.SUPER, C.SUPER_L, C.DECK_D);
+  b.superBlock(0, 4.0, -24.5, 7.6, 2.9, 13.0, C.SUPER_D, C.SUPER, C.SUPER_L, C.SUPER);
   // Secondary aft mast / radar tower
   b.latticeMast(0, 6.9, -21.0, 2.2, 0.85, 8.6);
   // Aft Pop Group + Kite Screech gun director
@@ -837,12 +866,12 @@ function buildKrivak(b) {
 
   // TWO SUPERFIRING GUN TURRETS AT THE STERN ("Guns in back" — Krivak signature!)
   // Upper superfiring turret on aft barbette + lower stern turret
-  b.box(0, 3.85, -40.5, 4.6, 2.1, 5.4, C.SUPER_D, true, C.DECK_D);
+  b.box(0, 3.85, -40.5, 4.6, 2.1, 5.4, C.SUPER_D, true, C.SUPER);
   b.sovietGun(0, 5.95, -40.5, -1, true, 1.08);
   b.sovietGun(0, 3.75, -50.2, -1, true, 1.08);
 
   // Details: bow anchors, hull number, portholes, doors, life rafts, rust streaks, railings
-  b.hullNumber(4.55, 3.6, 44.5, 1.25);
+  b.hullNumber('711', HULL, 2.82, 44.5, 1.56);
   for (const s of [-1, 1]) {
     b.bowAnchor(s * 3.2, 4.8, 50.5, s);
     b.portholeRow(s * 6.85, 3.2, -32, 30, 10, s, 0.24);
@@ -864,6 +893,7 @@ function buildKrivak(b) {
   b.rotBox(0, 6.1, 53.5, 3.6, 0.85, 0.2, 0, 0.35, 0, C.SUPER_L);
   b.cylY(1.1, 5.7, 50.0, 0.42, 0.4, 0.8, 6, C.STEEL_D);
   b.cylY(-1.1, 5.7, 50.0, 0.42, 0.4, 0.8, 6, C.STEEL_D);
+  b.rakeBow(36, 61.75, 6.65, 0.8);
   return b.finish();
 }
 
@@ -877,7 +907,7 @@ function buildKrivakFar(b) {
   // Hot dog pack forward
   b.rotBox(0, 6.5, 41.5, 4.6, 1.8, 8.2, -0.2, 0, 0, C.SUPER, C.SUPER_L);
   // Bridge + tall mainmast
-  b.box(0, 4.45, 12.2, 9.4, 3.2, 21.0, C.SUPER, true, C.DECK_D);
+  b.box(0, 4.45, 12.2, 9.4, 3.2, 21.0, C.SUPER, true, C.SUPER_L);
   b.box(0, 7.65, 14.2, 8.0, 2.8, 12.0, C.SUPER, true, C.SUPER_L);
   b.box(0, 10.45, 8.8, 2.0, 14.5, 2.0, C.STEEL_L, true);
   // Funnel ("stack")
@@ -886,6 +916,7 @@ function buildKrivakFar(b) {
   b.box(0, 4.0, -24.5, 7.4, 2.9, 13.0, C.SUPER_D, true, C.SUPER_L);
   b.box(0, 3.85, -40.5, 4.4, 3.6, 5.2, C.SUPER, true, C.SUPER_L);
   b.box(0, 3.75, -50.2, 2.8, 2.0, 3.8, C.SUPER_L, true);
+  b.rakeBow(36, 61.75, 6.65, 0.8);
   return b.finish();
 }
 
@@ -958,6 +989,7 @@ function buildKrivakWreck(b) {
   b.bowAnchor(3.2, 4.7, 50.2, 1);
 
   // List 19 deg to port (+roll), pitch bow down, sink 2.4 m so foredeck is half-submerged
+  b.rakeBow(36, 61.75, 6.65, 0.8);
   return b.finish({ roll: 0.33, pitch: 0.055, sinkY: -2.4 });
 }
 
@@ -966,7 +998,7 @@ function buildKrivakWreck(b) {
 // ---------------------------------------------------------------------------
 function buildPolnocny(b) {
   // 73.0 m long (-36.5 to +36.5), 9.6 m beam (half-width 4.8 m), blunt beaching bow
-  b.warshipHull([
+  const HULL = [
     { z: -36.5, wBot: 2.9, wWl: 3.7, wDeck: 3.9, yDeck: 2.85 },
     { z: -26.0, wBot: 3.8, wWl: 4.5, wDeck: 4.7, yDeck: 3.0 },
     { z: -10.0, wBot: 4.1, wWl: 4.7, wDeck: 4.8, yDeck: 3.15 },
@@ -974,7 +1006,8 @@ function buildPolnocny(b) {
     { z: 25.0,  wBot: 3.6, wWl: 4.3, wDeck: 4.55, yDeck: 3.55 },
     { z: 33.5,  wBot: 2.5, wWl: 3.1, wDeck: 3.55, yDeck: 4.05 },
     { z: 36.5,  wBot: 2.0, wWl: 2.35, wDeck: 2.6, yDeck: 4.25 }, // blunt bow doors
-  ]);
+  ];
+  b.warshipHull(HULL);
 
   // Closed clam-shell bow doors with vertical seam, hinges, and reinforced ribs
   b.box(0, 0.4, 36.6, 4.4, 3.85, 0.22, C.HULL_M, true, C.HULL_L);
@@ -1010,16 +1043,16 @@ function buildPolnocny(b) {
   }
 
   // AFT-PLACED TALL BRIDGE & DECKHOUSE (Polnocny signature, z: -29.5 to -7.0)
-  b.superBlock(0, 3.05, -18.2, 7.6, 3.1, 22.0, C.SUPER_D, C.SUPER, C.SUPER_L, C.DECK_D);
+  b.superBlock(0, 3.05, -18.2, 7.6, 3.1, 22.0, C.SUPER_D, C.SUPER, C.SUPER_L, C.SUPER);
   // Second tier bridge (z: -18.0 to -8.0)
-  b.superBlock(0, 6.15, -12.8, 6.4, 2.65, 10.2, C.SUPER_D, C.SUPER, C.SUPER_L, C.DECK);
+  b.superBlock(0, 6.15, -12.8, 6.4, 2.65, 10.2, C.SUPER_D, C.SUPER, C.SUPER_L, C.SUPER);
   b.rotBox(0, 7.75, -7.5, 6.2, 1.9, 0.75, 0.25, 0, 0, C.SUPER, C.SUPER_L);
   b.windowRow(0, 7.8, -7.1, 5.2, 0.55, 7, '+z');
   b.windowRow(3.2, 7.75, -10.5, 3.8, 0.5, 4, '+x');
   b.windowRow(-3.2, 7.75, -10.5, 3.8, 0.5, 4, '-x');
   // Bridge wings + signal lamps
   for (const s of [-1, 1]) {
-    b.box(s * 3.85, 7.3, -9.2, 1.4, 1.1, 2.4, C.SUPER, true, C.DECK_D);
+    b.box(s * 3.85, 7.3, -9.2, 1.4, 1.1, 2.4, C.SUPER, true, C.SUPER_L);
     b.cylY(s * 4.2, 8.4, -8.5, 0.2, 0.2, 0.55, 5, C.STEEL_L);
     // Exterior ladder from main deck to bridge deck
     b.tube([s * 3.95, 3.1, -15.5], [s * 3.95, 6.2, -13.5], 0.06, 0.06, 3, C.STEEL_L);
@@ -1039,12 +1072,12 @@ function buildPolnocny(b) {
   b.cylZ(0, 8.25, -26.7, 0.72, 0.68, 1.15, 7, C.RADOME_D);
 
   // Two AK-230 twin 30 mm dome turrets (forward of bridge on raised barbette + aft stern)
-  b.box(0, 4.05, -4.5, 2.8, 1.2, 2.8, C.SUPER_D, true, C.DECK_D);
+  b.box(0, 4.05, -4.5, 2.8, 1.2, 2.8, C.SUPER_D, true, C.SUPER);
   b.ak230(0, 5.25, -4.5, 1);
   b.ak230(0, 2.95, -32.2, -1);
 
   // Details: bow anchors, hull number, portholes, doors, life rafts, dual ship boats, winches, railings
-  b.hullNumber(4.1, 2.65, 27.5, 1.05);
+  b.hullNumber('114', HULL, 1.99, 27.5, 1.31);
   for (const s of [-1, 1]) {
     b.bowAnchor(s * 3.7, 3.45, 31.2, s);
     b.portholeRow(s * 4.72, 2.35, -26, 20, 8, s, 0.22);
@@ -1064,6 +1097,7 @@ function buildPolnocny(b) {
   b.railing([-3.8, 2.85, -36.1], [3.8, 2.85, -36.1], 0.95, 3);
   b.cylY(0, 2.9, -34.0, 0.45, 0.42, 0.85, 6, C.STEEL_D);
   b.box(0, 3.95, 31.5, 1.4, 0.75, 1.2, C.STEEL_D, true);
+  b.rakeBow(28, 36.5, 4.6, 0.25);
   return b.finish();
 }
 
@@ -1075,13 +1109,14 @@ function buildPolnocnyFar(b) {
     { z: 36.5,  wBot: 2.0, wWl: 2.35, wDeck: 2.6, yDeck: 4.25 },
   ]);
   b.box(0, 3.2, 13.5, 5.6, 0.95, 32.0, C.SUPER_D, true, C.DECK);
-  b.box(0, 3.05, -18.2, 7.5, 3.1, 22.0, C.SUPER, true, C.DECK_D);
+  b.box(0, 3.05, -18.2, 7.5, 3.1, 22.0, C.SUPER, true, C.SUPER_L);
   b.box(0, 6.15, -12.8, 6.3, 2.65, 10.0, C.SUPER, true, C.SUPER_L);
   b.rotBox(0, 8.6, -21.5, 3.2, 5.4, 5.2, -0.28, 0, 0, C.SUPER, C.CHAR);
   b.box(0, 8.8, -13.2, 1.5, 8.8, 1.5, C.STEEL_L, true);
   b.box(0, 4.05, -4.5, 2.2, 2.0, 2.2, C.SUPER_L, true);
   b.box(3.55, 3.5, 2.5, 1.3, 1.3, 2.2, C.STEEL, true);
   b.box(-3.55, 3.5, 2.5, 1.3, 1.3, 2.2, C.STEEL, true);
+  b.rakeBow(28, 36.5, 4.6, 0.25);
   return b.finish();
 }
 
@@ -1161,6 +1196,7 @@ function buildPolnocnyWreck(b) {
   b.portholeRow(4.5, 2.25, -28, -10, 4, 1, 0.22);
 
   // List 16 deg to starboard (-roll), pitch bow down, sink 1.65 m
+  b.rakeBow(28, 36.5, 4.6, 0.25);
   return b.finish({ roll: -0.28, pitch: 0.055, sinkY: -1.65 });
 }
 
@@ -1169,7 +1205,7 @@ function buildPolnocnyWreck(b) {
 // ---------------------------------------------------------------------------
 function buildMinesweeperSu(b) {
   // 61.0 m long (-30.5 to +30.5), 10.2 m beam (half-width 5.1 m), low aft working deck
-  b.warshipHull([
+  const HULL = [
     { z: -30.5, wBot: 2.9,  wWl: 3.9,  wDeck: 4.1,  yDeck: 2.45 }, // low sweep deck
     { z: -18.5, wBot: 3.9,  wWl: 4.75, wDeck: 4.95, yDeck: 2.6 },
     { z: -6.0,  wBot: 4.2,  wWl: 4.95, wDeck: 5.1,  yDeck: 3.35 }, // raised forecastle step
@@ -1177,19 +1213,20 @@ function buildMinesweeperSu(b) {
     { z: 21.0,  wBot: 2.5,  wWl: 3.4,  wDeck: 4.0,  yDeck: 4.15 },
     { z: 27.5,  wBot: 0.85, wWl: 1.45, wDeck: 2.05, yDeck: 4.55 },
     { z: 30.5,  wBot: 0.1,  wWl: 0.18, wDeck: 0.26, yDeck: 4.75 },
-  ]);
+  ];
+  b.warshipHull(HULL);
 
   // Compact 2-level bridge & central deckhouse (z: -12.0 to +11.5)
-  b.superBlock(0, 3.4, 0.5, 6.8, 2.65, 22.5, C.SUPER_D, C.SUPER, C.SUPER_L, C.DECK_D);
+  b.superBlock(0, 3.4, 0.5, 6.8, 2.65, 22.5, C.SUPER_D, C.SUPER, C.SUPER_L, C.SUPER);
   // Upper bridge (z: +2.0 to +10.2)
-  b.superBlock(0, 6.05, 6.2, 5.6, 2.35, 8.0, C.SUPER_D, C.SUPER, C.SUPER_L, C.DECK);
+  b.superBlock(0, 6.05, 6.2, 5.6, 2.35, 8.0, C.SUPER_D, C.SUPER, C.SUPER_L, C.SUPER);
   b.rotBox(0, 7.5, 10.35, 5.4, 1.75, 0.7, 0.26, 0, 0, C.SUPER, C.SUPER_L);
   b.windowRow(0, 7.55, 10.7, 4.6, 0.5, 6, '+z');
   b.windowRow(2.8, 7.5, 7.5, 3.4, 0.48, 4, '+x');
   b.windowRow(-2.8, 7.5, 7.5, 3.4, 0.48, 4, '-x');
   // Open bridge wings
-  b.box(3.45, 7.0, 8.6, 1.35, 1.05, 2.2, C.SUPER, true, C.DECK_D);
-  b.box(-3.45, 7.0, 8.6, 1.35, 1.05, 2.2, C.SUPER, true, C.DECK_D);
+  b.box(3.45, 7.0, 8.6, 1.35, 1.05, 2.2, C.SUPER, true, C.SUPER_L);
+  b.box(-3.45, 7.0, 8.6, 1.35, 1.05, 2.2, C.SUPER, true, C.SUPER_L);
 
   // Tall lattice mast with Don-2 navigation & Drum Tilt fire-control radar
   b.latticeMast(0, 8.4, 4.0, 2.0, 0.8, 8.8);
@@ -1229,7 +1266,7 @@ function buildMinesweeperSu(b) {
   b.box(0, 2.45, -30.3, 3.6, 0.42, 0.5, C.STEEL_D, true);
 
   // Details: bow anchors, hull number, portholes, doors, life rafts, ship boat, rust, railings
-  b.hullNumber(3.75, 2.85, 21.8, 0.95);
+  b.hullNumber('417', HULL, 2.25, 21.8, 1.19);
   for (const s of [-1, 1]) {
     b.bowAnchor(s * 2.85, 3.65, 25.2, s);
     b.portholeRow(s * 4.95, 2.5, -14, 14, 7, s, 0.22);
@@ -1244,6 +1281,7 @@ function buildMinesweeperSu(b) {
   }
   b.shipBoat(3.55, 6.1, -0.5, 4.4, 1.45);
   b.cylY(0, 4.3, 25.2, 0.4, 0.38, 0.75, 5, C.STEEL_D);
+  b.rakeBow(15, 30.5, 4.75, 0.6);
   return b.finish();
 }
 
@@ -1254,7 +1292,7 @@ function buildMinesweeperSuFar(b) {
     { z: 18.0,  wBot: 2.8, wWl: 3.7, wDeck: 4.2, yDeck: 4.05 },
     { z: 30.5,  wBot: 0.12, wWl: 0.2, wDeck: 0.28, yDeck: 4.75 },
   ]);
-  b.box(0, 3.4, 0.5, 6.7, 2.65, 22.0, C.SUPER, true, C.DECK_D);
+  b.box(0, 3.4, 0.5, 6.7, 2.65, 22.0, C.SUPER, true, C.SUPER_L);
   b.box(0, 6.05, 6.2, 5.5, 2.35, 8.0, C.SUPER, true, C.SUPER_L);
   b.box(0, 8.4, 4.0, 1.4, 8.6, 1.4, C.STEEL_L, true);
   b.rotBox(0, 8.1, -4.2, 2.8, 4.5, 4.8, -0.14, 0, 0, C.SUPER, C.CHAR);
@@ -1263,6 +1301,7 @@ function buildMinesweeperSuFar(b) {
   b.tube([3.0, 2.45, -27.5], [1.8, 7.5, -29.6], 0.16, 0.14, 3, C.STEEL_L);
   b.tube([-1.9, 7.5, -29.6], [1.9, 7.5, -29.6], 0.15, 0.15, 3, C.STEEL_L);
   b.box(0, 3.85, 15.2, 1.8, 1.2, 1.8, C.SUPER_L, true);
+  b.rakeBow(15, 30.5, 4.75, 0.6);
   return b.finish();
 }
 

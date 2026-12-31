@@ -364,14 +364,22 @@ function makeBuilder(THREE) {
     faceQuad(x, yTop - h, z, w, h, side > 0 ? '+x' : '-x', C.RUST);
   }
 
-  function hullNumber(xBow, yCenter, zCenter, scale = 1.0) {
-    const h = 1.05 * scale, t = 0.2 * scale;
-    for (const s of [-1, 1]) {
-      const f = s > 0 ? '+x' : '-x', x = s * xBow;
-      faceQuad(x, yCenter - h * 0.5, zCenter + 0.8 * scale, t, h, f, C.WHITE);
-      faceQuad(x, yCenter - h * 0.5, zCenter - 0.2 * scale, t, h, f, C.WHITE);
-      faceQuad(x, yCenter + h * 0.3, zCenter - 0.9 * scale, 0.55 * scale, t, f, C.WHITE);
-    }
+  // White hull number on both bows, laid on the plating (hull = the stations of the hull function). Four strokes a side at most: only the digits 1, 4 and 7
+  function hullNumber(str, hull, yBot, zMid, h) {
+    const w = h * 0.55, th = h * 0.17, step = h * 0.8, wl = 0.45;
+    const D = { 1: [[w * 0.4, 0, w * 0.4 + th, h]], 4: [[0, h * 0.4, th, h], [0, h * 0.3, w, h * 0.3 + th], [w - th, 0, w, h]], 7: [[0, h - th, w, h], [w - th, 0, w, h - th]] };
+    const at = (y, z) => {
+      let i = 0; while (i < hull.length - 2 && hull[i + 1].z < z) i++;
+      const a = hull[i], c = hull[i + 1], k = (z - a.z) / (c.z - a.z), mix = (f) => f(a) + (f(c) - f(a)) * k;
+      const yM = mix((q) => wl + (q.yDeck - wl) * 0.55), wM = mix((q) => q.wWl + (q.wDeck - q.wWl) * 0.55), wW = mix((q) => q.wWl), wD = mix((q) => q.wDeck), yD = mix((q) => q.yDeck);
+      return (y < yM ? wW + (wM - wW) * (y - wl) / (yM - wl) : wM + (wD - wM) * (y - yM) / (yD - yM)) + 0.09;
+    };
+    for (const s of [-1, 1]) [...str].forEach((ch, n) => {
+      for (const [u0, v0, u1, v1] of D[ch]) {      // read from outside: left is the bow on the +x side, the stern on the other
+        const z = (u) => zMid - s * (n * step + u - (str.length * step - step + w) / 2), P = (u, v) => [s * at(yBot + v, z(u)), yBot + v, z(u)];
+        quad(P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1), C.WHITE);
+      }
+    });
   }
 
   function lifeRaft(cx, y0, cz) {
@@ -423,7 +431,7 @@ function makeBuilder(THREE) {
 // 1. US OLIVER HAZARD PERRY-CLASS FRIGATE (FFG-7, 136 m x 14.0 m)
 // ---------------------------------------------------------------------------
 function buildPerryFrigate(b) {
-  b.shipHull([
+  const HULL = [
     { z: -68.0, wBot: 3.4,  wWl: 5.0,  wDeck: 5.4,  yDeck: 3.8 }, // flight deck transom
     { z: -48.0, wBot: 4.9,  wWl: 6.4,  wDeck: 6.7,  yDeck: 4.1 },
     { z: -22.0, wBot: 5.4,  wWl: 6.8,  wDeck: 7.0,  yDeck: 4.4 },
@@ -431,7 +439,8 @@ function buildPerryFrigate(b) {
     { z: 34.0,  wBot: 4.2,  wWl: 5.5,  wDeck: 6.0,  yDeck: 5.5 },
     { z: 54.0,  wBot: 1.8,  wWl: 2.7,  wDeck: 3.5,  yDeck: 6.4 },
     { z: 68.0,  wBot: 0.14, wWl: 0.24, wDeck: 0.36, yDeck: 7.2 },
-  ], { hull: C.US_HULL, hullM: C.US_HULL_M, hullL: C.US_HULL_L, deck: C.DECK_NATO, deckD: C.DECK_NATO_D });
+  ];
+  b.shipHull(HULL, { hull: C.US_HULL, hullM: C.US_HULL_M, hullL: C.US_HULL_L, deck: C.DECK_NATO, deckD: C.DECK_NATO_D });
 
   // Mk 13 single-arm SAM/Harpoon launcher on foredeck (z = +46)
   b.cylY(0, 5.95, 45.5, 2.2, 2.05, 1.3, 8, C.US_HULL_D, true, false, C.US_HULL_L);
@@ -487,7 +496,7 @@ function buildPerryFrigate(b) {
   b.box(3.1, 4.05, -56.0, 0.28, 0.06, 5.2, C.WHITE, true);
 
   // Mk 32 triple ASW torpedo tubes (3 barrels per side), boats, life rafts, satcom, SRBOC, ladders, anchors, railings
-  b.hullNumber(4.4, 4.4, 48.0, 1.3);
+  b.hullNumber('41', HULL, 3.59, 48.0, 1.62);
   for (const s of [-1, 1]) {
     // Mk 32 triple torpedo tubes
     b.box(s * 5.9, 4.5, -15.0, 0.9, 0.45, 2.2, C.STEEL, true);
@@ -558,7 +567,7 @@ function buildPerryFrigateFar(b) {
 // 2. BRITISH LEANDER-CLASS FRIGATE (113.4 m x 12.5 m)
 // ---------------------------------------------------------------------------
 function buildLeanderFrigate(b) {
-  b.shipHull([
+  const HULL = [
     { z: -56.7, wBot: 2.9,  wWl: 4.3,  wDeck: 4.6,  yDeck: 3.5 },
     { z: -40.0, wBot: 4.4,  wWl: 5.7,  wDeck: 6.0,  yDeck: 3.8 },
     { z: -16.0, wBot: 4.8,  wWl: 6.05, wDeck: 6.25, yDeck: 4.1 },
@@ -566,7 +575,8 @@ function buildLeanderFrigate(b) {
     { z: 32.0,  wBot: 3.6,  wWl: 4.8,  wDeck: 5.3,  yDeck: 5.0 },
     { z: 48.0,  wBot: 1.5,  wWl: 2.3,  wDeck: 3.0,  yDeck: 5.8 },
     { z: 56.7,  wBot: 0.12, wWl: 0.22, wDeck: 0.32, yDeck: 6.5 },
-  ], { hull: C.RN_HULL, hullM: C.RN_HULL_M, hullL: C.RN_HULL_L, deck: C.DECK_NATO, deckD: C.DECK_NATO_D });
+  ];
+  b.shipHull(HULL, { hull: C.RN_HULL, hullM: C.RN_HULL_M, hullL: C.RN_HULL_L, deck: C.DECK_NATO, deckD: C.DECK_NATO_D });
 
   // Classic RN twin 4.5-inch (114 mm) Mk 6 gun turret forward (z = +34.5)
   b.box(0, 5.1, 34.5, 3.6, 0.7, 3.8, C.RN_HULL_D, true);
@@ -620,7 +630,7 @@ function buildLeanderFrigate(b) {
   b.rotBox(0, 4.1, -51.5, 1.4, 0.85, 1.6, 0.35, 0, 0, C.STEEL_L);
 
   // Rich RN details: 20mm Oerlikons, Corvus chaff, satcom domes, ladders, boats, life rafts, chains, railings
-  b.hullNumber(4.0, 4.1, 41.0, 1.2);
+  b.hullNumber('74', HULL, 3.35, 41.0, 1.5);
   for (const s of [-1, 1]) {
     // 20 mm Oerlikon guns on bridge wings
     b.cylY(s * 5.0, 9.8, 21.5, 0.45, 0.4, 0.65, 5, C.RN_HULL_L);

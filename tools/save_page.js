@@ -4,11 +4,11 @@
    Rules state: tools/save_battle.js. This file adds what only the picture knows: wrecks, craters, broken fences, the camera.
    A refresh in the middle of a drive, a fight or the Soviet turn goes back to the last save. There is no Undo right after Resume.
    ============================================================ */
-const SAVE_KEY = { single: 'af-battle', camp: 'af-battle-camp' }, LAST_M = 'af-battle-m';      // LAST_M: mission of the newest save, so its map loads with the page (build_bridge_page_world.js, visual/boot.js)
+const SAVE_KEY = { single: 'af-battle', get camp() { return campCh() === 'hof' ? 'af-battle-camp' : 'af-battle-' + campCh(); } }, LAST_M = 'af-battle-m';      // LAST_M: mission of the newest save, so its map loads with the page (build_bridge_page_world.js, visual/boot.js)
 const saving = !AUTO || params.has('save'); let saveWarned = false;
 const r2 = (x) => Math.round(x * 100) / 100;
 function saveBattle() {
-  if (!saving || !G || G.over || S.phase !== 'player') return;
+  if (!saving || !G || G.tut || G.over || S.phase !== 'player') return;
   const sv = { m: G.mission.id, diff: G.diff, turn: G.turn, maxTurn: G.maxTurn, camp: campRun ? { at: campRun.at, n: campRun.done.length } : null, game: packBattle(R),
     fallen: fallen.map((f) => ({ ...f, p: f.p.map(r2), q: f.q.map(r2) })), seen: [...everSeen], holes: FXS.holes.slice(-CRT.quads), fence: [...BREACH], ruin: ruinList(), down: TREE_LIST.filter((r) => r.down).map((r) => r.id), cam: { tx: r2(cam.tx), tz: r2(cam.tz), dist: r2(cam.dist), yaw: r2(cam.yaw), pitchOff: r2(cam.pitchOff) } };
   try { localStorage.setItem(SAVE_KEY[campRun ? 'camp' : 'single'], JSON.stringify(sv)); localStorage.setItem(LAST_M, sv.m); }
@@ -36,10 +36,10 @@ function resumeBattle(kind) {
 }
 function restoreRules(sv) { unpackBattle(R, sv.game); for (const id of sv.seen) everSeen.add(id); }      // called by startGame before anything is drawn
 function restoreScene(sv) {                   // called by startGame once the units are on the map
-  for (const v of vis.values()) if (!v.u.alive) { v.wreck = true; v.sp.visible = false; }
+  for (const v of vis.values()) if (!v.u.alive) { v.wreck = true; v.sp.visible = false; if (v.ship) sinkShip(v, true); }
   for (const f of sv.fallen) {
     const u = G.units.find((x) => x.id === f.id); if (!u) continue;
-    const m = makeMem(u, f.i); m.g.position.fromArray(f.p); m.g.rotation.set(f.q[0], f.q[1], f.q[2], 'YXZ'); scene.add(m.g); fallen.push(f); charMem(m); wrecks.push({ m, t: 0 });
+    const m = makeMem(u, f.i); m.g.position.fromArray(f.p); m.g.rotation.set(f.q[0], f.q[1], f.q[2], 'YXZ'); scene.add(m.g); fallen.push(f); charMem(m, u, !!f.t); if (f.t) { m.turret.position.set(f.t[0], LIE.y, f.t[1]); m.turret.rotation.set(LIE.x, f.t[2], LIE.z); } wrecks.push({ m, t: 0 });
   }
   for (const id of sv.down || []) { const r = TREE_LIST[id]; if (r) fellTree(r, hash2(id, 1) * 6.28, r.x, r.z, true); }
   for (const h of sv.holes) crater(...h);

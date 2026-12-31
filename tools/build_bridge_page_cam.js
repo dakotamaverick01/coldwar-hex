@@ -4,8 +4,19 @@
    ============================================================ */
 const cam = { yaw: 1.75, pitchOff: 0, dist: 120, tx: 0, tz: 4, lift: 0 };      // lift: look this far above the ground (aircraft)
 let camAnim = null;
-const DMIN = 4, DMAX = 240;
-function autoPitch(dist) { const t = smooth(0, 1, (dist - DMIN) / (DMAX - DMIN)); return mix(0.1, cur.pitchMax, Math.pow(t, 0.7)); }
+const DMIN = 4, DMAX = MAPJ.bay ? 400 : 240;      // over open water you may stand further back
+function autoPitch(dist) { const t = smooth(0, 1, (dist - DMIN) / (240 - DMIN)); return mix(0.1, cur.pitchMax, Math.pow(t, 0.7)); }
+/* the pitch at which the camera stands clear of hills and woods: the wanted one, or steeper */
+function clearPitch(tx, tz, ty, yaw, dist, pitch) {
+  for (let it = 0; it < 40; it++) {
+    const cp = Math.cos(pitch), px = tx + Math.cos(yaw) * cp * dist, pz = tz + Math.sin(yaw) * cp * dist, py = ty + Math.sin(pitch) * dist;
+    let clear = py > height(px, pz) + 0.6 + 1.8 * forestAmount(px, pz) && py > houseTop(px, pz, 0.5) + 0.4;      // not in the ground, the treetops or a house
+    for (let f = 0.25; clear && f < 0.95; f += 0.25) clear = mix(py, ty, f) > height(mix(px, tx, f), mix(pz, tz, f)) + 0.3;
+    if (clear || pitch > 1.3) break;
+    pitch += 0.03;
+  }
+  return pitch;
+}
 let groundY = standY(cam.tx, cam.tz), camPitchUsed = 0.5;
 function updateCamera(dt) {
   twoFingerStep();
@@ -18,23 +29,11 @@ function updateCamera(dt) {
   }
   cam.tx = Math.max(-BOARD.hx, Math.min(BOARD.hx, cam.tx)); cam.tz = Math.max(-BOARD.hz, Math.min(BOARD.hz, cam.tz));
   cam.dist = Math.max(DMIN, Math.min(DMAX, cam.dist));
-  let pitch = Math.max(0.04, Math.min(1.35, autoPitch(cam.dist) + cam.pitchOff));
   groundY += (standY(cam.tx, cam.tz) - groundY) * Math.min(1, dt * 4);
   const ty = groundY + 0.3 + cam.lift;
   const dist = cam.dist * cur.distMul;
+  const pitch = clearPitch(cam.tx, cam.tz, ty, cam.yaw, dist, Math.max(0.04, Math.min(1.35, autoPitch(cam.dist) + cam.pitchOff)));
   let px, py, pz;
-  for (let it = 0; it < 40; it++) {
-    const cp = Math.cos(pitch);
-    px = cam.tx + Math.cos(cam.yaw) * cp * dist; pz = cam.tz + Math.sin(cam.yaw) * cp * dist;
-    py = ty + Math.sin(pitch) * dist;
-    let clear = py > height(px, pz) + 0.6 + 1.8 * forestAmount(px, pz);
-    for (let f = 0.25; clear && f < 0.95; f += 0.25) {
-      const sx = mix(px, cam.tx, f), sz = mix(pz, cam.tz, f);
-      clear = mix(py, ty, f) > height(sx, sz) + 0.3;
-    }
-    if (clear || pitch > 1.3) break;
-    pitch += 0.03;
-  }
   camPitchUsed += (pitch - camPitchUsed) * Math.min(1, dt * 5);
   { const cp = Math.cos(camPitchUsed);
     px = cam.tx + Math.cos(cam.yaw) * cp * dist; pz = cam.tz + Math.sin(cam.yaw) * cp * dist;
@@ -177,19 +176,25 @@ resize();
 
 const stats = document.getElementById('stats');
 const frameMs = [], sceneInfo = { calls: 0, tris: 0 };
-let lastT = performance.now(), lastAdjust = lastT, lastDrop = -1e9, frames = 0;
+let lastT = performance.now(), lastAdjust = lastT, lastDrop = -1e9, lastUp = -1e9, upWait = 20000, frames = 0;
 const tags = [[document.getElementById('tag0'), bridgeLabelPos], [document.getElementById('tag1'), villageLabelPos], [document.getElementById('tag2'), farmLabelPos]];
 window.__lt = { U, pickGround, lodRefs, lots, forestAmount, roadDistAt, riverDist, slopeAt, waterY, nearLot, flyTo, VIEWS, cam, height, standY, VIL, MAPJ, BX, BZ, BOARD, showHexAt: (x, z) => { U.uTouch.value.set(x, height(x, z), z); touchHeld = true; touchFade = 1; },
   hideHex: () => { touchHeld = false; touchFade = 0; }, setGrid: (on) => { gridOn = on; gridBtn.classList.toggle('on', on); },
   stats: () => ({ avgMs: frameMs.reduce((a, b) => a + b, 0) / Math.max(1, frameMs.length), pr, frames,
     trees: treeSpots.spruce.length + treeSpots.broad.length, calls: sceneInfo.calls, tris: sceneInfo.tris, terrainTris: window.__terrainTris, detailTrees: lodActive.size, detailTris: lodTris, props: window.__propCounts, houses: houses.length, halfFloat: canHalf }),
   snapLook: () => {} };
+let sizeDue = false;
 const gridTarget = () => (gridOn ? 1 : 0);
-function frame() {
+/* 30 pictures a second, evenly spaced: the phone draws half as much, stays cooler and has room for the heavy moments. Links with ?pr= (the test scripts, which step time themselves) draw every time. */
+let lastDraw = -1e9;
+function frame(t) {
+  if (!FIXED_PR && t - lastDraw < 29) return;      // 29, not 25: iPhones time pictures in steps of 8.3 ms, and 25 ms steps let 36 a second through just when the phone was busy (24 Dec)      // the screen offers 60 a second: every second one is passed over
+  lastDraw = t;
   const now = performance.now();
   const dt = Math.min(0.1, (now - lastT) / 1000);
   frameMs.push(now - lastT); if (frameMs.length > 60) frameMs.shift();
   lastT = now; frames++;
+  if (sizeDue) { sizeDue = false; resize(); }      // sizing wipes the picture: do it just before drawing, never just after (that showed one blank frame each time)
   U.uTime.value += dt;
   applyLook();
   touchFade += ((touchHeld ? 1 : 0) - touchFade) * Math.min(1, dt * (touchHeld ? 8 : 1.6));
@@ -217,15 +222,17 @@ function frame() {
     el.style.transform = `translate(${(p.x * 0.5 + 0.5) * innerWidth}px, ${(-p.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, -120%)`;
   }
 
-  if (!FIXED_PR && now - lastAdjust > 2500 && frameMs.length >= 60) {
-    const avg = frameMs.reduce((a, b) => a + b, 0) / frameMs.length;
-    // aim for 55+ fps: first fewer detailed trees, then a little less sharpness; recover when there is headroom
-    if (avg > 19 && lodScale > 0.5) { lodScale = Math.max(0.5, lodScale * 0.8); lodLast.t = -1; lastAdjust = lastDrop = now; }
-    else if (avg > 19 && pr > 1.25) { pr = Math.max(1.25, pr - 0.25); resize(); lastAdjust = lastDrop = now; }
-    else if (avg < 17.3 && now - lastDrop > 20000 && now - lastAdjust > 6000) {   // 60 fps steady for a while: try a step back up
-      if (pr < MAX_PR) { pr = Math.min(MAX_PR, pr + 0.25); resize(); lastAdjust = now; }
-      else if (lodScale < 1) { lodScale = Math.min(1, lodScale * 1.15); lodLast.t = -1; lastAdjust = now; }
+  if (!FIXED_PR && now - lastAdjust > 1100 && frameMs.length >= 60) {
+    const late = frameMs.slice(-30).filter((m) => m > 38).length, shaky = frameMs.filter((m) => m > 38).length > 3, was = lastDrop;      // counted, not averaged: one long hitch is no reason to change anything
+    // hold the 30 a second: first a little less sharpness, then fewer detailed trees. In that order: on the builder's iPhone (24 Dec, tools/speedtest/cost.js) a step of sharpness wins a lot and all the trees together next to nothing
+    if (late >= 8 && pr > 1.5) { pr = Math.max(1.5, pr - 0.25); sizeDue = true; lastAdjust = lastDrop = now; }
+    else if (late >= 8 && lodScale > 0.5) { lodScale = Math.max(0.5, lodScale * 0.7); lodLast.t = -1; lastAdjust = lastDrop = now; }
+    else if (late >= 8 && pr > 1.25) { pr = 1.25; sizeDue = true; lastAdjust = lastDrop = now; }
+    else if (!shaky && now - lastDrop > upWait && now - lastAdjust > 6000) {   // steady for a while: try a step back up
+      if (lodScale < 1) { lodScale = Math.min(1, lodScale * 1.4); lodLast.t = -1; lastAdjust = lastUp = now; }
+      else if (pr < MAX_PR) { pr = Math.min(MAX_PR, pr + 0.25); sizeDue = true; lastAdjust = lastUp = now; }
     }
+    if (lastDrop !== was && now - lastUp < 8000) upWait = Math.min(240000, upWait * 3);      // the step up was too much: wait longer before the next try, or it would dip again and again
   }
   if (frames % 15 === 0) {
     const avg = frameMs.reduce((a, b) => a + b, 0) / frameMs.length;
