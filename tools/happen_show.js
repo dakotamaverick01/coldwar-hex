@@ -2,7 +2,7 @@
    THINGS THAT HAPPEN, ON SCREEN (31 Dec 2026): the question sheet, bridges that are gone, the train and the people who wait for it, the report afterwards.
    The rules are in tools/events.js (ask, blow, train, out). Everything here is drawn again from G, so a saved battle needs nothing extra.
    ============================================================ */
-const FACES = { Katrin: ['katrin_work', 'katrin_afraid'] }, faceOf = (who, worry) => FACES[who] && `./neon/portraits/${FACES[who][worry ? 1 : 0]}.webp`;
+const FACES = { Katrin: ['katrin_work', 'katrin_afraid'], 'General Sorokin': ['sorokin_sure', 'sorokin_doubt'] }, faceOf = (who, worry) => FACES[who] && `./neon/portraits/${FACES[who][worry ? 1 : 0]}.webp`;
 const happenMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
 /* ---- the question: a sheet at the bottom, so the map stays in view and can still be moved ---- */
 function askSheet(from, A) {      // -> promise of the answer's number
@@ -180,7 +180,7 @@ async function hello(M) {
   for (const [i, q] of M.hello.entries()) { S.quiet = q.at === 'train' ? 2 : typeof q.at === 'string' ? 0 : 1;      // 2: no signs in the picture yet, 1: no green trail yet
     S.road = !!q.road; const u = typeof q.at === 'string' && G.units.find((x) => x.name === q.at); refreshHighlights();
     if (u) lookHero(1.4, 7); else if (q.at === 'train') { trainWay(); stationView(1.6, 2.4); for (const [t, s, side, up] of q.signs) { const p = trainAt(TSTOP + s); spotTag('hello', 0, t, [{ r: 0, c: 0 }], '#ffe08a'); spotTags[spotTags.length - 1].p.set(p[0], standY(p[0], p[1]) + up, p[1] + side); } }
-    else { const p = spotOf(q.at[0], q.at[1]); camGoal = null; flyTo({ tx: p.x - 4, tz: p.z + (q.dist || 112) / 8, dist: q.dist || 112, yaw: 1.62, pitchOff: 0.05 }, 1.6); for (const [t, r, c, red] of q.signs) { if (G.objectives.some((o) => o.hexes.some((h) => h.r === r && h.c === c))) continue; spotTag('hello', 0, t, [{ r, c }], '#ffe08a'); if (red) spotTags[spotTags.length - 1].el.style.setProperty('background', '#c9402c', 'important'); } }
+    else { const p = spotOf(q.at[0], q.at[1]); camGoal = null; flyTo({ tx: p.x - 4, tz: p.z + (q.dist || 112) / 8, dist: q.dist || 112, yaw: 1.62, pitchOff: 0.05 }, 1.6); for (const [t, r, c, red] of q.signs) { if (G.objectives.some((o) => o.hexes.some((h) => h.r === r && h.c === c))) continue; spotTag('hello', 0, t, [{ r, c }], '#ffe08a'); if (red) spotTags[spotTags.length - 1].el.style.setProperty('background', RED() ? '#2f6fb5' : '#c9402c', 'important'); } }
     await wait(1500); await askSheet(`${i + 1} of ${M.hello.length} · ${q.from}`, q); dropTags((t) => t.kind === 'hello');
   }
   S.road = S.quiet = S.busy = false; refreshHighlights(); hud();
@@ -207,7 +207,7 @@ function nowHexes() {
 }
 /* what the platoon you have selected can do about it: fire, or leave the turn to the next one */
 function shotLine(goal) {
-  const u = S.sel && S.sel.side === 'US' ? S.sel : null; if (u && S.aim) return 'Tap Fire.'; if (u && shotAt(u)) return 'Tap a red enemy to fire.';
+  const u = S.sel && S.sel.side === 'US' ? S.sel : null; if (u && S.aim) return 'Tap Fire.'; if (u && shotAt(u)) return `Tap a ${RED() ? 'blue' : 'red'} enemy to fire.`;
   const n = shotsLeft().length, no = u ? (u.fired ? '' : 'No shot here. ') : goal + ' ';
   return n ? `${no}${n} can fire: tap Next.` : `${no}Tap End turn when ready.`;
 }
@@ -228,6 +228,13 @@ const ownerOf = (name) => (G.objectives.find((o) => o.name === name) || {}).owne
 const holdLine = (name, words) => (ownerOf(name) !== 'US' ? { at: spotFor(name), t: `Take back ${words}.` } : { at: spotFor(name), t: shotLine(`Hold ${words}.`) });
 /* what to do now, battle by battle. A battle without an entry has no box */
 const NOW = {
+  30: () => {
+    const T = G.turn, f = G.flags, line = (name, words) => ({ at: spotFor(name), t: shotLine(words) });
+    if (!f.safe && !f.down) return line('Bridge', T < 3 ? 'Bring infantry down to the river.' : `Put infantry on the bridge before turn ${f.pushed ? 5 : 6}.`);
+    if (f.down && ownerOf('Sparnberg ford') !== 'US') return line('Sparnberg ford', 'Take the ford at Sparnberg.');
+    if (f.safe && ownerOf('Bridge') !== 'US') return line('Bridge', 'Take back the bridge.');
+    const o = G.objectives.find((x) => x.owner !== 'US'); return o ? line(o.name, `Take ${o.name === 'Road to Hof' ? 'the road to Hof' : o.name}.`) : { t: shotLine('Everything is yours. Hold it.') };
+  },
   7: () => (G.turn === 1 ? { t: 'The others are dug in. Tap End turn.' } : ownerOf('Bridge') !== 'US' || !G.fired.has('ford') ? holdLine('Bridge', 'the bridge') : holdLine('West ford', 'the west ford')),
   8: () => {
     if (G.turn === 1) return { t: 'Let the convoy come. Tap End turn.' }; const t = G.tasks.find((x) => x.id === 'tower' && x.state === 'open'), in1 = t && R.alive('US').some((u) => !u.ty.air && t.hexes.some((h) => h.r === u.r && h.c === u.c));
@@ -283,6 +290,8 @@ function followTags() { for (const t of spotTags) if (t.kind === 'who') { const 
 /* ---- afterwards: what the papers say, and what your choices did ---- */
 const unitOf = (name) => G.units.find((u) => u.name === name);
 const NEWS = {
+  30: (s) => { const b = G.flags.down ? 'The bridge at Rudolphstein lies in the river.' : ownerOf('Bridge') === 'US' ? 'Soviet tanks hold the bridge at Rudolphstein.' : 'The Americans still hold the bridge at Rudolphstein.', p = G.flags.waited ? 'A Soviet officer let three buses of refugees cross before he attacked.' : G.flags.pushed ? 'Soviet tanks pushed three buses of refugees off the road. The world has seen the pictures.' : '';
+    return [s.grade > 1 && !s.draw ? 'Soviet tanks across the Saale' : s.grade > 0 ? 'Fighting at the Saale' : 'Soviet attack stopped at the Saale', `${b} ${p}`]; },
   7: (s) => { const b = unitOf('The buses'), n = b && b.escaped ? b.hp * 40 + (G.flags.walkers ? 40 : 0) : 0, br = ownerOf('Bridge') === 'US' ? 'The bridge at Rudolphstein held.' : 'Soviet tanks took the bridge at Rudolphstein.';
     return n ? [`${n} refugees reach Bavaria`, `Marta Vogel brought the last buses over the Saale under fire. ${br}`] : ['The last buses never came', `Marta Vogel and 120 refugees did not reach Bavaria. ${br}`]; },
   8: (s) => { const t = unitOf('Listening truck'), got = t && !t.alive, a = G.fired.has('saved') ? 'The controller Anna Reiter guided the guns to the end and is safe.' : G.fired.has('taken') ? 'The controller Anna Reiter was captured in the burning tower.' : G.flags.annaout ? 'The controller Anna Reiter got out in time.' : '';
@@ -298,6 +307,7 @@ const NEWS = {
   29: () => { const F = R.fuel(), n = F.burned, v = G.flags.saved ? 'Sixty villagers got out over the ridge.' : G.chose.village === undefined ? '' : 'A village beside the road was burned down.';
     return n >= 6 ? ['Salang road burns', `The Soviet divisions in Kabul have no fuel. They will not reach the war in Europe. ${v}`] : n >= 2 ? ['Attack on the Salang road', `${n} of 8 fuel columns were lost on the road to Kabul. Fewer Soviet troops can leave for Europe. ${v}`] : ['Fuel convoy gets through', `Kabul has fuel again. The first Soviet division leaves for Europe. ${v}`]; } };
 const DID = {
+  30: () => { const c = G.chose, a = unitOf('Akhmetov'); return [c.bus === 0 ? 'You let the refugees over the bridge first.' : c.bus === 1 ? 'You pushed the refugee buses aside.' : '', G.flags.safe ? 'You took the bridge before they could blow it up.' : G.flags.down ? 'They blew up the bridge.' : '', c.second === 0 ? 'The second wave took the autobahn.' : c.second === 1 ? 'The second wave went to the Sparnberg ford.' : '', !a ? '' : a.alive ? 'Lieutenant Akhmetov is alive.' : 'Lieutenant Akhmetov was killed.'].filter(Boolean); },
   7: () => { const c = G.chose, b = unitOf('The buses'); return [!b ? '' : b.escaped ? `${b.hp} of 3 buses got over the bridge.` : 'The buses were lost.', c.walk === 0 ? 'You waited for the forty on foot.' : c.walk === 1 ? 'You left forty people on the road.' : '', c.leo === 0 ? 'You sent the Leopards to the bridge.' : c.leo === 1 ? 'You sent the Leopards to Rudolphstein.' : '', G.fired.has('ford') ? ownerOf('West ford') === 'US' ? 'You held the west ford.' : 'You lost the west ford.' : ''].filter(Boolean); },
   8: () => { const t = unitOf('Listening truck'); return [G.flags.annaout ? 'You sent Anna away before they came.' : G.chose.anna === 1 ? 'You asked Anna to stay.' : '', G.fired.has('saved') ? 'You reached the tower in time.' : G.fired.has('taken') ? 'Nobody reached the tower in time.' : '', !t ? '' : t.alive ? 'The listening truck got through.' : 'You destroyed the listening truck.'].filter(Boolean); },
   17: () => { const a = unitOf('The ambulances'), f = G.fired; return [a ? a.escaped ? `${a.hp} of 3 ambulances got out.` : 'The ambulances were lost.' : '', G.chose.ruiz === 0 ? 'Ruiz stayed to cover you.' : G.chose.ruiz === 1 ? 'You told Ruiz to drive.' : '', f.has('down') ? 'The autobahn bridge fell on turn 7.' : ''].filter(Boolean); },
