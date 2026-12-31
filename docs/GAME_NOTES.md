@@ -374,3 +374,13 @@ Missions 7, 8 and 17 work like Hof (18). Rules in `tools/game_rules.js` (`hello`
 - Hof's crowd uses Neon's pieces (`neon/station.js`); woman_old and pram are left out (faulty).
 - Test page with several battles: `tools/make_testpage_many.py`.
 - Measured, Normal, computer on both sides, 24 to 40 games: 7 about 75-80% wins, 8 about 45% wins and half draws, 17 about 78%, 18 about 63%. Hard, a real campaign force and phone speed are not measured.
+
+## The Salang road, mission 29 (31 Dec 2026, on a branch, not live)
+Invented battle on a real road, October 1985: Green Berets (Captain Cole) and Afghan fighters (Yusuf, schoolteacher) burn fuel for Kabul. Invented: the battle, all people, Americans there, Stingers there (real ones came in September 1986), the charge in the cliff.
+- Rules of steep maps (`M.steep`, tools/game_rules.js "MOUNTAINS"): wheels and tracks keep to the road and gentle ground, men climb slowly (`climb` = faster), tank guns can't aim above `elev` degrees, +1 power "from high above", rocks hide men (`t.rock`). Line of sight uses the real heights.
+- `M.fuel`: the grade is the share of fuel columns burned (3/4, 1/2, 1/4). The best grade also needs the villagers when they were asked for.
+- Events: cliff (asked on turns 2, 4, 5, 6, 7 while Yusuf is at the wire), Hinds turn 3, second half turn 4, village turn 6, column turns back turn 8. New actions in tools/events.js: `fall` (closes hexes for vehicles, `G.fallen`), `back` (new exit), `stay`, `leave`. A platoon of the story may have hexes as its goal: `to: [[r, c]]`, `off: 'flag'`.
+- The fuel drives on along the road whatever happens (planNow), piles up at `jam` when the road is closed.
+- Map: tools/mapmaker/make_mountain_map.py. After a change: `node tools/dump_terrain.cjs salang`. Look: tools/world_afghan.js, tools/visual/arid.py. Pictures of men on foot: tools/visual/foot_icons.cjs.
+- Checked: 12 computer games all won (10 tactical, 2 marginal), so too easy: balance pass comes at the end. Lighter to draw than Hof and Oteren (about 290,000 to 355,000 triangles, 59 to 66 draw calls). Not measured on a phone.
+- Open: Neon's models (crags, mud houses, portraits of Cole and Yusuf, neon/salang.js) are not made yet; the 108th division's name is unverified; one war campaign: see WAR in the campaign thread, winning here should weaken Hof.

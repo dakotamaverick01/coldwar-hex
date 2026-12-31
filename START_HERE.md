@@ -73,3 +73,4 @@ Never edit `index.html` or `mission-bridge.html`: they are built.
 - Computer plays on the page: `mission-bridge.html?m=1&d=normal&auto=1&speed=10&pr=0.6`. `&pr=` also turns the 30 lock off. Placement: `&place=1`.
 - Pictures: `tools/visual/shot.cjs`, `tools/visual/playthrough.cjs`. Watch moving frames, not only stills, before any phone test.
 - Speed on the phone: `python3 tools/make_speedtest.py <out> <version name> [cost | battles]`. The cloud browser ranks drawing costs wrongly; only trust the phone.
+- Mission 29, the Salang road (mountains, Afghanistan): built on branch claude/project-thread-jhr6pk, NOT live. See docs/GAME_NOTES.md "The Salang road".
