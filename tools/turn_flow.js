@@ -50,6 +50,7 @@ function needList(list) {      // nearest to a known enemy first
 /* ---- End turn with shots left ---- */
 let warned = '';
 function endWarn() {
+  const say = nowStep(); if (say && /Tap End turn\.$/.test(say.t) && G.turn === 1) return false;      // we told you to end the turn
   if (AUTO || G.tut || naval()) return false; const key = G.turn + ':' + (G.mission.id || ''); if (warned === key) return false; shotsLeft(); const n = R.alive('US').filter((u) => !offered.ids.has(u.id) && shotAt(u)).length; if (!n) return false;
   warned = key; banner(n > 1 ? `${n} platoons can still fire` : 'A platoon can still fire', 'Tap Next to see. Tap End turn again to end.', 2600); return true;
 }

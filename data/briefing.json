@@ -9,7 +9,7 @@
  "8": {"map":"pirk","ref":"32U QA 034 745","obj":[],"task":[]},
  "9": {"map":"pirk","ref":"32U QA 034 745","obj":[],"task":[["tower","Tower",50,4,13,10]]},
  "10": {"map":"oberkotzau","ref":"32U QA 090 720","obj":[["Main bridge",125,-10,-26,13,10],["North bridge",75,-15,-43,13,10],["Old town",100,10,0,13,15]],"task":[["yard","Rail yard",83,-4,15,10]]},
- "11": {"map":"oberkotzau","ref":"32U QA 090 720","obj":[["Main bridge",125,-10,-26,13,10],["North bridge",75,-15,-43,13,10],["Old town",100,10,0,13,15]],"task":[["yard","Rail yard",83,-4,15,10]]},
+ "11": {"map":"oberkotzau","ref":"32U QA 090 720","obj":[["Main bridge",125,-10,-26,13,10],["North bridge",75,-15,-43,13,10],["Old town",100,10,0,13,15]],"task":[]},
  "12": {"map":"moedlareuth","ref":"32U QA 048 891","obj":[["Mödlareuth",125,0,26,17,15],["Gebersreuth",100,58,-95,15,15],["Juchhöh",75,-115,43,17,10]],"task":[]},
  "13": {"map":"kornberg","ref":"33U TR 877 628","obj":[["Listening post",150,-40,-22,13,10],["Ski lift",75,10,-30,13,10]],"task":[]},
  "14": {"map":"kornberg","ref":"33U TR 877 628","obj":[["Listening post",150,-40,-22,13,10],["Ski lift",75,10,-30,13,10]],"task":[]},

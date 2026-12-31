@@ -2,7 +2,7 @@
    THINGS THAT HAPPEN, ON SCREEN (31 Dec 2026): the question sheet, bridges that are gone, the train and the people who wait for it, the report afterwards.
    The rules are in tools/events.js (ask, blow, train, out). Everything here is drawn again from G, so a saved battle needs nothing extra.
    ============================================================ */
-const FACES = { Katrin: ['katrin_work', 'katrin_afraid'], 'Katrin Wendt': ['katrin_work', 'katrin_afraid'], 'General Sorokin': ['sorokin_sure', 'sorokin_doubt'] }, faceOf = (who, worry) => FACES[who] && `./neon/portraits/${FACES[who][worry ? 1 : 0]}.webp`;
+const FACES = { Katrin: ['katrin_work', 'katrin_afraid'], 'Katrin Wendt': ['katrin_work', 'katrin_afraid'], 'General Sorokin': ['sorokin_sure', 'sorokin_doubt'], 'Colonel Wendt': ['wendt_firm', 'wendt_grief'], Wendt: ['wendt_firm', 'wendt_grief'], 'Captain Whitlow': ['whitlow_calm', 'whitlow_hard'] }, faceOf = (who, worry) => FACES[who] && `./neon/portraits/${FACES[who][worry ? 1 : 0]}.webp`;
 const happenMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
 /* ---- the question: a sheet at the bottom, so the map stays in view and can still be moved ---- */
 function askSheet(from, A) {      // -> promise of the answer's number
@@ -57,10 +57,18 @@ function brokenBridge(b) {      // the same sandstone bridge (tools/visual/bridg
   const q = new THREE.BufferGeometry(); [['position', 3], ['normal', 3], ['aM', 1], ['aQ', 2]].forEach(([n, k], i) => q.setAttribute(n, new THREE.Float32BufferAttribute(out[i], k)));
   const m = new THREE.Mesh(q, g.material); m.castShadow = m.receiveShadow = true; m.position.copy(g.position); m.rotation.copy(g.rotation); scene.add(m); return m;
 }
+function pontoon(r, c) {      // a Soviet PMP pontoon bridge over the river in that hex: flat steel floats side by side, with a ramp on each bank
+  const o = spotOf(r, c), wet = (z) => waterY(o.x, z) > height(o.x, z) + 0.02; let z0 = o.z, z1 = o.z; for (let i = 0; i < 40 && wet(z0); i++) z0 -= 0.25; for (let i = 0; i < 40 && wet(z1); i++) z1 += 0.25; z0 -= 0.8; z1 += 0.8;
+  const W = 1.5, L = z1 - z0, y = waterY(o.x, o.z) + 0.16, P = [[], [], []], add = (g, hex, x, y, z, rx = 0) => { g = g.toNonIndexed(); g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, 0)), new THREE.Vector3(1, 1, 1))); const k = lin(hex); P[0].push(...g.attributes.position.array); P[1].push(...g.attributes.normal.array); for (let i = 0; i < g.attributes.position.count; i++) P[2].push(k.r, k.g, k.b); };
+  const n = Math.max(3, Math.round(L / 1.15)), d = L / n; for (let i = 0; i < n; i++) { const z = z0 + (i + 0.5) * d; add(new THREE.BoxGeometry(W * 1.35, 0.3, d * 0.94), 0x3d4430, o.x, y - 0.14, z); add(new THREE.BoxGeometry(W * 0.98, 0.05, d * 0.985), 0x59604a, o.x, y + 0.02, z); for (const s of [-1, 1]) { add(new THREE.BoxGeometry(0.09, 0.09, d * 0.9), 0x2c3124, o.x + s * W * 0.5, y + 0.06, z); add(new THREE.BoxGeometry(0.3, 0.02, d * 0.8), 0x4b523c, o.x + s * W * 0.22, y + 0.055, z); } }
+  for (const s of [-1, 1]) add(new THREE.BoxGeometry(W * 0.95, 0.08, 1.3), 0x59604a, o.x, y + 0.05, s < 0 ? z0 - 0.3 : z1 + 0.3, s * 0.12);
+  const q = new THREE.BufferGeometry(); ['position', 'normal', 'color'].forEach((k, i) => q.setAttribute(k, new THREE.Float32BufferAttribute(P[i], 3))); const m = new THREE.Mesh(q, happenMat); m.castShadow = m.receiveShadow = true; scene.add(m); m.visible = false;
+  return { kind: 'pontoon', a: [o.x, z0], b: [o.x, z1], ux: 0, uz: 1, x: o.x, z: o.z, len: L, width: W, ya: y + 0.05, yb: y + 0.05, mesh: m, out: true };
+}
 const bridgeKey = (b) => { const h = HX.pointToHex(b.x, b.z); return HXK(h.r, h.c); };
 function showBridges() {      // every bridge as it is now: whole or gone
-  const gone = new Set(G && G.blown || []); let n = 0;
-  for (const b of BRIDGES) { const out = gone.has(bridgeKey(b)); if (!b.mesh || !!b.out === out) continue; b.out = out; n++; if (out && !b.ruin) b.ruin = b.kind === 'autobahn' ? brokenAutobahn(b) : brokenBridge(b); b.mesh.visible = !out; if (b.ruin) b.ruin.visible = out;
+  const gone = new Set(G && G.blown || []), spans = new Set(G && G.spans || []); let n = 0; for (const k of spans) if (!BRIDGES.some((b) => b.kind === 'pontoon' && bridgeKey(b) === k)) BRIDGES.push(pontoon(...k.split(',').map(Number)));
+  for (const b of BRIDGES) { const out = b.kind === 'pontoon' ? !spans.has(bridgeKey(b)) : gone.has(bridgeKey(b)); if (!b.mesh || !!b.out === out) continue; b.out = out; n++; if (out && !b.ruin && b.kind !== 'pontoon') b.ruin = b.kind === 'autobahn' ? brokenAutobahn(b) : brokenBridge(b); b.mesh.visible = !out; if (b.ruin) b.ruin.visible = out;
     const far = Math.max(6, b.len / 2 + 3); for (let z = b.z - far; z <= b.z + far; z += WC) for (let x = b.x - far; x <= b.x + far; x += WC) wayCost[wIdx(x, z)] = 0;
     const t = TERR.get(bridgeKey(b)); if (t) { if (out && t.line) { t.line0 = t.line; t.line = null; } else if (!out && t.line0) { t.line = t.line0; t.line0 = null; } } }
   return n;
@@ -114,7 +122,7 @@ function tickBlaze() { if (blaze.length && (!G || !G.mission || !blazeNow())) { 
 /* ---- the train, and the people on the platform ---- */
 const TRAIN = { L: 0, pts: null, cars: [], s: 0, stop: 0, v: 0, to: null, crowd: null };
 function trainWay() {      // the open track south of the platform roofs, then out to the south-east: pieces of the map's own railway joined up
-  if (TRAIN.pts) return TRAIN.pts; const r = MAPJ.rail, raw = [...r[8], ...r[2], ...r[3].slice(1)].map((p) => [p[0], p[1]]), P = [raw[0]];
+  const id = G.mission.map; if (TRAIN.pts && TRAIN.id === id) return TRAIN.pts; TRAIN.id = id; const r = MAPJ.rail, W = RAILWAY[id], raw = (W ? W.way.flatMap(([i, back]) => (back ? r[i].slice().reverse() : r[i])) : [...r[8], ...r[2], ...r[3].slice(1)]).map((p) => [p[0], p[1]]), P = [raw[0]];
   const c = new THREE.CatmullRomCurve3(raw.map((p) => new THREE.Vector3(p[0], 0, p[1])), false, 'centripetal'), n = Math.round(c.getLength() / 0.4); P.length = 0; for (let i = 0; i <= n; i++) { const q = c.getPointAt(i / n); P.push([q.x, q.z]); } TRAIN.L = c.getLength(); return TRAIN.pts = P; }
 function trainAt(s) { const P = trainWay(), f = Math.max(0, Math.min(P.length - 1.001, s / TRAIN.L * (P.length - 1))), i = Math.floor(f), k = f - i; return [mix(P[i][0], P[i + 1][0], k), mix(P[i][1], P[i + 1][1], k)]; }
 function coachGeo() {      // a German express coach, 26.4 m, drawn in metres along x: dark blue and cream, gray roof
@@ -130,7 +138,7 @@ function trainShow(on) {
   for (const c of TRAIN.cars) { if (on) scene.add(c.m); else scene.remove(c.m); }
 }
 function trainPlace(s) {      // s: where the front end (towards the station) stands
-  TRAIN.s = s; for (const c of TRAIN.cars) { const a = trainAt(s + c.d - c.half), b = trainAt(s + c.d + c.half), x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, ya = standY(a[0], a[1]), yb = standY(b[0], b[1]); c.m.position.set(x, (ya + yb) / 2 + 0.05, z); c.m.rotation.set(0, -Math.atan2(b[1] - a[1], b[0] - a[0]), Math.atan2(yb - ya, 2 * c.half)); c.m.visible = s + c.d < TRAIN.L - 1; }
+  TRAIN.s = s; for (const c of TRAIN.cars) { const a = trainAt(s + c.d - c.half), b = trainAt(s + c.d + c.half), x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, ya = standY(a[0], a[1]), yb = standY(b[0], b[1]); c.m.position.set(x, (ya + yb) / 2 + 0.05, z); c.m.rotation.set(0, -Math.atan2(b[1] - a[1], b[0] - a[0]), Math.atan2(yb - ya, 2 * c.half)); c.m.visible = s + c.d < TRAIN.L - 1 && s + c.d > 2; }
 }
 const TSTOP = 33;      // where its front end stops, along that track
 const trainFar = () => TRAIN.L - 0.5;
@@ -165,11 +173,11 @@ function crowdShow() {      // who is still on the platform
 }
 function startHappenings() {      // called by startGame, before the platoons are drawn: this battle's bridges, train and people
   for (const e of blaze) e.until = 0; blaze = []; TRAIN.run = null; trainShow(false); askSheet.n = 0; const a = document.getElementById('gAsk'); if (a) a.remove(); S.asking = S.quiet = false; nowSeen = ''; document.body.classList.remove('asking');
-  showBridges(); fallNow(); crowdShow(); if (G.people && G.people.train === 'in') { trainWay(); trainShow(true); trainPlace(TSTOP); }
+  showBridges(); openWall((G.gaps || []).map((k) => k.split(',').map(Number)), true); fallNow(); crowdShow(); if (G.rail === 'stop') { trainWay(); trainShow(true); trainPlace(railStop()); } if (G.people && G.people.train === 'in') { trainWay(); trainShow(true); trainPlace(TSTOP); }
   const b = G.mission.type !== 'naval' && G.fired && blazeNow(); if (b) setBlaze(blazeSpot(b), true);
 }
 function happenTick(dt) {
-  const q = TRAIN.run; if (q) { q.t += dt * Math.min(3, spd()); const f = Math.min(1, q.t / q.secs), e = q.in ? 1 - (1 - f) ** 2.2 : f ** 2.2; trainPlace(q.from + (q.end - q.from) * e);
+  const q = TRAIN.run; if (q) { q.t += dt * Math.min(3, spd()); const f = Math.min(1, q.t / q.secs), e = q.even ? f : q.in ? 1 - (1 - f) ** 2.2 : f ** 2.2; trainPlace(q.from + (q.end - q.from) * e);
     for (const c of TRAIN.cars) if (c.loco && c.m.visible && Math.random() < dt * 9) puff(c.m.position.x, c.m.position.y + 0.5, c.m.position.z, { color: 0x55524c, size: 0.5, life: 2.2, grow: 0.9, rise: 0.8, op: 0.45, drift: 0.4 });
     if (f >= 1) { TRAIN.run = null; q.ok(); } }
   tickBlaze();
@@ -179,7 +187,7 @@ async function hello(M) {
   S.busy = true; hud(); await wait(400);
   for (const [i, q] of M.hello.entries()) { S.quiet = q.at === 'train' ? 2 : typeof q.at === 'string' ? 0 : 1;      // 2: no signs in the picture yet, 1: no green trail yet
     S.road = !!q.road; const u = typeof q.at === 'string' && G.units.find((x) => x.name === q.at); refreshHighlights();
-    if (u) lookHero(1.4, 7); else if (q.at === 'train') { trainWay(); stationView(1.6, 2.4); for (const [t, s, side, up] of q.signs) { const p = trainAt(TSTOP + s); spotTag('hello', 0, t, [{ r: 0, c: 0 }], '#ffe08a'); spotTags[spotTags.length - 1].p.set(p[0], standY(p[0], p[1]) + up, p[1] + side); } }
+    if (u) lookHero(1.4, 7); else if (q.at === 'rail') railView(1.6); else if (q.at === 'train') { trainWay(); stationView(1.6, 2.4); for (const [t, s, side, up] of q.signs) { const p = trainAt(TSTOP + s); spotTag('hello', 0, t, [{ r: 0, c: 0 }], '#ffe08a'); spotTags[spotTags.length - 1].p.set(p[0], standY(p[0], p[1]) + up, p[1] + side); } }
     else { const p = spotOf(q.at[0], q.at[1]); camGoal = null; flyTo({ tx: p.x - 4, tz: p.z + (q.dist || 112) / 8, dist: q.dist || 112, yaw: 1.62, pitchOff: 0.05 }, 1.6); for (const [t, r, c, red] of q.signs) { if (G.objectives.some((o) => o.hexes.some((h) => h.r === r && h.c === c))) continue; spotTag('hello', 0, t, [{ r, c }], '#ffe08a'); if (red) spotTags[spotTags.length - 1].el.style.setProperty('background', RED() ? '#2f6fb5' : '#c9402c', 'important'); } }
     await wait(1500); await askSheet(`${i + 1} of ${M.hello.length} · ${q.from}`, q); dropTags((t) => t.kind === 'hello');
   }
