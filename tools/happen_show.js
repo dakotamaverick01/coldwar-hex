@@ -147,14 +147,14 @@ async function hello(M) {
   for (const [i, q] of M.hello.entries()) { S.quiet = q.at === 'train' ? 2 : q.at === 'Boone' ? 0 : 1;      // 2: no signs in the picture yet, 1: no green trail yet
     const u = typeof q.at === 'string' && G.units.find((x) => x.name === q.at); refreshHighlights();
     if (u) lookBoone(1.4, 7); else if (q.at === 'train') { trainWay(); stationView(1.6, 3.6); const p = trainAt(TSTOP + 5.5); spotTag('hello', 0, q.sign, [{ r: 0, c: 0 }], '#ffe08a'); spotTags[spotTags.length - 1].p.set(p[0], standY(p[0], p[1]) + 1.6, p[1]); }
-    else { const p = spotOf(q.at[0], q.at[1]); camGoal = null; flyTo({ tx: p.x, tz: p.z + 9, dist: 62, yaw: 1.62, pitchOff: 0.05 }, 1.6); spotTag('hello', 0, q.sign, [{ r: q.at[0], c: q.at[1] }], '#ffe08a'); }
+    else { const p = spotOf(q.at[0], q.at[1]); camGoal = null; flyTo({ tx: p.x - 4, tz: p.z + 14, dist: 112, yaw: 1.62, pitchOff: 0.05 }, 1.6); for (const [t, r, c, red] of q.signs) { spotTag('hello', 0, t, [{ r, c }], '#ffe08a'); if (red) spotTags[spotTags.length - 1].el.style.setProperty('background', '#c9402c', 'important'); } }
     await wait(1500); await askSheet(`${i + 1} of ${M.hello.length} · ${q.from}`, q); dropTags((t) => t.kind === 'hello');
   }
   S.quiet = false; S.busy = false; refreshHighlights(); hud();
 }
 
 /* ---- "Do this now": one line that always says the next thing to do. A tap on it shows where ---- */
-const gNow = mk('button', 'gNow'); gNow.addEventListener('click', () => { const n = S.busy ? null : nowStep(); if (n && n.at) { if (n.boone) lookBoone(0.9, 0); else { const p = spotOf(n.at[0], n.at[1]); camGoal = null; flyTo({ tx: p.x, tz: p.z + 4, dist: 75, yaw: cam.yaw }, 0.9); } } });
+const gNow = mk('button', 'gNow'); gNow.addEventListener('click', () => { const n = S.busy ? null : nowStep(); if (n && n.at) { if (n.boone) lookBoone(0.9, 0); else if (S.sel && S.sel.side === 'US' && shotAt(S.sel)) lookShot(S.sel, 0.9); else { const p = spotOf(n.at[0], n.at[1]); camGoal = null; flyTo({ tx: p.x, tz: p.z + 4, dist: 75, yaw: cam.yaw }, 0.9); } } });
 const booneOf = () => G && G.people && G.units.find((u) => u.name === 'Boone' && u.alive && terrAt(u.r, u.c).bank !== 'US');      // only while he is still across
 let leadKey = '', lead = null;
 function booneWay() {      // -> { path, stop, turns }: his way home, and how far he gets this turn
@@ -170,31 +170,40 @@ function nowHexes() {      // Boone's way home and where he can stop this turn
   if (w.stop) out.push({ r: w.stop.r, c: w.stop.c, col: [...G1, 0.95] }); if (!u.moved && S.sel !== u) out.push({ r: u.r, c: u.c, col: [1, 0.8, 0.1, 1], ring: true }, { r: u.r, c: u.c, col: [1, 0.8, 0.1, 0.45] });
   return out;
 }
+/* what the platoon you have selected can do about it: fire, or leave the turn to the next one */
+function shotLine(goal) {
+  const u = S.sel && S.sel.side === 'US' ? S.sel : null; if (u && S.aim) return 'Tap Fire.'; if (u && shotAt(u)) return 'Tap a red enemy to fire.';
+  const n = shotsLeft().length, no = u ? (u.fired ? '' : 'No shot here. ') : goal + ' ';
+  return n ? `${no}${n} can fire: tap Next.` : `${no}Tap End turn when ready.`;
+}
+/* overwatch, told once, before it first happens: after the first move, or at the first End turn */
+async function tellWatch() {
+  if (AUTO || !G.mission.hello || G.flags.told || G.turn > 1) return; G.flags.told = true; const was = S.busy; S.busy = true; hud();
+  await askSheet('Good to know', { title: 'Overwatch', text: 'A platoon that hasn’t fired shoots by itself when an enemy drives into view. Theirs do too, so moving in sight is risky.', options: [{ label: 'OK' }] }); S.busy = was; hud();
+}
 const nowStop = (u) => { const w = !AUTO && u === booneOf() && booneWay(); return w && w.stop ? w.stop.r + ',' + w.stop.c : ''; };
 function nowStep() {      // -> { t: what to do, at: where }
   if (!G || !G.people || S.phase !== 'player') return null; const T = G.turn, f = G.fired, b = booneOf(), w = b && booneWay(), st = G.objectives.find((o) => o.name === G.people.name), hall = G.objectives.find((o) => o.name === 'Town hall'), at = (o) => [o.hexes[0].r, o.hexes[0].c], mineIn = (o) => R.alive('US').filter((u) => o.hexes.some((h) => h.r === u.r && h.c === u.c));
   const hit = (G.barrages || []).filter((q) => q.by === 'SU').flatMap((q) => q.hexes), red = R.alive('US').find((u) => !u.moved && !u.done && !u.ty.air && hit.some((h) => h.r === u.r && h.c === u.c));
   if (T < 8 && b && !b.moved && !b.done && w && w.stop) {
-    const lit = w.turns < 2 ? 'the green hex. That brings him home' : 'the green hex'; const at = [b.r, b.c];
-    return { boone: 1, at, t: S.sel !== b ? `Tap Boone’s scouts${G.blown.includes('-7,0') ? '. The bridge is gone, so drive them south to the one at St. Mary’s Church' : ''}.` : S.target ? 'Tap the same hex again and he drives there.' : `Now tap ${lit}.` };
+    const at = [b.r, b.c];
+    return { boone: 1, at, t: S.sel !== b ? G.blown.includes('-7,0') ? 'Drive Boone south to the next bridge. Tap him.' : 'Tap Boone.' : S.target ? 'Tap it again to go.' : 'Tap the green hex.' };
   }
-  if (red) return { t: 'Shells will hit the red area when you end the turn. Move your platoons out of it.', at: [red.r, red.c] };
-  if (T === 1) { const i = hall && mineIn(hall).find((u) => u.ty.inf && !u.dug && !u.moved && !u.done);
-    if (i) return { at: [i.r, i.c], t: S.sel === i ? 'Tap Dig in. Dug in, they are harder to hit.' : 'Next, tap the infantry at the town hall.' };
-    return { t: `${b && w && w.turns < 2 ? 'Good, Boone gets home next turn. ' : ''}Your other platoons are dug in and ready. Tap End turn.` }; }
-  const jet = G.strikes.US.length && G.struck.US !== T && [...seenUS].find((e) => strikeKinds().some((k) => R.strikeOdds('US', e, k))); if (jet) return { t: `You have an air strike. Tap ${gAir.textContent.replace(/ ×.*/, '')}, then a Soviet platoon.`, at: [jet.r, jet.c] };
-  if (!f.has('orders')) return { at: hall && at(hall), t: hall && hall.owner !== 'US' ? 'They have the town hall. Take it back.' : 'Hold the town hall. Tap Next to go through your platoons, fire at what they can hit, then tap End turn.' };
+  if (red) return { t: 'Shells will hit the red area. Move out.', at: [red.r, red.c] };
+  if (T === 1) return { t: 'The others are dug in. Tap End turn.' };
+  const jet = G.strikes.US.length && G.struck.US !== T && [...seenUS].find((e) => strikeKinds().some((k) => R.strikeOdds('US', e, k))); if (jet) return { t: `Air strike ready. Tap ${gAir.textContent.replace(/ ×.*/, '')}, then an enemy.`, at: [jet.r, jet.c] };
+  if (!f.has('orders')) return hall && hall.owner !== 'US' ? { at: at(hall), t: 'Take back the town hall.' } : { at: hall && at(hall), t: shotLine('Hold the town hall.') };
   if (!st) return null; const foe = [...seenUS].some((u) => st.hexes.some((h) => h.r === u.r && h.c === u.c)), ours = st.owner === 'US' && !foe, left = G.maxTurn - T + 1;
-  if (G.flags.train) return { at: at(st), t: !ours ? 'Clear the Soviets off the station this turn, or the train leaves.' : left < 2 ? 'Keep the Soviets off the station this turn. Then the train leaves.' : `Keep the Soviets off the station for ${left} turns, until the second train has left.` };
-  if (!ours || T >= 10) return { at: at(st), t: T >= 10 ? 'The train is waiting outside the city. Clear every Soviet platoon off the main station and it comes in. It leaves after turn 11.' : foe && st.owner === 'US' ? 'Soviet troops are at the main station. Destroy them. The train comes on turn 10.' : 'Take the main station back. The train comes on turn 10.' };
-  if (T >= 8) return { at: at(st), t: 'Soviet infantry is coming across the river to the station. Put platoons around it. The train comes on turn 10.' };
-  return { at: at(st), t: `Move platoons back to the main station. The train comes in ${10 - T} turns, on turn 10.` };
+  if (G.flags.train) return { at: at(st), t: !ours ? 'Clear the station this turn, or the train leaves.' : left < 2 ? shotLine('Hold the station one more turn.') : shotLine(`Hold the station ${left} more turns.`) };
+  if (T >= 10) return { at: at(st), t: 'Clear the station. The train waits until turn 11.' };
+  if (!ours) return { at: at(st), t: 'Clear the station. The train comes on turn 10.' };
+  return { at: at(st), t: T >= 8 ? 'Guard the station. Infantry is swimming over.' : `Move back to the station. The train comes in ${10 - T} turns.` };
 }
 let nowSeen = '';
 function nowHud() {      // called at the end of hud()
   const n = AUTO || S.asking || S.busy || S.air ? null : nowStep(); gNow.style.display = n ? 'block' : 'none'; document.body.classList.toggle('nowOn', !!n); if (!n) return;
   const k = n.boone ? [G.mission.id, G.turn, G.blown.length, S.sel === booneOf(), booneOf().r, booneOf().c].join() : ''; if (k && k !== nowSeen) lookBoone(0.9, 0); nowSeen = k;      // his next step is always in view
-  gNow.innerHTML = `<small>Do this now</small>${n.t}${n.at ? ' <u>Show me</u>' : ''}`; gNow.style.top = Math.round(Math.max(gObj.getBoundingClientRect().bottom, gAir.getBoundingClientRect().bottom) + 8) + 'px';
+  gNow.innerHTML = `<small>Now</small>${n.t}${n.at && (n.boone || !S.sel || shotAt(S.sel)) ? ' <u>Show me</u>' : ''}`; gNow.style.top = Math.round(Math.max(gObj.getBoundingClientRect().bottom, gAir.getBoundingClientRect().bottom) + 8) + 'px';
 }
 /* the platoon the story is about carries its name on the map until it is safe */
 function followTags() { for (const t of spotTags) if (t.kind === 'who') { const u = t.id, v = vis.get(u.id); if (!u.alive || terrAt(u.r, u.c).bank === 'US' || !v) { dropTags((q) => q === t); return; } t.p.set(v.x, standY(v.x, v.z) + 1, v.z + 2.4); } }

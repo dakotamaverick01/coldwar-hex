@@ -23924,40 +23924,40 @@ const MISSION_EVENTS = {
   /* The battle where things happen (31 Dec): the last bridge, a prisoner's map, the burning town hall, a train. The people and the battle are invented, the places are real.
      Two bridges further west were blown in the night, so tanks need St. Michael's bridge, the small one beside it or the one at St. Mary's Church. */
   18: { events: [
-      { id: 'bridge', when: { turn: 2, clear: HOF_N, off: 'lost' }, from: 'Engineers', ask: { at: [-7, 0], title: 'The last north bridge', text: 'We can blow up St. Michael’s bridge now. That stops the Soviet tanks here, but Boone’s scouts are still on the far side.',
-        options: [{ label: 'Blow it now', note: 'Their tanks have to go around. So does Boone: you must drive him south to the bridge at St. Mary’s Church.', ai: 1, say: 'Bridge is down. Their column is stuck on the far bank, and an A-10 is on its way to it.', do: [{ blow: HOF_N }, { strike: 'A10' }] },
-          { label: 'Wait for Boone', note: 'Drive him across this turn. You can blow it next turn, unless Soviet tanks reach it first.', ai: 1, say: 'We’ll wait one turn. Drive him across now.' }] } },
-      { id: 'bridge2', when: { turn: 3, chose: ['bridge', 1], clear: HOF_N, off: 'lost' }, from: 'Engineers', ask: { at: [-7, 0], title: 'The bridge, once more', text: 'This is your last chance to blow up St. Michael’s bridge. Soviet tanks are almost there.',
-        options: [{ label: 'Blow it now', note: 'Their tanks have to go around. So does anyone of yours still on the far side.', ai: 5, say: 'Bridge is down. Their column is stuck on the far bank, and an A-10 is on its way to it.', do: [{ blow: HOF_N }, { strike: 'A10' }] },
-          { label: 'Leave it standing', note: 'Your platoons can still cross here. So can their tanks.', ai: 1, say: 'Then we take our charges and go. It stays up.' }] } },
-      { id: 'cut', when: { turn: 2, near: HOF_N, ifNot: 'bridge' }, from: 'Engineers', say: 'They are at the bridge already. We had to leave the charges.', do: [{ flag: 'lost' }] },
-      { id: 'cut2', when: { turn: 3, near: HOF_N, chose: ['bridge', 1], ifNot: 'bridge2' }, from: 'Engineers', say: 'They have the bridge. They cut the wires before we could fire.', do: [{ flag: 'lost' }] },
-      { id: 'guns', when: { turn: 3 }, from: 'Scouts', say: 'They have the range of the town hall. Shells are coming.', do: [{ barrage: 'Town hall', by: 'SU' }] },
-      { id: 'map', when: { turn: 2, before: 7, home: 'Boone' }, from: 'Boone', ask: { at: 'Boone', title: 'The officer’s map', text: 'Boone is home. His map shows where their rocket launchers are, and which road their second wave will take. Our artillery can hit one of the two. Which one?',
-        options: [{ label: 'Hit the rocket launchers', note: 'They would hit St. Mary’s Church on turn 7. Now they won’t.', ai: 1, say: 'Launchers are burning. They won’t fire today.', do: [{ flag: 'launchers' }] },
-          { label: 'Hit the second wave', note: 'Only half of those tanks will arrive. But the rockets still hit the church on turn 7.', ai: 1, say: 'Good hits on the road. Now keep people away from the church on turn 7.', do: [{ flag: 'road' }] }] } },
-      { id: 'maplate', when: { turn: 7, home: 'Boone', ifNot: 'map' }, from: 'Boone', say: 'Sorry we’re late. The map still shows the road for their second wave. Our howitzers are on it.', do: [{ flag: 'road' }] },
-      { id: 'boonelost', when: { turn: 2, lostUnit: 'Boone', ifNot: ['map', 'maplate'] }, from: 'Operations', say: 'We have lost contact with Boone’s scouts. The officer and his map are gone too.' },
-      { id: 'para', when: { turn: 5 }, hard: true, from: 'Katrin', say: 'There are helicopters over the rail yard! Soldiers are jumping out!', do: [{ units: ['VDV', 'VDV', 'VDV'], side: 'SU', at: [10, 4], drop: true }] },
-      { id: 'caught', when: { taken: 'Main station', by: 'SU', off: 'train' }, from: 'Katrin', say: 'They are on the platform. We took everyone down to the cellar. Please take it back before the train comes in.' },
-      { id: 'fire', when: { turn: 5 }, from: 'Operations', say: 'The town hall is burning. Nobody sees through that smoke except your M1s.', do: [{ burn: 'Town hall', keep: 4 }] },
-      { id: 'orders', when: { turn: 6 }, from: 'Battalion', say: 'New orders. Forget the town hall. A train is on its way for the people at the station. It comes in on turn 10 and cannot wait. Hold the station.', do: [{ drop: 'Town hall', pts: 60, name: 'Town hall held to the end' }, { units: ['M2', 'M2'], at: 'S' }] },
+      { id: 'bridge', when: { turn: 2, clear: HOF_N, off: 'lost' }, from: 'Engineers', ask: { at: [-7, 0], title: 'Blow the bridge?', text: 'It stops their tanks here. But Boone is still across.',
+        options: [{ label: 'Blow it now', note: 'Boone must go around, by St. Mary’s Church.', ai: 1, say: 'Bridge down. You get an A-10 strike.', do: [{ blow: HOF_N }, { strike: 'A10' }] },
+          { label: 'Wait for Boone', note: 'Drive him over now. Blow it next turn, if no tank gets there first.', ai: 1, say: 'One turn. Get him across.' }] } },
+      { id: 'bridge2', when: { turn: 3, chose: ['bridge', 1], clear: HOF_N, off: 'lost' }, from: 'Engineers', ask: { at: [-7, 0], title: 'Blow the bridge?', text: 'Last chance. Their tanks are close.',
+        options: [{ label: 'Blow it now', note: 'Nobody crosses here any more.', ai: 5, say: 'Bridge down. You get an A-10 strike.', do: [{ blow: HOF_N }, { strike: 'A10' }] },
+          { label: 'Leave it standing', note: 'You can cross. So can they.', ai: 1, say: 'It stays up.' }] } },
+      { id: 'cut', when: { turn: 2, near: HOF_N, ifNot: 'bridge' }, from: 'Engineers', say: 'They reached the bridge. We can’t blow it now.', do: [{ flag: 'lost' }] },
+      { id: 'cut2', when: { turn: 3, near: HOF_N, chose: ['bridge', 1], ifNot: 'bridge2' }, from: 'Engineers', say: 'They reached the bridge. We can’t blow it now.', do: [{ flag: 'lost' }] },
+      { id: 'guns', when: { turn: 3 }, from: 'Scouts', say: 'Shells are coming for the town hall.', do: [{ barrage: 'Town hall', by: 'SU' }] },
+      { id: 'map', when: { turn: 2, before: 7, home: 'Boone' }, from: 'Boone', ask: { at: 'Boone', title: 'Boone’s map', text: 'Our artillery can hit one target.',
+        options: [{ label: 'Rocket launchers', note: 'Or they hit St. Mary’s Church on turn 7.', ai: 1, say: 'Launchers destroyed.', do: [{ flag: 'launchers' }] },
+          { label: 'Second wave of tanks', note: 'Only half of it arrives.', ai: 1, say: 'Good hits. Stay off the church square on turn 7.', do: [{ flag: 'road' }] }] } },
+      { id: 'maplate', when: { turn: 7, home: 'Boone', ifNot: 'map' }, from: 'Boone', say: 'The map is late, but it helps. We’re shelling their second wave.', do: [{ flag: 'road' }] },
+      { id: 'boonelost', when: { turn: 2, lostUnit: 'Boone', ifNot: ['map', 'maplate'] }, from: 'Operations', say: 'We lost Boone and the map.' },
+      { id: 'para', when: { turn: 5 }, hard: true, from: 'Katrin', say: 'Helicopters over the rail yard! Soldiers are jumping out!', do: [{ units: ['VDV', 'VDV', 'VDV'], side: 'SU', at: [10, 4], drop: true }] },
+      { id: 'caught', when: { taken: 'Main station', by: 'SU', off: 'train' }, from: 'Katrin', say: 'They are on the platform! We are in the cellar. Please take it back.' },
+      { id: 'fire', when: { turn: 5 }, from: 'Operations', say: 'The town hall is burning. Only M1s see through the smoke.', do: [{ burn: 'Town hall', keep: 4 }] },
+      { id: 'orders', when: { turn: 6 }, from: 'Battalion', say: 'Forget the town hall. The train comes on turn 10. Hold the station.', do: [{ drop: 'Town hall', pts: 60, name: 'Town hall held to the end' }, { units: ['M2', 'M2'], at: 'S' }] },
       { id: 'guns2', when: { turn: 7, off: 'launchers' }, from: 'Scouts', say: 'Rockets on St. Mary’s Church. Get off the square.', do: [{ barrage: 'St. Mary’s Church', by: 'SU', guns: 2, wide: 3 }] },
-      { id: 'swim', when: { turn: 8 }, from: 'Scouts', say: 'Infantry carriers on the east bank, right across from the station. They can swim. Expect them at the tracks next turn.', do: [{ units: ['BMP2', 'BMP2', 'BMP2', 'BMP2', 'BMP', 'BMP'], side: 'SU', at: [7, 8] }] },
-      { id: 'signal', when: { turn: 10, before: 12, unheld: 'Main station', off: 'train' }, from: 'Battalion', say: 'The train is standing outside the city. It comes in as soon as the station is yours, but it leaves after turn 11.' },
-      { id: 'train', when: { turn: 10, before: 12, held: 'Main station' }, from: 'Katrin', do: [{ train: 'in' }, { flag: 'train' }], ask: { at: 'train', title: 'The train is here', text: 'It needs one turn to load, and it has room for the sixty beds or for the people standing, not for both. The driver says he can come back once. Katrin is waiting for your word.',
-        options: [{ label: 'The beds first', note: 'Hold the station this turn: 140 people get out, Katrin with them, and the battle ends.', ai: 1, say: 'Beds first. Keep the platform free, we need every minute.' },
-          { label: 'As many as will fit', note: 'Hold it this turn: 330 get out and the battle ends. Katrin stays behind with the beds.', ai: 1, say: 'I understand. I will stay with my patients. Somebody has to.' },
-          { label: 'Both, in two trips', note: '330 leave next turn. Hold two more turns after that and all 400 get out. More tanks are coming.', ai: 2, say: 'Then we wait for the second one. Please be right about this.', do: [{ last: 3 }] }] } },
-      { id: 'beds', when: { after: 'train', chose: ['train', 0], held: 'Main station' }, from: 'Katrin', say: 'All sixty are on board. Thank you, Captain. I will remember who got us out.', do: [{ train: 'out' }, { out: 140, katrin: true }, { last: 0 }] },
-      { id: 'fill', when: { after: 'train', chose: ['train', 1], held: 'Main station' }, from: 'Katrin', say: 'The doors are closed and it is rolling. Somebody on board is singing. Go now, Captain.', do: [{ train: 'out' }, { out: 330 }, { last: 0 }] },
-      { id: 'first', when: { after: 'train', chose: ['train', 2], held: 'Main station' }, from: 'Katrin', say: 'The first train is out. We are seventy now, and sixty of us cannot walk.', do: [{ train: 'out' }, { out: 330 }] },
-      { id: 'half', when: { after: 'train', ifNot: ['beds', 'fill', 'first'] }, from: 'Battalion', say: 'They were on the platform before it was loaded. The driver pulled out with the doors open. Half of them made it.', do: [{ train: 'out' }, { flag: 'half' }, { out: 'half' }, { last: 0 }] },
-      { id: 'wave', when: { after: 'first', wait: 0, off: 'road' }, from: 'Scouts', say: 'Here is their second wave: T-80s from the north, a lot of them.', do: [{ units: ['T80', 'T80', 'BMP2', 'BMP2'], side: 'SU', at: 'N' }] },
-      { id: 'wave2', when: { after: 'first', wait: 0, on: 'road' }, from: 'Scouts', say: 'Here is their second wave, or what your guns left of it.', do: [{ units: ['T80', 'BMP2'], side: 'SU', at: 'N' }] },
-      { id: 'second', when: { after: 'train', wait: 3, chose: ['train', 2], held: 'Main station' }, from: 'Katrin', say: 'That was the last bed. I am on board. We are all on board!', do: [{ train: 'back' }, { out: 70, katrin: true }, { last: 0 }] },
-      { id: 'nosecond', when: { after: 'train', wait: 3, chose: ['train', 2], ifNot: 'second' }, from: 'Battalion', say: 'The driver saw Soviet troops on the platform and turned back. There will be no second train.', do: [{ last: 0 }] },
-      { id: 'notrain', when: { turn: 12, off: 'train' }, from: 'Battalion', say: 'The driver waited as long as he could. The train has turned back, and nobody is on it.', do: [{ last: 0 }] },
+      { id: 'swim', when: { turn: 8 }, from: 'Scouts', say: 'Infantry across from the station. They swim over next turn.', do: [{ units: ['BMP2', 'BMP2', 'BMP2', 'BMP2', 'BMP', 'BMP'], side: 'SU', at: [7, 8] }] },
+      { id: 'signal', when: { turn: 10, before: 12, unheld: 'Main station', off: 'train' }, from: 'Battalion', say: 'The train waits outside. Clear the station by turn 11.' },
+      { id: 'train', when: { turn: 10, before: 12, held: 'Main station' }, from: 'Katrin', do: [{ train: 'in' }, { flag: 'train' }], ask: { at: 'train', title: 'Who goes first?', text: 'There is no room for the beds and everyone else. The train can come back once.',
+        options: [{ label: 'The beds', note: 'Hold this turn. 140 get out, Katrin too.', ai: 1, say: 'Beds first. Keep the platform clear.' },
+          { label: 'Everyone else', note: 'Hold this turn. 330 get out. Katrin stays with the beds.', ai: 1, say: 'I understand. I stay with my patients.' },
+          { label: 'Both, in two trips', note: 'Hold 3 turns. All 400 get out. More tanks come.', ai: 2, say: 'We wait for the second train. Please be right.', do: [{ last: 3 }] }] } },
+      { id: 'beds', when: { after: 'train', chose: ['train', 0], held: 'Main station' }, from: 'Katrin', say: 'All sixty are on board. Thank you, Captain.', do: [{ train: 'out' }, { out: 140, katrin: true }, { last: 0 }] },
+      { id: 'fill', when: { after: 'train', chose: ['train', 1], held: 'Main station' }, from: 'Katrin', say: 'It is rolling. Go now, Captain.', do: [{ train: 'out' }, { out: 330 }, { last: 0 }] },
+      { id: 'first', when: { after: 'train', chose: ['train', 2], held: 'Main station' }, from: 'Katrin', say: 'The first train is out. Seventy of us are left.', do: [{ train: 'out' }, { out: 330 }] },
+      { id: 'half', when: { after: 'train', ifNot: ['beds', 'fill', 'first'] }, from: 'Battalion', say: 'They reached the platform. The train left half empty.', do: [{ train: 'out' }, { flag: 'half' }, { out: 'half' }, { last: 0 }] },
+      { id: 'wave', when: { after: 'first', wait: 0, off: 'road' }, from: 'Scouts', say: 'Second wave: T-80s from the north, a lot of them.', do: [{ units: ['T80', 'T80', 'BMP2', 'BMP2'], side: 'SU', at: 'N' }] },
+      { id: 'wave2', when: { after: 'first', wait: 0, on: 'road' }, from: 'Scouts', say: 'Second wave, what your guns left of it.', do: [{ units: ['T80', 'BMP2'], side: 'SU', at: 'N' }] },
+      { id: 'second', when: { after: 'train', wait: 3, chose: ['train', 2], held: 'Main station' }, from: 'Katrin', say: 'We are all on board!', do: [{ train: 'back' }, { out: 70, katrin: true }, { last: 0 }] },
+      { id: 'nosecond', when: { after: 'train', wait: 3, chose: ['train', 2], ifNot: 'second' }, from: 'Battalion', say: 'Soviets on the platform. The second train turned back.', do: [{ last: 0 }] },
+      { id: 'notrain', when: { turn: 12, off: 'train' }, from: 'Battalion', say: 'The train turned back empty.', do: [{ last: 0 }] },
     ] },
   19: { events: [
       { id: 'prep', when: { turn: 2 }, from: 'Artillery', say: 'We are firing on the main station before you go in.', do: [{ barrage: 'Main station', by: 'US' }] },
@@ -25454,9 +25454,9 @@ MISSIONS.push(
     brief: 'Hold the town hall, St. Mary’s Church and the main station. Four hundred people wait there for a train, sixty of them in hospital beds. Soviet tanks come from the north. Only St. Michael’s bridge still stands up there, and Boone’s scouts are on the wrong side of it.',
     history: 'Hof lies on the Saale, close to the old border. Its town hall was built from 1563 to 1566.',
     roles: { US: 'defend', SU: 'attack' }, usBank: false, owner: 'US', focus: [-3, -2], entry: 5, north: -8, base: -4, blown: [[-10, -2], [-9, -2], [-8, -4]], people: { all: 400, beds: 60, name: 'Main station' },
-    hello: [{ from: 'Your job', face: 'Katrin', at: 'train', sign: '400 people waiting', title: 'Get these people out', text: 'They are at the main station, waiting for a train. The nurse, Katrin, has 60 of them in hospital beds. The train can only stop here while you hold the station.', options: [{ label: 'Next' }] },
-      { from: 'The danger', at: [-7, 0], sign: 'St. Michael’s bridge', title: 'Tanks are coming from the north', text: 'This is the last bridge up here they can use. Your platoons are on the near side, around the town hall. Stop them here, before they get to the station.', options: [{ label: 'Next' }] },
-      { from: 'Your first move', at: 'Boone', title: 'Bring Boone home', text: 'These are your scouts, led by Lieutenant Boone. They have a captured Soviet map, but they are on the wrong side of the river. You drive them back over the bridge, along the green hexes. It takes two turns.', options: [{ label: 'Start turn 1' }] }],
+    hello: [{ from: 'Your job', face: 'Katrin', at: 'train', sign: '400 people', title: 'Get these people out', text: 'They need a train. It can only stop while you hold the station.', options: [{ label: 'Next' }] },
+      { from: 'The danger', at: [-8, 0], signs: [['St. Michael’s bridge', -7, 0], ['Soviet tanks', -12, 2, 1]], title: 'Tanks from the north', text: 'You hold the town hall, left of the river. Stop them at the bridge.', options: [{ label: 'Next' }] },
+      { from: 'Your first move', at: 'Boone', title: 'Bring Boone home', text: 'His scouts captured a Soviet map. Drive them along the green hexes and over the bridge. It takes two turns.', options: [{ label: 'Start' }] }],
     extra: [{ type: 'M3', at: [-7, 4], name: 'Boone', unit: 'Lieutenant Boone’s scouts, with a captured officer' }],
     objectives: [{ name: 'Town hall', hexes: [[-6, -2], [-6, -1], [-5, -2]], pts: 125 }, { name: 'St. Mary’s Church', hexes: [[0, -3], [0, -4], [-1, -4]], pts: 100 }, { name: 'Main station', hexes: [[8, 1], [8, 2], [7, 0]], pts: 100 }], us: [], su: [] },
   { id: 19, map: 'hof', type: 'capture', turns: 12, title: 'House by house', short: 'Capture', where: 'Hof',
@@ -28431,12 +28431,24 @@ function canAct(u) {                          // it can still drive somewhere or
   if (u.done || u.ty.ship && !u.ty.naval) return false; if (!u.moved && R.reach(u).best.size) return true;
   return R.canAttack(u) && [...seenUS].some((e) => e.alive && R.odds(u, e));
 }
+let shotKey = '', shotMemo = null;
+function shotAt(u) {                         // the best attack worth ordering from where it stands -> that enemy, or null
+  const k = [G.turn, ...G.units.map((x) => [x.r, x.c, x.hp, x.ammo, x.fired ? 1 : 0, x.done ? 1 : 0, x.dug ? 1 : 0, seenUS.has(x) ? 1 : 0].join())].join('|'); if (k !== shotKey) { shotKey = k; shotMemo = new Map(); }
+  if (!shotMemo.has(u.id)) { let t = null, ev = -1; if (R.canAttack(u)) for (const e of seenUS) { const o = e.alive && R.odds(u, e); if (o && o.p >= 0.15 && o.ev > ev) { ev = o.ev; t = e; } } shotMemo.set(u.id, t); } return shotMemo.get(u.id);
+}
+/* Next leads with the platoons that have a shot, each once a turn; then it goes round as before */
+const offered = { turn: 0, ids: new Set() };
+function shotsLeft() { if (naval()) return []; if (offered.turn !== G.turn || offered.G !== G) { offered.turn = G.turn; offered.G = G; offered.ids.clear(); } return R.alive('US').filter((u) => u !== S.sel && !offered.ids.has(u.id) && shotAt(u)); }
+function willFire(u, path) {                 // known enemies on overwatch along this way, by the same rule the drive uses
+  const o = [u.r, u.c, u.dug, u.face], out = new Set(); path.forEach((h, i) => { if (!i) return; R.stepTo(u, path, i); for (const w of R.watchers(u)) if (seenUS.has(w)) out.add(w); }); [u.r, u.c, u.dug, u.face] = o; return [...out];
+}
+function lookShot(u, secs) { const a = V(u), b = V(shotAt(u)); camGoal = null; flyTo({ tx: (a.x + b.x) / 2, tz: (a.z + b.z) / 2 + 4, dist: Math.max(90, Math.min(330, Math.hypot(a.x - b.x, a.z - b.z) * 4)), yaw: cam.yaw }, secs); }      // the platoon and what it can hit, both in view
 gNext.addEventListener('click', () => {
   if (S.phase !== 'player' || S.busy) return;
   const ready = nextList(R.alive('US').filter(canAct));
   if (!ready.length) { banner('All units done', 'Nobody left who can move or shoot'); return; }
-  const u = nextFrom(ready, S.sel);
-  const v = V(u); flyTo({ tx: v.x, tz: v.z + 8, dist: Math.min(cam.dist, naval() ? 200 : 90) }, 0.6); select(u);
+  const shots = shotsLeft(); if (S.sel) offered.ids.add(S.sel.id); const u = shots[0] || nextFrom(ready, S.sel); offered.ids.add(u.id);
+  if (shots.length) lookShot(u, 0.6); else { const v = V(u); flyTo({ tx: v.x, tz: v.z + 8, dist: Math.min(cam.dist, naval() ? 200 : 90) }, 0.6); } select(u);
 });
 /* pace of the Soviet turn: with 40 platoons on the map only the big moments get the battle camera (the first three fights, then
    up to three more that could really hurt); drives and small fights play quicker on the map */
@@ -28502,6 +28514,7 @@ function hudDraw() {
   } else if (S.target) {
     const sh = shotsFrom(u, S.target), best = sh.filter((x) => x.o).sort((a, b) => b.o.ev - a.o.ev);
     l3 = GROUND(R.T(S.target.r, S.target.c)) + (best.length ? `Shots: ${best.slice(0, 3).map((x) => `${x.e.ty.short} ${Math.round(x.o.p * 100)}%${x.o.side !== 'front' ? ` (${x.o.side})` : ''}`).join(', ')}` : sh.length ? `${sh.length} in sight, ${u.ty.still ? 'can fire next turn' : 'no shot this turn'}` : 'No enemy in sight from there');
+    const wf = u.side === 'US' && !u.ty.air ? willFire(u, S.target.path) : []; if (wf.length) l3 += `<br><span class="bad">${[...new Set(wf.map((w) => w.ty.short))].join(' and ')} can fire as you move</span>`;
     const ms = u.ty.eng && can.dig && !R.clearable(u) && R.mineSpot(u, S.target); if (ms && ms.r === S.target.r && ms.c === S.target.c) l3 = 'Go drives there. Dig in lays mines there and stays put.';
     confirm('move', 'Go');
   }
@@ -29006,11 +29019,12 @@ function hudStrike() {
   cBtn.attack.disabled = false; cBtn.attack.textContent = Y.gun ? 'Fire' : 'Strike'; cBtn.attack.classList.remove('on'); cBtn.attack.classList.add('go');
   cL3.innerHTML = strikePicks() + (S.mineAim ? 'Mines on the orange hexes. Your own platoons know the way through.' : o ? `<b>${t.ty.short}</b> · ${o.hi ? t.ty.ship ? `hull damage ${span(o.lo, o.hi)} of ${t.hp}` : `kills ${span(o.lo, o.hi)} of ${t.hp}` : 'poor target'}${o.near.length ? ` · ${o.near.length} more in the blast` : ''}<br>${o.flak > 0.02 ? `<span class="bad">${Math.round(o.flak * 100)}% chance ${[...new Set(o.flakBy.map((e) => e.ty.short))].join(', ')} drives it off</span>` : t.ty.ship ? shipText(t) : Y.gun ? '' : 'No anti-aircraft guns seen'}` : '');
 }
-function afterAction() { refreshHighlights(); hud(); if (G.over) finish(); else saveBattle(); }
+function afterAction() { refreshHighlights(); hud(); if (G.over) finish(); else { saveBattle(); if (!naval()) tellWatch(); } }
 
 /* ---- turns ---- */
 gEnd.addEventListener('click', () => { if (S.phase === 'player' && !S.busy) endPlayerTurn(); });
 async function endPlayerTurn() {
+  if (!naval()) await tellWatch();
   if (naval()) return navEndTurn();
   const owned = G.objectives.map((o) => o.owner), home = { tx: cam.tx, tz: cam.tz, dist: cam.dist, yaw: cam.yaw, pitchOff: cam.pitchOff };
   S.phase = 'enemy'; S.air = false; S.airAim = null; cineLeft = 3; extraLeft = 3; S.undo = null; select(null); hud(); fastButton(true);
@@ -29525,14 +29539,14 @@ async function hello(M) {
   for (const [i, q] of M.hello.entries()) { S.quiet = q.at === 'train' ? 2 : q.at === 'Boone' ? 0 : 1;      // 2: no signs in the picture yet, 1: no green trail yet
     const u = typeof q.at === 'string' && G.units.find((x) => x.name === q.at); refreshHighlights();
     if (u) lookBoone(1.4, 7); else if (q.at === 'train') { trainWay(); stationView(1.6, 3.6); const p = trainAt(TSTOP + 5.5); spotTag('hello', 0, q.sign, [{ r: 0, c: 0 }], '#ffe08a'); spotTags[spotTags.length - 1].p.set(p[0], standY(p[0], p[1]) + 1.6, p[1]); }
-    else { const p = spotOf(q.at[0], q.at[1]); camGoal = null; flyTo({ tx: p.x, tz: p.z + 9, dist: 62, yaw: 1.62, pitchOff: 0.05 }, 1.6); spotTag('hello', 0, q.sign, [{ r: q.at[0], c: q.at[1] }], '#ffe08a'); }
+    else { const p = spotOf(q.at[0], q.at[1]); camGoal = null; flyTo({ tx: p.x - 4, tz: p.z + 14, dist: 112, yaw: 1.62, pitchOff: 0.05 }, 1.6); for (const [t, r, c, red] of q.signs) { spotTag('hello', 0, t, [{ r, c }], '#ffe08a'); if (red) spotTags[spotTags.length - 1].el.style.setProperty('background', '#c9402c', 'important'); } }
     await wait(1500); await askSheet(`${i + 1} of ${M.hello.length} · ${q.from}`, q); dropTags((t) => t.kind === 'hello');
   }
   S.quiet = false; S.busy = false; refreshHighlights(); hud();
 }
 
 /* ---- "Do this now": one line that always says the next thing to do. A tap on it shows where ---- */
-const gNow = mk('button', 'gNow'); gNow.addEventListener('click', () => { const n = S.busy ? null : nowStep(); if (n && n.at) { if (n.boone) lookBoone(0.9, 0); else { const p = spotOf(n.at[0], n.at[1]); camGoal = null; flyTo({ tx: p.x, tz: p.z + 4, dist: 75, yaw: cam.yaw }, 0.9); } } });
+const gNow = mk('button', 'gNow'); gNow.addEventListener('click', () => { const n = S.busy ? null : nowStep(); if (n && n.at) { if (n.boone) lookBoone(0.9, 0); else if (S.sel && S.sel.side === 'US' && shotAt(S.sel)) lookShot(S.sel, 0.9); else { const p = spotOf(n.at[0], n.at[1]); camGoal = null; flyTo({ tx: p.x, tz: p.z + 4, dist: 75, yaw: cam.yaw }, 0.9); } } });
 const booneOf = () => G && G.people && G.units.find((u) => u.name === 'Boone' && u.alive && terrAt(u.r, u.c).bank !== 'US');      // only while he is still across
 let leadKey = '', lead = null;
 function booneWay() {      // -> { path, stop, turns }: his way home, and how far he gets this turn
@@ -29548,31 +29562,40 @@ function nowHexes() {      // Boone's way home and where he can stop this turn
   if (w.stop) out.push({ r: w.stop.r, c: w.stop.c, col: [...G1, 0.95] }); if (!u.moved && S.sel !== u) out.push({ r: u.r, c: u.c, col: [1, 0.8, 0.1, 1], ring: true }, { r: u.r, c: u.c, col: [1, 0.8, 0.1, 0.45] });
   return out;
 }
+/* what the platoon you have selected can do about it: fire, or leave the turn to the next one */
+function shotLine(goal) {
+  const u = S.sel && S.sel.side === 'US' ? S.sel : null; if (u && S.aim) return 'Tap Fire.'; if (u && shotAt(u)) return 'Tap a red enemy to fire.';
+  const n = shotsLeft().length, no = u ? (u.fired ? '' : 'No shot here. ') : goal + ' ';
+  return n ? `${no}${n} can fire: tap Next.` : `${no}Tap End turn when ready.`;
+}
+/* overwatch, told once, before it first happens: after the first move, or at the first End turn */
+async function tellWatch() {
+  if (AUTO || !G.mission.hello || G.flags.told || G.turn > 1) return; G.flags.told = true; const was = S.busy; S.busy = true; hud();
+  await askSheet('Good to know', { title: 'Overwatch', text: 'A platoon that hasn’t fired shoots by itself when an enemy drives into view. Theirs do too, so moving in sight is risky.', options: [{ label: 'OK' }] }); S.busy = was; hud();
+}
 const nowStop = (u) => { const w = !AUTO && u === booneOf() && booneWay(); return w && w.stop ? w.stop.r + ',' + w.stop.c : ''; };
 function nowStep() {      // -> { t: what to do, at: where }
   if (!G || !G.people || S.phase !== 'player') return null; const T = G.turn, f = G.fired, b = booneOf(), w = b && booneWay(), st = G.objectives.find((o) => o.name === G.people.name), hall = G.objectives.find((o) => o.name === 'Town hall'), at = (o) => [o.hexes[0].r, o.hexes[0].c], mineIn = (o) => R.alive('US').filter((u) => o.hexes.some((h) => h.r === u.r && h.c === u.c));
   const hit = (G.barrages || []).filter((q) => q.by === 'SU').flatMap((q) => q.hexes), red = R.alive('US').find((u) => !u.moved && !u.done && !u.ty.air && hit.some((h) => h.r === u.r && h.c === u.c));
   if (T < 8 && b && !b.moved && !b.done && w && w.stop) {
-    const lit = w.turns < 2 ? 'the green hex. That brings him home' : 'the green hex'; const at = [b.r, b.c];
-    return { boone: 1, at, t: S.sel !== b ? `Tap Boone’s scouts${G.blown.includes('-7,0') ? '. The bridge is gone, so drive them south to the one at St. Mary’s Church' : ''}.` : S.target ? 'Tap the same hex again and he drives there.' : `Now tap ${lit}.` };
+    const at = [b.r, b.c];
+    return { boone: 1, at, t: S.sel !== b ? G.blown.includes('-7,0') ? 'Drive Boone south to the next bridge. Tap him.' : 'Tap Boone.' : S.target ? 'Tap it again to go.' : 'Tap the green hex.' };
   }
-  if (red) return { t: 'Shells will hit the red area when you end the turn. Move your platoons out of it.', at: [red.r, red.c] };
-  if (T === 1) { const i = hall && mineIn(hall).find((u) => u.ty.inf && !u.dug && !u.moved && !u.done);
-    if (i) return { at: [i.r, i.c], t: S.sel === i ? 'Tap Dig in. Dug in, they are harder to hit.' : 'Next, tap the infantry at the town hall.' };
-    return { t: `${b && w && w.turns < 2 ? 'Good, Boone gets home next turn. ' : ''}Your other platoons are dug in and ready. Tap End turn.` }; }
-  const jet = G.strikes.US.length && G.struck.US !== T && [...seenUS].find((e) => strikeKinds().some((k) => R.strikeOdds('US', e, k))); if (jet) return { t: `You have an air strike. Tap ${gAir.textContent.replace(/ ×.*/, '')}, then a Soviet platoon.`, at: [jet.r, jet.c] };
-  if (!f.has('orders')) return { at: hall && at(hall), t: hall && hall.owner !== 'US' ? 'They have the town hall. Take it back.' : 'Hold the town hall. Tap Next to go through your platoons, fire at what they can hit, then tap End turn.' };
+  if (red) return { t: 'Shells will hit the red area. Move out.', at: [red.r, red.c] };
+  if (T === 1) return { t: 'The others are dug in. Tap End turn.' };
+  const jet = G.strikes.US.length && G.struck.US !== T && [...seenUS].find((e) => strikeKinds().some((k) => R.strikeOdds('US', e, k))); if (jet) return { t: `Air strike ready. Tap ${gAir.textContent.replace(/ ×.*/, '')}, then an enemy.`, at: [jet.r, jet.c] };
+  if (!f.has('orders')) return hall && hall.owner !== 'US' ? { at: at(hall), t: 'Take back the town hall.' } : { at: hall && at(hall), t: shotLine('Hold the town hall.') };
   if (!st) return null; const foe = [...seenUS].some((u) => st.hexes.some((h) => h.r === u.r && h.c === u.c)), ours = st.owner === 'US' && !foe, left = G.maxTurn - T + 1;
-  if (G.flags.train) return { at: at(st), t: !ours ? 'Clear the Soviets off the station this turn, or the train leaves.' : left < 2 ? 'Keep the Soviets off the station this turn. Then the train leaves.' : `Keep the Soviets off the station for ${left} turns, until the second train has left.` };
-  if (!ours || T >= 10) return { at: at(st), t: T >= 10 ? 'The train is waiting outside the city. Clear every Soviet platoon off the main station and it comes in. It leaves after turn 11.' : foe && st.owner === 'US' ? 'Soviet troops are at the main station. Destroy them. The train comes on turn 10.' : 'Take the main station back. The train comes on turn 10.' };
-  if (T >= 8) return { at: at(st), t: 'Soviet infantry is coming across the river to the station. Put platoons around it. The train comes on turn 10.' };
-  return { at: at(st), t: `Move platoons back to the main station. The train comes in ${10 - T} turns, on turn 10.` };
+  if (G.flags.train) return { at: at(st), t: !ours ? 'Clear the station this turn, or the train leaves.' : left < 2 ? shotLine('Hold the station one more turn.') : shotLine(`Hold the station ${left} more turns.`) };
+  if (T >= 10) return { at: at(st), t: 'Clear the station. The train waits until turn 11.' };
+  if (!ours) return { at: at(st), t: 'Clear the station. The train comes on turn 10.' };
+  return { at: at(st), t: T >= 8 ? 'Guard the station. Infantry is swimming over.' : `Move back to the station. The train comes in ${10 - T} turns.` };
 }
 let nowSeen = '';
 function nowHud() {      // called at the end of hud()
   const n = AUTO || S.asking || S.busy || S.air ? null : nowStep(); gNow.style.display = n ? 'block' : 'none'; document.body.classList.toggle('nowOn', !!n); if (!n) return;
   const k = n.boone ? [G.mission.id, G.turn, G.blown.length, S.sel === booneOf(), booneOf().r, booneOf().c].join() : ''; if (k && k !== nowSeen) lookBoone(0.9, 0); nowSeen = k;      // his next step is always in view
-  gNow.innerHTML = `<small>Do this now</small>${n.t}${n.at ? ' <u>Show me</u>' : ''}`; gNow.style.top = Math.round(Math.max(gObj.getBoundingClientRect().bottom, gAir.getBoundingClientRect().bottom) + 8) + 'px';
+  gNow.innerHTML = `<small>Now</small>${n.t}${n.at && (n.boone || !S.sel || shotAt(S.sel)) ? ' <u>Show me</u>' : ''}`; gNow.style.top = Math.round(Math.max(gObj.getBoundingClientRect().bottom, gAir.getBoundingClientRect().bottom) + 8) + 'px';
 }
 /* the platoon the story is about carries its name on the map until it is safe */
 function followTags() { for (const t of spotTags) if (t.kind === 'who') { const u = t.id, v = vis.get(u.id); if (!u.alive || terrAt(u.r, u.c).bank === 'US' || !v) { dropTags((q) => q === t); return; } t.p.set(v.x, standY(v.x, v.z) + 1, v.z + 2.4); } }

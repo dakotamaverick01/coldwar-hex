@@ -346,3 +346,6 @@ The owner's first phone test of Hof: "I don't even know what I'm supposed to be 
 - Opening (`M.hello`, shown by `hello()` in tools/happen_show.js): at most three cards, in this order: your job, the danger, your first move. Each has a sign on the map for the thing it talks about. No quotes, no answers in someone's voice. Say who does it: "You drive them back".
 - `nowStep()` gives one line, always on screen in your turn, with the next tap or the current goal; "Show me" flies there. The hex it means is green and stays green when the platoon is selected (`nowStop`).
 - Test it with real taps on the screen, never by calling the game's functions: a target that is off the screen or under a panel only shows up that way.
+- The owner, 31 Dec: every word on screen must be needed. One short sentence, the advice fits the platoon that is selected (`shotLine`), and never promise a shot that is not there.
+- Next goes to platoons with a shot of 15% or better first, each once a turn (`shotsLeft`), in every land battle.
+- Overwatch is explained on a card right after the first move of a battle with `hello` (`tellWatch`), and before every move the card names the known enemies that can fire on the way (`willFire`, the rule the drive uses). When the lessons branch is merged, skip its own overwatch card if `G.flags.told`.
