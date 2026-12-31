@@ -485,5 +485,215 @@ const VEH_UK = {
     });
     return { tX: -0.10, tY: 1.40, muz: [1.34, 0.25] };
   },
+
+  /* Shared FV432 Mk 2/1 chassis: 5.25 m long, 2.55 m hull width (2.80 m with later Bulldog/side kits; we use 2.55 m hull + exhaust),
+     2.28 m roof/cupola height, 5 road wheels a side, front drive sprocket, exhaust pipe along LEFT side, large single rear door. */
+  _fv432(H, o = {}) {
+    both((s) => {
+      const z = s * 1.07;
+      H.track(z, 0.38, [[2.06, 0.72, 0.25], [1.46, 0.34, 0.31], [-1.42, 0.34, 0.31], [-2.06, 0.58, 0.22]], [[0.85, 0.90, 0.07], [-0.75, 0.90, 0.07]], { pads: true, sag: 0.03, pitch: 0.17 });
+      for (let i = 0; i < 5; i++) H.wheel(1.46 - i * 0.72, 0.34, z, 0.31, 0.35, { seg: 12 });
+      for (const x of [0.85, -0.75]) H.cyl('p3', 'z', x, 0.90, z, 0.07, 0.34, 8);
+      H.drum(2.06, 0.72, z, 0.25, 0.34, 10);
+      H.drum(-2.06, 0.58, z, 0.22, 0.32);
+      // Track side-skirt flap & mudflaps
+      H.box('rub', -0.05, 0.98, s * 1.275, 4.4, 0.18, 0.02);
+      H.box('p2', -0.05, 1.07, s * 1.28, 4.65, 0.04, 0.04);
+      H.box('rub', -2.58, 0.76, z, 0.03, 0.38, 0.38);
+      H.lamp(2.44, 1.32, s * 0.96, 0.09);
+      H.smoke(2.26, 1.48, s * 1.04, s, 3, { rows: 1 });
+      H.tail(-2.62, 1.62, s * 1.08);
+      H.hook(-2.62, 0.62, s * 0.78);
+    });
+    // Lower hull tub & boxy FV432 welded body (5.25 m: -2.62 to +2.63, 2.55 m wide: +/-1.275)
+    H.prism('p', [[2.50, 0.92], [2.02, 0.44], [-2.38, 0.44], [-2.60, 0.62], [-2.60, 1.10], [2.56, 1.10]], -0.88, 0.88, 0.02);
+    const q = (y, w, a, b) => [[a, y, -w], [a, y, w], [b, y, w], [b, y, -w]];
+    H.skin('p', [
+      q(1.04, 1.27, 2.62, -2.62),
+      q(1.14, 1.275, 2.60, -2.62),
+      q(1.88, 1.26, 1.62, -2.62),
+      q(1.94, 1.18, 1.54, -2.56),
+    ]);
+    // Sloped front nose access plate (trim vane / glacis panel)
+    H.box('p2', 2.12, 1.52, 0, 1.02, 0.05, 2.02, 0.015, [0, 0, -0.64]);
+    // Front-left engine grille (Rolls-Royce K60) & prominent exhaust pipe + muffler along LEFT side (z < 0)
+    H.grilleY(1.945, 0.76, 1.46, -1.06, -0.20, 7);
+    H.cyl('st', 'x', 0.25, 1.52, -1.33, 0.085, 1.25, 10); // muffler box/cylinder
+    H.tube('st', [[1.15, 1.72, -1.18], [0.95, 1.56, -1.33], [-1.95, 1.56, -1.33], [-2.42, 1.48, -1.32]], 0.042, 6);
+    H.fine(() => {
+      H.box('pd', 0.25, 1.52, -1.39, 1.15, 0.20, 0.02); // perforated heat shield
+      for (const x of [-0.5, -1.3, -2.0]) H.box('pd', x, 1.56, -1.31, 0.06, 0.14, 0.06);
+    });
+    // Driver's hatch on front-right (z > 0, British RHD)
+    H.hatch(1.12, 1.94, 0.64, 0.29, { scopes: 3 });
+    // Large SINGLE rear troop door (hinged on right, distinctive vs M113's ramp!)
+    H.box('p2', -2.65, 1.26, 0, 0.08, 1.24, 1.26, 0.03);
+    H.fine(() => {
+      H.box('st', -2.70, 1.26, -0.48, 0.04, 0.22, 0.05); // door handle on left
+      for (const y of [0.92, 1.58]) H.cyl('st', 'y', -2.69, y, 0.64, 0.035, 0.16, 7); // hinges on right
+      H.box('pd', -2.69, 1.62, 0, 0.03, 0.14, 0.30, 0.01);
+      H.box('gls', -2.71, 1.62, 0, 0.02, 0.08, 0.22);
+      H.box('p3', -2.64, 1.22, -0.95, 0.12, 0.48, 0.42, 0.02); // rear left stowage box
+    });
+    H.gear(-2.64, { cable: [0.88, 0.88, 0.14], cans: [[1.32, 0.96]], links: [1.82, 0.92, 3] });
+  },
+
+  /* FV432 Mk 2/1 Infantry APC: pintle-mounted 7.62 mm GPMG on commander's hatch, closed troop roof hatch. */
+  fv432(H, T) {
+    VEH_UK._fv432(H);
+    // Large 4-part folding troop roof hatch (closed) + cam net & stowage
+    H.box('p2', -1.25, 1.965, 0, 1.52, 0.06, 1.48, 0.02);
+    H.roll(-2.22, 2.12, 0.0, 0.15, 1.42, 'z', 'net');
+    H.fine(() => {
+      H.box('pd', -1.25, 2.00, 0, 1.48, 0.02, 0.04);
+      H.box('pd', -1.25, 2.00, 0, 0.04, 0.02, 1.44);
+      H.aerial(-2.35, 1.94, 1.02, 2.2);
+      H.aerial(-2.35, 1.94, -1.02, 2.0);
+      H.can(-2.25, 2.16, 0.95);
+    });
+    // Commander's rotating cupola with pintle 7.62 mm GPMG (tX = 0.05, tY = 1.94)
+    T.turn(['p2', 'pd', 'p2'], 'y', [0, 0, 0], [[-0.02, 0.40], [0.14, 0.39], [0.22, 0.34], [0.26, 0.24]], 14);
+    T.mg(0.36, 0.44, 0, 1.12);
+    T.crew(-0.04, 0.18, 0);
+    T.fine(() => {
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * 6.28;
+        T.box('gls', Math.cos(a) * 0.39, 0.12, Math.sin(a) * 0.39, 0.025, 0.07, 0.14, 0, [0, -a, 0]);
+      }
+    });
+    return { tX: 0.05, tY: 1.94, muz: [1.34, 0.46] };
+  },
+
+  /* FV432 with Peak Engineering 1-man MG turret on the roof. */
+  fv432_peak(H, T) {
+    VEH_UK._fv432(H);
+    H.box('p2', -1.25, 1.965, 0, 1.52, 0.06, 1.48, 0.02);
+    H.roll(-2.22, 2.12, 0.0, 0.15, 1.42, 'z', 'net');
+    H.fine(() => {
+      H.aerial(-2.35, 1.94, 1.02, 2.2);
+      H.aerial(-2.35, 1.94, -1.02, 2.0);
+    });
+    // Small angular Peak Engineering 1-man GPMG turret (octagonal/sloped walls, MG mantlet, top hatch)
+    const lo = sym([[0.58, 0.24], [0.36, 0.56], [-0.40, 0.56], [-0.62, 0.32]]);
+    const up = sym([[0.36, 0.20], [0.22, 0.42], [-0.36, 0.44], [-0.52, 0.24]]);
+    T.skin('p', [
+      lo.map(([x, z]) => [x, 0.0, z]),
+      lo.map(([x, z]) => [x, 0.16, z]),
+      up.map(([x, z]) => [x, 0.56, z]),
+    ], { cr: 30 });
+    T.cyl('pd', 'y', 0, 0, 0, 0.54, 0.08, 16);
+    T.box('p3', 0.54, 0.28, 0, 0.24, 0.22, 0.28, 0.03);
+    T.turn(['gun', 'gun', 'blk'], 'x', [0.64, 0.29, 0], [[0, 0.032], [0.66, 0.022], [0.84, 0.020], [0.83, 0.012]], 8);
+    T.hatch(-0.10, 0.57, 0, 0.26, { scopes: 4 });
+    both((s) => T.smoke(0.30, 0.32, s * 0.52, s, 3, { rows: 1 }));
+    return { tX: 0.05, tY: 1.94, muz: [1.48, 0.29] };
+  },
+
+  /* FV432 81 mm Mortar Carrier: large round/4-piece roof hatch OPEN, 81 mm L16 mortar and crew visible. */
+  fv432_mortar(H, T) {
+    VEH_UK._fv432(H);
+    // Open mortar hatch well on rear roof with folding doors swung open vertically/outward
+    H.box('blk', -1.20, 1.94, 0, 1.56, 0.04, 1.52);
+    H.cyl('pd', 'y', -1.20, 1.96, 0, 0.68, 0.05, 18);
+    both((s) => {
+      H.box('p2', -1.20, 2.26, s * 0.94, 1.50, 0.54, 0.05, 0.015, [s * 0.42, 0, 0]);
+      H.fine(() => H.box('pd', -1.20, 2.28, s * 0.92, 1.32, 0.05, 0.06, 0, [s * 0.42, 0, 0]));
+    });
+    // Mortar baseplate stowed on right hull side
+    H.cyl('gun', 'z', -0.45, 1.52, 1.33, 0.34, 0.08, 14);
+    H.hatch(0.08, 1.94, 0.28, 0.30, { scopes: 3 });
+    H.fine(() => {
+      H.mg(0.42, 2.34, 0.28, 1.05);
+      H.aerial(-2.35, 1.94, 1.02, 2.2);
+    });
+    // 81 mm L16 mortar on turntable (T at tX = -1.20, tY = 1.96) + crew visible in open well
+    T.turn(['gun', 'gun', 'gun', 'blk'], 'x', [-0.15, 0.05, 0], [[0, 0.075], [0.42, 0.062], [1.32, 0.052], [1.31, 0.036]], 12, { r: [0, 0, 1.02] });
+    both((s) => T.tube('st', [[0.20, 0.64, s * 0.04], [0.52, 0.0, s * 0.28]], 0.024, 5));
+    T.box('st', 0.22, 0.62, 0, 0.14, 0.14, 0.20, 0.02);
+    T.crew(-0.34, -0.02, -0.44);
+    T.crew(-0.28, -0.04, 0.44);
+    T.fine(() => {
+      for (let i = 0; i < 4; i++) T.cyl('cnv2', 'y', -0.58, 0.12, -0.36 + i * 0.24, 0.055, 0.38, 7);
+    });
+    return { tX: -1.20, tY: 1.96, muz: [0.54, 1.18] };
+  },
+
+  /* FV105 Sultan (CVR(T) Command Vehicle): ~4.82 x 2.26 x 2.55 m, higher boxy rear roof,
+     penthouse tent rolled up at the back, two tall aerials. */
+  sultan(H) {
+    VEH_UK._cvrt(H, { boxHull: true });
+    const q = (y, w, a, b) => [[a, y, -w], [a, y, w], [b, y, w], [b, y, -w]];
+    // Lower forward deck + tall boxy command compartment roof (steps up to y = 2.48 m!)
+    H.skin('p', [
+      q(0.92, 1.10, 2.38, -2.40),
+      q(1.04, 1.12, 2.34, -2.40),
+      q(1.66, 1.08, 1.05, -2.40),
+    ]);
+    H.skin('p', [
+      q(1.62, 1.08, 0.96, -2.40),
+      q(2.42, 1.04, 0.66, -2.40),
+      q(2.48, 0.94, 0.58, -2.32),
+    ]);
+    H.grilleY(1.36, 1.25, 2.02, 0.18, 0.94, 7);
+    H.cyl('st', 'x', -0.40, 1.14, -1.14, 0.06, 1.9, 9);
+    // Driver front left, commander cupola with GPMG on front of raised roof
+    H.hatch(1.22, 1.66, -0.52, 0.25, { scopes: 3 });
+    H.hatch(0.18, 2.48, 0.36, 0.27, { scopes: 4 });
+    H.mg(0.46, 2.82, 0.36, 0.95);
+    // Large rolled command penthouse tent mounted across the upper rear above the door
+    H.roll(-2.54, 2.26, 0, 0.20, 1.96, 'z', 'cnv');
+    H.fine(() => {
+      both((s) => H.tube('st', [[-2.40, 2.44, s * 0.92], [-2.72, 2.40, s * 0.92], [-2.72, 2.08, s * 0.92]], 0.02, 5));
+      // Roof map-table ventilator & stowage rack
+      H.box('p3', -1.25, 2.54, 0, 1.15, 0.10, 1.20, 0.02);
+      H.roll(-1.25, 2.66, -0.35, 0.13, 1.05, 'x', 'net');
+    });
+    // Single rear access door, side stowage bins, TWO tall radio aerials
+    H.box('p2', -2.43, 1.46, 0, 0.07, 1.18, 0.94, 0.025);
+    both((s) => {
+      H.smoke(1.70, 1.30, s * 0.98, s, 4, { rows: 1 });
+      H.box('p2', -0.95, 1.96, s * 1.12, 1.85, 0.36, 0.14, 0.02);
+      H.aerial(-2.12, 2.48, s * 0.84, 3.0);
+    });
+    H.gear(-2.42, { cable: [0.82, 0.68, 0.12] });
+    return { tX: 0, tY: 0, muz: [0.96, 2.82] };
+  },
+
+  /* FV104 Samaritan (CVR(T) Armoured Ambulance): ~4.82 x 2.26 x 2.48 m, same high boxy roof as Sultan,
+     plain (no emblem), unarmed, smooth ambulance roof and wide rear stretcher doors. */
+  samaritan(H) {
+    VEH_UK._cvrt(H, { boxHull: true });
+    const q = (y, w, a, b) => [[a, y, -w], [a, y, w], [b, y, w], [b, y, -w]];
+    H.skin('p', [
+      q(0.92, 1.10, 2.38, -2.40),
+      q(1.04, 1.12, 2.34, -2.40),
+      q(1.66, 1.08, 1.05, -2.40),
+    ]);
+    H.skin('p', [
+      q(1.62, 1.08, 0.96, -2.40),
+      q(2.42, 1.04, 0.66, -2.40),
+      q(2.48, 0.94, 0.58, -2.32),
+    ]);
+    H.grilleY(1.36, 1.25, 2.02, 0.18, 0.94, 7);
+    H.cyl('st', 'x', -0.40, 1.14, -1.14, 0.06, 1.9, 9);
+    // Driver front left, unarmed commander observation cupola on forward roof
+    H.hatch(1.22, 1.66, -0.52, 0.25, { scopes: 3 });
+    H.hatch(0.20, 2.48, 0.32, 0.26, { scopes: 4 });
+    // Wide twin rear stretcher doors (plain, no emblem) + folding rear step
+    both((s) => {
+      H.box('p2', -2.43, 1.54, s * 0.42, 0.07, 1.32, 0.78, 0.02);
+      H.smoke(1.70, 1.30, s * 0.98, s, 4, { rows: 1 });
+      H.box('p2', -0.95, 1.96, s * 1.10, 1.65, 0.30, 0.12, 0.02);
+    });
+    H.fine(() => {
+      // Roof medical compartment ventilator domes & single radio aerial
+      for (const x of [-0.65, -1.55]) H.cyl('p3', 'y', x, 2.53, 0, 0.16, 0.10, 10);
+      H.box('pd', -2.48, 0.80, 0, 0.18, 0.06, 1.44, 0.01); // rear loading step
+      H.aerial(-2.12, 2.48, 0.82, 2.0);
+    });
+    H.gear(-2.42, { cable: [0.80, 0.68, 0.10] });
+    return { tX: 0, tY: 0, muz: [0, 0] };
+  },
 };
+
 
