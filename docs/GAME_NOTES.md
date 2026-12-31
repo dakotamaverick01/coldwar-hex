@@ -363,3 +363,14 @@ The owner's first phone test of Hof: "I don't even know what I'm supposed to be 
 - The owner, 31 Dec: every word on screen must be needed. One short sentence, the advice fits the platoon that is selected (`shotLine`), and never promise a shot that is not there.
 - Next goes to platoons with a shot of 15% or better first, each once a turn (`shotsLeft`), in every land battle.
 - Overwatch is explained on a card right after the first move of a battle with `hello` (`tellWatch`), and before every move the card names the known enemies that can fire on the way (`willFire`, the rule the drive uses). `tellWatch` also marks overwatch as learned for the lesson cards.
+
+## Three campaign battles with events (31 Dec 2026)
+Missions 7, 8 and 17 work like Hof (18). Rules in `tools/game_rules.js` (`hello` = opening cards, `extra` = story platoons with `to: 'bank'|'exit'`, `prize`), events in `tools/events.js`, screen in `tools/happen_show.js` (`NOW` = the line that says what to do, `NEWS`/`DID` = the end report).
+- 7: buses over the bridge; wait for 40 on foot?; Leopards to the bridge or the town; from turn 7 the west ford counts instead of Moos.
+- 8: Anna leaves the tower or guides guns; reach the tower by turn 5; the listening truck is the prize (needed for the top result).
+- 17: ambulances; Ruiz stays or drives; the autobahn bridge falls on turn 7.
+- `R.EV.memo()` gives what the war should remember (also `G.memo`).
+- Civilians (`civ`) cannot attack or dig in. Overwatch never fires on ambulances (`cross`).
+- Hof's crowd uses Neon's pieces (`neon/station.js`); woman_old and pram are left out (faulty).
+- Test page with several battles: `tools/make_testpage_many.py`.
+- Measured, Normal, computer on both sides, 24 to 40 games: 7 about 75-80% wins, 8 about 45% wins and half draws, 17 about 78%, 18 about 63%. Hard, a real campaign force and phone speed are not measured.

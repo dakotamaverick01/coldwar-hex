@@ -12,7 +12,7 @@ const sgSym = new Map();                     // the army symbol per kind and sid
 function symbolOf(u) {
   const k = u.type + u.side; let s = sgSym.get(k); if (s) return s;
   s = { img: new Image(), ok: false }; sgSym.set(k, s); s.img.onload = () => { s.ok = true; };
-  s.img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(NEON_NATO.natoSymbol(u.type, u.side, { width: 272, height: 208, icon: u.ty.ship ? SHIP_ICON : NEON_NATO_AIR.airIcon(u.type) }).replaceAll('#7cc4fa', '#4aa6f5').replaceAll('#f4867c', '#f0604f'));      // stronger than on paper: the game's picture washes colors out
+  s.img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(NEON_NATO.natoSymbol(u.ty.sym || u.type, u.side, { width: 272, height: 208, icon: u.ty.ship ? SHIP_ICON : NEON_NATO_AIR.airIcon(u.type) }).replaceAll('#7cc4fa', '#4aa6f5').replaceAll('#f4867c', '#f0604f'));      // stronger than on paper: the game's picture washes colors out
   return s;
 }
 /* what one platoon has to tell */
@@ -88,7 +88,7 @@ function tickSigns(dt) {
 }
 /* which signs share a counter, and small steps aside for the rest. Joined signs stay joined until they are well clear, so nothing flickers while the map moves. */
 function joinSigns(list, sea) {
-  const may = (v) => !sea && !v.plate && !v.path && !v.forceShow && !v.held && (S.phase === 'player' || S.phase === 'enemy'), used = new Set(), all = [];
+  const lone = heroOf(), may = (v) => !sea && v.u !== lone /* the platoon of the story always has its own sign: one tap picks it */ && !v.plate && !v.path && !v.forceShow && !v.held && (S.phase === 'player' || S.phase === 'enemy'), used = new Set(), all = [];
   for (const v of list) {
     const w = SG.w * v.k, h = SG.h * v.k; if (used.has(v)) continue; used.add(v); const m = [v];
     if (may(v)) for (const q of list) if (!used.has(q) && q.u.side === v.u.side && may(q)) { const was = v.pack && v.pack === q.pack, f = was ? 1.05 : 0.86; if (Math.abs(q.ax - v.ax) < w * f && Math.abs(q.ay - v.ay) < h * f) { m.push(q); used.add(q); } }

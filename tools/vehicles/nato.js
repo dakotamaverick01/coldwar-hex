@@ -206,6 +206,20 @@ const VEH_US = {
     return { s: 1.1, tX: -0.45, tY: 1.88, muz: [2.25, 0.58] };
   },
   /* M35 "deuce and a half": six driven wheels, canvas cover over bows, tailgate, mud flaps */
+  /* a 1970s touring coach, cream and blue: tools/events.js, "The autobahn bridge" */
+  coach(H) {
+    both((s) => { for (const x of [3.2, -2.6]) H.wheel(x, 0.48, s * 1.02, 0.48, 0.28, { rim: 'p3', dish: 0.2 }); H.box('blu', 0, 0.95, s * 1.23, 11.0, 0.62, 0.05, 0.02); H.box('gls', 0.1, 1.95, s * 1.235, 10.2, 0.78, 0.03, 0.01); for (let i = 0; i < 8; i++) H.box('crm', -4.95 + i * 1.44, 1.95, s * 1.25, 0.12, 0.8, 0.03, 0); H.lamp(5.62, 0.92, s * 0.85, 0.13); H.tail(-5.6, 0.95, s * 0.95); });
+    H.box('crm', 0, 1.6, 0, 11.1, 1.9, 2.44, 0.12); H.box('wht', 0, 2.68, 0, 10.7, 0.34, 2.2, 0.12); H.box('gls', 5.57, 1.95, 0, 0.05, 1.0, 2.2, 0.02); H.box('gls', -5.57, 2.0, 0, 0.05, 0.66, 1.9, 0.02); H.box('blk', 0, 0.55, 0, 10.4, 0.3, 2.1, 0.02); H.box('p3', 5.62, 0.6, 0, 0.12, 0.2, 2.3, 0.03);
+    for (const x of [-3.4, -1.0, 1.8]) H.box(x > 0 ? 'cnv' : 'wood', x, 2.98, 0.1, 1.7, 0.34, 1.3, 0.05);      // luggage on the roof
+    return {};
+  },
+  /* M1010 field ambulance: box body with red crosses */
+  amb(H) {
+    both((s) => { for (const x of [1.75, -1.6]) H.wheel(x, 0.42, s * 0.92, 0.42, 0.26, { rim: 'p3', dish: 0.2 }); H.lamp(2.72, 0.95, s * 0.7, 0.11); H.tail(-2.8, 0.85, s * 0.95); H.box('wht', -1.1, 1.85, s * 1.155, 1.25, 1.25, 0.03, 0); H.box('crs', -1.1, 1.85, s * 1.175, 0.95, 0.3, 0.03, 0); H.box('crs', -1.1, 1.85, s * 1.18, 0.3, 0.95, 0.03, 0); H.box('gls', 0.95, 1.5, s * 1.0, 0.8, 0.4, 0.03, 0); });
+    H.box('p', -1.1, 1.72, 0, 3.3, 1.9, 2.3, 0.05); H.box('p', 0.95, 1.2, 0, 1.0, 1.15, 1.98, 0.05); H.box('p', 2.05, 0.98, 0, 1.4, 0.62, 1.9, 0.06); H.box('gls', 1.46, 1.55, 0, 0.05, 0.42, 1.7, 0, [0, 0, 0.35]); H.box('blk', 2.74, 0.9, 0, 0.04, 0.3, 1.1, 0); H.box('pd', 0, 0.52, 0, 5.2, 0.16, 1.5, 0.02);
+    H.box('wht', -1.1, 2.69, 0, 1.7, 0.03, 1.7, 0); H.box('crs', -1.1, 2.71, 0, 1.35, 0.03, 0.42, 0); H.box('crs', -1.1, 2.715, 0, 0.42, 0.03, 1.35, 0);
+    return {};
+  },
   m35(H) {
     const tyre = (x, z, dual) => { for (const e of dual ? [0, -0.27] : [0]) H.wheel(x, 0.5, z + Math.sign(z) * e, 0.5, 0.24, { rim: 'p3', dish: dual ? -0.1 : 0.42 }); };
     both((s) => { tyre(2.2, s * 0.98); tyre(-1.35, s * 1.02, true); tyre(-2.5, s * 1.02, true); H.box('pd', -0.2, 0.86, s * 0.42, 6.3, 0.2, 0.09, 0.01);
