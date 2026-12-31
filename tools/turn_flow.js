@@ -27,7 +27,7 @@ function repLines() {
 }
 function repShow() {
   const L = repLines(); turnWas = null; if (!L.length) return; repOn = { G, n: ordered() }; const top = L.slice(0, 3), more = L.length - 3;
-  gRep.innerHTML = `<h2>Enemy turn${more > 0 ? ` · ${more} more hit` : ''}</h2>` + top.map((l, i) => `<button data-i="${i}"><i class="${l.c}"></i><span>${l.t}</span><u>Show</u></button>`).join('');
+  gRep.innerHTML = `<h2>Enemy turn${more > 0 ? ` · ${more} more hit` : ''}</h2>` + top.map((l, i) => `<button data-i="${i}"><i class="${RED() ? (l.c === 'us' ? '' : 'us') : l.c}"></i><span>${l.t}</span><u>Show</u></button>`).join('');
   gRep.querySelectorAll('button').forEach((b, i) => b.addEventListener('click', (e) => { e.stopPropagation(); if (S.busy) return; camGoal = null; flyTo(fitView([top[i].at], 70), 0.7); })); repHud();
 }
 const ordered = () => G.units.filter((u) => u.side === 'US' && (u.moved || u.fired || u.done)).length;
