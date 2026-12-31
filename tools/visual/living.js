@@ -53,7 +53,11 @@ const LV_SKY = /* glsl */`
         }
 `;
 /* wet ground: lvPave = asphalt, concrete, paving; lvSoft = ruts and yards that only hold puddles. MIRROR is cut out of the river shader by living.py */
-const LV_MIRROR = /* glsl */`uniform sampler2D uLand, uCanopy; uniform vec4 uLvB[6]; uniform float uLvS[6]; float lvPave = 0.0, lvSoft = 0.0;
+const LV_MIRROR = /* glsl */`
+#ifdef HEATH
+uniform sampler2D uBurn;
+#endif
+uniform sampler2D uLand, uCanopy; uniform vec4 uLvB[6]; uniform float uLvS[6]; float lvPave = 0.0, lvSoft = 0.0;
   vec2 lvUv(vec2 p){ return (p + vec2(200.0, 220.0)) / vec2(400.0, 440.0); }
 /*MIRROR*/
   vec4 lvBox(vec3 o, vec3 r){ float best = 1e9; vec4 c = vec4(0.0);      // the nearest vehicles, as two boxes each
@@ -62,6 +66,10 @@ const LV_MIRROR = /* glsl */`uniform sampler2D uLand, uCanopy; uniform vec4 uLvB
         if (n < f && f > 0.0 && n < best) { best = n; float y = p.y + d.y * max(n, 0.0); c = vec4(vec3(0.050, 0.056, 0.040) * (0.35 + 0.9 * clamp(y / 1.0, 0.0, 1.0)) * (uLvAmb + uSunCol * 0.12) * 1.5, 1.0); } } }
     return c; }`;
 const LV_WETMASK = /* glsl */`
+  #ifdef HEATH
+  { vec2 bz = vWPos.xz; float bn = lt_noise(bz * 0.42 + 3.0) * 0.55 + lt_noise(bz * 1.7) * 0.30 + lt_noise(bz * 6.0) * 0.15, bu = smoothstep(0.38, 0.52, texture2D(uBurn, guv).r + (bn - 0.5) * 0.55);      // burnt heather: black stubble, gray ash, bare sand between
+    if (bu > 0.01) { vec3 ch = mix(vec3(0.020, 0.018, 0.017), vec3(0.110, 0.102, 0.095), smoothstep(0.56, 0.78, bn)) * (0.75 + 0.5 * lt_noise(bz * 11.0)); base = mix(base, mix(ch, base * 0.32, 0.22), bu); } }
+  #endif
   if (uRainy > 0.0) { vec4 rt = inB > 0.5 ? texture2D(uRoadTex, guv) : vec4(1.0); float aD = abs(rt.b * 4.0 - 2.0);
     lvPave = max(1.0 - smoothstep(0.22, 0.31, rt.r), (rt.b < 0.985 && rt.b > 0.015) ? smoothstep(0.12, 0.17, aD) * (1.0 - smoothstep(0.88, 0.95, aD)) : 0.0);
     if (hd < 1.17 && layer > 2.5) lvPave = max(lvPave, 0.85);
@@ -122,7 +130,7 @@ function livingTick() {
   }
 }
 /* ---- battle camera: film bars and a caption; the buttons come back when the camera lets go ---- */
-const LV_GUN = { CHAL: ['Challenger', '120 mm'], CHIEF: ['Chieftain', '120 mm'], SCIM: ['Scimitar', '30 mm'], STRIK: ['Striker', 'Swingfire', 'Swingfire'], UKINF: ['Rifle platoon', 'machine gun', 'Carl Gustaf'], MILAN: ['MILAN team', 'MILAN', 'MILAN'], RAP: ['Tracked Rapier', 'Rapier', 'Rapier'], LYNX: ['Lynx', 'TOW', 'TOW'], M1: ['M1 Abrams', '105 mm'], M60: ['M60A3', '105 mm'], LEO: ['Leopard 1', '105 mm'], DDR: ['T-55', '100 mm'], CENT: ['Centurion', '105 mm'], M41: ['M41 Walker Bulldog', '76 mm'], TOW: ['TOW team', 'TOW', 'TOW'], T55N: ['T-55', '100 mm'], NLEO: ['Leopard 1', '105 mm'], NM116: ['NM-116', '90 mm'], BV: ['Bv 206', ''], MAR: ['Marine riflemen', 'M60 machine gun', 'Dragon'], M60M: ['M60A1', '105 mm'], MTLB: ['MT-LB', '7.62 mm'], BMD: ['BMD-1', '73 mm'], LST: ['Landing ship', ''], HOV: ['Hovercraft', ''], FERRY: ['Ferry', ''], M3: ['M3 Bradley', '25 mm', 'TOW'], M2: ['M2 Bradley', '25 mm', 'TOW'], ITV: ['M901', 'TOW', 'TOW'], INF: ['Rifle platoon', '.50 cal'], DRAG: ['Dragon team', 'Dragon', 'Dragon'], M106: ['M106', '107 mm mortar'], M163: ['M163 Vulcan', '20 mm'], AH1: ['AH-1 Cobra', '20 mm', 'TOW'], M35: ['M35 truck', ''], M577: ['M577', ''],
+const LV_GUN = { DLEO: ['Leopard 1', '105 mm'], CHAL: ['Challenger', '120 mm'], CHIEF: ['Chieftain', '120 mm'], SCIM: ['Scimitar', '30 mm'], STRIK: ['Striker', 'Swingfire', 'Swingfire'], UKINF: ['Rifle platoon', 'machine gun', 'Carl Gustaf'], MILAN: ['MILAN team', 'MILAN', 'MILAN'], RAP: ['Tracked Rapier', 'Rapier', 'Rapier'], LYNX: ['Lynx', 'TOW', 'TOW'], M1: ['M1 Abrams', '105 mm'], M60: ['M60A3', '105 mm'], LEO: ['Leopard 1', '105 mm'], DDR: ['T-55', '100 mm'], CENT: ['Centurion', '105 mm'], M41: ['M41 Walker Bulldog', '76 mm'], TOW: ['TOW team', 'TOW', 'TOW'], T55N: ['T-55', '100 mm'], NLEO: ['Leopard 1', '105 mm'], NM116: ['NM-116', '90 mm'], BV: ['Bv 206', ''], MAR: ['Marine riflemen', 'M60 machine gun', 'Dragon'], M60M: ['M60A1', '105 mm'], MTLB: ['MT-LB', '7.62 mm'], BMD: ['BMD-1', '73 mm'], LST: ['Landing ship', ''], HOV: ['Hovercraft', ''], FERRY: ['Ferry', ''], M3: ['M3 Bradley', '25 mm', 'TOW'], M2: ['M2 Bradley', '25 mm', 'TOW'], ITV: ['M901', 'TOW', 'TOW'], INF: ['Rifle platoon', '.50 cal'], DRAG: ['Dragon team', 'Dragon', 'Dragon'], M106: ['M106', '107 mm mortar'], M163: ['M163 Vulcan', '20 mm'], AH1: ['AH-1 Cobra', '20 mm', 'TOW'], M35: ['M35 truck', ''], M577: ['M577', ''],
   T80: ['T-80', '125 mm'], T64: ['T-64', '125 mm'], T72: ['T-72', '125 mm'], T55: ['T-55', '100 mm'], BMP: ['BMP-1', '73 mm'], BMP2: ['BMP-2', '30 mm', 'Missile'], BTR: ['BTR-60', '14.5 mm'], BRDM: ['BRDM-2', '14.5 mm'], ATGM: ['9P148', 'Missile', 'Missile'], VDV: ['Paratroopers', 'RPG-7'], S2S1: ['2S1', '122 mm'], BM21: ['BM-21', '122 mm rockets'], ZSU: ['ZSU-23-4', '23 mm'], MI24: ['Mi-24 Hind', 'Rockets', 'Missile'], URAL: ['Ural-375', ''], T62: ['T-62', '115 mm'], BTR70: ['BTR-70', '14.5 mm'], ZU23: ['Gun truck', '23 mm twin'], FUEL: ['Fuel truck', ''], SF: ['Green Berets', 'M16', 'Dragon'], MUJ: ['Afghan fighters', 'RPG-7'], DSHK: ['Heavy machine gun', '12.7 mm'], STNG: ['Stinger team', 'Stinger', 'Stinger'], MORT: ['Mortar', '82 mm'], MULE: ['Mules', ''], SFHQ: ['Captain Cole', 'M16'], BMPK: ['Command BMP', '73 mm'] };
 const lvTop = document.createElement('div'), lvBar = document.createElement('div'); lvTop.id = 'lvT'; lvBar.id = 'lvB'; document.body.append(lvTop, lvBar);
 /* side: 'US' or 'SU' puts Yours or Enemy in the color of the map signs above the name. late: ms until the camera gets there, so that the words never run ahead of the picture */

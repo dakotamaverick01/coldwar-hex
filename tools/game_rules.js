@@ -68,6 +68,8 @@ function makeRules(HX, TERR, opts = {}) {
     TOW:   { side: 'US', cls: 'at',    label: 'TOW teams', core: 'TOW team', n: 2, short: 'TOW', body: 'm113', cost: 8, fast: false, arm: 0, at: 5.5, sa: 1, range: 20, min: 2, acc: 0.76, fall: 0.0, sight: 12, ammo: 4, value: 7, still: true, missile: true, foot: true, stealth: 0.7,
              tip: 'Hits ships and tanks far away', good: 'Hits tanks and ships at 20 hexes. Hard to spot in cover.', weak: 'On foot. Cannot fire after moving.' },
     // Arctic Norway: the Norwegian brigade had Leopard 1s, rebuilt Chaffee light tanks (NM-116) and Bv 206 band wagons; the Marines came with M60A1s
+    DLEO:  { side: 'US', sym: 'NLEO', cls: 'tank',  label: 'Dutch Leopard tanks', core: 'Leopard', n: 3, short: 'LEO', body: 'leo1', cost: 12, fast: true, arm: 1.5, at: 4.5, sa: 3, range: 14, acc: 0.86, fall: 0.36, stab: 0.85, sight: 12, ammo: 6, value: 11,
+             tip: 'Fast, long gun, thin armor', good: 'Fast. Accurate at long range.', weak: 'Thin armor. Three tanks to a platoon.' },
     NLEO:  { side: 'US', cls: 'tank',  label: 'Leopard 1 tanks', core: 'Leopard', n: 3, short: 'LEO', body: 'leo1', cost: 12, fast: true, arm: 1.5, at: 4.5, sa: 3, range: 14, acc: 0.86, fall: 0.36, stab: 0.85, sight: 12, ammo: 6, value: 11,
              tip: 'Fast, long gun, thin armor', good: 'Fast. Accurate at long range.', weak: 'Thin armor. Three tanks to a platoon.' },
     NM116: { side: 'US', cls: 'scout', label: 'NM-116 light tanks', core: 'light tank', n: 2, short: '116', body: 'nm116', cost: 7, fast: true, arm: 0.7, at: 4, sa: 3, range: 10, acc: 0.76, fall: 0.45, sight: 15, ammo: 6, value: 7,
@@ -342,6 +344,7 @@ function makeRules(HX, TERR, opts = {}) {
   function plainCost(u, from, to) {
     if (to.kind === 'ford') return MOVE;                           // wading through a ford takes the whole move, for everyone
     if (to.fence) return G.tut ? Infinity : MOVE;                                     // breaking through the border fence or wall takes the whole move, for everyone
+    if (to.fire) return Infinity;                                  // burning heath: nobody drives through it
     if (to.fall) return u.ty.foot ? 1 : Infinity;                  // a rockfall on the road
     if (steep()) {
       const up = to.y - from.y;
@@ -790,7 +793,7 @@ function makeRules(HX, TERR, opts = {}) {
     if (G.side === 'US') EV.land(ev);
     if (G.side === 'SU') {
       G.turn++;
-      for (const [k, until] of G.smoke) if (until < G.turn) { G.smoke.delete(k); ev.push({ kind: 'smokeGone', k }); }
+      for (const [k, until] of G.smoke) if (until < G.turn) { G.smoke.delete(k); ev.push({ kind: 'smokeGone', k }); if (TERR.get(k) && TERR.get(k).fire) { delete TERR.get(k).fire; roadField.clear(); } }
       if (G.turn > G.maxTurn) G.over = G.over || 'Time';
       for (const u of G.units) if (u.offboard && !u.escaped && u.arrive <= G.turn) {     // reinforcements enter at their edge hex (or the nearest free one)
         const spot = u.ty.air ? (unitAt(u.r, u.c) ? null : { r: u.r, c: u.c }) || freeNear(u.r, u.c) : freeNear(u.r, u.c); if (spot) { u.r = spot.r; u.c = spot.c; u.offboard = false; ev.push({ kind: 'arrive', u }); }
@@ -1474,7 +1477,12 @@ MISSIONS.push({ id: 29, map: 'salang', type: 'destroy', turns: 12, nation: 'AF',
    The design is in docs/GAME_NOTES.md "The Elbe chapter". draft: true keeps it off the mission list. */
 MISSIONS.push({ id: 31, map: 'heath', type: 'hold', turns: 12, nation: 'UK', draft: true, title: 'Tanks on the heath', short: 'Hold', where: 'Wulfsberg, Lüneburg Heath',
   brief: 'The Soviets are over the Elbe and the Dutch are two days away. Hold the heath.',
-  roles: { US: 'defend', SU: 'attack' }, owner: 'US', base: -6, north: -9, focus: [-1, 2], entry: 6, high: 0.3, objectives: [{ name: 'Wulfsberg', town: 'Wulfsberg', pts: 100 }, { name: 'Bockheber', town: 'Bockheber', pts: 100 }], us: [], su: [] });
+  roles: { US: 'defend', SU: 'attack' }, owner: 'US', base: -6, north: -9, focus: [-3, 0], entry: 0, high: 0.3, star: 'Rennie',
+  hello: [{ from: 'Your job', at: [-2, 1], dist: 200, signs: [['You', -3, -1]], title: 'Hold the heath', text: 'Dutch tanks are on their way. Until then you are alone. Hold Wulfsberg and the tank crossing.', options: [{ label: 'Next' }] },
+    { from: 'The danger', at: [-11, 0], dist: 150, signs: [['Soviet tanks', -14, 0, 1]], title: 'They are in the fog', text: 'In the fog everyone sees half as far. They will be close before you can fire.', options: [{ label: 'Next' }] },
+    { from: 'Your first move', at: 'Baker', title: 'Send Corporal Baker', text: 'Baker’s scouts see farthest. Tap them, then the green hex. They tell you what is coming.', options: [{ label: 'Start' }] }],
+  extra: [{ type: 'SCIM', at: [-6, -2], name: 'Baker', unit: 'Corporal Baker’s scouts', to: [[-9, -1], [-9, -2], [-9, 0], [-10, -1]], off: 'met' }, { type: 'CHIEF', name: 'Rennie', unit: 'Major Rennie’s tanks', wait: true }],
+  objectives: [{ name: 'Wulfsberg', hexes: [[-7, 2], [-7, 3], [-8, 3]], pts: 100 }, { name: 'Tank crossing', hexes: [[0, -3], [0, -2], [1, -3]], pts: 100 }], us: [], su: [] });
 /* Rosters for the pick-your-force stage: us = the suggested force, intel = the scouts' report, suStrikes = Soviet planes.
    Kept in one place for all six missions so the balance run only touches this table. */
 const L = (o) => Object.entries(o).flatMap(([k, n]) => { const [t, w] = k.split('@'); return Array.from({ length: n }, () => (w === undefined ? [t] : [t, +w])); });
@@ -1557,7 +1565,7 @@ const ROSTERS = {
     us: L({ BMPK: 1, T80: 1, T72: 6, BMP2: 2, BMP: 5, BRDM: 2, ATGM: 1, S2S1: 2, ZSU: 1, URAL: 2, SU25: 1 }), suStrikes: ['A10'],
     su: L({ 'M1@0': 2, 'M60@0': 3, 'M3@0': 2, 'ITV@0': 2, 'INF@0': 4, 'DRAG@0': 1, 'M106@0': 1, 'M163@0': 1, 'M577@0': 1, 'M35@0': 1, 'M1@6': 2, 'M2@6': 2, 'AH1@5': 1 }), hardAdd: L({ 'M1@6': 1, 'M2@8': 2 }) },
   31: { intel: 'Tanks and infantry carriers coming across the open heath.',      // draft, not balanced
-    us: L({ UKHQ: 1, CHAL: 3, CHIEF: 3, SCIM: 2, STRIK: 2, UKINF: 4, MILAN: 2, UKMOR: 1, RAP: 1, LYNX: 1, BED: 2 }), suStrikes: [],
+    us: L({ UKHQ: 1, CHAL: 3, CHIEF: 2, SCIM: 1, STRIK: 2, UKINF: 4, MILAN: 2, UKMOR: 1, RAP: 1, LYNX: 1, BED: 2 }), suStrikes: [],
     su: L({ 'BRDM@1': 2, 'T64@1': 5, 'BMP@1': 4, 'BMPK@1': 1, 'S2S1@1': 1, 'ZSU@1': 1, 'T64@3': 4, 'BMP2@3': 3, 'MI24@4': 1, 'T80@6': 3, 'BMP2@6': 2 }) },
 };
 /* THE CORE FORCE (the owner, 24 Dec: "more honest about what you can customize"): the platoons your commander gives you, about two thirds of the points.
@@ -1601,7 +1609,7 @@ const STRENGTH = {
   13: [0.81, 0.93, 1.03], 14: [0.72, 1.29, 1.54], 15: [0.85, 0.85, 0.81], 16: [0.98, 0.99, 0.89], 17: [1.49, 1.43, 1.7], 18: [0.6, 0.78, 1],
   19: [1.5, 2.43, 2.06], 20: [1.2, 0.84, 0.85], 21: [1.26, 1.11, 0.78], 22: [0.72, 0.98, 0.71], 24: [0.59, 0.63, 0.52], 25: [1.6, 1.7, 1.13],
   26: [0.94, 1.07, 1.07], 27: [0.37, 0.62, 0.57],
-  30: [0.78, 0.88, 0.8],
+  30: [0.78, 0.88, 0.8],  31: [0.93, 1.01, 1.0],
 };
 /* The tutorial (rebuilt 31 Dec). Played by the script in tools/tutorial_rules.js.
    us: [type, row, column]. go: the hex each platoon is sent to, by turn. su: where each platoon starts and the way it drives in that turn's Soviet move, or 'fire' (at the infantry). */
