@@ -262,4 +262,228 @@ const VEH_UK = {
     });
     return { tX: 0.28, tY: 1.52, muz: [7.12, 0.46] };
   },
+
+  /* Shared CVR(T) tracked chassis (Scimitar, Scorpion, Striker, Spartan, Sultan, Samaritan):
+     ~4.80 m hull, 2.24 m wide, 5 road wheels a side, front drive sprocket, rear idler, front-right engine deck. */
+  _cvrt(H, o = {}) {
+    const xF = o.long ? 2.52 : 2.38, xB = o.long ? -2.56 : -2.40;
+    both((s) => {
+      const z = s * 0.88;
+      H.track(z, 0.43, [[1.96, 0.66, 0.23], [1.34, 0.32, 0.28], [-1.30, 0.32, 0.28], [-1.96, 0.58, 0.21]], [1.34, 0.68, 0.02, -0.64, -1.30].map((x) => [x, 0.32, 0.28]), { pads: true, lie: true, pitch: 0.16 });
+      for (let i = 0; i < 5; i++) H.wheel(1.34 - i * 0.66, 0.32, z, 0.28, 0.38, { seg: 12 });
+      H.drum(1.96, 0.66, z, 0.23, 0.38, 10);
+      H.drum(-1.96, 0.58, z, 0.21, 0.36);
+      // Trackguard fenders & mudflaps
+      H.box('p', (xF + xB) / 2, 0.98, s * 0.90, xF - xB - 0.18, 0.04, 0.46, 0.01);
+      H.box('p', xF - 0.05, 0.88, s * 0.90, 0.30, 0.04, 0.45, 0.01, [0, 0, -0.6]);
+      H.box('rub', xB + 0.04, 0.68, z, 0.03, 0.34, 0.42);
+      H.lamp(xF - 0.14, 1.06, s * 0.88, 0.08);
+      H.tail(xB - 0.02, 1.06, s * 0.90);
+      H.hook(xB - 0.04, 0.56, s * 0.56);
+    });
+    // Lower hull tub
+    H.prism('p', [[xF - 0.06, 0.86], [1.92, 0.36], [-2.12, 0.36], [xB + 0.02, 0.58], [xB + 0.02, 0.98], [xF - 0.12, 0.98]], -0.66, 0.66, 0.02);
+    if (!o.boxHull) {
+      // Low sloping glacis & deck for turreted Scimitar/Scorpion
+      H.prism('p', [[xF, 0.88], [1.05, 1.24], [xB + 0.04, 1.24], [xB, 1.02], [xF - 0.08, 0.82]], -1.10, 1.10, 0.025);
+      // Front-right Jaguar engine louvre grille & front-left driver's hatch
+      H.grilleY(1.245, 0.98, 1.78, 0.16, 0.94, 7);
+      H.hatch(1.26, 1.24, -0.58, 0.25, { scopes: 3 });
+      // Side stowage bins along rear hull flanks
+      both((s) => H.box('p2', -0.95, 1.14, s * 1.06, 1.75, 0.24, 0.22, 0.02));
+      // Exhaust pipe running along left side (z < 0)
+      H.cyl('st', 'x', -0.55, 1.08, -1.12, 0.06, 1.85, 9);
+      H.gear(xB - 0.02, { cable: [0.80, 0.62, 0.10], cans: [[1.04, 0.64]] });
+    }
+  },
+
+  /* FV107 Scimitar (CVR(T)): ~4.90 x 2.24 x 2.10 m, low scout tank with long thin 30 mm RARDEN cannon. */
+  scimitar(H, T) {
+    VEH_UK._cvrt(H);
+    // Angular welded aluminium turret offset aft (tX = -0.58, tY = 1.24)
+    const lo = sym([[1.12, 0.36], [0.76, 0.82], [-0.45, 0.92], [-1.18, 0.78], [-1.42, 0.56]]);
+    const up = sym([[0.72, 0.30], [0.46, 0.64], [-0.45, 0.74], [-1.12, 0.64], [-1.34, 0.48]]);
+    T.skin('p', [
+      lo.map(([x, z]) => [x * 0.92, 0.02, z * 0.92]),
+      lo.map(([x, z]) => [x, 0.18, z]),
+      up.map(([x, z]) => [x, 0.68, z]),
+    ], { cr: 34 });
+    T.cyl('pd', 'y', -0.1, 0, 0, 0.76, 0.08, 18);
+    // Narrow rectangular mantlet + long thin 30 mm RARDEN gun (barrel sticks out ~2.1 m from turret front)
+    T.box('p3', 1.10, 0.34, 0, 0.34, 0.32, 0.46, 0.03);
+    T.turn(['pd', 'gun', 'gun', 'gun', 'gun', 'blk'], 'x', [1.24, 0.36, 0], [
+      [0.00, 0.068], [0.36, 0.056], [0.38, 0.034], [2.12, 0.026], [2.24, 0.038], [2.23, 0.018],
+    ], 10);
+    // Commander & gunner cupolas, 4-barrel smoke launchers each side, rear stowage bin & cam net
+    T.hatch(-0.35, 0.69, 0.34, 0.25, { scopes: 4 });
+    T.hatch(-0.28, 0.69, -0.34, 0.24, { scopes: 2 });
+    both((s) => T.smoke(0.84, 0.36, s * 0.78, s, 4, { rows: 1 }));
+    T.box('p2', -1.52, 0.38, 0, 0.36, 0.38, 1.04, 0.02);
+    T.roll(-1.54, 0.64, 0, 0.12, 0.92, 'z', 'net');
+    T.fine(() => {
+      T.aerial(-1.18, 0.68, 0.48, 2.0);
+      T.aerial(-1.18, 0.68, -0.48, 1.8);
+      T.box('p3', 0.45, 0.74, 0.32, 0.22, 0.12, 0.22, 0.02);
+      T.box('gls', 0.565, 0.74, 0.32, 0.015, 0.08, 0.16);
+    });
+    return { tX: -0.58, tY: 1.24, muz: [3.48, 0.36] };
+  },
+
+  /* FV101 Scorpion (CVR(T)): same chassis & turret as Scimitar, armed with short, thick 76 mm L23A1 gun. */
+  scorpion(H, T) {
+    VEH_UK._cvrt(H);
+    const lo = sym([[1.12, 0.36], [0.76, 0.82], [-0.45, 0.92], [-1.18, 0.78], [-1.42, 0.56]]);
+    const up = sym([[0.72, 0.30], [0.46, 0.64], [-0.45, 0.74], [-1.12, 0.64], [-1.34, 0.48]]);
+    T.skin('p', [
+      lo.map(([x, z]) => [x * 0.92, 0.02, z * 0.92]),
+      lo.map(([x, z]) => [x, 0.18, z]),
+      up.map(([x, z]) => [x, 0.68, z]),
+    ], { cr: 34 });
+    T.cyl('pd', 'y', -0.1, 0, 0, 0.76, 0.08, 18);
+    // Wider mantlet & short thick 76 mm L23A1 barrel (shorter and much thicker than RARDEN)
+    T.box('p3', 1.12, 0.36, 0, 0.38, 0.36, 0.56, 0.04);
+    T.turn(['pd', 'p3', 'gun', 'gun', 'blk'], 'x', [1.26, 0.36, 0], [
+      [0.00, 0.115], [0.42, 0.095], [0.44, 0.072], [1.56, 0.064], [1.55, 0.040],
+    ], 12);
+    T.hatch(-0.35, 0.69, 0.34, 0.25, { scopes: 4 });
+    T.hatch(-0.28, 0.69, -0.34, 0.24, { scopes: 2 });
+    both((s) => T.smoke(0.84, 0.36, s * 0.78, s, 4, { rows: 1 }));
+    T.box('p2', -1.52, 0.38, 0, 0.36, 0.38, 1.04, 0.02);
+    T.roll(-1.54, 0.64, 0, 0.12, 0.92, 'z', 'net');
+    T.fine(() => {
+      T.aerial(-1.18, 0.68, 0.48, 2.0);
+      T.aerial(-1.18, 0.68, -0.48, 1.8);
+    });
+    return { tX: -0.58, tY: 1.24, muz: [2.82, 0.36] };
+  },
+
+  /* FV102 Striker (CVR(T)): ~4.82 x 2.24 x 2.22 m (stowed), box hull with 5-tube Swingfire missile launcher
+     at the back of the roof, shown raised to fire at ~35 deg. No traversing turret; everything in H, muz = launcher mouth. */
+  striker(H) {
+    VEH_UK._cvrt(H, { boxHull: true });
+    const q = (y, w, a, b) => [[a, y, -w], [a, y, w], [b, y, w], [b, y, -w]];
+    // Forward-sloping boxy superstructure with stepped rear deck for the Swingfire bin
+    H.skin('p', [
+      q(0.92, 1.10, 2.38, -2.40),
+      q(1.04, 1.12, 2.34, -2.40),
+      q(1.76, 1.08, 0.85, -2.40),
+      q(1.82, 0.98, 0.75, -2.32),
+    ]);
+    H.grilleY(1.38, 1.25, 2.05, 0.18, 0.94, 7);
+    H.cyl('st', 'x', -0.4, 1.14, -1.14, 0.06, 1.9, 9);
+    // Driver front left, commander cupola + sight + 7.62 mm GPMG on forward roof
+    H.hatch(0.45, 1.82, -0.52, 0.25, { scopes: 3 });
+    H.hatch(0.35, 1.82, 0.44, 0.28, { scopes: 5 });
+    H.mg(0.62, 2.18, 0.44, 0.95);
+    both((s) => H.smoke(1.65, 1.30, s * 0.98, s, 4, { rows: 1 }));
+    // 5-tube Swingfire armoured launcher box at back of roof, RAISED to fire (+35 deg pitch)
+    const ang = 0.61; // ~35 deg upward
+    const bx = -1.15, by = 2.18;
+    H.box('p2', bx, by, 0, 1.48, 0.44, 1.56, 0.03, [0, 0, ang]);
+    // Hydraulic elevating struts under launcher box
+    both((s) => {
+      H.tube('st', [[-0.68, 1.80, s * 0.62], [-0.82, 2.28, s * 0.62]], 0.032, 6);
+      H.box('pd', -1.82, 1.82, s * 0.68, 0.20, 0.18, 0.12, 0.01); // rear hinge brackets
+    });
+    // 5 missile launch mouths across the front face of the raised box
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    for (let i = 0; i < 5; i++) {
+      const mz = -0.58 + i * 0.29;
+      H.box('blk', bx + ca * 0.74, by + sa * 0.74, mz, 0.04, 0.26, 0.22, 0, [0, 0, ang]);
+      H.fine(() => H.box('p3', bx - ca * 0.74, by - sa * 0.74, mz, 0.04, 0.24, 0.22, 0, [0, 0, ang]));
+    }
+    H.gear(-2.42, { cable: [0.84, 0.68, 0.12], cans: [[1.26, 0.74]] });
+    H.fine(() => {
+      H.aerial(-2.15, 1.82, 0.88, 2.1);
+      H.aerial(-2.15, 1.82, -0.88, 1.9);
+      H.box('p3', 0.85, 1.86, 0.0, 0.24, 0.18, 0.22, 0.02); // Swingfire sight periscope hood
+    });
+    return { tX: 0, tY: 0, muz: [+(bx + ca * 0.76).toFixed(2), +(by + sa * 0.76).toFixed(2)] };
+  },
+
+  /* FV103 Spartan (CVR(T)): ~5.12 x 2.25 x 2.26 m, small tracked troop carrier on CVR(T) chassis. */
+  spartan(H) {
+    VEH_UK._cvrt(H, { boxHull: true, long: true });
+    const q = (y, w, a, b) => [[a, y, -w], [a, y, w], [b, y, w], [b, y, -w]];
+    H.skin('p', [
+      q(0.92, 1.10, 2.52, -2.56),
+      q(1.04, 1.12, 2.48, -2.56),
+      q(1.88, 1.08, 0.85, -2.56),
+      q(1.94, 0.98, 0.76, -2.48),
+    ]);
+    H.grilleY(1.42, 1.32, 2.14, 0.18, 0.94, 7);
+    H.cyl('st', 'x', -0.45, 1.14, -1.14, 0.06, 2.1, 9);
+    // Single rear troop door with hinges & vision block
+    H.box('p2', -2.59, 1.36, 0, 0.07, 1.08, 0.92, 0.025);
+    H.fine(() => {
+      H.box('st', -2.63, 1.36, 0.36, 0.04, 0.18, 0.05);
+      for (const y of [1.04, 1.66]) H.cyl('st', 'y', -2.62, y, -0.46, 0.03, 0.14, 7);
+      H.box('gls', -2.63, 1.66, 0, 0.02, 0.08, 0.22);
+    });
+    // Driver front left, commander cupola with 7.62 mm GPMG, rear roof troop hatches & cam net
+    H.hatch(0.45, 1.94, -0.52, 0.25, { scopes: 3 });
+    H.hatch(0.32, 1.94, 0.42, 0.28, { scopes: 5 });
+    H.mg(0.58, 2.28, 0.42, 0.95);
+    H.box('p2', -1.25, 1.97, 0, 1.18, 0.06, 1.24, 0.02);
+    H.roll(-2.10, 2.10, 0.0, 0.14, 1.45, 'z', 'net');
+    both((s) => {
+      H.smoke(1.75, 1.34, s * 0.98, s, 4, { rows: 1 });
+      H.box('p2', -1.25, 1.48, s * 1.14, 1.55, 0.34, 0.16, 0.02);
+    });
+    H.gear(-2.58, { cable: [0.84, 0.72, 0.12], cans: [[1.36, 0.78]] });
+    H.fine(() => {
+      H.aerial(-2.22, 1.94, 0.86, 2.1);
+      H.aerial(-2.22, 1.94, -0.86, 1.9);
+      H.can(-2.10, 2.16, -0.84);
+    });
+    return { tX: 0, tY: 0, muz: [1.08, 2.28] };
+  },
+
+  /* Daimler Ferret Mk 2/3 Scout Car (in BAOR service until 1991): 3.84 m long, 1.91 m wide, 1.88 m tall.
+     4x4 armoured hull with faceted boat-shaped sides, spare wheel on left flank, small 1-man MG turret. */
+  ferret(H, T) {
+    // 4 large off-road 9.00x16 tyres (r = 0.44, wheelbase 2.29 m, track 1.54 m)
+    both((s) => {
+      for (const x of [1.14, -1.15]) H.wheel(x, 0.44, s * 0.79, 0.44, 0.28, { rim: 'p3', dish: 0.32, seg: 14 });
+      // Wheel-arch mudguards + side stowage bins between wheels
+      H.prism('p', [[1.76, 0.86], [1.46, 1.02], [0.82, 1.02], [0.58, 0.82]], s * 0.62, s * 0.96, 0.015);
+      H.prism('p', [[-0.56, 0.82], [-0.82, 1.02], [-1.46, 1.02], [-1.78, 0.82]], s * 0.62, s * 0.96, 0.015);
+      H.box('p2', 0.0, 0.82, s * 0.84, 1.08, 0.28, 0.24, 0.02);
+      H.lamp(1.66, 1.08, s * 0.74, 0.08);
+      H.smoke(1.48, 1.08, s * 0.82, s, 3, { rows: 1 });
+      H.tail(-1.90, 0.92, s * 0.72);
+      H.hook(-1.90, 0.54, s * 0.42);
+    });
+    // Spare wheel mounted on the LEFT side of the hull (classic Ferret identifier!)
+    H.wheel(-0.08, 0.96, -0.92, 0.42, 0.24, { rim: 'p3', dish: 0.25, seg: 12 });
+    // Faceted boat-like monocoque hull (3.84 m: -1.92 to +1.92)
+    H.prism('p', [[1.92, 0.76], [1.66, 0.40], [-1.66, 0.40], [-1.92, 0.72], [-1.92, 1.04], [1.82, 1.04]], -0.64, 0.64, 0.02);
+    const q = (y, w, a, b) => [[a, y, -w], [a, y, w], [b, y, w], [b, y, -w]];
+    H.skin('p', [
+      q(0.96, 0.66, 1.84, -1.90),
+      q(1.22, 0.72, 1.24, -1.86),
+      q(1.40, 0.58, 0.68, -1.05),
+    ]);
+    // Rear sloping engine deck & louvres (Rolls-Royce B60)
+    H.grilleY(1.26, -1.78, -1.12, -0.52, 0.52, 7);
+    H.louvreX(-1.90, 0.74, 1.12, -0.52, 0.52, 5);
+    // Driver's armoured visor hood in front
+    H.box('p2', 0.88, 1.32, 0, 0.42, 0.22, 0.58, 0.02, [0, 0, -0.25]);
+    H.box('gls', 1.09, 1.34, 0, 0.02, 0.08, 0.32);
+    H.fine(() => {
+      H.aerial(-1.55, 1.24, 0.54, 1.9);
+      H.box('pd', 1.90, 0.56, 0, 0.14, 0.14, 0.84, 0.02);
+      H.can(-1.62, 1.26, -0.56);
+    });
+    // Small 1-man round-faceted turret (tX = -0.10, tY = 1.40; roof ~1.88 m)
+    T.turn(['p', 'p', 'p2'], 'y', [0, 0, 0], [[0.0, 0.54], [0.16, 0.54], [0.40, 0.44], [0.46, 0.32]], 12);
+    T.box('p3', 0.48, 0.24, 0, 0.22, 0.20, 0.26, 0.02);
+    T.turn(['gun', 'gun', 'blk'], 'x', [0.58, 0.25, 0], [[0, 0.032], [0.56, 0.024], [0.76, 0.022], [0.75, 0.012]], 8);
+    T.fine(() => {
+      T.box('p2', 0, 0.48, 0, 0.48, 0.05, 0.52, 0.015);
+      T.box('gls', 0.42, 0.36, 0.18, 0.02, 0.06, 0.12);
+    });
+    return { tX: -0.10, tY: 1.40, muz: [1.34, 0.25] };
+  },
 };
+

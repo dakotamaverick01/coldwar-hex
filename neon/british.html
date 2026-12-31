@@ -37,8 +37,8 @@ const SOLDIER_ROLES = ['rifle', 'mg', 'at', 'milan', 'leader'];
 const SOLDIER_POSES = ['stand', 'kneel', 'prone', 'run'];
 
 const ALL_ITEMS = [
-  ...Object.keys(VEH_UK).map((name) => ({ kind: 'veh', name })),
-  ...Object.keys(AIR_UK).map((name) => ({ kind: 'air', name })),
+  ...Object.keys(VEH_UK).filter((k) => !k.startsWith('_')).map((name) => ({ kind: 'veh', name })),
+  ...Object.keys(AIR_UK).filter((k) => !k.startsWith('_')).map((name) => ({ kind: 'air', name })),
   ...(INF_UK ? SOLDIER_ROLES.map((role) => ({ kind: 'inf', name: 'inf_' + role, role })) : []),
 ];
 const ITEM_NAMES = ALL_ITEMS.map((it) => it.name);
