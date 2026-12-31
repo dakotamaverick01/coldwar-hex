@@ -8,7 +8,8 @@ from pyproj import Transformer
 import mgrs
 mid,out,F=sys.argv[1:4]; R='data/maps/'; K=5.; HX,HZ=210,230; W,H=int(2*HX*K),int(2*HZ*K); F=F.rstrip('/')+'/'
 d=json.load(open(R+mid+'.json')); n=d['size']; sp=d['spacing']
-hm=np.fromfile(R+mid+'_h.bin','<u2').reshape(n,n)*.1+d['base_m']; hm[hm>3000]=d['base_m']; wd=np.fromfile(R+mid+'_f.bin','u1').reshape(460,420)
+hm=np.fromfile(R+mid+'_h.bin','<u2').reshape(n,n)*.1+d['base_m']; hm[hm>3000]=d['base_m']; hm+=d['sea_m'] if d.get('sea_m',0)>1000 else 0
+wd=np.fromfile(R+mid+'_f.bin','u1').reshape(460,420)
 P=lambda x,z:((x+HX)*K,(z+HZ)*K)
 sf=skia.Surface(W,H); c=sf.getCanvas()
 def col(h,a=255): h=h.lstrip('#'); return skia.Color(int(h[:2],16),int(h[2:4],16),int(h[4:],16),a)
@@ -35,7 +36,7 @@ for ct in measure.find_contours(w,.46):
     q=skia.Path(); s=[((p[1]-1+.5-HX),(p[0]-1+.5-HZ)) for p in ct[::2]]; wp.addPath(path(s,True))
 wp.setFillType(skia.PathFillType.kEvenOdd); c.drawPath(wp,fill('bfd3a0')); c.drawPath(wp,pen('8fae74',1.4))
 # contours, 10 m, every fifth heavy with its height
-CI=20 if np.ptp(hm)>420 else 10; hs=gaussian_filter(zoom(hm,2,order=1),2.2); f=(n-1)*sp/(hs.shape[0]-1); lab=[]
+CI=50 if np.ptp(hm)>900 else 20 if np.ptp(hm)>420 else 10; hs=gaussian_filter(zoom(hm,2,order=1),2.2); f=(n-1)*sp/(hs.shape[0]-1); lab=[]
 for lv in range(max(int(hm.min()//CI*CI),CI if d.get('sea')==0 else -99),int(hm.max())+CI,CI):
     big=lv%(CI*5)==0
     for ct in measure.find_contours(hs,lv):

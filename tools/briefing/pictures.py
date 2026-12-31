@@ -19,7 +19,7 @@ if 'veh' in what:         # printed in black ink on a card
 # black and white photos: [name, source, where to cut (share of the picture height for the upright ones)]
 PH = [(n, f'campaign/{n}.jpg', None) for n in 'a b c d e f h i j k l m ba bb bc bd na nb nc nd'.split()] + [
     ('saale', 'menu/saale.webp', .62), ('fields', 'menu/saale.webp', .12), ('hof', 'menu/hof.webp', .45), ('ober', 'menu/ober.webp', .55), ('wall', 'menu/wall.webp', .52), ('post', 'menu/korn.webp', .5), ('muen', 'menu/muen.webp', .6), ('tank', 'menu/title.webp', .45),
-    ('skibotn', 'menu/skibotn.webp', .62), ('oteren', 'menu/oteren.webp', .5), ('evenes', 'menu/evenes.webp', .42), ('win', 'menu/win.webp', .6), ('lose', 'menu/lose.webp', .33), ('snowwin', 'menu/snowwin.webp', .55), ('snowlose', 'menu/snowlose.webp', .5), ('baywin', 'menu/baywin.webp', .5), ('baylose', 'menu/baylose.webp', .5)]
+    ('skibotn', 'menu/skibotn.webp', .62), ('oteren', 'menu/oteren.webp', .5), ('salang', 'menu/salang.webp', .62), ('evenes', 'menu/evenes.webp', .42), ('win', 'menu/win.webp', .6), ('lose', 'menu/lose.webp', .33), ('snowwin', 'menu/snowwin.webp', .55), ('snowlose', 'menu/snowlose.webp', .5), ('baywin', 'menu/baywin.webp', .5), ('baylose', 'menu/baylose.webp', .5)]
 if 'photos' in what:
     rs = np.random.default_rng(3); W, H = 660, 440; yy, xx = np.mgrid[-1:1:H * 1j, -1:1:W * 1j]; vig = 1 - .28 * (xx ** 2 + yy ** 2) ** 1.3 / 2
     for n, src, at in PH:

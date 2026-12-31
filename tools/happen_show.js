@@ -79,6 +79,26 @@ async function showBlow(e) {
   }
   for (const u of e.off || []) { const v = vis.get(u.id); if (v) { const p = spotOf(u.r, u.c); v.x = p.x; v.z = p.z; placeVis(v); } }
 }
+/* ---- a cliff on the road (Salang): lumps of rock on the hexes that are closed, one mesh ---- */
+let rockfall = null;
+function fallMake(hexes) {
+  const P = [], N = [], C = [], Rn = (i) => { const v = Math.sin(i * 91.7 + 3) * 43758.5; return v - Math.floor(v); }, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  hexes.forEach(([r, c], j) => { const o = spotOf(r, c); for (let i = 0; i < 46; i++) { const n = j * 100 + i, a = Rn(n) * 6.3, d = Math.sqrt(Rn(n + 31)) * 5.6, x = o.x + Math.cos(a) * d, z = o.z + Math.sin(a) * d, k = (i < 5 ? 1.0 + Rn(n + 7) * 0.9 : 0.25 + Rn(n + 7) * 0.6);
+    let g = new THREE.DodecahedronGeometry(1, 0); if (g.index) g = g.toNonIndexed(); g.applyMatrix4(m4.compose(new THREE.Vector3(x, standY(x, z) + k * 0.3, z), q.setFromEuler(e.set(Rn(n + 1) * 6, Rn(n + 2) * 6, Rn(n + 3) * 6)), new THREE.Vector3(k * 1.25, k * 0.85, k))); g.computeVertexNormals();
+    const col = lin([0x7d6b50, 0x685a44, 0x8a7657, 0x5c4f3c][i % 4]), p = g.attributes.position.array; P.push(...p); N.push(...g.attributes.normal.array); for (let v = 0; v < p.length; v += 3) C.push(col.r, col.g, col.b); } });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  const m = new THREE.Mesh(g, happenMat); m.castShadow = m.receiveShadow = true; return m;
+}
+function fallNow() { if (rockfall) { scene.remove(rockfall); rockfall.geometry.dispose(); rockfall = null; } if (G && G.fallen) scene.add(rockfall = fallMake(G.fallen.hexes)); }
+async function showFall(e) {
+  const c = spotOf(e.at[0][0], e.at[0][1]), top = spotOf(15, 9), dust = (x, y, z, s) => puff(x, y, z, { color: Math.random() < 0.6 ? 0xb9a98c : 0x9c8e76, size: s, life: 4 + Math.random() * 4, grow: 1.2, rise: 0.45, op: 0.8, drift: 0.5, must: true });
+  camGoal = null; flyTo({ tx: c.x, tz: c.z - 3, dist: 74, yaw: cam.yaw, pitchOff: 0 }, 1.2); await wait(1500);
+  for (let i = 0; i < 4; i++) { const f = i / 3, x = mix(top.x, c.x, 0.15 + f * 0.3) + (Math.random() - 0.5) * 6, z = mix(top.z, c.z, 0.15 + f * 0.3) + (Math.random() - 0.5) * 9, p = new THREE.Vector3(x, standY(x, z) + 0.4, z); NFX.setScale(1.5); NFX.impact(p, 'kill'); NFX.setScale(1); onImpact(p, { killed: true, hit: false }, null, false); SND.boom('kill', x, z); await wait(190); }
+  fallNow(); const t0 = performance.now(), D = AUTO ? 500 : 1300;
+  for (;;) { const f = Math.min(1, (performance.now() - t0) / D); rockfall.position.set((top.x - c.x) * 0.45 * (1 - f), 9 * (1 - f * f), (top.z - c.z) * 0.45 * (1 - f)); if (Math.random() < 0.8) dust(mix(top.x, c.x, f) + (Math.random() - 0.5) * 9, standY(c.x, c.z) + 5 * (1 - f) + 1, mix(top.z, c.z, f) + (Math.random() - 0.5) * 9, 2.6); if (f >= 1) break; await new Promise((ok) => requestAnimationFrame(ok)); }
+  SND.boom('kill', c.x, c.z); for (const [r, k] of e.at) { const p = spotOf(r, k); for (let i = 0; i < 7; i++) dust(p.x + (Math.random() - 0.5) * 9, standY(p.x, p.z) + 0.6 + Math.random() * 1.6, p.z + (Math.random() - 0.5) * 9, 2.4 + Math.random() * 2.6); }
+  for (const u of e.hit) { const v = vis.get(u.id); if (v) { for (const m of [...v.mem]) loseVehicle(v, m); makeWreck(v); } } await wait(2200);
+}
 /* ---- a fire in the middle of town ---- */
 let blaze = [];
 function setBlaze(hexes, quiet) {
@@ -145,7 +165,7 @@ function crowdShow() {      // who is still on the platform
 }
 function startHappenings() {      // called by startGame, before the platoons are drawn: this battle's bridges, train and people
   for (const e of blaze) e.until = 0; blaze = []; TRAIN.run = null; trainShow(false); askSheet.n = 0; const a = document.getElementById('gAsk'); if (a) a.remove(); S.asking = S.quiet = false; nowSeen = ''; document.body.classList.remove('asking');
-  showBridges(); crowdShow(); if (G.people && G.people.train === 'in') { trainWay(); trainShow(true); trainPlace(TSTOP); }
+  showBridges(); fallNow(); crowdShow(); if (G.people && G.people.train === 'in') { trainWay(); trainShow(true); trainPlace(TSTOP); }
   const b = G.mission.type !== 'naval' && G.fired && blazeNow(); if (b) setBlaze(blazeSpot(b), true);
 }
 function happenTick(dt) {
@@ -158,12 +178,12 @@ function happenTick(dt) {
 async function hello(M) {
   S.busy = true; hud(); await wait(400);
   for (const [i, q] of M.hello.entries()) { S.quiet = q.at === 'train' ? 2 : typeof q.at === 'string' ? 0 : 1;      // 2: no signs in the picture yet, 1: no green trail yet
-    const u = typeof q.at === 'string' && G.units.find((x) => x.name === q.at); refreshHighlights();
+    S.road = !!q.road; const u = typeof q.at === 'string' && G.units.find((x) => x.name === q.at); refreshHighlights();
     if (u) lookHero(1.4, 7); else if (q.at === 'train') { trainWay(); stationView(1.6, 2.4); for (const [t, s, side, up] of q.signs) { const p = trainAt(TSTOP + s); spotTag('hello', 0, t, [{ r: 0, c: 0 }], '#ffe08a'); spotTags[spotTags.length - 1].p.set(p[0], standY(p[0], p[1]) + up, p[1] + side); } }
     else { const p = spotOf(q.at[0], q.at[1]); camGoal = null; flyTo({ tx: p.x - 4, tz: p.z + (q.dist || 112) / 8, dist: q.dist || 112, yaw: 1.62, pitchOff: 0.05 }, 1.6); for (const [t, r, c, red] of q.signs) { if (G.objectives.some((o) => o.hexes.some((h) => h.r === r && h.c === c))) continue; spotTag('hello', 0, t, [{ r, c }], '#ffe08a'); if (red) spotTags[spotTags.length - 1].el.style.setProperty('background', '#c9402c', 'important'); } }
     await wait(1500); await askSheet(`${i + 1} of ${M.hello.length} · ${q.from}`, q); dropTags((t) => t.kind === 'hello');
   }
-  S.quiet = false; S.busy = false; refreshHighlights(); hud();
+  S.road = S.quiet = S.busy = false; refreshHighlights(); hud();
 }
 
 /* ---- "Do this now": one line that always says the next thing to do. A tap on it shows where ---- */
@@ -178,7 +198,8 @@ function heroWay() {      // -> { path, stop, turns }: his way home, and how far
 }
 function lookHero(secs, up) { const u = heroOf(), w = heroWay(); if (!u) return; const p = spotOf(u.r, u.c), e = w && w.path.length < 9 ? w.path[w.path.length - 1] : w && w.stop || u, q = spotOf(e.r, e.c); camGoal = null; flyTo({ tx: (p.x + q.x) / 2, tz: (p.z + q.z) / 2 + 3 + up, dist: Math.max(84, Math.hypot(p.x - q.x, p.z - q.z) * 3.1), yaw: 1.62, pitchOff: 0.08 }, secs); }
 function lookOut(secs) { const u = S.sel, o = outStop(u); if (!o) return; const p = spotOf(u.r, u.c), q = spotOf(o.r, o.c), d = Math.max(100, Math.hypot(p.x - q.x, p.z - q.z) * 4.4); camGoal = null; flyTo({ tx: (p.x + q.x) / 2, tz: (p.z + q.z) / 2 + d * 0.05, dist: d, yaw: 1.62, pitchOff: 0.08 }, secs); }      // the platoon and the hex where it can stop, above the card
-function nowHexes() {      // Boone's way home and where he can stop this turn
+function nowHexes() {
+  if (S.road) return [...TERR.values()].filter((t) => t.road).map((t) => ({ r: t.r, c: t.c, col: [0.85, 0.22, 0.12, 0.3], flat: 1 }));      // the enemy's road, in the opening cards      // Boone's way home and where he can stop this turn
   const w = !AUTO && !S.quiet && G && !(G.mission.id === 18 && G.turn > 7) && S.phase === 'player' && heroWay(), u = w && heroOf(); if (!w || (S.sel && S.sel !== u)) return outHexes();
   const G1 = [0.25, 0.9, 0.35], out = S.sel === u ? [] : w.path.slice(1).map((h) => ({ r: h.r, c: h.c, col: [...G1, 0.16], flat: 1 }));
   if (w.stop) out.push({ r: w.stop.r, c: w.stop.c, col: [...G1, 0.95] }); if (!u.moved && S.sel !== u) out.push({ r: u.r, c: u.c, col: [1, 0.8, 0.1, 1], ring: true }, { r: u.r, c: u.c, col: [1, 0.8, 0.1, 0.45] });
@@ -220,6 +241,12 @@ const NOW = {
     const why = f.has('down') ? 'The bridge is gone. Use a ford.' : f.has('warn') ? `Cross the bridge by turn 6.` : 'Drive south.';
     return { t: left ? `${why} ${left} can still move: tap Next.` : `${why} Tap End turn.` };
   },
+  29: () => {
+    const T = G.turn, t = G.tasks.find((x) => x.id === 'school' && x.state === 'open'), u = S.sel && S.sel.side === 'US' ? S.sel : null, in1 = t && R.alive('US').some((x) => !x.ty.air && t.hexes.some((h) => h.r === x.r && h.c === x.c));
+    if (t && !in1) return { at: [t.hexes[1].r, t.hexes[1].c], t: u && shotAt(u) ? shotLine('') : `Move a platoon into Yusuf’s village by turn ${t.by}.` };
+    const l = [...seenUS].filter((x) => x.ty.fuel), e = l.reduce((a, x) => (!a || x.r > a.r ? x : a), null); if (e) return { at: [e.r, e.c], t: shotLine('Burn the fuel trucks.') };
+    return { t: shotLine(T === 1 ? 'Stay high and let them come.' : G.flags.cliff ? 'Hunt the fuel trucks.' : 'Wait for the fuel trucks.') };
+  },
   18: () => {
     const T = G.turn, f = G.fired, st = G.objectives.find((o) => o.name === G.people.name), hall = G.objectives.find((o) => o.name === 'Town hall'), at = (o) => [o.hexes[0].r, o.hexes[0].c];
     if (T === 1) return { t: 'The others are dug in. Tap End turn.' };
@@ -248,6 +275,7 @@ function nowHud() {      // called at the end of hud()
   gTutSkip.style.display = 'none'; if (tutOn()) { tutBox(); return; } const n = AUTO || S.asking || S.busy || S.air ? null : nowStep(); gNow.style.display = n ? 'block' : 'none'; document.body.classList.toggle('nowOn', !!n); if (!n) return;
   const k = n.hero ? [G.mission.id, G.turn, G.blown.length, S.sel === heroOf(), heroOf().r, heroOf().c].join() : ''; if (k && k !== nowSeen) lookHero(0.9, 0); const k2 = n.out ? [S.sel.id, G.turn].join('.') : ''; if (k2 && k2 !== nowSeen) lookOut(0.9); nowSeen = k || k2;      // his next step is always in view
   gNow.innerHTML = `<small>Now</small>${n.t}${n.at && (n.hero || n.out || !S.sel || shotAt(S.sel)) ? ' <u>Show me</u>' : ''}`; gNow.style.top = Math.round(Math.max(gObj.getBoundingClientRect().bottom, gAir.getBoundingClientRect().bottom) + 8) + 'px';
+  const pb = document.getElementById('gPause').getBoundingClientRect(); gNow.style.left = pb.height && parseFloat(gNow.style.top) < pb.bottom ? pb.right + 6 + 'px' : '';      // beside the pause button, not on it
 }
 /* the platoon the story is about carries its name on the map until it is safe */
 function followTags() { for (const t of spotTags) if (t.kind === 'who') { const u = t.id, v = vis.get(u.id); if (!u.alive || R.isHome(u) || !v) { dropTags((q) => q === t); return; } t.p.set(v.x, standY(v.x, v.z) + 1, v.z + 2.4); } }
@@ -266,7 +294,9 @@ const NEWS = {
     : c === 0 && Q.out ? ['Hospital train leaves Hof', `All sixty patients are safe. 260 people who gave up their places are still in the city. ${away}`]
     : c === 1 && Q.out ? ['330 leave Hof on the last train', `Sixty patients stayed behind. The nurse Katrin Wendt refused to leave them. ${away}`]
     : c === 2 && Q.out ? ['The second train never came', `330 people got out of Hof. Sixty patients and their nurse, Katrin Wendt, waited for a train that turned back. ${away}`]
-    : ['No train leaves Hof', `Four hundred people waited at the main station. Nobody came for them. ${away}`]; } };
+    : ['No train leaves Hof', `Four hundred people waited at the main station. Nobody came for them. ${away}`]; },
+  29: () => { const F = R.fuel(), n = F.burned, v = G.flags.saved ? 'Sixty villagers got out over the ridge.' : G.chose.village === undefined ? '' : 'A village beside the road was burned down.';
+    return n >= 6 ? ['Salang road burns', `The Soviet divisions in Kabul have no fuel. They will not reach the war in Europe. ${v}`] : n >= 2 ? ['Attack on the Salang road', `${n} of 8 fuel columns were lost on the road to Kabul. Fewer Soviet troops can leave for Europe. ${v}`] : ['Fuel convoy gets through', `Kabul has fuel again. The first Soviet division leaves for Europe. ${v}`]; } };
 const DID = {
   7: () => { const c = G.chose, b = unitOf('The buses'); return [!b ? '' : b.escaped ? `${b.hp} of 3 buses got over the bridge.` : 'The buses were lost.', c.walk === 0 ? 'You waited for the forty on foot.' : c.walk === 1 ? 'You left forty people on the road.' : '', c.leo === 0 ? 'You sent the Leopards to the bridge.' : c.leo === 1 ? 'You sent the Leopards to Rudolphstein.' : '', G.fired.has('ford') ? ownerOf('West ford') === 'US' ? 'You held the west ford.' : 'You lost the west ford.' : ''].filter(Boolean); },
   8: () => { const t = unitOf('Listening truck'); return [G.flags.annaout ? 'You sent Anna away before they came.' : G.chose.anna === 1 ? 'You asked Anna to stay.' : '', G.fired.has('saved') ? 'You reached the tower in time.' : G.fired.has('taken') ? 'Nobody reached the tower in time.' : '', !t ? '' : t.alive ? 'The listening truck got through.' : 'You destroyed the listening truck.'].filter(Boolean); },
@@ -274,5 +304,6 @@ const DID = {
   18: () => { const f = G.fired, c = G.chose, boone = G.units.find((u) => u.name === 'Boone'), kept = G.tasks.some((t) => t.id.startsWith('kept') && t.state === 'done');
   return [G.blown.includes('-7,0') ? 'You blew St. Michael’s bridge.' : G.flags.lost ? 'They took St. Michael’s bridge before you blew it.' : 'You left St. Michael’s bridge standing.',
     !boone ? '' : f.has('map') || f.has('maplate') ? `Boone brought the officer’s map home${boone.alive ? '' : ', and fell later'}.` : !boone.alive ? 'Boone’s scouts did not come back.' : 'Boone is alive, but his map came too late.',
-    c.map === 0 ? 'Your guns burned the rocket launchers.' : G.flags.road ? 'Your guns broke up the second wave.' : '', kept ? 'You held the town hall until the orders changed.' : 'You lost the town hall early.'].filter(Boolean); } };
+    c.map === 0 ? 'Your guns burned the rocket launchers.' : G.flags.road ? 'Your guns broke up the second wave.' : '', kept ? 'You held the town hall until the orders changed.' : 'You lost the town hall early.'].filter(Boolean); },
+  29: () => { const y = unitOf('Yusuf'); return [G.flags.cliff ? G.flags.half ? 'You brought the cliff down early. Half of the fuel never came.' : 'You waited, then shut all of the fuel in.' : 'The cliff never came down.', G.flags.saved ? 'You got sixty people out of Yusuf’s village.' : G.chose.village === 0 ? 'You came too late for Yusuf’s village.' : G.chose.village === 1 ? 'You put the fuel first.' : '', !y ? '' : y.left ? 'Yusuf went to his village alone.' : y.alive ? 'Yusuf is alive.' : 'Yusuf was killed.'].filter(Boolean); } };
 function newsHtml(s) { const n = NEWS[G.mission.id]; if (!n || !G.flags) return ''; const [h, t] = n(s); return `<div class="news"><small>The next morning</small><b>${h}</b>${t}</div><ul class="did">${DID[G.mission.id]().map((x) => `<li>${x}</li>`).join('')}</ul>`; }

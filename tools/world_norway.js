@@ -5,9 +5,9 @@
    The houses are entered in TOWN_LOTS, so shell damage, saving and mending work as in the other towns (ruinHouse asks norHurt).
    Also here: boats and drying racks by the fjord, snow poles along the main roads, ice on the lakes.
    ============================================================ */
-const NG = new Map(), norPiece = (name) => { let g = NG.get(name); if (!g) { g = NEON_AIRFIELD.AIRFIELD_LIMITS[name] ? NEON_AIRFIELD.buildAirfieldGeo(THREE, name) : NEON_NORWAY.buildNorwayGeo(THREE, name); if (g.index) g = g.toNonIndexed(); g.computeBoundingBox(); const c = g.attributes.color.array; for (let i = 0; i < c.length; i++) c[i] *= 0.92; NG.set(name, g); } return g; };
+const NG = new Map(), norPiece = (name) => { let g = NG.get(name); if (!g) { g = AFGHAN ? afPiece(name) : NEON_AIRFIELD.AIRFIELD_LIMITS[name] ? NEON_AIRFIELD.buildAirfieldGeo(THREE, name) : NEON_NORWAY.buildNorwayGeo(THREE, name); if (g.index) g = g.toNonIndexed(); g.computeBoundingBox(); const c = g.attributes.color.array; for (let i = 0; i < c.length; i++) c[i] *= 0.92; NG.set(name, g); } return g; };
 const NOR = { S: 32, cells: new Map(), mat: null, at: new THREE.Vector3(1e9, 0, 0), want: [] };
-const NOR_FAR = { house_no_a: 1, house_no_b: 1, house_no_c: 1, farm_barn_no: 1, church_no: 1, barracks_no: 1, garage_army: 1 };
+const NOR_FAR = { house_no_a: 1, house_no_b: 1, house_no_c: 1, farm_barn_no: 1, church_no: 1, barracks_no: 1, garage_army: 1, house_af_a: 1, house_af_b: 1, house_af_c: 1, tower_house_af: 1, mosque_village: 1, teahouse_road: 1 };
 const AIR_LOT = { hangar_large: 1, terminal_small: 1, fire_station_field: 1, barracks_no: 1, garage_army: 1 };
 /* what stands on the two airfields (pieces in neon/airfield.js): [piece, x, z, turn, size]. Aircraft and trucks are drawn larger than the buildings, as the tanks are. They move to the nearest corner between hexes, so no platoon ever stands in them */
 const AIRBASE = {

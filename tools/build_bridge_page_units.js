@@ -42,6 +42,10 @@ const TERR = new Map();
     TERR.set(key, t);
   }
   for (const [r, c, x, z] of MAPJ.yards || []) { const t = TERR.get(HXK(r, c)); if (t && !t.bridge) { t.px = x; t.pz = z; t.yard = 1; t.y = standY(x, z); } }      // in a town a platoon stands in the open yard, not in the houses
+  if (nShelf) for (const t of TERR.values()) if (t.road) {      // a road cut into a mountainside: the platoon stands on the road, not on the slope beside it
+    let b = null; for (const l of MAPJ.shelf) for (const p of l) { const d = Math.hypot(p[0] - t.x, p[1] - t.z); if (d < 6 && (!b || d < b[0])) b = [d, p]; } if (b) { [t.px, t.pz] = b[1]; t.y = standY(t.px, t.pz); t.yard = 1; }
+  }
+  for (const k of MAPJ.rocks || []) { const t = TERR.get(Array.isArray(k) ? HXK(k[0], k[1]) : k); if (t && t.kind === 'open') t.rock = 1; }
   for (const t of TERR.values()) if (!t.bridge && !t.river && lotGap(t.px, t.pz) < 0.9) {      // the middle of the hex is inside a house: stand in the most open spot of the hex instead
     let b = null, bs = -1e9; for (let dz = -4.2; dz <= 4.2; dz += 0.6) for (let dx = -4.2; dx <= 4.2; dx += 0.6) { if (HXIN(dx, dz) > 3.6) continue; const x = t.x + dx, z = t.z + dz, g = lotGap(x, z); if (g < 0.5 || riverDist(x, z) < 2.8 || PONDS.length && pondAt(x, z, 1)) continue; const s = Math.min(g, 1.8) * 2 - Math.hypot(x - t.px, z - t.pz) * 0.25; if (s > bs) { bs = s; b = [x, z]; } }
     if (b) { [t.px, t.pz] = b; t.y = standY(...b); }
@@ -61,7 +65,7 @@ const TERR = new Map();
 const terrAt = (r, c) => TERR.get(HXK(r, c));
 /* one line about the ground, shown when you pick a hex to drive to */
 const GROUND = (t) => !t ? '' : t.fence ? 'Border fence: takes the whole move. ' : t.kind === 'ford' ? 'Ford: takes the whole move, easier to hit. ' : t.kind === 'marsh' ? 'Marsh: takes the whole move. ' : t.kind === 'woods' ? 'Woods: good cover. ' : t.kind === 'village' ? 'Village: good cover. '
-  : t.kind === 'bridge' ? 'Bridge: no cover. ' : t.hedge ? 'Hedgerow: light cover, blocks some views. ' : t.rail ? 'Railway bank: light cover. ' : t.run ? 'Runway: fast, no cover. ' : t.auto ? 'Autobahn: fast, no cover. ' : t.stream && !t.road ? 'Stream: slow to cross. ' : '';
+  : t.kind === 'bridge' ? 'Bridge: no cover. ' : t.fall ? 'Rockfall: nothing on wheels or tracks gets past. ' : t.rock ? 'Rocks: light cover, hard to spot. ' : t.hedge ? 'Hedgerow: light cover, blocks some views. ' : t.rail ? 'Railway bank: light cover. ' : t.run ? 'Runway: fast, no cover. ' : t.auto ? 'Autobahn: fast, no cover. ' : t.stream && !t.road ? 'Stream: slow to cross. ' : '';
 const spotOf = (r, c) => { const t = terrAt(r, c); return t ? { x: t.px, z: t.pz } : HX.hexCenter(r, c); };      // where a unit in this hex stands
 
 const AUTO = params.has('auto'), SPEED = params.has('speed') ? Math.max(0.25, parseFloat(params.get('speed'))) : 1;
@@ -106,7 +110,16 @@ class Kit {
   }
 }
 const MODEL_CACHE = new Map();
+const lookOf = (u) => (u.ty.look ? u.ty.look.toUpperCase() : u.side);      // whose clothes the soldiers wear (tools/vehicles/soldier.js)
+const CREW = {      // men with a weapon that stands on the ground, and the mules
+  DSHK: (i) => [['dshk', 'kneel', 0.35, 0, 0, 1], ['rifle', 'kneel', -0.35, 0.05, 0, i * 5 + 2], ['rifle', 'kneel', -0.1, 0.55, 0.3, i * 5 + 3]],
+  MORT: (i) => [['mortar', 'kneel', 0.3, 0, 0, 1], ['rifle', 'kneel', -0.25, -0.3, 0.6, i * 5 + 2], ['leader', 'stand', -0.55, 0.45, 0.2, i * 5 + 3]],
+  STNG: (i) => [['stinger', 'stand', 0.4, -0.3, 0, i * 5 + 1], ['rifle', 'kneel', -0.35, 0.5, 0.4, i * 5 + 4]],
+  MULE: (i) => [['mule', 'stand', 0.5, -0.45, 0, 1], ['mule2', 'stand', -0.45, 0.35, 0.1, 2], ['rifle', 'stand', 1.05, 0.1, 0, i * 5 + 3]],
+  SFHQ: (i) => [['leader', 'kneel', 0.3, -0.35, 0, i * 5 + 1], ['rifle', 'stand', -0.35, 0.4, 0.3, i * 5 + 4]],
+};
 function buildModel(type, side, i = 0) {    // -> { hull, turret|null, rotor?, tail? }
+  if (CREW[type]) { const k = type + i % 3; if (!MODEL_CACHE.has(k)) MODEL_CACHE.set(k, SOLDIER.make(side, CREW[type](i % 3))); return { hull: Object.assign(new THREE.Mesh(MODEL_CACHE.get(k).hull, UMV), { castShadow: true, receiveShadow: true }), turret: null, rotor: null, tail: null }; }
   const key = type === 'team' ? type + side + i % 3 : type + side;
   if (!MODEL_CACHE.has(key)) MODEL_CACHE.set(key, type === 'team' ? SOLDIER.make(side, [['at', 'kneel', 0.5, -0.45, 0, i * 5 + 1], ['rifle', i % 3 % 2 ? 'prone' : 'kneel', -0.35, 0.6, 0, i * 5 + 4]]) : VEH.model(type, side));      // tools/vehicles/ makes every vehicle and aircraft
   const c = MODEL_CACHE.get(key);
@@ -143,7 +156,7 @@ const MEM_S = 0.62, MEM_GAP = 3.2;
 const FORM = { 1: [[0, 0]], 2: [[1.0, -2.1], [-1.0, 2.1]], 3: [[2.0, 0], [-1.3, -2.9], [-1.3, 2.9]], 4: [[2.3, -1.4], [0.9, 1.6], [-1.3, -3.5], [-2.4, 3.6]] };
 /* one vehicle of a platoon: number i of its hull and turret, not yet placed */
 function makeMem(u, i) {
-  const m = buildModel(u.ty.foot ? 'team' : u.ty.body, u.side, i), g = new THREE.Group(), k = u.ty.foot ? 0.95 : 1.3 * (u.ty.n === 1 ? 0.8 : u.ty.air ? 0.8 : MEM_S); g.rotation.order = 'YXZ'; g.scale.setScalar(k);
+  const m = buildModel(CREW[u.type] ? u.type : u.ty.foot ? 'team' : u.ty.body, u.ty.foot ? lookOf(u) : u.side, i), g = new THREE.Group(), k = u.ty.foot ? 0.95 : 1.3 * (u.ty.n === 1 ? 0.8 : u.ty.air ? 0.8 : MEM_S); g.rotation.order = 'YXZ'; g.scale.setScalar(k);
   g.add(m.hull); for (const o of [m.turret, m.rotor, m.tail]) if (o) g.add(o);
   return { i, g, hull: m.hull, turret: m.turret, rotor: m.rotor, tail: m.tail, ox: 0, oz: 0, yaw: 0, kick: 0, jx: (Math.random() - 0.5) * 0.7, jz: (Math.random() - 0.5) * 0.7 };
 }
@@ -199,14 +212,15 @@ function placeVis(v) {
     const wx = v.x + ox, wz = v.z + oz, c = Math.cos(yaw) * 0.9, s = Math.sin(yaw) * 0.9;
     const h = swim ? gy : floatY(wx, wz), pit = swim ? 0 : Math.atan2(floatY(wx + c, wz + s) - floatY(wx - c, wz - s), 1.8), rol = swim ? 0 : Math.atan2(floatY(wx + s, wz - c) - floatY(wx - s, wz + c), 1.8);
     m.g.position.set(ox - Math.cos(yaw) * m.kick * 0.35, h - gy - (dug ? 0.16 : 0), oz - Math.sin(yaw) * m.kick * 0.35);
-    m.g.rotation.set(rol, -yaw, pit + m.kick * 0.07, 'YXZ');
+    if (v.u.ty.foot && AFGHAN) { m.g.rotation.set(0, -yaw, 0, 'YXZ'); m.hull.matrixAutoUpdate = false; m.hull.matrix.set(1, 0, 0, 0, Math.tan(pit), 1, -Math.tan(rol), 0, 0, 0, 1, 0, 0, 0, 0, 1); }      // on a steep slope men stand upright, the group follows the ground
+    else m.g.rotation.set(rol, -yaw, pit + m.kick * 0.07, 'YXZ');
   }
   crushTrees(v, !P);
   v.berm.visible = dug && v.group.visible;
   if (dug) digBerms(v);
   if (v.u.ty.inf) {                                  // the infantry: out in front when the unit stands, mounted while it drives
-    const pose = dug ? 'dug' : 'fire', key = v.u.side + pose;
-    if (!SQUAD_CACHE.has(key)) SQUAD_CACHE.set(key, squadGeo(v.u.side, pose));
+    const pose = dug ? 'dug' : 'fire', key = lookOf(v.u) + pose;
+    if (!SQUAD_CACHE.has(key)) SQUAD_CACHE.set(key, squadGeo(lookOf(v.u), pose));
     if (!v.squad) { v.squad = new THREE.Mesh(SQUAD_CACHE.get(key).hull, UMV); v.squad.castShadow = true; v.squad.scale.setScalar(0.95); v.body.add(v.squad); }
     { const own = !v.path && upYet(v) && v.group.visible && !swim && placeSquad(v, t, dug), c = own ? v.ownSquad : SQUAD_CACHE.get(key); if (v.near) c.mkHi(); v.squadC = c; v.squad.geometry = v.near ? c.hi.hull : c.hull; v.squad.rotation.y = -(own ? v.ownYaw : v.yaw); }
     v.squad.visible = upYet(v) && !v.path && !swim && !(t && t.kind === 'bridge');
@@ -270,7 +284,7 @@ const fallen = [];
 /* Burnt-out vehicles. Trucks and the Bv 206 burn down to other shapes (neon/wrecks.js: bare hoops, melted cabs), with a quarter of the triangles.
    Tanks and carriers keep their own far model, only burnt: beside it Neon's shapes are too coarse up close (no wheels, flat turrets). Scrap lies beside three wrecks in four.
    All of it follows from the unit and the vehicle's number, so a saved battle gets the same wrecks back. */
-const WRECK_OF = { m35: 'truck_us_wreck', ural: 'truck_su_wreck', bv206: 'bv206_wreck' };
+const WRECK_OF = { m35: 'truck_us_wreck', ural: 'truck_su_wreck', fuel: 'truck_su_wreck', zu23: 'truck_su_wreck', bv206: 'bv206_wreck' };
 const SCRAP = [null, ['track_strip', 2.6, -0.6, 0.3], ['road_wheels', -2.5, 1.7, 0.8], ['hull_plate', 2.7, 1.5, 0.5]], WRECK_GEO = new Map();
 const wreckBit = (name, s) => NEON_WRECKS.buildWreckGeo(THREE, name).rotateY(Math.PI / 2).scale(s, s, s);      // metres, facing +z -> map units, facing +x
 function joinGeo(list) { const o = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'color']) { const A = list.map((g) => (g.index ? g.toNonIndexed() : g).attributes[k].array), F = new Float32Array(A.reduce((s, a) => s + a.length, 0)); let n = 0; for (const a of A) { F.set(a, n); n += a.length; } o.setAttribute(k, new THREE.BufferAttribute(F, 3)); } o.computeBoundingSphere(); return o; }
@@ -602,7 +616,8 @@ function hudDraw() {
   if (!G) { gCard.style.display = gAir.style.display = 'none'; gUndo.style.display = 'none'; return; }
   if (naval()) { navHud(); return; }
   gTurn.innerHTML = `Turn ${Math.min(G.turn, G.maxTurn)}/${G.maxTurn}<small>${clock()}${S.phase === 'enemy' ? ' · Soviet turn' : ''}</small>`;
-  if (G.mission.type === 'destroy') {
+  if (G.mission.fuel) { const F = R.fuel(); gObj.innerHTML = `<div>Fuel burned ${F.burned} of ${F.all}</div><div>Got away ${F.gone}</div>`; }
+  else if (G.mission.type === 'destroy') {
     const s = R.score(), tot = G.units.filter((u) => u.side === 'SU').length;
     gObj.innerHTML = `<div>Destroyed ${s.kills}/${tot}</div><div>Escaped ${G.escaped}</div>`;
   } else if (tutLeave()) {
@@ -625,13 +640,13 @@ function hudDraw() {
   // only what is out of the ordinary gets a chip; its meaning is one tap away in the details
   const chips = [], chip = (c, t, why) => chips.push({ c, t, why });
   if (ms === 'shaken') chip('y', 'Shaken', 'less accurate, half move'); else if (ms === 'broken') chip('r', 'Broken', 'falls back, cannot attack');
-  if (u.ty.ammo && !G.tut && !R.supplyFor(u)) chip(u.ammo < u.ty.ammo ? 'r' : '', u.ammo < u.ty.ammo ? 'No supply' : 'No truck near', `no truck within ${R.SUP_RANGE} hexes`);
+  if (u.ty.ammo && !G.tut && !R.supplyFor(u)) chip(u.ammo < u.ty.ammo ? 'r' : '', u.ammo < u.ty.ammo ? 'No supply' : u.ty.foot && G.mission.nation === 'AF' ? 'No mules near' : 'No truck near', `no ${G.mission.nation === 'AF' ? 'mules' : 'truck'} within ${R.SUP_RANGE} hexes`);
   if (u.wet) chip('g', 'Just landed', 'cannot shoot and has no cover until its next turn');
   if (!u.ty.hq && !u.ty.ship && !u.ty.civ && !G.tut && !R.inCommand(u)) chip('r', 'No HQ', `none within ${R.CMD_RANGE} hexes, so no accuracy or morale bonus`);
   if (zeroed(u)) chip('y', 'Zeroed in', 'it fired from this hex two turns running, so shots at it hit more often until it moves');
   if (u.dug) chip('g', 'Dug in', 'harder to see and hit until it moves or attacks');
   if (mine && u.pin > G.turn) chip('y', 'Stays put', `ordered to stay until turn ${u.pin}`);
-  if (u.ty.inf && !u.dug && !R.dismounted(u)) chip('y', 'Mounted', 'dismounts next turn');
+  if (u.ty.inf && !u.ty.climb && u.ty.body !== 'team' && !u.dug && !R.dismounted(u)) chip('y', 'Mounted', 'dismounts next turn');
   if (mine && u.done) chip('', 'Done');
   cNm.innerHTML = `<b>${u.ty.label}</b>${u.call || cls.name}`;
   cSt.innerHTML = (u.ty.n > 1 ? num(`${noun} ${u.hp}/${u.ty.n}`, lost * 2 >= u.ty.n, 'Losses') : '') + (u.ty.ammo ? num(`Ammo ${u.ammo}/${u.ty.ammo}`, u.ammo < 2, 'Ammo') : '') + (u.ty.smoke ? num(`Smoke ${u.smokeLeft}`) : '') + (u.ty.eng ? num(`Mines ${u.mines}`, !u.mines) : '') + chips.map((x) => `<span class="ch ${x.c}"${word(x.t)}>${x.t}</span>`).join('');
@@ -1280,7 +1295,7 @@ function finish() {
   noteBest(G.mission.id, s.draw ? 0.5 : s.grade); if (!s.draw) SND.radio(s.grade > 0 ? 'win' : 'lose');
   const col = G.mission.type === 'destroy' ? [s.escaped, 'units escaped'] : G.mission.type === 'breakout' ? [`${s.out} of ${usGround}`, 'of your units got out'] : [`${s.held} of ${G.objectives.length}`, 'objectives held'];
   if (G.people) col.splice(0, 2, G.people.out, `of ${G.people.all} people got out`);
-  const rows = [G.people && G.people.out && ['People out', '+' + Math.round(G.people.out / 2)], G.objectives.length && ['Objectives', '+' + s.objPts], s.saved && ['Rescued', '+' + s.saved * 20], s.taskPts && ['Side objectives', '+' + s.taskPts], [`Units destroyed (${s.kills})`, '+' + s.killPts], ['Units surviving', '+' + s.alivePts], [`Units lost (${s.lost})`, '−' + s.lostPts], s.escPts && [`Enemy escaped (${s.escaped})`, '−' + s.escPts]].filter(Boolean);
+  const rows = [G.people && G.people.out && ['People out', '+' + Math.round(G.people.out / 2)], G.objectives.length && ['Objectives', '+' + s.objPts], s.saved && ['Rescued', '+' + s.saved * 20], s.fuelPts && ['Fuel burned', '+' + s.fuelPts], s.taskPts && ['Side objectives', '+' + s.taskPts], [`Units destroyed (${s.kills})`, '+' + s.killPts], ['Units surviving', '+' + s.alivePts], [`Units lost (${s.lost})`, '−' + s.lostPts], s.escPts && [`Enemy escaped (${s.escaped})`, '−' + s.escPts]].filter(Boolean);
   endScreen({ win: s.grade > 0 && !s.draw, draw: s.draw, sub: s.draw ? s.drawWhy : s.grade > 0 ? s.gradeName : why.replace(/\.$/, '') || 'Mission failed', nums: [[vehiclesLost('SU'), 'enemy vehicles destroyed'], [vehiclesLost('US'), 'of yours lost'], col], rows, total: String(s.total).replace('-', '−'), plan: enemyPlan(), news: newsHtml(s) });
 }
 

@@ -43,7 +43,7 @@ const LESSONS = [
     return { u, h: u.ammo ? 'Low ammo' : 'Out of ammo', p: `${u.ammo ? 'One attack left.' : 'It can’t shoot.'} A truck within 2 hexes gives it 2 every turn. <b>Rest</b> gives 2 anywhere.` }; } },
   { id: 'zero', now: 1, find() {
     const u = ofUs((x) => zeroed(x) && !x.done, (x) => (x.ty.indirect ? 0 : 1)); return u && { u, h: 'Zeroed in', p: 'It fired from this hex two turns running, so it is hit 50% more often. Move it one hex.' }; } },
-  { id: 'orders', intro: 1, find: () => { const u = ofUs((x) => canAct(x) && !x.ty.truck && !x.ty.hq && !x.ty.air); return u && { u, h: 'Giving orders', p: 'White hexes: it can drive there. Orange: drive there and still fire. Tap one, then tap it again to go.' }; } },
+  { id: 'orders', intro: 1, find: () => { const u = ofUs((x) => canAct(x) && !x.ty.truck && !x.ty.hq && !x.ty.air); return u && { u, h: 'Giving orders', p: 'White hexes: it can move there. Orange: move there and still fire. Tap one, then tap it again to go.' }; } },
   { id: 'over', intro: 1, find: () => { const u = !G.flags?.told && ofUs((x) => R.onWatch(x) && !x.done); return u && { u, h: 'Overwatch', p: OVERWATCH }; } },
   { id: 'win', intro: 1, find() {
     const p = winText(), o = G.objectives[0]; return p && { at: o ? o.hexes[o.hexes.length >> 1] : null, far: 1, h: 'How you win', p }; } },
@@ -96,6 +96,7 @@ const WORDS = {
   Shaken: (u) => ['Hits 30% less often. Moves half as far.', `morale is ${Math.floor(u.mor)} of 10. Being shot at and losses cost morale. From 6 it is steady.`, 'Rest gives 4. Near the command post and dug in it recovers faster.'],
   Broken: (u) => ['Cannot attack. Falls back by itself.', `morale is ${Math.floor(u.mor)} of 10. From 3 it can fight again.`, REST_OK(u) ? 'Rest gives 4.' : 'It recovers every turn, faster away from the enemy and near the command post.'],
   'No supply': (u) => [`Ammo ${u.ammo} of ${u.ty.ammo}, and no truck to refill it.`, 'a truck reaches 2 hexes.', `Drive it to a truck, or the truck to it. Rest gives 2 ammo anywhere.${R.inCommand(u) ? ' The command post gives it 1 a turn.' : ''}`],
+  'No mules near': () => ['It has full ammo now, but will not get more by itself.', 'mules reach 2 hexes.', 'Keep mules behind your fighting platoons.'],
   'No truck near': () => ['It has full ammo now, but will not get more by itself.', 'a truck reaches 2 hexes.', 'Keep a truck behind your fighting platoons.'],
   'No HQ': () => ['No bonus from the command post: 10% more hits and faster recovery.', `the command post is more than ${R.CMD_RANGE} hexes away, or lost.`, 'Tap the command post to see its purple ring. Move it closer.'],
   'Zeroed in': (u) => [`${u.side === 'US' ? 'The enemy hits it' : 'You hit it'} 50% more often.`, 'it fired from this hex two turns running.', 'Move it one hex.'],
