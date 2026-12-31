@@ -34,7 +34,7 @@ function startEvents() {                       // called by startGame, after mak
   for (const u of G.units) if (u.extra && u.alive && terrAt(u.r, u.c).bank !== 'US') spotTag('who', u, u.name, [u], '#ffe08a');
 }
 const barrTag = (b) => spotTag('barr', 0, b.by === 'US' ? 'Our artillery' : 'Incoming', [{ r: b.r + 2, c: b.c }], b.by === 'US' ? '#9fcbff' : '#ff9a8c');
-const eventHexes = () => [...tutHexes(),                     // drawn by refreshHighlights
+const eventHexes = () => [...tutHexes(), ...nowHexes(),                     // drawn by refreshHighlights
   ...(G && G.mission && tutLeave() ? G.exitList.filter((h) => h.r <= G.mission.exitRow + (G.tut ? 1 : 0)).map((h) => ({ r: h.r, c: h.c, col: [0.25, 0.85, 0.4, 0.2], flat: 1 })) : []),      // the way out
   ...(G.tasks || []).filter((t) => t.state === 'open').flatMap((t) => t.hexes.map((h) => ({ r: h.r, c: h.c, col: [1, 0.85, 0.35, 0.9], ring: true }))),
   ...(G.barrages || []).filter((b) => b.by === 'SU').flatMap((b) => b.hexes.map((h) => ({ r: h.r, c: h.c, col: [1, 0.12, 0.05, 0.27] }))),

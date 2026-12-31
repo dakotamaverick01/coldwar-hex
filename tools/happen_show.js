@@ -6,9 +6,9 @@ const FACES = { Katrin: ['katrin_work', 'katrin_afraid'] }, faceOf = (who, worry
 const happenMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
 /* ---- the question: a sheet at the bottom, so the map stays in view and can still be moved ---- */
 function askSheet(from, A) {      // -> promise of the answer's number
-  const old = document.getElementById('gAsk'); if (old) old.remove(); const f = faceOf(from, A.worry), el = mk('div', 'gAsk', `<div class="hd">${f ? `<i style="background-image:url(${f})"></i>` : ''}<div><small>${from}</small><h2>${A.title}</h2></div></div><p>${A.text}</p>${A.options.map((o, i) => `<button data-i="${i}"><b>${o.label}</b>${o.note ? `<span>${o.note}</span>` : ''}</button>`).join('')}`);
+  const old = document.getElementById('gAsk'); if (old) old.remove(); const f = faceOf(A.face || from, A.worry), el = mk('div', 'gAsk', `<div class="hd">${f ? `<i style="background-image:url(${f})"></i>` : ''}<div><small>${from}</small><h2>${A.title}</h2></div></div><p>${A.text}</p>${A.options.map((o, i) => `<button data-i="${i}"><b>${o.label}</b>${o.note ? `<span>${o.note}</span>` : ''}</button>`).join('')}`);
   gBanner.style.opacity = 0; S.asking = true; document.body.classList.add('asking');
-  return new Promise((ok) => { const done = (i) => { el.remove(); S.asking = false; document.body.classList.remove('asking'); ok(i); };
+  return new Promise((ok) => { const done = (i) => { el.remove(); S.asking = false; nowSeen = ''; document.body.classList.remove('asking'); ok(i); };
     el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) done(+b.dataset.i); });
     if (AUTO) setTimeout(() => { if (el.isConnected) done(A.options.length < 2 ? 0 : params.has('pick') ? Math.min(A.options.length - 1, +(params.get('pick')[askSheet.n = (askSheet.n || 0) + 1, askSheet.n - 1] || 0)) : Math.floor(Math.random() * A.options.length)); }, 1500); });
 }
@@ -18,7 +18,9 @@ function askSheet(from, A) {      // -> promise of the answer's number
 #gAsk .hd { display:flex; gap:12px; align-items:center; } #gAsk .hd i { flex:none; width:58px; height:66px; border-radius:3px; border:2px solid #fff; box-shadow:0 1px 5px #0007; background:#333 50% 18%/cover; } #gAsk small { font-size:13px; font-weight:700; color:#a23c17; } #gAsk h2 { margin:1px 0 0; font-size:20px; line-height:1.15; }
 #gAsk p { margin:9px 0 4px; font-size:15px; line-height:1.38; }
 #gAsk button { display:block; width:100%; text-align:left; margin-top:8px; padding:11px 14px; min-height:52px; border-radius:5px; border:2px solid #2b2f26; background:#fffdf5; color:#1d1a14; font-family:inherit; } #gAsk button b { display:block; font-size:16px; } #gAsk button span { display:block; margin-top:3px; font-size:13.5px; line-height:1.3; color:#4d4a3f; } #gAsk button:active { background:#b9481f; color:#fff; } #gAsk button:active span { color:inherit; }
-body.asking #gEnd, body.asking #gFast { visibility:hidden; }
+body.asking #gEnd, body.asking #gFast, body.asking #gNext, body.asking #gObj, body.asking #gTurn, body.asking #gPause, body.asking #gAir { visibility:hidden; }
+body.nowOn #gBanner { top:52%; }
+#gNow { position:fixed; z-index:2; left:12px; right:12px; max-width:480px; display:none; text-align:left; background:var(--af-paper-hi); color:var(--af-ink); border:2px solid var(--af-olive-dk); border-left:7px solid #b9481f; border-radius:4px; padding:8px 10px; font:15px/1.34 -apple-system,system-ui,sans-serif; } #gNow small { display:block; font-size:12.5px; font-weight:800; color:#a23c17; } #gNow u { font-weight:700; white-space:nowrap; }
 #gBanner.face { text-align:left; padding:10px 16px 10px 10px; min-width:min(80vw,330px); } #gBanner.face i { float:left; width:52px; height:60px; margin-right:11px; border-radius:8px; background:#333 50% 18%/cover; }
 .news { margin:12px 0 10px; padding:10px 0 9px; border-top:3px double #1d1a17; border-bottom:1px solid #1d1a17; } .news b { display:block; font-size:22px; line-height:1.12; margin-bottom:5px; } .news small { display:block; letter-spacing:.04em; margin-bottom:5px; } .did { margin:8px 0 12px; padding-left:18px; } .did li { margin:4px 0; }`; document.head.appendChild(st); }
 
@@ -129,7 +131,7 @@ function crowdShow() {      // who is still on the platform
   for (const [k, m] of Object.entries(TRAIN.crowd)) if (left[k]) scene.add(m); else scene.remove(m);
 }
 function startHappenings() {      // called by startGame, before the platoons are drawn: this battle's bridges, train and people
-  for (const e of blaze) e.until = 0; blaze = []; TRAIN.run = null; trainShow(false); askSheet.n = 0; const a = document.getElementById('gAsk'); if (a) a.remove(); S.asking = false; document.body.classList.remove('asking');
+  for (const e of blaze) e.until = 0; blaze = []; TRAIN.run = null; trainShow(false); askSheet.n = 0; const a = document.getElementById('gAsk'); if (a) a.remove(); S.asking = S.quiet = false; nowSeen = ''; document.body.classList.remove('asking');
   showBridges(); crowdShow(); if (G.people && G.people.train === 'in') { trainWay(); trainShow(true); trainPlace(TSTOP); }
   const b = G.mission.type !== 'naval' && G.fired && blazeNow(); if (b) setBlaze((G.mission.objectives.find((o) => o.name === b) || { hexes: [] }).hexes.map(([r, c]) => ({ r, c })), true);
 }
@@ -139,11 +141,60 @@ function happenTick(dt) {
     if (f >= 1) { TRAIN.run = null; q.ok(); } }
   tickBlaze();
 }
-/* before turn 1: who is waiting for you, seen where they are */
+/* before turn 1: the job, the danger and the first move, each seen where it is. The last picture stays, so the first tap is already in view */
 async function hello(M) {
-  const home = { tx: cam.tx, tz: cam.tz, dist: cam.dist, yaw: cam.yaw, pitchOff: cam.pitchOff }; S.busy = true; hud(); await wait(500);
-  for (const q of M.hello) { const u = q.at && G.units.find((x) => x.name === q.at); if (u) { const v = vis.get(u.id); camGoal = null; flyTo({ tx: v.x, tz: v.z + 5, dist: 26, yaw: 1.75, pitchOff: 0.05 }, 1.4); } else { trainWay(); stationView(1.6, 3.6); } await wait(1300); await askSheet(q.from, q); }
-  S.busy = false; flyTo(home, 1); hud(); banner(`Turn ${G.turn}`);
+  S.busy = true; hud(); await wait(400);
+  for (const [i, q] of M.hello.entries()) { S.quiet = q.at === 'train' ? 2 : q.at === 'Boone' ? 0 : 1;      // 2: no signs in the picture yet, 1: no green trail yet
+    const u = typeof q.at === 'string' && G.units.find((x) => x.name === q.at); refreshHighlights();
+    if (u) lookBoone(1.4, 7); else if (q.at === 'train') { trainWay(); stationView(1.6, 3.6); const p = trainAt(TSTOP + 5.5); spotTag('hello', 0, q.sign, [{ r: 0, c: 0 }], '#ffe08a'); spotTags[spotTags.length - 1].p.set(p[0], standY(p[0], p[1]) + 1.6, p[1]); }
+    else { const p = spotOf(q.at[0], q.at[1]); camGoal = null; flyTo({ tx: p.x, tz: p.z + 9, dist: 62, yaw: 1.62, pitchOff: 0.05 }, 1.6); spotTag('hello', 0, q.sign, [{ r: q.at[0], c: q.at[1] }], '#ffe08a'); }
+    await wait(1500); await askSheet(`${i + 1} of ${M.hello.length} · ${q.from}`, q); dropTags((t) => t.kind === 'hello');
+  }
+  S.quiet = false; S.busy = false; refreshHighlights(); hud();
+}
+
+/* ---- "Do this now": one line that always says the next thing to do. A tap on it shows where ---- */
+const gNow = mk('button', 'gNow'); gNow.addEventListener('click', () => { const n = S.busy ? null : nowStep(); if (n && n.at) { if (n.boone) lookBoone(0.9, 0); else { const p = spotOf(n.at[0], n.at[1]); camGoal = null; flyTo({ tx: p.x, tz: p.z + 4, dist: 75, yaw: cam.yaw }, 0.9); } } });
+const booneOf = () => G && G.people && G.units.find((u) => u.name === 'Boone' && u.alive && terrAt(u.r, u.c).bank !== 'US');      // only while he is still across
+let leadKey = '', lead = null;
+function booneWay() {      // -> { path, stop, turns }: his way home, and how far he gets this turn
+  const u = booneOf(); if (!u) return null; const key = [u.r, u.c, u.moved, G.turn, G.blown.length, G.units.filter((x) => x.alive).length].join(); if (key === leadKey) return lead; leadKey = key;
+  const w = R.wayOut(u, new Set([...TERR.values()].filter((t) => t.bank === 'US' && t.kind !== 'river').map((t) => t.r + ',' + t.c))); if (!w) return lead = null;
+  const rc = u.moved ? null : R.reach(u).best; let stop = null; if (rc) for (const h of w.path) if (rc.has(h.r + ',' + h.c)) stop = h;
+  return lead = { path: w.path, turns: w.turns, stop };
+}
+function lookBoone(secs, up) { const u = booneOf(), w = booneWay(); if (!u) return; const p = spotOf(u.r, u.c), e = w && w.path.length < 9 ? w.path[w.path.length - 1] : w && w.stop || u, q = spotOf(e.r, e.c); camGoal = null; flyTo({ tx: (p.x + q.x) / 2, tz: (p.z + q.z) / 2 + 3 + up, dist: Math.max(84, Math.hypot(p.x - q.x, p.z - q.z) * 3.1), yaw: 1.62, pitchOff: 0.08 }, secs); }
+function nowHexes() {      // Boone's way home and where he can stop this turn
+  const w = !AUTO && !S.quiet && G && G.turn < 8 && S.phase === 'player' && booneWay(), u = w && booneOf(); if (!w || (S.sel && S.sel !== u)) return [];
+  const G1 = [0.25, 0.9, 0.35], out = S.sel === u ? [] : w.path.slice(1).map((h) => ({ r: h.r, c: h.c, col: [...G1, 0.16], flat: 1 }));
+  if (w.stop) out.push({ r: w.stop.r, c: w.stop.c, col: [...G1, 0.95] }); if (!u.moved && S.sel !== u) out.push({ r: u.r, c: u.c, col: [1, 0.8, 0.1, 1], ring: true }, { r: u.r, c: u.c, col: [1, 0.8, 0.1, 0.45] });
+  return out;
+}
+const nowStop = (u) => { const w = !AUTO && u === booneOf() && booneWay(); return w && w.stop ? w.stop.r + ',' + w.stop.c : ''; };
+function nowStep() {      // -> { t: what to do, at: where }
+  if (!G || !G.people || S.phase !== 'player') return null; const T = G.turn, f = G.fired, b = booneOf(), w = b && booneWay(), st = G.objectives.find((o) => o.name === G.people.name), hall = G.objectives.find((o) => o.name === 'Town hall'), at = (o) => [o.hexes[0].r, o.hexes[0].c], mineIn = (o) => R.alive('US').filter((u) => o.hexes.some((h) => h.r === u.r && h.c === u.c));
+  const hit = (G.barrages || []).filter((q) => q.by === 'SU').flatMap((q) => q.hexes), red = R.alive('US').find((u) => !u.moved && !u.done && !u.ty.air && hit.some((h) => h.r === u.r && h.c === u.c));
+  if (T < 8 && b && !b.moved && !b.done && w && w.stop) {
+    const lit = w.turns < 2 ? 'the green hex. That brings him home' : 'the green hex'; const at = [b.r, b.c];
+    return { boone: 1, at, t: S.sel !== b ? `Tap Boone’s scouts${G.blown.includes('-7,0') ? '. The bridge is gone, so drive them south to the one at St. Mary’s Church' : ''}.` : S.target ? 'Tap the same hex again and he drives there.' : `Now tap ${lit}.` };
+  }
+  if (red) return { t: 'Shells will hit the red area when you end the turn. Move your platoons out of it.', at: [red.r, red.c] };
+  if (T === 1) { const i = hall && mineIn(hall).find((u) => u.ty.inf && !u.dug && !u.moved && !u.done);
+    if (i) return { at: [i.r, i.c], t: S.sel === i ? 'Tap Dig in. Dug in, they are harder to hit.' : 'Next, tap the infantry at the town hall.' };
+    return { t: `${b && w && w.turns < 2 ? 'Good, Boone gets home next turn. ' : ''}Your other platoons are dug in and ready. Tap End turn.` }; }
+  const jet = G.strikes.US.length && G.struck.US !== T && [...seenUS].find((e) => strikeKinds().some((k) => R.strikeOdds('US', e, k))); if (jet) return { t: `You have an air strike. Tap ${gAir.textContent.replace(/ ×.*/, '')}, then a Soviet platoon.`, at: [jet.r, jet.c] };
+  if (!f.has('orders')) return { at: hall && at(hall), t: hall && hall.owner !== 'US' ? 'They have the town hall. Take it back.' : 'Hold the town hall. Tap Next to go through your platoons, fire at what they can hit, then tap End turn.' };
+  if (!st) return null; const foe = [...seenUS].some((u) => st.hexes.some((h) => h.r === u.r && h.c === u.c)), ours = st.owner === 'US' && !foe, left = G.maxTurn - T + 1;
+  if (G.flags.train) return { at: at(st), t: !ours ? 'Clear the Soviets off the station this turn, or the train leaves.' : left < 2 ? 'Keep the Soviets off the station this turn. Then the train leaves.' : `Keep the Soviets off the station for ${left} turns, until the second train has left.` };
+  if (!ours || T >= 10) return { at: at(st), t: T >= 10 ? 'The train is waiting outside the city. Clear every Soviet platoon off the main station and it comes in. It leaves after turn 11.' : foe && st.owner === 'US' ? 'Soviet troops are at the main station. Destroy them. The train comes on turn 10.' : 'Take the main station back. The train comes on turn 10.' };
+  if (T >= 8) return { at: at(st), t: 'Soviet infantry is coming across the river to the station. Put platoons around it. The train comes on turn 10.' };
+  return { at: at(st), t: `Move platoons back to the main station. The train comes in ${10 - T} turns, on turn 10.` };
+}
+let nowSeen = '';
+function nowHud() {      // called at the end of hud()
+  const n = AUTO || S.asking || S.busy || S.air ? null : nowStep(); gNow.style.display = n ? 'block' : 'none'; document.body.classList.toggle('nowOn', !!n); if (!n) return;
+  const k = n.boone ? [G.mission.id, G.turn, G.blown.length, S.sel === booneOf(), booneOf().r, booneOf().c].join() : ''; if (k && k !== nowSeen) lookBoone(0.9, 0); nowSeen = k;      // his next step is always in view
+  gNow.innerHTML = `<small>Do this now</small>${n.t}${n.at ? ' <u>Show me</u>' : ''}`; gNow.style.top = Math.round(Math.max(gObj.getBoundingClientRect().bottom, gAir.getBoundingClientRect().bottom) + 8) + 'px';
 }
 /* the platoon the story is about carries its name on the map until it is safe */
 function followTags() { for (const t of spotTags) if (t.kind === 'who') { const u = t.id, v = vis.get(u.id); if (!u.alive || terrAt(u.r, u.c).bank === 'US' || !v) { dropTags((q) => q === t); return; } t.p.set(v.x, standY(v.x, v.z) + 1, v.z + 2.4); } }

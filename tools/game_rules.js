@@ -753,13 +753,13 @@ function makeRules(HX, TERR, opts = {}) {
     return objs.reduce((b, o) => (dist(u, o.hexes[0]) - o.pts / 30 < dist(u, b.hexes[0]) - b.pts / 30 ? o : b), objs[0]);
   }
   /* the quickest way off the map for one unit, turn by turn at its real speed (other units are ignored): how many turns, and the hexes */
-  function wayOut(u) {
-    if (!G.exit || u.side !== G.exitSide) return null;
+  function wayOut(u, goals) {                  // goals: other hexes to get to, as a Set of keys
+    if (!goals && (!G.exit || u.side !== G.exitSide)) return null; goals = goals || G.exit;
     const best = new Map([[K(u.r, u.c), u.moved ? MOVE : 0]]), prev = new Map(), q = [[u.moved ? MOVE : 0, u.r, u.c]];      // cost counts whole turns of MOVE
     while (q.length) {
       let bi = 0; for (let i = 1; i < q.length; i++) if (q[i][0] < q[bi][0]) bi = i;
       const [d, r, c] = q.splice(bi, 1)[0], k0 = K(r, c), from = T(r, c); if (d > best.get(k0) + 1e-9) continue;
-      if (G.exit.has(k0)) { const path = [{ r, c }]; let k = k0; while (prev.has(k)) { const p = prev.get(k); path.unshift({ r: p[0], c: p[1] }); k = K(p[0], p[1]); } return { turns: Math.max(0, Math.ceil(d / MOVE - 1e-6) - (u.moved ? 1 : 0)), path }; }
+      if (goals.has(k0)) { const path = [{ r, c }]; let k = k0; while (prev.has(k)) { const p = prev.get(k); path.unshift({ r: p[0], c: p[1] }); k = K(p[0], p[1]); } return { turns: Math.max(0, Math.ceil(d / MOVE - 1e-6) - (u.moved ? 1 : 0)), path }; }
       for (const n of HX.neighbors(r, c)) {
         const s = stepCost(u, from, T(n.r, n.c)); if (s === Infinity) continue;
         const turn = Math.floor(d / MOVE + 1e-6), used = d - turn * MOVE, nd = used + s > MOVE + 1e-6 ? (turn + 1) * MOVE + s : d + s, k = K(n.r, n.c);      // no room left this turn: start the step next turn
@@ -1222,8 +1222,9 @@ MISSIONS.push(
     brief: 'Hold the town hall, St. Mary’s Church and the main station. Four hundred people wait there for a train, sixty of them in hospital beds. Soviet tanks come from the north. Only St. Michael’s bridge still stands up there, and Boone’s scouts are on the wrong side of it.',
     history: 'Hof lies on the Saale, close to the old border. Its town hall was built from 1563 to 1566.',
     roles: { US: 'defend', SU: 'attack' }, usBank: false, owner: 'US', focus: [-3, -2], entry: 5, north: -8, base: -4, blown: [[-10, -2], [-9, -2], [-8, -4]], people: { all: 400, beds: 60, name: 'Main station' },
-    hello: [{ from: 'Katrin', title: 'We are at the main station', text: 'Four hundred of us, and sixty cannot get out of bed. They promised us a train. Please don’t let the Soviets get this far.', options: [{ label: 'We will hold' }] },
-      { from: 'Boone', at: 'Boone', title: 'I’m on the wrong side of the river', text: 'I have a Soviet officer with me, and his map. St. Michael’s bridge is the last one standing up here. I need two or three turns to get back across it.', options: [{ label: 'Come home, Boone' }] }],
+    hello: [{ from: 'Your job', face: 'Katrin', at: 'train', sign: '400 people waiting', title: 'Get these people out', text: 'They are at the main station, waiting for a train. The nurse, Katrin, has 60 of them in hospital beds. The train can only stop here while you hold the station.', options: [{ label: 'Next' }] },
+      { from: 'The danger', at: [-7, 0], sign: 'St. Michael’s bridge', title: 'Tanks are coming from the north', text: 'This is the last bridge up here they can use. Your platoons are on the near side, around the town hall. Stop them here, before they get to the station.', options: [{ label: 'Next' }] },
+      { from: 'Your first move', at: 'Boone', title: 'Bring Boone home', text: 'These are your scouts, led by Lieutenant Boone. They have a captured Soviet map, but they are on the wrong side of the river. You drive them back over the bridge, along the green hexes. It takes two turns.', options: [{ label: 'Start turn 1' }] }],
     extra: [{ type: 'M3', at: [-7, 4], name: 'Boone', unit: 'Lieutenant Boone’s scouts, with a captured officer' }],
     objectives: [{ name: 'Town hall', hexes: [[-6, -2], [-6, -1], [-5, -2]], pts: 125 }, { name: 'St. Mary’s Church', hexes: [[0, -3], [0, -4], [-1, -4]], pts: 100 }, { name: 'Main station', hexes: [[8, 1], [8, 2], [7, 0]], pts: 100 }], us: [], su: [] },
   { id: 19, map: 'hof', type: 'capture', turns: 12, title: 'House by house', short: 'Capture', where: 'Hof',

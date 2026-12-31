@@ -340,3 +340,9 @@ The test for every battle: a surprise by turn 3, one hard choice, the goal chang
 - On screen: `tools/happen_show.js` (question sheet, broken bridges, fire, train, crowd, `NEWS` and `DID` for the report). The train runs on the open track south of the platform roofs; the roofs hide the platform tracks.
 - Test: `Q='&pick=1021&d=easy' EVENTS=1 node tools/visual/playthrough.cjs <out> 18 40 1000` plays with fixed answers (one digit a question, in the order they come) and takes a picture of every event.
 - Place names are real. Katrin, Boone, the train and the battle are invented.
+
+### "Do this now" and the opening (31 Dec 2026)
+The owner's first phone test of Hof: "I don't even know what I'm supposed to be looking at". Rules since then for every battle with events:
+- Opening (`M.hello`, shown by `hello()` in tools/happen_show.js): at most three cards, in this order: your job, the danger, your first move. Each has a sign on the map for the thing it talks about. No quotes, no answers in someone's voice. Say who does it: "You drive them back".
+- `nowStep()` gives one line, always on screen in your turn, with the next tap or the current goal; "Show me" flies there. The hex it means is green and stays green when the platoon is selected (`nowStop`).
+- Test it with real taps on the screen, never by calling the game's functions: a target that is off the screen or under a panel only shows up that way.
