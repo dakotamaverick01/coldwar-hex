@@ -43,7 +43,7 @@ const LESSONS = [
     return { u, h: u.ammo ? 'Low ammo' : 'Out of ammo', p: `${u.ammo ? 'One attack left.' : 'It can’t shoot.'} A truck within 2 hexes gives it 2 every turn. <b>Rest</b> gives 2 anywhere.` }; } },
   { id: 'zero', now: 1, find() {
     const u = ofUs((x) => zeroed(x) && !x.done, (x) => (x.ty.indirect ? 0 : 1)); return u && { u, h: 'Zeroed in', p: 'It fired from this hex two turns running, so it is hit 50% more often. Move it one hex.' }; } },
-  { id: 'orders', intro: 1, find: () => { const u = ofUs((x) => canAct(x) && !x.ty.truck && !x.ty.hq && !x.ty.air); return u && { u, h: 'Giving orders', p: 'White hexes: it can drive there. Orange: drive there and still fire. Tap one, then tap it again to go.' }; } },
+  { id: 'orders', intro: 1, find: () => { const u = ofUs((x) => canAct(x) && !x.ty.truck && !x.ty.hq && !x.ty.air); return u && { u, h: 'Giving orders', p: 'White hexes: it can move there. Orange: move there and still fire. Tap one, then tap it again to go.' }; } },
   { id: 'over', intro: 1, find: () => { const u = !G.flags?.told && ofUs((x) => R.onWatch(x) && !x.done); return u && { u, h: 'Overwatch', p: OVERWATCH }; } },
   { id: 'win', intro: 1, find() {
     const p = winText(), o = G.objectives[0]; return p && { at: o ? o.hexes[o.hexes.length >> 1] : null, far: 1, h: 'How you win', p }; } },
