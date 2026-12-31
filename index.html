@@ -1816,9 +1816,12 @@ function makeTutorial({ G, T, K, hexes, alive, known, reach, pathTo, odds, angle
    MISSION EVENTS: things that happen during a battle, written as data on the mission (M.events, M.tasks) and played the same way
    by the page and by the balance test.
 
-   event = { id, when, do: [actions], say, hard }          fires once, at the start of your turn
-     when (all must hold): turn: n | taken: 'Place', by: 'SU' | killed: share of the Soviet force | lost: share of yours |
+   event = { id, when, do: [actions], say, hard, ask }          fires once, at the start of your turn
+     when (all must hold): turn: n (or later) | before: n | taken: 'Place', by: 'SU' | killed: share of the Soviet force | lost: share of yours |
                            after: event id, wait: turns | done: task id | failed: task id | ifNot: event id that must not have fired
+                           chose: ['event id', n]: your answer to its question | notChose: the same, not given | held: 'Place' yours, no enemy on it |
+                           clear: [[r, c], ...] no Soviet ground platoon within one hex | near: the opposite | home: 'call' that platoon is on the west bank and alive |
+                           on: 'flag' | off: 'flag' | is a flag set by { flag }
      say = the radio line you hear. hard: true = not on easy
    actions:
      { units: ['M1', ...], side, at: 'N' | 'S' | 'E' | 'W' | 'Place' | [row, col], drop }     reinforcements (drop = by helicopter, lands in the open)
@@ -1828,6 +1831,12 @@ function makeTutorial({ G, T, K, hexes, alive, known, reach, pathTo, odds, angle
      { weather: 'fog' | 'rain' | 'snow' | 'clear' }                          changes how far everyone sees; no air strikes in fog or snow (`grounded`)
      { strike: 'A10' }   { ammo: 'US' }   { turns: n }                one more air strike, full ammo for everyone, a longer battle
      { place: objective, owner }                                      a new objective
+     { drop: 'Place', pts, name }                                     that objective is given up; still yours = pts as a side objective
+     { blow: [[r, c], ...] }   { burn: 'Place', keep: n }             a bridge falls: river from now on. Houses burn: smoke hides everything there
+     { out: n | 'half', katrin: true }   { train: 'in' | 'out' | 'back' }      people brought out; the train, for the picture
+     { flag: 'name' }   { last: n }                                   remember something; the battle ends after n more turns (0 = at once)
+   ask = { title, text, options: [{ label, note, say, ai, do }] }     a question on the event: the battle waits for your answer. ai = how often the computer picks it in tests
+   M.people = { all, beds, name }: the battle is about getting them out, see score() in tools/game_rules.js. M.blown = bridges that are gone from the start
    task = { id, name, hexes | town, by: turn, hold, pts, tip }        side objective: reach it by that turn (any ground unit, no enemy on it),
                                                                       or with hold: still be its owner when that turn starts
    ============================================================ */
@@ -1837,9 +1846,15 @@ function makeEvents(X) {
   const M = () => G.mission || {}, other = (s) => (s === 'US' ? 'SU' : 'US');
   const hexesOf = (name) => { const o = G.objectives.find((o) => o.name === name) || G.tasks.find((t) => t.name === name); return o ? o.hexes : null; };
   function setup(objOf) {                    // called once by setupMission
-    G.fired = new Map(); G.barrages = []; G.objOf = objOf; G.sky = WEATHER[M().sky] ? M().sky : 'clear';
+    G.fired = new Map(); G.asks = []; G.chose = {}; G.flags = {}; G.blown = []; mendBridges(); for (const [r, c] of M().blown || []) cut(r, c); G.people = M().people ? { ...M().people, out: 0, katrin: false, train: '' } : null; G.barrages = []; G.objOf = objOf; G.sky = WEATHER[M().sky] ? M().sky : 'clear';
     G.tasks = (M().tasks || []).map((t) => ({ ...t, hexes: objOf(t).hexes.map((h) => ({ r: h.r, c: h.c })), state: 'open' }));
   }
+  /* a bridge that is gone is river. The ground is shared by every battle on the page, so a new battle puts the bridges back first */
+  function cut(r, c) { const t = T(r, c); if (!t || t.kind !== 'bridge') return; t.was = t.kind; t.kind = 'river'; if (!G.blown.includes(K(r, c))) G.blown.push(K(r, c)); X.newRoads(); }
+  function mendBridges() { let n = 0; for (const t of X.all()) if (t.was) { t.kind = t.was; delete t.was; n++; } if (n) X.newRoads(); }
+  function recut() { mendBridges(); for (const k of G.blown || []) { const [r, c] = k.split(',').map(Number), t = T(r, c); if (t && t.kind === 'bridge') { t.was = t.kind; t.kind = 'river'; } } X.newRoads(); }      // after loading a saved battle
+  const ground = (side) => alive(side).filter((u) => !u.ty.air), close = (l) => ground('SU').some((u) => l.some(([r, c]) => dist(u, { r, c }) <= 1));
+  function mine(name) { const o = G.objectives.find((o) => o.name === name); return !!o && o.owner === 'US' && !o.hexes.some((h) => { const u = X.unitAt(h.r, h.c); return u && u.side === 'SU' && !u.ty.air; }); }
   function edge(at) {                         // a spot on the edge of the board, or at a named place
     if (Array.isArray(at)) return { r: at[0], c: at[1] };
     const h = hexesOf(at); if (h) return h[0];
@@ -1849,12 +1864,19 @@ function makeEvents(X) {
   }
   function met(w) {
     const share = (s) => { const a = G.units.filter((u) => u.side === s); return a.filter((u) => !u.alive).length / (a.length || 1); };
-    if (w.turn && G.turn < w.turn) return false;
+    if (w.turn && G.turn < w.turn || w.before && G.turn >= w.before) return false;
     if (w.taken && !G.objectives.some((o) => o.name === w.taken && o.owner === (w.by || 'US'))) return false;
     if (w.killed && share('SU') < w.killed) return false;
     if (w.lost && share('US') < w.lost) return false;
-    if (w.after && !(G.fired.has(w.after) && G.turn >= G.fired.get(w.after) + (w.wait || 1))) return false;
-    if (w.ifNot && G.fired.has(w.ifNot)) return false;
+    if (w.after && !(G.fired.has(w.after) && G.turn >= G.fired.get(w.after) + (w.wait ?? 1))) return false;
+    if (w.ifNot && [].concat(w.ifNot).some((x) => G.fired.has(x))) return false;
+    if (w.chose && G.chose[w.chose[0]] !== w.chose[1]) return false;
+    if (w.notChose && G.chose[w.notChose[0]] === w.notChose[1]) return false;
+    if (w.held && !mine(w.held)) return false;
+    if (w.clear && close(w.clear) || w.near && !close(w.near)) return false;
+    if (w.lostUnit && !G.units.some((u) => u.name === w.lostUnit && !u.alive)) return false;
+    if (w.on && !G.flags[w.on] || w.off && G.flags[w.off]) return false;
+    if (w.home && !G.units.some((u) => u.name === w.home && u.alive && T(u.r, u.c).bank === 'US')) return false;
     for (const [k, s] of [['done', 'done'], ['failed', 'failed']]) if (w[k] && !G.tasks.some((t) => t.id === w[k] && t.state === s)) return false;
     return true;
   }
@@ -1890,6 +1912,13 @@ function makeEvents(X) {
     else if (a.ammo) { for (const u of alive(a.ammo)) u.ammo = u.ty.ammo; ev.push({ kind: 'ammo', side: a.ammo }); }
     else if (a.turns) { G.maxTurn += a.turns; ev.push({ kind: 'turns', n: a.turns }); }
     else if (a.place) { const o = G.objOf(a.place), n = { name: o.name, hexes: o.hexes.map((t) => ({ r: t.r, c: t.c })), pts: o.pts, owner: a.owner || 'SU' }; if (n.hexes.length) { G.objectives.push(n); ev.push({ kind: 'place', o: n }); } }
+    else if (a.drop) { const i = G.objectives.findIndex((o) => o.name === a.drop); if (i < 0) return; const [o] = G.objectives.splice(i, 1), kept = o.owner === 'US'; if (kept && a.pts) G.tasks.push({ id: 'kept-' + i, name: a.name || o.name, hexes: o.hexes, pts: a.pts, state: 'done' }); ev.push({ kind: 'drop', o, kept }); }
+    else if (a.blow) { const off = a.blow.map(([r, c]) => X.unitAt(r, c)).filter((u) => u && !u.ty.air); for (const [r, c] of a.blow) cut(r, c); for (const u of off) { const h = freeNear(u.r, u.c); if (h) { u.r = h.r; u.c = h.c; } } ev.push({ kind: 'blow', at: a.blow, off }); }      // whoever stands on it gets off first
+    else if (a.burn) { const o = hexesOf(a.burn) || [], hx = new Map(); for (const h of o) for (const n of HX.hexesWithin(h.r, h.c, 1)) if (T(n.r, n.c)) hx.set(K(n.r, n.c), n); for (const k of hx.keys()) G.smoke.set(k, G.turn + (a.keep || 3)); ev.push({ kind: 'burn', hexes: o, all: [...hx.values()] }); }
+    else if (a.train) { G.people.train = a.train; ev.push({ kind: 'train', to: a.train }); }
+    else if (a.out !== undefined) { const n = a.out === 'half' ? (G.chose.train ? 165 : 70) : a.out; G.people.out += n; if (a.katrin) G.people.katrin = true; ev.push({ kind: 'out', n }); }
+    else if (a.flag) G.flags[a.flag] = true;
+    else if (a.last !== undefined) { if (a.last) { G.maxTurn = G.turn + a.last; ev.push({ kind: 'last', n: a.last }); } else G.over = G.people && G.people.out ? 'Done' : 'No train'; }
   }
   function tasks(ev) {
     for (const t of G.tasks) {
@@ -1909,8 +1938,15 @@ function makeEvents(X) {
       G.fired.set(e.id, G.turn); const g = (e.do || []).find(ourGuns), at = g && aimAt(g, 2), say = !g || at && at.near ? e.say : at ? 'A group of them stands in the open. Our guns are firing there.' : 'Our guns are ready, but they see nothing worth a salvo. They will fire as soon as you spot a target.';
       if (say) ev.push({ kind: 'radio', text: say, from: g && !(at && at.near) ? 'Artillery' : e.from || '' });
       for (const a of e.do || []) if (a !== g) act(a, ev); else if (at) fire(a, at, ev); else (G.guns = G.guns || []).push({ a: { ...a } });
+      if (e.ask) { G.asks.push(e.id); ev.push({ kind: 'ask', id: e.id, from: e.from, ask: e.ask }); }      // last, so the train is there before you are asked about it
     }
   }
+  /* your answer to a question. -> what happens now, for playEvents */
+  function answer(id, i) {
+    const n = G.asks.indexOf(id), e = (M().events || []).find((x) => x.id === id), o = e && e.ask.options[i], ev = []; if (n < 0 || !o) return ev;
+    G.asks.splice(n, 1); G.chose[id] = i; if (o.say) ev.push({ kind: 'radio', text: o.say, from: o.from || e.from || '' }); for (const a of o.do || []) act(a, ev); return ev;
+  }
+  function autoAnswer() { while (G.asks && G.asks.length) { const id = G.asks[0], l = M().events.find((x) => x.id === id).ask.options, w = l.map((o) => o.ai ?? 1); let x = rnd() * w.reduce((a, b) => a + b, 0), i = 0; while (i < l.length - 1 && (x -= w[i]) >= 0) i++; answer(id, i); } }
   function land(ev) {                         // end of your turn: the shells arrive, on whoever is still there
     if (!G.barrages) return;
     for (const b of G.barrages) {
@@ -1927,9 +1963,10 @@ function makeEvents(X) {
   }
   const danger = (side, h) => (G.barrages || []).some((b) => b.by !== side && side === 'US' && b.hexes.some((x) => x.r === h.r && x.c === h.c));
   const see = () => (WEATHER[G.sky] || WEATHER.clear).see;
-  return { setup, turn, land, danger, see };
+  return { setup, turn, land, danger, see, answer, autoAnswer, recut };
 }
 /* What happens in each battle. The format is at the top of this file. Places are real, the events are invented. */
+const HOF_N = [[-7, 0], [-4, 0]];      // St. Michael’s bridge and the small bridge beside it
 const MISSION_EVENTS = {
   1: { tasks: [{ id: 'east', name: 'North wood', hexes: [[-10, 3], [-9, 3], [-9, 4]], by: 5, pts: 40, win: 'An A-10 is yours.' }],
     events: [
@@ -2054,13 +2091,42 @@ const MISSION_EVENTS = {
       { id: 'leo', when: { done: 'moos' }, from: 'Battalion', say: 'Two West German Leopard platoons are holding the way out for you.', do: [{ units: ['LEO', 'LEO'], at: [8, -1] }] },
       { id: 'guns', when: { turn: 6 }, from: 'Scouts', say: 'They are shelling the bridge. Get off it.', do: [{ barrage: 'Autobahn bridge', by: 'SU' }] },
     ] },
-  18: { tasks: [{ id: 'bridge', name: 'St. Michael’s bridge', hexes: [[-7, 0], [-7, -1], [-6, 0]], by: 4, hold: true, pts: 50, win: 'An A-10 is yours.' }],
-    events: [
+  /* The battle where things happen (31 Dec): the last bridge, a prisoner's map, the burning town hall, a train. The people and the battle are invented, the places are real.
+     Two bridges further west were blown in the night, so tanks need St. Michael's bridge, the small one beside it or the one at St. Mary's Church. */
+  18: { events: [
+      { id: 'bridge', when: { turn: 2, clear: HOF_N, off: 'lost' }, from: 'Engineers', ask: { at: [-7, 0], title: 'The last north bridge', text: 'St. Michael’s bridge is ready to blow. Boone’s scouts are still on the far side with a captured officer, and Soviet tanks are right behind them.',
+        options: [{ label: 'Blow it now', note: 'Their tanks need another way in. Boone has to find his own.', ai: 1, say: 'Bridge is down. Their column is stuck on the far bank, and an A-10 is on its way to it.', do: [{ blow: HOF_N }, { strike: 'A10' }] },
+          { label: 'Wait for Boone', note: 'You can still blow it next turn, unless they get there first.', ai: 1, say: 'We wait. Tell him to hurry.' }] } },
+      { id: 'bridge2', when: { turn: 3, chose: ['bridge', 1], clear: HOF_N, off: 'lost' }, from: 'Engineers', ask: { at: [-7, 0], title: 'The bridge, once more', text: 'No Soviet tank has reached St. Michael’s bridge yet. The next ones will.',
+        options: [{ label: 'Blow it now', note: 'Anyone still across has to find another way.', ai: 5, say: 'Bridge is down. Their column is stuck on the far bank, and an A-10 is on its way to it.', do: [{ blow: HOF_N }, { strike: 'A10' }] },
+          { label: 'Leave it standing', note: 'You keep a way across. So do they.', ai: 1, say: 'Then we take our charges and go. It stays up.' }] } },
+      { id: 'cut', when: { turn: 2, near: HOF_N, ifNot: 'bridge' }, from: 'Engineers', say: 'They are at the bridge already. We had to leave the charges.', do: [{ flag: 'lost' }] },
+      { id: 'cut2', when: { turn: 3, near: HOF_N, chose: ['bridge', 1], ifNot: 'bridge2' }, from: 'Engineers', say: 'They have the bridge. They cut the wires before we could fire.', do: [{ flag: 'lost' }] },
       { id: 'guns', when: { turn: 3 }, from: 'Scouts', say: 'They have the range of the town hall. Shells are coming.', do: [{ barrage: 'Town hall', by: 'SU' }] },
-      { id: 'air', when: { done: 'bridge' }, from: 'Battalion', say: 'The bridge held them up. An A-10 is on the way.', do: [{ strike: 'A10' }] },
-      { id: 'para', when: { turn: 5 }, hard: true, from: 'Trains', say: 'Helicopters over the rail yard. Paratroopers are landing.', do: [{ units: ['VDV', 'VDV'], side: 'SU', at: [10, 4], drop: true }] },
-      { id: 'brad', when: { turn: 6 }, from: 'Battalion', say: 'Two Bradley platoons are coming in from the south.', do: [{ units: ['M2', 'M2'], at: 'S' }] },
-      { id: 'guns2', when: { turn: 7 }, from: 'Scouts', say: 'Rockets on St. Mary’s Church. Get off the square.', do: [{ barrage: 'St. Mary’s Church', by: 'SU', guns: 2, wide: 3 }] },
+      { id: 'map', when: { turn: 2, before: 7, home: 'Boone' }, from: 'Boone', ask: { at: 'Boone', title: 'The officer’s map', text: 'Boone is back. The map shows two things: rocket launchers aimed at St. Mary’s Church, and the road their second wave will take. Our howitzers have shells for one of them.',
+        options: [{ label: 'Hit the rocket launchers', note: 'No rockets on the church. The second wave comes at full strength.', ai: 1, say: 'Launchers are burning. They won’t fire today.', do: [{ flag: 'launchers' }] },
+          { label: 'Hit the second wave', note: 'Half of it never arrives. The rockets will come on turn 7.', ai: 1, say: 'Good hits on the road. Now keep people away from the church on turn 7.', do: [{ flag: 'road' }] }] } },
+      { id: 'maplate', when: { turn: 7, home: 'Boone', ifNot: 'map' }, from: 'Boone', say: 'Sorry we’re late. The map still shows the road for their second wave. Our howitzers are on it.', do: [{ flag: 'road' }] },
+      { id: 'boonelost', when: { turn: 3, lostUnit: 'Boone' }, from: 'Operations', say: 'We have lost contact with Boone’s scouts. The officer and his map are gone too.' },
+      { id: 'para', when: { turn: 5 }, hard: true, from: 'Katrin', say: 'There are helicopters over the rail yard! Soldiers are jumping out!', do: [{ units: ['VDV', 'VDV', 'VDV'], side: 'SU', at: [10, 4], drop: true }] },
+      { id: 'caught', when: { taken: 'Main station', by: 'SU', off: 'train' }, from: 'Katrin', say: 'They are on the platform. We took everyone down to the cellar. Please take it back before the train comes in.' },
+      { id: 'fire', when: { turn: 5 }, from: 'Operations', say: 'The town hall is burning. Nobody sees through that smoke except your M1s.', do: [{ burn: 'Town hall', keep: 4 }] },
+      { id: 'orders', when: { turn: 6 }, from: 'Battalion', say: 'New orders. Forget the town hall. A train is on its way for the people at the station. It comes in on turn 10 and cannot wait. Hold the station.', do: [{ drop: 'Town hall', pts: 60, name: 'Town hall held to the end' }, { units: ['M2', 'M2'], at: 'S' }] },
+      { id: 'guns2', when: { turn: 7, off: 'launchers' }, from: 'Scouts', say: 'Rockets on St. Mary’s Church. Get off the square.', do: [{ barrage: 'St. Mary’s Church', by: 'SU', guns: 2, wide: 3 }] },
+      { id: 'swim', when: { turn: 8 }, from: 'Scouts', say: 'Infantry carriers on the east bank, right across from the station. They can swim. Expect them at the tracks next turn.', do: [{ units: ['BMP2', 'BMP2', 'BMP2', 'BMP2', 'BMP', 'BMP'], side: 'SU', at: [7, 8] }] },
+      { id: 'train', when: { turn: 10, before: 12, held: 'Main station' }, from: 'Katrin', do: [{ train: 'in' }, { flag: 'train' }], ask: { at: 'train', title: 'The train is here', text: 'It needs one turn to load, and it has room for the sixty beds or for the people standing, not for both. The driver says he can come back once. Katrin is waiting for your word.',
+        options: [{ label: 'The beds first', note: 'Hold the station this turn: 140 people get out, Katrin with them, and the battle ends.', ai: 1, say: 'Beds first. Keep the platform free, we need every minute.' },
+          { label: 'As many as will fit', note: 'Hold it this turn: 330 get out and the battle ends. Katrin stays behind with the beds.', ai: 1, say: 'I understand. I will stay with my patients. Somebody has to.' },
+          { label: 'Both, in two trips', note: '330 leave next turn. Hold two more turns after that and all 400 get out. More tanks are coming.', ai: 2, say: 'Then we wait for the second one. Please be right about this.', do: [{ last: 3 }] }] } },
+      { id: 'beds', when: { after: 'train', chose: ['train', 0], held: 'Main station' }, from: 'Katrin', say: 'All sixty are on board. Thank you, Captain. I will remember who got us out.', do: [{ train: 'out' }, { out: 140, katrin: true }, { last: 0 }] },
+      { id: 'fill', when: { after: 'train', chose: ['train', 1], held: 'Main station' }, from: 'Katrin', say: 'The doors are closed and it is rolling. Somebody on board is singing. Go now, Captain.', do: [{ train: 'out' }, { out: 330 }, { last: 0 }] },
+      { id: 'first', when: { after: 'train', chose: ['train', 2], held: 'Main station' }, from: 'Katrin', say: 'The first train is out. We are seventy now, and sixty of us cannot walk.', do: [{ train: 'out' }, { out: 330 }] },
+      { id: 'half', when: { after: 'train', ifNot: ['beds', 'fill', 'first'] }, from: 'Battalion', say: 'They were on the platform before it was loaded. The driver pulled out with the doors open. Half of them made it.', do: [{ train: 'out' }, { flag: 'half' }, { out: 'half' }, { last: 0 }] },
+      { id: 'wave', when: { after: 'first', wait: 0, off: 'road' }, from: 'Scouts', say: 'Here is their second wave: T-80s from the north, a lot of them.', do: [{ units: ['T80', 'T80', 'BMP2', 'BMP2'], side: 'SU', at: 'N' }] },
+      { id: 'wave2', when: { after: 'first', wait: 0, on: 'road' }, from: 'Scouts', say: 'Here is their second wave, or what your guns left of it.', do: [{ units: ['T80', 'BMP2'], side: 'SU', at: 'N' }] },
+      { id: 'second', when: { after: 'train', wait: 3, chose: ['train', 2], held: 'Main station' }, from: 'Katrin', say: 'That was the last bed. I am on board. We are all on board!', do: [{ train: 'back' }, { out: 70, katrin: true }, { last: 0 }] },
+      { id: 'nosecond', when: { after: 'train', wait: 3, chose: ['train', 2], ifNot: 'second' }, from: 'Battalion', say: 'The driver saw Soviet troops on the platform and turned back. There will be no second train.', do: [{ last: 0 }] },
+      { id: 'notrain', when: { turn: 12, off: 'train' }, from: 'Battalion', say: 'The driver waited as long as he could. The train has turned back, and nobody is on it.', do: [{ last: 0 }] },
     ] },
   19: { events: [
       { id: 'prep', when: { turn: 2 }, from: 'Artillery', say: 'We are firing on the main station before you go in.', do: [{ barrage: 'Main station', by: 'US' }] },
@@ -2961,7 +3027,7 @@ function makeRules(HX, TERR, opts = {}) {
     const objPts = held.reduce((s, o) => s + o.pts, 0);
     const escPts = G.escaped * 15;
     const taskPts = (G.tasks || []).filter((t) => t.state === 'done').reduce((s, t) => s + (t.pts || 0), 0);
-    const total = objPts + taskPts + killPts + alivePts - lostPts - escPts;
+    const total = objPts + taskPts + (G.people ? Math.round(G.people.out / 2) : 0) + killPts + alivePts - lostPts - escPts;
     let grade;
     if (G.mission && G.mission.type === 'destroy') {
       const suAll = G.units.filter((u) => u.side === 'SU').length, f = kills.length / suAll;
@@ -2973,12 +3039,14 @@ function makeRules(HX, TERR, opts = {}) {
       const f = G.objectives.length ? held.length / G.objectives.length : 0;
       grade = f >= 1 ? 3 : f >= 0.5 ? 2 : f > 0 ? 1 : 0;
     }
+    /* a battle about people: no train, no victory; everyone out is the best there is */
+    const Q = G.people; if (Q) grade = !Q.out ? 0 : Q.out >= Q.all ? 3 : G.chose.train === 2 || G.flags.half ? 1 : 2;
     if (alive('US').length === 0 && !out.length) grade = 0;
-    if (grade > 0 && lost.length > usAll.length / 2) grade--;
+    if (grade > (Q ? 1 : 0) && lost.length > usAll.length / 2) grade--;
     /* neither side won (the owner, 24 Dec): under half the places held, more enemies got away than were destroyed, or points below zero */
-    const type = G.mission && G.mission.type, drawWhy = grade < 1 ? '' : type === 'destroy' && G.escaped > kills.length ? 'More of them got away than you destroyed' : type !== 'destroy' && type !== 'breakout' && G.objectives.length && held.length / G.objectives.length < 0.5 ? `You hold only ${held.length} of ${G.objectives.length}` : total < 0 && !G.tut ? 'It cost more than it gained' : '';
+    const type = G.mission && G.mission.type, drawWhy = grade < 1 ? '' : Q ? (G.flags.half ? 'Only half of them got out' : '') : type === 'destroy' && G.escaped > kills.length ? 'More of them got away than you destroyed' : type !== 'destroy' && type !== 'breakout' && G.objectives.length && held.length / G.objectives.length < 0.5 ? `You hold only ${held.length} of ${G.objectives.length}` : total < 0 && !G.tut ? 'It cost more than it gained' : '';
     if (drawWhy) grade = 1;
-    return { out: out.filter((u) => !u.late).length, total, taskPts, objPts, killPts, alivePts, lostPts, escPts, escaped: G.escaped, held: held.length, kills: kills.length, lost: lost.length, grade, draw: !!drawWhy, drawWhy, gradeName: drawWhy ? 'Draw' : GRADES[grade] };
+    return { people: Q ? Q.out : 0, out: out.filter((u) => !u.late).length, total, taskPts, objPts, killPts, alivePts, lostPts, escPts, escaped: G.escaped, held: held.length, kills: kills.length, lost: lost.length, grade, draw: !!drawWhy, drawWhy, gradeName: drawWhy ? 'Draw' : GRADES[grade] };
   }
   function checkOver() {
     if (G.over) return;
@@ -3238,12 +3306,13 @@ function makeRules(HX, TERR, opts = {}) {
   /* run one AI side-turn headless (for the node test); the page runs the same plan step by step with animation */
   function* fallBacks(side) { for (const u of aiUnits(side)) { const fb = fallBackPlan(u); if (fb) yield fb; } }      // one at a time: the caller moves each platoon before the next one looks for a place, or two would pick the same hex
   function applyFallBack(fb) { moveUnit(fb.u, fb.r, fb.c); fb.u.done = true; fb.u.dug = false; }
-  const EV = makeEvents({ G, T, K, HX, dist, alive, known, addUnit, freeNear, takeLoss, shake, covered, checkOver, unitAt, all: () => TERR.values(), rnd: () => rnd() });
+  const EV = makeEvents({ newRoads: () => roadField.clear(), G, T, K, HX, dist, alive, known, addUnit, freeNear, takeLoss, shake, covered, checkOver, unitAt, all: () => TERR.values(), rnd: () => rnd() });
   const LAND = makeLanding({ G, T, HX, dist, addUnit, unitAt, checkOver, rnd: () => rnd() });
   const CO = makeCommander({ G, T, K, HX, dist, alive, known, goalDist, covered, rnd: () => rnd() });
   const TUT = makeTutorial({ G, T, K, alive, known, reach, pathTo, odds, angleTo, hexes: () => TERR.values() });
   function command(side) { return side === 'SU' && !G.noPlan ? CO.think() : []; }     // the page calls this before the Soviet platoons move
   function aiTurnHeadless(side) {
+    if (side === 'US') EV.autoAnswer();
     if (side === 'SU') LAND.sail(); else if (G.landing && !G.noBlow && LAND.blowPlan()) LAND.blow(); command(side); for (const fb of fallBacks(side)) applyFallBack(fb);
     remember(side); { const st = strikePlan(side), mp = st ? null : minePlan(side); if (st) { strike(side, st.t, st.id); remember(side); } else if (mp) mineShells(side, mp); }
     for (const u of aiUnits(side)) {
@@ -3264,7 +3333,7 @@ function makeRules(HX, TERR, opts = {}) {
   }
 
   return { SIT, zeroed, G, EV, LAND, TUT, WEATHER, CLASSES, TYPES, STRIKES, strikeOdds, strike, strikePlan, minePlan, mineOk, mineShells, layMine, foeMine, trip, clearable, mineSpot, reachOf, weapon, losU, popped, freeNear, inZone, place, begin, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, wayOut, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
-    canSmoke, smokeTargetsOk, fireSmoke, addUnit, alive, unitAt, updateObjectives, score, startSide, endSide, planUnit, command, aiUnits, aiTurnHeadless, enemyOf, covered,
+    goalDist, canSmoke, smokeTargetsOk, fireSmoke, addUnit, alive, unitAt, updateObjectives, score, startSide, endSide, planUnit, command, aiUnits, aiTurnHeadless, enemyOf, covered,
     groundLos, setRandom: (f) => { rnd = f; } };
 }
 
@@ -3432,7 +3501,8 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
   }
   if (!M.tut) { postHQ(R, used); firstLook(R, M, diff); if (M.type === 'capture') layObstacles(R, M, HX, rand); }
   parkTrucks(R, used);
-  OOB.nameAll(G.units, M.nation);                      // real 1985 units: tools/order_of_battle.js
+  for (const x of M.extra || []) R.addUnit(x.type, 'US', x.at[0], x.at[1], { late: true, extra: true });      // platoons that belong to the story, on top of your force
+  OOB.nameAll(G.units, M.nation); (M.extra || []).forEach((x, i) => { Object.assign(G.units.filter((u) => u.extra)[i], { name: x.name, call: x.name, unit: x.unit }); });                     // real 1985 units: tools/order_of_battle.js
   R.startSide('US');
 }
 /* the supply trucks are parked last, each at the hex that serves the most platoons no other truck reaches yet, a little to the rear and out of
@@ -3550,9 +3620,12 @@ MISSIONS.push({ id: 17, map: 'rudolphstein', type: 'breakout', turns: 10, title:
 /* The city of Hof (23 Dec): the first map with a whole city on it. Real streets, river and landmarks; the battles are invented. */
 MISSIONS.push(
   { id: 18, map: 'hof', type: 'hold', turns: 12, title: 'The city of Hof', short: 'Hold', where: 'Hof',
-    brief: 'Soviet tanks are entering Hof from the north. Hold the town hall, St. Mary’s Church and the main station for 12 turns.',
+    brief: 'Hold the town hall, St. Mary’s Church and the main station. Four hundred people wait there for a train, sixty of them in hospital beds. Soviet tanks come from the north. Only St. Michael’s bridge still stands up there, and Boone’s scouts are on the wrong side of it.',
     history: 'Hof lies on the Saale, close to the old border. Its town hall was built from 1563 to 1566.',
-    roles: { US: 'defend', SU: 'attack' }, usBank: false, owner: 'US', focus: [-3, -2], entry: -3, north: -8, base: -4,
+    roles: { US: 'defend', SU: 'attack' }, usBank: false, owner: 'US', focus: [-3, -2], entry: 5, north: -8, base: -4, blown: [[-10, -2], [-9, -2], [-8, -4]], people: { all: 400, beds: 60, name: 'Main station' },
+    hello: [{ from: 'Katrin', title: 'We are at the main station', text: 'Four hundred of us, and sixty cannot get out of bed. They promised us a train. Please don’t let the Soviets get this far.', options: [{ label: 'We will hold' }] },
+      { from: 'Boone', at: 'Boone', title: 'I’m on the wrong side of the river', text: 'I have a Soviet officer with me, and his map. St. Michael’s bridge is the last one standing up here. I need two or three turns to get back across it.', options: [{ label: 'Come home, Boone' }] }],
+    extra: [{ type: 'M3', at: [-7, 4], name: 'Boone', unit: 'Lieutenant Boone’s scouts, with a captured officer' }],
     objectives: [{ name: 'Town hall', hexes: [[-6, -2], [-6, -1], [-5, -2]], pts: 125 }, { name: 'St. Mary’s Church', hexes: [[0, -3], [0, -4], [-1, -4]], pts: 100 }, { name: 'Main station', hexes: [[8, 1], [8, 2], [7, 0]], pts: 100 }], us: [], su: [] },
   { id: 19, map: 'hof', type: 'capture', turns: 12, title: 'House by house', short: 'Capture', where: 'Hof',
     brief: 'Attack from the south. Take the main station, St. Mary’s Church and the town hall within 12 turns.',
@@ -3727,7 +3800,7 @@ const CORES = {
 const STRENGTH = {
   1: [0.71, 0.84, 0.8], 2: [1.26, 1.33, 1.17], 3: [1.21, 1.12, 1.06], 4: [0.88, 0.97, 0.95], 5: [1.24, 1.13, 0.9], 6: [0.95, 0.95, 0.93],
   7: [0.93, 0.98, 0.91], 8: [1.24, 1.28, 1.08], 9: [1.09, 1.16, 1.11], 10: [0.83, 0.9, 0.82], 11: [1.36, 1.53, 1.18], 12: [1.11, 1.25, 1.11],
-  13: [0.81, 0.93, 1.03], 14: [0.72, 1.29, 1.54], 15: [0.85, 0.85, 0.81], 16: [0.98, 0.99, 0.89], 17: [1.49, 1.43, 1.7], 18: [0.43, 0.57, 0.55],
+  13: [0.81, 0.93, 1.03], 14: [0.72, 1.29, 1.54], 15: [0.85, 0.85, 0.81], 16: [0.98, 0.99, 0.89], 17: [1.49, 1.43, 1.7], 18: [0.6, 0.78, 1],
   19: [1.5, 2.43, 2.06], 20: [1.2, 0.84, 0.85], 21: [1.26, 1.11, 0.78], 22: [0.72, 0.98, 0.71], 24: [0.59, 0.63, 0.52], 25: [1.6, 1.7, 1.13],
   26: [0.94, 1.07, 1.07], 27: [0.37, 0.62, 0.57],
 };
@@ -3802,6 +3875,7 @@ function unpackBattle(R, data) {
     if (e.a) for (const v of e.a) x.push(get(v)); else if (e.m) for (const [k, v] of e.m) x.set(get(k), get(v)); else if (e.s) for (const v of e.s) x.add(get(v));
     else for (const [k, v] of Object.entries(e.o)) x[k] = get(v);
   });
+  if (R.EV) R.EV.recut();                      // bridges that fell in this battle are river again
   G.mines ||= new Map();                       // battles saved before there were mines (25 Dec)
 }
 
@@ -4442,7 +4516,7 @@ const MENU = {
   end() {                                    // the sheet with what happened on it, and the report
     const E = MN.end, M = G.mission, snow = typeof WINTER !== 'undefined' && WINTER, pic = (E.sea ? 'bay' : snow ? 'snow' : '') + (E.win ? 'win' : 'lose');
     return `<section class="scr brief end"><div class="map"></div><div class="doc"><div class="tabs"><button class="on">After the battle</button></div><article class="paper"><p class="stamp">${stampOf(M, E.win, E.draw)}</p><h1>${M.title}</h1><div class="hd"><span>${E.sub}</span>${E.total ? `<span>${E.total} points</span>` : ''}</div>
-      ${E.nums ? `<div class="nums">${E.nums.map(([n, t]) => `<div><b ${typeof n === 'number' ? `data-n="${n}"` : ''}>${n}</b>${t}</div>`).join('')}</div>` : ''}<p>${E.text || (E.draw ? 'Neither side won.' : AFTERWORDS[M.id][E.win ? 0 : 1])}</p><figure style="--r:1.2deg"><img src="./assets/briefing/photos/${pic}.webp" alt="The field after the battle"></figure>${E.rows ? `<h3>Points</h3><table>${E.rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>` : ''}${planDl(E.plan)}</article>
+      ${E.nums ? `<div class="nums">${E.nums.map(([n, t]) => `<div><b ${typeof n === 'number' ? `data-n="${n}"` : ''}>${n}</b>${t}</div>`).join('')}</div>` : ''}${E.news || ''}<p>${E.news ? '' : E.text || (E.draw ? 'Neither side won.' : AFTERWORDS[M.id][E.win ? 0 : 1])}</p><figure style="--r:1.2deg"><img src="./assets/briefing/photos/${pic}.webp" alt="The field after the battle"></figure>${E.rows ? `<h3>Points</h3><table>${E.rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>` : ''}${planDl(E.plan)}</article>
       <div class="foot">${E.then ? '<button class="tape red" data-then="1">Go on<span>▸</span></button>' : `<button class="tape" data-home="">Menu</button><button class="tape red" data-home="brief=${E.win ? nextMission(M.id) : M.id}">${E.win ? 'Next mission' : 'Try again'}<span>▸</span></button>`}</div></div></section>`;
   },
 };

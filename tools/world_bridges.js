@@ -25,12 +25,13 @@ function breachFence(x, z) {      // returns true when something new came down
   return hit;
 }
 function mendFences() { BREACH.clear(); for (const f of FENCES) if (f.keep) { f.m.geometry.attributes.position.array.set(f.keep); f.m.geometry.attributes.position.needsUpdate = true; if (f.fell) { scene.remove(f.fell); f.fell.geometry.dispose(); f.fell = null; } if (f.down) f.down.length = 0; } }
+const onTrainWay = (x, z) => [8, 2].some((i) => MAPJ.rail[i].some((p, k, l) => { const q = l[k + 1]; if (!q) return false; const ux = q[0] - p[0], uz = q[1] - p[1], t = Math.max(0, Math.min(1, ((x - p[0]) * ux + (z - p[1]) * uz) / (ux * ux + uz * uz || 1))); return Math.hypot(p[0] + ux * t - x, p[1] + uz * t - z) < 0.35; }));      // the platform track stays free for the train (tools/happen_show.js)
 {
   const ctx = { THREE, height, waterY, patch }, stone = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
   for (const b of BRIDGES) {
     if (b.kind === 'stone') {      // Neon's three-arch sandstone bridge (neon/scenery.js), sunk so its piers stand in the river bed
       const base = waterY(b.x, b.z) - 0.6, g = NEON_SCENE.buildStoneBridge(ctx, { length: b.len, width: b.width, deckY: b.ya - base });
-      g.position.set(b.x, base, b.z); g.rotation.y = Math.atan2(b.ux, b.uz); scene.add(g); continue;
+      g.position.set(b.x, base, b.z); g.rotation.y = Math.atan2(b.ux, b.uz); scene.add(g); b.mesh = g; continue;
     }
     if (b.kind === 'fjord') {      // plain concrete deck on two piers (neon/norway.js), one 12 m piece after another
       const S = pieceSink(), n = Math.max(1, Math.round((b.len + 0.6) * MPU / 12)), st = (b.len + 0.6) / n; for (let i = 0; i < n; i++) { const s = -0.3 + (i + 0.5) * st; S.put(norPiece('bridge_fjord_12'), b.a[0] + b.ux * s, b.ya, b.a[1] + b.uz * s, Math.atan2(-b.uz, b.ux), st * MPU / 12); }
@@ -121,7 +122,7 @@ function mendFences() { BREACH.clear(); for (const f of FENCES) if (f.keep) { f.
     const T = MAPJ.towns[0]; let count = 0;
     for (const l of MAPJ.rail) { let next = 0, s = 0; for (let i = 0; i + 1 < l.length; i++) { const [ax, az] = l[i], [bx, bz] = l[i + 1], L = Math.hypot(bx - ax, bz - az) || 1e-6, ux = (bx - ax) / L, uz = (bz - az) / L;
       while (next <= s + L) { const t = (next - s) / L, x = mix(ax, bx, t), z = mix(az, bz, t), near = Math.hypot(x - T.x, z - T.z); next += 1.24; const hr = Math.round(z / 8.660254), hz = hr * 8.660254, odd = (hr & 1) * 5, hx = Math.round((x - odd) / 10) * 10 + odd;
-        if (count > 40 || near > 75 || roadDistAt(x, z) < 0.95 || nearBridge(x, z, 2) || riverDist(x, z) < 1.5 || nStr.dist(x, z) < 1 || Math.hypot(hx - x, hz - z) < 2.4 || hash2(Math.floor(near / 9), Math.round(l.length)) < 0.35) continue; count++;
+        if (count > 40 || near > 75 || MAPJ.id === 'hof' && onTrainWay(x, z) || roadDistAt(x, z) < 0.95 || nearBridge(x, z, 2) || riverDist(x, z) < 1.5 || nStr.dist(x, z) < 1 || Math.hypot(hx - x, hz - z) < 2.4 || hash2(Math.floor(near / 9), Math.round(l.length)) < 0.35) continue; count++;
         const yaw = -Math.atan2(uz, ux), y = height(x, z) + 0.05, kind = hash2(count, 7), lean = height(x + ux * 0.5, z + uz * 0.5) - height(x - ux * 0.5, z - uz * 0.5), name = count === 5 ? 'shunter' : count === 19 ? 'loco' : kind < 0.42 ? 'boxcar' : kind < 0.64 ? 'tank_car' : kind < 0.88 ? 'open_car' : 'flat_car';
         S.put(piece('rail', name), x, y - 0.02, z, yaw, name === 'flat_car' ? 1.12 : 1.22, 1, lean); }
       s += L; } }

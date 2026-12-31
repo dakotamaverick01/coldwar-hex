@@ -856,7 +856,7 @@ function height(x, z) {
   return h;
 }
 for (const b of BRIDGES) { b.ya = height(b.a[0], b.a[1]); b.yb = height(b.b[0], b.b[1]); if (b.kind === 'stone' || b.kind === 'fjord') { b.ya = b.yb = Math.max(waterY(b.x, b.z) + 1.0, b.ya + 0.12, b.yb + 0.12); } }
-const deckAt = (x, z) => { for (const b of BRIDGES) { const [s, o] = alongBridge(b, x, z); if (s >= -0.2 && s <= b.len + 0.2 && Math.abs(o) < b.width / 2 + 0.6) return mix(b.ya, b.yb, Math.max(0, Math.min(1, s / b.len))); } return -99; };
+const deckAt = (x, z) => { for (const b of BRIDGES) { if (b.out) continue; const [s, o] = alongBridge(b, x, z); if (s >= -0.2 && s <= b.len + 0.2 && Math.abs(o) < b.width / 2 + 0.6) return mix(b.ya, b.yb, Math.max(0, Math.min(1, s / b.len))); } return -99; };
 const standY = (x, z) => Math.max(height(x, z), BRIDGES.length ? deckAt(x, z) : -99);          // where a vehicle's tracks are: the ground, or the bridge deck
 const slopeAt = (x, z) => { const e = 0.8; return Math.hypot(height(x + e, z) - height(x - e, z), height(x, z + e) - height(x, z - e)) / (2 * e); };
 const roadA = MAPJ.main.length ? spline(MAPJ.main[0]) : [[0, 0], [1, 0]];         // the longest road: poles, sign and carts go along it
@@ -18133,12 +18133,13 @@ function breachFence(x, z) {      // returns true when something new came down
   return hit;
 }
 function mendFences() { BREACH.clear(); for (const f of FENCES) if (f.keep) { f.m.geometry.attributes.position.array.set(f.keep); f.m.geometry.attributes.position.needsUpdate = true; if (f.fell) { scene.remove(f.fell); f.fell.geometry.dispose(); f.fell = null; } if (f.down) f.down.length = 0; } }
+const onTrainWay = (x, z) => [8, 2].some((i) => MAPJ.rail[i].some((p, k, l) => { const q = l[k + 1]; if (!q) return false; const ux = q[0] - p[0], uz = q[1] - p[1], t = Math.max(0, Math.min(1, ((x - p[0]) * ux + (z - p[1]) * uz) / (ux * ux + uz * uz || 1))); return Math.hypot(p[0] + ux * t - x, p[1] + uz * t - z) < 0.35; }));      // the platform track stays free for the train (tools/happen_show.js)
 {
   const ctx = { THREE, height, waterY, patch }, stone = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), { deck: true });
   for (const b of BRIDGES) {
     if (b.kind === 'stone') {      // Neon's three-arch sandstone bridge (neon/scenery.js), sunk so its piers stand in the river bed
       const base = waterY(b.x, b.z) - 0.6, g = stoneArchBridge({ length: b.len, width: b.width, deckY: b.ya - base });
-      g.position.set(b.x, base, b.z); g.rotation.y = Math.atan2(b.ux, b.uz); scene.add(g); continue;
+      g.position.set(b.x, base, b.z); g.rotation.y = Math.atan2(b.ux, b.uz); scene.add(g); b.mesh = g; continue;
     }
     if (b.kind === 'fjord') {      // plain concrete deck on two piers (neon/norway.js), one 12 m piece after another
       const S = pieceSink(), n = Math.max(1, Math.round((b.len + 0.6) * MPU / 12)), st = (b.len + 0.6) / n; for (let i = 0; i < n; i++) { const s = -0.3 + (i + 0.5) * st; S.put(norPiece('bridge_fjord_12'), b.a[0] + b.ux * s, b.ya, b.a[1] + b.uz * s, Math.atan2(-b.uz, b.ux), st * MPU / 12); }
@@ -18229,7 +18230,7 @@ function mendFences() { BREACH.clear(); for (const f of FENCES) if (f.keep) { f.
     const T = MAPJ.towns[0]; let count = 0;
     for (const l of MAPJ.rail) { let next = 0, s = 0; for (let i = 0; i + 1 < l.length; i++) { const [ax, az] = l[i], [bx, bz] = l[i + 1], L = Math.hypot(bx - ax, bz - az) || 1e-6, ux = (bx - ax) / L, uz = (bz - az) / L;
       while (next <= s + L) { const t = (next - s) / L, x = mix(ax, bx, t), z = mix(az, bz, t), near = Math.hypot(x - T.x, z - T.z); next += 1.24; const hr = Math.round(z / 8.660254), hz = hr * 8.660254, odd = (hr & 1) * 5, hx = Math.round((x - odd) / 10) * 10 + odd;
-        if (count > 40 || near > 75 || roadDistAt(x, z) < 0.95 || nearBridge(x, z, 2) || riverDist(x, z) < 1.5 || nStr.dist(x, z) < 1 || Math.hypot(hx - x, hz - z) < 2.4 || hash2(Math.floor(near / 9), Math.round(l.length)) < 0.35) continue; count++;
+        if (count > 40 || near > 75 || MAPJ.id === 'hof' && onTrainWay(x, z) || roadDistAt(x, z) < 0.95 || nearBridge(x, z, 2) || riverDist(x, z) < 1.5 || nStr.dist(x, z) < 1 || Math.hypot(hx - x, hz - z) < 2.4 || hash2(Math.floor(near / 9), Math.round(l.length)) < 0.35) continue; count++;
         const yaw = -Math.atan2(uz, ux), y = height(x, z) + 0.05, kind = hash2(count, 7), lean = height(x + ux * 0.5, z + uz * 0.5) - height(x - ux * 0.5, z - uz * 0.5), name = count === 5 ? 'shunter' : count === 19 ? 'loco' : kind < 0.42 ? 'boxcar' : kind < 0.64 ? 'tank_car' : kind < 0.88 ? 'open_car' : 'flat_car';
         S.put(piece('rail', name), x, y - 0.02, z, yaw, name === 'flat_car' ? 1.12 : 1.22, 1, lean); }
       s += L; } }
@@ -23645,9 +23646,12 @@ function makeTutorial({ G, T, K, hexes, alive, known, reach, pathTo, odds, angle
    MISSION EVENTS: things that happen during a battle, written as data on the mission (M.events, M.tasks) and played the same way
    by the page and by the balance test.
 
-   event = { id, when, do: [actions], say, hard }          fires once, at the start of your turn
-     when (all must hold): turn: n | taken: 'Place', by: 'SU' | killed: share of the Soviet force | lost: share of yours |
+   event = { id, when, do: [actions], say, hard, ask }          fires once, at the start of your turn
+     when (all must hold): turn: n (or later) | before: n | taken: 'Place', by: 'SU' | killed: share of the Soviet force | lost: share of yours |
                            after: event id, wait: turns | done: task id | failed: task id | ifNot: event id that must not have fired
+                           chose: ['event id', n]: your answer to its question | notChose: the same, not given | held: 'Place' yours, no enemy on it |
+                           clear: [[r, c], ...] no Soviet ground platoon within one hex | near: the opposite | home: 'call' that platoon is on the west bank and alive |
+                           on: 'flag' | off: 'flag' | is a flag set by { flag }
      say = the radio line you hear. hard: true = not on easy
    actions:
      { units: ['M1', ...], side, at: 'N' | 'S' | 'E' | 'W' | 'Place' | [row, col], drop }     reinforcements (drop = by helicopter, lands in the open)
@@ -23657,6 +23661,12 @@ function makeTutorial({ G, T, K, hexes, alive, known, reach, pathTo, odds, angle
      { weather: 'fog' | 'rain' | 'snow' | 'clear' }                          changes how far everyone sees; no air strikes in fog or snow (`grounded`)
      { strike: 'A10' }   { ammo: 'US' }   { turns: n }                one more air strike, full ammo for everyone, a longer battle
      { place: objective, owner }                                      a new objective
+     { drop: 'Place', pts, name }                                     that objective is given up; still yours = pts as a side objective
+     { blow: [[r, c], ...] }   { burn: 'Place', keep: n }             a bridge falls: river from now on. Houses burn: smoke hides everything there
+     { out: n | 'half', katrin: true }   { train: 'in' | 'out' | 'back' }      people brought out; the train, for the picture
+     { flag: 'name' }   { last: n }                                   remember something; the battle ends after n more turns (0 = at once)
+   ask = { title, text, options: [{ label, note, say, ai, do }] }     a question on the event: the battle waits for your answer. ai = how often the computer picks it in tests
+   M.people = { all, beds, name }: the battle is about getting them out, see score() in tools/game_rules.js. M.blown = bridges that are gone from the start
    task = { id, name, hexes | town, by: turn, hold, pts, tip }        side objective: reach it by that turn (any ground unit, no enemy on it),
                                                                       or with hold: still be its owner when that turn starts
    ============================================================ */
@@ -23666,9 +23676,15 @@ function makeEvents(X) {
   const M = () => G.mission || {}, other = (s) => (s === 'US' ? 'SU' : 'US');
   const hexesOf = (name) => { const o = G.objectives.find((o) => o.name === name) || G.tasks.find((t) => t.name === name); return o ? o.hexes : null; };
   function setup(objOf) {                    // called once by setupMission
-    G.fired = new Map(); G.barrages = []; G.objOf = objOf; G.sky = WEATHER[M().sky] ? M().sky : 'clear';
+    G.fired = new Map(); G.asks = []; G.chose = {}; G.flags = {}; G.blown = []; mendBridges(); for (const [r, c] of M().blown || []) cut(r, c); G.people = M().people ? { ...M().people, out: 0, katrin: false, train: '' } : null; G.barrages = []; G.objOf = objOf; G.sky = WEATHER[M().sky] ? M().sky : 'clear';
     G.tasks = (M().tasks || []).map((t) => ({ ...t, hexes: objOf(t).hexes.map((h) => ({ r: h.r, c: h.c })), state: 'open' }));
   }
+  /* a bridge that is gone is river. The ground is shared by every battle on the page, so a new battle puts the bridges back first */
+  function cut(r, c) { const t = T(r, c); if (!t || t.kind !== 'bridge') return; t.was = t.kind; t.kind = 'river'; if (!G.blown.includes(K(r, c))) G.blown.push(K(r, c)); X.newRoads(); }
+  function mendBridges() { let n = 0; for (const t of X.all()) if (t.was) { t.kind = t.was; delete t.was; n++; } if (n) X.newRoads(); }
+  function recut() { mendBridges(); for (const k of G.blown || []) { const [r, c] = k.split(',').map(Number), t = T(r, c); if (t && t.kind === 'bridge') { t.was = t.kind; t.kind = 'river'; } } X.newRoads(); }      // after loading a saved battle
+  const ground = (side) => alive(side).filter((u) => !u.ty.air), close = (l) => ground('SU').some((u) => l.some(([r, c]) => dist(u, { r, c }) <= 1));
+  function mine(name) { const o = G.objectives.find((o) => o.name === name); return !!o && o.owner === 'US' && !o.hexes.some((h) => { const u = X.unitAt(h.r, h.c); return u && u.side === 'SU' && !u.ty.air; }); }
   function edge(at) {                         // a spot on the edge of the board, or at a named place
     if (Array.isArray(at)) return { r: at[0], c: at[1] };
     const h = hexesOf(at); if (h) return h[0];
@@ -23678,12 +23694,19 @@ function makeEvents(X) {
   }
   function met(w) {
     const share = (s) => { const a = G.units.filter((u) => u.side === s); return a.filter((u) => !u.alive).length / (a.length || 1); };
-    if (w.turn && G.turn < w.turn) return false;
+    if (w.turn && G.turn < w.turn || w.before && G.turn >= w.before) return false;
     if (w.taken && !G.objectives.some((o) => o.name === w.taken && o.owner === (w.by || 'US'))) return false;
     if (w.killed && share('SU') < w.killed) return false;
     if (w.lost && share('US') < w.lost) return false;
-    if (w.after && !(G.fired.has(w.after) && G.turn >= G.fired.get(w.after) + (w.wait || 1))) return false;
-    if (w.ifNot && G.fired.has(w.ifNot)) return false;
+    if (w.after && !(G.fired.has(w.after) && G.turn >= G.fired.get(w.after) + (w.wait ?? 1))) return false;
+    if (w.ifNot && [].concat(w.ifNot).some((x) => G.fired.has(x))) return false;
+    if (w.chose && G.chose[w.chose[0]] !== w.chose[1]) return false;
+    if (w.notChose && G.chose[w.notChose[0]] === w.notChose[1]) return false;
+    if (w.held && !mine(w.held)) return false;
+    if (w.clear && close(w.clear) || w.near && !close(w.near)) return false;
+    if (w.lostUnit && !G.units.some((u) => u.name === w.lostUnit && !u.alive)) return false;
+    if (w.on && !G.flags[w.on] || w.off && G.flags[w.off]) return false;
+    if (w.home && !G.units.some((u) => u.name === w.home && u.alive && T(u.r, u.c).bank === 'US')) return false;
     for (const [k, s] of [['done', 'done'], ['failed', 'failed']]) if (w[k] && !G.tasks.some((t) => t.id === w[k] && t.state === s)) return false;
     return true;
   }
@@ -23719,6 +23742,13 @@ function makeEvents(X) {
     else if (a.ammo) { for (const u of alive(a.ammo)) u.ammo = u.ty.ammo; ev.push({ kind: 'ammo', side: a.ammo }); }
     else if (a.turns) { G.maxTurn += a.turns; ev.push({ kind: 'turns', n: a.turns }); }
     else if (a.place) { const o = G.objOf(a.place), n = { name: o.name, hexes: o.hexes.map((t) => ({ r: t.r, c: t.c })), pts: o.pts, owner: a.owner || 'SU' }; if (n.hexes.length) { G.objectives.push(n); ev.push({ kind: 'place', o: n }); } }
+    else if (a.drop) { const i = G.objectives.findIndex((o) => o.name === a.drop); if (i < 0) return; const [o] = G.objectives.splice(i, 1), kept = o.owner === 'US'; if (kept && a.pts) G.tasks.push({ id: 'kept-' + i, name: a.name || o.name, hexes: o.hexes, pts: a.pts, state: 'done' }); ev.push({ kind: 'drop', o, kept }); }
+    else if (a.blow) { const off = a.blow.map(([r, c]) => X.unitAt(r, c)).filter((u) => u && !u.ty.air); for (const [r, c] of a.blow) cut(r, c); for (const u of off) { const h = freeNear(u.r, u.c); if (h) { u.r = h.r; u.c = h.c; } } ev.push({ kind: 'blow', at: a.blow, off }); }      // whoever stands on it gets off first
+    else if (a.burn) { const o = hexesOf(a.burn) || [], hx = new Map(); for (const h of o) for (const n of HX.hexesWithin(h.r, h.c, 1)) if (T(n.r, n.c)) hx.set(K(n.r, n.c), n); for (const k of hx.keys()) G.smoke.set(k, G.turn + (a.keep || 3)); ev.push({ kind: 'burn', hexes: o, all: [...hx.values()] }); }
+    else if (a.train) { G.people.train = a.train; ev.push({ kind: 'train', to: a.train }); }
+    else if (a.out !== undefined) { const n = a.out === 'half' ? (G.chose.train ? 165 : 70) : a.out; G.people.out += n; if (a.katrin) G.people.katrin = true; ev.push({ kind: 'out', n }); }
+    else if (a.flag) G.flags[a.flag] = true;
+    else if (a.last !== undefined) { if (a.last) { G.maxTurn = G.turn + a.last; ev.push({ kind: 'last', n: a.last }); } else G.over = G.people && G.people.out ? 'Done' : 'No train'; }
   }
   function tasks(ev) {
     for (const t of G.tasks) {
@@ -23738,8 +23768,15 @@ function makeEvents(X) {
       G.fired.set(e.id, G.turn); const g = (e.do || []).find(ourGuns), at = g && aimAt(g, 2), say = !g || at && at.near ? e.say : at ? 'A group of them stands in the open. Our guns are firing there.' : 'Our guns are ready, but they see nothing worth a salvo. They will fire as soon as you spot a target.';
       if (say) ev.push({ kind: 'radio', text: say, from: g && !(at && at.near) ? 'Artillery' : e.from || '' });
       for (const a of e.do || []) if (a !== g) act(a, ev); else if (at) fire(a, at, ev); else (G.guns = G.guns || []).push({ a: { ...a } });
+      if (e.ask) { G.asks.push(e.id); ev.push({ kind: 'ask', id: e.id, from: e.from, ask: e.ask }); }      // last, so the train is there before you are asked about it
     }
   }
+  /* your answer to a question. -> what happens now, for playEvents */
+  function answer(id, i) {
+    const n = G.asks.indexOf(id), e = (M().events || []).find((x) => x.id === id), o = e && e.ask.options[i], ev = []; if (n < 0 || !o) return ev;
+    G.asks.splice(n, 1); G.chose[id] = i; if (o.say) ev.push({ kind: 'radio', text: o.say, from: o.from || e.from || '' }); for (const a of o.do || []) act(a, ev); return ev;
+  }
+  function autoAnswer() { while (G.asks && G.asks.length) { const id = G.asks[0], l = M().events.find((x) => x.id === id).ask.options, w = l.map((o) => o.ai ?? 1); let x = rnd() * w.reduce((a, b) => a + b, 0), i = 0; while (i < l.length - 1 && (x -= w[i]) >= 0) i++; answer(id, i); } }
   function land(ev) {                         // end of your turn: the shells arrive, on whoever is still there
     if (!G.barrages) return;
     for (const b of G.barrages) {
@@ -23756,9 +23793,10 @@ function makeEvents(X) {
   }
   const danger = (side, h) => (G.barrages || []).some((b) => b.by !== side && side === 'US' && b.hexes.some((x) => x.r === h.r && x.c === h.c));
   const see = () => (WEATHER[G.sky] || WEATHER.clear).see;
-  return { setup, turn, land, danger, see };
+  return { setup, turn, land, danger, see, answer, autoAnswer, recut };
 }
 /* What happens in each battle. The format is at the top of this file. Places are real, the events are invented. */
+const HOF_N = [[-7, 0], [-4, 0]];      // St. Michael’s bridge and the small bridge beside it
 const MISSION_EVENTS = {
   1: { tasks: [{ id: 'east', name: 'North wood', hexes: [[-10, 3], [-9, 3], [-9, 4]], by: 5, pts: 40, win: 'An A-10 is yours.' }],
     events: [
@@ -23883,13 +23921,42 @@ const MISSION_EVENTS = {
       { id: 'leo', when: { done: 'moos' }, from: 'Battalion', say: 'Two West German Leopard platoons are holding the way out for you.', do: [{ units: ['LEO', 'LEO'], at: [8, -1] }] },
       { id: 'guns', when: { turn: 6 }, from: 'Scouts', say: 'They are shelling the bridge. Get off it.', do: [{ barrage: 'Autobahn bridge', by: 'SU' }] },
     ] },
-  18: { tasks: [{ id: 'bridge', name: 'St. Michael’s bridge', hexes: [[-7, 0], [-7, -1], [-6, 0]], by: 4, hold: true, pts: 50, win: 'An A-10 is yours.' }],
-    events: [
+  /* The battle where things happen (31 Dec): the last bridge, a prisoner's map, the burning town hall, a train. The people and the battle are invented, the places are real.
+     Two bridges further west were blown in the night, so tanks need St. Michael's bridge, the small one beside it or the one at St. Mary's Church. */
+  18: { events: [
+      { id: 'bridge', when: { turn: 2, clear: HOF_N, off: 'lost' }, from: 'Engineers', ask: { at: [-7, 0], title: 'The last north bridge', text: 'St. Michael’s bridge is ready to blow. Boone’s scouts are still on the far side with a captured officer, and Soviet tanks are right behind them.',
+        options: [{ label: 'Blow it now', note: 'Their tanks need another way in. Boone has to find his own.', ai: 1, say: 'Bridge is down. Their column is stuck on the far bank, and an A-10 is on its way to it.', do: [{ blow: HOF_N }, { strike: 'A10' }] },
+          { label: 'Wait for Boone', note: 'You can still blow it next turn, unless they get there first.', ai: 1, say: 'We wait. Tell him to hurry.' }] } },
+      { id: 'bridge2', when: { turn: 3, chose: ['bridge', 1], clear: HOF_N, off: 'lost' }, from: 'Engineers', ask: { at: [-7, 0], title: 'The bridge, once more', text: 'No Soviet tank has reached St. Michael’s bridge yet. The next ones will.',
+        options: [{ label: 'Blow it now', note: 'Anyone still across has to find another way.', ai: 5, say: 'Bridge is down. Their column is stuck on the far bank, and an A-10 is on its way to it.', do: [{ blow: HOF_N }, { strike: 'A10' }] },
+          { label: 'Leave it standing', note: 'You keep a way across. So do they.', ai: 1, say: 'Then we take our charges and go. It stays up.' }] } },
+      { id: 'cut', when: { turn: 2, near: HOF_N, ifNot: 'bridge' }, from: 'Engineers', say: 'They are at the bridge already. We had to leave the charges.', do: [{ flag: 'lost' }] },
+      { id: 'cut2', when: { turn: 3, near: HOF_N, chose: ['bridge', 1], ifNot: 'bridge2' }, from: 'Engineers', say: 'They have the bridge. They cut the wires before we could fire.', do: [{ flag: 'lost' }] },
       { id: 'guns', when: { turn: 3 }, from: 'Scouts', say: 'They have the range of the town hall. Shells are coming.', do: [{ barrage: 'Town hall', by: 'SU' }] },
-      { id: 'air', when: { done: 'bridge' }, from: 'Battalion', say: 'The bridge held them up. An A-10 is on the way.', do: [{ strike: 'A10' }] },
-      { id: 'para', when: { turn: 5 }, hard: true, from: 'Trains', say: 'Helicopters over the rail yard. Paratroopers are landing.', do: [{ units: ['VDV', 'VDV'], side: 'SU', at: [10, 4], drop: true }] },
-      { id: 'brad', when: { turn: 6 }, from: 'Battalion', say: 'Two Bradley platoons are coming in from the south.', do: [{ units: ['M2', 'M2'], at: 'S' }] },
-      { id: 'guns2', when: { turn: 7 }, from: 'Scouts', say: 'Rockets on St. Mary’s Church. Get off the square.', do: [{ barrage: 'St. Mary’s Church', by: 'SU', guns: 2, wide: 3 }] },
+      { id: 'map', when: { turn: 2, before: 7, home: 'Boone' }, from: 'Boone', ask: { at: 'Boone', title: 'The officer’s map', text: 'Boone is back. The map shows two things: rocket launchers aimed at St. Mary’s Church, and the road their second wave will take. Our howitzers have shells for one of them.',
+        options: [{ label: 'Hit the rocket launchers', note: 'No rockets on the church. The second wave comes at full strength.', ai: 1, say: 'Launchers are burning. They won’t fire today.', do: [{ flag: 'launchers' }] },
+          { label: 'Hit the second wave', note: 'Half of it never arrives. The rockets will come on turn 7.', ai: 1, say: 'Good hits on the road. Now keep people away from the church on turn 7.', do: [{ flag: 'road' }] }] } },
+      { id: 'maplate', when: { turn: 7, home: 'Boone', ifNot: 'map' }, from: 'Boone', say: 'Sorry we’re late. The map still shows the road for their second wave. Our howitzers are on it.', do: [{ flag: 'road' }] },
+      { id: 'boonelost', when: { turn: 3, lostUnit: 'Boone' }, from: 'Operations', say: 'We have lost contact with Boone’s scouts. The officer and his map are gone too.' },
+      { id: 'para', when: { turn: 5 }, hard: true, from: 'Katrin', say: 'There are helicopters over the rail yard! Soldiers are jumping out!', do: [{ units: ['VDV', 'VDV', 'VDV'], side: 'SU', at: [10, 4], drop: true }] },
+      { id: 'caught', when: { taken: 'Main station', by: 'SU', off: 'train' }, from: 'Katrin', say: 'They are on the platform. We took everyone down to the cellar. Please take it back before the train comes in.' },
+      { id: 'fire', when: { turn: 5 }, from: 'Operations', say: 'The town hall is burning. Nobody sees through that smoke except your M1s.', do: [{ burn: 'Town hall', keep: 4 }] },
+      { id: 'orders', when: { turn: 6 }, from: 'Battalion', say: 'New orders. Forget the town hall. A train is on its way for the people at the station. It comes in on turn 10 and cannot wait. Hold the station.', do: [{ drop: 'Town hall', pts: 60, name: 'Town hall held to the end' }, { units: ['M2', 'M2'], at: 'S' }] },
+      { id: 'guns2', when: { turn: 7, off: 'launchers' }, from: 'Scouts', say: 'Rockets on St. Mary’s Church. Get off the square.', do: [{ barrage: 'St. Mary’s Church', by: 'SU', guns: 2, wide: 3 }] },
+      { id: 'swim', when: { turn: 8 }, from: 'Scouts', say: 'Infantry carriers on the east bank, right across from the station. They can swim. Expect them at the tracks next turn.', do: [{ units: ['BMP2', 'BMP2', 'BMP2', 'BMP2', 'BMP', 'BMP'], side: 'SU', at: [7, 8] }] },
+      { id: 'train', when: { turn: 10, before: 12, held: 'Main station' }, from: 'Katrin', do: [{ train: 'in' }, { flag: 'train' }], ask: { at: 'train', title: 'The train is here', text: 'It needs one turn to load, and it has room for the sixty beds or for the people standing, not for both. The driver says he can come back once. Katrin is waiting for your word.',
+        options: [{ label: 'The beds first', note: 'Hold the station this turn: 140 people get out, Katrin with them, and the battle ends.', ai: 1, say: 'Beds first. Keep the platform free, we need every minute.' },
+          { label: 'As many as will fit', note: 'Hold it this turn: 330 get out and the battle ends. Katrin stays behind with the beds.', ai: 1, say: 'I understand. I will stay with my patients. Somebody has to.' },
+          { label: 'Both, in two trips', note: '330 leave next turn. Hold two more turns after that and all 400 get out. More tanks are coming.', ai: 2, say: 'Then we wait for the second one. Please be right about this.', do: [{ last: 3 }] }] } },
+      { id: 'beds', when: { after: 'train', chose: ['train', 0], held: 'Main station' }, from: 'Katrin', say: 'All sixty are on board. Thank you, Captain. I will remember who got us out.', do: [{ train: 'out' }, { out: 140, katrin: true }, { last: 0 }] },
+      { id: 'fill', when: { after: 'train', chose: ['train', 1], held: 'Main station' }, from: 'Katrin', say: 'The doors are closed and it is rolling. Somebody on board is singing. Go now, Captain.', do: [{ train: 'out' }, { out: 330 }, { last: 0 }] },
+      { id: 'first', when: { after: 'train', chose: ['train', 2], held: 'Main station' }, from: 'Katrin', say: 'The first train is out. We are seventy now, and sixty of us cannot walk.', do: [{ train: 'out' }, { out: 330 }] },
+      { id: 'half', when: { after: 'train', ifNot: ['beds', 'fill', 'first'] }, from: 'Battalion', say: 'They were on the platform before it was loaded. The driver pulled out with the doors open. Half of them made it.', do: [{ train: 'out' }, { flag: 'half' }, { out: 'half' }, { last: 0 }] },
+      { id: 'wave', when: { after: 'first', wait: 0, off: 'road' }, from: 'Scouts', say: 'Here is their second wave: T-80s from the north, a lot of them.', do: [{ units: ['T80', 'T80', 'BMP2', 'BMP2'], side: 'SU', at: 'N' }] },
+      { id: 'wave2', when: { after: 'first', wait: 0, on: 'road' }, from: 'Scouts', say: 'Here is their second wave, or what your guns left of it.', do: [{ units: ['T80', 'BMP2'], side: 'SU', at: 'N' }] },
+      { id: 'second', when: { after: 'train', wait: 3, chose: ['train', 2], held: 'Main station' }, from: 'Katrin', say: 'That was the last bed. I am on board. We are all on board!', do: [{ train: 'back' }, { out: 70, katrin: true }, { last: 0 }] },
+      { id: 'nosecond', when: { after: 'train', wait: 3, chose: ['train', 2], ifNot: 'second' }, from: 'Battalion', say: 'The driver saw Soviet troops on the platform and turned back. There will be no second train.', do: [{ last: 0 }] },
+      { id: 'notrain', when: { turn: 12, off: 'train' }, from: 'Battalion', say: 'The driver waited as long as he could. The train has turned back, and nobody is on it.', do: [{ last: 0 }] },
     ] },
   19: { events: [
       { id: 'prep', when: { turn: 2 }, from: 'Artillery', say: 'We are firing on the main station before you go in.', do: [{ barrage: 'Main station', by: 'US' }] },
@@ -24790,7 +24857,7 @@ function makeRules(HX, TERR, opts = {}) {
     const objPts = held.reduce((s, o) => s + o.pts, 0);
     const escPts = G.escaped * 15;
     const taskPts = (G.tasks || []).filter((t) => t.state === 'done').reduce((s, t) => s + (t.pts || 0), 0);
-    const total = objPts + taskPts + killPts + alivePts - lostPts - escPts;
+    const total = objPts + taskPts + (G.people ? Math.round(G.people.out / 2) : 0) + killPts + alivePts - lostPts - escPts;
     let grade;
     if (G.mission && G.mission.type === 'destroy') {
       const suAll = G.units.filter((u) => u.side === 'SU').length, f = kills.length / suAll;
@@ -24802,12 +24869,14 @@ function makeRules(HX, TERR, opts = {}) {
       const f = G.objectives.length ? held.length / G.objectives.length : 0;
       grade = f >= 1 ? 3 : f >= 0.5 ? 2 : f > 0 ? 1 : 0;
     }
+    /* a battle about people: no train, no victory; everyone out is the best there is */
+    const Q = G.people; if (Q) grade = !Q.out ? 0 : Q.out >= Q.all ? 3 : G.chose.train === 2 || G.flags.half ? 1 : 2;
     if (alive('US').length === 0 && !out.length) grade = 0;
-    if (grade > 0 && lost.length > usAll.length / 2) grade--;
+    if (grade > (Q ? 1 : 0) && lost.length > usAll.length / 2) grade--;
     /* neither side won (the owner, 24 Dec): under half the places held, more enemies got away than were destroyed, or points below zero */
-    const type = G.mission && G.mission.type, drawWhy = grade < 1 ? '' : type === 'destroy' && G.escaped > kills.length ? 'More of them got away than you destroyed' : type !== 'destroy' && type !== 'breakout' && G.objectives.length && held.length / G.objectives.length < 0.5 ? `You hold only ${held.length} of ${G.objectives.length}` : total < 0 && !G.tut ? 'It cost more than it gained' : '';
+    const type = G.mission && G.mission.type, drawWhy = grade < 1 ? '' : Q ? (G.flags.half ? 'Only half of them got out' : '') : type === 'destroy' && G.escaped > kills.length ? 'More of them got away than you destroyed' : type !== 'destroy' && type !== 'breakout' && G.objectives.length && held.length / G.objectives.length < 0.5 ? `You hold only ${held.length} of ${G.objectives.length}` : total < 0 && !G.tut ? 'It cost more than it gained' : '';
     if (drawWhy) grade = 1;
-    return { out: out.filter((u) => !u.late).length, total, taskPts, objPts, killPts, alivePts, lostPts, escPts, escaped: G.escaped, held: held.length, kills: kills.length, lost: lost.length, grade, draw: !!drawWhy, drawWhy, gradeName: drawWhy ? 'Draw' : GRADES[grade] };
+    return { people: Q ? Q.out : 0, out: out.filter((u) => !u.late).length, total, taskPts, objPts, killPts, alivePts, lostPts, escPts, escaped: G.escaped, held: held.length, kills: kills.length, lost: lost.length, grade, draw: !!drawWhy, drawWhy, gradeName: drawWhy ? 'Draw' : GRADES[grade] };
   }
   function checkOver() {
     if (G.over) return;
@@ -25067,12 +25136,13 @@ function makeRules(HX, TERR, opts = {}) {
   /* run one AI side-turn headless (for the node test); the page runs the same plan step by step with animation */
   function* fallBacks(side) { for (const u of aiUnits(side)) { const fb = fallBackPlan(u); if (fb) yield fb; } }      // one at a time: the caller moves each platoon before the next one looks for a place, or two would pick the same hex
   function applyFallBack(fb) { moveUnit(fb.u, fb.r, fb.c); fb.u.done = true; fb.u.dug = false; }
-  const EV = makeEvents({ G, T, K, HX, dist, alive, known, addUnit, freeNear, takeLoss, shake, covered, checkOver, unitAt, all: () => TERR.values(), rnd: () => rnd() });
+  const EV = makeEvents({ newRoads: () => roadField.clear(), G, T, K, HX, dist, alive, known, addUnit, freeNear, takeLoss, shake, covered, checkOver, unitAt, all: () => TERR.values(), rnd: () => rnd() });
   const LAND = makeLanding({ G, T, HX, dist, addUnit, unitAt, checkOver, rnd: () => rnd() });
   const CO = makeCommander({ G, T, K, HX, dist, alive, known, goalDist, covered, rnd: () => rnd() });
   const TUT = makeTutorial({ G, T, K, alive, known, reach, pathTo, odds, angleTo, hexes: () => TERR.values() });
   function command(side) { return side === 'SU' && !G.noPlan ? CO.think() : []; }     // the page calls this before the Soviet platoons move
   function aiTurnHeadless(side) {
+    if (side === 'US') EV.autoAnswer();
     if (side === 'SU') LAND.sail(); else if (G.landing && !G.noBlow && LAND.blowPlan()) LAND.blow(); command(side); for (const fb of fallBacks(side)) applyFallBack(fb);
     remember(side); { const st = strikePlan(side), mp = st ? null : minePlan(side); if (st) { strike(side, st.t, st.id); remember(side); } else if (mp) mineShells(side, mp); }
     for (const u of aiUnits(side)) {
@@ -25093,7 +25163,7 @@ function makeRules(HX, TERR, opts = {}) {
   }
 
   return { SIT, zeroed, G, EV, LAND, TUT, WEATHER, CLASSES, TYPES, STRIKES, strikeOdds, strike, strikePlan, minePlan, mineOk, mineShells, layMine, foeMine, trip, clearable, mineSpot, reachOf, weapon, losU, popped, freeNear, inZone, place, begin, MOVE, MOR_MAX, CMD_RANGE, SUP_RANGE, morState, dismounted, inCommand, supplyFor, fallBackPlan, fallBacks, applyFallBack, DIFF, T, K, los, dist, sees, spotted, remember, reach, wayOut, pathTo, odds, attack, aspect, angleTo, canReturn, wouldReturn, onWatch, stepTo, watchers, advance, moveUnit, canAttack, canDig, digIn, canRest, rest,
-    canSmoke, smokeTargetsOk, fireSmoke, addUnit, alive, unitAt, updateObjectives, score, startSide, endSide, planUnit, command, aiUnits, aiTurnHeadless, enemyOf, covered,
+    goalDist, canSmoke, smokeTargetsOk, fireSmoke, addUnit, alive, unitAt, updateObjectives, score, startSide, endSide, planUnit, command, aiUnits, aiTurnHeadless, enemyOf, covered,
     groundLos, setRandom: (f) => { rnd = f; } };
 }
 
@@ -25261,7 +25331,8 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
   }
   if (!M.tut) { postHQ(R, used); firstLook(R, M, diff); if (M.type === 'capture') layObstacles(R, M, HX, rand); }
   parkTrucks(R, used);
-  OOB.nameAll(G.units, M.nation);                      // real 1985 units: tools/order_of_battle.js
+  for (const x of M.extra || []) R.addUnit(x.type, 'US', x.at[0], x.at[1], { late: true, extra: true });      // platoons that belong to the story, on top of your force
+  OOB.nameAll(G.units, M.nation); (M.extra || []).forEach((x, i) => { Object.assign(G.units.filter((u) => u.extra)[i], { name: x.name, call: x.name, unit: x.unit }); });                     // real 1985 units: tools/order_of_battle.js
   R.startSide('US');
 }
 /* the supply trucks are parked last, each at the hex that serves the most platoons no other truck reaches yet, a little to the rear and out of
@@ -25379,9 +25450,12 @@ MISSIONS.push({ id: 17, map: 'rudolphstein', type: 'breakout', turns: 10, title:
 /* The city of Hof (23 Dec): the first map with a whole city on it. Real streets, river and landmarks; the battles are invented. */
 MISSIONS.push(
   { id: 18, map: 'hof', type: 'hold', turns: 12, title: 'The city of Hof', short: 'Hold', where: 'Hof',
-    brief: 'Soviet tanks are entering Hof from the north. Hold the town hall, St. Mary’s Church and the main station for 12 turns.',
+    brief: 'Hold the town hall, St. Mary’s Church and the main station. Four hundred people wait there for a train, sixty of them in hospital beds. Soviet tanks come from the north. Only St. Michael’s bridge still stands up there, and Boone’s scouts are on the wrong side of it.',
     history: 'Hof lies on the Saale, close to the old border. Its town hall was built from 1563 to 1566.',
-    roles: { US: 'defend', SU: 'attack' }, usBank: false, owner: 'US', focus: [-3, -2], entry: -3, north: -8, base: -4,
+    roles: { US: 'defend', SU: 'attack' }, usBank: false, owner: 'US', focus: [-3, -2], entry: 5, north: -8, base: -4, blown: [[-10, -2], [-9, -2], [-8, -4]], people: { all: 400, beds: 60, name: 'Main station' },
+    hello: [{ from: 'Katrin', title: 'We are at the main station', text: 'Four hundred of us, and sixty cannot get out of bed. They promised us a train. Please don’t let the Soviets get this far.', options: [{ label: 'We will hold' }] },
+      { from: 'Boone', at: 'Boone', title: 'I’m on the wrong side of the river', text: 'I have a Soviet officer with me, and his map. St. Michael’s bridge is the last one standing up here. I need two or three turns to get back across it.', options: [{ label: 'Come home, Boone' }] }],
+    extra: [{ type: 'M3', at: [-7, 4], name: 'Boone', unit: 'Lieutenant Boone’s scouts, with a captured officer' }],
     objectives: [{ name: 'Town hall', hexes: [[-6, -2], [-6, -1], [-5, -2]], pts: 125 }, { name: 'St. Mary’s Church', hexes: [[0, -3], [0, -4], [-1, -4]], pts: 100 }, { name: 'Main station', hexes: [[8, 1], [8, 2], [7, 0]], pts: 100 }], us: [], su: [] },
   { id: 19, map: 'hof', type: 'capture', turns: 12, title: 'House by house', short: 'Capture', where: 'Hof',
     brief: 'Attack from the south. Take the main station, St. Mary’s Church and the town hall within 12 turns.',
@@ -25556,7 +25630,7 @@ const CORES = {
 const STRENGTH = {
   1: [0.71, 0.84, 0.8], 2: [1.26, 1.33, 1.17], 3: [1.21, 1.12, 1.06], 4: [0.88, 0.97, 0.95], 5: [1.24, 1.13, 0.9], 6: [0.95, 0.95, 0.93],
   7: [0.93, 0.98, 0.91], 8: [1.24, 1.28, 1.08], 9: [1.09, 1.16, 1.11], 10: [0.83, 0.9, 0.82], 11: [1.36, 1.53, 1.18], 12: [1.11, 1.25, 1.11],
-  13: [0.81, 0.93, 1.03], 14: [0.72, 1.29, 1.54], 15: [0.85, 0.85, 0.81], 16: [0.98, 0.99, 0.89], 17: [1.49, 1.43, 1.7], 18: [0.43, 0.57, 0.55],
+  13: [0.81, 0.93, 1.03], 14: [0.72, 1.29, 1.54], 15: [0.85, 0.85, 0.81], 16: [0.98, 0.99, 0.89], 17: [1.49, 1.43, 1.7], 18: [0.6, 0.78, 1],
   19: [1.5, 2.43, 2.06], 20: [1.2, 0.84, 0.85], 21: [1.26, 1.11, 0.78], 22: [0.72, 0.98, 0.71], 24: [0.59, 0.63, 0.52], 25: [1.6, 1.7, 1.13],
   26: [0.94, 1.07, 1.07], 27: [0.37, 0.62, 0.57],
 };
@@ -25631,6 +25705,7 @@ function unpackBattle(R, data) {
     if (e.a) for (const v of e.a) x.push(get(v)); else if (e.m) for (const [k, v] of e.m) x.set(get(k), get(v)); else if (e.s) for (const v of e.s) x.add(get(v));
     else for (const [k, v] of Object.entries(e.o)) x[k] = get(v);
   });
+  if (R.EV) R.EV.recut();                      // bridges that fell in this battle are river again
   G.mines ||= new Map();                       // battles saved before there were mines (25 Dec)
 }
 
@@ -27432,7 +27507,7 @@ const nearFord = (x, z) => MAPJ.fords.some((f) => Math.hypot(f.x - x, f.z - z) <
 function costAt(k) {
   if (wayCost[k]) return wayCost[k];
   const x = ((k % WW) + 0.5) * WC - WX, z = (Math.floor(k / WW) + 0.5) * WC - WZ; let c;
-  if (onDeck(x, z)) { c = 0.6; for (const b of BRIDGES) { const [s, o] = alongBridge(b, x, z); if (s > -0.5 && s < b.len + 0.5 && Math.abs(o) < b.width / 2 + 0.6 && Math.abs(o) > Math.max(0.35, b.width / 2 - 0.9)) c = deckAt(x, z) - height(x, z) > 0.7 ? 400 : 8; } }      // nobody drives over the side of a high bridge, not even around a wreck
+  if (onDeck(x, z)) { c = 0.6; for (const b of BRIDGES) { if (b.out) continue; const [s, o] = alongBridge(b, x, z); if (s > -0.5 && s < b.len + 0.5 && Math.abs(o) < b.width / 2 + 0.6 && Math.abs(o) > Math.max(0.35, b.width / 2 - 0.9)) c = deckAt(x, z) - height(x, z) > 0.7 ? 400 : 8; } }      // nobody drives over the side of a high bridge, not even around a wreck
   else if (wet(x, z)) c = nearFord(x, z) ? 1.6 : 60;
   else {
     const g = lotGap(x, z), rd = roadDistAt(x, z);
@@ -28131,9 +28206,9 @@ function refreshSmokeVis() {
   for (const [k, e] of smokeVis) if (!G.smoke.has(k)) { e.dead = true; smokeVis.delete(k); }
   for (const k of G.smoke.keys()) if (!smokeVis.has(k)) {
     const [r, c] = k.split(',').map(Number), p = HX.hexCenter(r, c);
-    const e = { kind: 'smoke', x: p.x, z: p.z, acc: Math.random(), dead: false };
+    const e = { kind: 'smoke', x: p.x, z: p.z, acc: Math.random(), dead: false }; e.dark = inBlaze(e);
     smokeVis.set(k, e); emitters.push(e);
-    for (let i = 0; i < 3; i++) puff(p.x + (Math.random() - 0.5) * 7, standY(p.x, p.z) + 1.5, p.z + (Math.random() - 0.5) * 7, { color: 0xe8e8e2, size: 5, life: 7, grow: 1.2, rise: 0.4, op: 0.85, drift: 0.6, must: true });
+    for (let i = 0; i < 3; i++) puff(p.x + (Math.random() - 0.5) * 7, standY(p.x, p.z) + 1.5, p.z + (Math.random() - 0.5) * 7, { color: e.dark ? 0x4a4641 : 0xe8e8e2, size: 5, life: 7, grow: 1.2, rise: 0.4, op: 0.85, drift: 0.6, must: true });
   }
 }
 const floats = [];
@@ -28154,7 +28229,7 @@ function tickFx(dt) {
     } else if (e.kind === 'smoke') {
       if (e.dead) { emitters.splice(i, 1); continue; }
       e.acc += dt;
-      while (e.acc > 0.7) { e.acc -= 0.7; puff(e.x + (Math.random() - 0.5) * 8, standY(e.x, e.z) + 1.2 + Math.random() * 2, e.z + (Math.random() - 0.5) * 8, { color: 0xe6e6df, size: 5, life: 7, grow: 1.3, rise: 0.3, op: 0.8, drift: 0.7 }); }
+      while (e.acc > 0.7) { e.acc -= 0.7; puff(e.x + (Math.random() - 0.5) * 8, standY(e.x, e.z) + 1.2 + Math.random() * 2, e.z + (Math.random() - 0.5) * 8, e.dark ? { color: [0x3a3733, 0x55514b, 0x6b665e][Math.floor(Math.random() * 3)], size: 4.6, life: 7, grow: 1.3, rise: 0.9, op: 0.72, drift: 0.9 } : { color: 0xe6e6df, size: 5, life: 7, grow: 1.3, rise: 0.3, op: 0.8, drift: 0.7 }); }
     }
   }
   { const k = Math.max(0, Math.min(1, (105 - cam.dist) / 35)); NFX.focus(cam.tx, standY(cam.tx, cam.tz) + 1.2, cam.tz, k); }
@@ -28382,6 +28457,7 @@ function hudDraw() {
     const us = G.units.filter((u) => u.side === 'US' && !u.ty.air && !u.late);
     gObj.innerHTML = `<div>Out ${us.filter((u) => u.escaped).length} · need ${outNeed()}</div>${G.tut ? '' : `<div>Lost ${us.filter((u) => !u.alive).length}</div>`}`;
   } else gObj.innerHTML = G.objectives.map((o) => `<div><i style="background:${o.owner === 'US' ? '#5fa6ff' : '#ff5a4d'}"></i>${o.name} · ${o.pts}</div>`).join('');
+  if (G.people) gObj.innerHTML = `<div>People out ${G.people.out} of ${G.people.all}</div>` + gObj.innerHTML;
   gObj.innerHTML += taskHud(); updateBeaches();
   gEnd.disabled = S.phase !== 'player' || S.busy;
   gUndo.style.display = S.undo && S.phase === 'player' && !S.busy ? 'block' : 'none';
@@ -28433,8 +28509,8 @@ function hudDraw() {
 }
 const span = (lo, hi) => (lo === hi ? `${lo}` : `${lo} to ${hi}`);
 function setCard(info) { gCard.style.display = 'block'; gCard.classList.toggle('open', !!S.info); cHd.setAttribute('aria-expanded', !!S.info); cInf.innerHTML = info.filter(Boolean).map((x) => `<div>${x}</div>`).join(''); }
-function banner(t, sub, ms = 1400) {
-  gBanner.innerHTML = t + (sub ? `<small>${sub}</small>` : ''); gBanner.style.opacity = 1;
+function banner(t, sub, ms = 1400, face) {
+  gBanner.classList.toggle('face', !!face); gBanner.innerHTML = (face ? `<i style="background-image:url(${face})"></i>` : '') + t + (sub ? `<small>${sub}</small>` : ''); gBanner.style.opacity = 1;
   clearTimeout(banner.to); banner.to = setTimeout(() => (gBanner.style.opacity = 0), ms / Math.min(2, spd()));
 }
 
@@ -28946,13 +29022,14 @@ async function endPlayerTurn() {
   for (const n of G.units) if (!vis.has(n.id)) { makeVis(n); if (!n.offboard) placeVis(V(n)); }        // new supply trucks sent up from the rear
   for (const e of ev) if (e.kind === 'arrive') { const v = V(e.u), p = spotOf(e.u.r, e.u.c); v.x = p.x; v.z = p.z; placeVis(v); if (e.u.side === 'US') { banner('New supply trucks', 'South edge', 2000); SND.radio('arrive', 'log1'); } }
   refreshFog(); refreshSmokeVis();
-  if (G.over) return finish();
+  if (G.over) { if (G.people && ev.some((e) => e.kind === 'radio')) { fastButton(false); await playEvents(ev); await wait(900); } return finish(); }      // the last thing that happened is still shown
   makeTeams(); fastButton(false);
   const arrivals = ev.filter((e) => e.kind === 'arrive' && e.u.side === 'SU').length;
   const flip = G.objectives.find((o, i) => o.owner !== owned[i]);
   if (arrivals) MUSIC.soviets(); if (arrivals) SND.radio('wave'); else if (flip) SND.radio(flip.owner === 'US' ? 'taken' : 'gone'); else if (G.turn % 2 === 0) SND.radio('turn', G.turn % 6 === 0 ? 'bn' : undefined);
   banner(`Turn ${G.turn}`, tutLeave() ? `${outUnits().filter((u) => u.escaped).length} out, need ${outNeed()}` : arrivals ? 'Soviet reinforcements reported' : ((n) => n ? `${n} platoon${n > 1 ? 's' : ''} zeroed in` : '')(R.alive('US').filter(zeroed).length), G.mission.type === 'breakout' ? 2200 : 1400);
   if (ev.some((e) => e.kind !== 'arrive' && e.kind !== 'smokeGone')) { await wait(900); await playEvents(ev); }
+  if (G.over) return finish();
   await sideStart('US');
   if (G.over) return finish();
   S.phase = 'player'; hud(); refreshHighlights(); saveBattle(); if (G.tut) tutTurn(); else turnView(home);
@@ -29037,14 +29114,15 @@ function finish() {
   if (G.tut) { tutFinish(R.score()); return; }
   R.updateObjectives();
   const s = R.score();
-  const why = G.over === 'Time' ? 'Out of time.' : G.over === 'US wiped out' ? 'Your force was destroyed.' : G.over === 'Soviet force destroyed' ? 'The Soviet force was destroyed.' : G.over === 'Soviet column gone' ? 'The column is gone.' : '', usGround = G.units.filter((u) => u.side === 'US' && !u.ty.air && !u.late).length;
+  const why = G.over === 'Time' ? 'Out of time.' : G.over === 'US wiped out' ? 'Your force was destroyed.' : G.over === 'Soviet force destroyed' ? 'The Soviet force was destroyed.' : G.over === 'Soviet column gone' ? 'The column is gone.' : G.over === 'No train' ? 'Nobody got out.' : '', usGround = G.units.filter((u) => u.side === 'US' && !u.ty.air && !u.late).length;
   dropSave(campRun ? 'camp' : 'single'); pageUrl(campRun ? { camp: 1, m: G.mission.id } : { m: G.mission.id, menu: 1 });
   if (campRun) { if (!s.draw) SND.radio(s.grade > 0 ? 'win' : 'lose'); window.__result = { over: G.over, mission: G.mission.id, grade: s.grade }; campFinish(s); return; }
   window.__result = Object.assign({ over: G.over, turn: G.turn, mission: G.mission.id, diff: G.diff }, s);
   noteBest(G.mission.id, s.draw ? 0.5 : s.grade); if (!s.draw) SND.radio(s.grade > 0 ? 'win' : 'lose');
   const col = G.mission.type === 'destroy' ? [s.escaped, 'units escaped'] : G.mission.type === 'breakout' ? [`${s.out} of ${usGround}`, 'of your units got out'] : [`${s.held} of ${G.objectives.length}`, 'objectives held'];
-  const rows = [G.objectives.length && ['Objectives', '+' + s.objPts], s.taskPts && ['Side objectives', '+' + s.taskPts], [`Units destroyed (${s.kills})`, '+' + s.killPts], ['Units surviving', '+' + s.alivePts], [`Units lost (${s.lost})`, '−' + s.lostPts], s.escPts && [`Enemy escaped (${s.escaped})`, '−' + s.escPts]].filter(Boolean);
-  endScreen({ win: s.grade > 0 && !s.draw, draw: s.draw, sub: s.draw ? s.drawWhy : s.grade > 0 ? s.gradeName : why.replace(/\.$/, '') || 'Mission failed', nums: [[vehiclesLost('SU'), 'enemy vehicles destroyed'], [vehiclesLost('US'), 'of yours lost'], col], rows, total: String(s.total).replace('-', '−'), plan: enemyPlan() });
+  if (G.people) col.splice(0, 2, `${G.people.out} of ${G.people.all}`, 'people got out');
+  const rows = [G.people && G.people.out && ['People out', '+' + Math.round(G.people.out / 2)], G.objectives.length && ['Objectives', '+' + s.objPts], s.taskPts && ['Side objectives', '+' + s.taskPts], [`Units destroyed (${s.kills})`, '+' + s.killPts], ['Units surviving', '+' + s.alivePts], [`Units lost (${s.lost})`, '−' + s.lostPts], s.escPts && [`Enemy escaped (${s.escaped})`, '−' + s.escPts]].filter(Boolean);
+  endScreen({ win: s.grade > 0 && !s.draw, draw: s.draw, sub: s.draw ? s.drawWhy : s.grade > 0 ? s.gradeName : why.replace(/\.$/, '') || 'Mission failed', nums: [[vehiclesLost('SU'), 'enemy vehicles destroyed'], [vehiclesLost('US'), 'of yours lost'], col], rows, total: String(s.total).replace('-', '−'), plan: enemyPlan(), news: newsHtml(s) });
 }
 
 /* ---- start a mission ---- */
@@ -29053,6 +29131,7 @@ function startGame(mId, diff, placing, force, saved) {      // saved: go on with
   if (M.tut) { diff = 'easy'; placing = false; force = null; }
   clearGame(); gEnd.disabled = false; const sea = M.type === 'naval'; R = sea ? makeNaval(HX, TERR) : makeRules(HX, TERR); G = R.G;
   if (sea) R.setup(M, diff); else setupMission(R, M, HX, diff, Math.random, force); if (saved) { restoreRules(saved); M = G.mission; } else if (campRun) CAMPAIGN.man(campRun, G); S.phase = placing && !AUTO ? 'place' : 'menu';
+  startHappenings();
   missionLook(M.id); clearScars(); mendFences(); mendTown();
   for (const u of G.units) makeVis(u);
   for (const v of vis.values()) { placeVis(v); refreshBadge(v); } makeTeams();
@@ -29062,8 +29141,8 @@ function startGame(mId, diff, placing, force, saved) {      // saved: go on with
   flyTo({ tx: focus.x, tz: focus.z + 20, dist: sea ? 360 : 150, yaw: 1.75, pitchOff: 0, ...(saved ? saved.cam : {}) }, saved ? 0.01 : 1.2);
   Object.assign(window.__lt.game, { R, G });
   const go = () => {
-    S.phase = 'player'; banner(`Turn ${G.turn}`); hud(); refreshHighlights(); pageUrl(G.tut ? { m: G.mission.id } : { m: G.mission.id, menu: 1 }); if (G.tut) tutTurn(); if (!saved) saveBattle(); if (sea && !saved) navOrders();
-    if (AUTO) { (async () => { await wait(600); await runSide('US'); endPlayerTurn(); })(); }
+    S.phase = 'player'; banner(`Turn ${G.turn}`); hud(); refreshHighlights(); pageUrl(G.tut ? { m: G.mission.id } : { m: G.mission.id, menu: 1 }); if (G.tut) tutTurn(); if (!saved) saveBattle(); if (sea && !saved) navOrders(); const met = M.hello && !saved ? hello(M) : null;
+    if (AUTO) { (async () => { await met; await wait(600); await runSide('US'); endPlayerTurn(); })(); }
   };
   if (S.phase !== 'place') { go(); return; }
   startPlacing(M, go);
@@ -29195,6 +29274,7 @@ function startEvents() {                       // called by startGame, after mak
   spotTags.length = 0; skyLook = null; skyRun++; S.barr = null;
   for (const t of G.tasks) if (t.state === 'open') spotTag('task', t.id, t.name, t.hexes, '#ffe08a');
   if (G.sky !== 'clear') skyTo(G.sky, 0);
+  for (const u of G.units) if (u.extra && u.alive && terrAt(u.r, u.c).bank !== 'US') spotTag('who', u, u.name, [u], '#ffe08a');
 }
 const barrTag = (b) => spotTag('barr', 0, b.by === 'US' ? 'Our artillery' : 'Incoming', [{ r: b.r + 2, c: b.c }], b.by === 'US' ? '#9fcbff' : '#ff9a8c');
 const eventHexes = () => [...tutHexes(),                     // drawn by refreshHighlights
@@ -29243,14 +29323,24 @@ async function playEvents(ev) {
   for (const e of ev) if (e.kind === 'barrage') for (const h of e.hits) holdHit(V(h.u));
   const slow = (ms) => wait(AUTO ? Math.min(ms, 1200) : ms);
   for (const e of ev) {
-    if (G.over && e.kind !== 'barrage') return;
-    if (e.kind === 'radio') { SND.radio('note', e.from === 'Scouts' ? 'scout1' : 'bn'); banner(e.from || 'Radio', e.text, 5200); await slow(3400); }
+    if (G.over && e.kind !== 'barrage' && !G.people) return;
+    if (e.kind === 'radio') { SND.radio('note', e.from === 'Scouts' ? 'scout1' : 'bn'); banner(e.from || 'Radio', e.text, 5600, faceOf(e.from, /cellar|jumping|platform|waited|cannot/.test(e.text))); await slow(e.text.length > 90 ? 4600 : 3400); }
     else if (e.kind === 'task') { dropTags((t) => t.kind === 'task' && t.id === e.t.id); refreshHighlights(); banner(e.t.state === 'done' ? `${e.t.name}: done` : `${e.t.name}: failed`, e.t.state === 'done' ? e.t.win || '' : e.t.lose || '', 3000); if (e.t.state === 'done') SND.radio('taken'); await slow(2200); }
     else if (e.kind === 'weather') { skyTo(e.to); refreshFog(); banner({ fog: 'Fog', rain: 'Rain', snow: 'Snowfall', clear: 'The weather clears' }[e.to], { fog: 'Everyone sees half as far. No air strikes.', rain: 'Everyone sees a little less.', snow: 'Everyone sees a third less.' + (G.strikes.US.length + G.strikes.SU.length ? ' Planes cannot find targets: no air strikes.' : ''), clear: 'Sight is back to normal' }[e.to], 3200); await slow(2600); }
     else if (e.kind === 'strikes') { const y = R.STRIKES[G.strikes.US[0]] || R.STRIKES.A10; banner(`${y.short} ready`, y.ship ? 'One more strike on a ship' : 'One more air strike', 2400); hud(); await slow(1600); }
     else if (e.kind === 'ammo') { for (const v of vis.values()) refreshBadge(v); banner('Ammo delivered', 'All units resupplied', 2400); await slow(1600); }
     else if (e.kind === 'turns') { banner('More time', `The battle now runs to turn ${G.maxTurn}`, 3000); hud(); await slow(2000); }
     else if (e.kind === 'place') { const h = e.o.hexes, m = h[h.length >> 1], p = spotOf(m.r, m.c); newObjTag(e.o); refreshHighlights(); hud(); glideTo(p.x, p.z); banner('New objective', e.o.name, 3200); await slow(2600); }
+    else if (e.kind === 'ask') {
+      if (e.ask.at === 'train') { stationView(0.9, 6); await slow(900); }
+      const h = e.ask.at === 'train' ? null : e.ask.at === 'Boone' ? G.units.find((u) => u.name === 'Boone') : e.ask.at && { r: e.ask.at[0], c: e.ask.at[1] }; if (h) { const p = spotOf(h.r, h.c); camGoal = null; flyTo({ tx: p.x, tz: p.z + 9, dist: 92, yaw: cam.yaw }, 1); await slow(900); }
+      const i = await askSheet(e.from, e.ask); hud(); await playEvents(R.EV.answer(e.id, i)); }
+    else if (e.kind === 'blow') { await showBlow(e); refreshFog(); refreshHighlights(); hud(); banner('Bridge down', 'Tanks cannot cross here any more', 2600); await slow(2000); }
+    else if (e.kind === 'burn') { const m = e.hexes[0], p = spotOf(m.r, m.c); camGoal = null; flyTo({ tx: p.x + 3, tz: p.z + 4, dist: 44, yaw: 1.75, pitchOff: 0 }, 1); await slow(1000); setBlaze(e.hexes); refreshSmokeVis(); refreshFog(); SND.boom('kill', p.x, p.z); await slow(2600); }
+    else if (e.kind === 'drop') { const i = objTags.findIndex((t) => t.o === e.o); if (i >= 0) { objTags[i].el.remove(); objTags.splice(i, 1); } refreshHighlights(); hud(); banner('New goal', `${e.o.name} no longer counts${e.kept ? '. You held it to the end.' : '.'}`, 3000); await slow(2200); }
+    else if (e.kind === 'train') { if (e.to !== 'in' && !TRAIN.cars.some((c) => c.m.parent)) await trainRun('in'); if (e.to !== 'in') crowdShow(); await trainRun(e.to === 'in' ? 'in' : 'out'); }
+    else if (e.kind === 'out') { hud(); crowdShow(); banner(`${G.people.out} people out`, G.people.out >= G.people.all ? 'Everybody' : `of ${G.people.all}`, 2600); await slow(2200); }
+    else if (e.kind === 'last') { hud(); banner(e.n === 1 ? 'One more turn' : `${e.n} more turns`, 'Hold the main station', 2600); await slow(2000); }
     else if (e.kind === 'warn') {
       const us = e.b.by === 'US', p = spotOf(e.b.r, e.b.c); barrTag(e.b); refreshHighlights();
       if (us || R.alive('US').some((u) => HX.hexDistance(u, e.b) <= 6)) glideTo(p.x, p.z); banner(us ? 'Fire mission' : 'Incoming artillery', us ? 'Our guns hit the blue area when you end the turn' : 'Shells hit the red area when you end the turn. Move out.', 4600); await slow(3200);
@@ -29281,6 +29371,170 @@ async function showBarrage(e) {
   }
   for (const h of e.hits) holdHit(V(h.u), false); for (const v of vis.values()) refreshBadge(v); refreshFog(); hud(); if (near) await wait(1500);
 }
+
+/* ============================================================
+   THINGS THAT HAPPEN, ON SCREEN (31 Dec 2026): the question sheet, bridges that are gone, the train and the people who wait for it, the report afterwards.
+   The rules are in tools/events.js (ask, blow, train, out). Everything here is drawn again from G, so a saved battle needs nothing extra.
+   ============================================================ */
+const FACES = { Katrin: ['katrin_work', 'katrin_afraid'] }, faceOf = (who, worry) => FACES[who] && `./neon/portraits/${FACES[who][worry ? 1 : 0]}.webp`;
+const happenMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
+/* ---- the question: a sheet at the bottom, so the map stays in view and can still be moved ---- */
+function askSheet(from, A) {      // -> promise of the answer's number
+  const old = document.getElementById('gAsk'); if (old) old.remove(); const f = faceOf(from, A.worry), el = mk('div', 'gAsk', `<div class="hd">${f ? `<i style="background-image:url(${f})"></i>` : ''}<div><small>${from}</small><h2>${A.title}</h2></div></div><p>${A.text}</p>${A.options.map((o, i) => `<button data-i="${i}"><b>${o.label}</b>${o.note ? `<span>${o.note}</span>` : ''}</button>`).join('')}`);
+  gBanner.style.opacity = 0; S.asking = true; document.body.classList.add('asking');
+  return new Promise((ok) => { const done = (i) => { el.remove(); S.asking = false; document.body.classList.remove('asking'); ok(i); };
+    el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) done(+b.dataset.i); });
+    if (AUTO) setTimeout(() => { if (el.isConnected) done(A.options.length < 2 ? 0 : params.has('pick') ? Math.min(A.options.length - 1, +(params.get('pick')[askSheet.n = (askSheet.n || 0) + 1, askSheet.n - 1] || 0)) : Math.floor(Math.random() * A.options.length)); }, 1500); });
+}
+{ const st = document.createElement('style'); st.textContent = `
+#gAsk { position:fixed; left:0; right:0; bottom:0; z-index:40; max-width:520px; margin:0 auto; padding:14px 16px calc(env(safe-area-inset-bottom,0px) + 14px); background:#f0ead9; color:#1d1a14; border-top:4px solid #b9481f; box-shadow:0 -6px 24px rgba(0,0,0,.45); max-height:66vh; overflow:auto; animation:askUp .35s ease-out; }
+@keyframes askUp { from { transform:translateY(100%); } }
+#gAsk .hd { display:flex; gap:12px; align-items:center; } #gAsk .hd i { flex:none; width:58px; height:66px; border-radius:3px; border:2px solid #fff; box-shadow:0 1px 5px #0007; background:#333 50% 18%/cover; } #gAsk small { font-size:13px; font-weight:700; color:#a23c17; } #gAsk h2 { margin:1px 0 0; font-size:20px; line-height:1.15; }
+#gAsk p { margin:9px 0 4px; font-size:15px; line-height:1.38; }
+#gAsk button { display:block; width:100%; text-align:left; margin-top:8px; padding:11px 14px; min-height:52px; border-radius:5px; border:2px solid #2b2f26; background:#fffdf5; color:#1d1a14; font-family:inherit; } #gAsk button b { display:block; font-size:16px; } #gAsk button span { display:block; margin-top:3px; font-size:13.5px; line-height:1.3; color:#4d4a3f; } #gAsk button:active { background:#b9481f; color:#fff; } #gAsk button:active span { color:inherit; }
+body.asking #gEnd, body.asking #gFast { visibility:hidden; }
+#gBanner.face { text-align:left; padding:10px 16px 10px 10px; min-width:min(80vw,330px); } #gBanner.face i { float:left; width:52px; height:60px; margin-right:11px; border-radius:8px; background:#333 50% 18%/cover; }
+.news { margin:12px 0 10px; padding:10px 0 9px; border-top:3px double #1d1a17; border-bottom:1px solid #1d1a17; } .news b { display:block; font-size:22px; line-height:1.12; margin-bottom:5px; } .news small { display:block; letter-spacing:.04em; margin-bottom:5px; } .did { margin:8px 0 12px; padding-left:18px; } .did li { margin:4px 0; }`; document.head.appendChild(st); }
+
+/* ---- bridges that are gone ---- */
+function brokenBridge(b) {      // the same sandstone bridge (tools/visual/bridge.js) with its middle torn out: every triangle is cut at a slanted, uneven edge
+  const g = b.mesh, src = g.geometry.index ? g.geometry.toNonIndexed() : g.geometry, A = ['position', 'normal', 'aM', 'aQ'].map((n) => src.attributes[n]), out = [[], [], [], []], L = b.len, W = b.width, Y = b.ya - g.position.y, count = A[0].count;
+  const get = (i) => A.flatMap((a) => Array.from(a.array.slice(i * a.itemSize, (i + 1) * a.itemSize))), put = (v) => { out[0].push(v[0], v[1], v[2]); out[1].push(v[3], v[4], v[5]); out[2].push(v[6]); out[3].push(v[7], v[8]); };
+  for (const s of [-1, 1]) {
+    const cut = (v) => s * v[2] - L * (s > 0 ? 0.33 : 0.27) - 0.12 * Math.sin(v[0] * 7 + s) - 0.05 * Math.sin(v[0] * 23) + (v[1] - Y) * 0.35;
+    for (let i = 0; i < count; i += 3) {
+      let poly = [get(i), get(i + 1), get(i + 2)]; const D = poly.map(cut); if (D.every((d) => d <= 0)) continue;
+      if (D.some((d) => d < 0)) { const q = []; for (let k = 0; k < 3; k++) { const a = poly[k], c = poly[(k + 1) % 3], da = D[k], dc = D[(k + 1) % 3]; if (da > 0) q.push(a); if (da > 0 !== dc > 0) { const t = da / (da - dc); q.push(a.map((x, j) => x + (c[j] - x) * t)); } } poly = q; }
+      for (let k = 1; k + 1 < poly.length; k++) for (const v of [poly[0], poly[k], poly[k + 1]]) put(v);
+    }
+  }
+  const add = (q, kind, x, y, z, rx = 0, ry = 0, rz = 0) => { q = q.index ? q.toNonIndexed() : q; q.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1))); q.computeVertexNormals(); const p = q.attributes.position.array, n = q.attributes.normal.array; for (let i = 0; i < p.length; i += 3) put([p[i], p[i + 1], p[i + 2], n[i], n[i + 1], n[i + 2], kind, 0, 0]); };
+  const R = (i) => { const v = Math.sin(i * 127.1 + L * 31) * 43758.5; return v - Math.floor(v); }, wy = waterY(b.x, b.z) - g.position.y;
+  add(new THREE.BoxGeometry(W * 0.94, 0.15, L * 0.34), 2, 0.05, wy + 0.2, -L * 0.13, 0.5, 0.1, 0.1); add(new THREE.BoxGeometry(W * 0.8, 0.15, L * 0.22), 2, -0.1, wy + 0.16, L * 0.19, -0.62, -0.2, -0.16);      // slabs of the roadway hang into the river
+  for (let i = 0; i < 34; i++) { const z = (R(i) - 0.5) * L * 0.86, k = 0.07 + R(i + 40) * 0.15; add(new THREE.DodecahedronGeometry(k), 0, (R(i + 80) - 0.5) * W * 1.7, wy + 0.02 + R(i + 9) * 0.12, z, R(i) * 3, R(i + 5) * 3, 0); }
+  for (const s of [-1, 1]) add(new THREE.BoxGeometry(W * 0.98, 0.3, 0.07), 0, 0, Y - 0.16, s * L * (s > 0 ? 0.35 : 0.29), 0.3 * s, 0, 0);      // the raw edge
+  const q = new THREE.BufferGeometry(); [['position', 3], ['normal', 3], ['aM', 1], ['aQ', 2]].forEach(([n, k], i) => q.setAttribute(n, new THREE.Float32BufferAttribute(out[i], k)));
+  const m = new THREE.Mesh(q, g.material); m.castShadow = m.receiveShadow = true; m.position.copy(g.position); m.rotation.copy(g.rotation); scene.add(m); return m;
+}
+const bridgeKey = (b) => { const h = HX.pointToHex(b.x, b.z); return HXK(h.r, h.c); };
+function showBridges() {      // every bridge as it is now: whole or gone
+  const gone = new Set(G && G.blown || []); let n = 0;
+  for (const b of BRIDGES) { const out = gone.has(bridgeKey(b)); if (!b.mesh || !!b.out === out) continue; b.out = out; n++; if (out && !b.ruin) b.ruin = brokenBridge(b); b.mesh.visible = !out; if (b.ruin) b.ruin.visible = out;
+    for (let z = b.z - 6; z <= b.z + 6; z += WC) for (let x = b.x - 6; x <= b.x + 6; x += WC) wayCost[wIdx(x, z)] = 0;
+    const t = TERR.get(bridgeKey(b)); if (t) { if (out && t.line) { t.line0 = t.line; t.line = null; } else if (!out && t.line0) { t.line = t.line0; t.line0 = null; } } }
+  return n;
+}
+async function showBlow(e) {
+  const bs = BRIDGES.filter((b) => e.at.some(([r, c]) => bridgeKey(b) === HXK(r, c))); if (!bs.length) return;
+  const b = bs[0], seen = (b) => { const h = HX.pointToHex(b.x, b.z); return h; }; seen(b);
+  camGoal = null; flyTo({ tx: b.x, tz: b.z, dist: 25, yaw: 2.6, pitchOff: -0.05 }, 1.3); await wait(1700);
+  for (const [i, q] of bs.entries()) {
+    const y = q.ya, at = (s, h = 0) => new THREE.Vector3(q.x + q.ux * s, y + h, q.z + q.uz * s);
+    if (i) { camGoal = null; flyTo({ tx: (b.x + q.x) / 2 + 2, tz: q.z - 6, dist: 74, yaw: 1.4, pitchOff: 0 }, 1.1); await wait(500); }
+    for (const s of [-1.1, 0.9, 0]) { const p = at(s, s ? 0.1 : 0.4); NFX.setScale(s ? 1 : 1.5); NFX.impact(p, 'kill'); NFX.setScale(1); onImpact(p, { killed: true, hit: false }, null, false); SND.boom('kill', p.x, p.z); if (s) await wait(170); }
+    showBridges();
+    for (let k = 0; k < 16; k++) { const p = at((Math.random() - 0.5) * q.len); puff(p.x + (Math.random() - 0.5) * 2, waterAt(q.x, q.z) + 0.6 + Math.random() * 1.4, p.z + (Math.random() - 0.5) * 2, { color: k % 3 ? 0xb9ad98 : 0xdfe6e8, size: 2.2 + Math.random() * 2.4, life: 4 + Math.random() * 4, grow: 1.1, rise: 0.5, op: 0.8, drift: 0.5, must: k < 8 }); }
+    await wait(i ? 1300 : 1700);
+  }
+  for (const u of e.off || []) { const v = vis.get(u.id); if (v) { const p = spotOf(u.r, u.c); v.x = p.x; v.z = p.z; placeVis(v); } }
+}
+/* ---- a fire in the middle of town ---- */
+let blaze = [];
+function setBlaze(hexes, quiet) {
+  for (const h of hexes) { const c = spotOf(h.r, h.c); let n = 0;
+    const near = TOWN_LOTS.map((l) => [Math.hypot(l.x - c.x, l.z - c.z), l]).filter((q) => q[0] < 5.2).sort((a, b) => a[0] - b[0]);
+    for (const [, l] of near) { if (n >= 3) break; n++; if (!quiet) hitTown(l.x, l.z, 1.2, true); const e = { kind: 'wreck', fire: NFX.burn({ x: l.x, y: l.y + 1.1, z: l.z }), until: 1e9 }; emitters.push(e); blaze.push(e); } }
+}
+function blazeNow() { const f = (G.mission.events || []).find((e) => (e.do || []).some((a) => a.burn)), at = f && G.fired && G.fired.get(f.id); return at && G.turn < at + 4 ? f.do.find((a) => a.burn).burn : null; }
+const inBlaze = (e) => blaze.length > 0 && blazeNow() && (G.mission.objectives.find((o) => o.name === blazeNow()) || { hexes: [] }).hexes.some(([r, c]) => { const p = HX.hexCenter(r, c); return Math.hypot(p.x - e.x, p.z - e.z) < 12; });      // smoke of burning houses is dark
+function tickBlaze() { if (blaze.length && (!G || !G.mission || !blazeNow())) { for (const e of blaze) e.until = 0; blaze = []; } }
+
+/* ---- the train, and the people on the platform ---- */
+const TRAIN = { L: 0, pts: null, cars: [], s: 0, stop: 0, v: 0, to: null, crowd: null };
+function trainWay() {      // the open track south of the platform roofs, then out to the south-east: pieces of the map's own railway joined up
+  if (TRAIN.pts) return TRAIN.pts; const r = MAPJ.rail, raw = [...r[8], ...r[2], ...r[3].slice(1)].map((p) => [p[0], p[1]]), P = [raw[0]];
+  const c = new THREE.CatmullRomCurve3(raw.map((p) => new THREE.Vector3(p[0], 0, p[1])), false, 'centripetal'), n = Math.round(c.getLength() / 0.4); P.length = 0; for (let i = 0; i <= n; i++) { const q = c.getPointAt(i / n); P.push([q.x, q.z]); } TRAIN.L = c.getLength(); return TRAIN.pts = P; }
+function trainAt(s) { const P = trainWay(), f = Math.max(0, Math.min(P.length - 1.001, s / TRAIN.L * (P.length - 1))), i = Math.floor(f), k = f - i; return [mix(P[i][0], P[i + 1][0], k), mix(P[i][1], P[i + 1][1], k)]; }
+function coachGeo() {      // a German express coach, 26.4 m, drawn in metres along x: dark blue and cream, gray roof
+  const v = [[], [], []], box = (x, y, z, l, h, w, c) => { const g = new THREE.BoxGeometry(l, h, w).toNonIndexed(), k = lin(c); g.translate(x, y, z); v[0].push(...g.attributes.position.array); v[1].push(...g.attributes.normal.array); for (let i = 0; i < 36; i++) v[2].push(k.r, k.g, k.b); };
+  box(0, 1.55, 0, 26, 1.1, 2.82, 0x2f4a56); box(0, 2.65, 0, 26, 1.1, 2.8, 0xc9bd9c); box(0, 3.35, 0, 26, 0.34, 2.78, 0x2f4a56); box(0, 3.68, 0, 25.8, 0.34, 2.5, 0x6d6c67); box(0, 3.92, 0, 25.6, 0.2, 1.7, 0x77766f);
+  for (let i = 0; i < 11; i++) for (const s of [-1, 1]) box(-10 + i * 2, 2.68, s * 1.41, 1.35, 0.85, 0.03, i % 4 === 1 ? 0xd9b96a : 0x26323a); for (const x of [-12.2, 12.2]) for (const s of [-1, 1]) box(x, 2.0, s * 1.42, 0.85, 1.9, 0.03, 0x3d5966);
+  for (const x of [-9.5, 9.5]) { box(x, 0.62, 0, 3.4, 0.6, 2.2, 0x26241f); for (const d of [-1.25, 1.25]) box(x + d, 0.46, 0, 0.9, 0.9, 1.6, 0x3a352e); } box(0, 0.8, 0, 7, 0.5, 2.0, 0x2c2a26); for (const s of [-1, 1]) box(s * 13.1, 1.2, 0, 0.3, 0.8, 1.2, 0x1f1d1a);
+  const g = new THREE.BufferGeometry(); ['position', 'normal', 'color'].forEach((n, i) => g.setAttribute(n, new THREE.Float32BufferAttribute(v[i], 3))); return g;
+}
+const TSC = 1.22 / MPU, CARS = ['loco', 'coach', 'coach', 'coach', 'coach', 'coach', 'loco'], CLEN = { loco: 12.6 * TSC, coach: 26.9 * TSC };
+function trainShow(on) {
+  if (on && !TRAIN.cars.length) { const co = coachGeo(); let d = 0; for (const k of CARS) { const m = new THREE.Mesh(k === 'loco' ? piece('rail', 'loco') : co, happenMat); m.scale.setScalar(TSC); m.castShadow = m.receiveShadow = true; m.rotation.order = 'YXZ'; TRAIN.cars.push({ m, d: d + CLEN[k] / 2, half: CLEN[k] * 0.36, loco: k === 'loco' }); d += CLEN[k]; } TRAIN.len = d; }
+  for (const c of TRAIN.cars) { if (on) scene.add(c.m); else scene.remove(c.m); }
+}
+function trainPlace(s) {      // s: where the front end (towards the station) stands
+  TRAIN.s = s; for (const c of TRAIN.cars) { const a = trainAt(s + c.d - c.half), b = trainAt(s + c.d + c.half), x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, ya = standY(a[0], a[1]), yb = standY(b[0], b[1]); c.m.position.set(x, (ya + yb) / 2 + 0.05, z); c.m.rotation.set(0, -Math.atan2(b[1] - a[1], b[0] - a[0]), Math.atan2(yb - ya, 2 * c.half)); c.m.visible = s + c.d < TRAIN.L - 1; }
+}
+const TSTOP = 33;      // where its front end stops, along that track
+const trainFar = () => TRAIN.L - 0.5;
+function stationView(secs, up = 0) { const mid = trainAt(TSTOP + 5.5); camGoal = null; flyTo({ tx: mid[0] - up * 0.2, tz: mid[1] + up, dist: 12 + up * 0.6, yaw: 1.75, pitchOff: 0.1 }, secs); }      // up: leave room below for the question
+async function trainRun(to) {      // 'in': it rolls in and stops; 'out': it leaves
+  trainWay(); trainShow(true); const from = TSTOP + (to === 'in' ? 58 : 0), end = TSTOP + (to === 'in' ? 0 : 66), secs = to === 'in' ? 6.2 : 6.5; trainPlace(from);
+  stationView(1.2);
+  await new Promise((ok) => { TRAIN.run = { t: 0, from, end, secs, in: to === 'in', ok }; }); if (to !== 'in') trainShow(false);
+}
+/* people: figures of about a dozen boxes, all in one mesh a group, so they cost three draw calls */
+function crowdGeo(list) {
+  const v = [[], [], []], k = 2.2 / MPU;
+  for (const [x, z, yaw, kind, i] of list) { const y0 = standY(x, z) + 0.02, cs = Math.cos(yaw), sn = Math.sin(yaw), r = (n) => { const q = Math.sin(i * 91.7 + n * 47.3) * 4375.5; return q - Math.floor(q); };
+    const box = (px, py, pz, l, h, w, c) => { const g = new THREE.BoxGeometry(l, h, w).toNonIndexed(), a = g.attributes.position.array, q = g.attributes.normal.array, col = lin(c); for (let j = 0; j < a.length; j += 3) { const X = a[j] + px, Z = a[j + 2] + pz; v[0].push(x + (X * cs + Z * sn) * k, y0 + (a[j + 1] + py) * k, z + (-X * sn + Z * cs) * k); v[1].push(q[j] * cs + q[j + 2] * sn, q[j + 1], -q[j] * sn + q[j + 2] * cs); v[2].push(col.r, col.g, col.b); } };
+    const coat = [0x4b4f5e, 0x6d4a3a, 0x3f5246, 0x7a6a52, 0x8a3f38, 0x54606e, 0x9a8b6c, 0x2f3440][Math.floor(r(1) * 8)], hair = [0x3a2c20, 0x6b5136, 0x8b8578, 0x241d18][Math.floor(r(2) * 4)], sz = kind === 'child' ? 0.68 : 0.94 + r(3) * 0.12;
+    if (kind === 'bed') { box(0, 0.72, 0, 1.95, 0.1, 0.72, 0xb9bcb8); box(0.12, 0.84, 0, 1.45, 0.18, 0.6, 0xe9e6dc); box(-0.78, 0.86, 0, 0.32, 0.12, 0.5, 0xf4f2ea); box(-0.74, 0.97, 0, 0.22, 0.2, 0.2, 0xc99a7c); for (const a of [-0.85, 0.85]) for (const b of [-0.28, 0.28]) box(a, 0.34, b, 0.06, 0.68, 0.06, 0x8f938f); if (i % 3 === 0) { box(-0.95, 1.2, 0.3, 0.04, 1.5, 0.04, 0x9aa09c); box(-0.95, 1.85, 0.3, 0.12, 0.24, 0.08, 0xf0ece0); } continue; }
+    const nurse = kind === 'nurse', C = nurse ? 0xf1efe8 : coat; for (const b of [-0.1, 0.1]) box(0, 0.38 * sz, b, 0.17, 0.76 * sz, 0.16, nurse ? 0xd8b8a0 : 0x2c2e36); box(0, 1.06 * sz, 0, 0.3, 0.74 * sz, 0.46, C); for (const b of [-0.29, 0.29]) box(0.03, 1.06 * sz, b, 0.16, 0.62 * sz, 0.13, C); box(0, 1.56 * sz, 0, 0.23, 0.25, 0.2, 0xd2a184); box(-0.03, 1.68 * sz, 0, 0.26, 0.11, 0.23, nurse ? 0xffffff : hair);
+    if (kind !== 'child' && !nurse && r(5) < 0.55) box(0.08, 0.32, 0.5, 0.5, 0.42, 0.18, [0x6e4a2c, 0x3f3a33, 0x7c2f2a][Math.floor(r(6) * 3)]); }
+  const g = new THREE.BufferGeometry(); ['position', 'normal', 'color'].forEach((n, i) => g.setAttribute(n, new THREE.Float32BufferAttribute(v[i], 3))); const m = new THREE.Mesh(g, happenMat); m.castShadow = m.receiveShadow = true; return m;
+}
+function crowdMake() {
+  const R0 = (i) => { const q = Math.sin(i * 78.233 + 4.1) * 43758.5; return q - Math.floor(q); }, spot = (s, o) => { const a = trainAt(s), b = trainAt(s + 0.3), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L; return [a[0] + uz * o, a[1] - ux * o, -Math.atan2(uz, ux)]; };      // o > 0: the side of the station building
+  const beds = [], some = [], rest = []; let i = 0;
+  for (let k = 0; k < 14; k++) { const [x, z, y] = spot(TSTOP + 4.2 + k * 0.6, -0.5 - (k % 2) * 0.24); beds.push([x, z, y + (R0(k) - 0.5) * 0.25, 'bed', i++]); }
+  for (let k = 0; k < 4; k++) { const [x, z, y] = spot(TSTOP + 4.6 + k * 2.1, -1.0); beds.push([x, z, y + 1.4, 'nurse', i++]); }
+  for (let k = 0; k < 118; k++) { const a = k < 60, s = TSTOP + (a ? R0(k) * 4.4 - 0.8 : 12.4 + R0(k) * 4.4), [x, z, y] = spot(s, -0.4 - R0(k + 200) * 1.0); if (railDist(x, z) < 0.22) continue; (k % 4 === 0 ? some : rest).push([x, z, y - 1.57 + (R0(k + 400) - 0.5) * 1.8, R0(k + 600) < 0.2 ? 'child' : 'man', i++]); }
+  TRAIN.crowd = { beds: crowdGeo(beds), some: crowdGeo(some), rest: crowdGeo(rest) };
+}
+function crowdShow() {      // who is still on the platform
+  const Q = G && G.people; if (!Q) { if (TRAIN.crowd) for (const m of Object.values(TRAIN.crowd)) scene.remove(m); return; }
+  if (!TRAIN.crowd) crowdMake(); const c = G.chose.train, left = { beds: !Q.katrin, some: !Q.out, rest: !Q.out || c === 0 }; if (G.flags.half) { left.some = c === 0 ? true : false; left.beds = true; left.rest = true; }
+  for (const [k, m] of Object.entries(TRAIN.crowd)) if (left[k]) scene.add(m); else scene.remove(m);
+}
+function startHappenings() {      // called by startGame, before the platoons are drawn: this battle's bridges, train and people
+  for (const e of blaze) e.until = 0; blaze = []; TRAIN.run = null; trainShow(false); askSheet.n = 0; const a = document.getElementById('gAsk'); if (a) a.remove(); S.asking = false; document.body.classList.remove('asking');
+  showBridges(); crowdShow(); if (G.people && G.people.train === 'in') { trainWay(); trainShow(true); trainPlace(TSTOP); }
+  const b = G.mission.type !== 'naval' && G.fired && blazeNow(); if (b) setBlaze((G.mission.objectives.find((o) => o.name === b) || { hexes: [] }).hexes.map(([r, c]) => ({ r, c })), true);
+}
+function happenTick(dt) {
+  const q = TRAIN.run; if (q) { q.t += dt * Math.min(3, spd()); const f = Math.min(1, q.t / q.secs), e = q.in ? 1 - (1 - f) ** 2.2 : f ** 2.2; trainPlace(q.from + (q.end - q.from) * e);
+    for (const c of TRAIN.cars) if (c.loco && c.m.visible && Math.random() < dt * 9) puff(c.m.position.x, c.m.position.y + 0.5, c.m.position.z, { color: 0x55524c, size: 0.5, life: 2.2, grow: 0.9, rise: 0.8, op: 0.45, drift: 0.4 });
+    if (f >= 1) { TRAIN.run = null; q.ok(); } }
+  tickBlaze();
+}
+/* before turn 1: who is waiting for you, seen where they are */
+async function hello(M) {
+  const home = { tx: cam.tx, tz: cam.tz, dist: cam.dist, yaw: cam.yaw, pitchOff: cam.pitchOff }; S.busy = true; hud(); await wait(500);
+  for (const q of M.hello) { const u = q.at && G.units.find((x) => x.name === q.at); if (u) { const v = vis.get(u.id); camGoal = null; flyTo({ tx: v.x, tz: v.z + 5, dist: 26, yaw: 1.75, pitchOff: 0.05 }, 1.4); } else { trainWay(); stationView(1.6, 3.6); } await wait(1300); await askSheet(q.from, q); }
+  S.busy = false; flyTo(home, 1); hud(); banner(`Turn ${G.turn}`);
+}
+/* the platoon the story is about carries its name on the map until it is safe */
+function followTags() { for (const t of spotTags) if (t.kind === 'who') { const u = t.id, v = vis.get(u.id); if (!u.alive || terrAt(u.r, u.c).bank === 'US' || !v) { dropTags((q) => q === t); return; } t.p.set(v.x, standY(v.x, v.z) + 1, v.z + 2.4); } }
+
+/* ---- afterwards: what the papers say, and what your choices did ---- */
+const NEWS = { 18: (s) => { const Q = G.people, c = G.chose.train, away = 'The town hall burned down in the fighting.';
+  return Q.out >= Q.all ? ['All 400 are out of Hof', `Two trains left the main station under fire. The nurse Katrin Wendt was the last to board. ${away}`]
+    : G.flags.half ? ['Half a train leaves Hof', `Soviet troops reached the platform while people were still boarding. ${Q.out} got away. ${away}`]
+    : c === 0 && Q.out ? ['Hospital train leaves Hof', `All sixty patients are safe. 260 people who gave up their places are still in the city. ${away}`]
+    : c === 1 && Q.out ? ['330 leave Hof on the last train', `Sixty patients stayed behind. The nurse Katrin Wendt refused to leave them. ${away}`]
+    : c === 2 && Q.out ? ['The second train never came', `330 people got out of Hof. Sixty patients and their nurse, Katrin Wendt, waited for a train that turned back. ${away}`]
+    : ['No train leaves Hof', `Four hundred people waited at the main station. Nobody came for them. ${away}`]; } };
+const DID = { 18: () => { const f = G.fired, c = G.chose, boone = G.units.find((u) => u.name === 'Boone'), kept = G.tasks.some((t) => t.id.startsWith('kept') && t.state === 'done');
+  return [G.blown.includes('-7,0') ? 'You blew St. Michael’s bridge.' : G.flags.lost ? 'They took St. Michael’s bridge before you blew it.' : 'You left St. Michael’s bridge standing.',
+    !boone ? '' : !boone.alive ? 'Boone’s scouts did not come back.' : f.has('map') || f.has('maplate') ? 'Boone brought the officer’s map home.' : 'Boone is alive, but his map came too late.',
+    c.map === 0 ? 'Your guns burned the rocket launchers.' : G.flags.road ? 'Your guns broke up the second wave.' : '', kept ? 'You held the town hall until the orders changed.' : 'You lost the town hall early.'].filter(Boolean); } };
+function newsHtml(s) { const n = NEWS[G.mission.id]; if (!n || !G.people) return ''; const [h, t] = n(s); return `<div class="news"><small>The next morning</small><b>${h}</b>${t}</div><ul class="did">${DID[G.mission.id]().map((x) => `<li>${x}</li>`).join('')}</ul>`; }
 
 const AFTERWORDS = {"1": ["Hof has time to empty the hospital.", "They will be in the city tonight."], "2": ["The ambulances can drive.", "The hospital has to be carried out on foot."], "3": ["Hof gets another night.", "They are in the suburbs before dark."], "4": ["The corps gets its trains unloaded.", "The first tanks off the trains go straight into the fight."], "5": ["The river is a line again.", "The bridgehead is there for good."], "6": ["Their tanks in front of Hof are out of fuel by morning.", "They fill up tonight and drive on tomorrow."], "7": ["Nine thousand people reach Hof.", "You are cut off on the wrong side of the river."], "17": ["The squadron fights on tomorrow.", "There is no squadron tomorrow."], "8": ["His tanks west of Hof run dry in the night.", "His tanks west of Hof fill up."], "9": ["The camps stay where they are.", "The camps have to move tonight."], "10": ["All three trains get out.", "The third train does not get out."], "11": ["The trains roll again.", "The train stays where it is."], "28": ["You know now what is coming. The squadron is moving to the autobahn bridge.", "The patrol is gone. The squadron still has to hold the autobahn bridge."], "12": ["Four hundred people walk home through the hole you made.", "The wall still stands, and the line stays where it is."], "13": ["The tapes reach Brussels tonight.", "Nobody hears the last two hours."], "14": ["The tapes come down the hill with you.", "The tapes are on their way to Moscow."], "15": ["He stops. His regiment is used up.", "The road to Nuremberg is open."], "16": ["The camps can stop moving.", "The camps move again, tonight."], "18": ["He pulls back to the river.", "There is a Soviet flag on the town hall by noon."], "19": ["The bedsheets come down.", "They stay in the cellars."], "23": ["The landing is in trouble before it starts.", "They will be on the beach at dawn."], "20": ["All they have is a corner of the beach.", "They have the beach. Now they want the harbor."], "21": ["The ferry turns around.", "The ferry ties up, and tanks roll off it."], "22": ["The second fleet sees the smoke and turns around.", "We dig in at the next village."], "25": ["The Marines land this afternoon.", "The Marines come by sea, and most of them do not come at all."], "24": ["The column stops at the fjord.", "The road to Oteren is open."], "26": ["What reaches Bardufoss is half a division.", "All of it reaches Bardufoss."], "27": ["The north still has a runway.", "The last airfield in the north is theirs."]};
 const MENU_CSS = "\n@font-face{font-family:\"Courier Prime\";font-weight:400;font-display:swap;src:url(./assets/fonts/CourierPrime-Regular.woff2) format(\"woff2\")}\n@font-face{font-family:\"Courier Prime\";font-weight:700;font-display:swap;src:url(./assets/fonts/CourierPrime-Bold.woff2) format(\"woff2\")}\n@font-face{font-family:\"Covered By Your Grace\";font-display:swap;src:url(./assets/fonts/CoveredByYourGrace.woff2) format(\"woff2\")}\n@font-face{font-family:\"Overpass Mono\";font-weight:700;font-display:swap;src:url(./assets/fonts/OverpassMono-Bold.woff2) format(\"woff2\")}\n@font-face{font-family:\"Sofia Sans Extra Condensed\";font-weight:700;font-display:swap;src:url(./assets/fonts/SofiaXC-Bold.woff2) format(\"woff2\")}\n@font-face{font-family:\"Sofia Sans Extra Condensed\";font-weight:800;font-display:swap;src:url(./assets/fonts/SofiaXC-ExtraBold.woff2) format(\"woff2\")}\n@font-face{font-family:\"Barlow Condensed\";font-weight:700;font-display:swap;src:url(./assets/fonts/BarlowCondensed-Bold.woff2) format(\"woff2\")}\n:root{--mn-sb:env(safe-area-inset-bottom,0px);--mn-st:env(safe-area-inset-top,0px);--type:\"Courier Prime\",\"Courier New\",monospace;--print:\"Sofia Sans Extra Condensed\",\"Arial Narrow\",sans-serif;--hand:\"Covered By Your Grace\",\"Bradley Hand\",cursive;--tapef:\"Overpass Mono\",\"Courier New\",monospace}\n#gMenu,#gCamp{--ink:#1d1a17;--pen:#123f9c;--red:#a5180f;--sb:var(--mn-sb);--st:var(--mn-st);position:fixed;inset:0;z-index:70;overflow:hidden;background:#11140f;font:16px/1.42 var(--type);color:var(--ink);overscroll-behavior:none;-webkit-tap-highlight-color:transparent}\n#gMenu.clear{background:none}:is(#gMenu,#gCamp) *{box-sizing:border-box;min-width:0}:is(#gMenu,#gCamp) button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation;text-align:inherit}:is(#gMenu,#gCamp) button:focus-visible{outline:3px solid #ffd84d;outline-offset:2px}:is(#gMenu,#gCamp) button:disabled{opacity:.4;cursor:default}:is(#gMenu,#gCamp) h1,:is(#gMenu,#gCamp) h2,:is(#gMenu,#gCamp) h3,:is(#gMenu,#gCamp) p,:is(#gMenu,#gCamp) figure,:is(#gMenu,#gCamp) dl,:is(#gMenu,#gCamp) dd{margin:0}:is(#gMenu,#gCamp) .paper p{overflow-wrap:anywhere}:is(#gMenu,#gCamp) .scr{position:absolute;inset:0;animation:mnIn .28s ease-out}@keyframes mnIn{from{opacity:0}}:is(#gMenu,#gCamp) .tape{display:inline-flex;align-items:center;justify-content:space-between;gap:14px;min-height:46px;padding:3px 16px 1px;font:700 18px/1 var(--tapef);letter-spacing:.07em;text-transform:uppercase;color:#f7f5ee;background:linear-gradient(#2f3130,#191b1a 14%,#151716 84%,#070807);text-shadow:0 1px 0 #fff6,0 0 2px #fff5,0 -1px 0 #0009;box-shadow:0 1px 0 #fff3 inset,0 3px 7px #000a;border-radius:1.5px;text-align:left;clip-path:polygon(0 0,100% 0,calc(100% - 3px) 17%,100% 34%,calc(100% - 3px) 50%,100% 67%,calc(100% - 3px) 84%,100% 100%,0 100%,3px 84%,0 67%,3px 50%,0 34%,3px 17%)}:is(#gMenu,#gCamp) .tape small{font:700 13px/1.1 var(--tapef);letter-spacing:.03em;opacity:.82;text-align:right}:is(#gMenu,#gCamp) .tape.red{background:linear-gradient(#c9372a,#a81f15 14%,#9c1a11 84%,#6d0f09)}:is(#gMenu,#gCamp) .tape.blue{background:linear-gradient(#2d5b9f,#1c437f 14%,#183b72 84%,#0d254b)}:is(#gMenu,#gCamp) .tape:active{transform:translateY(1px) scale(.99)}:is(#gMenu,#gCamp) .title{background:#0f120d url(./assets/briefing/title_p.webp) 50% 0/cover}:is(#gMenu,#gCamp) .title h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}:is(#gMenu,#gCamp) .title nav{position:absolute;inset:auto 0 0;padding:0 26px calc(var(--sb) + 26px);display:grid;gap:12px;justify-items:start;max-width:470px}:is(#gMenu,#gCamp) .title .big{min-height:54px;font-size:21px;min-width:min(76%,290px)}:is(#gMenu,#gCamp) .title .big:nth-child(1){transform:rotate(-1.1deg)}:is(#gMenu,#gCamp) .title .big:nth-child(2){transform:rotate(.7deg);margin-left:10px}:is(#gMenu,#gCamp) .title .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}:is(#gMenu,#gCamp) .title .row .tape{min-height:44px;font-size:13.5px;padding-inline:10px;letter-spacing:.04em}:is(#gMenu,#gCamp) .title .row{gap:8px}:is(#gMenu,#gCamp) .draw{background:#171b14 url(./assets/briefing/table.webp) 50%/cover;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(var(--st) + 12px) 0 calc(var(--sb) + 60px)}:is(#gMenu,#gCamp) .bar{position:sticky;top:0;z-index:5;width:max-content;display:flex;gap:10px;align-items:center;padding:0 14px 16px}:is(#gMenu,#gCamp) .bar .tape{font-size:14px;min-height:44px}:is(#gMenu,#gCamp) .fold{position:relative;max-width:560px;margin:0 auto -50px;filter:drop-shadow(0 -4px 6px #0008)}:is(#gMenu,#gCamp) .fold>button{position:relative;display:block;width:190px;height:48px;padding:7px 14px 0;margin-left:var(--x);background:url(./assets/briefing/manila.webp);clip-path:polygon(7% 0,93% 0,100% 100%,0 100%);font:800 25px/1.1 var(--print);text-align:center;white-space:nowrap}:is(#gMenu,#gCamp) .fold>div{background:url(./assets/briefing/manila.webp);padding:11px 16px 66px;box-shadow:0 1px 0 #fff8 inset}:is(#gMenu,#gCamp) .fold .ln{font-size:15px;display:flex;justify-content:space-between;gap:12px}:is(#gMenu,#gCamp) .fold .in{display:none;grid-template-columns:minmax(0,1fr);gap:4px;margin-top:12px}:is(#gMenu,#gCamp) .fold.open .in{display:grid}:is(#gMenu,#gCamp) .clip{position:relative;background:#f1ecdf;padding:7px;box-shadow:0 2px 6px #0006;margin:0 0 10px;transform:rotate(-.6deg)}:is(#gMenu,#gCamp) .clip img{display:block;width:100%;aspect-ratio:720/446}:is(#gMenu,#gCamp) .clip:before,:is(#gMenu,#gCamp) figure:before{content:\"\";position:absolute;z-index:2;top:-12px;left:28px;width:15px;height:46px;border:2.5px solid #8b8f92;border-radius:9px;box-shadow:inset 0 0 0 1px #5d6163,1px 1px 2px #0006;transform:rotate(4deg)}:is(#gMenu,#gCamp) .ms{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;text-align:left;width:100%;min-height:54px;padding:8px 0;border-top:1.5px solid #0004}:is(#gMenu,#gCamp) .ms b{font:700 17px/1.2 var(--type)}:is(#gMenu,#gCamp) .ms small{font-size:14px;grid-column:1}:is(#gMenu,#gCamp) .ms i{grid-area:1/2/3/3;font:26px/1 var(--hand);color:var(--red);transform:rotate(-5deg);padding-right:4px}:is(#gMenu,#gCamp) .brief{display:grid;grid-template:minmax(0,50%) minmax(0,1fr)/minmax(0,1fr);background:#11140f}:is(#gMenu,#gCamp) .map{position:relative;overflow:hidden;background:#171b14 url(./assets/briefing/table.webp) 50%/cover;touch-action:none;cursor:grab}:is(#gMenu,#gCamp) .sheet{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;box-shadow:0 2px 14px #000c}:is(#gMenu,#gCamp) .sheet>*{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-drag:none}:is(#gMenu,#gCamp) .map:after{content:\"\";position:absolute;inset:0;pointer-events:none;background:linear-gradient(118deg,transparent 30%,#ffffff1c 38%,#ffffff05 47%,transparent 48%),radial-gradient(120% 110% at 62% 30%,transparent 45%,#1a120640 100%);box-shadow:inset 0 -14px 16px -10px #0008}:is(#gMenu,#gCamp) .map .back{position:absolute;z-index:3;left:12px;top:calc(var(--st) + 12px);font-size:14px;min-height:44px}:is(#gMenu,#gCamp) .stampd{position:absolute;z-index:3;left:12px;bottom:16px;background:#efe9d9ee;border:2px solid var(--ink);padding:4px 9px 3px;font:700 14px/1.25 var(--type);transform:rotate(-1deg);pointer-events:none}:is(#gMenu,#gCamp) .doc{position:relative;display:flex;flex-direction:column;min-height:0;background:#11140f url(./assets/briefing/table.webp) 50% 100%/cover}:is(#gMenu,#gCamp) .tabs{display:flex;position:relative;z-index:2;margin:-22px 6px 0}:is(#gMenu,#gCamp) .tabs button{flex:1 1 auto;height:44px;padding:7px 2px 0;margin:0 -3px;background:url(./assets/briefing/manila.webp);clip-path:polygon(9% 0,91% 0,100% 100%,0 100%);font:700 20px/1 var(--print);text-align:center;filter:brightness(.74)}:is(#gMenu,#gCamp) .tabs button.on{background:url(./assets/briefing/paper.webp);filter:none;z-index:2;font-weight:800;color:var(--red)}:is(#gMenu,#gCamp) .paper{position:relative;flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin:0 6px;padding:18px 18px 34px;background:url(./assets/briefing/paper.webp) local;box-shadow:0 3px 10px #0009}:is(#gMenu,#gCamp) .paper>*+*{margin-top:12px}:is(#gMenu,#gCamp) .paper h1{font:800 34px/1 var(--print)}:is(#gMenu,#gCamp) .paper .hd{display:flex;justify-content:space-between;gap:10px;border-bottom:2px solid var(--ink);padding-bottom:7px;font-size:14px;line-height:1.3}:is(#gMenu,#gCamp) .paper .hd span:last-child{text-align:right}:is(#gMenu,#gCamp) .paper h3{font:700 16px/1.3 var(--type);text-decoration:underline;text-underline-offset:3px}:is(#gMenu,#gCamp) .paper dl{display:grid;grid-template-columns:88px minmax(0,1fr);gap:8px 0}:is(#gMenu,#gCamp) .paper dt{font-weight:700;grid-column:1}:is(#gMenu,#gCamp) .paper dd{grid-column:2}:is(#gMenu,#gCamp) .paper table{width:100%;border-collapse:collapse}:is(#gMenu,#gCamp) .paper td{padding:5px 0 3px;border-bottom:1px dotted #0008;vertical-align:bottom}:is(#gMenu,#gCamp) .paper td:last-child{text-align:right;white-space:nowrap;padding-left:10px}:is(#gMenu,#gCamp) .pen{font:27px/1.02 var(--hand);color:var(--pen);transform:rotate(-2deg);transform-origin:0 50%;padding:4px 0 0 14px}:is(#gMenu,#gCamp) .order{font-weight:700;font-size:18px;border:2px solid var(--ink);padding:11px 12px 9px}:is(#gMenu,#gCamp) .wire{background:#f3e7a9;padding:10px 12px 8px;font-size:15px;line-height:1.35;box-shadow:0 1px 4px #0006;transform:rotate(.7deg);border-block:2px dashed #0003}:is(#gMenu,#gCamp) .sig{font:46px/.9 var(--hand);color:var(--pen);transform:rotate(-3deg);padding-top:14px}:is(#gMenu,#gCamp) .sig small{display:block;font:14px/1.4 var(--type);color:var(--ink);transform:rotate(3deg);border-top:1px solid;margin-top:4px;width:fit-content;padding-top:4px}:is(#gMenu,#gCamp) figure{position:relative;background:#f6f4ec;padding:8px 8px 7px;box-shadow:0 3px 9px #0007;transform:rotate(var(--r,-1deg));cursor:zoom-in}:is(#gMenu,#gCamp) figure img{display:block;width:100%}:is(#gMenu,#gCamp) figcaption{font-size:14px;line-height:1.3;padding:7px 2px 0}:is(#gMenu,#gCamp) .cards{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:-18px;padding:6px 18px 12px}:is(#gMenu,#gCamp) .card{flex:none;width:238px;scroll-snap-align:center;background:#f4efdf;border:1px solid #0005;box-shadow:0 2px 6px #0005;padding:9px 11px 10px;font-size:14px;line-height:1.3}:is(#gMenu,#gCamp) .card b{font:800 28px/1 var(--print);display:block}:is(#gMenu,#gCamp) .card div{display:grid;grid-template-columns:minmax(0,1fr) 54px;gap:10px;align-items:end;height:66px;margin:4px 0 8px;border-bottom:1.5px solid var(--ink)}:is(#gMenu,#gCamp) .card img{display:block;width:100%;max-height:64px;object-fit:contain;object-position:50% 100%;filter:contrast(1.25) brightness(.8)}:is(#gMenu,#gCamp) .foot{display:flex;gap:10px;align-items:center;padding:10px 12px calc(var(--sb) + 10px)}:is(#gMenu,#gCamp) .foot .tape{flex:1 1 auto;min-height:52px;white-space:nowrap}@media(max-width:480px){:is(#gMenu,#gCamp) .foot .tape+.tape,:is(#gMenu,#gCamp) .foot .tape:not(:last-child){font-size:16px;letter-spacing:.02em}}:is(#gMenu,#gCamp) .seg{display:flex;gap:0;margin-top:14px}:is(#gMenu,#gCamp) .seg button{flex:1;min-height:44px;border:2px solid var(--ink);margin-left:-2px;font-weight:700;text-align:center}:is(#gMenu,#gCamp) .seg .on{background:var(--ink);color:#f2ecdc}:is(#gMenu,#gCamp) .nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;border-bottom:2px solid var(--ink);padding:10px 0 6px;font-size:14px;line-height:1.2}:is(#gMenu,#gCamp) .nums b{display:block;font:800 44px/.95 var(--print)}:is(#gMenu,#gCamp) .stamp{position:absolute;right:16px;top:14px;text-transform:uppercase;border:4px solid var(--red);color:var(--red);font:800 36px/1 var(--print);padding:3px 16px 1px;transform:rotate(-9deg);-webkit-mask:url(./assets/briefing/stamp.png) 0 0/200px;mask:url(./assets/briefing/stamp.png) 0 0/200px;pointer-events:none;animation:mnSt .3s .9s both cubic-bezier(.2,1.6,.5,1)}@keyframes mnSt{from{opacity:0;transform:rotate(-9deg) scale(1.9)}}:is(#gMenu,#gCamp) .light{position:fixed;inset:0;z-index:30;background:#0b0d09e8;display:grid;place-items:center;padding:20px;cursor:zoom-out}:is(#gMenu,#gCamp) .light figure{max-width:900px;transform:none;cursor:inherit}:is(#gMenu,#gCamp) .form{display:flex;flex-direction:column;background:#171b14 url(./assets/briefing/table.webp) 50%/cover}:is(#gMenu,#gCamp) .form .bar{position:relative;top:0;padding:calc(var(--st) + 12px) 12px 10px;width:100%;max-width:640px;margin-inline:auto}:is(#gMenu,#gCamp) .form .paper,:is(#gMenu,#gCamp) .form .foot{width:calc(100% - 12px);max-width:628px;margin-inline:auto}:is(#gMenu,#gCamp) .form .foot{padding-inline:6px;flex-wrap:wrap}:is(#gMenu,#gCamp) .paper h2{font:800 24px/1 var(--print);margin-top:20px}:is(#gMenu,#gCamp) .small{font-size:14px;line-height:1.35}:is(#gMenu,#gCamp) .lnk{min-height:44px;text-decoration:underline;text-underline-offset:3px;font-size:15px}:is(#gMenu,#gCamp) .note{border:1.5px solid var(--ink);padding:9px 12px;display:grid;gap:7px;font-size:15px;line-height:1.35}:is(#gMenu,#gCamp) .won{color:#17603a;font-weight:700}:is(#gMenu,#gCamp) .lost{color:var(--red);font-weight:700}:is(#gMenu,#gCamp) .pen.red{color:var(--red)}:is(#gMenu,#gCamp) .wrap td:last-child{white-space:normal}:is(#gMenu,#gCamp) .row{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;min-height:52px;border-bottom:1px dotted #0008;font-size:17px;padding-top:3px}:is(#gMenu,#gCamp) .title .row{border:0;padding:0}:is(#gMenu,#gCamp) .tick{position:relative;flex:none;width:26px;height:26px;border:2px solid var(--ink);font-style:normal}:is(#gMenu,#gCamp) .on>.tick:after,:is(#gMenu,#gCamp) .tick.on:after{content:\"X\";position:absolute;left:50%;top:50%;transform:translate(-46%,-56%) rotate(4deg);font:44px/1 var(--hand);color:var(--pen)}:is(#gMenu,#gCamp) .key{display:flex;gap:12px;align-items:center;padding:4px 0}:is(#gMenu,#gCamp) .key i{width:24px;height:24px;flex:none;border:1.5px solid var(--ink)}:is(#gMenu,#gCamp) .core{border:2px solid #0009;padding:8px 10px 10px;margin:4px 0 14px}:is(#gMenu,#gCamp) .cg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px;text-align:center}:is(#gMenu,#gCamp) .cg img{width:100%;max-width:76px;height:auto;display:block;margin:0 auto}:is(#gMenu,#gCamp) .cg span{display:block;font-size:13px;line-height:1.15}:is(#gMenu,#gCamp) .cg b{font-size:14px}:is(#gMenu,#gCamp) .rep{background:#f3e7a9;padding:10px 12px;margin:0 0 16px;box-shadow:0 2px 5px #0005;transform:rotate(-.6deg)}:is(#gMenu,#gCamp) .rep b{display:block;font:800 17px/1.2 var(--print)}:is(#gMenu,#gCamp) .shop{display:grid;gap:18px}:is(#gMenu,#gCamp) .shop h3{margin-bottom:2px}:is(#gMenu,#gCamp) .u{display:grid;grid-template-columns:minmax(0,1fr) 124px;gap:8px;align-items:center;border-bottom:1px dotted #0008;padding:5px 0}:is(#gMenu,#gCamp) .u .nm{display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px;align-items:center;text-align:left;min-height:58px}:is(#gMenu,#gCamp) .u img{width:84px;height:54px;object-fit:contain}:is(#gMenu,#gCamp) .u.z img{opacity:.45}:is(#gMenu,#gCamp) .u b{display:block;font-size:16px;line-height:1.15}:is(#gMenu,#gCamp) .u small{font-size:14px;line-height:1.2;display:block;margin-top:2px}:is(#gMenu,#gCamp) .u>div{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center}:is(#gMenu,#gCamp) .u>div button{height:44px;border:2px solid var(--ink);font:700 24px/1 var(--type);text-align:center;padding-top:2px}:is(#gMenu,#gCamp) .u>div b{font:34px/1 var(--hand);color:var(--pen)}:is(#gMenu,#gCamp) .u.z>div b{opacity:.45}:is(#gMenu,#gCamp) .u .more{grid-column:1/3;font-size:15px;line-height:1.35;padding:2px 0 8px;display:grid;gap:3px}:is(#gMenu,#gCamp) .u .more b{display:inline;font-size:15px}:is(#gMenu,#gCamp) .sum{flex:1 0 100%;display:flex;align-items:baseline;gap:7px;background:#f3e7a9;padding:5px 12px 3px;min-height:44px}:is(#gMenu,#gCamp) .sum b{font:800 34px/1 var(--print)}:is(#gMenu,#gCamp) .sum p{margin-left:auto;font-size:14px;line-height:1.2;text-align:right;color:var(--red);font-weight:700;align-self:center;max-width:62%}:is(#gMenu,#gCamp) .pl{display:grid;grid-template-columns:86px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;padding:7px 0;border-bottom:1px dotted #0008;text-align:left;min-height:64px}:is(#gMenu,#gCamp) .pl img{width:86px;height:54px;object-fit:contain;display:block}:is(#gMenu,#gCamp) .pl b{display:block;font-size:16px;line-height:1.2}:is(#gMenu,#gCamp) .pl small{font-size:14px;display:block;line-height:1.25}:is(#gMenu,#gCamp) .pl em{font:23px/1 var(--hand);color:var(--pen)}:is(#gMenu,#gCamp) .pl em.lost{color:var(--red)}:is(#gMenu,#gCamp) .gone img{filter:grayscale(1);opacity:.45}:is(#gMenu,#gCamp) .men{display:flex;gap:4px;margin-top:5px}:is(#gMenu,#gCamp) .men i{width:16px;height:9px;background:var(--ink)}:is(#gMenu,#gCamp) .men i.x{background:none;border:1.5px solid var(--red)}:is(#gMenu,#gCamp) .fixrow{display:grid;grid-template-columns:minmax(0,1fr) 88px;gap:8px;align-items:center;border-bottom:1px dotted #0008}:is(#gMenu,#gCamp) .fixrow .pl{border:0}:is(#gMenu,#gCamp) .box{border:2px solid var(--ink);min-height:48px;text-align:center;font-weight:700;line-height:1.15;padding-top:2px}:is(#gMenu,#gCamp) .box small{display:block;font-size:14px;font-weight:400}:is(#gMenu,#gCamp) .port img{height:150px;object-fit:contain}:is(#gMenu,#gCamp) .medal{display:grid;grid-template-columns:42px minmax(0,1fr);gap:12px;font-size:15px;line-height:1.35}:is(#gMenu,#gCamp) .medal svg{width:42px;height:70px}:is(#gMenu,#gCamp) .slip{display:flex;align-items:flex-end;justify-content:center}:is(#gMenu,#gCamp) .shade{position:absolute;inset:0;background:#0b0d0999}:is(#gMenu,#gCamp) .slip .paper{flex:0 1 auto;max-height:92%;width:100%;max-width:520px;margin:0;padding-bottom:calc(var(--sb) + 14px);animation:mnUp .25s ease-out}:is(#gMenu,#gCamp) .slip .foot{padding:4px 0 0;flex-wrap:wrap}:is(#gMenu,#gCamp) .slip .wide{flex:1 0 100%}@keyframes mnUp{from{transform:translateY(40%)}}:is(#gMenu,#gCamp) .end .stamp,:is(#gMenu,#gCamp) .brief .stamp{z-index:2}\n\n@media(max-width:819px){:is(#gMenu,#gCamp) .stampd{display:none}}\n@media(min-width:820px){:is(#gMenu,#gCamp) .title{background-image:url(./assets/briefing/title_l.webp);background-position:50% 50%}:is(#gMenu,#gCamp) .title nav{left:12.2%;bottom:12%;padding:0;gap:16px;width:29vw;max-width:none}:is(#gMenu,#gCamp) .title .big{min-height:60px;font-size:clamp(20px,1.8vw,28px);min-width:22vw}:is(#gMenu,#gCamp) .brief{grid-template:minmax(0,1fr)/minmax(0,1fr) clamp(430px,34vw,540px)}:is(#gMenu,#gCamp) .doc{padding-top:62px}:is(#gMenu,#gCamp) .tabs{margin:0 14px 0 8px}:is(#gMenu,#gCamp) .tabs button{font-size:23px}:is(#gMenu,#gCamp) .paper{margin:0 14px 0 8px;padding:24px 30px 40px;font-size:17px}:is(#gMenu,#gCamp) .cards{margin-inline:-30px;padding-inline:30px}:is(#gMenu,#gCamp) .foot{padding:14px 14px 18px 8px}:is(#gMenu,#gCamp) .draw{padding-inline:4vw}:is(#gMenu,#gCamp) .folds{position:relative;max-width:1240px;margin:auto;padding-bottom:40px}:is(#gMenu,#gCamp) .fold{position:static;filter:none;width:360px;margin:0 0 -56px}:is(#gMenu,#gCamp) .fold>button{position:relative}:is(#gMenu,#gCamp) .fold>div{box-shadow:0 1px 0 #fff8 inset,0 -3px 8px #0006}:is(#gMenu,#gCamp) .fold>div{padding-bottom:72px}:is(#gMenu,#gCamp) .fold>button{filter:brightness(1.1)}:is(#gMenu,#gCamp) .fold>div{background-color:#0000}:is(#gMenu,#gCamp) .fold>div>.ln{opacity:.9}:is(#gMenu,#gCamp) .fold.open>button{background-image:url(./assets/briefing/paper.webp);color:var(--red)}:is(#gMenu,#gCamp) .fold .in{position:absolute;left:400px;right:0;top:48px;margin:0;padding:26px 28px 20px;background:url(./assets/briefing/manila.webp);box-shadow:0 8px 26px #000a}:is(#gMenu,#gCamp) .ms b{font-size:19px}:is(#gMenu,#gCamp) .fold .clip{max-width:820px}\n}\n@media(min-width:820px){:is(#gMenu,#gCamp) .slip{align-items:center}:is(#gMenu,#gCamp) .form .paper{max-width:760px;padding:28px 40px 40px;margin-inline:auto;font-size:17px}:is(#gMenu,#gCamp) .form .bar,:is(#gMenu,#gCamp) .form .foot{max-width:760px}:is(#gMenu,#gCamp) .form .foot{padding-inline:0}:is(#gMenu,#gCamp) .shop{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 40px}:is(#gMenu,#gCamp) .form:has(.shop) .paper,:is(#gMenu,#gCamp) .form:has(.shop) .bar,:is(#gMenu,#gCamp) .form:has(.shop) .foot{max-width:1120px}:is(#gMenu,#gCamp) .sum{flex:1 1 auto}:is(#gMenu,#gCamp) .slip .paper{margin:0;padding:26px 30px}}\n@media(prefers-reduced-motion:reduce){:is(#gMenu,#gCamp) *,:is(#gMenu,#gCamp) *:after{animation-duration:.01s!important;transition:none!important}}\n@media(max-height:640px) and (max-width:819px){:is(#gMenu,#gCamp) .title .big{min-height:48px;font-size:19px}:is(#gMenu,#gCamp) .title nav{gap:9px;padding-bottom:calc(var(--sb) + 14px)}}\n\n@media(max-height:480px) and (min-width:560px){:is(#gMenu,#gCamp) .map .back,:is(#gMenu,#gCamp) .form .bar{padding-block:4px}:is(#gMenu,#gCamp) .doc{padding-top:8px}:is(#gMenu,#gCamp) .paper{padding-top:12px}:is(#gMenu,#gCamp) .foot{padding-block:6px 8px}:is(#gMenu,#gCamp) .map .back{top:8px}:is(#gMenu,#gCamp) .title nav{bottom:10px;gap:7px;width:44vw}:is(#gMenu,#gCamp) .title .big{min-height:44px;font-size:18px;min-width:30vw}:is(#gMenu,#gCamp) .title .row{flex-wrap:nowrap;margin:0}}\n@media(max-width:379px){:is(#gMenu,#gCamp) .u .nm{grid-template-columns:60px minmax(0,1fr)}:is(#gMenu,#gCamp) .u img{width:60px}}\n@media(min-width:820px) and (min-height:481px){:is(#gMenu,#gCamp) .form>.paper{flex:0 1 auto;min-height:min(56vh,480px)}}\n";
@@ -29543,7 +29797,7 @@ const MENU = {
   end() {                                    // the sheet with what happened on it, and the report
     const E = MN.end, M = G.mission, snow = typeof WINTER !== 'undefined' && WINTER, pic = (E.sea ? 'bay' : snow ? 'snow' : '') + (E.win ? 'win' : 'lose');
     return `<section class="scr brief end"><div class="map"></div><div class="doc"><div class="tabs"><button class="on">After the battle</button></div><article class="paper"><p class="stamp">${stampOf(M, E.win, E.draw)}</p><h1>${M.title}</h1><div class="hd"><span>${E.sub}</span>${E.total ? `<span>${E.total} points</span>` : ''}</div>
-      ${E.nums ? `<div class="nums">${E.nums.map(([n, t]) => `<div><b ${typeof n === 'number' ? `data-n="${n}"` : ''}>${n}</b>${t}</div>`).join('')}</div>` : ''}<p>${E.text || (E.draw ? 'Neither side won.' : AFTERWORDS[M.id][E.win ? 0 : 1])}</p><figure style="--r:1.2deg"><img src="./assets/briefing/photos/${pic}.webp" alt="The field after the battle"></figure>${E.rows ? `<h3>Points</h3><table>${E.rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>` : ''}${planDl(E.plan)}</article>
+      ${E.nums ? `<div class="nums">${E.nums.map(([n, t]) => `<div><b ${typeof n === 'number' ? `data-n="${n}"` : ''}>${n}</b>${t}</div>`).join('')}</div>` : ''}${E.news || ''}<p>${E.news ? '' : E.text || (E.draw ? 'Neither side won.' : AFTERWORDS[M.id][E.win ? 0 : 1])}</p><figure style="--r:1.2deg"><img src="./assets/briefing/photos/${pic}.webp" alt="The field after the battle"></figure>${E.rows ? `<h3>Points</h3><table>${E.rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>` : ''}${planDl(E.plan)}</article>
       <div class="foot">${E.then ? '<button class="tape red" data-then="1">Go on<span>▸</span></button>' : `<button class="tape" data-home="">Menu</button><button class="tape red" data-home="brief=${E.win ? nextMission(M.id) : M.id}">${E.win ? 'Next mission' : 'Try again'}<span>▸</span></button>`}</div></div></section>`;
   },
 };
@@ -30530,7 +30784,7 @@ function tickAir(v, dt) {
 /* called every frame from the main loop */
 let vehT = 0;
 function gameTick(dt) {
-  townTick();
+  townTick(); happenTick(dt); followTags();
   if (++vehT % 5 === 0) { if (VEH.queue.length) VEH.tick(); else if (vehT % 300 === 0 && G) { for (const s of ['A10', 'F16']) if (G.strikes.US.includes(s)) VEH.model(R.STRIKES[s].body, 'US'); if (G.strikes.SU.length) VEH.model('su25', 'SU'); } }      // close-up models are made one by one after the first picture, so loading is short
   camera.updateMatrixWorld();                  // so labels use this frame's camera, not last frame's
   for (const v of vis.values()) {
