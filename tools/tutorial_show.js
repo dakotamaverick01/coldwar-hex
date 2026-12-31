@@ -37,8 +37,8 @@ function tutStep() {
     const i = u('INF'), v = u('ITV'), k = u('M35'), q = u('M577');
     if (!i.rested) return sel !== i ? { t: 'The enemy took the crossroads, so it is red, and hit your infantry. Tap them.', unit: i, see: [at(i), at(u('T72', 'SU'))] } : { t: '<b>Shaken:</b> they hit 30% less often and move half as far. Tap <b>Rest</b>.', btn: 'rest', see: [at(i)] };
     if (!k.moved) return { also: ['Missile carrier', v], ...drive(k, 'They are steady again. Your missile carrier has 1 ammo left. Tap the supply truck.', 'Platoons inside its yellow ring get 2 ammo every turn. Tap the green hex.', '', [at(v)]) };
-    if (sel !== q) return { t: 'Tap your command post.', unit: q, see: [at(q), at(i)] };
-    return end('Platoons inside the purple ring hit 10% more often and recover faster.', [at(q), at(i)]);
+    if (sel !== q) return { t: 'Tap your command post.', unit: q, see: [at(q), at(i)], far: 1 };
+    return { ...end('Platoons inside the purple ring hit 10% more often and recover faster.', [at(q), at(i)]), far: 1 };
   }
   const m = u('M1'), b = u('BMP', 'SU'), i = u('INF');
   if (b.alive) return sel !== m ? { t: 'Last turn. Take the crossroads back. Tap your tanks.', unit: m, see: [at(m), at(b)] } : { t: S.aim ? 'Tap <b>Fire</b>.' : 'Tap the enemy on the crossroads.', unit: b, btn: S.aim ? 'attack' : '', see: [at(m), at(b)] };
@@ -59,8 +59,8 @@ function tutBox() {
 /* everything the step is about fits between the box and the unit card. The camera only moves when it does not already */
 function tutLook(n = tutStep()) {
   if (!n || !n.see.length) return; const P = n.see.map((h) => spotOf(h[0], h[1])), H = innerHeight, top = gNow.getBoundingClientRect().bottom + 34, low = Math.min(...[gCard, gEnd].filter((e) => e.style.display !== 'none').map((e) => e.getBoundingClientRect().top), H - 40) - 34;
-  const on = P.every((p) => { _v.set(p.x, standY(p.x, p.z), p.z).project(camera); const x = (_v.x * 0.5 + 0.5) * innerWidth, y = (-_v.y * 0.5 + 0.5) * H; return _v.z < 1 && x > 44 && x < innerWidth - 44 && y > top && y < low; }); if (on && !camAnim && cam.dist < 135) return;
-  const xs = P.map((p) => p.x), zs = P.map((p) => p.z), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), dist = Math.max(80, Math.min(170, Math.max((z1 - z0 + 14) * 1.15 * H / Math.max(180, low - top), (x1 - x0 + 14) * 2.6)));
+  const on = P.every((p) => { _v.set(p.x, standY(p.x, p.z), p.z).project(camera); const x = (_v.x * 0.5 + 0.5) * innerWidth, y = (-_v.y * 0.5 + 0.5) * H; return _v.z < 1 && x > 44 && x < innerWidth - 44 && y > top && y < low; }); if (on && !camAnim && (n.far ? cam.dist > 200 : cam.dist < 135)) return;
+  const xs = P.map((p) => p.x), zs = P.map((p) => p.z), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), dist = n.far ? 225 : Math.max(80, Math.min(170, Math.max((z1 - z0 + 14) * 1.15 * H / Math.max(180, low - top), (x1 - x0 + 14) * 2.6)));
   camGoal = null; flyTo({ tx: (x0 + x1) / 2, tz: (z0 + z1) / 2 + ((H - top - low) / 2 / H + 0.02) * dist * 0.9, dist, yaw: 1.62, pitchOff: 0.08 }, 0.8);
 }
 /* a tap on the map: only what the step asks for counts */
