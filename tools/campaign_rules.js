@@ -169,5 +169,5 @@ const CAMPAIGN = (() => {
     else { p.n = full(p); p.xp = 0; p.medals = []; p.who = p.ty === 'DDR' ? 'Lt. Brandt' : leadersOf(C, p.ty)[C.next++ % leadersOf(C, p.ty).length]; p.log.push(['Repair yard', `Rebuilt with new crews under ${p.who}`]); }
     return true;
   }
-  return { next, recruit, base, BATTLES, CHAPTERS, FLEET, loanPts, loan, chapter, atSea, strikes, jets, moreAt, room, picked, RANK, NEED, EFFECT, SUPPLY, TY, level, full, fresh, missionOf, strength, fit, force, man, settle, fix, fixCost };
+  return { next, recruit, loanMore, base, BATTLES, CHAPTERS, FLEET, loanPts, loan, chapter, atSea, strikes, jets, moreAt, room, picked, RANK, NEED, EFFECT, SUPPLY, TY, level, full, fresh, missionOf, strength, fit, force, man, settle, fix, fixCost };
 })();

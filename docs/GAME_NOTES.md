@@ -374,3 +374,19 @@ Missions 7, 8 and 17 work like Hof (18). Rules in `tools/game_rules.js` (`hello`
 - Hof's crowd uses Neon's pieces (`neon/station.js`); woman_old and pram are left out (faulty).
 - Test page with several battles: `tools/make_testpage_many.py`.
 - Measured, Normal, computer on both sides, 24 to 40 games: 7 about 75-80% wins, 8 about 45% wins and half draws, 17 about 78%, 18 about 63%. Hard, a real campaign force and phone speed are not measured.
+
+## One war (31 Dec 2026)
+Hof, Denmark and Norway as one war of 14 days. Rules and numbers: `tools/war_rules.js` (no screens). Screens: `tools/war_screens.js`. The platoons, repair yard, briefing and report are the campaign's own (`tools/campaign_*.js`); a war holds three campaign objects, one a front, with `C.war = 1`.
+- A day: news, war map, pick one battle, help one officer or not, fight, reports, sometimes a question, next day. Day 1 has two battles, both at Hof. `W.stage` says where you are, so closing the page loses nothing.
+- Days 1 to 8 follow the story of each front (`WAR` calendar). From day 9 the battles come from who holds what: they attack places you hold (2 a day, 3 on days 12 and 13), you may take lost places back (`x1` to `x27`).
+- 15 places on three fronts. A lost place is theirs until somebody takes it back. Four endings, by places held and by what you told Wendt.
+- An officer's odds on screen are the odds rolled. Help costs 20 points and adds 2 or 3 in 10. Points: win 45, draw 30, loss 15, an officer's win 10.
+- The Soviets no longer shrink when you lose vehicles (old campaigns too). Short of platoons, you get half of what is missing as extra attachments. Winning weakens them on that front, losing strengthens them, and it fades by 30% a day.
+- Saves: `af-war`, `af-battle-war`. Old campaigns keep their own keys. `af-mode` = `war` or `old` says which one the campaign screens show.
+- What a battle remembers (`R.EV.memo()`) goes into the log and the morning news (`warMemo`).
+- A new front or battle: an entry in `X_BATTLES`, `AT` and `PLACES14`, a headline in `WAR_HEAD`. Salang needs no place of its own on this map: a win there can lower `W.foe.hof`.
+- Measured, 8 whole Normal wars, computer on both sides, before the last small changes: you win 81% of your battles, officers 72% of theirs. Easy on purpose for now; the balance pass comes last.
+- Map of Europe: `tools/war_map.py`.
+
+### What playing the Soviets needs
+The computer can already play either side. The screen cannot: about 200 places in the code take "US" for the player (orders, fog, events, shops, reports), and every mission, text, voice and picture is written for NATO. The way in: keep "US" as the name for the player inside, and give the player Soviet platoons. Needed: missions turned around (attack instead of hold), Soviet command radius, artillery and attachments, a commander for the NATO computer, colors and signs, briefings and story with Sorokin and Akhmetov, voices. Start with one battle.
