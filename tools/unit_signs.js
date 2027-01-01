@@ -144,7 +144,7 @@ function tickOdds(dt) {
   if (key !== OD.key) { OD.key = key; gOdds.className = tier; gOdds.innerHTML = `<b>${tier === 'good' ? '▲' : tier === 'mid' ? '◆' : '▼'} ${o.side.toUpperCase()}</b>${p}%`; gOdds.style.display = gLead.style.display = 'block'; }
   const { w, h } = OD, W = innerWidth; OD.t -= dt;
   if (OD.u !== a.t || OD.t <= 0) {
-    OD.t = 0.25; const hud = [gTurn, gObj, gCard, gNext, gEnd, gPause, gAir, gUndo].map((e) => e.getBoundingClientRect()).filter((b) => b.width), signs = []; for (const q of vis.values()) if (q.rect && q.rect !== r) signs.push([q.rect, q.u === S.sel || (q.grp && q.grp.some((z) => z.u === S.sel))]);
+    OD.t = 0.25; const hud = [gTurn, gObj, gCard, gNext, gEnd, gPause, gAir, gUndo, gNow].map((e) => e.getBoundingClientRect()).filter((b) => b.width), signs = []; for (const q of vis.values()) if (q.rect && q.rect !== r) signs.push([q.rect, q.u === S.sel || (q.grp && q.grp.some((z) => z.u === S.sel))]);
     const top = 8, low = innerHeight - 8, cost = (x, y) => {
       if (x - w / 2 < 6 || x + w / 2 > W - 6 || y - h / 2 < top || y + h / 2 > low || hud.some((b) => x - w / 2 < b.right + 4 && x + w / 2 > b.left - 4 && y - h / 2 < b.bottom + 4 && y + h / 2 > b.top - 4)) return 1e6;
       if (Math.abs(x - r.x) < (w + r.w) / 2 + 9 && Math.abs(y - r.y) < (h + r.h) / 2 + 9) return 1e7;

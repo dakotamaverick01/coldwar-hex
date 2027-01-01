@@ -32472,7 +32472,7 @@ function tickOdds(dt) {
   if (key !== OD.key) { OD.key = key; gOdds.className = tier; gOdds.innerHTML = `<b>${tier === 'good' ? '▲' : tier === 'mid' ? '◆' : '▼'} ${o.side.toUpperCase()}</b>${p}%`; gOdds.style.display = gLead.style.display = 'block'; }
   const { w, h } = OD, W = innerWidth; OD.t -= dt;
   if (OD.u !== a.t || OD.t <= 0) {
-    OD.t = 0.25; const hud = [gTurn, gObj, gCard, gNext, gEnd, gPause, gAir, gUndo].map((e) => e.getBoundingClientRect()).filter((b) => b.width), signs = []; for (const q of vis.values()) if (q.rect && q.rect !== r) signs.push([q.rect, q.u === S.sel || (q.grp && q.grp.some((z) => z.u === S.sel))]);
+    OD.t = 0.25; const hud = [gTurn, gObj, gCard, gNext, gEnd, gPause, gAir, gUndo, gNow].map((e) => e.getBoundingClientRect()).filter((b) => b.width), signs = []; for (const q of vis.values()) if (q.rect && q.rect !== r) signs.push([q.rect, q.u === S.sel || (q.grp && q.grp.some((z) => z.u === S.sel))]);
     const top = 8, low = innerHeight - 8, cost = (x, y) => {
       if (x - w / 2 < 6 || x + w / 2 > W - 6 || y - h / 2 < top || y + h / 2 > low || hud.some((b) => x - w / 2 < b.right + 4 && x + w / 2 > b.left - 4 && y - h / 2 < b.bottom + 4 && y + h / 2 > b.top - 4)) return 1e6;
       if (Math.abs(x - r.x) < (w + r.w) / 2 + 9 && Math.abs(y - r.y) < (h + r.h) / 2 + 9) return 1e7;
@@ -36326,7 +36326,7 @@ function wordCard(w) {
 }
 
 /* called at the end of hud(): draws the card and keeps it above the unit card */
-let lesDrawn = null;
+let lesDrawn = null, nowOff = false;
 function lesHud() {
   if (les && (S.phase !== 'player' || S.busy || S.sel !== (les.u || null) || les.u && les.u.moved !== les.was)) les = null;      // you did something: the card is done
   if (les !== lesDrawn) {
@@ -36335,7 +36335,9 @@ function lesHud() {
       gLes.innerHTML = `<h2>${les.h}<button aria-label="Close">✕</button></h2>${les.p.startsWith('<p>') ? les.p : `<p>${les.p}</p>`}`; gLes.querySelector('button').addEventListener('click', (e) => { e.stopPropagation(); lesClose(); }); if (les.hot) les.hot.classList.add('lesHot');
     }
   }
-  gLes.style.display = les ? 'block' : 'none'; if (!les) return;
+  gLes.style.display = les ? 'block' : 'none';
+  if (les) { nowOff = true; gNow.style.display = 'none'; document.body.classList.remove('nowOn'); } else if (nowOff) { nowOff = false; nowHud(); }      // one box at a time: the Now box is back when the lesson is gone
+  if (!les) return;
   const top = (gCard.style.display !== 'none' ? gCard : gEnd).getBoundingClientRect().top; gLes.style.bottom = `${Math.round(innerHeight - top + 8)}px`;
 }
 addEventListener('resize', () => { if (les) lesHud(); });
@@ -36376,7 +36378,6 @@ const ordered = () => G.units.filter((u) => u.side === 'US' && (u.moved || u.fir
 function repHud() {      // called at the end of hud(): your first order puts it away, and it steps aside while a platoon or a lesson is on screen
   if (repOn && (repOn.G !== G || S.phase !== 'player' || S.busy || ordered() !== repOn.n)) repOn = null;
   gRep.style.display = repOn && !S.sel && !S.air && !les ? 'block' : 'none';
-  if (les && !tutOn()) { gNow.style.display = 'none'; document.body.classList.remove('nowOn'); }      // one box at a time
 }
 
 /* ---- who needs you ---- */

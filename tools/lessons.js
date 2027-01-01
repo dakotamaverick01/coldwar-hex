@@ -117,7 +117,7 @@ function wordCard(w) {
 }
 
 /* called at the end of hud(): draws the card and keeps it above the unit card */
-let lesDrawn = null;
+let lesDrawn = null, nowOff = false;
 function lesHud() {
   if (les && (S.phase !== 'player' || S.busy || S.sel !== (les.u || null) || les.u && les.u.moved !== les.was)) les = null;      // you did something: the card is done
   if (les !== lesDrawn) {
@@ -126,7 +126,9 @@ function lesHud() {
       gLes.innerHTML = `<h2>${les.h}<button aria-label="Close">✕</button></h2>${les.p.startsWith('<p>') ? les.p : `<p>${les.p}</p>`}`; gLes.querySelector('button').addEventListener('click', (e) => { e.stopPropagation(); lesClose(); }); if (les.hot) les.hot.classList.add('lesHot');
     }
   }
-  gLes.style.display = les ? 'block' : 'none'; if (!les) return;
+  gLes.style.display = les ? 'block' : 'none';
+  if (les) { nowOff = true; gNow.style.display = 'none'; document.body.classList.remove('nowOn'); } else if (nowOff) { nowOff = false; nowHud(); }      // one box at a time: the Now box is back when the lesson is gone
+  if (!les) return;
   const top = (gCard.style.display !== 'none' ? gCard : gEnd).getBoundingClientRect().top; gLes.style.bottom = `${Math.round(innerHeight - top + 8)}px`;
 }
 addEventListener('resize', () => { if (les) lesHud(); });

@@ -27,8 +27,9 @@ window.__st = (() => { const K = 'speedtest', get = () => { try { const v = sess
   return T; })();
 </script>""" % build + s[b:]
 sub('<script src="./bins.js"></script>', '<script src="./bins.js"></script><script src="./bins1.js"></script>')
-sub('    if (AUTO) { (async () => { await wait(600);', '    if (AUTO) { window.__st.fight = async () => { await wait(100);')
+sub('    if (AUTO) { (async () => { await met; await wait(600);', '    if (AUTO) { window.__st.fight = async () => { await met; await wait(100);')
 sub("await runSide('US'); endPlayerTurn(); })(); }", "await runSide('US'); endPlayerTurn(); }; }")
+sub('const met = M.hello && !saved ? hello(M) : null;', 'const met = null;')      # no opening cards here
 sub('let sizeDue = false;', "let sizeDue = false;\nwindow.__st.q = { get: () => [pr, lodScale], reset: (soft) => { lastAdjust = performance.now(); frameMs.length = 0; if (soft) return; if (pr !== MAX_PR) { pr = MAX_PR; sizeDue = true; } lodScale = 1; lodLast.t = -1; lastDrop = -1e9; } };")
 s = s.replace('renderer.setAnimationLoop(frame)', 'renderer.setAnimationLoop(timed)')
 sub('let lastDraw = -1e9;', 'const timed = (t) => { const a = performance.now(), n = frames; frame(t); if (frames !== n) window.__st.tick(t, a, performance.now()); };\nlet lastDraw = -1e9;')

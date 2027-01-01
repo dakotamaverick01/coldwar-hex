@@ -503,3 +503,11 @@ Code: `tools/visual/drive.js` and `drive.py` (runs after living.py), parts in `t
 - `lowView`: the shooter is filmed from low beside the platoon. Trees hardly count, because those in the way step aside. Over 256 possible fights in missions 2, 15, 18 and 24 the camera looked down more than 35 degrees in 53 before and in 0 now.
 - The film cuts hard (`CUT`) from shooter to target and back, and the first shot comes about 0.2 s sooner. Mortars, aircraft and ships are filmed as before.
 Not measured: speed on a real iPhone.
+
+## Stage 1 fixes (1 Jan 2027)
+- The owner kept the battle screen and asked only to tighten it: all of it is CSS in tools/tight_screen.js (loaded last) plus tightHud(). With a platoon selected at 402x874 the free map went from 55% to 68% of the height.
+- Truth check: `node tools/truth.mjs 5 all normal` prints, per mission, the opening cards, whether each red sign has such an enemy and whether you know of it, and how many platoons start without HQ or truck. Run it after changing cards or starting places.
+- A sign on an opening card may name a class instead of a hex: `['Missiles', 'at', 0, 1]` stands on the nearest known one. `know: ['at', 'tank']` on a Capture mission says which enemies you know at the start. Signs that do not fit are shown at the edge with an arrow (showSigns in tools/happen_show.js).
+- Fair starts: closeUp() in tools/game_rules.js moves platoons out of reach closer to HQ and truck (Hold and Destroy only; positions only). Computer against computer, 24 games each, 3, 6, 7, 18, 26, 29, 34: 64% won before, 75% after. The balance pass must take this in.
+- The Now box hides while a lesson card is open (lesHud).
+- A finger whose end was never told (screenshot, app switch) counted as down for ever, so the map zoomed but did not slide. The first finger down now clears all others. Found in the code; the owner's own case was not reproduced.
