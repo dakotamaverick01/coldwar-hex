@@ -520,3 +520,14 @@ Not measured: speed on a real iPhone.
 - Fair starts: closeUp() in tools/game_rules.js moves platoons out of reach closer to HQ and truck (Hold and Destroy only; positions only). Computer against computer, 24 games each, 3, 6, 7, 18, 26, 29, 34: 64% won before, 75% after. The balance pass must take this in.
 - The Now box hides while a lesson card is open (lesHud).
 - A finger whose end was never told (screenshot, app switch) counted as down for ever, so the map zoomed but did not slide. The first finger down now clears all others. Found in the code; the owner's own case was not reproduced.
+
+## Stage 2, the rest (1 Jan 2027, NOT live)
+Order of the edits: react.py, men.py, films.py, surfaces.py, dusk.py, guns.py in tools/visual. All only looks: rules and saves are unchanged.
+- **Earthworks**: `inHole(v)` in react.js remembers the hex where a platoon dug in. The rules end "dug in" when it attacks (unchanged), but the earthworks stay and it does not drive out until it moves.
+- **Soldiers** (men.js): Neon's moving soldiers (neon/infantry_body.js, infantry_moves.js). `?oldmen` = the old statues. Breathing men do not redraw the shadows.
+- **Films** (films.js): return fire is shown in the same picture; in the enemy's turn the camera stays down between fights; an air strike is followed from behind the jet, then cuts low to the target.
+- **Surfaces** (surfaces.js): assets/tex/detail.webp is packed from neon/detail (6 tiles, one read per pixel); contact shadows are one instanced mesh, only near the camera. Off: `?nodet`, `?nocs`. Rocks at Salang from neon/rocks.js, plants on the heath from neon/heath.js.
+- **Light** (dusk.js): `DAY` says which missions run into the evening and how far; light shafts and glowing leaves need no extra pass. Vehicles and men get a third less haze than the land.
+- **Howitzers** (guns.js): the 2S1's gun was fixed in place and never rose. Barrel points now turn about the trunnion in 14 shared steps; the first round waits 0.75 s for it. The BM-21's tubes were always drawn raised.
+- Drawing cost about equal to main on a computer without a graphics card (mission 9); iPhone speed NOT measured.
+- Hard camera cuts only somewhat fewer: 44 to 65 in about 240 to 270 s (before: 43 to 72 in 198 s).

@@ -36948,6 +36948,26 @@ function csTick() {
   CS.m.count = CS.n; CS.m.visible = CS.n > 0; if (CS.n) for (const a of [CS.m.instanceMatrix, CS.m.geometry.attributes.aS]) { a.clearUpdateRanges(); a.addUpdateRange(0, CS.n * a.itemSize); a.needsUpdate = true; }
   CS.n = 0;
 }
+/* ================= HOWITZERS RAISE THEIR GUNS (1 Jan 2027) =================
+   The 2S1's gun is baked into its turret. To raise it, every point of the barrel (forward of the trunnion, close to the bore)
+   turns about the trunnion; 14 steps are made once per turret shape and shared by all of them, so a raised gun costs nothing. Only looks. */
+const GL = { x: 1.2 * 0.36, y: 0.48 * 0.36, r: 0.2 * 0.36, top: 0.72, N: 14, tip: 3.15 * 0.36, geo: new Map() };
+function gunGeo(src, n) {
+  let L = GL.geo.get(src); if (!L) GL.geo.set(src, L = []); if (L[n]) return L[n];
+  const g = new THREE.BufferGeometry(), a = GL.top * n / GL.N, c = Math.cos(a), s = Math.sin(a); for (const k in src.attributes) g.setAttribute(k, src.attributes[k]); g.setIndex(src.index); for (const q of src.groups) g.addGroup(q.start, q.count, q.materialIndex);
+  const P = src.attributes.position.clone(), M = src.attributes.normal.clone();
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i) - GL.x, y = P.getY(i) - GL.y; if (x < -0.004 || Math.hypot(y - x * 0.06, P.getZ(i)) > GL.r) continue;
+    P.setXY(i, GL.x + x * c - y * s, GL.y + x * s + y * c); const u = M.getX(i), v = M.getY(i); M.setXY(i, u * c - v * s, u * s + v * c); }
+  g.setAttribute('position', P); g.setAttribute('normal', M); g.userData = { ...src.userData, flat: src }; g.computeBoundingSphere(); return L[n] = g;
+}
+/* called when a volley starts: how long the guns need before the first round */
+function gunLay(v) { if (v.u.ty.body !== 'gun' || !v.group.visible) return 0; const t = v.gl ? v.gl.a : 0; v.gl = { a: t, hold: 5 }; return t > 0.9 ? 0 : 750; }
+function gunTip(v, m, out) { m.turret.updateWorldMatrix(true, false); const a = v.gl ? v.gl.a * GL.top : 0; return m.turret.localToWorld(out.set(GL.x + Math.cos(a) * GL.tip, GL.y + Math.sin(a) * GL.tip, 0)); }
+function gunTick(v, dt) {
+  const q = v.gl; if (!q) return; q.hold -= dt * spd(); const on = q.hold > 0 && !v.path; q.a = Math.max(0, Math.min(1, q.a + (on ? 1.5 : -0.7) * dt * spd())); const n = Math.round(smooth(0, 1, q.a) * GL.N);
+  for (const m of v.mem) { if (!m.turret || m.dmg) continue; const g = m.turret.geometry, src = g.userData.flat || g; const want = n ? gunGeo(src, n) : src; if (g !== want) m.turret.geometry = want; }
+  if (!on && !q.a) v.gl = null;
+}
 const SQUAD_CACHE = new Map();
 /* a squad (tools/vehicles/soldier.js) in a loose line in front of the carriers, with a gap in the middle for the leading one */
 function squadGeo(side, pose) {
@@ -38256,16 +38276,19 @@ async function volley(att, tgt, react, cine) {
   const due = new Map(); for (const m of aims) due.set(m, (due.get(m) || 0) + 1); const landed = (m, pb) => { due.set(m, due.get(m) - 1); alarm(b, pb.x, pb.z, a.x, a.z, (q) => due.get(q) > 0); };
   if (cine) rePair(look, b, star, new Set(res.shots.map((s, i) => (s.kill ? aims[i] : null))), a);
   menFire(a, b.x, b.z, (res.shots.length * base + 900) / 1000);
+  const lay = gunLay(a);
   const shots = res.shots.map(async (sh, i) => {
-    await wait(i * base + Math.random() * 110);
+    await wait(lay + i * base + Math.random() * 110);
     const g = guns[i % guns.length], gx = a.x + g.ox, gz = a.z + g.oz, gy = memY(a, g) - (a.air ? 0.5 : 0);
     const m = aims[i];
     const tx = b.x + m.ox, tz = b.z + m.oz, pa = new THREE.Vector3(gx + Math.cos(face) * 2.0, gy + 0.85, gz + Math.sin(face) * 2.0), pb = new THREE.Vector3(tx, b.air ? b.fly + 0.5 : Math.max(standY(tx, tz), waterAt(tx, tz)) + (b.ship ? b.ship.s.up : 0.7), tz);
     const mz = g.hull.userData.lod && g.hull.userData.lod.muz; if (mz && !(att.ty.inf && kind === 'missile')) { const k = g.g.scale.x, o = g.hull.userData.lod.tX * k; pa.set(gx + Math.cos(g.yaw) * o + Math.cos(face) * mz[0] * k, gy + mz[1] * k, gz + Math.sin(g.yaw) * o + Math.sin(face) * mz[0] * k); }      // the shot leaves the end of the real barrel
+    const up = a.gl && g.turret && !g.dmg; if (up) gunTip(a, g, pa);
     const W = warAim(b, m, sh, pa, pb, kind, res, cine); if (!W && !sh.hit) { pb.x += (Math.random() - 0.5) * 6; pb.z += (Math.random() - 0.5) * 6; pb.y = b.air ? pb.y + 1 + Math.random() * 2.5 : standY(pb.x, pb.z) + 0.2; }
     NFX.setScale(0.6);
     if (a.group.visible) {
-      if (att.ty.indirect) NFX.muzzle({ x: gx, y: gy + 1.4, z: gz }, { x: Math.cos(face) * 0.3, y: 1, z: Math.sin(face) * 0.3 }, kind);
+      if (up) { NFX.muzzle(pa, { x: Math.cos(face) * 0.75, y: 0.66, z: Math.sin(face) * 0.75 }, kind); g.kick = 0.7; }
+      else if (att.ty.indirect) NFX.muzzle({ x: gx, y: gy + 1.4, z: gz }, { x: Math.cos(face) * 0.3, y: 1, z: Math.sin(face) * 0.3 }, kind);
       else NFX.muzzle(pa, { x: Math.cos(face), y: 0, z: Math.sin(face) }, kind);
       if ((!att.ty.missile || res.gm) && !att.ty.indirect) { g.kick = 1; }
     }
@@ -41707,7 +41730,7 @@ function gameTick(dt) {
       const d = Math.atan2(Math.sin(v.u.face - v.yaw), Math.cos(v.u.face - v.yaw));
       if (Math.abs(d) > 0.02) { v.yaw += d * Math.min(1, dt * 2.5 * Math.min(2, spd())); v.easing = !v.air; if (S.phase !== 'player') v.tYawGoal = 0; if (v.group.visible) placeVis(v); }
     }
-    reactTick(v, dt); easeStand(v, dt); if (!v.air && !v.ship && !v.u.ty.foot) rideTick(v, dt);
+    gunTick(v, dt); reactTick(v, dt); easeStand(v, dt); if (!v.air && !v.ship && !v.u.ty.foot) rideTick(v, dt);
     let kick = false; for (const m of v.mem) if (m.kick > 0) { m.kick = Math.max(0, m.kick - dt * 3.2); kick = true; }
     if (kick && !P) placeVis(v);
     if (v.hasTurret && !v.wreck) { const d = Math.atan2(Math.sin(v.tYawGoal - v.tYaw), Math.cos(v.tYawGoal - v.tYaw)); v.tYaw += d * Math.min(1, dt * 6 * Math.min(2, spd())); for (const m of v.mem) if (m.turret) { m.tOff = v.air ? 0 : turnTo(m.tOff || 0, P ? 0 : m.yaw - v.yaw, Math.min(1, dt * 5 * Math.min(2, spd()))); m.turret.rotation.y = m.tOff - v.tYaw; } }      // hulls stand at different angles, the guns point the same way
