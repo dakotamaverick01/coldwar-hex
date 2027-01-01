@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Salang Road, October 1985 — Autumn Forge</title><link rel="icon" href="data:,">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#8c969c;font:600 12px/1.35 -apple-system,"Segoe UI",sans-serif;touch-action:none}
+body.phone-frame{background:#181c1a;display:flex;align-items:center;justify-content:center}
+#stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+body.phone-frame #stage canvas{width:390px!important;height:844px!important;box-shadow:0 0 0 2px #d4b068,0 16px 48px #000a;border-radius:12px}
+#info{position:fixed;left:12px;top:calc(env(safe-area-inset-top,0px) + 10px);max-height:54vh;overflow:auto;background:#181e16e0;color:#eef2e6;border-radius:10px;padding:8px 12px;white-space:pre;pointer-events:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;z-index:10}
+#info.compact{max-height:110px}
+#bar{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);display:flex;flex-wrap:wrap;gap:5px;max-height:28vh;overflow:auto;z-index:10}
+#bar button{min-height:30px;padding:0 8px;border-radius:8px;border:1px solid #fff3;background:#181e16e0;color:#eef2e6;font:inherit;cursor:pointer}
+#bar button.on{background:#d4b068;color:#191d16}
+#bar button.scene-btn{background:#2d4a5e;border-color:#7fb2d4}
+#bar button.scene-btn.on{background:#d4b068;color:#191d16;border-color:#fff6}
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script></head>
+<body><div id="stage"></div><div id="info">Loading</div><div id="bar"></div>
+<script type="module">
+/* Salang Road (south of the tunnel), Afghanistan — October 1985 preview.
+   Shows every piece from neon/salang.js with strictly one-sided material, triangle counts vs limits,
+   variants 0..3, camera view presets (Front/Back/Side/Above/Far), and two full scenes
+   ("Village" and "Road") viewed with the game's phone camera (35 deg FOV, 68 m away, 25 deg pitch, 390x844). */
+import * as THREE from 'three';
+import { buildSalangGeo, SALANG_LIMITS, SALANG_NAMES } from './salang.js';
+
+const Q = new URLSearchParams(location.search);
+const info = document.getElementById('info');
+const stage = document.getElementById('stage');
+
+const qScene = Q.get('scene') || '';
+const S = {
+  mode: qScene === 'village' ? 'village' : (qScene === 'road' ? 'road' : 'gallery'),
+  phone: Q.has('phone') ? Q.get('phone') === '1' : (qScene === 'village' || qScene === 'road'),
+  focus: Q.get('piece') || '',
+  variant: Number(Q.get('variant')) || 0,
+  dist: Number(Q.get('dist')) || 42,
+  yaw: Q.has('yaw') ? Number(Q.get('yaw')) : 0.42,
+  pitch: Q.has('pitch') ? Number(Q.get('pitch')) : 0.34,
+  x: Number(Q.get('x')) || 0,
+  y: Number(Q.get('y')) || 1.5,
+  z: Number(Q.get('z')) || 0,
+  fov: Number(Q.get('fov')) || 38,
+  hideUI: Q.get('clean') === '1',
+};
+
+if (S.hideUI) {
+  info.style.display = 'none';
+  document.getElementById('bar').style.display = 'none';
+}
+
+const ren = new THREE.WebGLRenderer({ antialias: true });
+stage.append(ren.domElement);
+ren.shadowMap.enabled = true;
+ren.shadowMap.type = THREE.PCFShadowMap;
+ren.toneMapping = THREE.AgXToneMapping;
+ren.toneMappingExposure = 1.08;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xb4c2cc); // crisp dusty Hindu Kush October sky
+const cam = new THREE.PerspectiveCamera(S.fov, 1, 0.2, 800);
+scene.add(new THREE.HemisphereLight(0xd8e4ee, 0x6b6458, 1.75));
+const sun = new THREE.DirectionalLight(0xffe7c4, 3.8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.normalBias = 0.03;
+scene.add(sun, sun.target);
+
+// Flat gallery ground (grey-brown mountain rock so mud-brick houses clearly stand out lighter & warmer)
+const flatGround = new THREE.Mesh(
+  new THREE.PlaneGeometry(520, 520).rotateX(-Math.PI / 2),
+  new THREE.MeshLambertMaterial({ color: 0x6e685e })
+);
+flatGround.receiveShadow = true;
+scene.add(flatGround);
+
+const grid = new THREE.GridHelper(200, 100, 0x4e4a44, 0x605b53);
+grid.position.y = 0.01;
+scene.add(grid);
+
+// Strictly one-sided material so any inverted face is immediately visible
+const pieceMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide });
+
+const root = new THREE.Group();
+scene.add(root);
+
+const geoCache = new Map();
+function getGeo(name, variant = 0) {
+  const key = `${name}:${variant}`;
+  let g = geoCache.get(key);
+  if (!g) {
+    g = buildSalangGeo(THREE, name, variant);
+    geoCache.set(key, g);
+  }
+  return g;
+}
+
+const counts = {};
+for (const name of SALANG_NAMES) {
+  const g = getGeo(name, 0);
+  counts[name] = { tris: g.attributes.position.count / 3, lim: SALANG_LIMITS[name] };
+}
+
+function clearRoot() {
+  while (root.children.length) root.remove(root.children[0]);
+}
+
+function place(name, x, y, z, ry = 0, variant = 0, rx = 0, rz = 0) {
+  const mesh = new THREE.Mesh(getGeo(name, variant), pieceMat);
+  mesh.position.set(x, y, z);
+  mesh.rotation.set(rx, ry, rz);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  root.add(mesh);
+  return mesh;
+}
+
+function buildGallery() {
+  clearRoot();
+  flatGround.visible = true;
+  grid.visible = true;
+  const names = S.focus && SALANG_NAMES.includes(S.focus) ? [S.focus] : SALANG_NAMES;
+  const cols = S.focus ? 1 : 9;
+  const spX = 14.5, spZ = 15.5;
+  let total = 0, over = 0;
+  const lines = [];
+
+  names.forEach((name, i) => {
+    const { tris, lim } = counts[name];
+    total += tris;
+    if (tris > lim) over++;
+    const pct = Math.round((tris / lim) * 100);
+    lines.push(`${name.padEnd(20)} ${String(tris).padStart(4)} / ${String(lim).padStart(4)} (${String(pct).padStart(3)}%) ${tris <= lim ? 'OK' : 'OVER'}`);
+    const col = i % cols, row = Math.floor(i / cols);
+    const px = S.focus ? 0 : (col - (cols - 1) / 2) * spX;
+    const pz = S.focus ? 0 : (row - Math.floor((names.length - 1) / cols) / 2) * spZ;
+    place(name, px, 0, pz, 0, S.variant);
+  });
+
+  info.classList.remove('compact');
+  info.textContent = `neon/salang.js: ${names.length} pieces (${total} tris, ${over ? over + ' OVER' : 'all OK'}) | var ${S.variant}\n` + lines.join('\n');
+}
+
+// Scene 1: "Village" — twelve houses stepping up a 25-degree slope with terraces, poplars, mulberries, people and mules
+function buildVillageScene() {
+  clearRoot();
+  flatGround.visible = false;
+  grid.visible = false;
+
+  const slopeDeg = 25;
+  const slopeTan = Math.tan(slopeDeg * Math.PI / 180); // ~0.4663
+  const slopeY = (z) => Math.max(0, -z * slopeTan);
+
+  // Steep 25-degree grey-brown mountain slope rising toward -z, plus flat stream valley floor at z > 0
+  const rockMat = new THREE.MeshLambertMaterial({ color: 0x676258 });
+  const slopeLen = 140;
+  const slopeGeo = new THREE.PlaneGeometry(180, slopeLen).rotateX(-Math.PI / 2);
+  const slopeMesh = new THREE.Mesh(slopeGeo, rockMat);
+  slopeMesh.rotation.x = slopeDeg * Math.PI / 180;
+  slopeMesh.position.set(0, (slopeLen / 2) * Math.sin(slopeDeg * Math.PI / 180) - 0.1, -(slopeLen / 2) * Math.cos(slopeDeg * Math.PI / 180));
+  slopeMesh.receiveShadow = true;
+  root.add(slopeMesh);
+
+  // Valley floor & fast mountain stream at the foot of the slope (z = +2..+45)
+  const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(180, 70).rotateX(-Math.PI / 2), rockMat);
+  floorMesh.position.set(0, 0, 35);
+  floorMesh.receiveShadow = true;
+  root.add(floorMesh);
+
+  const streamMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(180, 7.5).rotateX(-Math.PI / 2),
+    new THREE.MeshLambertMaterial({ color: 0x4b6a74 })
+  );
+  streamMesh.position.set(0, 0.08, 12.5);
+  root.add(streamMesh);
+
+  // Green irrigated terrace strips stepping up the slope behind terrace_wall_12
+  const terraceMat = new THREE.MeshLambertMaterial({ color: 0x6e7b48 });
+  const terraceRows = [
+    { z: -4, x0: -22, x1: 22 },
+    { z: -14, x0: -26, x1: 26 },
+    { z: -26, x0: -24, x1: 24 },
+  ];
+  for (const t of terraceRows) {
+    const ty = slopeY(t.z);
+    for (let tx = t.x0; tx <= t.x1; tx += 12) {
+      place('terrace_wall_12', tx, ty - 0.9, t.z + 2.8, 0, 0);
+    }
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(t.x1 - t.x0 + 12, 0.35, 6.2), terraceMat);
+    strip.position.set((t.x0 + t.x1) / 2, ty + 0.25, t.z - 0.3);
+    strip.receiveShadow = true;
+    root.add(strip);
+  }
+
+  // Twelve houses stepping up the 25-degree slope (proving 4 m stone foundations sit solidly!)
+  const houses = [
+    // Lower tier (z = -4 .. -7)
+    ['teahouse_road', -16, -3.5, 0.12],
+    ['house_af_a', -5, -5.5, 0.05],
+    ['mosque_village', 8, -5.0, -0.06],
+    ['house_af_c', 21, -6.0, -0.10],
+    // Middle tier (z = -15 .. -19)
+    ['house_af_b', -19, -15.5, 0.08],
+    ['house_af_a', -8, -16.5, -0.04],
+    ['tower_house_af', 3, -17.5, 0.02],
+    ['house_af_b', 14, -16.0, -0.08],
+    // Upper tier (z = -26 .. -31)
+    ['house_af_ruin_a', -15, -27.5, 0.10],
+    ['house_af_c', -3, -28.5, -0.05],
+    ['house_af_a', 10, -27.0, 0.04],
+    ['house_af_ruin_b', 22, -28.0, -0.12],
+  ];
+  for (const [name, hx, hz, ry] of houses) {
+    place(name, hx, slopeY(hz), hz, ry, 0);
+  }
+
+  // Watermill by the stream + rope footbridge over the stream
+  place('watermill_af', -24, 0.0, 8.2, 0.15, 0);
+  place('bridge_rope_af', 2.0, 0.4, 12.5, 0.0, 0);
+
+  // Village props: mud walls, well, hay, firewood, fruit drying on terrace/roof
+  place('wall_mud_6', -11, slopeY(-5.5), -5.0, 0.0, 0);
+  place('well_af', 1.2, slopeY(-3.0), -3.0, 0.2, 0);
+  place('hay_stack_af', -12.5, slopeY(-14.5), -14.5, 0.4, 0);
+  place('firewood_af', -2.0, slopeY(-14.0), -14.0, -0.2, 0);
+  place('fruit_drying', -5.0, slopeY(-5.5) + 3.55, -5.5, 0.05, 0);
+
+  // October poplars, mulberries, walnut, willows by the stream
+  const poplars = [[-22, 2], [-10, 3], [15, 2], [25, 3], [-14, -12], [6, -12], [18, -13], [-8, -24], [14, -23]];
+  for (const [px, pz] of poplars) place('poplar_yellow', px, slopeY(pz), pz, px * 0.7, 0);
+  const mulbs = [[-4, 1.5], [10, 1.8], [-20, -11], [0, -12], [16, -22]];
+  for (const [mx, mz] of mulbs) place('mulberry', mx, slopeY(mz), mz, mx * 0.5, 0);
+  place('walnut', -16, slopeY(-22), -22, 0.5, 0);
+  place('willow_stream', -13, 0.0, 8.5, 0.4, 0);
+  place('willow_stream', 14, 0.0, 8.8, -0.6, 0);
+
+  // Crags framing the steep rock behind the village
+  place('crag_a', -26, slopeY(-38), -38, 0.1, 0);
+  place('crag_b', 0, slopeY(-40), -40, -0.05, 0);
+  place('crag_c', 26, slopeY(-38), -38, -0.15, 0);
+
+  // People & mules along the lanes and terraces
+  place('tea_circle', -10.5, slopeY(-1.5), -1.5, 0.2, 0);
+  place('family_walk', 4.5, slopeY(2.2), 2.2, 1.2, 1);
+  place('mule_led', -3.0, slopeY(3.4), 3.4, -1.35, 0);
+  place('mule_loaded', 12.5, slopeY(-1.8), -1.8, -0.9, 0);
+  place('donkey_firewood', -17.5, slopeY(2.0), 2.0, 1.1, 0);
+  place('village_elder', 6.5, slopeY(-1.2), -1.2, 0.3, 0);
+  place('villager_man', -1.2, slopeY(-2.4), -2.4, -0.4, 2);
+  place('villager_woman', 2.4, slopeY(-2.2), -2.2, 0.5, 3);
+  place('villager_child', 3.4, slopeY(-1.8), -1.8, 0.2, 1);
+  place('fighter_stand', -12.0, slopeY(-13.2), -13.2, 0.25, 0);
+  place('fighter_point', 3.5, slopeY(-13.0), -13.0, 0.1, 1);
+
+  info.classList.add('compact');
+  info.textContent =
+    `Village scene: 12 houses on 25° slope, terraces, poplars, mulberries, people & mules\n` +
+    `Game camera: FOV ${S.fov}° | dist ${S.dist.toFixed(1)} m | pitch ${(S.pitch * 180 / Math.PI).toFixed(1)}° | ${S.phone ? '390×844 phone' : 'full'}`;
+}
+
+// Scene 2: "Road" — five gallery pieces with ends, wrecks, Soviet guard post with ZU-23-2 and barrier, crags above, sangar with DShK team looking down
+function buildRoadScene() {
+  clearRoot();
+  flatGround.visible = false;
+  grid.visible = false;
+
+  // Paved Salang highway running along Z (x = -4.2..+4.2, z = -70..+70, y = 0)
+  const roadMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(8.6, 150).rotateX(-Math.PI / 2),
+    new THREE.MeshLambertMaterial({ color: 0x4b4a46 })
+  );
+  roadMesh.position.set(0, 0.01, 0);
+  roadMesh.receiveShadow = true;
+  root.add(roadMesh);
+
+  // Guard post flat gravel apron beside the road (+x = +4.3..+24, z = +18..+52)
+  const rockMat = new THREE.MeshLambertMaterial({ color: 0x676258 });
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(22, 6, 36), rockMat);
+  apron.position.set(14.5, -3.0, 32);
+  apron.receiveShadow = true;
+  root.add(apron);
+
+  // Steep uphill rocky mountain slope rising on -x side (x < -4.4)
+  const cliffGeo = new THREE.PlaneGeometry(90, 160).rotateX(-Math.PI / 2);
+  const cliffMesh = new THREE.Mesh(cliffGeo, rockMat);
+  cliffMesh.rotation.z = -38 * Math.PI / 180;
+  cliffMesh.position.set(-4.4 - 35 * Math.cos(38 * Math.PI / 180), 35 * Math.sin(38 * Math.PI / 180) - 0.5, 0);
+  cliffMesh.receiveShadow = true;
+  root.add(cliffMesh);
+
+  // Steep valley dropoff on +x side (below retaining walls)
+  const valleyMesh = new THREE.Mesh(new THREE.PlaneGeometry(100, 160).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x5c574e }));
+  valleyMesh.position.set(52, -5.0, 0);
+  valleyMesh.receiveShadow = true;
+  root.add(valleyMesh);
+
+  // Five snow gallery pieces joined seamlessly along Z (z = -30..+18) + two portal ends!
+  // 4 intact gallery_12 + 1 gallery_broken_12 in the middle
+  place('gallery_12', 0, 0, -24, 0, 0);
+  place('gallery_12', 0, 0, -12, 0, 0);
+  place('gallery_broken_12', 0, 0, 0, 0, 0);
+  place('gallery_12', 0, 0, 12, 0, 0);
+  place('gallery_12', 0, 0, 24, 0, 0);
+  place('gallery_end', 0, 0, 30.7, 0, 0);
+  place('gallery_end', 0, 0, -30.7, Math.PI, 0);
+
+  // Retaining walls, guard stones, and Soviet field fuel pipeline along the road edge
+  for (const rz of [-24, -12, 0, 12, 24, 36]) {
+    place('retaining_wall_12', 4.6, 0, rz, 0, 0);
+    place('fuel_pipe_12', 4.85, 0, rz, 0, 0);
+  }
+  place('guard_stones_af_12', 4.15, 0, 36, 0, 0);
+  place('guard_stones_af_12', 4.15, 0, -36, 0, 0);
+
+  // Burnt-out Soviet wrecks pushed off/beside the road
+  place('wreck_tanker_af', 6.8, 0, 16.5, 0.42, 0);
+  place('wreck_truck_af', 1.8, 0, 37.5, -0.35, 0);
+  place('wreck_btr_af', 7.5, -0.2, 2.5, 0.85, 0);
+
+  // Soviet Guard Post on the wide turnout (+x, z = +24..+39) with ZU-23-2 and road barrier
+  place('post_barrier', 0.4, 0, 32.5, 0.0, 0);
+  place('post_blockhouse', 14.5, 0, 27.5, -Math.PI / 2, 0);
+  place('post_wall_6', 10.5, 0, 34.5, 0.25, 0);
+  place('post_wall_6', 16.2, 0, 35.5, -0.15, 0);
+  place('zu23_su', 9.2, 0, 35.2, -0.75, 0);
+  place('post_tent_su', 18.5, 0, 21.5, -Math.PI / 2, 0);
+  place('post_mast', 17.5, 0, 30.0, 0, 0);
+  place('post_searchlight', 10.2, 0, 29.0, -Math.PI / 2 + 0.3, 0);
+  place('post_clutter', 14.5, 0, 22.0, 0.3, 0);
+  place('post_tank_berm', 16.5, 0, 42.5, -Math.PI / 2, 0);
+
+  // Dramatic fractured crags & scree above the snow galleries on the -x cliff
+  place('crag_a', -14, 9.5, -18, Math.PI / 2, 0);
+  place('crag_b', -15, 10.5, 2, Math.PI / 2, 0);
+  place('crag_c', -14, 9.8, 22, Math.PI / 2, 0);
+  place('cave_mouth', -12.5, 8.2, -5, Math.PI / 2, 0);
+  place('scree_fan', -9.5, 4.2, -28, Math.PI / 2, 0, 0.48, 0);
+
+  // Overlooking ambush ridge (-x = -12, y = 9.2, z = +10..+24): crag spur supporting sangar + DShK team looking down on the road
+  place('crag_a', -15.5, 5.2, 15.5, Math.PI / 2, 0);
+  place('sangar', -11.6, 9.6, 15.0, Math.PI / 2, 0);
+  place('dshk_team', -11.9, 9.6, 15.0, Math.PI / 2, 0);
+  place('boulders_big', -12.8, 9.2, 20.0, 0.5, 0);
+  place('stinger_team', -11.5, 9.4, 21.5, Math.PI / 2 - 0.25, 1);
+  place('radio_man_us', -13.4, 9.6, 17.5, Math.PI / 2, 0);
+  place('fighter_glass', -11.4, 9.6, 11.8, Math.PI / 2 + 0.2, 2);
+  place('mule_missile', -14.8, 9.6, 12.2, 0.1, 0);
+
+  info.classList.add('compact');
+  info.textContent =
+    `Road scene: 5 snow galleries + ends, wrecks, Soviet guard post + ZU-23-2 + barrier, crags, sangar + DShK\n` +
+    `Game camera: FOV ${S.fov}° | dist ${S.dist.toFixed(1)} m | pitch ${(S.pitch * 180 / Math.PI).toFixed(1)}° | ${S.phone ? '390×844 phone' : 'full'}`;
+}
+
+function setVillageCamera() {
+  S.mode = 'village';
+  S.phone = true;
+  S.fov = 35;
+  S.dist = 68;
+  S.pitch = 25 * Math.PI / 180;
+  S.yaw = 0.22;
+  S.x = 1.0;
+  S.y = 5.5;
+  S.z = -12.0;
+}
+
+function setRoadCamera() {
+  S.mode = 'road';
+  S.phone = true;
+  S.fov = 35;
+  S.dist = 68;
+  S.pitch = 25 * Math.PI / 180;
+  S.yaw = 0.56;
+  S.x = 2.2;
+  S.y = 3.5;
+  S.z = 21.0;
+}
+
+const bar = document.getElementById('bar');
+const btn = (t, f, on, cls = '') => {
+  const b = document.createElement('button');
+  b.textContent = t;
+  if (cls) b.className = cls;
+  b.onclick = () => { f(); draw(true); };
+  bar.append(b);
+  return () => b.classList.toggle('on', on());
+};
+
+let idx = -1;
+const marks = [
+  btn('Village', () => { setVillageCamera(); }, () => S.mode === 'village', 'scene-btn'),
+  btn('Road', () => { setRoadCamera(); }, () => S.mode === 'road', 'scene-btn'),
+  btn('Phone 390x844', () => { S.phone = !S.phone; }, () => S.phone),
+  btn('All', () => { S.mode = 'gallery'; S.phone = false; S.focus = ''; idx = -1; S.fov = 38; S.dist = 95; S.x = 0; S.y = 1.5; S.z = 0; S.yaw = 0.42; S.pitch = 0.45; }, () => S.mode === 'gallery' && !S.focus),
+  btn('Var ' + S.variant, () => { S.variant = (S.variant + 1) % 4; }, () => false),
+  btn('Prev', () => { S.mode = 'gallery'; S.phone = false; idx = (idx <= 0 ? SALANG_NAMES.length - 1 : idx - 1); focusPiece(SALANG_NAMES[idx]); }, () => false),
+  btn('Next', () => { S.mode = 'gallery'; S.phone = false; idx = (idx + 1) % SALANG_NAMES.length; focusPiece(SALANG_NAMES[idx]); }, () => false),
+  btn('Front', () => { S.yaw = 0.14; S.pitch = 0.22; if (S.mode === 'gallery' && S.focus) S.dist = pieceDist(S.focus); }, () => false),
+  btn('Back', () => { S.yaw = Math.PI - 0.14; S.pitch = 0.22; if (S.mode === 'gallery' && S.focus) S.dist = pieceDist(S.focus); }, () => false),
+  btn('Side', () => { S.yaw = Math.PI / 2; S.pitch = 0.20; if (S.mode === 'gallery' && S.focus) S.dist = pieceDist(S.focus); }, () => false),
+  btn('Above', () => { S.yaw = 0.30; S.pitch = 1.25; }, () => false),
+  btn('Far', () => { S.yaw = 0.35; S.pitch = 25 * Math.PI / 180; S.dist = 68; S.fov = 35; }, () => false),
+];
+const varBtn = bar.children[4];
+
+function pieceDist(name) {
+  const g = getGeo(name, S.variant);
+  g.computeBoundingBox();
+  const sz = g.boundingBox.getSize(new THREE.Vector3());
+  return Math.max(3.6, Math.max(sz.x, sz.y, sz.z) * 2.25);
+}
+
+function focusPiece(name) {
+  S.focus = name;
+  idx = SALANG_NAMES.indexOf(name);
+  S.fov = 38; S.x = S.z = 0; S.pitch = 0.28;
+  const g = getGeo(name, S.variant);
+  g.computeBoundingBox();
+  const bb = g.boundingBox;
+  const sz = bb.getSize(new THREE.Vector3());
+  S.y = Math.max(0.5, bb.max.y * 0.45);
+  S.dist = Math.max(3.6, Math.max(sz.x, sz.y, sz.z) * 2.25);
+}
+
+for (const name of SALANG_NAMES) {
+  marks.push(btn(name, () => {
+    S.mode = 'gallery'; S.phone = false;
+    focusPiece(name);
+  }, () => S.mode === 'gallery' && S.focus === name));
+}
+
+function draw(re) {
+  document.body.classList.toggle('phone-frame', S.phone);
+  if (varBtn) varBtn.textContent = 'Var ' + S.variant;
+  if (re) {
+    if (S.mode === 'village') buildVillageScene();
+    else if (S.mode === 'road') buildRoadScene();
+    else buildGallery();
+    marks.forEach((m) => m());
+  }
+  const W = S.phone ? 390 : innerWidth;
+  const H = S.phone ? 844 : innerHeight;
+  ren.setPixelRatio(Math.min(2, devicePixelRatio));
+  ren.setSize(W, H, false);
+  cam.fov = S.fov;
+  cam.aspect = W / H;
+  cam.updateProjectionMatrix();
+  const d = S.dist, p = S.pitch;
+  cam.position.set(
+    S.x + Math.sin(S.yaw) * Math.cos(p) * d,
+    Math.sin(p) * d + S.y,
+    S.z + Math.cos(S.yaw) * Math.cos(p) * d
+  );
+  cam.lookAt(S.x, S.y, S.z);
+  const R = Math.max(24, d * 0.95);
+  Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 300 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.target.position.set(S.x, S.y, S.z);
+  sun.position.set(S.x + 48, S.y + 56, S.z + 42);
+  ren.render(scene, cam);
+}
+
+// Touch & mouse orbit/pan/zoom
+const pts = new Map();
+ren.domElement.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, [e.clientX, e.clientY]); });
+addEventListener('pointerup', (e) => pts.delete(e.pointerId));
+addEventListener('pointercancel', (e) => pts.delete(e.pointerId));
+addEventListener('pointermove', (e) => {
+  const q = pts.get(e.pointerId); if (!q) return;
+  const dx = e.clientX - q[0], dy = e.clientY - q[1];
+  pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 1 && !e.shiftKey) {
+    S.yaw -= dx * 0.008;
+    S.pitch = Math.max(0.06, Math.min(1.42, S.pitch + dy * 0.006));
+  } else {
+    const k = S.dist * 0.0014 / Math.max(1, pts.size), c = Math.cos(S.yaw), s = Math.sin(S.yaw);
+    S.x -= (dx * c + dy * s) * k; S.z -= (-dx * s + dy * c) * k;
+  }
+  draw();
+});
+addEventListener('wheel', (e) => { S.dist = Math.max(2.0, Math.min(220, S.dist * Math.exp(e.deltaY * 0.001))); draw(); });
+addEventListener('resize', () => draw());
+
+if (S.mode === 'village' && !Q.has('dist')) setVillageCamera();
+else if (S.mode === 'road' && !Q.has('dist')) setRoadCamera();
+else if (!Q.has('dist') && S.focus) focusPiece(S.focus);
+draw(true);
+window.__salangLab = { S, counts, draw, setVillageCamera, setRoadCamera };
+</script></body></html>

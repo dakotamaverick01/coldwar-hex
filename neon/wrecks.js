@@ -42,6 +42,7 @@ export const WRECK_LIMITS = {
   truck_us_wreck: 255, // round wheels need more than the first limit of 220
   truck_su_wreck: 255,
   bv206_wreck: 220,
+  uaz: 220,
   turret_loose: 120,
   track_strip: 60,
   road_wheels: 60,
@@ -83,6 +84,7 @@ export const WRECK_LIMITS = {
   truck_us_wreck_far: 40,
   truck_su_wreck_far: 40,
   bv206_wreck_far: 40,
+  uaz_far: 40,
 };
 
 export const WRECK_NAMES = Object.keys(WRECK_LIMITS);
@@ -1297,6 +1299,40 @@ function buildBv206(b) {
   });
 }
 
+function buildUAZ(b) {
+  // UAZ-452A ambulance wreck (4.36 m x 1.94 m, facing +z): burnt out, tires burnt away onto bare rims,
+  // windows gone, side and rear double doors hanging open, sagged charred roof (<= 220 tris).
+  const drop = 0.20; // tyres burnt off, sitting down on bare steel rims
+  // Chassis spine and front bumper
+  b.box(0, 0.36 - drop * 0.5, 0.0, 0.90, 0.14, 4.10, C.SOOT, true);
+  b.box(0, 0.44 - drop, 2.12, 1.84, 0.14, 0.12, C.CHAR, true);
+  // 4 bare burnt steel wheel rims (no rubber tyres; wheelbase 2.30 m: +1.20 and -1.10)
+  for (const s of [-1, 1]) {
+    for (const wz of [1.20, -1.10]) {
+      b.cylX(s * 0.74, 0.23, wz, 0.23, 0.18, 5, C.RUST_D, s > 0, s < 0);
+    }
+  }
+  // Blackened burnt-out interior deck
+  b.box(0, 0.54 - drop, -0.02, 1.72, 0.28, 3.88, C.HOLE, true);
+  // Lower van body walls (left side intact/scorched, right side split for open side door, flat front nose)
+  b.box(-0.91, 0.54 - drop, 0.0, 0.10, 0.68, 4.06, C.CHAR, true);
+  b.box(0.91, 0.54 - drop, -0.96, 0.10, 0.68, 2.12, C.SU_GRN, true);
+  b.box(0.91, 0.54 - drop, 1.34, 0.10, 0.68, 1.38, C.RUST_D, true);
+  b.box(0, 0.54 - drop, 2.04, 1.88, 0.70, 0.12, C.CHAR, true);
+  // Open-window corner pillars (front A-pillars + rear D-pillars: windows completely gone!)
+  for (const s of [-1, 1]) {
+    b.box(s * 0.86, 1.22 - drop, 1.92, 0.09, 0.66, 0.10, C.SOOT, true);
+    b.box(s * 0.86, 1.22 - drop, -1.96, 0.10, 0.68, 0.12, C.SOOT, true);
+  }
+  // Sagged, heat-warped roof panel
+  b.rotBox(0, 1.90 - drop, -0.02, 1.84, 0.14, 3.96, 0.03, 0, -0.04, C.ASH_D, false);
+  // Right-side entry door hanging ajar outward
+  b.rotBox(1.16, 1.12 - drop, 0.34, 0.08, 1.10, 0.80, 0.05, 0.82, -0.14, C.RUST, false);
+  // Double rear doors hanging open at uneven angles
+  b.rotBox(-0.88, 1.14 - drop, -2.38, 0.82, 1.16, 0.08, -0.04, 1.12, 0.06, C.SU_GRN, false);
+  b.rotBox(0.84, 1.10 - drop, -2.42, 0.82, 1.16, 0.08, 0.08, -1.28, -0.08, C.CHAR, false);
+}
+
 function buildTurretLoose(b) {
   // Blown-off Soviet tank turret lying upside down on ground at y = 0 (<= 120 tris)
   const h = 0.80;
@@ -1544,6 +1580,13 @@ function farBv206(b) {
   b.rotBox(-0.18, 1.06, -1.80, 1.84, 1.92, 3.04, -0.02, -0.22, 0.07, C.CHAR, true);
 }
 
+function farUAZ(b) {
+  // 10 + 10 + 10 = 30 tris
+  b.box(0, 0.0, 0.0, 1.88, 1.04, 4.12, C.CHAR, true);
+  b.rotBox(0, 1.38, -0.02, 1.76, 0.72, 3.92, 0.03, 0, -0.04, C.ASH_D, true);
+  b.rotBox(-0.82, 0.92, -2.30, 0.80, 1.12, 0.10, 0, 1.10, 0, C.SU_GRN, true);
+}
+
 const BUILDERS = {
   // Part 1: Tanks
   t72_a: (b) => buildSovietTank(b, 't72', 'a'),
@@ -1582,6 +1625,7 @@ const BUILDERS = {
   truck_us_wreck: (b) => buildTruckUS(b),
   truck_su_wreck: (b) => buildTruckSU(b),
   bv206_wreck: (b) => buildBv206(b),
+  uaz: (b) => buildUAZ(b),
   turret_loose: (b) => buildTurretLoose(b),
   track_strip: (b) => buildTrackStrip(b),
   road_wheels: (b) => buildRoadWheels(b),
@@ -1623,6 +1667,7 @@ const BUILDERS = {
   truck_us_wreck_far: (b) => farTruckUS(b),
   truck_su_wreck_far: (b) => farTruckSU(b),
   bv206_wreck_far: (b) => farBv206(b),
+  uaz_far: (b) => farUAZ(b),
 };
 
 export function buildWreckGeo(THREE, name) {

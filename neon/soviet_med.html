@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Soviet Army Ambulance — UAZ-452A (1985)</title><link rel="icon" href="data:,">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#c2c7c4;font:600 12px/1.35 -apple-system,"Segoe UI",sans-serif;touch-action:none}
+#info{position:fixed;left:12px;top:calc(env(safe-area-inset-top,0px) + 10px);max-height:56vh;overflow:auto;background:#161d22e0;color:#eef2f4;border-radius:10px;padding:8px 12px;white-space:pre;pointer-events:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+#bar{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);display:flex;flex-wrap:wrap;gap:4px;max-height:24vh;overflow:auto}
+#bar button{min-height:28px;padding:0 8px;border-radius:7px;border:1px solid #fff3;background:#161d22d8;color:#eef2f4;font:600 11px/1.2 -apple-system,"Segoe UI",sans-serif;cursor:pointer}
+#bar button.on{background:#d4b068;color:#191d16}
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script></head>
+<body><div id="info">Loading</div><div id="bar"></div>
+<script type="module">
+/* Soviet Army Ambulance (UAZ-452A), 1985 preview.
+   Loads tools/vehicles/{marks,kit}.js + neon/soviet_med.js as plain scripts.
+   Shows near/far versions, all sides, Soviet 4BO army green tint, triangle counts vs ceilings,
+   sizes in metres, a 1.8 m reference figure, and Map size (40 px long) view. */
+import * as THREE from 'three';
+
+const src = (await Promise.all(['marks', 'kit'].map((n) => fetch('../tools/vehicles/' + n + '.js').then((r) => r.text())))).join('\n')
+  + '\n' + await (await fetch('./soviet_med.js')).text();
+const { MB, VEH_MED } = new Function('THREE', 'MAPJ', src + '\nreturn { MB, VEH_MED };')(THREE, { nation: 'SU' });
+
+const LIMITS = {
+  uaz452: [7500, 1000],
+};
+
+const ALL_ITEMS = Object.keys(VEH_MED).filter((k) => !k.startsWith('_')).map((name) => ({ kind: 'veh', name }));
+const ITEM_NAMES = ALL_ITEMS.map((it) => it.name);
+
+const Q = new URLSearchParams(location.search), info = document.getElementById('info');
+const S = {
+  focus: Q.get('piece') || ITEM_NAMES[0] || '',
+  near: Q.get('far') ? false : true,
+  mapSize: Q.get('map') ? true : false,
+  showInfo: true,
+  view: '',
+  dist: 8.5, yaw: 0.62, pitch: 0.28, x: 0, z: 0, ty: 1.05,
+};
+
+const ren = new THREE.WebGLRenderer({ antialias: true }); document.body.prepend(ren.domElement);
+ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFShadowMap;
+ren.toneMapping = THREE.AgXToneMapping; ren.toneMappingExposure = 1.15;
+
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xc2c7c4);
+const cam = new THREE.PerspectiveCamera(36, 1, 0.1, 1600);
+scene.add(new THREE.HemisphereLight(0xd4dce0, 0x626058, 1.85));
+const sun = new THREE.DirectionalLight(0xffe7c6, 4.2);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = 0.025;
+scene.add(sun, sun.target);
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(1000, 1000).rotateX(-Math.PI / 2),
+  new THREE.MeshLambertMaterial({ color: 0x6a6c64 })
+);
+ground.receiveShadow = true; scene.add(ground);
+const grid = new THREE.GridHelper(400, 80, 0x4c4f49, 0x5d6058);
+grid.position.y = 0.01; scene.add(grid);
+
+const pieceMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide });
+
+// Tint painted corners (aCamo == 2 or 2.25) Soviet 4BO army olive green
+function tintPainted(geo) {
+  if (!geo) return geo;
+  const col = geo.attributes.color, camAttr = geo.attributes.aCamo;
+  if (!col || !camAttr) return geo;
+  const tr = 0.30, tg = 0.35, tb = 0.21;
+  for (let i = 0; i < camAttr.count; i++) {
+    const k = camAttr.getX(i);
+    if (Math.abs(k - 2) < 0.01 || Math.abs(k - 2.25) < 0.01 || Math.abs(k - 1) < 0.01 || Math.abs(k - 1.25) < 0.01) {
+      col.setXYZ(i, col.getX(i) * tr, col.getY(i) * tg, col.getZ(i) * tb);
+    }
+  }
+  col.needsUpdate = true;
+  return geo;
+}
+
+function makeFigure180() {
+  const g = new THREE.Group();
+  const bodyM = new THREE.MeshLambertMaterial({ color: 0x364454 });
+  const skinM = new THREE.MeshLambertMaterial({ color: 0xd8b294 });
+  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); };
+  add(new THREE.BoxGeometry(0.14, 0.84, 0.16), bodyM, 0, 0.42, -0.1);
+  add(new THREE.BoxGeometry(0.14, 0.84, 0.16), bodyM, 0, 0.42, 0.1);
+  add(new THREE.BoxGeometry(0.22, 0.68, 0.42), bodyM, 0, 1.18, 0);
+  add(new THREE.BoxGeometry(0.22, 0.26, 0.22), skinM, 0, 1.67, 0);
+  return g;
+}
+
+function buildItem(item, near) {
+  const g = new THREE.Group();
+  let tris = 0;
+  const addGeo = (geo, px = 0, py = 0, pz = 0) => {
+    if (!geo) return;
+    tintPainted(geo);
+    tris += geo.attributes.position.count / 3;
+    const m = new THREE.Mesh(geo, pieceMat);
+    m.position.set(px, py, pz);
+    m.castShadow = m.receiveShadow = true;
+    g.add(m);
+  };
+  const H = new MB(near, 2, false), T = new MB(near, 2, true);
+  const meta = VEH_MED[item.name](H, T) || {};
+  addGeo(H.geo(1));
+  addGeo(T.geo(1), meta.tX || 0, meta.tY || 0, 0);
+  const lim = (LIMITS[item.name] || [7500, 1000])[near ? 0 : 1];
+  return { group: g, tris, lim, meta };
+}
+
+const root = new THREE.Group(); scene.add(root);
+const counts = {};
+
+function disposeGroup(grp) {
+  grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+}
+
+function rebuild() {
+  while (root.children.length) {
+    const c = root.children[0];
+    disposeGroup(c);
+    root.remove(c);
+  }
+  const items = S.focus && ITEM_NAMES.includes(S.focus) ? [ALL_ITEMS.find((i) => i.name === S.focus)] : ALL_ITEMS;
+  let total = 0, over = 0;
+  const lines = [];
+
+  items.forEach((item) => {
+    const built = buildItem(item, S.near);
+    const { group, tris, lim } = built;
+    const bb = new THREE.Box3().setFromObject(group);
+    const sz = new THREE.Vector3(); bb.getSize(sz);
+    counts[item.name] = { tris, lim, L: +sz.x.toFixed(2), W: +sz.z.toFixed(2), H: +sz.y.toFixed(2) };
+    total += tris;
+    if (tris > lim) over++;
+    const tag = tris > lim ? 'OVER' : 'OK';
+    lines.push(`${item.name.padEnd(14)} ${String(tris).padStart(5)}/${String(lim).padStart(5)}  ${sz.x.toFixed(2)}x${sz.z.toFixed(2)}x${sz.y.toFixed(2)}m ${tag}`);
+
+    root.add(group);
+    if (!S.mapSize) {
+      const fig = makeFigure180();
+      fig.position.set(bb.max.x + 0.9, 0, bb.max.z + 0.8);
+      root.add(fig);
+    }
+  });
+
+  const mode = S.near ? 'NEAR' : 'FAR';
+  const mapTag = S.mapSize ? ' | MAP SIZE (~40px)' : '';
+  const head = `neon/soviet_med.js [${mode}${mapTag}]: ${items.length} unit (${total} tris, ${over ? over + ' OVER' : '0 over'})`;
+  info.textContent = (S.mapSize || !S.showInfo) ? head : head + '\n' + lines.join('\n');
+}
+
+const bar = document.getElementById('bar');
+const btn = (t, f, on) => {
+  const b = document.createElement('button');
+  b.textContent = t;
+  b.onclick = () => { f(); draw(true); };
+  bar.append(b);
+  return () => b.classList.toggle('on', on());
+};
+
+const setView = (v) => {
+  S.mapSize = false;
+  S.view = v;
+  S.x = 0; S.z = 0; S.ty = 1.05; S.dist = 8.2;
+  if (v === 'front') { S.yaw = Math.PI * 0.5 - 0.14; S.pitch = 0.16; }
+  else if (v === 'back') { S.yaw = -Math.PI * 0.5 + 0.14; S.pitch = 0.16; }
+  else if (v === 'right') { S.yaw = 0.0; S.pitch = 0.12; }
+  else if (v === 'left') { S.yaw = Math.PI; S.pitch = 0.12; }
+  else if (v === 'above') { S.yaw = 0.0; S.pitch = 1.54; S.dist = 9.5; }
+  else { S.yaw = 0.62; S.pitch = 0.28; }
+};
+
+const setMapSize = () => {
+  S.mapSize = true; S.near = false; S.view = '';
+  S.x = 0; S.z = 0; S.ty = 0.8;
+  S.yaw = 0.55; S.pitch = 1.05;
+  // Target: 4.36 m vehicle spans ~40 pixels on screen
+  const h = Math.max(400, innerHeight), fovRad = cam.fov * Math.PI / 180;
+  const metersPerPx = 4.36 / 40;
+  S.dist = (h * metersPerPx) / (2 * Math.tan(fovRad / 2));
+};
+
+const marks = [
+  btn('Near', () => { S.near = true; S.mapSize = false; }, () => S.near && !S.mapSize),
+  btn('Far', () => { S.near = false; S.mapSize = false; }, () => !S.near && !S.mapSize),
+  btn('3/4', () => setView(''), () => !S.view && !S.mapSize),
+  btn('Front', () => setView('front'), () => S.view === 'front'),
+  btn('Back', () => setView('back'), () => S.view === 'back'),
+  btn('Right', () => setView('right'), () => S.view === 'right'),
+  btn('Left', () => setView('left'), () => S.view === 'left'),
+  btn('Above', () => setView('above'), () => S.view === 'above'),
+  btn('Map size', () => setMapSize(), () => S.mapSize),
+  btn('Info', () => { S.showInfo = !S.showInfo; }, () => S.showInfo && !S.mapSize),
+];
+
+function draw(re) {
+  if (re) { rebuild(); marks.forEach((m) => m()); }
+  const W = innerWidth, H = innerHeight;
+  ren.setPixelRatio(Math.min(2, devicePixelRatio));
+  ren.setSize(W, H);
+  cam.aspect = W / H;
+  cam.updateProjectionMatrix();
+  const d = S.dist, p = S.pitch, ty = S.ty ?? 1.05;
+  cam.position.set(S.x + Math.sin(S.yaw) * Math.cos(p) * d, ty + Math.sin(p) * d, S.z + Math.cos(S.yaw) * Math.cos(p) * d);
+  cam.lookAt(S.x, ty, S.z);
+  const R = Math.max(12, d * 1.1);
+  Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 800 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.target.position.set(S.x, 0, S.z);
+  sun.position.set(S.x + 55, 85, S.z + 65);
+  ren.render(scene, cam);
+}
+
+const pts = new Map(); let pd = 0;
+ren.domElement.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, [e.clientX, e.clientY]); pd = 0; });
+addEventListener('pointerup', (e) => pts.delete(e.pointerId));
+addEventListener('pointercancel', (e) => pts.delete(e.pointerId));
+addEventListener('pointermove', (e) => {
+  const q = pts.get(e.pointerId); if (!q) return;
+  const dx = e.clientX - q[0], dy = e.clientY - q[1];
+  pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 1 && !e.shiftKey) {
+    S.yaw -= dx * 0.008;
+    S.pitch = Math.max(0.02, Math.min(1.56, S.pitch + dy * 0.006));
+  } else {
+    const k = S.dist * 0.0014 / Math.max(1, pts.size), c = Math.cos(S.yaw), s = Math.sin(S.yaw);
+    S.x -= (dx * c + dy * s) * k; S.z -= (-dx * s + dy * c) * k;
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()], n = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pd) S.dist = Math.max(1.5, Math.min(520, S.dist * pd / n));
+      pd = n;
+    }
+  }
+  draw();
+});
+addEventListener('wheel', (e) => { S.dist = Math.max(1.5, Math.min(520, S.dist * Math.exp(e.deltaY * 0.001))); draw(); });
+addEventListener('resize', () => draw());
+
+if (S.mapSize) setMapSize();
+if (Q.get('view')) setView(Q.get('view'));
+if (Q.get('yaw')) S.yaw = Number(Q.get('yaw'));
+if (Q.get('pitch')) S.pitch = Number(Q.get('pitch'));
+if (Q.get('dist')) S.dist = Number(Q.get('dist'));
+draw(true);
+window.__medLab = { S, counts, draw, setView, setMapSize };
+</script></body></html>

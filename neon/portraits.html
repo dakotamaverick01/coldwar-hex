@@ -110,14 +110,69 @@
     gap: 2px 4px;
   }
   .meta { color: #8c917e; }
+  .strip-wrap {
+    margin: 8px 0 14px;
+    padding: 8px;
+    background: #0d100c;
+    border: 1px solid #ffffff1a;
+    border-radius: 6px;
+  }
+  .strip-title {
+    margin: 0 0 6px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #a9a794;
+  }
+  .strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    align-items: flex-start;
+  }
+  .strip-pair {
+    display: flex;
+    gap: 3px;
+    padding: 3px;
+    background: #141713;
+    border: 1px solid #ffffff14;
+    border-radius: 4px;
+  }
+  .strip-item {
+    width: 60px;
+    text-align: center;
+  }
+  .strip-item img {
+    display: block;
+    width: 60px;
+    height: 75px;
+    object-fit: cover;
+    border-radius: 3px;
+    background: #10130f;
+  }
+  .strip-item span {
+    display: block;
+    margin-top: 2px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 8px;
+    line-height: 1.15;
+    color: #9fa392;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>Story Portraits (13 &middot; 640&times;800)</h1>
+    <h1 id="title">Story Portraits (640&times;800)</h1>
     <button id="toggle">Text box guide</button>
   </header>
+  <section class="strip-wrap">
+    <div class="strip-title">60 px wide phone-scale mood check (dark ground)</div>
+    <div class="strip" id="strip"></div>
+  </section>
   <div id="content"></div>
 </div>
 <script type="module">
@@ -128,9 +183,31 @@ const GROUPS = [
   { title: 'Katrin — Nurse, 24', cls: '', items: ['katrin_work', 'katrin_afraid'] },
   { title: 'Holm — Danish Army Captain, 38', cls: '', items: ['holm_calm', 'holm_hard'] },
   { title: 'Aamodt — Norwegian Army Major, 49', cls: '', items: ['aamodt_calm', 'aamodt_hard'] },
+  { title: 'Rennie — British Army Major, 37', cls: '', items: ['rennie_calm', 'rennie_hard'] },
+  { title: 'Vogt — West Berlin Radio Reporter, 44', cls: 'three', items: ['vogt_calm', 'vogt_tired', 'vogt_urgent'] },
+  { title: 'Akhmetov — Soviet Tank Lieutenant, 24', cls: '', items: ['akhmetov_sure', 'akhmetov_doubt'] },
+  { title: 'Orlova — Soviet Army Doctor, Captain, 38', cls: '', items: ['orlova_calm', 'orlova_hard'] },
+  { title: 'Beketov — Soviet Scout Commander, Sr. Lt., 27', cls: '', items: ['beketov_calm', 'beketov_worry'] },
+  { title: 'Brandt — East German Tank Commander, Captain, 34', cls: '', items: ['brandt_firm', 'brandt_grief'] },
+  { title: 'Keller — US Radio Listener, Sergeant, 26', cls: '', items: ['keller_work', 'keller_afraid'] },
+  { title: 'Marta Vogel — Refugee Bus Driver, 46', cls: '', items: ['marta_calm', 'marta_afraid'] },
+  { title: 'Ruiz — US Tank Sergeant, 34', cls: '', items: ['ruiz_sure', 'ruiz_grim'] },
+  { title: 'Anna Reiter — Airfield Tower Controller, 31 (work only)', cls: '', items: ['anna_work'] },
 ];
+const total = GROUPS.reduce((n, g) => n + g.items.length, 0);
+document.getElementById('title').innerHTML = `Story Portraits (${total} &middot; 640&times;800)`;
+const strip = document.getElementById('strip');
 const content = document.getElementById('content');
 for (const g of GROUPS) {
+  const pair = document.createElement('div');
+  pair.className = 'strip-pair';
+  for (const name of g.items) {
+    const cell = document.createElement('div');
+    cell.className = 'strip-item';
+    cell.innerHTML = `<img src="./portraits/${name}.webp" alt="${name}" width="60" height="75"><span title="${name}">${name}</span>`;
+    pair.append(cell);
+  }
+  strip.append(pair);
   const h = document.createElement('div');
   h.className = 'group-title';
   h.textContent = g.title;
