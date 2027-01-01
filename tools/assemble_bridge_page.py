@@ -135,3 +135,6 @@ _pick = lambda path, names, var: 'const ' + var + ' = ' + _neon(path, names) + '
 build_home.build(_pick('neon/missions.js', ['NEON_MISSIONS'], 'NEON_MISSIONS_') + 'const NEON_MISSIONS = NEON_MISSIONS_.NEON_MISSIONS;\n' + _pick('neon/campaign_art.js', ['platoonArt', 'rankBadge', 'medal', 'stamp'], 'NEON_CAMP_ART') + _pick('neon/campaign_text.js', ['LEADERS', 'RADIO', 'CITATIONS'], 'NEON_CAMP_TEXT'),
     hexjs.replace('Object.assign(HX.BOARD, { hx: BOARD.hx, hz: BOARD.hz });', ''),
     { 'all': ['mission-bridge.html', 'vendor/three.module.js', 'vendor/three.core.js', 'assets/tex/ground.webp', 'assets/tex/foliage.webp', 'assets/tex/bark.webp', 'assets/tex/tufts.webp', 'data/trees.json', 'data/trees.bin'], 'map': ['data/maps/@.json', 'data/maps/@_h.bin', 'data/maps/@_f.bin'] })
+
+# ---- the visitor counter, on both pages ----
+import visit_count; visit_count.add()

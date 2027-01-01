@@ -67,6 +67,7 @@ Never edit `index.html` or `mission-bridge.html`: they are built.
 - `python3 tools/assemble_bridge_page.py` builds both. If it stops with NOT FOUND, a line that `tools/visual/edits.py` replaces has changed: update that rule.
 - Rules and missions: `tools/game_rules.js` (`MISSIONS`, `ROSTERS`, `TYPES`, `budgetOf`); missions 4-6: `neon/missions.js`. Sea: `tools/naval_rules.js`. Campaigns: `tools/campaign_rules.js`. Soviet commander: `tools/commander.js`.
 - Battle page: `tools/build_bridge_page_*.js`, `tools/ground_moves.js`, `tools/unit_signs.js`, `tools/visual/`. Menus: `tools/menu_screens.js`, `tools/field_manual.js`, `tools/menu.css`. Lessons: `tools/lessons.js`.
+- Visitor counter (GoatCounter): `tools/visit_count.py`, added to both pages by the build. Only the live address counts; `?count=off` skips a device. Dashboard: https://whiskey7.goatcounter.com, pages starting with `autumn-forge`.
 - Maps: `data/maps/`, made by `tools/mapmaker/`. After any map change run `node tools/dump_terrain.cjs <map>` before balancing.
 - New battle state must also be saved: `tools/save_battle.js`, then run its test.
 

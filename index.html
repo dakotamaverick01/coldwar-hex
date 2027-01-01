@@ -6393,5 +6393,18 @@ addEventListener('pageshow', (e) => { if (e.persisted) { MN.v = ''; route(histor
   route(st); if (st.at) try { history.replaceState({ v: 'camp', m: MN.m, place: MN.place }, ''); } catch (e) {} setTimeout(() => warm(v === 'title' || v === 'camp' ? '' : missionOfId(MN.m).map), 1500);
 }
 </script>
+<script>/* visitor counter: tools/visit_count.py */
+(() => { try {
+  if (location.hostname !== 'dakotamaverick01.github.io') return;
+  const q = new URL(document.URL).searchParams, c = q.get('count'), m = +q.get('m');
+  if (c === 'off') { localStorage.setItem('skipgc', 't'); alert('Your visits are not counted on this device.'); }
+  if (c === 'on') { localStorage.removeItem('skipgc'); alert('Your visits are counted on this device.'); }
+  if (q.has('auto') || q.has('pr') || localStorage.getItem('skipgc') === 't') return;
+  const battle = location.pathname.endsWith('/mission-bridge.html'), name = {"1":"Hold the Saale crossing","2":"Retake the village","3":"Ambush on the Hof road","7":"The autobahn bridge","30":"The other bank","32":"The last train","33":"The tower that listens","34":"As far as we go","8":"Convoy at the airfield","9":"Ambush at the airfield","10":"The railway town","11":"Street by street","12":"Through the wall","13":"The listening post","14":"Retake the tower","15":"The road to Nuremberg","16":"Counterattack at Münchberg","17":"Back over the Saale","18":"The city of Hof","19":"House by house","20":"The beach at Faxe","21":"The harbor at Faxe","22":"The counterattack at Faxe","24":"The road junction at Skibotn","25":"The airfield at Evenes","26":"Ambush at Oteren","27":"The last airfield","29":"The Salang road","31":"Tanks on the heath","28":"The last quiet morning","23":"The battle in Faxe Bay","4":"Screen at the Saale bend","5":"Clear the Töpen bridgehead","6":"Cut the B2 supply column"}[m];
+  if (battle && !name) return;
+  window.goatcounter = { path: 'autumn-forge' + (battle ? '/battle-' + m : ''), title: 'Autumn Forge' + (battle ? ': ' + name : ''), no_events: true };
+  const s = document.createElement('script'); s.async = true; s.src = 'https://gc.zgo.at/count.js'; s.dataset.goatcounter = 'https://whiskey7.goatcounter.com/count'; document.head.append(s);
+} catch (e) {} })();
+</script>
 </body>
 </html>
