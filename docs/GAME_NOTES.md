@@ -127,7 +127,7 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - Stored in the browser: `af-best` (best medal per mission, single battles only, counted from this version on), `af-cine`, `af-fast`.
 - The pause button replaces the camera and sound buttons. "Save and quit" uses the autosave.
 
-## Soviet look of the briefings (1 Jan 2027, on a branch, not live)
+## Soviet look of the briefings (1 Jan 2027, live, backup/before-soviet-battles)
 - Every mission with `nation: 'SU'` gets it by itself: case file (view `cover`), war map (view `front`), briefing, attachments, pause and end page. `SU_VIEWS` in tools/menu_screens.js; class `su` on #gMenu; style in tools/briefing/soviet.css (the build puts `#gMenu.su ` in front of every rule); code in tools/briefing/soviet.js. English says everything, Russian stands beside it as decoration.
 - A new Soviet battle needs only a normal entry in briefs.js. The drawings are turned into Soviet signs (`turn()` in soviet.js): arrow = attack arrow, full red or blue line = front line with teeth, sym = vehicle sign. Optional field `to`: who the file is for ("lead battalion" if left out).
 - It also needs a Soviet sheet of its map: `python3 tools/briefing/topo.py <map> <out>/<map>_su.png <fonts> su`, then `python3 tools/briefing/pictures.py <out> x <fonts> sheets`. Russian place names: tools/briefing/names_ru.json. Done: rudolphstein_n, hof_n, kornberg_n, muenchberg_n. War map: `tools/war_map.py <folder> assets/briefing/front_su.webp su`.
@@ -415,7 +415,7 @@ Hof, Denmark and Norway as one war of 14 days. Rules and numbers: `tools/war_rul
 ### What playing the Soviets needs
 The computer can already play either side. The screen cannot: about 200 places in the code take "US" for the player (orders, fog, events, shops, reports), and every mission, text, voice and picture is written for NATO. The way in: keep "US" as the name for the player inside, and give the player Soviet platoons. Needed: missions turned around (attack instead of hold), Soviet command radius, artillery and attachments, a commander for the NATO computer, colors and signs, briefings and story with Sorokin and Akhmetov, voices. Start with one battle.
 
-## Three more Soviet battles, missions 32, 33, 34 (1 Jan 2027, on a branch, not live)
+## Three more Soviet battles, missions 32, 33, 34 (1 Jan 2027, live, backup/before-soviet-battles)
 - 32 "The last train" (Hof, map hof_n): one floating bridge beside the town hall or at St. Mary's, St. Michael's bridge falls in turn 4, let the train with 400 people through or shell the track, town hall burns in turn 6, lower bridge replaces it in turn 7.
 - 33 "The tower that listens" (kornberg_n): fog until turn 5, false order or radio silence, tapes by turn 6, Sergeant Keller (a woman) and her wounded, forest road replaces the ski lift in turn 7.
 - 34 "As far as we go" (muenchberg_n): hold. Fuel for T-80s or aircraft, Brandt's East Germans go home (truce) or stay (white sheets in turn 8 if he lives), road home replaces Schlegel in turn 7, flank attack in turn 8.
@@ -423,7 +423,7 @@ The computer can already play either side. The screen cannot: about 200 places i
 - Computer against computer, Easy / Normal / Hard: 32 89/59/55 %, 33 91/61/28 %, 34 93/65/55 % (40 to 80 games). The computer drives the player's HQ into fire (32: lost in nearly every game), so a real player does better. Look at this in the balance pass, mission 30 too.
 - Single battles has a folder "Soviet side" (FOLDS in tools/menu_screens.js), made from every mission with nation 'SU'.
 
-## The other bank, mission 30: you command the Soviets (31 Dec 2026, on a branch, not live)
+## The other bank, mission 30: you command the Soviets (31 Dec 2026, live)
 A trial battle, the autobahn bridge seen from the north. In the code the player is still 'US' and the computer 'SU' everywhere; `nation: 'SU'` on the mission changes vehicles, colors, names, words and voices.
 - Helpers: `RED()`, `FOE()`, `armyOf(side)` on the page, `red()` and `R.redTexts()` in the rules, `REDS` and `BLUES` (shop texts), `SWAP.SU` in tools/balance.mjs.
 - The player's side is always the south edge, so the map is turned round: `python3 tools/mapmaker/turn_map.py rudolphstein` makes `rudolphstein_n`. It stops on maps with yards, runways or marsh. Then dump the terrain, places and sheets as for a new map.
