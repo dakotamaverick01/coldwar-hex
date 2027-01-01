@@ -7,8 +7,8 @@ rep("    easeStand(v, dt); if (!v.air", "    reactTick(v, dt); easeStand(v, dt);
 # a vehicle that was struck rocks on its springs while it drives: the rocking sits on top of where it is now
 rep("r.t += dt; if (r.live &&", "r.t += dt; if (r.live && r.live.react && r.live.mem.includes(r.m)) { r.p.copy(g.position); r.q.copy(g.quaternion); } if (r.live &&")
 # small, slow moves still press the springs and raise dust
-rep("* 14);\n    if (Math.abs(step) < 1e-4", "* 14); if (v.react) a = Math.max(-1, Math.min(1, a * 5));\n    if (Math.abs(step) < 1e-4")
-rep("a = Math.max(-1, Math.min(1, (s - q.s) / dt * 0.16)); q.s +=", "a0 = Math.max(-1, Math.min(1, (s - q.s) / dt * 0.16)); let a = a0; q.s +=")
+rep("* 14);\n    if (Math.abs(step) < 1e-4", "* 14); if (v.react) a = Math.max(-1, Math.min(1, a * 2));\n    if (Math.abs(step) < 1e-4")
+rep("a = Math.max(-1, Math.min(1, (s - q.s) / dt * 0.42)); q.s +=", "a0 = Math.max(-1, Math.min(1, (s - q.s) / dt * 0.42)); let a = a0; q.s +=")
 rep("(v.u.ty.truck ? 0.8 : 1);\n", "(v.u.ty.truck ? 0.8 : 1) * (v.react ? 0.75 : 1);\n")
 # who is still waiting for a round, and the alarm when one has landed
 rep("  const shots = res.shots.map(async (sh, i) => {\n    await wait(i * base", "  const due = new Map(); for (const m of aims) due.set(m, (due.get(m) || 0) + 1); const landed = (m, pb) => { due.set(m, due.get(m) - 1); alarm(b, pb.x, pb.z, a.x, a.z, (q) => due.get(q) > 0); };\n  const shots = res.shots.map(async (sh, i) => {\n    await wait(i * base")

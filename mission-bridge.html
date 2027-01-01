@@ -749,7 +749,7 @@ function castersMoved(half) {
   const walk = (o) => {
     if (!o.visible) return;
     if (o.castShadow && o.geometry) { const e = o.matrixWorld.elements, g = o.geometry, big = o.isInstancedMesh || !o.frustumCulled || (e[12] === 0 && e[14] === 0);
-      if (big || Math.hypot(e[12] - cx, e[14] - cz) < far) h += (e[0] * 1.3 + e[1] * 2.7 + e[2] * 3.1 + e[4] * 0.7 + e[6] * 1.9 + e[8] * 5.3 + e[12] * 7.9 + e[13] * 11.3 + e[14] * 13.7) * (1 + (o.id % 97) * 0.013) + (g ? g.id * 0.37 + (g.attributes.position ? g.attributes.position.version * 0.71 : 0) + Math.min(1e6, g.drawRange.count) * 0.0003 : 0) + (o.instanceMatrix ? o.instanceMatrix.version * 0.53 + o.count * 0.11 : 0) + 0.17; }
+      if (big || Math.hypot(e[12] - cx, e[14] - cz) < far) h += (e[0] * 1.3 + e[1] * 2.7 + e[2] * 3.1 + e[4] * 0.7 + e[6] * 1.9 + e[8] * 5.3 + e[12] * 7.9 + e[13] * 11.3 + e[14] * 13.7) * (1 + (o.id % 97) * 0.013) + (g ? g.id * 0.37 + (g.attributes.position ? g.attributes.position.version * 0.71 : 0) + Math.min(1e6, g.drawRange.count) * 0.0003 : 0) + (o.instanceMatrix ? (o.userData.sv ?? o.instanceMatrix.version) * 0.53 + o.count * 0.11 : 0) + 0.17; }
     for (const c of o.children) walk(c);
   };
   walk(scene); shTick.now = h; return Math.abs(h - shTick.sum) > half * 0.02;
@@ -25036,6 +25036,2718 @@ const NEON_MISSIONS = [
 
 return { NEON_MISSIONS };
 })().NEON_MISSIONS;
+const NEON_MEN = (() => {
+/* ============================================================
+   NEON INFANTRY — PART 1: THE BODY (neon/infantry_body.js)
+   Pose-object soldier builder for US, SU, SF, MUJ and UK (autumn 1985).
+   Metres, x forward, y up, z right, ground at y = 0.
+   Guarantees identical vertex count and vertex order across ALL poses
+   for a given (side, role, seed, near) so vertex-shader morphing works.
+   No external assets, no textures, code only.
+   ============================================================ */
+
+const SOLDIER_VMAT = {
+  // Base materials from kit.js referenced by soldiers
+  blk: [0x0d0e0c, 0],
+  net: [0x465030, 0],
+  skin: [0xb98c6c, 0],
+  // Soldier materials from tools/vehicles/soldier.js
+  bdu: [0xf2f2f2, 1],
+  bdh: [0xd2d8cc, 1],
+  alc: [0x3f4430, 0],
+  bt: [0x1a1917, 0],
+  khk: [0x665d3b, 0],
+  ssh: [0x46532f, 0],
+  lth: [0x4a3421, 0],
+  bag: [0x4f4c31, 0],
+  fac: [0xb88a69, 0],
+  arm: [0x232423, 0],
+  lam: [0x5a351a, 0],
+  bak: [0x5e2f17, 0],
+  olv: [0x4c5433, 0],
+  shA: [0x8d8068, 0],
+  shB: [0x5f635a, 0],
+  shC: [0xa1967f, 0],
+  shD: [0x6f5f4c, 0],
+  vst: [0x3b372f, 0],
+  pak: [0x6d543b, 0],
+  brd: [0x281d16, 0],
+  ptu: [0x57483a, 0],
+  // British infantry materials from neon/british.js
+  uk_smock: [0x505a3c, 1],
+  uk_web: [0x4c4d34, 0],
+  uk_web2: [0x3e402b, 0],
+  uk_helm: [0x3c442d, 0],
+  uk_scrim: [0x565c38, 0],
+  uk_wood: [0x5b3b22, 0],
+  uk_boot: [0x1a1917, 0],
+  uk_gun: [0x242624, 0],
+  uk_msl: [0x4c5433, 0],
+};
+
+function ensureSoldierMaterials(vmat) {
+  if (!vmat) return;
+  for (const [k, v] of Object.entries(SOLDIER_VMAT)) {
+    if (!vmat[k]) vmat[k] = [v[0], v[1]];
+  }
+}
+
+/* Minimal MB-compatible builder fallback when tools/vehicles/kit.js MB is not on globalThis.
+   Produces identical position/normal/color/aCamo BufferGeometry and vertex counts. */
+function createSoldierMB(THREE, near, camo = 0, up = false, vmat = SOLDIER_VMAT) {
+  const mats = vmat || SOLDIER_VMAT;
+  return {
+    near: !!near,
+    camo,
+    up: up ? 0.25 : 0,
+    P: [],
+    N: [],
+    C: [],
+    K: [],
+    col: {},
+    put(t, mat, o = {}) {
+      const n = t.length / 9;
+      if (!n) return this;
+      let vol = 0;
+      const [cx, cy, cz] = t;
+      for (let i = 0; i < t.length; i += 9) {
+        const ax = t[i] - cx, ay = t[i + 1] - cy, az = t[i + 2] - cz;
+        const bx = t[i + 3] - cx, by = t[i + 4] - cy, bz = t[i + 5] - cz;
+        const dx = t[i + 6] - cx, dy = t[i + 7] - cy, dz = t[i + 8] - cz;
+        vol += ax * (by * dz - bz * dy) + ay * (bz * dx - bx * dz) + az * (bx * dy - by * dx);
+      }
+      if (vol < 0 && !o.asis) {
+        for (let i = 0; i < t.length; i += 9) {
+          for (let j = 0; j < 3; j++) {
+            const q = t[i + 3 + j];
+            t[i + 3 + j] = t[i + 6 + j];
+            t[i + 6 + j] = q;
+          }
+        }
+      }
+      const F = new Float32Array(n * 3);
+      const cos = Math.cos(((o.cr || 32) * Math.PI) / 180);
+      const at = new Map();
+      const keys = new Array(n * 3);
+      const N = this.N;
+      for (let i = 0; i < n; i++) {
+        const j = i * 9;
+        const ax = t[j + 3] - t[j], ay = t[j + 4] - t[j + 1], az = t[j + 5] - t[j + 2];
+        const bx = t[j + 6] - t[j], by = t[j + 7] - t[j + 1], bz = t[j + 8] - t[j + 2];
+        F[i * 3] = ay * bz - az * by;
+        F[i * 3 + 1] = az * bx - ax * bz;
+        F[i * 3 + 2] = ax * by - ay * bx;
+        for (let c = 0; c < 3; c++) {
+          const q = j + c * 3;
+          const k = (Math.round(t[q] * 1000) * 73856093) ^ (Math.round(t[q + 1] * 1000) * 19349663) ^ (Math.round(t[q + 2] * 1000) * 83492791);
+          keys[i * 3 + c] = k;
+          const l = at.get(k);
+          if (l) l.push(i);
+          else at.set(k, [i]);
+        }
+      }
+      const L = new Float32Array(n);
+      for (let i = 0; i < n; i++) L[i] = Math.hypot(F[i * 3], F[i * 3 + 1], F[i * 3 + 2]) || 1e-12;
+      for (let i = 0; i < n; i++) {
+        if (L[i] < 1e-9) continue;
+        for (let c = 0; c < 3; c++) {
+          let x = 0, y = 0, z = 0;
+          for (const f of at.get(keys[i * 3 + c])) {
+            const d = (F[f * 3] * F[i * 3] + F[f * 3 + 1] * F[i * 3 + 1] + F[f * 3 + 2] * F[i * 3 + 2]) / (L[f] * L[i]);
+            if (d > cos) {
+              x += F[f * 3];
+              y += F[f * 3 + 1];
+              z += F[f * 3 + 2];
+            }
+          }
+          const l = Math.hypot(x, y, z) || 1;
+          const q = i * 9 + c * 3;
+          N.push(x / l, y / l, z / l);
+          this.P.push(t[q], t[q + 1], t[q + 2]);
+        }
+        const m = o.mats ? o.mats[i] : mat;
+        const def = mats[m] || SOLDIER_VMAT[m] || [0x808080, 0];
+        const c = this.col[m] || (this.col[m] = new THREE.Color(def[0]));
+        const k = (def[1] ? this.camo : def[2] || 0) + this.up;
+        for (let q = 0; q < 3; q++) {
+          this.C.push(c.r, c.g, c.b);
+          this.K.push(k);
+        }
+      }
+      return this;
+    },
+    skin(mat, rings, o = {}) {
+      const t = [];
+      const n = rings[0].length;
+      const tri = (a, b, c) => t.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+      for (let r = 0; r < rings.length - 1; r++) {
+        for (let i = 0; i < n; i++) {
+          const a = rings[r][i];
+          const b = rings[r][(i + 1) % n];
+          const c = rings[r + 1][(i + 1) % n];
+          const d = rings[r + 1][i];
+          tri(a, b, c);
+          tri(a, c, d);
+        }
+      }
+      const cap = (R, flip) => {
+        let x = 0, y = 0, z = 0;
+        for (let i = 0; i < n; i++) {
+          const a = R[i], b = R[(i + 1) % n];
+          x += (a[1] - b[1]) * (a[2] + b[2]);
+          y += (a[2] - b[2]) * (a[0] + b[0]);
+          z += (a[0] - b[0]) * (a[1] + b[1]);
+        }
+        const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
+        const u = ax >= ay && ax >= az ? 1 : 0;
+        const v = ax >= ay && ax >= az ? 2 : ay >= az ? 2 : 1;
+        const s = R.map((q) => new THREE.Vector2(q[u], q[v]));
+        const cw = THREE.ShapeUtils.area(s) < 0;
+        const ring = cw ? s.slice().reverse() : s;
+        const ix = (i) => (cw ? n - 1 - i : i);
+        const want = flip ? -1 : 1;
+        for (const f of THREE.ShapeUtils.triangulateShape(ring, [])) {
+          const [a, b, c] = f.map((i) => R[ix(i)]);
+          const nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]);
+          const ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+          const nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+          if ((nx * x + ny * y + nz * z) * want > 0) tri(a, b, c);
+          else tri(a, c, b);
+        }
+      };
+      if (!o.open) {
+        if (!o.back) cap(rings[0], true);
+        cap(rings[rings.length - 1], false);
+      }
+      return this.put(t, mat, o);
+    },
+    geo(S = 1) {
+      if (!this.P.length) return null;
+      const g = new THREE.BufferGeometry();
+      const P = new Float32Array(this.P);
+      if (S !== 1) for (let i = 0; i < P.length; i++) P[i] *= S;
+      g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(this.N), 3));
+      g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.C), 3));
+      g.setAttribute('aCamo', new THREE.BufferAttribute(new Float32Array(this.K), 1));
+      return g;
+    },
+  };
+}
+
+// Vector math helpers
+const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const len = (a) => Math.hypot(a[0], a[1], a[2]);
+const unit = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const hash2 = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+
+/* Two-bone IK: elbow or knee between a and b for bone lengths l1, l2, bent toward pole. */
+function joint(a, b, l1, l2, pole) {
+  const v = sub(b, a);
+  const rawD = len(v);
+  const D = Math.max(0.02, Math.min(rawD, (l1 + l2) * 0.995));
+  const u = rawD > 1e-5 ? [v[0] / rawD, v[1] / rawD, v[2] / rawD] : [0, -1, 0];
+  const k = (l1 * l1 - l2 * l2 + D * D) / (2 * D);
+  const h = Math.sqrt(Math.max(0, l1 * l1 - k * k));
+  let pv = sub(pole, [u[0] * dot(pole, u), u[1] * dot(pole, u), u[2] * dot(pole, u)]);
+  if (len(pv) < 1e-4) pv = Math.abs(u[1]) < 0.9 ? cross(u, [0, 1, 0]) : cross(u, [1, 0, 0]);
+  const p = unit(pv);
+  return [add(add(a, u, k), p, h), add(a, u, D)];
+}
+
+/* Round limb through points with a radius at each. Uses parallel transport with fallback guard. */
+function limb(H, mat, pts, rad, n) {
+  let ref = null;
+  const rings = pts.map((p, i) => {
+    const a = pts[Math.max(0, i - 1)];
+    const b = pts[Math.min(pts.length - 1, i + 1)];
+    const dv = sub(b, a);
+    const d = len(dv) > 1e-6 ? unit(dv) : [1, 0, 0];
+    let u = ref ? sub(ref, [d[0] * dot(ref, d), d[1] * dot(ref, d), d[2] * dot(ref, d)]) : null;
+    if (!u || len(u) < 1e-4) {
+      u = Math.abs(d[2]) > 0.9 ? cross(d, [0, 1, 0]) : cross(d, [0, 0, 1]);
+    }
+    u = unit(u);
+    ref = u;
+    const w = cross(d, u);
+    const r = rad[i];
+    return Array.from({ length: n }, (_, j) => {
+      const ang = ((j + 0.5) / n) * Math.PI * 2;
+      return add(add(p, u, Math.cos(ang) * r), w, Math.sin(ang) * r);
+    });
+  });
+  return H.skin(mat, rings, { cr: 75 });
+}
+
+/* Flat-sided bar from a to b, h tall and w wide. */
+function bar(H, mat, a, b, h, w, up = [0, 1, 0]) {
+  const dv = sub(b, a);
+  const d = len(dv) > 1e-6 ? unit(dv) : [1, 0, 0];
+  let s = cross(d, up);
+  if (len(s) < 0.05) s = cross(d, [0, 0, 1]);
+  if (len(s) < 0.05) s = [0, 1, 0];
+  s = unit(s);
+  const u = cross(s, d);
+  const R = (p) => [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => add(add(p, u, (i * h) / 2), s, (j * w) / 2));
+  return H.skin(mat, [R(a), R(b)]);
+}
+
+/* The four classic poses of tools/vehicles/soldier.js expressed as pose objects. */
+const POSES = {
+  stand: {
+    hip: [-0.03, 0.96, 0],
+    sh: [0.05, 1.42, 0],
+    head: [0.13, 1.64, 0.03],
+    la: [0.27, 0.10, -0.15],
+    ra: [-0.24, 0.10, 0.17],
+    butt: [0.14, 1.43, 0.15],
+    pitch: 0,
+    yaw: 0,
+    twist: 0,
+    headYaw: 0,
+    headPitch: 0.06,
+    footPitchL: 0,
+    footPitchR: 0,
+    lk: [1, 0.15, -0.22],
+    rk: [1, 0.15, 0.22],
+    elL: [-0.15, -1, -0.75],
+    elR: [-0.15, -1, 0.75],
+    flat: 0,
+    shirt: 1,
+    handL: null,
+    handR: null,
+    handLMix: 0,
+    handRMix: 0,
+    rocket: 1,
+    magHand: 0,
+    wepDrop: 0,
+  },
+  kneel: {
+    hip: [-0.12, 0.54, 0],
+    sh: [0.00, 0.99, 0],
+    head: [0.09, 1.21, 0.03],
+    la: [0.34, 0.10, -0.14],
+    ra: [-0.55, 0.12, 0.16],
+    butt: [0.10, 1.00, 0.15],
+    pitch: 0,
+    yaw: 0,
+    twist: 0,
+    headYaw: 0,
+    headPitch: 0.06,
+    footPitchL: 0,
+    footPitchR: 1.15,
+    lk: [1, 0.15, -0.22],
+    rk: [0.05, -1, 0.1],
+    elL: [-0.15, -1, -0.75],
+    elR: [-0.15, -1, 0.75],
+    flat: 0,
+    shirt: 0.62,
+    handL: null,
+    handR: null,
+    handLMix: 0,
+    handRMix: 0,
+    rocket: 1,
+    magHand: 0,
+    wepDrop: 0,
+  },
+  prone: {
+    hip: [-0.50, 0.15, 0],
+    sh: [-0.04, 0.25, 0],
+    head: [0.13, 0.40, 0.03],
+    la: [-1.33, 0.09, -0.27],
+    ra: [-1.30, 0.09, 0.30],
+    butt: [0.09, 0.27, 0.15],
+    pitch: 0.02,
+    yaw: 0,
+    twist: 0,
+    headYaw: 0,
+    headPitch: -0.05,
+    footPitchL: 1.35,
+    footPitchR: 1.35,
+    lk: [0, -0.25, -1],
+    rk: [0, -0.25, 1],
+    elL: [0.1, -1, -0.7],
+    elR: [0.1, -1, 0.7],
+    flat: 1,
+    shirt: 0,
+    handL: null,
+    handR: null,
+    handLMix: 0,
+    handRMix: 0,
+    rocket: 1,
+    magHand: 0,
+    wepDrop: 0,
+  },
+  run: {
+    hip: [-0.02, 0.93, 0],
+    sh: [0.17, 1.36, 0],
+    head: [0.31, 1.56, 0],
+    la: [0.42, 0.16, -0.10],
+    ra: [-0.56, 0.42, 0.11],
+    butt: [0.20, 1.06, 0.22],
+    pitch: 0.42,
+    yaw: -0.75,
+    twist: 0,
+    headYaw: 0,
+    headPitch: 0.06,
+    footPitchL: 0,
+    footPitchR: 0.95,
+    lk: [1, 0.15, -0.22],
+    rk: [1, 0.15, 0.22],
+    elL: [-0.15, -1, -0.75],
+    elR: [-0.15, -1, 0.75],
+    flat: 0,
+    shirt: 1,
+    handL: null,
+    handR: null,
+    handLMix: 0,
+    handRMix: 0,
+    rocket: 1,
+    magHand: 0,
+    wepDrop: 0,
+  },
+};
+
+const POSE_STAND = POSES.stand;
+const POSE_KNEEL = POSES.kneel;
+const POSE_PRONE = POSES.prone;
+const POSE_RUN = POSES.run;
+
+/* Weapon geometry builder for US/SU/SF/MUJ. Exact same triangle counts as soldier.js.
+   rocket (0..1): shrinks RPG-7 PG-7 warhead smoothly into tube mouth (min scale 0.02 so MB never drops tris).
+   magOff: optional world offset for detachable rifle magazine during reload. */
+function buildWeaponStd(H, su, role, P, near, flat, rocket, magPos) {
+  const B = (m, a, b, h, w) => bar(H, m, P(...a), P(...b), h, w);
+  const rod = (m, a, b, r, n = 5) => limb(H, m, [P(...a), P(...b)], [r, r], n);
+
+  if (role === 'stinger') {
+    limb(H, 'olv', [P(-0.55, 0, 0), P(0.92, 0, 0)], [0.05, 0.05], near ? 8 : 5);
+    limb(H, 'olv', [P(0.86, 0, 0), P(0.98, 0, 0)], [0.066, 0.066], near ? 8 : 5);
+    B('arm', [0.3, -0.06, 0], [0.66, -0.06, 0], 0.11, 0.07);
+    B('arm', [0.6, 0.1, 0], [0.75, 0.1, 0], 0.13, 0.03);
+    return;
+  }
+  if (role === 'at' && !su) {
+    // M47 Dragon
+    limb(H, 'olv', [P(-0.42, 0, 0), P(-0.3, 0, 0), P(-0.16, 0, 0), P(0.62, 0, 0), P(0.7, 0, 0)], [0.14, 0.14, 0.076, 0.076, 0.105], near ? 9 : 6);
+    B('arm', [0.12, 0.03, -0.15], [0.4, 0.03, -0.15], 0.15, 0.13);
+    if (near) rod('blk', [0.4, 0.05, -0.15], [0.43, 0.05, -0.15], 0.04, 7);
+    return;
+  }
+  if (role === 'at') {
+    // RPG-7 with PG-7 grenade (shrinks to tiny point inside tube when fired so vertex count stays identical)
+    rod('arm', [-0.42, 0, 0], [0.5, 0, 0], 0.024, near ? 7 : 5);
+    limb(H, 'arm', [P(-0.58, 0, 0), P(-0.42, 0, 0)], [0.062, 0.026], near ? 8 : 5);
+    rod('lam', [-0.22, 0, 0], [0.12, 0, 0], 0.036, near ? 7 : 5);
+    const rs = Math.max(0.025, Math.min(1, rocket));
+    const gx = (t) => 0.48 + (t - 0.48) * rs;
+    limb(H, 'olv', [P(gx(0.48), 0, 0), P(gx(0.6), 0, 0), P(gx(0.7), 0, 0), P(gx(0.86), 0, 0)],
+      [0.02 * rs, 0.043 * rs, 0.043 * rs, 0.008 * rs], near ? 8 : 5);
+    B('lam', [0.2, -0.02, 0], [0.16, -0.14, 0], 0.05, 0.035);
+    if (near) {
+      B('arm', [0.34, -0.02, 0], [0.32, -0.12, 0], 0.045, 0.03);
+      B('arm', [0.17, 0.08, -0.05], [0.31, 0.08, -0.05], 0.05, 0.035);
+    }
+    return;
+  }
+  if (role === 'mg') {
+    if (su) {
+      B('lam', [0, -0.02, 0], [0.26, 0, 0], 0.1, 0.04);
+      B('arm', [0.26, 0, 0], [0.58, 0, 0], 0.09, 0.05);
+      rod('arm', [0.58, 0.01, 0], [1.13, 0.01, 0], 0.014);
+      B('olv', [0.36, -0.13, 0.02], [0.53, -0.13, 0.02], 0.15, 0.08);
+    } else {
+      B('arm', [0, -0.01, 0], [0.28, 0, 0], 0.1, 0.045);
+      B('arm', [0.28, 0, 0], [0.62, 0, 0], 0.095, 0.07);
+      B('arm', [0.62, -0.005, 0], [0.84, -0.005, 0], 0.075, 0.06);
+      rod('arm', [0.84, 0.01, 0], [1.1, 0.01, 0], 0.016);
+      B('olv', [0.4, -0.1, -0.08], [0.55, -0.1, -0.08], 0.14, 0.08);
+    }
+    for (const s of [-1, 1]) {
+      const a = [0.92, -0.02 * (1 - flat), s * 0.01];
+      const b = [0.66 + (0.98 - 0.66) * flat, -0.04 + (-0.25 - -0.04) * flat, s * (0.025 + (0.13 - 0.025) * flat)];
+      rod('arm', a, b, 0.011, 3);
+    }
+    if (near) B('arm', [0.35, -0.04, 0], [0.31, -0.14, 0], 0.04, 0.03);
+    return;
+  }
+  if (su) {
+    // AK-74
+    B('lam', [0, -0.045, 0], [0.25, -0.005, 0], 0.1, 0.035);
+    B('arm', [0.25, 0, 0], [0.5, 0, 0], 0.075, 0.04);
+    B('lam', [0.5, 0.0, 0], [0.68, 0.005, 0], 0.06, 0.045);
+    rod('arm', [0.68, 0, 0], [0.94, 0, 0], 0.013, near ? 5 : 3);
+    const mA = magPos ? add(magPos, [0, 0.05, 0]) : P(0.42, -0.03, 0);
+    const mB = magPos ? add(magPos, [0.02, -0.05, 0]) : P(0.47, -0.13, 0);
+    bar(H, 'bak', mA, mB, 0.06, 0.028);
+    if (near) {
+      const mC = magPos ? add(magPos, [0.02, -0.045, 0]) : P(0.468, -0.125, 0);
+      const mD = magPos ? add(magPos, [0.06, -0.12, 0]) : P(0.54, -0.21, 0);
+      bar(H, 'bak', mC, mD, 0.056, 0.028);
+      B('lam', [0.29, -0.03, 0], [0.25, -0.13, 0], 0.035, 0.03);
+      B('arm', [0.8, 0, 0], [0.81, 0.06, 0], 0.02, 0.012);
+      rod('arm', [0.6, 0.035, 0], [0.76, 0.03, 0], 0.012, 4);
+    }
+  } else {
+    // M16A2
+    B('arm', [0, -0.03, 0], [0.24, -0.005, 0], 0.095, 0.04);
+    B('arm', [0.24, 0, 0], [0.45, 0, 0], 0.075, 0.04);
+    rod('arm', [0.45, 0.005, 0], [0.75, 0.005, 0], 0.031, near ? 7 : 4);
+    rod('arm', [0.75, 0.005, 0], [1.0, 0.005, 0], 0.012, near ? 5 : 3);
+    const mA = magPos ? add(magPos, [0, 0.06, 0]) : P(0.4, -0.03, 0);
+    const mB = magPos ? add(magPos, [0.01, -0.09, 0]) : P(0.43, -0.19, 0);
+    bar(H, 'arm', mA, mB, 0.06, 0.025);
+    if (near) {
+      B('arm', [0.27, 0.07, 0], [0.43, 0.07, 0], 0.03, 0.018);
+      B('arm', [0.28, -0.03, 0], [0.24, -0.13, 0], 0.035, 0.03);
+      B('arm', [0.77, 0, 0], [0.76, 0.075, 0], 0.025, 0.012);
+    }
+  }
+}
+
+/* Weapon geometry builder for UK (exact same triangle counts as neon/british.js). */
+function buildWeaponUK(H, role, P, near, flat, magPos) {
+  const B = (m, a, b, h, w) => bar(H, m, P(...a), P(...b), h, w);
+  const rod = (m, a, b, r, n = 5) => limb(H, m, [P(...a), P(...b)], [r, r], n);
+
+  if (role === 'stinger') {
+    limb(H, 'uk_msl', [P(-0.55, 0, 0), P(0.92, 0, 0)], [0.05, 0.05], near ? 8 : 5);
+    limb(H, 'uk_msl', [P(0.86, 0, 0), P(0.98, 0, 0)], [0.066, 0.066], near ? 8 : 5);
+    B('uk_gun', [0.3, -0.06, 0], [0.66, -0.06, 0], 0.11, 0.07);
+    B('uk_gun', [0.6, 0.1, 0], [0.75, 0.1, 0], 0.13, 0.03);
+    return;
+  }
+  if (role === 'at') {
+    // Carl Gustav 84 mm L14A1 MAW
+    limb(H, 'uk_msl', [P(-0.56, 0, 0), P(-0.42, 0, 0), P(-0.34, 0, 0), P(0.56, 0, 0)], [0.092, 0.048, 0.052, 0.052], near ? 7 : 5);
+    B('uk_gun', [0.06, -0.04, 0], [0.04, -0.14, 0], 0.045, 0.03);
+    B('uk_gun', [0.26, -0.04, 0], [0.24, -0.14, 0], 0.045, 0.03);
+    if (near) B('uk_gun', [0.06, 0.06, -0.07], [0.22, 0.06, -0.07], 0.06, 0.05);
+    return;
+  }
+  if (role === 'milan') {
+    const cx = 0.42, cy = 0.34, cz = 0.06;
+    limb(H, 'uk_gun', [[cx, cy - 0.08, cz], [cx + 0.30, 0.01, cz]], [0.014, 0.012], 4);
+    limb(H, 'uk_gun', [[cx, cy - 0.08, cz], [cx - 0.22, 0.01, cz - 0.24]], [0.014, 0.012], 4);
+    limb(H, 'uk_gun', [[cx, cy - 0.08, cz], [cx - 0.22, 0.01, cz + 0.24]], [0.014, 0.012], 4);
+    bar(H, 'uk_msl', [cx - 0.14, cy, cz - 0.04], [cx + 0.14, cy, cz - 0.04], 0.14, 0.16);
+    limb(H, 'uk_msl', [[cx - 0.52, cy + 0.13, cz + 0.04], [cx + 0.72, cy + 0.13, cz + 0.04]], [0.068, 0.068], near ? 7 : 5);
+    if (near) bar(H, 'uk_gun', [cx - 0.08, cy + 0.06, cz - 0.14], [cx + 0.16, cy + 0.06, cz - 0.14], 0.08, 0.07);
+    return;
+  }
+  if (role === 'mg') {
+    // L7A2 GPMG
+    B('uk_wood', [0, -0.02, 0], [0.28, 0, 0], 0.10, 0.042);
+    B('uk_gun', [0.28, 0, 0], [0.66, 0, 0], 0.095, 0.065);
+    rod('uk_gun', [0.66, 0.01, 0], [1.22, 0.01, 0], 0.015, near ? 5 : 4);
+    B('uk_msl', [0.40, -0.10, -0.08], [0.56, -0.10, -0.08], 0.14, 0.08);
+    for (const s of [-1, 1]) {
+      const a = [0.96, -0.02 * (1 - flat), s * 0.01];
+      const b = [0.68 + (1.00 - 0.68) * flat, -0.04 + (-0.25 - -0.04) * flat, s * (0.025 + (0.14 - 0.025) * flat)];
+      rod('uk_gun', a, b, 0.011, 3);
+    }
+    if (near) B('uk_gun', [0.34, -0.04, 0], [0.30, -0.14, 0], 0.04, 0.03);
+    return;
+  }
+  // L1A1 SLR
+  B('uk_gun', [0, -0.035, 0], [0.28, -0.005, 0], 0.095, 0.038);
+  B('uk_gun', [0.28, 0, 0], [0.54, 0, 0], 0.075, 0.042);
+  B('uk_gun', [0.54, 0.0, 0], [0.82, 0.005, 0], 0.056, 0.042);
+  rod('uk_gun', [0.82, 0.005, 0], [1.14, 0.005, 0], 0.012, near ? 5 : 3);
+  const mA = magPos ? add(magPos, [0, 0.06, 0]) : P(0.44, -0.03, 0);
+  const mB = magPos ? add(magPos, [0.01, -0.09, 0]) : P(0.46, -0.18, 0);
+  bar(H, 'uk_gun', mA, mB, 0.058, 0.026);
+  if (near) {
+    B('uk_gun', [0.30, -0.03, 0], [0.26, -0.13, 0], 0.035, 0.03);
+    B('uk_gun', [0.84, 0, 0], [0.84, 0.065, 0], 0.022, 0.012);
+  }
+}
+
+/* Compute default weapon grip positions for a pose + side + role (used both by buildSoldier and tests). */
+function weaponFrame(side, role, p, sway = 0, yawJit = 0, pitJit = 0) {
+  const uk = side === 'UK';
+  const su = side === 'SU' || side === 'MUJ';
+  const flat = p.flat || 0;
+  const at = role === 'at' || role === 'stinger';
+  const yaw = (p.yaw || 0) + yawJit;
+  const pit = (p.pitch || 0) + pitJit + (role === 'at' ? (uk ? 0.08 : 0.1) * (1 - flat) : 0);
+  const cp = Math.cos(pit), sp = Math.sin(pit);
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const d = [cp * cy, sp, cp * sy];
+  let s = cross(d, [0, 1, 0]);
+  if (len(s) < 1e-4) s = [0, 0, 1];
+  s = unit(s);
+  let u = cross(s, d);
+  // Optional weapon roll (e.g. rifle lying flat on the ground beside a downed soldier)
+  const roll = (p.wepDrop || 0) * 1.35;
+  if (roll !== 0) {
+    const cr = Math.cos(roll), sr = Math.sin(roll);
+    const s2 = add(add([0, 0, 0], s, cr), u, sr);
+    const u2 = add(add([0, 0, 0], u, cr), s, -sr);
+    s = s2;
+    u = u2;
+  }
+  const atY = uk ? (0.13 + 0.03 * flat) : (0.13 + 0.04 * flat);
+  const atZ = uk ? 0.04 : 0.03;
+  const o = at ? add(p.butt, [0, atY, atZ]) : add(p.butt, [0, 0, sway]);
+  const P = (t, y = 0, z = 0) => add(add(add(o, d, t), u, y), s, z);
+
+  let rh, lh;
+  if (uk) {
+    rh = role === 'milan' ? [0.34, 0.28, 0.02]
+      : role === 'stinger' ? P(0.38, -0.10)
+      : role === 'at' ? P(0.06, -0.10)
+      : P(role === 'mg' ? 0.34 : 0.28, -0.09);
+    const lhMg = mix(P(0.68, -0.05), P(0.14, -0.08, -0.04), flat);
+    lh = role === 'milan' ? [0.36, 0.30, -0.16]
+      : role === 'stinger' ? P(0.62, -0.10)
+      : role === 'at' ? P(0.25, -0.10)
+      : role === 'mg' ? lhMg
+      : P(0.62, -0.05);
+  } else {
+    rh = at && !su ? P(0.24, -0.1, -0.1) : at ? P(0.17, -0.11) : P(role === 'mg' ? 0.32 : 0.26, -0.09);
+    const lhMg = mix(P(0.68, -0.05), P(0.12, -0.08, -0.04), flat);
+    lh = at && !su ? P(0.4, -0.1, -0.15) : at ? P(0.33, -0.1) : role === 'mg' ? lhMg : P(0.58, -0.05);
+  }
+  return { P, o, d, s, u, rh, lh };
+}
+
+/* Main builder: buildSoldier(H, side, role, pose, seed = 1)
+   pose may be a pose object or a legacy string ('stand', 'kneel', 'prone', 'run'). */
+function buildSoldier(H, side, role, pose, seed = 1) {
+  const p = typeof pose === 'string' ? (POSES[pose] || POSES.stand) : (pose || POSES.stand);
+  const uk = side === 'UK';
+  const muj = side === 'MUJ';
+  const sf = side === 'SF';
+  const loc = muj || sf;
+  const su = side === 'SU' || muj;
+  const near = !!H.near;
+  const rnd = (i) => hash2(seed * 1.7 + i, i * 3.1 + 5) - 0.5;
+  const pick = (l, i) => l[Math.floor((rnd(i) + 0.5) * 3.999) % l.length];
+
+  const U = uk ? 'uk_smock' : muj ? pick(['shA', 'shB', 'shC', 'shD'], 7) : su ? 'khk' : 'bdu';
+  const G = uk ? 'uk_web' : su ? 'bag' : 'alc';
+  const skinMat = uk ? 'skin' : 'fac';
+  const bootMat = uk ? 'uk_boot' : 'bt';
+  const hs = 1.07;
+
+  const flat = p.flat || 0;
+  const twist = p.twist || 0;
+  const swayScale = p.noSeedJitter ? 0 : (uk ? 0.025 : 0.03);
+  const sway = rnd(1) * swayScale;
+  const yawJit = p.noSeedJitter ? 0 : rnd(2) * 0.03;
+  const pitJit = p.noSeedJitter ? 0 : rnd(3) * 0.02;
+
+  const hip = p.hip;
+  const sh = add(p.sh, [0, 0, sway]);
+  const head = add(p.head, [0, 0, sway]);
+
+  // Weapon & hands
+  const wf = weaponFrame(side, role, p, sway, yawJit, pitJit);
+  const lhMix = p.handLMix !== undefined ? p.handLMix : (p.handL ? 1 : 0);
+  const rhMix = p.handRMix !== undefined ? p.handRMix : (p.handR ? 1 : 0);
+  const lh = (p.handL && lhMix > 0) ? mix(wf.lh, p.handL, lhMix) : wf.lh;
+  const rh = (p.handR && rhMix > 0) ? mix(wf.rh, p.handR, rhMix) : wf.rh;
+
+  const magHand = p.magHand || 0;
+  const magPos = magHand > 0.01 ? mix(wf.P(uk ? 0.44 : su ? 0.44 : 0.41, -0.09, 0), lh, magHand) : null;
+  const rocket = p.rocket !== undefined ? p.rocket : 1;
+
+  if (uk) buildWeaponUK(H, role, wf.P, near, flat, magPos);
+  else buildWeaponStd(H, su, role, wf.P, near, flat, rocket, magPos);
+
+  // Spine & twisted frame along torso
+  const sp = sub(sh, hip);
+  const L = Math.max(0.15, len(sp));
+  const up = unit(sp);
+  let zz0 = [0, 0, 1];
+  let fw0 = cross(up, zz0);
+  if (len(fw0) < 0.05) {
+    fw0 = [1, 0, 0];
+    zz0 = unit(cross(fw0, up));
+  } else {
+    fw0 = unit(fw0);
+    zz0 = unit(cross(fw0, up));
+  }
+  const frameAt = (t) => {
+    const cT = Math.max(0, Math.min(1, t));
+    const ang = twist * cT;
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    return [
+      add(add([0, 0, 0], fw0, ca), zz0, sa),
+      add(add([0, 0, 0], zz0, ca), fw0, -sa),
+    ];
+  };
+  const [fwSh, zzSh] = frameAt(1);
+
+  const N = uk ? (near ? 7 : 5) : (near ? 8 : 6);
+  const sec = (t, w, dp, off = 0) => {
+    const [fw, zz] = frameAt(t);
+    const base = add(hip, up, t * L);
+    return Array.from({ length: N }, (_, i) => {
+      const a = ((i + 0.5) / N) * Math.PI * 2;
+      return add(add(base, fw, Math.cos(a) * dp + off), zz, Math.sin(a) * w);
+    });
+  };
+
+  if (uk) {
+    H.skin(U, near
+      ? [sec(-0.22, 0.13, 0.11), sec(-0.04, 0.185, 0.14), sec(0.26, 0.172, 0.13), sec(0.66, 0.198, 0.142, 0.01), sec(0.94, 0.20, 0.125), sec(1.12, 0.11, 0.08)]
+      : [sec(-0.20, 0.14, 0.11), sec(0.22, 0.175, 0.132), sec(0.88, 0.205, 0.13), sec(1.12, 0.08, 0.08)], { cr: 75 });
+  } else {
+    H.skin(U, near
+      ? [sec(-0.22, 0.12, 0.1), sec(-0.05, 0.178, 0.135), sec(0.25, 0.165, 0.125), sec(0.65, 0.195, 0.14, 0.01), sec(0.93, 0.2, 0.125), sec(1.08, 0.13, 0.085), sec(1.16, 0.07, 0.07)]
+      : [sec(-0.2, 0.14, 0.11), sec(0.2, 0.17, 0.13), sec(0.88, 0.205, 0.13), sec(1.13, 0.08, 0.08)], { cr: 75 });
+  }
+
+  // Long shirt for MUJ / SF: ALWAYS emitted (same vertex count across all poses), length driven by p.shirt (0..1)
+  if (loc) {
+    const shrt = p.shirt !== undefined ? Math.max(0, Math.min(1, p.shirt)) : (1 - flat);
+    const k = muj ? 1 : 0.8;
+    const tBot = (-0.18 - 0.77 * shrt) * k;
+    const wBot = 0.14 + 0.10 * shrt;
+    const dBot = 0.11 + 0.10 * shrt;
+    const offBot = shrt > 0.3 && shrt < 0.85 ? 0.08 : 0;
+    H.skin(muj ? U : 'ptu', [sec(tBot, wBot, dBot, offBot), sec(-0.02, 0.17 + 0.02 * shrt, 0.13 + 0.02 * shrt)], { cr: 75 });
+    H.skin(muj ? 'vst' : 'ptu', [sec(0.1, 0.19, 0.15), sec(0.62, 0.212, 0.158, 0.01), sec(1.0, 0.19, 0.12), sec(1.1, 0.12, 0.09)], { cr: 75 });
+  }
+
+  const on = (t, f, z) => {
+    const [fw, zz] = frameAt(t);
+    return add(add(add(hip, up, t * L), fw, f), zz, z);
+  };
+  const box = (m, t, f, z, h, l, w) => {
+    const [fw] = frameAt(t);
+    const base = on(t, f, z);
+    return bar(H, m, base, add(base, up, h), l, w, fw);
+  };
+
+  // Arms (using twisted shoulder sockets and pose elbow poles)
+  const defElL = [-0.15 + 0.25 * flat, -1, -(0.75 - 0.05 * flat)];
+  const defElR = [-0.15 + 0.25 * flat, -1, 0.75 - 0.05 * flat];
+  for (const [k, hTarget, elPole] of [[-1, lh, p.elL || defElL], [1, rh, p.elR || defElR]]) {
+    const a = add(add(sh, up, -0.03), zzSh, k * 0.20);
+    const [e, w] = joint(a, hTarget, 0.29, 0.27, elPole);
+    if (uk) {
+      limb(H, U, [add(a, up, near ? 0.035 : 0.03), e, mix(e, w, 0.93)], [0.072, 0.056, 0.038], near ? 5 : 4);
+    } else {
+      limb(H, U, near
+        ? [add(a, up, 0.035), mix(a, e, 0.5), e, mix(e, w, 0.5), mix(e, w, 0.93)]
+        : [add(a, up, 0.03), e, mix(e, w, 0.93)],
+        near ? [0.072, 0.066, 0.055, 0.05, 0.037] : [0.074, 0.056, 0.038], near ? 5 : 4);
+    }
+    const hd = unit(sub(w, e));
+    bar(H, skinMat, add(w, hd, -0.03), add(w, hd, 0.065), uk ? 0.058 : 0.06, uk ? 0.048 : 0.05);
+  }
+
+  // Legs & boots with explicit knee poles and footPitchL / footPitchR
+  const defLk = flat > 0.5 ? [0, -0.25, -1] : [1, 0.15, -0.22];
+  const defRk = flat > 0.5 ? [0, -0.25, 1] : [1, 0.15, 0.22];
+  for (const [k, a0, pole, fp] of [
+    [-1, p.la, p.lk || defLk, p.footPitchL || 0],
+    [1, p.ra, p.rk || defRk, p.footPitchR || 0],
+  ]) {
+    // Foot orientation from footPitch (0 = flat on ground, + = toe down, - = toe up)
+    const f0 = unit([0.99, 0, k * 0.1]);
+    const h0 = [0, -1, 0];
+    const cf = Math.cos(fp), sf2 = Math.sin(fp);
+    const f = unit(add(add([0, 0, 0], f0, cf), h0, sf2));
+    const heel = unit(add(add([0, 0, 0], h0, cf), f0, -sf2));
+    const fz = unit(cross(heel, f));
+    // Exact lowest point of the boot relative to the ankle, so no foot sinks below ground
+    const minOffY = Math.min(
+      heel[1] * 0.09 + f[1] * 0.20,
+      heel[1] * 0.09 - f[1] * 0.075,
+      heel[1] * 0.045 + f[1] * 0.20
+    );
+    const a0Safe = a0[1] + minOffY < -0.005 ? [a0[0], -minOffY - 0.005, a0[2]] : a0;
+
+    const a = add(hip, [0, -0.02 * (1 - flat), k * 0.095]);
+    const [kn, an] = joint(a, a0Safe, 0.45, 0.45, pole);
+    const bt = uk ? 0.72 : su ? 0.42 : 0.7;
+    const top = mix(kn, an, bt);
+    if (uk) {
+      limb(H, U, [a, kn, mix(kn, an, bt + 0.04)], [0.10, 0.07, 0.065], near ? 5 : 4);
+      limb(H, bootMat, [top, an], [0.055, 0.050], near ? 5 : 4);
+    } else {
+      limb(H, U, near
+        ? [a, mix(a, kn, 0.45), kn, mix(kn, an, bt * 0.6), mix(kn, an, bt + 0.04)]
+        : [a, kn, mix(kn, an, bt + 0.04)],
+        near ? [0.1, 0.088, 0.066, 0.068, su ? 0.066 : 0.064] : [0.1, 0.07, 0.066], near ? 6 : 5);
+      limb(H, bootMat, [top, an], [0.056, 0.05], near ? 5 : 4);
+    }
+
+    const q = add(an, heel, 0.045);
+
+    if (!uk && near) {
+      H.skin(bootMat, [[-0.075, 0.062, 0.036], [0.06, 0.06, 0.044], [0.15, 0.035, 0.046], [0.2, 0.022, 0.034]].map(([t, hh, w]) => {
+        const c = add(q, f, t);
+        const b = add(c, heel, 0.045);
+        return [
+          add(add(b, heel, -hh * 1.6), fz, -w * 0.8),
+          add(b, fz, -w),
+          add(b, fz, w),
+          add(add(b, heel, -hh * 1.6), fz, w * 0.8),
+        ];
+      }), { cr: 45 });
+    } else {
+      bar(H, bootMat, add(q, f, -0.07), add(q, f, 0.19), 0.09, 0.085, heel);
+    }
+  }
+
+  // Head & helmet with explicit headYaw and headPitch
+  const hy = (p.headYaw || 0) + (p.noSeedJitter ? 0 : rnd(4) * 0.08);
+  const hpit = p.headPitch !== undefined ? p.headPitch : (0.06 - 0.11 * flat);
+  const cy = Math.cos(hy), sy = Math.sin(hy);
+  const cp = Math.cos(hpit), sp2 = Math.sin(hpit);
+  const hp = (x, y, z) => {
+    const X = x * cp + y * sp2;
+    const Y = y * cp - x * sp2;
+    return add(head, [X * cy - z * sy, Y, X * sy + z * cy]);
+  };
+
+  limb(H, skinMat, [add(sh, up, 0.02), add(head, [-0.03, -0.04, 0])], uk ? [0.065, 0.058] : [0.066, 0.06], uk ? (near ? 5 : 4) : (near ? 6 : 4));
+
+  const hr = (list, m, k, k2 = 1) => H.skin(m, list.map(([y, l, w, x = 0, ear = 0]) =>
+    Array.from({ length: k }, (_, i) => {
+      const a = ((i + 0.5) / k) * Math.PI * 2;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      return hp(x + ca * l * k2, y - ear * (ca < 0.55 ? Math.min(1, 0.55 - ca) : 0), sa * w * k2);
+    })
+  ), { cr: 75 });
+
+  if (uk) {
+    hr(near ? [[-0.12, 0.055, 0.048, 0.02], [-0.02, 0.098, 0.076, 0.005], [0.06, 0.095, 0.075]] : [[-0.12, 0.06, 0.05, 0.02], [0.05, 0.10, 0.076]], 'skin', near ? 6 : 5);
+    hr(near
+      ? [[0.032, 0.168, 0.158, 0.0], [0.058, 0.150, 0.142, 0.0], [0.105, 0.128, 0.122, 0.0], [0.144, 0.082, 0.078, 0.0], [0.156, 0.028, 0.026, 0.0]]
+      : [[0.035, 0.168, 0.158, 0.0], [0.098, 0.132, 0.126, 0.0], [0.154, 0.045, 0.042, 0.0]],
+      'uk_helm', near ? 8 : 6);
+    if (near) {
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + 0.3;
+        const p0 = hp(Math.cos(a) * 0.135, 0.068, Math.sin(a) * 0.128);
+        const p1 = hp(Math.cos(a) * 0.162, 0.092, Math.sin(a) * 0.154);
+        bar(H, i % 2 ? 'uk_scrim' : 'net', p0, p1, 0.038, 0.046);
+      }
+    }
+  } else {
+    hr(near ? [[-0.13, 0.045, 0.04, 0.035], [-0.08, 0.085, 0.066, 0.012], [0.0, 0.1, 0.077], [0.06, 0.095, 0.075]] : [[-0.12, 0.06, 0.05, 0.02], [0.05, 0.1, 0.077]], 'fac', near ? 7 : 5);
+    if (near) {
+      bar(H, 'fac', hp(0.09, 0.0, 0), hp(0.118, -0.035, 0), 0.02, 0.026);
+      for (const z of [-0.032, 0.032]) bar(H, 'blk', hp(0.085, 0.008, z), hp(0.1, 0.008, z), 0.012, 0.022);
+      if (!loc) for (const z of [-1, 1]) bar(H, su ? 'lth' : 'alc', hp(0.0, 0.0, z * 0.082), hp(0.045, -0.125, z * 0.03), 0.02, 0.006);
+    }
+    if (loc) {
+      hr(near ? [[0.045, 0.118, 0.1], [0.075, 0.142, 0.126], [0.105, 0.142, 0.126], [0.135, 0.12, 0.105], [0.142, 0.03, 0.03]] : [[0.045, 0.125, 0.108], [0.1, 0.142, 0.126], [0.142, 0.06, 0.05]], 'pak', near ? 9 : 6, hs);
+      if (muj || rnd(9) > 0) {
+        hr(near ? [[-0.17, 0.05, 0.045, 0.075], [-0.1, 0.082, 0.07, 0.035], [-0.045, 0.07, 0.078, 0.02]] : [[-0.16, 0.05, 0.05, 0.07], [-0.05, 0.08, 0.078, 0.025]], 'brd', near ? 7 : 5);
+      }
+    } else if (su) {
+      hr(near ? [[0.0, 0.152, 0.13, 0.004, 0.05], [0.035, 0.136, 0.116, 0.0, 0.03], [0.1, 0.118, 0.1], [0.15, 0.078, 0.066], [0.17, 0.025, 0.022]] : [[0.0, 0.15, 0.128, 0, 0.05], [0.09, 0.122, 0.104], [0.165, 0.045, 0.04]], 'ssh', near ? 9 : 6, hs);
+    } else {
+      hr(near ? [[0.012, 0.158, 0.126, 0.008, 0.075], [0.04, 0.14, 0.128, 0, 0.06], [0.105, 0.124, 0.112], [0.155, 0.082, 0.074], [0.172, 0.028, 0.025]] : [[0.01, 0.152, 0.128, 0, 0.07], [0.095, 0.128, 0.114], [0.168, 0.046, 0.042]], 'bdh', near ? 9 : 6, hs);
+      if (near) hr([[0.045, 0.1405, 0.128, 0, 0.055], [0.068, 0.1355, 0.124, 0, 0.045]], 'bt', 9, hs);
+    }
+  }
+
+  // Belt, front pouches (ALWAYS emitted, tucked into chest when flat > 0 so vertex count never changes), packs & straps
+  const pouchIn = 1 - 0.55 * flat;
+  if (uk) {
+    if (near) H.skin(G, [sec(0.05, 0.188, 0.146), sec(0.17, 0.184, 0.142)], { cr: 75 });
+    if (role !== 'milan') {
+      for (const z of [-0.11, 0.11]) box(G, 0.02, 0.15 * pouchIn, z, 0.17, 0.085 * pouchIn, 0.11);
+    }
+    if (role === 'leader') {
+      box('uk_web2', 0.24, -0.21, 0, 0.34, 0.13, 0.26);
+      const q = on(0.95, -0.21, -0.09);
+      limb(H, 'blk', [q, add(q, [-0.04, 0.52, 0]), add(q, [-0.12, 1.02, 0])], [0.007, 0.006, 0.004], 3);
+    } else {
+      const cL = on(0.06, -0.20, -0.17), cR = on(0.06, -0.20, 0.17);
+      limb(H, 'uk_web2', [cL, cR], [0.068, 0.068], near ? 6 : 4);
+      if (near) {
+        box(G, 0.22, -0.19, -0.08, 0.16, 0.10, 0.12);
+        box(G, 0.22, -0.19, 0.08, 0.16, 0.10, 0.12);
+      }
+    }
+  } else {
+    if (near) H.skin(su ? 'lth' : 'alc', [sec(0.06, 0.182, 0.142), sec(0.17, 0.178, 0.138)], { cr: 75 });
+    if (su) {
+      box('bag', 0.0, 0.135 * pouchIn, 0.09, 0.19, 0.065 * pouchIn, 0.13);
+      if (near) box('bag', -0.12, -0.02, -0.2, 0.24, 0.17, 0.09);
+    } else {
+      for (const z of near ? [-0.1, 0.1] : [-0.1]) box('alc', 0.0, 0.14 * pouchIn, z, 0.16, 0.07 * pouchIn, 0.1);
+    }
+    if (role === 'leader') {
+      box(su ? 'olv' : 'alc', 0.3, -0.2, 0, 0.32, 0.12, 0.27);
+      const q = on(1.0, -0.2, -0.1);
+      limb(H, 'blk', [q, add(q, [-0.04, 0.5, 0]), add(q, [-0.12, 0.95, 0])], [0.007, 0.006, 0.004], 3);
+    } else if (su) {
+      limb(H, 'bag', [on(0.3, -0.19, 0), on(0.6, -0.21, 0), on(0.88, -0.17, 0)], [0.1, 0.12, 0.06], near ? 8 : 5);
+      if (near) box('ssh', -0.1, -0.05, 0.2, 0.22, 0.1, 0.03);
+    } else {
+      box('alc', 0.02, -0.19, 0, 0.17, 0.12, 0.24);
+      if (near) for (const z of [-0.17, 0.17]) box('alc', -0.06, -0.09, z, 0.18, 0.09, 0.07);
+    }
+    if (near) {
+      for (const z of [-0.085, 0.085]) {
+        limb(H, su ? 'lth' : 'alc', [
+          on(0.15, 0.14, z),
+          on(0.62, 0.155, z),
+          on(0.98, 0.09, z * 1.15),
+          on(1.02, -0.02, z * 1.25),
+          on(0.15, -0.14, z * 0.6),
+        ], [0.014, 0.016, 0.02, 0.022, 0.014], 3);
+      }
+    }
+  }
+}
+
+const BODY = { buildSoldier, createSoldierMB }, { INF_MOVES, poseAt } = (() => {
+/* ============================================================
+   NEON INFANTRY — PARTS 2 & 3: THE MOVES & THE SQUAD (neon/infantry_moves.js)
+   30 procedural combat animations as key-pose arrays, zero-allocation poseAt(name, t),
+   and buildSquadFrames(THREE, side, list, name, opts) for single-draw-call GPU morphing.
+   Metres, x forward, y up, z right, ground at y = 0.
+   ============================================================ */
+
+
+
+const DEF_LK = [1, 0.15, -0.22];
+const DEF_RK = [1, 0.15, 0.22];
+const DEF_ELL = [-0.15, -1, -0.75];
+const DEF_ELR = [-0.15, -1, 0.75];
+
+/* Helper to build a complete, normalized pose object from overrides onto a base pose. */
+function P(base, o = {}) {
+  return {
+    hip: o.hip ? [...o.hip] : [...base.hip],
+    sh: o.sh ? [...o.sh] : [...base.sh],
+    head: o.head ? [...o.head] : [...base.head],
+    la: o.la ? [...o.la] : [...base.la],
+    ra: o.ra ? [...o.ra] : [...base.ra],
+    butt: o.butt ? [...o.butt] : [...base.butt],
+    pitch: o.pitch !== undefined ? o.pitch : base.pitch,
+    yaw: o.yaw !== undefined ? o.yaw : (base.yaw || 0),
+    twist: o.twist !== undefined ? o.twist : (base.twist || 0),
+    headYaw: o.headYaw !== undefined ? o.headYaw : (base.headYaw || 0),
+    headPitch: o.headPitch !== undefined ? o.headPitch : (base.headPitch !== undefined ? base.headPitch : 0.06),
+    footPitchL: o.footPitchL !== undefined ? o.footPitchL : (base.footPitchL || 0),
+    footPitchR: o.footPitchR !== undefined ? o.footPitchR : (base.footPitchR || 0),
+    lk: o.lk ? [...o.lk] : [...(base.lk || DEF_LK)],
+    rk: o.rk ? [...o.rk] : [...(base.rk || DEF_RK)],
+    elL: o.elL ? [...o.elL] : [...(base.elL || DEF_ELL)],
+    elR: o.elR ? [...o.elR] : [...(base.elR || DEF_ELR)],
+    flat: o.flat !== undefined ? o.flat : (base.flat || 0),
+    shirt: o.shirt !== undefined ? o.shirt : (base.shirt !== undefined ? base.shirt : 1),
+    handL: o.handL !== undefined ? (o.handL ? [...o.handL] : null) : (base.handL ? [...base.handL] : null),
+    handR: o.handR !== undefined ? (o.handR ? [...o.handR] : null) : (base.handR ? [...base.handR] : null),
+    handLMix: o.handLMix !== undefined ? o.handLMix : (o.handL ? 1 : (base.handLMix || 0)),
+    handRMix: o.handRMix !== undefined ? o.handRMix : (o.handR ? 1 : (base.handRMix || 0)),
+    rocket: o.rocket !== undefined ? o.rocket : (base.rocket !== undefined ? base.rocket : 1),
+    magHand: o.magHand !== undefined ? o.magHand : (base.magHand || 0),
+    wepDrop: o.wepDrop !== undefined ? o.wepDrop : (base.wepDrop || 0),
+  };
+}
+
+// Canonical anchor poses so transitions stitch to neighbours with exact first/last frames
+const A_STAND = P(POSES.stand);
+const A_KNEEL = P(POSES.kneel, {
+  ra: [-0.54, 0.14, 0.16],
+  footPitchR: 1.05,
+});
+const A_PRONE = P(POSES.prone, {
+  hip: [-0.50, 0.16, 0],
+  sh: [-0.04, 0.27, 0],
+  head: [0.13, 0.42, 0.03],
+  la: [-1.32, 0.11, -0.27],
+  ra: [-1.29, 0.11, 0.30],
+  butt: [0.09, 0.28, 0.15],
+  footPitchL: 1.25,
+  footPitchR: 1.25,
+});
+
+/* Build a symmetric 8-frame locomotion cycle where stance foot moves backward
+   by exact -distance/8 per frame (0.0 cm foot slide!). */
+function makeLocomotion({
+  hipX, hipY, hipZ, shX, shY, headX, headY,
+  buttX, buttY, buttZ, pitch, yaw, twistAmp,
+  stride, footL, footR, headYawSeq, shirt = 1,
+}) {
+  const frames = [];
+  for (let i = 0; i < 8; i++) {
+    const fL = footL[i];
+    const fR = footR[i];
+    const hy = hipY[i];
+    const hz = hipZ[i];
+    const tw = twistAmp[i];
+    const dy = hy - hipY[0];
+    frames.push(P(POSES.run, {
+      hip: [hipX, hy, hz],
+      sh: [shX, shY + dy * 0.92, hz * 0.65],
+      head: [headX, headY + dy * 0.85, hz * 0.4],
+      la: [fL[0], fL[1], -0.12 + (fL[3] || 0)],
+      ra: [fR[0], fR[1], 0.12 + (fR[3] || 0)],
+      butt: [buttX - tw * 0.08, buttY + dy * 0.85, buttZ + hz * 0.5 - tw * 0.1],
+      pitch: pitch + (i % 4 === 1 ? -0.03 : i % 4 === 3 ? 0.04 : 0),
+      yaw: yaw + tw * 0.45,
+      twist: tw,
+      headYaw: headYawSeq ? headYawSeq[i] : -tw * 0.25,
+      headPitch: 0.08,
+      footPitchL: fL[2],
+      footPitchR: fR[2],
+      lk: [1, 0.18, -0.18],
+      rk: [1, 0.18, 0.18],
+      shirt,
+    }));
+  }
+  return frames;
+}
+
+/* 1. RUN (8 frames, loop, 3.6 m/s with pack: D = 2.16 m, T = 0.60 s, dx = 0.27 m/frame)
+   Stance frames 0..3 for L (+0.36, +0.09, -0.18, -0.45), shifted by 4 for R. */
+const RUN_L = [
+  [0.36, 0.10, -0.06],  // 0: L strike
+  [0.09, 0.095, 0.00],  // 1: L midstance (exact -0.27)
+  [-0.18, 0.105, 0.22], // 2: L heel lift (exact -0.27)
+  [-0.45, 0.185, 0.55], // 3: L toe-off push (exact -0.27)
+  [-0.40, 0.34, 0.72],  // 4: L swing back
+  [-0.08, 0.37, 0.35],  // 5: L knee drive
+  [0.24, 0.28, 0.06],   // 6: L reach forward
+  [0.40, 0.17, -0.10],  // 7: L descend to strike
+];
+const RUN_R = RUN_L.map((_, i) => RUN_L[(i + 4) % 8]);
+const RUN_FRAMES = makeLocomotion({
+  hipX: -0.03,
+  hipY: [0.89, 0.84, 0.88, 0.93, 0.89, 0.84, 0.88, 0.93],
+  hipZ: [-0.025, -0.035, -0.02, 0.0, 0.025, 0.035, 0.02, 0.0],
+  shX: 0.18, shY: 1.33,
+  headX: 0.32, headY: 1.53,
+  buttX: 0.22, buttY: 1.07, buttZ: 0.20,
+  pitch: 0.34, yaw: -0.72,
+  twistAmp: [-0.16, -0.10, 0.04, 0.16, 0.16, 0.10, -0.04, -0.16],
+  footL: RUN_L, footR: RUN_R,
+  shirt: 0.92,
+});
+const A_RUN = RUN_FRAMES[0];
+
+/* 2. RUSH_LOW (8 frames, loop, 3.57 m/s crouched low: D = 2.00 m, T = 0.56 s, dx = 0.25 m/frame) */
+const RUSH_L = [
+  [0.34, 0.10, -0.05],
+  [0.09, 0.095, 0.00],
+  [-0.16, 0.105, 0.22],
+  [-0.41, 0.18, 0.52],
+  [-0.36, 0.31, 0.68],
+  [-0.06, 0.33, 0.32],
+  [0.24, 0.25, 0.05],
+  [0.38, 0.16, -0.08],
+];
+const RUSH_R = RUSH_L.map((_, i) => RUSH_L[(i + 4) % 8]);
+const RUSH_LOW_FRAMES = makeLocomotion({
+  hipX: -0.08,
+  hipY: [0.69, 0.64, 0.68, 0.72, 0.69, 0.64, 0.68, 0.72],
+  hipZ: [-0.03, -0.04, -0.02, 0.0, 0.03, 0.04, 0.02, 0.0],
+  shX: 0.26, shY: 1.00,
+  headX: 0.44, headY: 1.16,
+  buttX: 0.26, buttY: 0.79, buttZ: 0.20,
+  pitch: 0.28, yaw: -0.78,
+  twistAmp: [-0.14, -0.08, 0.04, 0.14, 0.14, 0.08, -0.04, -0.14],
+  footL: RUSH_L, footR: RUSH_R,
+  shirt: 0.72,
+});
+
+/* 3. WALK (8 frames, loop, patrol walk: D = 1.44 m, T = 1.04 s, dx = 0.18 m/frame)
+   5-frame stance (4 intervals) for double support; head scanning left/right. */
+const WALK_L = [
+  [0.34, 0.11, -0.18],  // 0: L heel strike
+  [0.16, 0.095, 0.00],  // 1: L flat load (-0.18)
+  [-0.02, 0.095, 0.00], // 2: L midstance (-0.18)
+  [-0.20, 0.11, 0.20],  // 3: L heel lift (-0.18)
+  [-0.38, 0.17, 0.48],  // 4: L toe-off (-0.18)
+  [-0.20, 0.23, 0.25],  // 5: L swing
+  [0.08, 0.20, 0.02],   // 6: L swing forward
+  [0.28, 0.14, -0.12],  // 7: L reach
+];
+const WALK_R = WALK_L.map((_, i) => WALK_L[(i + 4) % 8]);
+const WALK_FRAMES = makeLocomotion({
+  hipX: -0.02,
+  hipY: [0.91, 0.94, 0.96, 0.93, 0.91, 0.94, 0.96, 0.93],
+  hipZ: [-0.02, -0.03, -0.02, 0.0, 0.02, 0.03, 0.02, 0.0],
+  shX: 0.07, shY: 1.38,
+  headX: 0.15, headY: 1.60,
+  buttX: 0.15, buttY: 1.15, buttZ: 0.19,
+  pitch: -0.32, yaw: -0.52,
+  twistAmp: [-0.10, -0.06, 0.02, 0.09, 0.10, 0.06, -0.02, -0.09],
+  headYawSeq: [0.0, 0.18, 0.34, 0.24, 0.0, -0.20, -0.36, -0.22],
+  footL: WALK_L, footR: WALK_R,
+  shirt: 1.0,
+});
+
+/* 4. DRAG_COMRADE (8 frames, loop, moves BACKWARD: D = -1.12 m, T = 1.12 s, dx = -0.14 m/frame)
+   Planted foot moves +0.14 m/frame in local x so world foot position is fixed! */
+const DRAG_L = [
+  [-0.30, 0.10, 0.00],  // 0: L plants behind
+  [-0.16, 0.095, 0.00], // 1: L pulls (+0.14)
+  [-0.02, 0.095, 0.00], // 2: L mid (+0.14)
+  [0.12, 0.10, 0.00],   // 3: L pushes (+0.14)
+  [0.26, 0.11, -0.10],  // 4: L lift (+0.14)
+  [0.14, 0.21, 0.08],   // 5: L swing back
+  [-0.08, 0.21, 0.08],  // 6: L reach back
+  [-0.25, 0.15, 0.04],  // 7: L descend
+];
+const DRAG_R = DRAG_L.map((_, i) => DRAG_L[(i + 4) % 8]);
+const DRAG_FRAMES = DRAG_L.map((fL, i) => {
+  const fR = DRAG_R[i];
+  const hy = [0.68, 0.65, 0.67, 0.70, 0.68, 0.65, 0.67, 0.70][i];
+  const tw = [-0.10, -0.05, 0.04, 0.10, 0.10, 0.05, -0.04, -0.10][i];
+  const hz = [-0.03, -0.035, -0.015, 0.0, 0.03, 0.035, 0.015, 0.0][i];
+  return P(POSES.stand, {
+    hip: [-0.08, hy, hz],
+    sh: [0.16, hy + 0.38, hz * 0.6],
+    head: [0.30, hy + 0.56, hz * 0.3],
+    la: [fL[0], fL[1], -0.16],
+    ra: [fR[0], fR[1], 0.16],
+    butt: [-0.02, hy + 0.08, 0.22],
+    pitch: -0.65,
+    yaw: -0.25,
+    twist: tw,
+    headYaw: 0,
+    headPitch: 0.28,
+    footPitchL: fL[2],
+    footPitchR: fR[2],
+    handL: [0.54, hy + 0.04, -0.16],
+    handR: [0.54, hy + 0.04, 0.16],
+    handLMix: 1,
+    handRMix: 1,
+    shirt: 0.75,
+  });
+});
+
+/* 5. POSTURE TRANSITIONS (exact anchor match on first & last frame) */
+const STAND_TO_KNEEL_FRAMES = [
+  A_STAND,
+  P(A_STAND, {
+    hip: [-0.06, 0.84, 0.01],
+    sh: [0.06, 1.29, 0.01],
+    head: [0.14, 1.50, 0.03],
+    la: [0.30, 0.10, -0.14],
+    ra: [-0.36, 0.13, 0.16],
+    butt: [0.14, 1.30, 0.15],
+    footPitchR: 0.35,
+    shirt: 0.90,
+  }),
+  P(A_KNEEL, {
+    hip: [-0.10, 0.68, 0.01],
+    sh: [0.04, 1.13, 0.01],
+    head: [0.12, 1.34, 0.03],
+    la: [0.33, 0.10, -0.14],
+    ra: [-0.48, 0.14, 0.16],
+    butt: [0.12, 1.14, 0.15],
+    footPitchR: 0.78,
+    rk: [0.45, -0.8, 0.12],
+    shirt: 0.76,
+  }),
+  P(A_KNEEL, {
+    hip: [-0.13, 0.50, 0],
+    sh: [0.01, 0.95, 0],
+    head: [0.10, 1.17, 0.03],
+    la: [0.34, 0.10, -0.14],
+    ra: [-0.54, 0.14, 0.16],
+    butt: [0.11, 0.96, 0.15],
+    footPitchR: 1.05,
+    shirt: 0.60,
+  }),
+  A_KNEEL,
+];
+
+const KNEEL_TO_PRONE_FRAMES = [
+  A_KNEEL,
+  P(A_KNEEL, {
+    hip: [-0.16, 0.52, 0],
+    sh: [0.10, 0.84, 0],
+    head: [0.22, 1.02, 0.02],
+    la: [0.30, 0.10, -0.15],
+    ra: [-0.62, 0.13, 0.18],
+    butt: [0.14, 0.76, 0.18],
+    pitch: -0.25,
+    yaw: -0.25,
+    rk: [0.25, -0.75, 0.2],
+    handL: [0.36, 0.34, -0.20],
+    handLMix: 0.8,
+    footPitchR: 1.15,
+    shirt: 0.50,
+  }),
+  P(A_PRONE, {
+    hip: [-0.28, 0.36, 0],
+    sh: [0.08, 0.56, 0],
+    head: [0.22, 0.70, 0.02],
+    la: [-0.30, 0.13, -0.20],
+    ra: [-0.90, 0.12, 0.24],
+    butt: [0.14, 0.52, 0.18],
+    pitch: -0.18,
+    yaw: -0.15,
+    handL: [0.32, 0.12, -0.22],
+    handLMix: 0.9,
+    footPitchL: 0.65,
+    footPitchR: 1.25,
+    flat: 0.45,
+    shirt: 0.30,
+  }),
+  P(A_PRONE, {
+    hip: [-0.42, 0.23, 0],
+    sh: [0.00, 0.34, 0],
+    head: [0.16, 0.48, 0.02],
+    la: [-0.95, 0.11, -0.25],
+    ra: [-1.18, 0.11, 0.28],
+    butt: [0.10, 0.33, 0.17],
+    pitch: -0.06,
+    footPitchL: 1.15,
+    footPitchR: 1.25,
+    flat: 0.80,
+    shirt: 0.10,
+  }),
+  P(A_PRONE, {
+    hip: [-0.49, 0.15, 0],
+    sh: [-0.05, 0.24, 0],
+    head: [0.12, 0.39, 0.03],
+    butt: [0.09, 0.26, 0.15],
+    flat: 0.96,
+    shirt: 0.02,
+  }),
+  A_PRONE,
+];
+
+const PRONE_TO_RUN_FRAMES = [
+  A_PRONE,
+  P(A_PRONE, {
+    hip: [-0.42, 0.26, 0],
+    sh: [-0.02, 0.42, 0],
+    head: [0.14, 0.58, 0.02],
+    la: [-1.05, 0.11, -0.22],
+    ra: [-0.75, 0.14, 0.20],
+    butt: [0.06, 0.40, 0.20],
+    pitch: 0.10,
+    yaw: -0.40,
+    handL: [0.22, 0.12, -0.20],
+    handLMix: 0.8,
+    footPitchL: 1.10,
+    footPitchR: 0.80,
+    flat: 0.65,
+    shirt: 0.20,
+  }),
+  P(A_RUN, {
+    hip: [-0.24, 0.48, 0],
+    sh: [0.10, 0.78, 0],
+    head: [0.26, 0.96, 0],
+    la: [0.18, 0.11, -0.15],
+    ra: [-0.56, 0.14, 0.16],
+    butt: [0.14, 0.68, 0.22],
+    pitch: 0.24,
+    yaw: -0.62,
+    footPitchL: 0.0,
+    footPitchR: 0.85,
+    flat: 0.25,
+    shirt: 0.55,
+  }),
+  P(A_RUN, {
+    hip: [-0.12, 0.70, -0.02],
+    sh: [0.16, 1.08, -0.01],
+    head: [0.31, 1.28, 0],
+    la: [0.28, 0.10, -0.13],
+    ra: [-0.46, 0.16, 0.14],
+    butt: [0.19, 0.90, 0.21],
+    pitch: 0.30,
+    yaw: -0.70,
+    footPitchL: 0.0,
+    footPitchR: 0.60,
+    flat: 0.05,
+    shirt: 0.80,
+  }),
+  P(A_RUN, {
+    hip: [-0.06, 0.84, -0.02],
+    sh: [0.18, 1.26, -0.01],
+    head: [0.32, 1.46, 0],
+    la: [0.34, 0.12, -0.12],
+    ra: [-0.44, 0.28, 0.12],
+    butt: [0.21, 1.02, 0.20],
+    pitch: 0.34,
+    yaw: -0.72,
+    footPitchL: -0.04,
+    footPitchR: 0.68,
+    shirt: 0.90,
+  }),
+  A_RUN,
+];
+
+const RUN_TO_KNEEL_FRAMES = [
+  A_RUN,
+  P(A_RUN, {
+    // Heavy braking stride: front foot plants hard, hips drop back to absorb momentum
+    hip: [-0.10, 0.76, -0.02],
+    sh: [0.06, 1.18, 0],
+    head: [0.17, 1.38, 0.01],
+    la: [0.40, 0.10, -0.14],
+    ra: [-0.42, 0.16, 0.15],
+    butt: [0.12, 1.04, 0.19],
+    pitch: 0.16,
+    yaw: -0.45,
+    twist: -0.08,
+    footPitchL: 0.0,
+    footPitchR: 0.55,
+    shirt: 0.82,
+  }),
+  P(A_KNEEL, {
+    // Deep decelerating lunge, rifle swinging onto target
+    hip: [-0.12, 0.62, 0],
+    sh: [0.04, 1.06, 0],
+    head: [0.13, 1.26, 0.02],
+    la: [0.36, 0.10, -0.14],
+    ra: [-0.52, 0.14, 0.16],
+    butt: [0.12, 1.02, 0.16],
+    pitch: 0.04,
+    yaw: -0.15,
+    footPitchR: 0.85,
+    rk: [0.35, -0.85, 0.12],
+    shirt: 0.70,
+  }),
+  P(A_KNEEL, {
+    // Settle overshoot on knee
+    hip: [-0.14, 0.50, 0],
+    sh: [0.02, 0.95, 0],
+    head: [0.11, 1.17, 0.03],
+    la: [0.34, 0.10, -0.14],
+    ra: [-0.54, 0.14, 0.16],
+    butt: [0.11, 0.96, 0.15],
+    pitch: -0.02,
+    footPitchR: 1.05,
+    shirt: 0.60,
+  }),
+  A_KNEEL,
+];
+
+/* 6. AIM LOOPS (4 frames each, loop): breathing, tiny weapon sway, look to side */
+const AIM_STAND_FRAMES = [
+  A_STAND,
+  P(A_STAND, { sh: [0.05, 1.435, 0.006], head: [0.13, 1.652, 0.035], butt: [0.14, 1.442, 0.154], pitch: 0.015, yaw: 0.02, headYaw: 0.06 }),
+  P(A_STAND, { sh: [0.048, 1.425, 0.003], head: [0.13, 1.645, 0.03], butt: [0.14, 1.432, 0.15], pitch: 0.005, yaw: -0.015, headYaw: 0.24 }),
+  P(A_STAND, { sh: [0.05, 1.412, -0.005], head: [0.13, 1.635, 0.026], butt: [0.14, 1.422, 0.147], pitch: -0.01, yaw: -0.01, headYaw: -0.12 }),
+];
+
+const AIM_KNEEL_FRAMES = [
+  A_KNEEL,
+  P(A_KNEEL, { sh: [0.0, 1.005, 0.005], head: [0.09, 1.222, 0.034], butt: [0.10, 1.012, 0.154], pitch: 0.015, yaw: 0.02, headYaw: 0.05 }),
+  P(A_KNEEL, { sh: [-0.004, 0.995, 0.0], head: [0.09, 1.214, 0.03], butt: [0.10, 1.002, 0.15], pitch: 0.004, yaw: -0.015, headYaw: -0.22 }),
+  P(A_KNEEL, { sh: [0.0, 0.984, -0.005], head: [0.09, 1.204, 0.026], butt: [0.10, 0.994, 0.147], pitch: -0.01, yaw: 0.01, headYaw: 0.16 }),
+];
+
+const AIM_PRONE_FRAMES = [
+  A_PRONE,
+  P(A_PRONE, { sh: [-0.04, 0.282, 0.004], head: [0.13, 0.432, 0.033], butt: [0.09, 0.29, 0.153], pitch: 0.03, yaw: 0.015, headYaw: 0.04 }),
+  P(A_PRONE, { sh: [-0.042, 0.274, 0.0], head: [0.13, 0.424, 0.03], butt: [0.09, 0.282, 0.15], pitch: 0.02, yaw: -0.015, headYaw: 0.22 }),
+  P(A_PRONE, { sh: [-0.04, 0.264, -0.004], head: [0.13, 0.415, 0.027], butt: [0.09, 0.275, 0.147], pitch: 0.012, yaw: 0.008, headYaw: -0.14 }),
+];
+
+/* 7. FIRING LOOPS (4 frames each, loop): recoil through shoulder, chest twist, and head */
+const FIRE_STAND_FRAMES = [
+  A_STAND,
+  P(A_STAND, {
+    sh: [-0.01, 1.43, 0.02],
+    head: [0.08, 1.66, 0.04],
+    butt: [0.08, 1.45, 0.16],
+    pitch: 0.10,
+    yaw: 0.03,
+    twist: 0.10,
+    headPitch: -0.06,
+  }),
+  P(A_STAND, {
+    sh: [0.02, 1.422, 0.01],
+    head: [0.10, 1.648, 0.035],
+    butt: [0.11, 1.438, 0.155],
+    pitch: 0.065,
+    yaw: 0.015,
+    twist: 0.06,
+    headPitch: 0.0,
+  }),
+  P(A_STAND, {
+    sh: [0.06, 1.415, -0.005],
+    head: [0.14, 1.635, 0.028],
+    butt: [0.145, 1.426, 0.148],
+    pitch: -0.015,
+    twist: -0.02,
+    headPitch: 0.08,
+  }),
+];
+
+const FIRE_KNEEL_FRAMES = [
+  A_KNEEL,
+  P(A_KNEEL, {
+    sh: [-0.055, 1.005, 0.02],
+    head: [0.04, 1.23, 0.04],
+    butt: [0.045, 1.02, 0.16],
+    pitch: 0.095,
+    yaw: 0.025,
+    twist: 0.09,
+    headPitch: -0.05,
+  }),
+  P(A_KNEEL, {
+    sh: [-0.025, 0.996, 0.01],
+    head: [0.065, 1.218, 0.035],
+    butt: [0.075, 1.008, 0.155],
+    pitch: 0.06,
+    yaw: 0.015,
+    twist: 0.05,
+    headPitch: 0.01,
+  }),
+  P(A_KNEEL, {
+    sh: [0.01, 0.985, -0.004],
+    head: [0.098, 1.205, 0.028],
+    butt: [0.105, 0.996, 0.148],
+    pitch: -0.01,
+    twist: -0.02,
+    headPitch: 0.07,
+  }),
+];
+
+const FIRE_PRONE_FRAMES = [
+  A_PRONE,
+  P(A_PRONE, {
+    sh: [-0.08, 0.282, 0.012],
+    head: [0.09, 0.435, 0.036],
+    butt: [0.045, 0.295, 0.155],
+    pitch: 0.075,
+    twist: 0.06,
+    headPitch: -0.11,
+  }),
+  P(A_PRONE, {
+    sh: [-0.06, 0.275, 0.006],
+    head: [0.11, 0.426, 0.033],
+    butt: [0.068, 0.286, 0.152],
+    pitch: 0.05,
+    twist: 0.03,
+    headPitch: -0.08,
+  }),
+  P(A_PRONE, {
+    sh: [-0.035, 0.268, -0.003],
+    head: [0.135, 0.418, 0.028],
+    butt: [0.092, 0.278, 0.148],
+    pitch: 0.015,
+    headPitch: -0.04,
+  }),
+];
+
+/* 8. MACHINE GUN (prone) */
+const MG_PRONE_FRAMES = [
+  A_PRONE,
+  P(A_PRONE, {
+    sh: [-0.075, 0.282, 0.014],
+    head: [0.10, 0.432, 0.040],
+    butt: [0.055, 0.292, 0.158],
+    pitch: 0.055,
+    yaw: 0.02,
+    twist: 0.06,
+    headPitch: -0.09,
+  }),
+  P(A_PRONE, {
+    sh: [-0.05, 0.268, -0.012],
+    head: [0.12, 0.420, 0.024],
+    butt: [0.078, 0.278, 0.144],
+    pitch: 0.032,
+    yaw: -0.02,
+    twist: -0.04,
+    headPitch: -0.06,
+  }),
+  P(A_PRONE, {
+    sh: [-0.07, 0.278, 0.010],
+    head: [0.105, 0.428, 0.036],
+    butt: [0.06, 0.288, 0.155],
+    pitch: 0.048,
+    yaw: 0.012,
+    twist: 0.04,
+    headPitch: -0.08,
+  }),
+];
+
+const MG_FEED_FRAMES = [
+  A_PRONE,
+  P(A_PRONE, {
+    // Left hand lifts to open top cover
+    sh: [-0.04, 0.30, 0.01],
+    head: [0.14, 0.45, 0.02],
+    headYaw: -0.15,
+    headPitch: 0.16,
+    handL: [0.46, 0.38, 0.06],
+    handLMix: 1,
+  }),
+  P(A_PRONE, {
+    // Reach down to ammo box on left
+    sh: [-0.03, 0.31, -0.02],
+    head: [0.14, 0.45, -0.02],
+    headYaw: -0.32,
+    headPitch: 0.26,
+    twist: -0.14,
+    handL: [0.36, 0.15, -0.16],
+    handLMix: 1,
+  }),
+  P(A_PRONE, {
+    // Lay new belt across feed tray
+    sh: [-0.04, 0.30, 0.0],
+    head: [0.14, 0.45, 0.01],
+    headYaw: -0.10,
+    headPitch: 0.20,
+    handL: [0.48, 0.31, 0.04],
+    handLMix: 1,
+  }),
+  P(A_PRONE, {
+    // Slap feed cover shut
+    sh: [-0.04, 0.285, 0.01],
+    head: [0.13, 0.435, 0.03],
+    headYaw: -0.05,
+    headPitch: 0.08,
+    handL: [0.46, 0.34, 0.08],
+    handLMix: 1,
+  }),
+  A_PRONE,
+];
+
+/* 9. RELOAD (kneel & prone, 8 frames each): left hand removes mag, reaches pouch, inserts new mag, pulls charging handle */
+const RELOAD_KNEEL_FRAMES = [
+  A_KNEEL,
+  P(A_KNEEL, {
+    // Tilt rifle slightly up/inward, left hand grips magazine
+    sh: [0.02, 0.98, 0.01],
+    head: [0.12, 1.19, 0.02],
+    butt: [0.08, 0.92, 0.17],
+    pitch: 0.26,
+    yaw: -0.22,
+    headPitch: 0.24,
+    headYaw: -0.12,
+    handL: [0.42, 0.90, 0.05],
+    handLMix: 1,
+    magHand: 0,
+  }),
+  P(A_KNEEL, {
+    // Pull magazine out downward
+    sh: [0.02, 0.97, 0.01],
+    head: [0.12, 1.18, 0.02],
+    butt: [0.08, 0.92, 0.17],
+    pitch: 0.28,
+    yaw: -0.24,
+    headPitch: 0.28,
+    handL: [0.36, 0.72, -0.06],
+    handLMix: 1,
+    magHand: 1,
+  }),
+  P(A_KNEEL, {
+    // Reach to waist pouch for fresh magazine
+    sh: [0.01, 0.96, -0.01],
+    head: [0.11, 1.17, 0.0],
+    butt: [0.08, 0.93, 0.17],
+    pitch: 0.30,
+    yaw: -0.26,
+    twist: -0.12,
+    headPitch: 0.32,
+    headYaw: -0.22,
+    handL: [0.14, 0.66, -0.22],
+    handLMix: 1,
+    magHand: 1,
+  }),
+  P(A_KNEEL, {
+    // Bring fresh magazine up under magwell
+    sh: [0.02, 0.97, 0.0],
+    head: [0.12, 1.18, 0.02],
+    butt: [0.08, 0.92, 0.17],
+    pitch: 0.26,
+    yaw: -0.22,
+    twist: -0.04,
+    headPitch: 0.26,
+    handL: [0.39, 0.80, 0.0],
+    handLMix: 1,
+    magHand: 1,
+  }),
+  P(A_KNEEL, {
+    // Seat fresh magazine firmly
+    sh: [0.02, 0.98, 0.01],
+    head: [0.12, 1.19, 0.02],
+    butt: [0.08, 0.93, 0.17],
+    pitch: 0.22,
+    yaw: -0.18,
+    headPitch: 0.22,
+    handL: [0.44, 0.91, 0.06],
+    handLMix: 1,
+    magHand: 0,
+  }),
+  P(A_KNEEL, {
+    // Pull charging handle back
+    sh: [0.01, 0.985, 0.02],
+    head: [0.10, 1.20, 0.03],
+    butt: [0.09, 0.96, 0.16],
+    pitch: 0.14,
+    yaw: -0.12,
+    twist: 0.06,
+    headPitch: 0.14,
+    handL: [0.32, 0.99, 0.12],
+    handLMix: 1,
+    magHand: 0,
+  }),
+  A_KNEEL,
+];
+
+const RELOAD_PRONE_FRAMES = [
+  A_PRONE,
+  P(A_PRONE, {
+    sh: [-0.03, 0.30, 0.03],
+    head: [0.14, 0.44, 0.04],
+    butt: [0.08, 0.30, 0.16],
+    pitch: 0.18,
+    yaw: -0.16,
+    headPitch: 0.18,
+    handL: [0.42, 0.26, 0.08],
+    handLMix: 1,
+    magHand: 0,
+  }),
+  P(A_PRONE, {
+    sh: [-0.03, 0.31, 0.04],
+    head: [0.14, 0.45, 0.05],
+    butt: [0.08, 0.31, 0.17],
+    pitch: 0.20,
+    yaw: -0.18,
+    twist: 0.10,
+    headPitch: 0.22,
+    handL: [0.34, 0.16, -0.08],
+    handLMix: 1,
+    magHand: 1,
+  }),
+  P(A_PRONE, {
+    sh: [-0.04, 0.31, 0.05],
+    head: [0.13, 0.45, 0.05],
+    butt: [0.08, 0.31, 0.17],
+    pitch: 0.20,
+    yaw: -0.20,
+    twist: 0.14,
+    headPitch: 0.24,
+    headYaw: -0.20,
+    handL: [0.04, 0.16, -0.26],
+    handLMix: 1,
+    magHand: 1,
+  }),
+  P(A_PRONE, {
+    sh: [-0.03, 0.31, 0.04],
+    head: [0.14, 0.45, 0.04],
+    butt: [0.08, 0.31, 0.17],
+    pitch: 0.18,
+    yaw: -0.16,
+    twist: 0.08,
+    headPitch: 0.20,
+    handL: [0.36, 0.18, -0.04],
+    handLMix: 1,
+    magHand: 1,
+  }),
+  P(A_PRONE, {
+    sh: [-0.03, 0.30, 0.02],
+    head: [0.14, 0.44, 0.03],
+    butt: [0.08, 0.30, 0.16],
+    pitch: 0.14,
+    yaw: -0.12,
+    headPitch: 0.12,
+    handL: [0.43, 0.25, 0.08],
+    handLMix: 1,
+    magHand: 0,
+  }),
+  P(A_PRONE, {
+    sh: [-0.04, 0.29, 0.02],
+    head: [0.13, 0.43, 0.03],
+    butt: [0.09, 0.29, 0.15],
+    pitch: 0.08,
+    yaw: -0.06,
+    headPitch: 0.04,
+    handL: [0.32, 0.30, 0.11],
+    handLMix: 1,
+    magHand: 0,
+  }),
+  A_PRONE,
+];
+
+/* 10. AT_KNEEL (8 frames): shoulder RPG-7/Dragon, aim, fire (grenade shrinks), rock back, lower */
+const AT_KNEEL_FRAMES = [
+  P(A_KNEEL, { butt: [0.10, 0.78, 0.22], pitch: -0.25, yaw: -0.28, headPitch: 0.12, rocket: 1 }),
+  P(A_KNEEL, { sh: [0.02, 0.99, 0.01], head: [0.10, 1.21, 0.01], butt: [0.08, 0.92, 0.18], pitch: -0.06, yaw: -0.10, rocket: 1 }),
+  P(A_KNEEL, { sh: [0.02, 1.00, 0.0], head: [0.10, 1.20, 0.05], butt: [0.09, 1.00, 0.16], pitch: 0.02, yaw: 0.0, headPitch: 0.04, rocket: 1 }),
+  P(A_KNEEL, { sh: [0.03, 1.00, 0.0], head: [0.11, 1.195, 0.055], butt: [0.10, 1.00, 0.16], pitch: 0.03, yaw: 0.0, headPitch: 0.05, rocket: 1 }),
+  P(A_KNEEL, {
+    // FIRE! Grenade gone (rocket: 0), sharp launch jolt
+    sh: [-0.04, 0.99, 0.02],
+    head: [0.05, 1.18, 0.05],
+    butt: [0.04, 1.01, 0.16],
+    pitch: 0.10,
+    twist: 0.08,
+    headPitch: 0.12,
+    rocket: 0,
+  }),
+  P(A_KNEEL, {
+    // Rock back from blast
+    sh: [-0.07, 0.97, 0.02],
+    head: [0.02, 1.19, 0.04],
+    butt: [0.03, 0.99, 0.17],
+    pitch: 0.06,
+    twist: 0.10,
+    rocket: 0,
+  }),
+  P(A_KNEEL, {
+    // Lower empty tube
+    sh: [-0.01, 0.98, 0.0],
+    head: [0.08, 1.20, 0.02],
+    butt: [0.09, 0.86, 0.20],
+    pitch: -0.15,
+    yaw: -0.18,
+    rocket: 0,
+  }),
+  P(A_KNEEL, { butt: [0.10, 0.78, 0.22], pitch: -0.25, yaw: -0.28, headPitch: 0.12, rocket: 0 }),
+];
+
+/* 11. STINGER_STAND (8 frames): raise, track sky target, fire, lower */
+const STINGER_STAND_FRAMES = [
+  P(A_STAND, { butt: [0.12, 1.16, 0.22], pitch: -0.20, yaw: -0.30 }),
+  P(A_STAND, { sh: [0.04, 1.42, 0.0], head: [0.12, 1.64, 0.02], butt: [0.12, 1.38, 0.18], pitch: 0.20, yaw: -0.22, headPitch: -0.18 }),
+  P(A_STAND, { sh: [0.02, 1.43, 0.0], head: [0.10, 1.65, 0.04], butt: [0.10, 1.44, 0.16], pitch: 0.44, yaw: -0.18, twist: -0.14, headYaw: -0.18, headPitch: -0.36 }),
+  P(A_STAND, { sh: [0.01, 1.43, 0.0], head: [0.09, 1.65, 0.05], butt: [0.10, 1.44, 0.16], pitch: 0.52, yaw: 0.08, twist: 0.06, headYaw: 0.08, headPitch: -0.42 }),
+  P(A_STAND, { sh: [0.0, 1.43, 0.0], head: [0.08, 1.65, 0.05], butt: [0.09, 1.44, 0.16], pitch: 0.58, yaw: 0.18, twist: 0.14, headYaw: 0.18, headPitch: -0.46 }),
+  P(A_STAND, {
+    // FIRE! Brace knees & rock back
+    hip: [-0.08, 0.90, 0.01],
+    sh: [-0.06, 1.37, 0.02],
+    head: [0.02, 1.59, 0.05],
+    butt: [0.04, 1.39, 0.17],
+    pitch: 0.64,
+    yaw: 0.20,
+    twist: 0.18,
+    headYaw: 0.18,
+    headPitch: -0.40,
+  }),
+  P(A_STAND, { sh: [0.02, 1.42, 0.0], head: [0.10, 1.64, 0.03], butt: [0.11, 1.34, 0.19], pitch: 0.18, yaw: -0.05, headPitch: -0.12 }),
+  P(A_STAND, { butt: [0.12, 1.16, 0.22], pitch: -0.20, yaw: -0.30 }),
+];
+
+/* 12. DUCK (5 frames): near impact — head down, shoulders up, hand on helmet, back up */
+const DUCK_FRAMES = [
+  A_KNEEL,
+  P(A_KNEEL, {
+    hip: [-0.14, 0.53, 0],
+    sh: [0.06, 0.88, 0],
+    head: [0.18, 0.98, 0.0],
+    butt: [0.12, 0.78, 0.18],
+    pitch: -0.25,
+    yaw: -0.35,
+    headPitch: 0.55,
+    rk: [0.25, -0.75, 0.2],
+    handL: [0.16, 1.10, -0.08],
+    handLMix: 1,
+    shirt: 0.52,
+  }),
+  P(A_KNEEL, {
+    hip: [-0.16, 0.52, 0],
+    sh: [0.10, 0.80, 0],
+    head: [0.22, 0.88, 0.0],
+    butt: [0.12, 0.70, 0.19],
+    pitch: -0.35,
+    yaw: -0.45,
+    headPitch: 0.72,
+    rk: [0.35, -0.65, 0.25],
+    handL: [0.20, 1.02, -0.06],
+    handLMix: 1,
+    shirt: 0.46,
+  }),
+  P(A_KNEEL, {
+    hip: [-0.13, 0.53, 0],
+    sh: [0.03, 0.94, 0],
+    head: [0.12, 1.12, 0.02],
+    butt: [0.11, 0.92, 0.16],
+    pitch: -0.10,
+    yaw: -0.15,
+    headPitch: 0.25,
+    handL: [0.24, 1.04, -0.12],
+    handLMix: 0.5,
+    shirt: 0.58,
+  }),
+  A_KNEEL,
+];
+
+/* 13. HIT / FALLING (7 frames each, no blood/wounds, last frame still man on ground, weapon beside him) */
+const HIT_FALL_BACK_FRAMES = [
+  A_STAND,
+  P(A_STAND, {
+    // Hit stagger backward
+    hip: [-0.08, 0.90, 0.01],
+    sh: [-0.14, 1.34, 0.02],
+    head: [-0.18, 1.56, 0.02],
+    la: [0.26, 0.10, -0.15],
+    ra: [-0.26, 0.11, 0.18],
+    butt: [-0.04, 1.24, 0.20],
+    pitch: 0.45,
+    yaw: -0.25,
+    twist: 0.18,
+    headPitch: -0.35,
+  }),
+  P(A_STAND, {
+    // Knees buckle, falling back
+    hip: [-0.26, 0.66, 0.02],
+    sh: [-0.46, 1.04, 0.04],
+    head: [-0.56, 1.24, 0.04],
+    la: [0.22, 0.11, -0.16],
+    ra: [-0.16, 0.14, 0.20],
+    butt: [-0.22, 0.88, 0.30],
+    pitch: 0.30,
+    yaw: 0.20,
+    twist: 0.24,
+    headPitch: -0.45,
+    handL: [-0.24, 1.02, -0.34],
+    handLMix: 1,
+    shirt: 0.80,
+  }),
+  P(A_STAND, {
+    // Hips hit ground
+    hip: [-0.42, 0.24, 0.02],
+    sh: [-0.76, 0.50, 0.04],
+    head: [-0.90, 0.64, 0.04],
+    la: [0.16, 0.12, -0.18],
+    ra: [0.06, 0.14, 0.22],
+    butt: [-0.28, 0.34, 0.42],
+    pitch: 0.05,
+    yaw: 0.35,
+    headPitch: -0.55,
+    handL: [-0.56, 0.46, -0.38],
+    handR: [-0.44, 0.40, 0.36],
+    handLMix: 1,
+    handRMix: 1,
+    wepDrop: 0.4,
+    flat: 0.5,
+    shirt: 0.45,
+  }),
+  P(A_STAND, {
+    // Back slams ground, feet bounce slightly
+    hip: [-0.48, 0.25, 0.02],
+    sh: [-0.92, 0.27, 0.03],
+    head: [-1.14, 0.29, 0.02],
+    la: [0.28, 0.18, -0.22],
+    ra: [0.22, 0.16, 0.26],
+    butt: [-0.36, 0.12, 0.46],
+    pitch: 0.0,
+    yaw: 0.45,
+    headPitch: -0.95,
+    footPitchL: 0.5,
+    footPitchR: 0.5,
+    elL: [0.0, 0.15, -1],
+    elR: [0.0, 0.15, 1],
+    handL: [-0.82, 0.18, -0.44],
+    handR: [-0.74, 0.18, 0.42],
+    handLMix: 1,
+    handRMix: 1,
+    wepDrop: 0.85,
+    flat: 0.9,
+    shirt: 0.15,
+  }),
+  P(A_STAND, {
+    // Settle
+    hip: [-0.48, 0.25, 0.02],
+    sh: [-0.93, 0.265, 0.03],
+    head: [-1.15, 0.27, 0.02],
+    la: [0.32, 0.11, -0.22],
+    ra: [0.28, 0.11, 0.25],
+    butt: [-0.38, 0.10, 0.48],
+    pitch: 0.0,
+    yaw: 0.50,
+    headPitch: -1.10,
+    footPitchL: 0.65,
+    footPitchR: 0.70,
+    elL: [0.0, 0.15, -1],
+    elR: [0.0, 0.15, 1],
+    handL: [-0.84, 0.16, -0.42],
+    handR: [-0.78, 0.16, 0.40],
+    handLMix: 1,
+    handRMix: 1,
+    wepDrop: 1.0,
+    flat: 1.0,
+    shirt: 0.05,
+  }),
+  P(A_STAND, {
+    // Final still man on ground, weapon beside him
+    hip: [-0.48, 0.25, 0.02],
+    sh: [-0.93, 0.26, 0.03],
+    head: [-1.15, 0.265, 0.02],
+    la: [0.32, 0.105, -0.22],
+    ra: [0.28, 0.105, 0.25],
+    butt: [-0.38, 0.10, 0.48],
+    pitch: 0.0,
+    yaw: 0.50,
+    headPitch: -1.12,
+    footPitchL: 0.65,
+    footPitchR: 0.70,
+    elL: [0.0, 0.15, -1],
+    elR: [0.0, 0.15, 1],
+    handL: [-0.84, 0.16, -0.42],
+    handR: [-0.78, 0.16, 0.40],
+    handLMix: 1,
+    handRMix: 1,
+    wepDrop: 1.0,
+    flat: 1.0,
+    shirt: 0.05,
+  }),
+];
+
+const HIT_FALL_SIDE_FRAMES = [
+  A_STAND,
+  P(A_STAND, {
+    hip: [-0.04, 0.88, 0.08],
+    sh: [0.02, 1.30, 0.18],
+    head: [0.08, 1.50, 0.24],
+    butt: [0.10, 1.24, 0.30],
+    pitch: -0.15,
+    yaw: 0.25,
+    twist: 0.25,
+    headYaw: 0.22,
+  }),
+  P(A_STAND, {
+    hip: [-0.06, 0.62, 0.22],
+    sh: [-0.02, 0.94, 0.44],
+    head: [0.02, 1.10, 0.56],
+    la: [0.22, 0.11, -0.12],
+    ra: [-0.14, 0.12, 0.22],
+    butt: [0.10, 0.82, 0.56],
+    pitch: -0.35,
+    yaw: 0.45,
+    handL: [0.12, 0.84, 0.12],
+    handLMix: 0.9,
+    shirt: 0.70,
+  }),
+  P(A_STAND, {
+    hip: [-0.10, 0.28, 0.36],
+    sh: [0.04, 0.46, 0.70],
+    head: [0.12, 0.54, 0.88],
+    la: [0.10, 0.14, -0.18],
+    ra: [-0.18, 0.12, 0.12],
+    butt: [0.20, 0.24, 0.78],
+    pitch: -0.10,
+    yaw: 0.65,
+    elL: [0.3, 0.2, -0.8],
+    elR: [0.3, 0.2, 0.8],
+    handL: [0.18, 0.32, 0.42],
+    handR: [0.22, 0.24, 0.84],
+    handLMix: 1,
+    handRMix: 1,
+    wepDrop: 0.5,
+    flat: 0.6,
+    shirt: 0.35,
+  }),
+  P(A_STAND, {
+    hip: [-0.20, 0.21, 0.36],
+    sh: [0.08, 0.23, 0.74],
+    head: [0.20, 0.24, 0.94],
+    la: [-0.52, 0.14, -0.10],
+    ra: [-0.60, 0.14, 0.18],
+    butt: [0.26, 0.12, 0.74],
+    pitch: 0.0,
+    yaw: 0.80,
+    footPitchL: 0.85,
+    footPitchR: 0.85,
+    lk: [0.4, 0.25, -0.8],
+    rk: [0.4, 0.15, 0.8],
+    elL: [0.3, 0.25, -0.8],
+    elR: [0.3, 0.25, 0.8],
+    handL: [0.28, 0.16, 0.50],
+    handR: [0.34, 0.15, 0.88],
+    handLMix: 1,
+    handRMix: 1,
+    wepDrop: 0.9,
+    flat: 0.95,
+    shirt: 0.10,
+  }),
+  P(A_STAND, {
+    hip: [-0.20, 0.21, 0.36],
+    sh: [0.08, 0.22, 0.75],
+    head: [0.20, 0.23, 0.96],
+    la: [-0.54, 0.12, -0.10],
+    ra: [-0.62, 0.12, 0.18],
+    butt: [0.26, 0.10, 0.74],
+    pitch: 0.0,
+    yaw: 0.82,
+    footPitchL: 0.95,
+    footPitchR: 0.95,
+    lk: [0.4, 0.25, -0.8],
+    rk: [0.4, 0.15, 0.8],
+    elL: [0.3, 0.25, -0.8],
+    elR: [0.3, 0.25, 0.8],
+    handL: [0.28, 0.15, 0.52],
+    handR: [0.34, 0.14, 0.90],
+    handLMix: 1,
+    handRMix: 1,
+    wepDrop: 1.0,
+    flat: 1.0,
+    shirt: 0.05,
+  }),
+  P(A_STAND, {
+    hip: [-0.20, 0.21, 0.36],
+    sh: [0.08, 0.22, 0.75],
+    head: [0.20, 0.225, 0.96],
+    la: [-0.54, 0.11, -0.10],
+    ra: [-0.62, 0.11, 0.18],
+    butt: [0.26, 0.10, 0.74],
+    pitch: 0.0,
+    yaw: 0.82,
+    footPitchL: 0.95,
+    footPitchR: 0.95,
+    lk: [0.4, 0.25, -0.8],
+    rk: [0.4, 0.15, 0.8],
+    elL: [0.3, 0.25, -0.8],
+    elR: [0.3, 0.25, 0.8],
+    handL: [0.28, 0.15, 0.52],
+    handR: [0.34, 0.14, 0.90],
+    handLMix: 1,
+    handRMix: 1,
+    wepDrop: 1.0,
+    flat: 1.0,
+    shirt: 0.05,
+  }),
+];
+
+const HIT_KNEEL_DROP_FRAMES = [
+  A_KNEEL,
+  P(A_KNEEL, {
+    hip: [-0.14, 0.52, 0.04],
+    sh: [0.08, 0.86, 0.08],
+    head: [0.20, 1.04, 0.10],
+    butt: [0.14, 0.80, 0.22],
+    pitch: -0.28,
+    yaw: 0.10,
+    headPitch: 0.35,
+    rk: [0.25, -0.7, 0.2],
+  }),
+  P(A_KNEEL, {
+    hip: [-0.22, 0.42, 0.08],
+    sh: [0.12, 0.62, 0.14],
+    head: [0.28, 0.74, 0.16],
+    la: [0.18, 0.10, -0.16],
+    ra: [-0.66, 0.12, 0.18],
+    butt: [0.18, 0.46, 0.32],
+    pitch: -0.35,
+    yaw: 0.25,
+    rk: [0.25, -0.3, 0.7],
+    handL: [0.32, 0.34, -0.16],
+    handLMix: 0.9,
+    wepDrop: 0.35,
+    flat: 0.4,
+    shirt: 0.40,
+  }),
+  P(A_PRONE, {
+    hip: [-0.36, 0.22, 0.08],
+    sh: [0.08, 0.30, 0.12],
+    head: [0.28, 0.32, 0.14],
+    la: [-0.82, 0.11, -0.22],
+    ra: [-1.05, 0.11, 0.24],
+    butt: [0.12, 0.18, 0.42],
+    pitch: -0.05,
+    yaw: 0.32,
+    elL: [0.1, 0.15, -1],
+    elR: [0.1, 0.15, 1],
+    handL: [0.26, 0.16, -0.26],
+    handR: [0.16, 0.16, 0.36],
+    handLMix: 1,
+    handRMix: 1,
+    wepDrop: 0.75,
+    flat: 0.8,
+    shirt: 0.15,
+  }),
+  P(A_PRONE, {
+    hip: [-0.46, 0.19, 0.06],
+    sh: [-0.01, 0.21, 0.08],
+    head: [0.20, 0.22, 0.10],
+    la: [-1.22, 0.11, -0.26],
+    ra: [-1.20, 0.11, 0.28],
+    butt: [0.08, 0.11, 0.46],
+    pitch: 0.0,
+    yaw: 0.38,
+    headPitch: 0.55,
+    elL: [0.1, 0.15, -1],
+    elR: [0.1, 0.15, 1],
+    handL: [0.18, 0.14, -0.32],
+    handR: [0.12, 0.14, 0.38],
+    handLMix: 1,
+    handRMix: 1,
+    wepDrop: 1.0,
+    flat: 1.0,
+    shirt: 0.02,
+  }),
+  P(A_PRONE, {
+    hip: [-0.46, 0.19, 0.06],
+    sh: [-0.01, 0.205, 0.08],
+    head: [0.20, 0.21, 0.10],
+    la: [-1.24, 0.105, -0.26],
+    ra: [-1.22, 0.105, 0.28],
+    butt: [0.08, 0.10, 0.46],
+    pitch: 0.0,
+    yaw: 0.38,
+    headPitch: 0.60,
+    elL: [0.1, 0.15, -1],
+    elR: [0.1, 0.15, 1],
+    handL: [0.18, 0.14, -0.32],
+    handR: [0.12, 0.14, 0.38],
+    handLMix: 1,
+    handRMix: 1,
+    wepDrop: 1.0,
+    flat: 1.0,
+    shirt: 0.02,
+  }),
+  P(A_PRONE, {
+    hip: [-0.46, 0.19, 0.06],
+    sh: [-0.01, 0.205, 0.08],
+    head: [0.20, 0.21, 0.10],
+    la: [-1.24, 0.105, -0.26],
+    ra: [-1.22, 0.105, 0.28],
+    butt: [0.08, 0.10, 0.46],
+    pitch: 0.0,
+    yaw: 0.38,
+    headPitch: 0.60,
+    elL: [0.1, 0.15, -1],
+    elR: [0.1, 0.15, 1],
+    handL: [0.18, 0.14, -0.32],
+    handR: [0.12, 0.14, 0.38],
+    handLMix: 1,
+    handRMix: 1,
+    wepDrop: 1.0,
+    flat: 1.0,
+    shirt: 0.02,
+  }),
+];
+
+/* 14. EXIT RAMP (left & right, 8 frames each): bent out of 0.5 m rear ramp, step down, turn left/right */
+function makeExitRamp(dir) {
+  // dir = -1 for left, +1 for right
+  return [
+    P(A_RUN, {
+      // 0: crouched inside carrier at y = 0.50 m deck height
+      hip: [-0.06, 1.18, 0],
+      sh: [0.24, 1.48, 0],
+      head: [0.40, 1.62, 0],
+      la: [0.26, 0.60, -0.12],
+      ra: [-0.28, 0.62, 0.12],
+      butt: [0.24, 1.24, 0.19],
+      pitch: 0.22,
+      yaw: -0.72,
+      footPitchL: 0.0,
+      footPitchR: 0.35,
+      shirt: 0.80,
+    }),
+    P(A_RUN, {
+      // 1: running down sloped ramp (y ≈ 0.36 m)
+      hip: [-0.04, 1.04, 0],
+      sh: [0.24, 1.36, 0],
+      head: [0.40, 1.52, 0],
+      la: [-0.20, 0.52, -0.12],
+      ra: [0.30, 0.42, 0.12],
+      butt: [0.24, 1.14, 0.20],
+      pitch: 0.26,
+      yaw: -0.72,
+      footPitchL: 0.35,
+      footPitchR: 0.15,
+      shirt: 0.82,
+    }),
+    P(A_RUN, {
+      // 2: stepping off ramp lip toward ground
+      hip: [-0.02, 0.88, 0],
+      sh: [0.22, 1.24, 0],
+      head: [0.37, 1.42, 0],
+      la: [0.34, 0.24, -0.12],
+      ra: [-0.30, 0.40, 0.12],
+      butt: [0.22, 1.02, 0.20],
+      pitch: 0.30,
+      yaw: -0.72,
+      footPitchL: 0.05,
+      footPitchR: 0.48,
+      shirt: 0.85,
+    }),
+    P(A_RUN, {
+      // 3: front foot hits ground, knees absorb 0.5 m drop
+      hip: [-0.04, 0.72, dir * 0.04],
+      sh: [0.18, 1.10, dir * 0.06],
+      head: [0.32, 1.28, dir * 0.08],
+      la: [0.26, 0.10, -0.12],
+      ra: [-0.26, 0.20, 0.14],
+      butt: [0.20, 0.88, 0.20 + dir * 0.05],
+      pitch: 0.30,
+      yaw: -0.70 + dir * 0.18,
+      twist: dir * 0.14,
+      headYaw: dir * 0.28,
+      footPitchL: 0.0,
+      footPitchR: 0.35,
+      shirt: 0.82,
+    }),
+    P(A_RUN, {
+      // 4: push off and cut left/right
+      hip: [-0.02, 0.82, dir * 0.14],
+      sh: [0.18, 1.22, dir * 0.20],
+      head: [0.32, 1.41, dir * 0.24],
+      la: [-0.18, 0.14, -0.06 + dir * 0.08],
+      ra: [0.28, 0.12, 0.14 + dir * 0.16],
+      butt: [0.20, 0.98, 0.20 + dir * 0.18],
+      pitch: 0.32,
+      yaw: -0.68 + dir * 0.38,
+      twist: dir * 0.24,
+      headYaw: dir * 0.42,
+      footPitchL: 0.35,
+      footPitchR: 0.0,
+      shirt: 0.88,
+    }),
+    P(A_RUN, {
+      // 5: accelerating into flank turn
+      hip: [-0.02, 0.87, dir * 0.26],
+      sh: [0.18, 1.30, dir * 0.34],
+      head: [0.32, 1.50, dir * 0.38],
+      la: [0.30, 0.22, -0.10 + dir * 0.26],
+      ra: [-0.26, 0.15, 0.12 + dir * 0.24],
+      butt: [0.22, 1.04, 0.20 + dir * 0.32],
+      pitch: 0.34,
+      yaw: -0.66 + dir * 0.42,
+      twist: dir * 0.22,
+      headYaw: dir * 0.40,
+      footPitchL: 0.0,
+      footPitchR: 0.42,
+      shirt: 0.90,
+    }),
+    P(A_RUN, {
+      // 6: stride settling into combat run
+      hip: [-0.03, 0.86, dir * 0.36],
+      sh: [0.18, 1.30, dir * 0.42],
+      head: [0.32, 1.50, dir * 0.45],
+      la: [0.12, 0.10, -0.12 + dir * 0.36],
+      ra: [-0.34, 0.28, 0.12 + dir * 0.36],
+      butt: [0.22, 1.04, 0.20 + dir * 0.40],
+      pitch: 0.34,
+      yaw: -0.68 + dir * 0.32,
+      twist: dir * 0.14,
+      headYaw: dir * 0.28,
+      footPitchL: 0.0,
+      footPitchR: 0.58,
+      shirt: 0.92,
+    }),
+    P(A_RUN, {
+      // 7: full combat run stride off to flank
+      hip: [-0.03, 0.89, dir * 0.44],
+      sh: [0.18, 1.33, dir * 0.48],
+      head: [0.32, 1.53, dir * 0.50],
+      la: [0.36, 0.10, -0.12 + dir * 0.44],
+      ra: [-0.40, 0.34, 0.12 + dir * 0.44],
+      butt: [0.22, 1.07, 0.20 + dir * 0.46],
+      pitch: 0.34,
+      yaw: -0.70 + dir * 0.22,
+      twist: dir * 0.08,
+      headYaw: dir * 0.15,
+      footPitchL: -0.06,
+      footPitchR: 0.68,
+      shirt: 0.92,
+    }),
+  ];
+}
+
+/* 15. EXIT_TOP (8 frames): jumps down from 2 m BTR deck, lands with bent knees */
+const EXIT_TOP_FRAMES = [
+  P(A_STAND, {
+    // 0: crouched on BTR roof (deck y = 2.00 m)
+    hip: [-0.06, 2.74, 0],
+    sh: [0.14, 3.12, 0],
+    head: [0.26, 3.30, 0],
+    la: [0.18, 2.10, -0.14],
+    ra: [-0.14, 2.10, 0.14],
+    butt: [0.18, 2.88, 0.20],
+    pitch: 0.25,
+    yaw: -0.65,
+    headPitch: 0.35,
+  }),
+  P(A_STAND, {
+    // 1: push off deck edge
+    hip: [0.10, 2.66, 0],
+    sh: [0.28, 3.06, 0],
+    head: [0.38, 3.25, 0],
+    la: [0.26, 2.02, -0.14],
+    ra: [-0.08, 2.16, 0.14],
+    butt: [0.30, 2.82, 0.20],
+    pitch: 0.22,
+    yaw: -0.68,
+    footPitchL: 0.45,
+    footPitchR: 0.55,
+    headPitch: 0.40,
+  }),
+  P(A_STAND, {
+    // 2: airborne descending (y ≈ 1.45 m)
+    hip: [0.22, 2.08, 0],
+    sh: [0.34, 2.50, 0],
+    head: [0.44, 2.70, 0],
+    la: [0.36, 1.38, -0.15],
+    ra: [0.10, 1.46, 0.15],
+    butt: [0.36, 2.28, 0.20],
+    pitch: 0.30,
+    yaw: -0.68,
+    footPitchL: 0.35,
+    footPitchR: 0.45,
+    headPitch: 0.42,
+  }),
+  P(A_STAND, {
+    // 3: airborne legs extending to meet ground (y ≈ 0.70 m)
+    hip: [0.30, 1.36, 0],
+    sh: [0.38, 1.78, 0],
+    head: [0.46, 1.98, 0],
+    la: [0.44, 0.58, -0.15],
+    ra: [0.26, 0.62, 0.15],
+    butt: [0.40, 1.56, 0.20],
+    pitch: 0.32,
+    yaw: -0.68,
+    footPitchL: 0.22,
+    footPitchR: 0.25,
+    headPitch: 0.36,
+  }),
+  P(A_STAND, {
+    // 4: touchdown on balls of feet
+    hip: [0.34, 0.84, 0],
+    sh: [0.46, 1.26, 0],
+    head: [0.56, 1.46, 0],
+    la: [0.48, 0.11, -0.15],
+    ra: [0.30, 0.11, 0.16],
+    butt: [0.48, 1.04, 0.20],
+    pitch: 0.28,
+    yaw: -0.68,
+    footPitchL: 0.10,
+    footPitchR: 0.12,
+    headPitch: 0.24,
+  }),
+  P(A_STAND, {
+    // 5: deep knee bend absorbing heavy 2 m landing
+    hip: [0.34, 0.52, 0],
+    sh: [0.56, 0.88, 0],
+    head: [0.68, 1.06, 0],
+    la: [0.48, 0.10, -0.16],
+    ra: [0.30, 0.10, 0.16],
+    butt: [0.54, 0.72, 0.20],
+    pitch: 0.18,
+    yaw: -0.65,
+    footPitchL: 0.0,
+    footPitchR: 0.0,
+    headPitch: 0.28,
+    shirt: 0.68,
+  }),
+  P(A_STAND, {
+    // 6: rising out of landing crouch
+    hip: [0.36, 0.78, 0],
+    sh: [0.50, 1.22, 0],
+    head: [0.60, 1.43, 0.02],
+    la: [0.50, 0.10, -0.15],
+    ra: [0.24, 0.10, 0.16],
+    butt: [0.54, 1.12, 0.18],
+    pitch: 0.08,
+    yaw: -0.35,
+    headPitch: 0.10,
+    shirt: 0.90,
+  }),
+  P(A_STAND, {
+    // 7: upright combat stance ready
+    hip: [0.36, 0.94, 0],
+    sh: [0.44, 1.40, 0],
+    head: [0.52, 1.62, 0.03],
+    la: [0.62, 0.10, -0.15],
+    ra: [0.14, 0.10, 0.17],
+    butt: [0.52, 1.41, 0.15],
+    pitch: 0.0,
+    yaw: 0.0,
+    headPitch: 0.06,
+    shirt: 1.0,
+  }),
+];
+
+/* 16. THROW_GRENADE (7 frames): right hand leaves rifle, cocks far back, whips forward, recovers */
+const THROW_GRENADE_FRAMES = [
+  A_KNEEL,
+  P(A_KNEEL, {
+    // Pull pin at chest, left hand holds rifle low
+    sh: [0.02, 0.98, 0.0],
+    head: [0.11, 1.20, 0.02],
+    butt: [0.06, 0.84, -0.02],
+    pitch: -0.20,
+    yaw: -0.65,
+    twist: 0.10,
+    handR: [0.26, 0.96, 0.06],
+    handRMix: 1,
+  }),
+  P(A_KNEEL, {
+    // Wind up: twist right, right arm cocked back & up
+    hip: [-0.14, 0.56, 0.02],
+    sh: [-0.04, 1.02, 0.04],
+    head: [0.06, 1.24, 0.03],
+    butt: [0.04, 0.82, -0.06],
+    pitch: -0.18,
+    yaw: -0.78,
+    twist: 0.44,
+    headYaw: -0.12,
+    headPitch: -0.10,
+    handR: [-0.24, 1.22, 0.36],
+    handRMix: 1,
+    elR: [-0.4, -0.5, 0.8],
+  }),
+  P(A_KNEEL, {
+    // Whip overhand throw!
+    hip: [-0.08, 0.58, -0.02],
+    sh: [0.10, 1.02, -0.02],
+    head: [0.20, 1.22, 0.0],
+    butt: [0.06, 0.84, -0.05],
+    pitch: -0.22,
+    yaw: -0.75,
+    twist: -0.34,
+    headYaw: 0.10,
+    headPitch: -0.12,
+    handR: [0.56, 1.32, 0.16],
+    handRMix: 1,
+    elR: [0.2, 0.2, 0.8],
+  }),
+  P(A_KNEEL, {
+    // Follow-through across body
+    hip: [-0.10, 0.54, -0.02],
+    sh: [0.12, 0.96, -0.02],
+    head: [0.22, 1.16, 0.0],
+    butt: [0.08, 0.86, 0.04],
+    pitch: -0.18,
+    yaw: -0.55,
+    twist: -0.38,
+    headPitch: 0.08,
+    handR: [0.46, 0.88, -0.10],
+    handRMix: 1,
+  }),
+  P(A_KNEEL, {
+    // Recover rifle to shoulder
+    sh: [0.02, 0.98, 0.0],
+    head: [0.10, 1.20, 0.02],
+    butt: [0.09, 0.95, 0.14],
+    pitch: -0.05,
+    yaw: -0.12,
+    twist: -0.08,
+    handR: [0.34, 0.90, 0.14],
+    handRMix: 0.4,
+  }),
+  A_KNEEL,
+];
+
+/* 17. SIGNAL_FORWARD (6 frames, squad leader): left arm raises high & sweeps forward */
+const SIGNAL_FORWARD_FRAMES = [
+  A_KNEEL,
+  P(A_KNEEL, {
+    sh: [0.02, 1.00, 0.0],
+    head: [0.11, 1.22, 0.02],
+    butt: [0.08, 0.90, 0.18],
+    pitch: -0.22,
+    yaw: -0.12,
+    headYaw: -0.25,
+    handL: [0.02, 1.46, -0.24],
+    handLMix: 1,
+    elL: [-0.2, 0.1, -0.9],
+  }),
+  P(A_KNEEL, {
+    // Sweep forward
+    sh: [0.05, 1.01, 0.0],
+    head: [0.14, 1.23, 0.02],
+    butt: [0.08, 0.90, 0.18],
+    pitch: -0.22,
+    yaw: -0.12,
+    twist: 0.10,
+    headYaw: 0.05,
+    handL: [0.46, 1.24, -0.18],
+    handLMix: 1,
+    elL: [0.1, -0.4, -0.8],
+  }),
+  P(A_KNEEL, {
+    // Second raise
+    sh: [0.02, 1.00, 0.0],
+    head: [0.11, 1.22, 0.02],
+    butt: [0.08, 0.90, 0.18],
+    pitch: -0.22,
+    yaw: -0.12,
+    headYaw: -0.18,
+    handL: [0.04, 1.48, -0.24],
+    handLMix: 1,
+    elL: [-0.2, 0.1, -0.9],
+  }),
+  P(A_KNEEL, {
+    // Second forward sweep
+    sh: [0.05, 1.01, 0.0],
+    head: [0.14, 1.23, 0.02],
+    butt: [0.08, 0.90, 0.18],
+    pitch: -0.22,
+    yaw: -0.12,
+    twist: 0.10,
+    headYaw: 0.0,
+    handL: [0.48, 1.20, -0.18],
+    handLMix: 1,
+    elL: [0.1, -0.4, -0.8],
+  }),
+  A_KNEEL,
+];
+
+/* 18. RADIO (6 frames, kneeling, handset at left ear) */
+const RADIO_FRAMES = [
+  A_KNEEL,
+  P(A_KNEEL, {
+    sh: [0.02, 0.97, 0.0],
+    head: [0.11, 1.19, 0.01],
+    butt: [0.08, 0.86, 0.18],
+    pitch: -0.26,
+    yaw: -0.35,
+    headPitch: 0.14,
+    handL: [0.10, 1.06, -0.18],
+    handLMix: 1,
+  }),
+  P(A_KNEEL, {
+    // Handset held to left ear, talking
+    sh: [0.03, 0.96, 0.0],
+    head: [0.12, 1.18, 0.0],
+    butt: [0.08, 0.85, 0.18],
+    pitch: -0.28,
+    yaw: -0.38,
+    headYaw: -0.12,
+    headPitch: 0.16,
+    handL: [0.12, 1.16, -0.11],
+    handLMix: 1,
+  }),
+  P(A_KNEEL, {
+    // Slight nod while listening/speaking
+    sh: [0.03, 0.96, 0.0],
+    head: [0.13, 1.17, 0.0],
+    butt: [0.08, 0.85, 0.18],
+    pitch: -0.28,
+    yaw: -0.38,
+    headYaw: 0.08,
+    headPitch: 0.22,
+    handL: [0.13, 1.15, -0.11],
+    handLMix: 1,
+  }),
+  P(A_KNEEL, {
+    // Lowering handset
+    sh: [0.02, 0.97, 0.0],
+    head: [0.11, 1.19, 0.01],
+    butt: [0.08, 0.88, 0.17],
+    pitch: -0.20,
+    yaw: -0.25,
+    headPitch: 0.12,
+    handL: [0.14, 1.02, -0.16],
+    handLMix: 0.8,
+  }),
+  A_KNEEL,
+];
+
+const INF_MOVES = {
+  run:            { frames: RUN_FRAMES,             time: 0.60, loop: true,  distance: 2.16 },
+  rush_low:       { frames: RUSH_LOW_FRAMES,        time: 0.56, loop: true,  distance: 2.00 },
+  walk:           { frames: WALK_FRAMES,            time: 1.04, loop: true,  distance: 1.44 },
+  stand_to_kneel: { frames: STAND_TO_KNEEL_FRAMES,  time: 0.55, loop: false, distance: 0 },
+  kneel_to_prone: { frames: KNEEL_TO_PRONE_FRAMES,  time: 0.72, loop: false, distance: 0 },
+  prone_to_run:   { frames: PRONE_TO_RUN_FRAMES,    time: 0.75, loop: false, distance: 0.35 },
+  run_to_kneel:   { frames: RUN_TO_KNEEL_FRAMES,    time: 0.60, loop: false, distance: 0.75 },
+  aim_stand:      { frames: AIM_STAND_FRAMES,       time: 2.40, loop: true,  distance: 0 },
+  aim_kneel:      { frames: AIM_KNEEL_FRAMES,       time: 2.40, loop: true,  distance: 0 },
+  aim_prone:      { frames: AIM_PRONE_FRAMES,       time: 2.60, loop: true,  distance: 0 },
+  fire_kneel:     { frames: FIRE_KNEEL_FRAMES,      time: 0.48, loop: true,  distance: 0 },
+  fire_prone:     { frames: FIRE_PRONE_FRAMES,      time: 0.48, loop: true,  distance: 0 },
+  fire_stand:     { frames: FIRE_STAND_FRAMES,      time: 0.48, loop: true,  distance: 0 },
+  mg_prone:       { frames: MG_PRONE_FRAMES,        time: 0.36, loop: true,  distance: 0 },
+  mg_feed:        { frames: MG_FEED_FRAMES,         time: 1.80, loop: false, distance: 0 },
+  reload_kneel:   { frames: RELOAD_KNEEL_FRAMES,    time: 2.20, loop: false, distance: 0 },
+  reload_prone:   { frames: RELOAD_PRONE_FRAMES,    time: 2.40, loop: false, distance: 0 },
+  at_kneel:       { frames: AT_KNEEL_FRAMES,        time: 2.60, loop: false, distance: 0 },
+  stinger_stand:  { frames: STINGER_STAND_FRAMES,   time: 2.80, loop: false, distance: 0 },
+  duck:           { frames: DUCK_FRAMES,            time: 1.10, loop: false, distance: 0 },
+  hit_fall_back:  { frames: HIT_FALL_BACK_FRAMES,   time: 1.15, loop: false, distance: 0 },
+  hit_fall_side:  { frames: HIT_FALL_SIDE_FRAMES,   time: 1.15, loop: false, distance: 0 },
+  hit_kneel_drop: { frames: HIT_KNEEL_DROP_FRAMES,  time: 1.05, loop: false, distance: 0 },
+  exit_ramp_l:    { frames: makeExitRamp(-1),       time: 1.35, loop: false, distance: 2.20 },
+  exit_ramp_r:    { frames: makeExitRamp(1),        time: 1.35, loop: false, distance: 2.20 },
+  exit_top:       { frames: EXIT_TOP_FRAMES,        time: 1.30, loop: false, distance: 1.40 },
+  throw_grenade:  { frames: THROW_GRENADE_FRAMES,   time: 1.45, loop: false, distance: 0 },
+  signal_forward: { frames: SIGNAL_FORWARD_FRAMES,  time: 1.30, loop: false, distance: 0 },
+  radio:          { frames: RADIO_FRAMES,           time: 1.80, loop: false, distance: 0 },
+  drag_comrade:   { frames: DRAG_FRAMES,            time: 1.12, loop: true,  distance: -1.12 },
+};
+
+/* Pre-allocated pose object for zero-allocation poseAt(name, t). */
+const _handLBuf = [0, 0, 0];
+const _handRBuf = [0, 0, 0];
+const _poseOut = {
+  hip: [0, 0, 0],
+  sh: [0, 0, 0],
+  head: [0, 0, 0],
+  la: [0, 0, 0],
+  ra: [0, 0, 0],
+  butt: [0, 0, 0],
+  pitch: 0,
+  yaw: 0,
+  twist: 0,
+  headYaw: 0,
+  headPitch: 0,
+  footPitchL: 0,
+  footPitchR: 0,
+  lk: [1, 0.15, -0.22],
+  rk: [1, 0.15, 0.22],
+  elL: [-0.15, -1, -0.75],
+  elR: [-0.15, -1, 0.75],
+  flat: 0,
+  shirt: 1,
+  handL: null,
+  handR: null,
+  handLMix: 0,
+  handRMix: 0,
+  rocket: 1,
+  magHand: 0,
+  wepDrop: 0,
+};
+
+function lerp3(out, a, b, f) {
+  out[0] = a[0] + (b[0] - a[0]) * f;
+  out[1] = a[1] + (b[1] - a[1]) * f;
+  out[2] = a[2] + (b[2] - a[2]) * f;
+}
+
+/* Blended pose at t seconds, written into one reused object with zero allocations. */
+function poseAt(name, t) {
+  const m = INF_MOVES[name] || INF_MOVES.aim_stand;
+  const frames = m.frames;
+  const n = frames.length;
+  const dur = m.time || 1;
+  let i0, i1, f;
+  if (n <= 1) {
+    i0 = 0; i1 = 0; f = 0;
+  } else if (m.loop) {
+    let u = (t / dur) % 1;
+    if (u < 0) u += 1;
+    const pos = u * n;
+    i0 = Math.floor(pos) % n;
+    i1 = (i0 + 1) % n;
+    f = pos - Math.floor(pos);
+  } else {
+    const u = Math.max(0, Math.min(1, t / dur));
+    const pos = u * (n - 1);
+    i0 = Math.min(n - 1, Math.floor(pos));
+    i1 = Math.min(n - 1, i0 + 1);
+    f = pos - i0;
+  }
+  const a = frames[i0], b = frames[i1];
+  lerp3(_poseOut.hip, a.hip, b.hip, f);
+  lerp3(_poseOut.sh, a.sh, b.sh, f);
+  lerp3(_poseOut.head, a.head, b.head, f);
+  lerp3(_poseOut.la, a.la, b.la, f);
+  lerp3(_poseOut.ra, a.ra, b.ra, f);
+  lerp3(_poseOut.butt, a.butt, b.butt, f);
+  lerp3(_poseOut.lk, a.lk, b.lk, f);
+  lerp3(_poseOut.rk, a.rk, b.rk, f);
+  lerp3(_poseOut.elL, a.elL, b.elL, f);
+  lerp3(_poseOut.elR, a.elR, b.elR, f);
+
+  _poseOut.pitch = a.pitch + (b.pitch - a.pitch) * f;
+  _poseOut.yaw = a.yaw + (b.yaw - a.yaw) * f;
+  _poseOut.twist = a.twist + (b.twist - a.twist) * f;
+  _poseOut.headYaw = a.headYaw + (b.headYaw - a.headYaw) * f;
+  _poseOut.headPitch = a.headPitch + (b.headPitch - a.headPitch) * f;
+  _poseOut.footPitchL = a.footPitchL + (b.footPitchL - a.footPitchL) * f;
+  _poseOut.footPitchR = a.footPitchR + (b.footPitchR - a.footPitchR) * f;
+  _poseOut.flat = a.flat + (b.flat - a.flat) * f;
+  _poseOut.shirt = a.shirt + (b.shirt - a.shirt) * f;
+  _poseOut.rocket = a.rocket + (b.rocket - a.rocket) * f;
+  _poseOut.magHand = a.magHand + (b.magHand - a.magHand) * f;
+  _poseOut.wepDrop = a.wepDrop + (b.wepDrop - a.wepDrop) * f;
+
+  _poseOut.handLMix = a.handLMix + (b.handLMix - a.handLMix) * f;
+  if (a.handL && b.handL) {
+    lerp3(_handLBuf, a.handL, b.handL, f);
+    _poseOut.handL = _handLBuf;
+  } else if (a.handL || b.handL) {
+    const src = a.handL || b.handL;
+    _handLBuf[0] = src[0]; _handLBuf[1] = src[1]; _handLBuf[2] = src[2];
+    _poseOut.handL = _handLBuf;
+  } else {
+    _poseOut.handL = null;
+  }
+
+  _poseOut.handRMix = a.handRMix + (b.handRMix - a.handRMix) * f;
+  if (a.handR && b.handR) {
+    lerp3(_handRBuf, a.handR, b.handR, f);
+    _poseOut.handR = _handRBuf;
+  } else if (a.handR || b.handR) {
+    const src = a.handR || b.handR;
+    _handRBuf[0] = src[0]; _handRBuf[1] = src[1]; _handRBuf[2] = src[2];
+    _poseOut.handR = _handRBuf;
+  } else {
+    _poseOut.handR = null;
+  }
+
+  return _poseOut;
+}
+
+/* ============================================================
+   PART 3: THE SQUAD — buildSquadFrames(THREE, side, list, name, opts)
+   list = [[role, x, z, turn, seed, phase], ...]
+   Returns an array of BufferGeometry (one per frame of move `name`),
+   each with position, normal, color and aCamo, identical vertex count across frames.
+   opts: boolean (near) or { near = true, scale = 0.382, winter = false }
+   ============================================================ */
+function buildSquadFrames(THREE, side, list, name, opts = true) {
+  const near = typeof opts === 'boolean' ? opts : (opts.near !== undefined ? opts.near : true);
+  const scale = typeof opts === 'object' && opts.scale !== undefined ? opts.scale : 0.382;
+  const winter = typeof opts === 'object' && !!opts.winter;
+  const m = INF_MOVES[name] || INF_MOVES.aim_stand;
+  const nFrames = m.frames.length;
+  const dur = m.time || 1;
+  const camo = side === 'SU' ? (winter ? 6 : 0) : side === 'MUJ' ? 0 : side === 'UK' ? 1 : 6;
+  const useGlobalMB = typeof globalThis.MB === 'function';
+  if (useGlobalMB && globalThis.VMAT) ensureSoldierMaterials(globalThis.VMAT);
+
+  const outFrames = new Array(nFrames);
+  for (let f = 0; f < nFrames; f++) {
+    const uBase = m.loop ? f / nFrames : (nFrames > 1 ? f / (nFrames - 1) : 0);
+    const gs = new Array(list.length);
+    for (let i = 0; i < list.length; i++) {
+      const [role, x = 0, z = 0, turn = 0, seed = i + 1, phase = 0] = list[i];
+      let tMan;
+      if (m.loop) {
+        const u = (((uBase + phase) % 1) + 1) % 1;
+        tMan = u * dur;
+      } else {
+        const p = Math.max(0, Math.min(0.6, phase || 0));
+        const u = p > 0 ? Math.max(0, Math.min(1, (uBase - p * 0.25) / (1 - p * 0.25))) : uBase;
+        tMan = u * dur;
+      }
+      const pose = poseAt(name, tMan);
+      const H = useGlobalMB ? new globalThis.MB(near, camo, false) : createSoldierMB(THREE, near, camo, false);
+      buildSoldier(H, side, role, pose, seed);
+      const g = H.geo(scale);
+      if (turn) g.rotateY(turn);
+      if (x || z) g.translate(x, 0, z);
+      gs[i] = g;
+    }
+
+    const merged = new THREE.BufferGeometry();
+    for (const [k, w] of [['position', 3], ['normal', 3], ['color', 3], ['aCamo', 1]]) {
+      let total = 0;
+      for (let i = 0; i < gs.length; i++) total += gs[i].attributes[k].array.length;
+      const arr = new Float32Array(total);
+      let off = 0;
+      for (let i = 0; i < gs.length; i++) {
+        const src = gs[i].attributes[k].array;
+        arr.set(src, off);
+        off += src.length;
+      }
+      merged.setAttribute(k, new THREE.BufferAttribute(arr, w));
+    }
+    for (let i = 0; i < gs.length; i++) gs[i].dispose();
+    outFrames[f] = merged;
+  }
+  return outFrames;
+}
+
+return { INF_MOVES, poseAt }; })();
+return { ...BODY, INF_MOVES, poseAt }; })();
 const NEON_HUD_CSS = "/* ============================================================\n   Neon Job 2: 1985 Military Field-Map HUD Stylesheet\n   Drop-in replacement for hudCss in tools/build_bridge_page_units.js.\n   Theme: Cold War 1985 Bavarian field-map paper, olive drab & khaki,\n          high-contrast sunlight readability, 44pt+ iPhone tap targets.\n   ============================================================ */\n\n:root {\n  --af-paper: #efe8d4;\n  --af-paper-hi: #f7f2e4;\n  --af-khaki: #d7cca8;\n  --af-olive: #3a462c;\n  --af-olive-dk: #242c1b;\n  --af-olive-lt: #556442;\n  --af-ink: #181d14;\n  --af-ink-dim: #464e3c;\n  --af-accent: #b84a1f;       /* 1985 grease-pencil / battle-map red-ochre */\n  --af-accent-ink: #faf6ea;\n  --af-brass: #b88c2e;\n  --af-us: #1f5f99;\n  --af-su: #a83228;\n  --af-ok: #2c6e38;\n  --af-warn: #9c6b12;\n  --af-bad: #a62820;\n  --af-edge: #3a422f;\n  --af-shadow: 0 3px 10px rgba(18, 22, 14, 0.38);\n\n  /* Compatibility aliases for existing game variables */\n  --panel: rgba(239, 232, 212, 0.96);\n  --panel-edge: #3a422f;\n  --ink: #181d14;\n  --ink-dim: #464e3c;\n  --accent: #3a462c;\n  --accent-ink: #f7f2e4;\n}\n\n/* Stencil-inspired military heading treatment (system fonts, zero external downloads) */\n.af-stencil,\n#gTurn,\n#gBanner,\n#gModal h2,\n#gModal .mis span,\n.objTag {\n  font-family: \"Arial Black\", \"Impact\", \"SF Pro Display\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  letter-spacing: 0.06em;\n  text-transform: uppercase;\n}\n\n#title, #note, .tag, #hint, .views { display: none !important; }\n\n/* ---- Top-left turn counter ---- */\n#gTurn {\n  position: fixed;\n  left: 12px;\n  top: calc(env(safe-area-inset-top, 0px) + 10px);\n  background: var(--af-paper);\n  color: var(--af-ink);\n  border: 2px solid var(--af-olive-dk);\n  border-left: 6px solid var(--af-olive);\n  border-radius: 4px;\n  padding: 6px 11px;\n  font-weight: 800;\n  font-size: 13px;\n  line-height: 1.2;\n  box-shadow: var(--af-shadow);\n  pointer-events: none;\n}\n#gTurn small {\n  display: block;\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif;\n  text-transform: none;\n  letter-spacing: 0.01em;\n  font-weight: 600;\n  font-size: 11px;\n  color: var(--af-ink-dim);\n  margin-top: 2px;\n}\n\n/* ---- Top-right objectives stack ---- */\n#gObj {\n  position: fixed;\n  right: 12px;\n  top: calc(env(safe-area-inset-top, 0px) + 10px);\n  display: flex;\n  flex-direction: column;\n  gap: 5px;\n  pointer-events: none;\n  align-items: flex-end;\n}\n#gObj div {\n  background: var(--af-paper);\n  color: var(--af-ink);\n  border: 1.5px solid var(--af-edge);\n  border-radius: 4px;\n  padding: 4px 9px;\n  font-size: 12px;\n  font-weight: 700;\n  box-shadow: 0 2px 6px rgba(18, 22, 14, 0.28);\n}\n#gObj i {\n  display: inline-block;\n  width: 9px;\n  height: 9px;\n  border-radius: 2px;\n  margin-right: 6px;\n  border: 1px solid var(--af-ink);\n  vertical-align: -1px;\n}\n\n#stats {\n  top: calc(env(safe-area-inset-top, 0px) + 60px) !important;\n  left: 12px;\n  right: auto !important;\n  text-align: left !important;\n  opacity: 0.72;\n}\n\n/* ---- Bottom control buttons (48px tap targets, safe-area aware) ---- */\n#gEnd {\n  position: fixed;\n  right: 12px;\n  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);\n  min-height: 48px;\n  min-width: 112px;\n  padding: 0 18px;\n  border-radius: 6px;\n  border: 2px solid var(--af-olive-dk);\n  background: var(--af-accent);\n  color: var(--af-accent-ink);\n  font: 800 14px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  letter-spacing: 0.05em;\n  text-transform: uppercase;\n  box-shadow: var(--af-shadow);\n  cursor: pointer;\n}\n#gEnd:disabled { opacity: 0.45; }\n\n#gUndo, #gCine, #gSnd, #gFast {\n  position: fixed;\n  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);\n  min-height: 48px;\n  padding: 0 14px;\n  border-radius: 6px;\n  border: 2px solid var(--af-edge);\n  background: var(--af-paper);\n  color: var(--af-ink);\n  font: 700 13px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  box-shadow: var(--af-shadow);\n  cursor: pointer;\n}\n#gCine { left: 12px; }\n#gUndo { left: 50%; transform: translateX(-50%); display: none; }\n#gFast { left: 12px; display: none; }\n#gFast.on, #gCine.on, #gSnd.on {\n  background: var(--af-olive);\n  color: var(--af-paper-hi);\n  border-color: var(--af-olive-dk);\n}\n\n/* The unit card is styled in tools/build_bridge_page_units.js */\n\n/* ---- Center battle banner ---- */\n#gBanner {\n  position: fixed;\n  left: 50%;\n  top: 34%;\n  transform: translate(-50%, -50%);\n  background: var(--af-olive-dk);\n  color: var(--af-paper-hi);\n  border: 2px solid var(--af-brass);\n  border-radius: 4px;\n  padding: 12px 22px;\n  font-weight: 900;\n  font-size: 19px;\n  pointer-events: none;\n  opacity: 0;\n  transition: opacity 0.35s;\n  text-align: center;\n  max-width: 84vw;\n  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);\n}\n#gBanner small {\n  display: block;\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif;\n  text-transform: none;\n  letter-spacing: 0.01em;\n  font-weight: 600;\n  font-size: 12px;\n  color: #ddd4b8;\n  margin-top: 4px;\n}\n\n/* ---- Modal (Mission menu, Briefing, End screen) ---- */\n#gModal {\n  position: fixed;\n  inset: 0;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  background: rgba(20, 24, 16, 0.62);\n  padding: calc(env(safe-area-inset-top, 0px) + 14px) 14px calc(env(safe-area-inset-bottom, 0px) + 14px);\n  z-index: 50;\n}\n#gModal .box {\n  width: 100%;\n  max-width: 390px;\n  max-height: 92vh;\n  overflow: auto;\n  background: var(--af-paper);\n  color: var(--af-ink);\n  border: 2.5px solid var(--af-olive-dk);\n  border-top: 8px solid var(--af-olive);\n  border-radius: 6px;\n  padding: 16px 16px 14px;\n  box-shadow: 0 10px 30px rgba(10, 14, 8, 0.55);\n}\n#gModal h2 {\n  margin: 0 0 6px;\n  font-size: 19px;\n  color: var(--af-olive-dk);\n  border-bottom: 2px solid var(--af-khaki);\n  padding-bottom: 6px;\n}\n#gModal p {\n  margin: 8px 0;\n  font-size: 14px;\n  line-height: 1.45;\n  color: var(--af-ink);\n}\n#gModal table {\n  width: 100%;\n  font-size: 14px;\n  margin: 10px 0;\n  border-collapse: collapse;\n}\n#gModal td {\n  padding: 5px 2px;\n  border-bottom: 1px dashed var(--af-khaki);\n}\n#gModal td:last-child {\n  text-align: right;\n  font-weight: 800;\n}\n\n#gModal .go {\n  width: 100%;\n  min-height: 48px;\n  margin-top: 10px;\n  border-radius: 5px;\n  border: 2px solid var(--af-olive-dk);\n  background: var(--af-olive);\n  color: var(--af-paper-hi);\n  font: 800 15px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  letter-spacing: 0.05em;\n  text-transform: uppercase;\n  cursor: pointer;\n}\n#gModal .alt {\n  background: var(--af-khaki);\n  color: var(--af-ink);\n  border-color: var(--af-edge);\n}\n\n#gModal .mis {\n  display: block;\n  width: 100%;\n  min-height: 54px;\n  text-align: left;\n  margin: 8px 0 0;\n  padding: 10px 12px;\n  border-radius: 5px;\n  border: 1.5px solid var(--af-edge);\n  background: var(--af-paper-hi);\n  color: var(--af-ink);\n  font-family: inherit;\n  cursor: pointer;\n}\n#gModal .mis b { font-size: 15px; }\n#gModal .mis span {\n  float: right;\n  font-size: 11px;\n  font-weight: 800;\n  padding: 2px 6px;\n  border-radius: 3px;\n  background: var(--af-khaki);\n  color: var(--af-olive-dk);\n}\n#gModal .mis small {\n  display: block;\n  color: var(--af-ink-dim);\n  font-size: 12px;\n  margin-top: 4px;\n  line-height: 1.35;\n}\n#gModal .mis.on {\n  border: 2px solid var(--af-accent);\n  background: #f9f0dc;\n}\n#gModal .mis.on span {\n  background: var(--af-accent);\n  color: var(--af-accent-ink);\n}\n\n#gModal .seg {\n  display: grid;\n  grid-template-columns: repeat(3, 1fr);\n  gap: 6px;\n  margin-top: 10px;\n}\n#gModal .seg button {\n  min-height: 44px;\n  border-radius: 5px;\n  border: 1.5px solid var(--af-edge);\n  background: var(--af-paper-hi);\n  color: var(--af-ink);\n  font: 700 13px/1 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  cursor: pointer;\n}\n#gModal .seg button.on {\n  background: var(--af-olive);\n  color: var(--af-paper-hi);\n  border-color: var(--af-olive-dk);\n}\n\n/* ---- Map objective tags ---- */\n.objTag {\n  position: fixed;\n  left: 0;\n  top: 0;\n  pointer-events: none;\n  font-weight: 800;\n  font-size: 11px;\n  line-height: 1;\n  padding: 5px 8px;\n  border-radius: 3px;\n  border: 1.5px solid var(--af-ink);\n  color: var(--af-paper-hi);\n  background: var(--af-us);\n  white-space: nowrap;\n  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.42);\n}\n";
 const NEON_CAMP_ART = (() => {
 /* ============================================================
@@ -32506,7 +35218,7 @@ function rideTick(v, dt) {
   for (const m of v.mem) {
     const x = v.x + m.ox, z = v.z + m.oz, q = m.ride || (m.ride = { x, z, yaw: m.yaw, s: 0, d: 0, puff: Math.random(), nv: 0, lv: 0 }), dx = x - q.x, dz = z - q.z, jump = Math.hypot(dx, dz), far = jump > 4, step = far ? 0 : dx * Math.cos(m.yaw) + dz * Math.sin(m.yaw);
     const turn = Math.atan2(Math.sin(m.yaw - q.yaw), Math.cos(m.yaw - q.yaw)); q.x = x; q.z = z; q.yaw = m.yaw; if (!on || far) { q.s = 0; m.nod = m.lean = m.hop = 0; continue; }
-    const s = Math.min(1.4, Math.max(-1.4, step / dt / sp / 22)), a0 = Math.max(-1, Math.min(1, (s - q.s) / dt * 0.16)); let a = a0; q.s += (s - q.s) * Math.min(1, dt * 14); if (v.react) a = Math.max(-1, Math.min(1, a * 5));
+    const s = Math.min(1.4, Math.max(-1.4, step / dt / sp / 22)), a0 = Math.max(-1, Math.min(1, (s - q.s) / dt * 0.42)); let a = a0; q.s += (s - q.s) * Math.min(1, dt * 14); if (v.react) a = Math.max(-1, Math.min(1, a * 2));
     if (Math.abs(step) < 1e-4 && Math.abs(m.nod || 0) + Math.abs(q.nv) + Math.abs(m.lean || 0) + Math.abs(q.lv) < 0.004) { if (m.hop || m.nod || m.lean) { m.hop = m.nod = m.lean = 0; live = true; } continue; }
     live = true; q.d += Math.abs(step);
     // slow: true to the ground. Fast: the picture changes too seldom to follow single links (they would flicker and seem to run backward), so the turning is held at the quickest pace the eye can follow
@@ -32554,7 +35266,7 @@ function rePlace(v, m, x, z, tx, tz) {
 }
 /* something struck at (x, z), fired from (tx, tz). pend: vehicles that still have a round coming stay where they are until it lands */
 function alarm(v, x, z, tx, tz, pend) {
-  if (!v.mem.length || !v.u.alive) return; if (upYet(v) && !v.air) reTurret(v, tx, tz); if (!reCan(v)) return;
+  menAlarm(v, x, z, tx, tz); if (!v.mem.length || !v.u.alive) return; if (upYet(v) && !v.air) reTurret(v, tx, tz); if (!reCan(v)) return;
   if (!v.react) v.react = { t: 0 }; v.react.t = 0; v.react.home = false;
   for (const m of v.mem) { if (m.re && !m.re.home) continue; const d = Math.hypot(v.x + m.ox - x, v.z + m.oz - z); m.re = { wait: 0.10 + d * 0.06 + Math.random() * 0.35, tx, tz, s: m.re ? m.re.s : 0, pend, to: null }; }
 }
@@ -32590,6 +35302,129 @@ function reactTick(v, dt) {
     const q = Math.min(1, 0.7 * h / Math.max(d, 1e-3)); m.ox += (ox - m.ox) * q; m.oz += (oz - m.oz) * q; if (d < 0.02) r.done = true; else busy = true;      // the last step sideways is a slow creep
   });
   if (home && !busy) { reEnd(v); v.easing = true; } placeVis(v);
+}
+/* ============================================================
+   LIVING SOLDIERS (1 Jan 2027). Neon's body and moves (neon/infantry_body.js, infantry_moves.js).
+   Every move is worked out once, as a list of corner positions, and kept in a picture on the graphics chip. A soldier is then only a place, a heading and
+   "between picture A and picture B", so all men with the same uniform and weapon on the whole map are ONE draw call.
+   MEN.sets: uniform/weapon -> far and near version. v.men: the soldiers of one platoon. m.q: moves still to play, m.stance: how he rests.
+   Only looks: rules and saves know nothing of it. Gun crews and mules (CREW) keep their fixed shapes.
+   ============================================================ */
+const MEN = { S: 0.382, sets: new Map(), jobs: [], list: [], W: 2048, fr: new THREE.Frustum(), pm: new THREE.Matrix4(), clips: {}, frames: [], off: new URLSearchParams(location.search).has('oldmen') };
+for (const n of ['aim_kneel', 'aim_prone', 'aim_stand', 'run', 'rush_low', 'run_to_kneel', 'kneel_to_prone', 'prone_to_run', 'fire_kneel', 'fire_prone', 'fire_stand', 'mg_prone', 'at_kneel', 'duck', 'hit_fall_back', 'hit_fall_side']) { const q = NEON_MEN.INF_MOVES[n]; MEN.clips[n] = { a: MEN.frames.length, n: q.frames.length, time: q.time, loop: q.loop, step: q.distance * MEN.S }; for (let i = 0; i < q.frames.length; i++) MEN.frames.push([n, q.loop ? q.time * i / q.frames.length : q.time * Math.min(0.9999, i / (q.frames.length - 1))]); }
+const menShade = (sh, tex) => { sh.uniforms.uMT = { value: tex }; sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+  uniform highp usampler2D uMT; attribute vec4 aFr;
+  uvec4 menAt(float f) { int i = int(f) * int(aFr.w) + gl_VertexID; return texelFetch(uMT, ivec2(i % ${MEN.W}, i / ${MEN.W}), 0); }
+  vec3 menP(uvec4 t) { return vec3(t.xyz) * ${(2.4 / 65535).toFixed(10)} - 1.2; }
+  vec3 menN(uvec4 t) { vec2 e = vec2(float(t.w & 255u), float(t.w >> 8u)) / 127.5 - 1.0; vec3 n = vec3(e, 1.0 - abs(e.x) - abs(e.y)); float k = max(-n.z, 0.0); n.xy += vec2(n.x >= 0.0 ? -k : k, n.y >= 0.0 ? -k : k); return normalize(n); }`)
+  .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  objectNormal = normalize(mix(menN(menAt(aFr.x)), menN(menAt(aFr.y)), aFr.z) + vec3(0.0, 1e-4, 0.0));')
+  .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed = mix(menP(menAt(aFr.x)), menP(menAt(aFr.y)), aFr.z);'); };
+function menSet(side, role) {
+  const key = side + role; let s = MEN.sets.get(key); if (s) return s; s = { side, role, far: null, near: null, ask: false }; MEN.sets.set(key, s); MEN.jobs.unshift({ s, near: false, f: 0 }); return s;
+}
+/* one picture of one move: about a millisecond, so a few are made per frame after the battle has opened */
+function menBake(ms) {
+  const t0 = performance.now(), J = MEN.jobs[0]; if (!J) return;
+  do {
+    const [n, t] = MEN.frames[J.f], H = NEON_MEN.createSoldierMB(THREE, J.near, J.s.side === 'SU' ? (WINTER ? 6 : 0) : J.s.side === 'MUJ' ? 0 : J.s.side === 'UK' ? 1 : 6, false); NEON_MEN.buildSoldier(H, J.s.side, J.s.role, NEON_MEN.poseAt(n, t), 3); const g = H.geo(MEN.S), P = g.attributes.position.array, Q = g.attributes.normal.array, N = P.length / 3;
+    if (!J.g) { J.g = g; J.N = N; J.h = Math.ceil(N * MEN.frames.length / MEN.W); J.d = new Uint16Array(MEN.W * J.h * 4); }
+    if (N === J.N) for (let i = 0; i < N; i++) { const o = (J.f * N + i) * 4, j = i * 3; for (let q = 0; q < 3; q++) J.d[o + q] = Math.max(0, Math.min(65535, Math.round((P[j + q] + 1.2) / 2.4 * 65535))); const l = Math.abs(Q[j]) + Math.abs(Q[j + 1]) + Math.abs(Q[j + 2]) || 1; let x = Q[j] / l, y = Q[j + 1] / l; if (Q[j + 2] < 0) { const a = (1 - Math.abs(y)) * (x >= 0 ? 1 : -1), b = (1 - Math.abs(x)) * (y >= 0 ? 1 : -1); x = a; y = b; } J.d[o + 3] = Math.round((x + 1) * 127.5) | Math.round((y + 1) * 127.5) << 8; }
+    if (g !== J.g) g.dispose();
+    if (++J.f >= MEN.frames.length) { MEN.jobs.shift(); menDone(J); return; }
+  } while (performance.now() - t0 < ms);
+}
+function menDone(J) {
+  const tex = new THREE.DataTexture(J.d, MEN.W, J.h, THREE.RGBAIntegerFormat, THREE.UnsignedShortType); tex.internalFormat = 'RGBA16UI'; tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
+  const mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.10 }), { unit: true }), prev = mat.onBeforeCompile; mat.customProgramCacheKey = () => 'men'; mat.onBeforeCompile = (sh, r) => { prev(sh, r); menShade(sh, tex); };
+  const dep = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); dep.customProgramCacheKey = () => 'menD'; dep.onBeforeCompile = (sh) => menShade(sh, tex);
+  const max = J.s.role === 'rifle' ? 260 : 130, fr = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); fr.setUsage(THREE.DynamicDrawUsage); J.g.setAttribute('aFr', fr); const im = new THREE.InstancedMesh(J.g, mat, max); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.setColorAt(0, new THREE.Color(1, 1, 1)); im.instanceColor.setUsage(THREE.DynamicDrawUsage); im.customDepthMaterial = dep; im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 0; im.visible = false; im.userData.sv = 0; scene.add(im); J.s[J.near ? 'near' : 'far'] = { im, fr, max, N: J.N, n: 0 };
+}
+const menTeam = (v) => v.u.ty.foot && v.u.ty.body === 'team' && !CREW[v.u.type], menHas = (v) => !MEN.off && (menTeam(v) || !!v.u.ty.inf && !v.u.ty.foot);
+const MEN_ROLES = ['rifle', 'mg', 'at', 'leader'];
+function menReady(v) { const L = lookOf(v.u); let ok = true; for (const r of menTeam(v) ? ['at', 'rifle'] : MEN_ROLES) { const s = menSet(L, r); if (!s.far) ok = false; if (v.near && !s.near && !s.ask) { s.ask = true; MEN.jobs.push({ s, near: true, f: 0 }); } } return ok; }
+
+/* ---- one soldier ---- */
+const REST = { stand: 'aim_stand', kneel: 'aim_kneel', prone: 'aim_prone' };
+const newMan = (role, x, z, yaw, stance, i) => ({ role, x, z, yaw, stance, rest: stance, home: [x, z, yaw], clip: REST[stance], t: hash2(i, 31) * 2.4, q: [], A: 0, B: 0, k: 0, fade: 0, y: null, tint: 0.90 + hash2(i, 77) * 0.2, size: 0.96 + hash2(i, 55) * 0.08, go: null, wait: 0, lag: hash2(i, 91), i });
+function menPlay(m, c) { if (m.clip === c) return; m.from = m.k > 0.5 ? m.B : m.A; m.fade = 1; m.clip = c; m.t = MEN.clips[c].loop ? m.lag * MEN.clips[c].time : 0; }
+function menGo(m, x, z, yaw, stance, low, wait = 0) { m.go = { x, z, yaw, stance, low }; m.wait = wait; m.q = m.stance === 'prone' ? ['prone_to_run'] : []; m.fire = 0; }
+function menDown(m, wait) { if (m.stance === 'prone' || m.dead) return; m.wait = wait; m.q = m.stance === 'stand' ? ['run_to_kneel', 'kneel_to_prone'] : ['kneel_to_prone']; m.stance = 'prone'; }
+function menStep(m, h) {
+  if (m.fade > 0) m.fade = Math.max(0, m.fade - h / 0.13);
+  if (m.wait > 0) { m.wait -= h; if (m.wait > 0) { menAnim(m, h); return; } }
+  const C = MEN.clips[m.clip], end = !C.loop && m.t >= C.time - 1e-3;
+  if (m.q.length && (C.loop || end)) { menPlay(m, m.q.shift()); menAnim(m, h); return; }
+  if (m.dead || !C.loop && !end) { menAnim(m, h); return; }
+  if (m.go) {
+    const g = m.go, dx = g.x - m.x, dz = g.z - m.z, d = Math.hypot(dx, dz), v = g.v || (g.low ? 1.9 : 2.2); if (d > 0.14) { const y = Math.atan2(dz, dx), e = Math.atan2(Math.sin(y - m.yaw), Math.cos(y - m.yaw)); m.yaw += Math.sign(e) * Math.min(Math.abs(e), 9 * h); const s = Math.min(d, v * h * Math.max(0.25, Math.cos(e))); m.x += dx / d * s; m.z += dz / d * s; m.y = null; m.stance = 'stand'; menPlay(m, g.low ? 'rush_low' : 'run'); m.rate = Math.min(2, v / (MEN.clips[m.clip].step / MEN.clips[m.clip].time)); menAnim(m, h * m.rate); return; }
+    m.go = null; if (g.gone) { m.out = false; return; } m.face = g.yaw; if (g.stance !== 'stand') { menPlay(m, 'run_to_kneel'); if (g.stance === 'prone') m.q = ['kneel_to_prone']; } m.stance = g.stance;
+  }
+  if (m.face !== undefined) { const e = Math.atan2(Math.sin(m.face - m.yaw), Math.cos(m.face - m.yaw)); if (Math.abs(e) > 0.03) { m.yaw += Math.sign(e) * Math.min(Math.abs(e), (m.stance === 'prone' ? 1.6 : 4) * h); m.y = null; } else m.face = undefined; }
+  if (m.fire > 0) { m.fire -= h; const s = m.stance, c = m.role === 'mg' && s === 'prone' ? 'mg_prone' : m.role === 'at' && s === 'kneel' ? 'at_kneel' : 'fire_' + s; if (c === 'at_kneel') m.fire = 0; menPlay(m, c); menAnim(m, h); return; }
+  menPlay(m, REST[m.stance]); menAnim(m, h);
+}
+function menAnim(m, h) {
+  const C = MEN.clips[m.clip]; m.t += h; if (C.loop) m.t %= C.time; else m.t = Math.min(m.t, C.time); const f = C.loop ? m.t / C.time * C.n : m.t / C.time * (C.n - 1), a = Math.min(C.n - 1, Math.floor(f)); m.A = C.a + a; m.B = C.a + (C.loop ? (a + 1) % C.n : Math.min(C.n - 1, a + 1)); m.k = f - a;
+  if (m.fade > 0) { const to = m.k > 0.5 ? m.B : m.A; m.A = m.from; m.B = to; m.k = 1 - m.fade; }
+}
+
+/* ---- a platoon's soldiers ---- */
+function menSlots(v, t) {                     // where they belong: [role, x, z, yaw, stance]
+  const dug = v.u.dug; if (menTeam(v)) return v.mem.flatMap((m, i) => { const c = Math.cos(m.yaw), s = Math.sin(m.yaw), w = (x, z) => [v.x + m.ox + x * c - z * s, v.z + m.oz + x * s + z * c]; return [['at', ...w(0.48, -0.43), m.yaw, 'kneel', m], ['rifle', ...w(-0.33, 0.57), m.yaw, i % 3 % 2 || dug ? 'prone' : 'kneel', m]]; });
+  const c = Math.cos(v.yaw), s = Math.sin(v.yaw), spots = squadSpots(v, t); return SQUAD_ROLE.map((r, i) => { const lx = (3.65 + (hash2(i, 9) - 0.5) * 1.5) * 0.95, lz = ((i - 3.5) * 0.9 + (i < 4 ? -0.75 : 0.75) + (hash2(i, 3) - 0.5) * 0.36) * 0.95, p = spots ? [v.x + spots[i][0], v.z + spots[i][1]] : [v.x + lx * c - lz * s, v.z + lx * s + lz * c]; return [r, ...p, v.yaw + (hash2(i, v.u.id) - 0.5) * 0.6, r === 'mg' ? 'prone' : r === 'at' ? 'kneel' : dug && SQUAD_LOW[i] === 'stand' ? 'kneel' : SQUAD_LOW[i]]; });
+}
+const menLeft = (v) => menTeam(v) ? 99 : Math.max(2, Math.ceil(8 * v.u.hp / Math.max(1, v.u.ty.n)));
+function menDie(m, side) { m.dead = 14; m.q = []; m.go = null; m.wait = 0; m.fire = 0; menPlay(m, side ? 'hit_fall_side' : 'hit_fall_back'); }
+function menOut(v, t) {                       // they leave the carriers and run to their places, or simply stand there when nobody is close enough to see it
+  const S = menSlots(v, t), run = v.near && v.menRode && !menTeam(v); v.men = S.map(([r, x, z, yaw, st, mem], i) => { const m = newMan(r, x, z, yaw, st, v.u.id * 11 + i); m.mem = mem; return m; }); v.men.length = Math.min(v.men.length, menLeft(v)); v.menRode = false;
+  if (run && v.mem.length) v.men.forEach((m, i) => { const q = v.mem[i % v.mem.length], c = Math.cos(q.yaw), s = Math.sin(q.yaw), [x, z, yaw] = m.home, st = m.stance; m.x = v.x + q.ox - c * 1.15; m.z = v.z + q.oz - s * 1.15; m.yaw = q.yaw + Math.PI; m.stance = 'stand'; m.hide = 0.15 + Math.floor(i / v.mem.length) * 0.35 + Math.random() * 0.1; menPlay(m, 'rush_low'); m.fade = 0; menGo(m, x, z, yaw, st, i % 3 === 0, 0); });
+}
+/* the platoon drives off: the men run for the nearest carrier */
+function menIn(v) { for (const m of v.men) { if (m.dead) continue; let b = null, bd = 9; for (const q of v.mem) { const d = Math.hypot(v.x + q.ox - m.x, v.z + q.oz - m.z); if (d < bd) { bd = d; b = q; } } if (!b) continue; menGo(m, v.x + b.ox, v.z + b.oz, 0, 'stand', false, Math.random() * 0.15); m.q = []; m.go.v = Math.min(3.6, Math.max(2.4, (bd - 0.8) / 0.7)); m.into = b; } v.menIn = 0.95; v.menRode = true; }
+/* a round has landed at (x, z): who is close throws himself down, others run a few steps to somewhere better */
+function menAlarm(v, x, z, tx, tz) {
+  if (!v.men || v.menIn > 0) return; const team = menTeam(v), away = Math.atan2(v.z - tz, v.x - tx); v.menT = 0; let lose = team ? 0 : v.men.filter((m) => !m.dead).length - menLeft(v); const near = v.men.filter((m) => !m.dead).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
+  near.forEach((m, i) => {
+    if (i < lose) { menDie(m, i % 2); return; } m.face = Math.atan2(tz - m.z, tx - m.x) + (Math.random() - 0.5) * 0.5; if (m.go && !team) return; const d = Math.hypot(m.x - x, m.z - z), wait = 0.05 + d * 0.05 + Math.random() * 0.3;
+    if (!team && !v.u.dug && (m.stance !== 'prone' ? Math.random() < 0.6 : d > 1 && Math.random() < 0.3)) for (let k = 0; k < 8; k++) { const a = Math.random() < 0.7 ? away + (Math.random() - 0.5) * 2.4 : Math.random() * 6.28, r = 1.4 + Math.random() * 1.8, px = m.x + Math.cos(a) * r, pz = m.z + Math.sin(a) * r; if (menFree(v, px, pz, m)) { menGo(m, px, pz, m.face, 'prone', true, wait); return; } }
+    menDown(m, wait);
+  });
+}
+function menFree(v, x, z, me) { return lotGap(x, z) > 0.2 && !wet(x, z) && !treeN[wIdx(x, z)] && Math.hypot(x - v.x, z - v.z) < 7 && v.mem.every((q) => { const p = q.re && q.re.to; return Math.hypot(v.x + q.ox - x, v.z + q.oz - z) > 1.5 && !(p && Math.hypot(p[0] - x, p[1] - z) < 1.7); }) && v.men.every((q) => q === me || Math.hypot((q.go ? q.go.x : q.x) - x, (q.go ? q.go.z : q.z) - z) > 0.6); }
+function menFire(v, x, z, secs) { if (!v.men) return; for (const m of v.men) { if (m.dead || m.go) continue; m.face = Math.atan2(z - m.z, x - m.x) + (Math.random() - 0.5) * 0.12; m.fire = secs * (0.6 + Math.random() * 0.5); if (m.wait <= 0) m.wait = Math.random() * 0.4; } }
+const _mm = new THREE.Matrix4(), _mq = new THREE.Quaternion(), _mq2 = new THREE.Quaternion(), _mp = new THREE.Vector3(), _ms = new THREE.Vector3(), _mn = new THREE.Vector3(), _mc = new THREE.Color(), _sph = new THREE.Sphere(new THREE.Vector3(), 8);
+function menTick(dt) {
+  if (MEN.off || !G) return; MEN.tk = (MEN.tk || 0) + 1; if (frames > 20) menBake(FXS.cine ? 1.5 : 4); MEN.fr.setFromProjectionMatrix(MEN.pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const h = Math.min(0.06, dt) * Math.min(2, Math.max(1, spd()));
+  for (const s of MEN.sets.values()) { if (s.far) s.far.n = 0; if (s.near) s.near.n = 0; }
+  for (const v of vis.values()) {
+    if (!menHas(v)) continue; const team = menTeam(v), ready = v.group.visible && menReady(v), t = terrAt(v.u.r, v.u.c), on = ready && upYet(v) && !v.wreck && !!t && (team || !v.path && t.kind !== 'river' && t.kind !== 'bridge');
+    v.menOk = ready; if (v.squad && ready) v.squad.visible = false; if (team) for (const m of v.mem) m.hull.visible = !ready;
+    if (!on) { if (v.men && v.path && ready && !team) { if (v.menIn === undefined) { if (v.near) menIn(v); else { v.men = null; v.menRode = true; } } } else if (v.men && !v.men.some((m) => m.dead) || !ready) { v.men = null; v.menIn = undefined; } else if (v.men) v.men = v.men.filter((m) => { if (!m.dead) menDie(m, m.i % 2); return true; }); if (v.path) v.menRode = true; if (!v.men) continue; }
+    const key = team ? 'team' + v.mem.length : t.r + ',' + t.c + ',' + !!v.u.dug + ',' + Math.round(v.u.face / 0.35);
+    if (on && (!v.men || v.menIn !== undefined)) { const dead = (v.men || []).filter((m) => m.dead); v.menIn = undefined; menOut(v, t); v.men.push(...dead); v.menKey = key; v.menT = 99; }
+    else if (on && !team && v.menKey !== key) { v.menKey = key; menSlots(v, t).forEach(([r, x, z, yaw, st], i) => { const m = v.men[i]; if (!m || m.dead) return; m.home = [x, z, yaw]; m.rest = st; if (v.near) menGo(m, x, z, yaw, st, false, Math.random() * 0.5); else { m.x = x; m.z = z; m.yaw = yaw; m.stance = st; m.y = null; m.go = null; m.q = []; } }); }
+    _sph.center.set(v.x, v.group.position.y, v.z); const seen = MEN.fr.intersectsSphere(_sph), lively = seen && v.near; v.menT = (v.menT ?? 99) + h;
+    if (v.menIn > 0 && (v.menIn -= h) <= 0) { v.men = v.men.filter((m) => m.dead); if (!v.men.length) { v.men = null; continue; } }
+    if (!team && on && v.menT > 4 && v.menT < 90 && !FXS.cine) { v.menT = 99; for (const m of v.men) if (!m.dead && Math.hypot(m.home[0] - m.x, m.home[1] - m.z) > 0.3) menGo(m, ...m.home, m.rest, false, Math.random() * 1.2); }
+    for (let i = v.men.length - 1; i >= 0; i--) {
+      const m = v.men[i]; if (m.dead) { m.dead -= h; if (m.dead <= 0 && (!FXS.cine || !seen)) { v.men.splice(i, 1); continue; } }
+      if (team && !m.dead) { if (!v.mem.includes(m.mem)) menDie(m, i % 2); else menFollow(v, m, i, h); }
+      if (m.hide > 0) { m.hide -= h; if (m.hide > 0) continue; }
+      if (m.into && m.go) { m.go.x = v.x + m.into.ox; m.go.z = v.z + m.into.oz; if (Math.hypot(m.go.x - m.x, m.go.z - m.z) < 0.95) { v.men.splice(i, 1); continue; } }
+      if (lively || m.go || m.q.length || m.wait > 0 || m.dead || m.fade > 0 || m.face !== undefined) menStep(m, h); else if (m.clip !== REST[m.stance]) menStep(m, h); else if (!m.B) menAnim(m, 0);
+      if (!seen) continue; const s = MEN.sets.get(lookOf(v.u) + m.role), L = v.near && s.near || s.far; if (L.n >= L.max) continue; if (m.go || m.y === null || !MEN.clips[m.clip].loop && m.t < MEN.clips[m.clip].time) L.im.userData.sv = MEN.tk; 
+      if (m.y === null) { m.y = standY(m.x, m.z); const e = 0.3; m.nx = (standY(m.x - e, m.z) - standY(m.x + e, m.z)) / (2 * e); m.nz = (standY(m.x, m.z - e) - standY(m.x, m.z + e)) / (2 * e); }
+      _mq.setFromAxisAngle(_up, -m.yaw); const lie = m.dead || m.stance === 'prone' ? 1 : 0.15; if (Math.abs(m.nx) + Math.abs(m.nz) > 0.03) _mq.premultiply(_mq2.setFromUnitVectors(_up, _mn.set(m.nx * lie, 1, m.nz * lie).normalize()));
+      _mm.compose(_mp.set(m.x, m.y, m.z), _mq, _ms.setScalar(0.95 * m.size)); const o = L.n++; L.im.setMatrixAt(o, _mm); L.im.setColorAt(o, _mc.setScalar(m.tint)); L.fr.setXYZW(o, m.A, m.B, m.k, L.N);
+    }
+  }
+  for (const s of MEN.sets.values()) for (const L of [s.far, s.near]) if (L) { L.im.count = L.n; L.im.visible = L.n > 0; if (L.n) for (const a of [L.im.instanceMatrix, L.im.instanceColor, L.fr]) { a.clearUpdateRanges(); a.addUpdateRange(0, L.n * a.itemSize); a.needsUpdate = true; } }
+}
+/* men who walk everywhere stay with their place in the platoon and run when it moves */
+function menFollow(v, m, i, h) {
+  const q = m.mem, c = Math.cos(q.yaw), s = Math.sin(q.yaw), a = m.role === 'at', lx = a ? 0.48 : -0.33, lz = a ? -0.43 : 0.57, x = v.x + q.ox + lx * c - lz * s, z = v.z + q.oz + lx * s + lz * c, d = Math.hypot(x - m.x, z - m.z); if (d < 0.01 && !m.trot) { m.home = [x, z, q.yaw]; return; }
+  if (v.path) { const sp = d / Math.max(h, 1e-3); m.x = x; m.z = z; m.yaw = turnTo(m.yaw, q.yaw, Math.min(1, h * 10)); m.y = null; m.go = null; m.fire = 0; if (m.stance === 'prone') { m.stance = 'stand'; m.q = []; } m.stance = 'stand'; m.q = []; menPlay(m, 'run'); m.t += h * Math.max(0, Math.min(2.2, sp / 1.38) - 1); m.trot = true; m.wait = 0; m.hold = 1; }
+  else if (m.trot) { m.trot = false; m.x = x; m.z = z; m.y = null; m.stance = 'stand'; menGo(m, x, z, q.yaw, m.rest, false); } else if (d > 0.05 && !m.go) menGo(m, x, z, q.yaw, m.rest, false);
 }
 const SQUAD_CACHE = new Map();
 /* a squad (tools/vehicles/soldier.js) in a loose line in front of the carriers, with a gap in the middle for the leading one */
@@ -32895,7 +35730,7 @@ function offWalls(pts) {
   }
   return pts;
 }
-const TURN = 6;                               // how fast a hull turns, radians a second at normal speed
+const TURN = 3.2;                             // how fast a hull turns, radians a second at normal speed. In a bend the platoon slows down instead of skidding round (walkDrive)
 function swing(m, y, most) { const d = Math.atan2(Math.sin(y - m.yaw), Math.cos(y - m.yaw)); m.yaw += Math.sign(d) * Math.min(Math.abs(d), most); }
 /* across fields the platoon spreads out: [units behind the leader, places to the side] for each vehicle */
 const WEDGE = { 1: [[0, 0]], 2: [[0, 0], [1.6, 1]], 3: [[0, 0], [2.1, -1], [2.1, 1]], 4: [[0, 0], [2.1, -1], [2.1, 1], [4.2, 1.9]] }, SIDE = 2.6, FS = 0.6;
@@ -32939,7 +35774,7 @@ function planDrive(v, path, last) {
     const join = linkWay({ x: sx, z: sz }, { x: J[0], z: J[1] }, tl === 1 ? { x: (sx + J[0]) / 2, z: (sz + J[1]) / 2 } : { x: J[0] - (j2[0] - J[0]) / tl * d, z: J[1] - (j2[1] - J[1]) / tl * d }), lj = wayOf(join).len, pts = [...join]; let out = trunk.len - lag(k), tail = null;
     if (ends) { const ex = goal.x + ends[i][0], ez = goal.z + ends[i][1]; out = nearOnWay(trunk, ex, ez) - 2.6; out = Math.max(j, Math.min(trunk.len, out)); const L = at(out), l2 = at(Math.max(0, out - 0.5)), ll = Math.hypot(L[0] - l2[0], L[1] - l2[1]) || 1, e = Math.hypot(ex - L[0], ez - L[1]) * 0.45; tail = linkWay({ x: L[0], z: L[1] }, { x: ex, z: ez }, { x: L[0] + (L[0] - l2[0]) / ll * e, z: L[1] + (L[1] - l2[1]) / ll * e }); }
     for (let d2 = j + 0.6; d2 < out; d2 += 0.6) { const p = at(d2); pts.push({ x: p[0], z: p[1] }); } if (tail) pts.push(...tail.slice(1)); else if (out > j) { const p = at(out); pts.push({ x: p[0], z: p[1] }); }
-    const w = wayOf(v.u.ty.foot ? pts : offWalls(pts)), ea = Math.min(1.6, w.len / 5); R[i] = { w, k, lj, lout: lj + Math.max(0, out - j), hold: j - lj + lag(k), ea, j, room: lat[k] ? room[k] : null };
+    const w = wayOf(v.u.ty.foot ? pts : offWalls(pts)), ea = v.u.ty.foot ? Math.min(1.6, w.len / 5) : Math.min(6, w.len / 4); R[i] = { w, k, lj, lout: lj + Math.max(0, out - j), hold: j - lj + lag(k), ea, j, room: lat[k] ? room[k] : null };
   });
   const c = Math.min(...R.map((r) => r.hold)); let total = 0; for (const r of R) { r.hold -= c; r.dur = r.w.len + 2 * r.ea; total = Math.max(total, r.hold + r.dur); }
   const cen = (f) => { let x = 0, z = 0; for (const r of R) { const p = f(r); x += p[0]; z += p[1]; } return [x / n, z / n]; }, c0 = cen((r) => onWay(r.w, 0)), c1 = cen((r) => onWay(r.w, r.w.len));
@@ -32947,7 +35782,10 @@ function planDrive(v, path, last) {
   return { R, wait, tight, wide: lat.map((l, k) => (l ? room[k].reduce((a, b) => a + b, 0) / room[k].length : 0)), i: 0, gone: 0, total, last, trunk, off0: [v.x - c0[0], v.z - c0[1]], off1: [goal.x - c1[0], goal.z - c1[1]], pts: [S0, goal], end: goal, town: H.some((h, i) => { const q = terrAt(path[i].r, path[i].c); return q && (q.village || q.yard); }) };
 }
 function walkDrive(v, P, step, dt) {          // step = units to go this frame. -> true when everyone has arrived
-  const n = v.mem.length, w = [], sp = Math.max(1, spd()); let x = 0, z = 0; if (P.wait > 0) P.wait -= dt * sp; else P.gone = Math.min(P.total, P.gone + step);
+  const n = v.mem.length, w = [], sp = Math.max(1, spd()); let x = 0, z = 0; if (P.wait > 0) P.wait -= dt * sp; else {      // drivers brake before they have to turn hard: the pace follows the vehicle that is furthest off its heading
+    let off = 0; if (!v.u.ty.foot) v.mem.forEach((m, i) => { const r = P.R[i], t = P.gone - r.hold; if (t < 0.3 || t > r.dur - 0.5) return; const d = Math.max(0, Math.min(r.w.len, t - r.ea)), h = onWay(r.w, Math.min(r.w.len, d + 2.2)), b = onWay(r.w, d); if ((h[0] - b[0]) ** 2 + (h[1] - b[1]) ** 2 > 0.3) off = Math.max(off, Math.abs(Math.atan2(Math.sin(Math.atan2(h[1] - b[1], h[0] - b[0]) - m.yaw), Math.cos(Math.atan2(h[1] - b[1], h[0] - b[0]) - m.yaw)))); });
+    const goal = Math.max(0.45, 1 - Math.max(0, off - 0.22) * 0.9); P.pace = (P.pace ?? 1) + (goal - (P.pace ?? 1)) * Math.min(1, dt * sp * (goal < (P.pace ?? 1) ? 7 : 2.5)); P.gone = Math.min(P.total, P.gone + step * P.pace);
+  }
   v.mem.forEach((m, i) => {
     const r = P.R[i], t = Math.max(0, P.gone - r.hold), a = r.ea; let d = t < 2 * a ? t * t / (4 * a || 1) : t - a; const rem = Math.max(0, r.dur - t); if (rem < 2 * a) d = r.w.len - rem * rem / (4 * a || 1); d = Math.max(0, Math.min(r.w.len, d));      // pull away and stop gently
     const p = onWay(r.w, d), h = onWay(r.w, Math.min(r.w.len, d + 0.9)), b = onWay(r.w, Math.max(0, d - 0.3)); m.wx = p[0]; m.wz = p[1]; m.onWay = d > 0.02 && rem > 0.02; m.own = r.k === 0 || d < r.lj || d > r.lout || !!r.room && r.room[Math.min(r.room.length - 1, Math.round((r.j + d - r.lj) / FS))] > 0.3; x += p[0]; z += p[1];
@@ -33279,7 +36117,7 @@ function placeVis(v) {
   crushTrees(v, !P);
   v.berm.visible = dug && v.group.visible && !(t && (t.kind === 'bridge' || t.kind === 'village'));      // on a bridge or between houses there is no earth to pile up; the badge still says DUG
   if (dug && !v.react) digBerms(v);
-  if (v.u.ty.inf) {                                  // the infantry: out in front when the unit stands, mounted while it drives
+  if (v.u.ty.inf && !v.menOk) {                                  // the infantry: out in front when the unit stands, mounted while it drives
     const pose = dug ? 'dug' : 'fire', key = lookOf(v.u) + pose;
     if (!SQUAD_CACHE.has(key)) SQUAD_CACHE.set(key, squadGeo(lookOf(v.u), pose));
     if (!v.squad) { v.squad = new THREE.Mesh(SQUAD_CACHE.get(key).hull, UMV); v.squad.castShadow = true; v.squad.scale.setScalar(0.95); v.body.add(v.squad); }
@@ -33894,6 +36732,7 @@ async function volley(att, tgt, react, cine) {
   const star = aims[lastKill >= 0 ? lastKill : Math.max(0, res.shots.findIndex((q) => q.hit))] || { ox: 0, oz: 0 }, look = { x: b.x + star.ox * 0.85, z: b.z + star.oz * 0.85, air: b.air, ship: b.ship, fly: b.fly, of: b };
   const due = new Map(); for (const m of aims) due.set(m, (due.get(m) || 0) + 1); const landed = (m, pb) => { due.set(m, due.get(m) - 1); alarm(b, pb.x, pb.z, a.x, a.z, (q) => due.get(q) > 0); };
   if (cine) rePair(look, b, star, new Set(res.shots.map((s, i) => (s.kill ? aims[i] : null))), a);
+  menFire(a, b.x, b.z, (res.shots.length * base + 900) / 1000);
   const shots = res.shots.map(async (sh, i) => {
     await wait(i * base + Math.random() * 110);
     const g = guns[i % guns.length], gx = a.x + g.ox, gz = a.z + g.oz, gy = memY(a, g) - (a.air ? 0.5 : 0);
@@ -37306,7 +40145,7 @@ function gameTick(dt) {
   for (const v of vis.values()) {
     const P = v.path;
     if (P) {
-      const speed = (v.air ? 34 : v.u.ty.foot ? 9 : v.u.ty.fast ? 30 : 22) * (P.town ? 0.72 : 1) * spd(); let there = false;
+      const speed = (v.air ? 34 : v.u.ty.foot ? 9 : Math.max((v.u.ty.fast ? 19 : 15) * (P.town ? 0.8 : 1), P.total / 4.5) * (S.phase === 'enemy' ? 1.3 : 1)) * (v.air && P.town ? 0.72 : 1) * spd(); let there = false;
       if (!v.air) there = walkDrive(v, P, speed * dt, dt);
       else {
         let step = speed * dt;
@@ -37348,7 +40187,7 @@ function gameTick(dt) {
     cam.tx += (camGoal.x - cam.tx) * k; cam.tz += (camGoal.z - cam.tz) * k;
     if (Math.hypot(camGoal.x - cam.tx, camGoal.z - cam.tz) < 0.5) camGoal = null;
   }
-  tickFalling(dt); tickOutlines(); tickFx(dt); tickWrecks(); tickRolling(dt); tickPyres(dt); tickCrashes(dt); tickJet(dt); tickShips(dt); SND.tick(dt);
+  menTick(dt); tickFalling(dt); tickOutlines(); tickFx(dt); tickWrecks(); tickRolling(dt); tickPyres(dt); tickCrashes(dt); tickJet(dt); tickShips(dt); SND.tick(dt);
   tickObjTags(); hlMesh.visible = !FXS.cine;
   tickSigns(dt);
   for (const v of vis.values()) {

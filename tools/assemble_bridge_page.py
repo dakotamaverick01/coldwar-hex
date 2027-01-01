@@ -30,6 +30,7 @@ neon = ('const NEON_PROPS = ' + _neon('neon/props.js', ['buildPropGeo']) + ';\n'
         + 'const NEON_NATO = ' + _neon('neon/nato.js', ['natoSymbol']) + ';\n'
         + 'const NEON_NATO_AIR = ' + _neon('neon/nato_air.js', ['airIcon']) + ';\n'
         + 'const NEON_MISSIONS = ' + _neon('neon/missions.js', ['NEON_MISSIONS']) + '.NEON_MISSIONS;\n'
+        + 'const NEON_MEN = (() => {\n' + open('neon/infantry_body.js').read().split('\nexport { buildSoldier')[0].replace('export const ', 'const ').replace('export function ', 'function ') + '\nconst BODY = { buildSoldier, createSoldierMB }, { INF_MOVES, poseAt } = (() => {\n' + __import__('re').sub(r'^import .*$', '', open('neon/infantry_moves.js').read(), flags=__import__('re').M).replace('export const ', 'const ').replace('export function ', 'function ') + '\nreturn { INF_MOVES, poseAt }; })();\nreturn { ...BODY, INF_MOVES, poseAt }; })();\n'
         + 'const NEON_HUD_CSS = ' + _json.dumps(open('neon/hud.css').read()) + ';\n')
 neon += ('const NEON_CAMP_ART = ' + _neon('neon/campaign_art.js', ['platoonArt', 'rankBadge', 'medal', 'stamp']) + ';\n'
         + 'const NEON_CAMP_TEXT = ' + _neon('neon/campaign_text.js', ['LEADERS', 'RADIO', 'CITATIONS']) + ';\n')
