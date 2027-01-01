@@ -56,6 +56,8 @@ figure>div{background:#f3efe0;padding:9px;-webkit-mask:radial-gradient(closest-s
 .star{width:46px;height:46px;margin:0 auto 6px;background:var(--red);clip-path:polygon(50% 0,61.8% 35.3%,98% 35.3%,68.7% 57.3%,79.4% 91%,50% 70.5%,20.6% 91%,31.3% 57.3%,2% 35.3%,38.2% 35.3%)}
 .cert.bad{border-color:#26232f;outline-color:#26232f;background:#dcd6c4}.cert.bad h2{color:#1d1a24}
 @media(min-width:820px){.front{grid-template-rows:minmax(0,1fr)}.front .paper{margin-top:14px}.file h1{font-size:78px}}
+/* who holds a place, in the pause menu: red is yours, blue is American, as on the maps */
+.slip .won{color:#b3131b}.slip .lost{color:#1746a8}
 @media(min-width:820px) and (max-height:830px){.file h1{font-size:58px}}
 @media(max-height:700px){.file{padding-block:14px}.file h1{font-size:46px;margin-top:8px}.topsec{margin:10px 0}.boss{grid-template-columns:80px minmax(0,1fr)}.boss p{font-size:14px}.delo{font-size:30px;margin-top:8px}.file nav{margin-top:10px;gap:8px}.file nav .red{min-height:50px}.file nav .tape{min-height:44px}}
 @media(prefers-reduced-motion:reduce){.file.go{animation:none}}
