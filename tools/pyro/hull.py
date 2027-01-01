@@ -1,10 +1,10 @@
-"""Fire and smoke around a real hull (own work, numpy + numba). python hull.py kill|burn outdir
+"""Fire and smoke around a real hull (own work, numpy + numba). python hull.py kill|burn|jet|fuel outdir
    x = along the vehicle, y = to its right side, z = up; one unit = one unit of the vehicle models (hull 2.5 long). The hull is a solid block, so flames come out of the openings and wrap around it."""
 import numpy as np, sys, os, time, numba as nb
 from scipy.fft import dst, idst, dct, idct
 from scipy.ndimage import gaussian_filter
 kind, out = sys.argv[1:3]; os.makedirs(out, exist_ok=True); F = np.float32; rng = np.random.default_rng(11)
-SX, SY, SZ, h, T_END = {'kill': (5.2, 4.8, 5.4, .05, 3.5), 'burn': (3.2, 2.4, 3.6, .0333, 4.4)}[kind]
+SX, SY, SZ, h, T_END = {'kill': (5.6, 4.8, 6.0, .05, 3.5), 'burn': (3.2, 2.4, 3.6, .0333, 4.4), 'jet': (2.8, 2.4, 5.6, .04, 2.6), 'fuel': (4.8, 4.0, 5.6, .05, 3.3)}[kind]
 nx, ny, nz = [int(round(s / h / 8) * 8) for s in (SX, SY, SZ)]; SUB = 2; dt = 1 / 24 / SUB
 X, Y, Z = [a.astype(F) for a in np.meshgrid((np.arange(nx) + .5) * h - nx * h / 2, (np.arange(ny) + .5) * h - ny * h / 2, (np.arange(nz) + .5) * h, indexing='ij')]
 @nb.njit(parallel=True, fastmath=True)
@@ -33,6 +33,7 @@ def move(q, u, v, w):
     a = np.empty_like(q); b = np.empty_like(q); o = np.empty_like(q); c = F(dt / h); adv(q, u, v, w, c, a); adv(a, u, v, w, -c, b); fix(q, a, b, u, v, w, c, o); return o
 kx = (2 - 2 * np.cos(np.pi * np.arange(1, nx + 1) / nx))[:, None, None]; ky = (2 - 2 * np.cos(np.pi * np.arange(1, ny + 1) / ny))[None, :, None]; kz = (2 - 2 * np.cos(np.pi * np.arange(nz) / nz))[None, None, :]; K = -(kx + ky + kz).astype(F); flip = 0
 LX, LY = nx * h / 2, ny * h / 2; EDGE = np.clip(np.minimum(np.minimum(LX - abs(X), LY - abs(Y)), nz * h - Z) / .3, .6, 1).astype(F)
+XC = X; X = X - F(1.0 if kind == 'fuel' else 0)                                     # the fuel fire sits behind the middle of the vehicle
 def project(u, v, w, src):
     global flip; flip ^= 1; bd = lambda q, x: np.diff(q, axis=x, prepend=q.take([0], x)); fw = lambda q, x: np.diff(q, axis=x, append=q.take([-1], x))
     if flip: w[:, :, -1] = w[:, :, -2]; d = bd(u, 0) + bd(v, 1) + np.diff(w, axis=2, prepend=0) - src * h
@@ -69,6 +70,22 @@ for f in range(1, nf + 1):
                 for i in range(7): a = i * .9 + .3; m = ball(.6 * np.cos(a), .6 * np.sin(a), .75, .17); put(m, np.cos(a) * 13, np.sin(a) * 13, 5 + 7 * ((i * .37) % 1), 1, 1)
             if t > .42: g = (.6 + .4 * np.sin(t * 9) * np.sin(t * 5.3)); put(ring(.1, .42, .46, .56) * .8, 0 * X, 0 * X, 2.0 * g, .75, .9); [put(ball(x, y, z, r * (.8 + .4 * g)), 0 * X, 0 * X, 1.6, .7, .9) for x, y, z, r in HOLES]; put(ball(*SIDE, .13 * (.7 + .5 * g)), 0 * X, 1.3, .6, .6, .9)
             burn = fuel * (1 - np.exp(-dt * 2.3)); fuel -= burn; den += burn * 3.3; T = np.minimum(T + burn * 2.3, 2); src = burn / dt * .6; T *= np.exp(-dt * 1.25); w += dt * (T * 6.5 - den * .05); ce = 2.6; drag = 1.4; eddy = 4.5
+        elif kind == 'jet':                                                             # the propellant burns: a torch out of the turret ring and the hatches, in surges, growing
+            g = (.45 + .55 * min(t / 1.1, 1)) * (.82 + .3 * np.sin(t * 17) * np.sin(t * 6.1 + 1)) * (1 if t < 2.0 else max(0, 1 - (t - 2.0) / .4))
+            if g > .05:
+                put(ring(0, .21, .46, .95), (X - .05) * 1.2 + n2, Y * 1.2 + n1, 22 * g, .8, 1.1)
+                for i, q in enumerate(HOLES): put(ball(q[0], q[1], q[2], q[3] * .85), n1 * 1.2, n2 * 1.2, (19, 14, 16)[i] * g * (.75 + .35 * np.sin(t * (11 + 3 * i) + i)), .9, 1)
+                put(ball(*SIDE, .10), 0 * X, 7 * g, 1.2, .7, 1)
+            burn = fuel * (1 - np.exp(-dt * 5.0)); fuel -= burn; den += burn * .55; T = np.minimum(T + burn * 2.4, 2); src = burn / dt * .2; T *= np.exp(-dt * 2.3); w += dt * T * 5; ce = 3; drag = .25; eddy = 3.5
+        elif kind == 'fuel':                                                            # diesel: thrown back and up, rolls slowly, burns on the ground behind, black smoke
+            if t < .13: put(ball(-1.34, .1, .36, .15), -11 * (1 - t * 5), n1 * 2, 2 + n2 * 2, .8, 1)
+            if .08 < t < .34: k = (t - .08) / .26; put(ball(-.78, 0, .62, .36), -3.0 + n1 * 2.5 + n2 * 4 + n3 * 3, Y * 6 + n2 * 4 + n3 * 3, 8 + n3 * 5 + n2 * 3, 1.25, 1.05); put(ball(-1.45, .25, .4, .26), -6.5 + n2 * 4, 2 + n1 * 4, 3.2 + n3 * 3, 1.2, 1)
+            if .22 < t < .32: put(ball(-1.0, -.45, .6, .28), -3.5 + n1 * 4, -6 + n2 * 4, 6 + n3 * 3, 1.1, 1)
+            if t > .3:
+                g = .7 + .4 * np.sin(t * 8.3) * np.sin(t * 4.1); k = min((t - .3) / .9, 1)
+                for x, y, z, q in [(-.85, .18, .52, .2), (-.55, -.3, .52, .15), (-1.3, .1, .36, .15)]: put(ball(x, y, z, q * (.75 + .4 * g)), -.4 + 0 * X, 0 * X, 1.7, .8, .9)
+                for x, y, q in [(-1.6, .2, .2), (-1.9, -.25, .17), (-1.75, .6, .16), (-2.1, .25, .13)]: put(ball(x, y, .05, q * (.5 + .7 * k) * (.8 + .3 * g)), 0 * X, 0 * X, 1.1, .65, .85)
+            burn = fuel * (1 - np.exp(-dt * 1.45)); fuel -= burn; den += burn * 2.5; T = np.minimum(T + burn * 2.5, 2); src = burn / dt * .55; T *= np.exp(-dt * .95); w += dt * (T * 5.2 - den * .05); ce = 3.2; drag = 1.3; eddy = 6
         else:
             g = .75 + .35 * np.sin(t * 7.1) * np.sin(t * 3.3 + 1); k = np.roll(n1, int(t * 31) % nz, 2); m = np.zeros_like(X)
             for x, y, z, r in [(.95, .05, .5, .15), (-.85, .2, .5, .22), (-.55, -.3, .5, .17), (.05, .0, .50, .30), (-.15, .66, .36, .17), (.35, -.5, .48, .11)]: m = np.maximum(m, np.clip((r * (1 + .5 * k) * (.8 + .3 * g) - np.sqrt((X - x) ** 2 + (Y - y) ** 2 + ((Z - z) * 1.5) ** 2)) / (2 * h), 0, 1) * FREE)
@@ -79,7 +96,7 @@ for f in range(1, nf + 1):
         confine(u, v, w, ce); k = F(np.exp(-drag * dt)); u *= k; v *= k; w *= k
         if kind == 'burn': u += dt * .5
         project(u, v, w, src); project(u, v, w, src); u, v, w, den, fuel, T = [move(q, u, v, w) for q in (u, v, w, den, fuel, T)]
-        edge = np.clip(np.minimum(np.minimum(LX - abs(X), LY - abs(Y)), nz * h - Z) / .35, 0, 1); den *= 1 - (1 - edge) * .3
+        edge = np.clip(np.minimum(np.minimum(LX - abs(XC), LY - abs(Y)), nz * h - Z) / .35, 0, 1); den *= 1 - (1 - edge) * .3
         for q in (den, fuel, T): q *= FREE
     np.savez(f'{out}/{f:03d}.npz', d=den.astype(np.float16), f=(np.clip(T, 0, 2) * np.clip(fuel * 2.5 + (T - .55) * .8, 0, 1)).astype(np.float16))
     if f % 12 == 0: print(f, round(time.time() - t0), den.max(), T.max(), abs(w).max(), flush=True)

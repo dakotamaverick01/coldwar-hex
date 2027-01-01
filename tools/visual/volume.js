@@ -3,7 +3,7 @@
    are stored as small 3D pictures and looked through step by step, at half the sharpness of the screen, in one pass after the scene.
    Each ray stops at the scene's own depth, so flames wrap around the hull instead of standing in front of it.
    ============================================================ */
-const VK = { kill: { n: [48, 52, 44], f: 32, s: [5.6, 6.0, 4.8], k: 5.6 }, burn: { n: [40, 48, 32], f: 24, s: [3.2, 3.73, 2.4], k: 8.5 }, dirt: { n: [52, 44, 40], f: 24, s: [5.2, 4.4, 4.0], k: 7 } };      // steps across, up, deep; pictures; size in vehicle units; thickness
+const VK = { kill: { n: [48, 52, 44], f: 32, s: [5.6, 6.0, 4.8], k: 5.6 }, burn: { n: [40, 48, 32], f: 24, s: [3.2, 3.73, 2.4], k: 8.5 }, dirt: { n: [52, 44, 40], f: 24, s: [5.2, 4.4, 4.0], k: 7 }, jet: { n: [28, 56, 24], f: 24, s: [2.8, 5.6, 2.4], k: 8, p: 1 }, fuel: { n: [44, 52, 36], f: 28, s: [4.8, 5.6, 4.0], k: 6 } };      // steps across, up, deep; pictures; size in vehicle units; thickness
 const volScene = new THREE.Scene(), rtVol = new THREE.WebGLRenderTarget(1, 1, { type: rtType, depthBuffer: false }), VOLS = []; let volReady = false, volScale = 0.5;
 const volNoise = (() => { const N = 32, d = new Uint8Array(N * N * N); let s = 77; const R = () => (s = (s * 16807) % 2147483647) / 2147483647, lat = {}; for (const g of [4, 8, 16]) lat[g] = Float32Array.from({ length: g * g * g }, R);
   const at = (g, x, y, z) => { const L = lat[g], X = x * g / N, Y = y * g / N, Z = z * g / N, a = Math.floor(X), b = Math.floor(Y), c = Math.floor(Z), q = (t) => t * t * (3 - 2 * t), u = q(X - a), v = q(Y - b), w = q(Z - c), l = (i, j, k) => L[((c + k) % g) * g * g + ((b + j) % g) * g + (a + i) % g]; let o = 0; for (let k = 0; k < 2; k++) for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) o += l(i, j, k) * (i ? u : 1 - u) * (j ? v : 1 - v) * (k ? w : 1 - w); return o; };
@@ -44,7 +44,7 @@ function vol(kind, x, y, z, o = {}) {
 function volDrop(i) { const v = VOLS[i]; volScene.remove(v.m); v.K.pool.push(v.m.material); VOLS.splice(i, 1); }
 function volTick(dt) {
   for (let i = VOLS.length - 1; i >= 0; i--) { const v = VOLS[i], K = v.K; v.t += dt; if (v.die) v.die += dt; if ((!v.loop && v.t >= v.life) || v.die > 1.5) { volDrop(i); continue; }
-    const f = v.loop ? (v.t * v.loop) % K.f : Math.min(K.f - 1.001, Math.pow(v.t / v.life, 1 / 1.55) * (K.f - 1)), a = Math.floor(f), u = v.m.material.uniforms; u.uStep.value.set(a, v.loop ? (a + 1) % K.f : a + 1, f - a);
+    const f = v.loop ? (v.t * v.loop) % K.f : Math.min(K.f - 1.001, Math.pow(v.t / v.life, 1 / (K.p || 1.55)) * (K.f - 1)), a = Math.floor(f), u = v.m.material.uniforms; u.uStep.value.set(a, v.loop ? (a + 1) % K.f : a + 1, f - a);
     u.uFade.value = v.a * (v.in ? Math.min(1, v.t / v.in) : 1) * (v.loop ? 1 : Math.min(1, (1 - v.t / v.life) / v.out)) * (v.die ? Math.max(0, 1 - v.die / 1.5) : 1); u.uHeat.value = v.heat; u.uEr.value = v.er; u.uMir.value = v.mir; u.uCol.value.set(...v.c); u.uCol2.value.set(...v.c2); u.uK.value = K.k * v.k; }
 }
 function volPass() {      // after the scene, before the glow

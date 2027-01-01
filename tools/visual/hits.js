@@ -2,15 +2,15 @@
    HITS (trial, 1 Jan 2027): what a round does to what it strikes. hitKill, hitArmour, hitGround, hitTree.
    The round strikes the side that faces the gun; parts of the real model tear off there; holes, soot and charring are painted in the vehicle's own colours by its shader.
    ============================================================ */
-const HT = { debris: [], rock: [], dmg: [], snaps: [], parts: new WeakMap() }, _hv = new THREE.Vector3(), _hw = new THREE.Vector3(), _hq = new THREE.Quaternion(), _hm = new THREE.Matrix4(), _ray = new THREE.Raycaster();
+const HT = { debris: [], rock: [], droop: [], dmg: [], snaps: [], parts: new WeakMap() }, _hv = new THREE.Vector3(), _hw = new THREE.Vector3(), _hq = new THREE.Quaternion(), _hm = new THREE.Matrix4(), _ray = new THREE.Raycaster();
 /* the paint of a vehicle that has been hit: up to three holes with soot, and a char front that eats across the hull from uSrc */
 function dmgMat(m) {
-  if (m.dmg) return m.dmg; const u = { uChar: { value: 0 }, uSrc: { value: new THREE.Vector3(0, 0.4, 0) }, uHole: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 0, 0)) }, uHot: { value: new THREE.Vector3() }, uOff: { value: new THREE.Vector3() } };
+  if (m.dmg) return m.dmg; const u = { uChar: { value: 0 }, uGl: { value: 1 }, uSrc: { value: new THREE.Vector3(0, 0.4, 0) }, uHole: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 0, 0)) }, uHot: { value: new THREE.Vector3() }, uOff: { value: new THREE.Vector3() } };
   const make = (turret) => { const M = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.10, side: THREE.DoubleSide }), { unit: true }), prev = M.onBeforeCompile, own = { ...u, uOff: { value: turret ? m.turret.position.clone() : new THREE.Vector3() }, uTY: { value: turret ? m.turret.rotation.y : 0 } };
-    M.customProgramCacheKey = () => 'dmg1'; M.onBeforeCompile = (sh, rr) => { prev(sh, rr); Object.assign(sh.uniforms, own); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uChar, uTY; uniform vec3 uSrc, uHot, uOff; uniform vec4 uHole[3]; vec3 hitE;').replace('float roughnessFactor = clamp(roughness + uRg, 0.25, 1.0);', `float roughnessFactor = clamp(roughness + uRg, 0.25, 1.0);
+    M.customProgramCacheKey = () => 'dmg1'; M.onBeforeCompile = (sh, rr) => { prev(sh, rr); Object.assign(sh.uniforms, own); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uChar, uTY, uGl; uniform vec3 uSrc, uHot, uOff; uniform vec4 uHole[3]; vec3 hitE;').replace('float roughnessFactor = clamp(roughness + uRg, 0.25, 1.0);', `float roughnessFactor = clamp(roughness + uRg, 0.25, 1.0);
       { vec3 p = vOP; float cs = cos(uTY), sn = sin(uTY); p = vec3(p.x * cs + p.z * sn, p.y, -p.x * sn + p.z * cs) + uOff; float n1 = lt_noise(p.xz * 5.0 + p.y * 7.0), n2 = lt_noise(p.xz * 17.0 - p.y * 13.0), n = n1 * 0.65 + n2 * 0.35; hitE = vec3(0.0);
         float fr = uChar * 3.1 - length(p - uSrc) - n * 0.55, k = uChar > 0.0 ? smoothstep(0.0, 0.5, fr) : 0.0; vec3 soot = vec3(0.016, 0.015, 0.014), rust = vec3(0.110, 0.058, 0.030), ash = vec3(0.080, 0.075, 0.069); vec3 b = mix(soot, rust, smoothstep(0.45, 0.75, n1) * 0.55 * smoothstep(1.0, 2.2, fr)); b = mix(b, ash, smoothstep(0.62, 0.85, n2) * 0.35 * smoothstep(0.9, 1.8, fr)); b *= 0.40 + 0.60 * clamp(dot(diffuseColor.rgb, vec3(4.0)), 0.0, 1.0);
-        diffuseColor.rgb = mix(diffuseColor.rgb, b, k); roughnessFactor = mix(roughnessFactor, 1.0, k); if (uChar > 0.0 && uChar < 1.0) hitE += vec3(3.4, 0.75, 0.08) * smoothstep(0.0, 0.10, fr) * smoothstep(0.34, 0.10, fr) * (0.3 + n2) * (1.0 - uChar);
+        diffuseColor.rgb = mix(diffuseColor.rgb, b, k); roughnessFactor = mix(roughnessFactor, 1.0, k); if (uChar > 0.0 && uChar < 1.0) hitE += vec3(3.4, 0.75, 0.08) * smoothstep(0.0, 0.10, fr) * smoothstep(0.34, 0.10, fr) * (0.3 + n2) * (1.0 - uChar) * uGl;
         for (int i = 0; i < 3; i++) { vec4 h = uHole[i]; if (h.w <= 0.0) continue; vec3 q = p - h.xyz; float r = length(q) / h.w, a = atan(q.y, q.x + q.z * 1.3), ry = 0.6 + 0.9 * lt_noise(vec2(a * 3.2 + float(i) * 7.0, 2.0)); diffuseColor.rgb = mix(diffuseColor.rgb, soot * 1.3, smoothstep(5.2 * ry, 1.0, r) * 0.92); float bare = smoothstep(2.2 * ry, 1.5 * ry, r) * smoothstep(0.9, 1.2, r) * (1.0 - k); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.29, 0.27), bare * 0.7); float in1 = smoothstep(1.05 + n2 * 0.25, 0.85, r); diffuseColor.rgb *= 1.0 - in1; float hot = i == 0 ? uHot.x : i == 1 ? uHot.y : uHot.z; hitE += vec3(4.5, 1.15, 0.16) * hot * (smoothstep(1.9, 1.0, r) * smoothstep(0.5, 1.0, r) + in1 * 0.25); } }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += hitE;'); }; return M; };
   m.dmg = { u, n: 0, t: 0, char: 0, hull: make(false), turret: m.turret ? make(true) : null }; m.hull.material = m.dmg.hull; m.hull.geometry = m.hull.geometry.clone(); if (m.turret) { m.turret.material = m.dmg.turret; m.turret.geometry = m.turret.geometry.clone(); } HT.dmg.push(m); return m.dmg;
 }
@@ -49,23 +49,56 @@ function hitArmour(m, from, o = {}) {
   for (let i = 0; i < 9; i++) { const v = pyR(4, 11); pyPiece(P.x, P.y, P.z, (r.x + pyR(-0.5, 0.5)) * v, pyR(1.5, 7), (r.z + pyR(-0.5, 0.5)) * v, [pyR(0.03, 0.08), 0.025, pyR(0.05, 0.13)], 0x3b3c33); }
   const near = S.mesh.worldToLocal(P.clone()); tear(m, S.mesh, near, 0.62, 2, r, 0.85); if (S.mesh !== m.hull) tear(m, m.hull, m.hull.worldToLocal(P.clone()), 0.5, 1, r, 0.7); rock(m, S.d.x, S.d.z, 1.5, 0.28); shakeDust(m, 9, 0.9); FXS.shake = 0.34; return S;
 }
-/* the round gets in: a jet out of the hole, fire out of every opening, then the ammunition */
+/* the round gets in. What happens next follows from where it got in (T-72 layout: shells and charges in a ring under the turret, engine and fuel at the back, fuel drums on the tail):
+   side = the ammunition: at once, or after a second of torches out of the hatches; the turret goes. rear = engine and fuel: fire rolls off the tail, the tank coasts, the turret stays. front = the crew: a flash inside, hatches fly, smoke; sometimes it cooks off later. */
+function killWay(S, m) { const x = _hv.copy(S.d).transformDirection(_hm.copy(m.g.matrixWorld).invert()).x; return x > 0.72 ? 'rear' : x < -0.72 ? 'front' : 'side'; }
 function hitKill(m, from, o = {}) {
-  const S = hitPoint(m, from, 0.30, o.along ?? -0.12), P = S.p, D = dmgMat(m), q = m.g.position, yaw = -m.g.rotation.y, side = S.l.z >= 0 ? 1 : -1, k = m.g.scale.x, toss = o.toss && m.turret; hole(m, S.l, 0.085, 1.6); D.u.uSrc.value.copy(S.l).multiplyScalar(0.6);
-  NFX.setScale(1); NFX.parts.star(P, 1.3, 4.6, 0.07, 9); spray(P, S.n, 46, 0.6, 5, 20, 0.6); spray(P, offArmour(S), 18, 0.35, 9, 24, 0.5); pyLight(P.x + S.n.x * 0.8, P.y + 0.3, P.z + S.n.z * 0.8, 11, 0.22); rock(m, S.d.x, S.d.z, 1.7, 0.45); FXS.shake = 0.4;
-  vol('kill', q.x, q.y, q.z, { yaw, k: k * 1.12, mir: side, life: 3.9, heat: 1.1, er: 0.42, out: 0.35 });
-  const at = (x, y, z) => new THREE.Vector3(x, y, z * side).applyMatrix4(m.g.matrixWorld), up = (x, z, n) => spray(at(x, 0.55, z), new THREE.Vector3(0, 1, 0), n, 0.22, 7, 17, 0.55, 0.09);
-  pyLater(0.12, () => { up(0.95, 0, 9); up(-0.8, 0.2, 9); pyLight(q.x, q.y + 1.3, q.z, 7, 0.4, { pow: 0.5 }); rock(m, S.d.x, S.d.z, 0.3, 0); tear(m, m.hull, new THREE.Vector3(0.9, 0.5, 0), 0.4, 2, new THREE.Vector3(0, 1, 0), 1.2, 0.5); });
-  pyLater(0.42, () => {      // the ammunition goes
-    NFX.parts.star({ x: q.x, y: q.y + 0.9, z: q.z }, 2.2, 6.5, 0.08, 9); spray(at(0, 0.7, 0), new THREE.Vector3(0, 1, 0), 60, 1.0, 7, 24, 1.0, 0.12); pyLight(q.x, q.y + 1.8, q.z, 19, 1.5, { pow: 1.7 }); pyWave(q.x, q.y + 0.9, q.z, 1.2, 15); FXS.shake = 0.75; FXS.slowUntil = performance.now() + 420; D.char = 1; if (riverDist(q.x, q.z) > 1.6) crater(q.x, q.z, 1.5, 2); rock(m, S.d.x, S.d.z, -1.1, 0.1); pySkirt(q.x, q.z, 2.9, 13, PY_DUST, 0.5, 3.4);
-    const out = new THREE.Vector3(S.n.x, 0.2, S.n.z); tear(m, m.hull, new THREE.Vector3(0.2, 0.3, 0.6 * side), 0.95, 5, out, 1.45); tear(m, m.hull, new THREE.Vector3(-0.3, 0.45, -0.6 * side), 0.8, 3, out.clone().negate(), 1.2); if (m.turret && toss) tear(m, m.turret, new THREE.Vector3(0, 0.25, 0), 0.5, 3, out, 1.3, 0.6);
-    for (let i = 0; i < 9; i++) { const a = i * 0.7 + pyR(0, 0.5), v = pyR(3, 8); pyPiece(q.x, q.y + 0.9, q.z, Math.cos(a) * v, pyR(6, 12), Math.sin(a) * v, [pyR(0.05, 0.12), 0.04, pyR(0.08, 0.18)], 0x24211e, { smoke: pyR(0.5, 1.0) }); }
-    if (toss) { const t = m.turret; scene.attach(t); const c = S.n.x * 0.95 - Math.cos(yaw) * 0.24, s = S.n.z * 0.95 - Math.sin(yaw) * 0.24; bodyOf(t, [0.62 * k, 0.17 * k, 0.5 * k], new THREE.Vector3(c * 2.0, 10.2, s * 2.0), new THREE.Vector3(pyR(-1.5, 1.5), pyR(-1, 1), 4.3 * side), { turret: m, smoke: 1.3, g: 12 }); m.lost = t; } else if (m.turret) { m.turret.rotation.z -= 0.05; m.turret.position.y -= 0.02; }
-  });
-  pyLater(1.5, () => { m.fire = burnHull(m, side); }); return S;
+  m.g.updateWorldMatrix(true, true); let S = hitPoint(m, from, 0.30, 0); const way = o.way || killWay(S, m), v = o.v ?? Math.floor(Math.random() * 6); S = hitPoint(m, from, way === 'front' ? 0.42 : 0.30, way === 'rear' ? -0.9 : way === 'front' ? 0.7 : [-0.12, 0.12, -0.3][v % 3]);
+  const P = S.p, D = dmgMat(m), q = m.g.position, yaw = -m.g.rotation.y, side = S.l.z >= 0 ? 1 : -1, k = m.g.scale.x, K = { m, S, D, q, yaw, side, k, v, toss: o.toss && m.turret, boom: o.boom || (() => {}) }; hole(m, S.l, 0.075, 1.1); D.u.uSrc.value.copy(S.l).multiplyScalar(0.6);
+  K.at = (x, y, z) => new THREE.Vector3(x, y, z * side).applyMatrix4(m.g.matrixWorld); K.up = (x, y, z, n, p = 1) => spray(K.at(x, y, z), new THREE.Vector3(0, 1, 0), n, 0.22, 7 * p, 17 * p, 0.55, 0.09);
+  NFX.setScale(1); NFX.parts.star(P, 1.3, 4.6, 0.07, 9); spray(P, S.n, 46, 0.6, 5, 20, 0.6); spray(P, offArmour(S), 18, 0.35, 9, 24, 0.5); pyLight(P.x + S.n.x * 0.8, P.y + 0.3, P.z + S.n.z * 0.8, 11, 0.22); rock(m, S.d.x, S.d.z, 1.7, way === 'rear' ? 0.55 : 0.45); FXS.shake = 0.4; m.killed = way;
+  ({ side: killAmmo, rear: killFuel, front: killCrew })[way](K); return S;
 }
-function burnHull(m, side = 1) {
-  const q = m.g.position, k = m.g.scale.x, a = vol('burn', q.x, q.y, q.z, { yaw: -m.g.rotation.y, k: k * 1.06, mir: side, loop: 12, in: 1.6, heat: 1.12, er: 0.45 }), e = { x: q.x, y: q.y, z: q.z, acc: 0.3, K: 0.8, on: true, t: 2, l: pyLight(q.x, q.y + 1.3, q.z, 3.0, 1e9, { fire: 1 }) }; e.low = 1.5; PY.fires.push(e);
+function killAmmo(K) {
+  const { m, S, q, yaw, side, k, v } = K;
+  if (v % 2 === 0) { vol('kill', q.x, q.y, q.z, { yaw, k: k * (1.06 + 0.1 * (v % 3)), mir: side, life: 3.9, heat: 1.1, er: 0.42, out: 0.35 }); pyLater(0.12, () => { K.up(0.95, 0.55, 0, 9); K.up(-0.8, 0.55, 0.2, 9); pyLight(q.x, q.y + 1.3, q.z, 7, 0.4, { pow: 0.5 }); rock(m, S.d.x, S.d.z, 0.3, 0); tear(m, m.hull, new THREE.Vector3(0.9, 0.5, 0), 0.4, 2, new THREE.Vector3(0, 1, 0), 1.2, 0.5); }); pyLater(0.42, () => ammoBlast(K)); pyLater(1.5, () => { m.fire = burnHull(m, side); }); return; }
+  const T = 1.15 + 0.3 * (v % 3); torch(K, T);      // the charges burn first
+  pyLater(T, () => { vol('kill', q.x, q.y, q.z, { yaw, k: k * (1.0 + 0.1 * (v % 3)), mir: side, life: 3.9, t: 0.33, heat: 1.1, er: 0.42, out: 0.35 }); ammoBlast(K); }); pyLater(T + 1.1, () => { m.fire = burnHull(m, side); });
+}
+function torch(K, T, a = 1) {
+  const { m, S, q, yaw, side, k } = K; pyLater(0.06, () => { vol('jet', q.x, q.y, q.z, { yaw, k: k * 1.05, mir: side, life: T + 0.9, heat: 1.35, er: 0.5, out: 0.25, a }); tear(m, m.hull, new THREE.Vector3(0.9, 0.5, 0), 0.4, 2, new THREE.Vector3(0, 1, 0), 1.3, 0.5); if (m.turret) tear(m, m.turret, new THREE.Vector3(-0.1, 0.35, 0.1), 0.3, 2, new THREE.Vector3(0, 1, 0), 1.4, 0.45); pyLight(q.x, q.y + 1.9, q.z, 9, T + 0.2, { fire: 1, pow: 0.3 }); K.boom('hit'); });
+  for (let t = 0.1; t < T; t += 0.13) pyLater(t, () => { K.up(0.05, 0.75, 0, 7, 1 + t * 0.4); K.up(0.95, 0.55, 0, 3); K.up(-0.85, 0.55, 0.2, 3); rock(m, pyR(-1, 1), pyR(-1, 1), 0.22 + 0.25 * t, 0); FXS.shake = Math.max(FXS.shake, 0.08 + 0.1 * t); });
+}
+function ammoBlast(K) {
+  const { m, S, D, q, yaw, side, k, v, at } = K; K.boom('kill');
+  NFX.parts.star({ x: q.x, y: q.y + 0.9, z: q.z }, 2.2, 6.5, 0.08, 9); spray(at(0, 0.7, 0), new THREE.Vector3(0, 1, 0), 60, 1.0, 7, 24, 1.0, 0.12); pyLight(q.x, q.y + 1.8, q.z, 19, 1.5, { pow: 1.7 }); pyWave(q.x, q.y + 0.9, q.z, 1.2, 15); FXS.shake = 0.75; FXS.slowUntil = performance.now() + 420; D.char = 1; if (riverDist(q.x, q.z) > 1.6) crater(q.x, q.z, 1.5, 2); rock(m, S.d.x, S.d.z, -1.1, 0.1); pySkirt(q.x, q.z, 2.9, 13, PY_DUST, 0.5, 3.4);
+  const out = new THREE.Vector3(S.n.x, 0.2, S.n.z); tear(m, m.hull, new THREE.Vector3(0.2, 0.3, 0.6 * side), 0.95, 5, out, 1.45); tear(m, m.hull, new THREE.Vector3(-0.3, 0.45, -0.6 * side), 0.8, 3, out.clone().negate(), 1.2); if (K.toss) tear(m, m.turret, new THREE.Vector3(0, 0.25, 0), 0.5, 3, out, 1.3, 0.6);
+  for (let i = 0; i < 9; i++) { const a = i * 0.7 + pyR(0, 0.5), w = pyR(3, 8); pyPiece(q.x, q.y + 0.9, q.z, Math.cos(a) * w, pyR(6, 12), Math.sin(a) * w, [pyR(0.05, 0.12), 0.04, pyR(0.08, 0.18)], 0x24211e, { smoke: pyR(0.5, 1.0) }); }
+  if (!K.toss) { if (m.turret) { m.turret.rotation.z -= 0.05; m.turret.position.y -= 0.02; } return; }
+  const t = m.turret, [hi, far, turn, spin] = [[10.2, 1.4, 0.25, 4.3], [7.4, 1.8, -0.5, 2.9], [12.0, 1.15, 0.9, 6.2], [5.6, 2.3, 0.1, 2.3], [11.0, 1.3, -0.9, -5.0], [8.6, 1.6, 0.6, -3.4]][v]; scene.attach(t); const a = Math.atan2(S.n.z, S.n.x) + turn;      // high and straight up, or flipped over the side
+  bodyOf(t, [0.62 * k, 0.17 * k, 0.5 * k], new THREE.Vector3(Math.cos(a) * far, hi, Math.sin(a) * far), new THREE.Vector3(pyR(-1.5, 1.5), pyR(-1.4, 1.4), spin * side), { turret: m, smoke: 1.3, g: 12 }); m.lost = t;
+}
+function killFuel(K) {
+  const { m, S, D, q, yaw, side, k, v, at } = K, c = Math.cos(yaw), s = Math.sin(yaw), back = new THREE.Vector3(-c, 0.25, -s), x = -1.0 * k; D.max = 0.60; D.slow = 1.8; D.u.uSrc.value.set(-1.2, 0.35, 0);
+  vol('fuel', q.x + c * x, q.y, q.z + s * x, { yaw, k: k * (1.0 + 0.08 * (v % 3)), mir: v % 2 ? 1 : -1, life: 4.4, heat: 1.15, er: 0.45, out: 0.35 });
+  pyLater(0.10, () => { K.boom('kill'); D.char = 1; const e = at(-0.9, 0.7, 0); NFX.parts.star(e, 1.5, 4.2, 0.07, 8); pyLight(e.x, e.y + 0.9, e.z, 14, 1.3, { pow: 1.3 }); FXS.shake = 0.5; FXS.slowUntil = performance.now() + 260; pySkirt(q.x - c, q.z - s, 1.8, 9, PY_DUST, 0.4, 2.4); spray(e, back.clone().setY(0.8), 46, 0.7, 5, 17, 0.9, 0.10);
+    tear(m, m.hull, new THREE.Vector3(-1.3, 0.45, 0), 0.75, 4 + v % 3, back, 1.35, 1.3); tear(m, m.hull, new THREE.Vector3(-0.8, 0.5, 0), 0.5, 3, new THREE.Vector3(0, 1, 0), 1.35, 0.9); });
+  for (let i = 0; i < 9; i++) pyLater(0.12 + i * 0.012, () => { const a = yaw + Math.PI + pyR(-0.8, 0.8), w = pyR(2, 6.5), p = at(-1.2, 0.5, 0); pyPiece(p.x, p.y, p.z, Math.cos(a) * w, pyR(3, 8), Math.sin(a) * w, [0.05, 0.04, 0.06], 0x3a1606, { smoke: 0.7 }); });      // burning fuel
+  if (m.turret) pyLater(0.5, () => droop(m, 0.045)); pyLater(1.9, () => { m.fire = burnHull(m, side, { x: -0.62 * k, k: 0.86 }); });
+}
+function killCrew(K) {
+  const { m, S, D, q, yaw, side, k, v, at } = K; D.max = 0.30; D.slow = 2.4; D.u.uSrc.value.set(0.25, 0.62, 0);
+  pyLater(0.14, () => { K.boom('hit'); const h = at(-0.08, 0.95, 0.1); vol('jet', h.x, h.y - 0.28 * k, h.z, { yaw, k: k * (0.46 + 0.06 * (v % 3)), mir: side, life: 0.95, heat: 1.25, er: 0.5, out: 0.5 }); K.up(-0.08, 0.95, 0.15, 16); K.up(0.95, 0.55, 0, 10); pyLight(h.x, h.y + 0.5, h.z, 10, 0.55); rock(m, S.d.x, S.d.z, 0.9, 0.05); FXS.shake = 0.3;
+    if (m.turret) tear(m, m.turret, new THREE.Vector3(-0.1, 0.35, 0.1), 0.42, 3, new THREE.Vector3(0, 1, 0), 1.5, 0.45); tear(m, m.hull, new THREE.Vector3(0.9, 0.5, 0), 0.4, 2, new THREE.Vector3(0, 1, 0), 1.3, 0.5); shakeDust(m, 9, 0.9); });
+  pyLater(0.7, () => { D.char = 1; if (m.turret) droop(m, 0.075); });
+  const a = vol('burn', q.x, q.y + 0.12 * k, q.z, { yaw, k: k * 1.0, mir: side, loop: 11, in: 1.3, heat: 0.0, er: 0.5, a: 0.8, c: [0.055, 0.053, 0.050], c2: [0.10, 0.096, 0.09] }); m.fire = { stop() { a.stop(); } };
+  if (v % 3 === 2) { pyLater(2.6, () => { D.max = 1; D.slow = 1; torch(K, 1.2); pyLater(1.2, () => { a.stop(); vol('kill', q.x, q.y, q.z, { yaw, k: k * 1.05, mir: side, life: 3.9, t: 0.33, heat: 1.1, er: 0.42, out: 0.35 }); ammoBlast(K); }); pyLater(2.3, () => { m.fire = burnHull(m, side); }); }); return; }      // the fire reaches the ammunition after all
+  for (let i = 1; i <= 20; i++) pyLater(2.0 + i * 0.12, () => { a.heat = 0.042 * i; const e = i / 20; a.c = [0.055 - 0.035 * e, 0.053 - 0.033 * e, 0.050 - 0.031 * e]; a.c2 = [0.10 - 0.06 * e, 0.096 - 0.058 * e, 0.09 - 0.054 * e]; });
+  const e = { x: q.x, y: q.y, z: q.z, acc: 0.3, K: 0.65, on: true, t: 2, low: 1.7, l: pyLight(q.x, q.y + 1.3, q.z, 1.2, 1e9, { fire: 1 }) }; PY.fires.push(e); const st = m.fire.stop; m.fire.stop = () => { st(); e.on = false; e.l.life = e.l.age + 1.5; };
+}
+function droop(m, a) { HT.droop.push({ m, a, t: 0, z: m.turret.rotation.z }); }      // the gun sinks: nobody holds it up
+function burnHull(m, side = 1, o = {}) {
+  const c = Math.cos(-m.g.rotation.y) * (o.x || 0), s = Math.sin(-m.g.rotation.y) * (o.x || 0), q = { x: m.g.position.x + c, y: m.g.position.y, z: m.g.position.z + s }, k = m.g.scale.x * (o.k || 1), a = vol('burn', q.x, q.y, q.z, { yaw: -m.g.rotation.y, k: k * 1.06, mir: side, loop: 12, in: 1.6, heat: 1.12, er: 0.45 }), e = { x: q.x, y: q.y, z: q.z, acc: 0.3, K: 0.8, on: true, t: 2, l: pyLight(q.x, q.y + 1.3, q.z, 3.0, 1e9, { fire: 1 }) }; e.low = 1.5; PY.fires.push(e);
   return { stop() { a.stop(); e.on = false; e.l.life = e.l.age + 1.5; } };
 }
 /* a flat shot into the field: a furrow, soil thrown forward in a fan, dust that rolls on, the round skips away */
@@ -96,7 +129,8 @@ function hitTree(r, d, o = {}) {
 const _axis = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)], _up = new THREE.Vector3(0, 1, 0);
 function hitTick(dt) {
   volTick(dt);
-  for (const m of HT.dmg) { const D = m.dmg, h = D.u.uHot.value, e = Math.exp(-dt * 0.75); h.multiplyScalar(e); if (D.char && D.u.uChar.value < 1) D.u.uChar.value = Math.min(1, D.u.uChar.value + dt / 2.6); }
+  for (const m of HT.dmg) { const D = m.dmg; D.u.uGl.value = Math.max(0, 1 - D.u.uChar.value / (D.max || 1)) / Math.sqrt(D.slow || 1); const h = D.u.uHot.value, e = Math.exp(-dt * 1.1); h.multiplyScalar(e); if (D.char && D.u.uChar.value < (D.max || 1)) D.u.uChar.value = Math.min(D.max || 1, D.u.uChar.value + dt / 2.6 / (D.slow || 1)); }
+  for (let i = HT.droop.length - 1; i >= 0; i--) { const d = HT.droop[i]; d.t = Math.min(1, d.t + dt / 0.9); if (d.m.lost) { HT.droop.splice(i, 1); continue; } d.m.turret.rotation.z = d.z - d.a * d.t * d.t; if (d.t >= 1) HT.droop.splice(i, 1); }
   for (const r of HT.rock) { const g = r.m.g; r.v += (-62 * r.a - 5.2 * r.v) * dt; r.a += r.v * dt; r.vy += (-90 * r.y - 9 * r.vy) * dt; r.y += r.vy * dt; r.sv = (r.sv || 0) * Math.exp(-dt * 7); r.s += r.sv * dt * 7; _hq.setFromAxisAngle(r.ax, r.a); g.quaternion.copy(r.q).premultiply(_hq); g.position.set(r.p.x + r.d.x * r.s, r.p.y + Math.max(-0.03, r.y) + Math.abs(r.a) * 0.22, r.p.z + r.d.z * r.s); }
   for (let i = HT.debris.length - 1; i >= 0; i--) { const b = HT.debris[i], o = b.m; if (b.rest > 0.4) continue; b.t += dt; const p = o.position, gy = height(p.x, p.z);
     if (!b.rest) { b.v.y -= (b.g || 13) * dt; p.addScaledVector(b.v, dt); const w = b.w.length(); if (w > 0.01) o.quaternion.premultiply(_hq.setFromAxisAngle(_hv.copy(b.w).divideScalar(w), w * dt)); let ext = 0; for (let q = 0; q < 3; q++) ext += Math.abs(_hv.copy(_axis[q]).applyQuaternion(o.quaternion).y) * b.half[q];
@@ -105,6 +139,6 @@ function hitTick(dt) {
     else { b.rest += dt; const k = Math.min(1, b.rest / 0.22), s = k * k * (3 - 2 * k); o.quaternion.slerpQuaternions(b.q0, b.q1, s); p.y = b.y0 + (gy + b.half[b.flat] * 0.8 - b.y0) * s; } }
 }
 function hitClear() {
-  volClear(); for (const b of HT.debris) { scene.remove(b.m); if (b.own) b.m.geometry.dispose(); } HT.debris.length = HT.rock.length = 0; for (const m of HT.dmg) { m.hull.geometry.dispose(); m.dmg.hull.dispose(); if (m.dmg.turret) m.dmg.turret.dispose(); } HT.dmg.length = 0;
+  volClear(); for (const b of HT.debris) { scene.remove(b.m); if (b.own) b.m.geometry.dispose(); } HT.debris.length = HT.rock.length = HT.droop.length = 0; for (const m of HT.dmg) { m.hull.geometry.dispose(); m.dmg.hull.dispose(); if (m.dmg.turret) m.dmg.turret.dispose(); } HT.dmg.length = 0;
   for (const s of HT.snaps) { scene.remove(s.s); const k = falling.findIndex((f) => f.r === s.r); if (k >= 0) falling.splice(k, 1); s.r.snap = 0; s.r.up.copy(s.keep); s.r.down = 1; raiseTree(s.r); } HT.snaps.length = 0;
 }
