@@ -26,3 +26,6 @@ rep("pyLater(6, () => { if (m.dmg) { m.dmg.max = 1; m.dmg.slow = 2; } });", "pyL
 rep("  const shots = res.shots.map(async (sh, i) => {\n    await wait(i * base", "  if (cine) rePair(look, b, star, new Set(res.shots.map((s, i) => (s.kill ? aims[i] : null))), a);\n  const shots = res.shots.map(async (sh, i) => {\n    await wait(i * base")
 rep("warWet(b.x, b.z) ? 16 : 10.8", "warWet(b.x, b.z) ? 16 : b.far ? Math.min(13, 8.2 + b.far * 0.6) : 10.8")
 rep("if (dug) digBerms(v);", "if (dug && !v.react) digBerms(v);")
+# earthworks stay while the platoon stands in them, also when it fires
+rep("dug = v.u.dug && !v.path && upYet(v), P = v.path", "dug = inHole(v) && !v.path && upYet(v), P = v.path")
+rep("v.berm.visible = show && u.dug && upYet(v) && !v.path;", "v.berm.visible = show && inHole(v) && upYet(v) && !v.path;")

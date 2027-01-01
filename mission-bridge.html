@@ -21793,7 +21793,7 @@ function updateCamera(dt) {
     if (camAnim.t >= 1) camAnim = null;
   }
   if (!(jet && jet.film)) { cam.tx = Math.max(-BOARD.hx, Math.min(BOARD.hx, cam.tx)); cam.tz = Math.max(-BOARD.hz, Math.min(BOARD.hz, cam.tz)); }
-  if (FXS.cine && !camAnim && cam.dist > 7 && cam.dist < 16) cam.dist *= 1 - dt * 0.018;      // a slow push in, so a film is never a still picture
+  if (FXS.cine && !camAnim && cam.dist > 7 && cam.dist < 16 && !cfHit(camera.position.x - (camera.position.x - cam.tx) * 0.06, camera.position.y, camera.position.z - (camera.position.z - cam.tz) * 0.06)) cam.dist *= 1 - dt * 0.018;      // a slow push in, so a film is never a still picture
   cam.dist = Math.max(DMIN, Math.min(DMAX, cam.dist));
   const snap = snapCam && !camAnim; if (snap) { snapCam = false; groundY = standY(cam.tx, cam.tz); lodLast.t = -1e9; FXS.cut = FXS.cine && FXS.focus ? 1 : 0; }      // nothing may drift into place after a cut, trees included
   { const up = standY(cam.tx, cam.tz) - groundY; groundY += up * Math.min(1, dt * Math.max(4, Math.abs(up) * 1.5)); }      // in the mountains it has to keep up with long climbs
@@ -36718,16 +36718,18 @@ function lowView(a, b, along) {
    v.react = { t } while a platoon is out of its places; m.re = what one vehicle is doing.
    Speeds are true to the size of the models (1 map unit is about 2.6 m): an M1 backs up at about 45 km/h. The older Soviet tanks had one slow reverse gear (about 5 km/h), so their drivers rather dash forward and to the side.
    ============================================================ */
+/* Earthworks last as long as the platoon stands in them. By the rules a platoon that attacks is no longer dug in (its badge says so), but it does not rise out of the ground for that (John, 1 Jan) */
+function inHole(v) { const k = v.u.r + ',' + v.u.c; if (v.u.dug) { v.hole = k; return true; } if (v.hole && (v.hole !== k || v.path)) v.hole = null; return !!v.hole; }
 const RE = { v: 6.6, back: 5.0, slow: 2.6, a: 5.5, brake: 7.5, turn: 1.15, hold: 2.2 };
 const RE_LAZY = new Set(['t72', 't64', 't80', 't55', 't62']), reTurret = (v, x, z) => { if (v.hasTurret) aimTurret(v, x, z); };
 function reCan(v) { const t = terrAt(v.u.r, v.u.c); return !!t && !v.air && !v.ship && !v.u.ty.foot && v.u.ty.body !== 'gun' && !v.path && !v.halt && upYet(v) && v.group.visible && t.kind !== 'river' && !onStilts(t) && !(SEA && waterAt(v.x, v.z) > height(v.x, v.z)); }
 /* a place to go to from (x, z) with the hull at yaw: away from the gun, without much turning, behind something if there is anything */
 function rePlace(v, m, x, z, tx, tz) {
+  if (inHole(v)) return null;      // dug in: nobody leaves his hole, only the turrets turn
   const away = Math.atan2(z - tz, x - tx), others = []; for (const w of vis.values()) if (!w.air && !w.ship && w.group.visible) for (const q of w.mem) if (q !== m) { others.push([w.x + q.ox, w.z + q.oz]); if (q.re && q.re.to) others.push(q.re.to); } for (const f of fallen) others.push([f.p[0], f.p[2]]);
-  const ok = (px, pz, yaw) => Math.abs(px) < BOARD.hx - 1 && Math.abs(pz) < BOARD.hz - 1 && !wet(px, pz) && !onDeck(px, pz) && riverDist(px, pz) > 2.6 && hullFree(px, pz, yaw, 0.12) && slopeAt(px, pz) < 0.5; const lazy = RE_LAZY.has(v.u.ty.body), dug = v.u.dug;      // dug in: straight back out of the hole, the bank of earth stays between them and the gun
+  const ok = (px, pz, yaw) => Math.abs(px) < BOARD.hx - 1 && Math.abs(pz) < BOARD.hz - 1 && !wet(px, pz) && !onDeck(px, pz) && riverDist(px, pz) > 2.6 && hullFree(px, pz, yaw, 0.12) && slopeAt(px, pz) < 0.5; const lazy = RE_LAZY.has(v.u.ty.body);
   let b = null, bs = -1e9;
-  for (let k = -9; k <= 9; k++) for (const r of dug ? [2.2, 3] : [3, 4.5, 6]) {
-    if (dug && Math.abs(k) < 6) continue;
+  for (let k = -9; k <= 9; k++) for (const r of [3, 4.5, 6]) {
     const a = m.yaw + (Math.abs(k) > 4 ? Math.PI : 0) + (Math.abs(k) > 4 ? (Math.abs(k) - 7) * Math.sign(k) : k) * 0.17, c = Math.cos(a), s = Math.sin(a), px = x + c * r, pz = z + s * r; let sc = Math.cos(a - away) * (lazy ? 0.7 : 2.2) - (lazy && Math.abs(k) > 4 ? 1.8 : 0) + r * 0.3 + Math.random() * 0.9 - Math.abs(Math.sin(a - m.yaw)) * (lazy ? 0.2 : 1.1); if (sc < bs) continue;
     const hull = Math.cos(a - m.yaw) < 0 ? a + Math.PI : a, n0 = treeN[wIdx(x, z)]; let free = true; for (const q of [0.35, 0.7, 1]) { const ix = x + c * r * q, iz = z + s * r * q; if (!ok(ix, iz, hull) || treeN[wIdx(ix, iz)] > Math.max(0, n0 - 1)) { free = false; break; } for (const o of others) if (Math.hypot(o[0] - ix, o[1] - iz) < 2.3) { free = false; break; } if (!free) break; } if (!free) continue;
     sc += Math.min(1, coverAt(px, pz, Math.cos(away + Math.PI), Math.sin(away + Math.PI))) * 1.2; if (sc > bs) { bs = sc; b = [px, pz]; }
@@ -36840,7 +36842,7 @@ function menAnim(m, h) {
 
 /* ---- a platoon's soldiers ---- */
 function menSlots(v, t) {                     // where they belong: [role, x, z, yaw, stance]
-  const dug = v.u.dug; if (menTeam(v)) return v.mem.flatMap((m, i) => { const c = Math.cos(m.yaw), s = Math.sin(m.yaw), w = (x, z) => [v.x + m.ox + x * c - z * s, v.z + m.oz + x * s + z * c]; return [['at', ...w(0.48, -0.43), m.yaw, 'kneel', m], ['rifle', ...w(-0.33, 0.57), m.yaw, i % 3 % 2 || dug ? 'prone' : 'kneel', m]]; });
+  const dug = inHole(v); if (menTeam(v)) return v.mem.flatMap((m, i) => { const c = Math.cos(m.yaw), s = Math.sin(m.yaw), w = (x, z) => [v.x + m.ox + x * c - z * s, v.z + m.oz + x * s + z * c]; return [['at', ...w(0.48, -0.43), m.yaw, 'kneel', m], ['rifle', ...w(-0.33, 0.57), m.yaw, i % 3 % 2 || dug ? 'prone' : 'kneel', m]]; });
   const c = Math.cos(v.yaw), s = Math.sin(v.yaw), spots = squadSpots(v, t); return SQUAD_ROLE.map((r, i) => { const lx = (3.65 + (hash2(i, 9) - 0.5) * 1.5) * 0.95, lz = ((i - 3.5) * 0.9 + (i < 4 ? -0.75 : 0.75) + (hash2(i, 3) - 0.5) * 0.36) * 0.95, p = spots ? [v.x + spots[i][0], v.z + spots[i][1]] : [v.x + lx * c - lz * s, v.z + lx * s + lz * c]; return [r, ...p, v.yaw + (hash2(i, v.u.id) - 0.5) * 0.6, r === 'mg' ? 'prone' : r === 'at' ? 'kneel' : dug && SQUAD_LOW[i] === 'stand' ? 'kneel' : SQUAD_LOW[i]]; });
 }
 const menLeft = (v) => menTeam(v) ? 99 : Math.max(2, Math.ceil(8 * v.u.hp / Math.max(1, v.u.ty.n)));
@@ -36856,7 +36858,7 @@ function menAlarm(v, x, z, tx, tz) {
   if (!v.men || v.menIn > 0) return; const team = menTeam(v), away = Math.atan2(v.z - tz, v.x - tx); v.menT = 0; let lose = team ? 0 : v.men.filter((m) => !m.dead).length - menLeft(v); const near = v.men.filter((m) => !m.dead).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
   near.forEach((m, i) => {
     if (i < lose) { menDie(m, i % 2); return; } m.face = Math.atan2(tz - m.z, tx - m.x) + (Math.random() - 0.5) * 0.5; if (m.go && !team) return; const d = Math.hypot(m.x - x, m.z - z), wait = 0.05 + d * 0.05 + Math.random() * 0.3;
-    if (!team && !v.u.dug && (m.stance !== 'prone' ? Math.random() < 0.6 : d > 1 && Math.random() < 0.3)) for (let k = 0; k < 8; k++) { const a = Math.random() < 0.7 ? away + (Math.random() - 0.5) * 2.4 : Math.random() * 6.28, r = 1.4 + Math.random() * 1.8, px = m.x + Math.cos(a) * r, pz = m.z + Math.sin(a) * r; if (menFree(v, px, pz, m)) { menGo(m, px, pz, m.face, 'prone', true, wait); return; } }
+    if (!team && !inHole(v) && (m.stance !== 'prone' ? Math.random() < 0.6 : d > 1 && Math.random() < 0.3)) for (let k = 0; k < 8; k++) { const a = Math.random() < 0.7 ? away + (Math.random() - 0.5) * 2.4 : Math.random() * 6.28, r = 1.4 + Math.random() * 1.8, px = m.x + Math.cos(a) * r, pz = m.z + Math.sin(a) * r; if (menFree(v, px, pz, m)) { menGo(m, px, pz, m.face, 'prone', true, wait); return; } }
     menDown(m, wait);
   });
 }
@@ -36870,7 +36872,7 @@ function menTick(dt) {
     if (!menHas(v)) continue; const team = menTeam(v), ready = v.group.visible && menReady(v), t = terrAt(v.u.r, v.u.c), on = ready && upYet(v) && !v.wreck && !!t && (team || !v.path && t.kind !== 'river' && t.kind !== 'bridge');
     v.menOk = ready; if (v.squad && ready) v.squad.visible = false; if (team) for (const m of v.mem) m.hull.visible = !ready;
     if (!on) { if (v.men && v.path && ready && !team) { if (v.menIn === undefined) { if (v.near) menIn(v); else { v.men = null; v.menRode = true; } } } else if (v.men && !v.men.some((m) => m.dead) || !ready) { v.men = null; v.menIn = undefined; } else if (v.men) v.men = v.men.filter((m) => { if (!m.dead) menDie(m, m.i % 2); return true; }); if (v.path) v.menRode = true; if (!v.men) continue; }
-    const key = team ? 'team' + v.mem.length : t.r + ',' + t.c + ',' + !!v.u.dug + ',' + Math.round(v.u.face / 0.35);
+    const key = team ? 'team' + v.mem.length : t.r + ',' + t.c + ',' + !!inHole(v) + ',' + Math.round(v.u.face / 0.35);
     if (on && (!v.men || v.menIn !== undefined)) { const dead = (v.men || []).filter((m) => m.dead); v.menIn = undefined; menOut(v, t); v.men.push(...dead); v.menKey = key; v.menT = 99; }
     else if (on && !team && v.menKey !== key) { v.menKey = key; menSlots(v, t).forEach(([r, x, z, yaw, st], i) => { const m = v.men[i]; if (!m || m.dead) return; m.home = [x, z, yaw]; m.rest = st; if (v.near) menGo(m, x, z, yaw, st, false, Math.random() * 0.5); else { m.x = x; m.z = z; m.yaw = yaw; m.stance = st; m.y = null; m.go = null; m.q = []; } }); }
     _sph.center.set(v.x, v.group.position.y, v.z); const seen = MEN.fr.intersectsSphere(_sph), lively = seen && v.near; v.menT = (v.menT ?? 99) + h;
@@ -36912,8 +36914,11 @@ async function cfEnd(save, sm, on) {
 function cfGo(x, z) { const h = CF.home; if (!h) return false; flyTo(x === undefined ? h : { ...h, tx: x, tz: z }, 1 / Math.min(2, spd())); CF.back = camAnim; return true; }
 /* still looking at this platoon from the film before? */
 const cfStill = (b) => !!CF.home && CF.on === b && b.u.alive && Math.hypot(b.x - cam.tx, b.z - cam.tz) < 9;
+const cfHit = (x, y, z) => houseTop(x, z, 0.5) > y - 0.4;
+/* no house on the way from here to the new place of the camera */
+function cfClear(to) { const c = camera.position, D = to.dist * cur.distMul, q = Math.atan2(Math.sin(to.yaw - cam.yaw), Math.cos(to.yaw - cam.yaw)), d0 = Math.hypot(c.x - cam.tx, c.z - cam.tz); for (let i = 1; i <= 10; i++) { const k = i / 10, a = cam.yaw + q * k, r = d0 + (D - d0) * k; if (cfHit(cam.tx + (to.tx - cam.tx) * k + Math.cos(a) * r, c.y, cam.tz + (to.tz - cam.tz) * k + Math.sin(a) * r)) return false; } return true; }
 /* a cut inside one place is a short move of the camera instead */
-function cfDur(to, dur) { if (dur > CUT || camAnim) return dur; const t = Math.abs(Math.atan2(Math.sin(to.yaw - cam.yaw), Math.cos(to.yaw - cam.yaw))); if (Math.hypot(to.tx - cam.tx, to.tz - cam.tz) < 10 && t < 1.25 && cam.dist < 24) { to.yaw = cam.yaw + Math.atan2(Math.sin(to.yaw - cam.yaw), Math.cos(to.yaw - cam.yaw)); return 0.9 / Math.min(2, spd()); } return dur; }
+function cfDur(to, dur) { if (dur > CUT || camAnim) return dur; const t = Math.abs(Math.atan2(Math.sin(to.yaw - cam.yaw), Math.cos(to.yaw - cam.yaw))); if (Math.hypot(to.tx - cam.tx, to.tz - cam.tz) < 10 && t < 1.25 && cam.dist < 24 && cfClear(to)) { to.yaw = cam.yaw + Math.atan2(Math.sin(to.yaw - cam.yaw), Math.cos(to.yaw - cam.yaw)); return 0.9 / Math.min(2, spd()); } return dur; }
 /* the camera flies along behind a jet, and a little beside it */
 function cfChase(j) {
   const f = j.film; if (!f) return; if (f.stop && j.d > f.stop) return; const g = j.g.position, k = Math.min(1, j.d / j.L); camAnim = null; cam.tx = g.x + j.ux * 2.5; cam.tz = g.z + j.uz * 2.5; cam.dist = f.dist; cam.yaw = Math.atan2(-j.uz, -j.ux) + f.side * (0.75 - 0.5 * k); cam.pitchOff = f.pitch; cam.lift = g.y - groundY - 1.6;
@@ -37617,7 +37622,7 @@ const memY = (v, m) => v.air ? v.fly : v.ship ? v.ship.s.up : standY(v.x + m.ox,
 const floatY = (x, z) => (SEA ? Math.max(standY(x, z), SEAY - 0.34) : standY(x, z));      // carriers float in the sea, they do not drive on its bed
 function placeVis(v) {
   if (v.air) { placeAir(v); return; } if (v.ship) { placeShip(v); return; } swimWakes(v);
-  const y = standY(v.x, v.z), t = terrAt(v.u.r, v.u.c), swim = t && t.kind === 'river' && !v.path, dug = v.u.dug && !v.path && upYet(v), P = v.path, n = v.mem.length;
+  const y = standY(v.x, v.z), t = terrAt(v.u.r, v.u.c), swim = t && t.kind === 'river' && !v.path, dug = inHole(v) && !v.path && upYet(v), P = v.path, n = v.mem.length;
   const gy = swim ? waterY(v.x, v.z) - (SEA ? 0.34 : 0.25) : y;
   v.group.position.set(v.x, gy, v.z);
   for (let i = 0; i < n; i++) {
@@ -37763,7 +37768,7 @@ function refreshFog() {
     if (u.offboard || v.below) { v.group.visible = v.berm.visible = false; continue; }      // below: still in the hold of a ship (tools/ship_show.js)
     const show = u.side === 'US' || seenUS.has(u) || (!u.alive && everSeen.has(u.id)) || !!v.forceShow || !!v.held && v.group.visible;
     if (show && u.alive) everSeen.add(u.id);
-    v.group.visible = show; v.berm.visible = show && u.dug && upYet(v) && !v.path;
+    v.group.visible = show; v.berm.visible = show && inHole(v) && upYet(v) && !v.path;
     if (!u.alive && !v.wreck && !v.held && show) makeWreck(v);
   }
 }

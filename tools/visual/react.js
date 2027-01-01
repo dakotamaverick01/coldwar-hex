@@ -4,16 +4,18 @@
    v.react = { t } while a platoon is out of its places; m.re = what one vehicle is doing.
    Speeds are true to the size of the models (1 map unit is about 2.6 m): an M1 backs up at about 45 km/h. The older Soviet tanks had one slow reverse gear (about 5 km/h), so their drivers rather dash forward and to the side.
    ============================================================ */
+/* Earthworks last as long as the platoon stands in them. By the rules a platoon that attacks is no longer dug in (its badge says so), but it does not rise out of the ground for that (John, 1 Jan) */
+function inHole(v) { const k = v.u.r + ',' + v.u.c; if (v.u.dug) { v.hole = k; return true; } if (v.hole && (v.hole !== k || v.path)) v.hole = null; return !!v.hole; }
 const RE = { v: 6.6, back: 5.0, slow: 2.6, a: 5.5, brake: 7.5, turn: 1.15, hold: 2.2 };
 const RE_LAZY = new Set(['t72', 't64', 't80', 't55', 't62']), reTurret = (v, x, z) => { if (v.hasTurret) aimTurret(v, x, z); };
 function reCan(v) { const t = terrAt(v.u.r, v.u.c); return !!t && !v.air && !v.ship && !v.u.ty.foot && v.u.ty.body !== 'gun' && !v.path && !v.halt && upYet(v) && v.group.visible && t.kind !== 'river' && !onStilts(t) && !(SEA && waterAt(v.x, v.z) > height(v.x, v.z)); }
 /* a place to go to from (x, z) with the hull at yaw: away from the gun, without much turning, behind something if there is anything */
 function rePlace(v, m, x, z, tx, tz) {
+  if (inHole(v)) return null;      // dug in: nobody leaves his hole, only the turrets turn
   const away = Math.atan2(z - tz, x - tx), others = []; for (const w of vis.values()) if (!w.air && !w.ship && w.group.visible) for (const q of w.mem) if (q !== m) { others.push([w.x + q.ox, w.z + q.oz]); if (q.re && q.re.to) others.push(q.re.to); } for (const f of fallen) others.push([f.p[0], f.p[2]]);
-  const ok = (px, pz, yaw) => Math.abs(px) < BOARD.hx - 1 && Math.abs(pz) < BOARD.hz - 1 && !wet(px, pz) && !onDeck(px, pz) && riverDist(px, pz) > 2.6 && hullFree(px, pz, yaw, 0.12) && slopeAt(px, pz) < 0.5; const lazy = RE_LAZY.has(v.u.ty.body), dug = v.u.dug;      // dug in: straight back out of the hole, the bank of earth stays between them and the gun
+  const ok = (px, pz, yaw) => Math.abs(px) < BOARD.hx - 1 && Math.abs(pz) < BOARD.hz - 1 && !wet(px, pz) && !onDeck(px, pz) && riverDist(px, pz) > 2.6 && hullFree(px, pz, yaw, 0.12) && slopeAt(px, pz) < 0.5; const lazy = RE_LAZY.has(v.u.ty.body);
   let b = null, bs = -1e9;
-  for (let k = -9; k <= 9; k++) for (const r of dug ? [2.2, 3] : [3, 4.5, 6]) {
-    if (dug && Math.abs(k) < 6) continue;
+  for (let k = -9; k <= 9; k++) for (const r of [3, 4.5, 6]) {
     const a = m.yaw + (Math.abs(k) > 4 ? Math.PI : 0) + (Math.abs(k) > 4 ? (Math.abs(k) - 7) * Math.sign(k) : k) * 0.17, c = Math.cos(a), s = Math.sin(a), px = x + c * r, pz = z + s * r; let sc = Math.cos(a - away) * (lazy ? 0.7 : 2.2) - (lazy && Math.abs(k) > 4 ? 1.8 : 0) + r * 0.3 + Math.random() * 0.9 - Math.abs(Math.sin(a - m.yaw)) * (lazy ? 0.2 : 1.1); if (sc < bs) continue;
     const hull = Math.cos(a - m.yaw) < 0 ? a + Math.PI : a, n0 = treeN[wIdx(x, z)]; let free = true; for (const q of [0.35, 0.7, 1]) { const ix = x + c * r * q, iz = z + s * r * q; if (!ok(ix, iz, hull) || treeN[wIdx(ix, iz)] > Math.max(0, n0 - 1)) { free = false; break; } for (const o of others) if (Math.hypot(o[0] - ix, o[1] - iz) < 2.3) { free = false; break; } if (!free) break; } if (!free) continue;
     sc += Math.min(1, coverAt(px, pz, Math.cos(away + Math.PI), Math.sin(away + Math.PI))) * 1.2; if (sc > bs) { bs = sc; b = [px, pz]; }

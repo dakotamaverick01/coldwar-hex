@@ -65,7 +65,7 @@ function menAnim(m, h) {
 
 /* ---- a platoon's soldiers ---- */
 function menSlots(v, t) {                     // where they belong: [role, x, z, yaw, stance]
-  const dug = v.u.dug; if (menTeam(v)) return v.mem.flatMap((m, i) => { const c = Math.cos(m.yaw), s = Math.sin(m.yaw), w = (x, z) => [v.x + m.ox + x * c - z * s, v.z + m.oz + x * s + z * c]; return [['at', ...w(0.48, -0.43), m.yaw, 'kneel', m], ['rifle', ...w(-0.33, 0.57), m.yaw, i % 3 % 2 || dug ? 'prone' : 'kneel', m]]; });
+  const dug = inHole(v); if (menTeam(v)) return v.mem.flatMap((m, i) => { const c = Math.cos(m.yaw), s = Math.sin(m.yaw), w = (x, z) => [v.x + m.ox + x * c - z * s, v.z + m.oz + x * s + z * c]; return [['at', ...w(0.48, -0.43), m.yaw, 'kneel', m], ['rifle', ...w(-0.33, 0.57), m.yaw, i % 3 % 2 || dug ? 'prone' : 'kneel', m]]; });
   const c = Math.cos(v.yaw), s = Math.sin(v.yaw), spots = squadSpots(v, t); return SQUAD_ROLE.map((r, i) => { const lx = (3.65 + (hash2(i, 9) - 0.5) * 1.5) * 0.95, lz = ((i - 3.5) * 0.9 + (i < 4 ? -0.75 : 0.75) + (hash2(i, 3) - 0.5) * 0.36) * 0.95, p = spots ? [v.x + spots[i][0], v.z + spots[i][1]] : [v.x + lx * c - lz * s, v.z + lx * s + lz * c]; return [r, ...p, v.yaw + (hash2(i, v.u.id) - 0.5) * 0.6, r === 'mg' ? 'prone' : r === 'at' ? 'kneel' : dug && SQUAD_LOW[i] === 'stand' ? 'kneel' : SQUAD_LOW[i]]; });
 }
 const menLeft = (v) => menTeam(v) ? 99 : Math.max(2, Math.ceil(8 * v.u.hp / Math.max(1, v.u.ty.n)));
@@ -81,7 +81,7 @@ function menAlarm(v, x, z, tx, tz) {
   if (!v.men || v.menIn > 0) return; const team = menTeam(v), away = Math.atan2(v.z - tz, v.x - tx); v.menT = 0; let lose = team ? 0 : v.men.filter((m) => !m.dead).length - menLeft(v); const near = v.men.filter((m) => !m.dead).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
   near.forEach((m, i) => {
     if (i < lose) { menDie(m, i % 2); return; } m.face = Math.atan2(tz - m.z, tx - m.x) + (Math.random() - 0.5) * 0.5; if (m.go && !team) return; const d = Math.hypot(m.x - x, m.z - z), wait = 0.05 + d * 0.05 + Math.random() * 0.3;
-    if (!team && !v.u.dug && (m.stance !== 'prone' ? Math.random() < 0.6 : d > 1 && Math.random() < 0.3)) for (let k = 0; k < 8; k++) { const a = Math.random() < 0.7 ? away + (Math.random() - 0.5) * 2.4 : Math.random() * 6.28, r = 1.4 + Math.random() * 1.8, px = m.x + Math.cos(a) * r, pz = m.z + Math.sin(a) * r; if (menFree(v, px, pz, m)) { menGo(m, px, pz, m.face, 'prone', true, wait); return; } }
+    if (!team && !inHole(v) && (m.stance !== 'prone' ? Math.random() < 0.6 : d > 1 && Math.random() < 0.3)) for (let k = 0; k < 8; k++) { const a = Math.random() < 0.7 ? away + (Math.random() - 0.5) * 2.4 : Math.random() * 6.28, r = 1.4 + Math.random() * 1.8, px = m.x + Math.cos(a) * r, pz = m.z + Math.sin(a) * r; if (menFree(v, px, pz, m)) { menGo(m, px, pz, m.face, 'prone', true, wait); return; } }
     menDown(m, wait);
   });
 }
@@ -95,7 +95,7 @@ function menTick(dt) {
     if (!menHas(v)) continue; const team = menTeam(v), ready = v.group.visible && menReady(v), t = terrAt(v.u.r, v.u.c), on = ready && upYet(v) && !v.wreck && !!t && (team || !v.path && t.kind !== 'river' && t.kind !== 'bridge');
     v.menOk = ready; if (v.squad && ready) v.squad.visible = false; if (team) for (const m of v.mem) m.hull.visible = !ready;
     if (!on) { if (v.men && v.path && ready && !team) { if (v.menIn === undefined) { if (v.near) menIn(v); else { v.men = null; v.menRode = true; } } } else if (v.men && !v.men.some((m) => m.dead) || !ready) { v.men = null; v.menIn = undefined; } else if (v.men) v.men = v.men.filter((m) => { if (!m.dead) menDie(m, m.i % 2); return true; }); if (v.path) v.menRode = true; if (!v.men) continue; }
-    const key = team ? 'team' + v.mem.length : t.r + ',' + t.c + ',' + !!v.u.dug + ',' + Math.round(v.u.face / 0.35);
+    const key = team ? 'team' + v.mem.length : t.r + ',' + t.c + ',' + !!inHole(v) + ',' + Math.round(v.u.face / 0.35);
     if (on && (!v.men || v.menIn !== undefined)) { const dead = (v.men || []).filter((m) => m.dead); v.menIn = undefined; menOut(v, t); v.men.push(...dead); v.menKey = key; v.menT = 99; }
     else if (on && !team && v.menKey !== key) { v.menKey = key; menSlots(v, t).forEach(([r, x, z, yaw, st], i) => { const m = v.men[i]; if (!m || m.dead) return; m.home = [x, z, yaw]; m.rest = st; if (v.near) menGo(m, x, z, yaw, st, false, Math.random() * 0.5); else { m.x = x; m.z = z; m.yaw = yaw; m.stance = st; m.y = null; m.go = null; m.q = []; } }); }
     _sph.center.set(v.x, v.group.position.y, v.z); const seen = MEN.fr.intersectsSphere(_sph), lively = seen && v.near; v.menT = (v.menT ?? 99) + h;

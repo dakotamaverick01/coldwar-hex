@@ -16,7 +16,7 @@ rep("""  a.sp.visible = !a.wreck; b.sp.visible = !b.wreck;
   FXS.cine = false; if (save) { camGoal = null; flyTo(save, 0.9 / sm); await wait(500); }""", """  a.sp.visible = !a.wreck; b.sp.visible = !b.wreck;
   FXS.cine = false; if (save) await cfEnd(save, sm, res && !react && a.u.alive && Math.hypot(a.x - cam.tx, a.z - cam.tz) < Math.hypot(b.x - cam.tx, b.z - cam.tz) ? a : b);""")
 rep("  cam.tx = Math.max(-BOARD.hx, Math.min(BOARD.hx, cam.tx)); cam.tz = Math.max(-BOARD.hz, Math.min(BOARD.hz, cam.tz));", """  if (!(jet && jet.film)) { cam.tx = Math.max(-BOARD.hx, Math.min(BOARD.hx, cam.tx)); cam.tz = Math.max(-BOARD.hz, Math.min(BOARD.hz, cam.tz)); }
-  if (FXS.cine && !camAnim && cam.dist > 7 && cam.dist < 16) cam.dist *= 1 - dt * 0.018;      // a slow push in, so a film is never a still picture""")
+  if (FXS.cine && !camAnim && cam.dist > 7 && cam.dist < 16 && !cfHit(camera.position.x - (camera.position.x - cam.tx) * 0.06, camera.position.y, camera.position.z - (camera.position.z - cam.tz) * 0.06)) cam.dist *= 1 - dt * 0.018;      // a slow push in, so a film is never a still picture""")
 # ---- air strikes: along with the jet first, then close to the target when the rounds land
 rep("  if (j.d > j.L + 190) {", "  cfChase(j); if (j.d > j.L + 190) {")
 rep("from = { x: b.x + (Math.random() < 0.5 ? -1 : 1) * 30, z: b.z + (side === 'US' ? 104 : -104) }", "from = { x: b.x + (Math.random() < 0.5 ? -1 : 1) * 30, z: b.z + (side === 'US' ? 1 : -1) * (cinema ? 158 : 104) }")
