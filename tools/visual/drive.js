@@ -14,7 +14,7 @@ function rideTick(v, dt) {
   for (const m of v.mem) {
     const x = v.x + m.ox, z = v.z + m.oz, q = m.ride || (m.ride = { x, z, yaw: m.yaw, s: 0, d: 0, puff: Math.random(), nv: 0, lv: 0 }), dx = x - q.x, dz = z - q.z, jump = Math.hypot(dx, dz), far = jump > 4, step = far ? 0 : dx * Math.cos(m.yaw) + dz * Math.sin(m.yaw);
     const turn = Math.atan2(Math.sin(m.yaw - q.yaw), Math.cos(m.yaw - q.yaw)); q.x = x; q.z = z; q.yaw = m.yaw; if (!on || far) { q.s = 0; m.nod = m.lean = m.hop = 0; continue; }
-    const s = Math.min(1.4, Math.max(-1.4, step / dt / sp / 22)), a = Math.max(-1, Math.min(1, (s - q.s) / dt * 0.16)); q.s += (s - q.s) * Math.min(1, dt * 14);
+    const s = Math.min(1.4, Math.max(-1.4, step / dt / sp / 22)), a = Math.max(-1, Math.min(1, (s - q.s) / dt * 0.42)); q.s += (s - q.s) * Math.min(1, dt * 14);
     if (Math.abs(step) < 1e-4 && Math.abs(m.nod || 0) + Math.abs(q.nv) + Math.abs(m.lean || 0) + Math.abs(q.lv) < 0.004) { if (m.hop || m.nod || m.lean) { m.hop = m.nod = m.lean = 0; live = true; } continue; }
     live = true; q.d += Math.abs(step);
     // slow: true to the ground. Fast: the picture changes too seldom to follow single links (they would flicker and seem to run backward), so the turning is held at the quickest pace the eye can follow

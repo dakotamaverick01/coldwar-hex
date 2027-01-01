@@ -30,6 +30,7 @@ neon = ('const NEON_PROPS = ' + _neon('neon/props.js', ['buildPropGeo']) + ';\n'
         + 'const NEON_NATO = ' + _neon('neon/nato.js', ['natoSymbol']) + ';\n'
         + 'const NEON_NATO_AIR = ' + _neon('neon/nato_air.js', ['airIcon']) + ';\n'
         + 'const NEON_MISSIONS = ' + _neon('neon/missions.js', ['NEON_MISSIONS']) + '.NEON_MISSIONS;\n'
+        + 'const NEON_MEN = (() => {\n' + open('neon/infantry_body.js').read().split('\nexport { buildSoldier')[0].replace('export const ', 'const ').replace('export function ', 'function ') + '\nconst BODY = { buildSoldier, createSoldierMB }, { INF_MOVES, poseAt } = (() => {\n' + __import__('re').sub(r'^import .*$', '', open('neon/infantry_moves.js').read(), flags=__import__('re').M).replace('export const ', 'const ').replace('export function ', 'function ') + '\nreturn { INF_MOVES, poseAt }; })();\nreturn { ...BODY, INF_MOVES, poseAt }; })();\n'
         + 'const NEON_HUD_CSS = ' + _json.dumps(open('neon/hud.css').read()) + ';\n')
 neon += ('const NEON_CAMP_ART = ' + _neon('neon/campaign_art.js', ['platoonArt', 'rankBadge', 'medal', 'stamp']) + ';\n'
         + 'const NEON_CAMP_TEXT = ' + _neon('neon/campaign_text.js', ['LEADERS', 'RADIO', 'CITATIONS']) + ';\n')
@@ -100,6 +101,7 @@ scene = 'const NEON_WARSHIPS = ' + _neon('neon/warships.js', ['WARSHIP_LIMITS', 
 scene = 'const NEON_FIELD = ' + _neon('neon/field.js', ['buildFieldGeo']) + ';\n' + scene
 scene = 'const NEON_BORDER = ' + _neon('neon/border.js', ['buildBorderGeo']) + ';\nconst NEON_RAIL = ' + _neon('neon/rail.js', ['buildRailGeo']) + ';\n' + scene
 scene = 'const NEON_ELBE = ' + _neon('neon/elbe.js', ['ELBE_LIMITS', 'buildElbeGeo']) + ';\n' + scene      # the Elbe and the heath: farmhouses, junipers, crossing gear, British wrecks
+scene = 'const NEON_ROCKS = ' + _neon('neon/rocks.js', ['ROCK_LIMITS', 'buildRockGeo']) + ';\nconst NEON_HEATH = ' + _neon('neon/heath.js', ['buildHeathGeo']) + ';\n' + scene      # rocks of the Salang, plants of the heath
 scene = 'const NEON_SALANG = ' + (_neon('neon/salang.js', ['SALANG_LIMITS', 'buildSalangGeo']) if _os.path.exists('neon/salang.js') else 'null') + ';\n' + scene      # the Salang road: villages, galleries, people
 scene = 'const NEON_WINTER = ' + _neon('neon/winter.js', ['SNOW_GLSL', 'WHITEWASH_GLSL', 'buildWinterTreeGeo', 'buildWinterGeo']) + ';\nconst NEON_NORWAY = ' + _neon('neon/norway.js', ['buildNorwayGeo']) + ';\nconst NEON_AIRFIELD = ' + _neon('neon/airfield.js', ['AIRFIELD_LIMITS', 'buildAirfieldGeo']) + ';\n' + scene      # the snow and Arctic Norway
 scene = 'const NEON_SCENE = ' + _neon('neon/scenery.js', ['buildStoneBridge', 'buildBorderStrip', 'buildRoadSign']) + ';\n' + scene

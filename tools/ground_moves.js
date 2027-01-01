@@ -194,7 +194,7 @@ function offWalls(pts) {
   }
   return pts;
 }
-const TURN = 6;                               // how fast a hull turns, radians a second at normal speed
+const TURN = 3.2;                             // how fast a hull turns, radians a second at normal speed. In a bend the platoon slows down instead of skidding round (walkDrive)
 function swing(m, y, most) { const d = Math.atan2(Math.sin(y - m.yaw), Math.cos(y - m.yaw)); m.yaw += Math.sign(d) * Math.min(Math.abs(d), most); }
 /* across fields the platoon spreads out: [units behind the leader, places to the side] for each vehicle */
 const WEDGE = { 1: [[0, 0]], 2: [[0, 0], [1.6, 1]], 3: [[0, 0], [2.1, -1], [2.1, 1]], 4: [[0, 0], [2.1, -1], [2.1, 1], [4.2, 1.9]] }, SIDE = 2.6, FS = 0.6;
@@ -238,7 +238,7 @@ function planDrive(v, path, last) {
     const join = linkWay({ x: sx, z: sz }, { x: J[0], z: J[1] }, tl === 1 ? { x: (sx + J[0]) / 2, z: (sz + J[1]) / 2 } : { x: J[0] - (j2[0] - J[0]) / tl * d, z: J[1] - (j2[1] - J[1]) / tl * d }), lj = wayOf(join).len, pts = [...join]; let out = trunk.len - lag(k), tail = null;
     if (ends) { const ex = goal.x + ends[i][0], ez = goal.z + ends[i][1]; out = nearOnWay(trunk, ex, ez) - 2.6; out = Math.max(j, Math.min(trunk.len, out)); const L = at(out), l2 = at(Math.max(0, out - 0.5)), ll = Math.hypot(L[0] - l2[0], L[1] - l2[1]) || 1, e = Math.hypot(ex - L[0], ez - L[1]) * 0.45; tail = linkWay({ x: L[0], z: L[1] }, { x: ex, z: ez }, { x: L[0] + (L[0] - l2[0]) / ll * e, z: L[1] + (L[1] - l2[1]) / ll * e }); }
     for (let d2 = j + 0.6; d2 < out; d2 += 0.6) { const p = at(d2); pts.push({ x: p[0], z: p[1] }); } if (tail) pts.push(...tail.slice(1)); else if (out > j) { const p = at(out); pts.push({ x: p[0], z: p[1] }); }
-    const w = wayOf(v.u.ty.foot ? pts : offWalls(pts)), ea = Math.min(1.6, w.len / 5); R[i] = { w, k, lj, lout: lj + Math.max(0, out - j), hold: j - lj + lag(k), ea, j, room: lat[k] ? room[k] : null };
+    const w = wayOf(v.u.ty.foot ? pts : offWalls(pts)), ea = v.u.ty.foot ? Math.min(1.6, w.len / 5) : Math.min(6, w.len / 4); R[i] = { w, k, lj, lout: lj + Math.max(0, out - j), hold: j - lj + lag(k), ea, j, room: lat[k] ? room[k] : null };
   });
   const c = Math.min(...R.map((r) => r.hold)); let total = 0; for (const r of R) { r.hold -= c; r.dur = r.w.len + 2 * r.ea; total = Math.max(total, r.hold + r.dur); }
   const cen = (f) => { let x = 0, z = 0; for (const r of R) { const p = f(r); x += p[0]; z += p[1]; } return [x / n, z / n]; }, c0 = cen((r) => onWay(r.w, 0)), c1 = cen((r) => onWay(r.w, r.w.len));
@@ -246,7 +246,10 @@ function planDrive(v, path, last) {
   return { R, wait, tight, wide: lat.map((l, k) => (l ? room[k].reduce((a, b) => a + b, 0) / room[k].length : 0)), i: 0, gone: 0, total, last, trunk, off0: [v.x - c0[0], v.z - c0[1]], off1: [goal.x - c1[0], goal.z - c1[1]], pts: [S0, goal], end: goal, town: H.some((h, i) => { const q = terrAt(path[i].r, path[i].c); return q && (q.village || q.yard); }) };
 }
 function walkDrive(v, P, step, dt) {          // step = units to go this frame. -> true when everyone has arrived
-  const n = v.mem.length, w = [], sp = Math.max(1, spd()); let x = 0, z = 0; if (P.wait > 0) P.wait -= dt * sp; else P.gone = Math.min(P.total, P.gone + step);
+  const n = v.mem.length, w = [], sp = Math.max(1, spd()); let x = 0, z = 0; if (P.wait > 0) P.wait -= dt * sp; else {      // drivers brake before they have to turn hard: the pace follows the vehicle that is furthest off its heading
+    let off = 0; if (!v.u.ty.foot) v.mem.forEach((m, i) => { const r = P.R[i], t = P.gone - r.hold; if (t < 0.3 || t > r.dur - 0.5) return; const d = Math.max(0, Math.min(r.w.len, t - r.ea)), h = onWay(r.w, Math.min(r.w.len, d + 2.2)), b = onWay(r.w, d); if ((h[0] - b[0]) ** 2 + (h[1] - b[1]) ** 2 > 0.3) off = Math.max(off, Math.abs(Math.atan2(Math.sin(Math.atan2(h[1] - b[1], h[0] - b[0]) - m.yaw), Math.cos(Math.atan2(h[1] - b[1], h[0] - b[0]) - m.yaw)))); });
+    const goal = Math.max(0.45, 1 - Math.max(0, off - 0.22) * 0.9); P.pace = (P.pace ?? 1) + (goal - (P.pace ?? 1)) * Math.min(1, dt * sp * (goal < (P.pace ?? 1) ? 7 : 2.5)); P.gone = Math.min(P.total, P.gone + step * P.pace);
+  }
   v.mem.forEach((m, i) => {
     const r = P.R[i], t = Math.max(0, P.gone - r.hold), a = r.ea; let d = t < 2 * a ? t * t / (4 * a || 1) : t - a; const rem = Math.max(0, r.dur - t); if (rem < 2 * a) d = r.w.len - rem * rem / (4 * a || 1); d = Math.max(0, Math.min(r.w.len, d));      // pull away and stop gently
     const p = onWay(r.w, d), h = onWay(r.w, Math.min(r.w.len, d + 0.9)), b = onWay(r.w, Math.max(0, d - 0.3)); m.wx = p[0]; m.wz = p[1]; m.onWay = d > 0.02 && rem > 0.02; m.own = r.k === 0 || d < r.lj || d > r.lout || !!r.room && r.room[Math.min(r.room.length - 1, Math.round((r.j + d - r.lj) / FS))] > 0.3; x += p[0]; z += p[1];

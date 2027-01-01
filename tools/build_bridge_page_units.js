@@ -1368,7 +1368,7 @@ function gameTick(dt) {
   for (const v of vis.values()) {
     const P = v.path;
     if (P) {
-      const speed = (v.air ? 34 : v.u.ty.foot ? 9 : v.u.ty.fast ? 30 : 22) * (P.town ? 0.72 : 1) * spd(); let there = false;
+      const speed = (v.air ? 34 : v.u.ty.foot ? 9 : Math.max((v.u.ty.fast ? 19 : 15) * (P.town ? 0.8 : 1), P.total / 4.5) * (S.phase === 'enemy' ? 1.3 : 1)) * (v.air && P.town ? 0.72 : 1) * spd(); let there = false;
       if (!v.air) there = walkDrive(v, P, speed * dt, dt);
       else {
         let step = speed * dt;

@@ -496,6 +496,15 @@ Looked at on screen (phone size): openings with real taps and whole computer pla
 - A kill follows from where the round got in (`killWay`: direction of the round against the hull): side = ammunition (`killAmmo`, at once or after a torch out of the hatches, turret thrown six ways), rear = engine and fuel (`killFuel`, turret stays, only the back burns), front = crew (`killCrew`, hatches fly, smoke, one in three cooks off later). `o.v` 0 to 5 picks the variation. Two more volumes, `jet` and `fuel`; five together take about 43 MB on the graphics chip. Layout is the T-72's; other vehicles need their own (the M1 vents its ammunition upward and keeps its turret, carriers burn).
 - `hull.py kill`: the jets were softened by hand after this file was saved, so a new run looks slightly harder than the shipped `vol_kill`.
 
+## Under fire (1 Jan 2027, NOT live, stage 2 of the work plan)
+Code: `tools/visual/react.js`, `react.py` (runs after pyro.py). Only looks: rules, saves and the computer's decisions know nothing of it.
+- `alarm(v, x, z, from x, from z, pend)` runs when a round, rocket or bomb has landed on a platoon. Turrets swing to the gun that fired, each survivor picks a place (`rePlace`: free of houses, trees, water, wrecks and friends, away from the gun, behind something if possible) and drives there (`reDrive`: real acceleration, turning and braking). A vehicle with a round still on its way waits for it (`due` in `volley()`), so hits never land beside it.
+- M1 and carriers back out. T-54 to T-80 had one slow reverse gear, so they dash forward and aside (`RE_LAZY`). Dug-in vehicles drop straight back out of the hole, the bank stays. Not yet: men on foot, towed guns, aircraft, ships, vehicles on bridges or swimming.
+- About 2 s after the film everyone drives back to his place (`v.react.home`). A move order ends it at once; `planDrive` starts from where they are.
+- `rePair`: the film of the target shows the vehicle that is struck and the nearest survivor, with the place it drives to.
+- Burnt look: a knocked-out vehicle used to stay green for 6 s (front kills), longer than the film. Now the fire starts to eat over the whole hull after 1.3 s (`warKill`).
+- Test scripts: project files test-tools/alive/ (`clip.cjs` frames for a clip, `tr.cjs` measures paths).
+
 ## Driving and the shooter's camera (1 Jan 2027, live)
 Code: `tools/visual/drive.js` and `drive.py` (runs after living.py), parts in `tools/vehicles/kit.js`, `tools/build_bridge_page_units.js` and `tools/build_bridge_page_cam.js`.
 - Wheels and tracks turn in the vertex shader: every corner of a close-up model has `aRoll` (wheel: axle and radius; track link: the way to the link before it). `rollHull` runs just before each hull is drawn and sends how far it has rolled. Vehicles share one paint and three.js would send such a number only once for all of them, so rollHull sends it itself, and must then put the program that was active back (else three.js skips light and fog, and vehicles turn white now and then). At speed the turning is held at the quickest pace the eye can follow, otherwise wheels seem to run backward. New wheels: build them with `H.wheel`, `H.drum` or inside `H.turns(x, y, r, f)`.
@@ -511,3 +520,14 @@ Not measured: speed on a real iPhone.
 - Fair starts: closeUp() in tools/game_rules.js moves platoons out of reach closer to HQ and truck (Hold and Destroy only; positions only). Computer against computer, 24 games each, 3, 6, 7, 18, 26, 29, 34: 64% won before, 75% after. The balance pass must take this in.
 - The Now box hides while a lesson card is open (lesHud).
 - A finger whose end was never told (screenshot, app switch) counted as down for ever, so the map zoomed but did not slide. The first finger down now clears all others. Found in the code; the owner's own case was not reproduced.
+
+## Stage 2, the rest (1 Jan 2027, NOT live)
+Order of the edits: react.py, men.py, films.py, surfaces.py, dusk.py, guns.py in tools/visual. All only looks: rules and saves are unchanged.
+- **Earthworks**: `inHole(v)` in react.js remembers the hex where a platoon dug in. The rules end "dug in" when it attacks (unchanged), but the earthworks stay and it does not drive out until it moves.
+- **Soldiers** (men.js): Neon's moving soldiers (neon/infantry_body.js, infantry_moves.js). `?oldmen` = the old statues. Breathing men do not redraw the shadows.
+- **Films** (films.js): return fire is shown in the same picture; in the enemy's turn the camera stays down between fights; an air strike is followed from behind the jet, then cuts low to the target.
+- **Surfaces** (surfaces.js): assets/tex/detail.webp is packed from neon/detail (6 tiles, one read per pixel); contact shadows are one instanced mesh, only near the camera. Off: `?nodet`, `?nocs`. Rocks at Salang from neon/rocks.js, plants on the heath from neon/heath.js.
+- **Light** (dusk.js): `DAY` says which missions run into the evening and how far; light shafts and glowing leaves need no extra pass. Vehicles and men get a third less haze than the land.
+- **Howitzers** (guns.js): the 2S1's gun was fixed in place and never rose. Barrel points now turn about the trunnion in 14 shared steps; the first round waits 0.75 s for it. The BM-21's tubes were always drawn raised.
+- Drawing cost about equal to main on a computer without a graphics card (mission 9); iPhone speed NOT measured.
+- Hard camera cuts only somewhat fewer: 44 to 65 in about 240 to 270 s (before: 43 to 72 in 198 s).
