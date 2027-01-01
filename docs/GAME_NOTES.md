@@ -539,3 +539,4 @@ Order of the edits: react.py, men.py, films.py, surfaces.py, dusk.py, guns.py in
 - Owner's iPhone, 40 ms picture with seven clouds: clouds 7, land 2 to 4, trees and grass 2, smoke pictures, shadows and corner shading about 1 or less. Lighter color format: no gain.
 - Battles before and after (stage 2 included after): valley 28.2, slowest second 20, to 28.5 and 24; Hof 28.5 and 26 to 29.3 and 28.
 - On the branch, not live, not phone-tested: when most pictures come late, sharpness goes from 2.0 to 1.5 in one step (was two).
+- **Flicker at the water's edge** (1 Jan, in the surf since 25 Dec): sea and beach lay within the depth buffer's smallest step when seen from high up. `tools/world_coast.js` now lifts the sea 0.04% of the distance toward the camera and takes the shore line from the height of the land (`raw`). At Faxe flickering pixels fell from 3,359 to 200 at distance 200 and from 1,771 to 43 at 130, same look.

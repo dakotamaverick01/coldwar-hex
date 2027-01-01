@@ -41615,7 +41615,7 @@ const SEA_FRAG = WATER_FRAG.slice(0, WATER_FRAG.indexOf('  void main(){')) + `
   uniform float uCover;
   void main(){
     vec2 p = vWPos.xz; float t = uTime, fw = length(fwidth(p)), dist = distance(cameraPosition, vWPos); vec2 u = uvM(p);
-    float inB = step(0.0, u.x) * step(u.x, 1.0) * step(0.0, u.y) * step(u.y, 1.0), land = inB > 0.5 ? texture2D(uLand, u).r : -1.4, dep = clamp(vWPos.y - land, 0.0, 3.0);
+    float inB = step(0.0, u.x) * step(u.x, 1.0) * step(0.0, u.y) * step(u.y, 1.0), land = inB > 0.5 ? texture2D(uLand, u).r : -1.4, raw = vWPos.y - land, dep = clamp(raw, 0.0, 3.0);
     // swell from the north-east, wind chop on top, both flattening close to the beach
     vec2 g = vec2(0.0), e = vec2(0.09, 0.0); vec2 w = p * vec2(0.55, 1.0) + vec2(t * 0.10, -t * 0.42);
     { vec2 q = w * 0.55; float a = lt_noise(q); g += vec2(a - lt_noise(q + e), a - lt_noise(q + e.yx)) * 0.9 * (1.0 - smoothstep(0.6, 2.4, fw)); }
@@ -41635,7 +41635,7 @@ const SEA_FRAG = WATER_FRAG.slice(0, WATER_FRAG.indexOf('  void main(){')) + `
     float hb = smoothstep(50.0, 58.0, p.x) * smoothstep(100.0, 92.0, p.x) * smoothstep(-32.0, -24.0, p.y); foam *= 1.0 - 0.85 * hb;
     float cap = smoothstep(0.80, 0.90, lt_noise(w * 1.3) * 0.7 + n3 * 0.3) * 0.35 * (1.0 - smoothstep(0.5, 1.6, fw)); foam = max(foam, cap);
     c = mix(c, vec3(0.62, 0.64, 0.62) * light * 1.25, foam * 0.85);
-    gl_FragColor = vec4(applyFog(c * cloudShade(vWPos), vWPos), smoothstep(0.0, 0.035, dep + foam * 0.03));
+    gl_FragColor = vec4(applyFog(c * cloudShade(vWPos), vWPos), smoothstep(0.0, 0.035, dep + foam * 0.03) * smoothstep(-0.010, 0.002, raw));      // the shore line comes from the height of the land, not from the depth test: on a flat beach that one flickered
   }`;
 /* a fjord: sheltered water, darker and calmer than the open sea, no surf, and the mountains around it stand in the mirror (tRidge: how high the land rises in every direction, seen from the middle of the board) */
 const FJORD_FRAG = !FJORD ? '' : SEA_FRAG.replace('uniform float uCover;', 'uniform float uCover; uniform sampler2D tRidge;')
@@ -41647,7 +41647,7 @@ const RIDGE_TEX = !FJORD ? null : (() => { const N = 720, d = new Uint8Array(N *
 let coastGeo = null, coastMat = null;
 const shoreZ = (x) => { let z = -70; while (z < 20 && height(x, z) < 0.03) z += 0.25; return z; };
 if (SEA) {
-  const g = new THREE.CircleGeometry(880, 96).rotateX(-Math.PI / 2), mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: Object.assign(FJORD ? { tRidge: { value: RIDGE_TEX } } : {}, U), vertexShader: 'varying vec2 vUv; varying vec3 vWPos; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vWPos = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: GLSL_FOG + (FJORD ? FJORD_FRAG : MAPJ.bay ? SEA_FRAG.replace('dep < 1.2', 'dep < -1.0').replace('foam *= 1.0 - 0.85 * hb;', '') : SEA_FRAG) });      // the bay is mostly open water: no mirror image of the shore, which would cost a lot there
+  const g = new THREE.CircleGeometry(880, 96).rotateX(-Math.PI / 2), mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: Object.assign(FJORD ? { tRidge: { value: RIDGE_TEX } } : {}, U), vertexShader: 'varying vec2 vUv; varying vec3 vWPos; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vWPos = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; gl_Position.z += projectionMatrix[3][2] * 0.0004; }', fragmentShader: GLSL_FOG + (FJORD ? FJORD_FRAG : MAPJ.bay ? SEA_FRAG.replace('dep < 1.2', 'dep < -1.0').replace('foam *= 1.0 - 0.85 * hb;', '') : SEA_FRAG) });      // the bay is mostly open water: no mirror image of the shore, which would cost a lot there
   const sea = new THREE.Mesh(g, mat); sea.position.y = SEAY; sea.renderOrder = 0.5; scene.add(sea);
   const CK = new Map(); coastGeo = (name) => { let q = CK.get(name); if (!q) { q = NEON_WARSHIPS.WARSHIP_LIMITS[name] ? NEON_WARSHIPS.buildWarshipGeo(THREE, name) : NEON_COAST.buildCoastGeo(THREE, name); if (q.index) q = q.toNonIndexed(); const c = q.attributes.color.array; for (let i = 0; i < c.length; i += 3) { const m = c[i] * 0.3 + c[i + 1] * 0.55 + c[i + 2] * 0.15; for (let k = 0; k < 3; k++) c[i + k] = (m + (c[i + k] - m) * 0.8) * 0.8; } CK.set(name, q); } return q; };
   const cmat = coastMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }));
