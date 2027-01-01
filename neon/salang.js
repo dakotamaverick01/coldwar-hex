@@ -1059,16 +1059,16 @@ function crownCluster(b, cx, cy, cz, rx, ryBot, ryTop, rz, n, hexTop, hexBot) {
 // 1. poplar_yellow (160): tall slim poplar in October yellow, 14 m
 function buildPoplarYellow(b) {
   // Slender pale poplar trunk rising 12 m
-  b.ellipY(0, 0.0, 0, 0.24, 0.24, 0.12, 0.12, 6.0, 6, C.BARK_POPLAR, false, false);
-  b.ellipY(0, 6.0, 0, 0.12, 0.12, 0.05, 0.05, 5.5, 5, C.BARK_POPLAR, true, false);
-  // Staggered narrow flame-shaped October yellow foliage tiers up to 14 m
-  crownCluster(b, 0.0, 3.6, 0.0, 1.25, 1.5, 2.2, 1.20, 7, C.POPLAR_Y2, C.POPLAR_Y2);
-  crownCluster(b, 0.24, 5.4, -0.14, 1.48, 1.8, 2.6, 1.42, 7, C.POPLAR_Y1, C.POPLAR_Y2);
-  crownCluster(b, -0.22, 7.2, 0.18, 1.42, 1.8, 2.5, 1.38, 7, C.POPLAR_Y3, C.POPLAR_Y1);
-  crownCluster(b, 0.16, 9.0, 0.12, 1.28, 1.6, 2.4, 1.22, 7, C.POPLAR_Y1, C.POPLAR_Y2);
-  crownCluster(b, -0.12, 10.7, -0.10, 1.04, 1.4, 2.2, 1.00, 6, C.POPLAR_Y3, C.POPLAR_Y1);
-  crownCluster(b, 0.04, 12.2, 0.04, 0.72, 1.1, 1.75, 0.70, 6, C.POPLAR_Y3, C.POPLAR_Y1);
-  crownCluster(b, 0.0, 13.2, 0.0, 0.42, 0.7, 0.95, 0.42, 5, C.POPLAR_Y3, C.POPLAR_Y2);
+  b.ellipY(0, 0.0, 0, 0.24, 0.24, 0.13, 0.13, 5.5, 6, C.BARK_POPLAR, false, false);
+  b.ellipY(0, 5.5, 0, 0.13, 0.13, 0.05, 0.05, 6.0, 5, C.BARK_POPLAR, true, false);
+  // Tightly overlapping elongated flame-shaped October yellow foliage clusters up to 14 m
+  crownCluster(b, 0.0, 4.4, 0.0, 1.38, 2.2, 3.4, 1.34, 7, C.POPLAR_Y2, C.POPLAR_Y2);
+  crownCluster(b, 0.22, 6.0, -0.16, 1.56, 2.5, 3.6, 1.50, 7, C.POPLAR_Y1, C.POPLAR_Y2);
+  crownCluster(b, -0.20, 7.6, 0.18, 1.48, 2.5, 3.5, 1.44, 7, C.POPLAR_Y3, C.POPLAR_Y1);
+  crownCluster(b, 0.14, 9.2, 0.12, 1.30, 2.3, 3.3, 1.24, 7, C.POPLAR_Y1, C.POPLAR_Y2);
+  crownCluster(b, -0.10, 10.6, -0.10, 1.04, 2.1, 2.8, 1.00, 6, C.POPLAR_Y3, C.POPLAR_Y1);
+  crownCluster(b, 0.04, 11.9, 0.04, 0.74, 1.7, 2.1, 0.72, 6, C.POPLAR_Y3, C.POPLAR_Y1);
+  crownCluster(b, 0.0, 12.9, 0.0, 0.44, 1.1, 1.25, 0.44, 5, C.POPLAR_Y3, C.POPLAR_Y2);
 }
 
 function buildPoplarYellowFar(b) {
