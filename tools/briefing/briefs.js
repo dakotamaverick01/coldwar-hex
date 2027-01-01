@@ -12,6 +12,7 @@
      ground   paragraphs; penG
      side     who is with you; penS
      order    the order itself; win, lose: one line each; penO
+     to       Soviet battles: who the file is for ("you, lead battalion" if left out)
      m        drawings for the pages: story, enemy, ground, side, order (grease.js says what an item looks like)
      lab      where the names of the objectives go on the last page: [x, z] in the order of M.objectives; task: the same for the side objective
    ============================================================ */
@@ -126,12 +127,12 @@ const BRIEFS = (() => {
       plan: ['It is one squadron, but it has watched this border for years. It will let you come down to the river and fire from above.', 'If you are slow, the bridge goes into the river.'], penE: 'Smoke. Use it.',
       ground: ['The valley is steep and wooded. The autobahn bridge is the only one left standing.', 'BMPs swim the river anywhere. Tanks need the bridge or a ford. One ford is at Sparnberg, right of the bridge. The other is far to the left.'], penG: 'A ford can’t be blown up.',
       side: ['T-72s, infantry in BMPs and a battery of howitzers. One American platoon is better than one of yours. You have more of them.', 'A second wave follows on turn 4. You decide where it crosses.'], penS: 'Only infantry can take ground. Keep the BMPs alive.',
-      order: 'Take the autobahn bridge, Rudolphstein and Moos within {T} turns.', win: 'The road to Hof is open.', lose: 'The whole army stands at the river and waits.', lab: [[-92, 46], [84, -44], [42, -100]],
-      m: { story: [ln('k', [[60, -150], [57, -90], [26, -60], [5, -15], [-22, 24], [-60, 60]].reverse(), { w: 3, dash: 1 }), ln('k', [[50, -139], [60, -153], [69, -139]], { w: 3 }), tx('k', 78, -128, '9,000 people\nto Hof'), ar('r', 34, [[-112, 150], [-84, 112], [-57, 58], [-30, 32]], { b: 9, head: 20, from: 0.22, w: 2.8 }), tx('r', -80, 150, 'YOU', { s: 20 })],
-        enemy: [ln('b', [[-150, -4], [-104, -16], [-62, -2], [-14, -18], [22, -20], [60, -42], [110, -50]]), sy('b', 'tank', '||', -66, -76, 'ABRAMS, M60', { tx: -48, tz: -74, s: 1.15 }), sy('b', 'mech', '|', 96, -66, 'RUDOLPHSTEIN', { tx: 116, tz: -72 }), sy('b', 'mech', '|', -14, -112, 'MOOS', { tx: -64, tz: -116 }), sy('b', 'at', '|', -84, -40, 'TOWs?', { dash: 1, tx: -126, tz: -46 }), tx('b', -62, 6, 'they shoot down\ninto the valley')],
-        ground: [ov('k', -21, 23, 14, 11), tx('k', -100, 36, 'BRIDGE 254 m'), ov('k', 42, -25, 9, 7), tx('k', 56, -20, 'FORD'), ov('k', -118, 1, 9, 7), tx('k', -106, 14, 'FORD'), ar('r', 12, [[62, 70], [48, 40], [43, -14]], { dash: 1 })],
-        side: [sy('r', 'tank', '||', -100, 120, 'T-72s', { tx: -142, tz: 118, s: 1.15 }), sy('r', 'mech', '||', -34, 96, 'BMPs, they swim', { tx: -14, tz: 98, s: 1.15 }), sy('r', 'arty', '|', -44, 150, 'OUR GUNS', { tx: -20, tz: 152 }), ar('r', 14, [[-112, 196], [-104, 168], [-88, 140]], { dash: 1, open: 1 }), tx('r', -92, 184, 'second wave, turn 4')],
-        order: [ar('r', 28, [[-96, 108], [-58, 58], [-22, 22], [2, -20], [22, -62]], { b: 8 }), ar('r', 16, [[20, 74], [34, 30], [46, -26]], { dash: 1 })] } },
+      order: 'Take the autobahn bridge, Rudolphstein and Moos within {T} turns.', win: 'The road to Hof is open.', lose: 'The whole army stands at the river and waits.', lab: [[-94, 8], [78, -46], [40, -100]],
+      m: { story: [ln('k', [[-64, 62], [-22, 22], [4, -14], [24, -56], [54, -84], [60, -128]], { w: 2.4, dash: 1 }), ln('k', [[53, -118], [60, -131], [67, -118]], { w: 2.4 }), tx('k', 72, -116, '9,000 people\nwent to Hof', { s: 15 }), ar('r', 28, [[-112, 148], [-84, 110], [-58, 62], [-32, 34]]), sy('r', 'hq', '', -74, 142, 'You')],
+        enemy: [ln('b', [[-82, -36], [-60, -12], [-30, -12]]), ln('b', [[30, -36], [56, -22], [84, -40]]), ln('b', [[0, -88], [22, -78], [44, -90]]), sy('b', 'tank', '|', -64, -66, 'Abrams, M60', { tx: -140, tz: -74 }), sy('b', 'mech', '|', 92, -62, 'infantry'), sy('b', 'mech', '•••', 52, -124, 'infantry'), sy('b', 'at', '', -104, -26, 'missiles?', { dash: 1, tx: -150, tz: -6 }), sy('b', 'hq', '', -30, -128, 'HQ')],
+        ground: [ov('k', -21, 23, 16, 13), tx('k', -106, 30, 'Bridge, 254 m', { s: 15 }), ov('k', 42, -25, 10, 8), tx('k', 60, -14, 'Ford', { s: 15 }), ov('k', -118, 1, 10, 8), tx('k', -124, -14, 'Ford', { s: 15 }), ar('r', 13, [[66, 78], [58, 40], [45, -14]], { dash: 1, open: 1 }), tx('r', 72, 66, 'Tanks can\ncross here')],
+        side: [ov('k', -21, 23, 16, 13), tx('k', 2, 30, 'Bridge', { s: 15 }), sy('r', 'tank', '||', -96, 106, 'T-72 tanks', { tx: -152, tz: 92 }), sy('r', 'mech', '||', -30, 84, 'BMPs, they swim'), sy('r', 'arty', '•••', -46, 136, 'Our guns'), sy('r', 'hq', '', -74, 158, 'You'), ar('r', 16, [[-128, 204], [-116, 176], [-104, 146]], { dash: 1, open: 1 }), tx('r', -98, 190, 'Second wave, turn 4')],
+        order: [ar('r', 28, [[-100, 112], [-62, 62], [-24, 24], [-2, -14], [16, -58]]), ar('r', 15, [[24, 78], [44, 30], [50, -24]], { dash: 1 })] } },
     32: { day: 'Tue 15 Oct 1985, 05:40',
       story: ['Hof has fifty thousand people, and most of them are in their cellars. Behind the city lies the road to Nuremberg.', 'The Americans had three days to get ready for you. You have until noon.'],
       wire: 'TO THE LEAD BATTALION, 05:10<br>TAKE HOF. TOWN HALL, CHURCH, STATION. DO NOT STOP FOR ANYTHING ELSE. SOROKIN', pen: 'Captain Orlova is a doctor. She asked what we do with the hospital. I had no answer.',
@@ -146,7 +147,7 @@ const BRIEFS = (() => {
         ground: [ov('k', 15, 48, 13, 10), tx('k', 32, 56, 'TOWN HALL'), ov('k', 35, 4, 13, 10), tx('k', 54, 2, 'ST. MARY’S'), ov('k', -12, -65, 15, 9), tx('k', 8, -70, 'STATION'), ov('k', -5, 61, 9, 6), tx('k', -98, 62, 'last bridge,\nuntil turn 4')],
         side: [sy('r', 'tank', '||', -34, 92, 'T-72s', { tx: -76, tz: 92, s: 1.15 }), sy('r', 'mech', '||', 22, 98, 'BMPs, they swim', { tx: 42, tz: 100, s: 1.15 }), sy('r', 'arty', '|', -12, 124, 'OUR GUNS', { tx: 10, tz: 132 }), ar('r', 14, [[-70, 190], [-62, 162], [-50, 134]], { dash: 1, open: 1 }), tx('r', -56, 172, 'T-64s, turn 4')],
         order: [ar('r', 26, [[-34, 92], [-18, 72], [4, 54], [26, 24], [32, 8]], { b: 8 }), ar('r', 16, [[40, 92], [40, 70], [26, 54]], { dash: 1 })] } },
-    33: { day: 'Wed 16 Oct 1985, 06:40',
+    33: { day: 'Wed 16 Oct 1985, 06:40', to: 'Kornberg group',
       story: ['There is a tower on this hill that hears every order we give. Since Monday it has heard all of them.', 'Somebody up there is writing it down.'],
       wire: 'TO THE KORNBERG GROUP, 05:30<br>SILENCE THE TOWER. BRING ME WHAT THEY WROTE DOWN. NOT A WORD ABOUT THIS ON THE RADIO. SOROKIN', pen: 'The general sent this by motorcycle.',
       photo: ['ground', 'post', 'The tower, 827 m up. You can see it from everywhere. That is the point of it.', -1.3],

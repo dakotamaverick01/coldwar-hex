@@ -127,6 +127,12 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - Stored in the browser: `af-best` (best medal per mission, single battles only, counted from this version on), `af-cine`, `af-fast`.
 - The pause button replaces the camera and sound buttons. "Save and quit" uses the autosave.
 
+## Soviet look of the briefings (1 Jan 2027, on a branch, not live)
+- Every mission with `nation: 'SU'` gets it by itself: case file (view `cover`), war map (view `front`), briefing, attachments, pause and end page. `SU_VIEWS` in tools/menu_screens.js; class `su` on #gMenu; style in tools/briefing/soviet.css (the build puts `#gMenu.su ` in front of every rule); code in tools/briefing/soviet.js. English says everything, Russian stands beside it as decoration.
+- A new Soviet battle needs only a normal entry in briefs.js. The drawings are turned into Soviet signs (`turn()` in soviet.js): arrow = attack arrow, full red or blue line = front line with teeth, sym = vehicle sign. Optional field `to`: who the file is for ("lead battalion" if left out).
+- It also needs a Soviet sheet of its map: `python3 tools/briefing/topo.py <map> <out>/<map>_su.png <fonts> su`, then `python3 tools/briefing/pictures.py <out> x <fonts> sheets`. Russian place names: tools/briefing/names_ru.json. Done: rudolphstein_n, hof_n, kornberg_n, muenchberg_n. War map: `tools/war_map.py <folder> assets/briefing/front_su.webp su`.
+- The end page gives a commendation or a reprimand with the `win` / `lose` text from briefs.js.
+
 ## Platoons in the terrain (live 22 Dec, backup/before-platoons-terrain)
 - Looks only: tools/game_rules.js is untouched, so hexes, move distances, cover and hit chances are the same. Code: tools/ground_moves.js (inlined at `//@@GROUND_MOVES@@`).
 - Every vehicle drives its own route: joins the road in column, goes round houses, parked friends and wrecks (`planWay`, `planDrive`, `walkDrive`), then stops at the wood edge, in a street or on the verge (`standFor`). The place is `u.stand` (plain data on the unit, so the autosave keeps it).

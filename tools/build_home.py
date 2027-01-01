@@ -1,18 +1,18 @@
 """Builds the menu page index.html (no 3D). tools/assemble_bridge_page.py runs it last; the shared parts are also used there."""
 import json, re
 
-def scoped(css):      # puts the two menu layers in front of every selector of tools/menu.css
+def scoped(css, layer=':is(#gMenu,#gCamp) '):      # puts the two menu layers in front of every selector of tools/menu.css (tools/briefing/soviet.css: only #gMenu with class su)
     css = re.sub(r'/\*.*?\*/', '', css, flags=re.S)
     def rule(m):
         sel = m.group(1).strip()
         if sel.startswith((':root', '@', '#gMenu', 'from', 'to{')) or sel == 'to': return m.group(0)
-        return ','.join(':is(#gMenu,#gCamp) ' + s.strip() for s in sel.split(',')) + '{'
+        return ','.join(layer + s.strip() for s in sel.split(',')) + '{'
     return re.sub(r'([^{}]+)\{', rule, css)
 
 read = lambda p: open(p).read()
 def menu_part():      # goes into both pages
     after = {int(a): [b, c] for a, b, c in re.findall(r"\n    (\d+): \{ day:.*?\bwin: '([^']*)', lose: '([^']*)'", read('tools/briefing/briefs.js'), flags=re.S)}      # one line for a win, one for a loss
-    return 'const AFTERWORDS = ' + json.dumps(after, ensure_ascii=False) + ';\nconst MENU_CSS = ' + json.dumps(scoped(read('tools/menu.css'))) + ';\nconst PLACES = ' + json.dumps(json.loads(read('data/places.json')), ensure_ascii=False) + ';\n' + read('tools/briefing/grease.js') + read('tools/briefing/map_view.js') + read('tools/campaign_core.js') + read('tools/menu_screens.js') + '\n' + read('tools/field_manual.js') + read('tools/music.js')
+    return 'const AFTERWORDS = ' + json.dumps(after, ensure_ascii=False) + ';\nconst MENU_CSS = ' + json.dumps(scoped(read('tools/menu.css')) + scoped(read('tools/briefing/soviet.css'), '#gMenu.su ')) + ';\nconst PLACES = ' + json.dumps(json.loads(read('data/places.json')), ensure_ascii=False) + ';\n' + read('tools/briefing/grease.js') + read('tools/briefing/soviet.js') + read('tools/briefing/map_view.js') + read('tools/campaign_core.js') + read('tools/menu_screens.js') + '\n' + read('tools/field_manual.js') + read('tools/music.js')
 
 def titles():         # mission id -> title, for the loading screen
     out = {int(a): b for a, b in re.findall(r"\bid: (\d+),[^\n]*?title: '([^']*)'", read('tools/game_rules.js'))}
