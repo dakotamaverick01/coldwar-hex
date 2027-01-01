@@ -3,6 +3,7 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
   //      near the camera it paints the fields, roads and tracks per pixel and adds photo-scanned soil, turf, litter and gravel.
   //      Inputs: vertex colour, vKind (x open grass, y field, z forest), uRoadTex (distances to road, track, autobahn, railway), uGAO (r shade under trees and houses, g fallen leaves, b long tree shadows).
   vec2 xz = vWPos.xz, du = dFdx(xz), dv = dFdy(xz);
+  float cW = vKind.w * CITYMAP, cLawn = cW > 0.02 ? smoothstep(0.455, 0.485, lt_noise(xz * 0.17 + vec2(7.0, 3.0)) + (lt_noise(xz * 1.9 + 11.0) - 0.5) * 0.05 - 0.08 * smoothstep(0.75, 1.0, cW)) : 0.0;      // in a city: lawns and gardens behind the houses, in patches
   float camD = distance(cameraPosition, vWPos), px = max(length(du), length(dv)) + 1e-4;
   #ifdef GBAKE
     float wB = 0.0, near = 0.0;
@@ -51,8 +52,9 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
       floorC = mix(vec3(0.026, 0.036, 0.018), vec3(0.040, 0.052, 0.024), lt_noise(xz * 0.9 + 4.0) * 0.6 + n2 * 0.4);      // seen from high up the gaps between crowns are deep green shade, not brown earth
     #endif
     base = mix(base, floorC, fo); plant *= 1.0 - fo * 0.55; if (fo > 0.5) layer = 2.0; rowA *= 1.0 - fo;
+    if (cLawn > 0.0) { float cl = cLawn * smoothstep(0.10, 0.34, cW) * (1.0 - fo); base = mix(base, mix(vec3(0.088, 0.108, 0.038), vec3(0.134, 0.138, 0.058), m3) * (0.84 + 0.18 * n1 + 0.14 * n2), cl); rowA = 0.0; plant = mix(plant, 0.22, cl); if (cl > 0.5) layer = 0.0; }      // mown grass, no crops between houses
     // ---- city: paved squares and yards, gardens only where the houses thin out
-    if (vKind.w > 0.02) { float cv = smoothstep(0.34, 0.58, vKind.w + (m3 - 0.5) * 0.42 + (n1 - 0.5) * 0.14); vec3 cityC = mix(vec3(0.158, 0.150, 0.136), vec3(0.108, 0.105, 0.099), smoothstep(0.46, 0.56, lt_noise(xz * 0.21 + 31.0))) * (0.80 + 0.22 * n1 + 0.16 * n2); base = mix(base, cityC, cv); plant *= 1.0 - cv; rowA *= 1.0 - cv; if (cv > 0.5) { layer = 3.0; smoothR = 0.5; } }
+    if (vKind.w > 0.02) { float cv = smoothstep(0.34, 0.58, vKind.w + (m3 - 0.5) * 0.42 + (n1 - 0.5) * 0.14) * (1.0 - cLawn); vec3 cityC = mix(vec3(0.158, 0.150, 0.136), vec3(0.146, 0.132, 0.110), smoothstep(0.46, 0.56, lt_noise(xz * 0.21 + 31.0))) * (0.80 + 0.22 * n1 + 0.16 * n2); base = mix(base, cityC, cv); plant *= 1.0 - cv; rowA *= 1.0 - cv; if (cv > 0.5) { layer = 3.0; smoothR = 0.5; } }
     // ---- roads: main road in worn asphalt with dusty edges, farm tracks in packed earth with two ruts and grass between
     vec4 rt = texture2D(uRoadTex, guv); float jag = (n2 - 0.5) * 0.05 + (n1 - 0.5) * 0.04, rd = rt.r + jag, sd = rt.g + jag;
     float rM = 1.0 - smoothstep(0.27 - px, 0.30 + px, rd), sM = (1.0 - smoothstep(0.17 - px, 0.21 + px, sd)) * (1.0 - rM), verge = (1.0 - smoothstep(0.30, 0.62, min(rd, sd + 0.08)));
@@ -60,7 +62,7 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
     vec3 dirt = vec3(0.205, 0.160, 0.108) * (0.82 + 0.24 * n2 + 0.18 * n1);
     base = mix(base, mix(base, dirt, 0.55 + 0.35 * n1), verge * 0.60);
     vec3 trk = mix(dirt, base * 0.9, (1.0 - smoothstep(0.02, 0.05 + px, sd)) * 0.55); trk *= 1.0 - 0.25 * (1.0 - smoothstep(0.02, 0.045 + px, abs(sd - 0.095)));
-    vec3 asp = vec3(0.112, 0.108, 0.100) * (0.88 + 0.18 * n1 + 0.12 * n2); asp = mix(asp, vec3(0.070, 0.068, 0.066), smoothstep(0.66, 0.70, lt_noise(xz * vec2(0.9, 0.7) + 60.0)) * 0.7); asp *= 1.0 + 0.14 * (1.0 - smoothstep(0.02, 0.07 + px, abs(rt.r - 0.13))); asp = mix(asp, dirt, smoothstep(0.17, 0.29, rd) * 0.75);
+    vec3 asp = vec3(0.112, 0.108, 0.100) * (0.88 + 0.18 * n1 + 0.12 * n2); asp = mix(asp, vec3(0.070, 0.068, 0.066), smoothstep(0.66, 0.70, lt_noise(xz * vec2(0.9, 0.7) + 60.0)) * 0.7); asp *= 1.0 + 0.14 * (1.0 - smoothstep(0.02, 0.07 + px, abs(rt.r - 0.13))); asp = mix(asp, dirt, smoothstep(0.17, 0.29, rd) * 0.75 * (1.0 - cW)); asp *= 1.0 - 0.34 * cW;
     base = mix(base, trk, sM); base = mix(base, asp, rM); float hard = max(sM, rM); if (hard > 0.5) { layer = 3.0; smoothR = rM > 0.5 ? 0.45 : 1.0; } plant *= 1.0 - smoothstep(0.1, 0.5, hard) - 0.4 * verge * (1.0 - hard); rowA *= 1.0 - hard;
     }
     // ---- autobahn: two concrete carriageways, grass between them; railway: dark ballast and two rails
@@ -89,7 +91,7 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
     lawn = mix(lawn, vec3(0.098, 0.070, 0.045) * (0.8 + 0.4 * q2), bed);
     float pave = (1.0 - smoothstep(0.86 + jt, 0.93 + jt + px, hd + rr)) * step(rr, 0.8), strip = 1.0 - smoothstep(0.10 + jt * 0.5, 0.15 + jt * 0.5 + px, hd), walk = 1.0 - smoothstep(0.40 - px, 0.42 + px, tr.r);
     vec3 cob = vec3(0.168, 0.158, 0.142) * (0.80 + 0.28 * q1 + 0.16 * q2); vec2 cf = abs(fract(xz * vec2(14.0, 14.0) + vec2(0.5 * step(0.5, fract(xz.y * 7.0)), 0.0)) - 0.5); cob *= 1.0 - 0.28 * smoothstep(0.38, 0.47, max(cf.x, cf.y)) * (1.0 - smoothstep(0.02, 0.05, px));
-    vec3 slab = vec3(0.232, 0.224, 0.208) * (0.86 + 0.18 * q1); pave = max(pave, smoothstep(0.30, 0.55, vKind.w + (q1 - 0.5) * 0.4)); float hardT = max(max(pave, strip * 0.8), walk);
+    vec3 slab = vec3(0.232, 0.224, 0.208) * (0.86 + 0.18 * q1); pave = max(pave, smoothstep(0.30, 0.55, vKind.w + (q1 - 0.5) * 0.4)); float hardT = 0.0; pave *= 1.0 - cLawn * step(0.10, hd); hardT = max(max(pave, strip * 0.8), walk);
     vec3 yardC = mix(mix(lawn, cob, max(pave, strip * 0.8)), slab, walk); yardC = mix(yardC, vec3(0.10, 0.098, 0.092), walk * (1.0 - smoothstep(0.0, 0.03 + px, abs(tr.r - 0.325))) * 0.7);
     base = mix(base, yardC, tw); rowA *= 1.0 - tw; if (tw > 0.5) { layer = hardT > 0.5 ? 3.0 : bed > 0.5 ? 1.0 : 0.0; if (hardT > 0.5) smoothR = 0.45; }
   }
