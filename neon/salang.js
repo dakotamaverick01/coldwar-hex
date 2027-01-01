@@ -69,6 +69,18 @@ export const SALANG_LIMITS = {
   wreck_truck_af_far: 40,
   wreck_btr_af: 280,
   wreck_btr_af_far: 40,
+
+  // Part 4: The Soviet guard post
+  post_blockhouse: 320,
+  post_blockhouse_far: 40,
+  post_wall_6: 90,
+  post_tank_berm: 140,
+  post_tent_su: 120,
+  post_mast: 80,
+  post_searchlight: 90,
+  post_barrier: 60,
+  post_clutter: 160,
+  zu23_su: 340,
 };
 
 export const SALANG_NAMES = Object.keys(SALANG_LIMITS);
@@ -109,6 +121,23 @@ const C = {
   RUST_DARK: 0x4a2c1e,
   CHAR_METAL: 0x2b2928,
   TIRE_BURNT: 0x1d1c1b,
+
+  // Soviet guard post, ammo boxes, sandbags, tent, ZU-23-2
+  SU_OLIVE: 0x525c42,
+  SU_OLIVE_D: 0x3e4732,
+  SU_CRATE: 0x616846,
+  SU_CRATE_D: 0x4c5236,
+  SU_TENT: 0x7c7a5c,        // sun-faded Soviet khaki-olive canvas
+  SU_TENT_D: 0x64634a,
+  SANDBAG: 0xb2a382,
+  SANDBAG_D: 0x948668,
+  BARRIER_RED: 0x9e342c,
+  BARRIER_WHT: 0xd2cec2,
+  DRUM_BLUE: 0x465864,
+  GUN_STEEL: 0x3a3e40,
+  GUN_DARK: 0x282b2c,
+  LENS_GLOW: 0xd8d6c2,
+  EARTH_BERM: 0x80725c,
 
   // Trees & dry mountain vegetation (October Salang)
   BARK_POPLAR: 0x888072,
@@ -1504,6 +1533,232 @@ function buildWreckBtrAfFar(b) {
 }
 
 // ============================================================================
+// PART 4: THE SOVIET GUARD POST
+// ============================================================================
+
+// 1. post_blockhouse (320) (far): small strongpoint, 7 x 5 m, walls of boulders, concrete and ammo boxes filled with earth, firing slits all round, sandbags on roof
+function buildPostBlockhouse(b) {
+  // Lower boulder/stone foundation & base walls (extends 1.5 m below y=0 for uneven rock ledges)
+  b.taperBox(0, -1.5, 0, 7.3, 5.3, 7.0, 5.0, 2.75, C.STONE_MAIN, true, true);
+  // Concrete corner pilasters & mid-wall bunker concrete core (y = 1.25..2.35)
+  b.box(0, 1.25, 0, 6.75, 1.10, 4.75, C.CONC_MAIN, true, true);
+  // Earth-filled Soviet olive wooden ammo boxes stacked along exterior faces as blast revetment
+  for (const ax of [-2.4, -0.8, 0.8, 2.4]) {
+    b.box(ax, 0.0, 2.66, 1.15, 0.55, 0.44, C.SU_CRATE, true);
+    b.box(ax, 0.55, 2.62, 1.10, 0.52, 0.42, C.SU_CRATE_D, true);
+    b.box(ax, 0.0, -2.66, 1.15, 0.55, 0.44, C.SU_CRATE_D, true);
+  }
+  for (const az of [-1.4, 0.0, 1.4]) {
+    b.box(3.64, 0.0, az, 0.44, 0.55, 1.15, C.SU_CRATE, true);
+    b.box(-3.64, 0.0, az, 0.44, 0.55, 1.15, C.SU_CRATE_D, true);
+  }
+  // Dark armored firing slits all round (high contrast against concrete)
+  // Front (+z) & back (-z) slits
+  for (const sx of [-1.8, 1.8]) {
+    b.panelZ(sx, 1.78, 2.42, 1.35, 0.36, 1, C.WIN_VOID);
+    b.panelZ(sx, 1.78, -2.42, 1.35, 0.36, -1, C.WIN_VOID);
+  }
+  // Side (+x, -x) firing slits
+  b.panelX(3.42, 1.78, 0.0, 0.36, 1.65, 1, C.WIN_VOID);
+  b.panelX(-3.42, 1.78, 0.0, 0.36, 1.65, -1, C.WIN_VOID);
+  // Recessed timber/steel entrance door on +z center
+  b.panelZ(0.0, 0.92, 2.43, 1.05, 1.75, 1, C.DOOR_DARK);
+  b.box(0.0, 1.82, 2.46, 1.35, 0.16, 0.18, C.CONC_DARK, true);
+
+  // Heavy concrete & timber roof slab (y = 2.35..2.65)
+  b.box(0, 2.35, 0, 7.25, 0.30, 5.25, C.CONC_DARK, false, false);
+  // Layered sandbag breastwork & overhead cover on the roof (y = 2.65..3.30)
+  b.taperBox(0, 2.65, 0, 6.8, 4.8, 6.2, 4.2, 0.38, C.SANDBAG_D, true, false);
+  // Perimeter sandbag parapet walls on roof so defenders can fire over the top
+  b.box(0, 3.03, 2.05, 6.2, 0.36, 0.55, C.SANDBAG, true);
+  b.box(0, 3.03, -2.05, 6.2, 0.36, 0.55, C.SANDBAG, true);
+  b.box(2.85, 3.03, 0, 0.55, 0.36, 3.55, C.SANDBAG_D, true);
+  b.box(-2.85, 3.03, 0, 0.55, 0.36, 3.55, C.SANDBAG_D, true);
+  // Stove flue pipe poking out of roof
+  b.ellipY(-1.8, 3.0, -0.8, 0.10, 0.10, 0.10, 0.10, 1.25, 5, C.CHAR_METAL, true, false);
+}
+
+function buildPostBlockhouseFar(b) {
+  b.box(0, -1.5, 0, 7.2, 2.75, 5.2, C.STONE_MAIN, true, true);
+  b.box(0, 1.25, 0, 6.8, 1.15, 4.8, C.CONC_MAIN, true, true);
+  b.box(0, 2.40, 0, 7.1, 0.85, 5.1, C.SANDBAG, false, false);
+  b.panelZ(0, 1.78, 2.44, 4.8, 0.38, 1, C.WIN_VOID);
+}
+
+// 2. post_wall_6 (90): 6 m of breastwork built from ammunition boxes and stones, joins without a gap (along X: -3..+3 m)
+function buildPostWall6(b) {
+  // Dry-stone lower breastwork (exact 6.0 m along X)
+  b.taperBox(0, -0.5, 0, 6.0, 1.05, 6.0, 0.82, 1.35, C.STONE_MAIN, true, false);
+  // Upper row of earth-filled olive wooden Soviet ammo crates stacked along the top
+  for (let i = 0; i < 5; i++) {
+    const cx = -2.4 + i * 1.2;
+    const hex = (i % 2 === 0) ? C.SU_CRATE : C.SU_CRATE_D;
+    b.box(cx, 0.85, 0.0, 1.18, 0.48, 0.62, hex, true);
+  }
+  // Sandbag cap accents along the firing crest
+  b.box(-1.5, 1.33, 0.05, 2.2, 0.22, 0.44, C.SANDBAG, true);
+  b.box(1.5, 1.33, -0.04, 2.2, 0.22, 0.44, C.SANDBAG_D, true);
+}
+
+// 3. post_tank_berm (140): horseshoe of rocks and earth for one tank (~8 m wide, ~8.5 m long, open at -z)
+function buildPostTankBerm(b) {
+  // Front wall (+z = +3.8), left wall (-x = -3.6), right wall (+x = +3.6), sloped earth & piled boulders
+  b.taperBox(0, -0.4, 3.7, 8.8, 2.4, 6.8, 0.9, 2.05, C.EARTH_BERM, true);
+  b.taperBox(-3.65, -0.4, -0.2, 2.3, 8.2, 0.85, 6.8, 1.95, C.EARTH_BERM, true);
+  b.taperBox(3.65, -0.4, -0.2, 2.3, 8.2, 0.85, 6.8, 1.95, C.EARTH_BERM, true);
+  // Angular boulders embedded in the front & flank slopes so it reads as rocky Afghan revetment
+  rockBlock(b, -2.8, 0.0, 4.3, 1.2, 1.5, 0.95, 5, 411, C.STONE_MAIN, C.ROCK_LEDGE, 0.06, 0.08);
+  rockBlock(b, 0.2, 0.0, 4.4, 1.4, 1.6, 1.00, 5, 412, C.STONE_DARK, C.STONE_LIGHT, -0.05, 0.06);
+  rockBlock(b, 3.0, 0.0, 4.2, 1.2, 1.4, 0.90, 5, 413, C.ROCK_WARM, C.ROCK_LEDGE, 0.08, 0.05);
+  rockBlock(b, -4.3, 0.0, 0.6, 0.95, 1.35, 1.25, 5, 414, C.STONE_MAIN, C.STONE_LIGHT, -0.06, 0.04);
+  rockBlock(b, 4.3, 0.0, -0.4, 0.95, 1.35, 1.25, 5, 415, C.STONE_DARK, C.ROCK_LEDGE, 0.06, -0.04);
+  // Sandbag crest along the front gun-firing lip
+  b.box(0, 1.62, 3.65, 4.8, 0.26, 0.55, C.SANDBAG, true);
+}
+
+// 4. post_tent_su (120): faded Soviet squad tent (UST-56 style, ~5.0 x 4.8 m) with stove pipe
+// UNSURE: exact UST-56 ridge height vs USB-56 (~3.4 m ridge, 1.65 m sidewall used).
+function buildPostTentSu(b) {
+  // Low stone/earth windbreak skirt around base
+  b.box(0, 0.0, 0, 5.15, 0.35, 4.95, C.STONE_DARK, true, true);
+  // Vertical faded khaki-olive canvas walls (y = 0.35..1.70)
+  b.box(0, 0.35, 0, 4.95, 1.35, 4.75, C.SU_TENT, true, true);
+  // Four-sided hipped/pyramidal-ridge canvas roof (y = 1.70..3.45)
+  b.taperBox(0, 1.70, 0, 5.12, 4.92, 1.10, 0.95, 1.75, C.SU_TENT_D, false, false);
+  // Dark doorway flap & peaked entrance vestibule on +z
+  b.box(0, 0.0, 2.48, 1.35, 1.75, 0.35, C.SU_TENT_D, true);
+  b.panelZ(0, 0.88, 2.67, 0.95, 1.55, 1, C.WIN_VOID);
+  // Small canvas-framed mica windows on +x and -x walls
+  b.panelX(2.50, 1.15, 0.0, 0.55, 0.85, 1, C.WIN_VOID);
+  b.panelX(-2.50, 1.15, 0.0, 0.55, 0.85, -1, C.WIN_VOID);
+  // Metal burzhuyka stove pipe poking up through roof with rain cap
+  b.ellipY(1.05, 2.55, -0.65, 0.09, 0.09, 0.09, 0.09, 1.65, 5, C.CHAR_METAL, true, false);
+  b.ellipY(1.05, 4.20, -0.65, 0.18, 0.18, 0.03, 0.03, 0.14, 5, C.RUST_DARK, true, false);
+  // 4 corner guy ropes staked to ground
+  for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+    b.limb([sx * 2.52, 1.68, sz * 2.42], [sx * 3.45, 0.02, sz * 3.30], 0.025, 0.025, 3, C.ROPE, false, false);
+  }
+}
+
+// 5. post_mast (80): Soviet field radio mast (~11 m tall) with guy wires
+function buildPostMast(b) {
+  // Base mounting plate & segmented mast pole (0..10.8 m)
+  b.box(0, 0.0, 0, 0.72, 0.16, 0.72, C.SU_OLIVE_D, true);
+  b.ellipY(0, 0.16, 0, 0.10, 0.10, 0.075, 0.075, 5.5, 4, C.SU_OLIVE, false, false);
+  b.ellipY(0, 5.66, 0, 0.075, 0.075, 0.045, 0.045, 5.15, 4, C.PIPE_STEEL, true, false);
+  // Top dipole / whip crossbars
+  b.box(0, 9.6, 0, 2.4, 0.06, 0.06, C.GUN_STEEL, false);
+  b.box(0, 10.4, 0, 0.06, 0.06, 1.6, C.GUN_STEEL, false);
+  // Three guy wires radiating 120 degrees apart from y = 7.8 m down to ground (radius 3.6 m)
+  for (let i = 0; i < 3; i++) {
+    const a = (i * Math.PI * 2) / 3 + 0.35;
+    const gx = Math.cos(a) * 3.6, gz = Math.sin(a) * 3.6;
+    b.limb([0, 7.8, 0], [gx, 0.02, gz], 0.025, 0.025, 3, C.CHAR_METAL, false, false);
+  }
+}
+
+// 6. post_searchlight (90): Soviet guard-post night searchlight on tripod (~1.9 m tall, facing +z)
+function buildPostSearchlight(b) {
+  for (let i = 0; i < 3; i++) {
+    const a = (i * Math.PI * 2) / 3 + Math.PI / 6;
+    b.limb([Math.cos(a) * 0.72, 0.0, Math.sin(a) * 0.72], [0, 1.25, 0], 0.045, 0.04, 3, C.SU_OLIVE_D, false, false);
+  }
+  b.ellipY(0, 1.15, 0, 0.14, 0.14, 0.12, 0.12, 0.25, 4, C.GUN_STEEL, true, false);
+  b.box(-0.36, 1.35, 0, 0.07, 0.48, 0.10, C.SU_OLIVE, true, true);
+  b.box(0.36, 1.35, 0, 0.07, 0.48, 0.10, C.SU_OLIVE, true, true);
+  b.box(0, 1.35, 0, 0.78, 0.08, 0.12, C.SU_OLIVE_D, false);
+  // Cylindrical searchlight drum housing + bright pale glass reflector face on +z
+  b.cylZ(0, 1.72, -0.04, 0.30, 0.34, 0.56, 5, C.SU_OLIVE, false, true);
+  b.cylZ(0, 1.72, 0.25, 0.31, 0.31, 0.04, 5, C.LENS_GLOW, true, false);
+}
+
+// 7. post_barrier (60): Soviet road barrier with red-and-white striped pole and an oil drum
+function buildPostBarrier(b) {
+  // Pivot post & counterweight on -x (x = -2.4)
+  b.box(-2.4, 0.0, 0, 0.32, 1.25, 0.32, C.GUARD_BLK, true);
+  // Red-white-red striped barrier boom spanning -3.0..+2.4 m at y = 1.02
+  b.box(-2.1, 0.98, 0, 1.8, 0.14, 0.14, C.BARRIER_RED, false);
+  b.box(-0.3, 0.98, 0, 1.8, 0.14, 0.14, C.BARRIER_WHT, false);
+  b.box(1.5, 0.98, 0, 1.8, 0.14, 0.14, C.BARRIER_RED, false);
+  // 200 L oil drum standing beside the pivot post
+  b.ellipY(-2.4, 0.0, 0.85, 0.30, 0.30, 0.30, 0.30, 0.88, 4, C.RUST_MAIN, true, false);
+}
+
+// 8. post_clutter (160): oil drums, boxes, jerrycans, a table, a washstand (umyvalnik)
+function buildPostClutter(b) {
+  // Two 200 L oil drums (one standing blue-grey, one rusted)
+  b.ellipY(-1.55, 0.0, -0.55, 0.30, 0.30, 0.30, 0.30, 0.88, 5, C.DRUM_BLUE, true, false);
+  b.ellipY(-0.90, 0.0, -0.75, 0.30, 0.30, 0.30, 0.30, 0.88, 5, C.RUST_MAIN, true, false);
+
+  // Stacked Soviet wooden ammo boxes
+  b.box(-1.35, 0.0, 0.45, 0.95, 0.42, 0.52, C.SU_CRATE, true);
+  b.box(-1.30, 0.42, 0.42, 0.82, 0.36, 0.46, C.SU_CRATE_D, true);
+  b.box(-0.35, 0.0, 0.65, 0.72, 0.38, 0.48, C.SU_CRATE, true);
+
+  // Two Soviet 20 L jerrycans
+  b.box(0.45, 0.0, 0.72, 0.34, 0.46, 0.18, C.SU_OLIVE, true);
+  b.box(0.75, 0.0, 0.64, 0.34, 0.46, 0.18, C.RUST_DARK, true);
+
+  // Rough wooden camp table (+x side) with 2 trestle slab legs
+  b.box(1.25, 0.72, -0.15, 1.55, 0.08, 0.85, C.WOOD_LIGHT, false);
+  b.box(0.62, 0.0, -0.15, 0.10, 0.72, 0.72, C.WOOD_DARK, true, true);
+  b.box(1.88, 0.0, -0.15, 0.10, 0.72, 0.72, C.WOOD_DARK, true, true);
+  // Wooden bench beside table
+  b.box(1.25, 0.42, 0.58, 1.35, 0.07, 0.32, C.WOOD_MAIN, false);
+
+  // Classic Soviet field washstand (umyvalnik): wooden post + metal water box + bucket underneath
+  b.box(0.15, 0.0, -0.95, 0.14, 1.75, 0.14, C.WOOD_DARK, true);
+  b.box(0.15, 1.28, -0.78, 0.34, 0.38, 0.24, C.PIPE_STEEL, false);
+  b.ellipY(0.15, 0.0, -0.72, 0.18, 0.18, 0.22, 0.22, 0.32, 4, C.CONC_LIGHT, true, false);
+}
+
+// 9. zu23_su (340): ZU-23-2 twin 23 mm anti-aircraft gun on its ground mount, barrels level (+z), no crew
+// Confirmed dimensions: length 4.57 m (2.01 m barrels), width 2.88 m (ground mount), height 1.22 m (level).
+function buildZu23Su(b) {
+  b.ellipY(0, 0.22, 0, 0.52, 0.52, 0.48, 0.48, 0.24, 6, C.SU_OLIVE_D, true, true);
+  // 3 outrigger legs (front-left, front-right, rear-center towbar)
+  b.limb([0, 0.26, 0], [-1.25, 0.12, 0.85], 0.09, 0.07, 4, C.SU_OLIVE, false, false);
+  b.limb([0, 0.26, 0], [1.25, 0.12, 0.85], 0.09, 0.07, 4, C.SU_OLIVE, false, false);
+  b.limb([0, 0.26, 0], [0.0, 0.14, -1.65], 0.10, 0.07, 4, C.SU_OLIVE, false, false);
+  // Three ground leveling jack footpads
+  b.box(-1.28, 0.0, 0.88, 0.34, 0.14, 0.34, C.GUN_DARK, true);
+  b.box(1.28, 0.0, 0.88, 0.34, 0.14, 0.34, C.GUN_DARK, true);
+  b.box(0.0, 0.0, -1.68, 0.36, 0.14, 0.36, C.GUN_DARK, true);
+  // Tow ring at rear end
+  b.box(0.0, 0.14, -2.05, 0.16, 0.10, 0.45, C.GUN_STEEL, false);
+
+  // Two road wheels swung up into firing position on left and right sides (5-sided, outer cap)
+  b.cylX(-1.32, 0.55, -0.18, 0.36, 0.20, 5, C.TIRE_BURNT, false, true);
+  b.cylX(1.32, 0.55, -0.18, 0.36, 0.20, 5, C.TIRE_BURNT, true, false);
+  b.box(-1.02, 0.32, -0.18, 0.55, 0.12, 0.12, C.SU_OLIVE_D, false);
+  b.box(1.02, 0.32, -0.18, 0.55, 0.12, 0.12, C.SU_OLIVE_D, false);
+
+  // Rotating turret carriage / gun cradle pedestal
+  b.box(0, 0.46, 0.0, 0.72, 0.52, 0.78, C.SU_OLIVE, true);
+  b.box(-0.34, 0.92, 0.15, 0.14, 0.36, 0.58, C.SU_OLIVE_D, true);
+  b.box(0.34, 0.92, 0.15, 0.14, 0.36, 0.58, C.SU_OLIVE_D, true);
+
+  // Twin 23 mm 2A14 autocannon receivers & level 2.01 m barrels facing +z
+  for (const bx of [-0.16, 0.16]) {
+    b.box(bx, 0.98, 0.05, 0.18, 0.22, 0.95, C.GUN_STEEL, false);
+    b.cylZ(bx, 1.10, 1.50, 0.055, 0.038, 1.98, 5, C.GUN_DARK, false, false);
+    b.cylZ(bx, 1.10, 2.58, 0.036, 0.072, 0.24, 5, C.GUN_STEEL, true, false);
+  }
+
+  // Two large rectangular 50-round 23 mm ammunition boxes mounted outboard left & right
+  b.box(-0.66, 0.96, 0.18, 0.42, 0.30, 0.52, C.SU_OLIVE, false);
+  b.box(0.66, 0.96, 0.18, 0.42, 0.30, 0.52, C.SU_OLIVE, false);
+
+  // Gunner seat (left-rear) & sight-operator seat (right-rear)
+  b.box(-0.56, 0.62, -0.68, 0.34, 0.07, 0.34, C.WOOD_DARK, false);
+  b.box(-0.56, 0.69, -0.84, 0.34, 0.28, 0.06, C.WOOD_DARK, true);
+  b.box(0.56, 0.62, -0.68, 0.34, 0.07, 0.34, C.WOOD_DARK, false);
+  b.box(0.56, 0.69, -0.84, 0.34, 0.28, 0.06, C.WOOD_DARK, true);
+  // ZAP-23 optical sight box
+  b.box(-0.48, 1.24, 0.08, 0.22, 0.22, 0.30, C.GUN_STEEL, false);
+}
+
+// ============================================================================
 // DISPATCH
 // ============================================================================
 
@@ -1567,6 +1822,17 @@ const BUILDERS = {
   wreck_truck_af_far: buildWreckTruckAfFar,
   wreck_btr_af: buildWreckBtrAf,
   wreck_btr_af_far: buildWreckBtrAfFar,
+  // Part 4
+  post_blockhouse: buildPostBlockhouse,
+  post_blockhouse_far: buildPostBlockhouseFar,
+  post_wall_6: buildPostWall6,
+  post_tank_berm: buildPostTankBerm,
+  post_tent_su: buildPostTentSu,
+  post_mast: buildPostMast,
+  post_searchlight: buildPostSearchlight,
+  post_barrier: buildPostBarrier,
+  post_clutter: buildPostClutter,
+  zu23_su: buildZu23Su,
 };
 
 export function buildSalangGeo(THREE, name, variant = 0) {
