@@ -81,6 +81,25 @@ export const SALANG_LIMITS = {
   post_barrier: 60,
   post_clutter: 160,
   zu23_su: 340,
+
+  // Part 5: People, animals and scenes
+  mule_loaded: 260,
+  mule_missile: 280,
+  mule_led: 380,
+  donkey_firewood: 220,
+  fighter_stand: 190,
+  fighter_sit: 190,
+  fighter_glass: 200,
+  fighter_point: 190,
+  dshk_team: 480,
+  stinger_team: 380,
+  radio_man_us: 260,
+  village_elder: 190,
+  villager_man: 170,
+  villager_woman: 170,
+  villager_child: 130,
+  family_walk: 420,
+  tea_circle: 460,
 };
 
 export const SALANG_NAMES = Object.keys(SALANG_LIMITS);
@@ -185,7 +204,75 @@ const C = {
   SOOT: 0x2c2926,
   BLANKET_AF: 0x6e5c48,
   JERRYCAN: 0x4e5c46,
+
+  // People, animals, US SF & Afghan gear
+  SKIN_AF: 0xb88d6c,
+  SKIN_US: 0xc4977a,
+  HAIR_DARK: 0x28221e,
+  HAIR_BROWN: 0x4c3626,
+  HAIR_WHITE: 0xd0cec6,
+  BOOT_DARK: 0x2a2420,
+  US_OLIVE: 0x505940,
+  US_OLIVE_D: 0x3c4430,
+  US_PANTS: 0x5a5746,
+  US_PAKOL: 0x8c7b62,
+  STINGER_GRN: 0x4b5c3e,
+  RADIO_GRN: 0x3e4838,
+  MULE_BRN: 0x634b38,
+  MULE_DARK: 0x473628,
+  DONKEY_GRY: 0x7a766e,
+  DONKEY_D: 0x5b5852,
+  BUNDLE_CL: 0xb8a88c,
 };
+
+// Variant palettes (0..3) for Afghan clothes and hats (distinct from grey rock & dusty mud)
+const VARIANTS = [
+  {
+    shirt: 0x5b6e7d,      // faded slate-blue perahan
+    trouser: 0x464a4c,    // dark grey shalwar
+    vest: 0x4b3b2e,       // dark brown waistcoat / wool blanket
+    hat: 0x9c8b70,        // tan-brown pakol
+    turban: 0xcac3b0,     // dusty cream turban
+    womanDress: 0x6c383e, // muted plum/burgundy dress
+    womanScarf: 0xb8ae9a, // pale dusty cream headscarf
+    bundle: 0x864438,
+  },
+  {
+    shirt: 0x7c644c,      // warm earth-brown perahan
+    trouser: 0x3f362d,    // dark brown shalwar
+    vest: 0x5b533e,       // olive-brown wool blanket
+    hat: 0x5e584a,        // dark olive-grey pakol
+    turban: 0x424a54,     // slate-indigo turban
+    womanDress: 0x3c5262, // faded dusty blue dress
+    womanScarf: 0x9c8868, // warm ochre-tan headscarf
+    bundle: 0x4c5a46,
+  },
+  {
+    shirt: 0x626b54,      // dusty olive perahan
+    trouser: 0x3b3e3a,    // charcoal shalwar
+    vest: 0x6d4a36,       // warm russet wool blanket
+    hat: 0x4a453f,        // charcoal pakol
+    turban: 0xb4a488,     // sand turban
+    womanDress: 0x7c5838, // muted ochre-brown dress
+    womanScarf: 0x3a4a58, // dark blue headscarf
+    bundle: 0x8e744c,
+  },
+  {
+    shirt: 0x928e80,      // dusty ash-grey perahan
+    trouser: 0x4e4a44,    // grey-brown shalwar
+    vest: 0x3c464e,       // dark slate waistcoat
+    hat: 0x7c684c,        // warm brown pakol
+    turban: 0xd0cab8,     // off-white turban
+    womanDress: 0x4c5a44, // muted moss-green dress
+    womanScarf: 0x88443e, // dusty brick-red headscarf
+    bundle: 0x5a4c62,
+  },
+];
+
+function getV(variant) {
+  const i = ((Math.floor(Number(variant) || 0) % 4) + 4) % 4;
+  return VARIANTS[i];
+}
 
 // ============================================================================
 // GEOMETRY BUILDER (Outward-wound, flat-shaded vertex colors, no UV)
@@ -362,6 +449,39 @@ function makeBuilder(THREE) {
     else quad([x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0], hex);
   }
 
+  // Outward-wound low-poly ellipsoid (round heads, pakols, turbans, mule haunches)
+  function oval(cx, cy, cz, rx, ry, rz, segs, rings, hex) {
+    const stepA = Math.PI * 2 / segs;
+    const ringPts = [];
+    for (let r = 1; r < rings; r++) {
+      const phi = -Math.PI / 2 + (r / rings) * Math.PI;
+      const cp = Math.cos(phi), sp = Math.sin(phi);
+      const pts = [];
+      for (let i = 0; i < segs; i++) {
+        const a = i * stepA;
+        pts.push([cx + rx * cp * Math.cos(a), cy + ry * sp, cz + rz * cp * Math.sin(a)]);
+      }
+      ringPts.push(pts);
+    }
+    const bot = [cx, cy - ry, cz];
+    const top = [cx, cy + ry, cz];
+    for (let i = 0; i < segs; i++) {
+      const j = (i + 1) % segs;
+      tri(bot, ringPts[0][i], ringPts[0][j], hex);
+    }
+    for (let r = 0; r < ringPts.length - 1; r++) {
+      for (let i = 0; i < segs; i++) {
+        const j = (i + 1) % segs;
+        quad(ringPts[r][j], ringPts[r][i], ringPts[r + 1][i], ringPts[r + 1][j], hex);
+      }
+    }
+    const last = ringPts[ringPts.length - 1];
+    for (let i = 0; i < segs; i++) {
+      const j = (i + 1) % segs;
+      tri(top, last[j], last[i], hex);
+    }
+  }
+
   // Transform wrapper: apply rotation around Y and translation (ox, oy, oz)
   function transformed(ox, oy, oz, ry, fn) {
     const startIdx = pos.length;
@@ -387,7 +507,7 @@ function makeBuilder(THREE) {
     return g;
   }
 
-  return { tri, quad, box, taperBox, rotBox, ellipY, limb, cylX, cylZ, panelZ, panelX, transformed, finish };
+  return { tri, quad, box, taperBox, rotBox, ellipY, limb, oval, cylX, cylZ, panelZ, panelX, transformed, finish };
 }
 
 // ============================================================================
@@ -1759,6 +1879,522 @@ function buildZu23Su(b) {
 }
 
 // ============================================================================
+// PART 5: PEOPLE, ANIMALS AND SCENES
+// Standing adult ~1.72 m tall; tapered bodies, sloping shoulders, round heads
+// with pakol or turban, long shirts widening downward, legs apart, active arms.
+// Variants 0..3 change only the colors of clothes and hats.
+// ============================================================================
+
+// Reusable round head + beard + pakol/turban/headscarf/hair (never boxy!)
+function addHead(b, cx, cy, cz, opts) {
+  const skin = opts.skin || C.SKIN_AF;
+  const segs = opts.compact ? 5 : 6;
+  const rings = opts.compact ? 2 : 3;
+  // Round head
+  b.oval(cx, cy, cz, 0.105, 0.125, 0.112, segs, rings, skin);
+  // Beard (subtle tapered chin wedge)
+  if (opts.beard) {
+    const bHex = opts.beard === 'white' ? C.HAIR_WHITE : (opts.beard === 'brown' ? C.HAIR_BROWN : C.HAIR_DARK);
+    const bLen = opts.beard === 'white' ? 0.11 : 0.065;
+    b.ellipY(cx, cy - 0.11 - bLen * 0.45, cz + 0.048, 0.042, 0.036, 0.078, 0.062, bLen, 3, bHex, false, true);
+  }
+  // Headwear
+  if (opts.hat === 'pakol') {
+    // Flat round Afghan wool pakol cap with rolled brim
+    b.ellipY(cx, cy + 0.062, cz - 0.006, 0.148, 0.150, 0.122, 0.124, 0.088, segs, opts.hatHex || C.US_PAKOL, true, true);
+  } else if (opts.hat === 'turban') {
+    // Wrapped Afghan turban (wider fuller silhouette, dignified)
+    b.oval(cx, cy + 0.088, cz - 0.008, 0.158, 0.095, 0.158, segs, 2, opts.hatHex || C.AWNING);
+  } else if (opts.hat === 'scarf') {
+    // Woman's large headscarf draping around head and down back/shoulders
+    b.oval(cx, cy + 0.025, cz - 0.018, 0.128, 0.138, 0.132, segs, 2, opts.hatHex || C.AWNING);
+    if (!opts.compact) {
+      b.ellipY(cx, cy - 0.24, cz - 0.04, 0.20, 0.14, 0.12, 0.11, 0.24, 5, opts.hatHex || C.AWNING, false, false);
+    }
+  } else if (opts.hat === 'longhair') {
+    // American Green Beret with long brown hair & beard
+    b.oval(cx, cy + 0.032, cz - 0.025, 0.118, 0.122, 0.118, segs, 2, C.HAIR_BROWN);
+    b.ellipY(cx, cy - 0.14, cz - 0.055, 0.105, 0.055, 0.10, 0.06, 0.16, 4, C.HAIR_BROWN, false, true);
+  } else {
+    // Simple dark hair cap (e.g. child)
+    b.oval(cx, cy + 0.038, cz - 0.012, 0.108, 0.102, 0.112, segs, 2, C.HAIR_DARK);
+  }
+}
+
+// Reusable rifle (AK-47 / Lee-Enfield silhouette) from butt point a -> muzzle point b
+function addRifle(b, a, m) {
+  const dx = m[0] - a[0], dy = m[1] - a[1], dz = m[2] - a[2];
+  const pStock = [a[0] + dx * 0.34, a[1] + dy * 0.34, a[2] + dz * 0.34];
+  const pRec = [a[0] + dx * 0.64, a[1] + dy * 0.64, a[2] + dz * 0.64];
+  b.limb(a, pStock, 0.034, 0.028, 3, C.WOOD_MAIN, true, false);
+  b.limb(pStock, pRec, 0.032, 0.028, 3, C.GUN_DARK, false, false);
+  b.limb(pRec, m, 0.016, 0.012, 3, C.GUN_STEEL, false, true);
+}
+
+// Reusable standing Afghan man / elder / US soldier (tapered torso, sloping shoulders, long widening perahan, legs apart)
+function addStandingPerson(b, opts) {
+  const s = opts.scale || 1.0;
+  const compact = !!opts.compact;
+  const nBody = compact ? 5 : 6;
+  const nLimb = compact ? 3 : 4;
+  const shirtHex = opts.shirt;
+  const trouserHex = opts.trouser;
+  const vestHex = opts.vest;
+  const skirtBot = (opts.longCoat ? 0.34 : 0.64) * s;
+  const waistY = 0.96 * s;
+  const shY = 1.40 * s;
+
+  // Legs apart (tapered shalwar trousers + dark boots/sandals)
+  const strideZ = (opts.walk ? 0.16 : 0.05) * s;
+  const lx = -0.115 * s, rx = 0.115 * s;
+  if (compact) {
+    b.limb([lx, 0.86 * s, 0], [lx - 0.03 * s, 0.02 * s, strideZ], 0.086 * s, 0.048 * s, 4, trouserHex, false, false);
+    b.limb([rx, 0.86 * s, 0], [rx + 0.03 * s, 0.02 * s, -strideZ * 0.8], 0.086 * s, 0.048 * s, 4, trouserHex, false, false);
+  } else {
+    b.limb([lx, 0.88 * s, 0], [lx - 0.02 * s, 0.44 * s, strideZ * 0.4], 0.088 * s, 0.068 * s, 4, trouserHex, false, false);
+    b.limb([lx - 0.02 * s, 0.44 * s, strideZ * 0.4], [lx - 0.03 * s, 0.06 * s, strideZ], 0.066 * s, 0.048 * s, 4, trouserHex, false, false);
+    b.limb([rx, 0.88 * s, 0], [rx + 0.02 * s, 0.44 * s, -strideZ * 0.3], 0.088 * s, 0.068 * s, 4, trouserHex, false, false);
+    b.limb([rx + 0.02 * s, 0.44 * s, -strideZ * 0.3], [rx + 0.03 * s, 0.06 * s, -strideZ * 0.8], 0.066 * s, 0.048 * s, 4, trouserHex, false, false);
+    b.box(lx - 0.03 * s, 0, strideZ + 0.04 * s, 0.10 * s, 0.08 * s, 0.22 * s, C.BOOT_DARK, true);
+    b.box(rx + 0.03 * s, 0, -strideZ * 0.8 + 0.04 * s, 0.10 * s, 0.08 * s, 0.22 * s, C.BOOT_DARK, true);
+  }
+
+  // Long Afghan shirt (perahan) or coat widening downward from waist to knee
+  b.ellipY(0, skirtBot, 0, 0.215 * s, 0.165 * s, 0.155 * s, 0.125 * s, waistY - skirtBot, nBody, shirtHex, false, false);
+  // Upper torso widening gently to chest/shoulders, then sloping inward to neck
+  const upperHex = vestHex || shirtHex;
+  b.ellipY(0, waistY, 0, 0.155 * s, 0.125 * s, 0.210 * s, 0.135 * s, 0.36 * s, nBody, upperHex, false, false);
+  // Sloping shoulders tapering smoothly into neck
+  b.ellipY(0, 1.32 * s, 0, 0.210 * s, 0.135 * s, 0.082 * s, 0.082 * s, 0.14 * s, nBody, upperHex, true, false);
+  // Optional draped Afghan wool blanket (patou) across shoulders
+  if (opts.shawl && !compact) {
+    b.ellipY(0, 1.18 * s, -0.01 * s, 0.245 * s, 0.165 * s, 0.135 * s, 0.115 * s, 0.24 * s, nBody, opts.shawl, true, false);
+  }
+
+  // Round head & headwear
+  addHead(b, 0, 1.56 * s, 0.01 * s, {
+    skin: opts.skin || C.SKIN_AF,
+    beard: opts.beard,
+    hat: opts.hat,
+    hatHex: opts.hatHex,
+    compact,
+  });
+
+  // Arms (left & right shoulder -> elbow -> hand)
+  const armHex = opts.sleeveHex || shirtHex;
+  const lSh = [-0.20 * s, shY - 0.04 * s, 0];
+  const rSh = [0.20 * s, shY - 0.04 * s, 0];
+  const lElb = opts.lElb || [-0.25 * s, 1.10 * s, 0.04 * s];
+  const lHnd = opts.lHnd || [-0.21 * s, 0.84 * s, 0.10 * s];
+  const rElb = opts.rElb || [0.25 * s, 1.10 * s, 0.04 * s];
+  const rHnd = opts.rHnd || [0.21 * s, 0.84 * s, 0.10 * s];
+
+  b.limb(lSh, lElb, 0.058 * s, 0.046 * s, nLimb, armHex, false, false);
+  b.limb(lElb, lHnd, 0.044 * s, 0.032 * s, nLimb, armHex, false, true);
+  b.limb(rSh, rElb, 0.058 * s, 0.046 * s, nLimb, armHex, false, false);
+  b.limb(rElb, rHnd, 0.044 * s, 0.032 * s, nLimb, armHex, false, true);
+}
+
+// Reusable cross-legged sitting Afghan/US figure (for tea_circle & dshk_team)
+function addSittingPerson(b, opts) {
+  const ultra = !!opts.ultraCompact;
+  const nBody = ultra ? 4 : 5;
+  const shirtHex = opts.shirt;
+  const upperHex = opts.vest || shirtHex;
+  // Crossed legs base oval on ground
+  b.ellipY(0, 0.0, 0.08, 0.30, 0.24, 0.24, 0.19, 0.18, nBody, opts.trouser, true, false);
+  // Wide flared lower shirt skirt resting on thighs
+  b.ellipY(0, 0.14, 0.0, 0.23, 0.19, 0.16, 0.13, 0.26, nBody, shirtHex, false, false);
+  // Upper torso + sloping shoulders
+  b.ellipY(0, 0.40, 0.0, 0.16, 0.13, 0.21, 0.135, 0.36, nBody, upperHex, false, false);
+  b.ellipY(0, 0.76, 0.0, 0.21, 0.135, 0.08, 0.08, 0.14, nBody, upperHex, true, false);
+  // Head
+  addHead(b, 0, 1.00, 0.02, {
+    skin: opts.skin || C.SKIN_AF,
+    beard: opts.beard,
+    hat: opts.hat,
+    hatHex: opts.hatHex,
+    compact: true,
+  });
+  // Arms resting forward on knees / reaching forward
+  const armHex = opts.sleeveHex || shirtHex;
+  const lHnd = opts.lHnd || [-0.16, 0.32, 0.24];
+  const rHnd = opts.rHnd || [0.16, 0.32, 0.24];
+  if (ultra) {
+    b.limb([-0.20, 0.76, 0.0], lHnd, 0.052, 0.036, 3, armHex, false, true);
+    b.limb([0.20, 0.76, 0.0], rHnd, 0.052, 0.036, 3, armHex, false, true);
+  } else {
+    b.limb([-0.20, 0.78, 0.0], [-0.24, 0.52, 0.12], 0.055, 0.044, 3, armHex, false, false);
+    b.limb([-0.24, 0.52, 0.12], lHnd, 0.044, 0.032, 3, armHex, false, true);
+    b.limb([0.20, 0.78, 0.0], [0.24, 0.52, 0.12], 0.055, 0.044, 3, armHex, false, false);
+    b.limb([0.24, 0.52, 0.12], rHnd, 0.044, 0.032, 3, armHex, false, true);
+  }
+}
+
+// Reusable mule / donkey body (facing +z, headLow optional, scale 1.0 for mule, 0.78 for donkey)
+function addEquine(b, opts) {
+  const s = opts.scale || 1.0;
+  const bodyHex = opts.bodyHex || C.MULE_BRN;
+  const darkHex = opts.darkHex || C.MULE_DARK;
+  const compact = !!opts.compact;
+  const nSeg = compact ? 5 : 6;
+  const nLeg = compact ? 3 : 4;
+  const yBack = 1.24 * s;
+  const yBelly = 0.84 * s;
+  const yMid = (yBack + yBelly) / 2;
+
+  // Rounded barrel torso along Z + rounded chest & haunch
+  b.cylZ(0, yMid, -0.05 * s, 0.27 * s, 0.26 * s, 1.18 * s, nSeg, bodyHex, false, false);
+  b.oval(0, yMid, 0.52 * s, 0.25 * s, 0.26 * s, 0.24 * s, nSeg, compact ? 2 : 3, bodyHex);
+  b.oval(0, yMid + 0.02 * s, -0.62 * s, 0.26 * s, 0.27 * s, 0.26 * s, nSeg, compact ? 2 : 3, bodyHex);
+
+  // 4 tapered legs slightly apart in walking stance
+  const legs = [
+    [-0.17 * s, 0.48 * s, 0.08 * s],
+    [0.17 * s, 0.44 * s, -0.06 * s],
+    [-0.17 * s, -0.58 * s, -0.08 * s],
+    [0.17 * s, -0.54 * s, 0.06 * s],
+  ];
+  for (const [lx, lz, stride] of legs) {
+    b.limb([lx, yBelly + 0.08 * s, lz], [lx, 0.44 * s, lz + stride * 0.5], 0.082 * s, 0.052 * s, nLeg, bodyHex, false, false);
+    b.limb([lx, 0.44 * s, lz + stride * 0.5], [lx, 0.0, lz + stride], 0.050 * s, 0.042 * s, nLeg, darkHex, false, false);
+  }
+
+  // Neck & head (headLow = plodding uphill under load)
+  const headY = (opts.headLow ? 1.18 : 1.44) * s;
+  const headZ = (opts.headLow ? 1.06 : 0.96) * s;
+  b.limb([0, yMid + 0.08 * s, 0.56 * s], [0, headY, headZ], 0.16 * s, 0.11 * s, nSeg, bodyHex, false, true);
+  const muzY = headY - (opts.headLow ? 0.28 : 0.20) * s;
+  const muzZ = headZ + 0.36 * s;
+  b.limb([0, headY + 0.02 * s, headZ - 0.04 * s], [0, muzY, muzZ], 0.105 * s, 0.062 * s, 4, darkHex, false, true);
+  // Characteristic long mule/donkey ears
+  b.limb([-0.06 * s, headY + 0.07 * s, headZ - 0.02 * s], [-0.12 * s, headY + 0.32 * s, headZ - 0.06 * s], 0.032 * s, 0.014 * s, 3, darkHex, false, true);
+  b.limb([0.06 * s, headY + 0.07 * s, headZ - 0.02 * s], [0.12 * s, headY + 0.32 * s, headZ - 0.06 * s], 0.032 * s, 0.014 * s, 3, darkHex, false, true);
+  // Hanging tail
+  b.limb([0, yMid + 0.04 * s, -0.84 * s], [0, 0.48 * s, -0.96 * s], 0.038 * s, 0.022 * s, 3, darkHex, false, true);
+}
+
+// 1. mule_loaded (260): mule with two wooden boxes and a rolled blanket, head low
+function buildMuleLoaded(b) {
+  addEquine(b, { scale: 1.0, bodyHex: C.MULE_BRN, darkHex: C.MULE_DARK, headLow: true, compact: false });
+  b.box(0, 1.20, -0.06, 0.62, 0.12, 0.78, C.CARPET_RED, true);
+  b.rotBox(-0.42, 1.05, -0.05, 0.32, 0.42, 0.68, 0, 0, 0.16, C.SU_CRATE);
+  b.rotBox(0.42, 1.05, -0.05, 0.32, 0.42, 0.68, 0, 0, -0.16, C.WOOD_LIGHT);
+  b.cylX(0, 1.42, -0.08, 0.17, 0.96, 6, C.BLANKET_AF, true, true);
+}
+
+// 2. mule_missile (280): mule with two long green missile tubes along its sides
+function buildMuleMissile(b) {
+  addEquine(b, { scale: 1.0, bodyHex: C.MULE_BRN, darkHex: C.MULE_DARK, headLow: true, compact: false });
+  b.box(0, 1.20, -0.06, 0.62, 0.12, 0.78, C.BLANKET_AF, true);
+  for (const sx of [-0.42, 0.42]) {
+    b.cylZ(sx, 1.18, -0.02, 0.095, 0.095, 1.62, 5, C.STINGER_GRN, false, false);
+    b.cylZ(sx, 1.18, 0.82, 0.12, 0.12, 0.12, 4, C.SU_OLIVE_D, true, false);
+    b.cylZ(sx, 1.18, -0.86, 0.12, 0.12, 0.12, 4, C.SU_OLIVE_D, false, true);
+  }
+  b.box(0, 1.30, -0.06, 0.44, 0.24, 0.64, C.SU_TENT, true);
+}
+
+// 3. mule_led (380): Afghan man leading a loaded mule
+function buildMuleLed(b, variant) {
+  const v = getV(variant);
+  b.transformed(0.28, 0, -0.35, 0.0, () => {
+    addEquine(b, { scale: 0.96, bodyHex: C.MULE_BRN, darkHex: C.MULE_DARK, headLow: true, compact: true });
+    b.rotBox(-0.40, 1.02, -0.05, 0.28, 0.38, 0.62, 0, 0, 0.15, C.WOOD_LIGHT);
+    b.rotBox(0.40, 1.02, -0.05, 0.28, 0.38, 0.62, 0, 0, -0.15, C.SU_CRATE);
+    b.cylX(0, 1.36, -0.08, 0.15, 0.88, 5, C.BLANKET_AF, true, true);
+  });
+  b.transformed(-0.56, 0, 0.72, 0.10, () => {
+    addStandingPerson(b, {
+      shirt: v.shirt, trouser: v.trouser, vest: v.vest,
+      hat: 'pakol', hatHex: v.hat, beard: 'dark', walk: true, compact: true,
+      rElb: [0.24, 1.08, -0.08], rHnd: [0.28, 0.96, -0.22],
+    });
+  });
+  b.limb([-0.30, 0.96, 0.48], [0.28, 0.92, 0.95], 0.018, 0.018, 3, C.ROPE, false, false);
+}
+
+// 4. donkey_firewood (220): smaller grey-brown donkey loaded with wide bundles of firewood
+function buildDonkeyFirewood(b) {
+  addEquine(b, { scale: 0.78, bodyHex: C.DONKEY_GRY, darkHex: C.DONKEY_D, headLow: true, compact: true });
+  b.rotBox(-0.42, 0.98, -0.04, 0.46, 0.44, 0.92, 0.08, 0.08, 0.32, C.WOOD_MAIN);
+  b.rotBox(0.42, 0.98, -0.04, 0.46, 0.44, 0.92, -0.06, -0.08, -0.32, C.WOOD_DARK);
+  b.rotBox(0.0, 1.24, -0.06, 0.78, 0.32, 0.86, 0.05, 0, 0, C.WOOD_LIGHT);
+  b.limb([-0.48, 0.95, -0.58], [-0.56, 1.15, 0.56], 0.045, 0.032, 3, C.WOOD_LIGHT, true, true);
+  b.limb([0.48, 0.95, -0.56], [0.58, 1.18, 0.54], 0.045, 0.032, 3, C.WOOD_MAIN, true, true);
+}
+
+// 5. fighter_stand (190): Afghan fighter standing, rifle slung on shoulder
+function buildFighterStand(b, variant) {
+  const v = getV(variant);
+  addStandingPerson(b, {
+    shirt: v.shirt, trouser: v.trouser, vest: v.vest,
+    hat: 'pakol', hatHex: v.hat, beard: 'dark', walk: false, compact: true,
+    rElb: [0.24, 1.12, 0.08], rHnd: [0.16, 1.16, 0.18],
+    lElb: [-0.24, 1.08, 0.02], lHnd: [-0.20, 0.82, 0.06],
+  });
+  // Draped wool blanket shoulder wrap
+  b.ellipY(0, 1.18, -0.01, 0.245, 0.165, 0.135, 0.115, 0.24, 5, v.vest, true, false);
+  // Rifle slung diagonally across right shoulder
+  addRifle(b, [0.16, 0.76, -0.14], [0.26, 1.72, -0.12]);
+}
+
+// 6. fighter_sit (190): Afghan fighter sitting on a rock, rifle across the knees
+function buildFighterSit(b, variant) {
+  const v = getV(variant);
+  rockBlock(b, 0, 0.0, -0.12, 0.42, 0.44, 0.36, 5, 511, C.STONE_MAIN, C.ROCK_LEDGE, 0.04, 0.02);
+  b.limb([-0.14, 0.44, 0.02], [-0.18, 0.42, 0.36], 0.082, 0.068, 3, v.trouser, false, false);
+  b.limb([-0.18, 0.42, 0.36], [-0.16, 0.02, 0.40], 0.065, 0.046, 3, v.trouser, false, false);
+  b.limb([0.14, 0.44, 0.02], [0.18, 0.42, 0.36], 0.082, 0.068, 3, v.trouser, false, false);
+  b.limb([0.18, 0.42, 0.36], [0.16, 0.02, 0.40], 0.065, 0.046, 3, v.trouser, false, false);
+  b.ellipY(0, 0.42, -0.02, 0.21, 0.16, 0.16, 0.13, 0.22, 5, v.shirt, false, false);
+  b.ellipY(0, 0.64, -0.02, 0.16, 0.13, 0.21, 0.135, 0.34, 5, v.vest, false, false);
+  b.ellipY(0, 0.98, -0.02, 0.21, 0.135, 0.08, 0.08, 0.14, 5, v.vest, true, false);
+  addHead(b, 0, 1.22, 0.01, { beard: 'dark', hat: 'pakol', hatHex: v.hat, compact: true });
+  b.limb([-0.20, 1.00, -0.02], [-0.24, 0.72, 0.14], 0.054, 0.044, 3, v.shirt, false, false);
+  b.limb([-0.24, 0.72, 0.14], [-0.14, 0.56, 0.34], 0.042, 0.034, 3, v.shirt, false, true);
+  b.limb([0.20, 1.00, -0.02], [0.24, 0.72, 0.14], 0.054, 0.044, 3, v.shirt, false, false);
+  b.limb([0.24, 0.72, 0.14], [0.16, 0.56, 0.34], 0.042, 0.034, 3, v.shirt, false, true);
+  addRifle(b, [-0.46, 0.54, 0.30], [0.54, 0.58, 0.38]);
+}
+
+// 7. fighter_glass (200): Afghan fighter kneeling, looking through binoculars
+function buildFighterGlass(b, variant) {
+  const v = getV(variant);
+  b.limb([-0.14, 0.58, 0.0], [-0.18, 0.52, 0.32], 0.082, 0.068, 3, v.trouser, false, false);
+  b.limb([-0.18, 0.52, 0.32], [-0.18, 0.02, 0.30], 0.064, 0.046, 3, v.trouser, false, false);
+  b.limb([0.14, 0.58, 0.0], [0.15, 0.10, 0.06], 0.082, 0.064, 3, v.trouser, false, false);
+  b.limb([0.15, 0.10, 0.06], [0.14, 0.08, -0.34], 0.062, 0.046, 3, v.trouser, false, true);
+  b.ellipY(0, 0.42, 0.02, 0.22, 0.17, 0.16, 0.13, 0.26, 5, v.shirt, false, false);
+  b.ellipY(0, 0.68, 0.02, 0.16, 0.13, 0.21, 0.135, 0.36, 5, v.vest, false, false, 0.10);
+  b.ellipY(0, 1.04, 0.05, 0.21, 0.135, 0.08, 0.08, 0.14, 5, v.vest, true, false);
+  addHead(b, 0, 1.28, 0.08, { beard: 'dark', hat: 'pakol', hatHex: v.hat, compact: true });
+  b.limb([-0.20, 1.06, 0.05], [-0.24, 1.08, 0.26], 0.054, 0.044, 3, v.shirt, false, false);
+  b.limb([-0.24, 1.08, 0.26], [-0.08, 1.26, 0.22], 0.042, 0.032, 3, v.shirt, false, true);
+  b.limb([0.20, 1.06, 0.05], [0.24, 1.08, 0.26], 0.054, 0.044, 3, v.shirt, false, false);
+  b.limb([0.24, 1.08, 0.26], [0.08, 1.26, 0.22], 0.042, 0.032, 3, v.shirt, false, true);
+  b.cylZ(-0.045, 1.28, 0.24, 0.026, 0.032, 0.15, 4, C.GUN_DARK, true, false);
+  b.cylZ(0.045, 1.28, 0.24, 0.026, 0.032, 0.15, 4, C.GUN_DARK, true, false);
+  addRifle(b, [-0.14, 0.56, -0.14], [0.24, 1.38, -0.12]);
+}
+
+// 8. fighter_point (190): stands and points down into the valley (+z, slightly downward)
+function buildFighterPoint(b, variant) {
+  const v = getV(variant);
+  addStandingPerson(b, {
+    shirt: v.shirt, trouser: v.trouser, vest: v.vest,
+    hat: 'turban', hatHex: v.turban, beard: 'dark', walk: false, compact: true,
+    rElb: [0.24, 1.30, 0.24], rHnd: [0.22, 1.16, 0.56],
+    lElb: [-0.24, 1.10, 0.04], lHnd: [-0.16, 0.92, 0.16],
+  });
+  b.ellipY(0, 1.18, -0.01, 0.245, 0.165, 0.135, 0.115, 0.24, 5, v.vest, true, false);
+  addRifle(b, [-0.20, 0.72, -0.12], [-0.24, 1.66, -0.10]);
+}
+
+// 9. dshk_team (480): heavy DShK 12.7 mm MG on tripod behind a few stones, gunner sitting behind it, loader with ammo belt
+function buildDshkTeam(b, variant) {
+  const v = getV(variant);
+  const v2 = getV(variant + 1);
+  rockBlock(b, -0.82, 0, 0.85, 0.48, 0.52, 0.36, 4, 521, C.STONE_MAIN, C.ROCK_LEDGE, 0.04, 0.04);
+  rockBlock(b, 0.02, 0, 0.98, 0.52, 0.48, 0.36, 4, 522, C.STONE_DARK, C.STONE_LIGHT, -0.04, 0.04);
+  rockBlock(b, 0.84, 0, 0.82, 0.46, 0.50, 0.34, 4, 523, C.ROCK_WARM, C.ROCK_LEDGE, 0.05, 0.02);
+
+  b.limb([0, 0.76, 0.32], [0, 0.0, 0.95], 0.032, 0.026, 3, C.GUN_DARK, false, false);
+  b.limb([0, 0.76, 0.32], [-0.46, 0.0, -0.18], 0.032, 0.026, 3, C.GUN_DARK, false, false);
+  b.limb([0, 0.76, 0.32], [0.46, 0.0, -0.18], 0.032, 0.026, 3, C.GUN_DARK, false, false);
+  b.box(0, 0.76, 0.25, 0.14, 0.16, 0.56, C.GUN_DARK, false);
+  b.cylZ(0, 0.86, 1.04, 0.038, 0.030, 1.06, 5, C.GUN_STEEL, false, false);
+  b.box(0, 0.81, 1.60, 0.10, 0.10, 0.16, C.GUN_DARK, false);
+  b.box(-0.22, 0.74, 0.32, 0.26, 0.20, 0.16, C.SU_OLIVE, false);
+  b.limb([-0.55, 0.42, 0.20], [-0.12, 0.82, 0.32], 0.032, 0.026, 3, C.BRASS, false, false);
+
+  b.transformed(0.0, 0, -0.58, 0.0, () => {
+    addSittingPerson(b, {
+      shirt: v.shirt, trouser: v.trouser, vest: v.vest,
+      hat: 'pakol', hatHex: v.hat, beard: 'dark',
+      lHnd: [-0.10, 0.78, 0.44], rHnd: [0.10, 0.78, 0.44],
+    });
+  });
+
+  b.transformed(-0.82, 0, 0.05, 0.75, () => {
+    addSittingPerson(b, {
+      shirt: v2.shirt, trouser: v2.trouser, vest: v2.vest,
+      hat: 'turban', hatHex: v2.turban, beard: 'dark',
+      lHnd: [0.04, 0.44, 0.34], rHnd: [0.18, 0.46, 0.30],
+    });
+  });
+}
+
+// 10. stinger_team (380): American in plain olive field clothes & pakol with Stinger aimed up at 40 deg, Afghan beside him pointing at sky
+function buildStingerTeam(b, variant) {
+  const v = getV(variant);
+  b.transformed(0.36, 0, 0.0, 0.0, () => {
+    addStandingPerson(b, {
+      shirt: C.US_OLIVE, trouser: C.US_PANTS, vest: C.US_OLIVE_D, sleeveHex: C.US_OLIVE,
+      skin: C.SKIN_US, beard: 'brown', hat: 'pakol', hatHex: C.US_PAKOL, compact: true,
+      rElb: [0.26, 1.32, 0.14], rHnd: [0.18, 1.44, 0.30],
+      lElb: [-0.14, 1.28, 0.24], lHnd: [0.14, 1.54, 0.42],
+    });
+    const ang = 40 * Math.PI / 180;
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    const ox = 0.18, oy = 1.44, oz = 0.10;
+    const pBack = [ox, oy - sa * 0.62, oz - ca * 0.62];
+    const pFwd = [ox, oy + sa * 0.90, oz + ca * 0.90];
+    b.limb(pBack, pFwd, 0.052, 0.052, 5, C.STINGER_GRN, true, true);
+    b.limb(pBack, [ox, oy - sa * 0.50, oz - ca * 0.50], 0.074, 0.072, 4, C.US_OLIVE_D, true, false);
+    b.limb([ox, oy + sa * 0.78, oz + ca * 0.78], pFwd, 0.074, 0.076, 4, C.US_OLIVE_D, false, true);
+    b.rotBox(ox, oy + sa * 0.64 + 0.09, oz + ca * 0.64 - 0.04, 0.20, 0.11, 0.12, -ang, 0, 0, C.GUN_DARK);
+  });
+
+  b.transformed(-0.56, 0, -0.08, 0.22, () => {
+    addStandingPerson(b, {
+      shirt: v.shirt, trouser: v.trouser, vest: v.vest,
+      hat: 'pakol', hatHex: v.hat, beard: 'dark', compact: true,
+      rElb: [0.24, 1.48, 0.16], rHnd: [0.26, 1.76, 0.38],
+      lElb: [-0.24, 1.12, 0.04], lHnd: [-0.18, 0.88, 0.08],
+    });
+  });
+}
+
+// 11. radio_man_us (260): American kneeling with backpack radio & handset, long hair and beard, olive field jacket
+function buildRadioManUs(b) {
+  b.limb([-0.14, 0.58, 0.0], [-0.18, 0.52, 0.32], 0.082, 0.068, 4, C.US_PANTS, false, false);
+  b.limb([-0.18, 0.52, 0.32], [-0.18, 0.05, 0.30], 0.064, 0.046, 4, C.US_PANTS, false, false);
+  b.limb([0.14, 0.58, 0.0], [0.15, 0.10, 0.06], 0.082, 0.064, 4, C.US_PANTS, false, false);
+  b.limb([0.15, 0.10, 0.06], [0.14, 0.08, -0.34], 0.062, 0.046, 4, C.US_PANTS, false, true);
+  b.box(-0.18, 0, 0.34, 0.10, 0.08, 0.22, C.BOOT_DARK, true);
+
+  b.ellipY(0, 0.46, 0.02, 0.20, 0.15, 0.16, 0.13, 0.22, 6, C.US_OLIVE_D, false, false);
+  b.ellipY(0, 0.68, 0.02, 0.16, 0.13, 0.22, 0.14, 0.36, 6, C.US_OLIVE, false, false);
+  b.ellipY(0, 1.04, 0.03, 0.22, 0.14, 0.085, 0.085, 0.14, 6, C.US_OLIVE, true, false);
+  addHead(b, 0, 1.28, 0.05, { skin: C.SKIN_US, beard: 'brown', hat: 'longhair', compact: false });
+
+  b.limb([-0.20, 1.06, 0.03], [-0.26, 1.02, 0.18], 0.056, 0.046, 4, C.US_OLIVE, false, false);
+  b.limb([-0.26, 1.02, 0.18], [-0.14, 1.24, 0.12], 0.044, 0.034, 4, C.US_OLIVE, false, true);
+  b.rotBox(-0.13, 1.26, 0.15, 0.05, 0.18, 0.05, 0.25, 0, -0.2, C.GUN_DARK);
+  b.limb([0.20, 1.06, 0.03], [0.24, 0.78, 0.14], 0.056, 0.046, 4, C.US_OLIVE, false, false);
+  b.limb([0.24, 0.78, 0.14], [0.16, 0.54, 0.28], 0.044, 0.034, 4, C.US_OLIVE, false, true);
+
+  b.box(0, 0.68, -0.22, 0.34, 0.44, 0.18, C.RADIO_GRN, false);
+  b.box(0, 1.12, -0.22, 0.30, 0.06, 0.16, C.GUN_STEEL, true);
+  b.limb([0.10, 1.16, -0.22], [0.14, 2.38, -0.28], 0.016, 0.008, 3, C.GUN_DARK, false, true);
+}
+
+// 12. village_elder (190): white beard, turban, long coat (chapan), walking stick
+function buildVillageElder(b, variant) {
+  const v = getV(variant);
+  addStandingPerson(b, {
+    shirt: v.vest, trouser: v.trouser, vest: v.vest, longCoat: true,
+    hat: 'turban', hatHex: C.HAIR_WHITE, beard: 'white', walk: false, compact: true,
+    rElb: [0.24, 1.08, 0.08], rHnd: [0.26, 0.92, 0.24],
+    lElb: [-0.23, 1.08, 0.02], lHnd: [-0.14, 0.92, 0.14],
+  });
+  b.ellipY(0, 1.16, -0.01, 0.24, 0.16, 0.13, 0.11, 0.24, 5, v.shirt, true, false);
+  b.limb([0.28, 0.0, 0.28], [0.25, 1.24, 0.22], 0.024, 0.022, 4, C.WOOD_MAIN, false, true);
+}
+
+// 13. villager_man (170): dignified Afghan villager standing in perahan tunban & waistcoat/pakol
+function buildVillagerMan(b, variant) {
+  const v = getV(variant);
+  addStandingPerson(b, {
+    shirt: v.shirt, trouser: v.trouser, vest: v.vest,
+    hat: variant % 2 === 0 ? 'pakol' : 'turban',
+    hatHex: variant % 2 === 0 ? v.hat : v.turban,
+    beard: 'dark', walk: true, compact: true,
+    lElb: [-0.24, 1.10, 0.06], lHnd: [-0.12, 1.00, 0.16],
+    rElb: [0.24, 1.08, -0.02], rHnd: [0.20, 0.80, 0.04],
+  });
+  b.ellipY(0, 1.18, -0.01, 0.24, 0.16, 0.13, 0.11, 0.24, 5, v.vest, true, false);
+}
+
+// 14. villager_woman (170): long dress and large headscarf, carrying a bundle
+function buildVillagerWoman(b, variant) {
+  const v = getV(variant);
+  const s = 0.94;
+  b.ellipY(0, 0.08, 0, 0.27, 0.22, 0.16, 0.13, 0.88 * s, 6, v.womanDress, false, false);
+  b.ellipY(0, 0.96 * s, 0, 0.16, 0.13, 0.19, 0.13, 0.36 * s, 6, v.womanDress, false, false);
+  b.ellipY(0, 1.32 * s, 0, 0.19, 0.13, 0.075, 0.075, 0.14 * s, 6, v.womanScarf, true, false);
+  b.ellipY(0, 1.04 * s, -0.02, 0.24, 0.17, 0.14, 0.12, 0.36 * s, 5, v.womanScarf, false, false);
+  addHead(b, 0, 1.54 * s, 0.01, { skin: C.SKIN_AF, hat: 'scarf', hatHex: v.womanScarf, compact: true });
+  b.limb([-0.18, 1.30 * s, 0], [-0.22, 1.04 * s, 0.08], 0.048, 0.040, 3, v.womanScarf, false, false);
+  b.limb([-0.22, 1.04 * s, 0.08], [-0.04, 0.96 * s, 0.22], 0.040, 0.032, 3, v.womanDress, false, true);
+  b.limb([0.18, 1.30 * s, 0], [0.24, 1.04 * s, 0.10], 0.048, 0.040, 3, v.womanScarf, false, false);
+  b.limb([0.24, 1.04 * s, 0.10], [0.18, 0.94 * s, 0.22], 0.040, 0.032, 3, v.womanDress, false, true);
+  b.oval(0.14, 0.96 * s, 0.24, 0.19, 0.15, 0.16, 5, 2, v.bundle);
+}
+
+// 15. villager_child (130): Afghan child (~1.12 m tall) in long shirt & trousers
+function buildVillagerChild(b, variant) {
+  const v = getV(variant);
+  addStandingPerson(b, {
+    scale: 0.66, shirt: v.shirt, trouser: v.trouser,
+    hat: 'hair', walk: true, compact: true,
+    lElb: [-0.18, 0.72, 0.04], lHnd: [-0.16, 0.56, 0.10],
+    rElb: [0.18, 0.72, -0.02], rHnd: [0.16, 0.56, 0.04],
+  });
+}
+
+// 16. family_walk (420): a man, a woman, and two children walking with bundles
+function buildFamilyWalk(b, variant) {
+  const v = getV(variant);
+  const v2 = getV(variant + 1);
+  const v3 = getV(variant + 2);
+  b.transformed(-0.55, 0, 0.35, 0.05, () => {
+    addStandingPerson(b, {
+      shirt: v.shirt, trouser: v.trouser, vest: v.vest,
+      hat: 'pakol', hatHex: v.hat, beard: 'dark', walk: true, compact: true,
+      lElb: [-0.24, 1.24, 0.08], lHnd: [-0.18, 1.38, 0.06],
+    });
+    b.oval(-0.18, 1.46, -0.14, 0.22, 0.16, 0.18, 5, 2, C.BUNDLE_CL);
+  });
+  b.transformed(0.45, 0, -0.05, -0.04, () => {
+    const s = 0.94;
+    b.ellipY(0, 0.06, 0, 0.25, 0.20, 0.15, 0.12, 0.88 * s, 5, v.womanDress, false, false);
+    b.ellipY(0, 0.94 * s, 0, 0.15, 0.12, 0.19, 0.13, 0.38 * s, 5, v.womanScarf, true, false);
+    addHead(b, 0, 1.52 * s, 0.01, { hat: 'scarf', hatHex: v.womanScarf, compact: true });
+    b.oval(0.18, 0.92 * s, 0.18, 0.17, 0.14, 0.15, 5, 2, v.bundle);
+  });
+  b.transformed(-0.04, 0, -0.25, 0.02, () => {
+    addStandingPerson(b, { scale: 0.66, shirt: v2.shirt, trouser: v2.trouser, hat: 'hair', walk: true, compact: true });
+  });
+  b.transformed(0.95, 0, -0.22, -0.06, () => {
+    addStandingPerson(b, { scale: 0.52, shirt: v3.shirt, trouser: v3.trouser, hat: 'hair', walk: true, compact: true });
+  });
+}
+
+// 17. tea_circle (460): four men sitting on a carpet around a teapot, one of them the American with the radio
+function buildTeaCircle(b, variant) {
+  const v0 = getV(variant);
+  const v1 = getV(variant + 1);
+  const v2 = getV(variant + 2);
+
+  b.box(0, 0.0, 0, 2.75, 0.04, 2.55, C.CARPET_RED, true);
+  b.quad([-1.05, 0.046, 0.95], [1.05, 0.046, 0.95], [1.05, 0.046, -0.95], [-1.05, 0.046, -0.95], C.CARPET_OCHRE);
+
+  b.ellipY(0, 0.04, 0, 0.11, 0.11, 0.14, 0.14, 0.18, 5, C.BRASS, true, false);
+  b.ellipY(0, 0.22, 0, 0.08, 0.08, 0.04, 0.04, 0.07, 4, C.BRASS_D, true, false);
+  b.limb([0.11, 0.12, 0], [0.24, 0.22, 0], 0.022, 0.014, 3, C.BRASS, false, true);
+
+  b.transformed(0.0, 0.04, -0.86, 0.0, () => {
+    addSittingPerson(b, { shirt: v0.shirt, trouser: v0.trouser, vest: v0.vest, hat: 'turban', hatHex: v0.turban, beard: 'white', ultraCompact: true });
+  });
+  b.transformed(-0.90, 0.04, 0.02, Math.PI / 2, () => {
+    addSittingPerson(b, { shirt: v1.shirt, trouser: v1.trouser, vest: v1.vest, hat: 'pakol', hatHex: v1.hat, beard: 'dark', ultraCompact: true });
+  });
+  b.transformed(0.02, 0.04, 0.86, Math.PI, () => {
+    addSittingPerson(b, { shirt: v2.shirt, trouser: v2.trouser, vest: v2.vest, hat: 'pakol', hatHex: v2.hat, beard: 'dark', ultraCompact: true });
+  });
+  b.transformed(0.90, 0.04, -0.02, -Math.PI / 2, () => {
+    addSittingPerson(b, {
+      shirt: C.US_OLIVE, trouser: C.US_PANTS, vest: C.US_OLIVE_D, sleeveHex: C.US_OLIVE,
+      skin: C.SKIN_US, beard: 'brown', hat: 'pakol', hatHex: C.US_PAKOL, ultraCompact: true,
+    });
+  });
+  b.box(1.12, 0.04, 0.56, 0.34, 0.42, 0.18, C.RADIO_GRN, true);
+  b.limb([1.18, 0.46, 0.56], [1.24, 1.72, 0.52], 0.015, 0.008, 3, C.GUN_DARK, false, true);
+}
+
+// ============================================================================
 // DISPATCH
 // ============================================================================
 
@@ -1833,6 +2469,24 @@ const BUILDERS = {
   post_barrier: buildPostBarrier,
   post_clutter: buildPostClutter,
   zu23_su: buildZu23Su,
+  // Part 5
+  mule_loaded: buildMuleLoaded,
+  mule_missile: buildMuleMissile,
+  mule_led: buildMuleLed,
+  donkey_firewood: buildDonkeyFirewood,
+  fighter_stand: buildFighterStand,
+  fighter_sit: buildFighterSit,
+  fighter_glass: buildFighterGlass,
+  fighter_point: buildFighterPoint,
+  dshk_team: buildDshkTeam,
+  stinger_team: buildStingerTeam,
+  radio_man_us: buildRadioManUs,
+  village_elder: buildVillageElder,
+  villager_man: buildVillagerMan,
+  villager_woman: buildVillagerWoman,
+  villager_child: buildVillagerChild,
+  family_walk: buildFamilyWalk,
+  tea_circle: buildTeaCircle,
 };
 
 export function buildSalangGeo(THREE, name, variant = 0) {
