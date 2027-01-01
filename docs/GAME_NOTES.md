@@ -415,6 +415,14 @@ Hof, Denmark and Norway as one war of 14 days. Rules and numbers: `tools/war_rul
 ### What playing the Soviets needs
 The computer can already play either side. The screen cannot: about 200 places in the code take "US" for the player (orders, fog, events, shops, reports), and every mission, text, voice and picture is written for NATO. The way in: keep "US" as the name for the player inside, and give the player Soviet platoons. Needed: missions turned around (attack instead of hold), Soviet command radius, artillery and attachments, a commander for the NATO computer, colors and signs, briefings and story with Sorokin and Akhmetov, voices. Start with one battle.
 
+## Three more Soviet battles, missions 32, 33, 34 (1 Jan 2027, on a branch, not live)
+- 32 "The last train" (Hof, map hof_n): one floating bridge beside the town hall or at St. Mary's, St. Michael's bridge falls in turn 4, let the train with 400 people through or shell the track, town hall burns in turn 6, lower bridge replaces it in turn 7.
+- 33 "The tower that listens" (kornberg_n): fog until turn 5, false order or radio silence, tapes by turn 6, Sergeant Keller (a woman) and her wounded, forest road replaces the ski lift in turn 7.
+- 34 "As far as we go" (muenchberg_n): hold. Fuel for T-80s or aircraft, Brandt's East Germans go home (truce) or stay (white sheets in turn 8 if he lives), road home replaces Schlegel in turn 7, flank attack in turn 8.
+- Maps: tools/mapmaker/turn_map.py (now with railway yards). Events: tools/events.js. Now line, morning paper, what you did: tools/soviet_now.js. `people.guest: true` = the people on the platform don't decide the grade. Station camera turns with the map (MAPJ.turned).
+- Computer against computer, Easy / Normal / Hard: 32 89/59/55 %, 33 91/61/28 %, 34 93/65/55 % (40 to 80 games). The computer drives the player's HQ into fire (32: lost in nearly every game), so a real player does better. Look at this in the balance pass, mission 30 too.
+- Single battles has a folder "Soviet side" (FOLDS in tools/menu_screens.js), made from every mission with nation 'SU'.
+
 ## The other bank, mission 30: you command the Soviets (31 Dec 2026, on a branch, not live)
 A trial battle, the autobahn bridge seen from the north. In the code the player is still 'US' and the computer 'SU' everywhere; `nation: 'SU'` on the mission changes vehicles, colors, names, words and voices.
 - Helpers: `RED()`, `FOE()`, `armyOf(side)` on the page, `red()` and `R.redTexts()` in the rules, `REDS` and `BLUES` (shop texts), `SWAP.SU` in tools/balance.mjs.

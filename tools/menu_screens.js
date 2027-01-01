@@ -14,6 +14,10 @@ const extra = () => (params.has('fps') ? '&fps=' + (params.get('fps') || 1) : ''
 const toGame = (q) => { location.href = './mission-bridge.html?' + q + extra(); };
 const toHome = (q = '') => { const s = (q + extra()).replace(/^&/, ''); location.href = './index.html' + (s ? '?' + s : ''); };
 const missionOfId = (id) => MISSIONS.find((m) => m.id === id) || MISSIONS[0], placeOf = (id) => PLACES.find((p) => p.ids.includes(id)) || PLACES[0];
+/* the folders of Single battles: one for each battlefield, and one for all battles played as the Soviets */
+const suId = (id) => (MISSIONS.find((m) => m.id === id) || {}).nation === 'SU', FOLDS = PLACES.map((p) => ({ ...p, ids: p.ids.filter((id) => !suId(id)) }));
+FOLDS.splice(1, 0, { map: 'hof_n', name: 'Soviet side', line: 'You command the Soviets', ids: MISSIONS.filter((m) => m.nation === 'SU' && !m.draft).map((m) => m.id) });
+const foldOf = (id) => Math.max(0, FOLDS.findIndex((p) => p.ids.includes(id)));
 const turnsOf = (M) => `${M.turns || 12} turns`;
 const GRADE = ['Defeat', 'Marginal victory', 'Tactical victory', 'Decisive victory'];
 const best = () => { try { return JSON.parse(store.get('af-best')) || {}; } catch (e) { return {}; } };      // mission id -> best grade so far, 0 to 3, 0.5 for a draw
@@ -72,7 +76,7 @@ const MENU = {
   },
   missions() {                               // one folder for each battlefield
     const b = best();
-    return `<section class="scr draw">${mnBack('title', 'Menu')}<div class="folds">${PLACES.map((p, i) => `<div class="fold ${i === MN.place ? 'open' : ''}" style="--x:${[8, 90, 170][i % 3]}px"><button data-fold="${i}" aria-expanded="${i === MN.place}">${p.name}</button><div><p class="ln">${p.line}</p><div class="in"><div class="clip"><img src="./assets/briefing/sheets/${p.map}_s.webp" alt="Map of ${p.name}" loading="lazy"></div>${p.ids.map(missionOfId).map((M) => `<button class="ms" data-m="${M.id}"><b>${M.title}</b><small>${M.short}, ${turnsOf(M)}</small>${b[M.id] === undefined ? '' : `<i class="${b[M.id] >= 1 ? 'w' : ''}">${b[M.id] === 0.5 ? 'Draw' : b[M.id] ? GRADE[b[M.id]].replace(' victory', '') : 'Lost'}</i>`}</button>`).join('')}</div></div></div>`).join('')}</div></section>`;
+    return `<section class="scr draw">${mnBack('title', 'Menu')}<div class="folds">${FOLDS.map((p, i) => `<div class="fold ${i === MN.place ? 'open' : ''}" style="--x:${[8, 90, 170][i % 3]}px"><button data-fold="${i}" aria-expanded="${i === MN.place}">${p.name}</button><div><p class="ln">${p.line}</p><div class="in"><div class="clip"><img src="./assets/briefing/sheets/${p.map}_s.webp" alt="Map of ${p.name}" loading="lazy"></div>${p.ids.map(missionOfId).map((M) => `<button class="ms" data-m="${M.id}"><b>${M.title}</b><small>${M.short}, ${turnsOf(M)}</small>${b[M.id] === undefined ? '' : `<i class="${b[M.id] >= 1 ? 'w' : ''}">${b[M.id] === 0.5 ? 'Draw' : b[M.id] ? GRADE[b[M.id]].replace(' victory', '') : 'Lost'}</i>`}</button>`).join('')}</div></div></div>`).join('')}</div></section>`;
   },
   brief: () => briefHtml(briefPages(missionOfId(MN.m), null), isSu(missionOfId(MN.m)) ? '<button class="tape back" data-go="cover">◂ File</button>' : '<button class="tape back" data-go="missions">◂ Battles</button>'),
   cover: () => { const M = missionOfId(MN.m), T = BRIEFS[M.id]; return SOVIET.cover(M, T.day.replace(/^\w+ /, ''), T.to); },      // Soviet battles only
@@ -104,7 +108,7 @@ const MENU = {
 const endText = (E, M) => E.text || (E.draw ? 'Neither side won.' : AFTERWORDS[M.id][E.win ? 0 : 1]);
 const plural = (n, one, many = one + 's') => `${n} ${+n === 1 ? one : many}`;
 const forceList = () => shopList(missionOfId(MN.m), MN.c);
-const nextMission = (id) => { if (id === TUTORIAL) return 7; const a = PLACES.flatMap((p) => p.ids).filter((i) => i !== TUTORIAL); return a[(a.indexOf(id) + 1) % a.length]; };
+const nextMission = (id) => { if (id === TUTORIAL) return 7; const a = FOLDS.flatMap((p) => p.ids).filter((i) => suId(i) === suId(id) && i !== TUTORIAL); return a[(a.indexOf(id) + 1) % a.length]; };
 const OVERLAY = new Set(['pause', 'again']), SU_VIEWS = new Set(['cover', 'front', 'brief', 'force', 'pause', 'again', 'end']);
 
 function mnShow(v, keep = false) {
@@ -130,7 +134,7 @@ function mnClose() { mapDrop(); const el = mnRoot(); if (el) el.remove(); MN.v =
 function mnGo(v) { mnShow(v); if (HOME) { try { history.pushState({ v, m: MN.m, place: MN.place }, ''); } catch (e) {} if (v === 'brief' || v === 'cover') warm(missionOfId(MN.m).map); } }
 function mnClick(e) {
   const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
-  if (d.go) { if (d.go === 'missions' && (MN.v === 'brief' || MN.v === 'cover')) MN.place = PLACES.indexOf(placeOf(MN.m)); mnGo(d.go); }
+  if (d.go) { if (d.go === 'missions' && (MN.v === 'brief' || MN.v === 'cover')) MN.place = foldOf(MN.m); mnGo(d.go); }
   else if (d.m) { MN.m = +d.m; MN.c = null; MN.step = 0; store.set('af-m', MN.m); mnGo(isSu(missionOfId(MN.m)) ? 'cover' : 'brief'); }
   else if (d.fold) { const i = +d.fold, shut = MN.place === i && innerWidth < 820; MN.place = shut ? -1 : i; mnRoot().querySelectorAll('.fold').forEach((f, k) => { f.classList.toggle('open', k === MN.place); f.firstElementChild.setAttribute('aria-expanded', k === MN.place); }); if (!shut) b.scrollIntoView({ block: 'nearest', behavior: noMotion ? 'auto' : 'smooth' }); }
   else if (d.diff) { MN.diff = d.diff; store.set('af-d', d.diff); for (const x of b.parentNode.children) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); } }
