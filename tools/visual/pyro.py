@@ -24,7 +24,7 @@ rep("  renderer.render(scene, camera);\n  sceneInfo.calls", "  renderer.render(s
 rep("uMist: { value: 0 }, uWv:", "uMist: { value: 0 }, tVol: { value: null }, uVolOn: { value: 0 }, uWv:")
 rep("uniform float uFocus, uDof, uRain, uMist; uniform vec4 uWv;", "uniform sampler2D tVol; uniform float uVolOn; uniform float uFocus, uDof, uRain, uMist; uniform vec4 uWv;")
 rep("    void main(){\n      vec2 uv = vUv; float asp", """    float lz(vec2 u){ float n = texture2D(tD, u).r * 2.0 - 1.0; return 2.0 * 0.2 * 1400.0 / (1400.2 - n * 1399.8); }
-    vec4 volAt(vec2 u){ vec2 r = vec2(textureSize(tVol, 0)); float z = lz(u), W = 0.0; vec4 s = vec4(0.0);      // four soft samples half a step apart: the four offsets of the ray steps cancel out and no block edges show. Those at the same depth count
+    vec4 volAt(vec2 u){ vec2 r = vec2(textureSize(tVol, 0)); if (texture2D(tVol, u + vec2(-0.5, -0.5) / r).a + texture2D(tVol, u + vec2(0.5, -0.5) / r).a + texture2D(tVol, u + vec2(-0.5, 0.5) / r).a + texture2D(tVol, u + vec2(0.5, 0.5) / r).a <= 0.0) return vec4(0.0); float z = lz(u), W = 0.0; vec4 s = vec4(0.0);      // four soft samples half a step apart: the four offsets of the ray steps cancel out and no block edges show. Those at the same depth count
       for (int a = 0; a < 4; a++) { vec2 q = u + (vec2(a & 1, a >> 1) - 0.5) / r; float w = 1.0 / (0.04 + abs(lz(q) - z)); s += texture2D(tVol, q) * w; W += w; } return s / W; }
     void main(){\n      vec2 uv = vUv; float asp""")
 rep("      float ty = abs(vUv.y - uTiltCenter);", "      if (uVolOn > 0.5) { vec4 v = volAt(uv); c = c * (1.0 - v.a) + v.rgb; }\n      float ty = abs(vUv.y - uTiltCenter);")
