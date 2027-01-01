@@ -278,6 +278,9 @@ export function createFx({ THREE, scene, camera, height, look }) {
       smoke.spawn({ x, y: g + 0.2, z, vx: -d.x * rr(0.5, 1.4) + pm(0.4), vy: rr(0.25, 0.8), vz: -d.z * rr(0.5, 1.4) + pm(0.4), life: road ? rr(0.8, 1.2) : rr(1.5, 2.6), s0: 0.5, s1: road ? 1.5 : rr(2.4, 3.8), c0: 0xa8946f, c1: 0xa39272, alpha: road ? 0.16 : 0.3, fadeIn: 0.15, drag: 1.4, wind: 0.45, gy: g }); }
   }
 
+  /* the trail behind a driving vehicle: one soft puff low behind a track. o: size, alpha, c0, c1 (tools/visual/drive.js) */
+  function roadDust(x, z, vx, vz, o) { smoke.spawn({ x: x + pm(0.2), y: getH(x, z) + 0.14 * o.size, z: z + pm(0.2), vx: vx * rr(0.5, 1) + pm(0.5), vy: rr(0.35, 0.9), vz: vz * rr(0.5, 1) + pm(0.5), life: rr(1.5, 2.6), s0: 0.55 * o.size, s1: rr(2.2, 3.4) * o.size, c0: o.c0, c1: o.c1, alpha: o.alpha * rr(0.7, 1.1), fadeIn: 0.12, drag: 1.5, wind: 0.6 }); }
+
   /* -------------------- SMOKE SCREEN -------------------- */
   const bank = (em, x, z, burst) => { const g = getH(x, z); smoke.spawn({ x, y: g + rr(0.2, 1.1), z, heat: -1, vx: pm(burst ? 1.2 : 0.4), vy: rr(0.3, burst ? 1.6 : 0.8), vz: pm(burst ? 1.2 : 0.4), life: rr(6, 8.5), s0: 3.6, s1: rr(7, 11), c0: 0xe4e4de, c1: 0xdadbd6, alpha: 0.7 * (em.strength ?? 1), fadeIn: 0.16, drag: 0.8, wind: 0.36, gy: g, priority: 1 }); };
   function smokeScreen(pos, radius = 9) {
@@ -334,5 +337,5 @@ export function createFx({ THREE, scene, camera, height, look }) {
 
   function stats() { return { live: smoke.count + hot.count, max: MAX_NORMAL + MAX_ADD, normal: smoke.count, additive: hot.count, projectiles: projMesh.count, drawCalls: (smoke.mesh.visible ? 1 : 0) + (hot.mesh.visible ? 1 : 0) + (projMesh.visible ? 1 : 0), maxDrawCalls: 3 }; }
 
-  return { muzzle, tracer, impact, burn, dust, smokeScreen, puff, update, stats, atlas, setScale(k) { FX_SCALE.v = k; }, focus(x, y, z, k) { FOCUS.x = x; FOCUS.y = y; FOCUS.z = z; FOCUS.k = k; } };
+  return { muzzle, tracer, impact, burn, dust, roadDust, smokeScreen, puff, update, stats, atlas, setScale(k) { FX_SCALE.v = k; }, focus(x, y, z, k) { FOCUS.x = x; FOCUS.y = y; FOCUS.z = z; FOCUS.k = k; } };
 }

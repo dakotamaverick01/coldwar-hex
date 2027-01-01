@@ -13,7 +13,9 @@ const VMAT = {                                 // [colour, takes camouflage pain
   net: [0x465030, 0], uni: [0x474f33, 0], uniS: [0x2b2d28, 0], skin: [0xb98c6c, 0], drum: [0xcfcfcf, 1], sand: [0x8c7b57, 0],
 };
 class MB {
-  constructor(near, camo, up) { this.near = near; this.camo = camo; this.up = up ? 0.25 : 0; this.P = []; this.N = []; this.C = []; this.K = []; this.col = {}; }
+  constructor(near, camo, up) { this.near = near; this.camo = camo; this.up = up ? 0.25 : 0; this.P = []; this.N = []; this.C = []; this.K = []; this.W = []; this.spin = null; this.col = {}; }
+  /* everything built inside f turns around the axle at (x, y); r = radius where it touches the ground or the track (see aRoll in tools/visual/drive.py) */
+  turns(x, y, r, f) { const o = this.spin; this.spin = this.near ? [x, y, r, 2] : null; f(); this.spin = o; return this; }
   /* t = flat list of triangle corners of one closed shape. Its winding is put right by the sign of its volume, so mirrored parts need no care. */
   put(t, mat, o = {}) {
     const n = t.length / 9; if (!n) return this;
@@ -27,7 +29,7 @@ class MB {
     const L = new Float32Array(n); for (let i = 0; i < n; i++) L[i] = Math.hypot(F[i * 3], F[i * 3 + 1], F[i * 3 + 2]) || 1e-12;
     for (let i = 0; i < n; i++) { if (L[i] < 1e-9) continue;
       for (let c = 0; c < 3; c++) { let x = 0, y = 0, z = 0; for (const f of at.get(keys[i * 3 + c])) { const d = (F[f * 3] * F[i * 3] + F[f * 3 + 1] * F[i * 3 + 1] + F[f * 3 + 2] * F[i * 3 + 2]) / (L[f] * L[i]); if (d > cos) { x += F[f * 3]; y += F[f * 3 + 1]; z += F[f * 3 + 2]; } }
-        const l = Math.hypot(x, y, z) || 1, q = i * 9 + c * 3; N.push(x / l, y / l, z / l); this.P.push(t[q], t[q + 1], t[q + 2]); }
+        const l = Math.hypot(x, y, z) || 1, q = i * 9 + c * 3; N.push(x / l, y / l, z / l); this.P.push(t[q], t[q + 1], t[q + 2]); if (o.move) { const e = (i * 3 + c) * 2; this.W.push(o.move[e], o.move[e + 1], 0, 3); } else if (this.spin) this.W.push(...this.spin); else this.W.push(0, 0, 0, 1); }
       const m = o.mats ? o.mats[i] : mat, c = this.col[m] || (this.col[m] = new THREE.Color(VMAT[m][0])), k = (VMAT[m][1] ? this.camo : VMAT[m][2] || 0) + this.up; for (let q = 0; q < 3; q++) { this.C.push(c.r, c.g, c.b); this.K.push(k); } }
     return this;
   }
@@ -58,7 +60,7 @@ class MB {
   /* turned part: prof = [[distance along the axis, radius], ...]; mats = one per band */
   turn(mats, axis, c, prof, seg = 14, o = {}) {
     seg = this.near ? seg : Math.max(5, Math.round(seg * (o.keep || 0.55))); const R = prof.map(([t, r]) => { const q = []; for (let i = 0; i < seg; i++) { const a = (i + 0.5) / seg * Math.PI * 2, u = Math.cos(a) * r, v = Math.sin(a) * r; q.push(axis === 'x' ? [t, u, v] : axis === 'y' ? [u, t, v] : [u, v, t]); } return q; });
-    const list = Array.isArray(mats); let M = null; if (list) { M = []; for (let b = 0; b < prof.length - 1; b++) for (let i = 0; i < seg * 2; i++) M.push(mats[Math.min(b, mats.length - 1)]); if (!o.back) for (let i = 0; i < seg - 2; i++) M.push(mats[0]); for (let i = 0; i < seg; i++) M.push(mats[mats.length - 1]); }
+    const list = Array.isArray(mats); let M = null; if (list) { M = []; for (let b = 0; b < prof.length - 1; b++) for (let i = 0; i < seg * 2; i++) M.push(o.alt && o.alt[b] && (i >> 1) % 2 ? o.alt[b] : mats[Math.min(b, mats.length - 1)]); /* alt: darker openings in a wheel, so you can see it turn */ if (!o.back) for (let i = 0; i < seg - 2; i++) M.push(mats[0]); for (let i = 0; i < seg; i++) M.push(mats[mats.length - 1]); }
     return this.skin(list ? mats[0] : mats, R, { cr: Math.max(32, 390 / seg), at: c, r: o.r, mats: M, back: o.back });
   }
   cyl(mat, axis, x, y, z, r, len, seg = 12, r2 = r, rot) { return this.turn(mat, axis, [x, y, z], [[-len / 2, r], [len / 2, r2]], seg, { r: rot }); }
@@ -70,7 +72,7 @@ class MB {
   /* a painted marking from marks.js, close-up version only: middle, direction the text runs, direction that is up, width, height */
   mark(name, c, r, u, w, h = w) { if (MAPJ.nation === 'DK' || MAPJ.nation === 'NO') return this;      /* US and West German markings do not belong on Danish vehicles */
     if (!this.near) return this; const [x, y, W, H] = LV_MARKS[name], q = (a, b) => [0, 1, 2].map((i) => c[i] + r[i] * a * w / 2 + u[i] * b * h / 2), n = [r[1] * u[2] - r[2] * u[1], r[2] * u[0] - r[0] * u[2], r[0] * u[1] - r[1] * u[0]];
-    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { this.P.push(...q(a, b)); this.N.push(...n); this.C.push((x + (a + 1) / 2 * W) / 1024, (y + (1 - b) / 2 * H) / 1024, 0); this.K.push(-4 + this.up); }
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { this.P.push(...q(a, b)); this.N.push(...n); this.C.push((x + (a + 1) / 2 * W) / 1024, (y + (1 - b) / 2 * H) / 1024, 0); this.K.push(-4 + this.up); this.W.push(0, 0, 0, 1); }
     return this;
   }
   /* the usual pair on a plate that leans back by angle a and faces forward: unit on the vehicle's right, number on its left */
@@ -78,20 +80,20 @@ class MB {
   codesBack(l, n, x, y, z, w, h) { this.mark(l, [x, y, -z], [0, 0, 1], [0, 1, 0], w, h); return this.mark(n, [x, y, z], [0, 0, 1], [0, 1, 0], w * 0.78, h); }
   geo(S) {
     if (!this.P.length) return null; const g = new THREE.BufferGeometry(), P = new Float32Array(this.P); for (let i = 0; i < P.length; i++) P[i] *= S;
-    g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(this.N), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.C), 3)); g.setAttribute('aCamo', new THREE.BufferAttribute(new Float32Array(this.K), 1)); return g;
+    g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(this.N), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.C), 3)); g.setAttribute('aCamo', new THREE.BufferAttribute(new Float32Array(this.K), 1)); if (this.near && this.W.some((w, i) => i % 4 === 3 && w > 1)) { const W = new Float32Array(this.W); for (let i = 0; i < W.length; i++) if (i % 4 < 3) W[i] *= S; g.setAttribute('aRoll', new THREE.BufferAttribute(W, 4)); } return g;
   }
 
   /* ---------- parts shared by many vehicles ---------- */
   /* one road wheel: rubber tyre, dished steel disc, hub */
-  wheel(x, y, z, r, w, o = {}) {
+  wheel(x, y, z, r, w, o = {}) { if (this.near && !this.spin) return this.turns(x, y, r, () => this.wheel(x, y, z, r, w, o));
     const s = Math.sign(z), rim = o.rim || 'p2', q = (t) => t * s;
     if (!this.near) return this.turn(['rub', rim, 'pd'], 'z', [x, y, z], [[q(-w / 2), r], [q(w / 2), r * 0.97], [q(w * 0.36), r * 0.3]], 13, { back: 1 });
     /* near: two discs with a gap for the track's guide teeth */
     const full = w, d = w * 0.36; this.turn(['rub', 'blk'], 'z', [x, y, z], [[q(-full / 2), r], [q(-full * 0.08), r], [q(-full * 0.1), r * 0.3]], 12, { back: 1 }); z += s * (full - d) / 2; w = d;
-    return this.turn(['rub', 'rub', rim, rim, 'pd'], 'z', [x, y, z], [[q(-w / 2), r], [q(w / 2), r], [q(w * 0.52), r * 0.8], [q(w * (o.dish || 0.2) * 0.6), r * 0.36], [q(w * 0.44), r * 0.28], [q(w * 0.5), r * 0.17]], o.seg || 14, { back: 1 });
+    return this.turn(['rub', 'rub', rim, rim, rim, 'pd'], 'z', [x, y, z], [[q(-w / 2), r], [q(w / 2), r], [q(w * 0.52), r * 0.8], [q(w * (0.52 + ((o.dish || 0.2) * 0.6 - 0.52) * 0.34)), r * 0.65], [q(w * (o.dish || 0.2) * 0.6), r * 0.36], [q(w * 0.44), r * 0.28], [q(w * 0.5), r * 0.17]], o.seg || 14, { back: 1, alt: { 3: 'grl' } });
   }
   /* sprocket (teeth) or idler */
-  drum(x, y, z, r, w, teeth, o = {}) {
+  drum(x, y, z, r, w, teeth, o = {}) { if (this.near && !this.spin) return this.turns(x, y, r, () => this.drum(x, y, z, r, w, teeth, o));
     const s = Math.sign(z); this.turn(['pd', 'p2', 'p3', 'pd'], 'z', [x, y, z], [[-s * w / 2, r * 0.9], [s * w / 2, r * 0.9], [s * w * 0.42, r * 0.5], [s * w * 0.62, r * 0.36]], 14, { back: 1 });
     if (teeth) this.fine(() => { for (let i = 0; i < teeth; i++) { const a = i / teeth * Math.PI * 2; this.box('st', x + Math.cos(a) * r * 0.97, y + Math.sin(a) * r * 0.97, z + s * w * 0.42, r * 0.2, r * 0.17, w * 0.14, 0, [0, 0, a]); } });
   }
@@ -109,11 +111,12 @@ class MB {
     const k = this.near ? 0.55 : 1, A = ring(th * (this.near ? 0.25 : 0.5), -w / 2 * (this.near ? 0.94 : 1)), B = ring(th * (this.near ? 0.25 : 0.5), w / 2 * (this.near ? 0.94 : 1)), C2 = ring(-th * 0.5 * k, w / 2 * (this.near ? 0.94 : 1)), D = ring(-th * 0.5 * k, -w / 2 * (this.near ? 0.94 : 1));
     const t = []; for (let i = 0; i < N; i++) { const j = (i + 1) % N; for (const [a, b] of this.near ? [[A, B], [B, C2], [C2, D], [D, A]] : [[A, B], z > 0 ? [B, C2] : [D, A]]) t.push(...a[i], ...b[i], ...b[j], ...a[i], ...b[j], ...a[j]); }
     this.put(t, 'trk', { cr: 50 });
-    this.fine(() => { const link = []; for (let i = 0; i < N; i++) { const p = Q[i], q = Q[(i + 1) % N], x = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2; if (o.hide && y > mid && x > o.hide[0] && x < o.hide[1]) continue; const a = Math.atan2(q[1] - p[1], q[0] - p[0]), l = Math.hypot(q[0] - p[0], q[1] - p[1]), nx = Math.sin(a), ny = -Math.cos(a), h = th * 0.38;
+    this.fine(() => { const link = [], move = []; for (let i = 0; i < N; i++) { const p = Q[i], q = Q[(i + 1) % N], x = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2; if (o.hide && y > mid && x > o.hide[0] && x < o.hide[1]) continue; const a = Math.atan2(q[1] - p[1], q[0] - p[0]), l = Math.hypot(q[0] - p[0], q[1] - p[1]), nx = Math.sin(a), ny = -Math.cos(a), h = th * 0.38;
       /* one link: outer face, two ends, two edges (the side toward the wheels is never seen) */
       const dx = Math.cos(a) * l * (o.pads ? 0.36 : 0.31), dy = Math.sin(a) * l * (o.pads ? 0.36 : 0.31), g = th * 0.62, c = (s1, up, e) => [x + dx * s1 + nx * up, y + dy * s1 + ny * up, z + e * w / 2], ctr = [x + nx * g * 0.3, y + ny * g * 0.3, z], q4 = (A, B, C, D) => { const u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], v = [C[0] - A[0], C[1] - A[1], C[2] - A[2]]; if ((u[1] * v[2] - u[2] * v[1]) * (A[0] + C[0] - 2 * ctr[0]) + (u[2] * v[0] - u[0] * v[2]) * (A[1] + C[1] - 2 * ctr[1]) + (u[0] * v[1] - u[1] * v[0]) * (A[2] + C[2] - 2 * ctr[2]) > 0) link.push(...A, ...B, ...C, ...A, ...C, ...D); else link.push(...A, ...C, ...B, ...A, ...D, ...C); };
-      q4(c(-1, g, -1), c(1, g, -1), c(1, g, 1), c(-1, g, 1)); q4(c(-1, 0, -1), c(-1, g, -1), c(-1, g, 1), c(-1, 0, 1)); q4(c(1, g, -1), c(1, 0, -1), c(1, 0, 1), c(1, g, 1)); const e = Math.sign(z); q4(c(-1, 0, e), c(-1, g, e), c(1, g, e), c(1, 0, e)); }
-      this.put(link, o.pads ? 'rub' : 'trk', { asis: true }); });
+      q4(c(-1, g, -1), c(1, g, -1), c(1, g, 1), c(-1, g, 1)); q4(c(-1, 0, -1), c(-1, g, -1), c(-1, g, 1), c(-1, 0, 1)); q4(c(1, g, -1), c(1, 0, -1), c(1, 0, 1), c(1, g, 1)); const e = Math.sign(z); q4(c(-1, 0, e), c(-1, g, e), c(1, g, e), c(1, 0, e));
+      const o0 = Q[(i + N - 1) % N], da = Math.atan2(p[1] - o0[1], p[0] - o0[0]) - a, cs = Math.cos(da), sn = Math.sin(da); for (let k = move.length / 2 * 3; k < link.length; k += 3) { const ux = link[k] - x, uy = link[k + 1] - y; move.push((o0[0] + p[0]) / 2 + ux * cs - uy * sn - link[k], (o0[1] + p[1]) / 2 + ux * sn + uy * cs - link[k + 1]); } }      // move: from each corner to the same corner of the link before it; rolling forward slides every link one place along, again and again
+      this.put(link, o.pads ? 'rub' : 'trk', { asis: true, move }); });
   }
   /* louvres on a plate that faces backward (x) */
   louvreX(x, y0, y1, z0, z1, n, o = {}) { const w = z1 - z0, h = y1 - y0, m = this.near ? n : 0; this.box('blk', x, (y0 + y1) / 2, (z0 + z1) / 2, 0.05, h, w); if (!m) { for (let i = 0; i < 3; i++) this.box('p3', x - 0.03, y0 + h * (i + 0.5) / 3, (z0 + z1) / 2, 0.03, h / 7, w); return; } for (let i = 0; i < m; i++) this.box(o.m || 'p2', x - 0.045, y0 + h * (i + 0.5) / m, (z0 + z1) / 2, 0.02, h / m * 0.85, w, 0, [0, 0, 0.75]);

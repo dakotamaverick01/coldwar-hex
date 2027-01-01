@@ -477,3 +477,11 @@ Computer wins on Normal (24 to 60 games each; draws not counted): 1: 59%, 9: 72%
 All actions are listed in the comment at the top of `tools/events.js`. A task with `must: true` is a goal, not a bonus: without it the best result is a marginal victory, and the computer guards it.
 Train pictures: RAILWAY in `tools/hof_now.js` holds the way per map. Look at the picture when the camera or the stop changes: at distance 46 the train could not be seen in the fog.
 Looked at on screen (phone size): openings with real taps and whole computer playthroughs of all nine, the wall coming down, the walk through it, the pontoon bridge, the trains. Not checked: a real iPhone.
+
+## Driving and the shooter's camera (1 Jan 2027, on a branch, not live)
+Code: `tools/visual/drive.js` and `drive.py` (runs after living.py), parts in `tools/vehicles/kit.js`, `tools/build_bridge_page_units.js` and `tools/build_bridge_page_cam.js`.
+- Wheels and tracks turn in the vertex shader: every corner of a close-up model has `aRoll` (wheel: axle and radius; track link: the way to the link before it). `rollHull` runs just before each hull is drawn and sends how far it has rolled. Vehicles share one paint and three.js would send such a number only once for all of them, so rollHull sends it itself. At speed the turning is held at the quickest pace the eye can follow, otherwise wheels seem to run backward. New wheels: build them with `H.wheel`, `H.drum` or inside `H.turns(x, y, r, f)`.
+- `rideTick`: nose up when pulling away, dip when braking, lean in turns, dust by distance driven (`NFX.roadDust`), none in rain, water or on bridges.
+- `lowView`: the shooter is filmed from low beside the platoon. Trees hardly count, because those in the way step aside. Over 256 possible fights in missions 2, 15, 18 and 24 the camera looked down more than 35 degrees in 53 before and in 0 now.
+- The film cuts hard (`CUT`) from shooter to target and back, and the first shot comes about 0.2 s sooner. Mortars, aircraft and ships are filmed as before.
+Not measured: speed on a real iPhone.

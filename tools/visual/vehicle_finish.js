@@ -39,7 +39,7 @@ function finishModel(m, far) {
   return m;
 }
 function splitLong(g, L) {                    // halve long triangle sides (same choice on both sides of an edge, so no cracks) until the shading has somewhere to sit
-  const at = ['position', 'normal', 'color', 'aCamo'].filter((k) => g.attributes[k]), sz = at.map((k) => g.attributes[k].itemSize), n = sz.reduce((a, b) => a + b, 0), src = at.map((k) => g.attributes[k].array); let out = [];
+  const at = ['position', 'normal', 'color', 'aCamo', 'aRoll'].filter((k) => g.attributes[k]), sz = at.map((k) => g.attributes[k].itemSize), n = sz.reduce((a, b) => a + b, 0), src = at.map((k) => g.attributes[k].array); let out = [];
   const vert = (i) => { const v = []; at.forEach((_, q) => { for (let j = 0; j < sz[q]; j++) v.push(src[q][i * sz[q] + j]); }); return v; }, mid = (a, b) => a.map((x, i) => (x + b[i]) / 2), len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   const thin = (a, b, c) => { const l = len(a, b), m = len(b, c), n = len(c, a), h = (l + m + n) / 2; return 2 * Math.sqrt(Math.max(0, h * (h - l) * (h - m) * (h - n))) / Math.max(l, m, n) < 0.07; };      // rods and gun barrels gain nothing
   const go = (a, b, c, d) => { const ab = len(a, b) > L, bc = len(b, c) > L, ca = len(c, a) > L; if (!d && thin(a, b, c)) { out.push(a, b, c); return; } if (d > 4 || !(ab || bc || ca)) { out.push(a, b, c); return; }
