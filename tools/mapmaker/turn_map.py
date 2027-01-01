@@ -16,7 +16,8 @@ for b in m['bridges']: b['a'], b['b'] = pts([b['a'], b['b']])
 for l in (m['fords'], m['towns']):
     for p in l: p['x'], p['z'] = r2(p['x']), r2(p['z'])
 m['lots'] = [[r2(l[0]), r2(l[1]), round(l[2] + np.pi, 3), *l[3:]] for l in m['lots']]
-left = [k for k in ('yards', 'runway', 'apron', 'taxi') if m.get(k)] + (['marsh'] if m.get('marsh') else [])
+if m.get('yards'): m['yards'] = [[-y[0], -y[1] - (y[0] & 1), r2(y[2]), r2(y[3])] for y in m['yards']]      # [row, column, x, z]: where a platoon stands in a town
+left = [k for k in ('runway', 'apron', 'taxi', 'marsh', 'wall', 'sea') if m.get(k)]
 if left: sys.exit('not handled yet: ' + ', '.join(left))
 json.dump(m, open(D + new + '.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 np.fromfile(D + mid + '_h.bin', '<u2')[::-1].tofile(D + new + '_h.bin')

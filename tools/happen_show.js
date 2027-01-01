@@ -2,7 +2,7 @@
    THINGS THAT HAPPEN, ON SCREEN (31 Dec 2026): the question sheet, bridges that are gone, the train and the people who wait for it, the report afterwards.
    The rules are in tools/events.js (ask, blow, train, out). Everything here is drawn again from G, so a saved battle needs nothing extra.
    ============================================================ */
-const FACES = { 'Major Rennie': ['rennie_calm', 'rennie_hard'], Rennie: ['rennie_calm', 'rennie_hard'], Katrin: ['katrin_work', 'katrin_afraid'], 'Katrin Wendt': ['katrin_work', 'katrin_afraid'], 'General Sorokin': ['sorokin_sure', 'sorokin_doubt'], 'Colonel Wendt': ['wendt_firm', 'wendt_grief'], Wendt: ['wendt_firm', 'wendt_grief'], 'Captain Whitlow': ['whitlow_calm', 'whitlow_hard'] }, faceOf = (who, worry) => FACES[who] && `./neon/portraits/${FACES[who][worry ? 1 : 0]}.webp`;
+const FACES = { 'Lieutenant Akhmetov': ['akhmetov_sure', 'akhmetov_doubt'], 'Major Rennie': ['rennie_calm', 'rennie_hard'], Rennie: ['rennie_calm', 'rennie_hard'], Katrin: ['katrin_work', 'katrin_afraid'], 'Katrin Wendt': ['katrin_work', 'katrin_afraid'], 'General Sorokin': ['sorokin_sure', 'sorokin_doubt'], 'Colonel Wendt': ['wendt_firm', 'wendt_grief'], Wendt: ['wendt_firm', 'wendt_grief'], 'Captain Whitlow': ['whitlow_calm', 'whitlow_hard'] }, faceOf = (who, worry) => FACES[who] && `./neon/portraits/${FACES[who][worry ? 1 : 0]}.webp`;
 const happenMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
 /* ---- the question: a sheet at the bottom, so the map stays in view and can still be moved ---- */
 function askSheet(from, A) {      // -> promise of the answer's number
@@ -212,7 +212,7 @@ async function hello(M) {
 
 /* ---- "Do this now": one line that always says the next thing to do. A tap on it shows where ---- */
 const gNow = mk('button', 'gNow'); gNow.addEventListener('click', () => { if (tutOn()) { if (!S.busy) tutLook(); return; } const n = S.busy ? null : nowStep(); if (n && n.at) { if (n.hero) lookHero(0.9, 0); else if (n.out) lookOut(0.9); else if (S.sel && S.sel.side === 'US' && shotAt(S.sel)) lookShot(S.sel, 0.9); else { const p = spotOf(n.at[0], n.at[1]); camGoal = null; flyTo({ tx: p.x, tz: p.z + 4, dist: 75, yaw: cam.yaw }, 0.9); } } });
-const heroOf = () => (G && G.mission && NOW[G.mission.id] && R.leader && !(G.mission.id === 30 && (G.turn > 2 || (R.leader() || {}).hp < 2)) ? R.leader() || null : null);      // the platoon of the story that is still on its way: `to` in M.extra (tools/game_rules.js)
+const heroOf = () => (G && G.mission && NOW[G.mission.id] && R.leader && !([30, 32, 33].includes(G.mission.id) && (G.turn > 2 || (R.leader() || {}).hp < 2)) ? R.leader() || null : null);      // the platoon of the story that is still on its way: `to` in M.extra (tools/game_rules.js)
 let leadKey = '', lead = null;
 function heroWay() {      // -> { path, stop, turns }: his way home, and how far he gets this turn
   const u = heroOf(); if (!u) return null; const key = [u.r, u.c, u.moved, G.turn, G.blown.length, G.units.filter((x) => x.alive).length].join(); if (key === leadKey) return lead; leadKey = key;

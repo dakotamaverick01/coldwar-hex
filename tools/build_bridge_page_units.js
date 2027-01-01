@@ -628,8 +628,8 @@ function hudDraw() {
   } else if (tutLeave()) {
     const us = G.units.filter((u) => u.side === 'US' && !u.ty.air && !u.late);
     gObj.innerHTML = `<div>Out ${us.filter((u) => u.escaped).length} · need ${outNeed()}</div><div>Lost ${us.filter((u) => !u.alive).length}</div>`;
-  } else gObj.innerHTML = (G.people || !G.objectives.length ? '' : `<div class="win">${winHead()}</div>`) + G.objectives.map((o) => `<div><i style="background:${(o.owner === 'US') !== RED() ? '#5fa6ff' : '#ff5a4d'}"></i>${o.name}</div>`).join('');
-  if (G.people) gObj.innerHTML = `<div>People out ${G.people.out} of ${G.people.all}</div>` + gObj.innerHTML;
+  } else gObj.innerHTML = (G.people && !G.people.guest || !G.objectives.length ? '' : `<div class="win">${winHead()}</div>`) + G.objectives.map((o) => `<div><i style="background:${(o.owner === 'US') !== RED() ? '#5fa6ff' : '#ff5a4d'}"></i>${o.name}</div>`).join('');
+  if (G.people && !G.people.guest) gObj.innerHTML = `<div>People out ${G.people.out} of ${G.people.all}</div>` + gObj.innerHTML;
   gObj.innerHTML += taskHud(); updateBeaches();
   gEnd.disabled = S.phase !== 'player' || S.busy;
   gUndo.style.display = S.undo && S.phase === 'player' && !S.busy ? 'block' : 'none';
@@ -1302,7 +1302,7 @@ function finish() {
   window.__result = Object.assign({ over: G.over, turn: G.turn, mission: G.mission.id, diff: G.diff }, s);
   noteBest(G.mission.id, s.draw ? 0.5 : s.grade); if (!s.draw) SND.radio(s.grade > 0 ? 'win' : 'lose');
   const col = G.mission.type === 'destroy' ? [s.escaped, 'units escaped'] : G.mission.type === 'breakout' ? [`${s.out} of ${usGround}`, 'of your units got out'] : [`${s.held} of ${G.objectives.length}`, 'objectives held'];
-  if (G.people) col.splice(0, 2, G.people.out, `of ${G.people.all} people got out`);
+  if (G.people && !G.people.guest) col.splice(0, 2, G.people.out, `of ${G.people.all} people got out`);
   const rows = [G.people && G.people.out && ['People out', '+' + Math.round(G.people.out / 2)], G.objectives.length && ['Objectives', '+' + s.objPts], s.saved && ['Rescued', '+' + s.saved * 20], s.fuelPts && ['Fuel burned', '+' + s.fuelPts], s.taskPts && [G.tasks.some((t) => t.save) ? 'Extra goals' : 'Bonus', '+' + s.taskPts], [`Units destroyed (${s.kills})`, '+' + s.killPts], ['Units surviving', '+' + s.alivePts], [`Units lost (${s.lost})`, '−' + s.lostPts], s.escPts && [`Enemy escaped (${s.escaped})`, '−' + s.escPts]].filter(Boolean);
   endScreen({ win: s.grade > 0 && !s.draw, draw: s.draw, sub: s.draw ? s.drawWhy : s.grade > 0 ? s.gradeName : why.replace(/\.$/, '') || 'Mission failed', nums: [[vehiclesLost('SU'), 'enemy vehicles destroyed'], [vehiclesLost('US'), 'of yours lost'], col], rows, total: String(s.total).replace('-', '−'), plan: enemyPlan(), news: newsHtml(s) });
 }

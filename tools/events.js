@@ -57,7 +57,7 @@ function makeEvents(X) {
   function cut(r, c) { const t = T(r, c); if (!t || t.kind !== 'bridge') return; t.was = t.kind; t.kind = 'river'; if (!G.blown.includes(K(r, c))) G.blown.push(K(r, c)); X.newRoads(); }
   function mendBridges() { let n = 0; for (const t of X.all()) if (t.wasFence) { t.fence = 1; delete t.wasFence; } for (const t of X.all()) if (t.was) { t.kind = t.was; delete t.was; n++; } if (n) X.newRoads(); }
   /* a pontoon bridge: a river hex that can be crossed from now on */
-  function span(r, c) { const t = T(r, c); if (!t || t.kind !== 'river') return; t.was = 'river'; t.kind = 'bridge'; }
+  function span(r, c) { const t = T(r, c); if (!t || t.kind !== 'river') return; t.was ||= 'river'; t.kind = 'bridge'; }
   const gap = (r, c) => { const t = T(r, c); if (t && t.fence) { t.wasFence = 1; t.fence = 0; } };      // the border wall is open there
   /* a cliff on the road (mountain battles) */
   function rocks(l) { for (const [r, c] of l) { const t = T(r, c); if (t) t.fall = 1; } X.newRoads(); }
@@ -226,6 +226,9 @@ function makeEvents(X) {
       : id === 17 ? { ruiz: c.ruiz === 0 ? (u('Ruiz') && u('Ruiz').escaped ? 'stayed, home' : 'stayed, lost') : u('Ruiz') && u('Ruiz').escaped ? 'home' : 'lost', woundedOut: u('The ambulances') && u('The ambulances').escaped ? u('The ambulances').hp * 8 : 0, bridgeDown: F.has('down') }
       : id === 18 ? { peopleOut: G.people.out, katrin: !!G.people.katrin, train: pick('train', ['beds', 'others', 'both']), bridgeBlown: G.blown.includes('-7,0'), boone: u('Boone') && u('Boone').alive ? 'alive' : 'lost', map: F.has('map') ? 'in time' : F.has('maplate') ? 'late' : 'lost' }
       : id === 30 ? { bridge: f.down ? 'blown' : owner('Bridge') ? 'taken' : 'theirs', buses: c.bus === 0 ? 'let over' : c.bus === 1 ? 'pushed' : '', akhmetov: u('Akhmetov') && u('Akhmetov').alive ? 'alive' : 'dead', hofRoad: owner('Road to Hof') }
+      : id === 32 ? { peopleOut: G.people.out, train: c.train === 0 ? 'let through' : c.train === 1 ? 'shelled' : '', pontoon: c.pontoon === 0 ? 'town hall' : 'church', station: owner('Main station'), akhmetov: u('Akhmetov') && u('Akhmetov').alive ? 'alive' : 'dead' }
+      : id === 33 ? { tapes: G.tasks.some((t) => t.id === 'tapes' && t.state === 'done') ? 'taken' : 'burned', keller: f.mercy ? 'wounded let go' : f.asked ? 'questioned' : '', falseOrder: !!f.lie, beketov: u('Beketov') && u('Beketov').alive ? 'alive' : 'dead' }
+      : id === 34 ? { brandt: f.home ? 'sent home' : f.gaveup ? 'gave up' : f.stay ? 'stayed' : 'lost', fuel: f.tanks ? 'tanks' : f.air ? 'aircraft' : '', town: owner('Münchberg') }
       : id === 29 ? { fuelBurned: X.fuel().burned, fuelAll: X.fuel().all, cliff: !!f.cliff, village: f.saved ? 'saved' : c.village === 1 ? 'left' : c.village === 0 ? 'lost' : '', yusuf: !u('Yusuf') ? '' : u('Yusuf').left ? 'gone' : u('Yusuf').alive ? 'alive' : 'dead' }
       : id === 31 ? { shapes: pick('shapes', ['fired', 'waited', 'flare']), rennie: !u('Rennie') ? '' : u('Rennie').left ? 'walked out' : u('Rennie').alive ? 'alive' : 'lost', heath: c.heath === 0 ? 'burned' : '', wulfsberg: f.wulf ? 'kept' : 'lost', bockheber: owner('Bockheber woods'), baker: u('Baker') && u('Baker').alive ? 'alive' : 'lost' } : {};
     return G.memo = m;
@@ -499,6 +502,58 @@ const MISSION_EVENTS = {
           { label: 'To the Sparnberg ford', note: 'Slower, but nobody can blow up a ford. It comes out at Rudolphstein.', ai: 1, say: 'To the ford at Sparnberg.', do: [{ units: ['T80', 'T80', 'BMP2', 'BMP2'], at: [5, 6] }] }] } },
       { id: 'orders', when: { turn: 7 }, from: 'General Sorokin', say: 'Forget Moos. I want the autobahn behind it. That is the road to Hof.', do: [{ drop: 'Moos', pts: 40, name: 'Moos taken' }, { place: { name: 'Road to Hof', hexes: [[-11, 6], [-10, 4], [-12, 7]], pts: 100 } }] },
       { id: 'guns2', when: { turn: 8 }, hard: true, from: 'Scouts', say: 'American guns are firing at us. Move out of the red area.', do: [{ barrage: 'front', by: 'SU' }] },
+      { id: 'akh', when: { lostUnit: 'Akhmetov' }, from: 'Operations', say: 'Lieutenant Akhmetov does not answer any more.' },
+    ] },
+  /* Hof from the north: where the pontoon bridge goes, what happens to the train, new orders when the town hall burns */
+  32: { events: [
+      { id: 'pontoon', when: { turn: 2 }, from: 'Engineers', ask: { at: [5, 2], dist: 130, sign: 'The river', title: 'Where do we build?', text: 'St. Michael’s goes up on turn 4. We can lay one floating bridge. It is ready next turn.',
+        options: [{ label: 'Beside the town hall', note: 'The short way in. American infantry sits right there.', ai: 1, say: 'At the town hall. Keep their heads down.', do: [{ flag: 'near' }] },
+          { label: 'At St. Mary’s', note: 'Longer, but it comes out behind the town hall.', ai: 1, say: 'At St. Mary’s. We start now.', do: [{ flag: 'far' }] }] } },
+      { id: 'laid', when: { turn: 3, on: 'near' }, from: 'Engineers', say: 'The bridge at the town hall is ready.', do: [{ span: [[8, 4]] }] },
+      { id: 'laid2', when: { turn: 3, on: 'far' }, from: 'Engineers', say: 'The bridge at St. Mary’s is ready.', do: [{ span: [[2, 1]] }] },
+      { id: 'train', when: { turn: 3 }, from: 'Captain Orlova', ask: { at: 'train', worry: 1, title: 'The train', text: 'Four hundred people are on that platform, sixty of them from the hospital. Their train comes on turn 5. Can you let it through?',
+        options: [{ label: 'Let it through', note: 'They get out on turn 6. The train also brings two platoons of American infantry.', ai: 1, say: 'Thank you, Major. I will remember that.', do: [{ flag: 'open' }] },
+          { label: 'Shell the track', note: 'No Americans arrive. Nobody gets out.', ai: 1, say: 'Then they stay in the cellars. So do I, when we get there.', do: [{ flag: 'shut' }] }] } },
+      { id: 'boom', when: { turn: 4 }, from: 'Engineers', say: 'They blew up St. Michael’s. Use our bridge now.', do: [{ blow: [[7, -1]] }] },
+      { id: 'wave', when: { turn: 4 }, from: 'General Sorokin', say: 'Two platoons of T-64s and two of infantry are yours. Use them.', do: [{ units: ['T64', 'T64', 'BMP', 'BMP'], at: [13, -3] }] },
+      { id: 'trainin', when: { turn: 5, on: 'open' }, from: 'Captain Orlova', say: 'The train is in. So are the Americans it brought.', do: [{ train: 'in' }, { units: ['INF', 'INF'], side: 'SU', at: 'Main station' }] },
+      { id: 'trainout', when: { turn: 6, on: 'open' }, from: 'Captain Orlova', say: 'They are all on board. It is leaving.', do: [{ train: 'out' }, { out: 400 }] },
+      { id: 'fire', when: { turn: 6 }, from: 'Lieutenant Akhmetov', say: 'The town hall is burning. You can’t see across the square.', do: [{ burn: 'Town hall', keep: 3 }] },
+      { id: 'orders', when: { turn: 7 }, from: 'General Sorokin', say: 'Forget the town hall. Close the bridge behind the church, and they can’t get out.', do: [{ drop: 'Town hall', pts: 60, name: 'Town hall taken' }, { place: { name: 'Lower bridge', hexes: [[-2, -1], [-2, -2], [-2, 0]], pts: 100 } }] },
+      { id: 'cellar', when: { taken: 'Main station', on: 'shut' }, from: 'Captain Orlova', say: 'I am in the cellar with them. Sixty patients and four blankets.' },
+      { id: 'guns', when: { turn: 9 }, hard: true, from: 'Scouts', say: 'American guns are firing at us. Move out of the red area.', do: [{ barrage: 'front', by: 'SU' }] },
+      { id: 'akh', when: { lostUnit: 'Akhmetov' }, from: 'Operations', say: 'Lieutenant Akhmetov does not answer any more.' },
+    ] },
+  /* The Kornberg from the north: they hear every word you say, a deadline for the tapes, what happens to Keller */
+  33: { sky: 'fog', tasks: [{ id: 'tapes', name: 'Tapes', hexes: [[3, 3], [3, 4], [2, 4]], by: 6, pts: 60, win: 'The tapes are ours.', get: 'the tapes' }],
+    events: [
+      { id: 'radio', when: { turn: 2 }, from: 'Lieutenant Beketov', ask: { at: [3, 3], sign: 'Listening tower', title: 'They hear every word', text: 'A woman in that tower just called me by my first name. She listens to our radio. We can use that.',
+        options: [{ label: 'Give a false order', note: 'We say we attack the ski lift. Three platoons leave the tower for it.', ai: 1, say: 'All units, ski lift! Ski lift! She is writing it down.', do: [{ flag: 'lie' }, { send: 'Ski lift', n: 3 }] },
+          { label: 'Radio silence', note: 'My men creep close. You see everyone around the tower for three turns.', ai: 1, say: 'Radios off. Watch for my flashlight.', do: [{ flag: 'quiet' }, { spot: [3, 3], within: 5, turns: 3 }] }] } },
+      { id: 'clear', when: { turn: 5 }, from: 'Beketov', say: 'The fog is lifting. They can see us now, and we can see them.', do: [{ weather: 'clear' }] },
+      { id: 'keller', when: { done: 'tapes' }, from: 'Lieutenant Beketov', ask: { at: [3, 3], sign: 'Listening tower', title: 'The voice from the radio', text: 'Sergeant Keller still has her headphones on. She says: let my four wounded go down the hill, and I go with you.',
+        options: [{ label: 'Let the wounded go', note: 'Nobody fires for one turn.', ai: 1, say: 'Go. Slowly, with the lights on.', do: [{ flag: 'mercy' }, { truce: 1 }] },
+          { label: 'Ask him first', note: 'She tells you where every platoon is. You see them all for three turns.', ai: 1, say: 'She talks. She does not look at me.', do: [{ flag: 'asked' }, { spot: [0, 0], within: 30, turns: 3 }] }] } },
+      { id: 'burnt', when: { failed: 'tapes' }, from: 'Beketov', say: 'Smoke from the tower. They burned the tapes.', do: [{ burn: 'Listening tower', keep: 2 }] },
+      { id: 'orders', when: { turn: 7 }, from: 'General Sorokin', say: 'Forget the ski lift. Their tanks come up the forest road. Close it.', do: [{ drop: 'Ski lift', pts: 40, name: 'Ski lift taken' }, { place: { name: 'Forest road', hexes: [[-1, -6], [-2, -6], [0, -5]], pts: 75 } }] },
+      { id: 'guns', when: { turn: 8 }, hard: true, from: 'Beketov', say: 'They shell their own tower! Get away from it.', do: [{ barrage: 'Listening tower', by: 'SU' }] },
+      { id: 'bek', when: { lostUnit: 'Beketov' }, from: 'Operations', say: 'Lieutenant Beketov does not answer any more.' },
+    ] },
+  /* Muenchberg from the north: one column of fuel, an East German company that wants to go home, a smaller line to hold */
+  34: { events: [
+      { id: 'fuel', when: { turn: 2 }, from: 'General Sorokin', ask: { at: [14, 4], sign: 'Fuel trucks', title: 'Who gets the fuel?', text: 'One fuel column got through. After this one there is nothing.',
+        options: [{ label: 'The T-80s', note: 'Three platoons reach the town from the north on turn 3.', ai: 1, say: 'Fill the tanks. All the way.', do: [{ flag: 'tanks' }] },
+          { label: 'The aircraft', note: 'One Hind platoon next turn and two Su-25 strikes now.', ai: 1, say: 'The pilots thank you. They had no fuel since yesterday.', do: [{ flag: 'air' }, { strike: 'SU25' }, { strike: 'SU25' }] }] } },
+      { id: 'tanks', when: { turn: 3, on: 'tanks' }, from: 'Lieutenant Akhmetov', say: 'Full tanks! Where do you want us?', do: [{ units: ['T80', 'T80', 'T80'], at: [6, 2], name: 'Akhmetov' }] },
+      { id: 'hinds', when: { turn: 3, on: 'air' }, from: 'Operations', say: 'The Hinds are in the air.', do: [{ units: ['MI24'], at: [8, 2] }] },
+      { id: 'brandt', when: { turn: 4, here: 'Brandt' }, from: 'Captain Brandt', ask: { at: 'Brandt', worry: 1, title: 'We want to go home', text: 'My men come from Plauen, Major. That is forty kilometers from here. They ask me what we are still doing in this town.',
+        options: [{ label: 'Go home', note: 'Both T-55 platoons leave. The Americans let them drive off: nobody fires this turn or the next.', ai: 1, say: 'Thank you. I will tell them who said it.', do: [{ flag: 'home' }, { truce: 1 }, { leave: 'Brandt', way: [[-10, -3], [-6, -2], [-2, 0], [2, 0]], sub: 'Going home' }, { leave: 'Brandt’s 2nd platoon' }] },
+          { label: 'You stay', note: 'They keep fighting. He does not say for how long.', ai: 1, say: 'Yes, Major.', do: [{ flag: 'stay' }] }] } },
+      { id: 'flags', when: { turn: 8, on: 'stay', here: 'Brandt' }, from: 'Operations', say: 'White sheets on Brandt’s tanks. They have stopped fighting.', do: [{ leave: 'Brandt', sub: 'Gave up' }, { leave: 'Brandt’s 2nd platoon' }, { flag: 'gaveup' }] },
+      { id: 'second', when: { turn: 5 }, from: 'Scouts', say: 'The second wave. Abrams and Bradleys.' },
+      { id: 'orders', when: { turn: 7 }, from: 'General Sorokin', say: 'Give up Schlegel. Keep the road behind you open, or nobody goes home.', do: [{ drop: 'Schlegel', pts: 40, name: 'Schlegel held to turn 7' }, { place: { name: 'Road home', hexes: [[12, 4], [13, 4], [11, 4]], pts: 75 }, owner: 'US' }] },
+      { id: 'flank', when: { turn: 8 }, from: 'Scouts', say: 'American tanks from the right! They want the autobahn.', do: [{ units: ['M1', 'M2'], side: 'SU', at: [1, 15], send: 'Autobahn exit' }, { view: [1, 14], far: 90 }] },
+      { id: 'guns', when: { turn: 9 }, hard: true, from: 'Scouts', say: 'American guns are firing at us. Move out of the red area.', do: [{ barrage: 'front', by: 'SU' }] },
       { id: 'akh', when: { lostUnit: 'Akhmetov' }, from: 'Operations', say: 'Lieutenant Akhmetov does not answer any more.' },
     ] },
   /* The battle where things happen (31 Dec): the last bridge, a prisoner's map, the burning town hall, a train. The people and the battle are invented, the places are real.

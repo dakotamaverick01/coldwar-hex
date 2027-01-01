@@ -29,5 +29,8 @@
  "28": {"map":"moedlareuth","ref":"32U QA 048 891","obj":[["Crossroads",100,75,22,13,10]],"task":[]},
  "29": {"map":"salang","ref":"42S WE 100 039","obj":[],"task":[]},
  "30": {"map":"rudolphstein_n","ref":"32U PA 974 883","obj":[["Bridge",150,-20,26,17,15],["Rudolphstein",100,53,-39,25,10],["Moos",75,20,-95,17,15]],"task":[]},
- "31": {"map":"heath","ref":"32U ND 593 862","obj":[["Wulfsberg",100,30,-65,13,10],["Tank crossing",100,-25,4,13,10]],"task":[]}
+ "31": {"map":"heath","ref":"32U ND 593 862","obj":[["Wulfsberg",100,30,-65,13,10],["Tank crossing",100,-25,4,13,10]],"task":[]},
+ "32": {"map":"hof_n","ref":"32U QA 079 778","obj":[["Town hall",100,15,48,13,10],["St. Mary’s Church",100,35,4,13,10],["Main station",125,-12,-65,15,10]],"task":[]},
+ "33": {"map":"kornberg_n","ref":"33U TR 877 628","obj":[["Listening tower",150,40,22,13,10],["Ski lift",75,-10,30,13,10]],"task":[["tapes","Tapes",40,22,13,10]]},
+ "34": {"map":"muenchberg_n","ref":"32U PA 988 641","obj":[["Münchberg",150,-25,-61,22,15],["Schlegel",75,-82,22,25,10],["Autobahn exit",100,63,65,15,10]],"task":[]}
 }
