@@ -9,7 +9,8 @@ for d in ('sheets', 'veh', 'photos'): os.makedirs(OUT + d, exist_ok=True)
 if 'sheets' in what:      # the full sheet, and a small one for the folders and while the big one loads
     for f in glob.glob(SHEETS + '/*.png'):
         im = Image.open(f).convert('RGB'); n = os.path.basename(f)[:-4]
-        im.save(OUT + f'sheets/{n}.webp', quality=58, method=5); im.crop((0, 500, 2100, 1801)).resize((720, 446), Image.LANCZOS).save(OUT + f'sheets/{n}_s.webp', quality=62, method=5); im.resize((210, 230), Image.LANCZOS).save(OUT + f'sheets/{n}_t.webp', quality=50)
+        im.save(OUT + f'sheets/{n}.webp', quality=58, method=5); im.resize((210, 230), Image.LANCZOS).save(OUT + f'sheets/{n}_t.webp', quality=50)
+        if not n.endswith('_su'): im.crop((0, 500, 2100, 1801)).resize((720, 446), Image.LANCZOS).save(OUT + f'sheets/{n}_s.webp', quality=62, method=5)
 
 if 'veh' in what:         # printed in black ink on a card
     for f in glob.glob(VEH + '/*.png'):
