@@ -11,9 +11,10 @@ const volNoise = (() => { const N = 32, d = new Uint8Array(N * N * N); let s = 7
   const t = new THREE.Data3DTexture(d, N, N, N); t.format = THREE.RedFormat; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t; })();
 async function volLoad() {
   const read = async (n, w, h) => { const b = await createImageBitmap(await (await fetch(`./assets/fx/vol_${n}.webp`)).blob()), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); return g.getImageData(0, 0, w, h).data; };
-  for (const [name, K] of Object.entries(VK)) { const [nx, nz, ny] = K.n, W = nx * K.f, H = ny * nz, D = new Uint8Array(nx * nz * ny * K.f * 4);
-    for (const [c, ch] of ['d', 'h', 'g', 'a'].entries()) { const d = await read(`${name}_${ch}`, W, H); for (let s = 0; s < K.f; s++) for (let y = 0; y < ny; y++) for (let z = 0; z < nz; z++) { let o = (((s * ny + y) * nz + z) * nx) * 4 + c, i = ((y * nz + nz - 1 - z) * W + s * nx) * 4; for (let x = 0; x < nx; x++, o += 4, i += 4) D[o] = d[i]; } await new Promise((r) => setTimeout(r, 0)); }
-    const t = K.tex = new THREE.Data3DTexture(D, nx, nz, ny * K.f); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; }
+  await Promise.all(Object.entries(VK).map(async ([name, K]) => { const [nx, nz, ny] = K.n, W = nx * K.f, H = ny * nz, D = new Uint8Array(nx * nz * ny * K.f * 4);
+    const P = await Promise.all(['d', 'h', 'g', 'a'].map((ch) => read(`${name}_${ch}`, W, H)));
+    for (const [c, d] of P.entries()) { for (let s = 0; s < K.f; s++) for (let y = 0; y < ny; y++) for (let z = 0; z < nz; z++) { let o = (((s * ny + y) * nz + z) * nx) * 4 + c, i = ((y * nz + nz - 1 - z) * W + s * nx) * 4; for (let x = 0; x < nx; x++, o += 4, i += 4) D[o] = d[i]; } }
+    const t = K.tex = new THREE.Data3DTexture(D, nx, nz, ny * K.f); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; }));
   volReady = true; post.uniforms.tVol.value = downMat.uniforms.tVol.value = rtVol.texture;
 }
 volLoad().catch((e) => console.warn('3D clouds', e));
