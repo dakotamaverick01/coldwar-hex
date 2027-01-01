@@ -342,7 +342,7 @@ Before this, a player who only pressed End turn did about as well as the compute
 - `WORDS`: what the card says when a colored word on the unit card is tapped: what, why, how to fix it. A new chip in `hudDraw()` needs a line there.
 - `tools/field_manual.js`: `MANUAL`, all rules in 17 topics. It took the place of How to play, also before the first battle. The naval battle keeps its own page (`navHow`). A rule change needs a change of its sentence here.
 - Browser keys: `af-lessons` (1 on, 0 off; whoever has a campaign or a finished battle starts at 0), `af-learned` (topic: 1 learned, 2 tutorial; `c_` + id = this card was shown). On the battle: `G.lesTurn`, `G.lesN`.
-- A lesson counts for good once its battle is over (`af-lesrun`): a battle started again from turn 1 brings its lessons back in the same order.
+- Every lesson comes once ever, also when the battle is left early or started again (the owner, 31 Dec: don't explain overwatch every time). "Show every lesson again" in the field manual brings them all back.
 - No lessons in the tutorial, at sea or while the computer plays (`&lessons=1` allows them there).
 - The word is morale everywhere, never nerve.
 
@@ -362,4 +362,104 @@ The owner's first phone test of Hof: "I don't even know what I'm supposed to be 
 - Test it with real taps on the screen, never by calling the game's functions: a target that is off the screen or under a panel only shows up that way.
 - The owner, 31 Dec: every word on screen must be needed. One short sentence, the advice fits the platoon that is selected (`shotLine`), and never promise a shot that is not there.
 - Next goes to platoons with a shot of 15% or better first, each once a turn (`shotsLeft`), in every land battle.
-- Overwatch is explained on a card right after the first move of a battle with `hello` (`tellWatch`), and before every move the card names the known enemies that can fire on the way (`willFire`, the rule the drive uses). `tellWatch` also marks overwatch as learned for the lesson cards.
+- Overwatch is explained once ever, on a card right after the first move of the first battle with `hello` (`tellWatch`; not if the tutorial or a lesson taught it), and before every move the card names the known enemies that can fire on the way (`willFire`, the rule the drive uses). `tellWatch` also marks overwatch as learned for the lesson cards.
+
+## Retake the village (mission 2) with events, 31 Dec
+- Story: the nurse Katrin Wendt sits in a village cellar with 18 patients. Turn 2: hold fire (she guides our guns on turns 2 and 3, two Abrams platoons on turn 4) or shell the village (6 patients die). When the village is taken her ambulances come into play and must go south to row 10. `star: 'Katrin'`: the best result needs her home.
+- First moves: `M.scout = { task, from, types }` picks the nearest platoon for a side objective. It gets the same green trail and words as a story platoon, and the balance test drives it too. Never send it before the guns that cover the place are dealt with: from turn 1 it lost three of four tanks, from turn 3 one.
+- Computer against itself, Normal, 60 games: 73% wins, both choices alike (75 and 72%), Katrin home in 48 of 55. Not measured: Hard, a real campaign force.
+- Fixed on the way: `{ spot, turns }` only made the battle longer and showed nothing (also in mission 8, Anna in the tower).
+
+## Three campaign battles with events (31 Dec 2026)
+Missions 7, 8 and 17 work like Hof (18). Rules in `tools/game_rules.js` (`hello` = opening cards, `extra` = story platoons with `to: 'bank'|'exit'`, `prize`), events in `tools/events.js`, screen in `tools/happen_show.js` (`NOW` = the line that says what to do, `NEWS`/`DID` = the end report).
+- 7: buses over the bridge; wait for 40 on foot?; Leopards to the bridge or the town; from turn 7 the west ford counts instead of Moos.
+- 8: Anna leaves the tower or guides guns; reach the tower by turn 5; the listening truck is the prize (needed for the top result).
+- 17: ambulances; Ruiz stays or drives; the autobahn bridge falls on turn 7.
+- `R.EV.memo()` gives what the war should remember (also `G.memo`).
+- Civilians (`civ`) cannot attack or dig in. Overwatch never fires on ambulances (`cross`).
+- Hof's crowd uses Neon's pieces (`neon/station.js`); woman_old and pram are left out (faulty).
+- Test page with several battles: `tools/make_testpage_many.py`.
+- Measured, Normal, computer on both sides, 24 to 40 games: 7 about 75-80% wins, 8 about 45% wins and half draws, 17 about 78%, 18 about 63%. Hard, a real campaign force and phone speed are not measured.
+
+## The Salang road, mission 29 (31 Dec 2026, on a branch, not live)
+Invented battle on a real road, October 1985: Green Berets (Captain Cole) and Afghan fighters (Yusuf, schoolteacher) burn fuel for Kabul. Invented: the battle, all people, Americans there, Stingers there (real ones came in September 1986), the charge in the cliff.
+- Rules of steep maps (`M.steep`, tools/game_rules.js "MOUNTAINS"): wheels and tracks keep to the road and gentle ground, men climb slowly (`climb` = faster), tank guns can't aim above `elev` degrees, +1 power "from high above", rocks hide men (`t.rock`). Line of sight uses the real heights.
+- `M.fuel`: the grade is the share of fuel columns burned (7, 6 or 4 of 8). The best grade also needs the villagers when they were asked for.
+- Events: cliff (asked on turns 2, 4, 5, 6, 7 while Yusuf is at the wire), Hinds turn 3, second half turn 4, paratroopers on the crest above most of our platoons turn 5 (`at: 'above us'`), village turn 7, column turns back four turns after the cliff fell (`shut`). Closing on turn 2 means all four stuck columns must burn; waiting can catch all eight.
+- Green Berets (`charge: true`): Dig in becomes **Mine road** when a road is within two hexes, one mine a team (`chargeSpot`). New actions in tools/events.js: `fall` (closes hexes for vehicles, `G.fallen`), `back` (new exit), `stay`, `leave`. A platoon of the story may have hexes as its goal: `to: [[r, c]]`, `off: 'flag'`.
+- The fuel drives on along the road whatever happens (planNow), piles up at `jam` when the road is closed.
+- Map: tools/mapmaker/make_mountain_map.py. After a change: `node tools/dump_terrain.cjs salang`. Look: tools/world_afghan.js, tools/visual/arid.py. Pictures of men on foot: tools/visual/foot_icons.cjs.
+- Checked 31 Dec, 20 computer games each: Easy 95%, Normal 77% (60 games), Hard 55% wins on the gullied map (`FUEL=1 node tools/sim.mjs 20 29` shows fuel and choices). Lighter to draw than Hof and Oteren (about 290,000 to 355,000 triangles, 59 to 66 draw calls). Not measured on a phone.
+- Look (31 Dec, second round): `tools/mapmaker/erode_mountains.py` runs once after make_mountain_map.py and cuts gullies into the heights (map file: `eroded`). tools/world_afghan.js: colors by ribs and gullies, rock ribs along the spurs (`ledge_*`, never in the middle of a hex), mud-brick farms in 5 shapes and 4 colors (`AF_OWN`), stone field walls. After new heights: dump_terrain, topo.py + pictures.py (map sheet), pictures.cjs salang (menu picture).
+- Open: Neon's models (crags, mud houses, portraits of Cole and Yusuf, neon/salang.js) are not made yet; the 108th division's name is unverified; one war campaign: see WAR in the campaign thread, winning here should weaken Hof.
+
+## One war (31 Dec 2026)
+Hof, Denmark and Norway as one war of 14 days. Rules and numbers: `tools/war_rules.js` (no screens). Screens: `tools/war_screens.js`. The platoons, repair yard, briefing and report are the campaign's own (`tools/campaign_*.js`); a war holds three campaign objects, one a front, with `C.war = 1`.
+- A day: news, war map, pick one battle, help one officer or not, fight, reports, sometimes a question, next day. Day 1 has two battles, both at Hof. `W.stage` says where you are, so closing the page loses nothing.
+- Days 1 to 8 follow the story of each front (`WAR` calendar). From day 9 the battles come from who holds what: they attack places you hold (2 a day, 3 on days 12 and 13), you may take lost places back (`x1` to `x27`).
+- 15 places on three fronts. A lost place is theirs until somebody takes it back. Four endings, by places held and by what you told Wendt.
+- An officer's odds on screen are the odds rolled. Help costs 20 points and adds 2 or 3 in 10. Points: win 45, draw 30, loss 15, an officer's win 10.
+- The Soviets no longer shrink when you lose vehicles (old campaigns too). Short of platoons, you get half of what is missing as extra attachments. Winning weakens them on that front, losing strengthens them, and it fades by 30% a day.
+- Saves: `af-war`, `af-battle-war`. Old campaigns keep their own keys. `af-mode` = `war` or `old` says which one the campaign screens show.
+- What a battle remembers (`R.EV.memo()`) goes into the log and the morning news (`warMemo`).
+- A new front or battle: an entry in `X_BATTLES`, `AT` and `PLACES14`, a headline in `WAR_HEAD`. Salang needs no place of its own on this map: a win there can lower `W.foe.hof`.
+- Measured, 8 whole Normal wars, computer on both sides, before the last small changes: you win 81% of your battles, officers 72% of theirs. Easy on purpose for now; the balance pass comes last.
+- Map of Europe: `tools/war_map.py`.
+
+### What playing the Soviets needs
+The computer can already play either side. The screen cannot: about 200 places in the code take "US" for the player (orders, fog, events, shops, reports), and every mission, text, voice and picture is written for NATO. The way in: keep "US" as the name for the player inside, and give the player Soviet platoons. Needed: missions turned around (attack instead of hold), Soviet command radius, artillery and attachments, a commander for the NATO computer, colors and signs, briefings and story with Sorokin and Akhmetov, voices. Start with one battle.
+
+## The other bank, mission 30: you command the Soviets (31 Dec 2026, on a branch, not live)
+A trial battle, the autobahn bridge seen from the north. In the code the player is still 'US' and the computer 'SU' everywhere; `nation: 'SU'` on the mission changes vehicles, colors, names, words and voices.
+- Helpers: `RED()`, `FOE()`, `armyOf(side)` on the page, `red()` and `R.redTexts()` in the rules, `REDS` and `BLUES` (shop texts), `SWAP.SU` in tools/balance.mjs.
+- The player's side is always the south edge, so the map is turned round: `python3 tools/mapmaker/turn_map.py rudolphstein` makes `rudolphstein_n`. It stops on maps with yards, runways or marsh. Then dump the terrain, places and sheets as for a new map.
+- Story (tools/events.js, 30): refugee buses on the bridge (let over = the Americans wait until turn 6, pushed aside = turn 5), guns on turn 3, second wave by autobahn or ford on turn 4, bridge blown unless you hold it, new goal on turn 7.
+- `calm: n` on a mission: the computer does not fire until turn n is over (not by itself, not in its own turn, no air strikes). Here 1. The first move leads Akhmetov into the woods at 6,-6, where he also survives turn 2; on the road he did not.
+- `leave` in events takes `way` (hexes to drive) and `sub` (words over it).
+- The box leads Lieutenant Akhmetov on turns 1 and 2 only, and not when he is down to one tank.
+- Measured, 80 computer games each: Easy 91%, Normal 57%, Hard 35% wins. Letting the buses over wins more often than pushing them aside.
+- Checked with real taps at iPhone size: turns 1 to 9, both answers about the buses, end screen, resume. Not checked: phone speed, a real phone.
+- Still NATO only: the war screens, attachments of a Soviet campaign, the other maps turned round, new Russian voice lines for this battle.
+
+## Turn flow, framing and fire (night of 31 Dec, not live yet)
+- `fitView(points, closest distance, options)` in `tools/build_bridge_page_cam.js` gives a camera that shows all points in the part of the screen no box covers (`freeBox`). Use it for every new move of the map camera; the first point is the one that must be seen. `select()` moves the view only when the platoon would be hidden.
+- `tools/turn_flow.js`: the report after the Soviet turn (`gRep`, up to three lines, gone after your first order), `needsYou` (which platoons Next counts: a shot, zeroed in, under announced shells, or not dug in; each only until you have looked at it), `endWarn` (first End turn with shots left only warns), and `anyNow`, the Now line for every land battle without an entry of its own in `NOW`.
+- One box at a time: an open lesson hides the Now line in those battles.
+- Fire: `fire: 1` on a particle in `neon/fx.js` draws moving flames in the smoke layer, sorted with the smoke, so near smoke covers far fire.
+- Film captions: `lvSay(name, line, side, wait)` shows Yours or Enemy; `wait` holds the words until the camera arrives.
+
+## Which places win (31 Dec, after the owner's test)
+- The list on the map starts with what wins ("Hold 2 of 3 to win"), then the places. Points are only in the briefing and the result.
+- A timed extra goal is a bonus and says so everywhere: list, sign, Now line, card, briefing, start screens. Its task needs `get` (the reward in a few words). A task where people wait has `save` instead and is called Rescue.
+- The Now line offers the bonus only when nobody has a shot left.
+
+## The Elbe chapter: "Tanks on the heath" (mission 31, 31 Dec)
+State: built and playable (single battle, place "Lüneburg Heath"). Computer wins about Easy 93%, Normal 63%, Hard 46%. Checked: saves, two whole computer playthroughs with pictures, the first three turns with real taps at phone size. Not checked: a real phone, phone speed with the fire burning.
+**Place:** Lüneburg Heath near Wulfsberg (lon 9.8875, lat 53.1227, turned 40 degrees), a real British training ground. Map: `python3 tools/mapmaker/make_map.py heath <raw data folder>`; `heath_e.bin` holds where heath grows. Look: `tools/visual/heath.py` (ground, paint), `tools/world_heath.js` (houses, junipers). Towns: Wulfsberg (row -7), Tütsberg (east edge, row -3), Bockheber (row 18).
+**Units:** `CHAL CHIEF SCIM STRIK UKINF MILAN UKMOR RAP LYNX BED UKHQ` in `tools/game_rules.js`, models `neon/british.js`, names in `tools/order_of_battle.js`, shop `SHOP_UK`, pictures `UK=1 node tools/visual/foot_icons.cjs <out>`. `nation: 'UK'` switches all of it on.
+**True:** British armour trained here from about 1950 to 1994; Royal Hussars and 2nd Royal Tank Regiment at Fallingbostel, Queen's Own Hussars at Hohne; the Dutch corps that should have held this sector needed at least 48 hours. **Guess or invented:** the Soviet divisions and their tanks, who had Challengers that autumn, Major Rennie, Corporal Baker, the battle.
+**The battle (12 turns, hold, October 1985, dawn fog):**
+1. Opening cards: your job (hold the heath until the Dutch come), the danger (they come out of the fog), first move: Baker's Scimitars (`extra` with `to`) drive to the edge of the fog.
+2. Turn 2, "Shapes in the fog": three tanks, no radio. Fire / Hold fire / Green flare. It is always Major Rennie's Chieftains. Fire: he arrives one tank short. Hold: he arrives whole, a T-64 platoon close behind. Flare: whole, but Soviet guns shell your front. If Baker is in place he gives a hint ("one engine is coughing"), never the answer.
+3. Turn 3: the fog lifts and the whole heath is full of tanks (`weather: clear` and a wide `spot`).
+4. Turn 4: set the heath on fire? `burn` with a list of hexes (`HEATH_FIRE`): three turns, nobody drives through, only Challengers see through the smoke; the ground stays black (`G.burnt`, mask texture `uBurn`, shader in `tools/visual/living.js`).
+5. Turn 6: new orders: give up Wulfsberg (`drop`), hold Bockheber woods (`place`); a second column from the Tütsberg side.
+6. Turn 7: Rennie's engines won't start: leave the tanks (he comes back on turn 10 with fresh ones) or stay (can shoot, can't move until turn 9).
+7. Turn 10: the first Dutch Leopards arrive.
+The three dark shapes are in `tools/heath_show.js`. `{ view: [r, c], far }` is a new event action: the camera looks somewhere. BRDMs come on turn 2 so that nobody shoots at Baker's first move, which the game asks for.
+
+## Nine more Hof battles where things happen (31 Dec 2026, on a branch, not live)
+All written in `tools/events.js` (MISSION_EVENTS) and `tools/game_rules.js` (brief, hello, extra); the "Now" line, the next morning's news and the "what you did" lines in `tools/hof_now.js`. Each has a surprise by turn 3, a hard choice, a goal that changes once and a named person in danger.
+- 1 Saale crossing: Wendt talks to his old East German regiment, or you shell it. From turn 6 a pontoon bridge must be stopped.
+- 9 Ambush at the airfield: Wendt sends the column a false order by radio; later part of it turns on the camp at Konradsreuth.
+- 10 Railway town: trains leave Hof; the last one is stuck: repair the track or take the nurses out by road.
+- 11 Street by street: the Soviets take the patients' train: break the track or get there first.
+- 12 Through the wall: Wendt opens the wall alone, or everyone breaks through. Then hold Mödlareuth while 400 people walk out.
+- 13 Listening post: send the tapes at full or low power; the mast falls, Keller drives them down.
+- 14 Retake the tower: all of the tapes (two turns to load) or the last hour (best result then is a tactical victory).
+- 15 Road to Nuremberg: ten minutes of truce from Sorokin for Marta Vogel's buses, or refuse. On turn 9 "Road south" replaces the autobahn exit.
+- 16 Counterattack: spotters in the church tower: shell it or storm it. On turn 9 a command post north of Schlegel; destroying it is worth one grade.
+Computer wins on Normal (24 to 60 games each; draws not counted): 1: 59%, 9: 72%, 10: 69%, 11: 31%, 12: 92%, 13: 81%, 14: 83%, 15: 62%, 16: 31% (34% draws). Not measured: Easy, Hard, a real campaign force. The big balance pass comes later.
+All actions are listed in the comment at the top of `tools/events.js`. A task with `must: true` is a goal, not a bonus: without it the best result is a marginal victory, and the computer guards it.
+Train pictures: RAILWAY in `tools/hof_now.js` holds the way per map. Look at the picture when the camera or the stop changes: at distance 46 the train could not be seen in the fog.
+Looked at on screen (phone size): openings with real taps and whole computer playthroughs of all nine, the wall coming down, the walk through it, the pontoon bridge, the trains. Not checked: a real iPhone.

@@ -53,7 +53,7 @@ const onTrainWay = (x, z) => [8, 2].some((i) => MAPJ.rail[i].some((p, k, l) => {
     }
     const g = merge(parts.map((q) => { const p = q.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + (p.getY(i) > deep + 0.01 ? yAt(Math.max(0, Math.min(b.len, p.getX(i)))) : Math.min(b.ya, b.yb))); q.computeVertexNormals(); return q; }));
     { const c = new Float32Array(g.attributes.position.count * 3); let o = 0; for (const q of parts) { c.set(q.attributes.color.array, o); o += q.attributes.color.array.length; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
-    const m = new THREE.Mesh(g, stone); m.position.set(b.a[0], 0, b.a[1]); m.rotation.y = -Math.atan2(b.uz, b.ux); m.castShadow = m.receiveShadow = true; scene.add(m);
+    const m = new THREE.Mesh(g, stone); m.position.set(b.a[0], 0, b.a[1]); m.rotation.y = -Math.atan2(b.uz, b.ux); m.castShadow = m.receiveShadow = true; scene.add(m); b.mesh = m;
   }
   // fords: gravel bars and stones just breaking the water, with a pair of marker posts on each bank
   for (const f of MAPJ.fords) {
@@ -128,7 +128,7 @@ const yaw = -Math.atan2(q[1] - e[1], q[0] - e[0]) + Math.PI / 2, ux = (q[0] - e[
     const T = MAPJ.towns[0]; let count = 0;
     for (const l of MAPJ.rail) { let next = 0, s = 0; for (let i = 0; i + 1 < l.length; i++) { const [ax, az] = l[i], [bx, bz] = l[i + 1], L = Math.hypot(bx - ax, bz - az) || 1e-6, ux = (bx - ax) / L, uz = (bz - az) / L;
       while (next <= s + L) { const t = (next - s) / L, x = mix(ax, bx, t), z = mix(az, bz, t), near = Math.hypot(x - T.x, z - T.z); next += 1.24; const hr = Math.round(z / 8.660254), hz = hr * 8.660254, odd = (hr & 1) * 5, hx = Math.round((x - odd) / 10) * 10 + odd;
-        if (count > 40 || near > 75 || MAPJ.id === 'hof' && onTrainWay(x, z) || roadDistAt(x, z) < 0.95 || nearBridge(x, z, 2) || riverDist(x, z) < 1.5 || nStr.dist(x, z) < 1 || Math.hypot(hx - x, hz - z) < 2.4 || hash2(Math.floor(near / 9), Math.round(l.length)) < 0.35) continue; count++;
+        if (count > 40 || near > 75 || MAPJ.id === 'hof' && onTrainWay(x, z) || MAPJ.id === 'oberkotzau' && (l === MAPJ.rail[0] || l === MAPJ.rail[3] || l === MAPJ.rail[4]) || roadDistAt(x, z) < 0.95 || nearBridge(x, z, 2) || riverDist(x, z) < 1.5 || nStr.dist(x, z) < 1 || Math.hypot(hx - x, hz - z) < 2.4 || hash2(Math.floor(near / 9), Math.round(l.length)) < 0.35) continue; count++;
         const yaw = -Math.atan2(uz, ux), y = height(x, z) + 0.05, kind = hash2(count, 7), lean = height(x + ux * 0.5, z + uz * 0.5) - height(x - ux * 0.5, z - uz * 0.5), name = count === 5 ? 'shunter' : count === 19 ? 'loco' : kind < 0.42 ? 'boxcar' : kind < 0.64 ? 'tank_car' : kind < 0.88 ? 'open_car' : 'flat_car';
         S.put(piece('rail', name), x, y - 0.02, z, yaw, name === 'flat_car' ? 1.12 : 1.22, 1, lean); }
       s += L; } }
@@ -194,6 +194,8 @@ const yaw = -Math.atan2(q[1] - e[1], q[0] - e[0]) + Math.PI / 2, ux = (q[0] - e[
           float rim = 1.0 - smoothstep(0.0, 0.42, e);
           #ifdef WINTER
             float ang = 0.5, bl = trN(mat2(cos(ang), sin(ang), -sin(ang), cos(ang)) * p * vec2(0.22, 1.9)), sn = max(rim * 1.15, smoothstep(0.50, 0.92, bl * 0.75 + n2 * 0.25) * 0.55); sn = clamp(sn * (0.75 + 0.5 * n2), 0.0, 1.0);
+            float k4 = 1.0 - smoothstep(0.012, 0.05, fwidth(p.x) + fwidth(p.y)), n4 = trN(p * 47.0); sn = mix(sn, smoothstep(0.30, 0.62, sn + (n3 - 0.5) * 0.42 + (n4 - 0.5) * 0.34 * k4), 0.85 * k3);      // up close the drifts end in grains and lumps, not in a blur
+            vec2 jt = abs(fract(p / 1.6) - 0.5) * 1.6; diffuseColor.rgb *= 1.0 - 0.35 * k3 * (1.0 - smoothstep(0.0, 0.018 + fwidth(p.x), min(0.8 - jt.x, 0.8 - jt.y)));      // joints between the slabs
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.66, 0.70, 0.78), sn);
           #else
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.115, 0.105, 0.062) * (0.8 + 0.4 * n2), rim * 0.75);

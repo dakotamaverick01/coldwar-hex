@@ -57,6 +57,8 @@ const terrain = (() => {
     if (pe) for (let q = 0; q < 4; q++) kind[k * 4 + q] *= smooth(0.2, 1.7, pe[0]);
     if (sd) for (let q = 0; q < 4; q++) kind[k * 4 + q] *= 1 - sd;
     if (SEA && !FJORD) { const pv = smooth(42, 46, x) * smooth(76, 72, x) * smooth(-6, -9, z) * smooth(-44, -40, z) * (1 - fa); if (pv > 0) { for (let q = 0; q < 3; q++) kind[k * 4 + q] *= 1 - pv; kind[k * 4 + 3] = Math.max(kind[k * 4 + 3], pv); c.lerp(new THREE.Color(0.30, 0.29, 0.27), pv); } }
+    if (HEATH) { const he = heathAt(x, z) * (1 - lotA); kind[k * 4] *= 1 - he; kind[k * 4 + 1] *= 1 - he; kind[k * 4 + 3] = he * (1 - fa * 0.7) * smooth(1.0, 1.8, d); wet[k] *= 1 - he; }      // painted in the ground shader (tools/visual/heath.py)
+    if (ARID) aridGround(c, kind, wet, k, cxm, czm, h, slope, fa, d);      // bare mountains (tools/world_afghan.js)
     // baked ambient occlusion and ridge light: hollows a little darker, crests a little brighter
     if (cxm === x && czm === z && Math.abs(x) < 200 && Math.abs(z) < 220) {
       let r1 = 0, r2 = 0;
@@ -97,7 +99,7 @@ const river = (() => {      // rivers and streams as ribbons, ponds as flat shee
     const { X, Z, end } = n; let len = 0;
     for (let k = 0; k < X.length; k++) {
       const a = k > 0 && !end[k - 1] ? k - 1 : k, b = end[k] ? k : k + 1, dx = X[b] - X[a], dz = Z[b] - Z[a], L = Math.hypot(dx, dz) || 1, y = yOf(X[k], Z[k], k), o = pos.length / 3;
-      for (const s of [-1, 1]) { pos.push(X[k] - dz / L * half * s, y, Z[k] + dx / L * half * s); uv.push(len, (s + 1) / 2); }
+      for (const s of [-1, 1]) { pos.push(X[k] - dz / L * half * s, y, Z[k] + dx / L * half * s); uv.push(len, (n === nStr ? 2 : 0) + (s + 1) / 2); }      // v 2 to 3 = a brook (tools/visual/water.js)
       if (!end[k]) { idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); len += Math.hypot(X[k + 1] - X[k], Z[k + 1] - Z[k]); }
     }
   };

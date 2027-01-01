@@ -10,9 +10,9 @@ const SG = { W: 64, H: 56, X: 7, Y: 9, w: 46, h: 40, PX: 7, PY: 16, pw: 52, ph: 
 const SG_FONT = '"Helvetica Neue", -apple-system, system-ui, Arial, sans-serif';
 const sgSym = new Map();                     // the army symbol per kind and side, drawn once
 function symbolOf(u) {
-  const k = u.type + u.side; let s = sgSym.get(k); if (s) return s;
+  const red = RED(), k = u.type + u.side + red; let s = sgSym.get(k); if (s) return s;
   s = { img: new Image(), ok: false }; sgSym.set(k, s); s.img.onload = () => { s.ok = true; };
-  s.img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(NEON_NATO.natoSymbol(u.type, u.side, { width: 272, height: 208, icon: u.ty.ship ? SHIP_ICON : NEON_NATO_AIR.airIcon(u.type) }).replaceAll('#7cc4fa', '#4aa6f5').replaceAll('#f4867c', '#f0604f'));      // stronger than on paper: the game's picture washes colors out
+  s.img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(NEON_NATO.natoSymbol(u.ty.sym || u.type, u.side, { width: 272, height: 208, icon: u.ty.ship ? SHIP_ICON : NEON_NATO_AIR.airIcon(u.ty.sym || u.type) }).replaceAll('#7cc4fa', red ? '#f0604f' : '#4aa6f5').replaceAll('#f4867c', red ? '#4aa6f5' : '#f0604f'));      // stronger than on paper: the game's picture washes colors out
   return s;
 }
 /* what one platoon has to tell */
@@ -40,7 +40,7 @@ function drawSign(cv, u, t) {
   const dw = t.dug && !P ? 18 : 0; text(name, nx + (P ? 1.5 : 3), ny + nh / 2 + 0.3, P ? 9.5 : 10.5, ink, nw - 5 - dw);
   if (dw) { g.fillStyle = '#4a3a22'; g.fillRect(X + w - dw - 1.5, ny + 1.6, dw, nh - 3.4); text('DUG', X + w - dw / 2 - 1.5, ny + nh / 2 + 0.3, 7.6, '#fff', dw - 1, 'center'); }
   // one box per vehicle, black = lost
-  const live = us ? '#2f90e6' : '#e24a3a', n = t.n;
+  const live = us !== RED() ? '#2f90e6' : '#e24a3a', n = t.n;
   for (let i = 0; i < n; i++) {
     g.fillStyle = i < t.hp ? live : '#1d211b'; g.lineWidth = 0.9; g.strokeStyle = SG.ink; let r;
     if (P) { const bw = (nw - 5 - (n - 1) * 1.4) / n; r = [nx + 1.5 + i * (bw + 1.4), Y + 14.5, bw, 6.2]; } else { const bh = (24.5 - (n - 1) * 1.5) / n; r = [X + 3, Y + 3 + (n - 1 - i) * (bh + 1.5), 7, bh]; }
@@ -57,7 +57,7 @@ function drawSign(cv, u, t) {
 }
 
 let sgNext = 0;
-const signShown = (v) => S.quiet !== 2 && v.group.visible && v.sp.visible && (v.u.alive || v.held);
+const signShown = (v) => S.quiet !== 2 && !(v.u.ty.civ && v.u.side === 'SU' && RED()) && v.group.visible && v.sp.visible && (v.u.alive || v.held);
 function tickSigns(dt) {
   const list = [], sea = !!G && naval(), aim = S.aim ? S.aim.t : S.airAim; camera.updateMatrixWorld();
   const W = innerWidth, H = innerHeight, tan = 2 * Math.tan(camera.fov * Math.PI / 360) / H, K = 1.08 - 0.16 * Math.max(0, Math.min(1, (cam.dist - 130) / 110));
@@ -88,7 +88,7 @@ function tickSigns(dt) {
 }
 /* which signs share a counter, and small steps aside for the rest. Joined signs stay joined until they are well clear, so nothing flickers while the map moves. */
 function joinSigns(list, sea) {
-  const may = (v) => !sea && !v.plate && !v.path && !v.forceShow && !v.held && (S.phase === 'player' || S.phase === 'enemy'), used = new Set(), all = [];
+  const lone = heroOf(), may = (v) => !sea && v.u !== lone /* the platoon of the story always has its own sign: one tap picks it */ && !v.plate && !v.path && !v.forceShow && !v.held && (S.phase === 'player' || S.phase === 'enemy'), used = new Set(), all = [];
   for (const v of list) {
     const w = SG.w * v.k, h = SG.h * v.k; if (used.has(v)) continue; used.add(v); const m = [v];
     if (may(v)) for (const q of list) if (!used.has(q) && q.u.side === v.u.side && may(q)) { const was = v.pack && v.pack === q.pack, f = was ? 1.05 : 0.86; if (Math.abs(q.ax - v.ax) < w * f && Math.abs(q.ay - v.ay) < h * f) { m.push(q); used.add(q); } }

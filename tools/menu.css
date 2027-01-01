@@ -119,3 +119,13 @@ figure{position:relative;background:#f6f4ec;padding:8px 8px 7px;box-shadow:0 3px
 @media(min-width:820px) and (min-height:481px){.form>.paper{flex:0 1 auto;min-height:min(56vh,480px)}}
 .row em{flex:none;font:14px var(--type);color:#4f4738;white-space:nowrap}.row em.won{color:#17603a;font-weight:700}.topics .row{min-height:48px;font-weight:700}
 .lad{border-left:7px solid #2f6b3a;padding:2px 0 2px 11px}.lad.s{border-color:#c48a0c}.lad.b{border-color:var(--red)}.lad b{display:block}
+/* the war (tools/war_screens.js): battles of the day, the morning news on television, an evening question */
+.war{grid-template-rows:minmax(0,47%) minmax(0,1fr)}
+.bat{display:grid;grid-template-columns:14px minmax(0,1fr) 18px;gap:12px;align-items:center;width:100%;min-height:64px;padding:8px 10px;margin-top:9px;border:2px solid var(--ink);background:#fffdf455}.bat.opt{grid-template-columns:minmax(0,1fr) 18px}.bat i{width:14px;height:100%;min-height:40px;background:var(--red)}.bat i.b{background:var(--pen)}.bat b{display:block;font-size:17px;line-height:1.2}.bat small,.hlp small,.rep2 small,.hold small{display:block;font-size:14.5px;line-height:1.3;margin-top:2px}.bat em{font:normal 700 20px/1 var(--tapef);color:var(--red)}
+.hlp,.rep2{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:10px;align-items:center;border-bottom:1px dotted #0008;padding:9px 0}.hlp .box.on{background:var(--ink);color:#f2ecdc}.hlp small b{display:inline}.rep2{grid-template-columns:58px minmax(0,1fr);align-items:start}.rep2>b{font:800 26px/1 var(--print)}
+.ask{font-size:19px;line-height:1.4}
+.tv{cursor:default;background:#000}.tv i{position:absolute;inset:0;background:50% 45%/cover;filter:contrast(1.12) saturate(.85);animation:mnTv 24s linear both}.tv.still i{background-position:50% 12%;animation:none;filter:none}@keyframes mnTv{from{transform:scale(1.02)}to{transform:scale(1.2) translate(-2.5%,-1.5%)}}
+.map.tv:after{background:repeating-linear-gradient(#0000 0 2px,#00000030 2px 4px),radial-gradient(120% 110% at 50% 45%,transparent 55%,#000a 100%)}.map.tv.still:after{background:radial-gradient(120% 110% at 50% 45%,transparent 60%,#0008 100%)}
+.cap{position:absolute;z-index:2;left:14px;right:14px;bottom:36px;background:#12225ce8;border-left:7px solid #c42620;color:#f5f3e8;padding:8px 12px 7px}.cap b{display:block;font:800 27px/1.05 var(--print)}.cap span{font:700 16px/1.2 var(--print);color:#ced6ec}.tv u{position:absolute;z-index:2;right:16px;top:calc(var(--st) + 14px);font:800 24px/1 var(--print);letter-spacing:.06em;color:#f0f0e8d0;text-decoration:none;border-bottom:4px solid #c42620}
+.hold td:last-child{white-space:nowrap;width:1%}
+@media(max-width:560px){.war.sheet1{grid-template-rows:minmax(0,50%) minmax(0,1fr)}}

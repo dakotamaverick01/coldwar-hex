@@ -17,13 +17,14 @@ def menu_part():      # goes into both pages
 def titles():         # mission id -> title, for the loading screen
     out = {int(a): b for a, b in re.findall(r"\bid: (\d+),[^\n]*?title: '([^']*)'", read('tools/game_rules.js'))}
     out.update({int(a): b for a, b in re.findall(r"\bid: (\d+),.*?title: '([^']*)'", read('neon/missions.js'), flags=re.S)})
+    draft = {int(a) for a in re.findall(r"\bid: (\d+),[^\n]*?draft: true", read('tools/game_rules.js'))}      # on no list yet
     ids = sorted(i for p in json.loads(read('data/places.json')) for i in p['ids'])
-    assert ids == sorted(out), f'data/places.json lists missions {ids}, the game has {sorted(out)}'
+    assert ids == sorted(set(out) - draft), f'data/places.json lists missions {ids}, the game has {sorted(out)}'
     return out
 
 def build(neon, hexjs, warm):
-    rules = ''.join(read(f'tools/{f}.js') + '\n' for f in ('order_of_battle', 'landing', 'commander', 'tutorial_rules', 'events', 'naval_rules', 'game_rules', 'save_battle', 'campaign_rules', 'story', 'story_baltic', 'story_norway'))
-    parts = neon + hexjs + rules + read('tools/save_page.js') + '\n' + menu_part() + '\nconst BPLACES = ' + json.dumps(json.loads(read('data/briefing.json')), ensure_ascii=False) + ';\n' + ''.join(read(f'tools/{f}.js') + '\n' for f in ('briefing/briefs', 'briefing/brief_screen', 'campaign_screens')) + '\nconst WARM = ' + json.dumps(warm) + ';\nconst MAP_OF = ' + json.dumps(json.load(open('data/maps/index.json'))) + ';\n'
+    rules = ''.join(read(f'tools/{f}.js') + '\n' for f in ('order_of_battle', 'landing', 'commander', 'tutorial_rules', 'events', 'naval_rules', 'game_rules', 'save_battle', 'campaign_rules', 'war_rules', 'story', 'story_baltic', 'story_norway'))
+    parts = neon + hexjs + rules + read('tools/save_page.js') + '\n' + menu_part() + '\nconst BPLACES = ' + json.dumps(json.loads(read('data/briefing.json')), ensure_ascii=False) + ';\n' + ''.join(read(f'tools/{f}.js') + '\n' for f in ('briefing/briefs', 'briefing/brief_screen', 'campaign_screens', 'war_screens')) + '\nconst WARM = ' + json.dumps(warm) + ';\nconst MAP_OF = ' + json.dumps(json.load(open('data/maps/index.json'))) + ';\n'
     html = f"""<!doctype html>
 <html lang="en">
 <head>

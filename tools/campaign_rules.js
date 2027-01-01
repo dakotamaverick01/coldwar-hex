@@ -3,15 +3,16 @@
    A win leads to one battle, a loss to another. Ids are kept in saved campaigns: never rename or reuse one.
    Three chapters: Hof (battles a to m), the Baltic coast (ba to bd) and Arctic Norway (na to nd). Each has its own force, map and saved campaign (CHAPTERS); C.ch says which one, a save without it is Hof.
    What the Baltic chapter carries over is in C.sea: { sunk: [numbers of the landing ships sunk], boats: missile boats left } from battle ba, quay: true when no ferry can use the harbor any more.
+   In the war (C.war, tools/war_rules.js) the same battles are used, but the Soviets no longer shrink with your losses (planned), a win pays more than a loss, and C.nx instead of C.at holds the next story battle.
    What Norway carries over: a win at Evenes (na) brings the Marines and the F-16s, a loss at Skibotn (nb) makes the column at Oteren longer, and C.no.esc, the platoons that got past Oteren (nc), attack at Bardufoss.
    A platoon p = { ty, name, unit, who, n: vehicles, xp, kills, lost, medals, log }. The owner approved the mock-up on 21 Dec.
    ============================================================ */
 const CAMPAIGN = (() => {
   const BATTLES = {                           // x, y: percent of assets/campaign/map.jpg (tools/campaign_map.py prints them)
-    a: { place: 'Rudolphstein', foe: [0.96, 0.96, 0.9], m: 7, n: 1, x: 32.1, y: 13, when: 'Saturday, 07:40', bg: 'a', b: 'The 48 hours are up, and the last refugees are still on the road behind you. Hold the bridge and the villages for 12 turns.', win: 'b', lose: 'h' },
-    b: { place: 'the airfield at Pirk', foe: [1.19, 1.31, 1.08], m: 8, n: 2, x: 49.2, y: 51, when: 'Saturday, 17:15', bg: 'b', b: 'The bridge held, so their tanks went around you, west of Hof. Ambush the supply convoy that follows them.', win: 'i', lose: 'c' },
-    h: { place: 'Rudolphstein', foe: [1.81, 1.75, 2.07], m: 17, n: 2, x: 34.5, y: 23, when: 'Saturday, 17:15', bg: 'h', b: 'The bridge is lost and you are cut off north of the river. Get half your units back over the Saale.', win: 'i', lose: 'c' },
-    i: { place: 'the Saale crossing', foe: [1.33, 1.32, 1.08], m: 2, n: 3, x: 53, y: 37, when: 'Sunday, 06:40', bg: 'i', b: 'They took the crossing north of Hof in the night, and the hospital is still being emptied. Take the bridge and the village back.', win: 'd', lose: 'd' },
+    a: { place: 'Rudolphstein', foe: [0.96, 0.96, 0.9], m: 7, n: 1, x: 32.1, y: 13, when: 'Saturday, 07:40', bg: 'a', b: 'The 48 hours are up, and the last buses of refugees are still north of the river. Bring them over. Hold the bridge and the villages for 12 turns.', win: 'b', lose: 'h' },
+    b: { place: 'the airfield at Pirk', foe: [1.19, 1.31, 1.08], m: 8, n: 2, x: 49.2, y: 51, when: 'Saturday, 17:15', bg: 'b', b: 'The bridge held, so their tanks went around you, west of Hof. Ambush the supply convoy that follows them. The controller is still in the tower.', win: 'i', lose: 'c' },
+    h: { place: 'Rudolphstein', foe: [1.81, 1.75, 2.07], m: 17, n: 2, x: 34.5, y: 23, when: 'Saturday, 17:15', bg: 'h', b: 'The bridge is lost and you are cut off north of the river. Get half your units back over the Saale, and the ambulances with them.', win: 'i', lose: 'c' },
+    i: { place: 'the Saale crossing', foe: [1.33, 1.32, 1.08], m: 2, n: 3, x: 53, y: 37, when: 'Sunday, 06:40', bg: 'i', b: 'They took the crossing north of Hof in the night, and the nurse Katrin Wendt is trapped in the village. Take it back, and the bridge with it.', win: 'd', lose: 'd' },
     c: { place: 'the airfield at Pirk', foe: [1.05, 1.24, 1.08], m: 9, n: 3, x: 41, y: 55, when: 'Sunday, 16:30', bg: 'c', b: 'A tank column is past Hof and heading for the refugee camps. Ambush it at the airfield.', win: 'd', lose: 'd' },
     d: { place: 'the Saale crossing', foe: [0.73, 0.81, 0.81], m: 1, n: 4, x: 63.1, y: 41.3, when: 'Monday, 08:30', bg: 'd', b: 'Wendt offered to give himself up. Moscow sent its main attack instead. Hold the bridge, the village and the hill road.', win: 'e', lose: 'f' },
     e: { place: 'Oberkotzau', foe: [0.74, 0.9, 0.87], m: 10, n: 5, x: 66.2, y: 58.4, when: 'Monday, 11:00', bg: 'e', b: 'The crossing held. The last trains out of Hof run through Oberkotzau, and new T-80s are coming for the line. Keep it open.', win: 'j', lose: 'k' },
@@ -75,15 +76,18 @@ const CAMPAIGN = (() => {
   /* The missions are balanced for a full force. The Soviets are cut to match what you have left (experience not counted), so losses hurt but one bad battle does not end the campaign. */
   /* Attachments (the owner, 25 Dec: "On loan for one battle"): your surviving platoons are the core, and for every battle the commander lends you a few points of extra units and strikes.
      They go home afterwards; the choice is made afresh each time. C.loan = { at, ids }. The Soviets are measured against the points, not against what you picked. */
-  const LOAN = { hof: 40, baltic: 30, norway: 30 }, loanPts = (C) => (atSea(C) ? 0 : C.at === 'a' && C.grow ? 20 : base(C).size === 'Small' ? 25 : base(C).size === 'Big' ? 55 : LOAN[C.ch || 'hof']);
+  const LOAN = { hof: 40, baltic: 30, norway: 30 }, loanBase = (C) => (atSea(C) ? 0 : C.at === 'a' && C.grow ? 20 : base(C).size === 'Small' ? 25 : base(C).size === 'Big' ? 55 : LOAN[C.ch || 'hof']);
+  const loanMore = (C) => (C.war && !atSea(C) ? Math.min(40, Math.round((planned(C) - own(C)) / 2)) : 0), loanPts = (C) => loanBase(C) + Math.max(0, loanMore(C));      // in the war: half of what you are short of comes as extra attachments
   const loan = (C) => (C.loan && C.loan.at === C.at ? C.loan.ids : []);
   const TRUCKS = ['M35', 'BV'], STRIKE = ['BOAT', 'F16'];      // the strikes earlier battles have earned you; an A-10 is an attachment
   const worth = (list) => list.reduce((s, t) => s + (TY[t] ? TY[t].cost : 14), 0);
-  const foeAt = (C) => { const f = BATTLES[C.at].foe || 1; return Array.isArray(f) ? f[['easy', 'normal', 'hard'].indexOf(C.diff)] : f; }, strength = (C) => { const M = base(C); return (picked(C).reduce((s, i) => s + TY[C.p[i].ty].cost * C.p[i].n / full(C.p[i]), 0) + worth(M.us.map((x) => x[0]).filter((t) => TRUCKS.includes(t) || STRIKE.includes(t))) + loanPts(C)) / worth(M.us.map((x) => x[0])); };
-  const fit = (C) => C.p.reduce((s, p) => s + p.n, 0) / C.p.reduce((s, p) => s + full(p), 0);      // share of your vehicles still running
+  const foeAt = (C) => { const f = BATTLES[C.at].foe || 1; return Array.isArray(f) ? f[['easy', 'normal', 'hard'].indexOf(C.diff)] : f; }, own = (C) => picked(C).reduce((s, i) => s + TY[C.p[i].ty].cost * C.p[i].n / full(C.p[i]), 0);
+  const planned = (C) => { const l = C.p.filter((p) => !p.away).map((p) => TY[p.ty].cost).sort((a, b) => b - a); return l.slice(0, room(C)).reduce((s, c) => s + c, 0) * 0.92; };      // what your force on this front should be worth by now
+  const strength = (C) => { const M = base(C); return ((C.war ? planned(C) : own(C)) + worth(M.us.map((x) => x[0]).filter((t) => TRUCKS.includes(t) || STRIKE.includes(t))) + loanBase(C)) / worth(M.us.map((x) => x[0])); };
+  const fit = (C) => C.p.reduce((s, p) => s + p.n, 0) / C.p.reduce((s, p) => s + (p.away ? 0 : full(p)), 0);      // share of your vehicles still running
   function missionOf(C) {
     if (atSea(C)) return base(C);
-    const M = C.ch === 'baltic' ? coastal(C) : C.ch === 'norway' ? northern(C) : base(C), keep = Math.max(FOE.floor, Math.min(FOE.top, strength(C) * foeAt(C)));
+    const M = C.ch === 'baltic' ? coastal(C) : C.ch === 'norway' ? northern(C) : base(C), keep = Math.max(FOE.floor, Math.min(FOE.top, strength(C) * foeAt(C) * (C.war ? C.press || 1 : 1)));
     return { ...M, foe: [keep, keep, keep] };      // every wave thinner or thicker: scaleForce in tools/game_rules.js
   }
   /* the Faxe missions as the battles before have left them */
@@ -97,7 +101,7 @@ const CAMPAIGN = (() => {
     return { ...M, intel, events, boats: (C.sea.names || []).slice(0, strikes(C)).concat('Norby'), landing: L, us: M.us.filter((x) => x[0] !== 'BOAT').concat(Array(strikes(C)).fill(['BOAT', ''])) };
   }
   /* the Norwegian missions as the battles before have left them */
-  const jets = (C) => ({ na: 1, nc: wonAt(C)('na') ? 1 : 0, nd: wonAt(C)('na') ? 2 : 0 }[C.at] || 0);
+  const jets = (C) => ({ na: 1, nc: wonAt(C)('na') ? 1 : 0, nd: wonAt(C)('na') ? 2 : 0, x25: 1, x26: wonAt(C)('na') ? 1 : 0, x27: wonAt(C)('na') ? 1 : 0 }[C.at] || 0);
   function northern(C) {
     const M = base(C), won = wonAt(C), us = M.us.filter((x) => x[0] !== 'F16').concat(Array(jets(C)).fill(['F16', ''])); let su = M.su, events = M.events;
     if (C.at === 'nb' && !won('na')) events = events.filter((e) => e.id !== 'tanks');      // no runway, no Marine tanks
@@ -117,18 +121,23 @@ const CAMPAIGN = (() => {
   function man(C, G) {                        // hands each unit on the map to its platoon. Call right after setupMission
     const left = picked(C).map((i) => ({ p: C.p[i], i }));
     for (const u of G.units) {
-      if (u.side !== 'US') continue; const k = left.findIndex((x) => x.p.ty === u.type); if (k < 0) continue;
+      if (u.side !== 'US' || u.extra) continue; const k = left.findIndex((x) => x.p.ty === u.type); if (k < 0) continue;
       const { p, i } = left.splice(k, 1)[0]; Object.assign(u, { pid: i, hp: p.n, hp0: p.n, vet: level(p.xp), call: p.name, unit: p.unit, who: p.who });
     }
     const seen = {};                          // the rest is on loan: numbered on from your own platoons, so no name comes twice
-    for (const u of G.units) if (u.side === 'US' && u.pid === undefined && !u.ty.hq && !u.ty.truck) { const [name, unit] = OOB.name(u.type, 'US', C.p.filter((p) => p.ty === u.type).length + (seen[u.type] = (seen[u.type] || 0) + 1) - 1, chapter(C).nation || 'US'); Object.assign(u, { call: name, unit, loan: true }); }
+    for (const u of G.units) if (u.side === 'US' && u.pid === undefined && !u.extra && !u.ty.hq && !u.ty.truck) { const [name, unit] = OOB.name(u.type, 'US', C.p.filter((p) => p.ty === u.type).length + (seen[u.type] = (seen[u.type] || 0) + 1) - 1, chapter(C).nation || 'US'); Object.assign(u, { call: name, unit, loan: true }); }
   }
-  function next(C, win) { C.at = BATTLES[C.at][win ? 'win' : 'lose'] || null; join(C); }
+  const pay = (C, win, draw) => (C.war ? (draw ? 30 : win ? 45 : 15) : win ? SUPPLY.win : SUPPLY.lose);
+  function next(C, win) {
+    if (!C.war) { C.at = BATTLES[C.at][win ? 'win' : 'lose'] || null; join(C); return; }
+    if (!BATTLES[C.at].extra) { C.nx = BATTLES[C.at][win ? 'win' : 'lose'] || null; C.at = C.nx; join(C); } C.at = null;
+  }
   function settleSea(C, G, score) {           // after the battle in the bay: the ships that will be missing tomorrow, and the boats that come home
-    const id = C.at, win = score.grade > 0, ships = G.units.filter((u) => u.type === 'LS'), gain = win ? SUPPLY.win : SUPPLY.lose; for (const p of C.p) p.r = null;
+    const id = C.at, win = score.grade > 0, ships = G.units.filter((u) => u.type === 'LS'), gain = pay(C, win); for (const p of C.p) p.r = null;
     C.sea.sunk = ships.map((u, i) => (u.alive ? -1 : i)).filter((i) => i >= 0); C.sea.boats = G.units.filter((u) => u.side === 'US' && u.alive).length; C.sea.names = G.units.filter((u) => u.side === 'US' && u.alive).map((u) => u.call);
-    C.pts += gain; C.done.push([id, win, score.gradeName]); C.last = { id, win, grade: score.gradeName, total: score.total, sea: true, sunk: C.sea.sunk.length, left: ships.length - C.sea.sunk.length, boats: C.sea.boats, gain }; next(C, win); return C.last;
+    C.pts += gain; C.done.push([id, win, score.gradeName]); C.last = { id, win, grade: score.gradeName, total: score.total, sea: true, sunk: C.sea.sunk.length, left: ships.length - C.sea.sunk.length, boats: C.sea.boats, gain }; next(C, win); C.last.nx = C.nx; return C.last;
   }
+  const broken = (G) => { const l = G.units.filter((u) => u.side === 'SU' && !u.late), n = l.reduce((s, u) => s + u.ty.n, 0); return n ? l.reduce((s, u) => s + (u.escaped ? 0 : u.ty.n - Math.max(0, u.alive ? u.hp : 0)), 0) / n : 0; };      // share of their vehicles knocked out
   function settle(C, G, score, cites) {              // after the battle: losses, repairs, experience, one medal, supply, next battle
     if (atSea(C)) return settleSea(C, G, score);
     const id = C.at, B = BATTLES[id], M = base(C), win = score.grade > 0; let kills = 0, hit = 0, back = 0;
@@ -143,8 +152,8 @@ const CAMPAIGN = (() => {
     if (best) { const dk = C.ch === 'baltic' || (C.ch === 'norway' && !MARINES.has(best.ty)), t = best.r.md = dk ? 'Medal for bravery' : best.r.k >= 14 ? 'Silver Star' : 'Bronze Star', L = cites ? cites[dk ? 'army_commendation' : t === 'Silver Star' ? 'silver_star' : 'bronze_star'].filter((x) => M.type === 'hold' || !/defen[sd]|held|holding|halt|blunt/i.test(x)) : ['']; best.medals.push({ t, who: best.who, text: L[(best.r.k + C.done.length) % L.length].replace(/\{leader\}/g, best.who).replace(/\{platoon\}/g, best.name).replace(/\{place\}/g, B.place).replace(/\{kills\}/g, best.r.k) }); best.log[best.log.length - 1][1] += `. ${best.r.md} for ${best.who}`; }
     if (id === 'bc' && (win || (G.landing && G.landing.ferry.cut))) C.sea.quay = true;      // held: the quay is blown up when you leave it in the night
     if (id === 'nc') C.no.esc = G.escaped || 0;
-    const gain = win ? SUPPLY.win : SUPPLY.lose; C.pts += gain; C.done.push([id, win, score.gradeName]);
-    C.last = { id, win, draw: !!score.draw, grade: score.gradeName, total: score.total, kills: score.vehicles ?? kills, hit, back, gain }; next(C, win);
+    const gain = pay(C, win, score.draw); C.pts += gain; C.done.push([id, win, score.gradeName]);
+    C.last = { id, win, draw: !!score.draw, grade: score.gradeName, total: score.total, kills: score.vehicles ?? kills, hit, back, gain, part: broken(G) }; next(C, win); C.last.nx = C.nx;
     return C.last;
   }
   /* Colonel Wendt's East German T-55s join after the main attack (battle d), once. The story says so: tools/story.js */
@@ -155,10 +164,10 @@ const CAMPAIGN = (() => {
   }
   const fixCost = (p) => (p.n ? unitCost(p) : TY[p.ty].cost);
   function fix(C, i) {                        // one new vehicle with a new crew thins out the experience; a destroyed platoon starts again as green
-    const p = C.p[i], c = fixCost(p); if (p.n >= full(p) || C.pts < c) return false; C.pts -= c;
+    const p = C.p[i], c = fixCost(p); if (p.away || p.n >= full(p) || C.pts < c) return false; C.pts -= c;
     if (p.n) { p.xp = Math.round(p.xp * p.n / (p.n + 1)); p.n++; }
     else { p.n = full(p); p.xp = 0; p.medals = []; p.who = p.ty === 'DDR' ? 'Lt. Brandt' : leadersOf(C, p.ty)[C.next++ % leadersOf(C, p.ty).length]; p.log.push(['Repair yard', `Rebuilt with new crews under ${p.who}`]); }
     return true;
   }
-  return { BATTLES, CHAPTERS, FLEET, loanPts, loan, chapter, atSea, strikes, jets, moreAt, room, picked, RANK, NEED, EFFECT, SUPPLY, TY, level, full, fresh, missionOf, strength, fit, force, man, settle, fix, fixCost };
+  return { next, recruit, loanMore, base, BATTLES, CHAPTERS, FLEET, loanPts, loan, chapter, atSea, strikes, jets, moreAt, room, picked, RANK, NEED, EFFECT, SUPPLY, TY, level, full, fresh, missionOf, strength, fit, force, man, settle, fix, fixCost };
 })();

@@ -15,7 +15,7 @@ function grid(lat, lon) {                    // MGRS, 100 m squares
   return `${zone}${'CDEFGHJKLMNPQRSTUVWX'[Math.min(19, Math.floor((lat + 80) / 8))]} ${col}${row} ${p(E)} ${p(Y)}`;
 }
 const out = {};
-for (const M of MISSIONS) {
+for (const M of MISSIONS.filter((m) => !m.draft)) {
   const map = M.map || 'saale', D = JSON.parse(rd(`../data/maps/${map}.json`)), b = D.board || [160, 177]; Object.assign(HX.BOARD, { hx: b[0], hz: b[1] });
   const c = D.centre || [...CENTRE[map]].reverse(), o = out[M.id] = { map, ref: grid(c[1], c[0]) }; if (M.type === 'naval') { o.obj = []; o.task = []; continue; }
   const T = new Map(JSON.parse(rd(M.map ? `terr_cache_${M.map}.json` : 'terr_cache.json')).map((t) => [t.r + ',' + t.c, { ...t, kind: t.k, woods: t.k === 'woods', forest: t.f }])), R = makeRules(HX, T); setupMission(R, M, HX);

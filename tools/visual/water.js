@@ -20,7 +20,7 @@ const WATER_FRAG = /* glsl */`
     }
     return sky; }
   void main(){
-    bool pond = vUv.y > 5.0; vec2 q = pond ? vWPos.xz * vec2(1.0, 0.87) : vec2(vUv.x, (vUv.y - 0.5) * 2.0);      // a pond has no bank to measure from: how shallow it is tells how near the shore
+    bool pond = vUv.y > 5.0, brook = !pond && vUv.y > 1.5; vec2 q = pond ? vWPos.xz * vec2(1.0, 0.87) : vec2(vUv.x, (vUv.y - (brook ? 2.5 : 0.5)) * 2.0);      // a pond has no bank to measure from: how shallow it is tells how near the shore
     float edge = pond ? 1.0 - clamp((vWPos.y - textureLod(uLand, uvM(vWPos.xz), 0.0).r + 0.01) / 0.27, 0.0, 1.0) : abs(q.y), dist = distance(cameraPosition, vWPos), fw = length(fwidth(vWPos.xz));
     // surface: broad slow swells, then small wind ripples in patches with glassy water between them; the middle runs faster than the edges
     float t = uTime * (pond ? 0.12 : 1.0 - 0.6 * edge * edge); vec2 w = vec2(q.x - t * 0.30, q.y * 1.15), g = vec2(0.0), e = vec2(0.09, 0.0);
@@ -32,12 +32,13 @@ const WATER_FRAG = /* glsl */`
     float fres = 0.025 + 0.975 * pow(1.0 - clamp(dot(-v, nrm), 0.0, 1.0), 5.0); fres = mix(fres, 0.05 + 0.5 * fres, smoothstep(0.15, 0.8, fw) * 0.6);
     vec3 sky = mix(fogColAt(r), mix(uHorizon, uZenith * 1.15, pow(r.y, 0.55)), smoothstep(0.0, 0.3, r.y));
     vec3 mir = dist < 190.0 ? mix(mirrored(vWPos + vec3(0.0, 0.02, 0.0), r, sky), sky, smoothstep(140.0, 190.0, dist)) : sky;
-    if (pond) { mir *= mix(0.34, 1.0, smoothstep(0.04, 0.55, r.y)); fres = min(fres, 0.72); }      // a small pond lies in the shelter of its banks and trees: low down it mirrors those, not the bright horizon
+    if (pond) { mir *= mix(0.34, 1.0, smoothstep(0.04, 0.55, r.y)); fres = min(fres, 0.72); }
+    if (brook) { mir *= mix(0.22, 0.8, smoothstep(0.1, 0.7, r.y)); fres = min(fres, 0.5); }      // a brook runs deep between grass: no bright sky and no sun glint in it      // a small pond lies in the shelter of its banks and trees: low down it mirrors those, not the bright horizon
     // body: clear brown-green water, the bed showing through near the bank
     float n = lt_noise(vec2(q.x * 1.3, q.y * 2.0)), shore = smoothstep(0.30, 0.84, edge + (n - 0.5) * 0.34); vec3 light = uSunCol * (0.30 + 0.45 * max(uSunDir.y, 0.0)) + uWAmb;
     vec3 body = mix(vec3(0.016, 0.026, 0.018), vec3(0.074, 0.060, 0.034) * (0.75 + 0.5 * lt_noise(vWPos.xz * 4.0)), shore) * light;
     vec3 c = body * (1.0 - fres) + mir * fres * (1.0 - 0.35 * smoothstep(0.7, 0.95, edge));
-    float sp = max(dot(r, uSunDir), 0.0); float ro = smoothstep(0.02, 0.14, fw); c += uSunCol * (pow(sp, mix(420.0, 70.0, ro)) * mix(3.0, 0.07, ro) + pow(sp, 40.0) * mix(0.06, 0.012, ro)) * (0.3 + gust);      // from far away the ripples are finer than a pixel: a broad soft sheen, not one white mirror
+    float sp = max(dot(r, uSunDir), 0.0); float ro = smoothstep(0.02, 0.14, fw); c += uSunCol * (pow(sp, mix(420.0, 70.0, ro)) * mix(3.0, 0.07, ro) + pow(sp, 40.0) * mix(0.06, 0.012, ro)) * (0.3 + gust) * (brook ? 0.03 : 1.0);      // from far away the ripples are finer than a pixel: a broad soft sheen, not one white mirror
     float bank = edge + (lt_noise(vec2(q.x * 2.1, q.y * 2.0 + 3.0)) - 0.5) * 0.20 + (lt_noise(vWPos.xz * 3.3) - 0.5) * 0.10;
     float wet = smoothstep(0.80, 0.86, bank); c = mix(c, vec3(0.040, 0.030, 0.019) * light, wet);      // dark wet rim of the bank
     gl_FragColor = vec4(applyFog(c * cloudShade(vWPos), vWPos), 1.0 - smoothstep(0.86, 0.97, bank));

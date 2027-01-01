@@ -301,10 +301,10 @@ function squadSpots(v, t) {                   // -> 8 places measured from the m
 }
 const SQUAD_LOW = ['prone', 'kneel', 'kneel', 'kneel', 'kneel', 'stand', 'prone', 'kneel'], SQUAD_ROLE = ['rifle', 'mg', 'rifle', 'at', 'leader', 'rifle', 'mg', 'rifle'];
 function placeSquad(v, t, dug) {              // -> true when this platoon's soldiers have places of their own
-  if (!t || groundKind(t) === 'open' || onStilts(t)) return false; if (v.easing && v.ownSquad) return true;
+  const open = !!t && groundKind(t) === 'open'; if (!t || open && !AFGHAN || onStilts(t)) return false; if (v.easing && v.ownSquad) return true;
   const key = [t.r, t.c, dug ? 1 : 0, v.mem.length, Math.round(v.yaw / 0.35), v.u.stand && v.u.stand.at].join(); if (v.ownKey === key) return !!v.ownSquad;
-  v.ownKey = key; dropSquad(v); const s = squadSpots(v, t); if (!s) return false; const c = Math.cos(v.yaw), q = Math.sin(v.yaw), k = 0.95;
-  v.ownSquad = SOLDIER.make(v.u.side, s.map(([x, z], i) => [SQUAD_ROLE[i], dug && SQUAD_LOW[i] === 'stand' ? 'kneel' : SQUAD_ROLE[i] === 'mg' ? 'prone' : SQUAD_ROLE[i] === 'at' ? 'kneel' : SQUAD_LOW[i], (x * c + z * q) / k, (-x * q + z * c) / k, (hash2(i, v.u.id) - 0.5) * 0.7, i * 7 + 3]));
+  v.ownKey = key; dropSquad(v); const c = Math.cos(v.yaw), q = Math.sin(v.yaw), k = 0.95, s = open ? SQUAD_ROLE.map((_, i) => { const x = (3.65 + (hash2(i, 9) - 0.5) * 1.5) * k, z = ((i - 3.5) * 0.9 + (i < 4 ? -0.75 : 0.75) + (hash2(i, 3) - 0.5) * 0.36) * k; return [x * c - z * q, x * q + z * c]; }) : squadSpots(v, t); if (!s) return false;      // open: the usual loose line, but on a mountain every man stands on his own bit of ground
+  v.ownSquad = SOLDIER.make(lookOf(v.u), s.map(([x, z], i) => [SQUAD_ROLE[i], dug && SQUAD_LOW[i] === 'stand' ? 'kneel' : SQUAD_ROLE[i] === 'mg' ? 'prone' : SQUAD_ROLE[i] === 'at' ? 'kneel' : SQUAD_LOW[i], (x * c + z * q) / k, (-x * q + z * c) / k, (hash2(i, v.u.id) - 0.5) * 0.7, i * 7 + 3]));
   const y0 = standY(v.x, v.z), sink = (g) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const lx = p.getX(i) * k, lz = p.getZ(i) * k; p.setY(i, p.getY(i) + (standY(v.x + lx * c - lz * q, v.z + lx * q + lz * c) - y0) / k); } p.needsUpdate = true; g.computeBoundingSphere(); }, C = v.ownSquad, mk = C.mkHi;
   sink(C.hull); if (mk) C.mkHi = () => { const had = !!C.hi; mk.call(C); if (!had && C.hi) sink(C.hi.hull); }; v.ownYaw = v.yaw; return true;
 }
