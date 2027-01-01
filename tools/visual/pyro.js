@@ -96,11 +96,12 @@ function pyTorch(r, secs) {      // one tree burns from the bottom up, then only
 }
 
 /* ---- the events ---- */
-const PY_SOOT = [0.034, 0.032, 0.031], PY_SOIL = [0.072, 0.054, 0.038], PY_DUST = [0.30, 0.245, 0.17], PY_BRICK = [0.25, 0.215, 0.18];
+const PY_SOOT = [0.034, 0.032, 0.031], PY_SOIL = WINTER ? [0.20, 0.20, 0.205] : ARID ? [0.12, 0.094, 0.066] : [0.072, 0.054, 0.038], PY_DUST = WINTER ? [0.50, 0.52, 0.55] : ARID ? [0.36, 0.30, 0.21] : [0.30, 0.245, 0.17], PY_BRICK = [0.25, 0.215, 0.18];
 function pySmoke(x, y, z, k = 1, c = PY_SOOT) { pySprite('puff', x + pyR(-0.2, 0.2), y, z + pyR(-0.2, 0.2), { f0: 3, f1: 24, pow: 0.8, life: pyR(8, 11), s0: 1.9 * k, s1: pyR(6.5, 9) * k, a: 0.86, in: 0.05, out: 0.75, heat: 0.25, c, vy: pyR(2.4, 3.1), vx: pyR(-0.2, 0.2), vz: pyR(-0.2, 0.2), drag: 0.10, wind: 1.25, rot: pyR(0, 6), vr: pyR(-0.12, 0.12) }); }
 function pySkirt(x, z, R, n, c, a = 0.5, life = 2.6) { for (let i = 0; i < n; i++) { const q = (i + Math.random()) / n * 6.283, v = R * pyR(1.5, 2.3), y = height(x, z); pySprite('puff', x + Math.cos(q) * R * 0.25, y + 0.3, z + Math.sin(q) * R * 0.25, { f0: 5, f1: 27, life: life * pyR(0.8, 1.3), s0: R * 0.35, s1: R * pyR(0.85, 1.25), vx: Math.cos(q) * v, vz: Math.sin(q) * v, vy: 0.5, drag: 2.3, a, heat: 0, c, rot: pyR(0, 6), vr: pyR(-0.4, 0.4), wind: 0.5, out: 0.7, ground: 1 }); } }
 function pyWave(x, y, z, a, R) { PY.wave = { x, y, z, a, R, t: 0 }; }
-function pyBang(p, result) {
+function pyBang(p, result, sure) {
+  if (result === 'kill' && !sure && warOwe(p)) { NFX.parts.star({ x: p.x, y: p.y + 0.5, z: p.z }, 1.6, 4, 0.07, 6); return; }
   const k = PY.k, x = p.x, z = p.z, gy = height(x, z), y = Math.max(gy, p.y || gy), air = y > gy + 3, at = { x, y: y + 0.5, z };
   if (result === 'hit') { NFX.old(p, 'hit'); pyLight(x, y + 1, z, 7, 0.22); for (let i = 0; i < 6; i++) { const a = pyR(0, 6.28), v = pyR(3, 9); pyPiece(x, y + 0.5, z, Math.cos(a) * v, pyR(3, 8), Math.sin(a) * v, [0.09, 0.05, 0.13], 0x3a3a34); } return; }
   if (result === 'miss') {

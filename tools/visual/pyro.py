@@ -16,7 +16,7 @@ rep("      vec2 uv = vUv;\n", """      vec2 uv = vUv; float asp = uRes.x / uRes.
 """)
 rep("      c = agx(c * uExposure);", "      c *= 1.0 + ring; c = agx(c * uExposure);")
 rep("  return { muzzle, tracer, impact, burn,", "  return { parts: { star, sparks, glow, flash, clods, hot, smoke }, muzzle, tracer, impact, burn,")
-rep("function clearScars() {", open('tools/visual/pyro.js').read() + "\n" + open('tools/visual/volume.js').read() + "\n" + open('tools/visual/hits.js').read() + "\nfunction clearScars() { pyClear(); hitClear();")
+rep("function clearScars() {", open('tools/visual/pyro.js').read() + "\n" + open('tools/visual/volume.js').read() + "\n" + open('tools/visual/hits.js').read() + "\n" + open('tools/visual/war.js').read() + "\nfunction clearScars() { pyClear(); hitClear();")
 # clouds with depth: their own pass after the scene, laid over the picture before the glow
 rep("f.t = Math.min(1, f.t + dt / FALL_S *", "f.t = Math.min(1, f.t + dt / (f.r.snap ? 1.2 : FALL_S) *")      # a trunk snapped by a round comes down with weight
 rep("_fp.y += 0.05 * k;", "_fp.y += 0.05 * k - (r.snap || 0) * k * k;")
@@ -35,4 +35,23 @@ rep("downMat.uniforms.tSrc.value = rtScene.texture; fsPass(downMat, rtQ);", "dow
 
 
 rep("renderer.setAnimationLoop(frame);", open('tools/visual/pyro_show.js').read() + "\n" + open('tools/visual/volley_show.js').read() + "\nrenderer.setAnimationLoop(frame);")
-rep("function crater(x, z, R, kind) {", "function crater(x, z, R, kind) { if (PY.on) R *= 1.55;")
+rep("function crater(x, z, R, kind) {", "function crater(x, z, R, kind) { const R0 = R; if (PY.on) R *= 1.55;")
+rep("Math.round(z * 10) / 10, R, kind]); if (FXS.holes", "Math.round(z * 10) / 10, R0, kind]); if (FXS.holes")
+# ---- the fights themselves (war.js) ----
+rep("    if (!sh.hit) { pb.x += (Math.random() - 0.5) * 6;", "    const W = warAim(b, m, sh, pa, pb, kind, res, cine); if (!W && !sh.hit) { pb.x += (Math.random() - 0.5) * 6;")
+rep("    const pk = pb.clone(); if (cine && sh.kill) {", "    if (W) { const gone = warLand(W, b, sh, pb, cine, i === lastKill); if (gone) { everSeen.add(tgt.id); loseVehicle(b, m, false, W); refreshBadge(b); if (m.hold && i === lastKill) await new Promise((r) => setTimeout(r, m.hold * 1000)); } else if (sh.kill) { everSeen.add(tgt.id); loseVehicle(b, m); refreshBadge(b); } return; }\n    const pk = pb.clone(); if (cine && sh.kill) {")
+rep("function loseVehicle(v, m, quiet) {", "function loseVehicle(v, m, quiet, W) {")
+rep("  scene.attach(m.g); m.g.visible = true; burnOut(v, m, quiet);\n}", "  scene.attach(m.g); m.g.visible = true; burnOut(v, m, quiet, W);\n}")
+rep("function burnOut(v, m, quiet) {", "function burnOut(v, m, quiet, W) {")
+rep("  if (!quiet) rollClear(v, m); const blown =", "  const owed = WARFX.owed; if (!quiet && !W && owed && !v.air && m.hull.userData.lod) { WARFX.owed = null; W = warFromAbove(m); }\n  if (W && !quiet && !warRoom(6)) { W = null; PY.k = 0.58; pyBang({ x: m.g.position.x, y: m.g.position.y + 0.7, z: m.g.position.z }, 'kill', true); } if (W && !quiet) { warKill(v, m, W); return; }\n  if (!quiet) rollClear(v, m); const blown =")
+rep("function charMem(m, u, blown) {", "function charMem(m, u, blown) { if (m.dmg) dmgDrop(m);")
+rep("wrecks.shift();\n", "wrecks.shift(); if (w.m.war) warEnd(w.m);\n")
+rep("const s = near ? l.hi : l; m.hull.geometry = s.hull; if (m.turret) m.turret.geometry = s.turret; }", "const s = near ? l.hi : l; if (m.dmg) { dmgLod(m, near, s); continue; } m.hull.geometry = s.hull; if (m.turret) m.turret.geometry = s.turret; }")
+rep("m.turret.position.set(f.t[0], LIE.y, f.t[1]); m.turret.rotation.set(LIE.x, f.t[2], LIE.z);", "m.turret.position.set(f.t[0], f.t[3] ? 0.02 : LIE.y, f.t[1]); m.turret.rotation.set(f.t[3] ? 0.06 : LIE.x, f.t[2], LIE.z);")
+rep("ruin: ruinList(), down:", "ruin: ruinList(), snaps: HT.snaps.map((s) => [s.r.id, r2(s.r.fallTo), s.r.snap]), down:")
+rep("  for (const id of sv.down || []) {", "  for (const [id, yaw, h] of sv.snaps || []) { const r = TREE_LIST[id]; if (r && !r.down) { snapTree(r, yaw, h); const i = falling.findIndex((f) => f.r === r); if (i >= 0) falling.splice(i, 1); leanTree(r, 1); } }\n  for (const id of sv.down || []) {")
+rep("await wait(save ? (res && res.dmg ? 2000 : 800) : 300);", "await wait(save ? (res && res.dmg ? 2500 : 1000) : 300);")
+
+# the film of what a round does: closer and lower than before, now that there is something to see
+rep("dist: b.ship ? 34 : b.air ? 25 : 16, lift: b.air ? 3.2 : b.ship ? 1.5 : 0, pitch: 0.05 }), dur);", "dist: b.ship ? 34 : b.air ? 25 : warWet(b.x, b.z) ? 16 : 10.8, low: !b.ship && !b.air, lift: b.air ? 3.2 : b.ship ? 1.5 : 0.35, pitch: 0.05 }), dur);")
+rep("NFX.setScale(sh.kill ? 0.58 : 0.6); if (!b.air", "NFX.setScale(sh.kill ? (warWet(pb.x, pb.z) ? 0.40 : 0.58) : 0.6); if (!b.air")

@@ -5,7 +5,7 @@
 /* How far the wheels and tracks of a vehicle have turned goes to the shader just before its hull is drawn.
    roll.x: track, in links. roll.y: wheels, in map units. */
 function rollHull(r, s, c, geo, mat) { if (!geo.attributes.aRoll) return; const q = this.userData.roll; U.uRoll.value.set(q ? q.x : 0, q ? q.y : 0);
-  const P = r.properties.get(mat).currentProgram; if (P) { r.state.useProgram(P.program); P.getUniforms().setValue(r.getContext(), 'uRoll', U.uRoll.value); } }      // vehicles share one paint, and three.js sends its numbers only once for all of them, so each hull sends its own
+  const P = r.properties.get(mat).currentProgram; if (P) { const gl = r.getContext(), was = gl.getParameter(gl.CURRENT_PROGRAM); if (was !== P.program) gl.useProgram(P.program); P.getUniforms().setValue(gl, 'uRoll', U.uRoll.value); if (was !== P.program) gl.useProgram(was); } }      // vehicles share one paint, and three.js sends its numbers only once for all of them, so each hull sends its own. It must put the old program back: three.js sends light, camera and fog only when it sees a new program, and without them vehicles turned white now and then (1 Jan)
 const LINK = 0.066;                            // one track link in map units
 const rideDust = () => WINTER ? { c0: 0xe9eef4, c1: 0xdfe6ee, alpha: 0.42 } : ARID ? { c0: 0xbda684, c1: 0xb5a07f, alpha: 0.46 } : { c0: 0x8e8168, c1: 0x978b74, alpha: 0.42 };
 /* one picture's worth of driving for every vehicle of a platoon: speed from where it stands now and stood before */
