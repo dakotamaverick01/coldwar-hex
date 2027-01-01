@@ -1389,7 +1389,7 @@ function gameTick(dt) {
       if (camGoal && v.forceShow) camGoal = { x: v.x, z: v.z };
     }
     if (v.air) tickAir(v, dt);
-    // turret slews toward its goal; shake on firing or being hit; suppressed units smoke a little and jitter
+    // turret slews toward its goal; shake on being hit; suppressed units smoke a little
     if (!P && !S.busy && !v.wreck && v.turn == null) {        // a standing platoon turns in place to face the threat
       const d = Math.atan2(Math.sin(v.u.face - v.yaw), Math.cos(v.u.face - v.yaw));
       if (Math.abs(d) > 0.02) { v.yaw += d * Math.min(1, dt * 2.5 * Math.min(2, spd())); v.easing = !v.air; if (S.phase !== 'player') v.tYawGoal = 0; if (v.group.visible) placeVis(v); }
@@ -1398,9 +1398,8 @@ function gameTick(dt) {
     let kick = false; for (const m of v.mem) if (m.kick > 0) { m.kick = Math.max(0, m.kick - dt * 3.2); kick = true; }
     if (kick && !P) placeVis(v);
     if (v.hasTurret && !v.wreck) { const d = Math.atan2(Math.sin(v.tYawGoal - v.tYaw), Math.cos(v.tYawGoal - v.tYaw)); v.tYaw += d * Math.min(1, dt * 6 * Math.min(2, spd())); for (const m of v.mem) if (m.turret) { m.tOff = v.air ? 0 : turnTo(m.tOff || 0, P ? 0 : m.yaw - v.yaw, Math.min(1, dt * 5 * Math.min(2, spd()))); m.turret.rotation.y = m.tOff - v.tYaw; } }      // hulls stand at different angles, the guns point the same way
-    if (v.shake > 0) { v.shake = Math.max(0, v.shake - dt); v.body.position.x = (Math.random() - 0.5) * v.shake * 0.5; v.body.position.z = (Math.random() - 0.5) * v.shake * 0.5; }
-    else if (v.u.alive && R.morState(v.u) !== 'steady' && v.group.visible) {
-      v.body.position.x = Math.sin(U.uTime.value * 23 + v.u.id) * 0.03;
+    if (v.shake > 0) { v.shake = Math.max(0, v.shake - dt); v.body.position.x = (Math.random() - 0.5) * v.shake * 0.5; v.body.position.z = (Math.random() - 0.5) * v.shake * 0.5; if (!v.shake) v.body.position.x = v.body.position.z = 0; }
+    else if (v.u.alive && !v.held && R.morState(v.u) !== 'steady' && v.group.visible) {      // no shiver: it began when the shot was decided, before the round had landed (the owner, 1 Jan)
       if (Math.random() < dt * 1.2) puff(v.x, (v.air ? v.fly : standY(v.x, v.z)) + 1.2, v.z, { color: 0x8f8a80, size: 1.2, life: 2, grow: 1.6, rise: 0.8, op: 0.45 });
     }
   }
