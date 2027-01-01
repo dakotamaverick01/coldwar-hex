@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Salang Rocks — Autumn Forge</title><link rel="icon" href="data:,">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#8c969c;font:600 12px/1.35 -apple-system,"Segoe UI",sans-serif;touch-action:none}
+body.phone-frame{background:#181c1a;display:flex;align-items:center;justify-content:center}
+#stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+body.phone-frame #stage canvas{width:390px!important;height:844px!important;box-shadow:0 0 0 2px #d4b068,0 16px 48px #000a;border-radius:12px}
+#info{position:fixed;left:12px;top:calc(env(safe-area-inset-top,0px) + 10px);max-height:54vh;overflow:auto;background:#181e16e0;color:#eef2e6;border-radius:10px;padding:8px 12px;white-space:pre;pointer-events:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;z-index:10}
+#info.compact{max-height:110px}
+#bar{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);display:flex;flex-wrap:wrap;gap:5px;max-height:28vh;overflow:auto;z-index:10}
+#bar button{min-height:30px;padding:0 8px;border-radius:8px;border:1px solid #fff3;background:#181e16e0;color:#eef2e6;font:inherit;cursor:pointer}
+#bar button.on{background:#d4b068;color:#191d16}
+#bar button.scene-btn{background:#2d4a5e;border-color:#7fb2d4}
+#bar button.scene-btn.on{background:#d4b068;color:#191d16;border-color:#fff6}
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script></head>
+<body><div id="stage"></div><div id="info">Loading</div><div id="bar"></div>
+<script type="module">
+/* Salang mountain road rocks preview (neon/rocks.js).
+   Shows every piece with triangle count vs limit, Front/Back/Side/Above/Far views,
+   and a 30-degree Salang mountain slope scene with ledges, crags, boulders, rubble, and a road
+   in a 390x844 phone window with the game's camera (35 deg FOV, 68 m away, 25 deg pitch) and 20 m close-up. */
+import * as THREE from 'three';
+import { buildRockGeo, ROCK_LIMITS, ROCK_NAMES } from './rocks.js';
+
+const Q = new URLSearchParams(location.search);
+const info = document.getElementById('info');
+const stage = document.getElementById('stage');
+
+const qScene = Q.get('scene') || '';
+const S = {
+  mode: qScene === 'slope' ? 'slope' : 'gallery',
+  phone: Q.has('phone') ? Q.get('phone') === '1' : qScene === 'slope',
+  focus: Q.get('piece') || '',
+  dist: Number(Q.get('dist')) || 52,
+  yaw: Q.has('yaw') ? Number(Q.get('yaw')) : 0.42,
+  pitch: Q.has('pitch') ? Number(Q.get('pitch')) : 0.34,
+  x: Number(Q.get('x')) || 0,
+  y: Number(Q.get('y')) || 2.0,
+  z: Number(Q.get('z')) || 0,
+  fov: Number(Q.get('fov')) || 38,
+  hideUI: Q.get('clean') === '1',
+};
+
+if (S.hideUI) {
+  info.style.display = 'none';
+  document.getElementById('bar').style.display = 'none';
+}
+
+const ren = new THREE.WebGLRenderer({ antialias: true });
+stage.append(ren.domElement);
+ren.shadowMap.enabled = true;
+ren.shadowMap.type = THREE.PCFShadowMap;
+ren.toneMapping = THREE.AgXToneMapping;
+ren.toneMappingExposure = 1.08;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xb4c2cc);
+const cam = new THREE.PerspectiveCamera(S.fov, 1, 0.2, 800);
+scene.add(new THREE.HemisphereLight(0xd8e4ee, 0x6b6052, 1.75));
+const sun = new THREE.DirectionalLight(0xffe7c4, 3.8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.normalBias = 0.03;
+scene.add(sun, sun.target);
+
+const flatGround = new THREE.Mesh(
+  new THREE.PlaneGeometry(520, 520).rotateX(-Math.PI / 2),
+  new THREE.MeshLambertMaterial({ color: 0x877761 }) // dusty Salang scree ground
+);
+flatGround.receiveShadow = true;
+scene.add(flatGround);
+
+const grid = new THREE.GridHelper(200, 100, 0x5c5244, 0x736756);
+grid.position.y = 0.01;
+scene.add(grid);
+
+const pieceMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide });
+const root = new THREE.Group();
+scene.add(root);
+
+const geoCache = new Map();
+function getGeo(name) {
+  let g = geoCache.get(name);
+  if (!g) {
+    g = buildRockGeo(THREE, name);
+    geoCache.set(name, g);
+  }
+  return g;
+}
+
+const counts = {};
+for (const name of ROCK_NAMES) {
+  const g = getGeo(name);
+  counts[name] = { tris: g.attributes.position.count / 3, lim: ROCK_LIMITS[name] };
+}
+
+function clearRoot() {
+  while (root.children.length) root.remove(root.children[0]);
+}
+
+function place(name, x, y, z, ry = 0, scale = 1, rx = 0, rz = 0) {
+  const mesh = new THREE.Mesh(getGeo(name), pieceMat);
+  mesh.position.set(x, y, z);
+  mesh.rotation.set(rx, ry, rz);
+  mesh.scale.setScalar(scale);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  root.add(mesh);
+  return mesh;
+}
+
+function buildGallery() {
+  clearRoot();
+  flatGround.visible = true;
+  grid.visible = true;
+  const names = S.focus && ROCK_NAMES.includes(S.focus) ? [S.focus] : ROCK_NAMES;
+  let total = 0, over = 0;
+  const lines = [];
+
+  if (S.focus) {
+    const { tris, lim } = counts[S.focus];
+    total = tris;
+    if (tris > lim) over++;
+    lines.push(`${S.focus.padEnd(14)} ${String(tris).padStart(4)} / ${String(lim).padStart(4)} ${tris <= lim ? 'OK' : 'OVER'}`);
+    place(S.focus, 0, 0, 0);
+  } else {
+    // Neat rows: crags (row 0), ledges (rows 1..2), boulders & rubble (row 3)
+    const rows = [
+      { names: ['crag_1', 'crag_1_far', 'crag_2', 'crag_2_far', 'crag_3', 'crag_3_far', 'crag_4', 'crag_4_far'], z: -26, sp: 16 },
+      { names: ['ledge_1', 'ledge_1_far', 'ledge_2', 'ledge_2_far'], z: -2, sp: 49 },
+      { names: ['ledge_3', 'ledge_3_far'], z: 22, sp: 49 },
+      { names: ['boulder_1', 'boulder_1_far', 'boulder_2', 'boulder_2_far', 'boulder_3', 'boulder_3_far', 'boulder_4', 'boulder_4_far', 'rubble_1', 'rubble_2'], z: 42, sp: 8 },
+    ];
+    for (const row of rows) {
+      row.names.forEach((name, i) => {
+        const { tris, lim } = counts[name];
+        total += tris;
+        if (tris > lim) over++;
+        const pct = Math.round((tris / lim) * 100);
+        lines.push(`${name.padEnd(14)} ${String(tris).padStart(4)} / ${String(lim).padStart(4)} (${String(pct).padStart(3)}%) ${tris <= lim ? 'OK' : 'OVER'}`);
+        const px = (i - (row.names.length - 1) / 2) * row.sp;
+        place(name, px, 0, row.z);
+      });
+    }
+  }
+
+  info.classList.remove('compact');
+  info.textContent = `neon/rocks.js: ${names.length} pieces (${total} tris, ${over ? over + ' OVER' : 'all OK'})\n` + lines.join('\n');
+}
+
+// Scene: 30-degree Salang mountain slope rising toward -z with ledges, crags, boulders, rubble, and a highway road at the foot
+function buildSlopeScene() {
+  clearRoot();
+  flatGround.visible = false;
+  grid.visible = false;
+
+  const slopeDeg = 30;
+  const slopeRad = slopeDeg * Math.PI / 180;
+  const slopeTan = Math.tan(slopeRad); // 0.57735
+  const slopeY = (z) => Math.max(0, -(z - 8) * slopeTan);
+
+  // Dusty pale scree 30-degree slope rising toward -z from z = +8
+  const screeMat = new THREE.MeshLambertMaterial({ color: 0x8a7962 });
+  const slopeLen = 150;
+  const slopeGeo = new THREE.PlaneGeometry(240, slopeLen).rotateX(-Math.PI / 2);
+  const slopeMesh = new THREE.Mesh(slopeGeo, screeMat);
+  slopeMesh.rotation.x = slopeRad;
+  slopeMesh.position.set(0, (slopeLen / 2) * Math.sin(slopeRad) - 0.1, 8 - (slopeLen / 2) * Math.cos(slopeRad));
+  slopeMesh.receiveShadow = true;
+  root.add(slopeMesh);
+
+  // Road bench & Salang asphalt highway running along X at z = +8 .. +17
+  const roadBench = new THREE.Mesh(
+    new THREE.PlaneGeometry(240, 26).rotateX(-Math.PI / 2),
+    new THREE.MeshLambertMaterial({ color: 0x7b6d5a })
+  );
+  roadBench.position.set(0, -0.05, 21);
+  roadBench.receiveShadow = true;
+  root.add(roadBench);
+
+  const road = new THREE.Mesh(
+    new THREE.PlaneGeometry(240, 8.2).rotateX(-Math.PI / 2),
+    new THREE.MeshLambertMaterial({ color: 0x4b4a46 })
+  );
+  road.position.set(0, 0.02, 13.5);
+  road.receiveShadow = true;
+  root.add(road);
+
+  // Downhill valley dropoff beyond road (+z > 20)
+  const dropGeo = new THREE.PlaneGeometry(240, 90).rotateX(-Math.PI / 2);
+  const dropMesh = new THREE.Mesh(dropGeo, new THREE.MeshLambertMaterial({ color: 0x736654 }));
+  dropMesh.rotation.x = slopeRad * 0.85;
+  dropMesh.position.set(0, -20, 56);
+  dropMesh.receiveShadow = true;
+  root.add(dropMesh);
+
+  // Long stratified rock ledges breaking out of the 30-degree slope (zero yaw lift so ends bury cleanly into the slope)
+  place('ledge_1', -10, slopeY(-12) - 1.2, -12, 0.0, 1.0);
+  place('ledge_2',  22, slopeY(-20) - 1.2, -20, 0.0, 1.05);
+  place('ledge_3',  -4, slopeY(-32) - 1.4, -32, 0.0, 1.15);
+  place('ledge_1_far', -44, slopeY(-40) - 1.4, -40, 0.0, 1.1);
+  place('ledge_2_far',  42, slopeY(-42) - 1.4, -42, 0.0, 1.1);
+
+  // Dramatic crags framing the road cut and mid-slope
+  place('crag_1', -14, slopeY(2.2) - 0.3,   2.2,  0.12, 0.95);
+  place('crag_2',  -1, slopeY(-1.5) - 0.4, -1.5, -0.08, 1.05);
+  place('crag_3',  13, slopeY(1.2) - 0.3,   1.2,  0.06, 1.0);
+  place('crag_4', -24, slopeY(-18) - 0.5, -18.0, -0.05, 1.05);
+  place('crag_2',  25, slopeY(-6.5) - 0.4, -6.5,  0.15, 0.9);
+  place('crag_3_far',  8, slopeY(-46) - 0.6, -46.0, 0.04, 1.15);
+
+  // Boulders & rubble spilled down to the road shoulder
+  place('boulder_1', -7.5, slopeY(6.2) - 0.1, 6.2,  0.4, 1.0);
+  place('boulder_2',  5.2, slopeY(5.2) - 0.1, 5.2, -0.3, 1.0);
+  place('boulder_3', 18.5, slopeY(5.6) - 0.1, 5.6,  0.8, 1.0);
+  place('boulder_4', -1.8, slopeY(7.0) - 0.1, 7.0,  1.2, 1.0);
+  place('boulder_1', -19.0, slopeY(6.4) - 0.1, 6.4, -0.6, 1.1);
+  place('rubble_1',  -4.8, 0.02, 9.2, 0.2, 1.0);
+  place('rubble_2',   7.5, 0.02, 9.0, 1.1, 1.0);
+  place('rubble_1',  16.5, 0.02, 8.8, -0.4, 1.0);
+
+  info.classList.add('compact');
+  info.textContent =
+    `Salang 30° slope: ledges, crags, boulders, rubble & road\n` +
+    `Camera: FOV ${S.fov}° | dist ${S.dist.toFixed(1)} m | pitch ${(S.pitch * 180 / Math.PI).toFixed(1)}° | ${S.phone ? '390×844 phone' : 'full'}`;
+}
+
+function setSceneCam(dist = 68) {
+  S.mode = 'slope';
+  S.phone = true;
+  S.fov = 35;
+  S.dist = dist;
+  S.pitch = 25 * Math.PI / 180;
+  S.yaw = 0.24;
+  S.x = 0;
+  S.y = dist < 30 ? 3.5 : 4.2;
+  S.z = dist < 30 ? 4.5 : 3.5;
+}
+
+const bar = document.getElementById('bar');
+const btn = (t, f, on, cls = '') => {
+  const b = document.createElement('button');
+  b.textContent = t;
+  if (cls) b.className = cls;
+  b.onclick = () => { f(); draw(true); };
+  bar.append(b);
+  return () => b.classList.toggle('on', on());
+};
+
+let idx = -1;
+const marks = [
+  btn('Scene 68m', () => setSceneCam(68), () => S.mode === 'slope' && S.dist > 35, 'scene-btn'),
+  btn('Close 20m', () => setSceneCam(20), () => S.mode === 'slope' && S.dist <= 35, 'scene-btn'),
+  btn('Phone 390x844', () => { S.phone = !S.phone; }, () => S.phone),
+  btn('All', () => { S.mode = 'gallery'; S.phone = false; S.focus = ''; idx = -1; S.fov = 38; S.dist = 115; S.x = 0; S.y = 2; S.z = 8; S.yaw = 0.35; S.pitch = 0.48; }, () => S.mode === 'gallery' && !S.focus),
+  btn('Prev', () => { S.mode = 'gallery'; S.phone = false; idx = (idx <= 0 ? ROCK_NAMES.length - 1 : idx - 1); focusPiece(ROCK_NAMES[idx]); }, () => false),
+  btn('Next', () => { S.mode = 'gallery'; S.phone = false; idx = (idx + 1) % ROCK_NAMES.length; focusPiece(ROCK_NAMES[idx]); }, () => false),
+  btn('Front', () => { S.yaw = 0.14; S.pitch = 0.22; if (S.mode === 'gallery' && S.focus) S.dist = pieceDist(S.focus); }, () => false),
+  btn('Back', () => { S.yaw = Math.PI - 0.14; S.pitch = 0.22; if (S.mode === 'gallery' && S.focus) S.dist = pieceDist(S.focus); }, () => false),
+  btn('Side', () => { S.yaw = Math.PI / 2; S.pitch = 0.20; if (S.mode === 'gallery' && S.focus) S.dist = pieceDist(S.focus); }, () => false),
+  btn('Above', () => { S.yaw = 0.25; S.pitch = 1.25; }, () => false),
+  btn('Far', () => { S.yaw = 0.35; S.pitch = 25 * Math.PI / 180; S.dist = 68; S.fov = 35; }, () => false),
+];
+
+function pieceDist(name) {
+  const g = getGeo(name);
+  g.computeBoundingBox();
+  const sz = g.boundingBox.getSize(new THREE.Vector3());
+  return Math.max(4.5, Math.max(sz.x, sz.z) * 1.65);
+}
+
+function focusPiece(name) {
+  S.focus = name;
+  idx = ROCK_NAMES.indexOf(name);
+  S.fov = 38; S.x = S.z = 0; S.pitch = 0.28; S.yaw = 0.38;
+  const g = getGeo(name);
+  g.computeBoundingBox();
+  S.y = Math.max(0.6, g.boundingBox.max.y * 0.45);
+  S.dist = pieceDist(name);
+}
+
+for (const name of ROCK_NAMES) {
+  marks.push(btn(name, () => { S.mode = 'gallery'; S.phone = false; focusPiece(name); }, () => S.mode === 'gallery' && S.focus === name));
+}
+
+function draw(re) {
+  document.body.classList.toggle('phone-frame', S.phone);
+  if (re) {
+    if (S.mode === 'slope') buildSlopeScene();
+    else buildGallery();
+    marks.forEach((m) => m());
+  }
+  const W = S.phone ? 390 : innerWidth;
+  const H = S.phone ? 844 : innerHeight;
+  ren.setPixelRatio(Math.min(2, devicePixelRatio));
+  ren.setSize(W, H, false);
+  cam.fov = S.fov;
+  cam.aspect = W / H;
+  cam.updateProjectionMatrix();
+  const d = S.dist, p = S.pitch;
+  cam.position.set(
+    S.x + Math.sin(S.yaw) * Math.cos(p) * d,
+    Math.sin(p) * d + S.y,
+    S.z + Math.cos(S.yaw) * Math.cos(p) * d
+  );
+  cam.lookAt(S.x, S.y, S.z);
+  const R = Math.max(28, d * 0.95);
+  Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 300 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.target.position.set(S.x, S.y, S.z);
+  sun.position.set(S.x + 58, S.y + 42, S.z + 32); // low-ish side sun to sculpt rock facets
+  ren.render(scene, cam);
+}
+
+const pts = new Map();
+ren.domElement.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, [e.clientX, e.clientY]); });
+addEventListener('pointerup', (e) => pts.delete(e.pointerId));
+addEventListener('pointercancel', (e) => pts.delete(e.pointerId));
+addEventListener('pointermove', (e) => {
+  const q = pts.get(e.pointerId); if (!q) return;
+  const dx = e.clientX - q[0], dy = e.clientY - q[1];
+  pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 1 && !e.shiftKey) {
+    S.yaw -= dx * 0.008;
+    S.pitch = Math.max(0.06, Math.min(1.42, S.pitch + dy * 0.006));
+  } else {
+    const k = S.dist * 0.0014 / Math.max(1, pts.size), c = Math.cos(S.yaw), s = Math.sin(S.yaw);
+    S.x -= (dx * c + dy * s) * k; S.z -= (-dx * s + dy * c) * k;
+  }
+  draw();
+});
+addEventListener('wheel', (e) => { S.dist = Math.max(2.0, Math.min(240, S.dist * Math.exp(e.deltaY * 0.001))); draw(); });
+addEventListener('resize', () => draw());
+
+if (S.mode === 'slope' && !Q.has('dist')) setSceneCam(68);
+else if (!Q.has('dist') && S.focus) focusPiece(S.focus);
+else if (!Q.has('dist')) { S.dist = 115; S.z = 8; S.pitch = 0.48; }
+draw(true);
+window.__rocksLab = { S, counts, draw, setSceneCam };
+</script></body></html>
