@@ -533,7 +533,7 @@ const MISSION_EVENTS = {
       { id: 'clear', when: { turn: 5 }, from: 'Beketov', say: 'The fog is lifting. They can see us now, and we can see them.', do: [{ weather: 'clear' }] },
       { id: 'keller', when: { done: 'tapes' }, from: 'Lieutenant Beketov', ask: { at: [3, 3], sign: 'Listening tower', title: 'The voice from the radio', text: 'Sergeant Keller still has her headphones on. She says: let my four wounded go down the hill, and I go with you.',
         options: [{ label: 'Let the wounded go', note: 'Nobody fires for one turn.', ai: 1, say: 'Go. Slowly, with the lights on.', do: [{ flag: 'mercy' }, { truce: 1 }] },
-          { label: 'Ask him first', note: 'She tells you where every platoon is. You see them all for three turns.', ai: 1, say: 'She talks. She does not look at me.', do: [{ flag: 'asked' }, { spot: [0, 0], within: 30, turns: 3 }] }] } },
+          { label: 'Question her first', note: 'She tells you where every platoon is. You see them all for three turns.', ai: 1, say: 'She talks. She does not look at me.', do: [{ flag: 'asked' }, { spot: [0, 0], within: 30, turns: 3 }] }] } },
       { id: 'burnt', when: { failed: 'tapes' }, from: 'Beketov', say: 'Smoke from the tower. They burned the tapes.', do: [{ burn: 'Listening tower', keep: 2 }] },
       { id: 'orders', when: { turn: 7 }, from: 'General Sorokin', say: 'Forget the ski lift. Their tanks come up the forest road. Close it.', do: [{ drop: 'Ski lift', pts: 40, name: 'Ski lift taken' }, { place: { name: 'Forest road', hexes: [[-1, -6], [-2, -6], [0, -5]], pts: 75 } }] },
       { id: 'guns', when: { turn: 8 }, hard: true, from: 'Beketov', say: 'They shell their own tower! Get away from it.', do: [{ barrage: 'Listening tower', by: 'SU' }] },

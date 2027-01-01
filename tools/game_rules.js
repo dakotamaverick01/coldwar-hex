@@ -1161,7 +1161,7 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
   const objOf = (k) => k.town ? { name: k.name || k.town, pts: k.pts, hexes: hexes.filter((t) => t.town === k.town && t.kind === 'village').slice(0, k.max || 9) } : typeof k === 'string' ? OBJ[k] : { name: k.name, pts: k.pts, hexes: k.hexes.map(([r, c]) => T(r, c)).filter((t) => t && t.kind !== 'river') };
   G.objectives = M.objectives.map(objOf).filter((o) => o.hexes.length).map((o) => ({ name: o.name, hexes: o.hexes.map((t) => ({ r: t.r, c: t.c })), pts: o.pts, owner: M.owner }));
   R.EV.setup(objOf); if (M.turns) G.maxTurn = M.turns;
-  const used = new Set();
+  const used = new Set(M.id >= 30 ? (M.extra || []).filter((x) => x.at && !x.wait).map((x) => x.at.join()) : []);      // the platoons of the story have their places; nobody else starts there
   const pick = (filter, score) => {
     const c = hexes.filter((t) => t.kind !== 'river' && !used.has(t.r + ',' + t.c) && filter(t));
     c.sort((a, b) => score(b) - score(a)); const t = c[0]; used.add(t.r + ',' + t.c); return t;
@@ -1351,11 +1351,11 @@ MISSIONS.push(
   { id: 32, map: 'hof_n', type: 'capture', turns: 12, nation: 'SU', title: 'The last train', short: 'Capture', where: 'Hof',
     brief: 'You command the Soviets. Take the town hall, St. Mary’s Church and the main station within 12 turns. St. Michael’s bridge is blown up on turn 4. Four hundred people wait at the station for a train.',
     history: 'Hof lies on the Saale, close to the old border. Its main station opened in 1880.',
-    roles: { US: 'attack', SU: 'defend' }, owner: 'SU', focus: [0, 1], entry: -3, start: 9, mines: 2, blocks: 2, calm: 1, blown: [[10, 2], [9, 1], [8, 4], [4, 0]], people: { all: 400, beds: 60, name: 'Main station', guest: true },
+    roles: { US: 'attack', SU: 'defend' }, owner: 'SU', focus: [0, 1], entry: -3, start: 10, mines: 2, blocks: 2, calm: 1, blown: [[10, 2], [9, 1], [8, 4], [4, 0]], people: { all: 400, beds: 60, name: 'Main station', guest: true },
     hello: [{ from: 'Your job', at: [-1, 0], dist: 210, signs: [['Town hall', 6, 2], ['St. Mary’s Church', 0, 3], ['Main station', -8, -1]], title: 'Take the city', text: 'You command the Soviets. Red is yours, blue is American. Take the town hall, the church and the station. Two of the three win.', options: [{ label: 'Next' }] },
       { from: 'The danger', at: [8, 0], dist: 110, signs: [['St. Michael’s bridge', 7, -1]], title: 'One bridge is left', text: 'They blow up St. Michael’s bridge on turn 4. Tanks must be over by then. Your BMPs can swim.', options: [{ label: 'Next' }] },
       { from: 'Your first move', at: 'Akhmetov', title: 'Send Akhmetov ahead', text: 'Lieutenant Akhmetov has three T-80s. The Americans hold their fire this turn. Drive him toward the bridge.', options: [{ label: 'Start' }] }],
-    extra: [{ type: 'T80', at: [13, -2], name: 'Akhmetov', unit: 'Lieutenant Akhmetov’s tanks', to: [[9, -3]] }],
+    extra: [{ type: 'T80', at: [11, -4], name: 'Akhmetov', unit: 'Lieutenant Akhmetov’s tanks', to: [[8, -2]] }],
     objectives: [{ name: 'Town hall', hexes: [[6, 2], [6, 1], [5, 1]], pts: 100 }, { name: 'St. Mary’s Church', hexes: [[0, 3], [0, 4], [1, 3]], pts: 100 }, { name: 'Main station', hexes: [[-8, -1], [-8, -2], [-7, -1]], pts: 125 }], us: [], su: [] },
   { id: 33, map: 'kornberg_n', size: 'Small', type: 'capture', turns: 10, nation: 'SU', title: 'The tower that listens', short: 'Capture', where: 'Großer Kornberg',
     brief: 'You command the Soviets. Climb the Kornberg in the fog. Take the listening tower and the ski lift within 10 turns. Reach the tower by turn 6 to get the tapes too.',
