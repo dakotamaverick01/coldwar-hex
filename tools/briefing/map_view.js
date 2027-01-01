@@ -15,7 +15,9 @@ function mapView(box, src, W, H, S, alt, thumb, su) {
   M.look = (items, ease) => {                // the part of the box that no button covers
     M.cam = items; if (!items.length) { M.k = 0; put(ease); return; } const vw = box.clientWidth, vh = box.clientHeight, top = M.top, side = 12, bot = wideScreen() ? 60 : 32; let a, b, c, d; M.board.min = 0;
     for (let i = 0; i < 3; i++) { [a, b, c, d] = M.board.bounds(items); const grow = Math.max(0, M.wide - (c - a)) / 2; a -= grow; c += grow; M.k = Math.min((vw - side * 2) / (c - a), (vh - top - bot) / (d - b), wideScreen() ? 3.6 : 2.2) / U; M.board.min /* the writing never gets too small to read */ = Math.min(20, (wideScreen() ? 19 : 16.5) / U / M.k); }
-    const k = M.k; M.x = vw / 2 - ((a + c) / 2 + W / 2) * U * k; M.y = top + (vh - top - bot) / 2 - ((b + d) / 2 + H / 2) * U * k; put(ease);
+    const k = M.k; M.x = vw / 2 - ((a + c) / 2 + W / 2) * U * k; M.y = top + (vh - top - bot) / 2 - ((b + d) / 2 + H / 2) * U * k;
+    if (M.low) { lim(); if ((d - b) * U * M.k > vh - top - bot) M.y = vh - bot - (d + H / 2) * U * M.k; }      // too tall for this screen: show the lower end (the war map: your own attack)
+    put(ease);
   };
   M.draw = (items, ms = 1500, under = [], first = false) => {
     const n = ++M.n; M.look(items, !first);

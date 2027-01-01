@@ -41,7 +41,7 @@ figure>div{background:#f3efe0;padding:9px;-webkit-mask:radial-gradient(closest-s
 .paper table{border:1.5px solid var(--ink)}.paper td{border:1px solid #2320368c;padding:6px 9px 4px;vertical-align:middle}
 .no,.li i{display:inline-grid;place-items:center;width:27px;height:27px;margin:-2px 10px -2px -2px;border-radius:50%;background:var(--red);color:#fff8ea;font:700 16px/1 var(--poster)}.li{display:grid;grid-template-columns:27px minmax(0,1fr);gap:12px}.li i{margin:0}
 /* telegram: paper strips glued on a form */
-.wire{background:#e7cf93;border:0;padding:9px 11px 13px;transform:rotate(-.5deg);box-shadow:0 2px 5px #0006}.wire:before{content:"ТЕЛЕГРАММА";display:block;font:700 19px/1.1 var(--su-form);letter-spacing:.05em;border-bottom:1.5px solid;padding-bottom:5px;margin-bottom:9px}
+.wire{background:#e7cf93;border:0;padding:9px 11px 13px;transform:rotate(-.5deg);box-shadow:0 2px 5px #0006}.wire:before{content:"ТЕЛЕГРАММА  Telegram";display:block;font:700 19px/1.1 var(--su-form);letter-spacing:.05em;border-bottom:1.5px solid;padding-bottom:5px;margin-bottom:9px}
 .wire span{background:#faf5e6;box-shadow:0 1px 2px #0005;padding:3px 7px 1px;font-weight:700;font-size:15px;line-height:1.95;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 /* a torn page from a squared notebook */
 .pen{width:fit-content;max-width:94%;background:linear-gradient(#6a8fb84d 1px,#0000 1px) 0 0/15px 15px,linear-gradient(90deg,#6a8fb84d 1px,#0000 1px) 0 0/15px 15px,#f5f1e4;padding:10px 20px 12px 15px;font:25px/1.12 var(--su-hand);color:#47308f;-webkit-text-stroke:.3px;transform:rotate(-1.3deg);clip-path:polygon(0 0,100% 0,98.6% 9%,99.8% 19%,98.3% 31%,99.6% 43%,98.4% 56%,99.8% 68%,98.5% 80%,99.6% 91%,98.8% 100%,0 100%)}
@@ -56,5 +56,6 @@ figure>div{background:#f3efe0;padding:9px;-webkit-mask:radial-gradient(closest-s
 .star{width:46px;height:46px;margin:0 auto 6px;background:var(--red);clip-path:polygon(50% 0,61.8% 35.3%,98% 35.3%,68.7% 57.3%,79.4% 91%,50% 70.5%,20.6% 91%,31.3% 57.3%,2% 35.3%,38.2% 35.3%)}
 .cert.bad{border-color:#26232f;outline-color:#26232f;background:#dcd6c4}.cert.bad h2{color:#1d1a24}
 @media(min-width:820px){.front{grid-template-rows:minmax(0,1fr)}.front .paper{margin-top:14px}.file h1{font-size:78px}}
+@media(min-width:820px) and (max-height:830px){.file h1{font-size:58px}}
 @media(max-height:700px){.file{padding-block:14px}.file h1{font-size:46px;margin-top:8px}.topsec{margin:10px 0}.boss{grid-template-columns:80px minmax(0,1fr)}.boss p{font-size:14px}.delo{font-size:30px;margin-top:8px}.file nav{margin-top:10px;gap:8px}.file nav .red{min-height:50px}.file nav .tape{min-height:44px}}
 @media(prefers-reduced-motion:reduce){.file.go{animation:none}}
