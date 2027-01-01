@@ -192,7 +192,12 @@ const GROUPS = [
   { title: 'Keller — US Radio Listener, Sergeant, 26', cls: '', items: ['keller_work', 'keller_afraid'] },
   { title: 'Marta Vogel — Refugee Bus Driver, 46', cls: '', items: ['marta_calm', 'marta_afraid'] },
   { title: 'Ruiz — US Tank Sergeant, 34', cls: '', items: ['ruiz_sure', 'ruiz_grim'] },
-  { title: 'Anna Reiter — Airfield Tower Controller, 31 (work only)', cls: '', items: ['anna_work'] },
+  { title: 'Anna Reiter — Airfield Tower Controller, 31', cls: '', items: ['anna_work', 'anna_afraid'] },
+  { title: 'Cole — US Green Beret Captain, 31', cls: '', items: ['cole_calm', 'cole_hard'] },
+  { title: 'Yusuf — Afghan Village Schoolteacher & Fighter, 45', cls: 'three', items: ['yusuf_calm', 'yusuf_doubt', 'yusuf_grief'] },
+  { title: 'Boone — US Scout Sergeant, 29', cls: '', items: ['boone_sure', 'boone_worry'] },
+  { title: 'Hale — US Army Medic, 23', cls: '', items: ['hale_calm', 'hale_worry'] },
+  { title: 'Lindner — Village Pastor, 62', cls: '', items: ['lindner_calm', 'lindner_plead'] },
 ];
 const total = GROUPS.reduce((n, g) => n + g.items.length, 0);
 document.getElementById('title').innerHTML = `Story Portraits (${total} &middot; 640&times;800)`;
