@@ -1,5 +1,6 @@
 /* Grease pencil on a map sheet. Everything is given in map units (1 unit = 12.5 m, x east, z south, 0,0 = middle of the sheet).
    GREASE.Board(canvas, W, H, S): W x H units, S canvas pixels per unit. board.add(items, animate) draws; board.clear() wipes.
+   tools/briefing/soviet.js builds the Soviet staff pencil on top of this board.
    Items: line, arrow (broad, hatched), sym (unit symbol as in FM 101-5-1 of 1985: a box, blue = ours, red = theirs), oval, cross, text, area. dash = a guess, not seen. */
 const GREASE = (() => {
 const INK = { r: '#b3140f', b: '#123f9c', k: '#191715', g: '#17683a' };
@@ -16,8 +17,8 @@ const smooth = (p, n = 10) => { if (p.length < 3) return p; const o = []; for (l
 const resample = (p, step) => { const o = [p[0]]; let rest = step; for (let i = 1; i < p.length; i++) { let [x, y] = p[i - 1], dx = p[i][0] - x, dy = p[i][1] - y, L = Math.hypot(dx, dy); if (!L) continue; dx /= L; dy /= L; while (L >= rest) { x += dx * rest; y += dy * rest; o.push([x, y]); L -= rest; rest = step; } rest -= L; } o.push(p[p.length - 1]); return o; };
 
 class Board {
-  constructor(canvas, W, H, S = 4) { Object.assign(this, { canvas, W, H, S, wax: {}, run: 0, seed: rng(11) }); canvas.width = W * S; canvas.height = H * S; this.c = canvas.getContext('2d'); }
-  ink(k) { return this.wax[k] || (this.wax[k] = this.c.createPattern(waxOf(INK[k]), 'repeat')); }
+  constructor(canvas, W, H, S = 4) { Object.assign(this, { hand: HAND, inks: INK, canvas, W, H, S, wax: {}, run: 0, seed: rng(11) }); canvas.width = W * S; canvas.height = H * S; this.c = canvas.getContext('2d'); }
+  ink(k) { return this.wax[k] || (this.wax[k] = this.c.createPattern(waxOf(this.inks[k]), 'repeat')); }
   clear() { this.run++; this.c.setTransform(1, 0, 0, 1, 0, 0); this.c.clearRect(0, 0, this.canvas.width, this.canvas.height); }
   /* every item becomes strokes: { p: points, c: color, w: width, d: dash } or { t: text } */
   strokes(it) {
@@ -47,7 +48,7 @@ class Board {
   }
   size(s) { return Math.max(s * (this.ts || 1), this.min || 0); }      // min: small writing grows when the whole sheet is on the screen
   rect(s, x = s.x, z = s.z) {                  // the space a text takes: [left, top, right, bottom]
-    const c = this.c, f = this.size(s.s), l = s.t.split('\n'), a = (s.r || 0) * Math.PI / 180; c.font = `100px ${HAND}`; const w = Math.max(...l.map((q) => c.measureText(q).width)) * f / 100, x0 = s.a === 'center' ? -w / 2 : s.a === 'right' ? -w : 0, X = [], Z = [];
+    const c = this.c, f = this.size(s.s), l = s.t.split('\n'), a = (s.r || 0) * Math.PI / 180; c.font = `100px ${this.hand}`; const w = Math.max(...l.map((q) => c.measureText(q).width)) * f / 100, x0 = s.a === 'center' ? -w / 2 : s.a === 'right' ? -w : 0, X = [], Z = [];
     for (const [u, v] of [[x0, -f * 0.8], [x0 + w, -f * 0.8], [x0, f * (l.length - 0.85)], [x0 + w, f * (l.length - 0.85)]]) { X.push(x + u * Math.cos(a) - v * Math.sin(a)); Z.push(z + u * Math.sin(a) + v * Math.cos(a)); }
     return [Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z)];
   }
@@ -55,7 +56,7 @@ class Board {
   lay(items) {
     const L = items.flatMap((it) => this.strokes(it).map((s) => Object.assign(s, { it }))), T = L.filter((s) => s.t), box = L.filter((s) => s.box).map((s) => [s.box[0], s.box[1], s.box[0] + s.box[2], s.box[1] + s.box[3], s.it]);
     const lap = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1])), R = new Map(T.map((s) => [s, this.rect(s)])), W = this.W / 2, H = this.H / 2;
-    const heads = items.filter((it) => it.k === 'arrow' || it.k === 'cross').map((it) => { const [x, z] = it.p ? it.p[it.p.length - 1] : [it.x, it.z]; return [x - 7, z - 7, x + 7, z + 7]; });
+    const heads = items.filter((it) => it.k === 'arrow' || it.k === 'thrust' || it.k === 'cross').map((it) => { const [x, z] = it.p ? it.p[it.p.length - 1] : [it.x, it.z]; return [x - 7, z - 7, x + 7, z + 7]; });
     const bad = (s, q) => { let n = 0; for (const b of box) n += lap(q, b); for (const t of T) if (t !== s) n += lap(q, R.get(t)) * 1.5; for (const h of heads) n += lap(q, h) * 0.5; return n + (Math.max(0, -W - q[0]) + Math.max(0, q[2] - W) + Math.max(0, -H - q[1]) + Math.max(0, q[3] - H)) * 40; };
     for (let turn = 0; turn < 2; turn++) for (const s of T) {
       let best = bad(s, R.get(s)); if (best < 6) continue; const f = this.size(s.s), q = R.get(s), w = q[2] - q[0], o = s.it, x0 = s.x, z0 = s.z, go = [];
@@ -72,7 +73,7 @@ class Board {
   part(st, a, b) {                             // from share a to share b of one stroke
     const c = this.c, k = this.S; if (st.box) { c.globalCompositeOperation = 'source-over'; c.fillStyle = 'rgba(244,239,224,.74)'; c.fillRect(...st.box.map((v) => v * k + 0)); return; }
     const X = (v) => (v + this.W / 2) * k, Z = (v) => (v + this.H / 2) * k;
-    if (st.t) { c.save(); c.translate(X(st.x), Z(st.z)); c.rotate((st.r || 0) * Math.PI / 180); c.font = `${st.s * k}px ${HAND}`; c.textAlign = st.a || 'left'; const lines = st.t.split('\n'), w = Math.max(...lines.map((l) => c.measureText(l).width)), x0 = st.a === 'center' ? -w / 2 : st.a === 'right' ? -w : 0, H = st.s * k; c.beginPath(); c.rect(x0 + w * a - (a ? 0 : 6), -H * 1.2, w * (b - a) + (b >= 1 ? 8 : 0) + (a ? 0 : 6), H * (lines.length + 0.7)); c.clip(); c.lineJoin = 'round'; lines.forEach((l, i) => { c.strokeStyle = 'rgba(243,238,223,.9)'; c.lineWidth = Math.max(k * 2.6, H * 0.26); c.strokeText(l, 0, i * H * 0.92); }); lines.forEach((l, i) => { c.fillStyle = this.ink(st.c); c.fillText(l, 0, i * H * 0.92); c.strokeStyle = this.ink(st.c); c.lineWidth = k * 0.35; c.strokeText(l, 0, i * H * 0.92); }); c.restore(); return; }
+    if (st.t) { c.save(); c.translate(X(st.x), Z(st.z)); c.rotate((st.r || 0) * Math.PI / 180); c.font = `${st.s * k}px ${this.hand}`; c.textAlign = st.a || 'left'; const lines = st.t.split('\n'), w = Math.max(...lines.map((l) => c.measureText(l).width)), x0 = st.a === 'center' ? -w / 2 : st.a === 'right' ? -w : 0, H = st.s * k; c.beginPath(); c.rect(x0 + w * a - (a ? 0 : 6), -H * 1.2, w * (b - a) + (b >= 1 ? 8 : 0) + (a ? 0 : 6), H * (lines.length + 0.7)); c.clip(); c.lineJoin = 'round'; lines.forEach((l, i) => { c.strokeStyle = 'rgba(243,238,223,.9)'; c.lineWidth = Math.max(k * 2.6, H * 0.26); c.strokeText(l, 0, i * H * 0.92); }); lines.forEach((l, i) => { c.fillStyle = this.ink(st.c); c.fillText(l, 0, i * H * 0.92); c.strokeStyle = this.ink(st.c); c.lineWidth = k * 0.35; c.strokeText(l, 0, i * H * 0.92); }); c.restore(); return; }
     const q = st.q, n = q.length - 1, i0 = Math.floor(a * n), i1 = Math.ceil(b * n); c.strokeStyle = this.ink(st.c); c.lineCap = 'round'; c.lineJoin = 'round';
     for (let i = i0; i < i1; i++) { if (st.d && i % 11 > 6) continue; c.lineWidth = st.w * k * 0.62 * q[i][2]; c.beginPath(); c.moveTo(X(q[i][0]), Z(q[i][1])); c.lineTo(X(q[i + 1][0]), Z(q[i + 1][1])); c.stroke(); }
   }
@@ -85,11 +86,11 @@ class Board {
   /* the part of the map that holds every label, symbol and circle: the camera must show all of it */
   bounds(items) {
     const b = [1e9, 1e9, -1e9, -1e9], put = (x, z) => { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], z); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], z); };
-    for (const it of items) if (it.k === 'arrow') put(...it.p[it.p.length - 1]);
+    for (const it of items) if (it.k === 'arrow' || it.k === 'thrust') put(...it.p[it.p.length - 1]);
     for (const s of this.lay(items)) { const k = s.it.k; if (s.t) { const q = this.rect(s); put(q[0], q[1]); put(q[2], q[3]); } else if (s.p && (k === 'sym' || k === 'oval')) for (const q of s.p) put(q[0], q[1]); }
     return b;
   }
   finish(items) { this.clear(); this.add(items, false); }
 }
-return { Board, INK };
+return { Board, INK, smooth, resample };
 })();

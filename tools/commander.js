@@ -90,7 +90,7 @@ function makeCommander(X) {
     const p = P(), first = jobs('main'), n = first.length, near = first.filter((u) => dist(u, p.main.via) <= 9 || across(u, p.main)).length;
     if (p.phase === 'approach' && (near >= n * 0.6 || G.turn >= 5 || p.main.beach)) {
       p.phase = 'assault'; p.assaultTurn = G.turn; p.force0 = first.reduce((s, u) => s + value(u), 0);
-      if (!p.main.beach) note('assault', `The first echelon goes over ${place(p.main)}.`, p.main.via, 'Heavy Soviet radio traffic. They are about to attack.');
+      if (!p.main.beach) note('assault', `The first echelon goes over ${place(p.main)}.`, p.main.via, 'Heavy enemy radio traffic. They are about to attack.');
     }
     if (p.phase === 'assault' && p.smart && !p.main.beach) {                       // is it working?
       const now = jobs('main').concat(jobs('second').filter((u) => p.job.get(u.id).ax === p.main)), over = now.filter((u) => across(u, p.main)).length;

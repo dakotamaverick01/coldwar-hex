@@ -214,9 +214,9 @@ function placeVis(v) {
     m.ox = ox; m.oz = oz; m.yaw = yaw;
     const wx = v.x + ox, wz = v.z + oz, c = Math.cos(yaw) * 0.9, s = Math.sin(yaw) * 0.9;
     const h = swim ? gy : floatY(wx, wz), pit = swim ? 0 : Math.atan2(floatY(wx + c, wz + s) - floatY(wx - c, wz - s), 1.8), rol = swim ? 0 : Math.atan2(floatY(wx + s, wz - c) - floatY(wx - s, wz + c), 1.8);
-    m.g.position.set(ox - Math.cos(yaw) * m.kick * 0.35, h - gy - (dug ? 0.16 : 0), oz - Math.sin(yaw) * m.kick * 0.35);
+    m.g.position.set(ox - Math.cos(yaw) * m.kick * 0.35, h - gy - (dug ? 0.16 : 0) + (m.hop || 0), oz - Math.sin(yaw) * m.kick * 0.35);
     if (v.u.ty.foot && AFGHAN) { m.g.rotation.set(0, -yaw, 0, 'YXZ'); m.hull.matrixAutoUpdate = false; m.hull.matrix.set(1, 0, 0, 0, Math.tan(pit), 1, -Math.tan(rol), 0, 0, 0, 1, 0, 0, 0, 0, 1); }      // on a steep slope men stand upright, the group follows the ground
-    else m.g.rotation.set(rol, -yaw, pit + m.kick * 0.07, 'YXZ');
+    else m.g.rotation.set(rol + (m.lean || 0), -yaw, pit + m.kick * 0.07 + (m.nod || 0), 'YXZ');
   }
   crushTrees(v, !P);
   v.berm.visible = dug && v.group.visible;
@@ -628,8 +628,8 @@ function hudDraw() {
   } else if (tutLeave()) {
     const us = G.units.filter((u) => u.side === 'US' && !u.ty.air && !u.late);
     gObj.innerHTML = `<div>Out ${us.filter((u) => u.escaped).length} · need ${outNeed()}</div><div>Lost ${us.filter((u) => !u.alive).length}</div>`;
-  } else gObj.innerHTML = (G.people || !G.objectives.length ? '' : `<div class="win">${winHead()}</div>`) + G.objectives.map((o) => `<div><i style="background:${(o.owner === 'US') !== RED() ? '#5fa6ff' : '#ff5a4d'}"></i>${o.name}</div>`).join('');
-  if (G.people) gObj.innerHTML = `<div>People out ${G.people.out} of ${G.people.all}</div>` + gObj.innerHTML;
+  } else gObj.innerHTML = (G.people && !G.people.guest || !G.objectives.length ? '' : `<div class="win">${winHead()}</div>`) + G.objectives.map((o) => `<div><i style="background:${(o.owner === 'US') !== RED() ? '#5fa6ff' : '#ff5a4d'}"></i>${o.name}</div>`).join('');
+  if (G.people && !G.people.guest) gObj.innerHTML = `<div>People out ${G.people.out} of ${G.people.all}</div>` + gObj.innerHTML;
   gObj.innerHTML += taskHud(); updateBeaches();
   gEnd.disabled = S.phase !== 'player' || S.busy;
   gUndo.style.display = S.undo && S.phase === 'player' && !S.busy ? 'block' : 'none';
@@ -791,9 +791,10 @@ function battleYaw(a, b) { const y = Math.atan2(a.z - b.z, a.x - b.x); return ca
 function camOnShooter(a, b, secs = 0.8) {
   if (!cinema) return null;
   const save = { yaw: cam.yaw, pitchOff: cam.pitchOff, dist: cam.dist, tx: cam.tx, tz: cam.tz };
-  const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, ahead = a.air ? 1 : Math.min(9, d * 0.3);
+  const d = Math.hypot(b.x - a.x, b.z - a.z) || 1;
   if (a.u.ty.indirect && !a.ship) { flyTo(bestView(a, battleYaw(a, b), { offs: [0.75, -0.75, 0.4, -0.4, 1.15, -1.15, 1.7, -1.7, 2.2, -2.2], ahead: [0.6], dist: 15, lift: 1.5, pitch: -0.05 }), secs / Math.min(2, spd())); return save; }
-  flyTo(bestView(a, battleYaw(a, b), { offs: [0, 0.2, -0.2, 0.4, -0.4, 0.65, -0.65, 1, -1], ahead: a.air ? [1] : [ahead, ahead * 0.65, ahead * 0.3], along: [(b.x - a.x) / d, (b.z - a.z) / d], dist: a.air ? 22 : a.u.ty.foot ? 12 : 17, lift: a.air ? 5 : b.air ? 1.6 : 0 }), secs / Math.min(2, spd()));      // bestView: tools/visual/battle.js
+  if (a.air) flyTo(bestView(a, battleYaw(a, b), { offs: [0, 0.2, -0.2, 0.4, -0.4, 0.65, -0.65, 1, -1], ahead: [1], along: [(b.x - a.x) / d, (b.z - a.z) / d], dist: 22, lift: 5 }), secs / Math.min(2, spd()));
+  else flyTo(lowView(a, b, [(b.x - a.x) / d, (b.z - a.z) / d]), secs / Math.min(2, spd()));      // low beside the platoon: tools/visual/drive.js
   return save;
 }
 function camOnTarget(a, b, dur) {
@@ -829,7 +830,7 @@ async function volley(att, tgt, react, cine) {
     SND.gun(att.ty.cls === 'aa' ? 'aa' : kind, gx, gz, att.ty.cls === 'tank' ? 1 : 0.7);
     if (kind === 'autocannon' && (att.ty.cls === 'aa' || att.ty.air || res.aa) && a.group.visible) for (let q = 1; q < 8; q++) (async () => { await wait(q * 60); const e = pb.clone(); e.x += (Math.random() - 0.5) * 2.4; e.y += (Math.random() - 0.3) * 1.6; e.z += (Math.random() - 0.5) * 2.4; shot(pa, e, 'autocannon', att.side); })();
     const fl = shot(pa, pb, kind, att.side);
-    if (cine && !cutDone && i === Math.min(1, res.shots.length - 1)) { cutDone = true; (async () => { await wait(att.ty.indirect ? 450 : 140); camOnTarget(a, look, (att.ty.missile ? 0.9 : 0.5) / sm); })(); }
+    if (cine && !cutDone && i === Math.min(1, res.shots.length - 1)) { cutDone = true; (async () => { await wait(att.ty.indirect ? 450 : 140); camOnTarget(a, look, CUT); })(); }
     await fl;
     const pk = pb.clone(); if (cine && sh.kill) { const o = Math.hypot(camera.position.x - pb.x, camera.position.z - pb.z) || 1; pk.x += (camera.position.x - pb.x) / o * 1.4; pk.z += (camera.position.z - pb.z) / o * 1.4; }   // the fireball wraps the near side instead of slicing through the hull
     NFX.setScale(sh.kill ? 0.58 : 0.6); if (!b.air || sh.hit) NFX.impact(pk, sh.kill ? 'kill' : sh.hit ? 'hit' : 'miss'); else puff(pb.x, pb.y, pb.z, { color: 0x3a3835, size: 1.1, life: 1.6, grow: 1.4, rise: 0.2, op: 0.7 });
@@ -870,7 +871,7 @@ async function rockets(att, tgt, res, targets, guns, cine) {
     if (a.group.visible) { NFX.setScale(0.32); if (i % 3 === 0) NFX.muzzle(pa, { x: Math.cos(face) * 0.8, y: 0.6, z: Math.sin(face) * 0.8 }, 'missile'); NFX.setScale(0.6); for (let q = 1; q < 9; q++) puff(pa.x + (pb.x - pa.x) * q / 20, pa.y + (pb.y - pa.y) * q / 20, pa.z + (pb.z - pa.z) * q / 20, { color: 0xe4e0d6, size: 0.45 + q * 0.06, life: 1.6, grow: 1.6, rise: 0.15, op: 0.5 }); shot(pa, pb, 'missile', att.side); if (i % 4 === 3) SND.gun('missile', a.x, a.z, 0.7); }
     await wait(95);
   }
-  await wait(350); if (cine) camOnTarget(a, { x: b.x, z: b.z }, 0.5 / sm); await wait(650);
+  await wait(350); if (cine) camOnTarget(a, { x: b.x, z: b.z }, CUT); await wait(650);
   let left = res.dmg; const splash = res.splash.map((s) => ({ v: V(s.tgt), s, n: s.dmg }));
   for (let i = 0; i < N + 4; i++) {
     const on = i % 2 === 0 && targets.length, m = on ? targets[(i / 2) % targets.length] : null, q = Math.random() * 6.28, d = 3 + Math.random() * 9;
@@ -946,13 +947,13 @@ async function doFire(att, tgt, react) {
   let show = visible;
   if (S.phase === 'enemy' && cinema) { const o = R.odds(att, tgt, null, react); if (cineLeft > 0) cineLeft--; else if (extraLeft > 0 && o && o.ev >= 1.1) extraLeft--; else show = false; quick = !show; if (quick && visible) glideTo(b.x, b.z); }
   const save = show ? camOnShooter(a, b) : null;
-  if (save) { a.sp.visible = false; await wait(900); }                // the shooter's own badge would fill the over-the-shoulder view
+  if (save) { a.sp.visible = false; await wait(560); }                // the shooter's own badge would fill the over-the-shoulder view
   aimTurret(a, b.x, b.z);
-  await wait(380);
+  await wait(save ? 560 : 380);
   const res = await volley(att, tgt, react, !!save);
   if (res && !react && R.canReturn(tgt, att)) {
     await wait(save ? (res.dmg ? 1500 : 700) : 300);
-    if (save) { FXS.dofGoal = 0; b.sp.visible = false; camOnShooter(b, a, 0.55); }
+    if (save) { FXS.dofGoal = 0; b.sp.visible = false; camOnShooter(b, a, CUT); }
     aimTurret(b, a.x, a.z); await wait(save ? 650 : 320);
     const back = await volley(tgt, att, 'return', !!save);
     await wait(save ? (back && back.dmg ? 1700 : 700) : 250);
@@ -1302,7 +1303,7 @@ function finish() {
   window.__result = Object.assign({ over: G.over, turn: G.turn, mission: G.mission.id, diff: G.diff }, s);
   noteBest(G.mission.id, s.draw ? 0.5 : s.grade); if (!s.draw) SND.radio(s.grade > 0 ? 'win' : 'lose');
   const col = G.mission.type === 'destroy' ? [s.escaped, 'units escaped'] : G.mission.type === 'breakout' ? [`${s.out} of ${usGround}`, 'of your units got out'] : [`${s.held} of ${G.objectives.length}`, 'objectives held'];
-  if (G.people) col.splice(0, 2, G.people.out, `of ${G.people.all} people got out`);
+  if (G.people && !G.people.guest) col.splice(0, 2, G.people.out, `of ${G.people.all} people got out`);
   const rows = [G.people && G.people.out && ['People out', '+' + Math.round(G.people.out / 2)], G.objectives.length && ['Objectives', '+' + s.objPts], s.saved && ['Rescued', '+' + s.saved * 20], s.fuelPts && ['Fuel burned', '+' + s.fuelPts], s.taskPts && [G.tasks.some((t) => t.save) ? 'Extra goals' : 'Bonus', '+' + s.taskPts], [`Units destroyed (${s.kills})`, '+' + s.killPts], ['Units surviving', '+' + s.alivePts], [`Units lost (${s.lost})`, '−' + s.lostPts], s.escPts && [`Enemy escaped (${s.escaped})`, '−' + s.escPts]].filter(Boolean);
   endScreen({ win: s.grade > 0 && !s.draw, draw: s.draw, sub: s.draw ? s.drawWhy : s.grade > 0 ? s.gradeName : why.replace(/\.$/, '') || 'Mission failed', nums: [[vehiclesLost('SU'), 'enemy vehicles destroyed'], [vehiclesLost('US'), 'of yours lost'], col], rows, total: String(s.total).replace('-', '−'), plan: enemyPlan(), news: newsHtml(s) });
 }
@@ -1381,7 +1382,7 @@ function gameTick(dt) {
         else { const a = P.pts[P.i], b = P.pts[P.i + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, k = P.seg / L; v.x = a.x + (b.x - a.x) * k; v.z = a.z + (b.z - a.z) * k; }
         there = P.i >= P.pts.length - 1;
       }
-      if (Math.random() < dt * 12 * Math.min(2, spd()) && v.group.visible && !v.air && !v.u.ty.foot) NFX.dust((() => { const m = v.mem[Math.floor(Math.random() * v.mem.length)] || { ox: 0, oz: 0, yaw: v.yaw }, x = v.x + m.ox - Math.cos(m.yaw) * 1.05, z = v.z + m.oz - Math.sin(m.yaw) * 1.3; return { x, y: standY(x, z) + 0.3, z }; })(), { x: Math.cos(v.yaw), y: 0, z: Math.sin(v.yaw) }, roadDistAt(v.x, v.z) < 0.5);
+      // dust and the movement of the bodies: rideTick (tools/visual/drive.js)
       if (FENCES.length && !v.air && v.group.visible) for (const m of v.mem) { const x = v.x + m.ox, z = v.z + m.oz; if (nBord.dist(x, z) < 0.9 && breachFence(x, z)) for (let k = 0; k < 4; k++) NFX.dust({ x: x + (Math.random() - 0.5) * 1.6, y: height(x, z) + 0.3, z: z + (Math.random() - 0.5) * 1.6 }, { x: 0, y: 0, z: 1 }); }
       if (there) { v.path = null; if (!P.last) v.halt = true; placeVis(v); P.done(); }
       else placeVis(v);
@@ -1393,7 +1394,7 @@ function gameTick(dt) {
       const d = Math.atan2(Math.sin(v.u.face - v.yaw), Math.cos(v.u.face - v.yaw));
       if (Math.abs(d) > 0.02) { v.yaw += d * Math.min(1, dt * 2.5 * Math.min(2, spd())); v.easing = !v.air; if (S.phase !== 'player') v.tYawGoal = 0; if (v.group.visible) placeVis(v); }
     }
-    easeStand(v, dt);
+    easeStand(v, dt); if (!v.air && !v.ship && !v.u.ty.foot) rideTick(v, dt);
     let kick = false; for (const m of v.mem) if (m.kick > 0) { m.kick = Math.max(0, m.kick - dt * 3.2); kick = true; }
     if (kick && !P) placeVis(v);
     if (v.hasTurret && !v.wreck) { const d = Math.atan2(Math.sin(v.tYawGoal - v.tYaw), Math.cos(v.tYawGoal - v.tYaw)); v.tYaw += d * Math.min(1, dt * 6 * Math.min(2, spd())); for (const m of v.mem) if (m.turret) { m.tOff = v.air ? 0 : turnTo(m.tOff || 0, P ? 0 : m.yaw - v.yaw, Math.min(1, dt * 5 * Math.min(2, spd()))); m.turret.rotation.y = m.tOff - v.tYaw; } }      // hulls stand at different angles, the guns point the same way

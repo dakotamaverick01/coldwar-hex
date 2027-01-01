@@ -29,12 +29,13 @@ function updateCamera(dt) {
   }
   cam.tx = Math.max(-BOARD.hx, Math.min(BOARD.hx, cam.tx)); cam.tz = Math.max(-BOARD.hz, Math.min(BOARD.hz, cam.tz));
   cam.dist = Math.max(DMIN, Math.min(DMAX, cam.dist));
+  const snap = snapCam && !camAnim; if (snap) { snapCam = false; groundY = standY(cam.tx, cam.tz); lodLast.t = -1e9; FXS.cut = FXS.cine && FXS.focus ? 1 : 0; }      // nothing may drift into place after a cut, trees included
   { const up = standY(cam.tx, cam.tz) - groundY; groundY += up * Math.min(1, dt * Math.max(4, Math.abs(up) * 1.5)); }      // in the mountains it has to keep up with long climbs
   const ty = groundY + 0.3 + cam.lift;
   const dist = cam.dist * cur.distMul;
   const pitch = clearPitch(cam.tx, cam.tz, ty, cam.yaw, dist, Math.max(0.04, Math.min(1.35, autoPitch(cam.dist) + cam.pitchOff)));
   let px, py, pz;
-  camPitchUsed += (pitch - camPitchUsed) * Math.min(1, dt * 5);
+  camPitchUsed += (pitch - camPitchUsed) * (snap ? 1 : Math.min(1, dt * 5));
   { const cp = Math.cos(camPitchUsed);
     px = cam.tx + Math.cos(cam.yaw) * cp * dist; pz = cam.tz + Math.sin(cam.yaw) * cp * dist;
     py = Math.max(ty + Math.sin(camPitchUsed) * dist, height(px, pz) + 0.5); }
@@ -49,7 +50,9 @@ function updateCamera(dt) {
   sun.target.position.set(sx, groundY, sz);
   sun.position.copy(sunDir).multiplyScalar(160).add(sun.target.position);
 }
-function flyTo(to, dur = 1.6) { camAnim = { t: 0, dur, from: { ...cam }, to: { ...cam, lift: 0, ...to } }; }
+const CUT = 0.01;      // as a flight time: a hard cut, as in a film
+let snapCam = false;
+function flyTo(to, dur = 1.6) { snapCam = dur <= CUT; camAnim = { t: 0, dur, from: { ...cam }, to: { ...cam, lift: 0, ...to } }; }
 /* the part of the screen that no card, box or button covers. Boxes in the upper half push the top down, the others push the bottom up */
 function freeBox() {
   const H = innerHeight, W = innerWidth, box = { l: 34, r: W - 34, t: 70, b: H - 76 };

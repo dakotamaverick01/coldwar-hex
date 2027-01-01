@@ -14,6 +14,10 @@ const extra = () => (params.has('fps') ? '&fps=' + (params.get('fps') || 1) : ''
 const toGame = (q) => { location.href = './mission-bridge.html?' + q + extra(); };
 const toHome = (q = '') => { const s = (q + extra()).replace(/^&/, ''); location.href = './index.html' + (s ? '?' + s : ''); };
 const missionOfId = (id) => MISSIONS.find((m) => m.id === id) || MISSIONS[0], placeOf = (id) => PLACES.find((p) => p.ids.includes(id)) || PLACES[0];
+/* the folders of Single battles: one for each battlefield, and one for all battles played as the Soviets */
+const suId = (id) => (MISSIONS.find((m) => m.id === id) || {}).nation === 'SU', FOLDS = PLACES.map((p) => ({ ...p, ids: p.ids.filter((id) => !suId(id)) }));
+FOLDS.splice(1, 0, { map: 'hof_n', name: 'Soviet side', line: 'You command the Soviets', ids: MISSIONS.filter((m) => m.nation === 'SU' && !m.draft).map((m) => m.id) });
+const foldOf = (id) => Math.max(0, FOLDS.findIndex((p) => p.ids.includes(id)));
 const turnsOf = (M) => `${M.turns || 12} turns`;
 const GRADE = ['Defeat', 'Marginal victory', 'Tactical victory', 'Decisive victory'];
 const best = () => { try { return JSON.parse(store.get('af-best')) || {}; } catch (e) { return {}; } };      // mission id -> best grade so far, 0 to 3, 0.5 for a draw
@@ -72,9 +76,11 @@ const MENU = {
   },
   missions() {                               // one folder for each battlefield
     const b = best();
-    return `<section class="scr draw">${mnBack('title', 'Menu')}<div class="folds">${PLACES.map((p, i) => `<div class="fold ${i === MN.place ? 'open' : ''}" style="--x:${[8, 90, 170][i % 3]}px"><button data-fold="${i}" aria-expanded="${i === MN.place}">${p.name}</button><div><p class="ln">${p.line}</p><div class="in"><div class="clip"><img src="./assets/briefing/sheets/${p.map}_s.webp" alt="Map of ${p.name}" loading="lazy"></div>${p.ids.map(missionOfId).map((M) => `<button class="ms" data-m="${M.id}"><b>${M.title}</b><small>${M.short}, ${turnsOf(M)}</small>${b[M.id] === undefined ? '' : `<i class="${b[M.id] >= 1 ? 'w' : ''}">${b[M.id] === 0.5 ? 'Draw' : b[M.id] ? GRADE[b[M.id]].replace(' victory', '') : 'Lost'}</i>`}</button>`).join('')}</div></div></div>`).join('')}</div></section>`;
+    return `<section class="scr draw">${mnBack('title', 'Menu')}<div class="folds">${FOLDS.map((p, i) => `<div class="fold ${i === MN.place ? 'open' : ''}" style="--x:${[8, 90, 170][i % 3]}px"><button data-fold="${i}" aria-expanded="${i === MN.place}">${p.name}</button><div><p class="ln">${p.line}</p><div class="in"><div class="clip"><img src="./assets/briefing/sheets/${p.map}_s.webp" alt="Map of ${p.name}" loading="lazy"></div>${p.ids.map(missionOfId).map((M) => `<button class="ms" data-m="${M.id}"><b>${M.title}</b><small>${M.short}, ${turnsOf(M)}</small>${b[M.id] === undefined ? '' : `<i class="${b[M.id] >= 1 ? 'w' : ''}">${b[M.id] === 0.5 ? 'Draw' : b[M.id] ? GRADE[b[M.id]].replace(' victory', '') : 'Lost'}</i>`}</button>`).join('')}</div></div></div>`).join('')}</div></section>`;
   },
-  brief: () => briefHtml(briefPages(missionOfId(MN.m), null), '<button class="tape back" data-go="missions">◂ Battles</button>'),
+  brief: () => briefHtml(briefPages(missionOfId(MN.m), null), isSu(missionOfId(MN.m)) ? '<button class="tape back" data-go="cover">◂ File</button>' : '<button class="tape back" data-go="missions">◂ Battles</button>'),
+  cover: () => { const M = missionOfId(MN.m), T = BRIEFS[M.id]; return SOVIET.cover(M, T.day.replace(/^\w+ /, ''), T.to); },      // Soviet battles only
+  front: () => SOVIET.front(BRIEFS[MN.m].day.replace(/^\w+ /, '').replace(/,.*/, '')),
   force() {                                  // the core force, the scouts' report, then the attachments
     const M = missionOfId(MN.m), FREE = freeOf(shopR, M); if (!MN.c) MN.c = {}; const list = forceList(), last = savedPick(M), core = Object.entries(tally([hqOf(M), ...coreOf(M)])), Z = shopPage(M, MN.c, FREE, capOf(M), MAX_STRIKES, MN.open);
     return mnForm(mnBack('brief', 'Briefing'), `<h1>Attachments</h1><div class="hd"><span>${M.title}</span><span>${FREE} points</span></div>
@@ -83,7 +89,7 @@ const MENU = {
   },
   settings: () => mnForm(mnBack('title', 'Menu'), `<h1>Settings</h1><div>${Object.keys(OPTS).map(mnSwitch).join('')}</div>${campAny() ? '<button class="lnk" data-go="erase">Erase the war' + (campOld() ? ' and old campaigns' : '') + '</button>' : ''}`),
   erase: () => mnForm(mnBack('settings', 'Settings'), '<h1>Erase the war?</h1><p>You lose every platoon, all experience and all medals, also of campaigns you started before the war.</p>', '<button class="tape" data-erase="1">Erase</button><button class="tape red" data-go="settings">Keep them</button>'),
-  credits: () => mnForm(mnBack('title', 'Menu'), `<h1>Credits</h1><p>The places and units are real. The battles and the people are invented.</p><h3>Maps</h3><p>© OpenStreetMap contributors (ODbL), Overture Maps Foundation. Woods: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (CC BY 4.0). Heights: AWS Terrain Tiles, Copernicus EU-DEM, USGS SRTM. Norway: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.</p><h3>Music</h3><p>Kevin MacLeod (incompetech.com): “Americana”, “At Launch”, “Crossing the Divide”, “Fanfare for Space”, “Long Road Ahead”, “Song of the Volga Boatmen”, “Taps v2”, “The Parting”. Scott Buckley (www.scottbuckley.com.au): “Uprising”. All licensed under Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0), volume adjusted.</p><h3>Command post</h3><p>Lettering: Courier Prime, Covered By Your Grace, Overpass Mono, Sofia Sans, Barlow (SIL Open Font License). Objects on the table: Poly Haven (CC0).</p>`),
+  credits: () => mnForm(mnBack('title', 'Menu'), `<h1>Credits</h1><p>The places and units are real. The battles and the people are invented.</p><h3>Maps</h3><p>© OpenStreetMap contributors (ODbL), Overture Maps Foundation. Woods: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (CC BY 4.0). Heights: AWS Terrain Tiles, Copernicus EU-DEM, USGS SRTM. Norway: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.</p><h3>Music</h3><p>Kevin MacLeod (incompetech.com): “Americana”, “At Launch”, “Crossing the Divide”, “Fanfare for Space”, “Long Road Ahead”, “Song of the Volga Boatmen”, “Taps v2”, “The Parting”. Scott Buckley (www.scottbuckley.com.au): “Uprising”. All licensed under Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0), volume adjusted.</p><h3>Command post</h3><p>Lettering: Courier Prime, Covered By Your Grace, Overpass Mono, Sofia Sans, Barlow, Oswald, Old Standard, Neucha, Marck Script (SIL Open Font License). Objects on the table: Poly Haven (CC0).</p>`),
 
   /* ---- in the battle ---- */
   pause() {
@@ -94,38 +100,42 @@ const MENU = {
   again: () => mnSlip('Restart', `<h1>Restart this battle?</h1><p>${G.turn > 1 ? `You lose the ${G.turn - 1 > 1 ? G.turn - 1 + ' turns' : 'turn'} you have played.` : G.mission.type === 'naval' || G.tut ? 'The battle starts over.' : 'You place your units again.'}</p><div class="foot"><button class="tape" data-again="1">Restart</button><button class="tape red" data-go="pause">Keep playing</button></div>`),
   end() {                                    // the sheet with what happened on it, and the report
     const E = MN.end, M = G.mission, snow = typeof WINTER !== 'undefined' && WINTER, pic = (E.sea ? 'bay' : snow ? 'snow' : '') + (E.win ? 'win' : 'lose');
-    return `<section class="scr brief end"><div class="map"></div><div class="doc"><div class="tabs"><button class="on">After the battle</button></div><article class="paper"><p class="stamp">${stampOf(M, E.win, E.draw)}</p><h1>${M.title}</h1><div class="hd"><span>${E.sub}</span>${E.total ? `<span>${E.total} points</span>` : ''}</div>
-      ${E.nums ? `<div class="nums">${E.nums.map(([n, t]) => `<div><b ${typeof n === 'number' ? `data-n="${n}"` : ''}>${n}</b>${t}</div>`).join('')}</div>` : ''}${E.news || ''}<p>${E.news ? '' : E.text || (E.draw ? 'Neither side won.' : AFTERWORDS[M.id][E.win ? 0 : 1])}</p><figure style="--r:1.2deg"><img src="./assets/briefing/photos/${pic}.webp" alt="The field after the battle"></figure>${E.rows ? `<h3>Points</h3><table>${E.rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>` : ''}${planDl(E.plan)}</article>
+    return `<section class="scr brief end"><div class="map"></div><div class="doc"><div class="tabs"><button class="on">After the battle</button></div><article class="paper">${isSu(M) ? SOVIET.secret : `<p class="stamp">${stampOf(M, E.win, E.draw)}</p>`}<h1>${M.title}</h1><div class="hd"><span>${E.sub}</span>${E.total ? `<span>${E.total} points</span>` : ''}</div>
+      ${E.nums ? `<div class="nums">${E.nums.map(([n, t]) => `<div><b ${typeof n === 'number' ? `data-n="${n}"` : ''}>${n}</b>${t}</div>`).join('')}</div>` : ''}${E.news || ''}${isSu(M) ? SOVIET.verdict(E.win, E.draw, endText(E, M)) : `<p>${E.news ? '' : endText(E, M)}</p>`}<figure style="--r:1.2deg"><div><img src="./assets/briefing/photos/${pic}.webp" alt="The field after the battle"></div></figure>${isSu(M) && E.win ? SOVIET.sign : ''}${E.rows ? `<h3>Points</h3><table>${E.rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>` : ''}${planDl(E.plan)}</article>
       <div class="foot">${E.then ? '<button class="tape red" data-then="1">Go on<span>▸</span></button>' : `<button class="tape" data-home="">Menu</button><button class="tape red" data-home="brief=${E.win ? nextMission(M.id) : M.id}">${E.win ? 'Next battle' : 'Try again'}<span>▸</span></button>`}</div></div></section>`;
   },
 };
+const endText = (E, M) => E.text || (E.draw ? 'Neither side won.' : AFTERWORDS[M.id][E.win ? 0 : 1]);
 const plural = (n, one, many = one + 's') => `${n} ${+n === 1 ? one : many}`;
 const forceList = () => shopList(missionOfId(MN.m), MN.c);
-const nextMission = (id) => { if (id === TUTORIAL) return 7; const a = PLACES.flatMap((p) => p.ids).filter((i) => i !== TUTORIAL); return a[(a.indexOf(id) + 1) % a.length]; };
-const OVERLAY = new Set(['pause', 'again']);
+const nextMission = (id) => { if (id === TUTORIAL) return 7; const a = FOLDS.flatMap((p) => p.ids).filter((i) => suId(i) === suId(id) && i !== TUTORIAL); return a[(a.indexOf(id) + 1) % a.length]; };
+const OVERLAY = new Set(['pause', 'again']), SU_VIEWS = new Set(['cover', 'front', 'brief', 'force', 'pause', 'again', 'end']);
 
 function mnShow(v, keep = false) {
-  const old = mnRoot(), y = keep && old && old.querySelector('.paper') ? old.querySelector('.paper').scrollTop : 0; mapDrop(); if (old) old.remove();
+  const old = mnRoot(), lid = v === 'brief' && MN.v === 'cover' && !noMotion && old && old.querySelector('.file'), y = keep && old && old.querySelector('.paper') ? old.querySelector('.paper').scrollTop : 0; mapDrop(); if (old) old.remove();
   if (v === 'how' && !keep && MN.v !== 'topic') MN.back = MN.v === 'pause' ? 'pause' : 'title';
-  MN.v = v; const el = mk('div', 'gMenu', MENU[v]()); el.classList.toggle('clear', OVERLAY.has(v)); el.addEventListener('click', mnClick);
+  MN.v = v; const el = mk('div', 'gMenu', MENU[v]()); el.classList.toggle('clear', OVERLAY.has(v)); el.classList.toggle('su', SU_VIEWS.has(v) && isSu(HOME ? missionOfId(MN.m) : G.mission));
+  if (lid) { const o = mk('div', 'mnLid'); o.className = 'scr cover over'; lid.classList.add('go'); o.append(lid); el.append(o); lid.addEventListener('animationend', () => o.remove()); setTimeout(() => o.remove(), 1200); }      // the file opens
+  el.addEventListener('click', mnClick);
   if (keep) { el.firstElementChild.style.animation = 'none'; const l = el.querySelector('.paper'); if (l) l.scrollTop = y; }
   if (v === 'missions') { const f = el.querySelector('.fold.open'); if (f && MN.place > 1) f.scrollIntoView({ block: 'center' }); }
   if (v === 'brief') {
     const M = missionOfId(MN.m), sv = savedBattle('single'), mine = sv && sv.m === M.id, go = M.tut ? 'data-sail="1">Start' : M.type === 'naval' ? 'data-sail="1">To sea' : 'data-go="force">Choose attachments';
     briefShow(el, briefPages(M, null), (M.tut ? '' : mnSeg()) + (sv && !M.tut ? `<p class="small">${mine ? 'Starting again' : 'Starting'} replaces your saved battle${mine ? '' : `, ${missionOfId(sv.m).title}`}.</p>` : ''), mine ? `<button class="tape" ${go}</button><button class="tape red" data-resume="single">Resume<small>Turn ${sv.turn}/${sv.maxTurn}</small></button>` : `<button class="tape red" ${go}<span>▸</span></button>`, MN.step, (i) => { MN.step = i; });
   }
+  if (v === 'front') { const m = mapView(el.querySelector('.map'), './assets/briefing/front_su.webp', 420, 485, 4, 'Map of Europe', '', true); m.low = true; m.draw(SOVIET.FRONT, 1500, [], true); }
   if (v === 'end') {
-    const m = afterMarks(G); sheetOf(m.map, el.querySelector('.map'), 'The map after the battle', wideScreen() ? 4 : 3).draw(afterDraw(m), 1300, [], true);
+    const m = afterMarks(G); sheetOf(m.map, el.querySelector('.map'), 'The map after the battle', wideScreen() ? 4 : 3, m.su).draw(afterDraw(m), 1300, [], true);
     if (!noMotion) el.querySelectorAll('[data-n]').forEach((b) => { const N = +b.dataset.n, t0 = performance.now(), f = () => { const k = Math.min(1, (performance.now() - t0) / 900); b.textContent = Math.round(N * (1 - (1 - k) ** 3)); if (k < 1 && b.isConnected) requestAnimationFrame(f); }; f(); });
   }
 }
 function mnClose() { mapDrop(); const el = mnRoot(); if (el) el.remove(); MN.v = ''; if (!HOME) window.__lt.resume(); }
 /* a step the phone's back swipe can undo (menu page only) */
-function mnGo(v) { mnShow(v); if (HOME) { try { history.pushState({ v, m: MN.m, place: MN.place }, ''); } catch (e) {} if (v === 'brief') warm(missionOfId(MN.m).map); } }
+function mnGo(v) { mnShow(v); if (HOME) { try { history.pushState({ v, m: MN.m, place: MN.place }, ''); } catch (e) {} if (v === 'brief' || v === 'cover') warm(missionOfId(MN.m).map); } }
 function mnClick(e) {
   const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
-  if (d.go) { if (d.go === 'missions' && MN.v === 'brief') MN.place = PLACES.indexOf(placeOf(MN.m)); mnGo(d.go); }
-  else if (d.m) { MN.m = +d.m; MN.c = null; MN.step = 0; store.set('af-m', MN.m); mnGo('brief'); }
+  if (d.go) { if (d.go === 'missions' && (MN.v === 'brief' || MN.v === 'cover')) MN.place = foldOf(MN.m); mnGo(d.go); }
+  else if (d.m) { MN.m = +d.m; MN.c = null; MN.step = 0; store.set('af-m', MN.m); mnGo(isSu(missionOfId(MN.m)) ? 'cover' : 'brief'); }
   else if (d.fold) { const i = +d.fold, shut = MN.place === i && innerWidth < 820; MN.place = shut ? -1 : i; mnRoot().querySelectorAll('.fold').forEach((f, k) => { f.classList.toggle('open', k === MN.place); f.firstElementChild.setAttribute('aria-expanded', k === MN.place); }); if (!shut) b.scrollIntoView({ block: 'nearest', behavior: noMotion ? 'auto' : 'smooth' }); }
   else if (d.diff) { MN.diff = d.diff; store.set('af-d', d.diff); for (const x of b.parentNode.children) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); } }
   else if (d.opt) { OPTS[d.opt][3](); const on = OPTS[d.opt][2](); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }

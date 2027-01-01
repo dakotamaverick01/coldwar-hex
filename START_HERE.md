@@ -12,13 +12,14 @@ Live on `main`: "Make decisions matter" (26 Dec) on top of the balance pass (25 
 - 28 missions on 14 maps: Hof area 1-19, Faxe beach and bay 20-23, Arctic Norway 24-27, tutorial at Mödlareuth 28.
 - Three campaigns: Hof, Baltic, Arctic Norway. Battles save themselves (Resume), except the tutorial.
 - Last put live, all 24 Dec: Norway chapter, new menus, 20-point quality pass (phone test passed), burnt-out wrecks, stacked unit signs, tutorial, steady 30 frames a second.
+- Low shooter camera, turning wheels, dust (1 Jan): branch claude/project-thread-r3x8pj, NOT live. GAME_NOTES "Driving and the shooter's camera".
 
 ## Teaching new players (live since 31 Dec, old version: backup/before-lessons)
 The tutorial is rebuilt as one scripted battle of four turns, in the style of the Hof opening: a box always says the next tap. Later battles have short lesson cards, colored words that answer a tap, a field manual instead of How to play, a Lessons switch in Settings. How it works: `docs/GAME_NOTES.md`, "Tutorial" and "Lessons and field manual".
 Waiting: a gentler first campaign battle, placing units from battle 2 on.
 
 ## One war (31 Dec, on a branch, NOT live)
-The three campaigns become one war of 14 days on a map of Europe. Each day you fight one battle, your officers fight the others, and on day 14 you keep what you hold. NATO side only so far. First trial battle with you as the Soviets: mission 30 "The other bank". Old campaigns stay playable under "Your old campaigns". How it works, and what a Soviet side needs: `docs/GAME_NOTES.md`, "One war".
+The three campaigns become one war of 14 days on a map of Europe. Each day you fight one battle, your officers fight the others, and on day 14 you keep what you hold. NATO side only so far. Old campaigns stay playable under "Your old campaigns". How it works, and what a Soviet side needs: `docs/GAME_NOTES.md`, "One war". Soviet single battles: 30, 32, 33, 34 (GAME_NOTES "Three more Soviet battles").
 
 ## Battles where things happen (live since 31 Dec, old version: backup/before-hof-events)
 Mission 18 "The city of Hof" is the first one: questions that stop the battle, a bridge to blow, Boone with a captured map, the town hall on fire, new orders, a train for 400 people, a report on what your choices did. The owner tests it, then the other battles follow. How it works: `docs/GAME_NOTES.md`, same title.

@@ -127,6 +127,12 @@ Phone test 22 Dec: mission 16 ran without stutter. Mission 17 needed more instru
 - Stored in the browser: `af-best` (best medal per mission, single battles only, counted from this version on), `af-cine`, `af-fast`.
 - The pause button replaces the camera and sound buttons. "Save and quit" uses the autosave.
 
+## Soviet look of the briefings (1 Jan 2027, live, backup/before-soviet-battles)
+- Every mission with `nation: 'SU'` gets it by itself: case file (view `cover`), war map (view `front`), briefing, attachments, pause and end page. `SU_VIEWS` in tools/menu_screens.js; class `su` on #gMenu; style in tools/briefing/soviet.css (the build puts `#gMenu.su ` in front of every rule); code in tools/briefing/soviet.js. English says everything, Russian stands beside it as decoration.
+- A new Soviet battle needs only a normal entry in briefs.js. The drawings are turned into Soviet signs (`turn()` in soviet.js): arrow = attack arrow, full red or blue line = front line with teeth, sym = vehicle sign. Optional field `to`: who the file is for ("lead battalion" if left out).
+- It also needs a Soviet sheet of its map: `python3 tools/briefing/topo.py <map> <out>/<map>_su.png <fonts> su`, then `python3 tools/briefing/pictures.py <out> x <fonts> sheets`. Russian place names: tools/briefing/names_ru.json. Done: rudolphstein_n, hof_n, kornberg_n, muenchberg_n. War map: `tools/war_map.py <folder> assets/briefing/front_su.webp su`.
+- The end page gives a commendation or a reprimand with the `win` / `lose` text from briefs.js.
+
 ## Platoons in the terrain (live 22 Dec, backup/before-platoons-terrain)
 - Looks only: tools/game_rules.js is untouched, so hexes, move distances, cover and hit chances are the same. Code: tools/ground_moves.js (inlined at `//@@GROUND_MOVES@@`).
 - Every vehicle drives its own route: joins the road in column, goes round houses, parked friends and wrecks (`planWay`, `planDrive`, `walkDrive`), then stops at the wood edge, in a street or on the verge (`standFor`). The place is `u.stand` (plain data on the unit, so the autosave keeps it).
@@ -409,7 +415,15 @@ Hof, Denmark and Norway as one war of 14 days. Rules and numbers: `tools/war_rul
 ### What playing the Soviets needs
 The computer can already play either side. The screen cannot: about 200 places in the code take "US" for the player (orders, fog, events, shops, reports), and every mission, text, voice and picture is written for NATO. The way in: keep "US" as the name for the player inside, and give the player Soviet platoons. Needed: missions turned around (attack instead of hold), Soviet command radius, artillery and attachments, a commander for the NATO computer, colors and signs, briefings and story with Sorokin and Akhmetov, voices. Start with one battle.
 
-## The other bank, mission 30: you command the Soviets (31 Dec 2026, on a branch, not live)
+## Three more Soviet battles, missions 32, 33, 34 (1 Jan 2027, live, backup/before-soviet-battles)
+- 32 "The last train" (Hof, map hof_n): one floating bridge beside the town hall or at St. Mary's, St. Michael's bridge falls in turn 4, let the train with 400 people through or shell the track, town hall burns in turn 6, lower bridge replaces it in turn 7.
+- 33 "The tower that listens" (kornberg_n): fog until turn 5, false order or radio silence, tapes by turn 6, Sergeant Keller (a woman) and her wounded, forest road replaces the ski lift in turn 7.
+- 34 "As far as we go" (muenchberg_n): hold. Fuel for T-80s or aircraft, Brandt's East Germans go home (truce) or stay (white sheets in turn 8 if he lives), road home replaces Schlegel in turn 7, flank attack in turn 8.
+- Maps: tools/mapmaker/turn_map.py (now with railway yards). Events: tools/events.js. Now line, morning paper, what you did: tools/soviet_now.js. `people.guest: true` = the people on the platform don't decide the grade. Station camera turns with the map (MAPJ.turned).
+- Computer against computer, Easy / Normal / Hard: 32 89/59/55 %, 33 91/61/28 %, 34 93/65/55 % (40 to 80 games). The computer drives the player's HQ into fire (32: lost in nearly every game), so a real player does better. Look at this in the balance pass, mission 30 too.
+- Single battles has a folder "Soviet side" (FOLDS in tools/menu_screens.js), made from every mission with nation 'SU'.
+
+## The other bank, mission 30: you command the Soviets (31 Dec 2026, live)
 A trial battle, the autobahn bridge seen from the north. In the code the player is still 'US' and the computer 'SU' everywhere; `nation: 'SU'` on the mission changes vehicles, colors, names, words and voices.
 - Helpers: `RED()`, `FOE()`, `armyOf(side)` on the page, `red()` and `R.redTexts()` in the rules, `REDS` and `BLUES` (shop texts), `SWAP.SU` in tools/balance.mjs.
 - The player's side is always the south edge, so the map is turned round: `python3 tools/mapmaker/turn_map.py rudolphstein` makes `rudolphstein_n`. It stops on maps with yards, runways or marsh. Then dump the terrain, places and sheets as for a new map.
@@ -478,3 +492,11 @@ Looked at on screen (phone size): openings with real taps and whole computer pla
 - Only the trial scenes use it. `volley()` in the game still aims at the vehicle's center; to do before going live: wire it in, save state for snapped trees and damaged paint, light vehicles, houses, winter and sea, and a phone speed measurement.
 - A kill follows from where the round got in (`killWay`: direction of the round against the hull): side = ammunition (`killAmmo`, at once or after a torch out of the hatches, turret thrown six ways), rear = engine and fuel (`killFuel`, turret stays, only the back burns), front = crew (`killCrew`, hatches fly, smoke, one in three cooks off later). `o.v` 0 to 5 picks the variation. Two more volumes, `jet` and `fuel`; five together take about 43 MB on the graphics chip. Layout is the T-72's; other vehicles need their own (the M1 vents its ammunition upward and keeps its turret, carriers burn).
 - `hull.py kill`: the jets were softened by hand after this file was saved, so a new run looks slightly harder than the shipped `vol_kill`.
+
+## Driving and the shooter's camera (1 Jan 2027, on a branch, not live)
+Code: `tools/visual/drive.js` and `drive.py` (runs after living.py), parts in `tools/vehicles/kit.js`, `tools/build_bridge_page_units.js` and `tools/build_bridge_page_cam.js`.
+- Wheels and tracks turn in the vertex shader: every corner of a close-up model has `aRoll` (wheel: axle and radius; track link: the way to the link before it). `rollHull` runs just before each hull is drawn and sends how far it has rolled. Vehicles share one paint and three.js would send such a number only once for all of them, so rollHull sends it itself. At speed the turning is held at the quickest pace the eye can follow, otherwise wheels seem to run backward. New wheels: build them with `H.wheel`, `H.drum` or inside `H.turns(x, y, r, f)`.
+- `rideTick`: nose up when pulling away, dip when braking, lean in turns, dust by distance driven (`NFX.roadDust`), none in rain, water or on bridges.
+- `lowView`: the shooter is filmed from low beside the platoon. Trees hardly count, because those in the way step aside. Over 256 possible fights in missions 2, 15, 18 and 24 the camera looked down more than 35 degrees in 53 before and in 0 now.
+- The film cuts hard (`CUT`) from shooter to target and back, and the first shot comes about 0.2 s sooner. Mortars, aircraft and ships are filmed as before.
+Not measured: speed on a real iPhone.

@@ -28,7 +28,7 @@ window.BOOT = (() => {
   function fail() { if (!on) return; const t = $('bootNote'); if (!t) { setTimeout(fail, 50); return; } t.textContent = 'Loading failed. Tap to try again.'; $('bootBar').hidden = true; $('boot').onclick = () => location.reload(); }
   window.addEventListener('error', fail); window.addEventListener('unhandledrejection', fail);
   return {
-    js: (n) => count(n, 1), sync: () => { const p = PLACES.find((x) => x.map === map), t = $('bootTxt').children; if (p) { $('bootPic').style.backgroundImage = `url(./assets/menu/${p.pic}.webp)`; t[0].textContent = p.name; t[1].textContent = TITLES[q.get('m') || last] || p.line; t[2].textContent = p.fact; } set(shown); }, fail,
+    js: (n) => count(n, 1), sync: () => { const p = PLACES.find((x) => x.map === map.replace(/_n$/, '')), t = $('bootTxt').children; if (p) { $('bootPic').style.backgroundImage = `url(./assets/menu/${p.pic}.webp)`; t[0].textContent = p.name; t[1].textContent = TITLES[q.get('m') || last] || p.line; t[2].textContent = p.fact; } set(shown); }, fail,
     step: (v) => { set(NET + (1 - NET) * v); return new Promise((ok) => { let hit = false; const go = () => { if (!hit) { hit = true; ok(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 80); }); },     // lets the phone draw the bar; the timer covers a hidden tab
     done: () => { if (!on) return; on = false; set(1); const b = $('boot'); b.classList.add('out'); setTimeout(() => b.remove(), 450); },
     get on() { return on; },

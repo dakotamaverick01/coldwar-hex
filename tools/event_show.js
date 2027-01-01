@@ -111,7 +111,7 @@ async function playEvents(ev) {
     else if (e.kind === 'left') {
       dropTags((t) => t.kind === 'who' && t.id === e.u); const v = V(e.u);
       if (e.way && v) { glideTo(v.x, v.z); banner(e.u.name, e.sub, 2600); v.forceShow = true; v.group.visible = true; await animateMove(e.u, e.way.map(([r, c]) => ({ r, c })), true); v.forceShow = false; }      // you see them drive off
-      refreshFog(); refreshHighlights(); hud(); if (!e.way) { banner(`${e.u.name} leaves`, 'He goes home alone', 2600); await slow(2000); }
+      refreshFog(); refreshHighlights(); hud(); if (!e.way) { banner(`${e.u.name} leaves`, /platoon/.test(e.u.name) ? 'They drive home' : 'He goes home alone', 2600); await slow(2000); }
     }
     else if (e.kind === 'view') { refreshFog(); const p = spotOf(e.at[0], e.at[1]); camGoal = null; flyTo({ tx: p.x, tz: p.z + e.far / 9, dist: e.far, yaw: 1.62, pitchOff: 0 }, 2.2); await slow(4200); }
     else if (e.kind === 'burn' && e.open) await showFieldFire(e);

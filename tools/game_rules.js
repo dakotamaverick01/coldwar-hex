@@ -194,7 +194,7 @@ function makeRules(HX, TERR, opts = {}) {
   };
   for (const [t, [cost, tip, core]] of Object.entries(REDS)) Object.assign(TYPES[t], { cost, tip, core });
   const BLUES = { INF: ['Captures ground. Stingers against helicopters, Dragons against tanks.', 'Artillery. Open ground.'], M35: ['Refills their ammo.', 'No armor, no weapons.'], M577: ['Units near it shoot better and recover faster.', 'Light armor. Losing it hurts their morale everywhere.'], M3: ['Sees farther than anything you have.', 'Tanks. Light armor.'], ITV: ['Hits your tanks at 20 hexes.', 'Cannot fire after moving, or at an adjacent hex.'], M1: ['Heavy front armor. Accurate on the move.', 'Side and rear armor.'] };
-  function redTexts() { for (const [t, x] of Object.entries(REDS)) { TYPES[t].good = x[3]; TYPES[t].weak = x[4]; } for (const [t, x] of Object.entries(BLUES)) [TYPES[t].good, TYPES[t].weak] = x; }      // called by setupMission; a new battle makes new rules
+  function redTexts() { Object.assign(TYPES.DDR, { label: 'East German T-55s', good: 'Steady in a prepared position.', weak: 'Old gun, thin armor.' }); for (const [t, x] of Object.entries(REDS)) { TYPES[t].good = x[3]; TYPES[t].weak = x[4]; } for (const [t, x] of Object.entries(BLUES)) [TYPES[t].good, TYPES[t].weak] = x; }      // called by setupMission; a new battle makes new rules
   /* people and vehicles that belong to a story (31 Dec). civ: no weapons, `auto` = hexes per move point on the autobahn, and the enemy shoots at them last. Not in any shop */
   Object.assign(TYPES, {
     BUS:   { side: 'US', cls: 'supply', label: 'Refugee buses', n: 3, short: 'BUS', body: 'coach', sym: 'M35', noun: 'Buses', civ: true, auto: 2.5, fast: false, arm: 0, at: 0, sa: 0, range: 0, acc: 0, fall: 0, sight: 6, ammo: 0, value: 10,
@@ -761,7 +761,7 @@ function makeRules(HX, TERR, opts = {}) {
     if (grade > 1 && (G.tasks || []).some((t) => t.must && t.state === 'failed')) grade = 1;      // the thing that must not fall fell
     if (grade > 2 && G.mission && G.mission.star) { const p = G.units.find((u) => u.name === G.mission.star); if (p ? !p.alive || !isHome(p) : !G.mission.starFree && !G.flags.safe) grade = 2; }      // the best result also needs the person this battle is about
     /* a battle about people: no train, no victory; everyone out is the best there is */
-    const Q = G.people; if (Q) grade = !Q.out ? 0 : Q.out >= Q.all ? 3 : G.chose.train === 2 || G.flags.half ? 1 : 2;
+    const Q = G.people; if (Q && !Q.guest) grade = !Q.out ? 0 : Q.out >= Q.all ? 3 : G.chose.train === 2 || G.flags.half ? 1 : 2;
     if (alive('US').length === 0 && !out.length) grade = 0;
     if (grade > (Q ? 1 : 0) && lost.length > usAll.length / 2) grade--;
     /* neither side won (the owner, 24 Dec): under half the places held, more enemies got away than were destroyed, or points below zero */
@@ -1161,7 +1161,7 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
   const objOf = (k) => k.town ? { name: k.name || k.town, pts: k.pts, hexes: hexes.filter((t) => t.town === k.town && t.kind === 'village').slice(0, k.max || 9) } : typeof k === 'string' ? OBJ[k] : { name: k.name, pts: k.pts, hexes: k.hexes.map(([r, c]) => T(r, c)).filter((t) => t && t.kind !== 'river') };
   G.objectives = M.objectives.map(objOf).filter((o) => o.hexes.length).map((o) => ({ name: o.name, hexes: o.hexes.map((t) => ({ r: t.r, c: t.c })), pts: o.pts, owner: M.owner }));
   R.EV.setup(objOf); if (M.turns) G.maxTurn = M.turns;
-  const used = new Set();
+  const used = new Set(M.id >= 30 ? (M.extra || []).filter((x) => x.at && !x.wait).map((x) => x.at.join()) : []);      // the platoons of the story have their places; nobody else starts there
   const pick = (filter, score) => {
     const c = hexes.filter((t) => t.kind !== 'river' && !used.has(t.r + ',' + t.c) && filter(t));
     c.sort((a, b) => score(b) - score(a)); const t = c[0]; used.add(t.r + ',' + t.c); return t;
@@ -1268,7 +1268,7 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
   }
   if (!M.tut) { postHQ(R, used); firstLook(R, M, diff); if (M.type === 'capture') layObstacles(R, M, HX, rand); }
   if (!M.tut) parkTrucks(R, used);
-  for (const x of (M.extra || []).filter((q) => !q.wait)) R.addUnit(x.type, x.side || 'US', x.at[0], x.at[1], { late: true, extra: true, ...(x.shown ? { shown: x.shown } : {}), ...(x.pin ? { pin: x.pin } : {}) });      // platoons that belong to the story, on top of your force
+  for (const x of (M.extra || []).filter((q) => !q.wait)) R.addUnit(x.type, x.side || 'US', x.at[0], x.at[1], { late: true, extra: true, ...(x.shown ? { shown: x.shown } : {}), ...(x.pin ? { pin: x.pin } : {}), ...(x.dug ? { dug: true } : {}) });      // platoons that belong to the story, on top of your force
   OOB.nameAll(G.units, M.nation); (M.extra || []).filter((q) => !q.wait).forEach((x, i) => { Object.assign(G.units.filter((u) => u.extra)[i], { name: x.name, call: x.name, unit: x.unit }); });                     // real 1985 units: tools/order_of_battle.js
   R.startSide('US');
 }
@@ -1345,6 +1345,37 @@ MISSIONS.push({ id: 30, map: 'rudolphstein_n', type: 'capture', turns: 12, natio
   extra: [{ type: 'T80', at: [10, -7], name: 'Akhmetov', unit: 'Lieutenant Akhmetov’s tanks', to: [[6, -6]] },
     { type: 'BUS', side: 'SU', at: [3, -3], pin: 99, shown: 9, name: 'Refugee buses', unit: '120 people on the way to Hof' }],
   objectives: ['bridge', { town: 'Rudolphstein', pts: 100 }, { town: 'Moos', pts: 75 }], us: [], su: [] });
+/* THREE MORE BATTLES FROM THE SOVIET SIDE (1 Jan 2027): the same days and places as missions 18, 13 and 16, on those maps turned by 180 degrees. The places are real. The battles,
+   Captain Orlova (army doctor), Senior Lieutenant Beketov (scouts) and Captain Brandt (East German tanks) are invented. */
+MISSIONS.push(
+  { id: 32, map: 'hof_n', type: 'capture', turns: 12, nation: 'SU', title: 'The last train', short: 'Capture', where: 'Hof',
+    brief: 'You command the Soviets. Take the town hall, St. Mary’s Church and the main station within 12 turns. St. Michael’s bridge is blown up on turn 4. Four hundred people wait at the station for a train.',
+    history: 'Hof lies on the Saale, close to the old border. Its main station opened in 1880.',
+    roles: { US: 'attack', SU: 'defend' }, owner: 'SU', focus: [0, 1], entry: -3, start: 10, mines: 2, blocks: 2, calm: 1, blown: [[10, 2], [9, 1], [8, 4], [4, 0]], people: { all: 400, beds: 60, name: 'Main station', guest: true },
+    hello: [{ from: 'Your job', at: [-1, 0], dist: 210, signs: [['Town hall', 6, 2], ['St. Mary’s Church', 0, 3], ['Main station', -8, -1]], title: 'Take the city', text: 'You command the Soviets. Red is yours, blue is American. Take the town hall, the church and the station. Two of the three win.', options: [{ label: 'Next' }] },
+      { from: 'The danger', at: [8, 0], dist: 110, signs: [['St. Michael’s bridge', 7, -1]], title: 'One bridge is left', text: 'They blow up St. Michael’s bridge on turn 4. Tanks must be over by then. Your BMPs can swim.', options: [{ label: 'Next' }] },
+      { from: 'Your first move', at: 'Akhmetov', title: 'Send Akhmetov ahead', text: 'Lieutenant Akhmetov has three T-80s. The Americans hold their fire this turn. Drive him toward the bridge.', options: [{ label: 'Start' }] }],
+    extra: [{ type: 'T80', at: [11, -4], name: 'Akhmetov', unit: 'Lieutenant Akhmetov’s tanks', to: [[8, -2]] }],
+    objectives: [{ name: 'Town hall', hexes: [[6, 2], [6, 1], [5, 1]], pts: 100 }, { name: 'St. Mary’s Church', hexes: [[0, 3], [0, 4], [1, 3]], pts: 100 }, { name: 'Main station', hexes: [[-8, -1], [-8, -2], [-7, -1]], pts: 125 }], us: [], su: [] },
+  { id: 33, map: 'kornberg_n', size: 'Small', type: 'capture', turns: 10, nation: 'SU', title: 'The tower that listens', short: 'Capture', where: 'Großer Kornberg',
+    brief: 'You command the Soviets. Climb the Kornberg in the fog. Take the listening tower and the ski lift within 10 turns. Reach the tower by turn 6 to get the tapes too.',
+    history: 'From 1976 to 1994 the West German army listened to Eastern radio traffic from a tower on this 827 m hill.',
+    roles: { US: 'attack', SU: 'defend' }, owner: 'SU', focus: [2, 2], entry: -5, start: 11, mines: 1, blocks: 1, calm: 1,
+    hello: [{ from: 'Your job', at: [3, 1], dist: 120, signs: [['Listening tower', 3, 3], ['Ski lift', 3, -2]], title: 'Silence the tower', text: 'You command the Soviets. Red is yours, blue is American. Take the tower, then the ski lift. One of the two wins.', options: [{ label: 'Next' }] },
+      { from: 'The danger', at: [5, 2], dist: 90, signs: [], title: 'You can’t see them', text: 'They sit in the woods and the fog. You see them only when you are close.', options: [{ label: 'Next' }] },
+      { from: 'Your first move', at: 'Beketov', title: 'Send the scouts', text: 'Senior Lieutenant Beketov sees farther than anyone else you have. Send him up first.', options: [{ label: 'Start' }] }],
+    extra: [{ type: 'BRDM', at: [11, 2], name: 'Beketov', unit: 'Senior Lieutenant Beketov’s scouts', to: [[8, 2]] }],
+    objectives: [{ name: 'Listening tower', hexes: [[3, 3], [3, 4], [2, 4]], pts: 150 }, { name: 'Ski lift', hexes: [[3, -2], [3, -1], [4, -1]], pts: 75 }], us: [], su: [] },
+  { id: 34, map: 'muenchberg_n', type: 'hold', turns: 12, nation: 'SU', title: 'As far as we go', short: 'Hold', where: 'Münchberg',
+    brief: 'You command the Soviets. The fuel is gone and the Americans attack. Hold Münchberg, Schlegel and the autobahn exit for 12 turns. An East German tank company fights beside you, for now.',
+    history: 'Münchberg lies on the autobahn from Berlin to Nuremberg, 15 km south-west of Hof.',
+    roles: { US: 'defend', SU: 'attack' }, usBank: false, owner: 'US', focus: [0, 0], entry: 2, north: -7, base: -4,
+    hello: [{ from: 'Your job', at: [1, 1], dist: 240, signs: [['Münchberg', -7, -3], ['Schlegel', 2, -9], ['Autobahn exit', 7, 6]], title: 'Hold what we have', text: 'You command the Soviets. Red is yours, blue is American. Hold Münchberg, Schlegel and the autobahn exit. Two of the three win.', options: [{ label: 'Next' }] },
+      { from: 'The danger', at: [-15, 1], dist: 160, signs: [['They come from here', -18, 1, 1]], title: 'The Americans attack', text: 'Abrams tanks come first. More follow on turn 5. You have no fuel to go back.', options: [{ label: 'Next' }] },
+      { from: 'Your first move', at: 'Brandt', dist: 90, title: 'Stay dug in', text: 'These T-55s are East German, under Captain Brandt. Like all your platoons they fire by themselves. Just end the turn.', options: [{ label: 'Start' }] }],
+    extra: [{ type: 'DDR', at: [-10, -3], name: 'Brandt', unit: 'Captain Brandt’s company', dug: true }, { type: 'DDR', at: [-9, 1], name: 'Brandt’s 2nd platoon', unit: 'Captain Brandt’s company', dug: true }],
+    objectives: [{ town: 'Münchberg', pts: 150, max: 9 }, { town: 'Schlegel', pts: 75, max: 7 }, { name: 'Autobahn exit', hexes: [[7, 6], [8, 7], [7, 5]], pts: 100 }], us: [], su: [] },
+);
 /* The battlefields around Hof (22 Dec): Pirk airfield, Oberkotzau and Moedlareuth. The places are real, the battles are invented. */
 MISSIONS.push(
   { id: 8, map: 'pirk', type: 'destroy', title: 'Convoy at the airfield', short: 'Destroy', where: 'Hof airfield, Pirk',
@@ -1613,6 +1644,15 @@ const ROSTERS = {
   30: { intel: 'Abrams and M60 tanks above the river, missile carriers behind them, infantry in both villages. Gunships are close.',
     us: L({ BMPK: 1, T80: 1, T72: 6, BMP2: 2, BMP: 5, BRDM: 2, ATGM: 1, S2S1: 2, ZSU: 1, URAL: 2, SU25: 1 }), suStrikes: ['A10'],
     su: L({ 'M1@0': 2, 'M60@0': 3, 'M3@0': 2, 'ITV@0': 2, 'INF@0': 4, 'DRAG@0': 1, 'M106@0': 1, 'M163@0': 1, 'M577@0': 1, 'M35@0': 1, 'M1@6': 2, 'M2@6': 2, 'AH1@5': 1 }), hardAdd: L({ 'M1@6': 1, 'M2@8': 2 }) },
+  32: { intel: 'Infantry with missiles in the houses, a few tanks at the crossings and on the town hall hill. Mines in the streets. Abrams tanks are on their way from the south.',
+    us: L({ BMPK: 1, T80: 1, T72: 6, BMP2: 2, BMP: 6, BRDM: 1, S2S1: 2, ZSU: 1, URAL: 2, SU25: 1 }), suStrikes: [],
+    su: L({ 'INF@0': 5, 'M60@0': 2, 'M1@0': 1, 'ITV@0': 1, 'M3@0': 1, 'M106@0': 1, 'M163@0': 1, 'M577@0': 1, 'M35@0': 1, 'M1@7': 1, 'M2@7': 2 }), hardAdd: L({ 'M1@7': 1, 'INF@0': 1 }) },
+  33: { intel: 'Infantry around the tower, Dragon missiles at the edge of the woods, tanks on the ski slope. Help for them comes up the forest road.',
+    us: L({ BMPK: 1, T72: 3, BMP2: 2, BMP: 4, BRDM: 1, S2S1: 1, URAL: 1 }), budget: 100, suStrikes: [],
+    su: L({ 'INF@0': 3, 'DRAG@0': 1, 'M60@0': 1, 'M106@0': 1, 'M35@0': 1, 'M1@6': 1, 'M2@6': 1 }), hardAdd: L({ 'M1@6': 1 }) },
+  34: { intel: 'Abrams tanks in front, M60s and Bradleys behind them. A second wave around turn 5. Expect A-10s and Cobras.',
+    us: L({ BMPK: 1, T80: 3, T72: 5, T64: 2, BMP2: 2, BMP: 5, BRDM: 1, ATGM: 2, S2S1: 2, ZSU: 2, URAL: 2 }), suStrikes: ['A10'],
+    su: L({ 'M3@1': 1, 'M1@1': 4, 'M60@1': 4, 'INF@1': 4, 'M2@1': 2, 'M106@1': 1, 'M577@1': 1, 'M163@1': 1, 'M35@1': 1, 'M1@5': 3, 'M2@5': 3, 'AH1@5': 1, 'M60@8': 2, 'INF@8': 2 }), hardAdd: L({ 'M1@8': 2, 'M2@8': 2 }) },
   31: { intel: 'T-64s and infantry carriers coming out of the fog. T-80s behind them.',
     us: L({ UKHQ: 1, CHAL: 3, CHIEF: 2, SCIM: 1, STRIK: 2, UKINF: 4, MILAN: 2, UKMOR: 1, RAP: 1, LYNX: 1, BED: 2 }), suStrikes: [],
     su: L({ 'BRDM@2': 2, 'T64@1': 5, 'BMP@1': 4, 'BMPK@1': 1, 'S2S1@1': 1, 'ZSU@1': 1, 'T64@3': 4, 'BMP2@3': 3, 'MI24@4': 1, 'T80@6': 3, 'BMP2@6': 2 }) },
@@ -1647,6 +1687,9 @@ const CORES = {
   26: L({ NLEO: 3, NM116: 2, TOW: 2, INF: 3, M106: 1, BV: 1 }),
   27: L({ NLEO: 3, NM116: 2, TOW: 1, INF: 4, M106: 1, BV: 2 }),
   30: L({ T72: 5, BMP2: 1, BMP: 4, BRDM: 1, S2S1: 1, ZSU: 1, URAL: 2 }),
+  32: L({ T72: 4, BMP2: 1, BMP: 5, S2S1: 1, ZSU: 1, URAL: 1 }),
+  33: L({ T72: 2, BMP2: 1, BMP: 3, URAL: 1 }),
+  34: L({ T80: 2, T72: 4, T64: 1, BMP2: 1, BMP: 4, ATGM: 1, S2S1: 1, ZSU: 1, URAL: 2 }),
   29: L({ SF: 2, MUJ: 4, DRAG: 1, STNG: 1, DSHK: 1, MORT: 1, MULE: 1 }),
   31: L({ CHAL: 2, CHIEF: 2, SCIM: 1, STRIK: 1, UKINF: 3, MILAN: 1, UKMOR: 1, BED: 2 }),
 };
@@ -1658,7 +1701,7 @@ const STRENGTH = {
   13: [0.81, 0.93, 1.03], 14: [0.72, 1.29, 1.54], 15: [0.85, 0.85, 0.81], 16: [0.98, 0.99, 0.89], 17: [1.49, 1.43, 1.7], 18: [0.6, 0.78, 1],
   19: [1.5, 2.43, 2.06], 20: [1.2, 0.84, 0.85], 21: [1.26, 1.11, 0.78], 22: [0.72, 0.98, 0.71], 24: [0.59, 0.63, 0.52], 25: [1.6, 1.7, 1.13],
   26: [0.94, 1.07, 1.07], 27: [0.37, 0.62, 0.57],
-  30: [0.78, 0.88, 0.8],  31: [0.95, 1.01, 1.0],
+  30: [0.78, 0.88, 0.8],  32: [0.8, 0.94, 0.92], 33: [0.62, 1.0, 1.0], 34: [0.85, 0.9, 0.83],  31: [0.95, 1.01, 1.0],
 };
 /* The tutorial (rebuilt 31 Dec). Played by the script in tools/tutorial_rules.js.
    us: [type, row, column]. go: the hex each platoon is sent to, by turn. su: where each platoon starts and the way it drives in that turn's Soviet move, or 'fire' (at the infantry). */

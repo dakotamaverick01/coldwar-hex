@@ -2,7 +2,7 @@
    THINGS THAT HAPPEN, ON SCREEN (31 Dec 2026): the question sheet, bridges that are gone, the train and the people who wait for it, the report afterwards.
    The rules are in tools/events.js (ask, blow, train, out). Everything here is drawn again from G, so a saved battle needs nothing extra.
    ============================================================ */
-const FACES = { 'Major Rennie': ['rennie_calm', 'rennie_hard'], Rennie: ['rennie_calm', 'rennie_hard'], Katrin: ['katrin_work', 'katrin_afraid'], 'Katrin Wendt': ['katrin_work', 'katrin_afraid'], 'General Sorokin': ['sorokin_sure', 'sorokin_doubt'], 'Colonel Wendt': ['wendt_firm', 'wendt_grief'], Wendt: ['wendt_firm', 'wendt_grief'], 'Captain Whitlow': ['whitlow_calm', 'whitlow_hard'] }, faceOf = (who, worry) => FACES[who] && `./neon/portraits/${FACES[who][worry ? 1 : 0]}.webp`;
+const FACES = { 'Lieutenant Akhmetov': ['akhmetov_sure', 'akhmetov_doubt'], 'Major Rennie': ['rennie_calm', 'rennie_hard'], Rennie: ['rennie_calm', 'rennie_hard'], Katrin: ['katrin_work', 'katrin_afraid'], 'Katrin Wendt': ['katrin_work', 'katrin_afraid'], 'General Sorokin': ['sorokin_sure', 'sorokin_doubt'], 'Colonel Wendt': ['wendt_firm', 'wendt_grief'], Wendt: ['wendt_firm', 'wendt_grief'], 'Captain Whitlow': ['whitlow_calm', 'whitlow_hard'] }, faceOf = (who, worry) => FACES[who] && `./neon/portraits/${FACES[who][worry ? 1 : 0]}.webp`;
 const happenMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
 /* ---- the question: a sheet at the bottom, so the map stays in view and can still be moved ---- */
 function askSheet(from, A) {      // -> promise of the answer's number
@@ -157,7 +157,7 @@ function trainPlace(s) {      // s: where the front end (towards the station) st
 }
 const TSTOP = 33;      // where its front end stops, along that track
 const trainFar = () => TRAIN.L - 0.5;
-function stationView(secs, up = 0) { const mid = trainAt(TSTOP + 4.4), yaw = 0.75; camGoal = null; flyTo({ tx: mid[0] + up * Math.cos(yaw), tz: mid[1] + up * Math.sin(yaw), dist: 6.4 + up * 0.35, yaw, pitchOff: 0.1 }, secs); }      // up: leave room below for the question
+function stationView(secs, up = 0) { const mid = trainAt(TSTOP + 4.4), yaw = MAPJ.turned ? 0.75 + Math.PI : 0.75; camGoal = null; flyTo({ tx: mid[0] + up * Math.cos(yaw), tz: mid[1] + up * Math.sin(yaw), dist: 6.4 + up * 0.35, yaw, pitchOff: 0.1 }, secs); }      // up: leave room below for the question
 async function trainRun(to) {      // 'in': it rolls in and stops; 'out': it leaves
   trainWay(); trainShow(true); const from = TSTOP + (to === 'in' ? 58 : 0), end = TSTOP + (to === 'in' ? 0 : 66), secs = to === 'in' ? 6.2 : 6.5; trainPlace(from);
   stationView(1.2); S.quiet = 2;      // no unit signs over the people
@@ -212,7 +212,7 @@ async function hello(M) {
 
 /* ---- "Do this now": one line that always says the next thing to do. A tap on it shows where ---- */
 const gNow = mk('button', 'gNow'); gNow.addEventListener('click', () => { if (tutOn()) { if (!S.busy) tutLook(); return; } const n = S.busy ? null : nowStep(); if (n && n.at) { if (n.hero) lookHero(0.9, 0); else if (n.out) lookOut(0.9); else if (S.sel && S.sel.side === 'US' && shotAt(S.sel)) lookShot(S.sel, 0.9); else { const p = spotOf(n.at[0], n.at[1]); camGoal = null; flyTo({ tx: p.x, tz: p.z + 4, dist: 75, yaw: cam.yaw }, 0.9); } } });
-const heroOf = () => (G && G.mission && NOW[G.mission.id] && R.leader && !(G.mission.id === 30 && (G.turn > 2 || (R.leader() || {}).hp < 2)) ? R.leader() || null : null);      // the platoon of the story that is still on its way: `to` in M.extra (tools/game_rules.js)
+const heroOf = () => (G && G.mission && NOW[G.mission.id] && R.leader && !([30, 32, 33].includes(G.mission.id) && (G.turn > 2 || (R.leader() || {}).hp < 2)) ? R.leader() || null : null);      // the platoon of the story that is still on its way: `to` in M.extra (tools/game_rules.js)
 let leadKey = '', lead = null;
 function heroWay() {      // -> { path, stop, turns }: his way home, and how far he gets this turn
   const u = heroOf(); if (!u) return null; const key = [u.r, u.c, u.moved, G.turn, G.blown.length, G.units.filter((x) => x.alive).length].join(); if (key === leadKey) return lead; leadKey = key;
@@ -252,7 +252,7 @@ const ownerOf = (name) => (G.objectives.find((o) => o.name === name) || {}).owne
 const holdLine = (name, words) => (ownerOf(name) !== 'US' ? { at: spotFor(name), t: `Take back ${words}.` } : { at: spotFor(name), t: shotLine(`Hold ${words}.`) });
 /* the same for an attack: fire first, then go on */
 function goLine(goal) {
-  const u = S.sel && S.sel.side === 'US' ? S.sel : null; if (u && S.aim) return 'Tap Fire.'; if (u && shotAt(u)) return 'Tap a red enemy to fire.';
+  const u = S.sel && S.sel.side === 'US' ? S.sel : null; if (u && S.aim) return 'Tap Fire.'; if (u && shotAt(u)) return `Tap a ${RED() ? 'blue' : 'red'} enemy to fire.`;
   const n = shotsLeft().length, m = R.alive('US').filter((x) => !x.moved && !x.done && !x.ty.air && !x.ty.truck && !x.ty.hq && !(x.pin > G.turn)).length;
   return n ? `${goal} ${n} can fire: tap Next.` : m ? `${goal} ${m} can still move: tap Next.` : `${goal} Tap End turn.`;
 }

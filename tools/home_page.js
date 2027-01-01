@@ -19,7 +19,7 @@ addEventListener('popstate', (e) => route(e.state));
 addEventListener('pageshow', (e) => { if (e.persisted) { MN.v = ''; route(history.state); } });      // back from a battle: the saves may have changed
 {
   const id = +(params.get('brief') || params.get('force') || 0), v = params.has('camp') ? 'camp' : id && MISSIONS.some((m) => m.id === id) ? (params.has('force') ? 'force' : 'brief') : 'title';
-  if (id) { MN.m = id; } if (params.has('d')) MN.diff = params.get('d'); MN.place = PLACES.indexOf(placeOf(MN.m));
+  if (id) { MN.m = id; } if (params.has('d')) MN.diff = params.get('d'); MN.place = foldOf(MN.m);
   const note = store.get('af-note'); if (note) { MN.note = note; store.drop('af-note'); }
   const st = { v, m: MN.m, place: MN.place, at: params.get('camp') }; try { history.replaceState(st, '', location.pathname + (params.has('fps') ? '?fps=' + (params.get('fps') || 1) : '')); } catch (e) {}
   route(st); if (st.at) try { history.replaceState({ v: 'camp', m: MN.m, place: MN.place }, ''); } catch (e) {} setTimeout(() => warm(v === 'title' || v === 'camp' ? '' : missionOfId(MN.m).map), 1500);

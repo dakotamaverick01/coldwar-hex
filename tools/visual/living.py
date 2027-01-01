@@ -41,7 +41,7 @@ body.lvc > *:not(canvas):not(#app):not(#lvT):not(#lvB):not(.flt):not(#gBanner) {
 </head>""")
 rep("const FXS = { cine: false,", "const FXS = { _c: false, get cine() { return this._c; }, set cine(on) { this._c = on; if (!on) lvOff(); },")
 rep("  const save = { yaw: cam.yaw, pitchOff: cam.pitchOff, dist: cam.dist, tx: cam.tx, tz: cam.tz };\n  const d = Math.hypot(b.x - a.x", "  lvShooter(a, b);\n  const save = { yaw: cam.yaw, pitchOff: cam.pitchOff, dist: cam.dist, tx: cam.tx, tz: cam.tz };\n  const d = Math.hypot(b.x - a.x")
-rep("camOnTarget(a, look, (att.ty.missile ? 0.9 : 0.5) / sm); })", "camOnTarget(a, look, (att.ty.missile ? 0.9 : 0.5) / sm); lvTarget(b, (att.ty.missile ? 600 : 330) / sm); })")
+rep("camOnTarget(a, look, CUT); })", "camOnTarget(a, look, CUT); lvTarget(b); })")
 rep("camGoal = null; FXS.cine = true; FXS.focus = b;\n", "camGoal = null; FXS.cine = true; FXS.focus = b; lvSay(res.strike === 'SU25' ? 'Su-25' : res.strike === 'F16' ? 'F-16' : 'A-10 Thunderbolt', res.strike === 'F16' ? 'bombs' : '30 mm', side); setTimeout(() => FXS.cine && lvTarget(b), 2600 / sm);\n")
 
 # ---------- 3. rain ----------
