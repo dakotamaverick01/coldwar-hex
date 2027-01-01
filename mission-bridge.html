@@ -20145,11 +20145,11 @@ const rtA = new THREE.WebGLRenderTarget(1, 1, { type: rtType, depthBuffer: false
 const rtB = new THREE.WebGLRenderTarget(1, 1, { type: rtType, depthBuffer: false });
 const rtQ = new THREE.WebGLRenderTarget(1, 1, { type: rtType, depthBuffer: false });      // a quarter of the size: the step in between, so small bright spots do not flicker
 const downMat = new THREE.ShaderMaterial({
-  uniforms: { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() } }, vertexShader: FS_VERT,
-  fragmentShader: `uniform sampler2D tSrc; uniform vec2 uTexel; varying vec2 vUv; vec3 ok3(vec3 v){ return v.r + v.g + v.b < 1e5 ? max(v, vec3(0.0)) : vec3(0.0); } 
+  uniforms: { tSrc: { value: null }, tVol: { value: null }, uVolOn: { value: 0 }, uTexel: { value: new THREE.Vector2() } }, vertexShader: FS_VERT,
+  fragmentShader: `uniform sampler2D tSrc, tVol; uniform float uVolOn; uniform vec2 uTexel; varying vec2 vUv; vec3 ok3(vec3 v){ return v.r + v.g + v.b < 1e5 ? max(v, vec3(0.0)) : vec3(0.0); } 
     void main(){ vec3 c = ok3(texture2D(tSrc, vUv + uTexel*vec2(-1,-1)).rgb) + ok3(texture2D(tSrc, vUv + uTexel*vec2(1,-1)).rgb)
       + ok3(texture2D(tSrc, vUv + uTexel*vec2(-1,1)).rgb) + ok3(texture2D(tSrc, vUv + uTexel*vec2(1,1)).rgb);
-      gl_FragColor = vec4(min(c*0.25, vec3(16.0)), 1.0); }`,
+      c *= 0.25; if (uVolOn > 0.5) { vec4 v = texture2D(tVol, vUv); c = c * (1.0 - v.a) + ok3(v.rgb); } gl_FragColor = vec4(min(c, vec3(16.0)), 1.0); }`,
 });
 const blurMat = new THREE.ShaderMaterial({
   uniforms: { tSrc: { value: null }, uDir: { value: new THREE.Vector2() } }, vertexShader: FS_VERT,
@@ -20176,13 +20176,13 @@ const aoMat = new THREE.ShaderMaterial({
 });
 const post = new THREE.ShaderMaterial({
   uniforms: {
-    tScene: { value: rtScene.texture }, tBlur: { value: rtA.texture }, tAO: { value: rtAO.texture }, tD: { value: rtScene.depthTexture }, uSnow: { value: 0 }, uRain: { value: 0 }, uMist: { value: 0 }, uWv: { value: new THREE.Vector4() }, uHz: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uFocus: { value: 0 }, uDof: { value: 0 }, uRes: { value: new THREE.Vector2() }, uTime: U.uTime,
+    tScene: { value: rtScene.texture }, tBlur: { value: rtA.texture }, tAO: { value: rtAO.texture }, tD: { value: rtScene.depthTexture }, uSnow: { value: 0 }, uRain: { value: 0 }, uMist: { value: 0 }, tVol: { value: null }, uVolOn: { value: 0 }, uWv: { value: new THREE.Vector4() }, uHz: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uFocus: { value: 0 }, uDof: { value: 0 }, uRes: { value: new THREE.Vector2() }, uTime: U.uTime,
     uExposure: { value: 1 }, uSat: { value: 1 }, uContrast: { value: 1 }, uVig: { value: 0 }, uBloom: { value: 0 }, uBloomThr: { value: 1 },
     uTilt: { value: 0 }, uTiltCenter: { value: 0.47 }, uSoft: { value: 0 }, uPaint: { value: 0 }, uGrain: { value: 0 },
     uLift: { value: new THREE.Vector3() }, uGain: { value: new THREE.Vector3(1, 1, 1) },
   },
   vertexShader: FS_VERT,
-  fragmentShader: `uniform sampler2D tScene; uniform sampler2D tBlur; uniform sampler2D tAO; uniform highp sampler2D tD; uniform float uFocus, uDof, uRain, uMist; uniform vec4 uWv; uniform vec4 uHz[2]; uniform vec2 uRes; uniform float uTime;
+  fragmentShader: `uniform sampler2D tScene; uniform sampler2D tBlur; uniform sampler2D tAO; uniform highp sampler2D tD; uniform sampler2D tVol; uniform float uVolOn; uniform float uFocus, uDof, uRain, uMist; uniform vec4 uWv; uniform vec4 uHz[2]; uniform vec2 uRes; uniform float uTime;
     uniform float uExposure, uSat, uContrast, uVig, uBloom, uBloomThr, uTilt, uTiltCenter, uSoft, uPaint, uGrain;
     uniform vec3 uLift, uGain; varying vec2 vUv;
     vec3 agx(vec3 c){
@@ -20196,6 +20196,9 @@ const post = new THREE.ShaderMaterial({
     float h21(vec2 p){ p = fract(p*vec2(233.34, 851.73)); p += dot(p, p+23.45); return fract(p.x*p.y); }
     float vn(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.0-2.0*f);
       return mix(mix(h21(i),h21(i+vec2(1,0)),u.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),u.x), u.y); }
+    float lz(vec2 u){ float n = texture2D(tD, u).r * 2.0 - 1.0; return 2.0 * 0.2 * 1400.0 / (1400.2 - n * 1399.8); }
+    vec4 volAt(vec2 u){ vec2 r = vec2(textureSize(tVol, 0)); float z = lz(u), W = 0.0; vec4 s = vec4(0.0);      // four soft samples half a step apart: the four offsets of the ray steps cancel out and no block edges show. Those at the same depth count
+      for (int a = 0; a < 4; a++) { vec2 q = u + (vec2(a & 1, a >> 1) - 0.5) / r; float w = 1.0 / (0.04 + abs(lz(q) - z)); s += texture2D(tVol, q) * w; W += w; } return s / W; }
     void main(){
       vec2 uv = vUv; float asp = uRes.x / uRes.y, ring = 0.0;
       if (uWv.w > 0.0) { vec2 d = (uv - uWv.xy) * vec2(asp, 1.0); float r = length(d), w = 0.03 + uWv.z * 0.13; ring = smoothstep(w, 0.0, abs(r - uWv.z)) * smoothstep(0.0, 0.05, r); uv -= d / max(r, 1e-3) / vec2(asp, 1.0) * ring * uWv.w; ring *= uWv.w * 5.0; }
@@ -20212,6 +20215,7 @@ const post = new THREE.ShaderMaterial({
         c *= mix(vec3(0.62, 0.66, 0.80) * ao, vec3(1.0), ao); }
       if (uDof > 0.01) { float zn = texture2D(tD, uv).r * 2.0 - 1.0, z = 2.0*0.2*1400.0 / (1400.2 - zn*1399.8);
         c = mix(c, b, smoothstep(1.6, 7.0, z / uFocus) * (1.0 - smoothstep(260.0, 520.0, z)) * 0.6 * uDof); }      // the far hills and the sky stay sharp: blurring them smeared the treetops into a band
+      if (uVolOn > 0.5) { vec4 v = volAt(uv); c = c * (1.0 - v.a) + v.rgb; }
       float ty = abs(vUv.y - uTiltCenter);
       c = mix(c, b, smoothstep(0.16, 0.48, ty) * uTilt * 0.85);
       c = mix(c, b, uSoft);
@@ -20531,11 +20535,11 @@ function frame(t) {
   sky.position.copy(camera.position); if (snowfall) snowfall.tick();
 
   renderer.setRenderTarget(rtScene);
-  renderer.render(scene, camera);
+  renderer.render(scene, camera); volPass();
   sceneInfo.calls = renderer.info.render.calls; sceneInfo.tris = renderer.info.render.triangles;
   aoMat.uniforms.uP.value.copy(camera.projectionMatrix); aoMat.uniforms.uPI.value.copy(camera.projectionMatrixInverse); if (window.__noAO) { renderer.setRenderTarget(rtAO); renderer.setClearColor(0xffffff, 1); renderer.clear(); } else fsPass(aoMat, rtAO);
   post.uniforms.uFocus.value = Math.max(6, cam.dist * cur.distMul); post.uniforms.uDof.value = FXS.dof;
-  downMat.uniforms.uTexel.value.set(1 / rtScene.width, 1 / rtScene.height); downMat.uniforms.tSrc.value = rtScene.texture; fsPass(downMat, rtQ);
+  downMat.uniforms.uTexel.value.set(1 / rtScene.width, 1 / rtScene.height); downMat.uniforms.tSrc.value = rtScene.texture; downMat.uniforms.uVolOn.value = post.uniforms.uVolOn.value; fsPass(downMat, rtQ); downMat.uniforms.uVolOn.value = 0;
   downMat.uniforms.uTexel.value.set(0.5 / rtQ.width, 0.5 / rtQ.height); downMat.uniforms.tSrc.value = rtQ.texture; fsPass(downMat, rtA);
   {
     blurMat.uniforms.tSrc.value = rtA.texture; blurMat.uniforms.uDir.value.set(1.08 / rtA.width, 0); fsPass(blurMat, rtB);
@@ -21431,7 +21435,7 @@ function createFx({ THREE, scene, camera, height, look }) {
 
   function stats() { return { live: smoke.count + hot.count, max: MAX_NORMAL + MAX_ADD, normal: smoke.count, additive: hot.count, projectiles: projMesh.count, drawCalls: (smoke.mesh.visible ? 1 : 0) + (hot.mesh.visible ? 1 : 0) + (projMesh.visible ? 1 : 0), maxDrawCalls: 3 }; }
 
-  return { parts: { star, sparks, glow, flash, clods }, muzzle, tracer, impact, burn, dust, smokeScreen, puff, update, stats, atlas, setScale(k) { FX_SCALE.v = k; }, focus(x, y, z, k) { FOCUS.x = x; FOCUS.y = y; FOCUS.z = z; FOCUS.k = k; } };
+  return { parts: { star, sparks, glow, flash, clods, hot, smoke }, muzzle, tracer, impact, burn, dust, smokeScreen, puff, update, stats, atlas, setScale(k) { FX_SCALE.v = k; }, focus(x, y, z, k) { FOCUS.x = x; FOCUS.y = y; FOCUS.z = z; FOCUS.k = k; } };
 }
 
 return { createFx };
@@ -32735,7 +32739,7 @@ function easeStand(v, dt) {
 const FALL_S = 0.45, falling = [], _fm = new THREE.Matrix4(), _fp = new THREE.Vector3(), _fq = new THREE.Quaternion(), _fs = new THREE.Vector3(), _fa = new THREE.Vector3(), _ft = new THREE.Quaternion();
 function lowTree(r, m) { r.im.setMatrixAt(r.i, m); r.im.instanceMatrix.addUpdateRange(r.i * 16, 16); r.im.instanceMatrix.needsUpdate = true; }
 function leanTree(r, k) {                     // k 0 = upright, 1 = on the ground
-  r.up.decompose(_fp, _fq, _fs); _fa.set(Math.sin(r.fallTo), 0, -Math.cos(r.fallTo)).negate(); _ft.setFromAxisAngle(_fa, -1.5 * k * k); _fq.premultiply(_ft); _fs.x *= 1 - 0.35 * k; _fs.z *= 1 - 0.35 * k; _fp.y += 0.05 * k; r.saved.compose(_fp, _fq, _fs);
+  r.up.decompose(_fp, _fq, _fs); _fa.set(Math.sin(r.fallTo), 0, -Math.cos(r.fallTo)).negate(); _ft.setFromAxisAngle(_fa, -1.5 * k * k); _fq.premultiply(_ft); _fs.x *= 1 - 0.35 * k; _fs.z *= 1 - 0.35 * k; _fp.y += 0.05 * k - (r.snap || 0) * k * k; r.saved.compose(_fp, _fq, _fs);
 }
 function fellTree(r, yaw, x, z, quiet) {
   if (r.down) return; r.down = 1; if (!r.up) { r.up = new THREE.Matrix4(); if (r.saved) r.up.copy(r.saved); else r.im.getMatrixAt(r.i, r.up); } if (!r.saved) r.saved = new THREE.Matrix4();
@@ -32745,7 +32749,7 @@ function fellTree(r, yaw, x, z, quiet) {
 }
 function raiseTree(r) { if (!r.down) return; r.down = 0; r.saved.copy(r.up); lowTree(r, r.up); treeCells(r, (k) => { treeN[k]++; wayCost[k] = 0; }); const i = falling.findIndex((f) => f.r === r); if (i >= 0) falling.splice(i, 1); }
 function raiseAll() { for (const r of TREE_LIST) if (r.down) raiseTree(r); }
-function tickFalling(dt) { for (let i = falling.length - 1; i >= 0; i--) { const f = falling[i]; f.t = Math.min(1, f.t + dt / FALL_S * Math.min(3, spd())); leanTree(f.r, f.t); if (f.t >= 1) falling.splice(i, 1); } }
+function tickFalling(dt) { for (let i = falling.length - 1; i >= 0; i--) { const f = falling[i]; f.t = Math.min(1, f.t + dt / (f.r.snap ? 1.2 : FALL_S) * Math.min(3, spd())); leanTree(f.r, f.t); if (f.t >= 1) falling.splice(i, 1); } }
 /* trees that line a road are brushed, not felled. A parked tank also clears what stands in its own shape and before its gun. */
 function crushTrees(v, quiet) {               // only what the player can see: a hidden Soviet platoon must not give itself away
   if (v.air || v.u.ty.foot || !v.group.visible) return;
@@ -36259,7 +36263,7 @@ const _pv = new THREE.Vector3();
 function pyTick(dt) {
   for (let i = PY.later.length - 1; i >= 0; i--) { const l = PY.later[i]; if ((l.t -= dt) <= 0) { PY.later.splice(i, 1); l.f(); } }
   pyBitTick(dt); pyFallTick(dt);
-  for (let i = PY.fires.length - 1; i >= 0; i--) { const e = PY.fires[i]; if (!e.on) { PY.fires.splice(i, 1); continue; } e.acc += dt; e.t += dt; if (e.acc > 0.42) { e.acc -= 0.42; pySmoke(e.x + 0.3, e.y + 2.9 * e.K, e.z + 0.1, 0.85 * e.K); } }
+  for (let i = PY.fires.length - 1; i >= 0; i--) { const e = PY.fires[i]; if (!e.on) { PY.fires.splice(i, 1); continue; } e.acc += dt; e.t += dt; if (e.acc > 0.42 && e.t > 0) { e.acc -= 0.42; pySmoke(e.x + 0.3, e.y + (e.low || 2.9 * e.K), e.z + 0.1, (e.low ? 0.72 : 0.85 * e.K)); } }
   /* light: the four strongest */
   for (let i = PY.lights.length - 1; i >= 0; i--) { const l = PY.lights[i]; l.age += dt; if (l.age >= l.life) { PY.lights.splice(i, 1); continue; } l.now = l.fire ? l.i * (0.75 + 0.25 * Math.sin(l.age * 11 + l.x) * Math.sin(l.age * 17.3)) * Math.min(1, l.age * 2, (l.life - l.age)) : l.i * Math.pow(1 - l.age / l.life, l.pow || 2); }
   PY.lights.sort((a, b) => b.now - a.now); for (let i = 0; i < 4; i++) { const l = PY.lights[i], q = U.uPL.value[i]; if (l && PY.on) q.set(l.x, l.y, l.z, l.now); else q.w = 0; }
@@ -36277,9 +36281,176 @@ function pyTick(dt) {
 }
 function pyClear() { PY.list.length = PY.lights.length = PY.fires.length = PY.bits.length = PY.later.length = 0; PY.wave = null; for (const F of PY.falls) { scene.remove(F.m); F.m.geometry.dispose(); } PY.falls.length = 0; pyBitN = 0; pyBit.count = 0; pyTrunk.count = 0; for (const r of PY.chars || []) { r.char = 0; r.down = 1; raiseTree(r); } PY.chars = []; }
 /* the game calls NFX as before */
-{ const o = { impact: NFX.impact, burn: NFX.burn, scale: NFX.setScale, update: NFX.update }; NFX.old = o.impact; NFX.drain = () => { for (let i = 0; i < 120; i++) o.update(0.1); }; NFX.setScale = (k) => { PY.k = k; o.scale(k); }; NFX.impact = (p, r = 'miss') => (PY.on ? pyBang(p, r) : o.impact(p, r)); NFX.burn = (p) => (PY.on ? pyBurn(p) : o.burn(p)); NFX.update = (dt) => { o.update(dt); pyTick(dt); }; }
+{ const o = { impact: NFX.impact, burn: NFX.burn, scale: NFX.setScale, update: NFX.update }; NFX.old = o.impact; NFX.drain = () => { for (let i = 0; i < 120; i++) o.update(0.1); }; NFX.setScale = (k) => { PY.k = k; o.scale(k); }; NFX.impact = (p, r = 'miss') => (PY.on ? pyBang(p, r) : o.impact(p, r)); NFX.burn = (p) => (PY.on ? pyBurn(p) : o.burn(p)); NFX.update = (dt) => { o.update(dt); pyTick(dt); hitTick(dt); }; }
 
-function clearScars() { pyClear(); for (const p of [TRK, CRT]) { p.D.array.fill(0); p.P.array.fill(0); p.n = 0; p.D.needsUpdate = p.P.needsUpdate = true; } FXS.tosses.length = FXS.holes.length = 0; FXS.ts = 1; FXS.slowUntil = 0; FXS.dofGoal = 0; }
+/* ============================================================
+   VOLUME (trial, 1 Jan 2027): fire, smoke and thrown soil with real depth. Three simulated clouds (tools/pyro/hull.py, soil.py, pack.py)
+   are stored as small 3D pictures and looked through step by step, at half the sharpness of the screen, in one pass after the scene.
+   Each ray stops at the scene's own depth, so flames wrap around the hull instead of standing in front of it.
+   ============================================================ */
+const VK = { kill: { n: [48, 52, 44], f: 32, s: [5.6, 6.0, 4.8], k: 5.6 }, burn: { n: [40, 48, 32], f: 24, s: [3.2, 3.73, 2.4], k: 8.5 }, dirt: { n: [52, 44, 40], f: 24, s: [5.2, 4.4, 4.0], k: 7 } };      // steps across, up, deep; pictures; size in vehicle units; thickness
+const volScene = new THREE.Scene(), rtVol = new THREE.WebGLRenderTarget(1, 1, { type: rtType, depthBuffer: false }), VOLS = []; let volReady = false, volScale = 0.5;
+const volNoise = (() => { const N = 32, d = new Uint8Array(N * N * N); let s = 77; const R = () => (s = (s * 16807) % 2147483647) / 2147483647, lat = {}; for (const g of [4, 8, 16]) lat[g] = Float32Array.from({ length: g * g * g }, R);
+  const at = (g, x, y, z) => { const L = lat[g], X = x * g / N, Y = y * g / N, Z = z * g / N, a = Math.floor(X), b = Math.floor(Y), c = Math.floor(Z), q = (t) => t * t * (3 - 2 * t), u = q(X - a), v = q(Y - b), w = q(Z - c), l = (i, j, k) => L[((c + k) % g) * g * g + ((b + j) % g) * g + (a + i) % g]; let o = 0; for (let k = 0; k < 2; k++) for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) o += l(i, j, k) * (i ? u : 1 - u) * (j ? v : 1 - v) * (k ? w : 1 - w); return o; };
+  for (let z = 0, i = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, i++) d[i] = 255 * Math.min(1, Math.max(0, (1 - Math.abs(at(4, x, y, z) * 2 - 1)) * 0.5 + (1 - Math.abs(at(8, x, y, z) * 2 - 1)) * 0.32 + at(16, x, y, z) * 0.18));
+  const t = new THREE.Data3DTexture(d, N, N, N); t.format = THREE.RedFormat; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t; })();
+async function volLoad() {
+  const read = async (n, w, h) => { const b = await createImageBitmap(await (await fetch(`./assets/fx/vol_${n}.webp`)).blob()), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); return g.getImageData(0, 0, w, h).data; };
+  for (const [name, K] of Object.entries(VK)) { const [nx, nz, ny] = K.n, W = nx * K.f, H = ny * nz, D = new Uint8Array(nx * nz * ny * K.f * 4);
+    for (const [c, ch] of ['d', 'h', 'g', 'a'].entries()) { const d = await read(`${name}_${ch}`, W, H); for (let s = 0; s < K.f; s++) for (let y = 0; y < ny; y++) for (let z = 0; z < nz; z++) { let o = (((s * ny + y) * nz + z) * nx) * 4 + c, i = ((y * nz + nz - 1 - z) * W + s * nx) * 4; for (let x = 0; x < nx; x++, o += 4, i += 4) D[o] = d[i]; } await new Promise((r) => setTimeout(r, 0)); }
+    const t = K.tex = new THREE.Data3DTexture(D, nx, nz, ny * K.f); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; }
+  volReady = true; post.uniforms.tVol.value = downMat.uniforms.tVol.value = rtVol.texture;
+}
+volLoad().catch((e) => console.warn('3D clouds', e));
+const volGeo = new THREE.BoxGeometry(1, 1, 1);
+function volMat(K) {
+  return new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    uniforms: Object.assign({ tV: { value: K.tex }, tN: { value: volNoise }, tD: { value: rtScene.depthTexture }, uVR: { value: new THREE.Vector2() }, uInv: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uSunL: { value: new THREE.Vector3() }, uSz: { value: new THREE.Vector3(...K.s) }, uCell: { value: new THREE.Vector4(K.n[0], K.n[1], K.n[2], K.f) }, uStep: { value: new THREE.Vector3() }, uK: { value: K.k }, uCol: { value: new THREE.Vector3() }, uCol2: { value: new THREE.Vector3() }, uHeat: { value: 1 }, uFade: { value: 1 }, uEr: { value: 0.35 }, uMir: { value: 1 }, uSeed: { value: 0 }, uC: { value: new THREE.Vector3() } }, U),
+    vertexShader: `${GLSL_FOG} uniform vec3 uC; varying vec3 vL, vF0, vF1, vSun, vGl; varying float vZ; void main(){ vL = position; vec4 v = modelViewMatrix * vec4(position, 1.0); vZ = -v.z; gl_Position = projectionMatrix * v; vF0 = applyFog(vec3(0.0), uC); vF1 = applyFog(vec3(1.0), uC) - vF0; vSun = uSunCol * cloudShade(uC); vGl = pyGlow(uC, vec3(0.0)); }`,
+    fragmentShader: `precision highp sampler3D; uniform sampler3D tV, tN; uniform highp sampler2D tD; uniform vec2 uVR; uniform vec3 uCam, uSunL, uSz, uStep, uCol, uCol2; uniform vec4 uCell; uniform float uK, uHeat, uFade, uEr, uMir, uSeed, uTime; varying vec3 vL, vF0, vF1, vSun, vGl; varying float vZ;
+      vec4 S(vec3 p){ vec3 q = p + 0.5; if (uMir < 0.0) q.z = 1.0 - q.z; q.z = clamp(q.z * uCell.z, 0.5, uCell.z - 0.5); float d = uCell.z * uCell.w; return mix(texture(tV, vec3(q.xy, (q.z + uStep.x * uCell.z) / d)), texture(tV, vec3(q.xy, (q.z + uStep.y * uCell.z) / d)), uStep.z); }
+      void main(){ vec3 o = uCam, d = vL - o; vec3 a = (-0.5 - o) / d, b = (0.5 - o) / d, lo = min(a, b); float t0 = max(max(max(lo.x, lo.y), lo.z), 0.02), t1 = 1.0;
+        float zn = texture2D(tD, gl_FragCoord.xy / uVR).r * 2.0 - 1.0, z = 2.0 * 0.2 * 1400.0 / (1400.2 - zn * 1399.8); t1 = min(t1, z / vZ); if (t1 <= t0) discard;
+        float len = length(d * uSz), N = clamp(ceil((t1 - t0) * len / 0.16), 6.0, 34.0), dt = (t1 - t0) / N, ds = dt * len, j = 0.125 + 0.25 * (mod(floor(gl_FragCoord.x), 2.0) * 2.0 + mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0)), T = 1.0; vec3 L = vec3(0.0), sl = uSunL / uSz;
+        for (float i = 0.0; i < 34.0; i++) { if (i >= N || T < 0.03) break; vec3 p = o + d * (t0 + (i + j) * dt); vec3 W = p * 71.0 + uSeed * 9.0; W.y -= uTime * 7.0 * uHeat; W += 1.3 * sin(W.zxy * 0.47); p += 0.0125 * (sin(W.yzx) + 0.55 * sin(W.zxy * 1.9 + 1.0)); vec4 v = S(p); if (v.r < 0.012) continue;
+          vec3 w = p * uSz; float n = texture(tN, w * vec3(0.42, 0.36, 0.42) + vec3(uSeed, uSeed * 0.7 - uTime * 0.10 * uHeat, 0.0)).r * 0.65 + texture(tN, w * 1.15 + vec3(0.0, uSeed - uTime * 0.28 * uHeat, uSeed)).r * 0.35;
+          float e = (n - 0.25) * uEr * 1.6, c = clamp((v.r - e * (1.0 - v.r * 0.75)) / (1.0 - e * 0.6), 0.0, 0.985); if (c < 0.01) continue; float den = -log(1.0 - c) * 1.43 * uK * uFade, al = 1.0 - exp(-den * ds);
+          float s = -log(1.0 - min(S(p + sl * 0.22).r, 0.985)) * 0.9 + -log(1.0 - min(S(p + sl * 0.62).r, 0.985)) * 1.5; float sh = 0.75 * exp(-s * uK * 0.16) + 0.25 * exp(-s * uK * 0.035);
+          float h = pow(v.g, 1.667) * 2.0 * clamp(1.95 - 2.3 * n, 0.10, 1.5) * uHeat; h = h * h; h = h * h / (h + 0.30); vec3 em = vec3(1.7, 0.05 + 0.46 * h, 0.07 * h * h) * min(h, 2.4) * 1.05;
+          vec3 alb = mix(uCol, uCol2, smoothstep(0.5, 0.05, c)); vec3 li = alb * (vSun * sh * 0.72 + vec3(0.30, 0.36, 0.46) * (0.10 + 0.9 * v.a) + vGl * 0.12 + vec3(3.0, 0.80, 0.14) * v.b * v.b * uHeat * 0.75);
+          L += T * al * (li + em); T *= 1.0 - al; }
+        float A = 1.0 - T; if (A < 0.004) discard; gl_FragColor = vec4(L * vF1 + vF0 * A, A); }` });
+}
+/* o: yaw (heading of the vehicle or of the shot), k size, mir -1 = struck on the other side, rate steps a second (loop) or life in seconds, heat, er, c, c2 colours */
+function vol(kind, x, y, z, o = {}) {
+  if (!volReady) return { stop() {} }; const K = VK[kind], m = new THREE.Mesh(volGeo, (K.pool = K.pool || []).pop() || volMat(K)), v = { kind, K, m, t: 0, k: 1, yaw: 0, mir: 1, life: 3.4, loop: 0, heat: 1, er: 0.35, in: 0, out: 0.3, a: 1, c: [0.0165, 0.0165, 0.0172], c2: [0.027, 0.026, 0.026], die: 0, tilt: 0, ...o };
+  m.material.uniforms.uSeed.value = Math.random(); m.scale.set(...K.s).multiplyScalar(v.k); m.rotation.order = 'YZX'; m.rotation.set(0, -v.yaw, v.tilt); m.position.set(x, y, z).add(new THREE.Vector3(0, K.s[1] * v.k / 2, 0).applyEuler(m.rotation)); m.frustumCulled = true; m.updateMatrixWorld(); volScene.add(m); v.stop = () => { v.die = v.die || 1e-3; }; VOLS.push(v); return v;
+}
+function volDrop(i) { const v = VOLS[i]; volScene.remove(v.m); v.K.pool.push(v.m.material); VOLS.splice(i, 1); }
+function volTick(dt) {
+  for (let i = VOLS.length - 1; i >= 0; i--) { const v = VOLS[i], K = v.K; v.t += dt; if (v.die) v.die += dt; if ((!v.loop && v.t >= v.life) || v.die > 1.5) { volDrop(i); continue; }
+    const f = v.loop ? (v.t * v.loop) % K.f : Math.min(K.f - 1.001, Math.pow(v.t / v.life, 1 / 1.55) * (K.f - 1)), a = Math.floor(f), u = v.m.material.uniforms; u.uStep.value.set(a, v.loop ? (a + 1) % K.f : a + 1, f - a);
+    u.uFade.value = v.a * (v.in ? Math.min(1, v.t / v.in) : 1) * (v.loop ? 1 : Math.min(1, (1 - v.t / v.life) / v.out)) * (v.die ? Math.max(0, 1 - v.die / 1.5) : 1); u.uHeat.value = v.heat; u.uEr.value = v.er; u.uMir.value = v.mir; u.uCol.value.set(...v.c); u.uCol2.value.set(...v.c2); u.uK.value = K.k * v.k; }
+}
+function volPass() {      // after the scene, before the glow
+  const on = VOLS.length > 0; post.uniforms.uVolOn.value = on ? 1 : 0; if (!on) return; const W = Math.max(1, Math.round(rtScene.width * volScale)), H = Math.max(1, Math.round(rtScene.height * volScale)); if (rtVol.width !== W || rtVol.height !== H) rtVol.setSize(W, H);
+  for (const v of VOLS) { const u = v.m.material.uniforms, m = v.m; u.uVR.value.set(W, H); u.uInv.value.copy(m.matrixWorld).invert(); u.uCam.value.copy(camera.position).applyMatrix4(u.uInv.value); u.uSunL.value.copy(sunDir).transformDirection(u.uInv.value); { const s = u.uSunL.value, q = v.K.s; s.copy(sunDir).applyAxisAngle(new THREE.Vector3(0, 1, 0), v.yaw); } u.uC.value.copy(m.position); m.renderOrder = -m.position.distanceTo(camera.position); }
+  const c = renderer.getClearColor(new THREE.Color()), a = renderer.getClearAlpha(); renderer.setRenderTarget(rtVol); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(volScene, camera); renderer.setClearColor(c, a);
+}
+function volClear() { while (VOLS.length) volDrop(VOLS.length - 1); }
+
+/* ============================================================
+   HITS (trial, 1 Jan 2027): what a round does to what it strikes. hitKill, hitArmour, hitGround, hitTree.
+   The round strikes the side that faces the gun; parts of the real model tear off there; holes, soot and charring are painted in the vehicle's own colours by its shader.
+   ============================================================ */
+const HT = { debris: [], rock: [], dmg: [], snaps: [], parts: new WeakMap() }, _hv = new THREE.Vector3(), _hw = new THREE.Vector3(), _hq = new THREE.Quaternion(), _hm = new THREE.Matrix4(), _ray = new THREE.Raycaster();
+/* the paint of a vehicle that has been hit: up to three holes with soot, and a char front that eats across the hull from uSrc */
+function dmgMat(m) {
+  if (m.dmg) return m.dmg; const u = { uChar: { value: 0 }, uSrc: { value: new THREE.Vector3(0, 0.4, 0) }, uHole: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 0, 0)) }, uHot: { value: new THREE.Vector3() }, uOff: { value: new THREE.Vector3() } };
+  const make = (turret) => { const M = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.10, side: THREE.DoubleSide }), { unit: true }), prev = M.onBeforeCompile, own = { ...u, uOff: { value: turret ? m.turret.position.clone() : new THREE.Vector3() }, uTY: { value: turret ? m.turret.rotation.y : 0 } };
+    M.customProgramCacheKey = () => 'dmg1'; M.onBeforeCompile = (sh, rr) => { prev(sh, rr); Object.assign(sh.uniforms, own); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uChar, uTY; uniform vec3 uSrc, uHot, uOff; uniform vec4 uHole[3]; vec3 hitE;').replace('float roughnessFactor = clamp(roughness + uRg, 0.25, 1.0);', `float roughnessFactor = clamp(roughness + uRg, 0.25, 1.0);
+      { vec3 p = vOP; float cs = cos(uTY), sn = sin(uTY); p = vec3(p.x * cs + p.z * sn, p.y, -p.x * sn + p.z * cs) + uOff; float n1 = lt_noise(p.xz * 5.0 + p.y * 7.0), n2 = lt_noise(p.xz * 17.0 - p.y * 13.0), n = n1 * 0.65 + n2 * 0.35; hitE = vec3(0.0);
+        float fr = uChar * 3.1 - length(p - uSrc) - n * 0.55, k = uChar > 0.0 ? smoothstep(0.0, 0.5, fr) : 0.0; vec3 soot = vec3(0.016, 0.015, 0.014), rust = vec3(0.110, 0.058, 0.030), ash = vec3(0.080, 0.075, 0.069); vec3 b = mix(soot, rust, smoothstep(0.45, 0.75, n1) * 0.55 * smoothstep(1.0, 2.2, fr)); b = mix(b, ash, smoothstep(0.62, 0.85, n2) * 0.35 * smoothstep(0.9, 1.8, fr)); b *= 0.40 + 0.60 * clamp(dot(diffuseColor.rgb, vec3(4.0)), 0.0, 1.0);
+        diffuseColor.rgb = mix(diffuseColor.rgb, b, k); roughnessFactor = mix(roughnessFactor, 1.0, k); if (uChar > 0.0 && uChar < 1.0) hitE += vec3(3.4, 0.75, 0.08) * smoothstep(0.0, 0.10, fr) * smoothstep(0.34, 0.10, fr) * (0.3 + n2) * (1.0 - uChar);
+        for (int i = 0; i < 3; i++) { vec4 h = uHole[i]; if (h.w <= 0.0) continue; vec3 q = p - h.xyz; float r = length(q) / h.w, a = atan(q.y, q.x + q.z * 1.3), ry = 0.6 + 0.9 * lt_noise(vec2(a * 3.2 + float(i) * 7.0, 2.0)); diffuseColor.rgb = mix(diffuseColor.rgb, soot * 1.3, smoothstep(5.2 * ry, 1.0, r) * 0.92); float bare = smoothstep(2.2 * ry, 1.5 * ry, r) * smoothstep(0.9, 1.2, r) * (1.0 - k); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.29, 0.27), bare * 0.7); float in1 = smoothstep(1.05 + n2 * 0.25, 0.85, r); diffuseColor.rgb *= 1.0 - in1; float hot = i == 0 ? uHot.x : i == 1 ? uHot.y : uHot.z; hitE += vec3(4.5, 1.15, 0.16) * hot * (smoothstep(1.9, 1.0, r) * smoothstep(0.5, 1.0, r) + in1 * 0.25); } }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += hitE;'); }; return M; };
+  m.dmg = { u, n: 0, t: 0, char: 0, hull: make(false), turret: m.turret ? make(true) : null }; m.hull.material = m.dmg.hull; m.hull.geometry = m.hull.geometry.clone(); if (m.turret) { m.turret.material = m.dmg.turret; m.turret.geometry = m.turret.geometry.clone(); } HT.dmg.push(m); return m.dmg;
+}
+/* the pieces a model is made of: wheels, skirts, boxes, hatches are separate bodies in its mesh */
+function partsOf(g) {
+  const src = g.userData.src || g; let L = HT.parts.get(src); if (L) return L; const P = g.attributes.position.array, N = P.length / 3, par = Int32Array.from({ length: N }, (_, i) => i), f = (i) => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }, M = new Map();
+  for (let i = 0; i < N; i++) { const k = `${Math.round(P[i * 3] * 2000)},${Math.round(P[i * 3 + 1] * 2000)},${Math.round(P[i * 3 + 2] * 2000)}`, o = M.get(k); if (o === undefined) M.set(k, i); else par[f(i)] = f(o); } for (let i = 0; i < N; i += 3) { par[f(i + 1)] = f(i); par[f(i + 2)] = f(i); }
+  const C = new Map(); for (let i = 0; i < N; i += 3) { const r = f(i); let c = C.get(r); if (!c) C.set(r, c = { t: [], a: [9, 9, 9], b: [-9, -9, -9] }); c.t.push(i); for (let v = 0; v < 3; v++) for (let q = 0; q < 3; q++) { const s = P[(i + v) * 3 + q]; c.a[q] = Math.min(c.a[q], s); c.b[q] = Math.max(c.b[q], s); } }
+  L = [...C.values()].map((c) => ({ t: c.t, c: c.a.map((v, q) => (v + c.b[q]) / 2), d: c.a.map((v, q) => c.b[q] - v) })); HT.parts.set(src, L); return L;
+}
+function bodyOf(mesh, half, v, w, o = {}) { const d = { m: mesh, half, v, w, t: 0, smoke: 0, acc: 0, rest: 0, flat: half.indexOf(Math.min(...half)), ...o }; HT.debris.push(d); return d; }
+function tear(m, mesh, at, R, max, dir, pow, big = 1.25) {      // at: point in the mesh's own space; dir: world direction the pieces are thrown
+  const g = mesh.geometry, L = partsOf(g).filter((p) => { const D = Math.max(...p.d); if (p.gone && p.gone.has(m)) return false; return p.t.length >= 8 && D < big && D > 0.07 && !(p.d[0] > 0.8 && p.d[1] > 0.3) && Math.hypot(Math.max(0, Math.abs(p.c[0] - at.x) - p.d[0] / 2), p.c[1] - at.y, p.c[2] - at.z) < R; }).sort((a, b) => Math.hypot(a.c[0] - at.x, a.c[1] - at.y, a.c[2] - at.z) - Math.hypot(b.c[0] - at.x, b.c[1] - at.y, b.c[2] - at.z)).slice(0, max); mesh.updateWorldMatrix(true, false); let n = 0;
+  for (const p of L) { (p.gone = p.gone || new WeakSet()).add(m); const o = new THREE.BufferGeometry(); for (const k of Object.keys(g.attributes)) { const A = g.attributes[k], s = A.itemSize, F = new Float32Array(p.t.length * 3 * s); p.t.forEach((t, i) => { for (let q = 0; q < 3 * s; q++) F[i * 3 * s + q] = A.array[t * s + q]; }); o.setAttribute(k, new THREE.BufferAttribute(F, s)); } o.translate(-p.c[0], -p.c[1], -p.c[2]);
+    const P = g.attributes.position; for (const t of p.t) for (let q = 0; q < 9; q++) P.array[t * 3 + q] = 0; P.needsUpdate = true;
+    const c = new THREE.Mesh(o, UMV); c.castShadow = c.receiveShadow = true; _hm.makeTranslation(...p.c).premultiply(mesh.matrixWorld); _hm.decompose(c.position, c.quaternion, c.scale); scene.add(c); const sz = c.scale.x, e = pyR(0.55, 1.25) * pow, side = pyR(-0.5, 0.5); _hv.copy(c.position).sub(m.g.position).setY(0).normalize().multiplyScalar(0.55).add(dir).normalize();
+    bodyOf(c, p.d.map((q) => q * sz / 2), new THREE.Vector3((_hv.x - _hv.z * side) * e * 4.2, pyR(3.2, 6.8) * (0.5 + 0.5 * pow), (_hv.z + _hv.x * side) * e * 4.2), new THREE.Vector3(pyR(-11, 11), pyR(-8, 8), pyR(-11, 11)), { own: 1, smoke: pow > 0.9 && Math.random() < 0.6 ? 0.7 : 0 }); n++; }
+  return n;
+}
+function rock(m, dx, dz, roll, shove) { let r = HT.rock.find((q) => q.m === m); if (!r) { r = { m, p: m.g.position.clone(), q: m.g.quaternion.clone(), a: 0, v: 0, y: 0, vy: 0, s: 0, ax: new THREE.Vector3(), d: new THREE.Vector3() }; HT.rock.push(r); } r.ax.set(dz, 0, -dx).normalize(); r.d.set(dx, 0, dz); r.v += roll; r.vy += roll * 0.16; r.sv = (r.sv || 0) + shove; }
+/* where a round from `from` strikes vehicle m: a point on the side it can see, not the middle */
+function hitPoint(m, from, hi = 0.5, along = 0) {
+  m.g.updateWorldMatrix(true, true); const t = new THREE.Vector3(along, hi, 0).applyMatrix4(m.g.matrixWorld), d = t.clone().sub(from).normalize(), all = [m.hull, m.turret].filter(Boolean); _ray.set(from, d); _ray.far = 400; const h = _ray.intersectObjects(all, false)[0], p = h ? h.point.clone() : t, mesh = h ? h.object : m.hull, n = h && h.face ? h.face.normal.clone().transformDirection(mesh.matrixWorld) : d.clone().negate(); if (n.dot(d) > 0) n.negate();
+  return { p, d, n, mesh, l: m.g.worldToLocal(p.clone()) };
+}
+const hole = (m, l, r, hot = 1) => { const D = dmgMat(m), i = D.n++ % 3; D.u.uHole.value[i].set(l.x, l.y, l.z, r); D.u.uHot.value.setComponent(i, hot); };
+function spray(p, d, n, cone, v0, v1, life, w = 0.11) { for (let i = 0; i < n; i++) { _hv.set(d.x + pyR(-cone, cone), d.y + pyR(-cone, cone) * 0.9 + 0.12, d.z + pyR(-cone, cone)).normalize().multiplyScalar(pyR(v0, v1)); NFX.parts.hot.spawn({ x: p.x, y: p.y, z: p.z, vx: _hv.x, vy: _hv.y, vz: _hv.z, life: life * pyR(0.45, 1.4), s0: w * pyR(0.6, 1.3), s1: 0.03, c0: 0xffd99a, c1: 0xff5512, gain: 5, heat: 1, alpha: 1, fadeIn: 0, drag: 1.1, grav: 12, tile: 9, streak: 0.045, priority: 2 }); } }
+const offArmour = (S) => S.d.clone().addScaledVector(S.n, -2 * S.d.dot(S.n)).addScaledVector(S.n, 0.5).normalize();
+const HIT_GREY = [0.06, 0.057, 0.052], HIT_PALE = [0.15, 0.138, 0.12];
+function shakeDust(m, n, k) { for (let i = 0; i < n; i++) { const a = i / n * 6.283, q = m.g.position; pySprite('puff', q.x + Math.cos(a) * 1.0, q.y + 0.15, q.z + Math.sin(a) * 1.0, { f0: 4, f1: 22, life: pyR(1.6, 2.6), s0: 0.6, s1: pyR(1.6, 2.4) * k, vx: Math.cos(a) * 2.4 * k, vz: Math.sin(a) * 2.4 * k, vy: 0.35, drag: 2.2, a: 0.34, heat: 0, c: PY_DUST, rot: pyR(0, 6), wind: 0.4, out: 0.7, ground: 1 }); } }
+
+/* a round that does not get through: flash, sparks along the armour, the vehicle rocks, something tears off, a scorched dent stays */
+function hitArmour(m, from, o = {}) {
+  const S = hitPoint(m, from, o.hi ?? 0.40, o.along ?? 0.25), r = offArmour(S), P = S.p; hole(m, S.l, 0.060, 1); NFX.setScale(1); NFX.parts.star(P, 1.0, 3.4, 0.07, 8); NFX.parts.star(P, 0.6, 1.2, 0.16, 9); pyLight(P.x + S.n.x * 0.7, P.y + 0.3, P.z + S.n.z * 0.7, 8, 0.26);
+  spray(P, r, 42, 0.42, 7, 22, 0.55); spray(P, S.n, 20, 0.9, 2, 9, 0.8, 0.08); vol('dirt', P.x - r.x * 0.5, P.y - 0.15, P.z - r.z * 0.5, { yaw: Math.atan2(r.z, r.x), k: 0.40, life: 1.9, heat: 0, c: HIT_GREY, c2: HIT_PALE, er: 0.5, a: 0.6 });
+  for (let i = 0; i < 9; i++) { const v = pyR(4, 11); pyPiece(P.x, P.y, P.z, (r.x + pyR(-0.5, 0.5)) * v, pyR(1.5, 7), (r.z + pyR(-0.5, 0.5)) * v, [pyR(0.03, 0.08), 0.025, pyR(0.05, 0.13)], 0x3b3c33); }
+  const near = S.mesh.worldToLocal(P.clone()); tear(m, S.mesh, near, 0.62, 2, r, 0.85); if (S.mesh !== m.hull) tear(m, m.hull, m.hull.worldToLocal(P.clone()), 0.5, 1, r, 0.7); rock(m, S.d.x, S.d.z, 1.5, 0.28); shakeDust(m, 9, 0.9); FXS.shake = 0.34; return S;
+}
+/* the round gets in: a jet out of the hole, fire out of every opening, then the ammunition */
+function hitKill(m, from, o = {}) {
+  const S = hitPoint(m, from, 0.30, o.along ?? -0.12), P = S.p, D = dmgMat(m), q = m.g.position, yaw = -m.g.rotation.y, side = S.l.z >= 0 ? 1 : -1, k = m.g.scale.x, toss = o.toss && m.turret; hole(m, S.l, 0.085, 1.6); D.u.uSrc.value.copy(S.l).multiplyScalar(0.6);
+  NFX.setScale(1); NFX.parts.star(P, 1.3, 4.6, 0.07, 9); spray(P, S.n, 46, 0.6, 5, 20, 0.6); spray(P, offArmour(S), 18, 0.35, 9, 24, 0.5); pyLight(P.x + S.n.x * 0.8, P.y + 0.3, P.z + S.n.z * 0.8, 11, 0.22); rock(m, S.d.x, S.d.z, 1.7, 0.45); FXS.shake = 0.4;
+  vol('kill', q.x, q.y, q.z, { yaw, k: k * 1.12, mir: side, life: 3.9, heat: 1.1, er: 0.42, out: 0.35 });
+  const at = (x, y, z) => new THREE.Vector3(x, y, z * side).applyMatrix4(m.g.matrixWorld), up = (x, z, n) => spray(at(x, 0.55, z), new THREE.Vector3(0, 1, 0), n, 0.22, 7, 17, 0.55, 0.09);
+  pyLater(0.12, () => { up(0.95, 0, 9); up(-0.8, 0.2, 9); pyLight(q.x, q.y + 1.3, q.z, 7, 0.4, { pow: 0.5 }); rock(m, S.d.x, S.d.z, 0.3, 0); tear(m, m.hull, new THREE.Vector3(0.9, 0.5, 0), 0.4, 2, new THREE.Vector3(0, 1, 0), 1.2, 0.5); });
+  pyLater(0.42, () => {      // the ammunition goes
+    NFX.parts.star({ x: q.x, y: q.y + 0.9, z: q.z }, 2.2, 6.5, 0.08, 9); spray(at(0, 0.7, 0), new THREE.Vector3(0, 1, 0), 60, 1.0, 7, 24, 1.0, 0.12); pyLight(q.x, q.y + 1.8, q.z, 19, 1.5, { pow: 1.7 }); pyWave(q.x, q.y + 0.9, q.z, 1.2, 15); FXS.shake = 0.75; FXS.slowUntil = performance.now() + 420; D.char = 1; if (riverDist(q.x, q.z) > 1.6) crater(q.x, q.z, 1.5, 2); rock(m, S.d.x, S.d.z, -1.1, 0.1); pySkirt(q.x, q.z, 2.9, 13, PY_DUST, 0.5, 3.4);
+    const out = new THREE.Vector3(S.n.x, 0.2, S.n.z); tear(m, m.hull, new THREE.Vector3(0.2, 0.3, 0.6 * side), 0.95, 5, out, 1.45); tear(m, m.hull, new THREE.Vector3(-0.3, 0.45, -0.6 * side), 0.8, 3, out.clone().negate(), 1.2); if (m.turret && toss) tear(m, m.turret, new THREE.Vector3(0, 0.25, 0), 0.5, 3, out, 1.3, 0.6);
+    for (let i = 0; i < 9; i++) { const a = i * 0.7 + pyR(0, 0.5), v = pyR(3, 8); pyPiece(q.x, q.y + 0.9, q.z, Math.cos(a) * v, pyR(6, 12), Math.sin(a) * v, [pyR(0.05, 0.12), 0.04, pyR(0.08, 0.18)], 0x24211e, { smoke: pyR(0.5, 1.0) }); }
+    if (toss) { const t = m.turret; scene.attach(t); const c = S.n.x * 0.95 - Math.cos(yaw) * 0.24, s = S.n.z * 0.95 - Math.sin(yaw) * 0.24; bodyOf(t, [0.62 * k, 0.17 * k, 0.5 * k], new THREE.Vector3(c * 2.0, 10.2, s * 2.0), new THREE.Vector3(pyR(-1.5, 1.5), pyR(-1, 1), 4.3 * side), { turret: m, smoke: 1.3, g: 12 }); m.lost = t; } else if (m.turret) { m.turret.rotation.z -= 0.05; m.turret.position.y -= 0.02; }
+  });
+  pyLater(1.5, () => { m.fire = burnHull(m, side); }); return S;
+}
+function burnHull(m, side = 1) {
+  const q = m.g.position, k = m.g.scale.x, a = vol('burn', q.x, q.y, q.z, { yaw: -m.g.rotation.y, k: k * 1.06, mir: side, loop: 12, in: 1.6, heat: 1.12, er: 0.45 }), e = { x: q.x, y: q.y, z: q.z, acc: 0.3, K: 0.8, on: true, t: 2, l: pyLight(q.x, q.y + 1.3, q.z, 3.0, 1e9, { fire: 1 }) }; e.low = 1.5; PY.fires.push(e);
+  return { stop() { a.stop(); e.on = false; e.l.life = e.l.age + 1.5; } };
+}
+/* a flat shot into the field: a furrow, soil thrown forward in a fan, dust that rolls on, the round skips away */
+function hitGround(p, d, o = {}) {
+  const y = height(p.x, p.z), L = Math.hypot(d.x, d.z) || 1, ux = d.x / L, uz = d.z / L, yaw = Math.atan2(uz, ux), k = o.k || 0.95; NFX.setScale(1); NFX.parts.star({ x: p.x, y: y + 0.25, z: p.z }, 0.8, 2.2, 0.06, 6); pyLight(p.x, y + 0.7, p.z, 6, 0.16); spray({ x: p.x, y: y + 0.15, z: p.z }, { x: ux, y: 0.5, z: uz }, 12, 0.5, 5, 14, 0.4, 0.08);
+  vol('dirt', p.x + ux * 1.45 * k, y - 0.12, p.z + uz * 1.45 * k, { yaw, k, life: 2.9, heat: 0, er: 0.55, c: [0.050, 0.036, 0.025], c2: [0.125, 0.098, 0.066] });
+  pyLater(0.05, () => vol('dirt', p.x + ux * 1.1 * k, y - 0.1, p.z + uz * 1.1 * k, { yaw: yaw + 0.5, k: k * 1.3, mir: 1, life: 3.3, heat: 0, er: 0.5, a: 0.8, c: [0.050, 0.036, 0.025], c2: [0.125, 0.098, 0.066] }));
+  if (riverDist(p.x, p.z) > 1.6) for (let i = 0; i < 4; i++) crater(p.x + ux * i * 0.42, p.z + uz * i * 0.42, (0.62 - i * 0.1), 1);
+  for (let i = 0; i < 46; i++) { const v = pyR(2, 9.5), a = yaw + pyR(-0.75, 0.75), s = pyR(0.03, 0.13) * (i % 9 ? 1 : 1.8); pyPiece(p.x + ux * 0.2, y + 0.15, p.z + uz * 0.2, Math.cos(a) * v, pyR(3, 11), Math.sin(a) * v, [s, s * 0.75, s * 1.15], i % 3 ? 0x4a3826 : 0x5a4a30); }
+  pyLater(0.18, () => { for (let i = 0; i < 9; i++) { const a = yaw + pyR(-0.9, 0.9), v = pyR(2.5, 6); pySprite('puff', p.x + ux * 1.2, y + 0.3, p.z + uz * 1.2, { f0: 5, f1: 27, life: pyR(2.6, 4.2), s0: 0.8, s1: pyR(2.4, 3.8), vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 0.4, drag: 1.8, a: 0.36, heat: 0, c: PY_DUST, rot: pyR(0, 6), vr: pyR(-0.3, 0.3), wind: 0.5, out: 0.75, ground: 1 }); } });
+  if (!o.stays) NFX.tracer({ x: p.x + ux * 0.6, y: y + 0.3, z: p.z + uz * 0.6 }, { x: p.x + ux * 60, y: y + 15, z: p.z + uz * 60 }, 'autocannon', 'US', 0.5); FXS.shake = 0.26;
+}
+/* into the trees: the trunk breaks, splinters and needles fly, the top comes down */
+const stumpGeo = (() => { const P = [], C = [], n = 9, H = 1, q = (i) => i / n * 6.283; for (let i = 0; i < n; i++) { const a = q(i), b = q(i + 1), ha = H * (0.72 + 0.5 * hash2(i, 3)), hb = H * (0.72 + 0.5 * hash2((i + 1) % n, 3)), pt = (t, r, h) => [Math.cos(t) * r, h, Math.sin(t) * r], T = (A, B, D, c) => { for (const v of [A, B, D]) { P.push(...v); C.push(...c); } }, bark = [0.085, 0.062, 0.045], wood = [0.60, 0.43, 0.24]; T(pt(a, 0.17, -0.1), pt(b, 0.125, hb * 0.8), pt(b, 0.17, -0.1), bark); T(pt(a, 0.17, -0.1), pt(a, 0.125, ha * 0.8), pt(b, 0.125, hb * 0.8), bark); T(pt(a, 0.125, ha * 0.8), pt((a + b) / 2, 0.10, Math.max(ha, hb) * 1.15), pt(b, 0.125, hb * 0.8), wood); T(pt(a, 0.12, ha * 0.8), pt(b, 0.12, hb * 0.8), pt(a, 0, 0.62), wood); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); return g; })(), stumpMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }));
+function snapTree(r, yaw, h) {
+  if (r.down) return; if (!r.up) { r.up = new THREE.Matrix4(); if (r.saved) r.up.copy(r.saved); else r.im.getMatrixAt(r.i, r.up); } const keep = r.up.clone(); fellTree(r, yaw, r.x, r.z); r.fallTo = yaw; r.up.decompose(_fp, _fq, _fs); _fp.y += h; _fs.multiplyScalar(0.80); r.up.compose(_fp, _fq, _fs); r.snap = h; leanTree(r, 0);
+  const s = new THREE.Mesh(stumpGeo, stumpMat); s.position.set(r.x, height(r.x, r.z), r.z); s.rotation.y = pyR(0, 6); s.scale.set(0.5, h * 1.02, 0.5); s.castShadow = s.receiveShadow = true; scene.add(s); HT.snaps.push({ r, keep, s });
+}
+function hitTree(r, d, o = {}) {
+  const y = height(r.x, r.z), h = o.h || 0.72, L = Math.hypot(d.x, d.z) || 1, ux = d.x / L, uz = d.z / L, yaw = Math.atan2(uz, ux), p = { x: r.x, y: y + h, z: r.z }; NFX.setScale(1); NFX.parts.star(p, 0.9, 2.8, 0.07, 6); pyLight(p.x - ux, p.y, p.z - uz, 11, 0.2); spray(p, { x: ux, y: 0.25, z: uz }, 16, 0.6, 5, 15, 0.45, 0.08); snapTree(r, yaw + (o.lean ?? 1.25), h); FXS.shake = 0.22;
+  for (let i = 0; i < 80; i++) { const v = pyR(1.5, 11), a = yaw + pyR(-1.3, 1.3) + (i % 3 ? 0 : 3.1), s = pyR(0.025, 0.07); pyPiece(p.x, p.y, p.z, Math.cos(a) * v, pyR(0.5, 7), Math.sin(a) * v, [s, s * 0.7, s * pyR(3, 9)], i % 4 === 3 ? 0x3a2b1e : 0xb98d55); }
+  vol('dirt', p.x + ux * 0.5, p.y - 0.35, p.z + uz * 0.5, { yaw, k: 0.78, life: 2.4, heat: 0, er: 0.5, a: 0.85, c: [0.050, 0.040, 0.024], c2: [0.115, 0.098, 0.060] });
+  for (const [w, n] of [[0.02, 60], [0.35, 24], [0.8, 24]]) pyLater(w, () => { for (let i = 0; i < n; i++) { const a = pyR(0, 6.28), v = pyR(0.3, 4.2); NFX.parts.smoke.spawn({ x: p.x + pyR(-0.5, 0.5), y: p.y + pyR(0.1, 1.6), z: p.z + pyR(-0.5, 0.5), vx: Math.cos(a) * v + ux * 1.5, vy: pyR(-0.3, 2.2), vz: Math.sin(a) * v + uz * 1.5, life: pyR(1.2, 2.6), s0: pyR(0.09, 0.24), s1: 0.12, c0: i % 3 ? 0x2c3d1c : 0x54602c, c1: 0x2c3d1c, alpha: 1, fadeIn: 0, drag: 2.2, grav: 2.2, wind: 0.7, vrot: pyR(-6, 6), tile: 8, priority: 1 }); } });
+  for (const [, t] of pyTreesAt(r.x, r.z, 1.3)) if (t !== r) pyLater(0.15, () => { for (let i = 0; i < 6; i++) NFX.parts.smoke.spawn({ x: t.x + pyR(-0.4, 0.4), y: height(t.x, t.z) + pyR(0.6, 2), z: t.z + pyR(-0.4, 0.4), vx: ux * 0.8, vy: 0, vz: uz * 0.8, life: pyR(1.2, 2.2), s0: 0.09, s1: 0.09, c0: 0x33441f, alpha: 1, fadeIn: 0, drag: 1.5, grav: 2, wind: 0.6, vrot: 4, tile: 8, priority: 0 }); });
+  pyLater(1.15, () => { const qx = r.x + Math.cos(r.fallTo) * 1.3, qz = r.z + Math.sin(r.fallTo) * 1.3; for (let i = 0; i < 9; i++) pySprite('puff', qx + pyR(-0.7, 0.7), height(qx, qz) + 0.2, qz + pyR(-0.7, 0.7), { f0: 5, f1: 24, life: pyR(1.6, 2.6), s0: 0.6, s1: pyR(1.5, 2.3), vx: pyR(-1.4, 1.4), vz: pyR(-1.4, 1.4), vy: 0.3, drag: 2, a: 0.24, heat: 0, c: [0.13, 0.11, 0.07], rot: pyR(0, 6), wind: 0.4, out: 0.7, ground: 1 }); FXS.shake = Math.max(FXS.shake, 0.1); });
+}
+
+const _axis = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)], _up = new THREE.Vector3(0, 1, 0);
+function hitTick(dt) {
+  volTick(dt);
+  for (const m of HT.dmg) { const D = m.dmg, h = D.u.uHot.value, e = Math.exp(-dt * 0.75); h.multiplyScalar(e); if (D.char && D.u.uChar.value < 1) D.u.uChar.value = Math.min(1, D.u.uChar.value + dt / 2.6); }
+  for (const r of HT.rock) { const g = r.m.g; r.v += (-62 * r.a - 5.2 * r.v) * dt; r.a += r.v * dt; r.vy += (-90 * r.y - 9 * r.vy) * dt; r.y += r.vy * dt; r.sv = (r.sv || 0) * Math.exp(-dt * 7); r.s += r.sv * dt * 7; _hq.setFromAxisAngle(r.ax, r.a); g.quaternion.copy(r.q).premultiply(_hq); g.position.set(r.p.x + r.d.x * r.s, r.p.y + Math.max(-0.03, r.y) + Math.abs(r.a) * 0.22, r.p.z + r.d.z * r.s); }
+  for (let i = HT.debris.length - 1; i >= 0; i--) { const b = HT.debris[i], o = b.m; if (b.rest > 0.4) continue; b.t += dt; const p = o.position, gy = height(p.x, p.z);
+    if (!b.rest) { b.v.y -= (b.g || 13) * dt; p.addScaledVector(b.v, dt); const w = b.w.length(); if (w > 0.01) o.quaternion.premultiply(_hq.setFromAxisAngle(_hv.copy(b.w).divideScalar(w), w * dt)); let ext = 0; for (let q = 0; q < 3; q++) ext += Math.abs(_hv.copy(_axis[q]).applyQuaternion(o.quaternion).y) * b.half[q];
+      if (p.y < gy + ext && b.v.y < 0) { p.y = gy + ext; if (b.v.y < -2.2) { if (b.turret) { FXS.shake = Math.max(FXS.shake, 0.3); pySkirt(p.x, p.z, 1.3, 9, PY_DUST, 0.45, 2); crater(p.x, p.z, 0.5, 1); } b.v.y *= b.turret ? -0.16 : -0.32; b.v.x *= 0.55; b.v.z *= 0.55; b.w.multiplyScalar(b.turret ? 0.35 : 0.55); } else { b.rest = 1e-4; const a = _hv.copy(_axis[b.flat]).applyQuaternion(o.quaternion); _hw.copy(_up).multiplyScalar(a.y < 0 ? -1 : 1); b.q0 = o.quaternion.clone(); b.q1 = _hq.setFromUnitVectors(a, _hw).clone().multiply(o.quaternion); b.y0 = p.y; } }
+      if (b.smoke) { b.acc += dt; while (b.acc > 0.04) { b.acc -= 0.04; const q = Math.min(1, b.t / 1.6); pySprite('puff', p.x, p.y, p.z, { f0: 2, f1: 18, life: pyR(1.0, 1.7), s0: 0.45 * b.smoke, s1: pyR(1.0, 1.6) * b.smoke, a: 0.7 * (1 - 0.6 * q), heat: 1.5 * (1 - q), c: [0.06, 0.05, 0.045], rot: pyR(0, 6), wind: 0.5, out: 0.6 }); } } }
+    else { b.rest += dt; const k = Math.min(1, b.rest / 0.22), s = k * k * (3 - 2 * k); o.quaternion.slerpQuaternions(b.q0, b.q1, s); p.y = b.y0 + (gy + b.half[b.flat] * 0.8 - b.y0) * s; } }
+}
+function hitClear() {
+  volClear(); for (const b of HT.debris) { scene.remove(b.m); if (b.own) b.m.geometry.dispose(); } HT.debris.length = HT.rock.length = 0; for (const m of HT.dmg) { m.hull.geometry.dispose(); m.dmg.hull.dispose(); if (m.dmg.turret) m.dmg.turret.dispose(); } HT.dmg.length = 0;
+  for (const s of HT.snaps) { scene.remove(s.s); const k = falling.findIndex((f) => f.r === s.r); if (k >= 0) falling.splice(k, 1); s.r.snap = 0; s.r.up.copy(s.keep); s.r.down = 1; raiseTree(s.r); } HT.snaps.length = 0;
+}
+
+function clearScars() { pyClear(); hitClear(); for (const p of [TRK, CRT]) { p.D.array.fill(0); p.P.array.fill(0); p.n = 0; p.D.needsUpdate = p.P.needsUpdate = true; } FXS.tosses.length = FXS.holes.length = 0; FXS.ts = 1; FXS.slowUntil = 0; FXS.dofGoal = 0; }
 function crater(x, z, R, kind) { if (PY.on) R *= 1.55;
   const q = CRT.n++ % CRT.quads, s = Math.random(); FXS.holes.push([Math.round(x * 10) / 10, Math.round(z * 10) / 10, R, kind]); if (FXS.holes.length > CRT.quads) FXS.holes.shift();
   for (let j = 0; j < CG; j++) for (let i = 0; i < CG; i++) { const u = i / (CG - 1), v = j / (CG - 1), k = q * CRT.verts + j * CG + i, px = x + (u - 0.5) * 2 * R, pz = z + (v - 0.5) * 2 * R;
@@ -36672,6 +36843,43 @@ if (params.has('fxshow')) (() => {
   async function play(i, v) { if (v !== undefined) SH.on = v; if (i < 0) i = 0; SH.cur = i; const id = ++SH.run, ok = () => id === SH.run; reset(); box.querySelectorAll('.v button').forEach((b) => b.classList.toggle('on', !!+b.dataset.v === SH.on)); box.querySelectorAll('.s button').forEach((b, n) => b.classList.toggle('on', n === i)); say(SCENES[i].text); pace(i, id); flyTo(SCENES[i].cam(), 0.01); await SCENES[i].go(ok); }
   const start = () => { if (!G || !G.units || !PY.ready) return setTimeout(start, 200); document.body.classList.add('fxs'); document.body.append(box); places(); S.busy = true; S.look = null; camGoal = null;
     const hide = () => { for (const v of vis.values()) { v.group.visible = false; v.berm.visible = false; } requestAnimationFrame(hide); }; hide(); SCENES.forEach((s, n) => { const b = document.createElement('button'); b.textContent = s.name; b.onclick = () => play(n); box.querySelector('.s').append(b); }); box.querySelectorAll('.v button').forEach((b) => { b.onclick = () => play(SH.cur, !!+b.dataset.v); }); window.__show = { play, SP, SH, SCENES, places }; play(0, true); }; setTimeout(start, 300);
+})();
+
+/* ---- the trial page for close-up impacts: ?m=3&fxvolley=1. One platoon, four kinds of impact, Today and New. Nothing of the battle itself is touched. ---- */
+if (params.has('fxvolley')) (() => {
+  const SH = { on: true, cur: 0, run: 0, tanks: [], old: [] }, wait = (ms) => new Promise((r) => setTimeout(r, ms)), P3 = (x, z, h = 0.5) => new THREE.Vector3(x, height(x, z) + h, z);
+  const st = document.createElement('style'); st.textContent = `body.fxs > *:not(canvas):not(#app):not(#fxs){display:none!important} #fxs{position:fixed;left:0;right:0;bottom:0;z-index:99;padding:10px 12px calc(env(safe-area-inset-bottom,0px) + 12px);background:linear-gradient(transparent,rgba(12,15,9,.82) 34%);color:#f1ead6}
+#fxs,#fxs button{font:600 17px/1.15 "Barlow Condensed",system-ui;letter-spacing:.02em} #fxs .s{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:7px} #fxs button{min-height:46px;padding:4px;border-radius:5px;border:1px solid rgba(241,234,214,.35);background:rgba(34,40,26,.86);color:#f1ead6;touch-action:manipulation} #fxs button.on{border-color:#e9b44c;color:#ffdb8c}
+#fxs .all{width:100%} #fxs .v{display:grid;grid-template-columns:1fr 1fr;margin-bottom:9px;border:1px solid rgba(241,234,214,.35);border-radius:5px;overflow:hidden} #fxs .v button{border:0;border-radius:0} #fxs .v button.on{background:#e9b44c;color:#1b1a12} #fxs p{margin:0 0 9px;text-align:center;text-shadow:0 1px 3px #000;font-weight:500;min-height:20px}`; document.head.append(st);
+  const box = document.createElement('div'); box.id = 'fxs'; box.innerHTML = '<p></p><div class="v"><button data-v="0">Today</button><button data-v="1">New</button></div><div class="s"></div><button class="all">Whole volley</button>'; const say = (t) => { box.querySelector('p').textContent = t; };
+  let SP = null;      // open ground with trees close behind it, light from the side
+  function place() {
+    const face = Math.atan2(sunDir.z, sunDir.x); let b = -1e9;
+    for (const da of [0.9, -0.9, 0.6, -0.6, 1.3, -1.3]) for (let x = -60; x < 60; x += 2) for (let z = -60; z < 60; z += 2) { const f = face + da, c = Math.cos(f), s = Math.sin(f); if (pyTreesAt(x, z, 2.2).length || riverDist(x, z) < 4 || lotsAt(x, z).length) continue; const H = height(x, z); let v = -Math.abs(da) * 0.5;
+      const back = pyTreesAt(x - c * 7.5, z - s * 7.5, 3.6).length; if (back < 6) continue; v -= pyTreesAt(x, z, 3.6).length * 0.4; v += Math.min(back, 26) * 0.12; let bad = 0; for (let e = -4; e <= 4 && !bad; e += 2) for (const d of [-1, 1.5]) { const px = x - s * e + c * d, pz = z + c * e + s * d; if (pyTreesAt(px, pz, 1.5).length || lotsAt(px, pz).length) v -= 1.5; v -= Math.abs(height(px, pz) - H) * 2.2; } if (bad) continue;
+      for (let d = 3; d < 20; d += 2) { v -= pyTreesAt(x + c * d, z + s * d, 1 + d * 0.14).length * 0.5 + Math.max(0, height(x + c * d, z + s * d) - H) * 2 + (lotsAt(x + c * d, z + s * d).length ? 2 : 0); } if (v > b) { b = v; SP = { x, z, f }; } }
+  }
+  const at = (d, e) => [SP.x + Math.cos(SP.f) * d - Math.sin(SP.f) * e, SP.z + Math.sin(SP.f) * d + Math.cos(SP.f) * e];      // d toward the camera, e to its left
+  function tank(d, e, turn, i) { const u = G.units.find((q) => q.type === 'T72'), m = makeMem(u, i), [x, z] = at(d, e), yaw = SP.f + turn, c = Math.cos(yaw) * 0.9, s = Math.sin(yaw) * 0.9; scene.add(m.g); m.g.position.set(x, standY(x, z), z); m.g.rotation.set(Math.atan2(height(x + s, z - c) - height(x - s, z + c), 1.8), -yaw, Math.atan2(height(x + c, z + s) - height(x - c, z - s), 1.8), 'YXZ'); m.u = u; if (m.turret) m.turret.rotation.y = [0.5, 0.2, -0.3][i]; m.g.updateMatrixWorld(true); SH.tanks.push(m); return m; }
+  function reset() { pyClear(); hitClear(); PY.on = SH.on; for (const o of SH.tanks) { scene.remove(o.g); if (o.lost) scene.remove(o.lost); } SH.tanks = []; for (const h of SH.old) h.stop(); SH.old = []; for (const t of FXS.tosses) scene.remove(t.t); FXS.tosses.length = 0; NFX.drain(); clearScars(); raiseAll(); FXS.shake = FXS.flash = 0; FXS.cine = false; FXS.slowUntil = 0; SH.tanks = []; tank(0, 0, 1.15, 0); tank(-1.7, 3.6, 0.85, 1); tank(-2.4, -3.5, 1.3, 2); }
+  const gun = () => { const [x, z] = at(46, 32); return P3(x, z, 3); };
+  const shot = async (to) => { const a = gun(); SND.gun('tank', a.x, a.z, 0.5); await NFX.tracer(a, to, 'tank', 'US', 0.36); };
+  const view = (d, e, dist, lift, off, dur) => { const [x, z] = at(d, e); flyTo({ tx: x, tz: z, dist, yaw: SP.f + off, pitchOff: 0.10, lift }, dur); };
+  const old = (p, r) => { NFX.setScale(r === 'kill' ? 0.58 : 0.6); NFX.impact(p, r); NFX.setScale(1); onImpact(p, { killed: r === 'kill', hit: r === 'hit' }, null, r === 'kill'); SND.boom(r, p.x, p.z); }, mid = (m) => m.g.position.clone().add(new THREE.Vector3(0, 0.7, 0));
+  const pick = () => { const L = pyTreesAt(...at(-6, -1.0), 3.5).map(([, r]) => r).map((r) => { const dx = r.x - SP.x, dz = r.z - SP.z; return [dx * Math.cos(SP.f) + dz * Math.sin(SP.f) - Math.abs(-dx * Math.sin(SP.f) + dz * Math.cos(SP.f) + 0.9) * 1.1 + (r.kind === 'broad' ? -4 : 0) - pyTreesAt(r.x - Math.cos(SP.f) * 1.3, r.z - Math.sin(SP.f) * 1.3, 1.25).filter(([, t]) => t !== r).length * 1.2, r]; }).sort((a, b) => b[0] - a[0]); return L[0] && L[0][1]; };      // a tree at the edge of the wood with open space around it
+  const S4 = [
+    { name: 'Kill', text: 'The round gets in', len: 9, cam: (t) => view(0.3, 0, 8.2, 0.75, 0.05, t), async go(ok) { const m = SH.tanks[0]; if (!SH.on) { const p = mid(m); await shot(p); if (!ok()) return; const o = p.clone(), c = Math.hypot(camera.position.x - p.x, camera.position.z - p.z); o.x += (camera.position.x - p.x) / c * 1.4; o.z += (camera.position.z - p.z) / c * 1.4; old(o, 'kill'); charMem(m, m.u, true); m.g.rotation.z += 0.05; tossTurret(m, {}); SH.old.push(NFX.burn({ x: p.x, y: p.y - 0.1, z: p.z })); return; }
+      const g = gun(), S = hitPoint(m, g, 0.30, -0.12); await shot(S.p); if (!ok()) return; SND.boom('hit', S.p.x, S.p.z); hitKill(m, g, { toss: true }); pyLater(0.42, () => SND.boom('kill', S.p.x, S.p.z)); await wait(2300); if (ok()) view(1.1, -0.9, 10.5, 1.3, -0.16, 3.4); } },
+    { name: 'Hit', text: 'The armor holds', len: 4, cam: (t) => view(-1.5, 3.4, 7.2, 0.45, 0.14, t), async go(ok) { const m = SH.tanks[1]; if (!SH.on) { const p = mid(m); await shot(p); if (ok()) old(p, 'hit'); return; } const g = gun(), S = hitPoint(m, g, 0.40, 0.25); await shot(S.p); if (!ok()) return; SND.boom('hit', S.p.x, S.p.z); hitArmour(m, g); } },
+    { name: 'Short', text: 'A miss in the field', len: 4, cam: (t) => view(1.7, 0.5, 8.0, 0.55, 0, t), async go(ok) { const [x, z] = at(2.5, 1.8), p = P3(x, z, 0.1), g = gun(); await shot(p); if (!ok()) return; SND.boom('miss', x, z); if (SH.on) hitGround(p, p.clone().sub(g)); else old(p, 'miss'); } },
+    { name: 'Trees', text: 'A miss into the wood', len: 5, cam: (t) => { const r = pick(), dx = r ? r.x - SP.x : 0, dz = r ? r.z - SP.z : 0, c = Math.cos(SP.f), s = Math.sin(SP.f); if (r) view(dx * c + dz * s + 0.5, dz * c - dx * s - 0.5, 7.4, 1.0, 0.34, t); }, async go(ok) { const r = pick(), g = gun(); if (!r) return; const p = P3(r.x, r.z, SH.on ? 0.72 : 0.2); await shot(p); if (!ok()) return; SND.boom('miss', p.x, p.z); if (SH.on) hitTree(r, p.clone().sub(g)); else old(p, 'miss'); } },
+  ];
+  async function pace(id, secs) { let low = 999, f, t; await wait(900); f = frames; t = performance.now(); for (let n = 0; n < secs; n++) { await wait(1000); if (id !== SH.run) return; const q = performance.now(), r = (frames - f) * 1000 / (q - t); low = Math.min(low, r); f = frames; t = q; } if (!document.hidden) say(`Slowest second: ${Math.round(low)} pictures (goal: 30)`); }
+  async function play(i, v) { if (v !== undefined) SH.on = v; SH.cur = i; const id = ++SH.run, ok = () => id === SH.run; reset(); box.querySelectorAll('.v button').forEach((b) => b.classList.toggle('on', !!+b.dataset.v === SH.on)); box.querySelectorAll('.s button, .all').forEach((b, n) => b.classList.toggle('on', n === i)); S.look = null;
+    if (i < 4) { say(S4[i].text); S4[i].cam(0.01); pace(id, S4[i].len); await wait(900); if (ok()) await S4[i].go(ok); return; }
+    pace(id, 19); for (const [n, q] of [2, 1, 3, 0].entries()) { say(S4[q].text); S4[q].cam(n ? 0.75 : 0.01); await wait(n ? 800 : 900); if (!ok()) return; await S4[q].go(ok); await wait(q === 0 ? 100 : q === 3 ? 2500 : 2200); if (!ok()) return; } }
+  const start = () => { if (!G || !G.units || !PY.ready || !volReady) return setTimeout(start, 200); document.body.classList.add('fxs'); document.body.append(box); place(); S.busy = true; camGoal = null;
+    const hide = () => { for (const v of vis.values()) { v.group.visible = false; v.berm.visible = false; } requestAnimationFrame(hide); }; hide(); S4.forEach((s, n) => { const b = document.createElement('button'); b.textContent = s.name; b.onclick = () => play(n); box.querySelector('.s').append(b); }); box.querySelector('.all').onclick = () => play(4); box.querySelectorAll('.v button').forEach((b) => { b.onclick = () => play(SH.cur, !!+b.dataset.v); }); window.__show = { play, SP, SH }; play(4, true); }; setTimeout(start, 300);
 })();
 
 renderer.setAnimationLoop(frame);

@@ -127,7 +127,7 @@ const _pv = new THREE.Vector3();
 function pyTick(dt) {
   for (let i = PY.later.length - 1; i >= 0; i--) { const l = PY.later[i]; if ((l.t -= dt) <= 0) { PY.later.splice(i, 1); l.f(); } }
   pyBitTick(dt); pyFallTick(dt);
-  for (let i = PY.fires.length - 1; i >= 0; i--) { const e = PY.fires[i]; if (!e.on) { PY.fires.splice(i, 1); continue; } e.acc += dt; e.t += dt; if (e.acc > 0.42) { e.acc -= 0.42; pySmoke(e.x + 0.3, e.y + 2.9 * e.K, e.z + 0.1, 0.85 * e.K); } }
+  for (let i = PY.fires.length - 1; i >= 0; i--) { const e = PY.fires[i]; if (!e.on) { PY.fires.splice(i, 1); continue; } e.acc += dt; e.t += dt; if (e.acc > 0.42 && e.t > 0) { e.acc -= 0.42; pySmoke(e.x + 0.3, e.y + (e.low || 2.9 * e.K), e.z + 0.1, (e.low ? 0.72 : 0.85 * e.K)); } }
   /* light: the four strongest */
   for (let i = PY.lights.length - 1; i >= 0; i--) { const l = PY.lights[i]; l.age += dt; if (l.age >= l.life) { PY.lights.splice(i, 1); continue; } l.now = l.fire ? l.i * (0.75 + 0.25 * Math.sin(l.age * 11 + l.x) * Math.sin(l.age * 17.3)) * Math.min(1, l.age * 2, (l.life - l.age)) : l.i * Math.pow(1 - l.age / l.life, l.pow || 2); }
   PY.lights.sort((a, b) => b.now - a.now); for (let i = 0; i < 4; i++) { const l = PY.lights[i], q = U.uPL.value[i]; if (l && PY.on) q.set(l.x, l.y, l.z, l.now); else q.w = 0; }
@@ -145,4 +145,4 @@ function pyTick(dt) {
 }
 function pyClear() { PY.list.length = PY.lights.length = PY.fires.length = PY.bits.length = PY.later.length = 0; PY.wave = null; for (const F of PY.falls) { scene.remove(F.m); F.m.geometry.dispose(); } PY.falls.length = 0; pyBitN = 0; pyBit.count = 0; pyTrunk.count = 0; for (const r of PY.chars || []) { r.char = 0; r.down = 1; raiseTree(r); } PY.chars = []; }
 /* the game calls NFX as before */
-{ const o = { impact: NFX.impact, burn: NFX.burn, scale: NFX.setScale, update: NFX.update }; NFX.old = o.impact; NFX.drain = () => { for (let i = 0; i < 120; i++) o.update(0.1); }; NFX.setScale = (k) => { PY.k = k; o.scale(k); }; NFX.impact = (p, r = 'miss') => (PY.on ? pyBang(p, r) : o.impact(p, r)); NFX.burn = (p) => (PY.on ? pyBurn(p) : o.burn(p)); NFX.update = (dt) => { o.update(dt); pyTick(dt); }; }
+{ const o = { impact: NFX.impact, burn: NFX.burn, scale: NFX.setScale, update: NFX.update }; NFX.old = o.impact; NFX.drain = () => { for (let i = 0; i < 120; i++) o.update(0.1); }; NFX.setScale = (k) => { PY.k = k; o.scale(k); }; NFX.impact = (p, r = 'miss') => (PY.on ? pyBang(p, r) : o.impact(p, r)); NFX.burn = (p) => (PY.on ? pyBurn(p) : o.burn(p)); NFX.update = (dt) => { o.update(dt); pyTick(dt); hitTick(dt); }; }

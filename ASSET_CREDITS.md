@@ -50,3 +50,4 @@ Every outside asset used in this project, with source and licence.
 | Map of Europe for the war (assets/briefing/front_war.webp) | Drawn by tools/war_map.py (2026-12-31) from Natural Earth, https://www.naturalearthdata.com, public domain | Own work on public domain data | The war map |
 | Pictures of Soviet units for the shop, American recognition pictures, map sheets of the turned Rudolphstein map (assets/units/, assets/briefing/veh/, assets/briefing/sheets/rudolphstein_n*.webp) | Rendered by us from this game's own models and map data (tools/visual/red_icons.cjs, tools/briefing/) | Own work, map data as the Rudolphstein rows | assets/ |
 - `assets/fx/pyro_*.webp`: fireball, smoke, shell burst and fire (1 Jan 2027). Own work: our own simulation, `tools/pyro/`. Trial, not live.
+- `assets/fx/vol_*.webp`: explosion, burning hull and thrown soil as 3D volumes (1 Jan 2027). Own work: our own simulation, `tools/pyro/hull.py`, `soil.py`, `pack.py`. Trial, not live.
