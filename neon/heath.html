@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Lüneburg Heath, October 1985 — Autumn Forge</title><link rel="icon" href="data:,">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#b9c4c8;font:600 12px/1.35 -apple-system,"Segoe UI",sans-serif;touch-action:none}
+body.phone-frame{background:#181c1a;display:flex;align-items:center;justify-content:center}
+#stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+body.phone-frame #stage canvas{width:390px!important;height:844px!important;box-shadow:0 0 0 2px #d4b068,0 16px 48px #000a;border-radius:12px}
+#info{position:fixed;left:12px;top:calc(env(safe-area-inset-top,0px) + 10px);max-height:54vh;overflow:auto;background:#181e16e0;color:#eef2e6;border-radius:10px;padding:8px 12px;white-space:pre;pointer-events:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;z-index:10}
+#info.compact{max-height:110px}
+#bar{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);display:flex;flex-wrap:wrap;gap:5px;max-height:28vh;overflow:auto;z-index:10}
+#bar button{min-height:30px;padding:0 8px;border-radius:8px;border:1px solid #fff3;background:#181e16e0;color:#eef2e6;font:inherit;cursor:pointer}
+#bar button.on{background:#d4b068;color:#191d16}
+#bar button.scene-btn{background:#2d4a5e;border-color:#7fb2d4}
+#bar button.scene-btn.on{background:#d4b068;color:#191d16;border-color:#fff6}
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script></head>
+<body><div id="stage"></div><div id="info">Loading</div><div id="bar"></div>
+<script type="module">
+/* Lüneburg Heath October 1985 plants preview (neon/heath.js).
+   Shows every piece with triangle count vs limit, Front/Back/Side/Above/Far views,
+   and a wide October heath plain with ~60 near and ~400 far plants in loose groups under morning side light,
+   viewed in a 390x844 phone frame at 68 m (35 deg FOV, 25 deg pitch) and 20 m close-up. */
+import * as THREE from 'three';
+import { buildHeathGeo, HEATH_LIMITS, HEATH_NAMES } from './heath.js';
+
+const Q = new URLSearchParams(location.search);
+const info = document.getElementById('info');
+const stage = document.getElementById('stage');
+
+const qScene = Q.get('scene') || '';
+const S = {
+  mode: qScene === 'plain' ? 'plain' : 'gallery',
+  phone: Q.has('phone') ? Q.get('phone') === '1' : qScene === 'plain',
+  focus: Q.get('piece') || '',
+  dist: Number(Q.get('dist')) || 34,
+  yaw: Q.has('yaw') ? Number(Q.get('yaw')) : 0.42,
+  pitch: Q.has('pitch') ? Number(Q.get('pitch')) : 0.30,
+  x: Number(Q.get('x')) || 0,
+  y: Number(Q.get('y')) || 1.4,
+  z: Number(Q.get('z')) || 0,
+  fov: Number(Q.get('fov')) || 38,
+  hideUI: Q.get('clean') === '1',
+};
+
+if (S.hideUI) {
+  info.style.display = 'none';
+  document.getElementById('bar').style.display = 'none';
+}
+
+const ren = new THREE.WebGLRenderer({ antialias: true });
+stage.append(ren.domElement);
+ren.shadowMap.enabled = true;
+ren.shadowMap.type = THREE.PCFShadowMap;
+ren.toneMapping = THREE.AgXToneMapping;
+ren.toneMappingExposure = 1.08;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xc5cfd4); // crisp pale October North German morning sky
+scene.fog = new THREE.Fog(0xc5cfd4, 140, 360);
+const cam = new THREE.PerspectiveCamera(S.fov, 1, 0.2, 600);
+
+// Cool sky hemisphere + warm low October morning sun from the side
+scene.add(new THREE.HemisphereLight(0xd8e2ec, 0x625648, 1.55));
+const sun = new THREE.DirectionalLight(0xffdfb0, 4.0);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.normalBias = 0.025;
+scene.add(sun, sun.target);
+
+const flatGround = new THREE.Mesh(
+  new THREE.PlaneGeometry(520, 520).rotateX(-Math.PI / 2),
+  new THREE.MeshLambertMaterial({ color: 0x73634c })
+);
+flatGround.receiveShadow = true;
+scene.add(flatGround);
+
+const grid = new THREE.GridHelper(160, 80, 0x544939, 0x665946);
+grid.position.y = 0.01;
+scene.add(grid);
+
+const pieceMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide });
+const root = new THREE.Group();
+scene.add(root);
+
+const geoCache = new Map();
+function getGeo(name) {
+  let g = geoCache.get(name);
+  if (!g) {
+    g = buildHeathGeo(THREE, name);
+    geoCache.set(name, g);
+  }
+  return g;
+}
+
+const counts = {};
+for (const name of HEATH_NAMES) {
+  const g = getGeo(name);
+  counts[name] = { tris: g.attributes.position.count / 3, lim: HEATH_LIMITS[name] };
+}
+
+function clearRoot() {
+  while (root.children.length) root.remove(root.children[0]);
+}
+
+function place(name, x, y, z, ry = 0, scale = 1) {
+  const mesh = new THREE.Mesh(getGeo(name), pieceMat);
+  mesh.position.set(x, y, z);
+  mesh.rotation.y = ry;
+  mesh.scale.setScalar(scale);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  root.add(mesh);
+  return mesh;
+}
+
+function hash(a, b = 0) {
+  const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453123;
+  return x - Math.floor(x);
+}
+
+function buildGallery() {
+  clearRoot();
+  flatGround.visible = true;
+  grid.visible = true;
+  const names = S.focus && HEATH_NAMES.includes(S.focus) ? [S.focus] : HEATH_NAMES;
+  let total = 0, over = 0;
+  const lines = [];
+
+  if (S.focus) {
+    const { tris, lim } = counts[S.focus];
+    total = tris;
+    if (tris > lim) over++;
+    lines.push(`${S.focus.padEnd(18)} ${String(tris).padStart(4)} / ${String(lim).padStart(4)} ${tris <= lim ? 'OK' : 'OVER'}`);
+    place(S.focus, 0, 0, 0);
+  } else {
+    const rows = [
+      { names: ['juniper_1', 'juniper_1_far', 'juniper_2', 'juniper_2_far', 'juniper_3', 'juniper_3_far', 'juniper_4', 'juniper_4_far'], z: -12, sp: 4.4 },
+      { names: ['heather_1', 'heather_1_far', 'heather_2', 'heather_2_far', 'heather_3', 'heather_3_far', 'moorgrass_1', 'moorgrass_1_far', 'moorgrass_2', 'moorgrass_2_far'], z: -2, sp: 3.8 },
+      { names: ['broom_1', 'broom_1_far', 'birch_young_1', 'birch_young_1_far', 'birch_young_2', 'birch_young_2_far', 'pine_lone', 'pine_lone_far', 'heath_stone'], z: 9, sp: 5.5 },
+    ];
+    for (const row of rows) {
+      row.names.forEach((name, i) => {
+        const { tris, lim } = counts[name];
+        total += tris;
+        if (tris > lim) over++;
+        const pct = Math.round((tris / lim) * 100);
+        lines.push(`${name.padEnd(18)} ${String(tris).padStart(4)} / ${String(lim).padStart(4)} (${String(pct).padStart(3)}%) ${tris <= lim ? 'OK' : 'OVER'}`);
+        const px = (i - (row.names.length - 1) / 2) * row.sp;
+        place(name, px, 0, row.z);
+      });
+    }
+  }
+
+  info.classList.remove('compact');
+  info.textContent = `neon/heath.js: ${names.length} pieces (${total} tris, ${over ? over + ' OVER' : 'all OK'})\n` + lines.join('\n');
+}
+
+// Scene: Wide October Lüneburg Heath plain with ~60 near and ~400 far plants in loose groups + sandy track
+function buildPlainScene() {
+  clearRoot();
+  flatGround.visible = false;
+  grid.visible = false;
+
+  // Wide gently mottled October heath plain (brown-heather earth, pale sand patches, dry grass)
+  const gGeo = new THREE.PlaneGeometry(320, 320, 64, 64).rotateX(-Math.PI / 2);
+  const gp = gGeo.attributes.position;
+  const gCol = new Float32Array(gp.count * 3);
+  const cHeath = new THREE.Color(0x6c5944);
+  const cSand = new THREE.Color(0xa69474);
+  const cGrass = new THREE.Color(0x887951);
+  const cTmp = new THREE.Color();
+
+  for (let i = 0; i < gp.count; i++) {
+    const x = gp.getX(i), z = gp.getZ(i);
+    // Winding sandy heath track passing near x = sin(z * 0.03) * 8 - 3
+    const trackX = Math.sin(z * 0.03) * 8 - 3;
+    const dTrack = Math.abs(x - trackX);
+    const n1 = Math.sin(x * 0.06 + 1.2) * Math.cos(z * 0.05 - 0.7) * 0.5 + 0.5;
+    cTmp.copy(cHeath).lerp(cGrass, n1 * 0.55);
+    if (dTrack < 4.5) {
+      const t = Math.max(0, 1 - dTrack / 4.5);
+      cTmp.lerp(cSand, t * t * 0.85);
+    }
+    gCol[i * 3] = cTmp.r;
+    gCol[i * 3 + 1] = cTmp.g;
+    gCol[i * 3 + 2] = cTmp.b;
+  }
+  gGeo.setAttribute('color', new THREE.BufferAttribute(gCol, 3));
+  const plainMesh = new THREE.Mesh(gGeo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  plainMesh.receiveShadow = true;
+  root.add(plainMesh);
+
+  const onTrack = (x, z) => Math.abs(x - (Math.sin(z * 0.03) * 8 - 3)) < 3.6;
+
+  // Loose cluster centers for near hero foreground/midground (~60 near plants)
+  const nearCenters = [
+    [-12, 6], [8, 4], [-8, -10], [11, -12], [2, 14], [-18, -4], [19, -2], [-2, -20],
+  ];
+  const nearPool = [
+    'juniper_1', 'juniper_2', 'juniper_3', 'juniper_4',
+    'heather_1', 'heather_2', 'heather_3', 'heather_2',
+    'moorgrass_1', 'moorgrass_2', 'moorgrass_1',
+    'broom_1', 'birch_young_1', 'birch_young_2',
+  ];
+
+  let nearCount = 0, farCount = 0;
+  // Two iconic crooked lone pines & three glacial erratic stones in the near/mid field
+  place('pine_lone', -14.5, 0, -14.0, 0.4, 1.0); nearCount++;
+  place('pine_lone',  16.5, 0, -24.0, 2.2, 0.92); nearCount++;
+  place('heath_stone', -5.5, 0, 7.2, 0.5, 1.05); nearCount++;
+  place('heath_stone',  6.8, 0, 1.5, 1.8, 0.90); nearCount++;
+  place('heath_stone', -9.2, 0, -6.5, 2.6, 1.15); nearCount++;
+
+  // Place ~55 more near plants in loose groups around nearCenters
+  for (let i = 0; i < 90 && nearCount < 60; i++) {
+    const c = nearCenters[i % nearCenters.length];
+    const ang = hash(i, 11) * Math.PI * 2;
+    const rad = 1.2 + Math.sqrt(hash(i, 17)) * 7.8;
+    const x = c[0] + Math.cos(ang) * rad;
+    const z = c[1] + Math.sin(ang) * rad;
+    if (onTrack(x, z)) continue;
+    const name = nearPool[Math.floor(hash(i, 23) * nearPool.length)];
+    const sc = 0.85 + hash(i, 29) * 0.35;
+    place(name, x, 0, z, hash(i, 31) * Math.PI * 2, sc);
+    nearCount++;
+  }
+
+  // Place ~400 far plants in loose groups across the wide heath plain (r = 22..125 m)
+  const farCenters = [];
+  for (let i = 0; i < 28; i++) {
+    const a = (i / 28) * Math.PI * 2 + hash(i, 41) * 0.25;
+    const r = 28 + hash(i, 43) * 85;
+    farCenters.push([Math.cos(a) * r, Math.sin(a) * r - 18]);
+  }
+  const farPool = [
+    'juniper_1_far', 'juniper_2_far', 'juniper_3_far', 'juniper_4_far',
+    'heather_1_far', 'heather_2_far', 'heather_3_far', 'heather_2_far', 'heather_3_far',
+    'moorgrass_1_far', 'moorgrass_2_far', 'moorgrass_1_far',
+    'broom_1_far', 'birch_young_1_far', 'birch_young_2_far', 'pine_lone_far',
+  ];
+
+  for (let i = 0; i < 520 && farCount < 400; i++) {
+    const c = farCenters[i % farCenters.length];
+    const ang = hash(i, 61) * Math.PI * 2;
+    const rad = 1.5 + Math.sqrt(hash(i, 67)) * 16.0;
+    const x = c[0] + Math.cos(ang) * rad;
+    const z = c[1] + Math.sin(ang) * rad;
+    if (Math.hypot(x, z - 2) < 20 || onTrack(x, z)) continue;
+    const name = farPool[Math.floor(hash(i, 71) * farPool.length)];
+    const sc = 0.82 + hash(i, 73) * 0.42;
+    place(name, x, 0, z, hash(i, 79) * Math.PI * 2, sc);
+    farCount++;
+  }
+
+  info.classList.add('compact');
+  info.textContent =
+    `Lüneburg Heath October plain: ${nearCount} near + ${farCount} far plants, morning side light\n` +
+    `Camera: FOV ${S.fov}° | dist ${S.dist.toFixed(1)} m | pitch ${(S.pitch * 180 / Math.PI).toFixed(1)}° | ${S.phone ? '390×844 phone' : 'full'}`;
+}
+
+function setSceneCam(dist = 68) {
+  S.mode = 'plain';
+  S.phone = true;
+  S.fov = 35;
+  S.dist = dist;
+  S.pitch = 25 * Math.PI / 180;
+  S.yaw = 0.18;
+  S.x = dist < 30 ? 7.2 : 0;
+  S.y = dist < 30 ? 1.4 : 1.2;
+  S.z = dist < 30 ? 3.5 : -2.0;
+}
+
+const bar = document.getElementById('bar');
+const btn = (t, f, on, cls = '') => {
+  const b = document.createElement('button');
+  b.textContent = t;
+  if (cls) b.className = cls;
+  b.onclick = () => { f(); draw(true); };
+  bar.append(b);
+  return () => b.classList.toggle('on', on());
+};
+
+let idx = -1;
+const marks = [
+  btn('Scene 68m', () => setSceneCam(68), () => S.mode === 'plain' && S.dist > 35, 'scene-btn'),
+  btn('Close 20m', () => setSceneCam(20), () => S.mode === 'plain' && S.dist <= 35, 'scene-btn'),
+  btn('Phone 390x844', () => { S.phone = !S.phone; }, () => S.phone),
+  btn('All', () => { S.mode = 'gallery'; S.phone = false; S.focus = ''; idx = -1; S.fov = 38; S.dist = 42; S.x = 0; S.y = 1.4; S.z = 0; S.yaw = 0.36; S.pitch = 0.38; }, () => S.mode === 'gallery' && !S.focus),
+  btn('Prev', () => { S.mode = 'gallery'; S.phone = false; idx = (idx <= 0 ? HEATH_NAMES.length - 1 : idx - 1); focusPiece(HEATH_NAMES[idx]); }, () => false),
+  btn('Next', () => { S.mode = 'gallery'; S.phone = false; idx = (idx + 1) % HEATH_NAMES.length; focusPiece(HEATH_NAMES[idx]); }, () => false),
+  btn('Front', () => { S.yaw = 0.14; S.pitch = 0.22; if (S.mode === 'gallery' && S.focus) S.dist = pieceDist(S.focus); }, () => false),
+  btn('Back', () => { S.yaw = Math.PI - 0.14; S.pitch = 0.22; if (S.mode === 'gallery' && S.focus) S.dist = pieceDist(S.focus); }, () => false),
+  btn('Side', () => { S.yaw = Math.PI / 2; S.pitch = 0.20; if (S.mode === 'gallery' && S.focus) S.dist = pieceDist(S.focus); }, () => false),
+  btn('Above', () => { S.yaw = 0.25; S.pitch = 1.25; }, () => false),
+  btn('Far', () => { S.yaw = 0.35; S.pitch = 25 * Math.PI / 180; S.dist = 68; S.fov = 35; }, () => false),
+];
+
+function pieceDist(name) {
+  const g = getGeo(name);
+  g.computeBoundingBox();
+  const sz = g.boundingBox.getSize(new THREE.Vector3());
+  return Math.max(3.0, Math.max(sz.x, sz.y, sz.z) * 2.15);
+}
+
+function focusPiece(name) {
+  S.focus = name;
+  idx = HEATH_NAMES.indexOf(name);
+  S.fov = 38; S.x = S.z = 0; S.pitch = 0.24; S.yaw = 0.38;
+  const g = getGeo(name);
+  g.computeBoundingBox();
+  S.y = Math.max(0.35, g.boundingBox.max.y * 0.48);
+  S.dist = pieceDist(name);
+}
+
+for (const name of HEATH_NAMES) {
+  marks.push(btn(name, () => { S.mode = 'gallery'; S.phone = false; focusPiece(name); }, () => S.mode === 'gallery' && S.focus === name));
+}
+
+function draw(re) {
+  document.body.classList.toggle('phone-frame', S.phone);
+  if (re) {
+    if (S.mode === 'plain') buildPlainScene();
+    else buildGallery();
+    marks.forEach((m) => m());
+  }
+  const W = S.phone ? 390 : innerWidth;
+  const H = S.phone ? 844 : innerHeight;
+  ren.setPixelRatio(Math.min(2, devicePixelRatio));
+  ren.setSize(W, H, false);
+  cam.fov = S.fov;
+  cam.aspect = W / H;
+  cam.updateProjectionMatrix();
+  const d = S.dist, p = S.pitch;
+  cam.position.set(
+    S.x + Math.sin(S.yaw) * Math.cos(p) * d,
+    Math.sin(p) * d + S.y,
+    S.z + Math.cos(S.yaw) * Math.cos(p) * d
+  );
+  cam.lookAt(S.x, S.y, S.z);
+  const R = Math.max(24, d * 0.95);
+  Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 300 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.target.position.set(S.x, S.y, S.z);
+  // Low warm October morning sun from the side (+x, ~18 deg elevation)
+  sun.position.set(S.x + 80, S.y + 26, S.z + 18);
+  ren.render(scene, cam);
+}
+
+const pts = new Map();
+ren.domElement.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, [e.clientX, e.clientY]); });
+addEventListener('pointerup', (e) => pts.delete(e.pointerId));
+addEventListener('pointercancel', (e) => pts.delete(e.pointerId));
+addEventListener('pointermove', (e) => {
+  const q = pts.get(e.pointerId); if (!q) return;
+  const dx = e.clientX - q[0], dy = e.clientY - q[1];
+  pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 1 && !e.shiftKey) {
+    S.yaw -= dx * 0.008;
+    S.pitch = Math.max(0.05, Math.min(1.42, S.pitch + dy * 0.006));
+  } else {
+    const k = S.dist * 0.0014 / Math.max(1, pts.size), c = Math.cos(S.yaw), s = Math.sin(S.yaw);
+    S.x -= (dx * c + dy * s) * k; S.z -= (-dx * s + dy * c) * k;
+  }
+  draw();
+});
+addEventListener('wheel', (e) => { S.dist = Math.max(1.8, Math.min(220, S.dist * Math.exp(e.deltaY * 0.001))); draw(); });
+addEventListener('resize', () => draw());
+
+if (S.mode === 'plain' && !Q.has('dist')) setSceneCam(68);
+else if (!Q.has('dist') && S.focus) focusPiece(S.focus);
+else if (!Q.has('dist')) { S.dist = 42; S.pitch = 0.38; }
+draw(true);
+window.__heathLab = { S, counts, draw, setSceneCam };
+</script></body></html>
