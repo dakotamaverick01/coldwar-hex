@@ -52,6 +52,23 @@ export const SALANG_LIMITS = {
   rockfall_road: 200,
   sangar: 160,
   cave_mouth: 140,
+
+  // Part 3: The road
+  gallery_12: 200,
+  gallery_end: 120,
+  gallery_broken_12: 260,
+  retaining_wall_12: 60,
+  guard_stones_af_12: 48,
+  culvert_af: 80,
+  bridge_stone_af: 260,
+  bridge_rope_af: 160,
+  fuel_pipe_12: 40,
+  wreck_tanker_af: 260,
+  wreck_tanker_af_far: 40,
+  wreck_truck_af: 220,
+  wreck_truck_af_far: 40,
+  wreck_btr_af: 280,
+  wreck_btr_af_far: 40,
 };
 
 export const SALANG_NAMES = Object.keys(SALANG_LIMITS);
@@ -76,6 +93,22 @@ const C = {
   ROCK_WARM: 0x756c60,
   ROCK_COLD: 0x5e5c57,
   ROCK_LEDGE: 0x8a8173,
+
+  // Concrete, road, Soviet pipeline, rust & burnt wrecks
+  CONC_LIGHT: 0x96938a,
+  CONC_MAIN: 0x827f77,
+  CONC_DARK: 0x64625c,
+  CONC_SOOT: 0x3b3936,
+  ASPHALT: 0x4a4946,
+  GUARD_WHT: 0xcbc7ba,
+  GUARD_BLK: 0x2f2e2c,
+  PIPE_STEEL: 0x5c6163,
+  PIPE_RUST: 0x6e4a36,
+  RUST_LIGHT: 0x7d4c32,
+  RUST_MAIN: 0x633b27,
+  RUST_DARK: 0x4a2c1e,
+  CHAR_METAL: 0x2b2928,
+  TIRE_BURNT: 0x1d1c1b,
 
   // Trees & dry mountain vegetation (October Salang)
   BARK_POPLAR: 0x888072,
@@ -1155,6 +1188,322 @@ function buildCaveMouth(b) {
 }
 
 // ============================================================================
+// PART 3: THE ROAD
+// Linear road pieces (gallery_12, gallery_broken_12, retaining_wall_12,
+// guard_stones_af_12, fuel_pipe_12) run along Z (-6..+6 m) so they join seamlessly.
+// ============================================================================
+
+// Helper: sloped concrete roof slab for Salang snow gallery (from xL at yL down to xR at yR)
+function galleryRoofSlab(b, z0, z1, xL, yL, xR, yR, thick, hexTop, hexUnder, hexFascia) {
+  const bL0 = [xL, yL - thick, z0], bL1 = [xL, yL - thick, z1];
+  const tL0 = [xL, yL, z0], tL1 = [xL, yL, z1];
+  const bR0 = [xR, yR - thick, z0], bR1 = [xR, yR - thick, z1];
+  const tR0 = [xR, yR, z0], tR1 = [xR, yR, z1];
+  // Top sloped surface (+y)
+  b.quad(tL1, tR1, tR0, tL0, hexTop);
+  // Underside (-y, soot-darkened)
+  b.quad(bL0, bR0, bR1, bL1, hexUnder);
+  // Valley-side fascia (+x)
+  b.quad(bR1, bR0, tR0, tR1, hexFascia);
+  // Uphill-side fascia (-x)
+  b.quad(bL0, bL1, tL1, tL0, hexFascia);
+  // End caps (+z and -z)
+  b.quad(bL1, bR1, tR1, tL1, hexFascia);
+  b.quad(bR0, bL0, tL0, tR0, hexFascia);
+}
+
+// 1. gallery_12 (200): 12 m concrete snow gallery over 8 m road, solid wall on -x, square columns on +x, sloped roof, soot & rust streaks
+function buildGallery12(b) {
+  // Uphill solid concrete retaining wall on -x (x = -4.65..-4.0, y = -0.6..5.75, z = -6..+6)
+  b.box(-4.35, -0.6, 0, 0.70, 6.35, 12.0, C.CONC_MAIN, true, true);
+  // Soot darkening band along interior lower/upper uphill wall
+  b.panelX(-3.98, 3.8, 0, 2.2, 11.96, 1, C.CONC_SOOT);
+  // Uphill drainage buttress ribs on interior
+  for (const bz of [-4.0, 0.0, 4.0]) {
+    b.box(-3.88, 0.0, bz, 0.24, 5.2, 0.55, C.CONC_DARK, true, true);
+  }
+
+  // Valley-side low concrete curb wall on +x (x = +4.15, height 0.95 m, joins seamlessly along z)
+  b.box(4.15, -0.6, 0, 0.60, 1.55, 12.0, C.CONC_DARK, true, false);
+  // Three heavy square concrete columns on +x (valley side) supporting the roof beam
+  for (const cz of [-4.0, 0.0, 4.0]) {
+    b.box(4.15, 0.95, cz, 0.56, 3.45, 0.58, C.CONC_LIGHT, true, true);
+    // Flared concrete column capital
+    b.taperBox(4.15, 4.25, cz, 0.56, 0.58, 0.74, 0.88, 0.35, C.CONC_MAIN, true, true);
+  }
+  // Longitudinal valley-side header beam spanning the columns
+  b.box(4.15, 4.55, 0, 0.66, 0.55, 12.0, C.CONC_MAIN, false, true);
+
+  // Heavy flat concrete roof slab sloping gently toward the valley (+x): y = 5.95 at -x down to 5.05 at +x
+  galleryRoofSlab(b, -6.0, 6.0, -4.85, 6.00, 4.80, 5.05, 0.58, C.CONC_LIGHT, C.CONC_SOOT, C.CONC_MAIN);
+
+  // Transverse roof ribs / beams underneath ceiling
+  for (const rz of [-4.0, 0.0, 4.0]) {
+    b.rotBox(0.0, 4.85, rz, 8.2, 0.38, 0.44, 0, 0, -0.098, C.CONC_SOOT);
+  }
+  // Rust & water streaks dripping down valley-side fascia & columns
+  b.panelX(4.82, 4.78, -2.1, 0.52, 1.35, 1, C.RUST_MAIN);
+  b.panelX(4.82, 4.78, 2.4, 0.52, 1.65, 1, C.RUST_DARK);
+  b.panelX(4.45, 2.75, 0.0, 1.85, 0.24, 1, C.RUST_MAIN);
+}
+
+// 2. gallery_end (120): portal end piece with heavy portal frame and flared wing walls (joins at z = -0.72 to gallery_12)
+function buildGalleryEnd(b) {
+  // Portal frame spanning the 8 m road at z = 0 (thick concrete portal arch)
+  b.box(-4.45, -0.6, 0, 0.90, 6.75, 1.35, C.CONC_LIGHT, true);
+  b.box(4.25, -0.6, 0, 0.85, 5.85, 1.35, C.CONC_LIGHT, true);
+  // Heavy sloped portal lintel header above the road
+  galleryRoofSlab(b, -0.72, 0.72, -5.0, 6.35, 4.95, 5.40, 0.92, C.CONC_LIGHT, C.CONC_SOOT, C.CONC_MAIN);
+  // Concrete cornice cap over portal
+  b.rotBox(0.0, 6.02, 0.0, 10.1, 0.24, 1.65, 0, 0, -0.095, C.CONC_DARK);
+  // Soot plume above the portal opening on +z face (exhaust from decades of trucks)
+  b.panelZ(0.0, 5.15, 0.74, 4.4, 0.75, 1, C.CONC_SOOT);
+
+  // Flared uphill concrete wing wall (-x, extending toward +z) + buttress step
+  b.rotBox(-5.15, 2.2, 2.4, 0.65, 5.2, 4.2, 0, -0.34, 0, C.CONC_MAIN);
+  b.rotBox(-5.75, 1.0, 4.3, 0.60, 2.8, 1.8, 0, -0.34, 0, C.CONC_DARK);
+  // Flared valley-side wing wall (+x, lower parapet) + end bollard
+  b.rotBox(4.75, 0.85, 2.1, 0.55, 2.4, 3.6, 0, 0.28, 0, C.CONC_DARK);
+  b.box(5.30, 0.0, 3.8, 0.68, 1.65, 0.68, C.CONC_LIGHT, true);
+  // Rust streaks on portal corners
+  b.panelZ(3.4, 5.25, 0.74, 0.65, 0.62, 1, C.RUST_MAIN);
+  b.panelZ(-3.6, 5.55, 0.74, 0.55, 0.70, 1, C.RUST_DARK);
+}
+
+// 3. gallery_broken_12 (260): 12 m snow gallery with roof broken in, snapped column, fallen slabs & rubble
+function buildGalleryBroken12(b) {
+  // Uphill wall intact at ends, cracked/notched in middle
+  b.box(-4.35, -0.6, -4.1, 0.70, 6.35, 3.8, C.CONC_MAIN, true, true);
+  b.box(-4.35, -0.6, 4.1, 0.70, 6.35, 3.8, C.CONC_MAIN, true, true);
+  b.box(-4.35, -0.6, 0.0, 0.70, 4.20, 4.4, C.CONC_DARK, true, false);
+  b.panelX(-3.98, 2.8, 0, 2.4, 11.9, 1, C.CONC_SOOT);
+
+  // Valley-side curb & surviving end columns (middle column shattered!)
+  b.box(4.15, -0.6, 0, 0.60, 1.55, 12.0, C.CONC_DARK, true, false);
+  for (const cz of [-4.2, 4.2]) {
+    b.box(4.15, 0.95, cz, 0.56, 3.65, 0.58, C.CONC_LIGHT, true, true);
+  }
+  // Shattered stump of middle column
+  b.box(4.15, 0.95, 0.0, 0.56, 1.15, 0.58, C.CONC_DARK, true);
+
+  // Surviving roof stubs at -z and +z ends (join cleanly with adjacent gallery_12)
+  galleryRoofSlab(b, -6.0, -2.8, -4.85, 6.00, 4.80, 5.05, 0.58, C.CONC_LIGHT, C.CONC_SOOT, C.CONC_MAIN);
+  galleryRoofSlab(b, 2.8, 6.0, -4.85, 6.00, 4.80, 5.05, 0.58, C.CONC_LIGHT, C.CONC_SOOT, C.CONC_MAIN);
+
+  // Collapsed broken roof slabs pitched sharply down onto the road
+  b.rotBox(-1.4, 2.4, -0.9, 5.2, 0.52, 3.4, 0.28, 0.14, -0.58, C.CONC_MAIN);
+  b.rotBox(1.5, 1.6, 1.0, 4.8, 0.48, 3.2, -0.22, -0.18, 0.46, C.CONC_DARK);
+  b.rotBox(0.2, 0.65, -0.2, 3.6, 0.42, 2.6, 0.12, 0.42, -0.18, C.CONC_LIGHT);
+
+  // Concrete & rock rubble mound spilled across the roadway
+  b.taperBox(-0.6, 0.0, 0.1, 6.8, 5.4, 3.2, 2.2, 1.35, C.STONE_MAIN, true);
+  b.rotBox(2.2, 0.45, -1.2, 1.4, 0.72, 1.1, 0.15, 0.5, 0.22, C.CONC_LIGHT);
+  b.rotBox(-2.1, 0.52, 1.5, 1.3, 0.65, 1.0, -0.12, -0.4, 0.15, C.CONC_DARK);
+
+  // Bent dark steel rebar rods poking out of the broken roof edges
+  b.limb([-1.5, 5.3, -2.8], [-1.2, 4.6, -1.4], 0.05, 0.04, 4, C.RUST_DARK, false, true);
+  b.limb([1.2, 5.0, -2.8], [1.5, 4.2, -1.6], 0.05, 0.04, 4, C.RUST_DARK, false, true);
+  b.limb([-0.8, 5.2, 2.8], [-0.4, 4.4, 1.5], 0.05, 0.04, 4, C.RUST_DARK, false, true);
+  b.limb([1.8, 4.9, 2.8], [1.4, 4.1, 1.6], 0.05, 0.04, 4, C.RUST_DARK, false, true);
+}
+
+// 4. retaining_wall_12 (60): stone & concrete wall holding up road edge, 5 m high, top at y = 0, joins along z
+function buildRetainingWall12(b) {
+  // Battered stone lower wall (-5.0 to -0.6)
+  b.taperBox(0, -5.0, 0, 1.85, 12.0, 1.20, 12.0, 4.40, C.STONE_MAIN, true, true);
+  // Concrete upper road-edge coping beam (-0.6 to 0.0)
+  b.box(0, -0.60, 0, 1.28, 0.60, 12.0, C.CONC_LIGHT, false, false);
+  // Three battered concrete buttress piers on valley face (+x)
+  for (const bz of [-4.0, 0.0, 4.0]) {
+    b.taperBox(0.82, -5.0, bz, 0.72, 1.05, 0.34, 0.85, 4.40, C.CONC_DARK, true, true);
+  }
+}
+
+// 5. guard_stones_af_12 (48): painted concrete blocks along road edge (12 m along z)
+function buildGuardStonesAf12(b) {
+  // 4 sturdy roadside guard blocks spaced every 3 m (white concrete block + dark painted road-side band)
+  for (const gz of [-4.5, -1.5, 1.5, 4.5]) {
+    b.taperBox(0, 0.0, gz, 0.44, 0.44, 0.38, 0.38, 0.78, C.GUARD_WHT, true, false);
+    b.panelX(0.23, 0.19, gz, 0.36, 0.42, 1, C.GUARD_BLK);
+  }
+}
+
+// 6. culvert_af (80): stone arch culvert, 5 m wide (spanned by road across a gully)
+function buildCulvertAf(b) {
+  b.box(-1.75, 0.0, 0, 1.55, 2.50, 3.6, C.STONE_MAIN, true, true);
+  b.box(1.75, 0.0, 0, 1.55, 2.50, 3.6, C.STONE_MAIN, true, true);
+  b.box(0.0, 1.85, 0, 2.0, 0.65, 3.6, C.STONE_DARK, false, true);
+  b.box(0.0, 2.50, 0, 5.2, 0.24, 3.8, C.CONC_LIGHT, false, false);
+  b.panelZ(0.0, 0.92, 1.76, 1.92, 1.84, 1, C.WIN_VOID);
+  b.panelZ(0.0, 0.92, -1.76, 1.92, 1.84, -1, C.WIN_VOID);
+  b.box(0.0, 2.74, 1.72, 5.0, 0.45, 0.34, C.CONC_MAIN, true);
+  b.box(0.0, 2.74, -1.72, 5.0, 0.45, 0.34, C.CONC_MAIN, true);
+}
+
+// 7. bridge_stone_af (260): short road bridge over a stream, 16 m long (along z), 8 m wide (along x), concrete deck on stone abutments
+function buildBridgeStoneAf(b) {
+  b.box(0, -0.55, 0, 8.2, 0.50, 16.0, C.CONC_MAIN, false, true);
+  b.box(0, -0.05, 0, 7.2, 0.06, 16.0, C.ASPHALT, true, false);
+  for (const sx of [-3.92, 3.92]) {
+    b.box(sx, -0.05, 0, 0.48, 0.92, 16.0, C.CONC_LIGHT, true, false);
+    for (const pz of [-7.5, -2.5, 2.5, 7.5]) {
+      b.box(sx, 0.87, pz, 0.58, 0.24, 0.62, C.CONC_DARK, true);
+    }
+  }
+  b.taperBox(0, -4.2, -6.4, 8.8, 3.6, 8.4, 3.1, 3.65, C.STONE_MAIN, true, true);
+  b.taperBox(0, -4.2, 6.4, 8.8, 3.6, 8.4, 3.1, 3.65, C.STONE_MAIN, true, true);
+  b.taperBox(0, -4.2, 0.0, 8.4, 1.9, 8.0, 1.45, 3.65, C.STONE_DARK, true, true);
+  for (const gx of [-2.4, 0.0, 2.4]) {
+    b.box(gx, -1.05, 0, 0.45, 0.50, 10.2, C.CONC_DARK, false, true);
+  }
+  for (const sz of [-1, 1]) {
+    b.rotBox(-4.6, -2.0, sz * 8.4, 0.8, 4.2, 2.2, 0, sz * 0.42, 0, C.STONE_DARK);
+    b.rotBox(4.6, -2.0, sz * 8.4, 0.8, 4.2, 2.2, 0, -sz * 0.42, 0, C.STONE_DARK);
+  }
+}
+
+// 8. bridge_rope_af (160): narrow wooden footbridge, 18 m long (along z = -9..+9)
+function buildBridgeRopeAf(b) {
+  // Dry-stone anchor piers at both banks (z = -8.5 and +8.5)
+  for (const sz of [-1, 1]) {
+    b.taperBox(0, -1.8, sz * 8.5, 2.5, 1.6, 2.2, 1.3, 2.15, C.STONE_MAIN, true);
+    b.box(-0.85, 0.25, sz * 8.3, 0.18, 2.25, 0.18, C.WOOD_DARK, true, true);
+    b.box(0.85, 0.25, sz * 8.3, 0.18, 2.25, 0.18, C.WOOD_DARK, true, true);
+  }
+  // Sagging wooden walkway deck in 3 catenary segments spanning z = -8.4..+8.4
+  const nSeg = 3;
+  const zSpan = 16.8;
+  const sag = 0.72;
+  const deckY = (z) => {
+    const t = z / (zSpan / 2);
+    return 0.35 - sag * (1 - t * t);
+  };
+  for (let i = 0; i < nSeg; i++) {
+    const za = -zSpan / 2 + (i / nSeg) * zSpan;
+    const zb = -zSpan / 2 + ((i + 1) / nSeg) * zSpan;
+    const ya = deckY(za), yb = deckY(zb);
+    const zm = (za + zb) / 2, ym = (ya + yb) / 2;
+    const pitch = -Math.atan2(yb - ya, zb - za);
+    const segLen = Math.hypot(zb - za, yb - ya);
+    const hex = (i % 2 === 0) ? C.WOOD_MAIN : C.WOOD_LIGHT;
+    b.rotBox(0, ym, zm, 1.35, 0.10, segLen + 0.04, pitch, 0, 0, hex);
+    const caY = ya + 1.15 + 0.95 * Math.pow(za / (zSpan / 2), 2);
+    const cbY = yb + 1.15 + 0.95 * Math.pow(zb / (zSpan / 2), 2);
+    b.limb([-0.85, caY, za], [-0.85, cbY, zb], 0.04, 0.04, 3, C.ROPE, false, false);
+    b.limb([0.85, caY, za], [0.85, cbY, zb], 0.04, 0.04, 3, C.ROPE, false, false);
+  }
+  // Vertical rope hangers along the span (2 pairs, 3-sided tubes)
+  for (const hz of [-3.2, 3.2]) {
+    const yD = deckY(hz);
+    const yC = yD + 1.15 + 0.95 * Math.pow(hz / (zSpan / 2), 2);
+    b.limb([-0.82, yD, hz], [-0.82, yC, hz], 0.028, 0.028, 3, C.ROPE, false, false);
+    b.limb([0.82, yD, hz], [0.82, yC, hz], 0.028, 0.028, 3, C.ROPE, false, false);
+  }
+}
+
+// 9. fuel_pipe_12 (40): thin Soviet field fuel pipeline (PMT-150 style), two steel pipes on small stones (12 m along z)
+// UNSURE: exact center-to-center spacing of twin Soviet field fuel pipes along the Salang road (~0.46 m used).
+function buildFuelPipe12(b) {
+  // Two parallel steel pipes (radius 0.09 m, 4-sided, length 12.0 m exact for seamless join)
+  b.cylZ(-0.23, 0.24, 0, 0.09, 0.09, 12.0, 4, C.PIPE_STEEL, false, false);
+  b.cylZ(0.23, 0.24, 0, 0.09, 0.09, 12.0, 4, C.PIPE_RUST, false, false);
+  // Two small fieldstone cribbing blocks supporting the pipes
+  for (const sz of [-3.5, 3.5]) {
+    b.box(0.0, 0.0, sz, 0.95, 0.16, 0.36, C.STONE_MAIN, true);
+  }
+}
+
+// 10. wreck_tanker_af (260) (far): burnt-out Soviet fuel truck (Ural/KrAZ tanker), tank split open, rust & soot
+function buildWreckTankerAf(b) {
+  b.rotBox(0, 0.72, -0.1, 2.25, 0.26, 7.2, 0.03, 0, 0.07, C.CHAR_METAL);
+  b.rotBox(0, 1.32, 2.65, 1.75, 0.92, 1.65, 0.03, 0, 0.07, C.RUST_MAIN);
+  b.rotBox(0.15, 1.88, 2.75, 1.65, 0.10, 1.35, -0.25, 0.12, 0.18, C.RUST_DARK);
+  b.rotBox(0, 1.40, 1.25, 2.22, 1.05, 1.30, 0.03, 0, 0.07, C.RUST_DARK);
+  b.rotBox(0, 2.25, 1.20, 2.10, 0.16, 1.20, 0.06, 0, 0.12, C.CHAR_METAL);
+  b.box(-1.05, 1.48, 1.55, 0.12, 0.74, 0.12, C.CHAR_METAL, true, true);
+  b.box(1.05, 1.48, 1.55, 0.12, 0.74, 0.12, C.CHAR_METAL, true, true);
+  b.rotBox(0, 0.65, 3.55, 2.38, 0.26, 0.28, 0, 0, 0.07, C.CHAR_METAL);
+
+  // Split-open cylindrical fuel tank along -z (z = -3.4..+0.4)
+  b.cylZ(0.0, 1.55, -2.55, 0.92, 0.92, 1.9, 6, C.RUST_LIGHT, false, true);
+  b.box(0.0, 1.15, -0.65, 1.45, 0.75, 2.15, C.CHAR_METAL, true);
+  b.rotBox(-1.08, 1.75, -0.65, 0.14, 1.15, 2.10, 0.04, 0.08, 0.58, C.RUST_MAIN);
+  b.rotBox(1.12, 1.82, -0.55, 0.14, 1.20, 2.05, -0.05, -0.06, -0.68, C.RUST_LIGHT);
+  b.rotBox(0.0, 1.55, 0.42, 1.75, 1.45, 0.14, 0.03, 0, 0.07, C.RUST_DARK);
+
+  // 6 burnt wheels (5-sided, outer cap only)
+  for (const wz of [2.45, -1.25, -2.65]) {
+    b.cylX(-1.08, 0.50, wz, 0.50, 0.34, 5, C.TIRE_BURNT, false, true);
+    b.cylX(1.08, 0.44, wz, 0.48, 0.34, 5, C.TIRE_BURNT, true, false);
+  }
+}
+
+function buildWreckTankerAfFar(b) {
+  b.box(0, 0.35, 2.1, 2.2, 1.75, 2.8, C.RUST_DARK, true);
+  b.box(0, 0.65, -1.4, 2.1, 1.65, 4.0, C.RUST_MAIN, true);
+  b.rotBox(0.9, 1.9, -0.6, 0.2, 1.1, 2.4, 0, 0, -0.5, C.CHAR_METAL);
+}
+
+// 11. wreck_truck_af (220) (far): burnt-out cargo truck lying on its side, rust & soot
+function buildWreckTruckAf(b) {
+  b.rotBox(-0.65, 1.15, 0.0, 0.28, 2.15, 6.6, 0, 0, 0.05, C.CHAR_METAL);
+  b.rotBox(0.25, 1.05, 2.45, 1.15, 1.65, 1.45, 0, 0, 0.06, C.RUST_MAIN);
+  b.rotBox(0.45, 1.12, 1.15, 1.45, 2.15, 1.25, 0, 0, 0.08, C.RUST_DARK);
+  b.rotBox(1.22, 0.95, 1.15, 0.16, 1.85, 1.15, 0, 0, 0.15, C.CHAR_METAL);
+  b.rotBox(0.25, 1.18, -1.45, 0.22, 2.30, 3.85, 0, 0, 0.04, C.RUST_LIGHT);
+  b.rotBox(0.85, 0.18, -1.45, 1.15, 0.16, 3.80, 0, 0, -0.06, C.RUST_DARK);
+  b.rotBox(0.75, 2.25, -1.45, 1.05, 0.16, 3.70, 0, 0, 0.18, C.RUST_MAIN);
+  for (const bz of [-2.6, -0.4]) {
+    b.box(1.25, 1.15, bz, 0.95, 0.10, 0.10, C.CHAR_METAL, true);
+  }
+  // 6 burnt wheels & 3 axles sticking out on the -x side
+  for (const wz of [2.35, -1.05, -2.45]) {
+    b.cylX(-1.05, 0.52, wz, 0.46, 0.34, 5, C.TIRE_BURNT, false, true);
+    b.cylX(-1.05, 1.85, wz, 0.46, 0.34, 5, C.TIRE_BURNT, false, true);
+    b.box(-0.92, 0.52, wz, 0.16, 1.35, 0.16, C.CHAR_METAL, true, true);
+  }
+}
+
+function buildWreckTruckAfFar(b) {
+  b.box(0.3, 0.1, 1.8, 1.6, 2.0, 2.5, C.RUST_DARK, true);
+  b.box(0.3, 0.1, -1.4, 1.4, 2.2, 3.9, C.RUST_MAIN, true);
+  b.box(-0.85, 0.5, 0.0, 0.55, 1.7, 5.5, C.CHAR_METAL, true);
+}
+
+// 12. wreck_btr_af (280) (far): burnt-out 8-wheeled BTR-60/70 pushed off the road, hatches open, rust & soot
+function buildWreckBtrAf(b) {
+  b.taperBox(0, 0.55, 0, 2.30, 6.2, 2.82, 7.2, 0.65, C.RUST_DARK, false, true);
+  b.taperBox(0, 1.20, 0, 2.82, 7.2, 2.05, 5.9, 0.68, C.RUST_MAIN, true, false);
+  b.taperBox(0, 0.85, 3.45, 2.35, 0.9, 1.65, 0.25, 0.55, C.CHAR_METAL, false, false);
+  b.box(0, 1.88, -1.85, 1.75, 0.08, 1.85, C.CHAR_METAL, true);
+
+  // Small conical BTR turret slightly knocked askew forward of center
+  b.ellipY(0.08, 1.88, 1.15, 0.68, 0.68, 0.44, 0.44, 0.52, 6, C.RUST_LIGHT, true, false);
+  b.limb([0.08, 2.15, 1.65], [0.16, 1.98, 2.95], 0.06, 0.04, 4, C.CHAR_METAL, false, true);
+
+  // Open roof troop hatches & dark interior opening
+  b.rotBox(-0.62, 2.22, -0.15, 0.08, 0.68, 0.85, 0, 0, 0.35, C.CHAR_METAL);
+  b.rotBox(0.65, 2.20, -0.15, 0.08, 0.65, 0.85, 0, 0, -0.45, C.RUST_DARK);
+  b.quad([-0.55, 1.90, 0.25], [0.55, 1.90, 0.25], [0.55, 1.90, -0.55], [-0.55, 1.90, -0.55], C.WIN_VOID);
+  // Open driver visor hatches at front
+  b.rotBox(-0.55, 1.78, 2.35, 0.52, 0.40, 0.07, -0.75, 0, 0, C.CHAR_METAL);
+  b.rotBox(0.55, 1.78, 2.35, 0.52, 0.40, 0.07, -0.55, 0, 0, C.RUST_DARK);
+
+  // 8 burnt road wheels (5-sided, outer cap only)
+  for (const wz of [2.25, 0.85, -0.65, -2.05]) {
+    b.cylX(-1.32, 0.52, wz, 0.50, 0.32, 5, C.TIRE_BURNT, false, true);
+    b.cylX(1.32, 0.48, wz, 0.48, 0.32, 5, C.TIRE_BURNT, true, false);
+  }
+}
+
+function buildWreckBtrAfFar(b) {
+  b.taperBox(0, 0.45, 0, 2.4, 6.4, 2.8, 7.2, 0.70, C.RUST_DARK, true, true);
+  b.taperBox(0, 1.15, 0, 2.8, 7.2, 2.0, 5.8, 0.70, C.RUST_MAIN, true, false);
+  b.box(0, 1.85, 1.1, 1.1, 0.55, 1.1, C.CHAR_METAL, true);
+  b.box(0, 0.0, 0, 2.9, 0.60, 5.2, C.TIRE_BURNT, true, true);
+}
+
+// ============================================================================
 // DISPATCH
 // ============================================================================
 
@@ -1202,6 +1551,22 @@ const BUILDERS = {
   rockfall_road: buildRockfallRoad,
   sangar: buildSangar,
   cave_mouth: buildCaveMouth,
+  // Part 3
+  gallery_12: buildGallery12,
+  gallery_end: buildGalleryEnd,
+  gallery_broken_12: buildGalleryBroken12,
+  retaining_wall_12: buildRetainingWall12,
+  guard_stones_af_12: buildGuardStonesAf12,
+  culvert_af: buildCulvertAf,
+  bridge_stone_af: buildBridgeStoneAf,
+  bridge_rope_af: buildBridgeRopeAf,
+  fuel_pipe_12: buildFuelPipe12,
+  wreck_tanker_af: buildWreckTankerAf,
+  wreck_tanker_af_far: buildWreckTankerAfFar,
+  wreck_truck_af: buildWreckTruckAf,
+  wreck_truck_af_far: buildWreckTruckAfFar,
+  wreck_btr_af: buildWreckBtrAf,
+  wreck_btr_af_far: buildWreckBtrAfFar,
 };
 
 export function buildSalangGeo(THREE, name, variant = 0) {
