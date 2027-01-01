@@ -1,0 +1,753 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Neon Infantry — Autumn Forge 1985</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; overflow-x: hidden;
+    background: #8fa399;
+    font: 600 13px/1.25 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: #eef2ee;
+    touch-action: none;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  #top {
+    position: fixed; left: 8px; right: 8px; top: calc(env(safe-area-inset-top, 0px) + 6px);
+    display: flex; flex-direction: column; gap: 6px; pointer-events: none; z-index: 10;
+  }
+  .row {
+    display: flex; gap: 5px; flex-wrap: nowrap; pointer-events: auto;
+    width: 100%; max-width: 100%;
+  }
+  button, select {
+    min-height: 36px; padding: 0 8px;
+    border-radius: 8px; border: 1px solid rgba(255,255,255,0.22);
+    background: rgba(20, 27, 24, 0.86); color: #eef2ee;
+    font: 600 12px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    cursor: pointer; flex: 1 1 0; min-width: 0;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  button.on { background: #d6b262; color: #171b14; border-color: #f0d48a; }
+  button.sm { flex: 0 0 38px; padding: 0; font-size: 15px; }
+  select { flex: 1 1 auto; padding-right: 18px; }
+
+  #bottom {
+    position: fixed; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom, 0px) + 6px);
+    display: flex; flex-direction: column; gap: 6px; pointer-events: none; z-index: 10;
+  }
+  #stats {
+    pointer-events: auto;
+    background: rgba(16, 22, 19, 0.82); color: #cfd8cf;
+    border-radius: 7px; padding: 5px 8px;
+    font: 500 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace;
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px;
+  }
+  #testOut {
+    display: none; pointer-events: auto;
+    background: rgba(14, 20, 17, 0.94); color: #dce8dc;
+    border: 1px solid rgba(255,255,255,0.2); border-radius: 8px;
+    padding: 8px 10px; max-height: 36vh; overflow-y: auto;
+    font: 500 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace;
+    white-space: pre-wrap;
+  }
+  #testOut.show { display: block; }
+  .ok { color: #7ee087; }
+  .bad { color: #ff7b72; }
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
+</head>
+<body>
+
+<div id="top">
+  <div class="row" id="modeRow">
+    <button data-mode="single" class="on">Single</button>
+    <button data-mode="assault">Assault</button>
+    <button data-mode="dismount">Dismount</button>
+    <button id="btnTest" style="flex:0 0 64px">Checks</button>
+  </div>
+  <div class="row" id="sideRow">
+    <button data-side="US" class="on">US</button>
+    <button data-side="SU">SU</button>
+    <button data-side="SF">SF</button>
+    <button data-side="MUJ">MUJ</button>
+    <button data-side="UK">UK</button>
+  </div>
+  <div class="row" id="roleRow">
+    <button data-role="rifle" class="on">Rifle</button>
+    <button data-role="mg">MG</button>
+    <button data-role="at">AT</button>
+    <button data-role="stinger">AA</button>
+    <button data-role="leader">Lead</button>
+  </div>
+  <div class="row" id="moveRow">
+    <button class="sm" id="prevMove">‹</button>
+    <select id="moveSel"></select>
+    <button class="sm" id="nextMove">›</button>
+  </div>
+</div>
+
+<div id="bottom">
+  <div id="testOut"></div>
+  <div class="row" id="ctrlRow">
+    <button id="btnLod" class="on">Near</button>
+    <button id="btnSpeed" class="on">1×</button>
+    <button data-cam="side" class="on">Side</button>
+    <button data-cam="behind">Behind</button>
+    <button data-cam="above">Above</button>
+  </div>
+  <div id="stats">
+    <span id="statPerf">FPS -- | Tris -- | Draws --</span>
+    <span id="statCheck">Checks: running…</span>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { buildSoldier, createSoldierMB } from './infantry_body.js';
+import { INF_MOVES, buildSquadFrames } from './infantry_moves.js';
+
+const MOVE_NAMES = Object.keys(INF_MOVES);
+const Q = new URLSearchParams(location.search);
+
+const state = {
+  mode: Q.get('mode') || 'single',
+  side: Q.get('side') || 'US',
+  role: Q.get('role') || 'rifle',
+  move: Q.get('move') || 'run',
+  near: Q.get('far') ? false : true,
+  speed: Q.get('slow') ? 0.25 : 1.0,
+  cam: Q.get('cam') || 'side',
+  t: 0,
+  orbitYaw: 0,
+  orbitPitch: 0,
+  orbitZoom: 1,
+};
+
+// Renderer & Scene
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.AgXToneMapping;
+renderer.toneMappingExposure = 1.1;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9fb2a8);
+scene.fog = new THREE.Fog(0x9fb2a8, 30, 120);
+
+const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.08, 200);
+scene.add(new THREE.HemisphereLight(0xdbe8ec, 0x4b543c, 1.55));
+const sun = new THREE.DirectionalLight(0xffe9c8, 3.4);
+sun.position.set(14, 24, 16);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.near = 2;
+sun.shadow.camera.far = 70;
+const dCam = 22;
+sun.shadow.camera.left = -dCam; sun.shadow.camera.right = dCam;
+sun.shadow.camera.top = dCam; sun.shadow.camera.bottom = -dCam;
+sun.shadow.bias = -0.0005;
+scene.add(sun, sun.target);
+
+// Procedural grass ground with subtle metre stripes so foot-ground lock is immediately visible
+const groundMat = new THREE.ShaderMaterial({
+  uniforms: {
+    uScrollX: { value: 0 },
+  },
+  vertexShader: `
+    varying vec3 vWorld;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorld = wp.xyz;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: `
+    uniform float uScrollX;
+    varying vec3 vWorld;
+    void main() {
+      float x = vWorld.x + uScrollX;
+      float z = vWorld.z;
+      float patch1 = sin(x * 0.45) * cos(z * 0.42);
+      float patch2 = sin(x * 1.9 + z * 1.3) * 0.5;
+      float gridX = smoothstep(0.95, 1.0, abs(cos(x * 3.14159265)));
+      float gridZ = smoothstep(0.97, 1.0, abs(cos(z * 3.14159265)));
+      vec3 base = mix(vec3(0.24, 0.31, 0.17), vec3(0.30, 0.34, 0.19), patch1 * 0.5 + 0.5);
+      base += vec3(0.02, 0.025, 0.01) * patch2;
+      base = mix(base, vec3(0.38, 0.40, 0.28), max(gridX * 0.28, gridZ * 0.18));
+      float dist = length(vWorld.xz);
+      float fogF = smoothstep(26.0, 95.0, dist);
+      vec3 col = mix(base, vec3(0.62, 0.70, 0.66), fogF);
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+});
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240).rotateX(-Math.PI / 2), groundMat);
+ground.receiveShadow = true;
+scene.add(ground);
+
+// Simple carrier box + 0.5 m rear ramp for Dismount scene (single draw call group)
+const carrierGroup = new THREE.Group();
+{
+  const hullMat = new THREE.MeshLambertMaterial({ color: 0x475137 });
+  const darkMat = new THREE.MeshLambertMaterial({ color: 0x2a2e25 });
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(5.0, 1.55, 2.55), hullMat);
+  hull.position.set(-2.6, 1.25, 0);
+  hull.castShadow = true; hull.receiveShadow = true;
+  const trackL = new THREE.Mesh(new THREE.BoxGeometry(4.7, 0.55, 0.45), darkMat);
+  trackL.position.set(-2.6, 0.32, -1.15);
+  const trackR = trackL.clone(); trackR.position.z = 1.15;
+  // Open rear ramp at x = -0.1, sloping from y = 0.50 down to y = 0.02
+  const ramp = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.08, 1.55), hullMat);
+  ramp.position.set(0.42, 0.26, 0);
+  ramp.rotation.z = -0.42;
+  ramp.receiveShadow = true;
+  carrierGroup.add(hull, trackL, trackR, ramp);
+  carrierGroup.visible = false;
+  scene.add(carrierGroup);
+}
+
+/* ============================================================
+   SINGLE-DRAW-CALL GPU MORPHING MATERIAL & SQUAD RENDERER
+   Blends position/normal between frame A and frame B in the vertex shader.
+   Swaps frame BufferAttributes only when the integer frame index changes.
+   ============================================================ */
+function createMorphMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uMix: { value: 0 },
+      uSunDir: { value: new THREE.Vector3(14, 24, 16).normalize() },
+    },
+    vertexShader: `
+      uniform float uMix;
+      attribute vec3 posB;
+      attribute vec3 normB;
+      attribute vec3 color;
+      attribute float aCamo;
+      varying vec3 vNorm;
+      varying vec3 vColor;
+      varying vec3 vLocalPos;
+      varying float vCamo;
+      void main() {
+        vec3 p = mix(position, posB, uMix);
+        vec3 n = normalize(mix(normal, normB, uMix));
+        vNorm = normalize(normalMatrix * n);
+        vColor = color;
+        vLocalPos = p;
+        vCamo = aCamo;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uSunDir;
+      varying vec3 vNorm;
+      varying vec3 vColor;
+      varying vec3 vLocalPos;
+      varying float vCamo;
+      void main() {
+        vec3 col = vColor;
+        // Procedural woodland / DPM camo for painted uniform vertices (aCamo > 0.5)
+        if (vCamo > 0.5) {
+          vec3 q = vLocalPos * 11.0;
+          float p1 = sin(q.x + sin(q.y * 1.3 + q.z)) + cos(q.z * 1.4 - q.y);
+          float p2 = sin(q.y * 1.7 - q.x * 1.1) + cos(q.x * 0.9 + q.z * 1.6);
+          vec3 c1 = vec3(0.26, 0.34, 0.19); // olive green
+          vec3 c2 = vec3(0.32, 0.25, 0.15); // woodland brown
+          vec3 c3 = vec3(0.14, 0.16, 0.12); // charcoal
+          vec3 c4 = vec3(0.45, 0.43, 0.29); // tan
+          vec3 camo = p1 > 0.45 ? c1 : (p2 > 0.4 ? c2 : (p1 < -0.55 ? c3 : c4));
+          col = vColor * camo * 1.25;
+        }
+        vec3 n = normalize(vNorm);
+        float ndl = max(dot(n, uSunDir), 0.0);
+        float hemi = n.y * 0.5 + 0.5;
+        vec3 light = mix(vec3(0.34, 0.36, 0.30), vec3(0.82, 0.86, 0.88), hemi) + vec3(0.95, 0.88, 0.76) * ndl;
+        gl_FragColor = vec4(col * light, 1.0);
+      }
+    `,
+  });
+}
+
+/* One SquadActor = 1 THREE.Mesh = 1 draw call! Holds prebuilt frame arrays per move. */
+class SquadActor {
+  constructor() {
+    this.geo = new THREE.BufferGeometry();
+    this.mat = createMorphMaterial();
+    this.mesh = new THREE.Mesh(this.geo, this.mat);
+    this.mesh.frustumCulled = false;
+    this.moves = {};
+    this.curMove = null;
+    this.curI0 = -1;
+    this.curI1 = -1;
+    this.tris = 0;
+  }
+  loadMove(name, frames) {
+    this.moves[name] = frames;
+    if (!this.curMove) this.bindMove(name, 0);
+  }
+  bindMove(name, t) {
+    const frames = this.moves[name];
+    if (!frames || !frames.length) return;
+    const m = INF_MOVES[name];
+    const n = frames.length;
+    const dur = m.time || 1;
+    let i0 = 0, i1 = 0, frac = 0;
+    if (n > 1) {
+      if (m.loop) {
+        let u = (t / dur) % 1;
+        if (u < 0) u += 1;
+        const pos = u * n;
+        i0 = Math.floor(pos) % n;
+        i1 = (i0 + 1) % n;
+        frac = pos - Math.floor(pos);
+      } else {
+        const u = Math.max(0, Math.min(1, t / dur));
+        const pos = u * (n - 1);
+        i0 = Math.min(n - 1, Math.floor(pos));
+        i1 = Math.min(n - 1, i0 + 1);
+        frac = pos - i0;
+      }
+    }
+    if (this.curMove !== name || this.curI0 !== i0 || this.curI1 !== i1) {
+      const f0 = frames[i0], f1 = frames[i1];
+      this.geo.setAttribute('position', f0.attributes.position);
+      this.geo.setAttribute('normal', f0.attributes.normal);
+      this.geo.setAttribute('posB', f1.attributes.position);
+      this.geo.setAttribute('normB', f1.attributes.normal);
+      if (this.curMove !== name) {
+        this.geo.setAttribute('color', f0.attributes.color);
+        this.geo.setAttribute('aCamo', f0.attributes.aCamo);
+      }
+      this.tris = f0.attributes.position.count / 3;
+      this.curMove = name;
+      this.curI0 = i0;
+      this.curI1 = i1;
+    }
+    this.mat.uniforms.uMix.value = frac;
+  }
+  dispose() {
+    for (const frames of Object.values(this.moves)) {
+      for (const g of frames) g.dispose();
+    }
+    this.moves = {};
+    this.curMove = null;
+    this.curI0 = -1;
+    this.curI1 = -1;
+    this.geo.dispose();
+    this.mat.dispose();
+  }
+}
+
+let activeActors = [];
+let sceneState = {};
+
+function clearActors() {
+  for (const a of activeActors) {
+    scene.remove(a.mesh);
+    a.dispose();
+  }
+  activeActors = [];
+}
+
+function rebuildScene() {
+  clearActors();
+  state.t = 0;
+  carrierGroup.visible = state.mode === 'dismount';
+  const opts = { near: state.near, scale: 1.0 }; // 1.0 = metres in preview
+
+  if (state.mode === 'single') {
+    const actor = new SquadActor();
+    const list = [[state.role, 0, 0, 0, 3, 0]];
+    actor.loadMove(state.move, buildSquadFrames(THREE, state.side, list, state.move, opts));
+    scene.add(actor.mesh);
+    activeActors.push(actor);
+    sceneState = { scrollX: 0 };
+  } else if (state.mode === 'assault') {
+    // 8 men: Team A (4 men) and Team B (4 men) bounding 30 m over grass (2 fireteams, 1 draw call each!)
+    const teamAList = [
+      ['leader', 0.0, -2.4, 0, 1, 0.00],
+      ['rifle', -0.4, -0.9, 0, 2, 0.27],
+      ['mg',    -0.6,  0.8, 0, 3, 0.54],
+      ['rifle', -0.2,  2.3, 0, 4, 0.81],
+    ];
+    const teamBList = [
+      ['rifle', -1.8, -1.7, 0, 5, 0.13],
+      ['at',    -2.1, -0.1, 0, 6, 0.41],
+      ['rifle', -1.9,  1.5, 0, 7, 0.68],
+      ['rifle', -2.3,  3.0, 0, 8, 0.92],
+    ];
+    const needMoves = ['run', 'run_to_kneel', 'kneel_to_prone', 'fire_prone', 'prone_to_run'];
+    const actorA = new SquadActor();
+    const actorB = new SquadActor();
+    for (const mn of needMoves) {
+      actorA.loadMove(mn, buildSquadFrames(THREE, state.side, teamAList, mn, opts));
+      actorB.loadMove(mn, buildSquadFrames(THREE, state.side, teamBList, mn, opts));
+    }
+    scene.add(actorA.mesh, actorB.mesh);
+    activeActors.push(actorA, actorB);
+    sceneState = {
+      aX: 0, bX: 0,
+      cycle: 11.2, // full 2-bound cycle covering ~30 m across two cycles
+    };
+  } else if (state.mode === 'dismount') {
+    // 6 men leave carrier rear ramp (0.5 m high), spread out L/R and go prone in a line
+    const leftList = [
+      ['leader', 0.0, -0.28, 0, 1, 0.0],
+      ['rifle', -0.8, -0.35, 0, 2, 0.25],
+      ['mg',    -1.6, -0.25, 0, 3, 0.50],
+    ];
+    const rightList = [
+      ['rifle', -0.4,  0.28, 0, 4, 0.12],
+      ['at',    -1.2,  0.35, 0, 5, 0.37],
+      ['rifle', -2.0,  0.25, 0, 6, 0.62],
+    ];
+    const actorL = new SquadActor();
+    const actorR = new SquadActor();
+    for (const mn of ['exit_ramp_l', 'run', 'run_to_kneel', 'kneel_to_prone', 'aim_prone']) {
+      actorL.loadMove(mn, buildSquadFrames(THREE, state.side, leftList, mn, opts));
+    }
+    for (const mn of ['exit_ramp_r', 'run', 'run_to_kneel', 'kneel_to_prone', 'aim_prone']) {
+      actorR.loadMove(mn, buildSquadFrames(THREE, state.side, rightList, mn, opts));
+    }
+    scene.add(actorL.mesh, actorR.mesh);
+    activeActors.push(actorL, actorR);
+    sceneState = { cycle: 7.5 };
+  }
+}
+
+/* Helper to drive one fireteam through a scripted assault timeline */
+function evalAssaultTeam(actor, t, offset) {
+  // Timeline (10.0 s per bound):
+  // 0.0 - 2.8 s: run forward (2.8 s * 3.6 m/s = 10.08 m)
+  // 2.8 - 3.4 s: run_to_kneel (+0.75 m)
+  // 3.4 - 4.12 s: kneel_to_prone
+  // 4.12 - 7.5 s: fire_prone
+  // 7.5 - 8.25 s: prone_to_run (+0.35 m)
+  // 8.25 - 10.0 s: run forward (1.75 s * 3.6 = 6.30 m)
+  const T = 10.0;
+  const u = (t + offset) % T;
+  const loops = Math.floor((t + offset) / T);
+  const perLoopDist = 2.8 * 3.6 + 0.75 + 0.35 + 1.75 * 3.6; // ~17.48 m per cycle
+  let x = loops * perLoopDist;
+  if (u < 2.8) {
+    actor.bindMove('run', u);
+    x += u * 3.6;
+  } else if (u < 3.4) {
+    const dt = u - 2.8;
+    actor.bindMove('run_to_kneel', dt);
+    x += 2.8 * 3.6 + (dt / 0.6) * 0.75;
+  } else if (u < 4.12) {
+    actor.bindMove('kneel_to_prone', u - 3.4);
+    x += 2.8 * 3.6 + 0.75;
+  } else if (u < 7.5) {
+    actor.bindMove('fire_prone', u - 4.12);
+    x += 2.8 * 3.6 + 0.75;
+  } else if (u < 8.25) {
+    const dt = u - 7.5;
+    actor.bindMove('prone_to_run', dt);
+    x += 2.8 * 3.6 + 0.75 + (dt / 0.75) * 0.35;
+  } else {
+    const dt = u - 8.25;
+    actor.bindMove('run', dt);
+    x += 2.8 * 3.6 + 0.75 + 0.35 + dt * 3.6;
+  }
+  const wrapX = (x % 30) - 12;
+  actor.mesh.position.set(wrapX, 0, 0);
+  return wrapX;
+}
+
+function updateScene(dt) {
+  state.t += dt * state.speed;
+  let focusX = 0, focusY = 0.85, focusZ = 0;
+
+  if (state.mode === 'single') {
+    const m = INF_MOVES[state.move];
+    const actor = activeActors[0];
+    if (actor) {
+      const tAnim = m.loop ? state.t : (state.t % (m.time + 0.7));
+      actor.bindMove(state.move, tAnim);
+      // Scroll ground at exact move speed so feet stay locked to the grass!
+      const spd = m.distance ? (m.distance / m.time) : 0;
+      if (m.loop && spd !== 0) {
+        groundMat.uniforms.uScrollX.value = (state.t * spd) % 100;
+      } else if (!m.loop && m.distance) {
+        const u = Math.min(1, tAnim / m.time);
+        groundMat.uniforms.uScrollX.value = u * m.distance;
+      } else {
+        groundMat.uniforms.uScrollX.value = 0;
+      }
+    }
+  } else if (state.mode === 'assault') {
+    groundMat.uniforms.uScrollX.value = 0;
+    const xA = evalAssaultTeam(activeActors[0], state.t, 0);
+    const xB = evalAssaultTeam(activeActors[1], state.t, 5.0);
+    focusX = (xA + xB) * 0.5;
+    focusY = 0.75;
+  } else if (state.mode === 'dismount') {
+    groundMat.uniforms.uScrollX.value = 0;
+    const T = 7.5;
+    const u = state.t % T;
+    const [aL, aR] = activeActors;
+    for (const [actor, dir, exitMove] of [[aL, -1, 'exit_ramp_l'], [aR, 1, 'exit_ramp_r']]) {
+      let x = 0.0, z = 0.0;
+      if (u < 1.35) {
+        actor.bindMove(exitMove, u);
+        x = (u / 1.35) * 2.2;
+        z = dir * (u / 1.35) * 0.85;
+      } else if (u < 2.85) {
+        const dt2 = u - 1.35;
+        actor.bindMove('run', dt2);
+        x = 2.2 + dt2 * 3.6;
+        z = dir * (0.85 + dt2 * 1.45);
+      } else if (u < 3.45) {
+        const dt2 = u - 2.85;
+        actor.bindMove('run_to_kneel', dt2);
+        x = 2.2 + 1.5 * 3.6 + (dt2 / 0.6) * 0.75;
+        z = dir * (0.85 + 1.5 * 1.45 + (dt2 / 0.6) * 0.25);
+      } else if (u < 4.17) {
+        actor.bindMove('kneel_to_prone', u - 3.45);
+        x = 2.2 + 1.5 * 3.6 + 0.75;
+        z = dir * (0.85 + 1.5 * 1.45 + 0.25);
+      } else {
+        actor.bindMove('aim_prone', u - 4.17);
+        x = 2.2 + 1.5 * 3.6 + 0.75;
+        z = dir * (0.85 + 1.5 * 1.45 + 0.25);
+      }
+      actor.mesh.position.set(x, 0, z);
+    }
+    focusX = Math.min(6.5, 1.0 + u * 1.1);
+    focusY = 0.7;
+  }
+
+  // Camera presets (low behind, low side, above) + user orbit offset (tuned for 390x844 portrait FOV)
+  const portrait = camera.aspect < 0.8 ? 1.35 : 1.0;
+  const baseDist = (state.mode === 'single' ? 3.8 : state.mode === 'dismount' ? 12.5 : 16.5) * portrait;
+  const dist = baseDist * state.orbitZoom;
+  let yaw = 0, pitch = 0.16;
+  if (state.cam === 'side')   { yaw = Math.PI * 0.5; pitch = 0.14; }
+  if (state.cam === 'behind') { yaw = state.mode === 'dismount' ? (Math.PI + 0.42) : Math.PI; pitch = state.mode === 'dismount' ? 0.24 : 0.18; }
+  if (state.cam === 'above')  { yaw = Math.PI * 0.65; pitch = 0.92; }
+  yaw += state.orbitYaw;
+  pitch = Math.max(0.05, Math.min(1.45, pitch + state.orbitPitch));
+
+  camera.position.set(
+    focusX + Math.cos(pitch) * Math.cos(yaw) * dist,
+    focusY + Math.sin(pitch) * dist,
+    focusZ + Math.cos(pitch) * Math.sin(yaw) * dist
+  );
+  camera.lookAt(focusX, focusY, focusZ);
+  sun.target.position.set(focusX, 0, focusZ);
+  sun.position.set(focusX + 14, 24, focusZ + 16);
+}
+
+/* ============================================================
+   BUILT-IN VERIFICATION TESTS (Foot slide <= 3 cm, vertex count invariance, ground <= 2 cm)
+   ============================================================ */
+function runChecks() {
+  const lines = [];
+  let ok = true;
+
+  // 1. Foot slide measurement on run, rush_low, walk, drag_comrade (limit 3 cm)
+  const soleY = (ank, fp) => ank[1] - 0.09 * Math.cos(fp) - 0.20 * Math.max(0, Math.sin(fp));
+  let worstSlide = 0;
+  for (const name of ['run', 'rush_low', 'walk', 'drag_comrade']) {
+    const m = INF_MOVES[name];
+    const n = m.frames.length;
+    const dxFrame = m.distance / n;
+    let maxSlide = 0;
+    for (const foot of ['la', 'ra']) {
+      const fpKey = foot === 'la' ? 'footPitchL' : 'footPitchR';
+      for (let i = 0; i < n; i++) {
+        const a = m.frames[i], b = m.frames[(i + 1) % n];
+        if (soleY(a[foot], a[fpKey]) <= 0.025 && soleY(b[foot], b[fpKey]) <= 0.025) {
+          const slide = Math.abs(dxFrame + (b[foot][0] - a[foot][0]));
+          if (slide > maxSlide) maxSlide = slide;
+        }
+      }
+    }
+    if (maxSlide > worstSlide) worstSlide = maxSlide;
+    const pass = maxSlide <= 0.03;
+    if (!pass) ok = false;
+    lines.push(`Slide ${name.padEnd(13)} ${(maxSlide * 100).toFixed(2)} cm ${pass ? 'OK' : 'FAIL'}`);
+  }
+
+  // 2. Vertex count invariance across all sides & roles (sample poses covering all code paths)
+  const sides = ['US', 'SU', 'SF', 'MUJ', 'UK'];
+  const rolesBySide = {
+    US: ['rifle', 'mg', 'at', 'stinger', 'leader'],
+    SU: ['rifle', 'mg', 'at', 'stinger', 'leader'],
+    SF: ['rifle', 'mg', 'at', 'stinger', 'leader'],
+    MUJ: ['rifle', 'mg', 'at', 'stinger', 'leader'],
+    UK: ['rifle', 'mg', 'at', 'milan', 'leader'],
+  };
+  const samplePoses = [
+    INF_MOVES.run.frames[0],
+    INF_MOVES.aim_kneel.frames[0],
+    INF_MOVES.aim_prone.frames[0],
+    INF_MOVES.reload_kneel.frames[3],
+    INF_MOVES.at_kneel.frames[5],
+    INF_MOVES.hit_fall_back.frames[6],
+  ];
+  let vertFails = 0;
+  for (const side of sides) {
+    for (const role of rolesBySide[side]) {
+      for (const near of [true, false]) {
+        let v0 = null;
+        for (const pose of samplePoses) {
+          const H = createSoldierMB(THREE, near, 6, false);
+          buildSoldier(H, side, role, pose, 2);
+          const v = H.P.length / 3;
+          if (v0 === null) v0 = v;
+          if (v !== v0) vertFails++;
+        }
+      }
+    }
+  }
+  if (vertFails > 0) ok = false;
+  lines.push(`Vertex invariance (5 sides × 5 roles × 2 LOD): ${vertFails === 0 ? 'OK' : vertFails + ' FAIL'}`);
+
+  // 3. Ground penetration check across all 30 moves (limit 2 cm)
+  let minY = 999, minInfo = '';
+  for (const [mname, m] of Object.entries(INF_MOVES)) {
+    for (let fi = 0; fi < m.frames.length; fi++) {
+      const H = createSoldierMB(THREE, true, 6, false);
+      buildSoldier(H, 'US', 'rifle', m.frames[fi], 2);
+      for (let k = 1; k < H.P.length; k += 3) {
+        if (H.P[k] < minY) { minY = H.P[k]; minInfo = `${mname} f${fi}`; }
+      }
+    }
+  }
+  const gPass = minY >= -0.02;
+  if (!gPass) ok = false;
+  lines.push(`Ground minY: ${(minY * 100).toFixed(2)} cm (${minInfo}) ${gPass ? 'OK' : 'FAIL'}`);
+
+  const statEl = document.getElementById('statCheck');
+  statEl.innerHTML = ok
+    ? `<span class="ok">Slide ${(worstSlide * 100).toFixed(1)}cm ✓ | Verts ✓</span>`
+    : `<span class="bad">Check FAIL</span>`;
+  document.getElementById('testOut').textContent = lines.join('\n');
+}
+
+// UI wiring
+const moveSel = document.getElementById('moveSel');
+for (const mn of MOVE_NAMES) {
+  const opt = document.createElement('option');
+  opt.value = mn;
+  opt.textContent = `${mn} (${INF_MOVES[mn].frames.length}f${INF_MOVES[mn].loop ? ' ↻' : ''})`;
+  moveSel.appendChild(opt);
+}
+moveSel.value = state.move;
+
+function syncUI() {
+  document.querySelectorAll('#modeRow button[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === state.mode));
+  document.querySelectorAll('#sideRow button').forEach((b) => b.classList.toggle('on', b.dataset.side === state.side));
+  document.querySelectorAll('#roleRow button').forEach((b) => {
+    if (b.dataset.role === 'stinger' || b.dataset.role === 'milan') {
+      b.dataset.role = state.side === 'UK' ? 'milan' : 'stinger';
+      b.textContent = state.side === 'UK' ? 'Milan' : 'AA';
+    }
+    b.classList.toggle('on', b.dataset.role === state.role);
+  });
+  document.querySelectorAll('#ctrlRow button[data-cam]').forEach((b) => b.classList.toggle('on', b.dataset.cam === state.cam));
+  document.getElementById('btnLod').textContent = state.near ? 'Near' : 'Far';
+  document.getElementById('btnSpeed').textContent = state.speed < 0.5 ? '¼×' : '1×';
+  moveSel.value = state.move;
+  document.getElementById('roleRow').style.display = state.mode === 'single' ? 'flex' : 'none';
+  document.getElementById('moveRow').style.display = state.mode === 'single' ? 'flex' : 'none';
+}
+
+document.querySelectorAll('#modeRow button[data-mode]').forEach((b) => b.addEventListener('click', () => {
+  state.mode = b.dataset.mode;
+  state.orbitYaw = 0; state.orbitPitch = 0; state.orbitZoom = 1;
+  syncUI(); rebuildScene();
+}));
+document.querySelectorAll('#sideRow button').forEach((b) => b.addEventListener('click', () => {
+  state.side = b.dataset.side;
+  if (state.side === 'UK' && state.role === 'stinger') state.role = 'milan';
+  if (state.side !== 'UK' && state.role === 'milan') state.role = 'stinger';
+  syncUI(); rebuildScene();
+}));
+document.querySelectorAll('#roleRow button').forEach((b) => b.addEventListener('click', () => {
+  state.role = b.dataset.role;
+  syncUI(); rebuildScene();
+}));
+moveSel.addEventListener('change', () => { state.move = moveSel.value; rebuildScene(); });
+document.getElementById('prevMove').addEventListener('click', () => {
+  const idx = (MOVE_NAMES.indexOf(state.move) - 1 + MOVE_NAMES.length) % MOVE_NAMES.length;
+  state.move = MOVE_NAMES[idx]; syncUI(); rebuildScene();
+});
+document.getElementById('nextMove').addEventListener('click', () => {
+  const idx = (MOVE_NAMES.indexOf(state.move) + 1) % MOVE_NAMES.length;
+  state.move = MOVE_NAMES[idx]; syncUI(); rebuildScene();
+});
+document.getElementById('btnLod').addEventListener('click', () => {
+  state.near = !state.near; syncUI(); rebuildScene();
+});
+document.getElementById('btnSpeed').addEventListener('click', () => {
+  state.speed = state.speed < 0.5 ? 1.0 : 0.25; syncUI();
+});
+document.querySelectorAll('#ctrlRow button[data-cam]').forEach((b) => b.addEventListener('click', () => {
+  state.cam = b.dataset.cam;
+  state.orbitYaw = 0; state.orbitPitch = 0; state.orbitZoom = 1;
+  syncUI();
+}));
+document.getElementById('btnTest').addEventListener('click', () => {
+  document.getElementById('testOut').classList.toggle('show');
+});
+
+// Touch / Mouse orbit & wheel zoom
+let drag = null;
+renderer.domElement.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; });
+window.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  state.orbitYaw -= (e.clientX - drag.x) * 0.008;
+  state.orbitPitch += (e.clientY - drag.y) * 0.006;
+  drag.x = e.clientX; drag.y = e.clientY;
+});
+window.addEventListener('pointerup', () => { drag = null; });
+renderer.domElement.addEventListener('wheel', (e) => {
+  state.orbitZoom = Math.max(0.45, Math.min(2.5, state.orbitZoom * (1 + e.deltaY * 0.001)));
+}, { passive: true });
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+syncUI();
+rebuildScene();
+setTimeout(runChecks, 50);
+
+// Animation loop with FPS / triangles / draw calls counter
+let lastT = performance.now(), frames = 0, fpsTimer = 0, fps = 60;
+const statPerf = document.getElementById('statPerf');
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now - lastT) * 0.001);
+  lastT = now;
+  updateScene(dt);
+  renderer.render(scene, camera);
+  frames++;
+  fpsTimer += dt;
+  if (fpsTimer >= 0.4) {
+    fps = Math.round(frames / fpsTimer);
+    frames = 0;
+    fpsTimer = 0;
+    const squadTris = activeActors.reduce((s, a) => s + a.tris, 0);
+    const totalCalls = renderer.info.render.calls;
+    statPerf.textContent = `FPS ${fps} | Tris ${Math.round(squadTris)} | Draws ${activeActors.length} (${totalCalls} tot)`;
+  }
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
