@@ -30,6 +30,28 @@ export const SALANG_LIMITS = {
   hay_stack_af: 40,
   firewood_af: 50,
   well_af: 60,
+
+  // Part 2: Trees and rock
+  poplar_yellow: 160,
+  poplar_yellow_far: 40,
+  mulberry: 180,
+  mulberry_far: 40,
+  walnut: 200,
+  walnut_far: 40,
+  willow_stream: 160,
+  willow_stream_far: 40,
+  scrub_dry: 40,
+  crag_a: 220,
+  crag_a_far: 40,
+  crag_b: 220,
+  crag_b_far: 40,
+  crag_c: 220,
+  crag_c_far: 40,
+  boulders_big: 120,
+  scree_fan: 90,
+  rockfall_road: 200,
+  sangar: 160,
+  cave_mouth: 140,
 };
 
 export const SALANG_NAMES = Object.keys(SALANG_LIMITS);
@@ -46,11 +68,32 @@ const C = {
   MUD_PARAPET: 0xd1ba96,
   MUD_SHADOW: 0x5c4c3a,     // crisp under-eave shadow line
 
-  // Fieldstone & rock foundations
+  // Fieldstone & rock foundations / Hindu Kush grey-brown rock
   STONE_LIGHT: 0x7e776c,
   STONE_MAIN: 0x6c665d,
   STONE_DARK: 0x57524b,
   STONE_DEEP: 0x45413b,
+  ROCK_WARM: 0x756c60,
+  ROCK_COLD: 0x5e5c57,
+  ROCK_LEDGE: 0x8a8173,
+
+  // Trees & dry mountain vegetation (October Salang)
+  BARK_POPLAR: 0x888072,
+  BARK_DARK: 0x4f4134,
+  POPLAR_Y1: 0xc9a53e,
+  POPLAR_Y2: 0xb68d2e,
+  POPLAR_Y3: 0xd6b850,
+  MULB_G1: 0x858a44,
+  MULB_G2: 0x6d7438,
+  MULB_Y: 0xa49b4a,
+  WALNUT_G: 0x5c683a,
+  WALNUT_B1: 0x7f6636,
+  WALNUT_B2: 0x8e5c30,
+  WILLOW_G1: 0x7c8a56,
+  WILLOW_G2: 0x949b5c,
+  SCRUB_G: 0x656b52,
+  SCRUB_D: 0x535744,
+  GRASS_LEDGE: 0x7d804c,
 
   // Timber, doors, windows
   WOOD_LIGHT: 0x7c6044,
@@ -59,7 +102,7 @@ const C = {
   DOOR_DARK: 0x2a1f16,
   WIN_VOID: 0x1b1714,
 
-  // Village props & teahouse
+  // Village props, teahouse, sangar items
   CARPET_RED: 0x803730,
   CARPET_OCHRE: 0x9e7a3c,
   CARPET_BLUE: 0x334252,
@@ -78,6 +121,8 @@ const C = {
   BUCKET: 0x5a4c3e,
   RUBBLE: 0x86745c,
   SOOT: 0x2c2926,
+  BLANKET_AF: 0x6e5c48,
+  JERRYCAN: 0x4e5c46,
 };
 
 // ============================================================================
@@ -765,6 +810,351 @@ function buildWellAf(b) {
 }
 
 // ============================================================================
+// PART 2: TREES AND ROCK
+// ============================================================================
+
+// Sharp-edged fractured rock block (n-sided irregular prism with beveled top ridge & tilted cleavage)
+// Never looks like a smooth potato or plain grey box.
+function rockBlock(b, cx, y0, cz, rx, h, rz, n, seed, hexSide, hexTop, tiltX = 0, tiltZ = 0, flatBackZ = null) {
+  const step = (Math.PI * 2) / n;
+  const bot = [];
+  const top = [];
+  let s = seed >>> 0;
+  const rnd = () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return (s >>> 8) / 16777216;
+  };
+  for (let i = 0; i < n; i++) {
+    const a = i * step + (rnd() - 0.5) * 0.28;
+    const rb = 0.78 + rnd() * 0.34;
+    const rt = 0.45 + rnd() * 0.42;
+    let bx = cx + Math.cos(a) * rx * rb;
+    let bz = cz + Math.sin(a) * rz * rb;
+    let tx = cx + Math.cos(a) * rx * rt + tiltX * h;
+    let tz = cz + Math.sin(a) * rz * rt + tiltZ * h;
+    if (flatBackZ !== null) {
+      if (bz < flatBackZ) bz = flatBackZ;
+      if (tz < flatBackZ) tz = flatBackZ;
+    }
+    const ty = y0 + h * (0.82 + rnd() * 0.28);
+    bot.push([bx, y0, bz]);
+    top.push([tx, ty, tz]);
+  }
+  // Center ridge peak slightly offset for sharp fractured crown
+  let topCx = cx + tiltX * h + (rnd() - 0.5) * rx * 0.25;
+  let topCz = cz + tiltZ * h + (rnd() - 0.5) * rz * 0.25;
+  if (flatBackZ !== null && topCz < flatBackZ + 0.05) topCz = flatBackZ + 0.05;
+  const topCy = y0 + h * 1.05;
+  const apex = [topCx, topCy, topCz];
+
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    // Outward winding: bot[j] -> bot[i] -> top[i] -> top[j]
+    const sideHex = (i % 2 === 0) ? hexSide : (hexSide === C.STONE_MAIN ? C.STONE_DARK : C.ROCK_COLD);
+    b.quad(bot[j], bot[i], top[i], top[j], sideHex);
+    b.tri(apex, top[j], top[i], hexTop);
+  }
+}
+
+// Faceted angular foliage crown cluster (low-poly crystalline bipyramid, readable from above)
+function crownCluster(b, cx, cy, cz, rx, ryBot, ryTop, rz, n, hexTop, hexBot) {
+  const step = (Math.PI * 2) / n;
+  const ring = [];
+  for (let i = 0; i < n; i++) {
+    const a = i * step + (i % 2) * 0.14;
+    const rad = (i % 2 === 0) ? 1.0 : 0.86;
+    ring.push([cx + Math.cos(a) * rx * rad, cy, cz + Math.sin(a) * rz * rad]);
+  }
+  const top = [cx, cy + ryTop, cz];
+  const bot = [cx, cy - ryBot, cz];
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    b.tri(top, ring[j], ring[i], hexTop);
+    b.tri(bot, ring[i], ring[j], hexBot);
+  }
+}
+
+// 1. poplar_yellow (160): tall slim poplar in October yellow, 14 m
+function buildPoplarYellow(b) {
+  // Slender pale poplar trunk rising 12 m
+  b.ellipY(0, 0.0, 0, 0.24, 0.24, 0.12, 0.12, 6.0, 6, C.BARK_POPLAR, false, false);
+  b.ellipY(0, 6.0, 0, 0.12, 0.12, 0.05, 0.05, 5.5, 5, C.BARK_POPLAR, true, false);
+  // Staggered narrow flame-shaped October yellow foliage tiers up to 14 m
+  crownCluster(b, 0.0, 3.6, 0.0, 1.25, 1.5, 2.2, 1.20, 7, C.POPLAR_Y2, C.POPLAR_Y2);
+  crownCluster(b, 0.24, 5.4, -0.14, 1.48, 1.8, 2.6, 1.42, 7, C.POPLAR_Y1, C.POPLAR_Y2);
+  crownCluster(b, -0.22, 7.2, 0.18, 1.42, 1.8, 2.5, 1.38, 7, C.POPLAR_Y3, C.POPLAR_Y1);
+  crownCluster(b, 0.16, 9.0, 0.12, 1.28, 1.6, 2.4, 1.22, 7, C.POPLAR_Y1, C.POPLAR_Y2);
+  crownCluster(b, -0.12, 10.7, -0.10, 1.04, 1.4, 2.2, 1.00, 6, C.POPLAR_Y3, C.POPLAR_Y1);
+  crownCluster(b, 0.04, 12.2, 0.04, 0.72, 1.1, 1.75, 0.70, 6, C.POPLAR_Y3, C.POPLAR_Y1);
+  crownCluster(b, 0.0, 13.2, 0.0, 0.42, 0.7, 0.95, 0.42, 5, C.POPLAR_Y3, C.POPLAR_Y2);
+}
+
+function buildPoplarYellowFar(b) {
+  b.ellipY(0, 0.0, 0, 0.24, 0.24, 0.12, 0.12, 3.2, 4, C.BARK_POPLAR, false, false);
+  crownCluster(b, 0, 6.5, 0, 1.50, 3.6, 4.2, 1.50, 5, C.POPLAR_Y1, C.POPLAR_Y2);
+  crownCluster(b, 0, 11.2, 0, 0.95, 2.2, 2.8, 0.95, 5, C.POPLAR_Y3, C.POPLAR_Y1);
+}
+
+// 2. mulberry (180): low wide crown, yellow-green, 6 m
+function buildMulberry(b) {
+  // Short gnarled dark trunk & 4 spreading main boughs
+  b.ellipY(0, 0.0, 0, 0.36, 0.34, 0.25, 0.24, 2.1, 6, C.BARK_DARK, false, false);
+  b.limb([0, 1.85, 0], [1.4, 3.2, 0.6], 0.16, 0.09, 5, C.BARK_DARK, false, false);
+  b.limb([0, 1.85, 0], [-1.4, 3.1, 0.6], 0.16, 0.09, 5, C.BARK_DARK, false, false);
+  b.limb([0, 1.85, 0], [0.2, 3.3, -1.3], 0.15, 0.09, 5, C.BARK_DARK, false, false);
+  b.limb([0, 1.95, 0], [-0.4, 3.4, 1.2], 0.14, 0.08, 4, C.BARK_DARK, false, false);
+  // Wide low spreading yellow-green canopy (~7.2 m across, 6 m high)
+  crownCluster(b, 0.0, 4.4, 0.0, 2.35, 1.25, 1.65, 2.25, 7, C.MULB_Y, C.MULB_G2);
+  crownCluster(b, 1.95, 3.7, 0.70, 1.75, 1.05, 1.35, 1.65, 6, C.MULB_G1, C.MULB_G2);
+  crownCluster(b, -1.95, 3.6, 0.75, 1.70, 1.00, 1.35, 1.65, 6, C.MULB_Y, C.MULB_G2);
+  crownCluster(b, 0.25, 3.8, -1.80, 1.85, 1.05, 1.40, 1.65, 6, C.MULB_G1, C.MULB_G2);
+  crownCluster(b, -1.35, 3.9, -1.30, 1.55, 0.90, 1.25, 1.45, 6, C.MULB_G1, C.MULB_G2);
+  crownCluster(b, 1.35, 4.0, -1.20, 1.50, 0.90, 1.25, 1.45, 6, C.MULB_Y, C.MULB_G2);
+  crownCluster(b, -0.25, 3.7, 1.75, 1.65, 0.95, 1.30, 1.50, 6, C.MULB_G1, C.MULB_G2);
+  crownCluster(b, 0.65, 4.9, 0.45, 1.45, 0.80, 1.10, 1.40, 5, C.MULB_Y, C.MULB_G1);
+}
+
+function buildMulberryFar(b) {
+  b.ellipY(0, 0.0, 0, 0.34, 0.34, 0.24, 0.24, 2.3, 4, C.BARK_DARK, false, false);
+  crownCluster(b, 0.0, 4.0, 0.0, 3.3, 1.5, 2.0, 3.1, 6, C.MULB_Y, C.MULB_G2);
+}
+
+// 3. walnut (200): big round crown, 11 m, green turning brown
+function buildWalnut(b) {
+  // Stout trunk & 4 strong ascending limbs
+  b.ellipY(0, 0.0, 0, 0.48, 0.46, 0.32, 0.32, 3.6, 6, C.BARK_DARK, false, false);
+  b.limb([0, 3.2, 0], [1.7, 5.4, 0.9], 0.20, 0.11, 5, C.BARK_DARK, false, false);
+  b.limb([0, 3.2, 0], [-1.8, 5.3, 0.7], 0.20, 0.11, 5, C.BARK_DARK, false, false);
+  b.limb([0, 3.2, 0], [0.2, 5.5, -1.7], 0.19, 0.11, 5, C.BARK_DARK, false, false);
+  b.limb([0, 3.4, 0], [-0.3, 5.6, 1.5], 0.18, 0.10, 4, C.BARK_DARK, false, false);
+  // Big rounded multi-lobed crown (9.5 m wide, 11 m tall), green turning russet-brown
+  crownCluster(b, 0.0, 7.8, 0.0, 3.25, 2.1, 3.2, 3.15, 7, C.WALNUT_B1, C.WALNUT_G);
+  crownCluster(b, 2.5, 6.2, 1.2, 2.40, 1.6, 2.2, 2.25, 6, C.WALNUT_G, C.WALNUT_G);
+  crownCluster(b, -2.6, 6.4, 0.9, 2.45, 1.7, 2.3, 2.30, 6, C.WALNUT_B2, C.WALNUT_B1);
+  crownCluster(b, 0.4, 6.5, -2.5, 2.50, 1.6, 2.4, 2.20, 6, C.WALNUT_B1, C.WALNUT_G);
+  crownCluster(b, -0.3, 6.3, 2.3, 2.30, 1.5, 2.1, 2.15, 6, C.WALNUT_G, C.WALNUT_G);
+  crownCluster(b, -1.8, 8.3, -1.5, 2.15, 1.4, 2.2, 2.05, 6, C.WALNUT_B2, C.WALNUT_B1);
+  crownCluster(b, 1.9, 8.1, -1.1, 2.05, 1.3, 2.1, 1.95, 6, C.WALNUT_B1, C.WALNUT_G);
+  crownCluster(b, 0.6, 8.8, 1.2, 1.95, 1.2, 2.0, 1.85, 6, C.WALNUT_B2, C.WALNUT_B1);
+  crownCluster(b, -1.5, 8.5, 1.1, 1.85, 1.2, 1.9, 1.80, 5, C.WALNUT_B1, C.WALNUT_G);
+}
+
+function buildWalnutFar(b) {
+  b.ellipY(0, 0.0, 0, 0.45, 0.45, 0.32, 0.32, 3.8, 4, C.BARK_DARK, false, false);
+  crownCluster(b, 0, 7.2, 0, 4.2, 3.0, 3.8, 4.0, 6, C.WALNUT_B1, C.WALNUT_G);
+}
+
+// 4. willow_stream (160): stream-side willow with drooping sage/yellow-green fronds (~7.5 m)
+function buildWillowStream(b) {
+  // Slightly leaning gnarled trunk by the stream
+  b.limb([0, 0, 0], [0.45, 2.9, 0.35], 0.32, 0.22, 6, C.BARK_DARK, false, false);
+  b.limb([0.45, 2.8, 0.35], [1.5, 4.6, 0.9], 0.16, 0.09, 5, C.BARK_DARK, false, false);
+  b.limb([0.45, 2.8, 0.35], [-1.0, 4.7, -0.5], 0.16, 0.09, 5, C.BARK_DARK, false, false);
+  // Crown dome on top
+  crownCluster(b, 0.35, 5.5, 0.25, 2.4, 1.1, 2.0, 2.3, 7, C.WILLOW_G2, C.WILLOW_G1);
+  crownCluster(b, -0.75, 5.1, 0.65, 1.5, 0.9, 1.4, 1.4, 6, C.WILLOW_G1, C.WILLOW_G1);
+  // 7 long drooping tapered frond curtains hanging down toward the water
+  const drops = [
+    [1.9, 4.8, 1.0, 2.8],
+    [-1.5, 4.8, 0.9, 2.9],
+    [0.4, 4.9, 2.1, 2.7],
+    [-1.4, 4.7, -1.3, 2.6],
+    [1.7, 4.6, -1.2, 2.7],
+    [0.2, 4.8, -1.8, 2.5],
+    [2.1, 4.4, -0.1, 2.6],
+  ];
+  for (let i = 0; i < drops.length; i++) {
+    const [dx, dy, dz, len] = drops[i];
+    const hx = (i % 2 === 0) ? C.WILLOW_G2 : C.WILLOW_G1;
+    b.ellipY(dx, dy - len, dz, 0.18, 0.18, 0.85, 0.85, len, 4, hx, true, false);
+  }
+}
+
+function buildWillowStreamFar(b) {
+  b.limb([0, 0, 0], [0.4, 3.0, 0.3], 0.30, 0.22, 4, C.BARK_DARK, false, false);
+  crownCluster(b, 0.3, 4.8, 0.2, 2.7, 2.8, 2.6, 2.6, 6, C.WILLOW_G2, C.WILLOW_G1);
+}
+
+// 5. scrub_dry (40): thorny grey-green alpine bush, 0.8 m
+function buildScrubDry(b) {
+  crownCluster(b, 0.0, 0.38, 0.0, 0.72, 0.36, 0.44, 0.65, 5, C.SCRUB_G, C.SCRUB_D);
+  crownCluster(b, 0.45, 0.28, 0.22, 0.46, 0.26, 0.34, 0.44, 4, C.SCRUB_D, C.SCRUB_D);
+  crownCluster(b, -0.42, 0.30, -0.18, 0.48, 0.28, 0.32, 0.42, 4, C.SCRUB_G, C.SCRUB_D);
+  crownCluster(b, 0.08, 0.24, -0.44, 0.42, 0.22, 0.28, 0.38, 4, C.SCRUB_D, C.SCRUB_D);
+}
+
+// 6-8. crag_a, crag_b, crag_c (220 each, all far): rock outcrops 8 to 14 m wide sticking out of a steep slope
+// Flat back at z = 0 so they push cleanly into a hillside, tilted rock strata, some grass on ledges.
+function buildCragA(b) {
+  // 11 m wide, ~6.5 m tall above y=0, extends 2.5 m below y=0 for slope embed, strata tilted +x
+  rockBlock(b, -2.6, -2.5, 1.8, 3.6, 8.6, 2.6, 7, 101, C.STONE_MAIN, C.ROCK_LEDGE, 0.16, -0.05, 0.0);
+  rockBlock(b, 1.8, -2.5, 2.2, 4.2, 7.2, 2.9, 7, 202, C.ROCK_WARM, C.STONE_LIGHT, 0.18, 0.04, 0.0);
+  rockBlock(b, -0.3, -2.5, 3.4, 3.2, 5.1, 2.2, 6, 303, C.STONE_DARK, C.ROCK_LEDGE, 0.15, 0.08, 0.0);
+  rockBlock(b, 4.4, -2.2, 1.4, 2.4, 4.6, 2.0, 6, 404, C.ROCK_COLD, C.STONE_MAIN, 0.14, 0.0, 0.0);
+  rockBlock(b, -4.6, -2.2, 1.3, 2.1, 5.4, 1.9, 6, 505, C.STONE_DARK, C.STONE_LIGHT, 0.16, -0.04, 0.0);
+  // Secondary fractured rock ribs & tilted talus ledges
+  rockBlock(b, -3.5, -2.0, 2.9, 2.0, 3.8, 1.6, 5, 506, C.ROCK_WARM, C.ROCK_LEDGE, 0.18, 0.06, 0.0);
+  rockBlock(b, 3.0, -2.0, 3.2, 2.1, 3.4, 1.7, 5, 507, C.STONE_DARK, C.STONE_LIGHT, 0.14, 0.08, 0.0);
+  rockBlock(b, 0.2, 2.2, 1.4, 2.3, 4.8, 1.7, 5, 508, C.STONE_MAIN, C.ROCK_LEDGE, 0.20, 0.02, 0.0);
+  // Dusty dry grass tufts perched on upper rock ledges
+  b.taperBox(-2.2, 5.9, 1.3, 2.4, 1.1, 1.7, 0.7, 0.24, C.GRASS_LEDGE, true);
+  b.taperBox(2.0, 4.5, 2.0, 2.2, 1.2, 1.6, 0.8, 0.22, C.GRASS_LEDGE, true);
+  b.taperBox(-3.2, 1.7, 2.6, 1.6, 0.9, 1.1, 0.6, 0.20, C.GRASS_LEDGE, true);
+}
+
+function buildCragAFar(b) {
+  rockBlock(b, -1.8, -2.5, 1.8, 4.4, 8.4, 2.8, 5, 101, C.STONE_MAIN, C.ROCK_LEDGE, 0.16, 0, 0.0);
+  rockBlock(b, 2.6, -2.5, 1.9, 3.8, 6.8, 2.6, 5, 202, C.ROCK_WARM, C.STONE_LIGHT, 0.16, 0, 0.0);
+}
+
+function buildCragB(b) {
+  // 13.5 m wide dramatic fractured ridge spur, tilted strata leaning -x
+  rockBlock(b, 0.0, -2.5, 2.2, 4.8, 9.2, 3.0, 7, 601, C.ROCK_WARM, C.ROCK_LEDGE, -0.18, 0.04, 0.0);
+  rockBlock(b, -4.4, -2.5, 1.8, 3.4, 6.9, 2.5, 7, 602, C.STONE_MAIN, C.STONE_LIGHT, -0.16, 0.02, 0.0);
+  rockBlock(b, 4.6, -2.5, 1.9, 3.2, 6.4, 2.4, 6, 603, C.STONE_DARK, C.ROCK_LEDGE, -0.15, 0.05, 0.0);
+  rockBlock(b, -1.8, -2.2, 3.8, 2.9, 4.5, 2.1, 6, 604, C.ROCK_COLD, C.STONE_MAIN, -0.14, 0.08, 0.0);
+  rockBlock(b, 2.5, -2.2, 3.6, 2.5, 4.1, 1.9, 6, 605, C.STONE_DARK, C.STONE_LIGHT, -0.14, 0.06, 0.0);
+  // Extra fractured rock strata ribs
+  rockBlock(b, -5.8, -2.0, 1.4, 2.0, 4.2, 1.6, 5, 606, C.ROCK_COLD, C.STONE_LIGHT, -0.16, 0.04, 0.0);
+  rockBlock(b, 5.9, -2.0, 1.5, 1.9, 3.9, 1.6, 5, 607, C.ROCK_WARM, C.ROCK_LEDGE, -0.15, 0.05, 0.0);
+  rockBlock(b, 0.4, 2.5, 1.6, 2.6, 5.2, 1.8, 5, 608, C.STONE_DARK, C.ROCK_LEDGE, -0.20, 0.04, 0.0);
+  // Grass on tilted benches
+  b.taperBox(-4.2, 4.2, 1.6, 2.1, 1.1, 1.5, 0.7, 0.24, C.GRASS_LEDGE, true);
+  b.taperBox(0.3, 6.5, 1.6, 2.6, 1.2, 1.8, 0.8, 0.24, C.GRASS_LEDGE, true);
+  b.taperBox(4.3, 3.7, 1.6, 1.9, 1.0, 1.3, 0.6, 0.20, C.GRASS_LEDGE, true);
+}
+
+function buildCragBFar(b) {
+  rockBlock(b, -2.0, -2.5, 2.0, 4.8, 8.8, 3.0, 5, 601, C.ROCK_WARM, C.ROCK_LEDGE, -0.18, 0, 0.0);
+  rockBlock(b, 3.4, -2.5, 1.9, 4.0, 6.5, 2.6, 5, 603, C.STONE_DARK, C.STONE_LIGHT, -0.15, 0, 0.0);
+}
+
+function buildCragC(b) {
+  // 9 m wide tall steep cliff buttress, overhanging sharp nose
+  rockBlock(b, 0.2, -2.5, 2.0, 3.5, 9.8, 2.8, 7, 701, C.STONE_DARK, C.ROCK_LEDGE, 0.12, 0.10, 0.0);
+  rockBlock(b, -3.0, -2.5, 1.6, 2.6, 7.6, 2.3, 7, 702, C.ROCK_WARM, C.STONE_LIGHT, 0.10, 0.05, 0.0);
+  rockBlock(b, 3.1, -2.5, 1.7, 2.4, 6.8, 2.2, 6, 703, C.STONE_MAIN, C.ROCK_LEDGE, 0.14, 0.04, 0.0);
+  rockBlock(b, -0.6, -2.0, 3.6, 2.6, 4.8, 1.9, 6, 704, C.ROCK_COLD, C.STONE_MAIN, 0.08, 0.12, 0.0);
+  rockBlock(b, 1.9, -2.0, 3.3, 1.9, 3.9, 1.6, 6, 705, C.STONE_DARK, C.STONE_LIGHT, 0.10, 0.10, 0.0);
+  // Extra angular buttress fractures
+  rockBlock(b, -2.2, -2.0, 3.2, 1.8, 4.0, 1.6, 5, 706, C.STONE_MAIN, C.ROCK_LEDGE, 0.10, 0.08, 0.0);
+  rockBlock(b, 0.5, 3.2, 1.5, 2.2, 5.4, 1.7, 5, 707, C.ROCK_WARM, C.STONE_LIGHT, 0.14, 0.12, 0.0);
+  rockBlock(b, 3.9, -2.0, 1.2, 1.5, 4.2, 1.4, 5, 708, C.ROCK_COLD, C.STONE_MAIN, 0.12, 0.04, 0.0);
+  b.taperBox(-2.8, 4.9, 1.4, 1.9, 1.0, 1.3, 0.7, 0.22, C.GRASS_LEDGE, true);
+  b.taperBox(2.9, 4.1, 1.5, 1.8, 1.0, 1.2, 0.6, 0.22, C.GRASS_LEDGE, true);
+  b.taperBox(-0.5, 2.7, 3.1, 1.6, 0.9, 1.1, 0.6, 0.20, C.GRASS_LEDGE, true);
+}
+
+function buildCragCFar(b) {
+  rockBlock(b, 0.0, -2.5, 2.0, 4.2, 9.6, 2.8, 5, 701, C.STONE_DARK, C.ROCK_LEDGE, 0.12, 0.08, 0.0);
+  rockBlock(b, -2.8, -2.5, 1.6, 2.5, 7.0, 2.2, 4, 702, C.ROCK_WARM, C.STONE_LIGHT, 0.10, 0.04, 0.0);
+}
+
+// 9. boulders_big (120): group of sharp fractured rocks a man can hide behind, up to 2.5 m
+function buildBouldersBig(b) {
+  rockBlock(b, -0.6, -0.3, -0.2, 1.55, 2.65, 1.35, 7, 801, C.STONE_MAIN, C.ROCK_LEDGE, 0.12, 0.06);
+  rockBlock(b, 1.2, -0.3, 0.4, 1.25, 2.15, 1.15, 6, 802, C.ROCK_WARM, C.STONE_LIGHT, -0.10, 0.08);
+  rockBlock(b, -1.8, -0.2, 0.9, 0.95, 1.45, 0.85, 6, 803, C.STONE_DARK, C.STONE_MAIN, 0.06, -0.05);
+  rockBlock(b, 0.4, -0.2, 1.45, 0.85, 1.10, 0.78, 5, 804, C.ROCK_COLD, C.ROCK_LEDGE, -0.05, 0.05);
+  rockBlock(b, 1.9, -0.2, -0.8, 0.90, 1.30, 0.80, 5, 805, C.STONE_MAIN, C.STONE_LIGHT, 0.08, -0.06);
+  rockBlock(b, -1.4, -0.2, -1.2, 0.85, 1.20, 0.75, 5, 806, C.ROCK_WARM, C.ROCK_LEDGE, -0.06, -0.04);
+}
+
+// 10. scree_fan (90): fan of loose stones, 14 m long, flat enough to lie on a 35-degree slope
+function buildScreeFan(b) {
+  // Triangular talus fan extending along +z (z = -7..+7 m, widening from 2.2 m apex at -z to 10 m apron at +z)
+  const yBase = 0.05;
+  const pts = [
+    [-1.1, yBase + 0.32, -7.0], [1.1, yBase + 0.32, -7.0],
+    [-2.8, yBase + 0.28, -2.0], [0.0, yBase + 0.42, -2.0], [2.9, yBase + 0.26, -2.0],
+    [-4.4, yBase + 0.18, 3.0], [-1.2, yBase + 0.30, 3.0], [1.6, yBase + 0.28, 3.0], [4.6, yBase + 0.16, 3.0],
+    [-5.0, yBase, 7.0], [-1.8, yBase + 0.12, 7.0], [1.9, yBase + 0.10, 7.0], [5.1, yBase, 7.0],
+  ];
+  b.tri(pts[0], pts[2], pts[3], C.STONE_MAIN);
+  b.tri(pts[0], pts[3], pts[1], C.ROCK_WARM);
+  b.tri(pts[1], pts[3], pts[4], C.STONE_DARK);
+
+  b.quad(pts[2], pts[5], pts[6], pts[3], C.ROCK_WARM);
+  b.quad(pts[3], pts[6], pts[7], pts[4], C.STONE_MAIN);
+  b.tri(pts[4], pts[7], pts[8], C.STONE_DARK);
+
+  b.quad(pts[5], pts[9], pts[10], pts[6], C.STONE_LIGHT);
+  b.quad(pts[6], pts[10], pts[11], pts[7], C.STONE_MAIN);
+  b.quad(pts[7], pts[11], pts[12], pts[8], C.ROCK_WARM);
+
+  // Scattered angular scree boulders lying along the apron
+  rockBlock(b, -0.8, 0.10, -3.5, 0.75, 0.55, 0.65, 4, 901, C.STONE_DARK, C.STONE_LIGHT, 0.08, 0.10);
+  rockBlock(b, 1.4, 0.12, -0.2, 0.90, 0.62, 0.75, 4, 902, C.ROCK_COLD, C.ROCK_LEDGE, -0.06, 0.08);
+  rockBlock(b, -2.3, 0.08, 2.6, 1.05, 0.68, 0.85, 4, 903, C.STONE_MAIN, C.STONE_LIGHT, 0.05, 0.12);
+  rockBlock(b, 2.6, 0.06, 4.4, 1.15, 0.72, 0.92, 4, 904, C.ROCK_WARM, C.ROCK_LEDGE, -0.08, 0.10);
+  rockBlock(b, -0.2, 0.05, 5.2, 0.85, 0.52, 0.70, 4, 905, C.STONE_DARK, C.STONE_MAIN, 0.06, 0.08);
+  rockBlock(b, 0.4, 0.14, -5.2, 0.65, 0.45, 0.55, 4, 906, C.ROCK_WARM, C.STONE_LIGHT, -0.05, 0.08);
+}
+
+// 11. rockfall_road (200): rockslide across a road 7 m wide, big blocks on the +z side
+function buildRockfallRoad(b) {
+  // Base gravel/rubble spill across the 7 m road width (x = -4.2..+4.2 m)
+  b.taperBox(0.0, 0.0, -0.6, 8.2, 5.2, 5.6, 3.0, 0.65, C.ROCK_WARM, true);
+  // Big angular fractured blocks piled prominently on the +z side
+  rockBlock(b, -1.8, 0.0, 1.2, 1.55, 2.15, 1.35, 6, 911, C.STONE_MAIN, C.ROCK_LEDGE, 0.12, 0.10);
+  rockBlock(b, 0.6, 0.0, 1.5, 1.70, 2.40, 1.45, 6, 912, C.STONE_DARK, C.STONE_LIGHT, -0.10, 0.08);
+  rockBlock(b, 2.7, 0.0, 1.1, 1.25, 1.75, 1.10, 6, 913, C.ROCK_COLD, C.ROCK_LEDGE, 0.08, 0.12);
+  // Mid-pile broken slabs
+  rockBlock(b, -0.5, 0.45, -0.4, 1.45, 1.60, 1.20, 6, 914, C.ROCK_WARM, C.STONE_LIGHT, -0.08, 0.14);
+  rockBlock(b, -3.1, 0.0, 0.3, 1.15, 1.35, 1.00, 5, 915, C.STONE_DARK, C.STONE_MAIN, 0.10, 0.05);
+  rockBlock(b, 1.8, 0.35, -1.1, 1.10, 1.20, 0.95, 5, 916, C.STONE_MAIN, C.ROCK_LEDGE, -0.06, 0.08);
+  rockBlock(b, -1.9, 0.15, -1.8, 0.95, 0.95, 0.85, 5, 917, C.ROCK_COLD, C.STONE_LIGHT, 0.06, 0.06);
+  // Extra loose angular debris blocks spilled onto the pavement
+  rockBlock(b, 3.4, 0.0, -0.5, 0.90, 0.85, 0.75, 5, 918, C.STONE_DARK, C.ROCK_LEDGE, -0.05, 0.08);
+  rockBlock(b, -0.4, 0.0, 2.6, 0.85, 0.75, 0.72, 5, 919, C.ROCK_WARM, C.STONE_LIGHT, 0.08, 0.10);
+  rockBlock(b, 1.9, 0.0, 2.5, 0.78, 0.68, 0.68, 5, 920, C.STONE_MAIN, C.ROCK_LEDGE, -0.06, 0.08);
+}
+
+// 12. sangar (160): low round breastwork of piled stones, 4 m across, 0.9 m high, opening at the back (-z), blanket and water can inside
+function buildSangar(b) {
+  // 8 angular piled-stone wall segments forming a 4 m horseshoe (radius 1.78 m, open at -z)
+  const segs = 8;
+  const r = 1.78;
+  for (let i = 0; i < segs; i++) {
+    const t = i / (segs - 1);
+    const a = (-0.72 + t * 1.44) * Math.PI;
+    const x = Math.sin(a) * r;
+    const z = Math.cos(a) * r;
+    const h = 0.86 + ((i % 2 === 0) ? 0.08 : -0.04);
+    const hex = (i % 3 === 0) ? C.STONE_LIGHT : (i % 3 === 1 ? C.STONE_MAIN : C.ROCK_WARM);
+    b.rotBox(x, h / 2, z, 0.98, h, 0.62, 0, a, (i % 2 === 0 ? 0.04 : -0.04), hex);
+  }
+  // Parapet cap stones along the front (+z) arc
+  b.rotBox(-0.62, 0.95, 1.66, 0.64, 0.22, 0.44, 0, -0.35, 0.03, C.ROCK_LEDGE);
+  b.rotBox(0.58, 0.94, 1.68, 0.66, 0.22, 0.42, 0, 0.30, -0.03, C.STONE_DARK);
+
+  // Folded brown wool blanket lying inside the sangar
+  b.box(-0.45, 0.0, 0.25, 1.15, 0.14, 0.85, C.BLANKET_AF, true);
+  b.box(-0.42, 0.14, 0.05, 0.85, 0.10, 0.34, C.MUD_DARK, true);
+  // Olive-green metal water jerrycan standing inside
+  b.box(0.58, 0.0, 0.38, 0.34, 0.48, 0.18, C.JERRYCAN, true);
+  b.box(0.58, 0.48, 0.38, 0.24, 0.08, 0.08, C.STONE_DEEP, true);
+}
+
+// 13. cave_mouth (140): dark opening in rock with a stone wall across half of it
+function buildCaveMouth(b) {
+  // Deep dark cave interior box recessed into the rock
+  b.box(0.0, 0.0, -0.9, 3.6, 2.75, 2.4, C.WIN_VOID, true);
+  // Left & right fractured rock cheek walls + overhanging rock lintel arch
+  rockBlock(b, -2.5, -0.5, 0.2, 1.65, 4.4, 2.2, 6, 921, C.STONE_DARK, C.ROCK_LEDGE, 0.10, 0.04, -1.6);
+  rockBlock(b, 2.5, -0.5, 0.2, 1.65, 4.2, 2.1, 6, 922, C.ROCK_WARM, C.STONE_LIGHT, -0.10, 0.05, -1.6);
+  // Heavy fractured rock lintel slab spanning over the cave mouth
+  rockBlock(b, 0.0, 2.55, 0.3, 3.4, 2.2, 2.3, 6, 923, C.STONE_MAIN, C.ROCK_LEDGE, 0.04, 0.12, -1.6);
+  // Extra angular shoulder rock on left side
+  rockBlock(b, -3.4, -0.3, 0.8, 1.15, 2.4, 1.4, 5, 924, C.ROCK_COLD, C.STONE_LIGHT, 0.08, 0.06, -1.6);
+
+  // Dry-stone defensive wall built across the right half (+x) of the cave opening
+  b.box(0.85, 0.0, 1.05, 1.85, 1.25, 0.55, C.STONE_LIGHT, true);
+  b.rotBox(0.45, 1.35, 1.05, 0.72, 0.24, 0.48, 0, 0.06, 0.03, C.STONE_MAIN);
+  b.rotBox(1.25, 1.34, 1.05, 0.68, 0.22, 0.46, 0, -0.05, -0.02, C.ROCK_WARM);
+}
+
+// ============================================================================
 // DISPATCH
 // ============================================================================
 
@@ -791,6 +1181,27 @@ const BUILDERS = {
   hay_stack_af: buildHayStackAf,
   firewood_af: buildFirewoodAf,
   well_af: buildWellAf,
+  // Part 2
+  poplar_yellow: buildPoplarYellow,
+  poplar_yellow_far: buildPoplarYellowFar,
+  mulberry: buildMulberry,
+  mulberry_far: buildMulberryFar,
+  walnut: buildWalnut,
+  walnut_far: buildWalnutFar,
+  willow_stream: buildWillowStream,
+  willow_stream_far: buildWillowStreamFar,
+  scrub_dry: buildScrubDry,
+  crag_a: buildCragA,
+  crag_a_far: buildCragAFar,
+  crag_b: buildCragB,
+  crag_b_far: buildCragBFar,
+  crag_c: buildCragC,
+  crag_c_far: buildCragCFar,
+  boulders_big: buildBouldersBig,
+  scree_fan: buildScreeFan,
+  rockfall_road: buildRockfallRoad,
+  sangar: buildSangar,
+  cave_mouth: buildCaveMouth,
 };
 
 export function buildSalangGeo(THREE, name, variant = 0) {
