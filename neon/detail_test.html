@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Neon Surfaces — Detail Tile Test</title><link rel="icon" href="data:,">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#9aa6ad;font:600 12px/1.35 -apple-system,"Segoe UI",sans-serif;touch-action:none}
+#info{position:fixed;left:12px;top:calc(env(safe-area-inset-top,0px) + 10px);background:#181e16e0;color:#eef2e6;border-radius:10px;padding:8px 12px;white-space:pre;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;z-index:10;pointer-events:none}
+#bar{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);display:flex;flex-wrap:wrap;align-items:center;gap:6px;z-index:10}
+#bar button{min-height:30px;padding:0 10px;border-radius:8px;border:1px solid #fff3;background:#181e16e0;color:#eef2e6;font:inherit;cursor:pointer}
+#bar button.on{background:#d4b068;color:#191d16}
+#bar label{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 10px;border-radius:8px;border:1px solid #fff3;background:#181e16e0;color:#eef2e6}
+#bar input[type=range]{width:110px;accent-color:#d4b068}
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script></head>
+<body><div id="info">Loading tiles & vehicles...</div><div id="bar"></div>
+<script type="module">
+/* Neon Surfaces Part 1 preview:
+   Displays all six seamless 512x512 RGB detail tiles on boxes and spheres, plus steel_paint on real M1 & T-72
+   models from tools/vehicles/. Uses single-tap dominant-axis model-space projection with explicit textureGrad
+   derivatives (mipmaps, zero shimmer) and OpenGL normal perturbation + 0.75..1.25 dirt modulation. */
+import * as THREE from 'three';
+
+const tilesMeta = await (await fetch('./detail/tiles.json')).json();
+const vehSrc = (await Promise.all(
+  ['marks', 'kit', 'nato', 'soviet'].map((n) => fetch('../tools/vehicles/' + n + '.js').then((r) => r.text()))
+)).join('\n');
+const { MB, VEH_US, VEH_SU } = new Function('THREE', 'MAPJ', vehSrc + '\nreturn { MB, VEH_US, VEH_SU };')(THREE, { nation: 'US' });
+
+const Q = new URLSearchParams(location.search);
+const info = document.getElementById('info');
+
+const S = {
+  enabled: true,
+  strength: Q.has('strength') ? Number(Q.get('strength')) : 1.0,
+  sunAngle: Q.has('sun') ? Number(Q.get('sun')) : 1.25, // side sun by default
+  dist: Number(Q.get('dist')) || 22,
+  yaw: Q.has('yaw') ? Number(Q.get('yaw')) : 0.36,
+  pitch: Q.has('pitch') ? Number(Q.get('pitch')) : 0.30,
+  x: Number(Q.get('x')) || 0,
+  y: Number(Q.get('y')) || 1.6,
+  z: Number(Q.get('z')) || 0,
+  view: Q.get('view') || 'all',
+};
+
+const ren = new THREE.WebGLRenderer({ antialias: true });
+document.body.prepend(ren.domElement);
+ren.shadowMap.enabled = true;
+ren.shadowMap.type = THREE.PCFShadowMap;
+ren.toneMapping = THREE.AgXToneMapping;
+ren.toneMappingExposure = 1.08;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9fb0ba);
+const cam = new THREE.PerspectiveCamera(36, 1, 0.1, 400);
+
+scene.add(new THREE.HemisphereLight(0xd6e2ec, 0x5c584e, 1.35));
+const sun = new THREE.DirectionalLight(0xffe6c2, 3.6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.normalBias = 0.025;
+scene.add(sun, sun.target);
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(300, 300).rotateX(-Math.PI / 2),
+  new THREE.MeshLambertMaterial({ color: 0x676961 })
+);
+ground.receiveShadow = true;
+scene.add(ground);
+
+const grid = new THREE.GridHelper(120, 60, 0x4c4f49, 0x5a5d56);
+grid.position.y = 0.01;
+scene.add(grid);
+
+const loader = new THREE.TextureLoader();
+const maxAniso = Math.min(8, ren.capabilities.getMaxAnisotropy());
+
+function loadDetailTex(file) {
+  const tex = loader.load('./detail/' + file, () => draw());
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = maxAniso;
+  tex.colorSpace = THREE.NoColorSpace;
+  return tex;
+}
+
+const detailMaterials = [];
+function makeDetailMaterial(file, baseColor, vertexColors = false, roughness = 0.86) {
+  const tex = loadDetailTex(file);
+  const scale = tilesMeta[file] || 2.0;
+  const mat = new THREE.MeshStandardMaterial({
+    color: vertexColors ? 0xffffff : baseColor,
+    vertexColors,
+    roughness,
+    metalness: 0.04,
+    side: THREE.FrontSide,
+  });
+  const uniforms = {
+    uDetailMap: { value: tex },
+    uTileScale: { value: scale },
+    uDetailStrength: { value: S.enabled ? S.strength : 0.0 },
+  };
+  mat.userData.detailUniforms = uniforms;
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vObjPos;
+varying vec3 vObjNorm;
+varying vec3 vAxisX;
+varying vec3 vAxisY;
+varying vec3 vAxisZ;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+vObjPos = position;
+vObjNorm = normalize(normal);
+vAxisX = normalize((modelViewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
+vAxisY = normalize((modelViewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+vAxisZ = normalize((modelViewMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz);`);
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform sampler2D uDetailMap;
+uniform float uTileScale;
+uniform float uDetailStrength;
+varying vec3 vObjPos;
+varying vec3 vObjNorm;
+varying vec3 vAxisX;
+varying vec3 vAxisY;
+varying vec3 vAxisZ;
+vec3 sampleDetailTriAxis(out vec3 outT, out vec3 outB) {
+  vec3 an = abs(vObjNorm);
+  vec2 uv;
+  if (an.y >= an.x && an.y >= an.z) {
+    float sy = vObjNorm.y >= 0.0 ? 1.0 : -1.0;
+    uv = vec2(vObjPos.x, vObjPos.z * -sy) / uTileScale;
+    outT = vec3(1.0, 0.0, 0.0);
+    outB = vec3(0.0, 0.0, -sy);
+  } else if (an.x >= an.z) {
+    float sx = vObjNorm.x >= 0.0 ? 1.0 : -1.0;
+    uv = vec2(vObjPos.z * -sx, vObjPos.y) / uTileScale;
+    outT = vec3(0.0, 0.0, -sx);
+    outB = vec3(0.0, 1.0, 0.0);
+  } else {
+    float sz = vObjNorm.z >= 0.0 ? 1.0 : -1.0;
+    uv = vec2(vObjPos.x * sz, vObjPos.y) / uTileScale;
+    outT = vec3(sz, 0.0, 0.0);
+    outB = vec3(0.0, 1.0, 0.0);
+  }
+  vec3 dPdx = dFdx(vObjPos);
+  vec3 dPdy = dFdy(vObjPos);
+  vec2 dUVdx = vec2(dot(dPdx, outT), dot(dPdx, outB)) / uTileScale;
+  vec2 dUVdy = vec2(dot(dPdy, outT), dot(dPdy, outB)) / uTileScale;
+  return textureGrad(uDetailMap, uv, dUVdx, dUVdy).rgb;
+}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+vec3 detT, detB;
+vec3 detSample = sampleDetailTriAxis(detT, detB);
+float detDirt = mix(1.0, 0.75 + detSample.b * 0.5, uDetailStrength);
+diffuseColor.rgb *= detDirt;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+if (uDetailStrength > 0.001) {
+  vec2 dn = (detSample.rg * 2.0 - 1.0) * uDetailStrength;
+  vec3 vT = normalize(vAxisX * detT.x + vAxisY * detT.y + vAxisZ * detT.z);
+  vec3 vB = normalize(vAxisX * detB.x + vAxisY * detB.y + vAxisZ * detB.z);
+  vT = normalize(vT - normal * dot(vT, normal));
+  vB = normalize(vB - normal * dot(vB, normal));
+  normal = normalize(normal + vT * dn.x + vB * dn.y);
+}`);
+  };
+  detailMaterials.push(mat);
+  return mat;
+}
+
+// 1. Six tiles on Box + Sphere
+const tileSpecs = [
+  { file: 'steel_paint.png', label: 'steel_paint', color: 0x4b563c, rough: 0.78 },
+  { file: 'steel_cast.png',  label: 'steel_cast',  color: 0x445238, rough: 0.84 },
+  { file: 'plaster.png',     label: 'plaster',     color: 0xc2b69e, rough: 0.92 },
+  { file: 'brick.png',       label: 'brick',       color: 0x8e4c3b, rough: 0.90 },
+  { file: 'roof_tile.png',   label: 'roof_tile',   color: 0x944830, rough: 0.86 },
+  { file: 'rock.png',        label: 'rock',        color: 0x6c6053, rough: 0.94 },
+];
+
+const boxGeo = new THREE.BoxGeometry(2.4, 2.4, 2.4).toNonIndexed();
+boxGeo.deleteAttribute('uv');
+const sphGeo = new THREE.SphereGeometry(1.25, 36, 24).toNonIndexed();
+sphGeo.deleteAttribute('uv');
+
+tileSpecs.forEach((t, i) => {
+  const mat = makeDetailMaterial(t.file, t.color, false, t.rough);
+  const px = (i - 2.5) * 4.2;
+  const b = new THREE.Mesh(boxGeo, mat);
+  b.position.set(px, 1.2, -3.5);
+  b.castShadow = b.receiveShadow = true;
+  scene.add(b);
+
+  const s = new THREE.Mesh(sphGeo, mat);
+  s.position.set(px, 1.25, -7.2);
+  s.castShadow = s.receiveShadow = true;
+  scene.add(s);
+});
+
+// 2. Real M1 Abrams and T-72 from tools/vehicles/ with steel_paint
+function tintPainted(geo, tr, tg, tb) {
+  if (!geo) return geo;
+  const col = geo.attributes.color, camAttr = geo.attributes.aCamo;
+  if (!col || !camAttr) return geo;
+  for (let i = 0; i < camAttr.count; i++) {
+    const k = camAttr.getX(i);
+    if (Math.abs(k - 1) < 0.01 || Math.abs(k - 1.25) < 0.01) {
+      col.setXYZ(i, col.getX(i) * tr, col.getY(i) * tg, col.getZ(i) * tb);
+    }
+  }
+  col.needsUpdate = true;
+  return geo;
+}
+
+const tankMat = makeDetailMaterial('steel_paint.png', 0xffffff, true, 0.80);
+
+function buildTank(builderFn, tr, tg, tb, px, pz, ry = 0) {
+  const g = new THREE.Group();
+  const H = new MB(true, 1, false), T = new MB(true, 1, true);
+  const meta = builderFn(H, T) || {};
+  const addGeo = (geo, x = 0, y = 0, z = 0) => {
+    if (!geo) return;
+    tintPainted(geo, tr, tg, tb);
+    const m = new THREE.Mesh(geo, tankMat);
+    m.position.set(x, y, z);
+    m.castShadow = m.receiveShadow = true;
+    g.add(m);
+  };
+  addGeo(H.geo(1));
+  addGeo(T.geo(1), meta.tX || 0, meta.tY || 0, 0);
+  g.position.set(px, 0, pz);
+  g.rotation.y = ry;
+  scene.add(g);
+  return g;
+}
+
+// M1 Abrams (NATO US forest green) & T-72 (Soviet olive green)
+buildTank(VEH_US.m1, 0.29, 0.34, 0.22, -4.6, 3.6, 0.28);
+buildTank(VEH_SU.t72, 0.26, 0.33, 0.20, 4.6, 3.6, -0.32);
+
+function syncUniforms() {
+  const val = S.enabled ? S.strength : 0.0;
+  for (const m of detailMaterials) m.userData.detailUniforms.uDetailStrength.value = val;
+}
+
+function setPreset(name) {
+  S.view = name;
+  if (name === 'm1') { S.x = -4.6; S.y = 1.4; S.z = 3.6; S.dist = 8.2; S.yaw = 0.52; S.pitch = 0.22; }
+  else if (name === 't72') { S.x = 4.6; S.y = 1.3; S.z = 3.6; S.dist = 7.8; S.yaw = -0.52; S.pitch = 0.22; }
+  else if (name === 'tiles') { S.x = 0; S.y = 1.4; S.z = -5.2; S.dist = 18.5; S.yaw = 0.08; S.pitch = 0.34; }
+  else { S.x = 0; S.y = 1.5; S.z = -0.5; S.dist = 22.5; S.yaw = 0.32; S.pitch = 0.32; }
+}
+
+const bar = document.getElementById('bar');
+const btn = (label, fn, on) => {
+  const b = document.createElement('button');
+  b.textContent = label;
+  b.onclick = () => { fn(); draw(); };
+  bar.append(b);
+  return () => b.classList.toggle('on', on());
+};
+
+const marks = [
+  btn('With / Without', () => { S.enabled = !S.enabled; syncUniforms(); }, () => S.enabled),
+  btn('All', () => setPreset('all'), () => S.view === 'all'),
+  btn('Tiles', () => setPreset('tiles'), () => S.view === 'tiles'),
+  btn('M1 Close-up', () => setPreset('m1'), () => S.view === 'm1'),
+  btn('T-72 Close-up', () => setPreset('t72'), () => S.view === 't72'),
+];
+
+const strLabel = document.createElement('label');
+strLabel.innerHTML = 'Strength <input id="str" type="range" min="0" max="2" step="0.05" value="' + S.strength + '"><span id="strV">' + S.strength.toFixed(2) + '</span>';
+bar.append(strLabel);
+const strInput = strLabel.querySelector('#str'), strVal = strLabel.querySelector('#strV');
+strInput.addEventListener('input', () => {
+  S.strength = Number(strInput.value);
+  strVal.textContent = S.strength.toFixed(2);
+  syncUniforms();
+  draw();
+});
+
+const sunLabel = document.createElement('label');
+sunLabel.innerHTML = 'Sun <input id="sun" type="range" min="-3.14" max="3.14" step="0.05" value="' + S.sunAngle + '">';
+bar.append(sunLabel);
+const sunInput = sunLabel.querySelector('#sun');
+sunInput.addEventListener('input', () => {
+  S.sunAngle = Number(sunInput.value);
+  draw();
+});
+
+function draw() {
+  marks.forEach((m) => m());
+  const W = innerWidth, H = innerHeight;
+  ren.setPixelRatio(Math.min(2, devicePixelRatio));
+  ren.setSize(W, H, false);
+  cam.aspect = W / H;
+  cam.updateProjectionMatrix();
+  const d = S.dist, p = S.pitch;
+  cam.position.set(
+    S.x + Math.sin(S.yaw) * Math.cos(p) * d,
+    Math.sin(p) * d + S.y,
+    S.z + Math.cos(S.yaw) * Math.cos(p) * d
+  );
+  cam.lookAt(S.x, S.y, S.z);
+
+  const sr = 55;
+  sun.target.position.set(S.x, S.y, S.z);
+  sun.position.set(S.x + Math.cos(S.sunAngle) * sr, S.y + 22, S.z + Math.sin(S.sunAngle) * sr);
+  const R = Math.max(18, d * 0.9);
+  Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 160 });
+  sun.shadow.camera.updateProjectionMatrix();
+
+  ren.render(scene, cam);
+  info.textContent =
+    `Neon Surfaces — Detail Test | ${S.enabled ? 'WITH detail' : 'WITHOUT detail'} | strength ${S.strength.toFixed(2)}\n` +
+    `Tiles (L→R): ${tileSpecs.map((t) => `${t.label} (${tilesMeta[t.file]}m)`).join(', ')}\n` +
+    `Foreground: M1 Abrams (left) & T-72 (right) with steel_paint.png | Sun from side (elev ~22°)`;
+}
+
+const pts = new Map();
+ren.domElement.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, [e.clientX, e.clientY]); });
+addEventListener('pointerup', (e) => pts.delete(e.pointerId));
+addEventListener('pointercancel', (e) => pts.delete(e.pointerId));
+addEventListener('pointermove', (e) => {
+  const q = pts.get(e.pointerId); if (!q) return;
+  const dx = e.clientX - q[0], dy = e.clientY - q[1];
+  pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 1 && !e.shiftKey) {
+    S.yaw -= dx * 0.008;
+    S.pitch = Math.max(0.05, Math.min(1.42, S.pitch + dy * 0.006));
+  } else {
+    const k = S.dist * 0.0014 / Math.max(1, pts.size), c = Math.cos(S.yaw), s = Math.sin(S.yaw);
+    S.x -= (dx * c + dy * s) * k; S.z -= (-dx * s + dy * c) * k;
+  }
+  draw();
+});
+addEventListener('wheel', (e) => { S.dist = Math.max(2.0, Math.min(120, S.dist * Math.exp(e.deltaY * 0.001))); draw(); });
+addEventListener('resize', () => draw());
+
+if (Q.has('view')) setPreset(S.view);
+syncUniforms();
+draw();
+window.__detailTest = { S, setPreset, draw, syncUniforms };
+</script></body></html>
