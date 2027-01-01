@@ -7,6 +7,7 @@ document.head.appendChild(Object.assign(document.createElement('style'), { textC
 #gTurn { left:8px; top:calc(env(safe-area-inset-top,0px) + 6px); height:44px; box-sizing:border-box; padding:5px 9px; border-left-width:5px; white-space:nowrap; }
 #gPause { top:calc(env(safe-area-inset-top,0px) + 6px); }
 #gAir { left:8px; top:calc(env(safe-area-inset-top,0px) + 54px); padding:0 12px; }
+#gQuay { left:8px; padding:0 12px; }
 #gTutSkip { left:8px; top:calc(env(safe-area-inset-top,0px) + 54px); min-height:44px; }
 #gObj { right:8px; top:calc(env(safe-area-inset-top,0px) + 6px); max-width:calc(100vw - 196px); flex-flow:row wrap; justify-content:flex-start; gap:0 9px; align-items:center; box-sizing:border-box; padding:3px 8px; background:var(--af-paper); border:1.5px solid var(--af-edge); border-radius:4px; box-shadow:0 2px 6px rgba(18,22,14,.28); }
 #gObj:empty { display:none !important; }

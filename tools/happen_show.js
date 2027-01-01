@@ -337,7 +337,7 @@ let nowSeen = '';
 function nowHud() {      // called at the end of hud()
   gTutSkip.style.display = 'none'; if (tutOn()) { tutBox(); return; } const n = AUTO || S.asking || S.busy || S.air ? null : nowStep(); gNow.style.display = n ? 'block' : 'none'; document.body.classList.toggle('nowOn', !!n); if (!n) return;
   const k = n.hero ? [G.mission.id, G.turn, G.blown.length, S.sel === heroOf(), heroOf().r, heroOf().c].join() : ''; if (k && k !== nowSeen) lookHero(0.9, 0); const k2 = n.out ? [S.sel.id, G.turn].join('.') : ''; if (k2 && k2 !== nowSeen) lookOut(0.9); nowSeen = k || k2;      // his next step is always in view
-  gNow.innerHTML = `<small>Now</small> ${n.t}${n.at && (n.hero || n.out || !S.sel || shotAt(S.sel)) ? ' <u>Show me</u>' : ''}`; gNow.style.top = Math.round(Math.max(gObj.getBoundingClientRect().bottom, gAir.getBoundingClientRect().bottom) + 5) + 'px';
+  gNow.innerHTML = `<small>Now</small> ${n.t}${n.at && (n.hero || n.out || !S.sel || shotAt(S.sel)) ? ' <u>Show me</u>' : ''}`; gNow.style.top = Math.round(Math.max(gObj.getBoundingClientRect().bottom, gAir.getBoundingClientRect().bottom, gQuay.getBoundingClientRect().bottom) + 5) + 'px';
   const pb = document.getElementById('gPause').getBoundingClientRect(); gNow.style.left = pb.height && parseFloat(gNow.style.top) < pb.bottom ? pb.right + 6 + 'px' : '';      // beside the pause button, not on it
 }
 /* the platoon the story is about carries its name on the map until it is safe */
