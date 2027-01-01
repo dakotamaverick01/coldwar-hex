@@ -12,6 +12,7 @@ Live on `main`: "Make decisions matter" (26 Dec) on top of the balance pass (25 
 - 28 missions on 14 maps: Hof area 1-19, Faxe beach and bay 20-23, Arctic Norway 24-27, tutorial at Mödlareuth 28.
 - Three campaigns: Hof, Baltic, Arctic Norway. Battles save themselves (Resume), except the tutorial.
 - Last put live, all 24 Dec: Norway chapter, new menus, 20-point quality pass (phone test passed), burnt-out wrecks, stacked unit signs, tutorial, steady 30 frames a second.
+- Low shooter camera, turning wheels, dust (1 Jan): branch claude/project-thread-r3x8pj, NOT live. GAME_NOTES "Driving and the shooter's camera".
 
 ## Teaching new players (live since 31 Dec, old version: backup/before-lessons)
 The tutorial is rebuilt as one scripted battle of four turns, in the style of the Hof opening: a box always says the next tap. Later battles have short lesson cards, colored words that answer a tap, a field manual instead of How to play, a Lessons switch in Settings. How it works: `docs/GAME_NOTES.md`, "Tutorial" and "Lessons and field manual".
