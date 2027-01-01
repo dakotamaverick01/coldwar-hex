@@ -291,7 +291,7 @@ Phone test passed 24 Dec, live since then (backup/before-quality-pass).
 ## Unit signs (live 24 Dec, backup/before-unit-signs; the owner picked "B: Stack" from the mock-up neon/markers.html)
 - `tools/unit_signs.js` holds the whole system: paper counters with the army symbol, vehicle boxes on the left (black = lost), name on the morale color, DUG, low ammo, on watch, done = beige and hatched. A flat plate close up.
 - Zoomed out, same-side signs that would cover each other join into one counter with ×N (`joinSigns`). A tap opens a tray with each platoon and your hit chance. Never joined at sea, while placing, or while moving.
-- The hit chance on the target is a big label (`tickOdds`, reads `S.aim.o`: p, side, hi). At sea it shows the 4-missile chance.
+- No hit chance on the map (the owner had the big label removed, 1 Jan 2027: "they look dumb anyway"). It is in the bottom card only, which names side or rear armor just when it counts; `odds().side` is 'front' for thin armor, artillery and aircraft, so never print it.
 - A sign must never tell what the player cannot know: enemies that moved, are done or hold fire look the same as others.
 - Taps go by `v.rect`, the sign's place on the screen. After any change of size or place, repeat the tap test (project files test-tools/markers/taps.txt).
 - Place names look for a free spot beside the signs (`TAG_SPOTS`).
