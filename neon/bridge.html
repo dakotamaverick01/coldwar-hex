@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Norwegian Concrete Road Bridge, November 1985 — Autumn Forge</title><link rel="icon" href="data:,">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#8c969c;font:600 12px/1.35 -apple-system,"Segoe UI",sans-serif;touch-action:none}
+body.phone-frame{background:#181c1a;display:flex;align-items:center;justify-content:center}
+#stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+body.phone-frame #stage canvas{width:390px!important;height:844px!important;box-shadow:0 0 0 2px #d4b068,0 16px 48px #000a;border-radius:12px}
+#info{position:fixed;left:12px;top:calc(env(safe-area-inset-top,0px) + 10px);max-height:54vh;overflow:auto;background:#181e16e0;color:#eef2e6;border-radius:10px;padding:8px 12px;white-space:pre;pointer-events:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;z-index:10}
+#info.compact{max-height:110px}
+#bar{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);display:flex;flex-wrap:wrap;gap:5px;max-height:28vh;overflow:auto;z-index:10}
+#bar button{min-height:30px;padding:0 8px;border-radius:8px;border:1px solid #fff3;background:#181e16e0;color:#eef2e6;font:inherit;cursor:pointer}
+#bar button.on{background:#d4b068;color:#191d16}
+#bar button.scene-btn{background:#2d4a5e;border-color:#7fb2d4}
+#bar button.scene-btn.on{background:#d4b068;color:#191d16;border-color:#fff6}
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script></head>
+<body><div id="stage"></div><div id="info">Loading</div><div id="bar"></div>
+<script type="module">
+/* Norwegian 1960s–70s concrete road bridge preview.
+   Shows every piece from neon/bridge.js with strictly one-sided material, triangle counts vs limits,
+   ramp height h = 1..6, Front/Back/Side/Above/Far views, and a 60 m river crossing scene between
+   snowy banks 3 m below the deck viewed in a 390x844 phone window with the game camera
+   (35 deg FOV, 68 m away, 25 deg pitch). */
+import * as THREE from 'three';
+import { buildBridgeGeo, BRIDGE_LIMITS, BRIDGE_NAMES } from './bridge.js';
+
+const Q = new URLSearchParams(location.search);
+const info = document.getElementById('info');
+const stage = document.getElementById('stage');
+
+const qScene = Q.get('scene') || '';
+const S = {
+  mode: qScene === 'river' ? 'river' : 'gallery',
+  phone: Q.has('phone') ? Q.get('phone') === '1' : (qScene === 'river'),
+  focus: Q.get('piece') || '',
+  h: Number(Q.get('h')) || 3,
+  dist: Number(Q.get('dist')) || 58,
+  yaw: Q.has('yaw') ? Number(Q.get('yaw')) : 0.42,
+  pitch: Q.has('pitch') ? Number(Q.get('pitch')) : 0.30,
+  x: Number(Q.get('x')) || 0,
+  y: Number(Q.get('y')) || -1.0,
+  z: Number(Q.get('z')) || 0,
+  fov: Number(Q.get('fov')) || 38,
+  hideUI: Q.get('clean') === '1',
+};
+
+if (S.hideUI) {
+  info.style.display = 'none';
+  document.getElementById('bar').style.display = 'none';
+}
+
+const ren = new THREE.WebGLRenderer({ antialias: true });
+stage.append(ren.domElement);
+ren.shadowMap.enabled = true;
+ren.shadowMap.type = THREE.PCFShadowMap;
+ren.toneMapping = THREE.AgXToneMapping;
+ren.toneMappingExposure = 1.05;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9eb0be); // cold November northern Norway sky
+const cam = new THREE.PerspectiveCamera(S.fov, 1, 0.2, 900);
+scene.add(new THREE.HemisphereLight(0xd4e2ee, 0x5c646a, 1.8));
+const sun = new THREE.DirectionalLight(0xffe9cc, 3.4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.normalBias = 0.03;
+scene.add(sun, sun.target);
+
+const flatGround = new THREE.Mesh(
+  new THREE.PlaneGeometry(520, 520).rotateX(-Math.PI / 2),
+  new THREE.MeshLambertMaterial({ color: 0x767c80 })
+);
+flatGround.position.y = -5.0;
+flatGround.receiveShadow = true;
+scene.add(flatGround);
+
+const grid = new THREE.GridHelper(240, 120, 0x555b5f, 0x676d72);
+grid.position.y = 0.0;
+scene.add(grid);
+
+// Strictly one-sided material so any inverted face is immediately visible
+const pieceMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide });
+
+const root = new THREE.Group();
+scene.add(root);
+
+const geoCache = new Map();
+function getGeo(name, h = 3) {
+  const key = `${name}:${h}`;
+  let g = geoCache.get(key);
+  if (!g) {
+    g = buildBridgeGeo(THREE, name, { h });
+    geoCache.set(key, g);
+  }
+  return g;
+}
+
+function getCounts(h) {
+  const out = {};
+  for (const name of BRIDGE_NAMES) {
+    const g = getGeo(name, h);
+    out[name] = { tris: g.attributes.position.count / 3, lim: BRIDGE_LIMITS[name] };
+  }
+  return out;
+}
+
+function clearRoot() {
+  while (root.children.length) root.remove(root.children[0]);
+}
+
+function place(name, x, y, z, ry = 0, h = S.h) {
+  const mesh = new THREE.Mesh(getGeo(name, h), pieceMat);
+  mesh.position.set(x, y, z);
+  mesh.rotation.y = ry;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  root.add(mesh);
+  return mesh;
+}
+
+function buildGallery() {
+  clearRoot();
+  flatGround.visible = true;
+  grid.visible = true;
+  const counts = getCounts(S.h);
+  const names = S.focus && BRIDGE_NAMES.includes(S.focus) ? [S.focus] : BRIDGE_NAMES;
+  const cols = S.focus ? 1 : 2;
+  const spX = 48.0, spZ = 24.0;
+  let total = 0, over = 0;
+  const lines = [];
+
+  names.forEach((name, i) => {
+    const { tris, lim } = counts[name];
+    total += tris;
+    if (tris > lim) over++;
+    const pct = Math.round((tris / lim) * 100);
+    lines.push(`${name.padEnd(20)} ${String(tris).padStart(4)} / ${String(lim).padStart(4)} (${String(pct).padStart(3)}%) ${tris <= lim ? 'OK' : 'OVER'}`);
+    const col = i % cols, row = Math.floor(i / cols);
+    const px = S.focus ? 0 : (col - (cols - 1) / 2) * spX - (name.startsWith('br_ramp') ? 14 : 0);
+    const pz = S.focus ? 0 : (row - Math.floor((names.length - 1) / cols) / 2) * spZ;
+    place(name, px, 0, pz, 0, S.h);
+  });
+
+  info.classList.remove('compact');
+  info.textContent = `neon/bridge.js: ${names.length} pieces (${total} tris, ${over ? over + ' OVER' : 'all OK'}) | h = ${S.h} m\n` + lines.join('\n');
+}
+
+// River scene: 60 m wide river between snowy banks 3 m below the deck,
+// 5 deck pieces, 4 piers, 2 abutments, 2 ramps (h = 3), and a truck-sized box in the middle.
+function buildRiverScene() {
+  clearRoot();
+  flatGround.visible = false;
+  grid.visible = false;
+
+  const h = 3.0;
+  const bankY = -h;       // snowy banks 3 m below deck (y = -3.0)
+  const waterY = -4.6;    // cold Norwegian river water surface
+
+  const snowMat = new THREE.MeshLambertMaterial({ color: 0xc8d0d6 });
+  const bankRockMat = new THREE.MeshLambertMaterial({ color: 0x5d6468 });
+  const waterMat = new THREE.MeshLambertMaterial({ color: 0x2c4250 });
+  const roadMat = new THREE.MeshLambertMaterial({ color: 0x3f4346 });
+
+  // Cold river water plane spanning x = -34..+34 (60 m clear between bank crests at ±30 m)
+  const river = new THREE.Mesh(new THREE.PlaneGeometry(80, 220).rotateX(-Math.PI / 2), waterMat);
+  river.position.set(0, waterY, 0);
+  river.receiveShadow = true;
+  root.add(river);
+
+  // Snowy flat riverbanks on both sides: x <= -30 and x >= +30 at y = -3.0
+  for (const sx of [-1, 1]) {
+    const bank = new THREE.Mesh(new THREE.BoxGeometry(120, 4.0, 220), snowMat);
+    bank.position.set(sx * (30 + 60), bankY - 2.0, 0);
+    bank.receiveShadow = true;
+    root.add(bank);
+
+    // Sloped rocky riverbank edge dropping from x = ±30 (y = -3.0) down to water (x = ±27.5, y = -5.2)
+    const slope = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.8, 220), bankRockMat);
+    slope.position.set(sx * 29.0, -4.1, 0);
+    slope.rotation.z = sx * 0.65;
+    slope.receiveShadow = true;
+    root.add(slope);
+
+    // Continuing asphalt highway beyond the foot of each ramp (x = ±67.5..±150 at y = -3.0)
+    const contRoad = new THREE.Mesh(new THREE.PlaneGeometry(84, 7.0).rotateX(-Math.PI / 2), roadMat);
+    contRoad.position.set(sx * (67.5 + 42), bankY + 0.02, 0);
+    contRoad.receiveShadow = true;
+    root.add(contRoad);
+  }
+
+  // Five 12 m concrete deck pieces spanning x = -30..+30 seamlessly (road at y = 0)
+  for (const dx of [-24, -12, 0, 12, 24]) {
+    place('br_deck_12', dx, 0, 0, 0, h);
+  }
+
+  // Four icebreaker river piers directly under the 4 deck joints (x = -18, -6, +6, +18)
+  for (const px of [-18, -6, 6, 18]) {
+    place('br_pier', px, 0, 0, 0, h);
+  }
+
+  // Two abutments with wing walls at x = +30 (land on +x) and x = -30 (rotated PI, land on -x)
+  place('br_abutment', 30, 0, 0, 0, h);
+  place('br_abutment', -30, 0, 0, Math.PI, h);
+
+  // Two 8% earth ramps (h = 3 -> 37.5 m long, landing cleanly at y = -3.0 at x = ±67.5)
+  place('br_ramp', 30, 0, 0, 0, h);
+  place('br_ramp', -30, 0, 0, Math.PI, h);
+
+  // Truck-sized reference box in the middle of the bridge (7.2 m long, 2.8 m tall, 2.5 m wide)
+  const truckMat = new THREE.MeshLambertMaterial({ color: 0x4b563c });
+  const truck = new THREE.Mesh(new THREE.BoxGeometry(7.2, 2.8, 2.5), truckMat);
+  truck.position.set(0, 1.4, -1.4);
+  truck.castShadow = true;
+  truck.receiveShadow = true;
+  root.add(truck);
+
+  info.classList.add('compact');
+  info.textContent =
+    `Norwegian River Bridge (60 m river, snowy banks 3 m below deck): 5 decks, 4 piers, 2 abutments, 2 ramps + truck\n` +
+    `Game camera: FOV ${S.fov}° | dist ${S.dist.toFixed(1)} m | pitch ${(S.pitch * 180 / Math.PI).toFixed(1)}° | ${S.phone ? '390×844 phone' : 'full'}`;
+}
+
+function setRiverCamera() {
+  S.mode = 'river';
+  S.phone = true;
+  S.fov = 35;
+  S.dist = 68;
+  S.pitch = 25 * Math.PI / 180;
+  S.yaw = 0.52;
+  S.x = 6.0;
+  S.y = -1.2;
+  S.z = 0;
+}
+
+function setRiverSideCamera() {
+  S.mode = 'river';
+  S.phone = false;
+  S.fov = 32;
+  S.dist = 105;
+  S.pitch = 0.08;
+  S.yaw = 0.0;
+  S.x = 0;
+  S.y = -1.5;
+  S.z = 0;
+}
+
+const bar = document.getElementById('bar');
+const btn = (t, f, on, cls = '') => {
+  const b = document.createElement('button');
+  b.textContent = t;
+  if (cls) b.className = cls;
+  b.onclick = () => { f(); draw(true); };
+  bar.append(b);
+  return () => b.classList.toggle('on', on());
+};
+
+let idx = -1;
+const marks = [
+  btn('River Bridge', () => { setRiverCamera(); }, () => S.mode === 'river' && S.phone, 'scene-btn'),
+  btn('Bridge Side', () => { setRiverSideCamera(); }, () => S.mode === 'river' && !S.phone, 'scene-btn'),
+  btn('Phone 390x844', () => { S.phone = !S.phone; }, () => S.phone),
+  btn('All', () => { S.mode = 'gallery'; S.phone = false; S.focus = ''; idx = -1; S.fov = 38; S.dist = 120; S.x = 0; S.y = -2; S.z = 0; S.yaw = 0.42; S.pitch = 0.38; }, () => S.mode === 'gallery' && !S.focus),
+  btn('h=' + S.h + 'm', () => { S.h = (S.h % 6) + 1; }, () => false),
+  btn('Prev', () => { S.mode = 'gallery'; S.phone = false; idx = (idx <= 0 ? BRIDGE_NAMES.length - 1 : idx - 1); focusPiece(BRIDGE_NAMES[idx]); }, () => false),
+  btn('Next', () => { S.mode = 'gallery'; S.phone = false; idx = (idx + 1) % BRIDGE_NAMES.length; focusPiece(BRIDGE_NAMES[idx]); }, () => false),
+  btn('Front', () => { S.yaw = 0.14; S.pitch = 0.22; if (S.mode === 'gallery' && S.focus) S.dist = pieceDist(S.focus); }, () => false),
+  btn('Back', () => { S.yaw = Math.PI - 0.14; S.pitch = 0.22; if (S.mode === 'gallery' && S.focus) S.dist = pieceDist(S.focus); }, () => false),
+  btn('Side', () => { S.yaw = Math.PI / 2; S.pitch = 0.18; if (S.mode === 'gallery' && S.focus) S.dist = pieceDist(S.focus); }, () => false),
+  btn('Above', () => { S.yaw = 0.25; S.pitch = 1.25; }, () => false),
+  btn('Far', () => { S.yaw = 0.35; S.pitch = 25 * Math.PI / 180; S.dist = 68; S.fov = 35; }, () => false),
+];
+const hBtn = bar.children[4];
+
+function pieceDist(name) {
+  const g = getGeo(name, S.h);
+  g.computeBoundingBox();
+  const sz = g.boundingBox.getSize(new THREE.Vector3());
+  return Math.max(8.0, Math.max(sz.x, sz.y, sz.z) * 1.65);
+}
+
+function focusPiece(name) {
+  S.focus = name;
+  idx = BRIDGE_NAMES.indexOf(name);
+  S.fov = 38; S.pitch = 0.24;
+  const g = getGeo(name, S.h);
+  g.computeBoundingBox();
+  const bb = g.boundingBox;
+  const ctr = bb.getCenter(new THREE.Vector3());
+  const sz = bb.getSize(new THREE.Vector3());
+  S.x = ctr.x; S.y = ctr.y; S.z = ctr.z;
+  S.dist = Math.max(8.0, Math.max(sz.x, sz.y, sz.z) * 1.65);
+}
+
+for (const name of BRIDGE_NAMES) {
+  marks.push(btn(name, () => {
+    S.mode = 'gallery'; S.phone = false;
+    focusPiece(name);
+  }, () => S.mode === 'gallery' && S.focus === name));
+}
+
+function draw(re) {
+  document.body.classList.toggle('phone-frame', S.phone);
+  if (hBtn) hBtn.textContent = 'h=' + S.h + 'm';
+  if (re) {
+    if (S.mode === 'river') buildRiverScene();
+    else buildGallery();
+    marks.forEach((m) => m());
+  }
+  const W = S.phone ? 390 : innerWidth;
+  const H = S.phone ? 844 : innerHeight;
+  ren.setPixelRatio(Math.min(2, devicePixelRatio));
+  ren.setSize(W, H, false);
+  cam.fov = S.fov;
+  cam.aspect = W / H;
+  cam.updateProjectionMatrix();
+  const d = S.dist, p = S.pitch;
+  cam.position.set(
+    S.x + Math.sin(S.yaw) * Math.cos(p) * d,
+    Math.sin(p) * d + S.y,
+    S.z + Math.cos(S.yaw) * Math.cos(p) * d
+  );
+  cam.lookAt(S.x, S.y, S.z);
+  const R = Math.max(36, d * 0.95);
+  Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 320 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.target.position.set(S.x, S.y, S.z);
+  sun.position.set(S.x + 54, S.y + 62, S.z + 46);
+  ren.render(scene, cam);
+}
+
+const pts = new Map();
+ren.domElement.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, [e.clientX, e.clientY]); });
+addEventListener('pointerup', (e) => pts.delete(e.pointerId));
+addEventListener('pointercancel', (e) => pts.delete(e.pointerId));
+addEventListener('pointermove', (e) => {
+  const q = pts.get(e.pointerId); if (!q) return;
+  const dx = e.clientX - q[0], dy = e.clientY - q[1];
+  pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 1 && !e.shiftKey) {
+    S.yaw -= dx * 0.008;
+    S.pitch = Math.max(0.04, Math.min(1.42, S.pitch + dy * 0.006));
+  } else {
+    const k = S.dist * 0.0014 / Math.max(1, pts.size), c = Math.cos(S.yaw), s = Math.sin(S.yaw);
+    S.x -= (dx * c + dy * s) * k; S.z -= (-dx * s + dy * c) * k;
+  }
+  draw();
+});
+addEventListener('wheel', (e) => { S.dist = Math.max(2.0, Math.min(260, S.dist * Math.exp(e.deltaY * 0.001))); draw(); });
+addEventListener('resize', () => draw());
+
+if (S.mode === 'river' && !Q.has('dist')) setRiverCamera();
+else if (!Q.has('dist') && S.focus) focusPiece(S.focus);
+draw(true);
+window.__bridgeLab = { S, getCounts, draw, setRiverCamera, setRiverSideCamera };
+</script></body></html>
