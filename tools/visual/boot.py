@@ -2,7 +2,7 @@
 import gzip, json, os, build_home
 def _size(p): d = open(p, 'rb').read(); return [len(d), len(gzip.compress(d, 6))]      # [unpacked, roughly what travels]
 _maps = json.load(open('data/maps/index.json')); _sz = {}
-for _f in ('vendor/three.module.js', 'vendor/three.core.js', 'assets/tex/ground.webp', 'assets/tex/foliage.webp', 'assets/tex/bark.webp', 'assets/tex/tufts.webp', 'data/trees.json', 'data/trees.bin'): _sz[_f] = _size(_f)
+for _f in ('vendor/three.module.js', 'vendor/three.core.js', 'assets/tex/ground.webp', 'assets/tex/detail.webp', 'assets/tex/foliage.webp', 'assets/tex/bark.webp', 'assets/tex/tufts.webp', 'data/trees.json', 'data/trees.bin'): _sz[_f] = _size(_f)
 for _e in ('.json', '_h.bin', '_f.bin'): _sz['data/maps/@' + _e] = _size('data/maps/saale' + _e)
 _js = open('tools/visual/boot.js').read().replace('/*MAPS*/{}', json.dumps(_maps)).replace('/*SIZES*/{}', json.dumps(_sz)).replace('/*PLACES*/[]', json.dumps(json.load(open('data/places.json')), ensure_ascii=False)).replace('/*TITLES*/{}', json.dumps(build_home.titles(), ensure_ascii=False))
 _im = '<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>\n'
