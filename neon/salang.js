@@ -140,6 +140,10 @@ const C = {
   RUST_DARK: 0x4a2c1e,
   CHAR_METAL: 0x2b2928,
   TIRE_BURNT: 0x1d1c1b,
+  WRECK_SOOT: 0x201f1e,
+  WRECK_CHAR: 0x2c2825,
+  WRECK_BROWN: 0x3b2d24,
+  WRECK_RUST_EDGE: 0x52392b,
 
   // Soviet guard post, ammo boxes, sandbags, tent, ZU-23-2
   SU_OLIVE: 0x525c42,
@@ -1564,21 +1568,21 @@ function buildFuelPipe12(b) {
 
 // 10. wreck_tanker_af (260) (far): burnt-out Soviet fuel truck (Ural/KrAZ tanker), tank split open, rust & soot
 function buildWreckTankerAf(b) {
-  b.rotBox(0, 0.72, -0.1, 2.25, 0.26, 7.2, 0.03, 0, 0.07, C.CHAR_METAL);
-  b.rotBox(0, 1.32, 2.65, 1.75, 0.92, 1.65, 0.03, 0, 0.07, C.RUST_MAIN);
-  b.rotBox(0.15, 1.88, 2.75, 1.65, 0.10, 1.35, -0.25, 0.12, 0.18, C.RUST_DARK);
-  b.rotBox(0, 1.40, 1.25, 2.22, 1.05, 1.30, 0.03, 0, 0.07, C.RUST_DARK);
-  b.rotBox(0, 2.25, 1.20, 2.10, 0.16, 1.20, 0.06, 0, 0.12, C.CHAR_METAL);
-  b.box(-1.05, 1.48, 1.55, 0.12, 0.74, 0.12, C.CHAR_METAL, true, true);
-  b.box(1.05, 1.48, 1.55, 0.12, 0.74, 0.12, C.CHAR_METAL, true, true);
-  b.rotBox(0, 0.65, 3.55, 2.38, 0.26, 0.28, 0, 0, 0.07, C.CHAR_METAL);
+  b.rotBox(0, 0.72, -0.1, 2.25, 0.26, 7.2, 0.03, 0, 0.07, C.WRECK_SOOT);
+  b.rotBox(0, 1.32, 2.65, 1.75, 0.92, 1.65, 0.03, 0, 0.07, C.WRECK_BROWN);
+  b.rotBox(0.15, 1.88, 2.75, 1.65, 0.10, 1.35, -0.25, 0.12, 0.18, C.WRECK_RUST_EDGE);
+  b.rotBox(0, 1.40, 1.25, 2.22, 1.05, 1.30, 0.03, 0, 0.07, C.WRECK_CHAR);
+  b.rotBox(0, 2.25, 1.20, 2.10, 0.16, 1.20, 0.06, 0, 0.12, C.WRECK_SOOT);
+  b.box(-1.05, 1.48, 1.55, 0.12, 0.74, 0.12, C.WRECK_SOOT, true, true);
+  b.box(1.05, 1.48, 1.55, 0.12, 0.74, 0.12, C.WRECK_SOOT, true, true);
+  b.rotBox(0, 0.65, 3.55, 2.38, 0.26, 0.28, 0, 0, 0.07, C.WRECK_SOOT);
 
   // Split-open cylindrical fuel tank along -z (z = -3.4..+0.4)
-  b.cylZ(0.0, 1.55, -2.55, 0.92, 0.92, 1.9, 6, C.RUST_LIGHT, false, true);
-  b.box(0.0, 1.15, -0.65, 1.45, 0.75, 2.15, C.CHAR_METAL, true);
-  b.rotBox(-1.08, 1.75, -0.65, 0.14, 1.15, 2.10, 0.04, 0.08, 0.58, C.RUST_MAIN);
-  b.rotBox(1.12, 1.82, -0.55, 0.14, 1.20, 2.05, -0.05, -0.06, -0.68, C.RUST_LIGHT);
-  b.rotBox(0.0, 1.55, 0.42, 1.75, 1.45, 0.14, 0.03, 0, 0.07, C.RUST_DARK);
+  b.cylZ(0.0, 1.55, -2.55, 0.92, 0.92, 1.9, 6, C.WRECK_BROWN, false, true);
+  b.box(0.0, 1.15, -0.65, 1.45, 0.75, 2.15, C.WRECK_SOOT, true);
+  b.rotBox(-1.08, 1.75, -0.65, 0.14, 1.15, 2.10, 0.04, 0.08, 0.58, C.WRECK_CHAR);
+  b.rotBox(1.12, 1.82, -0.55, 0.14, 1.20, 2.05, -0.05, -0.06, -0.68, C.WRECK_RUST_EDGE);
+  b.rotBox(0.0, 1.55, 0.42, 1.75, 1.45, 0.14, 0.03, 0, 0.07, C.WRECK_SOOT);
 
   // 6 burnt wheels (5-sided, outer cap only)
   for (const wz of [2.45, -1.25, -2.65]) {
@@ -1588,55 +1592,55 @@ function buildWreckTankerAf(b) {
 }
 
 function buildWreckTankerAfFar(b) {
-  b.box(0, 0.35, 2.1, 2.2, 1.75, 2.8, C.RUST_DARK, true);
-  b.box(0, 0.65, -1.4, 2.1, 1.65, 4.0, C.RUST_MAIN, true);
-  b.rotBox(0.9, 1.9, -0.6, 0.2, 1.1, 2.4, 0, 0, -0.5, C.CHAR_METAL);
+  b.box(0, 0.35, 2.1, 2.2, 1.75, 2.8, C.WRECK_SOOT, true);
+  b.box(0, 0.65, -1.4, 2.1, 1.65, 4.0, C.WRECK_BROWN, true);
+  b.rotBox(0.9, 1.9, -0.6, 0.2, 1.1, 2.4, 0, 0, -0.5, C.WRECK_RUST_EDGE);
 }
 
 // 11. wreck_truck_af (220) (far): burnt-out cargo truck lying on its side, rust & soot
 function buildWreckTruckAf(b) {
-  b.rotBox(-0.65, 1.15, 0.0, 0.28, 2.15, 6.6, 0, 0, 0.05, C.CHAR_METAL);
-  b.rotBox(0.25, 1.05, 2.45, 1.15, 1.65, 1.45, 0, 0, 0.06, C.RUST_MAIN);
-  b.rotBox(0.45, 1.12, 1.15, 1.45, 2.15, 1.25, 0, 0, 0.08, C.RUST_DARK);
-  b.rotBox(1.22, 0.95, 1.15, 0.16, 1.85, 1.15, 0, 0, 0.15, C.CHAR_METAL);
-  b.rotBox(0.25, 1.18, -1.45, 0.22, 2.30, 3.85, 0, 0, 0.04, C.RUST_LIGHT);
-  b.rotBox(0.85, 0.18, -1.45, 1.15, 0.16, 3.80, 0, 0, -0.06, C.RUST_DARK);
-  b.rotBox(0.75, 2.25, -1.45, 1.05, 0.16, 3.70, 0, 0, 0.18, C.RUST_MAIN);
+  b.rotBox(-0.65, 1.15, 0.0, 0.28, 2.15, 6.6, 0, 0, 0.05, C.WRECK_SOOT);
+  b.rotBox(0.25, 1.05, 2.45, 1.15, 1.65, 1.45, 0, 0, 0.06, C.WRECK_BROWN);
+  b.rotBox(0.45, 1.12, 1.15, 1.45, 2.15, 1.25, 0, 0, 0.08, C.WRECK_CHAR);
+  b.rotBox(1.22, 0.95, 1.15, 0.16, 1.85, 1.15, 0, 0, 0.15, C.WRECK_SOOT);
+  b.rotBox(0.25, 1.18, -1.45, 0.22, 2.30, 3.85, 0, 0, 0.04, C.WRECK_CHAR);
+  b.rotBox(0.85, 0.18, -1.45, 1.15, 0.16, 3.80, 0, 0, -0.06, C.WRECK_BROWN);
+  b.rotBox(0.75, 2.25, -1.45, 1.05, 0.16, 3.70, 0, 0, 0.18, C.WRECK_RUST_EDGE);
   for (const bz of [-2.6, -0.4]) {
-    b.box(1.25, 1.15, bz, 0.95, 0.10, 0.10, C.CHAR_METAL, true);
+    b.box(1.25, 1.15, bz, 0.95, 0.10, 0.10, C.WRECK_SOOT, true);
   }
   // 6 burnt wheels & 3 axles sticking out on the -x side
   for (const wz of [2.35, -1.05, -2.45]) {
     b.cylX(-1.05, 0.52, wz, 0.46, 0.34, 5, C.TIRE_BURNT, false, true);
     b.cylX(-1.05, 1.85, wz, 0.46, 0.34, 5, C.TIRE_BURNT, false, true);
-    b.box(-0.92, 0.52, wz, 0.16, 1.35, 0.16, C.CHAR_METAL, true, true);
+    b.box(-0.92, 0.52, wz, 0.16, 1.35, 0.16, C.WRECK_SOOT, true, true);
   }
 }
 
 function buildWreckTruckAfFar(b) {
-  b.box(0.3, 0.1, 1.8, 1.6, 2.0, 2.5, C.RUST_DARK, true);
-  b.box(0.3, 0.1, -1.4, 1.4, 2.2, 3.9, C.RUST_MAIN, true);
-  b.box(-0.85, 0.5, 0.0, 0.55, 1.7, 5.5, C.CHAR_METAL, true);
+  b.box(0.3, 0.1, 1.8, 1.6, 2.0, 2.5, C.WRECK_SOOT, true);
+  b.box(0.3, 0.1, -1.4, 1.4, 2.2, 3.9, C.WRECK_BROWN, true);
+  b.box(-0.85, 0.5, 0.0, 0.55, 1.7, 5.5, C.WRECK_SOOT, true);
 }
 
 // 12. wreck_btr_af (280) (far): burnt-out 8-wheeled BTR-60/70 pushed off the road, hatches open, rust & soot
 function buildWreckBtrAf(b) {
-  b.taperBox(0, 0.55, 0, 2.30, 6.2, 2.82, 7.2, 0.65, C.RUST_DARK, false, true);
-  b.taperBox(0, 1.20, 0, 2.82, 7.2, 2.05, 5.9, 0.68, C.RUST_MAIN, true, false);
-  b.taperBox(0, 0.85, 3.45, 2.35, 0.9, 1.65, 0.25, 0.55, C.CHAR_METAL, false, false);
-  b.box(0, 1.88, -1.85, 1.75, 0.08, 1.85, C.CHAR_METAL, true);
+  b.taperBox(0, 0.55, 0, 2.30, 6.2, 2.82, 7.2, 0.65, C.WRECK_SOOT, false, true);
+  b.taperBox(0, 1.20, 0, 2.82, 7.2, 2.05, 5.9, 0.68, C.WRECK_BROWN, true, false);
+  b.taperBox(0, 0.85, 3.45, 2.35, 0.9, 1.65, 0.25, 0.55, C.WRECK_SOOT, false, false);
+  b.box(0, 1.88, -1.85, 1.75, 0.08, 1.85, C.WRECK_SOOT, true);
 
   // Small conical BTR turret slightly knocked askew forward of center
-  b.ellipY(0.08, 1.88, 1.15, 0.68, 0.68, 0.44, 0.44, 0.52, 6, C.RUST_LIGHT, true, false);
-  b.limb([0.08, 2.15, 1.65], [0.16, 1.98, 2.95], 0.06, 0.04, 4, C.CHAR_METAL, false, true);
+  b.ellipY(0.08, 1.88, 1.15, 0.68, 0.68, 0.44, 0.44, 0.52, 6, C.WRECK_CHAR, true, false);
+  b.limb([0.08, 2.15, 1.65], [0.16, 1.98, 2.95], 0.06, 0.04, 4, C.WRECK_SOOT, false, true);
 
   // Open roof troop hatches & dark interior opening
-  b.rotBox(-0.62, 2.22, -0.15, 0.08, 0.68, 0.85, 0, 0, 0.35, C.CHAR_METAL);
-  b.rotBox(0.65, 2.20, -0.15, 0.08, 0.65, 0.85, 0, 0, -0.45, C.RUST_DARK);
+  b.rotBox(-0.62, 2.22, -0.15, 0.08, 0.68, 0.85, 0, 0, 0.35, C.WRECK_SOOT);
+  b.rotBox(0.65, 2.20, -0.15, 0.08, 0.65, 0.85, 0, 0, -0.45, C.WRECK_RUST_EDGE);
   b.quad([-0.55, 1.90, 0.25], [0.55, 1.90, 0.25], [0.55, 1.90, -0.55], [-0.55, 1.90, -0.55], C.WIN_VOID);
   // Open driver visor hatches at front
-  b.rotBox(-0.55, 1.78, 2.35, 0.52, 0.40, 0.07, -0.75, 0, 0, C.CHAR_METAL);
-  b.rotBox(0.55, 1.78, 2.35, 0.52, 0.40, 0.07, -0.55, 0, 0, C.RUST_DARK);
+  b.rotBox(-0.55, 1.78, 2.35, 0.52, 0.40, 0.07, -0.75, 0, 0, C.WRECK_SOOT);
+  b.rotBox(0.55, 1.78, 2.35, 0.52, 0.40, 0.07, -0.55, 0, 0, C.WRECK_RUST_EDGE);
 
   // 8 burnt road wheels (5-sided, outer cap only)
   for (const wz of [2.25, 0.85, -0.65, -2.05]) {
@@ -1646,9 +1650,9 @@ function buildWreckBtrAf(b) {
 }
 
 function buildWreckBtrAfFar(b) {
-  b.taperBox(0, 0.45, 0, 2.4, 6.4, 2.8, 7.2, 0.70, C.RUST_DARK, true, true);
-  b.taperBox(0, 1.15, 0, 2.8, 7.2, 2.0, 5.8, 0.70, C.RUST_MAIN, true, false);
-  b.box(0, 1.85, 1.1, 1.1, 0.55, 1.1, C.CHAR_METAL, true);
+  b.taperBox(0, 0.45, 0, 2.4, 6.4, 2.8, 7.2, 0.70, C.WRECK_SOOT, true, true);
+  b.taperBox(0, 1.15, 0, 2.8, 7.2, 2.0, 5.8, 0.70, C.WRECK_BROWN, true, false);
+  b.box(0, 1.85, 1.1, 1.1, 0.55, 1.1, C.WRECK_CHAR, true);
   b.box(0, 0.0, 0, 2.9, 0.60, 5.2, C.TIRE_BURNT, true, true);
 }
 
@@ -1898,26 +1902,28 @@ function addHead(b, cx, cy, cz, opts) {
     const bLen = opts.beard === 'white' ? 0.11 : 0.065;
     b.ellipY(cx, cy - 0.11 - bLen * 0.45, cz + 0.048, 0.042, 0.036, 0.078, 0.062, bLen, 3, bHex, false, true);
   }
-  // Headwear
+  // Headwear (raised so a clear band of face shows from the front; no pointed crowns)
   if (opts.hat === 'pakol') {
-    // Flat round Afghan wool pakol cap with rolled brim
-    b.ellipY(cx, cy + 0.062, cz - 0.006, 0.148, 0.150, 0.122, 0.124, 0.088, segs, opts.hatHex || C.US_PAKOL, true, true);
+    // Flat round Afghan wool pakol cap with rolled brim sitting above the brow
+    b.ellipY(cx, cy + 0.082, cz - 0.010, 0.146, 0.148, 0.120, 0.122, 0.082, segs, opts.hatHex || C.US_PAKOL, true, true);
   } else if (opts.hat === 'turban') {
-    // Wrapped Afghan turban (wider fuller silhouette, dignified)
-    b.oval(cx, cy + 0.088, cz - 0.008, 0.158, 0.095, 0.158, segs, 2, opts.hatHex || C.AWNING);
+    // Low, thick, rounded Afghan turban roll sitting cleanly above the brow
+    const hex = opts.hatHex || C.AWNING;
+    b.ellipY(cx, cy + 0.078, cz - 0.012, 0.108, 0.112, 0.156, 0.156, 0.042, segs, hex, false, false);
+    b.ellipY(cx, cy + 0.120, cz - 0.012, 0.156, 0.156, 0.112, 0.112, 0.036, segs, hex, true, false);
   } else if (opts.hat === 'scarf') {
-    // Woman's large headscarf draping around head and down back/shoulders
-    b.oval(cx, cy + 0.025, cz - 0.018, 0.128, 0.138, 0.132, segs, 2, opts.hatHex || C.AWNING);
-    if (!opts.compact) {
-      b.ellipY(cx, cy - 0.24, cz - 0.04, 0.20, 0.14, 0.12, 0.11, 0.24, 5, opts.hatHex || C.AWNING, false, false);
-    }
+    // Smooth rounded hood framing the face and falling over the shoulders (no point on top)
+    const hex = opts.hatHex || C.AWNING;
+    b.ellipY(cx, cy + 0.072, cz - 0.034, 0.124, 0.118, 0.072, 0.072, 0.064, segs, hex, true, false);
+    b.ellipY(cx, cy - 0.085, cz - 0.042, 0.136, 0.120, 0.124, 0.118, 0.157, segs, hex, false, false);
+    b.ellipY(cx, cy - 0.34, cz - 0.052, 0.222, 0.148, 0.136, 0.118, 0.255, segs, hex, false, false);
   } else if (opts.hat === 'longhair') {
     // American Green Beret with long brown hair & beard
-    b.oval(cx, cy + 0.032, cz - 0.025, 0.118, 0.122, 0.118, segs, 2, C.HAIR_BROWN);
-    b.ellipY(cx, cy - 0.14, cz - 0.055, 0.105, 0.055, 0.10, 0.06, 0.16, 4, C.HAIR_BROWN, false, true);
+    b.oval(cx, cy + 0.042, cz - 0.034, 0.116, 0.118, 0.114, segs, 3, C.HAIR_BROWN);
+    b.ellipY(cx, cy - 0.14, cz - 0.058, 0.105, 0.055, 0.10, 0.06, 0.16, 4, C.HAIR_BROWN, false, true);
   } else {
-    // Simple dark hair cap (e.g. child)
-    b.oval(cx, cy + 0.038, cz - 0.012, 0.108, 0.102, 0.112, segs, 2, C.HAIR_DARK);
+    // Simple dark hair cap (e.g. child) raised clear of eyes
+    b.oval(cx, cy + 0.052, cz - 0.022, 0.106, 0.095, 0.108, segs, 2, C.HAIR_DARK);
   }
 }
 
@@ -2314,7 +2320,6 @@ function buildVillagerWoman(b, variant) {
   b.ellipY(0, 0.08, 0, 0.27, 0.22, 0.16, 0.13, 0.88 * s, 6, v.womanDress, false, false);
   b.ellipY(0, 0.96 * s, 0, 0.16, 0.13, 0.19, 0.13, 0.36 * s, 6, v.womanDress, false, false);
   b.ellipY(0, 1.32 * s, 0, 0.19, 0.13, 0.075, 0.075, 0.14 * s, 6, v.womanScarf, true, false);
-  b.ellipY(0, 1.04 * s, -0.02, 0.24, 0.17, 0.14, 0.12, 0.36 * s, 5, v.womanScarf, false, false);
   addHead(b, 0, 1.54 * s, 0.01, { skin: C.SKIN_AF, hat: 'scarf', hatHex: v.womanScarf, compact: true });
   b.limb([-0.18, 1.30 * s, 0], [-0.22, 1.04 * s, 0.08], 0.048, 0.040, 3, v.womanScarf, false, false);
   b.limb([-0.22, 1.04 * s, 0.08], [-0.04, 0.96 * s, 0.22], 0.040, 0.032, 3, v.womanDress, false, true);
