@@ -532,3 +532,10 @@ Order of the edits: react.py, men.py, films.py, surfaces.py, dusk.py, guns.py in
 - Drawing cost about equal to main on a computer without a graphics card (mission 9); iPhone speed NOT measured.
 - Hard camera cuts only somewhat fewer: 44 to 65 in about 240 to 270 s (before: 43 to 72 in 198 s).
 - **No movement before the hit** (1 Jan, after stage 2): a shaken platoon used to shiver from side to side (`v.body.position.x`, since the battle map of Dec). The rules decide the result when the shot is fired, so the shiver began before the round landed. Removed; smoke of shaken platoons also waits for the landing (`v.held`). Check: test-tools/alive/still.cjs and real.cjs: 96 volleys in missions 2, 9, 18, one vehicle moved, still settling from the attack before.
+
+## Speed work of 1 Jan 2027 (live, backup/before-speed-work)
+- `tools/visual/thrift.py` (runs last): while the film bars stand still, nothing is drawn behind them (`barsTick` cuts every pass); 17% of the pixels at 402x874. `lvOff` must stay the only way the bars leave.
+- `ground.glsl` skips field and road work where there is none (same pixels). `volume.js`: rays start and stop at the cloud's real edge per step (`K.box`), the shadow inside a cloud is worked out every second step.
+- Owner's iPhone, 40 ms picture with seven clouds: clouds 7, land 2 to 4, trees and grass 2, smoke pictures, shadows and corner shading about 1 or less. Lighter color format: no gain.
+- Battles before and after (stage 2 included after): valley 28.2, slowest second 20, to 28.5 and 24; Hof 28.5 and 26 to 29.3 and 28.
+- On the branch, not live, not phone-tested: when most pictures come late, sharpness goes from 2.0 to 1.5 in one step (was two).
