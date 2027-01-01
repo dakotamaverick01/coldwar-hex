@@ -712,8 +712,23 @@ export function buildSoldier(H, side, role, pose, seed = 1) {
     [-1, p.la, p.lk || defLk, p.footPitchL || 0],
     [1, p.ra, p.rk || defRk, p.footPitchR || 0],
   ]) {
+    // Foot orientation from footPitch (0 = flat on ground, + = toe down, - = toe up)
+    const f0 = unit([0.99, 0, k * 0.1]);
+    const h0 = [0, -1, 0];
+    const cf = Math.cos(fp), sf2 = Math.sin(fp);
+    const f = unit(add(add([0, 0, 0], f0, cf), h0, sf2));
+    const heel = unit(add(add([0, 0, 0], h0, cf), f0, -sf2));
+    const fz = unit(cross(heel, f));
+    // Exact lowest point of the boot relative to the ankle, so no foot sinks below ground
+    const minOffY = Math.min(
+      heel[1] * 0.09 + f[1] * 0.20,
+      heel[1] * 0.09 - f[1] * 0.075,
+      heel[1] * 0.045 + f[1] * 0.20
+    );
+    const a0Safe = a0[1] + minOffY < -0.005 ? [a0[0], -minOffY - 0.005, a0[2]] : a0;
+
     const a = add(hip, [0, -0.02 * (1 - flat), k * 0.095]);
-    const [kn, an] = joint(a, a0, 0.45, 0.45, pole);
+    const [kn, an] = joint(a, a0Safe, 0.45, 0.45, pole);
     const bt = uk ? 0.72 : su ? 0.42 : 0.7;
     const top = mix(kn, an, bt);
     if (uk) {
@@ -727,13 +742,6 @@ export function buildSoldier(H, side, role, pose, seed = 1) {
       limb(H, bootMat, [top, an], [0.056, 0.05], near ? 5 : 4);
     }
 
-    // Foot orientation from footPitch (0 = flat on ground, + = toe down, - = toe up)
-    const f0 = unit([0.99, 0, k * 0.1]);
-    const h0 = [0, -1, 0];
-    const cf = Math.cos(fp), sf2 = Math.sin(fp);
-    const f = unit(add(add([0, 0, 0], f0, cf), h0, sf2));
-    const heel = unit(add(add([0, 0, 0], h0, cf), f0, -sf2));
-    const fz = unit(cross(heel, f));
     const q = add(an, heel, 0.045);
 
     if (!uk && near) {
