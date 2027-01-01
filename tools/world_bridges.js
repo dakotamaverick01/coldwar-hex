@@ -28,13 +28,20 @@ function mendFences() { BREACH.clear(); for (const f of FENCES) if (f.keep) { f.
 const onTrainWay = (x, z) => [8, 2].some((i) => MAPJ.rail[i].some((p, k, l) => { const q = l[k + 1]; if (!q) return false; const ux = q[0] - p[0], uz = q[1] - p[1], t = Math.max(0, Math.min(1, ((x - p[0]) * ux + (z - p[1]) * uz) / (ux * ux + uz * uz || 1))); return Math.hypot(p[0] + ux * t - x, p[1] + uz * t - z) < 0.35; }));      // the platform track stays free for the train (tools/happen_show.js)
 {
   const ctx = { THREE, height, waterY, patch }, stone = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+  const BG = new Map(), BRG = (n) => { let g = BG.get(n); if (!g) { g = NEON_BRIDGE.buildBridgeGeo(THREE, n); if (g.index) g = g.toNonIndexed(); BG.set(n, g); } return g; };
   for (const b of BRIDGES) {
     if (b.kind === 'stone') {      // Neon's three-arch sandstone bridge (neon/scenery.js), sunk so its piers stand in the river bed
       const base = waterY(b.x, b.z) - 0.6, g = NEON_SCENE.buildStoneBridge(ctx, { length: b.len, width: b.width, deckY: b.ya - base });
       g.position.set(b.x, base, b.z); g.rotation.y = Math.atan2(b.ux, b.uz); scene.add(g); b.mesh = g; continue;
     }
     if (b.kind === 'fjord') {      // plain concrete deck on two piers (neon/norway.js), one 12 m piece after another
-      const S = pieceSink(), n = Math.max(1, Math.round((b.len + 0.6) * MPU / 12)), st = (b.len + 0.6) / n; for (let i = 0; i < n; i++) { const s = -0.3 + (i + 0.5) * st; S.put(norPiece('bridge_fjord_12'), b.a[0] + b.ux * s, b.ya, b.a[1] + b.uz * s, Math.atan2(-b.uz, b.ux), st * MPU / 12); }
+      const S = pieceSink(), n = Math.max(1, Math.round((b.len + 0.2) * MPU / 12)), st = (b.len + 0.2) / n, k = st * MPU / 12, yaw = Math.atan2(-b.uz, b.ux), G = BRG, at = (s) => [b.a[0] + b.ux * s, b.ya, b.a[1] + b.uz * s];      // Neon's deck, piers under the joints and end blocks (neon/bridge.js)
+      for (let i = 0; i < n; i++) S.put(G('br_deck_12'), ...at(-0.1 + (i + 0.5) * st), yaw, k); for (let i = 1; i < n; i++) S.put(G('br_pier'), ...at(-0.1 + i * st), yaw, k); S.put(G('br_abutment'), ...at(b.len + 0.1), yaw, k); S.put(G('br_abutment'), ...at(-0.1), yaw + Math.PI, k);
+      /* the earth ramps: road on top, banks down to the ground as it is drawn */
+      const pos = [], col = [], road = lin(0x3f4346), edge = lin(0x76746c), bank = lin(0x576246), tri = (A, B, C, c) => { for (const q of [A, B, C]) { pos.push(...q); col.push(c.r, c.g, c.b); } }, quad = (A, B, C, D, c) => { tri(A, B, C, c); tri(A, C, D, c); };
+      b.ramps.forEach((q, e) => { if (!q) return; const sg = e ? 1 : -1, m = Math.ceil(q.L / 0.5), W0 = 0.3, W1 = b.width / 2 + 0.1, row = (i) => { const d = q.L * i / m, s = e ? b.len + 0.1 + d : -0.1 - d, y = mix(b.ya, q.y, i / m) - 0.012, p = (o, yy) => [b.a[0] + b.ux * s - b.uz * o, yy, b.a[1] + b.uz * s + b.ux * o], foot = (o) => { const r = p(o, 0), g = Math.min(y, drawnY(r[0], r[2])) - 0.06, w = o + Math.sign(o) * Math.max(0.05, (y - g) * 1.3), f = p(w, 0); return [f[0], Math.min(y, drawnY(f[0], f[2])) - 0.05, f[2]]; }; return [foot(-W1), p(-W1, y), p(-W0, y), p(W0, y), p(W1, y), foot(W1)]; };
+        for (let i = 0; i < m; i++) { const A = row(i), B = row(i + 1), C = [bank, edge, road, edge, bank]; for (let j = 0; j < 5; j++) if (sg > 0) quad(A[j], A[j + 1], B[j + 1], B[j], C[j]); else quad(A[j + 1], A[j], B[j], B[j + 1], C[j]); } });
+      if (pos.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); const N = g.attributes.normal; let up = 0; for (let i = 0; i < N.count; i++) up += N.getY(i); if (up < 0) { const P = g.attributes.position.array; for (let i = 0; i < P.length; i += 9) for (let q = 0; q < 3; q++) { const x = P[i + 3 + q]; P[i + 3 + q] = P[i + 6 + q]; P[i + 6 + q] = x; } g.computeVertexNormals(); } const m = new THREE.Mesh(g, NOR.mat || stone); m.castShadow = m.receiveShadow = true; scene.add(m); b.rampMesh = m; }
       S.mesh(NOR.mat || stone); continue;
     }
     // the autobahn bridge: two granite arch bridges side by side with a gap between them, as built in 1936

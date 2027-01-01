@@ -540,3 +540,9 @@ Order of the edits: react.py, men.py, films.py, surfaces.py, dusk.py, guns.py in
 - Battles before and after (stage 2 included after): valley 28.2, slowest second 20, to 28.5 and 24; Hof 28.5 and 26 to 29.3 and 28.
 - On the branch, not live, not phone-tested: when most pictures come late, sharpness goes from 2.0 to 1.5 in one step (was two).
 - **Flicker at the water's edge** (1 Jan, in the surf since 25 Dec): sea and beach lay within the depth buffer's smallest step when seen from high up. `tools/world_coast.js` now lifts the sea 0.04% of the distance toward the camera and takes the shore line from the height of the land (`raw`). At Faxe flickering pixels fell from 3,359 to 200 at distance 200 and from 1,771 to 43 at 130, same look.
+
+## Hof's squares and the Norwegian bridges (1 Jan 2027)
+- tools/world_squares.js places Neon's pieces (neon/streets.js) on the bare paving of city maps once per map; `?nosq` switches them off. Where platoons stop only flat painted ground is drawn. Solid pieces go in STREET_SOLIDS. Its ball-shaped lindens are left out at assembly.
+- Ground: `cLawn`/`cW` in tools/visual/ground.glsl (city maps only, tools/visual/city.py): lawns between the houses, darker streets.
+- Bridges of kind `fjord`: Neon's deck, piers and end blocks (neon/bridge.js) and earth ramps (`b.ramps`, also in deckAt). Bardufoss: bridges 2 and 3 joined, decks lower.
+- Checked: computer battles 18, 19, 27, 32 (260 s each) without errors. iPhone speed NOT measured.

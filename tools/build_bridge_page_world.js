@@ -70,6 +70,8 @@ const waterY = (x, z) => SEA ? SEAY : (RIVERS.length ? nRiv.y(x, z) - 0.2 : -99)
 const waterAt = (x, z) => { const p = PONDS.length && pondAt(x, z); return p ? p.y : riverDist(x, z) < 1.8 ? waterY(x, z) : -99; };     // water surface right here, or nothing
 
 /* bridges: a straight deck from a to b. deckAt tells whether a point is on one, and how high it is. */
+/* the long bridge at Bardufoss came as two decks with a gap between them (the owner, 1 Jan): one crossing, one deck */
+if (MAPJ.id === 'bardufoss') for (let i = 0; i + 1 < MAPJ.bridges.length; i++) { const p = MAPJ.bridges[i], q = MAPJ.bridges[i + 1]; if (Math.hypot(q.a[0] - p.b[0], q.a[1] - p.b[1]) < 4) { p.b = q.b; MAPJ.bridges.splice(i + 1, 1); } }
 const BRIDGES = MAPJ.bridges.map((b) => ({ ...b, len: Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1]), ux: (b.b[0] - b.a[0]) / Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1]), uz: (b.b[1] - b.a[1]) / Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1]), x: (b.a[0] + b.b[0]) / 2, z: (b.a[1] + b.b[1]) / 2 }));
 const alongBridge = (b, x, z) => { const dx = x - b.a[0], dz = z - b.a[1]; return [dx * b.ux + dz * b.uz, -dx * b.uz + dz * b.ux]; };
 const nearBridge = (x, z, r) => BRIDGES.some((b) => { const [s, o] = alongBridge(b, x, z); return s > -r && s < b.len + r && Math.abs(o) < r; });
@@ -133,8 +135,9 @@ function height(x, z) {
   for (const t of FLAT) h = mix(h, t.y, 1 - smooth(t.r * 0.55, t.r * 1.15, Math.hypot(x - t.x, z - t.z)));
   return h;
 }
-for (const b of BRIDGES) { b.ya = height(b.a[0], b.a[1]); b.yb = height(b.b[0], b.b[1]); if (b.kind === 'stone' || b.kind === 'fjord') { b.ya = b.yb = Math.max(waterY(b.x, b.z) + 1.0, b.ya + 0.12, b.yb + 0.12); } }
-const deckAt = (x, z) => { for (const b of BRIDGES) { if (b.out) continue; const [s, o] = alongBridge(b, x, z); if (s >= -0.2 && s <= b.len + 0.2 && Math.abs(o) < b.width / 2 + 0.6) return mix(b.ya, b.yb, Math.max(0, Math.min(1, s / b.len))); } return -99; };
+for (const b of BRIDGES) { b.ya = height(b.a[0], b.a[1]); b.yb = height(b.b[0], b.b[1]); if (b.kind === 'stone' || b.kind === 'fjord') { b.ya = b.yb = Math.max(waterY(b.x, b.z) + (MAPJ.id === 'bardufoss' ? 0.52 : 1.0), b.ya + 0.12, b.yb + 0.12); }
+  if (b.kind === 'fjord') b.ramps = [-1, 1].map((e) => { const end = e < 0 ? b.a : b.b, at = (d) => height(end[0] + b.ux * e * d, end[1] + b.uz * e * d); for (let d = 0.6; d < 7; d += 0.2) if (b.ya - at(d) <= d * 0.145) return { L: d, y: at(d) }; return null; }); }      // earth ramps up to the deck, drawn in tools/world_bridges.js
+const deckAt = (x, z) => { for (const b of BRIDGES) { if (b.out) continue; const [s, o] = alongBridge(b, x, z); if (s >= -0.2 && s <= b.len + 0.2 && Math.abs(o) < b.width / 2 + 0.6) return mix(b.ya, b.yb, Math.max(0, Math.min(1, s / b.len))); if (b.ramps && Math.abs(o) < b.width / 2 + 0.3) { const q = s < 0 ? b.ramps[0] : b.ramps[1], d = s < 0 ? -s : s - b.len; if (q && d > 0 && d < q.L) return mix(b.ya, q.y, d / q.L); } } return -99; };
 const standY = (x, z) => Math.max(height(x, z), BRIDGES.length ? deckAt(x, z) : -99);          // where a vehicle's tracks are: the ground, or the bridge deck
 const slopeAt = (x, z) => { const e = 0.8; return Math.hypot(height(x + e, z) - height(x - e, z), height(x, z + e) - height(x, z - e)) / (2 * e); };
 const roadA = MAPJ.main.length ? spline(MAPJ.main[0]) : [[0, 0], [1, 0]];         // the longest road: poles, sign and carts go along it

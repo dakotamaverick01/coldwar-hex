@@ -101,6 +101,7 @@ scene = 'const NEON_WARSHIPS = ' + _neon('neon/warships.js', ['WARSHIP_LIMITS', 
 scene = 'const NEON_FIELD = ' + _neon('neon/field.js', ['buildFieldGeo']) + ';\n' + scene
 scene = 'const NEON_BORDER = ' + _neon('neon/border.js', ['buildBorderGeo']) + ';\nconst NEON_RAIL = ' + _neon('neon/rail.js', ['buildRailGeo']) + ';\n' + scene
 scene = 'const NEON_ELBE = ' + _neon('neon/elbe.js', ['ELBE_LIMITS', 'buildElbeGeo']) + ';\n' + scene      # the Elbe and the heath: farmhouses, junipers, crossing gear, British wrecks
+scene = 'const NEON_BRIDGE = ' + _neon('neon/bridge.js', ['buildBridgeGeo']) + ';\n' + scene      # concrete road bridge with piers and end blocks (Norway)
 _st = _neon('neon/streets.js', ['STREET_LIMITS', 'STREET_SIZE', 'STREET_SOLID', 'buildStreetGeo']); _lin = 'function miniLinden(b, cx, cz, y0, h, rCrown, c1 = C.LINDEN_Y1, c2 = C.LINDEN_Y2) {'; assert _lin in _st
 scene = 'const NEON_STREETS = ' + _st.replace(_lin, _lin + ' return;') + ';\n' + scene      # Hof's squares and yards; its ball-shaped lindens are left out, the game's own trees stand there
 scene = 'const NEON_ROCKS = ' + _neon('neon/rocks.js', ['ROCK_LIMITS', 'buildRockGeo']) + ';\nconst NEON_HEATH = ' + _neon('neon/heath.js', ['buildHeathGeo']) + ';\n' + scene      # rocks of the Salang, plants of the heath
