@@ -32,7 +32,8 @@ function volMat(K) {
         for (float i = 0.0; i < 34.0; i++) { if (i >= N || T < 0.03) break; vec3 p = o + d * (t0 + (i + j) * dt); vec3 W = p * 71.0 + uSeed * 9.0; W.y -= uTime * 7.0 * uHeat; W += 1.3 * sin(W.zxy * 0.47); p += 0.0125 * (sin(W.yzx) + 0.55 * sin(W.zxy * 1.9 + 1.0)); vec4 v = S(p); if (v.r < 0.012) continue;
           vec3 w = p * uSz; float n = texture(tN, w * vec3(0.42, 0.36, 0.42) + vec3(uSeed, uSeed * 0.7 - uTime * 0.10 * uHeat, 0.0)).r * 0.65 + texture(tN, w * 1.15 + vec3(0.0, uSeed - uTime * 0.28 * uHeat, uSeed)).r * 0.35;
           float top = smoothstep(0.49, uTop, p.y + 0.30 * (n - 0.35)); v.r *= 0.35 + 0.65 * top; float e = (n - 0.25) * uEr * 1.6, c = clamp((v.r - e * (1.0 - v.r * 0.75)) / (1.0 - e * 0.6), 0.0, 0.985); if (c < 0.01) continue; float den = -log(1.0 - c) * 1.43 * uK * uFade * top * top, al = 1.0 - exp(-den * ds);
-          float s = -log(1.0 - min(S(p + sl * 0.22).r, 0.985)) * 0.9 + -log(1.0 - min(S(p + sl * 0.62).r, 0.985)) * 1.5; float sh = 0.75 * exp(-s * uK * 0.16) + 0.25 * exp(-s * uK * 0.035);
+          float s = 2.0; if (T * al > 0.004) s = -log(1.0 - min(S(p + sl * 0.22).r, 0.985)) * 0.9 + -log(1.0 - min(S(p + sl * 0.62).r, 0.985)) * 1.5;      // a wisp too thin to see needs no shadow of its own
+          float sh = 0.75 * exp(-s * uK * 0.16) + 0.25 * exp(-s * uK * 0.035);
           float h = pow(v.g, 1.667) * 2.0 * clamp(1.95 - 2.3 * n, 0.10, 1.5) * uHeat; h = h * h; h = h * h / (h + 0.30); vec3 em = vec3(1.7, 0.05 + 0.46 * h, 0.07 * h * h) * min(h, 2.4) * 1.05;
           vec3 alb = mix(uCol, uCol2, smoothstep(0.5, 0.05, c)); vec3 li = alb * (vSun * sh * 0.72 + vec3(0.30, 0.36, 0.46) * (0.10 + 0.9 * v.a) + vGl * 0.12 + vec3(3.0, 0.80, 0.14) * v.b * v.b * uHeat * 0.75);
           L += T * al * (li + em); T *= 1.0 - al; }

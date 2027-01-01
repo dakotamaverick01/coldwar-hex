@@ -28,13 +28,13 @@
 
   /* ---- measuring ---- */
   let rec = null, hid = false; document.addEventListener('visibilitychange', () => { if (document.hidden) hid = true; });
-  T.tick = (t, a, b) => { if (rec) { if (rec.t0) { rec.ms.push(t - rec.t0); rec.cpu.push(b - a); } rec.t0 = t; rec.cine += g.S && L.fxs.cine ? 1 : 0; const s = L.stats(); rec.calls = Math.max(rec.calls, s.calls); rec.tris = Math.max(rec.tris, s.tris); const q = T.q.get(); rec.pr = Math.min(rec.pr, q[0]); rec.trees = Math.min(rec.trees, q[1]); } };
+  T.tick = (t, a, b) => { if (rec) { if (rec.t0) { rec.ms.push(t - rec.t0); rec.cpu.push(b - a); } rec.t0 = t; rec.cine += g.S && L.fxs.cine ? 1 : 0; const s = L.stats(); rec.calls = Math.max(rec.calls, s.calls); rec.tris = Math.max(rec.tris, s.tris); const q = T.q.get(); rec.pr = Math.min(rec.pr, q[0]); rec.trees = Math.min(rec.trees, q[1]); rec.more.push([...(T.more ? T.more() : []), Math.round(q[0] * 100), Math.round(b - a)]); } };
   const pick = (a, p) => a.length ? a[Math.min(a.length - 1, Math.floor(a.length * p))] : 0, r1 = (v) => Math.round(v * 10) / 10, sum = (a) => a.reduce((x, y) => x + y, 0);
   function sum1(R, name) {
-    const s = [...R.ms].sort((a, b) => a - b), c = [...R.cpu].sort((a, b) => a - b), total = sum(R.ms), sec = []; let n = 0, t = 0;
-    for (const m of R.ms) { n++; t += m; if (t >= 1000) { sec.push(Math.round(n * 1000 / t)); n = 0; t = 0; } }
+    const what = []; const s = [...R.ms].sort((a, b) => a - b), c = [...R.cpu].sort((a, b) => a - b), total = sum(R.ms), sec = []; let n = 0, t = 0, mx = [];
+    R.ms.forEach((m, i) => { n++; t += m; (R.more[i] || []).forEach((v, k) => { mx[k] = Math.max(mx[k] || 0, v); }); if (t >= 1000) { sec.push(Math.round(n * 1000 / t)); what.push(mx.join(' ')); n = 0; t = 0; mx = []; } });      // what: per second the most clouds, smoke pictures, close-up film, sharpness of the clouds x100, sharpness x100, script ms
     return { name, secs: r1(total / 1000), fps: r1(R.ms.length * 1000 / total), slowestSecond: sec.length ? Math.min(...sec) : 0, p50: r1(pick(s, 0.5)), p95: r1(pick(s, 0.95)), p99: r1(pick(s, 0.99)), worst: r1(s[s.length - 1] || 0), over34: s.filter((m) => m > 35).length, over50: s.filter((m) => m > 51).length, frames: s.length,
-      cpu50: r1(pick(c, 0.5)), cpu95: r1(pick(c, 0.95)), calls: R.calls, tris: R.tris, sharp: R.pr, trees: r1(R.trees * 100), cine: r1(R.cine / Math.max(1, s.length)), wrecks: [...g.vis.values()].filter((v) => v.wreck).length, perSecond: sec, at: Math.round((Date.now() - run.t0) / 1000) };
+      cpu50: r1(pick(c, 0.5)), cpu95: r1(pick(c, 0.95)), calls: R.calls, tris: R.tris, sharp: R.pr, trees: r1(R.trees * 100), cine: r1(R.cine / Math.max(1, s.length)), wrecks: [...g.vis.values()].filter((v) => v.wreck).length, perSecond: sec, what, at: Math.round((Date.now() - run.t0) / 1000) };
   }
   const COST = window.__cost, SHORT = COST || T.short, total = COST ? 3 : SHORT ? 2 : 10;      // the cost version (tools/speedtest/cost.js): only the two battles, and what each part of a close-up costs
 
@@ -42,7 +42,7 @@
     run.doing = name; pill(`${run.scenes.length + (COST && part ? 2 : 1)} of ${total} · ${name}`); T.save(run);
     for (let tries = 0; ; tries++) {
       hid = false; T.q.reset(); if (tries === 0 || !setup.once) setup(); await sleep(setup.once ? 300 : 1500);        // the jump to a new view is not part of the reading
-      T.q.reset(1); rec = { ms: [], cpu: [], t0: 0, calls: 0, tris: 0, cine: 0, pr: 9, trees: 9 }; await sleep(secs * 1000); const R = rec; rec = null;
+      T.q.reset(1); rec = { ms: [], cpu: [], t0: 0, calls: 0, tris: 0, cine: 0, more: [], pr: 9, trees: 9 }; await sleep(secs * 1000); const R = rec; rec = null;
       if (hid && tries < 2) { run.notes.push('left the page during: ' + name); while (document.hidden) await sleep(300); continue; }
       run.scenes.push({ part: PARTS[part].name, ...sum1(R, name) }); break;
     }
