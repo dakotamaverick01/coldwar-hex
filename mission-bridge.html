@@ -34129,7 +34129,7 @@ function finish() {
   S.phase = 'over'; select(null); hud(); fastButton(false); gEnd.disabled = true; gUndo.style.display = 'none';
   if (naval()) { navFinish(); return; }
   if (G.tut) { tutFinish(R.score()); return; }
-  lesKeep(); R.updateObjectives();
+  R.updateObjectives();
   const s = R.score();
   const why = G.over === 'Time' ? 'Out of time.' : G.over === 'US wiped out' ? 'Your force was destroyed.' : G.over === 'Soviet force destroyed' ? `The ${FOE()} force was destroyed.` : G.over === 'Soviet column gone' ? 'The column is gone.' : G.over === 'No train' ? 'Nobody got out.' : '', usGround = G.units.filter((u) => u.side === 'US' && !u.ty.air && !u.late).length;
   dropSave(campRun ? 'camp' : 'single'); pageUrl(campRun ? { camp: 1, m: G.mission.id } : { m: G.mission.id, menu: 1 });
@@ -34146,7 +34146,7 @@ function finish() {
 function startGame(mId, diff, placing, force, saved) {      // saved: go on with that battle (tools/save_page.js)
   let M = campRun ? CAMPAIGN.missionOf(campRun) : MISSIONS.find((x) => x.id === mId) || MISSIONS[0];
   if (M.tut) { diff = 'easy'; placing = false; force = null; }
-  clearGame(); if (!saved && !M.tut && M.type !== 'naval') lesAgain(); gEnd.disabled = false; const sea = M.type === 'naval'; R = sea ? makeNaval(HX, TERR) : makeRules(HX, TERR); G = R.G;
+  clearGame(); gEnd.disabled = false; const sea = M.type === 'naval'; R = sea ? makeNaval(HX, TERR) : makeRules(HX, TERR); G = R.G;
   if (sea) R.setup(M, diff); else setupMission(R, M, HX, diff, Math.random, force); if (saved) { restoreRules(saved); M = G.mission; } else if (campRun) CAMPAIGN.man(campRun, G); S.phase = placing && !AUTO ? 'place' : 'menu';
   startHappenings();
   missionLook(M.id); clearScars(); mendFences(); mendTown();
@@ -34649,9 +34649,9 @@ function shotLine(goal) {
   const n = shotsLeft().length, no = u ? (u.fired ? '' : 'No shot here. ') : goal + ' ';
   return n ? `${no}${n} can fire: tap Next.` : `${no}Tap End turn when ready.`;
 }
-/* overwatch, told once, before it first happens: after the first move, or at the first End turn */
+/* overwatch, told once ever (not again after the tutorial or a lesson card), before it first happens: after the first move, or at the first End turn */
 async function tellWatch() {
-  if (AUTO || !G.mission.hello || G.flags.told || G.turn > 1) return; G.flags.told = true; learn('over', 1); const was = S.busy; S.busy = true; hud();
+  if (AUTO || !G.mission.hello || G.flags.told || G.turn > 1) return; G.flags.told = true; if (learned().over) return; learn('over', 1); const was = S.busy; S.busy = true; hud();
   await askSheet('Good to know', { title: 'Overwatch', text: 'A platoon that hasn’t fired shoots by itself when an enemy drives into view. Theirs do too, so moving in sight is risky.', options: [{ label: 'OK' }] }); S.busy = was; hud();
 }
 const nowStop = (u) => { const o = outStop(u); if (o && u !== heroOf()) return o.r + ',' + o.c; const w = !AUTO && u === heroOf() && heroWay(); return w && w.stop ? w.stop.r + ',' + w.stop.c : ''; };
@@ -35189,7 +35189,7 @@ function mnClick(e) {
   else if (d.diff) { MN.diff = d.diff; store.set('af-d', d.diff); for (const x of b.parentNode.children) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); } }
   else if (d.opt) { OPTS[d.opt][3](); const on = OPTS[d.opt][2](); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }
   else if (d.topic) { MN.topic = +d.topic; mnGo('topic'); }
-  else if (d.relearn) { store.drop('af-learned'); lesKeep(); store.set('af-lessons', '1'); mnShow('how', true); }
+  else if (d.relearn) { store.drop('af-learned'); store.set('af-lessons', '1'); mnShow('how', true); }
   else if (d.open) { MN.open = MN.open === d.open ? '' : d.open; mnShow('force', true); }
   else if (d.u) { MN.c[d.u] = (MN.c[d.u] || 0) + +d.d; mnShow('force', true); }
   else if (d.last) { MN.c = tally(savedPick(missionOfId(MN.m)) || []); mnShow('force', true); }
@@ -35243,12 +35243,6 @@ const MANUAL = [
 ];
 const learned = () => { try { return JSON.parse(store.get('af-learned')) || {}; } catch (e) { return {}; } };
 const learn = (id, how = 1) => { const L = learned(); if (!L[id]) { L[id] = how; store.set('af-learned', JSON.stringify(L)); } };
-/* a lesson counts for good only once its battle is over: a battle that starts again from turn 1 brings its lessons back in the same order.
-   af-lesrun = what was learned in the battle that is still open */
-const lesRun = () => { try { return JSON.parse(store.get('af-lesrun')) || []; } catch (e) { return []; } };
-const learnHere = (id) => { if (learned()[id]) return; learn(id); store.set('af-lesrun', JSON.stringify([...lesRun(), id])); };
-const lesKeep = () => store.drop('af-lesrun');
-const lesAgain = () => { const L = learned(); for (const id of lesRun()) delete L[id]; store.set('af-learned', JSON.stringify(L)); lesKeep(); };
 const lessonsOn = () => store.get('af-lessons') === '1';
 if (store.get('af-lessons') === null) store.set('af-lessons', campAny() || Object.keys(best()).some((k) => +k !== TUTORIAL) ? '0' : '1');      // whoever has played before starts with the lessons off
 OPTS.les = ['Lessons in battle', 'af-lessons', lessonsOn, () => { store.set('af-lessons', lessonsOn() ? '0' : '1'); if (!HOME) lesClose(); }];
@@ -35972,7 +35966,7 @@ async function lessonTurn() {
   if (G !== g || G.turn !== turn || G.lesTurn === turn || !lesFree() || !lessonsOn()) return;
   for (const L of LESSONS) {
     if (lesSeen(L) || !L.now && (G.lesN || 0) >= LES_MAX) continue; const x = L.find(); if (!x) continue;
-    learnHere(lesTopic(L)); learnHere('c_' + L.id); G.lesTurn = turn; G.lesN = (G.lesN || 0) + 1; saveBattle(); lesShow(x); return;
+    learn(lesTopic(L)); learn('c_' + L.id); G.lesTurn = turn; G.lesN = (G.lesN || 0) + 1; saveBattle(); lesShow(x); return;
   }
 }
 function lesShow(x) {
@@ -35983,7 +35977,7 @@ function lesShow(x) {
 /* overwatch is told right after your very first move: from then on it can hit you */
 function lesMoved() {
   const L = LESSONS.find((x) => x.id === 'over'), u = S.sel; if (!u || !u.moved || u.side !== 'US' || AUTO || !lessonsOn() || G.tut || naval() || G.over || G.flags?.told || lesSeen(L)) return;
-  learnHere('over'); learnHere('c_over'); G.lesN = (G.lesN || 0) + 1; lesOpen({ ...L.find(), u, h: 'Overwatch', p: OVERWATCH });
+  learn('over'); learn('c_over'); G.lesN = (G.lesN || 0) + 1; lesOpen({ ...L.find(), u, h: 'Overwatch', p: OVERWATCH });
 }
 /* a tap on the map always counts. A card that is not about the selected platoon is put away by it */
 function lesTap() { if (les && !les.u && performance.now() - les.t0 > 500) lesClose(); }

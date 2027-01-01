@@ -130,7 +130,7 @@ function mnClick(e) {
   else if (d.diff) { MN.diff = d.diff; store.set('af-d', d.diff); for (const x of b.parentNode.children) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); } }
   else if (d.opt) { OPTS[d.opt][3](); const on = OPTS[d.opt][2](); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }
   else if (d.topic) { MN.topic = +d.topic; mnGo('topic'); }
-  else if (d.relearn) { store.drop('af-learned'); lesKeep(); store.set('af-lessons', '1'); mnShow('how', true); }
+  else if (d.relearn) { store.drop('af-learned'); store.set('af-lessons', '1'); mnShow('how', true); }
   else if (d.open) { MN.open = MN.open === d.open ? '' : d.open; mnShow('force', true); }
   else if (d.u) { MN.c[d.u] = (MN.c[d.u] || 0) + +d.d; mnShow('force', true); }
   else if (d.last) { MN.c = tally(savedPick(missionOfId(MN.m)) || []); mnShow('force', true); }

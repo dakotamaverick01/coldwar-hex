@@ -76,7 +76,7 @@ async function lessonTurn() {
   if (G !== g || G.turn !== turn || G.lesTurn === turn || !lesFree() || !lessonsOn()) return;
   for (const L of LESSONS) {
     if (lesSeen(L) || !L.now && (G.lesN || 0) >= LES_MAX) continue; const x = L.find(); if (!x) continue;
-    learnHere(lesTopic(L)); learnHere('c_' + L.id); G.lesTurn = turn; G.lesN = (G.lesN || 0) + 1; saveBattle(); lesShow(x); return;
+    learn(lesTopic(L)); learn('c_' + L.id); G.lesTurn = turn; G.lesN = (G.lesN || 0) + 1; saveBattle(); lesShow(x); return;
   }
 }
 function lesShow(x) {
@@ -87,7 +87,7 @@ function lesShow(x) {
 /* overwatch is told right after your very first move: from then on it can hit you */
 function lesMoved() {
   const L = LESSONS.find((x) => x.id === 'over'), u = S.sel; if (!u || !u.moved || u.side !== 'US' || AUTO || !lessonsOn() || G.tut || naval() || G.over || G.flags?.told || lesSeen(L)) return;
-  learnHere('over'); learnHere('c_over'); G.lesN = (G.lesN || 0) + 1; lesOpen({ ...L.find(), u, h: 'Overwatch', p: OVERWATCH });
+  learn('over'); learn('c_over'); G.lesN = (G.lesN || 0) + 1; lesOpen({ ...L.find(), u, h: 'Overwatch', p: OVERWATCH });
 }
 /* a tap on the map always counts. A card that is not about the selected platoon is put away by it */
 function lesTap() { if (les && !les.u && performance.now() - les.t0 > 500) lesClose(); }

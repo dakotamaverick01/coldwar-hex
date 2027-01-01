@@ -235,9 +235,9 @@ function shotLine(goal) {
   const n = shotsLeft().length, no = u ? (u.fired ? '' : 'No shot here. ') : goal + ' ';
   return n ? `${no}${n} can fire: tap Next.` : `${no}Tap End turn when ready.`;
 }
-/* overwatch, told once, before it first happens: after the first move, or at the first End turn */
+/* overwatch, told once ever (not again after the tutorial or a lesson card), before it first happens: after the first move, or at the first End turn */
 async function tellWatch() {
-  if (AUTO || !G.mission.hello || G.flags.told || G.turn > 1) return; G.flags.told = true; learn('over', 1); const was = S.busy; S.busy = true; hud();
+  if (AUTO || !G.mission.hello || G.flags.told || G.turn > 1) return; G.flags.told = true; if (learned().over) return; learn('over', 1); const was = S.busy; S.busy = true; hud();
   await askSheet('Good to know', { title: 'Overwatch', text: 'A platoon that hasn’t fired shoots by itself when an enemy drives into view. Theirs do too, so moving in sight is risky.', options: [{ label: 'OK' }] }); S.busy = was; hud();
 }
 const nowStop = (u) => { const o = outStop(u); if (o && u !== heroOf()) return o.r + ',' + o.c; const w = !AUTO && u === heroOf() && heroWay(); return w && w.stop ? w.stop.r + ',' + w.stop.c : ''; };
