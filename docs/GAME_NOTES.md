@@ -463,3 +463,10 @@ Computer wins on Normal (24 to 60 games each; draws not counted): 1: 59%, 9: 72%
 All actions are listed in the comment at the top of `tools/events.js`. A task with `must: true` is a goal, not a bonus: without it the best result is a marginal victory, and the computer guards it.
 Train pictures: RAILWAY in `tools/hof_now.js` holds the way per map. Look at the picture when the camera or the stop changes: at distance 46 the train could not be seen in the fog.
 Looked at on screen (phone size): openings with real taps and whole computer playthroughs of all nine, the wall coming down, the walk through it, the pontoon bridge, the trains. Not checked: a real iPhone.
+
+## Simulated effects, trial (1 Jan 2027, on a branch, NOT live)
+- Why: a mock-up of AAA fire, smoke, explosions and damage inside the real game. Trial page: `mission-bridge.html?m=3&fxshow=1` (three scenes, Today and New).
+- `tools/visual/pyro.js` + `pyro.py` (runs last): four simulated picture series in one draw call, flying pieces in one, black trunks in one. Light from the four strongest fires and smoke-column shadows sit in `GLSL_FOG` (`pyGlow`, `pyShade`); shock wave and hot air in the last full-screen step. `PY.on = false` gives the old effects.
+- It already replaces `NFX.impact` and `NFX.burn` everywhere on this branch. Houses falling apart (`pyShellHouse`), trees laid flat (`pyFell`) and burning trees (`pyTorch`) run only in the trial scenes: battles, saves (black trunks) and winter or sea maps still need them wired in and checked.
+- Pictures: `tools/pyro/fl.py <boom|fire|dirt|puff> <scale> <folder>` simulates (1 to 2 minutes each, needs numpy, scipy, numba), `atlas.py` lights and packs them (folders B, F, D, P). Six grey pictures, 1.2 MB to load, about 32 MB on the graphics chip.
+- Measured: script part 0.2 to 0.3 ms a picture in the cloud browser. NOT measured: the phone. The trial page shows the slowest second of a scene.
