@@ -3791,10 +3791,10 @@ const MISSIONS = [
    hardAdd: [['T64', 7], ['T64', 7], ['BMP', 7]] },
   { id: 2, type: 'capture', title: 'Retake the village', short: 'Capture',
     brief: 'Take the village and the bridge and hold them at the end. The nurse Katrin Wendt is hiding in the village with eighteen patients. Soviet reinforcements arrive on turn 6.',
-    roles: { US: 'attack', SU: 'defend' }, owner: 'SU', star: 'Katrin', scout: { task: 'ford', from: 3, types: ['M3', 'M2', 'M1'] },
+    roles: { US: 'attack', SU: 'defend' }, owner: 'SU', know: ['at', 'tank'], star: 'Katrin', scout: { task: 'ford', from: 3, types: ['M3', 'M2', 'M1'] },
     hello: [{ from: 'Your job', at: [6, -1], dist: 175, signs: [['You', 13, -2]], title: 'Take the crossing back', text: 'Drive them out of the village and off the bridge. Holding one after turn 12 wins. Both is best.', options: [{ label: 'Next' }] },
-      { from: 'The danger', at: [2, 0], dist: 105, signs: [['Dug-in tanks', 4, 2, 1], ['Missiles', 6, -3, 1]], title: 'They had all night to dig in', text: 'Tanks and missiles watch the open field in front of you. More tanks come on turn 6.', options: [{ label: 'Next' }] },
-      { from: 'Your first move', at: [8, -5], dist: 105, signs: [['Missiles', 6, -3, 1]], title: 'Fire first, then move', text: 'Missiles guard the west wood. Shoot at them now. Then reach the wood by turn 5 for a second A-10 strike.', options: [{ label: 'Start' }] }],
+      { from: 'The danger', at: [2, 0], dist: 105, signs: [['Dug-in tanks', 'tank', 0, 1], ['Missiles', 'at', 0, 1]], title: 'They had all night to dig in', text: 'Tanks and missiles watch the open field in front of you. More tanks come on turn 6.', options: [{ label: 'Next' }] },
+      { from: 'Your first move', at: [8, -5], dist: 105, signs: [['Missiles', 'at', 0, 1]], title: 'Fire first, then move', text: 'Missiles guard the west wood. Your mortars can hit them from here. Then reach the wood by turn 5 for a second A-10 strike.', options: [{ label: 'Start' }] }],
     extra: [{ type: 'AMB', name: 'Katrin', unit: 'Katrin Wendt and her patients', wait: true, to: 'bank', row: 10 }],
     objectives: ['bridge', 'village'],
     us: [['M577', 'Black 6'], ['M1', 'Red 1'], ['M1', 'Red 2'], ['M60', 'Red 3'], ['M60', 'Red 4'], ['M3', 'White 1'], ['M3', 'White 2'], ['ITV', 'Blue 1'], ['ITV', 'Blue 2'], ['INF', 'Rifles 1'], ['INF', 'Rifles 2'], ['INF', 'Rifles 3'], ['M106', 'Mortar 1'], ['M35', 'Trains 1']],
@@ -3950,7 +3950,7 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
     for (const [type, r, c] of M.tut.us) R.addUnit(type, 'US', r, c); for (const x of M.tut.su) R.addUnit(x.type, 'SU', x.at[0], x.at[1]);
     R.TUT.setup();
   }
-  if (!M.tut) { postHQ(R, used); firstLook(R, M, diff); if (M.type === 'capture') layObstacles(R, M, HX, rand); }
+  if (!M.tut) { postHQ(R, used); if (M.type === 'hold' || M.type === 'destroy') closeUp(R, used); firstLook(R, M, diff); if (M.type === 'capture') layObstacles(R, M, HX, rand); }
   if (!M.tut) parkTrucks(R, used);
   for (const x of (M.extra || []).filter((q) => !q.wait)) R.addUnit(x.type, x.side || 'US', x.at[0], x.at[1], { late: true, extra: true, ...(x.shown ? { shown: x.shown } : {}), ...(x.pin ? { pin: x.pin } : {}), ...(x.dug ? { dug: true } : {}) });      // platoons that belong to the story, on top of your force
   OOB.nameAll(G.units, M.nation); (M.extra || []).filter((q) => !q.wait).forEach((x, i) => { Object.assign(G.units.filter((u) => u.extra)[i], { name: x.name, call: x.name, unit: x.unit }); });                     // real 1985 units: tools/order_of_battle.js
@@ -3966,12 +3966,25 @@ function postHQ(R, used) {
     let s = R.covered(t) ? 1 : 0; for (const u of mine) if (R.dist(u, t) <= R.CMD_RANGE) s += u.ty.cls === 'scout' ? 1.5 : 2; s -= Math.max(0, front + 3 - t.r) * 1.2; if (G.mission.steep) s += t.high * 0.6 + (t.road || R.covered(t) ? -9 : 0); if (s > bs) { bs = s; b = t; } }
   if (b) { used.delete(hq.r + ',' + hq.c); hq.r = b.r; hq.c = b.c; used.add(b.r + ',' + b.c); }
 }
+/* FAIR STARTS (1 Jan 2027): in Hold and Destroy battles up to half the platoons began out of reach of the command post and most of them without a truck.
+   Whoever is out of reach now starts a few hexes closer: same cover or better, and in an ambush it still sees the road. Nobody leaves a place you must hold. */
+function closeUp(R, used) {
+  const G = R.G, key = (t) => t.r + ',' + t.c, zone = R_TERR_VALUES(R).filter((t) => !['river', 'bridge', 'ford'].includes(t.kind) && !t.fence && (G.zone ? G.zone(t) : t.r >= -6 && t.r <= 14)), held = new Set(G.objectives.flatMap((o) => o.hexes.map(key)));
+  const men = G.units.filter((u) => u.side === 'US' && !u.offboard && !u.ty.hq && !u.ty.truck && !u.ty.air && !u.ty.civ && !u.ty.ship), road = G.mission.type === 'destroy' ? G.ambushZone : [];
+  const view = (u, t) => { const n = u.ty.range; return u.ty.indirect || !road.length ? 0 : road.filter((x) => R.dist(x, t) <= n && R.groundLos(t, x)).length; };
+  const pull = (posts, reach, far) => { for (const u of men) { if (posts.some((p) => R.dist(p, u) <= reach) || held.has(key(u))) continue; const o = R.T(u.r, u.c), v0 = Math.min(6, view(u, o)) * 0.7; let b = null, bs = -1e9;
+    for (const t of zone) { const d = R.dist(t, u); if (d > far || used.has(key(t)) || R.covered(o) && !R.covered(t) || G.mission.steep && t.road || !posts.some((p) => R.dist(p, t) <= reach)) continue;
+      const s = -d - Math.abs(t.y - o.y) * 0.4 - Math.abs(t.r - u.r) * 0.3; if (s > bs && (!v0 || view(u, t) >= v0)) { bs = s; b = t; } }
+    if (b) { used.delete(key(u)); u.r = b.r; u.c = b.c; used.add(key(b)); } } };
+  const hq = G.units.filter((u) => u.side === 'US' && u.ty.hq); if (hq.length) { pull(hq, R.CMD_RANGE, 12); postHQ(R, used); }
+  parkTrucks(R, used); const trucks = G.units.filter((u) => u.side === 'US' && u.ty.truck && !u.offboard); if (trucks.length) pull(hq.length ? trucks.filter((t) => R.dist(t, hq[0]) <= R.CMD_RANGE + 1) : trucks, R.SUP_RANGE, 5);
+}
 /* SOMETHING TO SEE ON TURN 1 (the owner, 24 Dec). Hold and Destroy: their scouts are already in sight, the rest is not. Capture: you know where one or two of them are.
    quiet: true on a mission = nothing, on purpose; its briefing says so. */
 function firstLook(R, M, diff) {
   const G = R.G; if (M.quiet || M.landing && !M.landing.ashore && M.type !== 'capture') return; const us = R.alive('US').filter((u) => !u.ty.air), su = R.alive('SU');
   const near = (h) => Math.min(...us.map((u) => R.dist(u, h)));
-  if (M.type === 'capture') { const l = su.filter((u) => !u.ty.truck && !u.ty.hq && !u.ty.air && u.ty.cls !== 'arty').sort((a, b) => near(a) - near(b)); const a = l[0], b = l.find((u) => a && R.dist(u, a) >= 3 && u.ty.cls === 'tank') || l[1]; for (const u of [a, b]) if (u) u.shown = 2; return; }
+  if (M.type === 'capture') { const l = su.filter((u) => !u.ty.truck && !u.ty.hq && !u.ty.air && u.ty.cls !== 'arty').sort((a, b) => near(a) - near(b)); if (M.know) { for (const k of M.know) { const u = l.find((x) => x.ty.cls === k); if (u) u.shown = 2; } return; } const a = l[0], b = l.find((u) => a && R.dist(u, a) >= 3 && u.ty.cls === 'tank') || l[1]; for (const u of [a, b]) if (u) u.shown = 2; return; }
   if (M.type === 'breakout' || R.spotted('US').size) return;
   const scouts = su.filter((u) => u.ty.cls === 'scout').slice(0, 2), at = scouts.map((u) => ({ r: u.r, c: u.c }));
   scouts.forEach((u, i) => {
@@ -4024,7 +4037,7 @@ MISSIONS.push({ id: 30, map: 'rudolphstein_n', type: 'capture', turns: 12, natio
   history: 'The bridge was built in 1936, blown up in 1945 and reopened in December 1966. In 1985 it carried the main road between Bavaria and Berlin.',
   roles: { US: 'attack', SU: 'defend' }, owner: 'SU', focus: [-2, -1], entry: 2, start: 11, mines: 3, blocks: 1, calm: 1,
   hello: [{ from: 'Your job', at: [-3, 1], dist: 230, signs: [['Autobahn bridge', 2, -2], ['Rudolphstein', -5, 5], ['Moos', -12, 2]], title: 'Take the bridge', text: 'You command the Soviets today. Red is yours, blue is American. Take the bridge and the two villages. Two of the three win.', options: [{ label: 'Next' }] },
-    { from: 'The danger', at: [-2, 0], dist: 120, signs: [['American tanks', -5, -1, 1], ['Autobahn bridge', 2, -2]], title: 'They will blow it up', text: 'American engineers are under the bridge. Put infantry on it before they are done.', options: [{ label: 'Next' }] },
+    { from: 'The danger', at: [-2, 0], dist: 120, signs: [['American tanks', 'tank', 0, 1], ['Autobahn bridge', 2, -2]], title: 'They will blow it up', text: 'American engineers are under the bridge. Put infantry on it before they are done.', options: [{ label: 'Next' }] },
     { from: 'Your first move', at: 'Akhmetov', title: 'Send Akhmetov ahead', text: 'Lieutenant Akhmetov leads with three T-80s. The Americans hold their fire this turn: refugee buses are on the bridge. Drive him into the woods beside the autobahn.', options: [{ label: 'Start' }] }],
   extra: [{ type: 'T80', at: [10, -7], name: 'Akhmetov', unit: 'Lieutenant Akhmetov’s tanks', to: [[6, -6]] },
     { type: 'BUS', side: 'SU', at: [3, -3], pin: 99, shown: 9, name: 'Refugee buses', unit: '120 people on the way to Hof' }],
@@ -4148,7 +4161,7 @@ MISSIONS.push({ id: 17, map: 'rudolphstein', type: 'breakout', turns: 10, title:
   brief: 'You are cut off north of the river. Drive south over the Saale to the green area within 10 turns. Half your units out wins. The Soviets are right behind you, and three ambulances with 24 wounded drive with you.',
   history: 'The bridge was built in 1936, blown up in 1945 and reopened in December 1966. In 1985 it carried the main road between Bavaria and Berlin.',
   roles: { US: 'run', SU: 'attack' }, usBank: false, owner: 'US', focus: [-3, 3], entry: 9, start: [-13, 6], exitRow: 14,
-  hello: [{ from: 'Your job', at: [0, 2], dist: 250, signs: [['You', -12, 6], ['Autobahn bridge', -3, 2], ['Way out', 14, -5]], title: 'Get out over the river', text: 'You win if half your platoons reach the green area in the south by turn 10.', options: [{ label: 'Next' }] },
+  hello: [{ from: 'Your job', at: [0, 2], dist: 250, signs: [['You', -12, 6], ['Autobahn bridge', -3, 2]], title: 'Get out over the river', text: 'You win if half your platoons reach the green area in the south by turn 10.', options: [{ label: 'Next' }] },
     { from: 'The danger', at: [-13, 6], dist: 120, signs: [['Soviet tanks', -18, 9, 1], ['You', -11, 6]], title: 'They are right behind you', text: 'Their tanks are faster than your slowest platoons. Keep driving.', options: [{ label: 'Next' }] },
     { from: 'Your first move', at: 'The ambulances', title: 'Send the wounded first', text: 'Medic Hale has 24 wounded in three ambulances. Move them along the green hexes.', options: [{ label: 'Start' }] }],
   extra: [{ type: 'AMB', at: [-9, 6], name: 'The ambulances', unit: 'Medic Hale and 24 wounded', to: 'exit' }, { type: 'M1', at: [-7, 6], name: 'Ruiz', unit: 'Sergeant Ruiz’s tanks', pin: 2 }],

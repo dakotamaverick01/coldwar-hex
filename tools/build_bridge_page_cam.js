@@ -119,7 +119,11 @@ function showHexAt(p) { if (p) { U.uTouch.value.copy(p); touchHeld = true; } }
 const pointers = new Map();
 let lastPinch = null;
 const canvas = renderer.domElement;
+/* a finger whose end we never heard of (a screenshot, a call, another app) used to count as down for ever: then one finger was taken for two, and the map zoomed but did not slide */
+const dropPointers = () => { pointers.clear(); lastPinch = null; grab = null; touchHeld = false; };
+addEventListener('blur', dropPointers); document.addEventListener('visibilitychange', dropPointers);
 canvas.addEventListener('pointerdown', (e) => {
+  if (e.isPrimary) dropPointers();      // the first finger on the glass: no other can be down
   canvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   camAnim = null; lastPinch = null;

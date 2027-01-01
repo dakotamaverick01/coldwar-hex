@@ -601,8 +601,8 @@ function patch(mat, opt = {}) {
           float gust = 0.55 + 0.45*sin(uTime*0.7 - (ip.x*0.8 + ip.y*0.5)*0.18);
           float sway = (sin(uTime*1.9 + ip.x*0.7 + ip.y*0.4) + 0.45*sin(uTime*3.3 + ip.x*1.7)) * gust * uWind;
           float k = max(transformed.y, 0.0); k *= k;
-          transformed.x += sway * k * 0.07;
-          transformed.z += sway * k * 0.035;
+          transformed.x += sway * k * 0.052;
+          transformed.z += sway * k * 0.026;
         }` : ''}
         ${opt.flutter ? `transformed += vec3(sin(uTime*5.0 + position.x*45.0 + position.y*30.0), sin(uTime*6.1 + position.z*40.0)*0.5, cos(uTime*4.3 + position.z*45.0)) * 0.004 * max(transformed.y, 0.0);` : ''}
         ${opt.tuft ? `{
@@ -725,7 +725,7 @@ function patchDepth(mat) {   // wind in the shadow pass too, so shadows sway wit
           float gust = 0.55 + 0.45*sin(uTime*0.7 - (ip.x*0.8 + ip.y*0.5)*0.18);
           float sway = (sin(uTime*1.9 + ip.x*0.7 + ip.y*0.4) + 0.45*sin(uTime*3.3 + ip.x*1.7)) * gust * uWind;
           float k = max(transformed.y, 0.0); k *= k;
-          transformed.x += sway * k * 0.07; transformed.z += sway * k * 0.035; }`);
+          transformed.x += sway * k * 0.052; transformed.z += sway * k * 0.026; }`);
   };
   return mat;
 }
@@ -20416,7 +20416,11 @@ function showHexAt(p) { if (p) { U.uTouch.value.copy(p); touchHeld = true; } }
 const pointers = new Map();
 let lastPinch = null;
 const canvas = renderer.domElement;
+/* a finger whose end we never heard of (a screenshot, a call, another app) used to count as down for ever: then one finger was taken for two, and the map zoomed but did not slide */
+const dropPointers = () => { pointers.clear(); lastPinch = null; grab = null; touchHeld = false; };
+addEventListener('blur', dropPointers); document.addEventListener('visibilitychange', dropPointers);
 canvas.addEventListener('pointerdown', (e) => {
+  if (e.isPrimary) dropPointers();      // the first finger on the glass: no other can be down
   canvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   camAnim = null; lastPinch = null;
@@ -28588,10 +28592,10 @@ const MISSIONS = [
    hardAdd: [['T64', 7], ['T64', 7], ['BMP', 7]] },
   { id: 2, type: 'capture', title: 'Retake the village', short: 'Capture',
     brief: 'Take the village and the bridge and hold them at the end. The nurse Katrin Wendt is hiding in the village with eighteen patients. Soviet reinforcements arrive on turn 6.',
-    roles: { US: 'attack', SU: 'defend' }, owner: 'SU', star: 'Katrin', scout: { task: 'ford', from: 3, types: ['M3', 'M2', 'M1'] },
+    roles: { US: 'attack', SU: 'defend' }, owner: 'SU', know: ['at', 'tank'], star: 'Katrin', scout: { task: 'ford', from: 3, types: ['M3', 'M2', 'M1'] },
     hello: [{ from: 'Your job', at: [6, -1], dist: 175, signs: [['You', 13, -2]], title: 'Take the crossing back', text: 'Drive them out of the village and off the bridge. Holding one after turn 12 wins. Both is best.', options: [{ label: 'Next' }] },
-      { from: 'The danger', at: [2, 0], dist: 105, signs: [['Dug-in tanks', 4, 2, 1], ['Missiles', 6, -3, 1]], title: 'They had all night to dig in', text: 'Tanks and missiles watch the open field in front of you. More tanks come on turn 6.', options: [{ label: 'Next' }] },
-      { from: 'Your first move', at: [8, -5], dist: 105, signs: [['Missiles', 6, -3, 1]], title: 'Fire first, then move', text: 'Missiles guard the west wood. Shoot at them now. Then reach the wood by turn 5 for a second A-10 strike.', options: [{ label: 'Start' }] }],
+      { from: 'The danger', at: [2, 0], dist: 105, signs: [['Dug-in tanks', 'tank', 0, 1], ['Missiles', 'at', 0, 1]], title: 'They had all night to dig in', text: 'Tanks and missiles watch the open field in front of you. More tanks come on turn 6.', options: [{ label: 'Next' }] },
+      { from: 'Your first move', at: [8, -5], dist: 105, signs: [['Missiles', 'at', 0, 1]], title: 'Fire first, then move', text: 'Missiles guard the west wood. Your mortars can hit them from here. Then reach the wood by turn 5 for a second A-10 strike.', options: [{ label: 'Start' }] }],
     extra: [{ type: 'AMB', name: 'Katrin', unit: 'Katrin Wendt and her patients', wait: true, to: 'bank', row: 10 }],
     objectives: ['bridge', 'village'],
     us: [['M577', 'Black 6'], ['M1', 'Red 1'], ['M1', 'Red 2'], ['M60', 'Red 3'], ['M60', 'Red 4'], ['M3', 'White 1'], ['M3', 'White 2'], ['ITV', 'Blue 1'], ['ITV', 'Blue 2'], ['INF', 'Rifles 1'], ['INF', 'Rifles 2'], ['INF', 'Rifles 3'], ['M106', 'Mortar 1'], ['M35', 'Trains 1']],
@@ -28747,7 +28751,7 @@ function setupMission(R, M, HX, diff = 'normal', rand = Math.random, force = nul
     for (const [type, r, c] of M.tut.us) R.addUnit(type, 'US', r, c); for (const x of M.tut.su) R.addUnit(x.type, 'SU', x.at[0], x.at[1]);
     R.TUT.setup();
   }
-  if (!M.tut) { postHQ(R, used); firstLook(R, M, diff); if (M.type === 'capture') layObstacles(R, M, HX, rand); }
+  if (!M.tut) { postHQ(R, used); if (M.type === 'hold' || M.type === 'destroy') closeUp(R, used); firstLook(R, M, diff); if (M.type === 'capture') layObstacles(R, M, HX, rand); }
   if (!M.tut) parkTrucks(R, used);
   for (const x of (M.extra || []).filter((q) => !q.wait)) R.addUnit(x.type, x.side || 'US', x.at[0], x.at[1], { late: true, extra: true, ...(x.shown ? { shown: x.shown } : {}), ...(x.pin ? { pin: x.pin } : {}), ...(x.dug ? { dug: true } : {}) });      // platoons that belong to the story, on top of your force
   OOB.nameAll(G.units, M.nation); (M.extra || []).filter((q) => !q.wait).forEach((x, i) => { Object.assign(G.units.filter((u) => u.extra)[i], { name: x.name, call: x.name, unit: x.unit }); });                     // real 1985 units: tools/order_of_battle.js
@@ -28763,12 +28767,25 @@ function postHQ(R, used) {
     let s = R.covered(t) ? 1 : 0; for (const u of mine) if (R.dist(u, t) <= R.CMD_RANGE) s += u.ty.cls === 'scout' ? 1.5 : 2; s -= Math.max(0, front + 3 - t.r) * 1.2; if (G.mission.steep) s += t.high * 0.6 + (t.road || R.covered(t) ? -9 : 0); if (s > bs) { bs = s; b = t; } }
   if (b) { used.delete(hq.r + ',' + hq.c); hq.r = b.r; hq.c = b.c; used.add(b.r + ',' + b.c); }
 }
+/* FAIR STARTS (1 Jan 2027): in Hold and Destroy battles up to half the platoons began out of reach of the command post and most of them without a truck.
+   Whoever is out of reach now starts a few hexes closer: same cover or better, and in an ambush it still sees the road. Nobody leaves a place you must hold. */
+function closeUp(R, used) {
+  const G = R.G, key = (t) => t.r + ',' + t.c, zone = R_TERR_VALUES(R).filter((t) => !['river', 'bridge', 'ford'].includes(t.kind) && !t.fence && (G.zone ? G.zone(t) : t.r >= -6 && t.r <= 14)), held = new Set(G.objectives.flatMap((o) => o.hexes.map(key)));
+  const men = G.units.filter((u) => u.side === 'US' && !u.offboard && !u.ty.hq && !u.ty.truck && !u.ty.air && !u.ty.civ && !u.ty.ship), road = G.mission.type === 'destroy' ? G.ambushZone : [];
+  const view = (u, t) => { const n = u.ty.range; return u.ty.indirect || !road.length ? 0 : road.filter((x) => R.dist(x, t) <= n && R.groundLos(t, x)).length; };
+  const pull = (posts, reach, far) => { for (const u of men) { if (posts.some((p) => R.dist(p, u) <= reach) || held.has(key(u))) continue; const o = R.T(u.r, u.c), v0 = Math.min(6, view(u, o)) * 0.7; let b = null, bs = -1e9;
+    for (const t of zone) { const d = R.dist(t, u); if (d > far || used.has(key(t)) || R.covered(o) && !R.covered(t) || G.mission.steep && t.road || !posts.some((p) => R.dist(p, t) <= reach)) continue;
+      const s = -d - Math.abs(t.y - o.y) * 0.4 - Math.abs(t.r - u.r) * 0.3; if (s > bs && (!v0 || view(u, t) >= v0)) { bs = s; b = t; } }
+    if (b) { used.delete(key(u)); u.r = b.r; u.c = b.c; used.add(key(b)); } } };
+  const hq = G.units.filter((u) => u.side === 'US' && u.ty.hq); if (hq.length) { pull(hq, R.CMD_RANGE, 12); postHQ(R, used); }
+  parkTrucks(R, used); const trucks = G.units.filter((u) => u.side === 'US' && u.ty.truck && !u.offboard); if (trucks.length) pull(hq.length ? trucks.filter((t) => R.dist(t, hq[0]) <= R.CMD_RANGE + 1) : trucks, R.SUP_RANGE, 5);
+}
 /* SOMETHING TO SEE ON TURN 1 (the owner, 24 Dec). Hold and Destroy: their scouts are already in sight, the rest is not. Capture: you know where one or two of them are.
    quiet: true on a mission = nothing, on purpose; its briefing says so. */
 function firstLook(R, M, diff) {
   const G = R.G; if (M.quiet || M.landing && !M.landing.ashore && M.type !== 'capture') return; const us = R.alive('US').filter((u) => !u.ty.air), su = R.alive('SU');
   const near = (h) => Math.min(...us.map((u) => R.dist(u, h)));
-  if (M.type === 'capture') { const l = su.filter((u) => !u.ty.truck && !u.ty.hq && !u.ty.air && u.ty.cls !== 'arty').sort((a, b) => near(a) - near(b)); const a = l[0], b = l.find((u) => a && R.dist(u, a) >= 3 && u.ty.cls === 'tank') || l[1]; for (const u of [a, b]) if (u) u.shown = 2; return; }
+  if (M.type === 'capture') { const l = su.filter((u) => !u.ty.truck && !u.ty.hq && !u.ty.air && u.ty.cls !== 'arty').sort((a, b) => near(a) - near(b)); if (M.know) { for (const k of M.know) { const u = l.find((x) => x.ty.cls === k); if (u) u.shown = 2; } return; } const a = l[0], b = l.find((u) => a && R.dist(u, a) >= 3 && u.ty.cls === 'tank') || l[1]; for (const u of [a, b]) if (u) u.shown = 2; return; }
   if (M.type === 'breakout' || R.spotted('US').size) return;
   const scouts = su.filter((u) => u.ty.cls === 'scout').slice(0, 2), at = scouts.map((u) => ({ r: u.r, c: u.c }));
   scouts.forEach((u, i) => {
@@ -28821,7 +28838,7 @@ MISSIONS.push({ id: 30, map: 'rudolphstein_n', type: 'capture', turns: 12, natio
   history: 'The bridge was built in 1936, blown up in 1945 and reopened in December 1966. In 1985 it carried the main road between Bavaria and Berlin.',
   roles: { US: 'attack', SU: 'defend' }, owner: 'SU', focus: [-2, -1], entry: 2, start: 11, mines: 3, blocks: 1, calm: 1,
   hello: [{ from: 'Your job', at: [-3, 1], dist: 230, signs: [['Autobahn bridge', 2, -2], ['Rudolphstein', -5, 5], ['Moos', -12, 2]], title: 'Take the bridge', text: 'You command the Soviets today. Red is yours, blue is American. Take the bridge and the two villages. Two of the three win.', options: [{ label: 'Next' }] },
-    { from: 'The danger', at: [-2, 0], dist: 120, signs: [['American tanks', -5, -1, 1], ['Autobahn bridge', 2, -2]], title: 'They will blow it up', text: 'American engineers are under the bridge. Put infantry on it before they are done.', options: [{ label: 'Next' }] },
+    { from: 'The danger', at: [-2, 0], dist: 120, signs: [['American tanks', 'tank', 0, 1], ['Autobahn bridge', 2, -2]], title: 'They will blow it up', text: 'American engineers are under the bridge. Put infantry on it before they are done.', options: [{ label: 'Next' }] },
     { from: 'Your first move', at: 'Akhmetov', title: 'Send Akhmetov ahead', text: 'Lieutenant Akhmetov leads with three T-80s. The Americans hold their fire this turn: refugee buses are on the bridge. Drive him into the woods beside the autobahn.', options: [{ label: 'Start' }] }],
   extra: [{ type: 'T80', at: [10, -7], name: 'Akhmetov', unit: 'Lieutenant Akhmetov’s tanks', to: [[6, -6]] },
     { type: 'BUS', side: 'SU', at: [3, -3], pin: 99, shown: 9, name: 'Refugee buses', unit: '120 people on the way to Hof' }],
@@ -28945,7 +28962,7 @@ MISSIONS.push({ id: 17, map: 'rudolphstein', type: 'breakout', turns: 10, title:
   brief: 'You are cut off north of the river. Drive south over the Saale to the green area within 10 turns. Half your units out wins. The Soviets are right behind you, and three ambulances with 24 wounded drive with you.',
   history: 'The bridge was built in 1936, blown up in 1945 and reopened in December 1966. In 1985 it carried the main road between Bavaria and Berlin.',
   roles: { US: 'run', SU: 'attack' }, usBank: false, owner: 'US', focus: [-3, 3], entry: 9, start: [-13, 6], exitRow: 14,
-  hello: [{ from: 'Your job', at: [0, 2], dist: 250, signs: [['You', -12, 6], ['Autobahn bridge', -3, 2], ['Way out', 14, -5]], title: 'Get out over the river', text: 'You win if half your platoons reach the green area in the south by turn 10.', options: [{ label: 'Next' }] },
+  hello: [{ from: 'Your job', at: [0, 2], dist: 250, signs: [['You', -12, 6], ['Autobahn bridge', -3, 2]], title: 'Get out over the river', text: 'You win if half your platoons reach the green area in the south by turn 10.', options: [{ label: 'Next' }] },
     { from: 'The danger', at: [-13, 6], dist: 120, signs: [['Soviet tanks', -18, 9, 1], ['You', -11, 6]], title: 'They are right behind you', text: 'Their tanks are faster than your slowest platoons. Keep driving.', options: [{ label: 'Next' }] },
     { from: 'Your first move', at: 'The ambulances', title: 'Send the wounded first', text: 'Medic Hale has 24 wounded in three ambulances. Move them along the green hexes.', options: [{ label: 'Start' }] }],
   extra: [{ type: 'AMB', at: [-9, 6], name: 'The ambulances', unit: 'Medic Hale and 24 wounded', to: 'exit' }, { type: 'M1', at: [-7, 6], name: 'Ruiz', unit: 'Sergeant Ruiz’s tanks', pin: 2 }],
@@ -33065,7 +33082,7 @@ function showBerth() { const cut = G.landing.ferry.cut; berth.ok.visible = !cut;
 const beachNext = (b) => { const l = G.units.filter((u) => u.ty.ship && u.alive && !u.escaped && u.state !== 'empty' && u.beach === b.name && u.due >= G.turn), due = Math.min(...l.map((u) => u.due)); return l.length ? { due, n: l.filter((u) => u.due === due).length } : null; };
 function updateBeaches() {                     // called by hud()
   gQuay.style.display = 'none'; if (!G || !G.landing) return;
-  gQuay.style.display = S.phase === 'player' && R.LAND.canBlow() ? 'block' : 'none'; gQuay.disabled = S.busy; gQuay.style.top = `calc(env(safe-area-inset-top,0px) + ${G.strikes.US.length ? 164 : 112}px)`;
+  gQuay.style.display = S.phase === 'player' && R.LAND.canBlow() ? 'block' : 'none'; gQuay.disabled = S.busy; gQuay.style.top = `calc(env(safe-area-inset-top,0px) + ${G.strikes.US.length ? 102 : 54}px)`;
   for (const { t, b, ferry } of beachTags) {
     if (ferry) {
       const f = G.units.find((u) => u.ty.ferry && u.alive && !u.escaped && u.state !== 'empty'), k = f ? f.due - G.turn : R.LAND.quayOpen() ? G.landing.ferry.next + 1 - G.turn : -1; t.el.style.visibility = f || (k >= 0 && G.turn + k <= G.maxTurn) ? 'visible' : 'hidden';
@@ -33609,7 +33626,7 @@ gNext.addEventListener('click', () => {
 let cineLeft = 0, extraLeft = 0, quick = false;
 const spd = () => SPEED * (fast ? 3 : 1) * (S.phase === 'enemy' && (quick || !FXS.cine) ? 1.7 : 1);
 function clock() { const m = (MISSION_LOOK[G.mission ? G.mission.id : S.mId] || MISSION_LOOK[1]).t + (G.turn - 1) * (naval() ? 10 : 3), hh = String(Math.floor(m / 60)).padStart(2, '0'), mm = String(m % 60).padStart(2, '0'); return `${hh}:${mm}`; }
-function hud() { hudDraw(); teamHud(); nowHud(); lesHud(); repHud(); }
+function hud() { hudDraw(); tightHud(); teamHud(); nowHud(); lesHud(); repHud(); }
 function hudDraw() {
   const playing = S.phase === 'player' || S.phase === 'enemy' || S.phase === 'over';
   for (const el of [gTurn, gObj, gEnd]) el.style.display = playing ? '' : 'none';
@@ -33666,7 +33683,7 @@ function hudDraw() {
   else if (lit === 'smoke' && can.smoke) { l3 = S.smokeAim ? 'Blocks sight until the end of next turn.' : 'Pick a hex.'; if (S.smokeAim) confirm('smoke', 'Fire'); }
   else if (S.aim) {
     const o = S.aim.o, t = S.aim.t, bk = R.wouldReturn(u, t);
-    l3 = `<b>${t.ty.short}</b> · ${o.n > 1 ? `${o.n} shots at ` : ''}${Math.round(o.p * 100)}%${o.side !== 'front' ? ` · <span class="warm">${o.side} armor</span>` : ''} · ${o.hi ? t.ty.ship ? `hull damage ${span(o.lo, o.hi)} of ${t.hp}` : `kills ${span(o.lo, o.hi)} of ${t.hp}` : o.ev < 0.25 ? 'armor too thick' : 'kill unlikely'}<br>${bk ? `<span class="bad">Return fire: ${bk.hi ? `you lose ${span(bk.lo, bk.hi)}` : 'low risk'}</span>` : 'No return fire'}`;
+    l3 = `<b>${t.ty.short}</b> · ${o.n > 1 ? `${o.n} shots at ` : ''}${Math.round(o.p * 100)}%${o.side !== 'front' ? ` · <span class="warm">${o.side} armor</span>` : ''} · ${o.hi ? t.ty.ship ? `hull damage ${span(o.lo, o.hi)} of ${t.hp}` : `kills ${span(o.lo, o.hi)} of ${t.hp}` : o.ev < 0.25 ? 'kill very unlikely, but it rattles them' : 'kill unlikely'}<br>${bk ? `<span class="bad">Return fire: ${bk.hi ? `you lose ${span(bk.lo, bk.hi)}` : 'low risk'}</span>` : 'No return fire'}`;
     confirm('attack', 'Fire');
   } else if (S.target) {
     const sh = shotsFrom(u, S.target), best = sh.filter((x) => x.o).sort((a, b) => b.o.ev - a.o.ev);
@@ -33709,7 +33726,7 @@ function objTagOf(o) {
 /* the way out stays on screen: when it is out of the picture, its sign sits at the edge with an arrow towards it */
 function pinTag(t, p) {
   const W = innerWidth, H = innerHeight, back = p.z > 1 ? -1 : 1, x = (p.x * back * 0.5 + 0.5) * W, y = (-p.y * back * 0.5 + 0.5) * H;
-  const top = gObj.getBoundingClientRect().bottom + 22, low = (gCard.style.display !== 'none' ? gCard.getBoundingClientRect().top : gEnd.getBoundingClientRect().top) - 40, side = 58;
+  const top = gObj.getBoundingClientRect().bottom + 22, low = (document.getElementById('gAsk') || (gCard.style.display !== 'none' ? gCard : gEnd)).getBoundingClientRect().top - 40, side = 58;
   const off = (S.phase === 'player' || S.phase === 'enemy') && !S.look && !FXS.cine && (back < 0 || x < 0 || x > W || y < top || y > low);
   if (!off) { if (t.arrow) { t.arrow = false; t.el.textContent = t.o.name; } if (S.phase === 'player' || S.phase === 'enemy' || S.phase === 'place') return false; t.el.style.display = 'none'; return true; }
   const cx = W / 2, cy = (top + low) / 2; let dx = x - cx, dy = y - cy; const k = Math.min((W / 2 - side) / Math.max(1e-3, Math.abs(dx)), (low - top) / 2 / Math.max(1e-3, Math.abs(dy)), 1);
@@ -33720,7 +33737,7 @@ function pinTag(t, p) {
 /* the signs never hide under the panels, cover each other or run off the side of the screen */
 let hudBox = null, hudBoxT = 0;
 function underHud(x, y, w, h) {              // a sign that would slide under a panel is hidden, not cut in half
-  if (!hudBox || --hudBoxT < 0) { hudBoxT = 12; hudBox = [gTurn, gObj, gCard, gNext, gEnd, gPause, gAir, gTutSkip, gLes, gNow].map((e) => e.getBoundingClientRect()).filter((b) => b.width); }
+  if (!hudBox || --hudBoxT < 0) { hudBoxT = 12; hudBox = [gTurn, gObj, gCard, gNext, gEnd, gPause, gAir, gTutSkip, gLes, gNow].filter((e) => getComputedStyle(e).visibility !== 'hidden').concat(document.getElementById('gAsk') || []).map((e) => e.getBoundingClientRect()).filter((b) => b.width); }
   return hudBox.some((b) => y - h / 2 < b.bottom + 6 && y + h / 2 > b.top - 6 && x + w / 2 > b.left && x - w / 2 < b.right);
 }
 const TAG_SPOTS = []; for (let x = -110; x <= 110; x += 22) for (let y = -128; y <= 128; y += 16) TAG_SPOTS.push([x, y]); TAG_SPOTS.sort((a, b) => Math.hypot(a[0] * 1.3, a[1]) - Math.hypot(b[0] * 1.3, b[1]));      // nearest first
@@ -34451,7 +34468,7 @@ const spotTags = [];                           // signs for side objectives and 
 function spotTag(kind, key, text, hexes, bg) {
   let x = 0, z = 0; for (const h of hexes) { const c = spotOf(h.r, h.c); x += c.x; z += c.z; } x /= hexes.length; z /= hexes.length;
   const el = document.createElement('div'); el.className = 'objTag'; el.textContent = text; el.style.background = bg; el.style.color = '#1d1a12'; document.body.appendChild(el);
-  const t = { o: { owner: null }, el, p: new THREE.Vector3(x, standY(x, z) + 1, z), key: null, kind, id: key }; objTags.push(t); spotTags.push(t);
+  const t = { o: { owner: null, name: text }, el, p: new THREE.Vector3(x, standY(x, z) + 1, z), key: null, kind, id: key }; objTags.push(t); spotTags.push(t);
 }
 function dropTags(f) { for (let i = spotTags.length - 1; i >= 0; i--) if (f(spotTags[i])) { spotTags[i].el.remove(); const j = objTags.indexOf(spotTags[i]); if (j >= 0) objTags.splice(j, 1); spotTags.splice(i, 1); } }
 function startEvents() {                       // called by startGame, after makeObjTags
@@ -34779,14 +34796,22 @@ function happenTick(dt) {
     if (f >= 1) { TRAIN.run = null; q.ok(); } }
   tickBlaze();
 }
+/* a sign may name a kind of enemy instead of a hex: it then stands on the nearest one you know of */
+const knownOf = (cls, at) => [...R.spotted('US')].filter((u) => u.alive && u.ty.cls === cls).sort((a, b) => HX.hexDistance(a, { r: at[0], c: at[1] }) - HX.hexDistance(b, { r: at[0], c: at[1] }))[0] || null;
+/* every sign of a card is in the picture, above the card: if one is not, the camera steps back */
+function showSigns(q) {
+  if (typeof q.at !== 'object') return; for (const t of spotTags) if (t.kind === 'hello') t.pin = true;      // what still does not fit stands at the edge, with an arrow
+  const pts = spotTags.filter((t) => t.kind === 'hello').map((t) => ({ x: t.p.x, z: t.p.z })).concat((q.signs || []).flatMap(([t, r, c]) => { const o = G.objectives.find((o) => o.hexes.some((h) => h.r === r && h.c === c)); if (!o) return []; const p = o.hexes.map((h) => spotOf(h.r, h.c)); return [{ x: p.reduce((a, x) => a + x.x, 0) / p.length, z: p.reduce((a, x) => a + x.z, 0) / p.length }]; }));
+  if (!pts.length || pts.every((p) => inFree(p.x, p.z))) return; flyTo(fitView(pts, q.dist || 112, { yaw: 1.62, pitchOff: 0.05 }), 0.8);
+}
 /* before turn 1: the job, the danger and the first move, each seen where it is. The last picture stays, so the first tap is already in view */
 async function hello(M) {
   S.busy = true; hud(); await wait(400);
   for (const [i, q] of M.hello.entries()) { S.quiet = q.at === 'train' ? 2 : typeof q.at === 'string' ? 0 : 1;      // 2: no signs in the picture yet, 1: no green trail yet
     S.road = !!q.road; const u = typeof q.at === 'string' && G.units.find((x) => x.name === q.at); refreshHighlights();
     if (u) lookHero(1.4, 7); else if (q.at === 'rail') { railView(1.6); for (const [t, s, side, up] of q.signs || []) { const p = trainAt(railStop() + s); spotTag('hello', 0, t, [{ r: 0, c: 0 }], '#ffe08a'); spotTags[spotTags.length - 1].p.set(p[0], standY(p[0], p[1]) + up, p[1] + side); } } else if (q.at === 'train') { trainWay(); stationView(1.6, 2.4); for (const [t, s, side, up] of q.signs) { const p = trainAt(TSTOP + s); spotTag('hello', 0, t, [{ r: 0, c: 0 }], '#ffe08a'); spotTags[spotTags.length - 1].p.set(p[0], standY(p[0], p[1]) + up, p[1] + side); } }
-    else { const p = spotOf(q.at[0], q.at[1]); camGoal = null; flyTo({ tx: p.x - 4, tz: p.z + (q.dist || 112) / 8, dist: q.dist || 112, yaw: 1.62, pitchOff: 0.05 }, 1.6); for (const [t, r, c, red] of q.signs) { if (G.objectives.some((o) => o.hexes.some((h) => h.r === r && h.c === c))) continue; spotTag('hello', 0, t, [{ r, c }], '#ffe08a'); if (red) spotTags[spotTags.length - 1].el.style.setProperty('background', RED() ? '#2f6fb5' : '#c9402c', 'important'); } }
-    await wait(1500); await askSheet(`${i + 1} of ${M.hello.length} · ${q.from}`, q); dropTags((t) => t.kind === 'hello');
+    else { const p = spotOf(q.at[0], q.at[1]); camGoal = null; flyTo({ tx: p.x - 4, tz: p.z + (q.dist || 112) / 8, dist: q.dist || 112, yaw: 1.62, pitchOff: 0.05 }, 1.6); for (let [t, r, c, red] of q.signs) { if (typeof r === 'string') { const e = knownOf(r, q.at); if (!e) continue; r = e.r; c = e.c; } if (G.objectives.some((o) => o.hexes.some((h) => h.r === r && h.c === c))) continue; spotTag('hello', 0, t, [{ r, c }], '#ffe08a'); if (red) spotTags[spotTags.length - 1].el.style.setProperty('background', RED() ? '#2f6fb5' : '#c9402c', 'important'); } }
+    await wait(1500); const ask = askSheet(`${i + 1} of ${M.hello.length} · ${q.from}`, q); await wait(60); showSigns(q); await ask; dropTags((t) => t.kind === 'hello');
   }
   S.road = S.quiet = S.busy = false; refreshHighlights(); hud();
 }
@@ -34852,7 +34877,7 @@ const NOW = {
     return { t: shotLine(T < 10 ? 'Hold on. The Dutch are on their way.' : 'Hold with the Dutch until the end.') };
   },
   2: () => { const t = inTask('ford'), u = S.sel && S.sel.side === 'US' ? S.sel : null;
-    if (t && G.turn < 3) return { at: [6, -3], t: goLine('Fire at the missiles.') }; if (t && !(u && shotAt(u))) return { at: spotFor('West wood'), t: `Bonus: reach the west wood by turn ${t.by} for ${t.get}.` };
+    const at = knownOf('at', [6, -3]); if (t && at && G.turn < 3) return { at: [at.r, at.c], t: goLine('Fire at the missiles.') }; if (t && !(u && shotAt(u))) return { at: spotFor('West wood'), t: `Bonus: reach the west wood by turn ${t.by} for ${t.get}.` };
     if (!oursIs('Village')) return { at: spotFor('Village'), t: goLine('Get infantry into the village.') };
     if (!oursIs('Bridge')) return { at: spotFor('Bridge'), t: goLine('Get infantry onto the bridge.') };
     return { at: spotFor('Bridge'), t: shotLine('Hold the bridge and the village.') }; },
@@ -34910,7 +34935,7 @@ let nowSeen = '';
 function nowHud() {      // called at the end of hud()
   gTutSkip.style.display = 'none'; if (tutOn()) { tutBox(); return; } const n = AUTO || S.asking || S.busy || S.air ? null : nowStep(); gNow.style.display = n ? 'block' : 'none'; document.body.classList.toggle('nowOn', !!n); if (!n) return;
   const k = n.hero ? [G.mission.id, G.turn, G.blown.length, S.sel === heroOf(), heroOf().r, heroOf().c].join() : ''; if (k && k !== nowSeen) lookHero(0.9, 0); const k2 = n.out ? [S.sel.id, G.turn].join('.') : ''; if (k2 && k2 !== nowSeen) lookOut(0.9); nowSeen = k || k2;      // his next step is always in view
-  gNow.innerHTML = `<small>Now</small>${n.t}${n.at && (n.hero || n.out || !S.sel || shotAt(S.sel)) ? ' <u>Show me</u>' : ''}`; gNow.style.top = Math.round(Math.max(gObj.getBoundingClientRect().bottom, gAir.getBoundingClientRect().bottom) + 8) + 'px';
+  gNow.innerHTML = `<small>Now</small> ${n.t}${n.at && (n.hero || n.out || !S.sel || shotAt(S.sel)) ? ' <u>Show me</u>' : ''}`; gNow.style.top = Math.round(Math.max(gObj.getBoundingClientRect().bottom, gAir.getBoundingClientRect().bottom) + 5) + 'px';
   const pb = document.getElementById('gPause').getBoundingClientRect(); gNow.style.left = pb.height && parseFloat(gNow.style.top) < pb.bottom ? pb.right + 6 + 'px' : '';      // beside the pause button, not on it
 }
 /* the platoon the story is about carries its name on the map until it is safe */
@@ -36351,7 +36376,7 @@ const ordered = () => G.units.filter((u) => u.side === 'US' && (u.moved || u.fir
 function repHud() {      // called at the end of hud(): your first order puts it away, and it steps aside while a platoon or a lesson is on screen
   if (repOn && (repOn.G !== G || S.phase !== 'player' || S.busy || ordered() !== repOn.n)) repOn = null;
   gRep.style.display = repOn && !S.sel && !S.air && !les ? 'block' : 'none';
-  if (les && G && G.mission && NOW[G.mission.id] === anyNow) { gNow.style.display = 'none'; document.body.classList.remove('nowOn'); }      // one box at a time
+  if (les && !tutOn()) { gNow.style.display = 'none'; document.body.classList.remove('nowOn'); }      // one box at a time
 }
 
 /* ---- who needs you ---- */
@@ -36385,6 +36410,28 @@ function anyNow() {
   return { t: shotLine(T >= G.maxTurn - 1 ? `Hold ${T === G.maxTurn ? 'one' : 'two'} more turn${T === G.maxTurn ? '' : 's'}.` : 'Hold what you have.') };
 }
 for (const m of Object.values(MISSIONS)) if (!NOW[m.id] && ['hold', 'capture', 'destroy'].includes(m.type)) NOW[m.id] = anyNow;
+
+/* ============================================================
+   THE SAME BATTLE SCREEN, TIGHTER (the owner, 1 Jan 2027: "Instead of dramatically changing the UI can we just tighten it up").
+   Every box and button keeps its side of the screen; only the empty space goes. Loaded last, so these rules win. Buttons stay at least 44 px high.
+   Top: Turn and Pause share one row, the goals are one panel instead of a stack, "Now" stands on the line it belongs to. Bottom: lower card, Next and End turn closer to the edge.
+   ============================================================ */
+document.head.appendChild(Object.assign(document.createElement('style'), { textContent: `
+#gTurn { left:8px; top:calc(env(safe-area-inset-top,0px) + 6px); height:44px; box-sizing:border-box; padding:5px 9px; border-left-width:5px; white-space:nowrap; }
+#gPause { top:calc(env(safe-area-inset-top,0px) + 6px); }
+#gAir { left:8px; top:calc(env(safe-area-inset-top,0px) + 54px); padding:0 12px; }
+#gTutSkip { left:8px; top:calc(env(safe-area-inset-top,0px) + 54px); min-height:44px; }
+#gObj { right:8px; top:calc(env(safe-area-inset-top,0px) + 6px); max-width:calc(100vw - 196px); flex-flow:row wrap; justify-content:flex-start; gap:0 9px; align-items:center; box-sizing:border-box; padding:3px 8px; background:var(--af-paper); border:1.5px solid var(--af-edge); border-radius:4px; box-shadow:0 2px 6px rgba(18,22,14,.28); }
+#gObj:empty { display:none !important; }
+#gObj div { background:none; border:0; box-shadow:none; padding:0; font-size:12px; line-height:17px; -webkit-backdrop-filter:none; backdrop-filter:none; }
+#gObj .win { flex:0 0 100%; } #gObj i { margin-right:4px; }
+#gNow { left:8px; right:8px; padding:6px 9px; font-size:15px; line-height:1.28; } #gNow small { display:inline; margin-right:3px; }
+#gCard { left:8px; right:8px; bottom:calc(env(safe-area-inset-bottom,0px) + 56px); padding:0 7px; } #gCard .hd { min-height:42px; padding:3px 2px; } #gCard .cmds { padding-bottom:6px; } #gCard .l3 { padding:3px 2px 5px; } #gTeam { top:1px; }
+#gEnd, #gNext, #gUndo, #gFast, #gCine, #gSnd { min-height:44px; bottom:calc(env(safe-area-inset-bottom,0px) + 6px); } #gEnd { right:8px; } #gNext, #gFast, #gCine { left:8px; }
+#gRep { left:8px; right:8px; bottom:calc(env(safe-area-inset-bottom,0px) + 56px); } #gLes { left:8px; right:8px; padding:8px 10px; }
+#gRep button small { font-size:12px; }` }));
+/* Pause stands right beside the turn, however wide that is */
+function tightHud() { const r = gTurn.getBoundingClientRect(); if (r.width) document.getElementById('gPause').style.left = Math.round(r.right + 5) + 'px'; }
 
 /* ============================================================
    BATTLE MOMENTS: slow motion on a kill, camera shake and flash, blown-off Soviet turrets,

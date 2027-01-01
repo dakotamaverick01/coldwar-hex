@@ -612,7 +612,7 @@ gNext.addEventListener('click', () => {
 let cineLeft = 0, extraLeft = 0, quick = false;
 const spd = () => SPEED * (fast ? 3 : 1) * (S.phase === 'enemy' && (quick || !FXS.cine) ? 1.7 : 1);
 function clock() { const m = 6 * 60 + (G.turn - 1) * 3, hh = String(Math.floor(m / 60)).padStart(2, '0'), mm = String(m % 60).padStart(2, '0'); return `${hh}:${mm}`; }
-function hud() { hudDraw(); teamHud(); nowHud(); lesHud(); repHud(); }
+function hud() { hudDraw(); tightHud(); teamHud(); nowHud(); lesHud(); repHud(); }
 function hudDraw() {
   const playing = S.phase === 'player' || S.phase === 'enemy' || S.phase === 'over';
   for (const el of [gTurn, gObj, gEnd]) el.style.display = playing ? '' : 'none';
@@ -669,7 +669,7 @@ function hudDraw() {
   else if (lit === 'smoke' && can.smoke) { l3 = S.smokeAim ? 'Blocks sight until the end of next turn.' : 'Pick a hex.'; if (S.smokeAim) confirm('smoke', 'Fire'); }
   else if (S.aim) {
     const o = S.aim.o, t = S.aim.t, bk = R.wouldReturn(u, t);
-    l3 = `<b>${t.ty.short}</b> · ${o.n > 1 ? `${o.n} shots at ` : ''}${Math.round(o.p * 100)}%${o.side !== 'front' ? ` · <span class="warm">${o.side} armor</span>` : ''} · ${o.hi ? t.ty.ship ? `hull damage ${span(o.lo, o.hi)} of ${t.hp}` : `kills ${span(o.lo, o.hi)} of ${t.hp}` : o.ev < 0.25 ? 'armor too thick' : 'kill unlikely'}<br>${bk ? `<span class="bad">Return fire: ${bk.hi ? `you lose ${span(bk.lo, bk.hi)}` : 'low risk'}</span>` : 'No return fire'}`;
+    l3 = `<b>${t.ty.short}</b> · ${o.n > 1 ? `${o.n} shots at ` : ''}${Math.round(o.p * 100)}%${o.side !== 'front' ? ` · <span class="warm">${o.side} armor</span>` : ''} · ${o.hi ? t.ty.ship ? `hull damage ${span(o.lo, o.hi)} of ${t.hp}` : `kills ${span(o.lo, o.hi)} of ${t.hp}` : o.ev < 0.25 ? 'kill very unlikely, but it rattles them' : 'kill unlikely'}<br>${bk ? `<span class="bad">Return fire: ${bk.hi ? `you lose ${span(bk.lo, bk.hi)}` : 'low risk'}</span>` : 'No return fire'}`;
     confirm('attack', 'Fire');
   } else if (S.target) {
     const sh = shotsFrom(u, S.target), best = sh.filter((x) => x.o).sort((a, b) => b.o.ev - a.o.ev);
@@ -712,7 +712,7 @@ function objTagOf(o) {
 /* the way out stays on screen: when it is out of the picture, its sign sits at the edge with an arrow towards it */
 function pinTag(t, p) {
   const W = innerWidth, H = innerHeight, back = p.z > 1 ? -1 : 1, x = (p.x * back * 0.5 + 0.5) * W, y = (-p.y * back * 0.5 + 0.5) * H;
-  const top = gObj.getBoundingClientRect().bottom + 22, low = (gCard.style.display !== 'none' ? gCard.getBoundingClientRect().top : gEnd.getBoundingClientRect().top) - 40, side = 58;
+  const top = gObj.getBoundingClientRect().bottom + 22, low = (document.getElementById('gAsk') || (gCard.style.display !== 'none' ? gCard : gEnd)).getBoundingClientRect().top - 40, side = 58;
   const off = (S.phase === 'player' || S.phase === 'enemy') && !S.look && !FXS.cine && (back < 0 || x < 0 || x > W || y < top || y > low);
   if (!off) { if (t.arrow) { t.arrow = false; t.el.textContent = t.o.name; } if (S.phase === 'player' || S.phase === 'enemy' || S.phase === 'place') return false; t.el.style.display = 'none'; return true; }
   const cx = W / 2, cy = (top + low) / 2; let dx = x - cx, dy = y - cy; const k = Math.min((W / 2 - side) / Math.max(1e-3, Math.abs(dx)), (low - top) / 2 / Math.max(1e-3, Math.abs(dy)), 1);
@@ -723,7 +723,7 @@ function pinTag(t, p) {
 /* the signs never hide under the panels, cover each other or run off the side of the screen */
 let hudBox = null, hudBoxT = 0;
 function underHud(x, y, w, h) {              // a sign that would slide under a panel is hidden, not cut in half
-  if (!hudBox || --hudBoxT < 0) { hudBoxT = 12; hudBox = [gTurn, gObj, gCard, gNext, gEnd, gPause, gAir, gTutSkip, gLes, gNow].map((e) => e.getBoundingClientRect()).filter((b) => b.width); }
+  if (!hudBox || --hudBoxT < 0) { hudBoxT = 12; hudBox = [gTurn, gObj, gCard, gNext, gEnd, gPause, gAir, gTutSkip, gLes, gNow].filter((e) => getComputedStyle(e).visibility !== 'hidden').concat(document.getElementById('gAsk') || []).map((e) => e.getBoundingClientRect()).filter((b) => b.width); }
   return hudBox.some((b) => y - h / 2 < b.bottom + 6 && y + h / 2 > b.top - 6 && x + w / 2 > b.left && x - w / 2 < b.right);
 }
 const TAG_SPOTS = []; for (let x = -110; x <= 110; x += 22) for (let y = -128; y <= 128; y += 16) TAG_SPOTS.push([x, y]); TAG_SPOTS.sort((a, b) => Math.hypot(a[0] * 1.3, a[1]) - Math.hypot(b[0] * 1.3, b[1]));      // nearest first
