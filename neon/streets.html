@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Hof Streets, October 1985 — Autumn Forge</title><link rel="icon" href="data:,">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#8c969c;font:600 12px/1.35 -apple-system,"Segoe UI",sans-serif;touch-action:none}
+body.phone-frame{background:#181c1a;display:flex;align-items:center;justify-content:center}
+#stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+body.phone-frame #stage canvas{width:390px!important;height:844px!important;box-shadow:0 0 0 2px #d4b068,0 16px 48px #000a;border-radius:12px}
+#info{position:fixed;left:12px;top:calc(env(safe-area-inset-top,0px) + 10px);max-height:54vh;overflow:auto;background:#181e16e0;color:#eef2e6;border-radius:10px;padding:8px 12px;white-space:pre;pointer-events:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;z-index:10}
+#info.compact{max-height:110px}
+#bar{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);display:flex;flex-wrap:wrap;gap:5px;max-height:28vh;overflow:auto;z-index:10}
+#bar button{min-height:30px;padding:0 8px;border-radius:8px;border:1px solid #fff3;background:#181e16e0;color:#eef2e6;font:inherit;cursor:pointer}
+#bar button.on{background:#d4b068;color:#191d16}
+#bar button.scene-btn{background:#2d4a5e;border-color:#7fb2d4}
+#bar button.scene-btn.on{background:#d4b068;color:#191d16;border-color:#fff6}
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script></head>
+<body><div id="stage"></div><div id="info">Loading</div><div id="bar"></div>
+<script type="module">
+/* City of Hof (Bavaria, October 1985) street & square pieces preview.
+   Shows every piece from neon/streets.js with strictly one-sided material, triangle counts vs limits,
+   variants 0..3, camera presets (Front/Back/Side/Above/Far), and a 90x90 m Hof paved square scene
+   viewed in a 390x844 phone window with the game's camera (35 deg FOV, 68 m away, 25 deg pitch). */
+import * as THREE from 'three';
+import { buildStreetGeo, STREET_LIMITS, STREET_NAMES, STREET_SIZE, STREET_SOLID } from './streets.js';
+
+const Q = new URLSearchParams(location.search);
+const info = document.getElementById('info');
+const stage = document.getElementById('stage');
+
+const qScene = Q.get('scene') || '';
+const S = {
+  mode: qScene === 'square' ? 'square' : 'gallery',
+  phone: Q.has('phone') ? Q.get('phone') === '1' : (qScene === 'square'),
+  focus: Q.get('piece') || '',
+  variant: Number(Q.get('variant')) || 0,
+  dist: Number(Q.get('dist')) || 52,
+  yaw: Q.has('yaw') ? Number(Q.get('yaw')) : 0.42,
+  pitch: Q.has('pitch') ? Number(Q.get('pitch')) : 0.36,
+  x: Number(Q.get('x')) || 0,
+  y: Number(Q.get('y')) || 1.2,
+  z: Number(Q.get('z')) || 0,
+  fov: Number(Q.get('fov')) || 38,
+  hideUI: Q.get('clean') === '1',
+};
+
+if (S.hideUI) {
+  info.style.display = 'none';
+  document.getElementById('bar').style.display = 'none';
+}
+
+const ren = new THREE.WebGLRenderer({ antialias: true });
+stage.append(ren.domElement);
+ren.shadowMap.enabled = true;
+ren.shadowMap.type = THREE.PCFShadowMap;
+ren.toneMapping = THREE.AgXToneMapping;
+ren.toneMappingExposure = 1.06;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xaec0cc); // crisp October Bavarian sky
+const cam = new THREE.PerspectiveCamera(S.fov, 1, 0.2, 800);
+scene.add(new THREE.HemisphereLight(0xd8e4ee, 0x625e56, 1.75));
+const sun = new THREE.DirectionalLight(0xffe7c4, 3.6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.normalBias = 0.03;
+scene.add(sun, sun.target);
+
+const flatGround = new THREE.Mesh(
+  new THREE.PlaneGeometry(520, 520).rotateX(-Math.PI / 2),
+  new THREE.MeshLambertMaterial({ color: 0x7a7973 })
+);
+flatGround.receiveShadow = true;
+scene.add(flatGround);
+
+const grid = new THREE.GridHelper(240, 120, 0x565650, 0x686760);
+grid.position.y = 0.01;
+scene.add(grid);
+
+// Strictly one-sided material so any inverted face is immediately visible
+const pieceMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide });
+
+const root = new THREE.Group();
+scene.add(root);
+
+const geoCache = new Map();
+function getGeo(name, variant = 0) {
+  const key = `${name}:${variant}`;
+  let g = geoCache.get(key);
+  if (!g) {
+    g = buildStreetGeo(THREE, name, variant);
+    geoCache.set(key, g);
+  }
+  return g;
+}
+
+const counts = {};
+for (const name of STREET_NAMES) {
+  const g = getGeo(name, 0);
+  counts[name] = { tris: g.attributes.position.count / 3, lim: STREET_LIMITS[name] };
+}
+
+function clearRoot() {
+  while (root.children.length) root.remove(root.children[0]);
+}
+
+function place(name, x, y, z, ry = 0, variant = 0) {
+  const mesh = new THREE.Mesh(getGeo(name, variant), pieceMat);
+  mesh.position.set(x, y, z);
+  mesh.rotation.y = ry;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  root.add(mesh);
+  return mesh;
+}
+
+function buildGallery() {
+  clearRoot();
+  flatGround.visible = true;
+  grid.visible = true;
+  const names = S.focus && STREET_NAMES.includes(S.focus) ? [S.focus] : STREET_NAMES;
+  const cols = S.focus ? 1 : 7;
+  const spX = 27.0, spZ = 25.0;
+  let total = 0, over = 0;
+  const lines = [];
+
+  names.forEach((name, i) => {
+    const { tris, lim } = counts[name];
+    total += tris;
+    if (tris > lim) over++;
+    const pct = Math.round((tris / lim) * 100);
+    lines.push(`${name.padEnd(23)} ${String(tris).padStart(4)} / ${String(lim).padStart(4)} (${String(pct).padStart(3)}%) ${tris <= lim ? 'OK' : 'OVER'}`);
+    const col = i % cols, row = Math.floor(i / cols);
+    const px = S.focus ? 0 : (col - (cols - 1) / 2) * spX;
+    const pz = S.focus ? 0 : (row - Math.floor((names.length - 1) / cols) / 2) * spZ;
+    place(name, px, 0, pz, 0, S.variant);
+  });
+
+  info.classList.remove('compact');
+  info.textContent = `neon/streets.js: ${names.length} pieces (${total} tris, ${over ? over + ' OVER' : 'all OK'}) | var ${S.variant}\n` + lines.join('\n');
+}
+
+// Helper for simple Hof perimeter house blocks framing the 90x90 m paved square
+function addHouseBlock(cx, cz, w, d, h, wallHex, roofHex) {
+  const walls = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: wallHex }));
+  walls.position.set(cx, h / 2, cz);
+  walls.castShadow = true;
+  walls.receiveShadow = true;
+  root.add(walls);
+
+  const roofH = Math.min(w, d) * 0.28;
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, roofH, d + 0.5), new THREE.MeshLambertMaterial({ color: roofHex }));
+  roof.position.set(cx, h + roofH / 2, cz);
+  roof.castShadow = true;
+  root.add(roof);
+}
+
+// Scene: 90 x 90 m bare grey paved square in Hof with simple house blocks around it, filled with pieces + one street
+function buildSquareScene() {
+  clearRoot();
+  flatGround.visible = false;
+  grid.visible = false;
+
+  // Surrounding city ground
+  const outer = new THREE.Mesh(
+    new THREE.PlaneGeometry(340, 340).rotateX(-Math.PI / 2),
+    new THREE.MeshLambertMaterial({ color: 0x62635c })
+  );
+  outer.position.y = -0.02;
+  outer.receiveShadow = true;
+  root.add(outer);
+
+  // Bare grey paved square 90 x 90 m (x in [-45..45], z in [-45..45])
+  const square = new THREE.Mesh(
+    new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2),
+    new THREE.MeshLambertMaterial({ color: 0x82817a })
+  );
+  square.position.y = 0;
+  square.receiveShadow = true;
+  root.add(square);
+
+  // One asphalt street crossing E-W at z = 14..26 (12 m wide)
+  const street = new THREE.Mesh(
+    new THREE.PlaneGeometry(130, 12).rotateX(-Math.PI / 2),
+    new THREE.MeshLambertMaterial({ color: 0x45484a })
+  );
+  street.position.set(0, 0.02, 20);
+  street.receiveShadow = true;
+  root.add(street);
+
+  // Simple Hof house blocks framing the 90x90 m square (leaving road opening at z = 14..26)
+  const wallCols = [0xc2b69a, 0xbab4a4, 0xc7bc9e, 0xa8a398];
+  const roofCols = [0x6e3f32, 0x3a3f46, 0x744334, 0x44494f];
+  for (let i = 0; i < 5; i++) {
+    const x = -36 + i * 18;
+    addHouseBlock(x, -51, 16.5, 11, 10 + (i % 2) * 2.5, wallCols[i % 4], roofCols[i % 4]);
+    addHouseBlock(x, 51, 16.5, 11, 9.5 + ((i + 1) % 2) * 2.5, wallCols[(i + 2) % 4], roofCols[(i + 1) % 4]);
+  }
+  for (const z of [-36, -18, 0, 36]) {
+    addHouseBlock(-51, z, 11, 16.5, 10.5, wallCols[1], roofCols[0]);
+    addHouseBlock(51, z, 11, 16.5, 11.0, wallCols[2], roofCols[1]);
+  }
+
+  // North half of the square (z = -45..+14): no empty paving > 12 m anywhere!
+  place('yard_works_24', -32, 0, -31, 0, 0);
+  place('park_square_24', -5, 0, -30, 0, 0);
+  place('allotment_20', 21, 0, -31, 0, 0);
+  place('playground_12', 38, 0, -31, 0, 0);
+
+  place('parking_24', -31, 0, -4, 0, S.variant);
+  place('market_16', -8, 0, -4, 0, 0);
+  place('fountain_square_14', 9, 0, -4, 0, 0);
+  place('fuel_station_18', 29, 0, -4, 0, 0);
+
+  // Promenade / sidewalk strip between north squares and street (z = +5..+14)
+  place('tree_row_24', -26, 0, 9.5, 0, 0);
+  place('kiosk_news', -7, 0, 9.2, 0, 0);
+  place('bike_rack', -2.2, 0, 9.6, 0, 0);
+  place('planter_concrete', -11, 0, 10.5, 0, 0);
+  place('planter_concrete', 2.5, 0, 10.5, 0, 0);
+  place('luggage_left', 6.5, 0, 11.2, 0.3, 0);
+  place('tree_row_24', 24, 0, 9.5, 0, 0);
+  place('stairs_wall_8', -8, 0, -15.5, 0, 0);
+
+  // Along the street (z = 14..26): traffic, evacuated vehicles, and signs of war
+  place('bus_city', -12, 0, 17.5, Math.PI / 2, 0);
+  place('taxi_row', 6, 0, 16.5, 0, 0);
+  place('van_delivery', -29, 0, 22.5, -Math.PI / 2 + 0.15, 0);
+  place('truck_coal', -36, 0, 17.8, Math.PI / 2, 0);
+  place('car_burnt', 21, 0, 21.8, 0.72, 0);
+  place('barricade_paving', 33, 0, 20.0, Math.PI / 2, 0);
+  place('barrier_works', -22, 0, 16.2, 0.1, 0);
+  place('cable_down', 15, 0, 22.8, 0.25, 0);
+  place('skip_rubble', -18, 0, 25.0, 0.08, 0);
+  place('sandbag_door', -43, 0, 11.5, Math.PI / 2, 0);
+  place('linden_street', 39, 0, 10.5, 0, 0);
+
+  // South side of the street (z = 26..45)
+  place('coal_yard_20', -32, 0, 36, 0, 0);
+  place('yard_back_20', -8, 0, 36, 0, 0);
+  place('parking_24', 17, 0, 36, 0, (S.variant + 2) % 4);
+  place('playground_12', 37, 0, 36, 0, 0);
+
+  info.classList.add('compact');
+  info.textContent =
+    `Hof Square scene (90×90 m): park, car park, market, fountain, fuel station, yards, street & war signs\n` +
+    `Game camera: FOV ${S.fov}° | dist ${S.dist.toFixed(1)} m | pitch ${(S.pitch * 180 / Math.PI).toFixed(1)}° | ${S.phone ? '390×844 phone' : 'full'}`;
+}
+
+function setSquareCamera() {
+  S.mode = 'square';
+  S.phone = true;
+  S.fov = 35;
+  S.dist = 68;
+  S.pitch = 25 * Math.PI / 180;
+  S.yaw = 0.24;
+  S.x = -2;
+  S.y = 1.0;
+  S.z = -4.0;
+}
+
+const bar = document.getElementById('bar');
+const btn = (t, f, on, cls = '') => {
+  const b = document.createElement('button');
+  b.textContent = t;
+  if (cls) b.className = cls;
+  b.onclick = () => { f(); draw(true); };
+  bar.append(b);
+  return () => b.classList.toggle('on', on());
+};
+
+let idx = -1;
+const marks = [
+  btn('Hof Square', () => { setSquareCamera(); }, () => S.mode === 'square', 'scene-btn'),
+  btn('Phone 390x844', () => { S.phone = !S.phone; }, () => S.phone),
+  btn('All', () => { S.mode = 'gallery'; S.phone = false; S.focus = ''; idx = -1; S.fov = 38; S.dist = 145; S.x = 0; S.y = 1.5; S.z = 0; S.yaw = 0.42; S.pitch = 0.55; }, () => S.mode === 'gallery' && !S.focus),
+  btn('Var ' + S.variant, () => { S.variant = (S.variant + 1) % 4; }, () => false),
+  btn('Prev', () => { S.mode = 'gallery'; S.phone = false; idx = (idx <= 0 ? STREET_NAMES.length - 1 : idx - 1); focusPiece(STREET_NAMES[idx]); }, () => false),
+  btn('Next', () => { S.mode = 'gallery'; S.phone = false; idx = (idx + 1) % STREET_NAMES.length; focusPiece(STREET_NAMES[idx]); }, () => false),
+  btn('Front', () => { S.yaw = 0.14; S.pitch = 0.26; if (S.mode === 'gallery' && S.focus) S.dist = pieceDist(S.focus); }, () => false),
+  btn('Back', () => { S.yaw = Math.PI - 0.14; S.pitch = 0.26; if (S.mode === 'gallery' && S.focus) S.dist = pieceDist(S.focus); }, () => false),
+  btn('Side', () => { S.yaw = Math.PI / 2; S.pitch = 0.24; if (S.mode === 'gallery' && S.focus) S.dist = pieceDist(S.focus); }, () => false),
+  btn('Above', () => { S.yaw = 0.25; S.pitch = 1.25; }, () => false),
+  btn('Far', () => { S.yaw = 0.35; S.pitch = 25 * Math.PI / 180; S.dist = 68; S.fov = 35; }, () => false),
+];
+const varBtn = bar.children[3];
+
+function pieceDist(name) {
+  const g = getGeo(name, S.variant);
+  g.computeBoundingBox();
+  const sz = g.boundingBox.getSize(new THREE.Vector3());
+  return Math.max(4.0, Math.max(sz.x, sz.y, sz.z) * 1.95);
+}
+
+function focusPiece(name) {
+  S.focus = name;
+  idx = STREET_NAMES.indexOf(name);
+  S.fov = 38; S.x = S.z = 0; S.pitch = 0.34;
+  const g = getGeo(name, S.variant);
+  g.computeBoundingBox();
+  const bb = g.boundingBox;
+  const sz = bb.getSize(new THREE.Vector3());
+  S.y = Math.max(0.4, bb.max.y * 0.42);
+  S.dist = Math.max(4.0, Math.max(sz.x, sz.y, sz.z) * 1.95);
+}
+
+for (const name of STREET_NAMES) {
+  marks.push(btn(name, () => {
+    S.mode = 'gallery'; S.phone = false;
+    focusPiece(name);
+  }, () => S.mode === 'gallery' && S.focus === name));
+}
+
+function draw(re) {
+  document.body.classList.toggle('phone-frame', S.phone);
+  if (varBtn) varBtn.textContent = 'Var ' + S.variant;
+  if (re) {
+    if (S.mode === 'square') buildSquareScene();
+    else buildGallery();
+    marks.forEach((m) => m());
+  }
+  const W = S.phone ? 390 : innerWidth;
+  const H = S.phone ? 844 : innerHeight;
+  ren.setPixelRatio(Math.min(2, devicePixelRatio));
+  ren.setSize(W, H, false);
+  cam.fov = S.fov;
+  cam.aspect = W / H;
+  cam.updateProjectionMatrix();
+  const d = S.dist, p = S.pitch;
+  cam.position.set(
+    S.x + Math.sin(S.yaw) * Math.cos(p) * d,
+    Math.sin(p) * d + S.y,
+    S.z + Math.cos(S.yaw) * Math.cos(p) * d
+  );
+  cam.lookAt(S.x, S.y, S.z);
+  const R = Math.max(24, d * 0.95);
+  Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 300 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.target.position.set(S.x, S.y, S.z);
+  sun.position.set(S.x + 48, S.y + 56, S.z + 42);
+  ren.render(scene, cam);
+}
+
+const pts = new Map();
+ren.domElement.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, [e.clientX, e.clientY]); });
+addEventListener('pointerup', (e) => pts.delete(e.pointerId));
+addEventListener('pointercancel', (e) => pts.delete(e.pointerId));
+addEventListener('pointermove', (e) => {
+  const q = pts.get(e.pointerId); if (!q) return;
+  const dx = e.clientX - q[0], dy = e.clientY - q[1];
+  pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 1 && !e.shiftKey) {
+    S.yaw -= dx * 0.008;
+    S.pitch = Math.max(0.06, Math.min(1.42, S.pitch + dy * 0.006));
+  } else {
+    const k = S.dist * 0.0014 / Math.max(1, pts.size), c = Math.cos(S.yaw), s = Math.sin(S.yaw);
+    S.x -= (dx * c + dy * s) * k; S.z -= (-dx * s + dy * c) * k;
+  }
+  draw();
+});
+addEventListener('wheel', (e) => { S.dist = Math.max(2.0, Math.min(240, S.dist * Math.exp(e.deltaY * 0.001))); draw(); });
+addEventListener('resize', () => draw());
+
+if (S.mode === 'square' && !Q.has('dist')) setSquareCamera();
+else if (!Q.has('dist') && S.focus) focusPiece(S.focus);
+draw(true);
+window.__streetsLab = { S, counts, draw, setSquareCamera, STREET_SIZE, STREET_SOLID };
+</script></body></html>
