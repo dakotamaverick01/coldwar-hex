@@ -540,3 +540,8 @@ Order of the edits: react.py, men.py, films.py, surfaces.py, dusk.py, guns.py in
 - Battles before and after (stage 2 included after): valley 28.2, slowest second 20, to 28.5 and 24; Hof 28.5 and 26 to 29.3 and 28.
 - On the branch, not live, not phone-tested: when most pictures come late, sharpness goes from 2.0 to 1.5 in one step (was two).
 - **Flicker at the water's edge** (1 Jan, in the surf since 25 Dec): sea and beach lay within the depth buffer's smallest step when seen from high up. `tools/world_coast.js` now lifts the sea 0.04% of the distance toward the camera and takes the shore line from the height of the land (`raw`). At Faxe flickering pixels fell from 3,359 to 200 at distance 200 and from 1,771 to 43 at 130, same look.
+
+## The showpiece battle, trial (1 Jan 2027, branch claude/project-thread-pvs2it, NOT live, NOT measured on the phone)
+- Mission 2 "Retake the village" only, `SHOW` in tools/visual/show.py and show.js (runs before thrift.py). `?m=2&plain` shows today's picture. New light and hour (9:40), field colors, hedgerows, closer woods with gold stands, a river that shows the sky, flatter camera (`pitchMax`), burning village with smoke.
+- Before a rollout: `SHOW` is fixed when the page loads, so changing mission on the same map in the menu keeps the old picture; campaign and war battles not checked; trees are saved by number, so an old save fells the wrong trees; flatter camera stacks more unit signs (up to x4 in the opening view).
+- Speed: the smoke (60 pictures) is the main added per-pixel work. Measure first.

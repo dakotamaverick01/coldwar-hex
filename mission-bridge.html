@@ -159,6 +159,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, 1, 0.2, 1400);
 
 /* Shared uniforms: every material reads the same objects, so a look change updates everything at once. */
+const SHOW = (() => { let m = params.get('m'); try { m = m || localStorage.getItem('af-battle-m'); } catch (e) {} return m === '2' && !params.has('map') && !params.has('plain'); })();      // the showpiece battle, tools/visual/show.js
 const U = {
   uRoll:     { value: new THREE.Vector2() },      // how far wheels and tracks have turned (tools/visual/drive.js)
   uTime:     { value: 0 },
@@ -469,6 +470,9 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
         base = mix(base, base * vec3(1.12, 0.98, 0.82), smoothstep(0.45, 0.8, m1) * 0.6); base = mix(base, vec3(0.120, 0.122, 0.062), smoothstep(0.66, 0.80, n2 * 0.6 + m3 * 0.4) * (1.0 - steep) * 0.45);
         base = mix(base, grassC, vKind.x); plant = vKind.x * 0.42; if (vKind.x < 0.25 && vKind.z < 0.35) layer = 3.0; }
     #else
+    #ifdef SHOW
+      grassC = mix(vec3(0.074, 0.092, 0.028), vec3(0.186, 0.150, 0.060), smoothstep(0.25, 0.75, m1 * 0.45 + m3 * 0.55)) * (0.78 + 0.28 * m2 + 0.18 * n1);
+    #endif
     base = mix(base * (0.85 + 0.3 * m2), grassC, vKind.x); plant = vKind.x * 0.42;
     #endif
     // ---- fields: parcels of 24 units with their own direction, cut into long strips
@@ -490,6 +494,12 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
     else if (h1 < 0.58) { kindF = 2.0; fp = 0.30; fc = mix(vec3(0.084, 0.114, 0.038), vec3(0.094, 0.142, 0.042), h3); rowA = 9.5; }
     else if (h1 < 0.93) { kindF = 3.0; fp = 0.36; fc = mix(vec3(0.092, 0.120, 0.040), vec3(0.136, 0.148, 0.058), h3 * 0.6 + m3 * 0.4); }
     else                { kindF = 4.0; fp = 0.75; fc = mix(vec3(0.142, 0.134, 0.062), vec3(0.168, 0.150, 0.074), m3); }
+    #ifdef SHOW
+      float h4 = lt_hash(fidv + 21.7);
+      fc = kindF < 0.5 ? mix(vec3(0.082, 0.050, 0.030), vec3(0.128, 0.078, 0.046), h3) : kindF < 1.5 ? mix(vec3(0.330, 0.222, 0.074), vec3(0.400, 0.290, 0.112), h3) : kindF < 2.5 ? mix(vec3(0.046, 0.092, 0.024), vec3(0.078, 0.132, 0.034), h3) : kindF < 3.5 ? mix(vec3(0.088, 0.106, 0.032), vec3(0.176, 0.156, 0.056), h3) : vec3(0.235, 0.170, 0.066);
+      if (kindF > 1.5 && kindF < 2.5 && h4 > 0.88) fc = vec3(0.380, 0.290, 0.040);      // white mustard in flower: sown after the harvest, it blooms in October
+      fc *= 0.90 + 0.28 * smoothstep(0.3, 0.7, m3) * (kindF < 0.5 ? 0.4 : 1.0);
+    #endif
     fc *= (0.88 + 0.24 * h2) * (0.84 + 0.20 * m2 + 0.14 * n1);
     if (rowA > 0.0) { float s = cos(cross1 * rowA * 6.2832), k = rowA < 6.0 ? 1.0 - smoothstep(0.2, 0.55, px * rowA) : fr; fc *= 1.0 + s * k * (kindF < 0.5 ? 0.16 : 0.22); rowDir = rd2 * k; rowPh = cross1 * rowA * 6.2832; if (kindF > 1.5) fc = mix(vec3(0.085, 0.062, 0.042), fc, 0.62 + 0.38 * smoothstep(-0.7, 0.4, s * k + (1.0 - k))); }
     if (kindF > 0.5 && kindF < 2.5) { float tq = abs(mod(cross1 + 0.7, 1.55) - 0.775), tl = 1.0 - smoothstep(0.0, 0.028 + px * 0.6, abs(tq - 0.085)); fc = mix(fc, vec3(0.135, 0.104, 0.068), tl * 0.55 * min(1.0, 0.05 / px)); fp *= 1.0 - tl; }      // tramlines left by the tractor
@@ -535,6 +545,9 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
     base = mix(base, mix(base, dirt, 0.55 + 0.35 * n1), verge * 0.60);
     vec3 trk = mix(dirt, base * 0.9, (1.0 - smoothstep(0.02, 0.05 + px, sd)) * 0.55); trk *= 1.0 - 0.25 * (1.0 - smoothstep(0.02, 0.045 + px, abs(sd - 0.095)));
     vec3 asp = vec3(0.112, 0.108, 0.100) * (0.88 + 0.18 * n1 + 0.12 * n2); asp = mix(asp, vec3(0.070, 0.068, 0.066), smoothstep(0.66, 0.70, lt_noise(xz * vec2(0.9, 0.7) + 60.0)) * 0.7); asp *= 1.0 + 0.14 * (1.0 - smoothstep(0.02, 0.07 + px, abs(rt.r - 0.13))); asp = mix(asp, dirt, smoothstep(0.17, 0.29, rd) * 0.75);
+    #ifdef SHOW
+      asp = asp * vec3(1.62, 1.36, 0.92); trk *= vec3(1.20, 1.10, 0.90);
+    #endif
     base = mix(base, trk, sM); base = mix(base, asp, rM); float hard = max(sM, rM); if (hard > 0.5) { layer = 3.0; smoothR = rM > 0.5 ? 0.45 : 1.0; } plant *= 1.0 - smoothstep(0.1, 0.5, hard) - 0.4 * verge * (1.0 - hard); rowA *= 1.0 - hard;
     }
     // ---- autobahn: two concrete carriageways, grass between them; railway: dark ballast and two rails
@@ -660,7 +673,7 @@ ${lvDeck(opt) ? 'uniform sampler2D uGBake;' : ''}
 ${opt.ground && !opt.bake || lvDeck(opt) ? LV_MIRROR : ''}`)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + (opt.ground || opt.farland ? 'reflectedLight.directSpecular *= 0.12 + 0.88 * uRainy;' : '')).replace('#include <fog_fragment>', opt.bake ? 'gl_FragColor = gB;' : lvWet(opt) + `
  ${opt.unit ? 'vec3 clr = gl_FragColor.rgb;' : ''} gl_FragColor.rgb = applyFog(gl_FragColor.rgb * cloudShade(vWPos) + diffuseColor.rgb * pyGlow(vWPos, inverseTransformDirection(normal, viewMatrix)), vWPos);${opt.unit ? ' gl_FragColor.rgb = mix(gl_FragColor.rgb, clr, 0.34 * (1.0 - smoothstep(60.0, 190.0, distance(vWPos, cameraPosition))));' : ''}`);
-    if (opt.ground) sh.fragmentShader = (opt.bake ? '#define GBAKE\n' : '') + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    if (opt.ground) sh.fragmentShader = (opt.bake ? '#define GBAKE\n' : '') + (SHOW ? '#define SHOW\n' : '') + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       ${GLSL_GROUND_DETAIL}`);
     if (opt.ground) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       normal = normalize(normal - (viewMatrix * vec4(gG.x, 0.0, gG.y, 0.0)).xyz);`);
@@ -1039,7 +1052,7 @@ function makeTrees(geo, spots, palette, scaleRange) {
   spots.forEach(([x, y, z], i) => {
     const sc = scaleRange[0] + rand() * (scaleRange[1] - scaleRange[0]);
     e.set((rand() - 0.5) * 0.08, rand() * Math.PI * 2, (rand() - 0.5) * 0.08);
-    m4.compose(p.set(x, y - 0.03, z), q.setFromEuler(e), s.set(sc * 1.20, sc * (0.74 + rand() * 0.52), sc * 1.20));
+    m4.compose(p.set(x, y - 0.03, z), q.setFromEuler(e), SHOW ? s.set(sc * 1.42, sc * (0.66 + rand() * 0.60), sc * 1.42) : s.set(sc * 1.20, sc * (0.74 + rand() * 0.52), sc * 1.20));
     im.setMatrixAt(i, m4);
     c.copy(palette[Math.floor(rand() * palette.length)]).multiplyScalar(0.85 + rand() * 0.3);
     im.setColorAt(i, c);
@@ -19887,6 +19900,7 @@ return { buildTownPropGeo };
 })();
 
 const GLSL_BUILDING = /* glsl */`{
+  ${SHOW ? 'if (inverseTransformDirection(normalize(vNormal), viewMatrix).y > 0.3) { float rg = dot(diffuseColor.rgb, vec3(0.33)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(rg * 2.3 + 0.02, rg * 0.90 + 0.006, rg * 0.50), 0.66); }' : ''}
   vec2 w = vBUv; float t = floor(vBMat.x + 0.5), len = floor(vBMat.y * 200.0 + 0.5) / 200.0 + 0.0013, fl = floor(vBMat.z + 0.5), sb = vBMat.w;      // whole numbers again: tiny errors between corners used to eat holes in the windows
   float fw = max(fwidth(w.x), fwidth(w.y)) + 1e-4;
   float det = 1.0 - smoothstep(0.05, 0.25, fw);        // fine detail fades where it would shimmer
@@ -20291,7 +20305,7 @@ const WATER_FRAG = /* glsl */`
     // body: clear brown-green water, the bed showing through near the bank
     float n = lt_noise(vec2(q.x * 1.3, q.y * 2.0)), shore = smoothstep(0.30, 0.84, edge + (n - 0.5) * 0.34); vec3 light = uSunCol * (0.30 + 0.45 * max(uSunDir.y, 0.0)) + uWAmb;
     vec3 body = mix(vec3(0.016, 0.026, 0.018), vec3(0.074, 0.060, 0.034) * (0.75 + 0.5 * lt_noise(vWPos.xz * 4.0)), shore) * light;
-    vec3 c = body * (1.0 - fres) + mir * fres * (1.0 - 0.35 * smoothstep(0.7, 0.95, edge));
+    ${SHOW ? 'if (!brook) fres = max(fres, 0.34);' : ''} vec3 c = body * (1.0 - fres) + mir * fres * (1.0 - 0.35 * smoothstep(0.7, 0.95, edge));
     float sp = max(dot(r, uSunDir), 0.0); float ro = smoothstep(0.02, 0.14, fw); c += uSunCol * (pow(sp, mix(420.0, 70.0, ro)) * mix(3.0, 0.07, ro) + pow(sp, 40.0) * mix(0.06, 0.012, ro)) * (0.3 + gust) * (brook ? 0.03 : 1.0);      // from far away the ripples are finer than a pixel: a broad soft sheen, not one white mirror
     float bank = edge + (lt_noise(vec2(q.x * 2.1, q.y * 2.0 + 3.0)) - 0.5) * 0.20 + (lt_noise(vWPos.xz * 3.3) - 0.5) * 0.10;
     float wet = smoothstep(0.80, 0.86, bank); c = mix(c, vec3(0.040, 0.030, 0.019) * light, wet);      // dark wet rim of the bank
@@ -20356,14 +20370,14 @@ await BOOT.step(0.22);
    ============================================================ */
 const treeSpots = { spruce: [], broad: [] }, alleySpots = [];
 {
-  const X0 = -190, X1 = 190, Z0 = -210, Z1 = 210, step = 1.2;
+  const X0 = -190, X1 = 190, Z0 = -210, Z1 = 210, step = SHOW ? 1.02 : 1.2;
   for (let z = Z0; z < Z1; z += step) for (let x = X0; x < X1; x += step) {
     const jx = x + (rand() - 0.5) * step * 0.95, jz = z + (rand() - 0.5) * step * 0.95;
     const f = forestAmount(jx, jz);
     if (rand() > smooth(0.07, 0.36, f) * (Math.abs(jx) > 168 || Math.abs(jz) > 185 ? 0.55 : 0.95) || nearLot(jx, jz, 0.25) || MAPJ.fords.some((q) => Math.hypot(q.x - jx, q.z - jz) < 8.5)) continue;
     const h = drawnY(jx, jz);
     const lowness = 1 - smooth(1.5, 7.0, h - waterY(jx, jz));
-    const broad = AFGHAN || rand() < (HEATH ? 0.30 : 0.05) + 0.2 * lowness + 0.26 * smooth(0.60, 0.80, vnoise(jx * 0.07 + 31, jz * 0.07));      // stands of beech among the spruce
+    const broad = AFGHAN || rand() < (HEATH ? 0.30 : 0.05) + 0.2 * lowness + (SHOW ? 0.75 * smooth(0.50, 0.66, vnoise(jx * 0.055 + 31, jz * 0.055)) : 0.26 * smooth(0.60, 0.80, vnoise(jx * 0.07 + 31, jz * 0.07)));      // stands of beech among the spruce
     if (NORWAY && !broad && vnoise(jx * 0.045 + 9, jz * 0.045 + 70) < 0.62) { treeSpots.broad.push([jx, h, jz]); continue; }      // Troms: birch woods with stands of pine and spruce
     if (borderDist(jx, jz) < 4) continue;                // the border strip is kept clear of trees (Schutzstreifen)
     (broad ? treeSpots.broad : treeSpots.spruce).push([jx, h, jz]);
@@ -20449,7 +20463,27 @@ function chunked(geo, spots, palette, scaleRange, kind) {
   return out;
 }
 const spruces = chunked(spruceFar, treeSpots.spruce, [[0.58, 0.70, 0.86], [0.50, 0.62, 0.80], [0.64, 0.72, 0.80], [0.45, 0.57, 0.76], [0.56, 0.70, 0.92], [0.70, 0.74, 0.74]].map((c) => new THREE.Color().setRGB(...c)), [1.25, 2.7], 'spruce');
-const broads = chunked(broadFar, treeSpots.broad, [[1.25, 0.81, 0.44], [1.51, 1.14, 0.55], [0.95, 0.6, 0.39], [1.58, 1.32, 0.67], [0.92, 0.95, 0.49], [0.79, 0.86, 0.46], [0.65, 0.81, 0.44], [1.28, 0.76, 0.4], [1.07, 0.99, 0.51], [0.86, 0.69, 0.42]].map((c) => new THREE.Color().setRGB(...c)), [1.05, 1.95], 'broad');
+const broads = chunked(broadFar, treeSpots.broad, (SHOW ? [[1.55, 0.74, 0.28], [1.85, 1.22, 0.38], [1.10, 0.48, 0.25], [1.95, 1.42, 0.46], [1.05, 0.98, 0.40], [0.74, 0.84, 0.38], [1.60, 0.98, 0.34], [1.25, 0.58, 0.26], [1.30, 1.08, 0.42], [1.00, 0.66, 0.34]] : [[1.25, 0.81, 0.44], [1.51, 1.14, 0.55], [0.95, 0.6, 0.39], [1.58, 1.32, 0.67], [0.92, 0.95, 0.49], [0.79, 0.86, 0.46], [0.65, 0.81, 0.44], [1.28, 0.76, 0.4], [1.07, 0.99, 0.51], [0.86, 0.69, 0.42]]).map((c) => new THREE.Color().setRGB(...c)), [1.05, 1.95], 'broad');
+/* ============================================================
+   THE SHOWPIECE (1 Jan 2027, trial): one battle with a new picture, mission 2 "Retake the village". Off: ?plain. Wired in by tools/visual/show.py.
+   SHOW is fixed when the page loads, because the land is painted and the trees are planted then.
+   This file: the smoke that stands over the burning village, and the hedgerows between the fields.
+   ============================================================ */
+/* ---- hedgerows: the same field pattern as in ground.glsl, worked out here, so the bushes stand exactly on the painted edges ---- */
+const showHedges = () => {
+  const H = (a, b) => { let x = a * 123.34, y = b * 456.21; x -= Math.floor(x); y -= Math.floor(y); const d = x * (x + 45.32) + y * (y + 45.32); x += d; y += d; const v = x * y; return v - Math.floor(v); };
+  const N = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return mix(mix(H(i, j), H(i + 1, j), u), mix(H(i, j + 1), H(i + 1, j + 1), u), v); };
+  const PS = 24, bush = [], tree = [];
+  const ok = (x, z) => Math.abs(x) < 196 && Math.abs(z) < 215 && forestAmount(x, z) < 0.05 && riverDist(x, z) > 3 && roadDistAt(x, z) > 0.7 && lotAmount(x, z) < 0.05 && townN(x, z) > 1.1 && slopeAt(x, z) < 0.2 && !nearLot(x, z, 0.6) && !nearBridge(x, z, 3);
+  for (let z = -214; z < 214; z += 0.42) for (let x = -195; x < 195; x += 0.42) {
+    const wx = x + (N(x * 0.04 + 1.7, z * 0.04 + 1.7) - 0.5) * 3, wz = z + (N(x * 0.04 - 3.1, z * 0.04 - 3.1) - 0.5) * 3, row = Math.floor(wz / PS), off = H(row, 1.7) * PS, cx = Math.floor((wx + off) / PS), lx = wx + off - cx * PS, lz = wz - row * PS;
+    const ex = Math.min(lx, PS - lx), ez = Math.min(lz, PS - lz); if (Math.min(ex, ez) > 0.21) continue;
+    const key = ex < ez ? hash2(Math.round((wx + off) / PS) * 7 + 1, row * 13 + 5) : hash2(Math.floor((wx + off) / 12) * 11 + 3, Math.round(wz / PS) * 17 + 9); if (key > 0.62) continue;      // not every edge has one
+    const r = rand(); if (r > 0.80 || vnoise(x * 0.35 + 50, z * 0.35) < 0.27) continue; const px = x + (rand() - 0.5) * 0.4, pz = z + (rand() - 0.5) * 0.4; if (!ok(px, pz)) continue;
+    (rand() < 0.045 ? tree : bush).push([px, drawnY(px, pz), pz]); }
+  return { bush, tree };
+};
+if (SHOW) { const hq = showHedges(), pal = [[0.62, 0.72, 0.26], [0.80, 0.82, 0.28], [0.52, 0.66, 0.26], [1.20, 0.80, 0.26], [1.45, 0.66, 0.22], [0.70, 0.74, 0.30]].map((c) => new THREE.Color().setRGB(...c)); broads.push(...chunked(broadFar, hq.bush, pal, [0.34, 0.66], 'broad'), ...chunked(broadFar, hq.tree, pal, [0.9, 1.5], 'broad')); window.__hedge = [hq.bush.length, hq.tree.length]; }
 spruces.concat(broads).forEach((m) => scene.add(m));
 window.__propCounts = { spruce: treeSpots.spruce.length, broad: treeSpots.broad.length };
 
@@ -20649,7 +20683,7 @@ const houses = [];             // chimney tops, for the smoke
 {
   const WALLS = [lin(0xece6d6), lin(0xe4d9bf), lin(0xdcc9a0), lin(0xe8ddd3), lin(0xd8d2c4)];
   const TIMBERS = [lin(0x3e2618), lin(0x5a2418), lin(0x2e2620), lin(0x4a3020)];
-  const ROOFS = [lin(0xa9695a), lin(0x945f50), lin(0x9c7460), lin(0x6e5c50), lin(0xb0735c), lin(0x66676a), lin(0x8e5a4a)];
+  const ROOFS = (SHOW ? [0xd0694a, 0xbc5a40, 0xc4745a, 0x8e5a48, 0xdc7a54, 0x6a6a70, 0xb45640] : [0xa9695a, 0x945f50, 0x9c7460, 0x6e5c50, 0xb0735c, 0x66676a, 0x8e5a4a]).map((c) => lin(c));
   const PLANK = [lin(0x6a5038), lin(0x5a4a3a), lin(0x7a6248)];
   let topOf = null, topAt = 0; const noteTop = () => { if (!topOf) return; let t = -1e9; for (let i = topAt + 1; i < BLD.pos.length; i += 3) if (BLD.pos[i] > t) t = BLD.pos[i]; topOf.top = t > -1e8 ? t : undefined; topOf = null; };      // lot.top = how high the house reaches (the battle camera looks past it)
   const cellOf = (l) => Math.floor(l.x / 95) * 100 + Math.floor(l.z / 95), order = lots.filter((l) => !l.gone).sort((p, q) => cellOf(p) - cellOf(q)); let cell = null;      // one mesh per part of the map, so parts out of view cost nothing
@@ -21598,7 +21632,7 @@ function applyLook() {
   const el = THREE.MathUtils.degToRad(cur.sunEl), az = THREE.MathUtils.degToRad(cur.sunAz);
   sunDir.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)).normalize();
   U.uSunDir.value.copy(sunDir); U.uShaft.value = Math.max(0, Math.min(1, (24 - cur.sunEl) / 12)) * Math.min(1, cur.sunI / 5) * Math.max(0, 1 - (U.uCover.value || 0) * 3);
-  U.uSunCol.value.setRGB(...cur.sunCol).multiplyScalar(cur.sunI * 0.45);
+  U.uSunCol.value.setRGB(...cur.sunCol).multiplyScalar(cur.sunI * (SHOW && cur.sunI > 9 ? 0.29 : 0.45));
   sun.color.setRGB(...cur.sunCol); sun.intensity = cur.sunI;
   sun.shadow.radius = cur.shadowR;
   hemi.color.setRGB(...cur.hemiSky); hemi.groundColor.setRGB(...cur.hemiGnd); hemi.intensity = cur.hemiI;
@@ -40948,6 +40982,27 @@ const pyMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, p
       float h = b.g * b.g * 1.6 * vM.y; h = h * h / (h + 0.22); vec3 e = vec3(1.75, 0.10 + 0.54 * h, 0.13 * h * h) * h;
       gl_FragColor = vec4((c * vF1 + vF0) * al + e * vF1 * min(1.0, al * 1.3), al); }` });
 const pyMesh = new THREE.Mesh(pyGeo, pyMat); pyMesh.frustumCulled = false; pyMesh.renderOrder = 9; pyMesh.visible = false; scene.add(pyMesh);
+/* ---- smoke over the village: puffs from our own simulation (the sheet of pyro.js, lit by the real sun), carried along one path per fire by the graphics chip alone ---- */
+const SHOWSMOKE = SHOW ? (() => {
+  const uThin = { value: 1 }, fires = [[VIL.x - 6.5, VIL.z - 4.5, 0.72, 40], [VIL.x + 8, VIL.z + 0.5, 0.46, 26], [VIL.x + 30, VIL.z - 66, 1.3, 56], [VIL.x - 70, VIL.z - 92, 1.1, 50]], PER = 15, n = fires.length * PER, aP = new Float32Array(n * 4), aT = new Float32Array(n * 4);
+  // far puffs first, so the nearer and lower ones lie on top
+  fires.map((f, i) => [f, i]).sort((a, b) => a[0][1] - b[0][1]).forEach(([[x, z, w, h], i], q) => { for (let k = 0; k < PER; k++) { const o = (q * PER + k) * 4; aP.set([x, height(x, z) + 0.5, z, w], o); aT.set([k / PER, hash2(k * 7 + 3, i * 11 + 5), h, i], o); } });
+  const g = new THREE.InstancedBufferGeometry(), pq = new THREE.PlaneGeometry(1, 1); g.index = pq.index; g.attributes.position = pq.attributes.position; g.attributes.uv = pq.attributes.uv; g.setAttribute('aP', new THREE.InstancedBufferAttribute(aP, 4)); g.setAttribute('aT', new THREE.InstancedBufferAttribute(aT, 4));
+  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...pyMat.uniforms, uThin }, fragmentShader: pyMat.fragmentShader,
+    vertexShader: `${GLSL_FOG}
+      attribute vec4 aP, aT; uniform float uThin; varying vec4 vU, vCol; varying vec3 vL, vF0, vF1, vSun, vGl; varying vec4 vM; varying float vG;
+      vec2 cell(float n, vec2 q){ return (vec2(1224.0, 0.0) + (vec2(mod(n, 6.0), floor(n / 6.0)) + clamp(q, 0.008, 0.992)) * 136.0) / 2048.0; }
+      void main(){ float t = fract(aT.x + uTime * 0.021), s1 = aT.y, H = aT.z; vec3 R = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), Uc = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+        float size = aP.w * (2.2 + 13.5 * pow(t, 0.8)) * (0.85 + 0.35 * s1), an = s1 * 6.28 + t * (s1 - 0.5) * 2.4, c = cos(an), s = sin(an);
+        vec3 ctr = aP.xyz + vec3(H * (0.62 * t * t + 0.05 * t), H * (0.92 * t - 0.30 * t * t), H * 0.30 * t * t) + (vec3(s1, fract(s1 * 7.0), fract(s1 * 13.0)) - 0.5) * size * 0.34, X = R * c + Uc * s, Y = Uc * c - R * s, w = ctr + (X * position.x + Y * position.y) * size, toC = cameraPosition - ctr;
+        gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); vec2 q = vec2(uv.x, 1.0 - uv.y); float fn = 4.0 + 24.0 * pow(t, 0.7), n0 = floor(fn); vU = vec4(cell(n0, q), cell(n0 + 1.0, q));
+        float a = smoothstep(0.0, 0.03, t) * (1.0 - smoothstep(0.42, 1.0, t)); vM = vec4(fract(fn), 3.4 * (1.0 - smoothstep(0.0, 0.10, t)), 0.10 + 0.45 * t, a * mix(0.96, 0.30 + 0.66 * (1.0 - smoothstep(0.02, 0.25, t)), uThin)); vec3 N = normalize(cross(X, Y)); if (dot(N, toC) < 0.0) N = -N;
+        vL = vec3(dot(uSunDir, X), dot(uSunDir, Y), dot(uSunDir, N)); vCol = vec4(mix(vec3(0.028, 0.025, 0.024), vec3(0.105, 0.098, 0.098), smoothstep(0.0, 0.55, t)), 0.3); vSun = uSunCol * cloudShade(ctr); vGl = vec3(2.2, 0.9, 0.25) * (1.0 - smoothstep(0.0, 0.16, t)); vF0 = applyFog(vec3(0.0), ctr); vF1 = applyFog(vec3(1.0), ctr) - vF0; vG = 9.0; }` });
+  const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 6; let lit = 0; m.onBeforeRender = () => { if (PY.ready && PY.on && ++lit > 20 && !PY.fires.some((e) => e.show)) for (const [x, z, w] of fires.slice(0, 2)) for (let k = 0; k < 2; k++) { const fx = x + k * 1.1 - 0.5, fz = z + k * 0.8; pyBurn({ x: fx, y: height(fx, fz) + 1.0, z: fz }, 2.1 * w + 0.5); PY.fires[PY.fires.length - 1].show = 1; }
+  uThin.value = 1 - smooth(26, 62, cam.dist);      // thin when you come down to fight among the houses
+  g.instanceCount = PY.ready ? n : 0; }; scene.add(m); return m;
+})() : null;
+
 
 const pyR = (a, b) => a + Math.random() * (b - a), pyLin = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255].map((v) => Math.pow(v / 255, 2.2));
 function pySprite(sheet, x, y, z, o) {
@@ -41529,6 +41584,8 @@ MISSION_LOOK[24] = { t: 11 * 60 + 20, sunEl: 11, sunAz: 148, sunCol: [1.0, 0.78,
 MISSION_LOOK[25] = { ...MISSION_LOOK[24], t: 8 * 60 + 20, sunEl: 7, sunAz: 122, sunCol: [1.0, 0.60, 0.40], sunI: 4.6, hemiSky: [0.46, 0.56, 0.90], hemiI: 1.6, fogCol: [0.66, 0.64, 0.78], zenith: [0.16, 0.26, 0.56], horizon: [1.0, 0.72, 0.60], exposure: 2.1, bloom: 0.2, cover: 0.04 };
 MISSION_LOOK[26] = { ...MISSION_LOOK[24], t: 13 * 60 + 10, sunEl: 10, sunAz: -150, sunCol: [1.0, 0.72, 0.48], sunI: 4.9, cloud: 0.3, cover: 0.06 };
 MISSION_LOOK[27] = { ...MISSION_LOOK[24], t: 15 * 60 + 40, sunEl: 6, sunAz: -112, sunCol: [0.86, 0.62, 0.72], sunI: 2.6, hemiSky: [0.40, 0.50, 0.92], hemiGnd: [0.36, 0.40, 0.58], hemiI: 1.8, fogCol: [0.44, 0.48, 0.70], fogDens: 0.0005, zenith: [0.08, 0.13, 0.34], horizon: [0.78, 0.56, 0.62], exposure: 2.3, bloom: 0.26, cover: 0.04, dusk: 1, snowSky: { fogCol: [0.29, 0.35, 0.49], horizon: [0.33, 0.39, 0.53], zenith: [0.17, 0.22, 0.34], fogDens: 0.0026 } };
+if (SHOW) MISSION_LOOK[2] = { t: 9 * 60 + 40, sunEl: 20, sunAz: -14, sunCol: [1.0, 0.77, 0.48], sunI: 12.5, hemiSky: [0.42, 0.55, 0.90], hemiGnd: [0.42, 0.33, 0.18], hemiI: 1.75, fogCol: [0.52, 0.66, 0.92], fogDens: 0.0008, hA: 0.0008, hB: 1.0, hH: 0.7, patchy: 0.9,
+  zenith: [0.07, 0.21, 0.58], horizon: [0.74, 0.72, 0.78], exposure: 3.1, sat: 1.24, contrast: 1.55, bloom: 0.24, cover: 0.0, cloud: 0.46, lift: [0.0, 0.006, 0.020], gain: [1.05, 1.0, 0.93], vig: 0.14, pitchMax: 0.94 };
 function missionLook(id) {
   const k = { ...LOOK_BASE, cloud: 0.46, cover: 0, rain: 0, dusk: 0, ...(MISSION_LOOK[id] || {}) };
   Object.assign(cur, JSON.parse(JSON.stringify(k)));
