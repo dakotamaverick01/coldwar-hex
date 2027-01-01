@@ -119,7 +119,11 @@ function showHexAt(p) { if (p) { U.uTouch.value.copy(p); touchHeld = true; } }
 const pointers = new Map();
 let lastPinch = null;
 const canvas = renderer.domElement;
+/* a finger whose end we never heard of (a screenshot, a call, another app) used to count as down for ever: then one finger was taken for two, and the map zoomed but did not slide */
+const dropPointers = () => { pointers.clear(); lastPinch = null; grab = null; touchHeld = false; };
+addEventListener('blur', dropPointers); document.addEventListener('visibilitychange', dropPointers);
 canvas.addEventListener('pointerdown', (e) => {
+  if (e.isPrimary) dropPointers();      // the first finger on the glass: no other can be down
   canvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   camAnim = null; lastPinch = null;
@@ -261,7 +265,7 @@ function frame(t) {
   if (!FIXED_PR && now - lastAdjust > 1100 && frameMs.length >= 60) {
     const late = frameMs.slice(-30).filter((m) => m > 38).length, shaky = frameMs.filter((m) => m > 38).length > 3, was = lastDrop;      // counted, not averaged: one long hitch is no reason to change anything
     // hold the 30 a second: first a little less sharpness, then fewer detailed trees. In that order: on the builder's iPhone (24 Dec, tools/speedtest/cost.js) a step of sharpness wins a lot and all the trees together next to nothing
-    if (late >= 8 && pr > 1.5) { pr = Math.max(1.5, pr - 0.25); sizeDue = true; lastAdjust = lastDrop = now; }
+    if (late >= 8 && pr > 1.5) { pr = Math.max(1.5, pr - (late >= 16 ? 0.5 : 0.25)); sizeDue = true; lastAdjust = lastDrop = now; }
     else if (late >= 8 && lodScale > 0.5) { lodScale = Math.max(0.5, lodScale * 0.7); lodLast.t = -1; lastAdjust = lastDrop = now; }
     else if (late >= 8 && pr > 1.25) { pr = 1.25; sizeDue = true; lastAdjust = lastDrop = now; }
     else if (!shaky && now - lastDrop > upWait && now - lastAdjust > 6000) {   // steady for a while: try a step back up

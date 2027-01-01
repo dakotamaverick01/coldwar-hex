@@ -294,8 +294,8 @@ function patch(mat, opt = {}) {
           float gust = 0.55 + 0.45*sin(uTime*0.7 - (ip.x*0.8 + ip.y*0.5)*0.18);
           float sway = (sin(uTime*1.9 + ip.x*0.7 + ip.y*0.4) + 0.45*sin(uTime*3.3 + ip.x*1.7)) * gust * uWind;
           float k = max(transformed.y, 0.0); k *= k;
-          transformed.x += sway * k * 0.07;
-          transformed.z += sway * k * 0.035;
+          transformed.x += sway * k * 0.052;
+          transformed.z += sway * k * 0.026;
         }` : ''}
         ${opt.tuft ? `{
           #ifdef USE_INSTANCING
@@ -356,7 +356,7 @@ function patchDepth(mat) {   // wind in the shadow pass too, so shadows sway wit
           float gust = 0.55 + 0.45*sin(uTime*0.7 - (ip.x*0.8 + ip.y*0.5)*0.18);
           float sway = (sin(uTime*1.9 + ip.x*0.7 + ip.y*0.4) + 0.45*sin(uTime*3.3 + ip.x*1.7)) * gust * uWind;
           float k = max(transformed.y, 0.0); k *= k;
-          transformed.x += sway * k * 0.07; transformed.z += sway * k * 0.035; }`);
+          transformed.x += sway * k * 0.052; transformed.z += sway * k * 0.026; }`);
   };
   return mat;
 }

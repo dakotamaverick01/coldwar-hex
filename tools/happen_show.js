@@ -198,14 +198,22 @@ function happenTick(dt) {
     if (f >= 1) { TRAIN.run = null; q.ok(); } }
   tickBlaze();
 }
+/* a sign may name a kind of enemy instead of a hex: it then stands on the nearest one you know of */
+const knownOf = (cls, at) => [...R.spotted('US')].filter((u) => u.alive && u.ty.cls === cls).sort((a, b) => HX.hexDistance(a, { r: at[0], c: at[1] }) - HX.hexDistance(b, { r: at[0], c: at[1] }))[0] || null;
+/* every sign of a card is in the picture, above the card: if one is not, the camera steps back */
+function showSigns(q) {
+  if (typeof q.at !== 'object') return; for (const t of spotTags) if (t.kind === 'hello') t.pin = true;      // what still does not fit stands at the edge, with an arrow
+  const pts = spotTags.filter((t) => t.kind === 'hello').map((t) => ({ x: t.p.x, z: t.p.z })).concat((q.signs || []).flatMap(([t, r, c]) => { const o = G.objectives.find((o) => o.hexes.some((h) => h.r === r && h.c === c)); if (!o) return []; const p = o.hexes.map((h) => spotOf(h.r, h.c)); return [{ x: p.reduce((a, x) => a + x.x, 0) / p.length, z: p.reduce((a, x) => a + x.z, 0) / p.length }]; }));
+  if (!pts.length || pts.every((p) => inFree(p.x, p.z))) return; flyTo(fitView(pts, q.dist || 112, { yaw: 1.62, pitchOff: 0.05 }), 0.8);
+}
 /* before turn 1: the job, the danger and the first move, each seen where it is. The last picture stays, so the first tap is already in view */
 async function hello(M) {
   S.busy = true; hud(); await wait(400);
   for (const [i, q] of M.hello.entries()) { S.quiet = q.at === 'train' ? 2 : typeof q.at === 'string' ? 0 : 1;      // 2: no signs in the picture yet, 1: no green trail yet
     S.road = !!q.road; const u = typeof q.at === 'string' && G.units.find((x) => x.name === q.at); refreshHighlights();
     if (u) lookHero(1.4, 7); else if (q.at === 'rail') { railView(1.6); for (const [t, s, side, up] of q.signs || []) { const p = trainAt(railStop() + s); spotTag('hello', 0, t, [{ r: 0, c: 0 }], '#ffe08a'); spotTags[spotTags.length - 1].p.set(p[0], standY(p[0], p[1]) + up, p[1] + side); } } else if (q.at === 'train') { trainWay(); stationView(1.6, 2.4); for (const [t, s, side, up] of q.signs) { const p = trainAt(TSTOP + s); spotTag('hello', 0, t, [{ r: 0, c: 0 }], '#ffe08a'); spotTags[spotTags.length - 1].p.set(p[0], standY(p[0], p[1]) + up, p[1] + side); } }
-    else { const p = spotOf(q.at[0], q.at[1]); camGoal = null; flyTo({ tx: p.x - 4, tz: p.z + (q.dist || 112) / 8, dist: q.dist || 112, yaw: 1.62, pitchOff: 0.05 }, 1.6); for (const [t, r, c, red] of q.signs) { if (G.objectives.some((o) => o.hexes.some((h) => h.r === r && h.c === c))) continue; spotTag('hello', 0, t, [{ r, c }], '#ffe08a'); if (red) spotTags[spotTags.length - 1].el.style.setProperty('background', RED() ? '#2f6fb5' : '#c9402c', 'important'); } }
-    await wait(1500); await askSheet(`${i + 1} of ${M.hello.length} · ${q.from}`, q); dropTags((t) => t.kind === 'hello');
+    else { const p = spotOf(q.at[0], q.at[1]); camGoal = null; flyTo({ tx: p.x - 4, tz: p.z + (q.dist || 112) / 8, dist: q.dist || 112, yaw: 1.62, pitchOff: 0.05 }, 1.6); for (let [t, r, c, red] of q.signs) { if (typeof r === 'string') { const e = knownOf(r, q.at); if (!e) continue; r = e.r; c = e.c; } if (G.objectives.some((o) => o.hexes.some((h) => h.r === r && h.c === c))) continue; spotTag('hello', 0, t, [{ r, c }], '#ffe08a'); if (red) spotTags[spotTags.length - 1].el.style.setProperty('background', RED() ? '#2f6fb5' : '#c9402c', 'important'); } }
+    await wait(1500); const ask = askSheet(`${i + 1} of ${M.hello.length} · ${q.from}`, q); await wait(60); showSigns(q); await ask; dropTags((t) => t.kind === 'hello');
   }
   S.road = S.quiet = S.busy = false; refreshHighlights(); hud();
 }
@@ -271,7 +279,7 @@ const NOW = {
     return { t: shotLine(T < 10 ? 'Hold on. The Dutch are on their way.' : 'Hold with the Dutch until the end.') };
   },
   2: () => { const t = inTask('ford'), u = S.sel && S.sel.side === 'US' ? S.sel : null;
-    if (t && G.turn < 3) return { at: [6, -3], t: goLine('Fire at the missiles.') }; if (t && !(u && shotAt(u))) return { at: spotFor('West wood'), t: `Bonus: reach the west wood by turn ${t.by} for ${t.get}.` };
+    const at = knownOf('at', [6, -3]); if (t && at && G.turn < 3) return { at: [at.r, at.c], t: goLine('Fire at the missiles.') }; if (t && !(u && shotAt(u))) return { at: spotFor('West wood'), t: `Bonus: reach the west wood by turn ${t.by} for ${t.get}.` };
     if (!oursIs('Village')) return { at: spotFor('Village'), t: goLine('Get infantry into the village.') };
     if (!oursIs('Bridge')) return { at: spotFor('Bridge'), t: goLine('Get infantry onto the bridge.') };
     return { at: spotFor('Bridge'), t: shotLine('Hold the bridge and the village.') }; },
@@ -329,7 +337,7 @@ let nowSeen = '';
 function nowHud() {      // called at the end of hud()
   gTutSkip.style.display = 'none'; if (tutOn()) { tutBox(); return; } const n = AUTO || S.asking || S.busy || S.air ? null : nowStep(); gNow.style.display = n ? 'block' : 'none'; document.body.classList.toggle('nowOn', !!n); if (!n) return;
   const k = n.hero ? [G.mission.id, G.turn, G.blown.length, S.sel === heroOf(), heroOf().r, heroOf().c].join() : ''; if (k && k !== nowSeen) lookHero(0.9, 0); const k2 = n.out ? [S.sel.id, G.turn].join('.') : ''; if (k2 && k2 !== nowSeen) lookOut(0.9); nowSeen = k || k2;      // his next step is always in view
-  gNow.innerHTML = `<small>Now</small>${n.t}${n.at && (n.hero || n.out || !S.sel || shotAt(S.sel)) ? ' <u>Show me</u>' : ''}`; gNow.style.top = Math.round(Math.max(gObj.getBoundingClientRect().bottom, gAir.getBoundingClientRect().bottom) + 8) + 'px';
+  gNow.innerHTML = `<small>Now</small> ${n.t}${n.at && (n.hero || n.out || !S.sel || shotAt(S.sel)) ? ' <u>Show me</u>' : ''}`; gNow.style.top = Math.round(Math.max(gObj.getBoundingClientRect().bottom, gAir.getBoundingClientRect().bottom, gQuay.getBoundingClientRect().bottom) + 5) + 'px';
   const pb = document.getElementById('gPause').getBoundingClientRect(); gNow.style.left = pb.height && parseFloat(gNow.style.top) < pb.bottom ? pb.right + 6 + 'px' : '';      // beside the pause button, not on it
 }
 /* the platoon the story is about carries its name on the map until it is safe */

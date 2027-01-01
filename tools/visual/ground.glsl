@@ -17,6 +17,7 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
     grassC *= 0.82 + 0.22 * m2 + 0.16 * n1; grassC = mix(grassC, vec3(0.190, 0.160, 0.085), smoothstep(0.62, 0.86, m3 * 0.55 + n1 * 0.45) * 0.45);
     base = mix(base * (0.85 + 0.3 * m2), grassC, vKind.x); plant = vKind.x * 0.42;
     // ---- fields: parcels of 24 units with their own direction, cut into long strips
+    if (vKind.y > 0.0) {      // none of this shows where there is no field
     vec2 wq = xz + (vec2(lt_noise(xz * 0.04 + 1.7), lt_noise(xz * 0.04 - 3.1)) - 0.5) * 3.0 + (vec2(n1, lt_noise(xz * 1.1 + 40.0)) - 0.5) * 0.14;
     float PS = 24.0, prow = floor(wq.y / PS), poff = lt_hash(vec2(prow, 1.7)) * PS;
     vec2 pid = vec2(floor((wq.x + poff) / PS), prow), pl = vec2(fract((wq.x + poff) / PS), fract(wq.y / PS)) * PS;
@@ -43,6 +44,7 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
     fc = mix(fc, grassC * vec3(0.86, 0.92, 0.80), mg); fp = mix(fp, 0.55, mg); rowA *= 1.0 - mg;
     base = mix(base, fc, vKind.y); plant = mix(plant, fp, vKind.y);
     if (vKind.y > 0.5 && mg < 0.5) layer = kindF < 0.5 ? 1.0 : kindF < 1.5 ? 4.0 : kindF < 2.5 ? 1.0 : 0.0;
+    }
     // ---- forest floor: needles, moss, fallen leaves
     float fo = smoothstep(0.10, 0.50, vKind.z + (n1 - 0.5) * 0.25); vec3 floorC = mix(vec3(0.062, 0.048, 0.030), vec3(0.060, 0.070, 0.028), smoothstep(0.4, 0.75, m3 * 0.6 + n1 * 0.4)) * (0.8 + 0.4 * n2);
     #ifdef GBAKE
@@ -54,11 +56,13 @@ const GLSL_GROUND_DETAIL = /* glsl */`{
     // ---- roads: main road in worn asphalt with dusty edges, farm tracks in packed earth with two ruts and grass between
     vec4 rt = texture2D(uRoadTex, guv); float jag = (n2 - 0.5) * 0.05 + (n1 - 0.5) * 0.04, rd = rt.r + jag, sd = rt.g + jag;
     float rM = 1.0 - smoothstep(0.27 - px, 0.30 + px, rd), sM = (1.0 - smoothstep(0.17 - px, 0.21 + px, sd)) * (1.0 - rM), verge = (1.0 - smoothstep(0.30, 0.62, min(rd, sd + 0.08)));
+    if (verge > 0.0 || rM > 0.0 || sM > 0.0) {
     vec3 dirt = vec3(0.205, 0.160, 0.108) * (0.82 + 0.24 * n2 + 0.18 * n1);
     base = mix(base, mix(base, dirt, 0.55 + 0.35 * n1), verge * 0.60);
     vec3 trk = mix(dirt, base * 0.9, (1.0 - smoothstep(0.02, 0.05 + px, sd)) * 0.55); trk *= 1.0 - 0.25 * (1.0 - smoothstep(0.02, 0.045 + px, abs(sd - 0.095)));
     vec3 asp = vec3(0.112, 0.108, 0.100) * (0.88 + 0.18 * n1 + 0.12 * n2); asp = mix(asp, vec3(0.070, 0.068, 0.066), smoothstep(0.66, 0.70, lt_noise(xz * vec2(0.9, 0.7) + 60.0)) * 0.7); asp *= 1.0 + 0.14 * (1.0 - smoothstep(0.02, 0.07 + px, abs(rt.r - 0.13))); asp = mix(asp, dirt, smoothstep(0.17, 0.29, rd) * 0.75);
     base = mix(base, trk, sM); base = mix(base, asp, rM); float hard = max(sM, rM); if (hard > 0.5) { layer = 3.0; smoothR = rM > 0.5 ? 0.45 : 1.0; } plant *= 1.0 - smoothstep(0.1, 0.5, hard) - 0.4 * verge * (1.0 - hard); rowA *= 1.0 - hard;
+    }
     // ---- autobahn: two concrete carriageways, grass between them; railway: dark ballast and two rails
     float aS = rt.b * 4.0 - 2.0, aD = abs(aS), bw = fwidth(aS);      // signed, so the narrow strip in the middle stays a clean line
     if (rt.b < 0.985 && rt.b > 0.015) {

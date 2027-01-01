@@ -93,7 +93,7 @@ function showBerth() { const cut = G.landing.ferry.cut; berth.ok.visible = !cut;
 const beachNext = (b) => { const l = G.units.filter((u) => u.ty.ship && u.alive && !u.escaped && u.state !== 'empty' && u.beach === b.name && u.due >= G.turn), due = Math.min(...l.map((u) => u.due)); return l.length ? { due, n: l.filter((u) => u.due === due).length } : null; };
 function updateBeaches() {                     // called by hud()
   gQuay.style.display = 'none'; if (!G || !G.landing) return;
-  gQuay.style.display = S.phase === 'player' && R.LAND.canBlow() ? 'block' : 'none'; gQuay.disabled = S.busy; gQuay.style.top = `calc(env(safe-area-inset-top,0px) + ${G.strikes.US.length ? 164 : 112}px)`;
+  gQuay.style.display = S.phase === 'player' && R.LAND.canBlow() ? 'block' : 'none'; gQuay.disabled = S.busy; gQuay.style.top = `calc(env(safe-area-inset-top,0px) + ${G.strikes.US.length ? 102 : 54}px)`;
   for (const { t, b, ferry } of beachTags) {
     if (ferry) {
       const f = G.units.find((u) => u.ty.ferry && u.alive && !u.escaped && u.state !== 'empty'), k = f ? f.due - G.turn : R.LAND.quayOpen() ? G.landing.ferry.next + 1 - G.turn : -1; t.el.style.visibility = f || (k >= 0 && G.turn + k <= G.maxTurn) ? 'visible' : 'hidden';

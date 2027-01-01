@@ -2,7 +2,6 @@
    UNIT SIGNS: a paper counter with the army symbol for every platoon ("B: Stack", the owner's pick of 24 Dec from neon/markers.html).
    Signs keep the same size on the screen at every zoom. Signs of one side that would cover each other join into one counter with a number;
    a tap opens it (openTray). Close up the counter becomes a small plate below the vehicles.
-   Also here: the big hit chance on the enemy you aim at (tickOdds).
    v.st = what the sign shows, frozen while v.held (a hit is not told before the round lands). v.rect = its place on the screen, used by tapMeans.
    v.grp = the platoons in this counter (on its lead), v.under = this platoon sits in another one's counter.
    ============================================================ */
@@ -84,7 +83,7 @@ function tickSigns(dt) {
     v.sp.renderOrder = t.tgt ? 23 : t.sel ? 22 : 20; v.sp.material.visible = true;
     const w = (P ? SG.pw : SG.w) * k, h = (P ? SG.ph : SG.h) * k, by = v.ay - (P ? Math.min(90, 1.5 / v.wpp) : 0) + dy; v.rect = { x: v.ax + dx, y: P ? by + h / 2 : by - h / 2, w, h };
   }
-  tickTray(); tickOdds(dt); tickEnds();
+  tickTray(); tickEnds();
 }
 /* which signs share a counter, and small steps aside for the rest. Joined signs stay joined until they are well clear, so nothing flickers while the map moves. */
 function joinSigns(list, sea) {
@@ -107,13 +106,9 @@ function joinSigns(list, sea) {
 /* ---- an opened counter: every platoon in it, with your chance to hit it ---- */
 const sgCss = document.createElement('style');
 sgCss.textContent = `#gTray { position:fixed; z-index:6; left:0; top:0; display:none; flex-wrap:wrap; gap:2px; max-width:min(354px, calc(100vw - 16px)); padding:4px; background:var(--af-paper); border:2px solid var(--af-ink); box-shadow:0 3px 10px #0007; }
-#gTray button { width:67px; min-height:62px; padding:2px 0 3px; border:0; border-radius:0; background:none; color:var(--af-ink); font:800 15px/1 ${SG_FONT}; } #gTray canvas { position:static; display:block; touch-action:manipulation; pointer-events:none; width:64px; height:56px; margin:auto; }
-#gOdds { position:fixed; z-index:4; left:0; top:0; width:104px; height:64px; display:none; pointer-events:none; background:#f7f2e4; border:2.5px solid #14170f; box-shadow:0 2px 6px #0006; color:#14170f; text-align:center; font:900 34px/39px ${SG_FONT}; }
-#gOdds b { display:block; height:21px; font:900 16px/21px ${SG_FONT}; letter-spacing:.03em; color:#fff; border-bottom:2px solid #14170f; }
-#gOdds.good b { background:#23803a; } #gOdds.mid b { background:#eda92a; color:#14170f; } #gOdds.poor b { background:repeating-linear-gradient(115deg, #c9301f 0 7px, #a32314 7px 14px); }
-#gLead { position:fixed; z-index:4; left:0; top:0; height:3px; display:none; pointer-events:none; background:#14170f; box-shadow:0 0 0 1px #f7f2e4; transform-origin:0 50%; }`;
+#gTray button { width:67px; min-height:62px; padding:2px 0 3px; border:0; border-radius:0; background:none; color:var(--af-ink); font:800 15px/1 ${SG_FONT}; } #gTray canvas { position:static; display:block; touch-action:manipulation; pointer-events:none; width:64px; height:56px; margin:auto; }`;
 document.head.appendChild(sgCss);
-const [gTray, gOdds, gLead] = ['gTray', 'gOdds', 'gLead'].map((id) => { const e = document.createElement('div'); e.id = id; document.body.appendChild(e); return e; });
+const gTray = document.createElement('div'); gTray.id = 'gTray'; document.body.appendChild(gTray);
 let tray = null;
 gTray.addEventListener('pointerdown', () => { if (tray) tray.armed = true; });      // the click that belongs to the opening tap does not count
 function closeTray() { if (!tray) return false; tray = null; gTray.style.display = 'none'; return true; }
@@ -133,31 +128,4 @@ function tickTray() {
   const top = Math.max(gObj.getBoundingClientRect().bottom, gPause.getBoundingClientRect().bottom) + 6, low = (gCard.style.display !== 'none' ? gCard : gEnd).getBoundingClientRect().top - 6;
   let y = r.y - r.h / 2 - 14 - tray.h; if (y < top) y = r.y + r.h / 2 + 12; y = Math.max(top, Math.min(low - tray.h, y));
   gTray.style.transform = `translate(${Math.round(Math.max(8, Math.min(innerWidth - tray.w - 8, r.x - tray.w / 2)))}px, ${Math.round(y)}px)`;
-}
-
-/* ---- the hit chance, next to the enemy you aim at: never on it, on your own platoon, under a panel or past the edge ---- */
-const OD = { w: 104, h: 64, t: 0, u: null, dx: 0, dy: 0, key: '' };
-function tickOdds(dt) {
-  const a = S.phase === 'player' && !S.busy && !S.look && !FXS.cine && !tray && S.aim && S.aim.o && S.aim.o.p !== undefined ? S.aim : null, v = a && V(a.t), r = v && (v.under || v).rect;
-  if (!r || r.x < 0 || r.x > innerWidth || r.y < 0 || r.y > innerHeight) { if (OD.key) { OD.key = ''; OD.u = null; gOdds.style.display = gLead.style.display = 'none'; } return; }
-  const o = a.o, p = Math.round(o.p * 100), tier = !o.hi || p < 35 ? 'poor' : p < 60 ? 'mid' : 'good', key = [p, o.side, tier].join();
-  if (key !== OD.key) { OD.key = key; gOdds.className = tier; gOdds.innerHTML = `<b>${tier === 'good' ? '▲' : tier === 'mid' ? '◆' : '▼'} ${o.side.toUpperCase()}</b>${p}%`; gOdds.style.display = gLead.style.display = 'block'; }
-  const { w, h } = OD, W = innerWidth; OD.t -= dt;
-  if (OD.u !== a.t || OD.t <= 0) {
-    OD.t = 0.25; const hud = [gTurn, gObj, gCard, gNext, gEnd, gPause, gAir, gUndo].map((e) => e.getBoundingClientRect()).filter((b) => b.width), signs = []; for (const q of vis.values()) if (q.rect && q.rect !== r) signs.push([q.rect, q.u === S.sel || (q.grp && q.grp.some((z) => z.u === S.sel))]);
-    const top = 8, low = innerHeight - 8, cost = (x, y) => {
-      if (x - w / 2 < 6 || x + w / 2 > W - 6 || y - h / 2 < top || y + h / 2 > low || hud.some((b) => x - w / 2 < b.right + 4 && x + w / 2 > b.left - 4 && y - h / 2 < b.bottom + 4 && y + h / 2 > b.top - 4)) return 1e6;
-      if (Math.abs(x - r.x) < (w + r.w) / 2 + 9 && Math.abs(y - r.y) < (h + r.h) / 2 + 9) return 1e7;
-      let c = Math.hypot(x - r.x, y - r.y) + Math.max(0, y - r.y) * 0.5;      // rather above: below stand the vehicles
-      for (const [s, own] of signs) { const ex = Math.min(x + w / 2, s.x + s.w / 2) - Math.max(x - w / 2, s.x - s.w / 2), ey = Math.min(y + h / 2, s.y + s.h / 2) - Math.max(y - h / 2, s.y - s.h / 2); if (ex > 0 && ey > 0) c += own ? 4000 : 40 + ex * ey * 0.25;
-        for (let f = 0.2; f < 0.9; f += 0.2) if (Math.abs(r.x + (x - r.x) * f - s.x) < s.w / 2 && Math.abs(r.y + (y - r.y) * f - s.y) < s.h / 2) { c += own ? 60 : 22; break; } }      // nor should its line cross other signs
-      return c;
-    };
-    let best = OD.u === a.t ? cost(r.x + OD.dx, r.y + OD.dy) * 0.8 : 1e8, bx = OD.dx, by = OD.dy;
-    for (const far of [0, 24, 55, 95, 150]) for (let i = 0; i < 16; i++) { const q = i * Math.PI / 8, dx = Math.cos(q) * ((r.w + w) / 2 + 12 + far), dy = Math.sin(q) * ((r.h + h) / 2 + 12 + far), c = cost(r.x + dx, r.y + dy); if (c < best) { best = c; bx = dx; by = dy; } }
-    OD.u = a.t; OD.dx = bx; OD.dy = by;
-  }
-  const x = r.x + OD.dx, y = r.y + OD.dy; gOdds.style.transform = `translate(${x - w / 2}px, ${y - h / 2}px)`;
-  const cut = (bw, bh) => Math.min(bw / 2 / Math.max(1e-3, Math.abs(OD.dx)), bh / 2 / Math.max(1e-3, Math.abs(OD.dy))), t0 = cut(r.w + 6, r.h + 6), t1 = 1 - cut(w, h), len = Math.max(0, t1 - t0) * Math.hypot(OD.dx, OD.dy);
-  gLead.style.width = len + 'px'; gLead.style.transform = `translate(${r.x + OD.dx * t0}px, ${r.y + OD.dy * t0 - 1.5}px) rotate(${Math.atan2(OD.dy, OD.dx)}rad)`;
 }

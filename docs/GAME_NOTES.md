@@ -291,7 +291,7 @@ Phone test passed 24 Dec, live since then (backup/before-quality-pass).
 ## Unit signs (live 24 Dec, backup/before-unit-signs; the owner picked "B: Stack" from the mock-up neon/markers.html)
 - `tools/unit_signs.js` holds the whole system: paper counters with the army symbol, vehicle boxes on the left (black = lost), name on the morale color, DUG, low ammo, on watch, done = beige and hatched. A flat plate close up.
 - Zoomed out, same-side signs that would cover each other join into one counter with ×N (`joinSigns`). A tap opens a tray with each platoon and your hit chance. Never joined at sea, while placing, or while moving.
-- The hit chance on the target is a big label (`tickOdds`, reads `S.aim.o`: p, side, hi). At sea it shows the 4-missile chance.
+- No hit chance on the map (the owner had the big label removed, 1 Jan 2027: "they look dumb anyway"). It is in the bottom card only, which names side or rear armor just when it counts; `odds().side` is 'front' for thin armor, artillery and aircraft, so never print it.
 - A sign must never tell what the player cannot know: enemies that moved, are done or hold fire look the same as others.
 - Taps go by `v.rect`, the sign's place on the screen. After any change of size or place, repeat the tap test (project files test-tools/markers/taps.txt).
 - Place names look for a free spot beside the signs (`TAG_SPOTS`).
@@ -496,6 +496,15 @@ Looked at on screen (phone size): openings with real taps and whole computer pla
 - A kill follows from where the round got in (`killWay`: direction of the round against the hull): side = ammunition (`killAmmo`, at once or after a torch out of the hatches, turret thrown six ways), rear = engine and fuel (`killFuel`, turret stays, only the back burns), front = crew (`killCrew`, hatches fly, smoke, one in three cooks off later). `o.v` 0 to 5 picks the variation. Two more volumes, `jet` and `fuel`; five together take about 43 MB on the graphics chip. Layout is the T-72's; other vehicles need their own (the M1 vents its ammunition upward and keeps its turret, carriers burn).
 - `hull.py kill`: the jets were softened by hand after this file was saved, so a new run looks slightly harder than the shipped `vol_kill`.
 
+## Under fire (1 Jan 2027, NOT live, stage 2 of the work plan)
+Code: `tools/visual/react.js`, `react.py` (runs after pyro.py). Only looks: rules, saves and the computer's decisions know nothing of it.
+- `alarm(v, x, z, from x, from z, pend)` runs when a round, rocket or bomb has landed on a platoon. Turrets swing to the gun that fired, each survivor picks a place (`rePlace`: free of houses, trees, water, wrecks and friends, away from the gun, behind something if possible) and drives there (`reDrive`: real acceleration, turning and braking). A vehicle with a round still on its way waits for it (`due` in `volley()`), so hits never land beside it.
+- M1 and carriers back out. T-54 to T-80 had one slow reverse gear, so they dash forward and aside (`RE_LAZY`). Dug-in vehicles drop straight back out of the hole, the bank stays. Not yet: men on foot, towed guns, aircraft, ships, vehicles on bridges or swimming.
+- About 2 s after the film everyone drives back to his place (`v.react.home`). A move order ends it at once; `planDrive` starts from where they are.
+- `rePair`: the film of the target shows the vehicle that is struck and the nearest survivor, with the place it drives to.
+- Burnt look: a knocked-out vehicle used to stay green for 6 s (front kills), longer than the film. Now the fire starts to eat over the whole hull after 1.3 s (`warKill`).
+- Test scripts: project files test-tools/alive/ (`clip.cjs` frames for a clip, `tr.cjs` measures paths).
+
 ## Driving and the shooter's camera (1 Jan 2027, live)
 Code: `tools/visual/drive.js` and `drive.py` (runs after living.py), parts in `tools/vehicles/kit.js`, `tools/build_bridge_page_units.js` and `tools/build_bridge_page_cam.js`.
 - Wheels and tracks turn in the vertex shader: every corner of a close-up model has `aRoll` (wheel: axle and radius; track link: the way to the link before it). `rollHull` runs just before each hull is drawn and sends how far it has rolled. Vehicles share one paint and three.js would send such a number only once for all of them, so rollHull sends it itself, and must then put the program that was active back (else three.js skips light and fog, and vehicles turn white now and then). At speed the turning is held at the quickest pace the eye can follow, otherwise wheels seem to run backward. New wheels: build them with `H.wheel`, `H.drum` or inside `H.turns(x, y, r, f)`.
@@ -503,3 +512,31 @@ Code: `tools/visual/drive.js` and `drive.py` (runs after living.py), parts in `t
 - `lowView`: the shooter is filmed from low beside the platoon. Trees hardly count, because those in the way step aside. Over 256 possible fights in missions 2, 15, 18 and 24 the camera looked down more than 35 degrees in 53 before and in 0 now.
 - The film cuts hard (`CUT`) from shooter to target and back, and the first shot comes about 0.2 s sooner. Mortars, aircraft and ships are filmed as before.
 Not measured: speed on a real iPhone.
+
+## Stage 1 fixes (1 Jan 2027)
+- The owner kept the battle screen and asked only to tighten it: all of it is CSS in tools/tight_screen.js (loaded last) plus tightHud(). With a platoon selected at 402x874 the free map went from 55% to 68% of the height.
+- Truth check: `node tools/truth.mjs 5 all normal` prints, per mission, the opening cards, whether each red sign has such an enemy and whether you know of it, and how many platoons start without HQ or truck. Run it after changing cards or starting places.
+- A sign on an opening card may name a class instead of a hex: `['Missiles', 'at', 0, 1]` stands on the nearest known one. `know: ['at', 'tank']` on a Capture mission says which enemies you know at the start. Signs that do not fit are shown at the edge with an arrow (showSigns in tools/happen_show.js).
+- Fair starts: closeUp() in tools/game_rules.js moves platoons out of reach closer to HQ and truck (Hold and Destroy only; positions only). Computer against computer, 24 games each, 3, 6, 7, 18, 26, 29, 34: 64% won before, 75% after. The balance pass must take this in.
+- The Now box hides while a lesson card is open (lesHud).
+- A finger whose end was never told (screenshot, app switch) counted as down for ever, so the map zoomed but did not slide. The first finger down now clears all others. Found in the code; the owner's own case was not reproduced.
+
+## Stage 2, the rest (1 Jan 2027, NOT live)
+Order of the edits: react.py, men.py, films.py, surfaces.py, dusk.py, guns.py in tools/visual. All only looks: rules and saves are unchanged.
+- **Earthworks**: `inHole(v)` in react.js remembers the hex where a platoon dug in. The rules end "dug in" when it attacks (unchanged), but the earthworks stay and it does not drive out until it moves.
+- **Soldiers** (men.js): Neon's moving soldiers (neon/infantry_body.js, infantry_moves.js). `?oldmen` = the old statues. Breathing men do not redraw the shadows.
+- **Films** (films.js): return fire is shown in the same picture; in the enemy's turn the camera stays down between fights; an air strike is followed from behind the jet, then cuts low to the target.
+- **Surfaces** (surfaces.js): assets/tex/detail.webp is packed from neon/detail (6 tiles, one read per pixel); contact shadows are one instanced mesh, only near the camera. Off: `?nodet`, `?nocs`. Rocks at Salang from neon/rocks.js, plants on the heath from neon/heath.js.
+- **Light** (dusk.js): `DAY` says which missions run into the evening and how far; light shafts and glowing leaves need no extra pass. Vehicles and men get a third less haze than the land.
+- **Howitzers** (guns.js): the 2S1's gun was fixed in place and never rose. Barrel points now turn about the trunnion in 14 shared steps; the first round waits 0.75 s for it. The BM-21's tubes were always drawn raised.
+- Drawing cost about equal to main on a computer without a graphics card (mission 9); iPhone speed NOT measured.
+- Hard camera cuts only somewhat fewer: 44 to 65 in about 240 to 270 s (before: 43 to 72 in 198 s).
+- **No movement before the hit** (1 Jan, after stage 2): a shaken platoon used to shiver from side to side (`v.body.position.x`, since the battle map of Dec). The rules decide the result when the shot is fired, so the shiver began before the round landed. Removed; smoke of shaken platoons also waits for the landing (`v.held`). Check: test-tools/alive/still.cjs and real.cjs: 96 volleys in missions 2, 9, 18, one vehicle moved, still settling from the attack before.
+
+## Speed work of 1 Jan 2027 (live, backup/before-speed-work)
+- `tools/visual/thrift.py` (runs last): while the film bars stand still, nothing is drawn behind them (`barsTick` cuts every pass); 17% of the pixels at 402x874. `lvOff` must stay the only way the bars leave.
+- `ground.glsl` skips field and road work where there is none (same pixels). `volume.js`: rays start and stop at the cloud's real edge per step (`K.box`), the shadow inside a cloud is worked out every second step.
+- Owner's iPhone, 40 ms picture with seven clouds: clouds 7, land 2 to 4, trees and grass 2, smoke pictures, shadows and corner shading about 1 or less. Lighter color format: no gain.
+- Battles before and after (stage 2 included after): valley 28.2, slowest second 20, to 28.5 and 24; Hof 28.5 and 26 to 29.3 and 28.
+- On the branch, not live, not phone-tested: when most pictures come late, sharpness goes from 2.0 to 1.5 in one step (was two).
+- **Flicker at the water's edge** (1 Jan, in the surf since 25 Dec): sea and beach lay within the depth buffer's smallest step when seen from high up. `tools/world_coast.js` now lifts the sea 0.04% of the distance toward the camera and takes the shore line from the height of the land (`raw`). At Faxe flickering pixels fell from 3,359 to 200 at distance 200 and from 1,771 to 43 at 130, same look.

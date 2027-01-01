@@ -34,7 +34,6 @@ const ordered = () => G.units.filter((u) => u.side === 'US' && (u.moved || u.fir
 function repHud() {      // called at the end of hud(): your first order puts it away, and it steps aside while a platoon or a lesson is on screen
   if (repOn && (repOn.G !== G || S.phase !== 'player' || S.busy || ordered() !== repOn.n)) repOn = null;
   gRep.style.display = repOn && !S.sel && !S.air && !les ? 'block' : 'none';
-  if (les && G && G.mission && NOW[G.mission.id] === anyNow) { gNow.style.display = 'none'; document.body.classList.remove('nowOn'); }      // one box at a time
 }
 
 /* ---- who needs you ---- */

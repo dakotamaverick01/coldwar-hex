@@ -24,7 +24,7 @@ const spotTags = [];                           // signs for side objectives and 
 function spotTag(kind, key, text, hexes, bg) {
   let x = 0, z = 0; for (const h of hexes) { const c = spotOf(h.r, h.c); x += c.x; z += c.z; } x /= hexes.length; z /= hexes.length;
   const el = document.createElement('div'); el.className = 'objTag'; el.textContent = text; el.style.background = bg; el.style.color = '#1d1a12'; document.body.appendChild(el);
-  const t = { o: { owner: null }, el, p: new THREE.Vector3(x, standY(x, z) + 1, z), key: null, kind, id: key }; objTags.push(t); spotTags.push(t);
+  const t = { o: { owner: null, name: text }, el, p: new THREE.Vector3(x, standY(x, z) + 1, z), key: null, kind, id: key }; objTags.push(t); spotTags.push(t);
 }
 function dropTags(f) { for (let i = spotTags.length - 1; i >= 0; i--) if (f(spotTags[i])) { spotTags[i].el.remove(); const j = objTags.indexOf(spotTags[i]); if (j >= 0) objTags.splice(j, 1); spotTags.splice(i, 1); } }
 function startEvents() {                       // called by startGame, after makeObjTags

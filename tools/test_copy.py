@@ -25,6 +25,7 @@ for d in ('assets', 'data', 'vendor', 'neon'):
         if f.name.startswith(('bridge_heights', 'bridge_map', 'hof_heights')): continue      # old test map, not used by the game
         if f.parent.name == 'sheets' and f.name.endswith(('_n.webp', '_n_t.webp')): continue      # Soviet battles use the _su sheets
         if f.suffix == '.bin' and f.parent.name == 'maps': k, x = f.stem.rsplit('_', 1); packs.setdefault(k, {})[x] = base64.b64encode(f.read_bytes()).decode(); continue
+        if f.parent.name == 'maps' and f.name != 'index.json': packs.setdefault(f.stem, {})['json'] = base64.b64encode(f.read_bytes()).decode(); continue
         t = OUT / f.relative_to(ROOT); t.parent.mkdir(parents=True, exist_ok=True)
         if f.suffix == '.bin': t.with_suffix('.bin.json').write_text(json.dumps({'b64': base64.b64encode(f.read_bytes()).decode()}))
         else: shutil.copy(f, t)
@@ -58,8 +59,8 @@ for k, v in packs.items(): (OUT / f'data/maps/{k}.bins.json').write_text(json.du
   window.fetch = async (u, o) => {
     const url = String(u.url || u).split('?')[0];
     if (url.endsWith('mission-bridge.html')) return net('./battle.txt', o);
-    if (!url.endsWith('.bin')) return net(u, o);
-    const m = url.match(/^(.*maps\\/.*)_([a-z]+)\\.bin$/);
+    const j = url.match(/^(.*maps\\/(?!index).*)\\.(json)$/); if (!url.endsWith('.bin') && !j) return net(u, o);
+    const m = j || url.match(/^(.*maps\\/.*)_([a-z]+)\\.bin$/);
     if (m && !packs[m[1]]) packs[m[1]] = net(m[1] + '.bins.json', o).then((r) => r.json());
     let d; if (m) d = (await packs[m[1]])[m[2]]; else { const r = await net(url + '.json', o); if (!r.ok) return r; d = (await r.json()).b64; }
     const s = atob(d), b = new Uint8Array(s.length); for (let i = 0; i < b.length; i++) b[i] = s.charCodeAt(i);
